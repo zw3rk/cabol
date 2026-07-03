@@ -84,9 +84,10 @@ normalized key/value fingerprints. This is not official map lookup
 promotion. The IrSource candidate path now records
 `mapLookupEvidenceLowering` rows, refuses whole-map scalarization with
 map-specific blockers, labels the replay-adapter snapshot commitment as
-the current commitment source, leaves the real map-root proof input
-unbound, and binds selected map values as explicit proof inputs. Map
-lookup still needs committed map-root proof-input semantics,
+the current commitment source, binds the derived `Bytes<16>` snapshot
+commitment as an explicit proof input, leaves the real map-root proof
+input unbound, and binds selected map values as explicit proof inputs.
+Map lookup still needs committed map-root proof-input semantics,
 in-circuit membership/non-membership, duplicate-key, and selected-value
 membership-binding semantics before it can produce generated
 proof-runner artifacts. Other shapes remain candidate-only, unavailable,

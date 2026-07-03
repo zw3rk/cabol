@@ -17751,6 +17751,16 @@ let test_midnight_map_lookup_boundary_records_selected_evidence _ =
     {|"compact": "account_key"|} direct_boundary;
   assert_contains "map lookup boundary records selected value boundary"
     {|"selectedValueBoundary": {|} direct_boundary;
+  assert_contains "map lookup boundary records map snapshot commitment"
+    {|"mapSnapshotCommitment": {|} direct_boundary;
+  assert_contains "map lookup boundary records commitment binding kind"
+    {|"bindingKind": "map-lookup-snapshot-commitment-proof-input"|}
+    direct_boundary;
+  assert_contains "map lookup boundary records commitment type"
+    {|"compactType": "Bytes<16>"|} direct_boundary;
+  assert_contains "map lookup boundary records commitment digest algorithm"
+    {|"digestAlgorithm": "md5-normalized-map-entry-fingerprints-v1"|}
+    direct_boundary;
   assert_contains "map lookup boundary records map commitment requirement"
     {|"map-root-or-snapshot-commitment"|} direct_boundary;
   assert_contains "map lookup boundary records membership requirement"
@@ -17791,8 +17801,8 @@ let test_midnight_map_lookup_boundary_records_selected_evidence _ =
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
   assert_contains "ledger map IrSource records lookup evidence lowering"
     {|"mapLookupEvidenceLowering": [|} official_text;
-  assert_contains "ledger map IrSource counts selected value proof input"
-    {|"officialIrSourceJsonCandidateNumInputs": 3|} official_text;
+  assert_contains "ledger map IrSource counts map commitment proof input"
+    {|"officialIrSourceJsonCandidateNumInputs": 4|} official_text;
   assert_contains "ledger map IrSource keeps map input non-scalar"
     {|"scalarMapInput": false|} official_text;
   assert_contains "ledger map IrSource records map type"
@@ -17810,10 +17820,23 @@ let test_midnight_map_lookup_boundary_records_selected_evidence _ =
   assert_contains "ledger map IrSource records map commitment source"
     {|"mapSnapshotCommitmentSource": "replay-adapter-map-snapshot-commitment"|}
     official_text;
+  assert_contains "ledger map IrSource binds map commitment proof input"
+    {|"mapSnapshotCommitmentProofInputBound": true|} official_text;
+  assert_contains "ledger map IrSource records commitment proof input kind"
+    {|"mapSnapshotCommitmentProofInputBindingKind": "map-lookup-snapshot-commitment-proof-input"|}
+    official_text;
+  assert_contains "ledger map IrSource records commitment proof input type"
+    {|"mapSnapshotCommitmentProofInputType": "Bytes<16>"|} official_text;
+  assert_contains "ledger map IrSource records commitment proof input widths"
+    {|"mapSnapshotCommitmentProofInputFieldByteWidths": [ 16 ]|}
+    official_text;
+  assert_contains "ledger map IrSource records commitment digest algorithm"
+    {|"mapSnapshotCommitmentDigestAlgorithm": "md5-normalized-map-entry-fingerprints-v1"|}
+    official_text;
   assert_contains "ledger map IrSource root proof input remains unbound"
     {|"mapRootProofInputBound": false|} official_text;
   assert_contains "ledger map IrSource records map root binding gap"
-    {|"mapRootBindingStatus": "blocked-map-root-proof-input-not-lowered"|}
+    {|"mapRootBindingStatus": "snapshot-commitment-proof-input-bound-root-proof-input-not-lowered"|}
     official_text;
   assert_contains "ledger map IrSource blocks map root binding"
     "official-irsource-map-lookup-root-binding-missing" official_text;
@@ -18540,8 +18563,8 @@ let test_midnight_linkage_map_lookup_is_pure_direct_ready _ =
     {|"keyType": "Bytes<32>"|} official_text;
   assert_contains "linkage map IrSource candidate stays blocked"
     {|"officialIrSourceJsonCandidateReady": false|} official_text;
-  assert_contains "linkage map IrSource counts selected value proof input"
-    {|"officialIrSourceJsonCandidateNumInputs": 3|} official_text;
+  assert_contains "linkage map IrSource counts map commitment proof input"
+    {|"officialIrSourceJsonCandidateNumInputs": 4|} official_text;
   assert_contains "linkage map IrSource records map lookup evidence lowering"
     {|"mapLookupEvidenceLowering": [|} official_text;
   assert_contains "linkage map IrSource records evidence lowering kind"
@@ -18566,10 +18589,23 @@ let test_midnight_linkage_map_lookup_is_pure_direct_ready _ =
   assert_contains "linkage map IrSource records map commitment source"
     {|"mapSnapshotCommitmentSource": "replay-adapter-map-snapshot-commitment"|}
     official_text;
+  assert_contains "linkage map IrSource binds map commitment proof input"
+    {|"mapSnapshotCommitmentProofInputBound": true|} official_text;
+  assert_contains "linkage map IrSource records commitment proof input kind"
+    {|"mapSnapshotCommitmentProofInputBindingKind": "map-lookup-snapshot-commitment-proof-input"|}
+    official_text;
+  assert_contains "linkage map IrSource records commitment proof input type"
+    {|"mapSnapshotCommitmentProofInputType": "Bytes<16>"|} official_text;
+  assert_contains "linkage map IrSource records commitment proof input widths"
+    {|"mapSnapshotCommitmentProofInputFieldByteWidths": [ 16 ]|}
+    official_text;
+  assert_contains "linkage map IrSource records commitment digest algorithm"
+    {|"mapSnapshotCommitmentDigestAlgorithm": "md5-normalized-map-entry-fingerprints-v1"|}
+    official_text;
   assert_contains "linkage map IrSource root proof input remains unbound"
     {|"mapRootProofInputBound": false|} official_text;
   assert_contains "linkage map IrSource records map root binding gap"
-    {|"mapRootBindingStatus": "blocked-map-root-proof-input-not-lowered"|}
+    {|"mapRootBindingStatus": "snapshot-commitment-proof-input-bound-root-proof-input-not-lowered"|}
     official_text;
   assert_contains "linkage map IrSource blocks missing root binding"
     "official-irsource-map-lookup-root-binding-missing" official_text;

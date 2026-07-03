@@ -2498,6 +2498,16 @@ let alignment_json_for_type typ =
           ])
   | None -> Error "official-irsource-alignment-type-unsupported"
 
+let map_snapshot_commitment_binding_kind =
+  "map-lookup-snapshot-commitment-proof-input"
+
+let map_snapshot_commitment_digest_algorithm =
+  "md5-normalized-map-entry-fingerprints-v1"
+
+let map_snapshot_commitment_type = "Bytes<16>"
+
+let map_snapshot_commitment_widths = [ 16 ]
+
 let map_lookup_selected_value_inputs circuit =
   circuit.instructions
   |> List.filter_map (fun (instruction : instruction) ->
@@ -2519,6 +2529,55 @@ let map_lookup_selected_value_inputs circuit =
                      Some
                        (instruction.instruction_id, output_wire_id, value_type, widths)
                  | Error _ -> None)
+         | _ -> None)
+
+let map_lookup_snapshot_commitment_inputs circuit =
+  circuit.instructions
+  |> List.filter_map (fun (instruction : instruction) ->
+         match (instruction.opcode, instruction.encoder_payload) with
+         | Expr_map_lookup, Some payload -> (
+             match
+               ( json_string_value "mapInputWireId" payload,
+                 json_string_value "keyInputWireId" payload,
+                 json_string_value "outputExpressionWireId" payload )
+             with
+             | Some map_wire_id, Some key_wire_id, Some output_wire_id -> (
+                 let map_type = json_string_value "mapType" payload in
+                 let key_type =
+                   match json_string_value "keyType" payload with
+                   | Some _ as typ -> typ
+                   | None -> (
+                       match wire_by_id circuit.wires key_wire_id with
+                       | Some wire -> wire.typ
+                       | None -> None)
+                 in
+                 let expression_type =
+                   match json_string_value "expressionType" payload with
+                   | Some _ as typ -> typ
+                   | None -> (
+                       match wire_by_id circuit.wires output_wire_id with
+                       | Some wire -> wire.typ
+                       | None -> None)
+                 in
+                 match map_type_parts map_type with
+                 | Some (declared_key_type, declared_value_type)
+                   when Some declared_key_type = key_type
+                        && Some declared_value_type = expression_type -> (
+                     match wire_by_id circuit.wires map_wire_id with
+                     | Some wire when map_shaped_type wire.typ -> (
+                         match
+                           ( field_byte_widths_for_type key_type,
+                             field_byte_widths_for_type expression_type )
+                         with
+                         | Ok _, Ok _ ->
+                             Some
+                               ( instruction.instruction_id,
+                                 map_wire_id,
+                                 map_snapshot_commitment_widths )
+                         | _ -> None)
+                     | _ -> None)
+                 | _ -> None)
+             | _ -> None)
          | _ -> None)
 
 let initialize_proof_inputs ctx circuit =
@@ -2561,6 +2620,14 @@ let initialize_proof_inputs ctx circuit =
       indices widths;
     all_input_indices := !all_input_indices @ indices
   in
+  let initialize_map_lookup_snapshot_commitment
+      (_instruction_id, _map_wire_id, widths) =
+    let indices = allocate_input_indices widths in
+    List.iter2
+      (fun index width -> emit_constrain_bits ctx index (width * 8))
+      indices widths;
+    all_input_indices := !all_input_indices @ indices
+  in
   List.iter
     (initialize_wire ~binding_kind:"public-input")
     circuit.public_input_wire_ids;
@@ -2569,6 +2636,8 @@ let initialize_proof_inputs ctx circuit =
     circuit.ledger_read_wire_ids;
   List.iter initialize_map_lookup_selected_value
     (map_lookup_selected_value_inputs circuit);
+  List.iter initialize_map_lookup_snapshot_commitment
+    (map_lookup_snapshot_commitment_inputs circuit);
   if !all_input_indices <> [] then (
     let guard = emit_load_imm ctx "01" in
     List.iter (fun index -> emit_declare_pub_input ctx index) !all_input_indices;
@@ -3493,6 +3562,16 @@ let map_lookup_lowering_evidence_json circuit =
                        && String.equal selected_output_wire_id output_wire_id)
                      (map_lookup_selected_value_inputs circuit)
              in
+             let snapshot_commitment_proof_input_bound =
+               match map_wire_id with
+               | None -> false
+               | Some map_wire_id ->
+                   List.exists
+                     (fun (instruction_id, commitment_map_wire_id, _widths) ->
+                       String.equal instruction_id instruction.instruction_id
+                       && String.equal commitment_map_wire_id map_wire_id)
+                     (map_lookup_snapshot_commitment_inputs circuit)
+             in
              Some
                (`Assoc
                  [
@@ -3509,9 +3588,30 @@ let map_lookup_lowering_evidence_json circuit =
                      `String "map-boundary-is-non-scalar-evidence" );
                    ( "mapSnapshotCommitmentSource",
                      `String "replay-adapter-map-snapshot-commitment" );
+                   ( "mapSnapshotCommitmentProofInputBound",
+                     `Bool snapshot_commitment_proof_input_bound );
+                   ( "mapSnapshotCommitmentProofInputBindingKind",
+                     if snapshot_commitment_proof_input_bound then
+                       `String map_snapshot_commitment_binding_kind
+                     else `Null );
+                   ( "mapSnapshotCommitmentProofInputType",
+                     if snapshot_commitment_proof_input_bound then
+                       `String map_snapshot_commitment_type
+                     else `Null );
+                   ( "mapSnapshotCommitmentProofInputFieldByteWidths",
+                     if snapshot_commitment_proof_input_bound then
+                       json_int_list map_snapshot_commitment_widths
+                     else `Null );
+                   ( "mapSnapshotCommitmentDigestAlgorithm",
+                     if snapshot_commitment_proof_input_bound then
+                       `String map_snapshot_commitment_digest_algorithm
+                     else `Null );
                    ("mapRootProofInputBound", `Bool false);
                    ( "mapRootBindingStatus",
-                     `String "blocked-map-root-proof-input-not-lowered" );
+                     `String
+                       (if snapshot_commitment_proof_input_bound then
+                          "snapshot-commitment-proof-input-bound-root-proof-input-not-lowered"
+                        else "blocked-map-root-proof-input-not-lowered") );
                    ("mapInputWireId", opt_string_json map_wire_id);
                    ("mapWireRole", role_json map_role);
                    ("mapType", opt_string_json map_type);
@@ -3574,6 +3674,8 @@ let official_ir_source_candidate_json ~contract circuit =
       @ (map_lookup_selected_value_inputs circuit
         |> List.map (fun (_instruction_id, _wire_id, _value_type, widths) ->
                widths))
+      @ (map_lookup_snapshot_commitment_inputs circuit
+        |> List.map (fun (_instruction_id, _wire_id, widths) -> widths))
     in
     let num_inputs = proof_input_widths |> List.concat |> List.length in
     let ctx = make_ir_source_context ~num_inputs in

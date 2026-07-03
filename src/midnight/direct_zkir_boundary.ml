@@ -313,6 +313,20 @@ let map_lookup_evidence_json ir map_name key_compact loc =
       let key_type = compact_type_of_map_type map_decl.key_type in
       let value_type = compact_type_of_map_type map_decl.value_type in
       let key_expr = expression key_compact key_compact in
+      let snapshot_commitment =
+        `Assoc
+          [
+            ("inputKind", `String "map-snapshot-commitment");
+            ("source", `String "replay-adapter-map-snapshot-commitment");
+            ("bindingKind", `String "map-lookup-snapshot-commitment-proof-input");
+            ("compactType", `String "Bytes<16>");
+            ("fieldByteWidths", `List [ `Int 16 ]);
+            ( "digestAlgorithm",
+              `String "md5-normalized-map-entry-fingerprints-v1" );
+            ("visibility", `String "public-proof-input");
+            ("payloadRedacted", `Bool true);
+          ]
+      in
       Some
         (`Assoc
           [
@@ -329,6 +343,7 @@ let map_lookup_evidence_json ir map_name key_compact loc =
               expression_boundary_json ~compact_type:key_type ir key_expr );
             ("selectedValueBoundary", map_component_boundary_json map_decl.value_type);
             ("selectedValueVisibility", `String "public-proof-input");
+            ("mapSnapshotCommitment", snapshot_commitment);
             ("mapPayloadVisibility", `String "redacted-replay-payload");
             ( "requiredEvidence",
               string_list_json

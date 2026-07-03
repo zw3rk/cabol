@@ -1187,10 +1187,11 @@ phase sections below define the full deliverables and exit criteria.
    membership proof lowering. The IrSource candidate path now refuses to
    scalarize `MAP-OF` boundaries, emits `mapLookupEvidenceLowering` rows
    with map-specific blockers, labels the replay-adapter snapshot
-   commitment as the current commitment source, and binds each selected
-   map value to an explicit proof input, but it deliberately does not
-   promote map lookup circuits yet. Add real map root/membership proof
-   lowering next. Bad snapshots must fail in
+   commitment as the current commitment source, binds the derived
+   `Bytes<16>` snapshot commitment as a public proof input, and binds
+   each selected map value to an explicit proof input, but it deliberately
+   does not promote map lookup circuits yet. Add real map root/membership
+   proof lowering next. Bad snapshots must fail in
    `input-adapter` before proof setup.
 7. Execute MZK-L:
    promote disclosed scalar/byte writes, group disclosure expansion, map
@@ -1363,10 +1364,11 @@ records a narrower verification reason.
    entry-count metadata. The IrSource candidate path now recognizes
    `wire.expr.map-lookup`, records a `mapLookupEvidenceLowering` row,
    skips whole-map scalarization, labels the replay-adapter snapshot
-   commitment as the current source, leaves `mapRootProofInputBound`
-   false in the row, and binds the selected value output to a
-   selected-value proof input. It still blocks on explicit
-   root-proof-input binding,
+   commitment as the current source, binds the derived `Bytes<16>`
+   snapshot commitment as a public proof input, leaves
+   `mapRootProofInputBound` false in the row, and binds the selected
+   value output to a selected-value proof input. It still blocks on
+   explicit root-proof-input binding,
    membership-proof, duplicate-key policy, and selected-value
    membership-binding obligations. Continue by lowering a simple
    read-only map lookup to official proof inputs using the locked
@@ -1872,8 +1874,9 @@ IrSource candidate validator now records a `mapLookupEvidenceLowering`
 row for each `wire.expr.map-lookup`, explicitly treats the map boundary
 as non-scalar, records the map/key/output wires and scalar key/value
 field widths, labels the replay-adapter snapshot commitment as the
-current source, leaves the real map-root proof input unbound, binds the
-selected value output to an explicit selected-value proof input, and
+current source, binds the derived `Bytes<16>` snapshot commitment as a
+public proof input, leaves the real map-root proof input unbound, binds
+the selected value output to an explicit selected-value proof input, and
 blocks with map-specific proof obligations instead of the old generic
 `official-irsource-opcode-unsupported:wire.expr.map-lookup` failure.
 Those rows are not yet lowered into committed map-root,
@@ -4371,6 +4374,41 @@ Forty-eighth implementation slice (2026-07-03):
   constraints, duplicate-key policy in the proof semantics, and the
   constraint tying the selected-value proof input to the committed map
   entry.
+
+Forty-ninth implementation slice (2026-07-03):
+
+- Map lookup boundary metadata now exposes a redacted
+  `mapSnapshotCommitment` proof-input contract next to the selected-value
+  evidence. The contract identifies the replay-adapter snapshot
+  commitment source, binding kind
+  `map-lookup-snapshot-commitment-proof-input`, `Bytes<16>` type,
+  `[16]` field-byte width, and
+  `md5-normalized-map-entry-fingerprints-v1` digest algorithm.
+- The v2 `IrSource` candidate writer now allocates that derived snapshot
+  commitment as an additional public proof input for each well-typed map
+  lookup expression. The simple `Bytes<32> -> Uint<64>` map fixtures now
+  report four public input fields: two selected-key fields, one selected
+  value field, and one snapshot-commitment field. The commitment input is
+  constrained to 128 bits like any `Bytes<16>` proof input.
+- `mapLookupEvidenceLowering` rows now report
+  `mapSnapshotCommitmentProofInputBound: true`,
+  `mapSnapshotCommitmentProofInputBindingKind:
+  map-lookup-snapshot-commitment-proof-input`,
+  `mapSnapshotCommitmentProofInputType: Bytes<16>`,
+  `mapSnapshotCommitmentProofInputFieldByteWidths: [16]`, and the digest
+  algorithm. `mapRootProofInputBound` intentionally remains false, with
+  status
+  `snapshot-commitment-proof-input-bound-root-proof-input-not-lowered`.
+- Focused Midnight tests now assert the boundary commitment contract, the
+  fourth IrSource proof input, and the new commitment proof-input
+  metadata for both ledger and public/linkage map lookup fixtures.
+- This is still not official map lookup promotion. The snapshot
+  commitment input is a bridge from replay evidence into the proof-input
+  surface; it does not prove membership. CABOL still needs a real map
+  root or agreed snapshot-root semantics, in-circuit
+  membership/non-membership constraints, duplicate-key policy in proof
+  semantics, and the constraint tying the selected-value proof input to
+  the committed map entry.
 
 Required work:
 

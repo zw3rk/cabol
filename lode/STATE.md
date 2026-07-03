@@ -1788,12 +1788,15 @@ does not echo either the selected key or supplied map keys. For valid
 map snapshots, that row now also carries an adapter-side deterministic
 snapshot commitment over sorted normalized `key_fingerprint =>
 value_fingerprint` entries, plus algorithm and entry-count metadata.
-This digest is replay evidence only, not the final Midnight map root.
-This is not yet a generated official-direct map scenario because CABOL
-cannot honestly emit official map lookup proof artifacts until a real
-map-root proof input, in-circuit membership/non-membership lowering,
-duplicate-key policy, and selected-value membership binding exist in the
-official IrSource/proof artifact contract.
+The proof boundary now names the matching redacted
+`mapSnapshotCommitment` contract as a `Bytes<16>` public proof input,
+and the IrSource candidate allocates that derived commitment slot. This
+digest is still replay-derived snapshot evidence, not the final Midnight
+map root. This is not yet a generated official-direct map scenario
+because CABOL cannot honestly emit official map lookup proof artifacts
+until real map-root semantics, in-circuit membership/non-membership
+lowering, duplicate-key policy, and selected-value membership binding
+exist in the official IrSource/proof artifact contract.
 The generated-property framework now also has its first source-free typed
 model layer in `test/property/generated_model.ml`: targets, backend
 modes, divisions, sections, declarations, expressions, statements, entry
@@ -2243,18 +2246,21 @@ replay validation enforces simple public selected-key membership against
 the named `ledgerSnapshots` map and redacts the evidence row. For valid
 map snapshots it also records a redacted adapter-side snapshot
 commitment digest, digest algorithm, and entry count computed from
-normalized key/value fingerprints. That adapter check is not an official
-map lookup promotion. The IrSource candidate validator now recognizes
-`wire.expr.map-lookup` as a non-scalar map-boundary shape, records a
-`mapLookupEvidenceLowering` row with the map/key/output wires and field
-widths, labels the replay-adapter snapshot commitment as the current
-candidate commitment source, binds the selected value output to an
-explicit selected-value proof input, and blocks with map-specific proof
-obligations instead of the old generic unsupported opcode. Map lookup
-still needs actual IrSource/proof semantics for map-root proof-input
-binding, membership/non-membership policy, duplicate-key rejection,
-selected-value membership binding beyond the public proof input, and
-generated proof-runner artifacts before it can be considered covered.
+normalized key/value fingerprints. The ABI/proof boundary exposes the
+same commitment as a redacted `Bytes<16>` public proof-input contract.
+That adapter check is not an official map lookup promotion. The IrSource
+candidate validator now recognizes `wire.expr.map-lookup` as a
+non-scalar map-boundary shape, records a `mapLookupEvidenceLowering`
+row with the map/key/output wires and field widths, labels the
+replay-adapter snapshot commitment as the current candidate commitment
+source, allocates a `map-lookup-snapshot-commitment-proof-input`, binds
+the selected value output to an explicit selected-value proof input, and
+blocks with map-specific proof obligations instead of the old generic
+unsupported opcode. Map lookup still needs actual IrSource/proof
+semantics for final map-root binding, membership/non-membership policy,
+duplicate-key rejection, selected-value membership binding beyond the
+public proof input, and generated proof-runner artifacts before it can
+be considered covered.
 Unverified runner success, verifier rejection, other bad
 replay inputs, stale artifacts, disclosed writes, whole-group ledger
 returns, actual map lookup ledger reads, witnesses, and the
@@ -2490,8 +2496,9 @@ JSON. The official IrSource candidate path now also emits
 lookups, explicitly marks the map boundary as non-scalar, records the
 declared `Bytes<32>` / `Uint<64>` key/value widths, labels that
 replay-adapter snapshot commitment as the candidate commitment source,
-keeps `mapRootProofInputBound: false`, binds the selected value output
-to a `map-lookup-selected-value-proof-input`, and replaces the
+binds a `Bytes<16>` `map-lookup-snapshot-commitment-proof-input`, keeps
+`mapRootProofInputBound: false`, binds the selected value output to a
+`map-lookup-selected-value-proof-input`, and replaces the
 generic `official-irsource-opcode-unsupported:wire.expr.map-lookup`
 failure with map-specific blockers:
 `official-irsource-map-lookup-root-binding-missing`,
