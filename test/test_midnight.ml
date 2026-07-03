@@ -8963,6 +8963,296 @@ END CONTRACT OFFICIAL-IRSOURCE-ALIGNED-BYTES-CONCAT.
   assert_contains "aligned concat map records source opcode"
     {|"wireOpcode": "wire.expr.bytes-concat"|} ir_source_map_content
 
+let test_midnight_official_irsource_lowers_field_aligned_bytes_slice _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let bytes width =
+    { M.picture = Some (Printf.sprintf "X(%d)" width);
+      usage = None;
+      compact_type = Printf.sprintf "Bytes<%d>" width }
+  in
+  let decl storage source_name compact_name value_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type;
+      map_of = None;
+      occurs = None;
+      value = None;
+      loc }
+  in
+  let expr compact = { M.source = compact; compact } in
+  let source_value = decl M.Linkage "SOURCE-VALUE" "source_value" (bytes 32) in
+  let tail_value = decl M.Working "TAIL-VALUE" "tail_value" (bytes 31) in
+  let target_expr = expr "tail_value" in
+  let ir =
+    { M.contract_name = "OFFICIAL-IRSOURCE-FIELD-ALIGNED-SLICE";
+      compact_name = "official_irsource_field_aligned_slice";
+      synthetic_values = [];
+      declarations = [ source_value; tail_value ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "TAKE-TAIL";
+            compact_name = "take_tail";
+            public_args = [ source_value ];
+            return_type = "Bytes<31>";
+            body =
+              [
+                M.Assign
+                  { target = target_expr;
+                    source = expr "slice<31>(source_value, 1)";
+                    disclosure = false;
+                    loc };
+                M.Return
+                  { value = target_expr; value_type = "Bytes<31>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "field-aligned slice official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "field-aligned slice official text records slice opcode"
+    {|"wireOpcode": "wire.expr.slice"|} official_text;
+  assert_contains "field-aligned slice official text records offset"
+    {|"sliceOffset": 1|} official_text;
+  assert_contains "field-aligned slice official text records width"
+    {|"sliceWidth": 31|} official_text;
+  assert_contains "field-aligned slice irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "field-aligned slice irsource records candidate circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "take_tail" ]|}
+    official_text;
+  assert_contains "field-aligned slice irsource records scalarized input count"
+    {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
+  assert_not_contains "field-aligned slice avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.slice" official_text;
+  let ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  let ir_source_path, ir_source_content =
+    match ir_source_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one field-aligned slice irsource file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/take_tail.ir-source-v2.zkir"
+    ir_source_path;
+  assert_contains "field-aligned slice copies selected source field"
+    {|"op": "copy", "var": 1|} ir_source_content;
+  assert_contains "field-aligned slice emits public output"
+    {|"op": "output"|} ir_source_content;
+  let ir_source_map_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+  in
+  let ir_source_map_path, ir_source_map_content =
+    match ir_source_map_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one field-aligned slice irsource map file, got %d"
+             (List.length rows))
+  in
+  assert_equal
+    "direct-zkir/official-text/take_tail.ir-source-v2.zkir.map.json"
+    ir_source_map_path;
+  assert_contains "field-aligned slice map records slice output"
+    {|"bindingKind": "slice-output"|} ir_source_map_content;
+  assert_contains "field-aligned slice map records assignment output"
+    {|"bindingKind": "assignment-output"|} ir_source_map_content;
+  assert_contains "field-aligned slice map records tail width"
+    {|"fieldByteWidths": [ 31 ]|} ir_source_map_content;
+  assert_contains "field-aligned slice map records source opcode"
+    {|"wireOpcode": "wire.expr.slice"|} ir_source_map_content
+
+let test_midnight_official_irsource_blocks_unaligned_bytes_slice _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let bytes width =
+    { M.picture = Some (Printf.sprintf "X(%d)" width);
+      usage = None;
+      compact_type = Printf.sprintf "Bytes<%d>" width }
+  in
+  let decl storage source_name compact_name value_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type;
+      map_of = None;
+      occurs = None;
+      value = None;
+      loc }
+  in
+  let expr compact = { M.source = compact; compact } in
+  let source_value = decl M.Linkage "SOURCE-VALUE" "source_value" (bytes 5) in
+  let middle = decl M.Working "MIDDLE-BYTES" "middle_bytes" (bytes 2) in
+  let target_expr = expr "middle_bytes" in
+  let ir =
+    { M.contract_name = "OFFICIAL-IRSOURCE-UNALIGNED-BYTES-SLICE";
+      compact_name = "official_irsource_unaligned_bytes_slice";
+      synthetic_values = [];
+      declarations = [ source_value; middle ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "TAKE-MIDDLE";
+            compact_name = "take_middle";
+            public_args = [ source_value ];
+            return_type = "Bytes<2>";
+            body =
+              [
+                M.Assign
+                  { target = target_expr;
+                    source = expr "slice<2>(source_value, 1)";
+                    disclosure = false;
+                    loc };
+                M.Return { value = target_expr; value_type = "Bytes<2>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "unaligned slice official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "unaligned slice official text records slice opcode"
+    {|"wireOpcode": "wire.expr.slice"|} official_text;
+  assert_contains "unaligned slice blocks irsource"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "unaligned slice names alignment blocker"
+    "official-irsource-slice-field-alignment-unsupported" official_text;
+  assert_not_contains "unaligned slice avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.slice" official_text;
+  assert_equal []
+    (Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir);
+  assert_equal []
+    (Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir)
+
+let test_midnight_official_irsource_blocks_slice_output_width_mismatch _ =
+  let source_ref instruction_id =
+    `Assoc
+      [
+        ("sourceArtifact", `String "contract.direct-zkir-wire-program.json");
+        ("circuit", `String "bad_slice");
+        ("instructionId", `String instruction_id);
+        ("sourceFingerprint", `String "synthetic");
+      ]
+  in
+  let string_list values = `List (List.map (fun value -> `String value) values) in
+  let encoder_input =
+    `Assoc
+      [
+        ("contract", `String "SLICE-OUTPUT-WIDTH-MISMATCH");
+        ( "circuits",
+          `List
+            [
+              `Assoc
+                [
+                  ("sourceName", `String "BAD-SLICE");
+                  ("compactName", `String "bad_slice");
+                  ("returnType", `String "Bytes<31>");
+                  ( "encoderInputValidation",
+                    `Assoc [ ("readyForRawEncoder", `Bool true) ] );
+                  ("publicInputWireIds", string_list [ "wire-source" ]);
+                  ("ledgerReadWireIds", `List []);
+                  ("ledgerWriteWireIds", `List []);
+                  ("witnessCallbackArgumentWireIds", `List []);
+                  ("witnessCallbackReturnWireIds", `List []);
+                  ("witnessStorageWires", `List []);
+                  ("returnWireIds", string_list [ "wire-out" ]);
+                  ( "wires",
+                    `List
+                      [
+                        `Assoc
+                          [
+                            ("wireId", `String "wire-source");
+                            ("sourceKind", `String "value");
+                            ("role", `String "public-input");
+                            ("type", `String "Bytes<32>");
+                          ];
+                        `Assoc
+                          [
+                            ("wireId", `String "wire-out");
+                            ("sourceKind", `String "expression");
+                            ("type", `String "Bytes<32>");
+                            ("expressionId", `String "expr-out");
+                          ];
+                      ] );
+                  ( "instructions",
+                    `List
+                      [
+                        `Assoc
+                          [
+                            ("instructionId", `String "instr-slice");
+                            ("phase", `String "expression");
+                            ("wireOpcode", `String "wire.expr.slice");
+                            ("inputWireIds", string_list [ "wire-source" ]);
+                            ("outputWireIds", string_list [ "wire-out" ]);
+                            ("expressionId", `String "expr-out");
+                            ( "encoderPayload",
+                              `Assoc
+                                [
+                                  ("sliceWidth", `Int 31);
+                                  ("sliceOffset", `Int 1);
+                                  ( "sourceExpressionId",
+                                    `String "expr-source" );
+                                  ("sourceType", `String "Bytes<32>");
+                                  ( "sourceExpressionInputWireId",
+                                    `String "wire-source" );
+                                  ("expressionType", `String "Bytes<31>");
+                                  ( "valueDependencyWireIds",
+                                    string_list [ "wire-source" ] );
+                                  ( "outputExpressionWireId",
+                                    `String "wire-out" );
+                                ] );
+                            ("sourceInstructionRef", source_ref "instr-slice");
+                          ];
+                        `Assoc
+                          [
+                            ("instructionId", `String "instr-return");
+                            ("phase", `String "operation");
+                            ("wireOpcode", `String "wire.return");
+                            ("inputWireIds", string_list [ "wire-out" ]);
+                            ("outputWireIds", `List []);
+                            ( "encoderPayload",
+                              `Assoc
+                                [
+                                  ( "returnExpressionInputWireId",
+                                    `String "wire-out" );
+                                  ("returnType", `String "Bytes<31>");
+                                ] );
+                            ("sourceInstructionRef", source_ref "instr-return");
+                          ];
+                      ] );
+                ];
+            ] );
+      ]
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "bad slice row keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "bad slice output width blocks irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "bad slice output width reports mismatch"
+    "official-irsource-slice-output-width-mismatch" ir_source_validation;
+  assert_not_contains "bad slice avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.slice"
+    ir_source_validation
+
 let test_midnight_official_irsource_lowers_multifield_bytes_equality _ =
   let source =
     {|
@@ -34294,6 +34584,15 @@ let suite =
          test_midnight_official_irsource_lowers_fixed_bytes_length_property;
          "official irsource lowers aligned bytes concat"
          >:: test_midnight_official_irsource_lowers_aligned_bytes_concat;
+         "official irsource lowers field aligned bytes slice"
+         >::
+         test_midnight_official_irsource_lowers_field_aligned_bytes_slice;
+         "official irsource blocks unaligned bytes slice"
+         >::
+         test_midnight_official_irsource_blocks_unaligned_bytes_slice;
+         "official irsource blocks slice output width mismatch"
+         >::
+         test_midnight_official_irsource_blocks_slice_output_width_mismatch;
          "official irsource lowers multifield bytes equality"
          >::
          test_midnight_official_irsource_lowers_multifield_bytes_equality;

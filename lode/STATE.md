@@ -2628,6 +2628,15 @@ already matches the result field layout, such as
 would require byte packing, such as `Bytes<2>` plus `Bytes<3>` into
 `Bytes<5>`, fail closed with
 `official-irsource-bytes-concat-field-alignment-unsupported`.
+Field-aligned fixed byte slice rows now lower by copying whole
+scalarized fields. The first covered shape is `slice<31>(source_value,
+1)` over a `Bytes<32>` / `[1, 31]` source, which selects the `[31]`
+field and records `slice-output` in the IrSource map. Intra-field or
+packed slices such as `slice<2>(source_value, 1)` over `Bytes<5>` still
+fail closed with
+`official-irsource-slice-field-alignment-unsupported`; malformed slice
+rows with incompatible output widths fail with slice-specific
+diagnostics rather than the generic unsupported-opcode blocker.
 Fixed `Bytes<N>.length` expression rows now lower to an exact
 `Uint<64>` constant using one fixed-width big-endian `load_imm`, with
 `length-property-output` recorded in the IrSource map. Vector length
@@ -2655,7 +2664,9 @@ widths before recording a `conditional-output` binding. Non-identity
 function-call rows, including known crypto helper names, and collection
 operations such as vector length, includes, and index access remain
 blocked at the IrSource layer until their official builtin/proof
-semantics are pinned. The expression-conditional slice remains an
+semantics are pinned. Packed/intra-field byte slices also remain
+blocked until explicit byte-packing semantics exist. The
+expression-conditional slice remains an
 IrSource candidate-only broadening at this point; it has not yet joined
 the verified proof-runner promoted official success set. The broader
 identity candidate surface is also not fully promoted, but the first

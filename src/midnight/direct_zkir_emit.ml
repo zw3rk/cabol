@@ -2131,6 +2131,12 @@ let json_int_list values = `List (List.map (fun value -> `Int value) values)
 let json_string_value name json =
   match assoc name json with Some (`String value) -> Some value | _ -> None
 
+let json_int_value name json =
+  match assoc name json with
+  | Some (`Int value) -> Some value
+  | Some (`Intlit value) -> parse_int_opt value
+  | _ -> None
+
 let trim_ascii text = String.trim text
 
 let parse_simple_quoted_literal text =
@@ -3128,6 +3134,11 @@ let scalar_wire_memory ctx wire_id =
   | Ok _ -> Error "official-irsource-scalar-wire-width-unsupported"
   | Error reason -> Error reason
 
+let payload_type_or_wire_type payload field_name circuit wire_id =
+  match json_string_value field_name payload with
+  | Some typ -> Some typ
+  | None -> wire_type circuit wire_id
+
 let lower_conditional_instruction ctx circuit instruction =
   match instruction.encoder_payload with
   | None ->
@@ -3366,6 +3377,152 @@ let lower_length_property_instruction ctx circuit instruction =
                               ~binding_kind:"length-property-output" circuit
                               output_wire_id output_widths output_indices)))
 
+let field_aligned_slice_fields ~indices ~widths ~offset ~width =
+  if width <= 0 then Error "official-irsource-slice-width-unsupported"
+  else if offset < 0 then Error "official-irsource-slice-offset-unsupported"
+  else
+    let slice_start = offset in
+    let slice_end = offset + width in
+    let rec loop byte_offset indices widths selected_indices selected_widths =
+      match (indices, widths) with
+      | [], [] ->
+          Ok (List.rev selected_indices, List.rev selected_widths)
+      | index :: rest_indices, field_width :: rest_widths ->
+          let field_start = byte_offset in
+          let field_end = byte_offset + field_width in
+          if field_end <= slice_start || field_start >= slice_end then
+            loop field_end rest_indices rest_widths selected_indices
+              selected_widths
+          else if field_start >= slice_start && field_end <= slice_end then
+            loop field_end rest_indices rest_widths (index :: selected_indices)
+              (field_width :: selected_widths)
+          else Error "official-irsource-slice-field-alignment-unsupported"
+      | _ -> Error "official-irsource-slice-field-count-mismatch"
+    in
+    loop 0 indices widths [] []
+
+let lower_slice_instruction ctx circuit instruction =
+  match instruction.encoder_payload with
+  | None -> add_ir_source_blocker ctx "official-irsource-slice-payload-missing"
+  | Some payload -> (
+      match
+        ( json_string_value "sourceExpressionInputWireId" payload,
+          json_int_value "sliceOffset" payload,
+          json_int_value "sliceWidth" payload,
+          json_string_value "outputExpressionWireId" payload )
+      with
+      | None, _, _, _ ->
+          add_ir_source_blocker ctx "official-irsource-slice-source-missing"
+      | _, None, _, _ ->
+          add_ir_source_blocker ctx "official-irsource-slice-offset-missing"
+      | _, _, None, _ ->
+          add_ir_source_blocker ctx "official-irsource-slice-width-missing"
+      | _, _, _, None ->
+          add_ir_source_blocker ctx "official-irsource-slice-output-missing"
+      | Some source_wire_id, Some offset, Some width, Some output_wire_id -> (
+          let source_type =
+            payload_type_or_wire_type payload "sourceType" circuit
+              source_wire_id
+          in
+          let expression_type =
+            match json_string_value "expressionType" payload with
+            | Some _ as typ -> typ
+            | None -> wire_type circuit output_wire_id
+          in
+          let output_type = wire_type circuit output_wire_id in
+          let input_wire_mismatch =
+            instruction.input_wire_ids <> [ source_wire_id ]
+          in
+          let output_wire_mismatch =
+            instruction.output_wire_ids <> [ output_wire_id ]
+          in
+          let output_type_mismatch =
+            Option.is_some output_type && output_type <> expression_type
+          in
+          if input_wire_mismatch then
+            add_ir_source_blocker ctx
+              "official-irsource-slice-input-wire-mismatch";
+          if output_wire_mismatch then
+            add_ir_source_blocker ctx
+              "official-irsource-slice-output-wire-mismatch";
+          if output_type_mismatch then
+            add_ir_source_blocker ctx
+              "official-irsource-slice-output-type-mismatch";
+          match
+            ( bytes_width_of_type source_type,
+              bytes_width_of_type expression_type,
+              wire_memory ctx source_wire_id,
+              wire_widths ctx circuit source_wire_id,
+              wire_widths ctx circuit output_wire_id,
+              (match bytes_width_of_type source_type with
+              | Some source_width -> field_byte_widths_for_bytes source_width
+              | None ->
+                  Error "official-irsource-slice-source-type-unsupported"),
+              field_byte_widths_for_type expression_type )
+          with
+          | None, _, _, _, _, _, _ ->
+              add_ir_source_blocker ctx
+                "official-irsource-slice-source-type-unsupported"
+          | Some _, None, _, _, _, _, _ ->
+              add_ir_source_blocker ctx
+                "official-irsource-slice-output-type-unsupported"
+          | _, _, Error reason, _, _, _, _
+          | _, _, _, Error reason, _, _, _
+          | _, _, _, _, Error reason, _, _
+          | _, _, _, _, _, Error reason, _
+          | _, _, _, _, _, _, Error reason ->
+              add_ir_source_blocker_or_defer ctx reason
+          | Some source_width, Some output_width, Ok source_indices,
+            Ok source_widths, Ok output_widths, Ok expected_source_widths,
+            Ok expected_output_widths ->
+              if offset < 0 then
+                add_ir_source_blocker ctx
+                  "official-irsource-slice-offset-unsupported"
+              else if width <= 0 then
+                add_ir_source_blocker ctx
+                  "official-irsource-slice-width-unsupported"
+              else if width <> output_width then
+                add_ir_source_blocker ctx
+                  "official-irsource-slice-output-type-width-mismatch"
+              else if offset + width > source_width then
+                add_ir_source_blocker ctx
+                  "official-irsource-slice-bounds-unsupported"
+              else if source_widths <> expected_source_widths then
+                add_ir_source_blocker ctx
+                  "official-irsource-slice-source-width-mismatch"
+              else if output_widths <> expected_output_widths then
+                add_ir_source_blocker ctx
+                  "official-irsource-slice-output-width-mismatch"
+              else if
+                List.length source_indices <> List.length source_widths
+              then
+                add_ir_source_blocker ctx
+                  "official-irsource-slice-field-count-mismatch"
+              else if
+                input_wire_mismatch || output_wire_mismatch
+                || output_type_mismatch
+              then ()
+              else
+                match
+                  field_aligned_slice_fields ~indices:source_indices
+                    ~widths:source_widths ~offset ~width
+                with
+                | Error reason -> add_ir_source_blocker ctx reason
+                | Ok (selected_indices, selected_widths) ->
+                    if selected_widths <> expected_output_widths then
+                      add_ir_source_blocker ctx
+                        "official-irsource-slice-output-width-mismatch"
+                    else
+                      let output_indices =
+                        List.map
+                          (fun source_index ->
+                            emit_copy ~source_instruction:instruction ctx
+                              source_index)
+                          selected_indices
+                      in
+                      set_wire_memory ctx ~binding_kind:"slice-output" circuit
+                        output_wire_id output_widths output_indices))
+
 let lower_bytes_concat_instruction ctx circuit instruction =
   match instruction.encoder_payload with
   | None ->
@@ -3509,11 +3666,6 @@ let boolean_binary_types payload =
   | None, _, _ | _, None, _ | _, _, None ->
       Error "official-irsource-binary-op-boolean-type-missing"
   | _ -> Error "official-irsource-binary-op-boolean-type-unsupported"
-
-let payload_type_or_wire_type payload field_name circuit wire_id =
-  match json_string_value field_name payload with
-  | Some typ -> Some typ
-  | None -> wire_type circuit wire_id
 
 let lower_fixed_bytes_equality_instruction ctx circuit instruction payload ~op
     ~left_wire_id ~right_wire_id ~output_wire_id =
@@ -4325,6 +4477,7 @@ let lower_ir_source_instruction ctx circuit instruction =
   | Expr_conditional -> lower_conditional_instruction ctx circuit instruction
   | Expr_length_property ->
       lower_length_property_instruction ctx circuit instruction
+  | Expr_slice -> lower_slice_instruction ctx circuit instruction
   | Expr_bytes_concat -> lower_bytes_concat_instruction ctx circuit instruction
   | Expr_binary_op -> lower_binary_op_instruction ctx circuit instruction
   | Expr_unary_op -> lower_unary_op_instruction ctx circuit instruction
