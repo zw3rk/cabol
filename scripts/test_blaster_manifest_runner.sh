@@ -752,6 +752,17 @@ LEAN
 cat > "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Basic.lean" <<'LEAN'
 partial def optimizeExprAux (stack : List OptimizeStack) : TranslateEnvT Expr := do
   match stack with
+  | .InitOptimizeExpr e :: i_stack =>
+      match e with
+      | Expr.app .. =>
+          let (f, ras) := getAppFnWithArgs e
+          -- check if f is a lambda term
+          if f.isLambda then
+            optimizeExprAux (.InitOptimizeExpr (betaLambda f ras) :: i_stack)
+          else
+            optimizeExprAux (.AppWaitForConst ras :: i_stack)
+      | _ => throwEnvError "fixture"
+
   | .AppOptimizeImplicitArgs f args idx startIdx stopIdx pInfo :: xs =>
        if idx ≥ stopIdx then
          if isBlasterDiteConst f && args.size ≥ 2 then
@@ -889,6 +900,8 @@ assert_contains "$proof_fastpath_opt_app" "if let some e ← cabolReduceKnownTxI
 assert_contains "$proof_fastpath_opt_app" "if let some e := cabolReduceKnownCaseApp? f args then return e"
 assert_contains "$proof_fastpath_opt_app" "if let some e ← cabolReduceKnownEncodedCaseApp? f args then return e"
 assert_contains "$proof_fastpath_opt_app" "if let some e ← cabolOptimizeSuccessStateSimplified? f args then return e"
+assert_contains "$proof_fastpath_basic" "if let some r := cabolReduceKnownCaseApp? f ras then"
+assert_contains "$proof_fastpath_basic" "optimizeExprAux (.InitOptimizeExpr r :: i_stack)"
 assert_contains "$proof_fastpath_basic" "else if let some r ← cabolOptimizeSuccessStateSimplified? f args then"
 assert_contains "$proof_fastpath_basic" "optimizeExprAux (.InitOptimizeExpr r :: xs)"
 assert_contains "$proof_fastpath_basic" "else if let some r := cabolReduceKnownCaseApp? f args then"

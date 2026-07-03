@@ -445,6 +445,19 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > copied `cabol-*.log` files in the workspace are stale. Do not promote
 > the op 0/1 mapper residual bridge alone; Bank-01 remains structural
 > CEK/data-constructor/app-traversal scale work.
+> A later runner-level proof-fastpath pass productized the safe init-app
+> known-case hook: `Basic.lean` now tries the existing
+> `cabolReduceKnownCaseApp?` before lambda/argument traversal when the
+> local proof-fastpath patch is enabled. `make test-blaster-manifest-runner`,
+> `make test-blaster-ctf-driver`, and
+> `make test-blaster-manifest-validator` pass; a fresh Bank-01
+> `BLASTER_LAKE_PREP_CEK=1` optimize smoke preserved
+> `/tmp/cabol-bank01-knowncase-early/bank-01-deposit.blaster`, confirmed
+> the hook was injected, compiled generated `OptimizeApp` and
+> `Blaster.Optimize.Basic`, and then timed out at the selected
+> `CabolBlaster.Optimize` target after 300s without reaching a proof
+> result. Keep Bank-01 open as structural optimizer/proof-shape work; the
+> hook is a reusable fast path, not closure.
 > A bank-07 guard-aligned
 > theorem witness now carries the deposit-flow/account-balance runtime
 > guards and also still times out in `CabolBlaster.Theorems` after 300s.

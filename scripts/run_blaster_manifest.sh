@@ -2296,6 +2296,29 @@ opt_app = replace_once(
     "OptimizeApp optimizeAppAux",
 )
 
+basic_init_original = """             -- check if f is a lambda term
+             if f.isLambda then
+"""
+basic_init_new = """             -- check if f is a lambda term
+             if let some r := cabolReduceKnownCaseApp? f ras then
+               optimizeExprAux (.InitOptimizeExpr r :: i_stack)
+             else if f.isLambda then
+"""
+basic_init_fixture = """          -- check if f is a lambda term
+          if f.isLambda then
+"""
+basic_init_fixture_new = """          -- check if f is a lambda term
+          if let some r := cabolReduceKnownCaseApp? f ras then
+            optimizeExprAux (.InitOptimizeExpr r :: i_stack)
+          else if f.isLambda then
+"""
+if basic_init_original in basic:
+    basic = basic.replace(basic_init_original, basic_init_new, 1)
+elif basic_init_fixture in basic:
+    basic = basic.replace(basic_init_fixture, basic_init_fixture_new, 1)
+else:
+    raise SystemExit(f"unable to patch {basic_path}: Basic init-app known-case fast path snippet not found")
+
 basic = replace_once(
     basic,
     """         else if let some mInfo ← isMatcher? f then
