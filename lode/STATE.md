@@ -1,6 +1,6 @@
 # CABOL Implementation State
 
-> Last updated: 2026-07-03. CABOL is a mature Cardano UPLC compiler with
+> Last updated: 2026-07-04. CABOL is a mature Cardano UPLC compiler with
 > parser, CPS/desugaring, UPLC/source-map, LSP, Blaster proof-generation,
 > and experimental Midnight/ZKIR paths. All six Cardano V3 script purposes
 > are wired end-to-end. The active high-leverage proof status is now:
@@ -216,6 +216,17 @@ hypotheses, 33 valid-context hypotheses, and 279 lines. Warmed
 therefore classified with the cheque optimizer/proof-shape scale work,
 not missing source Blasterization or a stale ByteString theorem-module
 import issue.
+
+2026-07-04 bank-13 input script-hash contradiction probe: in the same
+`/private/tmp/cabol-bank13-next-proof` workspace, a scratch
+`TheoremsInputContradiction.lean` added bank/account script-hash
+disjointness lemmas and used them after the generated input split to
+close the one-input and same-position two-input branches. A trace-only
+checkpoint after that split prints `after input contradiction split` and
+exits with `exit=0`, so the contradiction matrix is cheap. The full
+scratch theorem still times out under a 300s wall cap (`exit=124`), so
+Bank-13 remains downstream output/final proof-search or optimizer-shape
+work.
 
 2026-07-02 bank payout lower-bound follow-up: bank-00, bank-02,
 bank-04, bank-05, and bank-11 through bank-13 now state attacker/cheque

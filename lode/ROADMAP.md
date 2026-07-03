@@ -3495,7 +3495,12 @@ dependencies.
   nonrecursive 136,161-byte / 1,654-line / 245-builtin profile, but
   warmed `CabolBlaster.Optimize` times out under 180s. Keep Bank-13 on
   cheque optimizer/proof-shape scale work rather than ByteString import
-  cleanup or source Blasterization. Treat
+  cleanup or source Blasterization. A later input-disjointness theorem
+  probe closes the one-input and same-position two-input bank/account
+  script-hash contradiction branches with a cheap trace checkpoint
+  (`exit=0`), but the full theorem still times out under 300s
+  (`exit=124`), so do not promote early input contradiction as a
+  standalone Bank-13 fix. Treat
   bank-00..02, bank-04..05, and
   bank-07..13 as strict proof-closure work over nonrecursive generated
   profiles, not missing in-source Blaster sections.

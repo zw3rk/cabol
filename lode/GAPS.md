@@ -6,7 +6,7 @@ experimental Midnight/ZKIR target or the generated property-testing
 framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 `lode/PROPERTY_TESTING_DESIGN.md` for those remaining-work checklists.
 
-> Last updated: 2026-07-03. No open CRITICAL/HIGH/MEDIUM compiler
+> Last updated: 2026-07-04. No open CRITICAL/HIGH/MEDIUM compiler
 > correctness gaps are known. CTF-06, CTF-07, and CTF-09 now have
 > focused Nix-backed Blaster proof gates reporting `Valid` under the
 > local `BLASTER_LAKE_PREP_CEK=1` generated-project patch profile. The
@@ -719,6 +719,11 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > 245-builtin profile, but warmed `CabolBlaster.Optimize` times out under
 > 180s. Keep Bank-13 grouped with cheque optimizer/proof-shape scale
 > work, not ByteString import cleanup or missing source Blasterization.
+> A later input-disjointness theorem probe in the same workspace closes
+> the one-input and same-position two-input bank/account script-hash
+> contradiction branches; a trace checkpoint exits with `exit=0`, but
+> the full theorem still times out under 300s (`exit=124`), so do not
+> promote this early input contradiction as standalone Bank-13 closure.
 > That is not a known CABOL UPLC correctness gap.
 >
 > Previous
