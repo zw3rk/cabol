@@ -141,6 +141,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > before final `blaster` also still times out under 180s. Keep Bank-02 as
 > theorem/proof-shape work, not optimizer-build scale, missing datum
 > splitting, or missing source Blasterization.
+> A later fresh `/tmp/cabol-bank02-clean-head` HEAD regeneration rebuilt
+> `Spec`, `Prepared`, `Obligations`, and `Optimize`; `Optimize` completed
+> in 3.9s with `Undetermined`. A scratch theorem edit that only split the
+> current redeemer still timed out under 240s. Moving the split after the
+> existing input/output/datum splits and exposing the redeemer
+> `Data.Constr` field spine for fields 0 through 3 hit Lean's
+> 200k-heartbeat `whnf` limit, and a `set_option maxHeartbeats 0` scratch
+> rerun still timed out under 240s. Do not promote broad redeemer
+> field-spine splitting as a standalone Bank-02 fix; target a lighter
+> selected-output bridge from the exact account-output witness next.
 > Scratch follow-ups should not switch bounded `COUNT AT LEAST` lowering
 > to positive-only disjunction globally: Bank-00 and Bank-02 still timed
 > out in `Theorems`, and closed CTF-08 regressed to a 1200s theorem

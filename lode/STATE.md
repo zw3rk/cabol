@@ -785,6 +785,21 @@ NoOutputDatum branches. The patched real theorem still timed out under
 180s, and a naive deeper output-tail split hit Lean naming/tactic errors,
 so do not promote those scratch edits as a standalone Bank-02 fix.
 
+2026-07-03 bank-02 clean redeemer-split probe: a fresh
+`/tmp/cabol-bank02-clean-head` regeneration from HEAD rebuilt `Spec`,
+`Prepared`, `Obligations`, and `Optimize` for the same nonrecursive
+83,895-byte / 1,030-line / 159-builtin profile; `Optimize` completed in
+3.9s with `Undetermined`. A scratch `Theorems.lean` edit that only split
+`ctx.scriptContextRedeemer` still timed out under a 240s shell cap. A
+follow-up scratch edit moved redeemer splitting after the existing
+input/output/datum splits and exposed the redeemer `Data.Constr` field
+spine enough for fields 0 through 3; that variant hit Lean's
+200k-heartbeat `whnf` limit, and a scratch `set_option maxHeartbeats 0`
+rerun still timed out under 240s. Do not promote broad redeemer
+field-spine splitting as a standalone Bank-02 fix; the next Bank-02
+proof-shape pass should target a lighter selected-output bridge from the
+exact account-output witness instead.
+
 2026-07-02 theorem-function operand follow-up: bounded
 `FUNCTION COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
 `FUNCTION SUM-INPUT/OUTPUT-VALUE-AT-SCRIPT`, and

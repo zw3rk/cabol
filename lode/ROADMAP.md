@@ -3019,6 +3019,17 @@ dependencies.
   hits Lean tactic naming errors. Do not promote those edits alone;
   Bank-02 remains theorem/proof-shape work, not optimizer-build scale or
   missing source Blasterization.
+  A later fresh `/tmp/cabol-bank02-clean-head` HEAD regeneration rebuilt
+  `Spec`, `Prepared`, `Obligations`, and `Optimize`; `Optimize` completed
+  in 3.9s with `Undetermined`. A scratch theorem edit that only split the
+  current redeemer still timed out under 240s. Moving the split after the
+  existing input/output/datum splits and exposing the redeemer
+  `Data.Constr` field spine for fields 0 through 3 hit Lean's
+  200k-heartbeat `whnf` limit, and a `set_option maxHeartbeats 0`
+  scratch rerun still timed out under 240s. Do not promote broad
+  redeemer field-spine splitting as a standalone Bank-02 fix; target a
+  lighter selected-output bridge from the exact account-output witness
+  next.
   A 2026-07-02 proof-lowering pass made bounded theorem FUNCTION
   operands use finite helpers when matching context `OCCURS` metadata is
   present: `COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
