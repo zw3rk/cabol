@@ -2527,6 +2527,44 @@ let verified_official_serializer_pin () =
     ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
     ~verified_official:true ()
 
+let verified_official_proof_tool_pin () =
+  Cabol_midnight.Backend.make_official_proof_tool_pin
+    ~pin_kind:"official-proof-tool-command-contract"
+    ~contract_name:"midnight-zkir-proof-artifact-compile-v1"
+    ~contract_version:"ledger-v8-8.0.3-zkir-2.1.0"
+    ~authority:"midnight-official"
+    ~source_uri:
+      "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir"
+    ~content_digest:"git:b3551952593f44e82308ca4802bfb849453ea199"
+    ~source_repository_ref:"ledger-8:b3551952593f44e82308ca4802bfb849453ea199"
+    ~binary_tool_name:"zkir"
+    ~version_probe_command:"zkir --version"
+    ~compile_command:
+      "zkir compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+    ~supported_cli_subcommands:[ "compile" ]
+    ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
+    ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
+    ~verified_official:true ()
+
+let verified_official_proof_runner_pin () =
+  Cabol_midnight.Backend.make_official_proof_runner_pin
+    ~pin_kind:"official-proof-runner-command-contract"
+    ~contract_name:"midnight-zkir-proof-runner-replay-v1"
+    ~contract_version:"ledger-v8-8.0.3-zkir-2.1.0"
+    ~authority:"midnight-official"
+    ~source_uri:
+      "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir"
+    ~content_digest:"git:b3551952593f44e82308ca4802bfb849453ea199"
+    ~source_repository_ref:"ledger-8:b3551952593f44e82308ca4802bfb849453ea199"
+    ~binary_tool_name:"midnight-proof-runner"
+    ~version_probe_command:"midnight-proof-runner --version"
+    ~prove_and_verify_command:
+      "midnight-proof-runner prove-and-verify <contract.midnight-abi.json> <contract.proof-artifacts.json> <replay-input.json> <proof-output.json> <verification-output.json>"
+    ~supported_cli_subcommands:[ "prove-and-verify" ]
+    ~accepted_input_extensions:[ ".json"; ".bzkir"; ".prover"; ".verifier" ]
+    ~generated_output_extensions:[ ".proof.json"; ".verification.json" ]
+    ~verified_official:true ()
+
 let test_midnight_official_direct_serializer_tool_contract_metadata _ =
   let program = parse_pure_hash_commitment () in
   let pin = verified_official_serializer_pin () in
@@ -2899,6 +2937,283 @@ let test_midnight_official_direct_serializer_tool_contract_metadata _ =
     {|"officialZkir": false|} manifest;
   assert_contains "missing serializer tool keeps raw zkir false"
     {|"rawZkirEmitted": false|} manifest
+
+let test_midnight_single_circuit_bulletin_board_verified_official_replay_coverage_gate
+    _ =
+  let repeated_hex byte count =
+    String.concat "" (List.init count (fun _ -> byte))
+  in
+  let message_hex = repeated_hex "41" 64 in
+  let secret_hex =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
+  let author_hex =
+    "f00102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
+  let zero_message_hex = repeated_hex "00" 64 in
+  let zero_author_hex = repeated_hex "00" 32 in
+  let serializer_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-zkir-serializer 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"mock-compile\" ] && [ -s \"$2\" ]; then\n\
+     \  printf 'validated %s\\n' \"$2\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'unexpected serializer arguments: %s %s\\n' \"$1\" \"$2\" >&2\n\
+     exit 23\n"
+  in
+  let proof_tool_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-tool 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\" \"$(dirname \"$7\")\"\n\
+     \  printf 'fake-bzkir:%s\\n' \"$2\" > \"$5\"\n\
+     \  printf 'fake-prover:%s\\n' \"$4\" > \"$6\"\n\
+     \  printf 'fake-verifier:%s\\n' \"$4\" > \"$7\"\n\
+     \  printf 'generated %s %s %s\\n' \"$5\" \"$6\" \"$7\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'unexpected proof arguments: %s %s %s %s %s %s %s\\n' \"$1\" \"$2\" \"$3\" \"$4\" \"$5\" \"$6\" \"$7\" >&2\n\
+     exit 31\n"
+  in
+  let post_runner_script =
+    Printf.sprintf
+      "#!/bin/sh\n\
+       if [ \"$1\" = \"--fake-version\" ]; then\n\
+      \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+      \  exit 0\n\
+       fi\n\
+       if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+      \  printf '{\"circuit\":\"post_message\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"board_status\",\"value\":{\"integer\":\"1\"}},{\"compactName\":\"current_message\",\"value\":{\"bytesHex\":\"%s\"}},{\"compactName\":\"author_public_key\",\"value\":{\"bytesHex\":\"%s\"}}]}\\n' > \"$5\"\n\
+      \  printf '{\"circuit\":\"post_message\",\"verified\":true}\\n' > \"$6\"\n\
+      \  printf 'proved %%s verified %%s\\n' \"$5\" \"$6\"\n\
+      \  exit 0\n\
+       fi\n\
+       printf 'proof runner replay should not run during compile\\n' >&2\n\
+       exit 41\n"
+      message_hex author_hex
+  in
+  let clear_runner_script =
+    Printf.sprintf
+      "#!/bin/sh\n\
+       if [ \"$1\" = \"--fake-version\" ]; then\n\
+      \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+      \  exit 0\n\
+       fi\n\
+       if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+      \  printf '{\"circuit\":\"clear_message\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"board_status\",\"value\":{\"integer\":\"0\"}},{\"compactName\":\"current_message\",\"value\":{\"bytesHex\":\"%s\"}},{\"compactName\":\"author_public_key\",\"value\":{\"bytesHex\":\"%s\"}}]}\\n' > \"$5\"\n\
+      \  printf '{\"circuit\":\"clear_message\",\"verified\":true}\\n' > \"$6\"\n\
+      \  printf 'proved %%s verified %%s\\n' \"$5\" \"$6\"\n\
+      \  exit 0\n\
+       fi\n\
+       printf 'proof runner replay should not run during compile\\n' >&2\n\
+       exit 41\n"
+      zero_message_hex zero_author_hex
+  in
+  let post_replay_input =
+    Printf.sprintf
+      "{\n\
+      \  \"format\": \"cabol-midnight-replay-input\",\n\
+      \  \"version\": 1,\n\
+      \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+      \  \"contract\": \"PRIVACY-BULLETIN-BOARD\",\n\
+      \  \"backendMode\": \"official-direct-zkir\",\n\
+      \  \"circuit\": \"post_message\",\n\
+      \  \"entryArguments\": [\n\
+      \    { \"compactName\": \"passing_message\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+      \  ],\n\
+      \  \"ledgerSnapshots\": [\n\
+      \    { \"compactName\": \"board_status\", \"value\": { \"integer\": \"0\" } }\n\
+      \  ],\n\
+      \  \"witnessReturns\": [\n\
+      \    { \"compactName\": \"get_local_witness\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+      \  ]\n\
+      }\n"
+      message_hex secret_hex
+  in
+  let clear_replay_input =
+    Printf.sprintf
+      "{\n\
+      \  \"format\": \"cabol-midnight-replay-input\",\n\
+      \  \"version\": 1,\n\
+      \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+      \  \"contract\": \"PRIVACY-BULLETIN-BOARD\",\n\
+      \  \"backendMode\": \"official-direct-zkir\",\n\
+      \  \"circuit\": \"CLEAR-MESSAGE\",\n\
+      \  \"entryArguments\": [],\n\
+      \  \"ledgerSnapshots\": [\n\
+      \    { \"compactName\": \"board_status\", \"value\": { \"integer\": \"1\" } },\n\
+      \    { \"compactName\": \"author_public_key\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+      \  ],\n\
+      \  \"witnessReturns\": [\n\
+      \    { \"compactName\": \"get_local_witness\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+      \  ]\n\
+      }\n"
+      author_hex secret_hex
+  in
+  let compile_with_replay label replay_input runner_script =
+    let dir = make_temp_dir ("cabol_midnight_bulletin_verified_" ^ label) in
+    let serializer = Filename.concat dir "fake-midnight-zkir-serializer" in
+    let proof_tool = Filename.concat dir "fake-midnight-proof-tool" in
+    let proof_runner = Filename.concat dir "fake-midnight-proof-runner" in
+    let replay_input_path =
+      Filename.concat dir "contract.midnight-replay-input.json"
+    in
+    write_executable serializer serializer_script;
+    write_executable proof_tool proof_tool_script;
+    write_executable proof_runner runner_script;
+    write_text_file replay_input_path replay_input;
+    let serializer_config =
+      Cabol_midnight.Backend.make_official_serializer_tool_config
+        ~command:serializer ~version_arg:"--fake-version" ()
+    in
+    let proof_config =
+      Cabol_midnight.Backend.make_official_proof_tool_config
+        ~command:proof_tool ~version_arg:"--fake-version"
+        ~contract_pin:(verified_official_proof_tool_pin ()) ()
+    in
+    let runner_config =
+      Cabol_midnight.Backend.make_official_proof_runner_config
+        ~command:proof_runner ~version_arg:"--fake-version" ~replay_input_path
+        ~contract_pin:(verified_official_proof_runner_pin ()) ()
+    in
+    let result =
+      Cabol_midnight.Backend.compile_to_directory
+        ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+        ~official_serializer_pin:(verified_official_serializer_pin ())
+        ~official_serializer_tool_config:serializer_config
+        ~official_proof_tool_config:proof_config
+        ~official_proof_runner_config:runner_config ~output_dir:dir
+        (parse_bulletin_board ())
+    in
+    assert_bool
+      ("bulletin official replay remains coverage-gated for " ^ label)
+      (Cabol_midnight.Backend.has_errors result);
+    ( dir,
+      read_file (Filename.concat dir "contract.midnight-artifacts.json"),
+      read_file (Filename.concat dir "contract.proof-artifacts.json"),
+      read_file (Filename.concat dir "contract.midnight-proof-runner-replay.json"),
+      read_file (Filename.concat dir "contract.direct-zkir-official-text.json") )
+  in
+  let assert_verified_bulletin_replay label expected_circuit manifest
+      proof_index replay_artifact official_text =
+    let missing_circuit =
+      if String.equal expected_circuit "post_message" then "clear_message"
+      else "post_message"
+    in
+    assert_contains (label ^ " replay validates input")
+      {|"replayInputValidationStatus": "replay-input-valid"|} manifest;
+    assert_contains (label ^ " replay records trusted but incomplete replay")
+      {|"status": "proof-runner-prove-and-verify-succeeded-incomplete-replay-coverage"|}
+      manifest;
+    assert_contains (label ^ " replay trusts proof runner success")
+      {|"proofRunnerSuccessTrusted": true|} manifest;
+    assert_contains (label ^ " replay records incomplete coverage gate")
+      {|"officialSuccessGateStatus": "blocked-incomplete-proof-circuit-replay-coverage"|}
+      manifest;
+    assert_contains (label ^ " replay records incomplete coverage status")
+      {|"proofRunnerReplayCoverageStatus": "incomplete-proof-circuit-coverage"|}
+      manifest;
+    assert_contains (label ^ " replay records coverage policy")
+      {|"replayCoveragePolicy": "all-proof-circuits-require-verified-replay-v1"|}
+      manifest;
+    assert_contains (label ^ " replay records two required circuits")
+      {|"requiredReplayCircuitCount": 2|} manifest;
+    assert_contains (label ^ " replay records canonical required circuits")
+      {|"requiredReplayCircuitNames": [ "post_message", "clear_message" ]|}
+      manifest;
+    assert_contains (label ^ " replay records one covered circuit")
+      {|"coveredReplayCircuitCount": 1|} manifest;
+    assert_contains (label ^ " replay records canonical covered circuit")
+      (Printf.sprintf {|"coveredReplayCircuitNames": [ "%s" ]|}
+         expected_circuit)
+      manifest;
+    assert_contains (label ^ " replay records one missing circuit")
+      {|"missingReplayCircuitCount": 1|} manifest;
+    assert_contains (label ^ " replay records canonical missing circuit")
+      (Printf.sprintf {|"missingReplayCircuitNames": [ "%s" ]|}
+         missing_circuit)
+      manifest;
+    assert_contains (label ^ " replay records incomplete flag")
+      {|"proofRunnerReplayCoverageComplete": false|} manifest;
+    assert_contains (label ^ " replay records coverage blocker")
+      {|"official-proof-runner-replay-incomplete-proof-circuit-coverage"|}
+      manifest;
+    assert_contains (label ^ " replay keeps official zkir false")
+      {|"officialZkir": false|} manifest;
+    assert_contains (label ^ " replay keeps raw zkir false")
+      {|"rawZkirEmitted": false|} manifest;
+    assert_contains (label ^ " replay validates ledger outputs")
+      {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+      manifest;
+    assert_contains (label ^ " replay records six global ledger outputs")
+      {|"requiredLedgerWriteOutputCount": 6|} manifest;
+    assert_contains (label ^ " replay expects three selected ledger outputs")
+      {|"expectedLedgerWriteOutputCount": 3|} manifest;
+    assert_contains (label ^ " replay observes three selected ledger outputs")
+      {|"observedLedgerWriteOutputCount": 3|} manifest;
+    assert_contains (label ^ " replay records board status output")
+      {|"compactName": "board_status"|} manifest;
+    assert_contains (label ^ " replay records current message output")
+      {|"compactName": "current_message"|} manifest;
+    assert_contains (label ^ " replay records author key output")
+      {|"compactName": "author_public_key"|} manifest;
+    assert_contains (label ^ " proof index keeps official zkir false")
+      {|"officialZkir": false|} proof_index;
+    assert_contains (label ^ " replay artifact blocks official success")
+      {|"officialSuccessAllowed": false|} replay_artifact;
+    assert_contains (label ^ " replay artifact records coverage gate")
+      {|"officialSuccessGateStatus": "blocked-incomplete-proof-circuit-replay-coverage"|}
+      replay_artifact;
+    assert_contains (label ^ " replay artifact records blocked promotion")
+      {|"officialSuccessPromotionStatus": "blocked-incomplete-proof-circuit-replay-coverage"|}
+      replay_artifact;
+    assert_contains (label ^ " replay artifact records trusted incomplete outcome")
+      {|"outcome": "success-trusted-incomplete-replay-coverage"|}
+      replay_artifact;
+    assert_contains (label ^ " replay artifact records replay coverage phase")
+      {|"phase": "replay-coverage"|} replay_artifact;
+    assert_contains (label ^ " replay artifact records selected circuit")
+      (Printf.sprintf {|"actualCircuit": "%s"|} expected_circuit)
+      replay_artifact;
+    assert_contains (label ^ " official text has both IrSource candidates")
+      {|"officialIrSourceJsonCandidateReadyCircuitCount": 2|} official_text;
+    assert_not_contains (label ^ " manifest redacts witness secret")
+      secret_hex manifest;
+    assert_not_contains (label ^ " replay artifact redacts witness secret")
+      secret_hex replay_artifact
+  in
+  let post_dir, post_manifest, post_proof_index, post_replay_artifact,
+      post_official_text =
+    compile_with_replay "post_message" post_replay_input post_runner_script
+  in
+  assert_verified_bulletin_replay "post_message" "post_message" post_manifest
+    post_proof_index post_replay_artifact post_official_text;
+  assert_bool "post_message verified replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat post_dir
+          "direct-zkir/official/post_message.proof.json"));
+  let clear_dir, clear_manifest, clear_proof_index, clear_replay_artifact,
+      clear_official_text =
+    compile_with_replay "clear_message" clear_replay_input clear_runner_script
+  in
+  assert_verified_bulletin_replay "clear_message" "clear_message"
+    clear_manifest clear_proof_index clear_replay_artifact clear_official_text;
+  assert_contains "clear_message replay records guard assertion boundary"
+    {|"supportedProofBoundaryKinds": [ "guard-assertion" |}
+    clear_official_text;
+  assert_bool "clear_message verified replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat clear_dir
+          "direct-zkir/official/clear_message.proof.json"))
 
 let test_midnight_official_direct_external_proof_tool_lifecycle _ =
   let program = parse_pure_hash_commitment () in
@@ -40780,6 +41095,8 @@ let suite =
          >:: test_midnight_official_direct_fake_proof_tool_lifecycle;
          "official direct serializer tool contract metadata"
          >:: test_midnight_official_direct_serializer_tool_contract_metadata;
+         "single-circuit bulletin board verified official replay is coverage gated"
+         >:: test_midnight_single_circuit_bulletin_board_verified_official_replay_coverage_gate;
          "official direct external proof tool lifecycle"
          >:: test_midnight_official_direct_external_proof_tool_lifecycle;
          "proof output validates map ledger writes"

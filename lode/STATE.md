@@ -2803,12 +2803,30 @@ proof-runner pins also fail closed unless their contract name and version
 match the selected stable `midnight-zkir-proof-runner-replay-v1` /
 `ledger-v8-8.0.3-zkir-2.1.0` decision. When a valid
 official proof-runner pin verifies authority, source URI, digest, command
-contract, and `verifiedOfficial`, the same successful replay advances to
+contract, and `verifiedOfficial`, a successful replay is trusted only for
+the replayed circuit. The manifest, proof index, and standalone replay
+artifact now also record `replayCoveragePolicy:
+all-proof-circuits-require-verified-replay-v1`,
+`requiredReplayCircuitNames`, `coveredReplayCircuitNames`,
+`missingReplayCircuitNames`, their counts, and
+`proofRunnerReplayCoverageStatus`. Coverage membership accepts the same
+case-insensitive, hyphen/underscore-normalized circuit aliases as replay
+input validation, but the emitted coverage lists use canonical ABI
+`compactName` values. If any proof-required circuit lacks verified replay
+evidence, CABOL records
+`proof-runner-prove-and-verify-succeeded-incomplete-replay-coverage`,
+keeps `proofRunnerSuccessTrusted: true` for the selected run, sets
+`officialSuccessGateStatus:
+blocked-incomplete-proof-circuit-replay-coverage`, and adds
+`official-proof-runner-replay-incomplete-proof-circuit-coverage`; the
+standalone replay artifact reports machine outcome
+`success-trusted-incomplete-replay-coverage` and phase
+`replay-coverage`, and still leaves `officialZkir: false`. When replay
+coverage is complete, the same valid official proof-runner pin advances to
 `proof-runner-prove-and-verify-succeeded-verified` and records
-`proofRunnerSuccessTrusted: true`,
-`runnerContractStatus: verified-official-proof-runner-contract`, and
+`runnerContractStatus: verified-official-proof-runner-contract` and
 `officialSuccessGateStatus: proof-runner-success-trusted`. For the
-covered pure shapes, the verified replay now promotes final
+covered single-circuit pure shapes, the verified replay now promotes final
 official-direct success: the compile result drops the unavailable-backend
 error, records
 `MIDNIGHT-BACKEND-OFFICIAL-DIRECT-ZKIR` as an info diagnostic, and the
@@ -3639,8 +3657,9 @@ ABI-only `ledger_read_abi` / `map_insert_abi` fixtures pin read-only
 ledger snapshots and disclosed `MAP-OF` output metadata.
 `dune exec test/test_midnight.exe` compares those full
 `contract.midnight-abi.json.golden` files against the backend renderer;
-the focused Midnight suite contains 445 tests after the first
-witness-backed official-direct replay slice. The sidecar is still ABI
+the focused Midnight suite contains 446 tests after the first
+witness-backed official-direct replay slice and the bulletin replay
+coverage-gate slice. The sidecar is still ABI
 metadata only:
 it keeps
 `officialZkir: false` and `rawZkirEmitted: false`. The manifest also
@@ -3723,9 +3742,23 @@ assertions for vacancy and author authorization, and six typed reset
 ledger-output chunks. The witness-derived authorization comparison is
 classified as a supported guard-assertion proof boundary with
 `private-input-bound-proof-semantics-promoted`, while the witness chunks
-remain private and are not declared public. Full bulletin-board promotion
-still needs replay/proof-runner promotion and Compact/direct comparison
-evidence across both entry points.
+remain private and are not declared public. A focused verified
+official-direct replay fixture now exercises both bulletin-board proof
+circuits separately: `post_message` validates the public message,
+vacant-board ledger snapshot, redacted witness return, and three disclosed
+ledger-write proof outputs; `clear_message` validates the occupied-board
+and author-key ledger snapshots, redacted witness return, authorization
+guard boundary, and three reset ledger-write proof outputs. Both runs
+reach trusted proof-runner success for the selected circuit, but because
+the contract has two proof-required circuits each single-circuit replay is
+coverage-gated with `proofRunnerReplayCoverageStatus:
+incomplete-proof-circuit-coverage`, one covered circuit, one missing
+circuit, canonical coverage names (`post_message` / `clear_message`),
+machine phase `replay-coverage`, and `officialZkir: false`. Full
+bulletin-board promotion still needs a supported multi-circuit replay
+evidence model, complete
+proof-circuit coverage in one official-success decision, and
+Compact/direct comparison evidence across both entry points.
 The manifest now also records `directZkirArtifactStatus` entries for
 the CABOL-owned direct plan, boundary, draft, wire-program, encoder-input,
 raw-preview, raw-encoder, raw-text candidate, raw-artifact, and comparison

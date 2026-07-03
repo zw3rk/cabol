@@ -109,8 +109,21 @@ and author key; `clear_message` has a ready v2 IrSource JSON sidecar with
 private witness chunks, `persistent_hash`, vacancy and authorization
 guard assertions, and typed reset outputs. The authorization guard is a
 supported private proof boundary, not a public disclosure of the witness
-hash. Full bulletin-board official-direct success remains MZK-M work
-until replay/proof-runner promotion and Compact/direct comparison
+hash. Focused verified official-direct replay now exercises both entry
+points separately and validates their replay inputs, redacted witness
+returns, guard/ledger-output boundaries, proof outputs, and verifier
+success under verified serializer/proof-tool/proof-runner pins. Each
+single-circuit run remains fail-closed for the whole contract under
+`all-proof-circuits-require-verified-replay-v1`: the manifest/replay
+artifact reports canonical ABI circuit names after normalized replay-name
+matching, one covered and one missing proof circuit,
+`proofRunnerReplayCoverageStatus: incomplete-proof-circuit-coverage`,
+`officialSuccessGateStatus:
+blocked-incomplete-proof-circuit-replay-coverage`, and
+machine outcome `success-trusted-incomplete-replay-coverage` with
+`officialZkir: false`. Full bulletin-board official-direct success
+remains MZK-M work until a supported multi-circuit replay evidence model
+or equivalent complete coverage gate and Compact/direct comparison
 evidence cover the two-circuit privacy flow. The
 backend replay adapter also consumes `mapLookupEvidence` for simple
 public selected-key membership checks and, for valid map snapshots,

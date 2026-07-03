@@ -5648,6 +5648,15 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
     | Some "proof-runner-prove-and-verify-succeeded-verified" -> true
     | _ -> false
   in
+  let proof_runner_incomplete_replay_coverage =
+    match official_proof_runner_status with
+    | Some "proof-runner-prove-and-verify-succeeded-incomplete-replay-coverage" ->
+        true
+    | _ -> false
+  in
+  let proof_runner_success_trusted =
+    proof_runner_verified_success || proof_runner_incomplete_replay_coverage
+  in
   let generated_paths =
     match external_lifecycle_result with
     | Some result -> result.proof_lifecycle_generated_paths
@@ -5685,6 +5694,8 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
         "proof-runner-verifier-rejected"
     | Some "proof-runner-prove-and-verify-succeeded-verified" ->
         "proof-runner-succeeded-verified"
+    | Some "proof-runner-prove-and-verify-succeeded-incomplete-replay-coverage" ->
+        "proof-runner-replay-incomplete-coverage"
     | Some "proof-runner-prove-and-verify-succeeded-untrusted" ->
         "proof-runner-succeeded-untrusted"
     | Some "blocked-before-proof-artifacts" -> "proof-runner-blocked"
@@ -5811,6 +5822,8 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
         @
         (if external_lifecycle_succeeded then
           if proof_runner_verified_success && official_direct_success then []
+          else if proof_runner_incomplete_replay_coverage then
+            official_proof_runner_failures
           else if proof_runner_verified_success then
             [ "official-direct-backend-availability-not-promoted" ]
           else if official_proof_runner_failures = [] then
@@ -5834,6 +5847,10 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
         when external_lifecycle_succeeded && proof_runner_verified_success
              && official_direct_success ->
           "Official text/source-map, binary ZKIR, prover-key, verifier-key, and verified proof-runner replay artifacts were generated for this compile; CABOL promoted official-direct-zkir for the supported official-direct subset."
+      | None
+        when external_lifecycle_succeeded
+             && proof_runner_incomplete_replay_coverage ->
+          "Official text/source-map, binary ZKIR, prover-key, verifier-key, and trusted selected-circuit proof-runner replay artifacts were generated for this compile, but proof-circuit replay coverage is incomplete. CABOL keeps official-direct-zkir fail-closed until every proof-required circuit has verified replay evidence."
       | None when external_lifecycle_succeeded && proof_runner_verified_success
         ->
           "Official text/source-map, binary ZKIR, prover-key, verifier-key, and verified proof-runner replay artifacts were generated for this compile. CABOL still keeps official-direct-zkir fail-closed until backend availability is explicitly promoted."
@@ -5885,7 +5902,7 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
       ( "officialProofRunnerReadyForReplay",
         `Bool official_proof_runner_ready_for_replay );
       ( "officialProofRunnerSuccessTrusted",
-        `Bool proof_runner_verified_success );
+        `Bool proof_runner_success_trusted );
       ( "officialProofRunnerBlockers",
         string_list_json official_proof_runner_failures );
       ("externalProofToolLifecycleImplemented", `Bool true);
@@ -7906,6 +7923,14 @@ let official_replay_input_validation_json ~requested_official ~output_dir
                                (normalized_replay_name circuit_name)
                          | None -> false)
             in
+            let canonical_circuit =
+              match adapter_row with
+              | Some row -> (
+                  match assoc_string "compactName" row with
+                  | Some compact_name -> Some compact_name
+                  | None -> circuit)
+              | None -> circuit
+            in
             let top_failures =
               ([
                 ( json_string_equals "format" "cabol-midnight-replay-input"
@@ -8036,7 +8061,7 @@ let official_replay_input_validation_json ~requested_official ~output_dir
             in
             {
               replay_input_path;
-              replay_input_circuit = circuit;
+              replay_input_circuit = canonical_circuit;
               replay_input_valid = failures = [];
               replay_input_status = status;
               replay_input_failures = failures;
@@ -8053,7 +8078,8 @@ let official_replay_input_validation_json ~requested_official ~output_dir
                     ("valid", `Bool (failures = []));
                     ("replayInputPath", `String path);
                     ("replayInputFile", file_status);
-                    ("replayInputCircuit", option_string_json circuit);
+                    ( "replayInputCircuit",
+                      option_string_json canonical_circuit );
                     ( "topLevelShapeStatus",
                       `String "replay-top-level-valid" );
                     ("sectionShapeStatus", `String section_shape_status);
@@ -9057,6 +9083,42 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
   let required_replay_input_count, replay_input_contract =
     official_proof_runner_input_contract_json midnight_abi
   in
+  let proof_required_replay_circuit_names =
+    assoc_list "circuits" replay_input_contract
+    |> List.filter (fun row ->
+           match field_or_null "proofRequired" row with
+           | `Bool value -> value
+           | _ -> true)
+    |> List.filter_map (assoc_string "compactName")
+    |> unique_strings
+  in
+  let proof_runner_replay_coverage_failure =
+    "official-proof-runner-replay-incomplete-proof-circuit-coverage"
+  in
+  let replay_coverage_status_for covered_circuit_names missing_circuit_names =
+    if covered_circuit_names = [] then "not-run"
+    else if missing_circuit_names = [] then "complete-proof-circuit-coverage"
+    else "incomplete-proof-circuit-coverage"
+  in
+  let replay_circuit_name_equal left right =
+    String.equal (normalized_replay_name left) (normalized_replay_name right)
+  in
+  let replay_coverage_for_selected selected_circuit =
+    let covered =
+      match selected_circuit with
+      | Some circuit ->
+          proof_required_replay_circuit_names
+          |> List.find_opt (replay_circuit_name_equal circuit)
+          |> Option.to_list
+      | None -> []
+    in
+    let missing =
+      proof_required_replay_circuit_names
+      |> List.filter (fun circuit ->
+             not (List.exists (replay_circuit_name_equal circuit) covered))
+    in
+    (covered, missing, replay_coverage_status_for covered missing)
+  in
   let ( required_proof_output_count,
         required_ledger_write_output_count,
         required_map_ledger_write_output_count,
@@ -9108,6 +9170,9 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
   let not_run ?(runtime_input_value_status = "not-supplied-by-compile")
       ?(replay_input_validation_status = "not-run")
       ?(replay_input_validation = `Null)
+      ?(covered_replay_circuit_names = [])
+      ?(missing_replay_circuit_names = proof_required_replay_circuit_names)
+      ?replay_coverage_status
       ?(proof_generation_invoked = false) ?(verification_invoked = false)
       ?(proof_runner_succeeded = false) ?(runner_invocation = `Null)
       ?(proof_output = `Null) ?(verification_output = `Null)
@@ -9115,6 +9180,20 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
       ?(proof_output_validation = `Null)
       ?(output_validation_status = "not-run") ~status ~version_probe_status
       ~tool_version ~version_probe ~ready_for_replay ~failures ~message () =
+    let replay_coverage_status =
+      match replay_coverage_status with
+      | Some status -> status
+      | None ->
+          replay_coverage_status_for covered_replay_circuit_names
+            missing_replay_circuit_names
+    in
+    let replay_coverage_complete =
+      missing_replay_circuit_names = []
+      && covered_replay_circuit_names <> []
+    in
+    let incomplete_replay_coverage =
+      List.mem proof_runner_replay_coverage_failure failures
+    in
     let json =
       `Assoc
         [
@@ -9215,6 +9294,24 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
             replay_input_contract );
           ( "requiredReplayInputCount",
             `Int required_replay_input_count );
+          ( "replayCoveragePolicy",
+            `String "all-proof-circuits-require-verified-replay-v1" );
+          ( "requiredReplayCircuitNames",
+            string_list_json proof_required_replay_circuit_names );
+          ( "requiredReplayCircuitCount",
+            `Int (List.length proof_required_replay_circuit_names) );
+          ( "coveredReplayCircuitNames",
+            string_list_json covered_replay_circuit_names );
+          ( "coveredReplayCircuitCount",
+            `Int (List.length covered_replay_circuit_names) );
+          ( "missingReplayCircuitNames",
+            string_list_json missing_replay_circuit_names );
+          ( "missingReplayCircuitCount",
+            `Int (List.length missing_replay_circuit_names) );
+          ( "proofRunnerReplayCoverageStatus",
+            `String replay_coverage_status );
+          ( "proofRunnerReplayCoverageComplete",
+            `Bool replay_coverage_complete );
           ( "proofRunnerOutputContract",
             proof_output_contract );
           ( "proofRunnerOutputContractStatus",
@@ -9270,7 +9367,9 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
             `Bool (proof_runner_succeeded && runner_contract_verified) );
           ( "officialSuccessGateStatus",
             `String
-              (if proof_runner_succeeded && runner_contract_verified then
+              (if incomplete_replay_coverage then
+                 "blocked-incomplete-proof-circuit-replay-coverage"
+               else if proof_runner_succeeded && runner_contract_verified then
                  "proof-runner-success-trusted"
                else if proof_runner_succeeded then
                  "blocked-unverified-proof-runner-contract"
@@ -9592,9 +9691,22 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
                           "The proof runner exited successfully, but proof or verification outputs failed validation."
                         ()
                     else if runner_contract_verified then
+                      let covered_replay_circuit_names,
+                          missing_replay_circuit_names,
+                          replay_coverage_status =
+                        replay_coverage_for_selected
+                          validation.replay_input_circuit
+                      in
+                      let replay_coverage_failures =
+                        if missing_replay_circuit_names = [] then []
+                        else [ proof_runner_replay_coverage_failure ]
+                      in
                       not_run
                         ~status:
-                          "proof-runner-prove-and-verify-succeeded-verified"
+                          (if replay_coverage_failures = [] then
+                             "proof-runner-prove-and-verify-succeeded-verified"
+                           else
+                             "proof-runner-prove-and-verify-succeeded-incomplete-replay-coverage")
                         ~version_probe_status:"version-probe-succeeded"
                         ~tool_version:(Some version_stdout)
                         ~version_probe:(captured_command_json version_probe)
@@ -9611,9 +9723,16 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
                         ~proof_output_validation
                         ~output_validation_status:
                           "proof-runner-outputs-present-verified"
-                        ~ready_for_replay:true ~failures:[]
+                        ~ready_for_replay:true
+                        ~covered_replay_circuit_names
+                        ~missing_replay_circuit_names
+                        ~replay_coverage_status
+                        ~failures:replay_coverage_failures
                         ~message:
-                          "The configured proof runner produced non-empty proof and verifier-success outputs under an explicitly verified runner contract. CABOL records the replay as trusted, but official-direct backend success still requires a separate backend-availability promotion gate."
+                          (if replay_coverage_failures = [] then
+                             "The configured proof runner produced non-empty proof and verifier-success outputs under an explicitly verified runner contract. CABOL records the replay as trusted, but official-direct backend success still requires a separate backend-availability promotion gate."
+                           else
+                             "The configured proof runner produced trusted proof and verifier-success outputs for one circuit, but this contract has additional proof circuits without verified replay coverage; CABOL keeps official-direct success blocked until every proof circuit is covered.")
                         ()
                     else
                       let untrusted_runner_failures =
@@ -9774,7 +9893,12 @@ let proof_runner_phase_from_failure failure =
   | _code :: ("proof-setup" as phase) :: _ -> Some phase
   | _code :: ("proof-output" as phase) :: _ -> Some phase
   | _code :: ("verification" as phase) :: _ -> Some phase
-  | _ -> None
+  | _ ->
+      if
+        String.equal failure
+          "official-proof-runner-replay-incomplete-proof-circuit-coverage"
+      then Some "replay-coverage"
+      else None
 
 let verifier_output_failure_phase failure =
   let verification_file_failure =
@@ -9818,6 +9942,9 @@ let official_proof_runner_machine_phase ~status ~failures =
           | "proof-runner-output-contract-invalid" -> "proof-output"
           | "proof-runner-output-validation-failed" -> "proof-output"
           | "proof-runner-verifier-rejected" -> "verifier-reject"
+          | "proof-runner-prove-and-verify-succeeded-incomplete-replay-coverage"
+            ->
+              "replay-coverage"
           | "proof-runner-prove-and-verify-succeeded-untrusted"
           | "proof-runner-prove-and-verify-succeeded-verified" ->
               "verification"
@@ -9831,6 +9958,10 @@ let official_proof_runner_replay_outcome ~status ~invoked ~succeeded =
   if String.equal status "not-requested" then "not-requested"
   else if String.equal status "proof-runner-prove-and-verify-succeeded-verified"
   then "success-verified"
+  else if
+    String.equal status
+      "proof-runner-prove-and-verify-succeeded-incomplete-replay-coverage"
+  then "success-trusted-incomplete-replay-coverage"
   else if succeeded then "success-untrusted"
   else if invoked then "runner-failed"
   else "blocked-before-runner-invocation"
@@ -9935,8 +10066,12 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
   in
   let official_success_promotion_status =
     if official_direct_success then "promoted-official-direct-zkir"
-    else if proof_runner_success_trusted then
+    else if
+      proof_runner_success_trusted
+      && String.equal official_success_gate_status "proof-runner-success-trusted"
+    then
       "blocked-before-official-backend-promotion"
+    else if proof_runner_success_trusted then official_success_gate_status
     else official_success_gate_status
   in
   `Assoc
