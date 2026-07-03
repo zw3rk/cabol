@@ -248,6 +248,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > two lower-bound field witnesses, but importing it into the theorem and
 > carrying the combined witness still timed out under a 600s theorem cap.
 > Do not promote the finite selected-output lemma alone.
+> A follow-up `/tmp/cabol-bank02-selected-clear` scratch copy then tested
+> the generator-level shape explicitly: derive the compact witness, clear
+> the three broad output source hypotheses, and run later structural
+> simplification with only the compact witness plus bank/payment facts.
+> The helper module compiled and direct Lake replayed `Prepared`, but
+> `CabolBlaster.Theorems` still timed out under a 600s cap while
+> compiling the theorem module. Do not promote selected-output clearing
+> alone; Bank-02 still needs a materially different spending-path theorem
+> layout or proof bridge.
 > A later `/tmp/cabol-bank02-codex-next` scratch reducer taught the local
 > Blaster `OptimizeApp` success-state path to consume direct
 > `cabolContinueValue` frames for final-argument CEK builtins

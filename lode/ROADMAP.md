@@ -3185,7 +3185,17 @@ dependencies.
   witnesses. Importing that lemma into the theorem and carrying the
   combined witness through the generated simplification path still timed
   out under a 600s theorem cap. Do not promote the finite
-  selected-output lemma alone; the next Bank-02 attempt needs a stronger
+  selected-output lemma alone. A follow-up
+  `/tmp/cabol-bank02-selected-clear` scratch copy tested the
+  generator-level variant by deriving the compact selected-output
+  witness, clearing the three broad output source hypotheses, and
+  simplifying later splits with only the compact witness plus
+  bank/payment facts. The helper module compiled and direct Lake replayed
+  `Prepared`, but `CabolBlaster.Theorems` again timed out under a 600s
+  cap while compiling the theorem module. Do not promote selected-output
+  clearing as a standalone generator change; Bank-02 still needs a
+  materially different spending-path theorem layout or proof bridge.
+  The next Bank-02 attempt needs a stronger
   spending-path bridge or a materially different theorem layout.
   A later `/tmp/cabol-bank02-codex-next` scratch reducer targeted the
   lower-level CEK residual suggested by optimizer traces: direct

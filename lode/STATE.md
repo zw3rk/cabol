@@ -1118,6 +1118,16 @@ the combined witness through the generated simplification path still
 timed out under a 600s `CabolBlaster.Theorems` cap. Do not promote the
 finite selected-output lemma alone; Bank-02 still needs a stronger
 spending-path bridge or a materially different theorem layout.
+A follow-up scratch copy in `/tmp/cabol-bank02-selected-clear` tested the
+generator-level variant suggested by that result: derive the compact
+selected-output witness, clear the three broad output source hypotheses,
+and simplify the structural split with only the compact witness plus the
+bank/payment facts. `CabolBlaster.Bank02SelectedOutput` still compiled,
+and a direct Lake build replayed `Prepared`, but
+`CabolBlaster.Theorems` again timed out under a 600s cap while compiling
+the theorem module. Do not promote selected-output clearing as a
+standalone generator change; it still leaves Bank-02 in spending-path
+theorem proof-search.
 
 2026-07-02 theorem-function operand follow-up: bounded
 `FUNCTION COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
