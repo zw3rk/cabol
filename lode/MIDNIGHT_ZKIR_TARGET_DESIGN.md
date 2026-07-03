@@ -1438,6 +1438,124 @@ records a narrower verification reason.
     every official success claim has proof artifacts and replayable
     validation evidence.
 
+#### Critical Path Runbook From HEAD
+
+This is the execution order to use when turning the checklist into
+commits. It deliberately separates implementation work from design gates
+that depend on official Midnight semantics. A slice may stop at metadata,
+adapter validation, and fail-closed diagnostics when the official
+primitive needed for honest proof semantics has not been verified yet;
+it must not invent a CABOL-only proof rule and call that official ZKIR
+support.
+
+1. **Run the baseline and capture the starting state.**
+   Check `git status --short --untracked-files=all`, confirm unrelated
+   local edits are not part of the slice, and run the narrow test that
+   already covers the area being changed. For map work this is
+   `dune exec test/test_midnight.exe`; for property replay integration it
+   is `dune exec test/property/test_generated_properties.exe`.
+2. **Freeze the external contract decision before broadening success.**
+   Decide whether the current ledger-8 / `midnight-zkir` 2.1 contract
+   remains the pinned official contract or whether CABOL retargets to a
+   newer public contract. Record authority, source URI, Git ref, content
+   digest, command/library entry points, accepted IR versions, output
+   suffixes, version probe, validator command, proof command, runner
+   command, and verifier-output schema. This step may update docs and
+   machine metadata, but pinning alone must still leave unsupported
+   compiles fail-closed.
+3. **Broaden pure IrSource only where lowering is fully known.**
+   Add one pure-public operation family at a time: public input packing,
+   literal constants, comparisons, boolean operations, deterministic
+   intrinsics with verified instruction mappings, and branch-return
+   forms that lower to already verified `cond_select` / `output`
+   patterns. Every added row needs a positive fixture, an unsupported
+   negative fixture, source-map evidence, external `mock-compile`
+   validation when configured, and proof-runner replay before
+   `officialZkir: true`.
+4. **Freeze replay input and verifier schemas before private data.**
+   Complete the replay-input shape for public inputs, ledger snapshots,
+   proof artifacts, command summaries, artifact digests, runner outputs,
+   verifier JSON, and redaction policy. The acceptance check is not that
+   the runner returns success; it is that every malformed, stale,
+   mismatched, empty, missing, rejected, or untrusted runner case has a
+   stable machine phase/code and cannot accidentally promote.
+5. **Resolve the official assertion/root primitive question for maps.**
+   Before promoting map lookup, verify the official IrSource/ZKIR
+   mechanism for asserting a computed Boolean/equality indicator, binding
+   a map root or snapshot root, and consuming membership or
+   non-membership evidence. If the official contract does not expose
+   those semantics yet, keep map lookup in candidate/fail-closed status
+   and only add metadata/tests that make the blocker clearer.
+6. **Bind map roots as proof inputs without scalarizing the map.**
+   Add explicit root or snapshot-root proof-input metadata, replay-input
+   fields, digest binding, source-map rows, and malformed-input tests.
+   The root value must be a commitment to canonical map-entry
+   fingerprints; it must never be the whole `MAP-OF` value coerced into a
+   scalar public input.
+7. **Materialize selected-entry commitment only with verified packing.**
+   The current code records redacted selected-entry material digests and
+   a selected-entry commitment proof-input contract. The next step is to
+   materialize actual proof-input field bytes only after the
+   `persistent_hash` packing and output chunking are verified for the
+   official tool. Until then, the correct implementation is to preserve
+   the staged hash-equality indicator and keep the promotion blocker
+   explicit.
+8. **Lower map membership, non-membership, and duplicate-key policy.**
+   Implement positive membership, missing-key behavior, duplicate-key
+   rejection, wrong-key-domain, wrong-value-domain, and digest/root
+   mismatch fixtures as adapter/proof-input checks first. Promote only
+   once the circuit proves the selected key/value relationship against
+   the committed root, not merely because the replay adapter found a
+   matching row.
+9. **Bind selected value output to proven membership.**
+   The selected value proof input and lookup output must be constrained
+   to the same member proven by the membership witness. A fixture that
+   swaps the selected value while keeping the selected key and map root
+   stable must fail before official success. This is the last map step
+   before a simple read-only lookup may promote.
+10. **Promote disclosed ledger writes after read-only inputs are honest.**
+    Implement scalar and byte-vector `MOVE ... WITH DISCLOSURE` outputs,
+    then group disclosure, then map insert/update outputs. Proof outputs
+    must distinguish returns from ledger writes, preserve write order,
+    and reject duplicate or conflicting write semantics according to a
+    documented rule.
+11. **Promote witness/private inputs after public output rules exist.**
+    Lower `CALL "GET-LOCAL-WITNESS" RETURNING target` to private proof
+    inputs, validate witness payloads in `proof-setup`, redact or digest
+    private values in all artifacts, and reject witness-tainted public
+    return/display/control-flow paths unless the disclosure is explicit.
+    The bulletin-board `post_message` and `clear_message` flows belong
+    here, not in the earlier pure-public milestone.
+12. **Close the failure vocabulary and lowerer inventory.**
+    Every remaining source shape must be implemented, v1-rejected, or
+    deferred behind a named diagnostic before release. That includes
+    maps beyond read-only lookup, bounded dynamic loops, dynamic
+    string/table/search operations, mutable branch merges, private loop
+    control, nested exits, malformed emitter rows, artifact lifecycle
+    failures, and external-tool failures.
+13. **Wire generated property replay and user workflow last.**
+    Feed ABI sidecars, proof-plan rows, direct artifacts, source maps,
+    failure phases, artifact digests, and redaction policy into the
+    property framework once replay files exist. Then finish CLI/LSP
+    summaries and release documentation so users can find every official
+    artifact from manifests or editor previews alone.
+
+Hard stop conditions for every slice:
+
+- do not set `officialZkir: true` or `rawZkirEmitted: true` for a new
+  source shape until validated official text/map, current `.bzkir` and
+  keys, proof-runner replay, verifier success, and verified runner/tool
+  contract metadata all agree;
+- do not replace an unknown official assertion, map-root, membership, or
+  persistent-hash rule with a CABOL-local convention;
+- do not leak raw witness values, raw private map keys, or raw private
+  map values in manifests, proof indexes, replay output, CLI summaries,
+  LSP previews, or property artifacts;
+- do not let Compact-managed artifacts satisfy official-direct
+  artifact rows;
+- do not promote map lookup while whole-map scalarization is still the
+  only available path.
+
 #### MZK-F.1: Finish Serializer Pin Intake Hardening
 
 Status: closed for the current in-tree harness. The typed pin record,

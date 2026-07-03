@@ -588,6 +588,120 @@ no truncating an overwide boundary value into success.
     the same contract without them, while property commands execute the
     declarations through the replay runner.
 
+#### Critical Path Runbook From HEAD
+
+This is the working order for property-framework commits. It is stricter
+than the long phase narrative: every step either adds executable
+evidence, a replayable failure format, or a guard that prevents the
+generator from silently testing a different language than CABOL accepts.
+
+1. **Preserve the existing corpus guard first.**
+   Before changing generated-property code, run
+   `dune exec test/property/test_compiler_properties.exe` and confirm
+   the existing determinism, optimizer-idempotence, and corpus-totality
+   properties are independent from generated-model failures. New
+   generated tests may share helper libraries, but they must not make the
+   corpus executable depend on generated replay files or external tools.
+2. **Keep positive and invalid models separate in the type layer.**
+   Every generated program must know whether it is a positive source
+   model or an invalid-profile model before rendering. Positive models
+   may only use accepted v1 spellings. Invalid models must carry an
+   expected phase/code before any renderer can print old hash `CALL`,
+   implicit witness-output `USING`, reversed disclosure, byte/scalar
+   mixed declarations, malformed artifact rows, or overwide boundary
+   scenarios.
+3. **Finish randomized invalid-profile families before broad roundtrip.**
+   Generalize the deterministic PBT-F fixtures into generators for
+   target errors, old Midnight syntax, mixed type sugar, boundary size
+   errors, witness-return errors, duplicate fields, malformed maps, and
+   malformed direct-emitter artifacts. Each generated case must carry a
+   stable model ID, source span when rendered, expected phase, expected
+   diagnostic code, target, backend mode, and redaction policy.
+4. **Add invalid shrinker locks immediately after the generators.**
+   Shrinkers may delete unrelated declarations, simplify expressions,
+   minimize map entries, and reduce overwide payloads to the smallest
+   still-failing size. They must not turn an invalid hash `CALL` into
+   `FUNCTION PERSISTENT-HASH`, change `OCTET-VECTOR` into a field
+   scalar, accept `PLUTUS-UPLC-V3`, swap disclosure operands, drop the
+   duplicate field that triggers an adapter diagnostic, or shrink a
+   65-byte `PIC X(64)` input to a 64-byte success.
+5. **Persist minimized invalid cases before moving to expensive phases.**
+   The first replay schema should cover source, model IDs, seed, shrink
+   path, target, backend mode, expected phase/code, canonical
+   PIC/USAGE/domain records, boundary payload lengths, source spans, and
+   redaction status. This replay does not need `pluc`, Compact, or
+   official Midnight tools. It only needs to reproduce parser, target,
+   type, adapter, proof-setup, and malformed-artifact failures without
+   the random generator.
+6. **Roundtrip positive renderers against parser intent.**
+   Once invalid generation has shrink/replay protection, compare parsed
+   positive sources back to model intent: `COMPILER-TARGET`, divisions,
+   storage sections, canonical PIC/USAGE/domain triples, intrinsic
+   `FUNCTION` nodes, host `CALL` nodes, disclosure direction, entry
+   boundaries, property-facing names, and privacy roles. Failures should
+   report model ID and source span, not just generated source text.
+7. **Roundtrip invalid diagnostics by machine fields.**
+   Invalid-profile source and scenario failures must compare phase/code,
+   source location where available, target, backend mode, and redaction
+   status. Human diagnostic strings can be printed for developers, but
+   they must not be the assertion surface for generated properties.
+8. **Generate scenarios from ABI sidecars, not source-name heuristics.**
+   PBT-H should consume `contract.midnight-abi.json`,
+   `inputAdapterContract`, proof-plan rows, and direct-boundary metadata
+   to build entry arguments, ledger snapshots, witness returns, expected
+   returns, and expected ledger writes. Map snapshots must use
+   `mapBoundary` and `value.mapEntries`; generated map lookup success
+   remains blocked until MZK-K has real proof semantics.
+9. **Extend replay before adding backend execution.**
+   Replay files must include enough data to rerun the exact failing
+   phase: generated source, normalized model intent, scenario values,
+   expected result, artifact digests when artifacts exist, tool versions
+   when tools participate, and private-value redaction/digest metadata.
+   A generated failure that cannot be replayed from disk is not ready for
+   CI.
+10. **Build the pure oracle before backend comparison.**
+    The oracle owns deterministic source semantics for integers,
+    booleans, fixed bytes, byte vectors, scalar fields, simple maps and
+    vectors, bounded loops, conditionals, deterministic intrinsics,
+    explicit rejection codes, and local boundary width/range checks. It
+    must model `FUNCTION PERSISTENT-HASH(...)` as a pure expression and
+    must model overwide adapter/witness values as local phase errors,
+    never as COBOL truncation or `EXPECT REJECTS`.
+11. **Layer backends in increasing cost and trust.**
+    Run parser/validation/lowering properties first, then Cardano
+    `pluc` when available, then Midnight privacy/artifact determinism,
+    then Compact-managed comparison, and only then official-direct
+    comparison for subsets whose MZK milestones have real official
+    artifacts. Optional tools skip in default runs; strict tool-required
+    runs fail with missing-tool diagnostics.
+12. **Add commands and CI only after replay is stable.**
+    `make test-property`, `make test-property-pluc`,
+    `make test-property-midnight`, and `make test-property-long` should
+    appear after replay files can preserve minimized failures. CI logs
+    should point to replay paths and compact summaries rather than
+    dumping large generated source or private payloads.
+13. **Add source-level property declarations last.**
+    `VERIFICATION DIVISION` / `PROPERTY-TESTING SECTION` should consume
+    the mature generated replay/oracle/backend runner. Normal compile
+    must ignore property declarations for production artifacts, and a
+    contract with properties must compile to the same UPLC/Midnight
+    artifacts as the same contract with the property section removed.
+
+Hard stop conditions for property work:
+
+- do not let a positive generator emit `PLUTUS-UPLC-V3`,
+  `CALL "PERSISTENT-HASH"`, implicit-output witness `USING`,
+  `DISCLOSE target FROM source`, byte/scalar mixed storage, or a
+  truncating overwide-input success;
+- do not let a shrinker repair an invalid-profile case into valid source
+  or a local input error into `EXPECT REJECTS`;
+- do not run backend comparison for generated failures that lack replay
+  files;
+- do not promote source-level property declarations before generated
+  replay, shrinkers, oracle, and command surfaces exist;
+- do not serialize raw private witness values or raw private map payloads
+  in replay files, logs, CI output, or human failure summaries.
+
 #### PBT-B.1: Add The Generated-Property Harness Executable
 
 Status: shipped for the harness executable and first concrete Midnight
