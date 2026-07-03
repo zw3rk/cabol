@@ -133,6 +133,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > out under a 300s wall cap (`exit=124`), leaving the downstream
 > output/address/datum/final proof tail as the blocker. Do not promote
 > output script-hash contradiction alone as Bank-00 closure.
+> A later branch-role split scratch kept the contradiction lemmas, split
+> the bounded output tail to exact two/three-output cases, and
+> destructured the bank/account output-count witnesses so same-slot
+> bank/account collisions close for the third output too. It replayed
+> `Prepared` and entered `CabolBlaster.TheoremsBranchCanonical`, but
+> still timed out under a 300s wall cap (`exit=124`). Do not promote
+> exact tail/role splitting alone; Bank-00 needs a smaller branch-local
+> theorem or deeper CEK/Data residual bridge.
 > A fresh `/tmp/cabol-bank00-redeemer-split` current-HEAD run rebuilt
 > `Spec`, `Obligations`, `Diagnostics`, and `Optimize` under
 > `BLASTER_LAKE_PREP_CEK=1`; warmed `Optimize` completed in 2.2s with

@@ -3311,7 +3311,15 @@ dependencies.
   `exit=0`. The full theorem still timed out under a 300s wall cap
   (`exit=124`), so the remaining blocker is downstream
   output/address/datum/final proof-search scale; do not retry output
-  script-hash contradiction alone as Bank-00 closure.
+  script-hash contradiction alone as Bank-00 closure. A later
+  `TheoremsBranchCanonical.lean` scratch split the bounded output tail
+  to exact two/three-output cases and destructured bank/account
+  output-count role witnesses so same-slot role collisions also close
+  for the third output. It replayed `Prepared` and entered
+  `CabolBlaster.TheoremsBranchCanonical`, but still timed out under a
+  300s wall cap (`exit=124`). Do not promote exact tail/role splitting
+  alone; the next Bank-00 proof needs a smaller branch-local theorem or
+  deeper CEK/Data residual bridge.
   Later cheque probes added
   explicit source hypotheses for successful `VERIFY-ED25519-SIGNATURE`
   and extended the local prep-CEK patch with compact residual handling

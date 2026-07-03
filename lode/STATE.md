@@ -364,6 +364,17 @@ The full scratch theorem still times out under a 300s wall cap
 (`exit=124`), leaving downstream output/address/datum/final proof-search
 scale as the Bank-00 blocker.
 
+2026-07-04 bank-00 branch-role split probe: a scratch
+`TheoremsBranchCanonical.lean` variant in the same preserved workspace
+keeps the output script-hash contradiction lemmas, then splits the
+bounded output tail to the exact two/three-output cases and destructures
+the bank/account output-count witnesses so same-slot bank/account role
+collisions are closed for the third output as well. The module replayed
+`Prepared` and entered `CabolBlaster.TheoremsBranchCanonical`, but still
+timed out under a 300s wall cap (`exit=124`). Do not promote exact
+tail/role splitting alone; the next Bank-00 proof needs a smaller
+branch-local theorem or a deeper CEK/Data residual bridge.
+
 2026-07-02 bank-09/bank-10/cheque witness follow-up: the remaining
 unclosed source theorems now mirror more of their validator runtime
 guards. Bank-09 carries the non-negative account-output balance check;
