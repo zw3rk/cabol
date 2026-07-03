@@ -814,6 +814,16 @@ recursion depth. Do not promote the selected-output bridge as a
 standalone generator fix; Bank-02 remains theorem/proof-shape work over a
 nonrecursive profile whose `Optimize` target completes.
 
+2026-07-03 bank-02 clean long-baseline proof recheck: after regenerating
+the preserved `/tmp/cabol-bank02-clean-head` project back to a clean
+theorem, warmed `CabolBlaster.Spec`, `Prepared`, `Obligations`, and
+`Optimize` rebuilt/replayed in 6.6s, with `Optimize` still reporting
+`Undetermined`. A clean warmed `CabolBlaster.Theorems` run then replayed
+`Prepared` and timed out under a 900s shell cap with no Lean tactic error
+output. Bank-02 is therefore not merely under-budgeted at the earlier
+180-300s caps; the remaining blocker is proof-shape/search under the
+current theorem layout.
+
 2026-07-02 theorem-function operand follow-up: bounded
 `FUNCTION COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
 `FUNCTION SUM-INPUT/OUTPUT-VALUE-AT-SCRIPT`, and

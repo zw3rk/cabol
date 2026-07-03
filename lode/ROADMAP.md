@@ -3034,7 +3034,12 @@ dependencies.
   narrowed and local address/datum helper unfolding it left large residual
   selector branches and hit Lean max recursion depth in branch
   simplification. Do not promote the selected-output bridge as a
-  standalone generator fix.
+  standalone generator fix. A clean regenerated long-baseline rerun of
+  `/tmp/cabol-bank02-clean-head` replayed the warm non-theorem targets in
+  6.6s (`Optimize`: `Undetermined`), then timed out in clean
+  `CabolBlaster.Theorems` under a 900s shell cap after replaying
+  `Prepared` and without Lean tactic errors. Keep Bank-02 classified as
+  proof-shape/search, not a short-timeout artifact.
   A 2026-07-02 proof-lowering pass made bounded theorem FUNCTION
   operands use finite helpers when matching context `OCCURS` metadata is
   present: `COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
