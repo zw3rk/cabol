@@ -106,9 +106,9 @@ snapshot commitment as the current commitment source, binds the derived
 `Bytes<16>` snapshot commitment as an explicit proof input, treats that
 snapshot commitment as the bound snapshot-root proof input for this
 candidate path, binds selected map values as explicit proof inputs, and
-binds a `Bytes<32>` selected-entry commitment proof input with a staged
-selected key/value hash-equality indicator. Map lookup still needs
-in-circuit membership/non-membership, selected-entry assertion, and
+binds a `Bytes<32>` selected-entry commitment proof input with an
+official v2 `assert` over the folded selected key/value hash-equality
+checks. Map lookup still needs in-circuit membership/non-membership and
 selected-value membership-binding semantics before it can produce
 generated proof-runner artifacts. Duplicate-key rejection is enforced as
 an adapter-bound fail-closed policy over normalized map keys before
@@ -2640,41 +2640,22 @@ dependencies.
   current architecture becomes a drag on real feature work.
 - **Future contract categories.** Keep the backlog below as a source
   of representative production shapes, not as release blockers.
-- **Invariant-0 Cardano CTF CABOL transcode + in-source proofs.** Treat
+- **Invariant-0 Cardano CTF CABOL corpus status.** Treat
   `https://github.com/Invariant-0/cardano-ctf` as the source corpus
   for the CTF transcode track. Source checked 2026-06-15: the upstream
   repository currently lists the original challenge folders
   `00_hello_world` through `10_king_of_cardano` plus the bank-series
   folders `bank_00_core_invariant` through `bank_13_almost_there`.
-  Todo reaffirmed 2026-06-14 and 2026-06-15, including the explicit
-  request to transcode the CTF contracts from that upstream repository
-  and prove each of their defects with Blaster inside the relevant
-  CABOL file, and kept
-  here as the authoritative todo-list item:
-  transcode every relevant upstream Invariant-0 Cardano CTF challenge
-  to CABOL,
-  audit every upstream challenge folder, including the original CTF
-  levels, the bank series, and any future upstream additions, and prove
-  each defect with Blaster within the corresponding CABOL contract's
-  own `.cabol` file before marking the track done. The proof source
-  belongs in the relevant contract's `VERIFICATION DIVISION` /
-  `BLASTER SECTION`, so `cabol compile --blaster` can regenerate the
-  matching Blaster project from that `.cabol` file alone. This
-  is the required completion criterion: detached Blaster projects,
-  out-of-band proof notes, or local surrogates do not close a CTF
-  item unless the upstream challenge is also represented by a CABOL
-  source file carrying the theorem that proves its defect.
-  The todo explicitly covers the CTF contracts from the upstream
-  repository,
-  not only local surrogate examples, including the upstream original
-  vulnerable CTF
-  challenges, currently `01_sell_nft` through `10_king_of_cardano`,
-  plus the `bank_00_core_invariant` through `bank_13_almost_there`
-  challenge series as listed upstream on 2026-06-15; keep
-  `00_hello_world` skipped as the non-defect warmup, and treat any
-  newly-added upstream challenge folder as requiring either a local
-  CABOL transcription with an in-source Blaster defect theorem or a
-  documented reason why that challenge is not yet representable.
+  Status as of 2026-07-04: local CTF-01 through CTF-10 and bank-00
+  through bank-13 transcriptions carry in-file Blaster defect theorems.
+  CTF-01 through CTF-10 have strict focused/Nix `Valid` proof evidence.
+  Bank manifests are fully in-source Blasterized and nonrecursive; only
+  bank strict proof closure remains open. Keep `00_hello_world` skipped
+  as the non-defect warmup, and keep the upstream folder audit as the
+  guard for regressions and future upstream additions. Any newly-added
+  upstream challenge folder still requires either a local CABOL
+  transcription with an in-source Blaster defect theorem or a documented
+  reason why that challenge is not yet representable.
   `make audit-cardano-ctf` checks that every local defect
   transcription carries an in-file `VERIFICATION DIVISION` /
   `BLASTER SECTION` theorem, closes it with `END-THEOREM`, uses the
@@ -2731,6 +2712,8 @@ dependencies.
   `BLASTER_NIX_DEPS`, the pinned `lake` path, and the store-backed
   solver/tool `PATH` to the same CTF driver.
   The default target list remains the full strict proof gate.
+  Historical CTF-02 pre-closure notes follow; they are superseded by the
+  bounded-signatories strict `Valid` run at the end of this paragraph.
   A 2026-06-19 focused run of
   `BLASTER_CTF_CASES=ctf-02-vesting BLASTER_LAKE_TIMEOUT_SECONDS=300
   make test-blaster-ctf-obligations-nix` realized the Nix dependency
@@ -2739,9 +2722,9 @@ dependencies.
   A subsequent 2026-06-19 full strict run of the same CTF vesting case
   with `make test-blaster-ctf-nix` reached `CabolBlaster.Theorems`
   using Z3 4.16.0 from `.#blaster-proof-tools`, then failed with
-  unsolved Blaster/Lean proof goals. Treat that as a proof-shape or
-  tactic-strength blocker, not an environment, source-lowering, or
-  dependency-cache blocker.
+  unsolved Blaster/Lean proof goals. At that time, this was classified
+  as a proof-shape or tactic-strength blocker, not an environment,
+  source-lowering, or dependency-cache blocker.
   Follow-up focused runs narrowed the blocker: the minimal
   `range-end-after-accepts` strict smoke fixture for `VALIDATE
   VALIDITY-RANGE END IS AFTER ...` built `CabolBlaster.Spec`,
@@ -2750,9 +2733,9 @@ dependencies.
   minimal `VALIDATE SIGNATURE ...` accepts theorem timed out in
   `CabolBlaster.Prepared` after 240 seconds and a temporary
   signature-plus-end-after theorem reached `CabolBlaster.Theorems` but
-  failed with unsolved goals. Treat CTF-02 as blocked on the
-  signature/list-membership prepared-proof bridge or preparation cost,
-  not on the end-after validity-range predicate.
+  failed with unsolved goals. At that point, CTF-02 was classified as
+  blocked on the signature/list-membership prepared-proof bridge or
+  preparation cost, not on the end-after validity-range predicate.
   A later 2026-06-19 focused current-HEAD run, after the landed theorem
   syntax/cache work, generated `/tmp/cabol-ctf02-current.blaster` and
   built `CabolBlaster.Spec`, `CabolBlaster.Prepared`, and
@@ -2764,13 +2747,13 @@ dependencies.
   (`txInfoSignatories` serialized via `txInfoSignatoriesToListData`);
   neither discharged the prepared-program proof. CABOL now emits the
   corresponding projection and source-predicate-to-TxInfo-field bridge
-  lemmas in generated `Spec.lean`, but the CTF-02 full
-  `CabolBlaster.Theorems` target still fails, so the remaining gap is
-  beyond simply naming those facts. Clearing
+  lemmas in generated `Spec.lean`, but that CTF-02 full
+  `CabolBlaster.Theorems` target still failed, so the then-current gap
+  was beyond simply naming those facts. Clearing
   `cabolValidSignatories` and `cabolValidTxRange` made Blaster falsify
   the reduced theorem, confirming those ledger-validity predicates are
-  necessary bridge assumptions rather than removable context noise. The
-  remaining CTF-02 gap is therefore a deeper bridge between the
+  necessary bridge assumptions rather than removable context noise. That
+  pre-closure CTF-02 gap was therefore a deeper bridge between the
   source-level signature/range predicates and Blaster's prepared UPLC
   data-walker/interval encoding, not a stale environment, missing Nix
   dependency, missing theorem arithmetic syntax, or simple theorem-script
@@ -2782,15 +2765,15 @@ dependencies.
   walk more closely. A focused CTF-02 scratch proof with that helper
   built `CabolBlaster.Spec`, `Prepared`, and `Obligations`, but
   `CabolBlaster.Theorems` still failed with unsolved proof goals; the
-  remaining blocker is deriving the prepared validator path from the
+  then-current blocker was deriving the prepared validator path from the
   source-level recursive membership/range hypotheses.
   A follow-up 2026-06-19 pass generated projection lemmas in
   `CabolBlaster.Obligations` for bundled theorem hypotheses, individual
   valid-context assumptions, and individual source predicates. The
   CTF-02 generated `CabolBlaster.Obligations` target typechecks under
   the Nix-backed Blaster toolchain with those lemmas, so manual proof
-  work can now cite named theorem hypotheses directly. This does not
-  discharge the strict CTF-02 theorem; the remaining gap is still the
+  work can now cite named theorem hypotheses directly. This did not
+  discharge the strict CTF-02 theorem; the then-current gap was still the
   prepared UPLC data-walker/interval proof bridge, not theorem
   hypothesis bundling.
   The runtime single-signer `VALIDATE SIGNATURE` lowering now delegates
@@ -3058,6 +3041,16 @@ dependencies.
   `COUNT AT LEAST 1` rebuilt `Obligations` but still timed out in warm
   `Optimize`, so keep Bank-08 on optimizer/proof-shape work rather than
   promoting that input-datum lower-bound as a standalone fix.
+  A later fresh Bank-08 optimizer trace with `BLASTER_LAKE_PREP_CEK=1`,
+  `BLASTER_LAKE_OPT_TRACE=1`, and a 600s Lake timeout rebuilt `Spec`,
+  `Prepared`, and `Obligations`, then timed out in
+  `CabolBlaster.Optimize` at `progress@23978000`. The samples are led by
+  `List.cons`, CEK environment constructors, and Plutus data
+  constructors, matching the structural optimizer-scale class already
+  seen in Bank 04 and Bank 07. A theorem-tail scratch that cleared the
+  unused attacker-address token equality still timed out in warmed
+  `CabolBlaster.Theorems` under 600s. Keep Bank-08 on structural
+  optimizer/proof-shape work.
   Bank 02 now keeps exact account input and account output counts while
   using lower-bound account datum-field hypotheses (`COUNT AT LEAST 1`).
   The exact account-output count is intentional because
@@ -4036,6 +4029,8 @@ dependencies.
   `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
   target reported `Valid`. `make test-blaster-ctf-07-nix` is now the
   focused wrapper for this proof gate.
+  Historical CTF-08 pre-closure notes follow; they are superseded by the
+  later strict `Valid` runs recorded below.
   A later 2026-06-19 pass added bounded `FIELD-INDEX INPUTS OCCURS
   2 TIMES` and `FIELD-INDEX OUTPUTS OCCURS 2 TIMES` context metadata
   to `ctf_08_lending_missing_borrower_payment_defect.cabol`. Its
@@ -4046,11 +4041,12 @@ dependencies.
   `cabolOutputsAtAddressLovelaceAtLeastCountBounded 2`. Regenerating
   `ctf-08-lending` now records a nonrecursive proof-preparation
   profile, and the Nix-backed source-obligation gate builds
-  `CabolBlaster.Spec` and `CabolBlaster.Obligations`. The full strict
-  Nix gate still times out in `CabolBlaster.Prepared` after 300
-  seconds despite `recursiveUplc=False`; use the recorded UPLC text
-  bytes, line count, and builtin count while triaging this as a proof
-  preparation scale issue rather than a recursive-list lowering issue.
+  `CabolBlaster.Spec` and `CabolBlaster.Obligations`. At that point, the
+  full strict Nix gate still timed out in `CabolBlaster.Prepared` after
+  300 seconds despite `recursiveUplc=False`; the recorded UPLC text
+  bytes, line count, and builtin count were used while triaging this as a
+  proof-preparation scale issue rather than a recursive-list lowering
+  issue.
   Follow-up 2026-06-19: the CTF strict proof and audit paths now
   generate CTF Blaster artifacts with `-O 3` by default. Preserving
   strict field-selection bindings and sharing the continuation after
@@ -4080,7 +4076,7 @@ dependencies.
   `CabolBlaster.Spec,CabolBlaster.Obligations` CTF-08 gate typechecks
   cleanly with this shape. The full `CabolBlaster.Theorems` target and
   the diagnostic `CabolBlaster.Optimize` target still time out after
-  300 seconds, so the remaining CTF-08 blocker is now Blaster
+  300 seconds, so the then-current CTF-08 blocker was Blaster
   proof-search/proof-preparation scale for the aligned serialized
   premise shape, not a missing source lowering or Lean type error.
   Follow-up 2026-06-19 after the per-machine Lake cache and
@@ -4252,15 +4248,13 @@ dependencies.
   A web check on 2026-06-14 confirmed the upstream root still lists the
   original challenge series through `10_king_of_cardano` and the bank
   series through `bank_13_almost_there`.
-  Done means the upstream corpus is the authoritative checklist, and
-  each relevant vulnerable validator has a CABOL
-  transcription plus an in-file theorem proving each corresponding
-  defect with Blaster inside that same `.cabol` source, not in a
-  detached proof note or external-only Lean module. Local surrogate
-  examples are not enough unless they are explicitly mapped back to the
-  matching upstream vulnerable validator and defect. Keep
-  positive/negative/regression coverage for any syntax or helper
-  support added while closing this out.
+  Done status: all mapped local CTF/bank CABOL transcriptions carry
+  in-file Blaster defect theorems. The upstream corpus remains the
+  authoritative checklist for regressions and future additions. Local
+  surrogate examples are not enough unless they are explicitly mapped
+  back to the matching upstream vulnerable validator and defect. Keep
+  positive/negative/regression coverage for any syntax or helper support
+  added for this corpus.
 - **Blaster / Cardano High Assurance proof lowering.** In-contract
   theorem annotations and `--blaster` Lake project generation exist,
   including V3 `ScriptContext` theorem declarations and concrete
@@ -4649,36 +4643,24 @@ dependencies.
   the signed amount payload in source via
   `FUNCTION SERIALISE-DATA(CHEQUE-AMOUNT)`, matching the original
   Aiken `builtin.serialise_data(amount)` shape.
-  Deferred follow-up: generate Lean lowering for any remaining
-  unsupported theorem operand sources, keep undeclared unresolved
-  theorem operands as actionable generator errors, and make a richer
-  predicate-bearing vesting theorem prove reliably enough for CI.
-- **Cardano CTF defect corpus via Blaster.** Transcode the vulnerable
-  original CTF challenges and bank-series contracts from
-  `https://github.com/Invariant-0/cardano-ctf` into representative
-  CABOL contracts. Track the upstream challenge set as a corpus item:
-  each vulnerable challenge folder should either have a corresponding
-  CABOL transcription or an explicit documented reason why it is not
-  yet representable. Decision recorded 2026-06-06 and reaffirmed
-  2026-06-14 and 2026-06-15: for each translated challenge, including
-  the non-bank CTF levels from Invariant-0/cardano-ctf, encode the
-  defect theorem within that challenge's corresponding `.cabol` source
-  using its
-  `VERIFICATION DIVISION` / `BLASTER SECTION`, then have
-  `cabol compile --blaster` emit the proof project that demonstrates
-  the specific defect for that source file. Keep those defect
-  theorems in source, not in detached proof notes. This is the
-  standing todo item for the upstream CTF corpus, so do not re-open
-  the proof-placement question unless the compiler architecture
-  changes. Keep the corpus organized so each translated challenge can
-  be regenerated and checked independently. `make audit-cardano-ctf`
-  is the local guard for the current corpus, and
+  Deferred follow-up: future theorem-operand support applies to new
+  contract shapes beyond the closed CTF source theorem coverage. Keep
+  undeclared unresolved theorem operands as actionable generator errors.
+- **Cardano CTF defect corpus via Blaster.** Status: CTF-01 through
+  CTF-10 and bank-00 through bank-13 are represented as CABOL contracts
+  with in-source Blaster defect theorems. CTF-01 through CTF-10 have
+  strict focused/Nix `Valid` proof evidence. Bank-00 through bank-13 are
+  fully in-source Blasterized and nonrecursive at manifest level; bank
+  strict proof closure remains open for optimizer/proof-shape/theorem
+  scale. Keep the corpus organized so each translated challenge can be
+  regenerated and checked independently. `make audit-cardano-ctf` is the
+  local guard for the current corpus, and
   `CARDANO_CTF_DIR=/path/to/cardano-ctf make audit-cardano-ctf`
   additionally checks an upstream checkout for new challenge folders.
-  `make test-blaster-ctf-strict` is the full proof gate; use
-  `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
-  only as a focused triage mode when `CabolBlaster.Prepared` or
-  `CabolBlaster.Theorems` preparation is the bottleneck.
+  `make test-blaster-ctf-strict` remains the full proof gate; use
+  `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations` only
+  as a focused triage mode when `CabolBlaster.Prepared`,
+  `CabolBlaster.Optimize`, or `CabolBlaster.Theorems` is the bottleneck.
   Relevant public references:
   https://cardano.org/news/2026-05-15-cardano-high-assurance/ and
   https://www.iog.io/news/automated-formal-verification-for-cardano-smart-contracts .

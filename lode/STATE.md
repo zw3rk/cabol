@@ -891,6 +891,21 @@ generated the same profile and rebuilt `Obligations`, but warm
 not promoted. Keep Bank-08 on optimizer/proof-shape work rather than
 exact input-datum witness pruning.
 
+2026-07-04 bank-08 optimizer/theorem-tail probe: a fresh
+`/tmp/cabol-bank08-opt-trace-next` run with `BLASTER_LAKE_PREP_CEK=1`,
+`BLASTER_LAKE_OPT_TRACE=1`, and a 600s Lake timeout rebuilt `Spec`,
+`Prepared`, and `Obligations`, then timed out in
+`CabolBlaster.Optimize`. The last complete optimizer profile reached
+`progress@23978000` with 7.50M init visits, 7.15M implicit app visits,
+7.10M explicit app visits, 4.42M function-propagation calls, and
+structural app samples led by `List.cons`, CEK
+`Environment.NonEmptyEnvironment`, `Data.Constr`, `Data.Map`,
+`Data.List`, and `Data.B`. A theorem-tail scratch removed the unused
+attacker-address token equality from the final proof tail; warmed
+`CabolBlaster.Theorems` still timed out under 600s. Keep Bank-08 grouped
+with structural CEK/data-constructor optimizer and proof-shape scale,
+not missing source Blasterization or a trivial unused-source-fact prune.
+
 2026-07-02 bank-02 follow-up: the source theorem keeps exact
 account-script input and account-script output counts, while the
 account datum-field predicates stay lower-bound (`COUNT AT LEAST 1`).
@@ -2126,11 +2141,12 @@ snapshots now also materialize a redacted snapshot-root
 duplicate keys do not. The proof boundary now names a redacted
 `selectedEntryCommitment` contract as a `Bytes<32>` `[1, 31]` public
 proof input. The IrSource candidate allocates that selected-entry
-commitment, emits a staged `persistent_hash` plus chunk equality
-indicator over the selected key and selected value proof inputs, records
-that the replay adapter materializes the redacted selected-entry row
-only when membership matches, and records the snapshot commitment as the
-bound snapshot-root proof input. It also records
+commitment, emits a `persistent_hash` plus chunk equality checks over
+the selected key and selected value proof inputs, folds those equality
+bits, and emits the official v2 `assert` instruction against the folded
+condition. It records that the replay adapter materializes the redacted
+selected-entry row only when membership matches, and records the
+snapshot commitment as the bound snapshot-root proof input. It also records
 `duplicateKeyPolicyBound: true` with the
 `replay-adapter-rejects-duplicate-normalized-map-keys-v1` policy, making
 duplicate-key rejection an explicit adapter-bound fail-closed proof
@@ -2138,9 +2154,9 @@ boundary rule rather than a missing IrSource blocker.
 These digests are still replay-derived or selected-entry evidence, not
 the final Midnight map root. This is not yet a generated official-direct
 map scenario because CABOL cannot honestly emit official map lookup
-proof artifacts until in-circuit membership/non-membership lowering,
-selected-entry assertion, and selected-value membership binding exist in
-the official IrSource/proof artifact contract.
+proof artifacts until in-circuit membership/non-membership lowering and
+selected-value membership binding exist in the official
+IrSource/proof artifact contract.
 The generated-property framework now also has its first source-free typed
 model layer in `test/property/generated_model.ml`: targets, backend
 modes, divisions, sections, declarations, expressions, statements, entry
@@ -2740,9 +2756,11 @@ without increasing `requiredReplayInputCount`. The IrSource path reports
 blocks with map-specific proof obligations instead of the old generic
 unsupported opcode. Map lookup still needs actual IrSource/proof
 semantics for membership/non-membership policy, selected-value
-membership binding beyond the public proof input, selected-entry
-assertion, and generated proof-runner artifacts before it can be
-considered covered. Duplicate-key rejection is now adapter-bound as a
+membership binding beyond the public proof input, and generated
+proof-runner artifacts before it can be considered covered. The
+selected-entry commitment equality is now asserted inside the v2
+IrSource candidate, but that assertion does not prove membership under a
+committed map root. Duplicate-key rejection is now adapter-bound as a
 normalized-key fail-closed policy before proof-runner invocation.
 Unverified runner success, verifier rejection, other bad
 replay inputs, stale artifacts, disclosed writes, whole-group ledger
@@ -3129,8 +3147,9 @@ binds a `Bytes<16>` `map-lookup-snapshot-commitment-proof-input`, keeps
 `mapRootProofInputBound: true`, binds the selected value output to a
 `map-lookup-selected-value-proof-input`, binds a `Bytes<32>` `[1, 31]`
 `map-lookup-selected-entry-commitment-proof-input`, records
-`selectedEntryCommitmentHashBindingStatus` as a staged hash/equality
-indicator rather than an assertion, records
+`selectedEntryCommitmentHashBindingStatus:
+selected-key-value-hash-asserted-against-selected-entry-commitment`,
+records `selectedEntryCommitmentAssertionOpcode: assert`, records
 `selectedEntryCommitmentReplayMaterializationStatus` for the replay
 adapter bridge, and replaces the
 generic `official-irsource-opcode-unsupported:wire.expr.map-lookup`

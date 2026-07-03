@@ -562,6 +562,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `COUNT AT LEAST 1` rebuilt `Obligations` but still timed out in warm
 > `Optimize`, so do not promote that input-datum lower-bound as a
 > standalone fix.
+> A later fresh Bank-08 optimizer trace with `BLASTER_LAKE_PREP_CEK=1`,
+> `BLASTER_LAKE_OPT_TRACE=1`, and a 600s Lake timeout rebuilt `Spec`,
+> `Prepared`, and `Obligations`, then timed out in
+> `CabolBlaster.Optimize` at `progress@23978000`. The app/opaque samples
+> are dominated by `List.cons`, CEK environment constructors, and
+> Plutus `Data.Constr` / `Data.Map` / `Data.List` / `Data.B`
+> constructors. A theorem-tail scratch that cleared the unused
+> attacker-address token equality before the final proof tail still
+> timed out in warmed `CabolBlaster.Theorems` under 600s. Keep Bank-08 on
+> structural optimizer/proof-shape scale, not missing source
+> Blasterization or unused-fact cleanup.
 > Bank-09, bank-10, and the bank-11..13 cheque fixtures now carry their
 > remaining obvious runtime-guard witnesses in source; bank-12
 > `Spec`/`Obligations` verifies the new owner-hash witness, but a
