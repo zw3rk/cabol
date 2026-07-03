@@ -661,6 +661,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > first plus second input disjointness facts still timed out under 300s
 > and 120s respectively. Do not promote that disjointness bridge alone;
 > Bank-12 needs a broader theorem-shape or residual-proof bridge.
+> A later branch-local contradiction scratch copied `Theorems.lean` to
+> `TheoremsInputContradiction.lean`, closed the one-input branch where
+> `hSource5` and `hSource6` force the same input to be both bank and
+> account, and closed the two-input same-position bank/account cases
+> before any output splitting. The full scratch theorem still timed out
+> under a 300s wall cap (`exit=124`). A trace-only checkpoint immediately
+> after the input contradiction split printed
+> `after input contradiction split` and exited cleanly with `exit=0`,
+> so the input split itself is cheap; the residual blocker is later
+> output/final proof-search scale. Do not retry early input
+> contradiction alone as Bank-12 closure.
 > A later bank-13 source-pruning pass removed proof-only config, owner
 > mirror, and bank-continuation-lovelace assumptions plus matching unused
 > metadata while preserving the valid-cheque-id before/after witnesses.

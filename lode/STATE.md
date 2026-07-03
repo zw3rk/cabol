@@ -155,6 +155,17 @@ disjointness fact timed out under a 120s cap. Do not promote the
 disjointness bridge alone; Bank-12 still needs a broader theorem-shape
 or residual-proof bridge.
 
+2026-07-03 bank-12 input contradiction probe: the same preserved
+workspace now also has scratch `TheoremsInputContradiction.lean`, which
+closes the one-input branch where `hSource5` and `hSource6` force the
+same input to match both bank and account script hashes, and closes the
+two-input same-position bank/account cases before output splitting. The
+full theorem still times out under a 300s wall cap (`exit=124`). A
+trace-only checkpoint immediately after that input split prints
+`after input contradiction split` and exits with `exit=0`, so the split
+itself is cheap; the remaining Bank-12 blocker is downstream
+output/final proof-search scale.
+
 2026-07-02 bank-13 pruning follow-up: the almost-there cheque-id theorem
 now drops proof-only config-reference, owner mirror, and
 bank-continuation-lovelace assumptions plus matching unused metadata. It
