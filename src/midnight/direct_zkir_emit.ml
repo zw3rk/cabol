@@ -4784,6 +4784,13 @@ let map_lookup_lowering_evidence_json circuit =
                         else
                           "blocked-selected-entry-commitment-proof-input-not-lowered")
                    );
+                   ( "selectedEntryCommitmentReplayMaterializationStatus",
+                     `String
+                       (if selected_entry_commitment_proof_input_bound then
+                          "replay-adapter-materializes-redacted-proof-input-row-when-membership-matches"
+                        else
+                          "blocked-selected-entry-commitment-proof-input-not-lowered")
+                   );
                    ("mapRootProofInputBound", `Bool false);
                    ( "mapRootBindingStatus",
                      `String

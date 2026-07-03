@@ -22510,7 +22510,32 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
     {|"selectedEntryCommitmentProofInputDigestAlgorithm":"persistent-hash-selected-key-value-v1"|}
     valid_json;
   assert_contains "map replay validation records selected-entry status"
-    {|"selectedEntryCommitmentStatus":"adapter-selected-entry-material-computed-proof-input-commitment-not-materialized"|}
+    {|"selectedEntryCommitmentStatus":"adapter-selected-entry-material-bound-as-redacted-proof-input"|}
+    valid_json;
+  assert_contains "map replay validation materializes derived proof input row"
+    {|"section":"derivedProofInputs"|} valid_json;
+  assert_contains "map replay validation records selected-entry derivation"
+    {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+    valid_json;
+  assert_contains "map replay validation records selected-entry binding kind"
+    {|"bindingKind":"map-lookup-selected-entry-commitment-proof-input"|}
+    valid_json;
+  assert_contains "map replay validation records selected-entry proof type"
+    {|"compactType":"Bytes<32>"|} valid_json;
+  assert_contains "map replay validation records selected-entry proof widths"
+    {|"fieldByteWidths":[1,31]|} valid_json;
+  assert_contains "map replay validation marks derived input as adapter-derived"
+    {|"adapterDerived":true|} valid_json;
+  assert_contains "map replay validation marks derived input as not replay-supplied"
+    {|"replaySupplied":false|} valid_json;
+  assert_contains "map replay validation marks derived input proof required"
+    {|"proofRequired":true|} valid_json;
+  assert_contains "map replay validation records derived proof input status"
+    {|"derivedProofInputStatus":"adapter-selected-entry-material-bound-as-redacted-proof-input"|}
+    valid_json;
+  assert_contains "map replay validation carries derived proof material digest"
+    (Printf.sprintf {|"selectedEntryCommitmentMaterialDigest":"%s"|}
+       expected_selected_entry_material)
     valid_json;
   assert_not_contains "map replay validation does not echo map key"
     key_hex valid_json;
@@ -22573,6 +22598,9 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
   assert_contains "map replay missing selected key records selected-entry status"
     {|"selectedEntryCommitmentStatus":"blocked-selected-entry-membership-not-matched"|}
     missing_selected_key_json;
+  assert_not_contains
+    "map replay missing selected key does not materialize derived proof input"
+    {|"section":"derivedProofInputs"|} missing_selected_key_json;
   assert_contains "map replay missing selected key keeps payload redacted"
     {|"payloadRedacted":true|} missing_selected_key_json;
   assert_not_contains "map replay missing selected key does not echo selected key"
@@ -22596,16 +22624,36 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
           \  ]"
           short_key)
        "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:ledgerSnapshots:balances.key1");
-  ignore
-    (assert_invalid "negative_value"
-       (Printf.sprintf
-          "[\n\
-          \    { \"compactName\": \"balances\", \"value\": { \"mapEntries\": [\n\
-          \      { \"key\": { \"bytesHex\": \"%s\" }, \"value\": { \"integer\": \"-1\" } }\n\
-          \    ] } }\n\
-          \  ]"
-          key_hex)
-       "official-proof-runner-replay-integer-out-of-range:input-adapter:ledgerSnapshots:balances.value1");
+  let negative_value =
+    validate "negative_value"
+      (Printf.sprintf
+         "[\n\
+         \    { \"compactName\": \"balances\", \"value\": { \"mapEntries\": [\n\
+         \      { \"key\": { \"bytesHex\": \"%s\" }, \"value\": { \"integer\": \"-1\" } }\n\
+         \    ] } }\n\
+         \  ]"
+         key_hex)
+  in
+  assert_bool "map replay negative value should fail validation"
+    (not negative_value.Cabol_midnight.Backend.replay_input_valid);
+  let negative_value_failures =
+    String.concat "\n"
+      negative_value.Cabol_midnight.Backend.replay_input_failures
+  in
+  assert_contains "map replay negative value records range failure"
+    "official-proof-runner-replay-integer-out-of-range:input-adapter:ledgerSnapshots:balances.value1"
+    negative_value_failures;
+  let negative_value_json =
+    Yojson.Safe.to_string
+      negative_value.Cabol_midnight.Backend.replay_input_json
+  in
+  assert_contains "map replay negative value keeps payload redacted"
+    {|"payloadRedacted":true|} negative_value_json;
+  assert_not_contains
+    "map replay negative value does not materialize derived proof input"
+    {|"section":"derivedProofInputs"|} negative_value_json;
+  assert_not_contains "map replay negative value does not echo key"
+    key_hex negative_value_json;
   let duplicate_key = String.uppercase_ascii key_hex in
   ignore
     (assert_invalid "duplicate_key"
@@ -22882,6 +22930,19 @@ let test_midnight_map_lookup_boundary_records_selected_evidence _ =
     {|"mapLookupEvidence": [|} proof_runner_input_contract_text;
   assert_contains "proof runner input contract counts map evidence"
     {|"mapLookupEvidenceCount": 1|} proof_runner_input_contract_text;
+  assert_contains "proof runner input contract carries derived proof inputs"
+    {|"derivedProofInputs": [|} proof_runner_input_contract_text;
+  assert_contains "proof runner input contract counts derived proof inputs"
+    {|"derivedProofInputCount": 1|} proof_runner_input_contract_text;
+  assert_contains "proof runner input contract counts adapter-derived proof inputs"
+    {|"adapterDerivedProofInputCount": 1|}
+    proof_runner_input_contract_text;
+  assert_contains "proof runner input contract records selected-entry derivation"
+    {|"derivationKind": "map-lookup-selected-entry-commitment"|}
+    proof_runner_input_contract_text;
+  assert_contains "proof runner input contract records selected-entry status"
+    {|"derivedProofInputStatus": "adapter-derived-proof-input-awaiting-replay"|}
+    proof_runner_input_contract_text;
   assert_contains "proof runner input contract keeps replay input count"
     {|"requiredReplayInputCount": 2|} proof_runner_input_contract_text;
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
@@ -22937,6 +22998,9 @@ let test_midnight_map_lookup_boundary_records_selected_evidence _ =
     official_text;
   assert_contains "ledger map IrSource records selected entry hash indicator gap"
     {|"selectedEntryCommitmentHashBindingStatus": "selected-key-value-hash-equality-indicator-emitted-assertion-not-lowered"|}
+    official_text;
+  assert_contains "ledger map IrSource records replay materialization bridge"
+    {|"selectedEntryCommitmentReplayMaterializationStatus": "replay-adapter-materializes-redacted-proof-input-row-when-membership-matches"|}
     official_text;
   assert_contains "ledger map IrSource root proof input remains unbound"
     {|"mapRootProofInputBound": false|} official_text;
@@ -23728,6 +23792,9 @@ let test_midnight_linkage_map_lookup_is_pure_direct_ready _ =
     official_text;
   assert_contains "linkage map IrSource records selected entry hash indicator gap"
     {|"selectedEntryCommitmentHashBindingStatus": "selected-key-value-hash-equality-indicator-emitted-assertion-not-lowered"|}
+    official_text;
+  assert_contains "linkage map IrSource records replay materialization bridge"
+    {|"selectedEntryCommitmentReplayMaterializationStatus": "replay-adapter-materializes-redacted-proof-input-row-when-membership-matches"|}
     official_text;
   assert_contains "linkage map IrSource root proof input remains unbound"
     {|"mapRootProofInputBound": false|} official_text;

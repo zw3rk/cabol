@@ -5896,6 +5896,66 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
 let required_json_count values =
   values |> List.filter (fun row -> assoc_bool "required" row) |> List.length
 
+let map_lookup_evidence_selected_key_compact evidence =
+  match field_or_null "selectedKey" evidence with
+  | `Assoc _ as selected_key -> assoc_string "compact" selected_key
+  | _ -> None
+
+let map_lookup_selected_entry_commitment_contract evidence =
+  match field_or_null "selectedEntryCommitment" evidence with
+  | `Assoc _ as selected_entry_commitment -> Some selected_entry_commitment
+  | _ -> None
+
+let derived_map_lookup_selected_entry_proof_input_row
+    ~selected_entry_commitment ~map_name ~selected_key_compact
+    ~material_digest ~material_digest_algorithm ~status =
+  `Assoc
+    [
+      ("section", `String "derivedProofInputs");
+      ("failurePhase", `String "input-adapter");
+      ("sourceSection", `String "mapLookupEvidence");
+      ( "derivationKind",
+        `String "map-lookup-selected-entry-commitment" );
+      ("inputKind", field_or_null "inputKind" selected_entry_commitment);
+      ("mapName", `String map_name);
+      ("selectedKeyCompact", option_string_json selected_key_compact);
+      ( "bindingKind",
+        field_or_null "bindingKind" selected_entry_commitment );
+      ("compactType", field_or_null "compactType" selected_entry_commitment);
+      ( "fieldByteWidths",
+        field_or_null "fieldByteWidths" selected_entry_commitment );
+      ("visibility", field_or_null "visibility" selected_entry_commitment);
+      ("replaySupplied", `Bool false);
+      ("adapterDerived", `Bool true);
+      ("proofRequired", `Bool true);
+      ( "selectedEntryCommitmentMaterialDigest",
+        option_string_json material_digest );
+      ( "selectedEntryCommitmentMaterialDigestAlgorithm",
+        option_string_json material_digest_algorithm );
+      ( "selectedEntryCommitmentProofInputDigestAlgorithm",
+        field_or_null "digestAlgorithm" selected_entry_commitment );
+      ("derivedProofInputStatus", `String status);
+      ("payloadRedacted", `Bool true);
+    ]
+
+let expected_map_lookup_derived_proof_inputs map_lookup_evidence =
+  map_lookup_evidence
+  |> List.filter_map (fun evidence ->
+         match map_lookup_selected_entry_commitment_contract evidence with
+         | None -> None
+         | Some selected_entry_commitment ->
+             Some
+               (derived_map_lookup_selected_entry_proof_input_row
+                  ~selected_entry_commitment
+                  ~map_name:
+                    (Option.value (assoc_string "mapName" evidence)
+                       ~default:"<unnamed-map>")
+                  ~selected_key_compact:
+                    (map_lookup_evidence_selected_key_compact evidence)
+                  ~material_digest:None ~material_digest_algorithm:None
+                  ~status:
+                    "adapter-derived-proof-input-awaiting-replay"))
+
 let official_proof_runner_input_contract_json midnight_abi =
   let input_adapter = field_or_null "inputAdapterContract" midnight_abi in
   let circuits = assoc_list "circuits" input_adapter in
@@ -5905,6 +5965,9 @@ let official_proof_runner_input_contract_json midnight_abi =
            let entry_arguments = assoc_list "entryArguments" row in
            let ledger_snapshots = assoc_list "ledgerSnapshots" row in
            let map_lookup_evidence = assoc_list "mapLookupEvidence" row in
+           let derived_proof_inputs =
+             expected_map_lookup_derived_proof_inputs map_lookup_evidence
+           in
            let witness_returns = assoc_list "witnessReturns" row in
            let map_lookup_fields =
              if map_lookup_evidence = [] then []
@@ -5913,6 +5976,17 @@ let official_proof_runner_input_contract_json midnight_abi =
                  ("mapLookupEvidence", `List map_lookup_evidence);
                  ( "mapLookupEvidenceCount",
                    `Int (List.length map_lookup_evidence) );
+               ]
+           in
+           let derived_proof_input_fields =
+             if derived_proof_inputs = [] then []
+             else
+               [
+                 ("derivedProofInputs", `List derived_proof_inputs);
+                 ( "derivedProofInputCount",
+                   `Int (List.length derived_proof_inputs) );
+                 ( "adapterDerivedProofInputCount",
+                   `Int (List.length derived_proof_inputs) );
                ]
            in
            `Assoc
@@ -5924,6 +5998,7 @@ let official_proof_runner_input_contract_json midnight_abi =
                 ("ledgerSnapshots", `List ledger_snapshots);
               ]
              @ map_lookup_fields
+             @ derived_proof_input_fields
              @ [
                  ("witnessReturns", `List witness_returns);
                  ("entryArgumentCount", `Int (List.length entry_arguments));
@@ -5943,6 +6018,7 @@ let official_proof_runner_input_contract_json midnight_abi =
   let entry_argument_count = sum_field "entryArgumentCount" in
   let ledger_snapshot_count = sum_field "ledgerSnapshotCount" in
   let witness_return_count = sum_field "requiredWitnessReturnCount" in
+  let derived_proof_input_count = sum_field "derivedProofInputCount" in
   let required_replay_input_count =
     entry_argument_count + ledger_snapshot_count + witness_return_count
   in
@@ -5958,6 +6034,8 @@ let official_proof_runner_input_contract_json midnight_abi =
         ("circuits", `List circuit_rows);
         ("entryArgumentCount", `Int entry_argument_count);
         ("ledgerSnapshotCount", `Int ledger_snapshot_count);
+        ("derivedProofInputCount", `Int derived_proof_input_count);
+        ("adapterDerivedProofInputCount", `Int derived_proof_input_count);
         ("requiredWitnessReturnCount", `Int witness_return_count);
         ("requiredReplayInputCount", `Int required_replay_input_count);
         ("inputValueStatus", `String "not-supplied-by-compile");
@@ -6730,7 +6808,7 @@ let redacted_map_lookup_evidence_row_json (evidence : Yojson.Safe.t) ~map_name
       ( "selectedEntryCommitmentStatus",
         `String
           (if Option.is_some selected_entry_commitment_material then
-             "adapter-selected-entry-material-computed-proof-input-commitment-not-materialized"
+             "adapter-selected-entry-material-bound-as-redacted-proof-input"
            else if not membership_matched then
              "blocked-selected-entry-membership-not-matched"
            else "blocked-selected-entry-commitment-material-unavailable") );
@@ -6899,9 +6977,23 @@ let replay_map_lookup_evidence_validation (adapter_row : Yojson.Safe.t)
            | Some (`Assoc _ as entry) -> Option.is_some (assoc "value" entry)
            | _ -> false
          in
-         ( selected_key_failures @ map_validation_failures @ map_lookup_failures
-           @ key_fingerprint_failure @ membership_failures
-           @ selected_value_failures,
+         let selected_entry_proof_input_rows =
+           match
+             ( selected_entry_commitment_material,
+               map_lookup_selected_entry_commitment_contract evidence )
+           with
+           | Some (digest, algorithm), Some selected_entry_commitment ->
+               [
+                 derived_map_lookup_selected_entry_proof_input_row
+                   ~selected_entry_commitment ~map_name
+                   ~selected_key_compact ~material_digest:(Some digest)
+                   ~material_digest_algorithm:(Some algorithm)
+                   ~status:
+                     "adapter-selected-entry-material-bound-as-redacted-proof-input";
+               ]
+           | _ -> []
+         in
+         let evidence_row =
            redacted_map_lookup_evidence_row_json evidence ~map_name
              ~selected_key_compact
              ~map_snapshot_present:(Option.is_some map_snapshot)
@@ -6912,9 +7004,13 @@ let replay_map_lookup_evidence_validation (adapter_row : Yojson.Safe.t)
              ~blocked_by_selected_key_validation:(selected_key_failures <> [])
              ~map_snapshot_commitment
              ~selected_entry_commitment_material
-         ))
+         in
+         ( selected_key_failures @ map_validation_failures @ map_lookup_failures
+           @ key_fingerprint_failure @ membership_failures
+           @ selected_value_failures,
+           evidence_row :: selected_entry_proof_input_rows ))
   |> List.split
-  |> fun (failures, rows) -> (List.concat failures, rows)
+  |> fun (failures, rows) -> (List.concat failures, List.concat rows)
 
 type official_replay_input_validation_result = {
   replay_input_path : string option;
