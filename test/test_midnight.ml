@@ -2967,6 +2967,77 @@ END CONTRACT PURE-IDENTITY-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_identity_uint_program =
+    parse_source ~filename:"pure_identity_uint_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-IDENTITY-UINT-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 OUTPUT-VALUE PIC 9.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 SOURCE-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING SOURCE-VALUE.
+    MOVE FUNCTION IDENTITY(SOURCE-VALUE) TO OUTPUT-VALUE.
+    GOBACK RETURNING OUTPUT-VALUE.
+
+END CONTRACT PURE-IDENTITY-UINT-OFFICIAL.
+|}
+  in
+  let pure_identity_uint_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-IDENTITY-UINT-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"source_value\", \"value\": { \"integer\": \"42\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_identity_uint_negative_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-IDENTITY-UINT-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"source_value\", \"value\": { \"integer\": \"-1\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_identity_uint_overflow_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-IDENTITY-UINT-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"source_value\", \"value\": { \"integer\": \"18446744073709551616\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_boolean_binary_program =
     parse_source ~filename:"pure_boolean_binary_official.cabol"
       {|
@@ -4386,6 +4457,138 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     {|"officialZkir": false|} identity_bad_manifest;
   assert_contains "pure identity short replay input proof index blocks success"
     {|"officialZkir": false|} identity_bad_proof_index;
+  let ( pure_identity_uint_dir,
+        pure_identity_uint_manifest,
+        pure_identity_uint_proof_index ) =
+    compile_with_scripts ~program_override:pure_identity_uint_program
+      ~proof_runner_script:run_circuit_runner_script
+      ~replay_input_text:pure_identity_uint_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_identity_uint_success" success_proof_script
+  in
+  assert_contains "verified pure identity uint replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_identity_uint_manifest;
+  assert_contains "verified pure identity uint replay records required input"
+    {|"requiredReplayInputCount": 1|} pure_identity_uint_manifest;
+  assert_contains "verified pure identity uint replay records source value"
+    {|"compactName": "source_value"|} pure_identity_uint_manifest;
+  assert_contains "verified pure identity uint replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_identity_uint_manifest;
+  assert_contains
+    "verified pure identity uint proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_identity_uint_manifest;
+  assert_contains "verified pure identity uint replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_identity_uint_manifest;
+  assert_contains "verified pure identity uint replay marks selected backend"
+    {|"backendModeStatus": "selected"|} pure_identity_uint_manifest;
+  assert_contains "verified pure identity uint replay marks official zkir true"
+    {|"officialZkir": true|} pure_identity_uint_manifest;
+  assert_contains "verified pure identity uint replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_identity_uint_manifest;
+  assert_contains "verified pure identity uint replay records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+    pure_identity_uint_manifest;
+  assert_contains "verified pure identity uint replay records promoted text"
+    {|"direct-zkir/official/run.zkir"|} pure_identity_uint_manifest;
+  assert_contains "verified pure identity uint replay records generated binary"
+    {|"direct-zkir/official/run.bzkir"|} pure_identity_uint_manifest;
+  assert_contains "verified pure identity uint replay records proof output"
+    {|"direct-zkir/official/run.proof.json"|} pure_identity_uint_manifest;
+  assert_contains "verified pure identity uint proof index marks official zkir true"
+    {|"officialZkir": true|} pure_identity_uint_proof_index;
+  assert_contains "verified pure identity uint proof index records circuit"
+    {|"run"|} pure_identity_uint_proof_index;
+  let pure_identity_uint_official_text =
+    read_file
+      (Filename.concat pure_identity_uint_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure identity uint official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_identity_uint_official_text;
+  assert_contains "pure identity uint official text records function call opcode"
+    {|"wireOpcode": "wire.expr.function-call"|}
+    pure_identity_uint_official_text;
+  assert_contains "pure identity uint official text preserves function name"
+    {|"functionName": "identity<Uint<64>>"|}
+    pure_identity_uint_official_text;
+  assert_contains "pure identity uint irsource records one proof input"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|}
+    pure_identity_uint_official_text;
+  assert_contains "pure identity uint irsource copies scalar input"
+    {|"op": "copy", "var": 0|} pure_identity_uint_official_text;
+  assert_contains "pure identity uint irsource records identity output binding"
+    {|"bindingKind": "identity-function-call-output"|}
+    pure_identity_uint_official_text;
+  assert_contains "pure identity uint irsource records uint64 width"
+    {|"fieldByteWidths": [ 8 ]|} pure_identity_uint_official_text;
+  let pure_identity_uint_replay_artifact =
+    read_file
+      (Filename.concat pure_identity_uint_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains
+    "verified pure identity uint replay artifact allows official success"
+    {|"officialSuccessAllowed": true|} pure_identity_uint_replay_artifact;
+  assert_contains
+    "verified pure identity uint replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|} pure_identity_uint_replay_artifact;
+  assert_contains "verified pure identity uint replay artifact records phase"
+    {|"phase": "verification"|} pure_identity_uint_replay_artifact;
+  assert_contains "verified pure identity uint replay artifact records outcome"
+    {|"outcome": "success-verified"|} pure_identity_uint_replay_artifact;
+  assert_bool "verified pure identity uint replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_identity_uint_dir
+          "direct-zkir/official/run.bzkir"));
+  assert_bool "verified pure identity uint replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_identity_uint_dir
+          "direct-zkir/official/run.proof.json"));
+  let _identity_uint_negative_dir, identity_uint_negative_manifest, _ =
+    compile_with_scripts ~program_override:pure_identity_uint_program
+      ~proof_runner_script:replay_validation_failure_runner_script
+      ~replay_input_text:pure_identity_uint_negative_replay_input
+      ~runner_contract_verified:true
+      "runner_replay_pure_identity_uint_negative_input" success_proof_script
+  in
+  assert_contains "pure identity uint negative replay input fails validation"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    identity_uint_negative_manifest;
+  assert_contains "pure identity uint negative replay input names range failure"
+    "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:source_value"
+    identity_uint_negative_manifest;
+  assert_contains "pure identity uint negative input does not invoke proof runner"
+    {|"proofGenerationInvoked": false|} identity_uint_negative_manifest;
+  assert_contains "pure identity uint negative input keeps official zkir false"
+    {|"officialZkir": false|} identity_uint_negative_manifest;
+  let ( _identity_uint_overflow_dir,
+        identity_uint_overflow_manifest,
+        identity_uint_overflow_proof_index ) =
+    compile_with_scripts ~program_override:pure_identity_uint_program
+      ~proof_runner_script:replay_validation_failure_runner_script
+      ~replay_input_text:pure_identity_uint_overflow_replay_input
+      ~runner_contract_verified:true
+      "runner_replay_pure_identity_uint_overflow_input" success_proof_script
+  in
+  assert_contains "pure identity uint overflow replay input fails validation"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    identity_uint_overflow_manifest;
+  assert_contains "pure identity uint overflow replay input names range failure"
+    "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:source_value"
+    identity_uint_overflow_manifest;
+  assert_contains "pure identity uint overflow input does not invoke proof runner"
+    {|"proofGenerationInvoked": false|} identity_uint_overflow_manifest;
+  assert_contains "pure identity uint overflow input keeps official zkir false"
+    {|"officialZkir": false|} identity_uint_overflow_manifest;
+  assert_contains "pure identity uint overflow proof index blocks success"
+    {|"officialZkir": false|} identity_uint_overflow_proof_index;
+  assert_not_contains "pure identity uint overflow manifest redacts raw value"
+    "18446744073709551616" identity_uint_overflow_manifest;
   let ( pure_boolean_binary_dir,
         pure_boolean_binary_manifest,
         pure_boolean_binary_proof_index ) =

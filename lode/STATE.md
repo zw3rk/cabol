@@ -2353,8 +2353,9 @@ read-only ledger return path, the
 first byte-vector read-only ledger return path, the first qualified
 group-leaf ledger return path, and the first source-level fixed
 byte-length return path (`LENGTH OF PASSING-TEXT` over `PIC X(5)`), and
-the first source-level identity checked-copy path (`FUNCTION
-IDENTITY(SOURCE-VALUE)` over `OCTET-VECTOR LENGTH 32`):
+the first source-level identity checked-copy paths (`FUNCTION
+IDENTITY(SOURCE-VALUE)` over `OCTET-VECTOR LENGTH 32` and over
+`PIC 9` / `Uint<64>`):
 each requires validated/promoted official text/source-map artifacts,
 delegated `.bzkir` / prover-key / verifier-key artifacts, replay input
 validation, proof generation, verifier acceptance, and explicitly
@@ -2613,9 +2614,10 @@ semantics are pinned. The expression-conditional slice remains an
 IrSource candidate-only broadening at this point; it has not yet joined
 the verified proof-runner promoted official success set. The broader
 identity candidate surface is also not fully promoted, but the first
-source-level `FUNCTION IDENTITY(SOURCE-VALUE)` shape over an exact
-`OCTET-VECTOR LENGTH 32` public input now promotes through the verified
-official-direct path. The source-level `PIC 9 VALUE 1` zero-input
+source-level `FUNCTION IDENTITY(SOURCE-VALUE)` shapes over an exact
+`OCTET-VECTOR LENGTH 32` public input and over a public `PIC 9` /
+`Uint<64>` input now promote through the verified official-direct path.
+The source-level `PIC 9 VALUE 1` zero-input
 constant-return shape and the source-level fixed
 `LENGTH OF PASSING-TEXT` shape over `PIC X(5)` also now promote through
 external validation, delegated proof artifact generation, verified
@@ -2630,6 +2632,10 @@ generation. The identity replay path requires one public
 `OCTET-VECTOR` width; a 31-byte payload for `OCTET-VECTOR LENGTH 32`
 fails locally with
 `official-proof-runner-replay-bytes-wrong-exact-width` before proof
+generation. The numeric identity replay path also uses one public
+`source_value` `entryArguments` row and enforces the `Uint<64>` range;
+negative and `2^64` values fail locally with
+`official-proof-runner-replay-integer-out-of-range` before proof
 generation. The first promoted literal branch shape covers
 `IF INPUT-VALUE EQUAL 0` with returning branch arms. The currently
 promoted branch/literal/constant/fixed-length/identity shapes lower
@@ -2731,10 +2737,10 @@ the first boolean-unary scalar pure branch-return circuit, the first
 unsigned-literal scalar pure branch-return circuit, the first
 boolean-binary scalar pure branch-return circuit, the first unsigned
 constant-only return circuit, the first fixed `LENGTH OF` return over
-`PIC X(5)`, the first exact byte-vector `FUNCTION IDENTITY(...)`
-checked-copy return, the first scalar read-only ledger return circuit,
-the first byte-vector read-only ledger return circuit, and the first
-qualified group-leaf ledger return circuit
+`PIC X(5)`, the first exact byte-vector and `Uint<64>`
+`FUNCTION IDENTITY(...)` checked-copy returns, the first scalar
+read-only ledger return circuit, the first byte-vector read-only ledger
+return circuit, and the first qualified group-leaf ledger return circuit
 after official text/map, delegated proof artifacts, replay validation,
 verifier acceptance, and verified proof-runner contract metadata all
 succeed.
@@ -2758,9 +2764,10 @@ artifacts, replay input, verifier result, and verified proof-runner
 contract all pass. The currently promoted subset is deliberately narrow:
 pure hash; scalar, boolean-unary, unsigned-literal, and Boolean-binary
 branch-return fixtures; unsigned constant-only return; fixed
-`LENGTH OF` over `PIC X(5)`; exact byte-vector `FUNCTION IDENTITY(...)`;
-scalar read-only ledger return; byte-vector read-only ledger return; and
-qualified group-leaf ledger return. The CLI exposes this policy through
+`LENGTH OF` over `PIC X(5)`; exact byte-vector and `Uint<64>`
+`FUNCTION IDENTITY(...)`; scalar read-only ledger return; byte-vector
+read-only ledger return; and qualified group-leaf ledger return. The CLI
+exposes this policy through
 `--midnight-backend MODE` on `compile`, `batch`, and `watch`; valid
 modes are `compact-managed-zkir`, `experimental-direct-handoff`, and
 `official-direct-zkir`, with the last mode intentionally limited to the
