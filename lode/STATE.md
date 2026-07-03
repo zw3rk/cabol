@@ -3614,8 +3614,8 @@ ABI-only `ledger_read_abi` / `map_insert_abi` fixtures pin read-only
 ledger snapshots and disclosed `MAP-OF` output metadata.
 `dune exec test/test_midnight.exe` compares those full
 `contract.midnight-abi.json.golden` files against the backend renderer;
-the focused Midnight suite contains 403 tests after the witness replay
-proof-setup validation slice. The sidecar is still ABI
+the focused Midnight suite contains 445 tests after the first
+witness-backed official-direct replay slice. The sidecar is still ABI
 metadata only:
 it keeps
 `officialZkir: false` and `rawZkirEmitted: false`. The manifest also
@@ -3650,20 +3650,36 @@ witness-only circuits are `impure-witness-runtime` and do not require
 `.zkir` / key outputs, whereas ledger-touching circuits are
 `provable-zkir`.
 The official IrSource candidate path now mirrors that witness boundary
-only as staging metadata: witness callback return wires are allocated as
-`witness-callback-return-private-input` proof inputs, their bit widths
-are constrained, and they are deliberately not emitted through
-`declare_pub_input` or `pi_skip`. The official-text candidate subset now
-accepts `wire.host-call` for this staged callback-return shape, so
-witness-only runtime circuits can reach official-text candidate
-readiness. Candidate validation rows expose
-`witnessPrivateInputLowering` with private binding metadata,
-`officialTextHostCallOpcodeSupported: true`,
+as private-input proof metadata: witness callback return wires are
+allocated as `witness-callback-return-private-input` proof inputs, their
+bit widths are constrained, and they are deliberately not emitted
+through `declare_pub_input` or `pi_skip`. The official-text candidate
+subset accepts `wire.host-call` for typed callback-return shapes.
+Candidate validation rows expose `witnessPrivateInputLowering` with
+private binding metadata, `officialTextHostCallOpcodeSupported: true`,
 `hostCallLoweringSemantics:
 host-call-return-bound-as-private-proof-input-no-irsource-host-call-op-emitted`,
-and the remaining `full-witness-proof-semantics-not-promoted` blocker.
-`officialZkir` remains false and full witness/private-input promotion
-remains MZK-M work.
+and a proof-boundary-aware status. Runtime-only witness circuits report
+`private-input-bound-runtime-only-witness-no-proof-promotion` with
+`runtime-only-witness-circuit-not-proof-boundary`; they remain
+`impure-witness-runtime` and keep `officialZkir: false`. Provable
+circuits where the witness value does not reach a supported proof
+boundary report
+`private-input-bound-not-connected-to-supported-proof-boundary` with
+`witness-private-input-not-connected-to-supported-proof-boundary`.
+Provable circuits where a bound witness private input reaches a
+supported ledger-output or return-output boundary now report
+`private-input-bound-proof-semantics-promoted` with no witness-private
+promotion blockers. A focused verified official-direct fixture now
+compiles `CALL "GET-LOCAL-WITNESS" RETURNING SECRET-KEY` through
+`FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)` into
+`MOVE DERIVED-KEY TO AUTHOR-PUBLIC-KEY WITH DISCLOSURE`, validates a
+redacted `witnessReturns` replay row in `proof-setup`, emits two private
+IrSource input chunks with no public-input declarations, validates the
+`Bytes<32>` ledger-write proof output, and reaches `officialZkir: true`
+only under verified serializer/proof-tool/proof-runner gates. Full
+bulletin-board `post_message` / `clear_message` promotion and broader
+witness authorization semantics remain MZK-M work.
 The manifest now also records `directZkirArtifactStatus` entries for
 the CABOL-owned direct plan, boundary, draft, wire-program, encoder-input,
 raw-preview, raw-encoder, raw-text candidate, raw-artifact, and comparison

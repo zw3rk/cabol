@@ -5244,6 +5244,46 @@ let map_lookup_lowering_evidence_json circuit =
 
 let witness_private_input_lowering_json circuit =
   let private_inputs = witness_callback_return_inputs circuit in
+  let proof_boundary =
+    circuit.ledger_read_wire_ids <> [] || circuit.ledger_write_wire_ids <> []
+    ||
+    (Option.value circuit.return_type ~default:"[]" <> "[]"
+    && circuit.return_wire_ids <> [])
+  in
+  let boundary_output_wire_ids =
+    circuit.ledger_write_wire_ids @ circuit.return_wire_ids
+  in
+  let witness_reaches_boundary output_wire_id =
+    let visited = Hashtbl.create 16 in
+    let rec visit wire_id =
+      if Hashtbl.mem visited wire_id then false
+      else if List.mem wire_id boundary_output_wire_ids then true
+      else (
+        Hashtbl.replace visited wire_id ();
+        circuit.instructions
+        |> List.exists (fun instruction ->
+               List.mem wire_id instruction.input_wire_ids
+               && List.exists visit instruction.output_wire_ids))
+    in
+    visit output_wire_id
+  in
+  let lowering_status private_input_bound boundary_connected =
+    if private_input_bound && proof_boundary && boundary_connected then
+      "private-input-bound-proof-semantics-promoted"
+    else if private_input_bound && proof_boundary then
+      "private-input-bound-not-connected-to-supported-proof-boundary"
+    else if private_input_bound then
+      "private-input-bound-runtime-only-witness-no-proof-promotion"
+    else "blocked-witness-private-input-not-bound"
+  in
+  let promotion_blockers private_input_bound boundary_connected =
+    if private_input_bound && proof_boundary && boundary_connected then []
+    else if private_input_bound && proof_boundary then
+      [ "witness-private-input-not-connected-to-supported-proof-boundary" ]
+    else if private_input_bound then
+      [ "runtime-only-witness-circuit-not-proof-boundary" ]
+    else [ "blocked-witness-private-input-not-bound" ]
+  in
   circuit.instructions
   |> List.filter_map (fun (instruction : instruction) ->
          match instruction.opcode with
@@ -5281,6 +5321,12 @@ let witness_private_input_lowering_json circuit =
                           && String.equal private_wire_id output_wire_id)
              in
              let private_input_bound = Option.is_some private_input in
+             let boundary_connected =
+               match output_wire_id with
+               | Some output_wire_id when private_input_bound ->
+                   witness_reaches_boundary output_wire_id
+               | _ -> false
+             in
              let private_return_type, private_widths =
                match private_input with
                | Some (_instruction_id, _callback_name, _wire_id, typ, widths) ->
@@ -5300,10 +5346,8 @@ let witness_private_input_lowering_json circuit =
                    ("wireOpcode", `String (opcode_to_string instruction.opcode));
                    ("loweringKind", `String "witness-private-input");
                    ( "loweringStatus",
-                     if private_input_bound then
-                       `String
-                         "candidate-private-input-bound-full-witness-proof-semantics-not-promoted"
-                     else `String "blocked-witness-private-input-not-bound" );
+                     `String
+                       (lowering_status private_input_bound boundary_connected) );
                    ("officialTextHostCallOpcodeSupported", `Bool true);
                    ( "hostCallLoweringSemantics",
                      `String
@@ -5317,6 +5361,8 @@ let witness_private_input_lowering_json circuit =
                      match private_widths with
                      | Some widths -> json_int_list widths
                      | None -> field_widths_json private_return_type );
+                   ("proofBoundaryPresent", `Bool proof_boundary);
+                   ("supportedProofBoundaryConnected", `Bool boundary_connected);
                    ("privateProofInputBound", `Bool private_input_bound);
                    ( "privateProofInputBindingKind",
                      if private_input_bound then
@@ -5326,13 +5372,7 @@ let witness_private_input_lowering_json circuit =
                    ("publicInputDeclarationPolicy", `String "private-witness");
                    ( "officialPromotionBlockedBy",
                      string_list_json
-                       (if private_input_bound then
-                          [ "full-witness-proof-semantics-not-promoted" ]
-                        else
-                          [
-                            "blocked-witness-private-input-not-bound";
-                            "full-witness-proof-semantics-not-promoted";
-                          ]) );
+                       (promotion_blockers private_input_bound boundary_connected) );
                  ])
          | _ -> None)
 

@@ -91,9 +91,17 @@ including recursive key/value checks and duplicate-key rejection. The
 staged witness callback path now accepts `wire.host-call` in
 official-text candidates when the callback returns into
 `WITNESS-STORAGE`, binds that return as a private proof input rather
-than a public declaration, and still blocks official promotion on
-`full-witness-proof-semantics-not-promoted` until MZK-M supplies real
-private-input proof semantics and replay evidence. The
+than a public declaration. The first proof-boundary witness fixture now
+promotes through verified official-direct replay:
+`GET-LOCAL-WITNESS` -> `FUNCTION PERSISTENT-HASH` -> disclosed
+`AUTHOR-PUBLIC-KEY`, with the witness replay row validated in
+`proof-setup` and private IrSource chunks kept out of public input
+declarations. Runtime-only witness callbacks still remain
+`impure-witness-runtime`; witness callbacks that merely coexist with a
+proof boundary but do not reach a supported ledger-output or
+return-output boundary now remain blocked by
+`witness-private-input-not-connected-to-supported-proof-boundary`.
+Broader bulletin-board witness flows remain MZK-M work. The
 backend replay adapter also consumes `mapLookupEvidence` for simple
 public selected-key membership checks and, for valid map snapshots,
 computes a redacted adapter-side snapshot commitment digest over

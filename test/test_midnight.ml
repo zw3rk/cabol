@@ -4266,6 +4266,80 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
       }\n"
       disclosed_ledger_key_hex_32
   in
+  let witness_hash_ledger_write_program =
+    parse_source ~filename:"witness_hash_disclose_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. WITNESS-HASH-DISCLOSE-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 DOMAIN-SEPARATOR OCTET-VECTOR LENGTH 10 VALUE "bboard:pk:".
+01 DERIVED-KEY OCTET-VECTOR LENGTH 32.
+
+LEDGER-STORAGE SECTION.
+01 AUTHOR-PUBLIC-KEY OCTET-VECTOR LENGTH 32 VALUE LOW-VALUES.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT POST.
+    CALL "GET-LOCAL-WITNESS"
+        RETURNING SECRET-KEY.
+    MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)
+        TO DERIVED-KEY.
+    MOVE DERIVED-KEY TO AUTHOR-PUBLIC-KEY WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
+|}
+  in
+  let witness_hash_secret_hex_32 =
+    "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"
+  in
+  let witness_hash_public_key_hex_32 =
+    "f00102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
+  let witness_hash_ledger_write_replay_input =
+    Printf.sprintf
+      "{\n\
+      \  \"format\": \"cabol-midnight-replay-input\",\n\
+      \  \"version\": 1,\n\
+      \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+      \  \"contract\": \"WITNESS-HASH-DISCLOSE-OFFICIAL\",\n\
+      \  \"backendMode\": \"official-direct-zkir\",\n\
+      \  \"circuit\": \"post\",\n\
+      \  \"entryArguments\": [],\n\
+      \  \"ledgerSnapshots\": [],\n\
+      \  \"witnessReturns\": [\n\
+      \    { \"compactName\": \"get_local_witness\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+      \  ]\n\
+      }\n"
+      witness_hash_secret_hex_32
+  in
+  let witness_hash_ledger_write_runner_script =
+    Printf.sprintf
+      "#!/bin/sh\n\
+       if [ \"$1\" = \"--fake-version\" ]; then\n\
+      \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+      \  exit 0\n\
+       fi\n\
+       if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+      \  printf '{\"circuit\":\"post\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"author_public_key\",\"value\":{\"bytesHex\":\"%s\"}}]}\\n' > \"$5\"\n\
+      \  printf '{\"circuit\":\"post\",\"verified\":true}\\n' > \"$6\"\n\
+      \  printf 'proved %%s verified %%s\\n' \"$5\" \"$6\"\n\
+      \  exit 0\n\
+       fi\n\
+       printf 'proof runner replay should not run during compile\\n' >&2\n\
+       exit 41\n"
+      witness_hash_public_key_hex_32
+  in
   let pure_branch_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -5491,6 +5565,233 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
   assert_contains "verified disclosed bytes artifact records ledger output"
     {|"requiredLedgerWriteOutputCount": 1|}
     disclosed_bytes_verified_replay_artifact;
+  let ( witness_hash_verified_dir,
+        witness_hash_verified_manifest,
+        witness_hash_verified_proof_index ) =
+    compile_with_scripts
+      ~program_override:witness_hash_ledger_write_program
+      ~proof_runner_script:witness_hash_ledger_write_runner_script
+      ~replay_input_text:witness_hash_ledger_write_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_witness_hash_disclose_success"
+      success_proof_script
+  in
+  assert_contains "verified witness hash replay promotes official success"
+    {|"officialZkir": true|} witness_hash_verified_manifest;
+  assert_contains "verified witness hash replay marks raw zkir"
+    {|"rawZkirEmitted": true|} witness_hash_verified_manifest;
+  assert_contains "verified witness hash replay records verified runner"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    witness_hash_verified_manifest;
+  assert_contains "verified witness hash replay records trusted runner"
+    {|"proofRunnerSuccessTrusted": true|} witness_hash_verified_manifest;
+  assert_contains "verified witness hash replay validates replay input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    witness_hash_verified_manifest;
+  assert_contains "verified witness hash replay records witness section"
+    {|"section": "witnessReturns"|} witness_hash_verified_manifest;
+  assert_contains "verified witness hash replay records proof setup phase"
+    {|"failurePhase": "proof-setup"|} witness_hash_verified_manifest;
+  assert_contains "verified witness hash replay records witness callback"
+    {|"compactName": "get_local_witness"|} witness_hash_verified_manifest;
+  assert_contains "verified witness hash replay requires witness return"
+    {|"requiredWitnessReturnCount": 1|} witness_hash_verified_manifest;
+  assert_contains "verified witness hash replay records no public inputs"
+    {|"entryArgumentCount": 0|} witness_hash_verified_manifest;
+  assert_contains "verified witness hash replay records one replay input"
+    {|"requiredReplayInputCount": 1|} witness_hash_verified_manifest;
+  assert_contains "verified witness hash replay has valid output contract"
+    {|"proofRunnerOutputContractStatus": "valid-for-proof-runner-output-validation"|}
+    witness_hash_verified_manifest;
+  assert_contains "verified witness hash replay requires one proof output"
+    {|"requiredProofOutputCount": 1|} witness_hash_verified_manifest;
+  assert_contains "verified witness hash replay requires one ledger output"
+    {|"requiredLedgerWriteOutputCount": 1|}
+    witness_hash_verified_manifest;
+  assert_contains "verified witness hash replay records no return output"
+    {|"requiredReturnOutputCount": 0|} witness_hash_verified_manifest;
+  assert_contains "verified witness hash replay validates ledger output"
+    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    witness_hash_verified_manifest;
+  assert_contains "verified witness hash replay names author output"
+    {|"compactName": "author_public_key"|}
+    witness_hash_verified_manifest;
+  assert_contains "verified witness hash replay records byte output type"
+    {|"compactType": "Bytes<32>"|} witness_hash_verified_manifest;
+  assert_contains "verified witness hash replay redacts payloads"
+    {|"payloadRedacted": true|} witness_hash_verified_manifest;
+  assert_not_contains "verified witness hash manifest does not leak secret"
+    witness_hash_secret_hex_32 witness_hash_verified_manifest;
+  assert_contains "verified witness hash proof index marks official zkir"
+    {|"officialZkir": true|} witness_hash_verified_proof_index;
+  assert_contains "verified witness hash proof index marks raw zkir"
+    {|"rawZkirEmitted": true|} witness_hash_verified_proof_index;
+  assert_not_contains "verified witness hash proof index does not leak secret"
+    witness_hash_secret_hex_32 witness_hash_verified_proof_index;
+  let witness_hash_official_text =
+    read_file
+      (Filename.concat witness_hash_verified_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "witness hash official text has private lowering"
+    {|"witnessPrivateInputLowering": [|} witness_hash_official_text;
+  assert_contains "witness hash lowering records promoted status"
+    {|"loweringStatus": "private-input-bound-proof-semantics-promoted"|}
+    witness_hash_official_text;
+  assert_contains "witness hash lowering records private binding"
+    {|"privateProofInputBindingKind": "witness-callback-return-private-input"|}
+    witness_hash_official_text;
+  assert_contains "witness hash lowering records no public declaration"
+    {|"publicInputDeclared": false|} witness_hash_official_text;
+  assert_contains "witness hash lowering records proof boundary"
+    {|"proofBoundaryPresent": true|} witness_hash_official_text;
+  assert_contains "witness hash lowering records connected proof boundary"
+    {|"supportedProofBoundaryConnected": true|} witness_hash_official_text;
+  assert_contains "witness hash lowering clears promotion blockers"
+    {|"officialPromotionBlockedBy": []|} witness_hash_official_text;
+  assert_not_contains "witness hash lowering clears old witness proof blocker"
+    {|"full-witness-proof-semantics-not-promoted"|}
+    witness_hash_official_text;
+  assert_contains "witness hash IrSource records private input count"
+    {|"officialIrSourceJsonCandidateNumInputs": 2|}
+    witness_hash_official_text;
+  assert_not_contains "witness hash official text does not leak secret"
+    witness_hash_secret_hex_32 witness_hash_official_text;
+  let witness_hash_ir_source =
+    read_file
+      (Filename.concat witness_hash_verified_dir
+         "direct-zkir/official-text/post.ir-source-v2.zkir")
+  in
+  assert_contains "witness hash IrSource scalarizes private witness"
+    {|"num_inputs": 2|} witness_hash_ir_source;
+  assert_contains "witness hash IrSource constrains first private chunk"
+    {|"op": "constrain_bits", "var": 0, "bits": 8|}
+    witness_hash_ir_source;
+  assert_contains "witness hash IrSource constrains second private chunk"
+    {|"op": "constrain_bits", "var": 1, "bits": 248|}
+    witness_hash_ir_source;
+  assert_contains "witness hash IrSource computes persistent hash"
+    {|"op": "persistent_hash"|} witness_hash_ir_source;
+  assert_contains "witness hash IrSource emits ledger output"
+    {|"op": "output"|} witness_hash_ir_source;
+  assert_not_contains "witness hash IrSource has no public input declaration"
+    {|"op": "declare_pub_input"|} witness_hash_ir_source;
+  assert_not_contains "witness hash IrSource has no public input skip"
+    {|"op": "pi_skip"|} witness_hash_ir_source;
+  assert_not_contains "witness hash IrSource does not leak secret"
+    witness_hash_secret_hex_32 witness_hash_ir_source;
+  let witness_hash_ir_source_map =
+    read_file
+      (Filename.concat witness_hash_verified_dir
+         "direct-zkir/official-text/post.ir-source-v2.zkir.map.json")
+  in
+  assert_contains "witness hash IrSource map records private binding"
+    {|"bindingKind": "witness-callback-return-private-input"|}
+    witness_hash_ir_source_map;
+  assert_contains "witness hash IrSource map records witness role"
+    {|"role": "witness"|} witness_hash_ir_source_map;
+  assert_contains "witness hash IrSource map records private indices"
+    {|"fieldIndices": [ 0, 1 ]|} witness_hash_ir_source_map;
+  assert_contains "witness hash IrSource map records byte widths"
+    {|"fieldByteWidths": [ 1, 31 ]|} witness_hash_ir_source_map;
+  let witness_hash_ir_source_map_json =
+    Yojson.Safe.from_string witness_hash_ir_source_map
+  in
+  let witness_hash_memory_layout =
+    json_list_field "memoryLayout" witness_hash_ir_source_map_json
+  in
+  let witness_hash_instruction_mappings =
+    json_list_field "instructionMappings" witness_hash_ir_source_map_json
+  in
+  let json_int_list_field name json =
+    match json_field name json with
+    | `List values ->
+        List.map
+          (function
+            | `Int value -> value
+            | value ->
+                assert_failure
+                  (Printf.sprintf "expected integer in %s, got %s" name
+                     (Yojson.Safe.to_string value)))
+          values
+    | value ->
+        assert_failure
+          (Printf.sprintf "expected integer list field %s, got %s" name
+             (Yojson.Safe.to_string value))
+  in
+  let string_field_matches field expected json =
+    match json_string_field_opt field json with
+    | Some value -> String.equal value expected
+    | None -> false
+  in
+  let persistent_hash_layout =
+    witness_hash_memory_layout
+    |> List.filter
+         (string_field_matches "bindingKind" "persistent-hash-output")
+    |> only_json "witness hash persistent hash memory layout"
+  in
+  let assignment_layout =
+    witness_hash_memory_layout
+    |> List.filter (string_field_matches "bindingKind" "assignment-output")
+    |> List.filter (string_field_matches "valueName" "author_public_key")
+    |> only_json "witness hash ledger assignment memory layout"
+  in
+  let persistent_hash_indices =
+    json_int_list_field "fieldIndices" persistent_hash_layout
+  in
+  let assignment_indices = json_int_list_field "fieldIndices" assignment_layout in
+  let ir_instruction_var row =
+    match json_path [ "irSourceInstruction"; "var" ] row with
+    | `Int value -> Some value
+    | _ -> None
+  in
+  let assignment_copy_source_vars =
+    witness_hash_instruction_mappings
+    |> List.filter (string_field_matches "wireOpcode" "wire.assign")
+    |> List.filter (string_field_matches "op" "copy")
+    |> List.filter_map ir_instruction_var
+  in
+  List.iter
+    (fun index ->
+      assert_bool
+        (Printf.sprintf
+           "witness hash assignment copies persistent hash output var %d" index)
+        (List.mem index assignment_copy_source_vars))
+    persistent_hash_indices;
+  let ledger_output_vars =
+    witness_hash_instruction_mappings
+    |> List.filter (string_field_matches "outputKind" "ledger-write")
+    |> List.filter (string_field_matches "outputValueName" "author_public_key")
+    |> List.filter (string_field_matches "op" "output")
+    |> List.filter_map ir_instruction_var
+    |> List.sort compare
+  in
+  assert_equal ~msg:"witness hash ledger output emits assigned hash copy vars"
+    (List.sort compare assignment_indices) ledger_output_vars;
+  assert_not_contains "witness hash IrSource map does not leak secret"
+    witness_hash_secret_hex_32 witness_hash_ir_source_map;
+  let witness_hash_replay_artifact =
+    read_file
+      (Filename.concat witness_hash_verified_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "verified witness hash artifact allows official success"
+    {|"officialSuccessAllowed": true|}
+    witness_hash_replay_artifact;
+  assert_contains "verified witness hash artifact records trusted runner"
+    {|"proofRunnerSuccessTrusted": true|}
+    witness_hash_replay_artifact;
+  assert_contains "verified witness hash artifact records witness section"
+    {|"section": "witnessReturns"|} witness_hash_replay_artifact;
+  assert_contains "verified witness hash artifact validates output"
+    {|"status": "proof-output-valid"|} witness_hash_replay_artifact;
+  assert_contains "verified witness hash artifact names ledger output"
+    {|"compactName": "author_public_key"|}
+    witness_hash_replay_artifact;
+  assert_contains "verified witness hash artifact redacts payloads"
+    {|"payloadRedacted": true|} witness_hash_replay_artifact;
+  assert_not_contains "verified witness hash artifact does not leak secret"
+    witness_hash_secret_hex_32 witness_hash_replay_artifact;
   let ( group_disclosure_verified_dir,
         group_disclosure_verified_manifest,
         group_disclosure_verified_proof_index ) =
@@ -14744,8 +15045,8 @@ END CONTRACT WITNESS-ONLY-RUNTIME.
     {|"witnessPrivateInputLowering": [|} official_text;
   assert_contains "witness-only lowering records private input kind"
     {|"loweringKind": "witness-private-input"|} official_text;
-  assert_contains "witness-only lowering records candidate-only status"
-    {|"loweringStatus": "candidate-private-input-bound-full-witness-proof-semantics-not-promoted"|}
+  assert_contains "witness-only lowering records runtime-only status"
+    {|"loweringStatus": "private-input-bound-runtime-only-witness-no-proof-promotion"|}
     official_text;
   assert_contains "witness-only lowering records host-call text support"
     {|"officialTextHostCallOpcodeSupported": true|} official_text;
@@ -14757,7 +15058,13 @@ END CONTRACT WITNESS-ONLY-RUNTIME.
     official_text;
   assert_contains "witness-only lowering records no public declaration"
     {|"publicInputDeclared": false|} official_text;
-  assert_contains "witness-only lowering records witness semantics blocker"
+  assert_contains "witness-only lowering records no proof boundary"
+    {|"proofBoundaryPresent": false|} official_text;
+  assert_contains "witness-only lowering records disconnected proof boundary"
+    {|"supportedProofBoundaryConnected": false|} official_text;
+  assert_contains "witness-only lowering records runtime-only promotion scope"
+    {|"runtime-only-witness-circuit-not-proof-boundary"|} official_text;
+  assert_not_contains "witness-only lowering clears old witness proof blocker"
     {|"full-witness-proof-semantics-not-promoted"|} official_text;
   assert_not_contains
     "witness-only lowering no longer blocks on official text host-call support"
@@ -14820,7 +15127,70 @@ END CONTRACT WITNESS-ONLY-RUNTIME.
   assert_contains "direct comparison records witness-only local proof witness"
     {|"rawArtifactLocalProofWitnessReturnCount": 1|} direct_comparison;
   assert_contains "direct comparison does not require proof"
-    {|"requiredForProof": false|} direct_comparison
+    {|"requiredForProof": false|} direct_comparison;
+  let unconnected_source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. WITNESS-UNCONNECTED-PROOF-BOUNDARY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-VALUE PIC 9 VALUE 0.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    CALL "GET-LOCAL-WITNESS"
+        RETURNING SECRET-KEY.
+    MOVE 1 TO CURRENT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT WITNESS-UNCONNECTED-PROOF-BOUNDARY.
+|}
+  in
+  let unconnected_program =
+    parse_source ~filename:"witness_unconnected_proof_boundary.cabol"
+      unconnected_source
+  in
+  let unconnected_dir =
+    make_temp_dir "cabol_midnight_witness_unconnected_proof_boundary"
+  in
+  let unconnected_result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~output_dir:unconnected_dir unconnected_program
+  in
+  assert_bool
+    "unconnected witness proof-boundary manifest compile should not have errors"
+    (not (Cabol_midnight.Backend.has_errors unconnected_result));
+  let unconnected_boundary =
+    read_file
+      (Filename.concat unconnected_dir "contract.direct-zkir-boundary.json")
+  in
+  assert_contains "unconnected witness circuit requires proof"
+    {|"proofRequired": true|} unconnected_boundary;
+  let unconnected_official_text =
+    read_file
+      (Filename.concat unconnected_dir "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "unconnected witness lowering records proof boundary"
+    {|"proofBoundaryPresent": true|} unconnected_official_text;
+  assert_contains "unconnected witness lowering records disconnected boundary"
+    {|"supportedProofBoundaryConnected": false|} unconnected_official_text;
+  assert_contains "unconnected witness lowering is not promoted"
+    {|"loweringStatus": "private-input-bound-not-connected-to-supported-proof-boundary"|}
+    unconnected_official_text;
+  assert_contains "unconnected witness lowering records proof-boundary blocker"
+    {|"witness-private-input-not-connected-to-supported-proof-boundary"|}
+    unconnected_official_text;
+  assert_not_contains "unconnected witness lowering is not promoted status"
+    {|"private-input-bound-proof-semantics-promoted"|}
+    unconnected_official_text
 
 let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   let program = parse_pure_hash_commitment () in
