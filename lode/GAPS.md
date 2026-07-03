@@ -227,6 +227,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `CabolBlaster.Theorems` still timed out under 240s. Do not promote the
 > direct builtin-return frame reducer alone; Bank-02 needs a deeper
 > proof-shape bridge than this local CEK-frame simplification.
+> A later fresh current-HEAD `/tmp/cabol-bank02-next2` run rebuilt
+> `Spec`, `Obligations`, `Diagnostics`, and `Optimize` under
+> `BLASTER_LAKE_PREP_CEK=1`; `Optimize` completed in 1.6s with
+> `Undetermined`, while unchanged `CabolBlaster.Theorems` timed out under
+> a 240s shell cap. A scratch theorem variant that preserved the
+> generated structural simplification but cleared the non-runtime
+> current-redeemer/input/bank-lovelace/payout source facts immediately
+> before final `blaster` also timed out under 240s. Do not promote
+> runtime-only source-fact pruning as a standalone Bank-02 fix.
 > Scratch follow-ups should not switch bounded `COUNT AT LEAST` lowering
 > to positive-only disjunction globally: Bank-00 and Bank-02 still timed
 > out in `Theorems`, and closed CTF-08 regressed to a 1200s theorem
