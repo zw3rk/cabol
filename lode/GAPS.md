@@ -763,6 +763,22 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > Bank-10 blocker is direct handling of the remaining `runSteps.match_1` /
 > `step.match_3` CEK `State.Return` builtin-frame and list/data builtin
 > wrapper residuals; direct `evalBuiltin` alone is not enough.
+> A fresh 2026-07-04 Bank-10 optimizer trace in
+> `/tmp/cabol-bank10-runstates-next` under the productized known-case hook
+> first exhausted a cold 300s cap while still compiling shared optimizer
+> dependencies, then timed out in warm direct `CabolBlaster.Optimize`
+> under a 900s cap. The last complete profile line reached
+> `progress@16276000`, with `init=5101178`, `appImplicit=4844642`,
+> `appExplicit=4802654`, `funProp.miss=2719017`, and
+> `opaqueFallback=1504433`. App traversal samples were led by
+> `List.cons` (717), CEK `Environment.NonEmptyEnvironment` (250),
+> `Data.Constr` (193), `Data.B/List/Map`, Nat arithmetic, `VCon`, and
+> `Term.Const.Data`; opaque fallback samples were similarly led by
+> `List.cons`, `<fvar>`, `Data.Constr`, CEK environment constructors,
+> Nat arithmetic, and boolean/proposition heads. Keep the next Bank-10
+> work on a principled structural CEK/Data traversal bridge rather than
+> another direct `evalBuiltin`, bounded `runSteps`, or broad constructor
+> compaction probe.
 > A later bank-11 source-pruning pass removed proof-only config,
 > victim-owner mirror, attacker-key mirror, and bank-continuation-lovelace
 > assumptions plus matching unused metadata. A later source pass kept the
