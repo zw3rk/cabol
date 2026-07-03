@@ -681,6 +681,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > 235 opaque-fallback samples, and stayed dominated by CEK
 > `runSteps.match_1` reduce-match diagnostics, so do not promote broad
 > constructor-app compaction as the Bank-10 fix.
+> A later scratch-only Nat-literal match probe in the same preserved
+> workspace patched direct constructor-pattern matching to let Lean Nat
+> literals match `Nat.zero` / `Nat.succ` patterns. The patch compiled in
+> `Blaster.Optimize.Rewriting.OptimizeMatch`, and a direct
+> `CabolBlaster.Optimize` replay still timed out after 600s. The final
+> profile reached about `progress@22382000`; the last complete point had
+> `reduceMatch.hit=70882`, `reduceMatch.miss=0`,
+> `reduceMatch.cacheHit=443125`, `appImplicit=13722562`, and
+> `opaqueFallback=268976`. Keep the Nat matcher as useful local evidence,
+> but do not classify it as Bank-10 closure; the next pass should target
+> CEK state/step residual traversal after direct match reduction.
 > A later bank-11 source-pruning pass removed proof-only config,
 > victim-owner mirror, attacker-key mirror, and bank-continuation-lovelace
 > assumptions plus matching unused metadata. A later source pass kept the

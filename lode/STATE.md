@@ -546,6 +546,25 @@ and reduce-match diagnostics dominated by
 constructor-app compaction as a sufficient Bank-10 fix and keeps the case
 on generic CEK/app optimizer work.
 
+2026-07-04 bank-10 Nat-literal match probe: the same preserved
+`/tmp/cabol-bank10-opt-trace-next/bank-10-transfer.blaster` workspace was
+patched scratch-only in `OptimizeMatch.lean` so direct constructor-pattern
+matching treats Lean Nat literals as matching `Nat.zero` / `Nat.succ`
+patterns. `lake build Blaster.Optimize.Rewriting.OptimizeMatch` completed,
+and a direct `timeout 600s ... lake build CabolBlaster.Optimize` replay
+rebuilt the patched optimizer stack but still timed out (`exit=124`).
+The final fresh optimizer profile reached about `progress@22382000`; the
+last complete profile point (`progress@22381000`) had
+`reduceMatch.hit=70882`, `reduceMatch.miss=0`,
+`reduceMatch.cacheHit=443125`, `appImplicit=13722562`, and
+`opaqueFallback=268976`. The run emitted 412 reduce-match samples, 2,023
+app-traversal samples, and 226 opaque-fallback samples; reduce-match
+sampling remained dominated by `CekMachine.runSteps.match_1` with
+`step.match_3` as the next CEK app-traversal head. This confirms the
+Nat-literal direct matcher as a real local improvement, but not Bank-10
+closure; the remaining blocker is CEK state/step residual traversal, not
+the old Nat-pattern direct-match miss alone.
+
 2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
 drops proof-only config reference-input, inflated/owner datum-field, and
 zero-mint assumptions, keeps the exploit's negative-balance output plus

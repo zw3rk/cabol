@@ -3413,7 +3413,15 @@ dependencies.
   but direct `CabolBlaster.Optimize` still timed out after 600s with app
   traversal reaching `event=24340000`, 235 opaque-fallback samples, and
   CEK `runSteps.match_1` reduce-match diagnostics; do not promote that
-  broad compaction as the Bank-10 fix. A later
+  broad compaction as the Bank-10 fix. A later scratch Nat-literal match
+  probe in `OptimizeMatch.lean` compiled and made direct match reduction
+  treat Lean Nat literals as `Nat.zero` / `Nat.succ`; the direct Bank-10
+  optimizer replay still timed out after 600s, but the final profile
+  reached about `progress@22382000` with `reduceMatch.miss=0`,
+  `reduceMatch.hit=70882`, and `opaqueFallback=268976`. Keep this as a
+  useful local reducer direction, but the remaining Bank-10 track is CEK
+  state/step residual traversal after direct match reduction, not the old
+  Nat-pattern miss alone. A later
   bank-04
   source-pruning pass removed
   proof-only config-reference, attacker-signature, and owner-datum
