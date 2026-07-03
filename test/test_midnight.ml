@@ -825,7 +825,7 @@ let test_midnight_artifacts_are_written _ =
   assert_contains "manifest official emitter summary stays unavailable"
     {|"officialEmitterAvailable": false|} manifest;
   assert_contains "manifest official emitter summary records model status"
-    {|"status": "blocked-by-official-scope"|} manifest;
+    {|"status": "typed-model-ready-official-format-unimplemented"|} manifest;
   assert_contains "manifest direct ZKIR raw preview artifact"
     {|"directZkirRawPreview": "contract.direct-zkir-raw-preview.json"|}
     manifest;
@@ -7213,6 +7213,73 @@ END CONTRACT WITNESS-ONLY-RUNTIME.
     {|"argumentExpressionInputWireIds": [ "wire-|} direct_raw_artifact;
   assert_contains "direct raw artifact preserves witness host-call returning wire"
     {|"returningValueOutputWireId": "wire-|} direct_raw_artifact;
+  let official_text =
+    read_file (Filename.concat dir "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "witness-only official text remains blocked"
+    {|"officialTextCandidateReady": false|} official_text;
+  assert_contains "witness-only official text records unsupported host call"
+    {|"wireOpcode": "wire.host-call"|} official_text;
+  assert_contains "witness-only IrSource candidate is staged"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "witness-only IrSource records private input count"
+    {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
+  assert_contains "witness-only validation records private input lowering"
+    {|"witnessPrivateInputLowering": [|} official_text;
+  assert_contains "witness-only lowering records private input kind"
+    {|"loweringKind": "witness-private-input"|} official_text;
+  assert_contains "witness-only lowering records candidate-only status"
+    {|"loweringStatus": "candidate-private-input-bound-official-host-call-unsupported"|}
+    official_text;
+  assert_contains "witness-only lowering records private binding"
+    {|"privateProofInputBindingKind": "witness-callback-return-private-input"|}
+    official_text;
+  assert_contains "witness-only lowering records no public declaration"
+    {|"publicInputDeclared": false|} official_text;
+  assert_contains "witness-only lowering records official blocker"
+    {|"wire.host-call-official-text-unsupported"|} official_text;
+  assert_contains "witness-only lowering records byte scalarization"
+    {|"returningFieldByteWidths": [ 1, 31 ]|} official_text;
+  assert_bool "witness-only official IrSource sidecar exists"
+    (Sys.file_exists
+       (Filename.concat dir
+          "direct-zkir/official-text/run.ir-source-v2.zkir"));
+  assert_bool "witness-only official IrSource map sidecar exists"
+    (Sys.file_exists
+       (Filename.concat dir
+          "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"));
+  let official_ir_source =
+    read_file
+      (Filename.concat dir "direct-zkir/official-text/run.ir-source-v2.zkir")
+  in
+  assert_contains "witness-only IrSource scalarizes witness input"
+    {|"num_inputs": 2|} official_ir_source;
+  assert_contains "witness-only IrSource constrains first private chunk"
+    {|"op": "constrain_bits", "var": 0, "bits": 8|}
+    official_ir_source;
+  assert_contains "witness-only IrSource constrains second private chunk"
+    {|"op": "constrain_bits", "var": 1, "bits": 248|}
+    official_ir_source;
+  assert_not_contains "witness-only IrSource does not declare public inputs"
+    {|"op": "declare_pub_input"|} official_ir_source;
+  assert_not_contains "witness-only IrSource does not skip public inputs"
+    {|"op": "pi_skip"|} official_ir_source;
+  let official_ir_source_map =
+    read_file
+      (Filename.concat dir
+         "direct-zkir/official-text/run.ir-source-v2.zkir.map.json")
+  in
+  assert_contains "witness-only IrSource map remains candidate"
+    {|"candidateIsOfficialZkir": false|} official_ir_source_map;
+  assert_contains "witness-only IrSource map records private binding"
+    {|"bindingKind": "witness-callback-return-private-input"|}
+    official_ir_source_map;
+  assert_contains "witness-only IrSource map preserves witness role"
+    {|"role": "witness"|} official_ir_source_map;
+  assert_contains "witness-only IrSource map records private indices"
+    {|"fieldIndices": [ 0, 1 ]|} official_ir_source_map;
+  assert_contains "witness-only IrSource map records private byte widths"
+    {|"fieldByteWidths": [ 1, 31 ]|} official_ir_source_map;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in

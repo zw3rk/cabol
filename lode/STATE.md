@@ -2700,6 +2700,14 @@ runtime circuits from ledger-touching provable circuits:
 witness-only circuits are `impure-witness-runtime` and do not require
 `.zkir` / key outputs, whereas ledger-touching circuits are
 `provable-zkir`.
+The official IrSource candidate path now mirrors that witness boundary
+only as staging metadata: witness callback return wires are allocated as
+`witness-callback-return-private-input` proof inputs, their bit widths
+are constrained, and they are deliberately not emitted through
+`declare_pub_input` or `pi_skip`. Candidate validation rows expose
+`witnessPrivateInputLowering` with private binding metadata and explicit
+promotion blockers for `wire.host-call`; `officialZkir` remains false
+and full witness/private-input promotion remains MZK-M work.
 The manifest now also records `directZkirArtifactStatus` entries for
 the CABOL-owned direct plan, boundary, draft, wire-program, encoder-input,
 raw-preview, raw-encoder, raw-text candidate, raw-artifact, and comparison

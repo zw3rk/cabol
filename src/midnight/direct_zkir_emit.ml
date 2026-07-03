@@ -580,9 +580,8 @@ let opcode_scope_blocker = function
   | Expr_function_call | Expr_data_constr_call | Expr_unary_op
   | Expr_conditional | Expr_slice | Expr_bytes_concat | Expr_binary_op
   | Expr_boolean_literal | Expr_bytes_literal | Expr_pad_bytes_literal
-  | Expr_uint_literal ->
+  | Expr_uint_literal | Wire_host_call ->
       None
-  | Wire_host_call -> Some "official-witness-callback-deferred"
   | Unsupported_opcode value ->
       Some ("unsupported-wire-opcode:" ^ value)
 
@@ -742,7 +741,13 @@ let required_payload_fields = function
         "valueExpressionInputWireId";
         "disclosure";
       ]
-  | Wire_host_call -> [ "callbackName"; "returningValueOutputWireId" ]
+  | Wire_host_call ->
+      [
+        "compactTarget";
+        "argumentExpressionInputWireIds";
+        "returning";
+        "returningValueOutputWireId";
+      ]
   | Wire_reject -> [ "code"; "reason" ]
   | Wire_display -> [ "messageExpressionInputWireId" ]
   | Expr_map_lookup ->
@@ -1203,15 +1208,6 @@ let structural_blockers row wires instructions =
        else [ "official-wire-reference-unresolved" ])
     @ (if missing_payloads = [] then []
        else [ "official-encoder-payload-missing" ])
-    @ (if field_nonempty "witnessCallbackArgumentWireIds" row then
-         [ "official-witness-callback-argument-deferred" ]
-       else [])
-    @ (if field_nonempty "witnessCallbackReturnWireIds" row then
-         [ "official-witness-callback-return-deferred" ]
-       else [])
-    @ (if assoc_list "witnessStorageWires" row <> [] then
-         [ "official-witness-storage-deferred" ]
-       else [])
     @ (if
          Option.value (assoc_string "returnType" row) ~default:"[]" <> "[]"
          && not (field_nonempty "returnWireIds" row)
@@ -2540,6 +2536,52 @@ let map_selected_entry_commitment_type = "Bytes<32>"
 
 let map_selected_entry_commitment_widths = [ 1; 31 ]
 
+let host_call_callback_name payload =
+  match json_string_value "compactTarget" payload with
+  | Some _ as value -> value
+  | None -> (
+      match json_string_value "callbackName" payload with
+      | Some _ as value -> value
+      | None -> json_string_value "target" payload)
+
+let witness_callback_return_inputs circuit =
+  circuit.instructions
+  |> List.filter_map (fun (instruction : instruction) ->
+         match (instruction.opcode, instruction.encoder_payload) with
+         | Wire_host_call, Some payload -> (
+             match json_string_value "returningValueOutputWireId" payload with
+             | None -> None
+             | Some output_wire_id
+               when not
+                      (List.mem output_wire_id
+                         circuit.witness_callback_return_wire_ids) ->
+                 None
+             | Some output_wire_id ->
+                 let return_type =
+                   match assoc "returning" payload with
+                   | Some (`Assoc fields) -> (
+                       match List.assoc_opt "type" fields with
+                       | Some (`String typ) -> Some typ
+                       | _ -> (
+                           match wire_by_id circuit.wires output_wire_id with
+                           | Some wire -> wire.typ
+                           | None -> None))
+                   | _ -> (
+                       match wire_by_id circuit.wires output_wire_id with
+                       | Some wire -> wire.typ
+                       | None -> None)
+                 in
+                 match field_byte_widths_for_type return_type with
+                 | Ok widths ->
+                     Some
+                       ( instruction.instruction_id,
+                         host_call_callback_name payload,
+                         output_wire_id,
+                         return_type,
+                         widths )
+                 | Error _ -> None)
+         | _ -> None)
+
 let map_lookup_selected_value_inputs circuit =
   circuit.instructions
   |> List.filter_map (fun (instruction : instruction) ->
@@ -2669,7 +2711,7 @@ let map_lookup_selected_entry_commitment_inputs circuit =
 
 let initialize_proof_inputs ctx circuit =
   let next_input_index = ref 0 in
-  let all_input_indices = ref [] in
+  let public_input_indices = ref [] in
   let allocate_input_indices widths =
     List.map
       (fun _ ->
@@ -2678,9 +2720,9 @@ let initialize_proof_inputs ctx circuit =
         index)
       widths
   in
-  let initialize_wire ~binding_kind wire_id =
+  let initialize_wire ~binding_kind ~public wire_id =
     match wire_by_id circuit.wires wire_id with
-    | None -> add_ir_source_blocker ctx "official-irsource-public-input-unresolved"
+    | None -> add_ir_source_blocker ctx "official-irsource-proof-input-unresolved"
     | Some wire when map_shaped_type wire.typ ->
         (* MAP-OF boundaries are non-scalar proof objects. They must be
            handled by map-lookup evidence lowering, not by scalar public-input
@@ -2695,7 +2737,13 @@ let initialize_proof_inputs ctx circuit =
             List.iter2
               (fun index width -> emit_constrain_bits ctx index (width * 8))
               indices widths;
-            all_input_indices := !all_input_indices @ indices)
+            if public then
+              public_input_indices := !public_input_indices @ indices)
+  in
+  let initialize_witness_callback_return
+      (_instruction_id, _callback_name, output_wire_id, _return_type, _widths) =
+    initialize_wire ~binding_kind:"witness-callback-return-private-input"
+      ~public:false output_wire_id
   in
   let initialize_map_lookup_selected_value
       (_instruction_id, output_wire_id, _value_type, widths) =
@@ -2705,7 +2753,7 @@ let initialize_proof_inputs ctx circuit =
     List.iter2
       (fun index width -> emit_constrain_bits ctx index (width * 8))
       indices widths;
-    all_input_indices := !all_input_indices @ indices
+    public_input_indices := !public_input_indices @ indices
   in
   let initialize_map_lookup_snapshot_commitment
       (_instruction_id, _map_wire_id, widths) =
@@ -2713,7 +2761,7 @@ let initialize_proof_inputs ctx circuit =
     List.iter2
       (fun index width -> emit_constrain_bits ctx index (width * 8))
       indices widths;
-    all_input_indices := !all_input_indices @ indices
+    public_input_indices := !public_input_indices @ indices
   in
   let initialize_map_lookup_selected_entry_commitment
       ( instruction_id,
@@ -2731,24 +2779,26 @@ let initialize_proof_inputs ctx circuit =
     List.iter2
       (fun index width -> emit_constrain_bits ctx index (width * 8))
       indices widths;
-    all_input_indices := !all_input_indices @ indices
+    public_input_indices := !public_input_indices @ indices
   in
   List.iter
-    (initialize_wire ~binding_kind:"public-input")
+    (initialize_wire ~binding_kind:"public-input" ~public:true)
     circuit.public_input_wire_ids;
   List.iter
-    (initialize_wire ~binding_kind:"ledger-snapshot")
+    (initialize_wire ~binding_kind:"ledger-snapshot" ~public:true)
     circuit.ledger_read_wire_ids;
+  List.iter initialize_witness_callback_return
+    (witness_callback_return_inputs circuit);
   List.iter initialize_map_lookup_selected_value
     (map_lookup_selected_value_inputs circuit);
   List.iter initialize_map_lookup_snapshot_commitment
     (map_lookup_snapshot_commitment_inputs circuit);
   List.iter initialize_map_lookup_selected_entry_commitment
     (map_lookup_selected_entry_commitment_inputs circuit);
-  if !all_input_indices <> [] then (
+  if !public_input_indices <> [] then (
     let guard = emit_load_imm ctx "01" in
-    List.iter (fun index -> emit_declare_pub_input ctx index) !all_input_indices;
-    emit_pi_skip ctx guard (List.length !all_input_indices));
+    List.iter (fun index -> emit_declare_pub_input ctx index) !public_input_indices;
+    emit_pi_skip ctx guard (List.length !public_input_indices));
   !next_input_index
 
 let initialize_constant_wire ctx circuit (wire : wire) =
@@ -3451,6 +3501,52 @@ let lower_return_instruction ctx instruction =
                 source_indices))
   | None -> add_ir_source_blocker ctx "official-irsource-return-payload-missing"
 
+let lower_host_call_instruction ctx circuit instruction =
+  match instruction.encoder_payload with
+  | None -> add_ir_source_blocker ctx "official-irsource-host-call-payload-missing"
+  | Some payload -> (
+      let callback_name = host_call_callback_name payload in
+      let argument_wire_ids =
+        assoc_string_list "argumentExpressionInputWireIds" payload
+      in
+      let output_wire_id =
+        json_string_value "returningValueOutputWireId" payload
+      in
+      let argument_blockers =
+        argument_wire_ids
+        |> List.filter_map (fun wire_id ->
+               match wire_memory ctx wire_id with
+               | Ok _ -> None
+               | Error "official-irsource-wire-memory-unbound" ->
+                   raise Ir_source_deferred
+               | Error reason -> Some reason)
+      in
+      match (callback_name, output_wire_id) with
+      | None, _ ->
+          add_ir_source_blocker ctx "official-irsource-host-call-callback-missing"
+      | _, None ->
+          add_ir_source_blocker ctx
+            "official-irsource-host-call-returning-wire-missing"
+      | Some _, Some output_wire_id -> (
+          let return_wire_is_private_input =
+            List.mem output_wire_id circuit.witness_callback_return_wire_ids
+          in
+          let return_memory_blockers =
+            match wire_memory ctx output_wire_id with
+            | Ok _ when return_wire_is_private_input -> []
+            | Ok _ ->
+                [
+                  "official-irsource-host-call-returning-wire-not-witness-private-input";
+                ]
+            | Error "official-irsource-wire-memory-unbound" ->
+                [
+                  "official-irsource-host-call-return-private-input-unbound";
+                ]
+            | Error reason -> [ reason ]
+          in
+          List.iter (add_ir_source_blocker ctx)
+            (unique_strings (argument_blockers @ return_memory_blockers))))
+
 let branch_return_source_wire = function
   | { opcode = Wire_return; encoder_payload = Some payload; _ } ->
       json_string_value "returnExpressionInputWireId" payload
@@ -3564,6 +3660,7 @@ let lower_ir_source_instruction ctx circuit instruction =
   | Expr_unary_op -> lower_unary_op_instruction ctx circuit instruction
   | Wire_branch -> lower_branch_return_instruction ctx circuit instruction
   | Wire_assign -> lower_assign_instruction ctx circuit instruction
+  | Wire_host_call -> lower_host_call_instruction ctx circuit instruction
   | Wire_return -> lower_return_instruction ctx instruction
   | Wire_return_unit -> ()
   | opcode ->
@@ -3899,6 +3996,92 @@ let map_lookup_lowering_evidence_json circuit =
                  ])
          | _ -> None)
 
+let witness_private_input_lowering_json circuit =
+  let private_inputs = witness_callback_return_inputs circuit in
+  circuit.instructions
+  |> List.filter_map (fun (instruction : instruction) ->
+         match instruction.opcode with
+         | Wire_host_call ->
+             let payload = instruction.encoder_payload in
+             let callback_name = Option.bind payload host_call_callback_name in
+             let output_wire_id =
+               Option.bind payload (json_string_value "returningValueOutputWireId")
+             in
+             let return_type =
+               match payload with
+               | Some payload -> (
+                   match assoc "returning" payload with
+                   | Some (`Assoc fields) -> (
+                       match List.assoc_opt "type" fields with
+                       | Some (`String typ) -> Some typ
+                       | _ -> None)
+                   | _ -> None)
+               | None -> None
+             in
+             let private_input =
+               match output_wire_id with
+               | None -> None
+               | Some output_wire_id ->
+                   private_inputs
+                   |> List.find_opt
+                        (fun
+                          ( instruction_id,
+                            _callback_name,
+                            private_wire_id,
+                            _return_type,
+                            _widths )
+                        ->
+                          String.equal instruction_id instruction.instruction_id
+                          && String.equal private_wire_id output_wire_id)
+             in
+             let private_input_bound = Option.is_some private_input in
+             let private_return_type, private_widths =
+               match private_input with
+               | Some (_instruction_id, _callback_name, _wire_id, typ, widths) ->
+                   (typ, Some widths)
+               | None -> (return_type, None)
+             in
+             let output_role =
+               match output_wire_id with
+               | None -> None
+               | Some wire_id -> wire_role circuit wire_id
+             in
+             Some
+               (`Assoc
+                 [
+                   ("instructionId", `String instruction.instruction_id);
+                   ("operationId", opt_string_json instruction.operation_id);
+                   ("wireOpcode", `String (opcode_to_string instruction.opcode));
+                   ("loweringKind", `String "witness-private-input");
+                   ( "loweringStatus",
+                     if private_input_bound then
+                       `String
+                         "candidate-private-input-bound-official-host-call-unsupported"
+                     else `String "blocked-witness-private-input-not-bound" );
+                   ("callbackName", opt_string_json callback_name);
+                   ("returningValueOutputWireId", opt_string_json output_wire_id);
+                   ("returningWireRole", role_json output_role);
+                   ("returningType", opt_string_json private_return_type);
+                   ( "returningFieldByteWidths",
+                     match private_widths with
+                     | Some widths -> json_int_list widths
+                     | None -> field_widths_json private_return_type );
+                   ("privateProofInputBound", `Bool private_input_bound);
+                   ( "privateProofInputBindingKind",
+                     if private_input_bound then
+                       `String "witness-callback-return-private-input"
+                     else `Null );
+                   ("publicInputDeclared", `Bool false);
+                   ("publicInputDeclarationPolicy", `String "private-witness");
+                   ( "officialPromotionBlockedBy",
+                     string_list_json
+                       [
+                         "wire.host-call-official-text-unsupported";
+                         "full-witness-proof-semantics-not-promoted";
+                       ] );
+                 ])
+         | _ -> None)
+
 let official_ir_source_candidate_json ~contract circuit =
   let name = circuit_name circuit in
   let initial_blockers =
@@ -3929,6 +4112,10 @@ let official_ir_source_candidate_json ~contract circuit =
                  match field_byte_widths_for_type wire.typ with
                  | Ok widths -> Some widths
                  | Error _ -> None)))
+      @ (witness_callback_return_inputs circuit
+        |> List.map
+             (fun (_instruction_id, _callback_name, _wire_id, _return_type, widths) ->
+               widths))
       @ (map_lookup_selected_value_inputs circuit
         |> List.map (fun (_instruction_id, _wire_id, _value_type, widths) ->
                widths))
@@ -4041,6 +4228,8 @@ let official_ir_source_candidate_validation_json ~circuit result =
       ("numInputs", `Int result.ir_source_num_inputs);
       ("instructionCount", `Int result.ir_source_instruction_count);
       ("blockers", string_list_json result.ir_source_blockers);
+      ( "witnessPrivateInputLowering",
+        `List (witness_private_input_lowering_json circuit) );
       ( "mapLookupEvidenceLowering",
         `List (map_lookup_lowering_evidence_json circuit) );
     ]
