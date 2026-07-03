@@ -1655,11 +1655,16 @@ records a narrower verification reason.
    `version`, stale or non-string replay `midnightAbiDigest` /
    `proofArtifactIndexDigest`, missing proof output, empty verifier output,
    invalid verifier JSON, missing circuit, circuit mismatch, missing
-   success flag, runner nonzero exit, and schema-valid verifier rejection
-   now fail with machine phases rather than human message matching.
+   success flag, runner nonzero exit, schema-valid verifier rejection, and
+   digest-binding completeness reporting now use machine fields rather
+   than human message matching. Replay artifacts expose
+   `digestBinding.complete` and `digestBinding.missingDigestFields`, so
+   blocked pre-runner paths and successful runner paths have explicit
+   digest completeness evidence.
    Remaining work is to freeze the broader replay-input JSON shape,
-   command-summary fields, and final digest binding between replay input,
-   `.bzkir`, keys, proof output, and the real runner format.
+   command-summary fields, `returnValue` proof-output validation, and the
+   final digest binding between replay input, `.bzkir`, keys, proof
+   output, and the real runner format.
 5. **MZK-K.2: design-lock true map lookup semantics before coding
    promotion.**
    Shipped at HEAD as boundary metadata. Ledger map lookup expressions
@@ -5940,6 +5945,26 @@ Seventy-fifth implementation slice (2026-07-03):
   duplicate-key policy, selected-entry assertion, and selected-value
   membership binding remain blockers, so this is still not official map
   lookup promotion.
+
+Seventy-sixth implementation slice (2026-07-03):
+
+- The standalone proof-runner replay artifact now records explicit
+  digest-binding completeness. `digestBinding.complete` is true only when
+  the replay input digest, all trusted official proof artifact digests,
+  proof-output digest, and verification-output digest are present.
+  `digestBinding.missingDigestFields` names absent components such as
+  `replayInputDigest`, `proofOutputDigest`, or
+  `verificationOutputDigest` for blocked pre-runner paths.
+- The generated Midnight replay-schema property and focused Midnight
+  backend test now assert the new fields for blocked readiness,
+  input-adapter failures, untrusted runner success, and verified runner
+  success. The replay artifact advertises both fields in
+  `propertyReplay.stableFields`.
+- This remains replay schema hardening only. It does not yet validate
+  structured `returnValue` proof-output payloads, separate the
+  provisional proof-index digest from a final post-replay proof-index
+  digest, or prove compatibility with a public official runner output
+  format.
 
 Required work:
 

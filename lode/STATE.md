@@ -2511,10 +2511,14 @@ verifier-key status/digest rows appear under both source artifact
 statuses and artifact digests, and a `digestBinding` block records the
 trusted artifact count, trusted digest count, replay-input digest,
 proof-output digest, verification-output digest, digest algorithm, and
-binding scope. Successful runner replay therefore binds the replay input,
-current trusted official proof artifacts, proof output, and verification
-output in one replayable artifact instead of relying on the proof index
-digest alone. The replay artifact also carries the selected external
+binding scope. The block now also reports `complete` and
+`missingDigestFields`, so pre-runner and input-adapter failures name the
+absent replay/proof/verification digest components instead of requiring
+tools to infer incompleteness from null fields. Successful runner replay
+therefore binds the replay input, current trusted official proof
+artifacts, proof output, and verification output in one replayable
+artifact instead of relying on the proof index digest alone. The replay
+artifact also carries the selected external
 contract decision at top level and advertises selected ledger/ZKIR/proof
 contract fields through `propertyReplay.stableFields`, so generated
 properties and future replay tools do not need to scrape nested backend

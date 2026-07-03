@@ -4491,6 +4491,18 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     {|"sourceArtifactStatuses": {|} success_replay_artifact;
   assert_contains "standalone replay artifact records digest evidence"
     {|"artifactDigests": {|} success_replay_artifact;
+  assert_contains "standalone replay artifact records digest binding"
+    {|"digestBinding": {|} success_replay_artifact;
+  assert_contains "standalone replay artifact records incomplete binding"
+    {|"complete": false|} success_replay_artifact;
+  assert_contains "standalone replay artifact records missing digest fields"
+    {|"missingDigestFields": [|} success_replay_artifact;
+  assert_contains "standalone replay artifact records missing replay digest"
+    {|"replayInputDigest",|} success_replay_artifact;
+  assert_contains "standalone replay artifact records missing proof output digest"
+    {|"proofOutputDigest",|} success_replay_artifact;
+  assert_contains "standalone replay artifact records missing verification output digest"
+    {|"verificationOutputDigest"|} success_replay_artifact;
   assert_contains "standalone replay artifact records command summaries"
     {|"commandSummaries": {|} success_replay_artifact;
   assert_contains "standalone replay artifact records stdout lengths"
@@ -5021,6 +5033,10 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
   assert_contains "standalone replay artifact records trusted artifact digest status"
     {|"status": "trusted-proof-artifact-digests-recorded"|}
     replay_artifact;
+  assert_contains "standalone replay artifact records complete digest binding"
+    {|"complete": true|} replay_artifact;
+  assert_contains "standalone replay artifact records no missing digest fields"
+    {|"missingDigestFields": []|} replay_artifact;
   assert_contains "standalone replay artifact records trusted artifact count"
     {|"trustedOfficialProofArtifactCount": 3|} replay_artifact;
   assert_contains "standalone replay artifact records trusted artifact digest count"
@@ -5278,6 +5294,12 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     "verified standalone replay artifact records trusted artifact digests"
     {|"status": "trusted-proof-artifact-digests-recorded"|}
     verified_replay_artifact;
+  assert_contains
+    "verified standalone replay artifact records complete digest binding"
+    {|"complete": true|} verified_replay_artifact;
+  assert_contains
+    "verified standalone replay artifact records no missing digest fields"
+    {|"missingDigestFields": []|} verified_replay_artifact;
   assert_contains
     "verified standalone replay artifact records trusted artifact count"
     {|"trustedOfficialProofArtifactCount": 3|} verified_replay_artifact;

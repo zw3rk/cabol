@@ -726,6 +726,18 @@ let scenario_expectation = function
         "runner-failed",
         true )
 
+let scenario_missing_digest_fields = function
+  | Static_readiness ->
+      [ "replayInputDigest"; "proofOutputDigest"; "verificationOutputDigest" ]
+  | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
+  | Overwide_public_input ->
+      [ "proofOutputDigest"; "verificationOutputDigest" ]
+  | Successful_replay | Verified_success | Verified_ledger_success
+  | Verified_ledger_bytes_success | Proof_output_circuit_mismatch
+  | Verification_circuit_mismatch | Verification_success_conflict
+  | Verification_success_not_boolean | Verifier_reject ->
+      []
+
 let scenario_for_iteration seed iteration =
   match (seed + iteration) mod 13 with
   | 0 -> Static_readiness
@@ -1870,6 +1882,10 @@ let assert_replay_artifact scenario json =
     "externalContractDecision.selectedProofToolContract" json;
   assert_string_list_contains [ "propertyReplay"; "stableFields" ]
     "externalContractDecision.selectedProofRunnerContract" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "digestBinding.complete" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "digestBinding.missingDigestFields" json;
   (match scenario_replay_input_validation_status scenario with
   | Some status ->
       assert_string [ "replayInputValidationStatus" ] status json;
@@ -1878,6 +1894,11 @@ let assert_replay_artifact scenario json =
       assert_ledger_replay_input_row scenario json
   | None -> ());
   assert_non_null [ "artifactDigests"; "midnightAbi" ] json;
+  assert_bool [ "digestBinding"; "complete" ]
+    (scenario_missing_digest_fields scenario = [])
+    json;
+  assert_string_list [ "digestBinding"; "missingDigestFields" ]
+    (scenario_missing_digest_fields scenario) json;
   assert_non_null [ "commandSummaries"; "versionProbe"; "exitCode" ] json;
   (match scenario with
   | Static_readiness ->

@@ -8800,6 +8800,31 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
     then "trusted-proof-artifact-digests-recorded"
     else "trusted-proof-artifact-digests-incomplete"
   in
+  let proof_output_digest = field_or_null "contentDigest" proof_output in
+  let verification_output_digest =
+    field_or_null "contentDigest" verification_output
+  in
+  let digest_json_present = function
+    | `String value -> String.trim value <> ""
+    | _ -> false
+  in
+  let missing_digest_fields =
+    let missing = ref [] in
+    let add field = missing := field :: !missing in
+    if Option.is_none replay_input_digest then add "replayInputDigest";
+    if trusted_official_proof_artifacts = [] then
+      add "trustedOfficialProofArtifacts"
+    else if
+      trusted_official_proof_artifact_digest_count
+      <> List.length trusted_official_proof_artifacts
+    then add "trustedOfficialProofArtifacts.contentDigest";
+    if not (digest_json_present proof_output_digest) then
+      add "proofOutputDigest";
+    if not (digest_json_present verification_output_digest) then
+      add "verificationOutputDigest";
+    List.rev !missing
+  in
+  let digest_binding_complete = missing_digest_fields = [] in
   let proof_runner_success_trusted =
     match json_bool_opt "proofRunnerSuccessTrusted" runner_json with
     | Some value -> value
@@ -8955,25 +8980,27 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
             ("replayInput", option_string_json replay_input_digest);
             ( "trustedOfficialProofArtifacts",
               `List trusted_official_proof_artifact_statuses );
-            ("proofOutput", field_or_null "contentDigest" proof_output);
+            ("proofOutput", proof_output_digest);
             ( "verificationOutput",
-              field_or_null "contentDigest" verification_output );
+              verification_output_digest );
           ] );
       ( "digestBinding",
         `Assoc
           [
             ( "status",
               `String trusted_official_proof_artifact_digest_status );
+            ("complete", `Bool digest_binding_complete);
+            ( "missingDigestFields",
+              string_list_json missing_digest_fields );
             ( "trustedOfficialProofArtifactCount",
               `Int (List.length trusted_official_proof_artifacts) );
             ( "trustedOfficialProofArtifactDigestCount",
               `Int trusted_official_proof_artifact_digest_count );
             ( "replayInputDigest",
               option_string_json replay_input_digest );
-            ( "proofOutputDigest",
-              field_or_null "contentDigest" proof_output );
+            ("proofOutputDigest", proof_output_digest);
             ( "verificationOutputDigest",
-              field_or_null "contentDigest" verification_output );
+              verification_output_digest );
             ( "trustedOfficialProofArtifacts",
               `List trusted_official_proof_artifact_statuses );
             ("digestAlgorithm", `String "md5");
@@ -9034,6 +9061,8 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
                   "duplicateExpectedLedgerWriteTargets";
                   "proofRunnerOutputValidation.status";
                   "digestBinding.status";
+                  "digestBinding.complete";
+                  "digestBinding.missingDigestFields";
                 ] );
           ] );
       ( "deterministicReplayInputs",
