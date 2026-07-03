@@ -2996,10 +2996,12 @@ also have ordered `ledgerWriteEvents` with one-based source traversal
 ordinals threaded through the boundary, local proof outputs, proof plan,
 contract interface, proof-runner output contract, and raw-artifact local
 proof outputs while the older `ledgerWrites` summary remains
-deduplicated. This preserves evidence for duplicate-write review without
-choosing the final v1 duplicate-write policy or branch/path runtime
-semantics. Disclosed ledger map inserts reach the gate through a ledger
-map wire plus a `wire.map-insert` payload marked `disclosure: true`. The
+deduplicated. Repeated scalar writes to the same ledger field now fail
+closed before proof-runner invocation under
+`reject-repeated-targets-v1`; branch/path runtime semantics and map-key
+duplicate semantics remain open. Disclosed ledger map inserts reach the
+gate through a ledger map wire plus a `wire.map-insert` payload marked
+`disclosure: true`. The
 emitter now
 exposes
 `deterministicBoundaryCandidate` /
@@ -3923,12 +3925,13 @@ write replay. The `DISCLOSE source TO target` alias path now has focused
 direct-handoff coverage for scalar and exact `Bytes<32>` writes.
 Configured fake-Compact byte-reference comparison fixtures now also cover
 that subset as comparison-plumbing evidence. Independent semantic
-comparison or verified-promotion evidence, the final duplicate-write
-acceptance policy, branch/path runtime write semantics, and map-output
-semantics remain MZK-L work. Simple group
+comparison or verified-promotion evidence, branch/path runtime write
+semantics, map-key duplicate semantics, and map-output semantics remain
+MZK-L work. Simple group
 `MOVE CORRESPONDING ... WITH DISCLOSURE` leaf ordering is covered only at
 the direct-handoff artifact layer so far, and repeated disclosed writes
-are preserved as ordered `ledgerWriteEvents` metadata rather than
+are preserved as ordered `ledgerWriteEvents` metadata with scalar
+same-field duplicates rejected before proof-runner invocation rather than
 promoted official semantics.
 Witness-callback circuits whose callbacks have typed witness-storage
 return sinks can now reach this stage as well. The full privacy bulletin

@@ -123,9 +123,11 @@ differs. Ordered `ledgerWriteEvents` now also preserve repeated
 disclosed writes with one-based source traversal ordinals while keeping
 the legacy `ledgerWrites` list deduplicated. Full MZK-L still needs
 independent semantic comparison or verified-promotion evidence, branch
-path/runtime write semantics, a final duplicate-write acceptance policy,
-and map-output semantics. Other shapes remain candidate-only,
-unavailable, or explicitly blocked until their MZK milestones land.
+path/runtime write semantics, map-key duplicate semantics, and map-output
+semantics. Repeated scalar writes to the same ledger field now fail closed
+under `reject-repeated-targets-v1` before proof-runner invocation. Other
+shapes remain candidate-only, unavailable, or explicitly blocked until
+their MZK milestones land.
 Mentions of the
 old hash-call, reversed disclosure, byte/scalar conflation, or
 truncating behavior in those documents are negative-test fixtures, not

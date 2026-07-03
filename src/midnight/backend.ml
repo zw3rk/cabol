@@ -6091,6 +6091,22 @@ let official_proof_runner_input_contract_json midnight_abi =
         ("inputValueStatus", `String "not-supplied-by-compile");
       ] )
 
+let duplicate_compact_names rows =
+  let counts = Hashtbl.create 16 in
+  rows
+  |> List.iter (fun row ->
+         match assoc_string "compactName" row with
+         | None -> ()
+         | Some name ->
+             let count =
+               Option.value (Hashtbl.find_opt counts name) ~default:0
+             in
+             Hashtbl.replace counts name (count + 1));
+  Hashtbl.fold
+    (fun name count acc -> if count > 1 then name :: acc else acc)
+    counts []
+  |> List.sort String.compare
+
 let official_proof_runner_output_contract_json midnight_abi =
   let proof_plan = field_or_null "proofPlan" midnight_abi in
   let circuits = assoc_list "circuits" proof_plan in
@@ -6101,6 +6117,9 @@ let official_proof_runner_output_contract_json midnight_abi =
            let ledger_writes = assoc_list "ledgerWrites" local_outputs in
            let ledger_write_events =
              assoc_list "ledgerWriteEvents" local_outputs
+           in
+           let duplicate_ledger_write_targets =
+             duplicate_compact_names ledger_write_events
            in
            let return_value = field_or_null "returnValue" local_outputs in
            let return_value_present =
@@ -6117,6 +6136,12 @@ let official_proof_runner_output_contract_json midnight_abi =
                ("proofRequired", field_or_null "proofRequired" row);
                ("ledgerWrites", `List ledger_writes);
                ("ledgerWriteEvents", `List ledger_write_events);
+               ( "duplicateLedgerWritePolicy",
+                 `String "reject-repeated-targets-v1" );
+               ( "duplicateLedgerWriteTargets",
+                 string_list_json duplicate_ledger_write_targets );
+               ( "duplicateLedgerWriteTargetCount",
+                 `Int (List.length duplicate_ledger_write_targets) );
                ("returnValue", return_value);
                ("ledgerWriteOutputCount", `Int ledger_write_output_count);
                ("ledgerWriteEventCount", `Int (List.length ledger_write_events));
@@ -6134,6 +6159,9 @@ let official_proof_runner_output_contract_json midnight_abi =
          0
   in
   let ledger_write_output_count = sum_field "ledgerWriteOutputCount" in
+  let duplicate_ledger_write_target_count =
+    sum_field "duplicateLedgerWriteTargetCount"
+  in
   let return_output_count = sum_field "returnOutputCount" in
   let required_proof_output_count =
     ledger_write_output_count + return_output_count
@@ -6151,6 +6179,8 @@ let official_proof_runner_output_contract_json midnight_abi =
         ("circuitCount", `Int (List.length circuit_rows));
         ("circuits", `List circuit_rows);
         ("ledgerWriteOutputCount", `Int ledger_write_output_count);
+        ( "duplicateLedgerWriteTargetCount",
+          `Int duplicate_ledger_write_target_count );
         ("returnOutputCount", `Int return_output_count);
         ("requiredProofOutputCount", `Int required_proof_output_count);
         ("outputValueStatus", `String "not-supplied-by-proof-runner");
@@ -7510,6 +7540,21 @@ let proof_output_contract_circuit output_contract circuit =
                (normalized_replay_name circuit)
          | None -> false)
 
+let assoc_string_list_field name json =
+  assoc_list name json
+  |> List.filter_map (function `String value -> Some value | _ -> None)
+
+let proof_output_contract_duplicate_ledger_write_targets output_contract =
+  assoc_list "circuits" output_contract
+  |> List.concat_map (assoc_string_list_field "duplicateLedgerWriteTargets")
+  |> List.sort_uniq String.compare
+
+let duplicate_expected_ledger_write_failures output_contract =
+  proof_output_contract_duplicate_ledger_write_targets output_contract
+  |> List.map (fun name ->
+         proof_output_failure ~section:"ledgerWriteEvents" ~name
+           "official-proof-runner-output-duplicate-expected-ledger-write")
+
 let proof_output_value_failures ~section ~name boundary output_row =
   let replay_prefix = "official-proof-runner-replay-" in
   replay_value_validation_failures_named ~section ~name boundary output_row
@@ -7600,6 +7645,17 @@ let proof_output_validation_json ~expected_circuit ~output_contract
     | Some row -> assoc_list "ledgerWrites" row
     | None -> []
   in
+  let expected_duplicate_ledger_write_targets =
+    match circuit_contract with
+    | Some row -> assoc_string_list_field "duplicateLedgerWriteTargets" row
+    | None -> []
+  in
+  let duplicate_expected_failures =
+    expected_duplicate_ledger_write_targets
+    |> List.map (fun name ->
+           proof_output_failure ~section:"ledgerWriteEvents" ~name
+             "official-proof-runner-output-duplicate-expected-ledger-write")
+  in
   let expected_ledger_write_count = List.length expected_ledger_writes in
   let structured_required = expected_ledger_write_count > 0 in
   let base_fields ?actual_circuit ?(ledger_write_rows = []) ?(redacted_rows = [])
@@ -7615,6 +7671,14 @@ let proof_output_validation_json ~expected_circuit ~output_contract
           `Bool structured_required );
         ( "expectedLedgerWriteOutputCount",
           `Int expected_ledger_write_count );
+        ( "duplicateExpectedLedgerWriteTargets",
+          string_list_json expected_duplicate_ledger_write_targets );
+        ( "duplicateExpectedLedgerWriteTargetCount",
+          `Int (List.length expected_duplicate_ledger_write_targets) );
+        ( "duplicateLedgerWritePolicy",
+          match circuit_contract with
+          | Some row -> field_or_null "duplicateLedgerWritePolicy" row
+          | None -> `Null );
         ("observedLedgerWriteOutputCount", `Int (List.length ledger_write_rows));
         ("status", `String status);
         ("failures", string_list_json failures);
@@ -7626,6 +7690,10 @@ let proof_output_validation_json ~expected_circuit ~output_contract
     ( base_fields ~status:"proof-output-file-invalid"
         ~failures:proof_output_file_failures (),
       [] )
+  else if duplicate_expected_failures <> [] then
+    ( base_fields ~status:"proof-output-contract-invalid"
+        ~failures:duplicate_expected_failures (),
+      duplicate_expected_failures )
   else if not structured_required then
     ( base_fields ~status:"proof-output-opaque-accepted-no-ledger-writes"
         ~failures:[] (),
@@ -7782,6 +7850,17 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
         proof_output_contract ) =
     official_proof_runner_output_contract_json midnight_abi
   in
+  let duplicate_expected_ledger_write_targets =
+    proof_output_contract_duplicate_ledger_write_targets proof_output_contract
+  in
+  let proof_output_contract_duplicate_failures =
+    duplicate_expected_ledger_write_failures proof_output_contract
+  in
+  let proof_output_contract_status =
+    if proof_output_contract_duplicate_failures = [] then
+      "valid-for-proof-runner-output-validation"
+    else "invalid-duplicate-ledger-write-targets"
+  in
   let discovery_status =
     match runner_command, runner_available with
     | None, _ -> "not-configured"
@@ -7904,6 +7983,16 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
             `Int required_replay_input_count );
           ( "proofRunnerOutputContract",
             proof_output_contract );
+          ( "proofRunnerOutputContractStatus",
+            `String proof_output_contract_status );
+          ( "duplicateLedgerWritePolicy",
+            `String "reject-repeated-targets-v1" );
+          ( "duplicateExpectedLedgerWriteTargets",
+            string_list_json duplicate_expected_ledger_write_targets );
+          ( "duplicateExpectedLedgerWriteTargetCount",
+            `Int (List.length duplicate_expected_ledger_write_targets) );
+          ( "duplicateExpectedLedgerWriteFailures",
+            string_list_json proof_output_contract_duplicate_failures );
           ( "requiredProofOutputCount",
             `Int required_proof_output_count );
           ( "requiredLedgerWriteOutputCount",
@@ -7979,6 +8068,14 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
       ~failures:[]
       ~message:
         "Official proof-runner replay was not requested for this backend mode."
+      ()
+  else if proof_output_contract_duplicate_failures <> [] then
+    not_run ~status:"proof-runner-output-contract-invalid"
+      ~version_probe_status:"not-run-output-contract-invalid"
+      ~tool_version:None ~version_probe:`Null ~ready_for_replay:false
+      ~failures:proof_output_contract_duplicate_failures
+      ~message:
+        "Official proof-runner replay is blocked because the expected proof output contract contains repeated ledger-write targets. CABOL currently rejects repeated disclosed writes to the same ledger field under reject-repeated-targets-v1."
       ()
   else if not proof_artifacts_ready then
     not_run ~status:"blocked-before-proof-artifacts"
@@ -8355,6 +8452,7 @@ let official_proof_runner_machine_phase ~status ~failures =
       | "proof-runner-replay-input-validation-failed" ->
           "input-adapter"
       | "proof-runner-invocation-failed" -> "proof-generation"
+      | "proof-runner-output-contract-invalid" -> "proof-output"
       | "proof-runner-output-validation-failed" -> "proof-output"
       | "proof-runner-verifier-rejected" -> "verifier-reject"
       | "proof-runner-prove-and-verify-succeeded-untrusted"
@@ -8650,6 +8748,9 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
                   "verifierResult.status";
                   "verifierResult.successField";
                   "verifierResult.success";
+                  "proofRunnerOutputContractStatus";
+                  "duplicateExpectedLedgerWriteTargetCount";
+                  "duplicateExpectedLedgerWriteTargets";
                   "proofRunnerOutputValidation.status";
                   "digestBinding.status";
                 ] );
@@ -8666,6 +8767,15 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
               field_or_null "proofRunnerInputContract" runner_json );
             ( "proofRunnerOutputContract",
               field_or_null "proofRunnerOutputContract" runner_json );
+            ( "proofRunnerOutputContractStatus",
+              field_or_null "proofRunnerOutputContractStatus" runner_json );
+            ( "duplicateLedgerWritePolicy",
+              field_or_null "duplicateLedgerWritePolicy" runner_json );
+            ( "duplicateExpectedLedgerWriteTargets",
+              field_or_null "duplicateExpectedLedgerWriteTargets" runner_json );
+            ( "duplicateExpectedLedgerWriteTargetCount",
+              field_or_null "duplicateExpectedLedgerWriteTargetCount"
+                runner_json );
           ] );
       ( "officialDirectProofRunner",
         official_proof_runner_contract.proof_runner_json );
@@ -10146,6 +10256,8 @@ let official_direct_backend_readiness_json ?official_proof_tool_lifecycle
           "blocked-before-proof-runner-input-adapter"
       | Some "proof-runner-invocation-failed" ->
           "blocked-before-proof-generation"
+      | Some "proof-runner-output-contract-invalid" ->
+          "blocked-before-proof-output-contract"
       | Some "proof-runner-output-validation-failed" ->
           "blocked-before-proof-output-validation"
       | Some "proof-runner-verifier-rejected" ->

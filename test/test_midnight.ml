@@ -3637,6 +3637,34 @@ ENTRY-POINT SET-VALUE USING PASSING-VALUE.
 END CONTRACT DISCLOSED-LEDGER-WRITE-OFFICIAL.
 |}
   in
+  let repeated_ledger_write_program =
+    parse_source ~filename:"repeated_ledger_write_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. REPEATED-LEDGER-WRITE-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 FIRST-VALUE  PIC 9.
+   05 SECOND-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-VALUE USING FIRST-VALUE SECOND-VALUE.
+    MOVE FIRST-VALUE TO CURRENT-VALUE WITH DISCLOSURE.
+    MOVE SECOND-VALUE TO CURRENT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT REPEATED-LEDGER-WRITE-OFFICIAL.
+|}
+  in
   let disclosed_ledger_write_replay_input =
     "{\n\
     \  \"format\": \"cabol-midnight-replay-input\",\n\
@@ -3647,6 +3675,22 @@ END CONTRACT DISCLOSED-LEDGER-WRITE-OFFICIAL.
     \  \"circuit\": \"set_value\",\n\
     \  \"entryArguments\": [\n\
     \    { \"compactName\": \"passing_value\", \"value\": { \"integer\": \"7\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let repeated_ledger_write_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"REPEATED-LEDGER-WRITE-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"set_value\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"first_value\", \"value\": { \"integer\": \"7\" } },\n\
+    \    { \"compactName\": \"second_value\", \"value\": { \"integer\": \"8\" } }\n\
     \  ],\n\
     \  \"ledgerSnapshots\": [],\n\
     \  \"witnessReturns\": []\n\
@@ -4591,6 +4635,55 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     disclosed_bad_manifest;
   assert_contains "disclosed write missing output keeps official false"
     {|"officialZkir": false|} disclosed_bad_manifest;
+  let repeated_dir, repeated_manifest, repeated_proof_index =
+    compile_with_scripts
+      ~program_override:repeated_ledger_write_program
+      ~proof_runner_script:disclosed_ledger_write_runner_script
+      ~replay_input_text:repeated_ledger_write_replay_input
+      "runner_replay_repeated_ledger_write_duplicate_expected"
+      success_proof_script
+  in
+  assert_contains "repeated write replay records output contract failure"
+    {|"status": "proof-runner-output-contract-invalid"|} repeated_manifest;
+  assert_contains "repeated write replay does not invoke proof generation"
+    {|"proofGenerationInvoked": false|} repeated_manifest;
+  assert_contains "repeated write output validation is not run"
+    {|"proofRunnerOutputValidationStatus": "not-run"|} repeated_manifest;
+  assert_contains "repeated write output contract status is invalid"
+    {|"proofRunnerOutputContractStatus": "invalid-duplicate-ledger-write-targets"|}
+    repeated_manifest;
+  assert_contains "repeated write official emitter records duplicate wire"
+    "official-duplicate-output-wire" repeated_manifest;
+  assert_contains "repeated write output contract records duplicate policy"
+    {|"duplicateLedgerWritePolicy": "reject-repeated-targets-v1"|}
+    repeated_manifest;
+  assert_contains "repeated write output contract records duplicate target"
+    {|"duplicateLedgerWriteTargets": [ "current_value" ]|}
+    repeated_manifest;
+  assert_contains "repeated write output contract counts duplicate target"
+    {|"duplicateExpectedLedgerWriteTargetCount": 1|} repeated_manifest;
+  assert_contains "repeated write output contract records stable code"
+    "official-proof-runner-output-duplicate-expected-ledger-write:proof-output:ledgerWriteEvents:current_value"
+    repeated_manifest;
+  assert_contains "repeated write proof index records duplicate policy"
+    {|"duplicateLedgerWritePolicy": "reject-repeated-targets-v1"|}
+    repeated_proof_index;
+  assert_contains "repeated write proof index records output contract invalid"
+    {|"proofRunnerOutputContractStatus": "invalid-duplicate-ledger-write-targets"|}
+    repeated_proof_index;
+  let repeated_replay_artifact =
+    read_file
+      (Filename.concat repeated_dir "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "repeated write replay artifact records duplicate failure"
+    "official-proof-runner-output-duplicate-expected-ledger-write:proof-output:ledgerWriteEvents:current_value"
+    repeated_replay_artifact;
+  assert_contains "repeated write replay artifact records blocked outcome"
+    {|"outcome": "blocked-before-runner-invocation"|}
+    repeated_replay_artifact;
+  assert_contains "repeated write replay artifact records machine code"
+    {|"code": "official-proof-runner-output-duplicate-expected-ledger-write:proof-output:ledgerWriteEvents:current_value"|}
+    repeated_replay_artifact;
   let success_alias_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
