@@ -2332,7 +2332,9 @@ path, the first unsigned constant-only return path, the first scalar
 read-only ledger return path, the
 first byte-vector read-only ledger return path, the first qualified
 group-leaf ledger return path, and the first source-level fixed
-byte-length return path (`LENGTH OF PASSING-TEXT` over `PIC X(5)`):
+byte-length return path (`LENGTH OF PASSING-TEXT` over `PIC X(5)`), and
+the first source-level identity checked-copy path (`FUNCTION
+IDENTITY(SOURCE-VALUE)` over `OCTET-VECTOR LENGTH 32`):
 each requires validated/promoted official text/source-map artifacts,
 delegated `.bzkir` / prover-key / verifier-key artifacts, replay input
 validation, proof generation, verifier acceptance, and explicitly
@@ -2587,23 +2589,33 @@ widths before recording a `conditional-output` binding. Non-identity
 function-call rows, including known crypto helper names, and collection
 operations such as vector length, includes, and index access remain
 blocked at the IrSource layer until their official builtin/proof
-semantics are pinned. The identity and expression-conditional slices are
-IrSource candidate-only broadenings at this point; they have not yet
-joined the verified proof-runner promoted official success set. The
-source-level `PIC 9 VALUE 1` zero-input constant-return shape and the
-source-level fixed `LENGTH OF PASSING-TEXT` shape over `PIC X(5)` now
-promote through external validation, delegated proof artifact
-generation, verified proof-runner replay, and replay-input validation.
+semantics are pinned. The expression-conditional slice remains an
+IrSource candidate-only broadening at this point; it has not yet joined
+the verified proof-runner promoted official success set. The broader
+identity candidate surface is also not fully promoted, but the first
+source-level `FUNCTION IDENTITY(SOURCE-VALUE)` shape over an exact
+`OCTET-VECTOR LENGTH 32` public input now promotes through the verified
+official-direct path. The source-level `PIC 9 VALUE 1` zero-input
+constant-return shape and the source-level fixed
+`LENGTH OF PASSING-TEXT` shape over `PIC X(5)` also now promote through
+external validation, delegated proof artifact generation, verified
+proof-runner replay, and replay-input validation.
 The length replay path requires one public `entryArguments` row for
 `passing_text`. Shorter payloads are accepted under the ordinary
 max-width `PIC X(N)` replay policy; over-width byte payloads such as six
 bytes for `PIC X(5)` fail locally in the input adapter with
 `official-proof-runner-replay-bytes-over-maximum-width` before proof
+generation. The identity replay path requires one public
+`entryArguments` row for `source_value` and enforces exact
+`OCTET-VECTOR` width; a 31-byte payload for `OCTET-VECTOR LENGTH 32`
+fails locally with
+`official-proof-runner-replay-bytes-wrong-exact-width` before proof
 generation. The first promoted literal branch shape covers
 `IF INPUT-VALUE EQUAL 0` with returning branch arms. The currently
-promoted branch/literal/constant/fixed-length shapes lower either
-`wire.branch` to `cond_select` plus `output` or a constant/property
-return to `load_imm` plus `output`, promote through external validation,
+promoted branch/literal/constant/fixed-length/identity shapes lower
+either `wire.branch` to `cond_select` plus `output`, a constant/property
+return to `load_imm` plus `output`, or `identity<T>` to checked `copy`
+instructions plus `output`, promote through external validation,
 delegated proof artifact generation, verified proof-runner replay, and
 set `officialZkir` / `rawZkirEmitted` true in the final manifest.
 Mutable state merge across branch arms, branch-local assignments
@@ -3261,6 +3273,8 @@ ed25519/ECDSA/Schnorr verifier families now lower with exact result
 types and pre-handoff diagnostics: malformed signatures report
 `MIDNIGHT-INTRINSIC-002`, and wrong assignment result widths report
 `MIDNIGHT-TYPE-001`. Source-level direct-handoff coverage now includes
+`FUNCTION IDENTITY(...)` as a type-inferred no-op checked copy that
+renders to the internal `identity<T>(x)` direct expression,
 the `FUNCTION SHA2-256(...)`, `FUNCTION SHA3-256(...)`, and
 `FUNCTION KECCAK-256(...)` aliases, `FUNCTION BLAKE2B-224(...)`
 assigned to `OCTET-VECTOR LENGTH 28`, and bare Boolean verifier

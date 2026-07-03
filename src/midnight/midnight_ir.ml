@@ -837,6 +837,9 @@ let normalized_intrinsic_name name =
 let is_persistent_hash_name name =
   String.equal (normalized_intrinsic_name name) "PERSISTENT-HASH"
 
+let is_identity_name name =
+  String.equal (normalized_intrinsic_name name) "IDENTITY"
+
 type value_kind =
   | KindBytes of int option
   | KindUint
@@ -924,6 +927,13 @@ let compact_of_function_call declarations fname args compact_args =
         Printf.sprintf "persistentHash<[%s]>([%s])"
           (String.concat ", " type_args)
           (String.concat ", " compact_args)
+  else if is_identity_name fname then
+    match (compact_args, type_args) with
+    | [ arg ], [ typ ] -> Printf.sprintf "identity<%s>(%s)" typ arg
+    | _ ->
+        Printf.sprintf "identity<[%s]>([%s])"
+          (String.concat ", " type_args)
+          (String.concat ", " compact_args)
   else
     Printf.sprintf "%s(%s)" (compact_name_of_identifier fname)
       (String.concat ", " compact_args)
@@ -974,6 +984,10 @@ let rec compact_of_operand declarations = function
       let compact_args = List.map (compact_of_operand declarations) args in
       compact_of_function_call declarations fname args compact_args
 
+let identity_result_type declarations = function
+  | [ arg ] -> Some (function_type_arg_of_operand declarations arg)
+  | _ -> None
+
 let compact_type_of_operand declarations = function
   | OpArrayAccess _ | OpQualifiedArray _ as op ->
       compact_type_of_indexed_operand declarations op
@@ -984,17 +998,22 @@ let compact_type_of_operand declarations = function
   | OpLiteral lit -> Printf.sprintf "Bytes<%d>" (String.length lit)
   | OpInteger _ -> "Uint<64>"
   | OpBool _ -> "Boolean"
-  | OpFunctionCall (fname, _args) ->
+  | OpFunctionCall (fname, args) ->
       if is_persistent_hash_name fname then "Bytes<32>"
       else
         match crypto_function_signature fname with
         | Some signature -> signature.crypto_result_type
         | None -> (
-            match normalized_intrinsic_name fname with
-            | "DATA-CONSTR-TAG" | "DATA-CONSTR-FIELD-INT" -> "Uint<64>"
-            | "DATA-CONSTR-FIELD-BYTES" -> "Bytes<32>"
-            | "DATA-CONSTR-FIELD-DATA" -> "Field"
-            | _ -> "Field")
+            if is_identity_name fname then
+              match identity_result_type declarations args with
+              | Some typ -> typ
+              | None -> "Field"
+            else
+              match normalized_intrinsic_name fname with
+              | "DATA-CONSTR-TAG" | "DATA-CONSTR-FIELD-INT" -> "Uint<64>"
+              | "DATA-CONSTR-FIELD-BYTES" -> "Bytes<32>"
+              | "DATA-CONSTR-FIELD-DATA" -> "Field"
+              | _ -> "Field")
 
 let expression_of_operand declarations op =
   expression
@@ -1200,13 +1219,18 @@ let kind_of_operand declarations op =
   | OpBool _ -> KindBool
   | OpFunctionCall (fname, _args) when is_persistent_hash_name fname ->
       KindBytes (Some 32)
-  | OpFunctionCall (fname, _args) -> (
+  | OpFunctionCall (fname, args) -> (
       match crypto_function_signature fname with
       | Some signature -> signature.crypto_result_kind
       | None -> (
-          match data_constr_function_kind fname with
-      | Some kind -> kind
-          | None -> KindUnknown))
+          if is_identity_name fname then
+            match identity_result_type declarations args with
+            | Some typ -> kind_of_compact_type typ
+            | None -> KindUnknown
+          else
+            match data_constr_function_kind fname with
+            | Some kind -> kind
+            | None -> KindUnknown))
 
 let string_of_kind = function
   | KindBytes None -> "Bytes"
@@ -1519,6 +1543,8 @@ let rec validate_operand_intrinsics declarations loc = function
       let current =
         if is_persistent_hash_name fname && args = [] then
           [ persistent_hash_arity_diagnostic loc ]
+        else if is_identity_name fname && List.length args <> 1 then
+          [ crypto_function_arity_diagnostic loc fname 1 (List.length args) ]
         else validate_crypto_function_call declarations loc fname args
       in
       current @ List.concat_map (validate_operand_intrinsics declarations loc) args
@@ -1607,7 +1633,20 @@ let validate_assignment_source declarations loc target_decl source =
                  decl.source_name decl.value_type.compact_type);
           ]
       | _ -> [])
-  | OpFunctionCall (fname, _args) -> (
+  | OpFunctionCall (fname, args) -> (
+      match identity_result_type declarations args with
+      | Some result_type when is_identity_name fname ->
+          map_diags
+          @ (match target_decl with
+          | Some decl when decl.value_type.compact_type <> result_type ->
+              [
+                diagnostic Error loc "MIDNIGHT-TYPE-001"
+                  (Printf.sprintf
+                     "FUNCTION IDENTITY returns %s, but %s has Compact type %s."
+                     result_type decl.source_name decl.value_type.compact_type);
+              ]
+          | _ -> [])
+      | _ -> (
       match crypto_function_signature fname with
       | Some signature ->
           map_diags
@@ -1619,7 +1658,7 @@ let validate_assignment_source declarations loc target_decl source =
                   signature.crypto_result_type decl;
               ]
           | _ -> [])
-      | None -> map_diags @ validate_assignment_type declarations loc target_decl source)
+      | None -> map_diags @ validate_assignment_type declarations loc target_decl source))
   | _ -> map_diags @ validate_assignment_type declarations loc target_decl source
 
 let validate_declaration_initializers declarations =

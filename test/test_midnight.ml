@@ -2911,6 +2911,62 @@ END CONTRACT PURE-LENGTH-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_identity_program =
+    parse_source ~filename:"pure_identity_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-IDENTITY-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 OUTPUT-VALUE OCTET-VECTOR LENGTH 32.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 SOURCE-VALUE OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT COPY-ONCE USING SOURCE-VALUE.
+    MOVE FUNCTION IDENTITY(SOURCE-VALUE) TO OUTPUT-VALUE.
+    GOBACK RETURNING OUTPUT-VALUE.
+
+END CONTRACT PURE-IDENTITY-OFFICIAL.
+|}
+  in
+  let pure_identity_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-IDENTITY-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"copy_once\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"source_value\", \"value\": { \"bytesHex\": \"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_identity_short_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-IDENTITY-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"copy_once\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"source_value\", \"value\": { \"bytesHex\": \"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_boolean_binary_program =
     parse_source ~filename:"pure_boolean_binary_official.cabol"
       {|
@@ -3149,6 +3205,22 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let pure_identity_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"copy_once\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"copy_once\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -4204,6 +4276,116 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     {|"officialZkir": false|} length_bad_manifest;
   assert_contains "pure length overwide replay input proof index blocks success"
     {|"officialZkir": false|} length_bad_proof_index;
+  let pure_identity_dir, pure_identity_manifest, pure_identity_proof_index =
+    compile_with_scripts ~program_override:pure_identity_program
+      ~proof_runner_script:pure_identity_runner_script
+      ~replay_input_text:pure_identity_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_identity_success" success_proof_script
+  in
+  assert_contains "verified pure identity replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_identity_manifest;
+  assert_contains "verified pure identity replay records required input"
+    {|"requiredReplayInputCount": 1|} pure_identity_manifest;
+  assert_contains "verified pure identity replay records source value"
+    {|"compactName": "source_value"|} pure_identity_manifest;
+  assert_contains "verified pure identity replay records exact byte policy"
+    {|"byteLengthPolicy": "exact"|} pure_identity_manifest;
+  assert_contains "verified pure identity replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_identity_manifest;
+  assert_contains "verified pure identity proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_identity_manifest;
+  assert_contains "verified pure identity replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_identity_manifest;
+  assert_contains "verified pure identity replay marks selected backend"
+    {|"backendModeStatus": "selected"|} pure_identity_manifest;
+  assert_contains "verified pure identity replay marks official zkir true"
+    {|"officialZkir": true|} pure_identity_manifest;
+  assert_contains "verified pure identity replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_identity_manifest;
+  assert_contains "verified pure identity replay records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "copy_once" ]|}
+    pure_identity_manifest;
+  assert_contains "verified pure identity replay records promoted text"
+    {|"direct-zkir/official/copy_once.zkir"|} pure_identity_manifest;
+  assert_contains "verified pure identity replay records generated binary"
+    {|"direct-zkir/official/copy_once.bzkir"|} pure_identity_manifest;
+  assert_contains "verified pure identity replay records proof output"
+    {|"direct-zkir/official/copy_once.proof.json"|} pure_identity_manifest;
+  assert_contains "verified pure identity proof index marks official zkir true"
+    {|"officialZkir": true|} pure_identity_proof_index;
+  assert_contains "verified pure identity proof index records circuit"
+    {|"copy_once"|} pure_identity_proof_index;
+  let pure_identity_official_text =
+    read_file
+      (Filename.concat pure_identity_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure identity official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_identity_official_text;
+  assert_contains "pure identity official text records function call opcode"
+    {|"wireOpcode": "wire.expr.function-call"|}
+    pure_identity_official_text;
+  assert_contains "pure identity official text preserves function name"
+    {|"functionName": "identity<Bytes<32>>"|}
+    pure_identity_official_text;
+  assert_contains "pure identity irsource records two proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 2|}
+    pure_identity_official_text;
+  assert_contains "pure identity irsource copies first input chunk"
+    {|"op": "copy", "var": 0|} pure_identity_official_text;
+  assert_contains "pure identity irsource copies second input chunk"
+    {|"op": "copy", "var": 1|} pure_identity_official_text;
+  assert_contains "pure identity irsource records identity output binding"
+    {|"bindingKind": "identity-function-call-output"|}
+    pure_identity_official_text;
+  assert_contains "pure identity irsource records bytes32 chunking"
+    {|"fieldByteWidths": [ 1, 31 ]|} pure_identity_official_text;
+  let pure_identity_replay_artifact =
+    read_file
+      (Filename.concat pure_identity_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "verified pure identity replay artifact allows official success"
+    {|"officialSuccessAllowed": true|} pure_identity_replay_artifact;
+  assert_contains "verified pure identity replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|} pure_identity_replay_artifact;
+  assert_contains "verified pure identity replay artifact records phase"
+    {|"phase": "verification"|} pure_identity_replay_artifact;
+  assert_contains "verified pure identity replay artifact records outcome"
+    {|"outcome": "success-verified"|} pure_identity_replay_artifact;
+  assert_bool "verified pure identity replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_identity_dir
+          "direct-zkir/official/copy_once.bzkir"));
+  assert_bool "verified pure identity replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_identity_dir
+          "direct-zkir/official/copy_once.proof.json"));
+  let _identity_bad_dir, identity_bad_manifest, identity_bad_proof_index =
+    compile_with_scripts ~program_override:pure_identity_program
+      ~proof_runner_script:replay_validation_failure_runner_script
+      ~replay_input_text:pure_identity_short_replay_input
+      ~runner_contract_verified:true
+      "runner_replay_pure_identity_short_input" success_proof_script
+  in
+  assert_contains "pure identity short replay input fails validation"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    identity_bad_manifest;
+  assert_contains "pure identity short replay input names exact width failure"
+    "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:source_value"
+    identity_bad_manifest;
+  assert_contains "pure identity short replay input does not invoke proof runner"
+    {|"proofGenerationInvoked": false|} identity_bad_manifest;
+  assert_contains "pure identity short replay input keeps official zkir false"
+    {|"officialZkir": false|} identity_bad_manifest;
+  assert_contains "pure identity short replay input proof index blocks success"
+    {|"officialZkir": false|} identity_bad_proof_index;
   let ( pure_boolean_binary_dir,
         pure_boolean_binary_manifest,
         pure_boolean_binary_proof_index ) =
