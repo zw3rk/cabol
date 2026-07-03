@@ -123,6 +123,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`hSource5`), also timed out under 240s. Do not promote script-purpose
 > splitting or single unused-source-hypothesis clearing as standalone
 > Bank-00 fixes.
+> A later output script-hash contradiction scratch in
+> `/tmp/cabol-bank00-theorem-scratch` added concrete bank/account
+> script-hash disjointness lemmas and closed branches where the same
+> output is forced to match both `BANK-SCRIPT` and `ACCOUNT-SCRIPT`.
+> A trace-only checkpoint after the new branch split printed
+> `after output contradiction split` and exited with `exit=0`, so the
+> contradiction matrix is cheap. The full scratch theorem still timed
+> out under a 300s wall cap (`exit=124`), leaving the downstream
+> output/address/datum/final proof tail as the blocker. Do not promote
+> output script-hash contradiction alone as Bank-00 closure.
 > A fresh `/tmp/cabol-bank00-redeemer-split` current-HEAD run rebuilt
 > `Spec`, `Obligations`, `Diagnostics`, and `Optimize` under
 > `BLASTER_LAKE_PREP_CEK=1`; warmed `Optimize` completed in 2.2s with

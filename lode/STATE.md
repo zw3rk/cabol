@@ -331,6 +331,17 @@ alone; Bank-00 still needs a deeper theorem/proof-shape bridge across
 the remaining CEK/Data residual, not source Blasterization, signatory
 rewrites, or a trivial continuation-frame reducer.
 
+2026-07-03 bank-00 output script-hash contradiction probe: in the
+preserved `/tmp/cabol-bank00-theorem-scratch` workspace, a scratch
+`TheoremsOutputContradiction.lean` added concrete bank/account
+script-hash disjointness lemmas and used them after the bounded output
+split to close same-output bank/account branches. A trace-only
+checkpoint after that branch split prints `after output contradiction
+split` and exits with `exit=0`, so the contradiction matrix is cheap.
+The full scratch theorem still times out under a 300s wall cap
+(`exit=124`), leaving downstream output/address/datum/final proof-search
+scale as the Bank-00 blocker.
+
 2026-07-02 bank-09/bank-10/cheque witness follow-up: the remaining
 unclosed source theorems now mirror more of their validator runtime
 guards. Bank-09 carries the non-negative account-output balance check;

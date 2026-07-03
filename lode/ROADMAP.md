@@ -3239,7 +3239,15 @@ dependencies.
   `txInfoSignatoriesToListData`. `Spec`, `Prepared`, and `Obligations`
   rebuilt cleanly, warmed `Optimize` completed in 2.3s with
   `Undetermined`, and warmed `Theorems` still timed out under 180s; do
-  not promote this helper as a standalone Bank-00 fix.
+  not promote this helper as a standalone Bank-00 fix. A later Bank-00
+  output script-hash contradiction scratch in the same workspace added
+  concrete bank/account script-hash disjointness and cheaply closed
+  same-output bank/account branches: a trace-only checkpoint after the
+  split printed `after output contradiction split` and exited with
+  `exit=0`. The full theorem still timed out under a 300s wall cap
+  (`exit=124`), so the remaining blocker is downstream
+  output/address/datum/final proof-search scale; do not retry output
+  script-hash contradiction alone as Bank-00 closure.
   Later cheque probes added
   explicit source hypotheses for successful `VERIFY-ED25519-SIGNATURE`
   and extended the local prep-CEK patch with compact residual handling
