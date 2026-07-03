@@ -123,6 +123,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`hSource5`), also timed out under 240s. Do not promote script-purpose
 > splitting or single unused-source-hypothesis clearing as standalone
 > Bank-00 fixes.
+> A fresh `/tmp/cabol-bank00-redeemer-split` current-HEAD run rebuilt
+> `Spec`, `Obligations`, `Diagnostics`, and `Optimize` under
+> `BLASTER_LAKE_PREP_CEK=1`; warmed `Optimize` completed in 2.2s with
+> `Undetermined`, while unchanged `CabolBlaster.Theorems` timed out under
+> a 180s shell cap after replaying `Prepared`. A scratch
+> `TheoremsRedeemerSplit.lean` variant destructured the current redeemer
+> constructor and fields 0 through 4 before final `blaster`; an admitted
+> copy of the same split elaborated and built in 12s after `Prepared`,
+> but the real theorem still timed out under a 240s shell cap. Do not
+> promote Bank-00 redeemer constructor/field-spine splitting alone.
 > A fresh Bank-02 lower-bound run now builds `Prepared`, `Obligations`,
 > and `Diagnostics` for a nonrecursive 83,895-byte / 1,030-line /
 > 159-builtin profile. A later input-field pass kept exact account
