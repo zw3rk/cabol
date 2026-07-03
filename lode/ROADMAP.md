@@ -87,19 +87,23 @@ computes a redacted selected-entry material digest over the normalized
 selected `key_fingerprint => value_fingerprint` pair and materializes a
 redacted `derivedProofInputs` row for the selected-entry commitment only
 after selected-key, membership, and selected-value validation succeed.
+Valid map snapshots also materialize a redacted `derivedProofInputs` row
+for the snapshot-root commitment, while malformed map snapshots and
+duplicate keys leave it absent.
 This is not official map lookup promotion. The IrSource candidate path
 now records `mapLookupEvidenceLowering` rows, refuses whole-map
 scalarization with map-specific blockers, labels the replay-adapter
 snapshot commitment as the current commitment source, binds the derived
-`Bytes<16>` snapshot commitment as an explicit proof input, leaves the
-real map-root proof input unbound, binds selected map values as explicit
-proof inputs, and binds a `Bytes<32>` selected-entry commitment proof
-input with a staged selected key/value hash-equality indicator. Map
-lookup still needs committed map-root proof-input semantics, in-circuit
-membership/non-membership, duplicate-key, selected-entry assertion, and
-selected-value membership-binding semantics before it can produce
-generated proof-runner artifacts. Other shapes remain candidate-only,
-unavailable, or explicitly blocked until their MZK milestones land.
+`Bytes<16>` snapshot commitment as an explicit proof input, treats that
+snapshot commitment as the bound snapshot-root proof input for this
+candidate path, binds selected map values as explicit proof inputs, and
+binds a `Bytes<32>` selected-entry commitment proof input with a staged
+selected key/value hash-equality indicator. Map lookup still needs
+in-circuit membership/non-membership, duplicate-key, selected-entry
+assertion, and selected-value membership-binding semantics before it can
+produce generated proof-runner artifacts. Other shapes remain
+candidate-only, unavailable, or explicitly blocked until their MZK
+milestones land.
 Mentions of the
 old hash-call, reversed disclosure, byte/scalar conflation, or
 truncating behavior in those documents are negative-test fixtures, not

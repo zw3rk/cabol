@@ -3886,13 +3886,14 @@ let wire_role circuit wire_id =
   | None -> None
   | Some wire -> wire.role
 
-let map_lookup_semantic_blockers =
-  [
-    "official-irsource-map-lookup-root-binding-missing";
-    "official-irsource-map-lookup-membership-proof-missing";
-    "official-irsource-map-lookup-duplicate-key-policy-missing";
-    "official-irsource-map-lookup-selected-value-membership-binding-missing";
-  ]
+let map_lookup_semantic_blockers ~snapshot_commitment_bound =
+  (if snapshot_commitment_bound then []
+   else [ "official-irsource-map-lookup-root-binding-missing" ])
+  @ [
+      "official-irsource-map-lookup-membership-proof-missing";
+      "official-irsource-map-lookup-duplicate-key-policy-missing";
+      "official-irsource-map-lookup-selected-value-membership-binding-missing";
+    ]
 
 let map_lookup_required_evidence =
   [
@@ -3905,6 +3906,13 @@ let map_lookup_required_evidence =
 let map_lookup_wire_role_supported = function
   | Some (Ledger | Ledger_read | Public_input | Public_argument | Linkage) -> true
   | _ -> false
+
+let map_lookup_snapshot_commitment_bound circuit ~instruction_id ~map_wire_id =
+  List.exists
+    (fun (candidate_instruction_id, commitment_map_wire_id, _widths) ->
+      String.equal candidate_instruction_id instruction_id
+      && String.equal commitment_map_wire_id map_wire_id)
+    (map_lookup_snapshot_commitment_inputs circuit)
 
 let emit_map_lookup_selected_entry_commitment_indicator ctx
     (instruction : instruction) ~key_wire_id ~output_wire_id ~key_type
@@ -4051,6 +4059,10 @@ let lower_map_lookup_instruction ctx circuit instruction =
                   "official-irsource-map-lookup-selected-entry-commitment-proof-input-unbound";
                 ]
           in
+          let snapshot_commitment_bound =
+            map_lookup_snapshot_commitment_bound circuit
+              ~instruction_id:instruction.instruction_id ~map_wire_id
+          in
           let presemantic_blockers =
             unique_strings
               (map_type_blockers @ map_wire_blockers @ key_width_blockers
@@ -4061,7 +4073,9 @@ let lower_map_lookup_instruction ctx circuit instruction =
             emit_map_lookup_selected_entry_commitment_indicator ctx instruction
               ~key_wire_id ~output_wire_id ~key_type ~value_type:expression_type;
           List.iter (add_ir_source_blocker ctx)
-            (unique_strings (presemantic_blockers @ map_lookup_semantic_blockers)))
+            (unique_strings
+               (presemantic_blockers
+               @ (map_lookup_semantic_blockers ~snapshot_commitment_bound))))
 
 let literal_value payload = assoc "literalValue" payload
 
@@ -4616,11 +4630,15 @@ let map_lookup_static_blockers circuit instruction =
                 "official-irsource-map-lookup-selected-entry-commitment-proof-input-unbound";
               ]
           in
+          let snapshot_commitment_bound =
+            map_lookup_snapshot_commitment_bound circuit
+              ~instruction_id:instruction.instruction_id ~map_wire_id
+          in
           unique_strings
             (map_type_blockers @ map_wire_blockers @ key_width_blockers
            @ output_width_blockers @ selected_value_input_blockers
            @ selected_entry_commitment_input_blockers
-           @ map_lookup_semantic_blockers))
+           @ (map_lookup_semantic_blockers ~snapshot_commitment_bound)))
 
 let field_widths_json typ =
   match field_byte_widths_for_type typ with
@@ -4695,11 +4713,8 @@ let map_lookup_lowering_evidence_json circuit =
                match map_wire_id with
                | None -> false
                | Some map_wire_id ->
-                   List.exists
-                     (fun (instruction_id, commitment_map_wire_id, _widths) ->
-                       String.equal instruction_id instruction.instruction_id
-                       && String.equal commitment_map_wire_id map_wire_id)
-                     (map_lookup_snapshot_commitment_inputs circuit)
+                   map_lookup_snapshot_commitment_bound circuit
+                     ~instruction_id:instruction.instruction_id ~map_wire_id
              in
              let selected_entry_commitment_proof_input_bound =
                match (map_wire_id, key_wire_id, output_wire_id) with
@@ -4757,6 +4772,12 @@ let map_lookup_lowering_evidence_json circuit =
                      if snapshot_commitment_proof_input_bound then
                        `String map_snapshot_commitment_digest_algorithm
                      else `Null );
+                   ( "mapSnapshotCommitmentReplayMaterializationStatus",
+                     `String
+                       (if snapshot_commitment_proof_input_bound then
+                          "replay-adapter-materializes-redacted-proof-input-row-when-map-snapshot-valid"
+                        else "blocked-map-snapshot-commitment-proof-input-not-lowered")
+                   );
                    ( "selectedEntryCommitmentSource",
                      `String "selected-key-value-proof-inputs" );
                    ( "selectedEntryCommitmentProofInputBound",
@@ -4791,11 +4812,28 @@ let map_lookup_lowering_evidence_json circuit =
                         else
                           "blocked-selected-entry-commitment-proof-input-not-lowered")
                    );
-                   ("mapRootProofInputBound", `Bool false);
+                   ( "mapRootProofInputBound",
+                     `Bool snapshot_commitment_proof_input_bound );
+                   ( "mapRootProofInputBindingKind",
+                     if snapshot_commitment_proof_input_bound then
+                       `String map_snapshot_commitment_binding_kind
+                     else `Null );
+                   ( "mapRootProofInputType",
+                     if snapshot_commitment_proof_input_bound then
+                       `String map_snapshot_commitment_type
+                     else `Null );
+                   ( "mapRootProofInputFieldByteWidths",
+                     if snapshot_commitment_proof_input_bound then
+                       json_int_list map_snapshot_commitment_widths
+                     else `Null );
+                   ( "mapRootDigestAlgorithm",
+                     if snapshot_commitment_proof_input_bound then
+                       `String map_snapshot_commitment_digest_algorithm
+                     else `Null );
                    ( "mapRootBindingStatus",
                      `String
                        (if snapshot_commitment_proof_input_bound then
-                          "snapshot-commitment-proof-input-bound-root-proof-input-not-lowered"
+                          "snapshot-root-proof-input-bound-membership-proof-not-lowered"
                         else "blocked-map-root-proof-input-not-lowered") );
                    ("mapInputWireId", opt_string_json map_wire_id);
                    ("mapWireRole", role_json map_role);

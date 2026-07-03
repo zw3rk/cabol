@@ -5906,6 +5906,39 @@ let map_lookup_selected_entry_commitment_contract evidence =
   | `Assoc _ as selected_entry_commitment -> Some selected_entry_commitment
   | _ -> None
 
+let map_lookup_snapshot_commitment_contract evidence =
+  match field_or_null "mapSnapshotCommitment" evidence with
+  | `Assoc _ as snapshot_commitment -> Some snapshot_commitment
+  | _ -> None
+
+let derived_map_lookup_snapshot_proof_input_row ~snapshot_commitment
+    ~map_name ~commitment_digest ~commitment_algorithm ~entry_count
+    ~status =
+  `Assoc
+    [
+      ("section", `String "derivedProofInputs");
+      ("failurePhase", `String "input-adapter");
+      ("sourceSection", `String "mapLookupEvidence");
+      ("derivationKind", `String "map-lookup-snapshot-commitment");
+      ("inputKind", field_or_null "inputKind" snapshot_commitment);
+      ("mapName", `String map_name);
+      ("bindingKind", field_or_null "bindingKind" snapshot_commitment);
+      ("compactType", field_or_null "compactType" snapshot_commitment);
+      ("fieldByteWidths", field_or_null "fieldByteWidths" snapshot_commitment);
+      ("visibility", field_or_null "visibility" snapshot_commitment);
+      ("replaySupplied", `Bool false);
+      ("adapterDerived", `Bool true);
+      ("proofRequired", `Bool true);
+      ("mapSnapshotCommitmentDigest", option_string_json commitment_digest);
+      ( "mapSnapshotCommitmentDigestAlgorithm",
+        option_string_json commitment_algorithm );
+      ("mapSnapshotEntryCount", option_int_json entry_count);
+      ( "mapSnapshotCommitmentProofInputDigestAlgorithm",
+        field_or_null "digestAlgorithm" snapshot_commitment );
+      ("derivedProofInputStatus", `String status);
+      ("payloadRedacted", `Bool true);
+    ]
+
 let derived_map_lookup_selected_entry_proof_input_row
     ~selected_entry_commitment ~map_name ~selected_key_compact
     ~material_digest ~material_digest_algorithm ~status =
@@ -5940,21 +5973,38 @@ let derived_map_lookup_selected_entry_proof_input_row
 
 let expected_map_lookup_derived_proof_inputs map_lookup_evidence =
   map_lookup_evidence
-  |> List.filter_map (fun evidence ->
-         match map_lookup_selected_entry_commitment_contract evidence with
-         | None -> None
-         | Some selected_entry_commitment ->
-             Some
-               (derived_map_lookup_selected_entry_proof_input_row
-                  ~selected_entry_commitment
-                  ~map_name:
-                    (Option.value (assoc_string "mapName" evidence)
-                       ~default:"<unnamed-map>")
-                  ~selected_key_compact:
-                    (map_lookup_evidence_selected_key_compact evidence)
-                  ~material_digest:None ~material_digest_algorithm:None
-                  ~status:
-                    "adapter-derived-proof-input-awaiting-replay"))
+  |> List.concat_map (fun evidence ->
+         let map_name =
+           Option.value (assoc_string "mapName" evidence)
+             ~default:"<unnamed-map>"
+         in
+         let snapshot_rows =
+           match map_lookup_snapshot_commitment_contract evidence with
+           | None -> []
+           | Some snapshot_commitment ->
+               [
+                 derived_map_lookup_snapshot_proof_input_row
+                   ~snapshot_commitment ~map_name ~commitment_digest:None
+                   ~commitment_algorithm:None ~entry_count:None
+                   ~status:
+                     "adapter-derived-proof-input-awaiting-replay";
+               ]
+         in
+         let selected_entry_rows =
+           match map_lookup_selected_entry_commitment_contract evidence with
+           | None -> []
+           | Some selected_entry_commitment ->
+               [
+                 derived_map_lookup_selected_entry_proof_input_row
+                   ~selected_entry_commitment ~map_name
+                   ~selected_key_compact:
+                     (map_lookup_evidence_selected_key_compact evidence)
+                   ~material_digest:None ~material_digest_algorithm:None
+                   ~status:
+                     "adapter-derived-proof-input-awaiting-replay";
+               ]
+         in
+         snapshot_rows @ selected_entry_rows)
 
 let official_proof_runner_input_contract_json midnight_abi =
   let input_adapter = field_or_null "inputAdapterContract" midnight_abi in
@@ -6977,6 +7027,25 @@ let replay_map_lookup_evidence_validation (adapter_row : Yojson.Safe.t)
            | Some (`Assoc _ as entry) -> Option.is_some (assoc "value" entry)
            | _ -> false
          in
+         let snapshot_proof_input_rows =
+           match
+             ( map_snapshot_commitment,
+               map_lookup_snapshot_commitment_contract evidence )
+           with
+           | ( Some (digest, algorithm, entry_count),
+               Some snapshot_commitment )
+             when map_validation_failures = [] ->
+               [
+                 derived_map_lookup_snapshot_proof_input_row
+                   ~snapshot_commitment ~map_name
+                   ~commitment_digest:(Some digest)
+                   ~commitment_algorithm:(Some algorithm)
+                   ~entry_count:(Some entry_count)
+                   ~status:
+                     "adapter-map-snapshot-commitment-bound-as-redacted-proof-input";
+               ]
+           | _ -> []
+         in
          let selected_entry_proof_input_rows =
            match
              ( selected_entry_commitment_material,
@@ -7008,7 +7077,8 @@ let replay_map_lookup_evidence_validation (adapter_row : Yojson.Safe.t)
          ( selected_key_failures @ map_validation_failures @ map_lookup_failures
            @ key_fingerprint_failure @ membership_failures
            @ selected_value_failures,
-           evidence_row :: selected_entry_proof_input_rows ))
+           [ evidence_row ] @ snapshot_proof_input_rows
+           @ selected_entry_proof_input_rows ))
   |> List.split
   |> fun (failures, rows) -> (List.concat failures, List.concat rows)
 

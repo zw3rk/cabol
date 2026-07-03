@@ -22497,6 +22497,22 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
   assert_contains "map replay validation records map commitment status"
     {|"mapSnapshotCommitmentStatus":"adapter-snapshot-commitment-computed"|}
     valid_json;
+  assert_contains "map replay validation materializes snapshot proof input row"
+    {|"derivationKind":"map-lookup-snapshot-commitment"|}
+    valid_json;
+  assert_contains "map replay validation records snapshot binding kind"
+    {|"bindingKind":"map-lookup-snapshot-commitment-proof-input"|}
+    valid_json;
+  assert_contains "map replay validation records snapshot proof type"
+    {|"compactType":"Bytes<16>"|} valid_json;
+  assert_contains "map replay validation records snapshot proof widths"
+    {|"fieldByteWidths":[16]|} valid_json;
+  assert_contains "map replay validation records snapshot proof digest algorithm"
+    {|"mapSnapshotCommitmentProofInputDigestAlgorithm":"md5-normalized-map-entry-fingerprints-v1"|}
+    valid_json;
+  assert_contains "map replay validation records snapshot derived status"
+    {|"derivedProofInputStatus":"adapter-map-snapshot-commitment-bound-as-redacted-proof-input"|}
+    valid_json;
   assert_contains "map replay validation records selected-entry material"
     {|"selectedEntryCommitmentMaterialPresent":true|} valid_json;
   assert_contains "map replay validation records selected-entry material digest"
@@ -22598,9 +22614,14 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
   assert_contains "map replay missing selected key records selected-entry status"
     {|"selectedEntryCommitmentStatus":"blocked-selected-entry-membership-not-matched"|}
     missing_selected_key_json;
+  assert_contains
+    "map replay missing selected key still materializes snapshot proof input"
+    {|"derivationKind":"map-lookup-snapshot-commitment"|}
+    missing_selected_key_json;
   assert_not_contains
-    "map replay missing selected key does not materialize derived proof input"
-    {|"section":"derivedProofInputs"|} missing_selected_key_json;
+    "map replay missing selected key does not materialize selected-entry proof input"
+    {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+    missing_selected_key_json;
   assert_contains "map replay missing selected key keeps payload redacted"
     {|"payloadRedacted":true|} missing_selected_key_json;
   assert_not_contains "map replay missing selected key does not echo selected key"
@@ -22655,17 +22676,40 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
   assert_not_contains "map replay negative value does not echo key"
     key_hex negative_value_json;
   let duplicate_key = String.uppercase_ascii key_hex in
-  ignore
-    (assert_invalid "duplicate_key"
-       (Printf.sprintf
-          "[\n\
-          \    { \"compactName\": \"balances\", \"value\": { \"mapEntries\": [\n\
-          \      { \"key\": { \"bytesHex\": \"%s\" }, \"value\": { \"integer\": \"10\" } },\n\
-          \      { \"key\": { \"bytesHex\": \"0x%s\" }, \"value\": { \"integer\": \"11\" } }\n\
-          \    ] } }\n\
-          \  ]"
-          key_hex duplicate_key)
-       "official-proof-runner-replay-duplicate-map-key:input-adapter:ledgerSnapshots:balances")
+  let duplicate_key_validation =
+    validate "duplicate_key"
+      (Printf.sprintf
+         "[\n\
+         \    { \"compactName\": \"balances\", \"value\": { \"mapEntries\": [\n\
+         \      { \"key\": { \"bytesHex\": \"%s\" }, \"value\": { \"integer\": \"10\" } },\n\
+         \      { \"key\": { \"bytesHex\": \"0x%s\" }, \"value\": { \"integer\": \"11\" } }\n\
+         \    ] } }\n\
+         \  ]"
+         key_hex duplicate_key)
+  in
+  assert_bool "map replay duplicate key should fail validation"
+    (not duplicate_key_validation.Cabol_midnight.Backend.replay_input_valid);
+  let duplicate_key_failures =
+    String.concat "\n"
+      duplicate_key_validation.Cabol_midnight.Backend.replay_input_failures
+  in
+  assert_contains "map replay duplicate key records duplicate failure"
+    "official-proof-runner-replay-duplicate-map-key:input-adapter:ledgerSnapshots:balances"
+    duplicate_key_failures;
+  let duplicate_key_json =
+    Yojson.Safe.to_string
+      duplicate_key_validation.Cabol_midnight.Backend.replay_input_json
+  in
+  assert_not_contains
+    "map replay duplicate key does not materialize snapshot proof input"
+    {|"derivationKind":"map-lookup-snapshot-commitment"|}
+    duplicate_key_json;
+  assert_not_contains
+    "map replay duplicate key does not materialize selected-entry proof input"
+    {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+    duplicate_key_json;
+  assert_not_contains "map replay duplicate key does not echo key"
+    key_hex duplicate_key_json
 
 let test_midnight_official_replay_validates_witness_returns _ =
   let ir =
@@ -22933,9 +22977,15 @@ let test_midnight_map_lookup_boundary_records_selected_evidence _ =
   assert_contains "proof runner input contract carries derived proof inputs"
     {|"derivedProofInputs": [|} proof_runner_input_contract_text;
   assert_contains "proof runner input contract counts derived proof inputs"
-    {|"derivedProofInputCount": 1|} proof_runner_input_contract_text;
+    {|"derivedProofInputCount": 2|} proof_runner_input_contract_text;
   assert_contains "proof runner input contract counts adapter-derived proof inputs"
-    {|"adapterDerivedProofInputCount": 1|}
+    {|"adapterDerivedProofInputCount": 2|}
+    proof_runner_input_contract_text;
+  assert_contains "proof runner input contract records snapshot derivation"
+    {|"derivationKind": "map-lookup-snapshot-commitment"|}
+    proof_runner_input_contract_text;
+  assert_contains "proof runner input contract records snapshot status"
+    {|"derivedProofInputStatus": "adapter-derived-proof-input-awaiting-replay"|}
     proof_runner_input_contract_text;
   assert_contains "proof runner input contract records selected-entry derivation"
     {|"derivationKind": "map-lookup-selected-entry-commitment"|}
@@ -22980,6 +23030,9 @@ let test_midnight_map_lookup_boundary_records_selected_evidence _ =
   assert_contains "ledger map IrSource records commitment digest algorithm"
     {|"mapSnapshotCommitmentDigestAlgorithm": "md5-normalized-map-entry-fingerprints-v1"|}
     official_text;
+  assert_contains "ledger map IrSource records snapshot replay materialization bridge"
+    {|"mapSnapshotCommitmentReplayMaterializationStatus": "replay-adapter-materializes-redacted-proof-input-row-when-map-snapshot-valid"|}
+    official_text;
   assert_contains "ledger map IrSource records selected entry source"
     {|"selectedEntryCommitmentSource": "selected-key-value-proof-inputs"|}
     official_text;
@@ -23002,12 +23055,22 @@ let test_midnight_map_lookup_boundary_records_selected_evidence _ =
   assert_contains "ledger map IrSource records replay materialization bridge"
     {|"selectedEntryCommitmentReplayMaterializationStatus": "replay-adapter-materializes-redacted-proof-input-row-when-membership-matches"|}
     official_text;
-  assert_contains "ledger map IrSource root proof input remains unbound"
-    {|"mapRootProofInputBound": false|} official_text;
-  assert_contains "ledger map IrSource records map root binding gap"
-    {|"mapRootBindingStatus": "snapshot-commitment-proof-input-bound-root-proof-input-not-lowered"|}
+  assert_contains "ledger map IrSource root proof input is bound by snapshot root"
+    {|"mapRootProofInputBound": true|} official_text;
+  assert_contains "ledger map IrSource records map root binding kind"
+    {|"mapRootProofInputBindingKind": "map-lookup-snapshot-commitment-proof-input"|}
     official_text;
-  assert_contains "ledger map IrSource blocks map root binding"
+  assert_contains "ledger map IrSource records map root proof type"
+    {|"mapRootProofInputType": "Bytes<16>"|} official_text;
+  assert_contains "ledger map IrSource records map root proof widths"
+    {|"mapRootProofInputFieldByteWidths": [ 16 ]|} official_text;
+  assert_contains "ledger map IrSource records map root digest algorithm"
+    {|"mapRootDigestAlgorithm": "md5-normalized-map-entry-fingerprints-v1"|}
+    official_text;
+  assert_contains "ledger map IrSource records map root binding status"
+    {|"mapRootBindingStatus": "snapshot-root-proof-input-bound-membership-proof-not-lowered"|}
+    official_text;
+  assert_not_contains "ledger map IrSource no longer blocks map root binding"
     "official-irsource-map-lookup-root-binding-missing" official_text;
   assert_contains "ledger map IrSource blocks membership proof"
     "official-irsource-map-lookup-membership-proof-missing" official_text;
@@ -23774,6 +23837,9 @@ let test_midnight_linkage_map_lookup_is_pure_direct_ready _ =
   assert_contains "linkage map IrSource records commitment digest algorithm"
     {|"mapSnapshotCommitmentDigestAlgorithm": "md5-normalized-map-entry-fingerprints-v1"|}
     official_text;
+  assert_contains "linkage map IrSource records snapshot replay materialization bridge"
+    {|"mapSnapshotCommitmentReplayMaterializationStatus": "replay-adapter-materializes-redacted-proof-input-row-when-map-snapshot-valid"|}
+    official_text;
   assert_contains "linkage map IrSource records selected entry source"
     {|"selectedEntryCommitmentSource": "selected-key-value-proof-inputs"|}
     official_text;
@@ -23796,12 +23862,22 @@ let test_midnight_linkage_map_lookup_is_pure_direct_ready _ =
   assert_contains "linkage map IrSource records replay materialization bridge"
     {|"selectedEntryCommitmentReplayMaterializationStatus": "replay-adapter-materializes-redacted-proof-input-row-when-membership-matches"|}
     official_text;
-  assert_contains "linkage map IrSource root proof input remains unbound"
-    {|"mapRootProofInputBound": false|} official_text;
-  assert_contains "linkage map IrSource records map root binding gap"
-    {|"mapRootBindingStatus": "snapshot-commitment-proof-input-bound-root-proof-input-not-lowered"|}
+  assert_contains "linkage map IrSource root proof input is bound by snapshot root"
+    {|"mapRootProofInputBound": true|} official_text;
+  assert_contains "linkage map IrSource records map root binding kind"
+    {|"mapRootProofInputBindingKind": "map-lookup-snapshot-commitment-proof-input"|}
     official_text;
-  assert_contains "linkage map IrSource blocks missing root binding"
+  assert_contains "linkage map IrSource records map root proof type"
+    {|"mapRootProofInputType": "Bytes<16>"|} official_text;
+  assert_contains "linkage map IrSource records map root proof widths"
+    {|"mapRootProofInputFieldByteWidths": [ 16 ]|} official_text;
+  assert_contains "linkage map IrSource records map root digest algorithm"
+    {|"mapRootDigestAlgorithm": "md5-normalized-map-entry-fingerprints-v1"|}
+    official_text;
+  assert_contains "linkage map IrSource records map root binding status"
+    {|"mapRootBindingStatus": "snapshot-root-proof-input-bound-membership-proof-not-lowered"|}
+    official_text;
+  assert_not_contains "linkage map IrSource no longer blocks missing root binding"
     "official-irsource-map-lookup-root-binding-missing" official_text;
   assert_contains "linkage map IrSource blocks missing membership proof"
     "official-irsource-map-lookup-membership-proof-missing" official_text;

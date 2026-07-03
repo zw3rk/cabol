@@ -1975,20 +1975,25 @@ matched selected entry, replay validation also records a redacted
 materializes that selected-entry commitment as a redacted
 `derivedProofInputs` row with binding kind
 `map-lookup-selected-entry-commitment-proof-input`; missing membership or
-an invalid selected value does not materialize that row. The proof
-boundary now names a redacted `selectedEntryCommitment` contract as a
-`Bytes<32>` `[1, 31]` public proof input. The IrSource candidate
-allocates that selected-entry commitment, emits a staged
-`persistent_hash` plus chunk equality indicator over the selected key
-and selected value proof inputs, and records that the replay adapter
-materializes the redacted proof-input row only when membership matches.
+an invalid selected value does not materialize that row. Valid map
+snapshots now also materialize a redacted snapshot-root
+`derivedProofInputs` row with binding kind
+`map-lookup-snapshot-commitment-proof-input`; malformed map snapshots and
+duplicate keys do not. The proof boundary now names a redacted
+`selectedEntryCommitment` contract as a `Bytes<32>` `[1, 31]` public
+proof input. The IrSource candidate allocates that selected-entry
+commitment, emits a staged `persistent_hash` plus chunk equality
+indicator over the selected key and selected value proof inputs, records
+that the replay adapter materializes the redacted selected-entry row
+only when membership matches, and records the snapshot commitment as the
+bound snapshot-root proof input.
 These digests are still replay-derived or selected-entry evidence, not
 the final Midnight map root. This is not yet a generated official-direct
 map scenario because CABOL cannot honestly emit official map lookup
-proof artifacts until real map-root semantics, in-circuit
-membership/non-membership lowering, duplicate-key policy,
-selected-entry assertion, and selected-value membership binding exist in
-the official IrSource/proof artifact contract.
+proof artifacts until in-circuit membership/non-membership lowering,
+duplicate-key policy, selected-entry assertion, and selected-value
+membership binding exist in the official IrSource/proof artifact
+contract.
 The generated-property framework now also has its first source-free typed
 model layer in `test/property/generated_model.ml`: targets, backend
 modes, divisions, sections, declarations, expressions, statements, entry
@@ -2511,15 +2516,16 @@ row with the map/key/output wires and field widths, labels the
 replay-adapter snapshot commitment as the current candidate commitment
 source, allocates a `map-lookup-snapshot-commitment-proof-input`, binds
 the selected value output to an explicit selected-value proof input, and
-the replay adapter now materializes matched selected-entry commitments
-as redacted `derivedProofInputs` rows without increasing
-`requiredReplayInputCount`. The IrSource path blocks with map-specific
-proof obligations instead of the old generic
+the replay adapter now materializes valid snapshot-root commitments and
+matched selected-entry commitments as redacted `derivedProofInputs` rows
+without increasing `requiredReplayInputCount`. The IrSource path reports
+`mapRootProofInputBound: true` for this snapshot-root candidate path and
+blocks with map-specific proof obligations instead of the old generic
 unsupported opcode. Map lookup still needs actual IrSource/proof
-semantics for final map-root binding, membership/non-membership policy,
-duplicate-key rejection, selected-value membership binding beyond the
-public proof input, selected-entry assertion, and generated proof-runner
-artifacts before it can be considered covered.
+semantics for membership/non-membership policy, duplicate-key rejection,
+selected-value membership binding beyond the public proof input,
+selected-entry assertion, and generated proof-runner artifacts before it
+can be considered covered.
 Unverified runner success, verifier rejection, other bad
 replay inputs, stale artifacts, disclosed writes, whole-group ledger
 returns, actual map lookup ledger reads, witnesses, and the
@@ -2889,14 +2895,17 @@ or values. The proof-runner input contract now reports the expected
 selected-entry commitment under `derivedProofInputs` and valid replay
 materializes the matched row with status
 `adapter-selected-entry-material-bound-as-redacted-proof-input`; invalid
-membership or selected-value domains leave it absent.
+membership or selected-value domains leave it absent. Valid map snapshots
+also materialize a snapshot-root row with status
+`adapter-map-snapshot-commitment-bound-as-redacted-proof-input`; malformed
+map snapshots and duplicate keys leave it absent.
 The official IrSource candidate path now also emits
 `mapLookupEvidenceLowering` rows for public/linkage and ledger map
 lookups, explicitly marks the map boundary as non-scalar, records the
 declared `Bytes<32>` / `Uint<64>` key/value widths, labels that
 replay-adapter snapshot commitment as the candidate commitment source,
 binds a `Bytes<16>` `map-lookup-snapshot-commitment-proof-input`, keeps
-`mapRootProofInputBound: false`, binds the selected value output to a
+`mapRootProofInputBound: true`, binds the selected value output to a
 `map-lookup-selected-value-proof-input`, binds a `Bytes<32>` `[1, 31]`
 `map-lookup-selected-entry-commitment-proof-input`, records
 `selectedEntryCommitmentHashBindingStatus` as a staged hash/equality
@@ -2905,7 +2914,6 @@ indicator rather than an assertion, records
 adapter bridge, and replaces the
 generic `official-irsource-opcode-unsupported:wire.expr.map-lookup`
 failure with map-specific blockers:
-`official-irsource-map-lookup-root-binding-missing`,
 `official-irsource-map-lookup-membership-proof-missing`,
 `official-irsource-map-lookup-duplicate-key-policy-missing`, and
 `official-irsource-map-lookup-selected-value-membership-binding-missing`.
