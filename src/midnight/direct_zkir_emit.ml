@@ -697,6 +697,7 @@ let required_payload_fields = function
   | Expr_bytes_concat ->
       [
         "componentExpressionInputWireIds";
+        "componentTypes";
         "expressionType";
         "valueDependencyWireIds";
         "outputExpressionWireId";
@@ -3353,6 +3354,130 @@ let lower_length_property_instruction ctx circuit instruction =
                               ~binding_kind:"length-property-output" circuit
                               output_wire_id output_widths output_indices)))
 
+let lower_bytes_concat_instruction ctx circuit instruction =
+  match instruction.encoder_payload with
+  | None ->
+      add_ir_source_blocker ctx
+        "official-irsource-bytes-concat-payload-missing"
+  | Some payload -> (
+      let component_wire_ids =
+        assoc_string_list "componentExpressionInputWireIds" payload
+      in
+      let component_types = assoc_string_list "componentTypes" payload in
+      let output_wire_id =
+        json_string_value "outputExpressionWireId" payload
+      in
+      match output_wire_id with
+      | None ->
+          add_ir_source_blocker ctx
+            "official-irsource-bytes-concat-output-missing"
+      | Some output_wire_id ->
+          let expression_type =
+            match json_string_value "expressionType" payload with
+            | Some _ as typ -> typ
+            | None -> wire_type circuit output_wire_id
+          in
+          let output_type = wire_type circuit output_wire_id in
+          let input_wire_mismatch =
+            instruction.input_wire_ids <> component_wire_ids
+          in
+          let output_wire_mismatch =
+            instruction.output_wire_ids <> [ output_wire_id ]
+          in
+          let component_count_mismatch =
+            List.length component_types <> List.length component_wire_ids
+          in
+          let output_type_mismatch =
+            Option.is_some output_type && output_type <> expression_type
+          in
+          if component_wire_ids = [] then
+            add_ir_source_blocker ctx
+              "official-irsource-bytes-concat-components-missing";
+          if component_count_mismatch then
+            add_ir_source_blocker ctx
+              "official-irsource-bytes-concat-component-type-count-mismatch";
+          if input_wire_mismatch then
+            add_ir_source_blocker ctx
+              "official-irsource-bytes-concat-input-wire-mismatch";
+          if output_wire_mismatch then
+            add_ir_source_blocker ctx
+              "official-irsource-bytes-concat-output-wire-mismatch";
+          if output_type_mismatch then
+            add_ir_source_blocker ctx
+              "official-irsource-bytes-concat-output-type-mismatch";
+          let component_rows =
+            if component_count_mismatch then
+              Error
+                "official-irsource-bytes-concat-component-type-count-mismatch"
+            else
+              let rec loop ids types acc =
+                match (ids, types) with
+                | [], [] -> Ok (List.rev acc)
+                | wire_id :: rest_ids, typ :: rest_types -> (
+                    match
+                      ( wire_memory ctx wire_id,
+                        wire_widths ctx circuit wire_id,
+                        field_byte_widths_for_type (Some typ),
+                        wire_type circuit wire_id )
+                    with
+                    | Error reason, _, _, _
+                    | _, Error reason, _, _
+                    | _, _, Error reason, _ ->
+                        Error reason
+                    | Ok indices, Ok wire_widths, Ok type_widths, wire_typ ->
+                        if wire_widths <> type_widths then
+                          Error
+                            "official-irsource-bytes-concat-component-width-mismatch"
+                        else if
+                          Option.is_some wire_typ && wire_typ <> Some typ
+                        then
+                          Error
+                            "official-irsource-bytes-concat-component-type-mismatch"
+                        else
+                          loop rest_ids rest_types
+                            ((indices, type_widths) :: acc))
+                | _ ->
+                    Error
+                      "official-irsource-bytes-concat-component-type-count-mismatch"
+              in
+              loop component_wire_ids component_types []
+          in
+          match
+            ( component_rows,
+              field_byte_widths_for_type expression_type,
+              wire_widths ctx circuit output_wire_id )
+          with
+          | Error reason, _, _ | _, Error reason, _ | _, _, Error reason ->
+              add_ir_source_blocker_or_defer ctx reason
+          | Ok component_rows, Ok expected_output_widths, Ok output_widths ->
+              let component_indices =
+                List.concat (List.map fst component_rows)
+              in
+              let component_widths =
+                List.concat (List.map snd component_rows)
+              in
+              if component_widths <> expected_output_widths then
+                add_ir_source_blocker ctx
+                  "official-irsource-bytes-concat-field-alignment-unsupported"
+              else if output_widths <> expected_output_widths then
+                add_ir_source_blocker ctx
+                  "official-irsource-bytes-concat-output-width-mismatch"
+              else if
+                component_wire_ids = [] || component_count_mismatch
+                || input_wire_mismatch || output_wire_mismatch
+                || output_type_mismatch
+              then ()
+              else
+                let output_indices =
+                  List.map
+                    (fun component_index ->
+                      emit_copy ~source_instruction:instruction ctx
+                        component_index)
+                    component_indices
+                in
+                set_wire_memory ctx ~binding_kind:"bytes-concat-output" circuit
+                  output_wire_id output_widths output_indices)
+
 let uint_binary_bits payload =
   match
     ( uint_bits_of_type (json_string_value "leftType" payload),
@@ -4083,6 +4208,7 @@ let lower_ir_source_instruction ctx circuit instruction =
   | Expr_conditional -> lower_conditional_instruction ctx circuit instruction
   | Expr_length_property ->
       lower_length_property_instruction ctx circuit instruction
+  | Expr_bytes_concat -> lower_bytes_concat_instruction ctx circuit instruction
   | Expr_binary_op -> lower_binary_op_instruction ctx circuit instruction
   | Expr_unary_op -> lower_unary_op_instruction ctx circuit instruction
   | Wire_branch -> lower_branch_return_instruction ctx circuit instruction

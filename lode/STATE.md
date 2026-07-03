@@ -2366,7 +2366,8 @@ pure branch-return path, the first boolean-unary scalar pure
 branch-return path, the first unsigned-literal scalar pure
 branch-return path, the first boolean-binary scalar pure branch-return
 path, the first fixed byte equality pure branch-return path, the first
-unsigned constant-only return path, the first scalar
+field-aligned fixed byte concat return path, the first unsigned
+constant-only return path, the first scalar
 read-only ledger return path, the
 first byte-vector read-only ledger return path, the first qualified
 group-leaf ledger return path, and the first source-level fixed
@@ -2603,6 +2604,13 @@ typed literal expressions, Boolean and `Uint<N>` constant wires, and
 and `Bytes<N>` values. The writer also lowers expression-level
 `condition ? then : else` rows for the same scalarized value domains by
 emitting one `cond_select` per output field.
+Fixed `Bytes[...]` concat rows now lower when the component field layout
+already matches the result field layout, such as
+`OCTET-VECTOR LENGTH 1` plus `OCTET-VECTOR LENGTH 31` producing
+`OCTET-VECTOR LENGTH 32` with `[1, 31]`. Non-aligned concatenations that
+would require byte packing, such as `Bytes<2>` plus `Bytes<3>` into
+`Bytes<5>`, fail closed with
+`official-irsource-bytes-concat-field-alignment-unsupported`.
 Fixed `Bytes<N>.length` expression rows now lower to an exact
 `Uint<64>` constant using one fixed-width big-endian `load_imm`, with
 `length-property-output` recorded in the IrSource map. Vector length
@@ -2646,6 +2654,12 @@ branch-return shape, `IF LEFT-BYTES EQUAL RIGHT-BYTES` over
 `OCTET-VECTOR LENGTH 5`, now also promotes through that verified path:
 the condition lowers to `test_eq` over `[5]`, the branch return lowers
 to `cond_select`, and the return remains a `Uint<64>` proof output.
+The first source-level field-aligned concat shape,
+`STRING PART-A DELIMITED BY SIZE PART-B DELIMITED BY SIZE INTO JOINED`
+with `OCTET-VECTOR LENGTH 1`, `OCTET-VECTOR LENGTH 31`, and
+`OCTET-VECTOR LENGTH 32`, promotes through the verified path as
+`wire.expr.bytes-concat`, `bytes-concat-output`, assignment copies, and
+a `Bytes<32>` return over `[1, 31]`.
 The ordinary `PIC X(5)` length replay path requires one public
 `entryArguments` row for `passing_text`. Shorter payloads are accepted
 under the ordinary max-width `PIC X(N)` replay policy; over-width byte
@@ -2669,6 +2683,10 @@ generation. The byte equality branch replay path requires public
 `left_bytes` and `right_bytes` `OCTET-VECTOR LENGTH 5` arguments plus
 the scalar branch return values; a four-byte `left_bytes` payload fails
 locally with
+`official-proof-runner-replay-bytes-wrong-exact-width` before proof
+generation. The field-aligned concat replay path requires public
+`part_a` and `part_b` exact byte-vector arguments; a 30-byte `part_b`
+payload for `OCTET-VECTOR LENGTH 31` fails locally with
 `official-proof-runner-replay-bytes-wrong-exact-width` before proof
 generation. The first promoted literal branch shape covers
 `IF INPUT-VALUE EQUAL 0` with returning branch arms. The currently
@@ -2773,7 +2791,8 @@ boolean-binary scalar pure branch-return circuit, the first unsigned
 constant-only return circuit, the first fixed `LENGTH OF` return over
 `PIC X(5)`, the first exact `OCTET-VECTOR LENGTH 32` `LENGTH OF`
 return, the first fixed byte equality branch-return circuit, the first
-exact byte-vector and `Uint<64>`
+field-aligned fixed byte concat return circuit, the first exact
+byte-vector and `Uint<64>`
 `FUNCTION IDENTITY(...)` checked-copy returns, the first scalar
 read-only ledger return circuit, the first byte-vector read-only ledger
 return circuit, and the first qualified group-leaf ledger return circuit
@@ -2800,7 +2819,7 @@ artifacts, replay input, verifier result, and verified proof-runner
 contract all pass. The currently promoted subset is deliberately narrow:
 pure hash; scalar, boolean-unary, unsigned-literal, and Boolean-binary
 branch-return fixtures; fixed byte equality branch-return; unsigned
-constant-only return; fixed
+constant-only return; field-aligned fixed byte concat return; fixed
 `LENGTH OF` over `PIC X(5)`; exact `OCTET-VECTOR LENGTH 32`
 `LENGTH OF`; exact byte-vector and `Uint<64>`
 `FUNCTION IDENTITY(...)`; scalar read-only ledger return; byte-vector
