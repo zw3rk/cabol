@@ -278,6 +278,17 @@ out under a 600s wall cap (`exit=124`). Do not promote this relevance
 cut alone; Bank-13 still needs a broader output/final theorem-shape or
 optimizer residual bridge.
 
+2026-07-04 bank-13 output-witness co-location probe: scratch
+`TheoremsOutputCoLocate.lean` in the same preserved workspace kept the
+cheap input contradiction split, then copied/destructured the exact
+account-output count witness (`hSource10`) plus the account-output
+balance, owner, and valid-cheque-id-after datum witnesses
+(`hSource11`..`hSource13`) after output-list splitting. It left the
+attacker-payout premise intact, replayed `Prepared`, and entered
+`CabolBlaster.TheoremsOutputCoLocate`, but still timed out under a 600s
+wall cap (`exit=124`). Do not promote output witness co-location alone
+as Bank-13 closure.
+
 2026-07-02 bank payout lower-bound follow-up: bank-00, bank-02,
 bank-04, bank-05, and bank-11 through bank-13 now state attacker/cheque
 payout witnesses as `COUNT AT LEAST 1` instead of exact `COUNT 1` when

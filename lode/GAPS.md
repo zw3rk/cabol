@@ -851,6 +851,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > out under a 600s wall cap (`exit=124`). Do not promote relevance
 > pruning alone; Bank-13 still needs a broader output/final theorem-shape
 > or optimizer residual bridge.
+> A later output-witness co-location scratch kept the input split, copied
+> and destructured the exact account-output count witness (`hSource10`)
+> plus account-output balance, owner, and valid-cheque-id-after datum
+> witnesses (`hSource11`..`hSource13`) after output-list splitting, and
+> left the attacker-payout premise intact. It replayed `Prepared` and
+> entered `CabolBlaster.TheoremsOutputCoLocate`, but still timed out under
+> a 600s wall cap (`exit=124`). Do not promote output witness
+> co-location alone as Bank-13 closure.
 > That is not a known CABOL UPLC correctness gap.
 >
 > Previous

@@ -3638,7 +3638,14 @@ dependencies.
   `CabolBlaster.TheoremsInputContradictionPruneUnused`, but still timed
   out under a 600s wall cap (`exit=124`). Do not promote relevance
   pruning alone; Bank-13 still needs a broader output/final theorem or
-  optimizer residual bridge. Treat
+  optimizer residual bridge. A later output-witness co-location scratch
+  keeps the input split, copies/destructures the exact account-output
+  count witness (`hSource10`) plus account-output balance, owner, and
+  valid-cheque-id-after datum witnesses (`hSource11`..`hSource13`) after
+  output-list splitting, leaves the attacker-payout premise intact, and
+  replays `Prepared`, but `CabolBlaster.TheoremsOutputCoLocate` still
+  times out under a 600s wall cap (`exit=124`). Do not promote output
+  witness co-location alone as Bank-13 closure. Treat
   bank-00..02, bank-04..05, and
   bank-07..13 as strict proof-closure work over nonrecursive generated
   profiles, not missing in-source Blaster sections.
