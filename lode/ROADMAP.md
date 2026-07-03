@@ -2928,6 +2928,21 @@ dependencies.
   `step.match_3` fuel reduction. Do not promote either scratch patch;
   keep the next Bank-01 implementation pass on structural Data/list/CEK
   environment traversal without re-entering generic CEK execution.
+  A later scratch pair-list mapper bridge in
+  `/tmp/cabol-bank01-app-trace` extended the local Blaster
+  proof-fastpath to V2/V3 `...ToListPairData` mapper families and
+  compiled, but `CabolBlaster.Optimize` still timed out after 600s:
+  the final saved profile reached about `progress@49493000`, with
+  samples still led by `List.cons`, CEK environments, `Data.Constr`,
+  and lower-count TxInfo mapper workers. A follow-up
+  mapper-preserves-null fastpath recognized the
+  `cabolRunDataListOpResidual ... 2` null-test shape over known mapper
+  applications and case-split on the mapper's source list; it also
+  compiled, but a 600s replay still timed out at about
+  `progress@47964000` (`List.cons`, CEK environment, and `Data.Constr`
+  remained dominant). Do not promote either mapper bridge or null-only
+  fastpath by itself; keep the next Bank-01 pass on structural
+  Data/list/CEK traversal.
   Bank 07 now carries the corresponding deposit-flow/account-balance
   runtime guards in its theorem witness: bank input/output lovelace,
   non-negative bank delta, updated-account equality, and non-negative
