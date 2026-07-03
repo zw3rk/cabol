@@ -815,6 +815,13 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > contradiction branches; a trace checkpoint exits with `exit=0`, but
 > the full theorem still times out under 300s (`exit=124`), so do not
 > promote this early input contradiction as standalone Bank-13 closure.
+> A follow-up prune-unused scratch kept that input split and cleared the
+> account-input datum witnesses plus attacker-output/lovelace premise
+> before output splitting; it replayed `Prepared` and entered
+> `CabolBlaster.TheoremsInputContradictionPruneUnused`, but still timed
+> out under a 600s wall cap (`exit=124`). Do not promote relevance
+> pruning alone; Bank-13 still needs a broader output/final theorem-shape
+> or optimizer residual bridge.
 > That is not a known CABOL UPLC correctness gap.
 >
 > Previous

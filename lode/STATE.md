@@ -239,6 +239,19 @@ scratch theorem still times out under a 300s wall cap (`exit=124`), so
 Bank-13 remains downstream output/final proof-search or optimizer-shape
 work.
 
+2026-07-04 bank-13 prune-unused source probe: a scratch
+`TheoremsInputContradictionPruneUnused.lean` variant in the same
+preserved workspace keeps the cheap input contradiction split, then
+clears the account-input datum witnesses (`hSource7`..`hSource9`) and
+attacker-output/lovelace premise (`hSource14`) before output splitting;
+the Bank-13 validator body relies on the spending datum and continuation
+output reads, not those theorem-only witnesses. The module replayed
+`Prepared` and entered
+`CabolBlaster.TheoremsInputContradictionPruneUnused`, but still timed
+out under a 600s wall cap (`exit=124`). Do not promote this relevance
+cut alone; Bank-13 still needs a broader output/final theorem-shape or
+optimizer residual bridge.
+
 2026-07-02 bank payout lower-bound follow-up: bank-00, bank-02,
 bank-04, bank-05, and bank-11 through bank-13 now state attacker/cheque
 payout witnesses as `COUNT AT LEAST 1` instead of exact `COUNT 1` when

@@ -3599,7 +3599,14 @@ dependencies.
   script-hash contradiction branches with a cheap trace checkpoint
   (`exit=0`), but the full theorem still times out under 300s
   (`exit=124`), so do not promote early input contradiction as a
-  standalone Bank-13 fix. Treat
+  standalone Bank-13 fix. A later prune-unused scratch kept that input
+  split and cleared the account-input datum witnesses plus
+  attacker-output/lovelace premise before output splitting; it replayed
+  `Prepared` and entered
+  `CabolBlaster.TheoremsInputContradictionPruneUnused`, but still timed
+  out under a 600s wall cap (`exit=124`). Do not promote relevance
+  pruning alone; Bank-13 still needs a broader output/final theorem or
+  optimizer residual bridge. Treat
   bank-00..02, bank-04..05, and
   bank-07..13 as strict proof-closure work over nonrecursive generated
   profiles, not missing in-source Blaster sections.
