@@ -101,9 +101,15 @@ binds a `Bytes<32>` selected-entry commitment proof input with a staged
 selected key/value hash-equality indicator. Map lookup still needs
 in-circuit membership/non-membership, duplicate-key, selected-entry
 assertion, and selected-value membership-binding semantics before it can
-produce generated proof-runner artifacts. Other shapes remain
-candidate-only, unavailable, or explicitly blocked until their MZK
-milestones land.
+produce generated proof-runner artifacts. Simple scalar and exact
+fixed-byte `MOVE ... WITH DISCLOSURE` ledger writes now emit v2
+IrSource `output` rows for assigned ledger-write wires, and their
+IrSource map rows label those outputs as `ledger-write` with target
+wire/name/type metadata. Full MZK-L still needs proof-runner output
+contract/validation, `DISCLOSE source TO target`, Compact-managed write
+comparison, grouped output ordering, and map-output semantics. Other
+shapes remain candidate-only, unavailable, or explicitly blocked until
+their MZK milestones land.
 Mentions of the
 old hash-call, reversed disclosure, byte/scalar conflation, or
 truncating behavior in those documents are negative-test fixtures, not

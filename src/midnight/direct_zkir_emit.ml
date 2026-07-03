@@ -2409,7 +2409,8 @@ let wire_widths ctx circuit wire_id =
       | None -> Error "official-irsource-wire-unresolved"
       | Some wire -> field_byte_widths_for_type wire.typ)
 
-let add_ir_source_instruction ?source_instruction ctx instruction =
+let add_ir_source_instruction ?source_instruction ?output_kind ?output_wire_id
+    ?output_value_name ?output_source_name ?output_type ctx instruction =
   ctx.sequence <- ctx.sequence + 1;
   ctx.instructions_rev <- instruction :: ctx.instructions_rev;
   let source_instruction_id, wire_opcode, source_ref =
@@ -2422,15 +2423,20 @@ let add_ir_source_instruction ?source_instruction ctx instruction =
   in
   ctx.instruction_mappings_rev <-
     `Assoc
-      [
-        ("sequence", `Int ctx.sequence);
-        ("irSourceInstructionIndex", `Int ctx.sequence);
-        ("op", opt_string_json (json_string_value "op" instruction));
-        ("sourceInstructionId", source_instruction_id);
-        ("wireOpcode", wire_opcode);
-        ("sourceInstructionRef", source_ref);
-        ("irSourceInstruction", instruction);
-      ]
+      ([
+         ("sequence", `Int ctx.sequence);
+         ("irSourceInstructionIndex", `Int ctx.sequence);
+         ("op", opt_string_json (json_string_value "op" instruction));
+         ("sourceInstructionId", source_instruction_id);
+         ("wireOpcode", wire_opcode);
+         ("sourceInstructionRef", source_ref);
+       ]
+      @ opt_field "outputKind" output_kind
+      @ opt_field "outputWireId" output_wire_id
+      @ opt_field "outputValueName" output_value_name
+      @ opt_field "outputSourceName" output_source_name
+      @ opt_field "outputType" output_type
+      @ [ ("irSourceInstruction", instruction) ])
     :: ctx.instruction_mappings_rev
 
 let emit_load_imm ?source_instruction ctx imm =
@@ -2523,9 +2529,17 @@ let emit_persistent_hash ?source_instruction ctx ~alignment ~inputs
       ]);
   outputs
 
-let emit_output ?source_instruction ctx var =
-  add_ir_source_instruction ?source_instruction ctx
+let emit_output ?source_instruction ?output_kind ?output_wire_id
+    ?output_value_name ?output_source_name ?output_type ctx var =
+  add_ir_source_instruction ?source_instruction ?output_kind ?output_wire_id
+    ?output_value_name ?output_source_name ?output_type ctx
     (`Assoc [ ("op", `String "output"); ("var", `Int var) ])
+
+let emit_output_for_wire ?source_instruction ~output_kind ctx (wire : wire) var
+    =
+  emit_output ?source_instruction ~output_kind ~output_wire_id:wire.wire_id
+    ?output_value_name:wire.value_name ?output_source_name:wire.source_name
+    ?output_type:wire.typ ctx var
 
 let alignment_json_for_type typ =
   match bytes_width_of_type (Some typ) with
@@ -4311,13 +4325,22 @@ let lower_assign_instruction ctx circuit instruction =
                   source_indices
               in
               set_wire_memory ctx ~binding_kind:"assignment-output" circuit
-                output_wire_id widths output_indices
+                output_wire_id widths output_indices;
+              if List.mem output_wire_id circuit.ledger_write_wire_ids then (
+                match wire_by_id circuit.wires output_wire_id with
+                | None ->
+                    add_ir_source_blocker ctx "official-irsource-wire-unresolved"
+                | Some output_wire ->
+                    List.iter
+                      (emit_output_for_wire ~source_instruction:instruction
+                         ~output_kind:"ledger-write" ctx output_wire)
+                      output_indices)
           | Error reason, _ | _, Error reason ->
               add_ir_source_blocker_or_defer ctx reason)
       | _ -> add_ir_source_blocker ctx "official-irsource-assign-payload-missing")
   | None -> add_ir_source_blocker ctx "official-irsource-assign-payload-missing"
 
-let lower_return_instruction ctx instruction =
+let lower_return_instruction ctx circuit instruction =
   match instruction.encoder_payload with
   | Some payload -> (
       match json_string_value "returnExpressionInputWireId" payload with
@@ -4325,11 +4348,19 @@ let lower_return_instruction ctx instruction =
       | Some source_wire_id -> (
           match wire_memory ctx source_wire_id with
           | Error reason -> add_ir_source_blocker_or_defer ctx reason
-          | Ok source_indices ->
-              List.iter
-                (fun source_index ->
-                  emit_output ~source_instruction:instruction ctx source_index)
-                source_indices))
+          | Ok source_indices -> (
+              match wire_by_id circuit.wires source_wire_id with
+              | None ->
+                  List.iter
+                    (fun source_index ->
+                      emit_output ~source_instruction:instruction
+                        ~output_kind:"return-value" ctx source_index)
+                    source_indices
+              | Some source_wire ->
+                  List.iter
+                    (emit_output_for_wire ~source_instruction:instruction
+                       ~output_kind:"return-value" ctx source_wire)
+                    source_indices)))
   | None -> add_ir_source_blocker ctx "official-irsource-return-payload-missing"
 
 let lower_host_call_instruction ctx circuit instruction =
@@ -4451,8 +4482,8 @@ let lower_branch_return_instruction ctx circuit instruction =
                                     ~bit:condition_index ~a:then_index
                                     ~b:else_index
                                 in
-                                emit_output ~source_instruction:instruction ctx
-                                  selected_index)
+                                emit_output ~source_instruction:instruction
+                                  ~output_kind:"return-value" ctx selected_index)
                               then_indices else_indices;
                             mark_operation_skipped ctx then_id;
                             mark_operation_skipped ctx else_id))))
@@ -4498,7 +4529,7 @@ let lower_ir_source_instruction ctx circuit instruction =
   | Wire_branch -> lower_branch_return_instruction ctx circuit instruction
   | Wire_assign -> lower_assign_instruction ctx circuit instruction
   | Wire_host_call -> lower_host_call_instruction ctx circuit instruction
-  | Wire_return -> lower_return_instruction ctx instruction
+  | Wire_return -> lower_return_instruction ctx circuit instruction
   | Wire_return_unit -> ()
   | opcode ->
       add_ir_source_blocker ctx

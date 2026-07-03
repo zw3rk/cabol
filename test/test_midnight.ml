@@ -14086,12 +14086,24 @@ END CONTRACT DISCLOSED-LEDGER-WRITE-DIRECT.
     {|"source": "current_value"|} official_text;
   assert_contains "disclosed write official text carries assign opcode"
     {|"wireOpcode": "wire.assign"|} official_text;
+  assert_contains "disclosed write official text emits irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "disclosed write official text records one irsource input"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
   assert_not_contains "disclosed write official text no longer defers ledger write"
     "official-ledger-write-deferred" official_text;
   assert_bool "disclosed write official text sidecar exists"
     (Sys.file_exists
        (Filename.concat dir
           "direct-zkir/official-text/set_value.zkir.candidate"));
+  assert_bool "disclosed write irsource candidate sidecar exists"
+    (Sys.file_exists
+       (Filename.concat dir
+          "direct-zkir/official-text/set_value.ir-source-v2.zkir"));
+  assert_bool "disclosed write irsource map sidecar exists"
+    (Sys.file_exists
+       (Filename.concat dir
+          "direct-zkir/official-text/set_value.ir-source-v2.zkir.map.json"));
   let official_text_sidecar =
     read_file
       (Filename.concat dir
@@ -14099,6 +14111,28 @@ END CONTRACT DISCLOSED-LEDGER-WRITE-DIRECT.
   in
   assert_contains "disclosed write official text sidecar carries ledger wire"
     "role=ledger" official_text_sidecar;
+  let ir_source_sidecar =
+    read_file
+      (Filename.concat dir
+         "direct-zkir/official-text/set_value.ir-source-v2.zkir")
+  in
+  assert_contains "disclosed write irsource copies public argument"
+    {|"op": "copy"|} ir_source_sidecar;
+  assert_contains "disclosed write irsource emits ledger write output"
+    {|"op": "output"|} ir_source_sidecar;
+  let ir_source_map =
+    read_file
+      (Filename.concat dir
+         "direct-zkir/official-text/set_value.ir-source-v2.zkir.map.json")
+  in
+  assert_contains "disclosed write irsource map records assignment binding"
+    {|"bindingKind": "assignment-output"|} ir_source_map;
+  assert_contains "disclosed write irsource map labels ledger output"
+    {|"outputKind": "ledger-write"|} ir_source_map;
+  assert_contains "disclosed write irsource map names ledger output"
+    {|"outputValueName": "current_value"|} ir_source_map;
+  assert_contains "disclosed write irsource map records output type"
+    {|"outputType": "Uint<64>"|} ir_source_map;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in
@@ -14109,7 +14143,82 @@ END CONTRACT DISCLOSED-LEDGER-WRITE-DIRECT.
   assert_contains "disclosed write comparison records ledger write count"
     {|"rawArtifactLocalProofLedgerWriteCount": 1|} direct_comparison;
   assert_contains "disclosed write comparison records no return value"
-    {|"rawArtifactLocalProofReturnValuePresent": false|} direct_comparison
+    {|"rawArtifactLocalProofReturnValuePresent": false|} direct_comparison;
+  let byte_source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DISCLOSED-LEDGER-BYTES-DIRECT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 LEDGER-KEY OCTET-VECTOR LENGTH 32 VALUE LOW-VALUES.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 PASSING-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-KEY USING PASSING-KEY.
+    MOVE PASSING-KEY TO LEDGER-KEY WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT DISCLOSED-LEDGER-BYTES-DIRECT.
+|}
+  in
+  let byte_program =
+    parse_source ~filename:"disclosed_ledger_bytes_direct.cabol" byte_source
+  in
+  let byte_dir =
+    make_temp_dir "cabol_midnight_disclosed_ledger_bytes_direct"
+  in
+  let byte_result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~output_dir:byte_dir byte_program
+  in
+  assert_bool "disclosed byte ledger write direct handoff should compile"
+    (not (Cabol_midnight.Backend.has_errors byte_result));
+  let byte_official_text =
+    read_file
+      (Filename.concat byte_dir "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "disclosed byte write emits irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|} byte_official_text;
+  assert_contains "disclosed byte write records two irsource inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 2|} byte_official_text;
+  assert_bool "disclosed byte write irsource candidate sidecar exists"
+    (Sys.file_exists
+       (Filename.concat byte_dir
+          "direct-zkir/official-text/set_key.ir-source-v2.zkir"));
+  assert_bool "disclosed byte write irsource map sidecar exists"
+    (Sys.file_exists
+       (Filename.concat byte_dir
+          "direct-zkir/official-text/set_key.ir-source-v2.zkir.map.json"));
+  let byte_ir_source_sidecar =
+    read_file
+      (Filename.concat byte_dir
+         "direct-zkir/official-text/set_key.ir-source-v2.zkir")
+  in
+  assert_contains "disclosed byte write irsource emits output"
+    {|"op": "output"|} byte_ir_source_sidecar;
+  let byte_ir_source_map =
+    read_file
+      (Filename.concat byte_dir
+         "direct-zkir/official-text/set_key.ir-source-v2.zkir.map.json")
+  in
+  assert_contains "disclosed byte write map labels ledger output"
+    {|"outputKind": "ledger-write"|} byte_ir_source_map;
+  assert_contains "disclosed byte write map names ledger output"
+    {|"outputValueName": "ledger_key"|} byte_ir_source_map;
+  assert_contains "disclosed byte write map records byte type"
+    {|"outputType": "Bytes<32>"|} byte_ir_source_map;
+  assert_contains "disclosed byte write map records byte scalar widths"
+    {|"fieldByteWidths": [ 1, 31 ]|} byte_ir_source_map;
+  assert_contains "disclosed byte write map records byte bit widths"
+    {|"fieldBitWidths": [ 8, 248 ]|} byte_ir_source_map
 
 let test_midnight_direct_plan_structures_binary_nodes _ =
   let source =

@@ -2950,9 +2950,15 @@ scope. `official-ledger-read-deferred` and
 official-text candidate construction. Read-only ledger fixtures reach
 `official-text-candidate-ready` with ledger-read wires and `wire.return`
 rows preserved. Simple disclosed ledger writes reach the same gate with
-ledger-write wires and `wire.assign` rows. Disclosed ledger map inserts
-reach the gate through a ledger map wire plus a `wire.map-insert`
-payload marked `disclosure: true`. The emitter now exposes
+ledger-write wires and `wire.assign` rows. For simple scalar `PIC 9` and
+exact `OCTET-VECTOR LENGTH 32` disclosed writes, the v2 IrSource
+candidate now also emits official `output` instructions for the
+assigned ledger-write memory slots; the IrSource map labels those rows
+as `outputKind: ledger-write` with output wire/name/type metadata, while
+ordinary return outputs are labeled `return-value`. Disclosed ledger map
+inserts reach the gate through a ledger map wire plus a
+`wire.map-insert` payload marked `disclosure: true`. The emitter now
+exposes
 `deterministicBoundaryCandidate` /
 `deterministicBoundaryCandidateCircuits` fields while keeping the older
 `purePublicCandidate` / `phaseScopeCandidateCircuits` fields as
@@ -3865,9 +3871,13 @@ ledger circuits can now reach this stage and the preview text includes a
 `ledger-reads [...]` boundary line. Simple disclosed ledger-write
 circuits can now reach this stage too, with preview text that includes
 `ledger-writes [...]` boundary lines and final experimental raw-artifact
-metadata for the ledger-write proof output. Witness-callback circuits
-whose callbacks have typed witness-storage return sinks can now reach
-this stage as well. The full privacy bulletin board reaches raw-preview,
+metadata for the ledger-write proof output. The official IrSource
+candidate now emits `output` rows for scalarized ledger-write assignment
+fields and records `ledger-write` output metadata in the candidate map;
+proof-runner output contract/validation and Compact-managed disclosed
+write comparison remain MZK-L work. Witness-callback circuits whose
+callbacks have typed witness-storage return sinks can now reach this
+stage as well. The full privacy bulletin board reaches raw-preview,
 raw-encoder, raw-text candidate, and final experimental raw-artifact
 handoff for both `post_message` and `clear_message`; when the Compact
 toolchain is not invoked or proof artifacts are absent, comparison still
