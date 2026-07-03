@@ -3182,6 +3182,14 @@ dependencies.
   `Obligations`; the warm rerun replayed `Prepared` quickly, but
   `CabolBlaster.Optimize` timed out under 180s, so keep Bank-10 on the
   optimizer/proof-shape track rather than only final SMT search. A later
+  traced Bank-10 optimizer run preserved
+  `/tmp/cabol-bank10-opt-trace-next/bank-10-transfer.blaster`; direct
+  `Optimize` timed out after 600s after `Prepared` built in 18s and
+  `Obligations` in 24s. The trace reached `progress@21640000` with
+  about 4.0M function-property checks, 3.6M misses, and 2.0M opaque
+  fallbacks, dominated by generic CEK/list heads plus Cardano API repr
+  matchers. Keep Bank-10 classified as generic optimizer scale over the
+  finite profile, not missing source Blasterization. A later
   bank-04
   source-pruning pass removed
   proof-only config-reference, attacker-signature, and owner-datum

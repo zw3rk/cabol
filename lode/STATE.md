@@ -358,6 +358,23 @@ building `Spec`, `Prepared`, and `Obligations`; the warmed rerun replayed
 shell cap. Keep Bank-10 grouped with optimizer/proof-shape work, not
 just final theorem SMT search.
 
+2026-07-03 bank-10 traced optimizer follow-up: a preserved fresh
+`/tmp/cabol-bank10-opt-trace-next/bank-10-transfer.blaster` workspace
+rebuilt `Prepared` in 18s and `Obligations` in 24s, then timed out in a
+direct 600s `CabolBlaster.Optimize` run with `BLASTER_LAKE_OPT_TRACE=1`.
+The final `cabol-opt-profile.log` point was `progress@21640000`
+(`funProp.calls=4006485`, `funProp.miss=3627322`,
+`opaqueFallback=1997755`, `matchReduce.miss=27114`). The trace wrote
+1,686 app-traversal samples and 399 opaque-fallback samples; the hot
+heads are generic CEK/list shapes (`List.cons`,
+`PlutusCore.UPLC.CekValue.Environment.NonEmptyEnvironment`,
+`PlutusCore.Data.PlutusCore.DataInternal.Data.Constr`,
+`PlutusCore.UPLC.CekMachine.Frame.LeftApplicationToTerm`) plus Cardano
+API repr matchers, not a missing bank-specific source witness. No
+`cabol-reduce-match-current.log` was emitted. Keep Bank-10 classified as
+generic CEK/app optimizer scale over the current finite Blaster profile,
+not missing source Blasterization.
+
 2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
 drops proof-only config reference-input, inflated/owner datum-field, and
 zero-mint assumptions, keeps the exploit's negative-balance output plus

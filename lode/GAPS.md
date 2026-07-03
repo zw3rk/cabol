@@ -433,6 +433,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > quickly but `CabolBlaster.Optimize` timed out under 180s, so treat
 > Bank-10 as optimizer/proof-shape work rather than only final SMT
 > search.
+> A later traced Bank-10 optimizer run preserved
+> `/tmp/cabol-bank10-opt-trace-next/bank-10-transfer.blaster`, rebuilt
+> `Prepared` in 18s and `Obligations` in 24s, then timed out in direct
+> `CabolBlaster.Optimize` after 600s with `BLASTER_LAKE_OPT_TRACE=1`.
+> The final optimizer profile reached `progress@21640000` with about
+> 4.0M function-property checks, 3.6M misses, and 2.0M opaque fallbacks.
+> App-traversal and opaque-fallback samples are dominated by generic
+> CEK/list heads (`List.cons`, `NonEmptyEnvironment`, `Data.Constr`,
+> `CekMachine.Frame.LeftApplicationToTerm`) plus Cardano API repr
+> matchers, so Bank-10 remains generic optimizer-scale work over the
+> finite profile rather than missing source Blasterization.
 > A later bank-11 source-pruning pass removed proof-only config,
 > victim-owner mirror, attacker-key mirror, and bank-continuation-lovelace
 > assumptions plus matching unused metadata. A later source pass kept the
