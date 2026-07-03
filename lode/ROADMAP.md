@@ -160,14 +160,17 @@ now also classify plain assignment versus disclosed `ADD`/`SUBTRACT`
 read-modify-write map operations and fail closed for duplicate normalized
 map output keys, but remain blocked under
 `blocked-map-output-semantics-not-lowered` until map output semantics are
-promoted. Full MZK-L still needs
+promoted. Path-sensitive scalar ledger writes now carry branch-arm path
+metadata and fail closed under `block-path-sensitive-ledger-writes-v1`
+before proof-runner invocation. Full MZK-L still needs
 independent real-Compact semantic comparison, branch path/runtime write
-semantics, promoted map insert/update semantics, and read-modify-write
-map output semantics.
+promotion semantics, promoted map insert/update semantics, and
+read-modify-write map output semantics.
 Repeated scalar writes to the same ledger field now fail closed
-under `reject-repeated-targets-v1` before proof-runner invocation. Other
-shapes remain candidate-only, unavailable, or explicitly blocked until
-their MZK milestones land.
+under `reject-repeated-targets-v1` before proof-runner invocation; branch
+path writes fail closed under `block-path-sensitive-ledger-writes-v1`.
+Other shapes remain candidate-only, unavailable, or explicitly blocked
+until their MZK milestones land.
 Mentions of the
 old hash-call, reversed disclosure, byte/scalar conflation, or
 truncating behavior in those documents are negative-test fixtures, not

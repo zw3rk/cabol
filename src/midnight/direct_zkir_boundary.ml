@@ -285,6 +285,14 @@ type boundary_acc = {
   display_diagnostics : Yojson.Safe.t list;
 }
 
+type ledger_write_path_step = {
+  branch_kind : string;
+  branch_arm : string;
+  branch_arm_ordinal : int;
+  branch_condition : expression;
+  branch_loc : Cabol_common.Ast.loc;
+}
+
 let empty_acc =
   {
     ledger_reads = [];
@@ -509,6 +517,43 @@ let map_disclosure_json ir map_name key value operation loc =
     ]
     @ map_write_operation_boundary_fields operation)
 
+let ledger_write_path_step_id step =
+  Printf.sprintf "%s:%d:%d:%s" step.branch_kind step.branch_loc.line_start
+    step.branch_loc.col_start step.branch_arm
+
+let ledger_write_path_step_json ir depth step =
+  `Assoc
+    [
+      ("pathKind", `String "conditional-branch");
+      ("branchKind", `String step.branch_kind);
+      ("branchArm", `String step.branch_arm);
+      ("branchArmOrdinal", `Int step.branch_arm_ordinal);
+      ("pathDepth", `Int depth);
+      ("pathStepId", `String (ledger_write_path_step_id step));
+      ( "condition",
+        expression_boundary_json ir step.branch_condition );
+      ("location", loc_to_yojson step.branch_loc);
+    ]
+
+let ledger_write_path_fields ir path =
+  match path with
+  | [] -> []
+  | _ ->
+      let ordered_path = List.rev path in
+      [
+        ("pathSensitiveWrite", `Bool true);
+        ( "ledgerWritePathPolicy",
+          `String "block-path-sensitive-ledger-writes-v1" );
+        ( "ledgerWritePathStatus",
+          `String "blocked-branch-path-runtime-semantics-not-lowered" );
+        ("ledgerWritePathDepth", `Int (List.length ordered_path));
+        ( "ledgerWritePath",
+          `List
+            (ordered_path
+            |> List.mapi (fun index step ->
+                   ledger_write_path_step_json ir (index + 1) step)) );
+      ]
+
 let declaration_boundary_or_name_json ir role name =
   match find_decl_by_compact ir name with
   | Some decl -> declaration_boundary_json ~role decl
@@ -553,20 +598,21 @@ let map_ledger_write_events events =
          | Some "map-insert" -> true
          | _ -> false)
 
-let assignment_ledger_write_event_json ir target source loc =
+let assignment_ledger_write_event_json ir path target source loc =
   `Assoc
-    [
-      ("writeKind", `String "assignment");
-      ("outputKind", `String "ledger-write");
-      ("compactName", `String target.compact);
-      ("target", expression_boundary_json ir target);
-      ("source", expression_boundary_json ir source);
-      ( "boundary",
-        declaration_boundary_or_name_json ir "ledger-write" target.compact );
-      ("location", loc_to_yojson loc);
-    ]
+    ([
+       ("writeKind", `String "assignment");
+       ("outputKind", `String "ledger-write");
+       ("compactName", `String target.compact);
+       ("target", expression_boundary_json ir target);
+       ("source", expression_boundary_json ir source);
+       ( "boundary",
+         declaration_boundary_or_name_json ir "ledger-write" target.compact );
+       ("location", loc_to_yojson loc);
+     ]
+    @ ledger_write_path_fields ir path)
 
-let map_ledger_write_event_json ir map_name key value operation loc =
+let map_ledger_write_event_json ir path map_name key value operation loc =
   let boundary = declaration_boundary_or_name_json ir "ledger-write" map_name in
   let key_boundary = expression_boundary_json ir key in
   let value_boundary = expression_boundary_json ir value in
@@ -600,7 +646,8 @@ let map_ledger_write_event_json ir map_name key value operation loc =
           ]) );
       ("location", loc_to_yojson loc);
     ]
-    @ map_write_operation_boundary_fields operation)
+    @ map_write_operation_boundary_fields operation
+    @ ledger_write_path_fields ir path)
 
 let rejection_json code reason loc =
   `Assoc
@@ -617,12 +664,12 @@ let display_json ir message loc =
       ("location", loc_to_yojson loc);
     ]
 
-let rec boundary_of_statement ir ledger_names = function
+let rec boundary_of_statement ?(path = []) ir ledger_names = function
   | Assign { target; source; disclosure; loc } ->
       let ledger_writes = ledger_write_for_expr ledger_names target in
       let ledger_write_events =
         if ledger_writes = [] then []
-        else [ assignment_ledger_write_event_json ir target source loc ]
+        else [ assignment_ledger_write_event_json ir path target source loc ]
       in
       merge_acc
         { empty_acc with ledger_writes; ledger_write_events }
@@ -639,7 +686,8 @@ let rec boundary_of_statement ir ledger_names = function
       let writes = if Hashtbl.mem ledger_names map_name then [ map_name ] else [] in
       let ledger_write_events =
         if writes = [] then []
-        else [ map_ledger_write_event_json ir map_name key value operation loc ]
+        else
+          [ map_ledger_write_event_json ir path map_name key value operation loc ]
       in
       let acc =
         [ acc_of_expr ir ledger_names loc key; acc_of_expr ir ledger_names loc value ]
@@ -655,11 +703,28 @@ let rec boundary_of_statement ir ledger_names = function
         }
       else acc
   | If { condition; then_body; else_body; loc } ->
+      let branch arm ordinal =
+        {
+          branch_kind = "if";
+          branch_arm = arm;
+          branch_arm_ordinal = ordinal;
+          branch_condition = condition;
+          branch_loc = loc;
+        }
+      in
       List.concat
         [
           [ acc_of_expr ir ledger_names loc condition ];
-          List.map (boundary_of_statement ir ledger_names) then_body;
-          List.map (boundary_of_statement ir ledger_names) else_body;
+          List.map
+            (boundary_of_statement
+               ~path:(branch "then" 1 :: path)
+               ir ledger_names)
+            then_body;
+          List.map
+            (boundary_of_statement
+               ~path:(branch "else" 2 :: path)
+               ir ledger_names)
+            else_body;
         ]
       |> List.fold_left merge_acc empty_acc
   | HostCall { target; compact_target; args; arg_types; returning; loc } ->

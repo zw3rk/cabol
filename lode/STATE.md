@@ -3343,7 +3343,11 @@ contract interface, proof-runner output contract, and raw-artifact local
 proof outputs while the older `ledgerWrites` summary remains
 deduplicated. Repeated scalar writes to the same ledger field now fail
 closed before proof-runner invocation under
-`reject-repeated-targets-v1`; branch/path runtime semantics remain open.
+`reject-repeated-targets-v1`. Path-sensitive scalar ledger writes now
+retain redacted `ledgerWritePath` branch-arm metadata and fail closed
+before proof-runner invocation under
+`block-path-sensitive-ledger-writes-v1`; branch/path runtime write
+promotion semantics remain open.
 Disclosed ledger map inserts reach the
 gate through a ledger map wire plus a `wire.map-insert` payload marked
 `disclosure: true`, and now also carry stable `writeEventId` values,
@@ -3364,8 +3368,8 @@ proof-output validation under
 duplicate map names/counts and keeps raw keys redacted.
 Those rows are still blocked under
 `blocked-map-output-semantics-not-lowered`; map insert/update promotion,
-read-modify-write map output semantics, and branch/path runtime write
-semantics remain open.
+read-modify-write map output semantics, and branch/path selected-output
+write semantics remain open.
 The emitter now exposes
 `deterministicBoundaryCandidate` /
 `deterministicBoundaryCandidateCircuits` fields while keeping the older
@@ -4301,7 +4305,10 @@ that subset as comparison-plumbing evidence, and verified
 official-direct promotion now covers canonical scalar and exact
 `Bytes<32>` `MOVE ... WITH DISCLOSURE` fixtures. Independent
 real-Compact semantic comparison, branch/path runtime write semantics,
-and promoted map-output semantics remain MZK-L work. Disclosed
+and promoted map-output semantics remain MZK-L work, but path-sensitive
+scalar ledger writes now preserve branch-arm path metadata and fail
+closed under `block-path-sensitive-ledger-writes-v1` before proof-runner
+invocation. Disclosed
 `MAP-OF` insert events now have a structured
 `map-ledger-write` contract with stable `writeEventId`, compact
 `mapWrite`, `localProofOutputs.mapLedgerWrites`, and

@@ -6182,6 +6182,41 @@ let scalar_ledger_write_events rows =
          | Some "map-insert" -> false
          | _ -> true)
 
+let path_sensitive_ledger_write_events rows =
+  rows
+  |> scalar_ledger_write_events
+  |> List.filter (fun row ->
+         match json_bool_opt "pathSensitiveWrite" row with
+         | Some true -> true
+         | Some false | None -> false)
+
+let ledger_write_event_target_name row =
+  match assoc_string "compactName" row with
+  | Some value -> value
+  | None -> (
+      match assoc_string "mapName" row with
+      | Some value -> value
+      | None -> (
+          match assoc_string "writeEventId" row with
+          | Some value -> value
+          | None -> "unknown"))
+
+let path_sensitive_ledger_write_targets rows =
+  rows
+  |> path_sensitive_ledger_write_events
+  |> List.map ledger_write_event_target_name
+  |> List.sort_uniq String.compare
+
+let ledger_write_path_policy = "block-path-sensitive-ledger-writes-v1"
+
+let ledger_write_path_policy_phase = "proof-output-contract"
+
+let ledger_write_path_policy_status =
+  "blocked-branch-path-runtime-semantics-not-lowered"
+
+let ledger_write_path_failure_code =
+  "official-proof-runner-output-path-sensitive-expected-ledger-write"
+
 let map_ledger_write_duplicate_key_policy =
   "reject-duplicate-normalized-map-output-keys-v1"
 
@@ -6216,6 +6251,9 @@ let official_proof_runner_output_contract_json midnight_abi =
            let duplicate_ledger_write_targets =
              duplicate_compact_names
                (scalar_ledger_write_events ledger_write_events)
+           in
+           let path_sensitive_ledger_write_targets =
+             path_sensitive_ledger_write_targets ledger_write_events
            in
            let return_value = field_or_null "returnValue" local_outputs in
            let return_value_present =
@@ -6257,6 +6295,17 @@ let official_proof_runner_output_contract_json midnight_abi =
                  string_list_json duplicate_ledger_write_targets );
                ( "duplicateLedgerWriteTargetCount",
                  `Int (List.length duplicate_ledger_write_targets) );
+               ("ledgerWritePathPolicy", `String ledger_write_path_policy);
+               ( "ledgerWritePathPolicyPhase",
+                 `String ledger_write_path_policy_phase );
+               ( "ledgerWritePathPolicyStatus",
+                 `String ledger_write_path_policy_status );
+               ( "ledgerWritePathFailureCode",
+                 `String ledger_write_path_failure_code );
+               ( "pathSensitiveLedgerWriteTargets",
+                 string_list_json path_sensitive_ledger_write_targets );
+               ( "pathSensitiveLedgerWriteTargetCount",
+                 `Int (List.length path_sensitive_ledger_write_targets) );
                ("returnValue", return_value);
                ("ledgerWriteOutputCount", `Int ledger_write_output_count);
                ("ledgerWriteEventCount", `Int (List.length ledger_write_events));
@@ -6279,6 +6328,9 @@ let official_proof_runner_output_contract_json midnight_abi =
   let map_ledger_write_output_count = sum_field "mapLedgerWriteOutputCount" in
   let duplicate_ledger_write_target_count =
     sum_field "duplicateLedgerWriteTargetCount"
+  in
+  let path_sensitive_ledger_write_target_count =
+    sum_field "pathSensitiveLedgerWriteTargetCount"
   in
   let return_output_count = sum_field "returnOutputCount" in
   let required_proof_output_count =
@@ -6315,6 +6367,14 @@ let official_proof_runner_output_contract_json midnight_abi =
           `String map_ledger_write_unfingerprintable_key_failure_code );
         ( "duplicateLedgerWriteTargetCount",
           `Int duplicate_ledger_write_target_count );
+        ("ledgerWritePathPolicy", `String ledger_write_path_policy);
+        ( "ledgerWritePathPolicyPhase",
+          `String ledger_write_path_policy_phase );
+        ( "ledgerWritePathPolicyStatus",
+          `String ledger_write_path_policy_status );
+        ("ledgerWritePathFailureCode", `String ledger_write_path_failure_code);
+        ( "pathSensitiveLedgerWriteTargetCount",
+          `Int path_sensitive_ledger_write_target_count );
         ("returnOutputCount", `Int return_output_count);
         ("requiredProofOutputCount", `Int required_proof_output_count);
         ("outputValueStatus", `String "not-supplied-by-proof-runner");
@@ -7965,11 +8025,23 @@ let proof_output_contract_duplicate_ledger_write_targets output_contract =
   |> List.concat_map (assoc_string_list_field "duplicateLedgerWriteTargets")
   |> List.sort_uniq String.compare
 
+let proof_output_contract_path_sensitive_ledger_write_targets output_contract =
+  assoc_list "circuits" output_contract
+  |> List.concat_map
+       (assoc_string_list_field "pathSensitiveLedgerWriteTargets")
+  |> List.sort_uniq String.compare
+
 let duplicate_expected_ledger_write_failures output_contract =
   proof_output_contract_duplicate_ledger_write_targets output_contract
   |> List.map (fun name ->
          proof_output_failure ~section:"ledgerWriteEvents" ~name
            "official-proof-runner-output-duplicate-expected-ledger-write")
+
+let path_sensitive_expected_ledger_write_failures output_contract =
+  proof_output_contract_path_sensitive_ledger_write_targets output_contract
+  |> List.map (fun name ->
+         proof_output_failure ~section:"ledgerWriteEvents" ~name
+           ledger_write_path_failure_code)
 
 let proof_output_value_failures ~section ~name boundary output_row =
   let replay_prefix = "official-proof-runner-replay-" in
@@ -8388,11 +8460,22 @@ let proof_output_validation_json ~expected_circuit ~output_contract
     | Some row -> assoc_string_list_field "duplicateLedgerWriteTargets" row
     | None -> []
   in
+  let expected_path_sensitive_ledger_write_targets =
+    match circuit_contract with
+    | Some row -> assoc_string_list_field "pathSensitiveLedgerWriteTargets" row
+    | None -> []
+  in
   let duplicate_expected_failures =
     expected_duplicate_ledger_write_targets
     |> List.map (fun name ->
            proof_output_failure ~section:"ledgerWriteEvents" ~name
              "official-proof-runner-output-duplicate-expected-ledger-write")
+  in
+  let path_sensitive_expected_failures =
+    expected_path_sensitive_ledger_write_targets
+    |> List.map (fun name ->
+           proof_output_failure ~section:"ledgerWriteEvents" ~name
+             ledger_write_path_failure_code)
   in
   let expected_ledger_write_count = List.length expected_ledger_writes in
   let expected_map_ledger_write_count =
@@ -8465,6 +8548,26 @@ let proof_output_validation_json ~expected_circuit ~output_contract
           match circuit_contract with
           | Some row -> field_or_null "duplicateLedgerWritePolicy" row
           | None -> `Null );
+        ( "ledgerWritePathPolicy",
+          match circuit_contract with
+          | Some row -> field_or_null "ledgerWritePathPolicy" row
+          | None -> `Null );
+        ( "ledgerWritePathPolicyPhase",
+          match circuit_contract with
+          | Some row -> field_or_null "ledgerWritePathPolicyPhase" row
+          | None -> `Null );
+        ( "ledgerWritePathPolicyStatus",
+          match circuit_contract with
+          | Some row -> field_or_null "ledgerWritePathPolicyStatus" row
+          | None -> `Null );
+        ( "ledgerWritePathFailureCode",
+          match circuit_contract with
+          | Some row -> field_or_null "ledgerWritePathFailureCode" row
+          | None -> `Null );
+        ( "pathSensitiveLedgerWriteTargets",
+          string_list_json expected_path_sensitive_ledger_write_targets );
+        ( "pathSensitiveLedgerWriteTargetCount",
+          `Int (List.length expected_path_sensitive_ledger_write_targets) );
         ("observedLedgerWriteOutputCount", `Int (List.length ledger_write_rows));
         ( "observedMapLedgerWriteOutputCount",
           `Int (List.length map_ledger_write_rows) );
@@ -8481,10 +8584,10 @@ let proof_output_validation_json ~expected_circuit ~output_contract
     ( base_fields ~status:"proof-output-file-invalid"
         ~failures:proof_output_file_failures (),
       [] )
-  else if duplicate_expected_failures <> [] then
+  else if duplicate_expected_failures <> [] || path_sensitive_expected_failures <> [] then
     ( base_fields ~status:"proof-output-contract-invalid"
-        ~failures:duplicate_expected_failures (),
-      duplicate_expected_failures )
+        ~failures:(duplicate_expected_failures @ path_sensitive_expected_failures) (),
+      duplicate_expected_failures @ path_sensitive_expected_failures )
   else
     try
       let proof_output_json = Yojson.Safe.from_file proof_output in
@@ -8681,13 +8784,27 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
   let duplicate_expected_ledger_write_targets =
     proof_output_contract_duplicate_ledger_write_targets proof_output_contract
   in
+  let path_sensitive_expected_ledger_write_targets =
+    proof_output_contract_path_sensitive_ledger_write_targets
+      proof_output_contract
+  in
   let proof_output_contract_duplicate_failures =
     duplicate_expected_ledger_write_failures proof_output_contract
   in
+  let proof_output_contract_path_sensitive_failures =
+    path_sensitive_expected_ledger_write_failures proof_output_contract
+  in
+  let proof_output_contract_pre_run_failures =
+    proof_output_contract_duplicate_failures
+    @ proof_output_contract_path_sensitive_failures
+  in
   let proof_output_contract_status =
-    if proof_output_contract_duplicate_failures = [] then
+    if proof_output_contract_duplicate_failures <> [] then
+      "invalid-duplicate-ledger-write-targets"
+    else if proof_output_contract_path_sensitive_failures <> [] then
+      "invalid-path-sensitive-ledger-writes"
+    else
       "valid-for-proof-runner-output-validation"
-    else "invalid-duplicate-ledger-write-targets"
   in
   let discovery_status =
     match runner_command, runner_available with
@@ -8823,6 +8940,19 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
             `Int (List.length duplicate_expected_ledger_write_targets) );
           ( "duplicateExpectedLedgerWriteFailures",
             string_list_json proof_output_contract_duplicate_failures );
+          ("ledgerWritePathPolicy", `String ledger_write_path_policy);
+          ( "ledgerWritePathPolicyPhase",
+            `String ledger_write_path_policy_phase );
+          ( "ledgerWritePathPolicyStatus",
+            `String ledger_write_path_policy_status );
+          ( "ledgerWritePathFailureCode",
+            `String ledger_write_path_failure_code );
+          ( "pathSensitiveLedgerWriteTargets",
+            string_list_json path_sensitive_expected_ledger_write_targets );
+          ( "pathSensitiveLedgerWriteTargetCount",
+            `Int (List.length path_sensitive_expected_ledger_write_targets) );
+          ( "pathSensitiveLedgerWriteFailures",
+            string_list_json proof_output_contract_path_sensitive_failures );
           ( "requiredProofOutputCount",
             `Int required_proof_output_count );
           ( "requiredLedgerWriteOutputCount",
@@ -8901,13 +9031,16 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
       ~message:
         "Official proof-runner replay was not requested for this backend mode."
       ()
-  else if proof_output_contract_duplicate_failures <> [] then
+  else if proof_output_contract_pre_run_failures <> [] then
     not_run ~status:"proof-runner-output-contract-invalid"
       ~version_probe_status:"not-run-output-contract-invalid"
       ~tool_version:None ~version_probe:`Null ~ready_for_replay:false
-      ~failures:proof_output_contract_duplicate_failures
+      ~failures:proof_output_contract_pre_run_failures
       ~message:
-        "Official proof-runner replay is blocked because the expected proof output contract contains repeated ledger-write targets. CABOL currently rejects repeated disclosed writes to the same ledger field under reject-repeated-targets-v1."
+        (if proof_output_contract_duplicate_failures <> [] then
+           "Official proof-runner replay is blocked because the expected proof output contract contains repeated ledger-write targets. CABOL currently rejects repeated disclosed writes to the same ledger field under reject-repeated-targets-v1."
+         else
+           "Official proof-runner replay is blocked because the expected proof output contract contains path-sensitive ledger writes. CABOL currently blocks disclosed ledger writes inside branch paths under block-path-sensitive-ledger-writes-v1 until branch/path runtime write semantics are lowered.")
       ()
   else if not proof_artifacts_ready then
     not_run ~status:"blocked-before-proof-artifacts"

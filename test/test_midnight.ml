@@ -3909,6 +3909,39 @@ ENTRY-POINT SET-VALUE USING FIRST-VALUE SECOND-VALUE.
 END CONTRACT REPEATED-LEDGER-WRITE-OFFICIAL.
 |}
   in
+  let branch_ledger_write_program =
+    parse_source ~filename:"branch_ledger_write_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BRANCH-LEDGER-WRITE-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 ACTIVE-VALUE PIC 9 VALUE 0.
+01 FALLBACK-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 SELECTOR    PIC 9.
+   05 THEN-VALUE  PIC 9.
+   05 ELSE-VALUE  PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-BRANCHED USING SELECTOR THEN-VALUE ELSE-VALUE.
+    IF SELECTOR EQUAL 1
+        MOVE THEN-VALUE TO ACTIVE-VALUE WITH DISCLOSURE
+    ELSE
+        MOVE ELSE-VALUE TO FALLBACK-VALUE WITH DISCLOSURE
+    END-IF.
+    EXIT-CIRCUIT.
+
+END CONTRACT BRANCH-LEDGER-WRITE-OFFICIAL.
+|}
+  in
   let disclosed_ledger_write_replay_input =
     "{\n\
     \  \"format\": \"cabol-midnight-replay-input\",\n\
@@ -3948,6 +3981,23 @@ END CONTRACT REPEATED-LEDGER-WRITE-OFFICIAL.
     \  \"entryArguments\": [\n\
     \    { \"compactName\": \"first_value\", \"value\": { \"integer\": \"7\" } },\n\
     \    { \"compactName\": \"second_value\", \"value\": { \"integer\": \"8\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let branch_ledger_write_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"BRANCH-LEDGER-WRITE-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"set_branched\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"selector\", \"value\": { \"integer\": \"1\" } },\n\
+    \    { \"compactName\": \"then_value\", \"value\": { \"integer\": \"7\" } },\n\
+    \    { \"compactName\": \"else_value\", \"value\": { \"integer\": \"9\" } }\n\
     \  ],\n\
     \  \"ledgerSnapshots\": [],\n\
     \  \"witnessReturns\": []\n\
@@ -5493,6 +5543,74 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
   assert_contains "repeated write replay artifact records machine code"
     {|"code": "official-proof-runner-output-duplicate-expected-ledger-write:proof-output:ledgerWriteEvents:current_value"|}
     repeated_replay_artifact;
+  let branch_dir, branch_manifest, branch_proof_index =
+    compile_with_scripts
+      ~program_override:branch_ledger_write_program
+      ~proof_runner_script:disclosed_ledger_write_runner_script
+      ~replay_input_text:branch_ledger_write_replay_input
+      "runner_replay_branch_ledger_write_path_sensitive"
+      success_proof_script
+  in
+  assert_contains "branch write replay records output contract failure"
+    {|"status": "proof-runner-output-contract-invalid"|} branch_manifest;
+  assert_contains "branch write replay does not invoke proof generation"
+    {|"proofGenerationInvoked": false|} branch_manifest;
+  assert_contains "branch write output validation is not run"
+    {|"proofRunnerOutputValidationStatus": "not-run"|} branch_manifest;
+  assert_contains "branch write output contract status is invalid"
+    {|"proofRunnerOutputContractStatus": "invalid-path-sensitive-ledger-writes"|}
+    branch_manifest;
+  assert_contains "branch write output contract records path policy"
+    {|"ledgerWritePathPolicy": "block-path-sensitive-ledger-writes-v1"|}
+    branch_manifest;
+  assert_contains "branch write output contract records path policy phase"
+    {|"ledgerWritePathPolicyPhase": "proof-output-contract"|}
+    branch_manifest;
+  assert_contains "branch write output contract records path status"
+    {|"ledgerWritePathPolicyStatus": "blocked-branch-path-runtime-semantics-not-lowered"|}
+    branch_manifest;
+  assert_contains "branch write output contract records path failure code"
+    {|"ledgerWritePathFailureCode": "official-proof-runner-output-path-sensitive-expected-ledger-write"|}
+    branch_manifest;
+  assert_contains "branch write event records path sensitivity"
+    {|"pathSensitiveWrite": true|} branch_manifest;
+  assert_contains "branch write event records then arm"
+    {|"branchArm": "then"|} branch_manifest;
+  assert_contains "branch write event records else arm"
+    {|"branchArm": "else"|} branch_manifest;
+  assert_contains "branch write output contract records sorted path targets"
+    {|"pathSensitiveLedgerWriteTargets": [ "active_value", "fallback_value" ]|}
+    branch_manifest;
+  assert_contains "branch write output contract counts path targets"
+    {|"pathSensitiveLedgerWriteTargetCount": 2|} branch_manifest;
+  assert_contains "branch write output contract records active stable code"
+    "official-proof-runner-output-path-sensitive-expected-ledger-write:proof-output:ledgerWriteEvents:active_value"
+    branch_manifest;
+  assert_contains "branch write output contract records fallback stable code"
+    "official-proof-runner-output-path-sensitive-expected-ledger-write:proof-output:ledgerWriteEvents:fallback_value"
+    branch_manifest;
+  assert_not_contains "branch write is not duplicate target failure"
+    "official-proof-runner-output-duplicate-expected-ledger-write:proof-output:ledgerWriteEvents:active_value"
+    branch_manifest;
+  assert_contains "branch write proof index records path policy"
+    {|"ledgerWritePathPolicy": "block-path-sensitive-ledger-writes-v1"|}
+    branch_proof_index;
+  assert_contains "branch write proof index records output contract invalid"
+    {|"proofRunnerOutputContractStatus": "invalid-path-sensitive-ledger-writes"|}
+    branch_proof_index;
+  let branch_replay_artifact =
+    read_file
+      (Filename.concat branch_dir "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "branch write replay artifact records path failure"
+    "official-proof-runner-output-path-sensitive-expected-ledger-write:proof-output:ledgerWriteEvents:active_value"
+    branch_replay_artifact;
+  assert_contains "branch write replay artifact records blocked outcome"
+    {|"outcome": "blocked-before-runner-invocation"|}
+    branch_replay_artifact;
+  assert_contains "branch write replay artifact records path policy"
+    {|"ledgerWritePathPolicy": "block-path-sensitive-ledger-writes-v1"|}
+    branch_replay_artifact;
   let success_alias_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
