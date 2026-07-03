@@ -648,6 +648,19 @@ theorem replay. Keep Bank-07 on the strict proof-closure list as
 optimizer/proof-shape scale work under the current reducer, not source
 Blasterization.
 
+2026-07-03 bank-07 bounded split probe: the preserved current
+`/tmp/cabol-bank07-datum-current` theorem already emits the current
+input/output datum splits, but still only destructures the first
+input/output records before final proof search. A scratch generated
+theorem edit that split the second input, second/third outputs, their
+addresses, and their inline datums was not promotable: the first
+branch-wide `rename_i` variant failed with "too many variable names
+provided", the `rcases` variant hit Lean's 200k-heartbeat `whnf` limit,
+and a scratch `set_option maxHeartbeats 0` rerun still timed out under a
+300s shell cap. Keep Bank-07 classified as optimizer/proof-shape work;
+do not retry broad bounded-spine splitting without a lighter
+branch-local lemma or a materially different residual shape.
+
 2026-07-02 bank-08 follow-up: the self-collision token-escape theorem
 now carries the same account-balance transition witnesses: bank input
 lovelace, updated-account equality, and non-negative account balance.

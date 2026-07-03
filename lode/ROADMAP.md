@@ -2943,7 +2943,16 @@ dependencies.
   current-HEAD run rebuilt `Spec`, `Prepared`, and `Obligations` for the
   same profile, but `CabolBlaster.Optimize` timed out after 600s before
   theorem replay. Classify Bank 07 with the Bank 01-style optimizer-scale
-  queue before spending another pass on theorem replay.
+  queue before spending another pass on theorem replay. A later
+  `/tmp/cabol-bank07-datum-current` bounded split scratch probe confirmed
+  the current theorem already emits input/output datum splits, then tried
+  splitting the second input, second/third outputs, their addresses, and
+  their inline datums before final proof search. The branch-wide
+  `rename_i` variant failed with "too many variable names provided"; the
+  `rcases` variant hit Lean's 200k-heartbeat `whnf` limit; and a scratch
+  `set_option maxHeartbeats 0` rerun still timed out under 300s. Do not
+  retry broad bounded-spine splitting without a lighter branch-local lemma
+  or a materially different residual shape.
   Bank 08 now carries bank input lovelace, updated-account equality, and
   non-negative account balance in its theorem witness. Its fresh
   non-theorem targets build with a nonrecursive profile, but warmed

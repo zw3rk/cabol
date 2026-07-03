@@ -264,6 +264,16 @@
 > `CabolBlaster.Optimize` timed out after 600s before theorem replay.
 > Bank-07 is therefore optimizer/proof-shape scale work under the current
 > reducer, not source Blasterization.
+> A later bounded split scratch probe in
+> `/tmp/cabol-bank07-datum-current` confirmed the current theorem already
+> emits input/output datum splits, then tried splitting the second input,
+> second/third outputs, their addresses, and their inline datums before
+> final proof search. The branch-wide `rename_i` variant failed with "too
+> many variable names provided"; the `rcases` variant hit Lean's
+> 200k-heartbeat `whnf` limit; and lifting heartbeats with
+> `set_option maxHeartbeats 0` still timed out under 300s. Do not retry
+> broad bounded-spine splitting for Bank-07 without a lighter branch-local
+> lemma or a materially different residual shape.
 > Bank-04 and bank-05 now carry their account-balance transition
 > equation witnesses and also still time out in `CabolBlaster.Theorems`
 > after 300s. A later bank-04 source-pruning pass removed proof-only
