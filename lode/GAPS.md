@@ -16,6 +16,13 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > strict proof closure. The remaining hard fixtures are now classified
 > past source Blasterization:
 > bank-00/01/02/04/05/07/08/09/10/11/12/13 reach theorem-side timeout.
+> A fresh 2026-07-04 Bank-00 run with the productized known-case
+> proof-fastpath kept the generated workdir at
+> `/tmp/cabol-bank00-current-strict`; warm `CabolBlaster.Prepared`
+> completed, but direct `CabolBlaster.Theorems` still timed out after a
+> 600s shell cap with no diagnostics, at the final
+> `blaster (timeout: 10)` over the large bounded-output source
+> hypotheses.
 > A 2026-07-02 bounded theorem FUNCTION operand lowering removed another
 > recursive helper source for bounded contexts, but a bank-00
 > guard-function theorem probe still timed out in `CabolBlaster.Theorems`
