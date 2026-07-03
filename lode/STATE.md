@@ -3744,21 +3744,26 @@ classified as a supported guard-assertion proof boundary with
 `private-input-bound-proof-semantics-promoted`, while the witness chunks
 remain private and are not declared public. A focused verified
 official-direct replay fixture now exercises both bulletin-board proof
-circuits separately: `post_message` validates the public message,
-vacant-board ledger snapshot, redacted witness return, and three disclosed
-ledger-write proof outputs; `clear_message` validates the occupied-board
-and author-key ledger snapshots, redacted witness return, authorization
-guard boundary, and three reset ledger-write proof outputs. Both runs
-reach trusted proof-runner success for the selected circuit, but because
-the contract has two proof-required circuits each single-circuit replay is
-coverage-gated with `proofRunnerReplayCoverageStatus:
-incomplete-proof-circuit-coverage`, one covered circuit, one missing
-circuit, canonical coverage names (`post_message` / `clear_message`),
-machine phase `replay-coverage`, and `officialZkir: false`. Full
-bulletin-board promotion still needs a supported multi-circuit replay
-evidence model, complete
-proof-circuit coverage in one official-success decision, and
-Compact/direct comparison evidence across both entry points.
+circuits. Single-circuit `post_message` and `clear_message` replays still
+reach trusted proof-runner success for the selected circuit but remain
+coverage-gated for the whole contract with
+`proofRunnerReplayCoverageStatus: incomplete-proof-circuit-coverage`, one
+covered circuit, one missing circuit, canonical coverage names
+(`post_message` / `clear_message`), machine phase `replay-coverage`, and
+`officialZkir: false`. A versioned
+`cabol-midnight-replay-input-bundle` now expands to generated per-circuit
+v1 replay files under `direct-zkir/official/replay-inputs/`, validates
+the public message, ledger snapshots, redacted witness returns,
+guard/ledger-output boundaries, proof-output rows, and verifier-success
+outputs for both `post_message` and `clear_message`, records two
+proof-runner invocations with complete proof-circuit coverage, and
+digest-binds proof/verifier output arrays in the standalone replay
+artifact. Under verified serializer/proof-tool/proof-runner pins the
+bundle fixture now promotes the bulletin contract through the
+official-direct success gate with `officialZkir: true`. Remaining
+Midnight release work is to add audited real Compact/direct comparison
+evidence across both entry points and compatibility with public
+runner/tool contracts beyond the fake verified harness.
 The manifest now also records `directZkirArtifactStatus` entries for
 the CABOL-owned direct plan, boundary, draft, wire-program, encoder-input,
 raw-preview, raw-encoder, raw-text candidate, raw-artifact, and comparison

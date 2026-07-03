@@ -7843,6 +7843,195 @@ type official_replay_input_validation_result = {
   replay_input_json : Yojson.Safe.t;
 }
 
+type official_replay_input_expansion = {
+  expanded_replay_input_paths : string list;
+  replay_input_expansion_status : string;
+  replay_input_expansion_failures : string list;
+  replay_input_expansion_json : Yojson.Safe.t;
+  replay_input_expansion_is_bundle : bool;
+}
+
+type official_verified_replay_run = {
+  verified_replay_circuit : string;
+  verified_replay_input_path : string;
+  verified_replay_input_validation : Yojson.Safe.t;
+  verified_replay_invocation : Yojson.Safe.t;
+  verified_replay_proof_output : Yojson.Safe.t;
+  verified_replay_verification_output : Yojson.Safe.t;
+  verified_replay_verifier_result : Yojson.Safe.t;
+  verified_replay_output_validation : Yojson.Safe.t;
+}
+
+let replay_bundle_safe_name index replay_json =
+  let base =
+    match assoc_string "circuit" replay_json with
+    | Some circuit -> normalized_replay_name circuit
+    | None -> Printf.sprintf "replay_%03d" index
+  in
+  let safe =
+    String.map
+      (fun ch ->
+        match ch with
+        | 'a' .. 'z' | '0' .. '9' | '_' -> ch
+        | _ -> '_')
+      base
+  in
+  if String.trim safe = "" then Printf.sprintf "replay_%03d" index else safe
+
+let replay_bundle_member_with_defaults bundle_json member_json =
+  match member_json with
+  | `Assoc fields ->
+      let has_field name =
+        List.exists (fun (field, _value) -> String.equal field name) fields
+      in
+      let add_if_missing name value fields =
+        if has_field name then fields else (name, value) :: fields
+      in
+      fields
+      |> add_if_missing "format" (`String "cabol-midnight-replay-input")
+      |> add_if_missing "version" (field_or_null "version" bundle_json)
+      |> add_if_missing "target" (field_or_null "target" bundle_json)
+      |> add_if_missing "contract" (field_or_null "contract" bundle_json)
+      |> add_if_missing "backendMode" (field_or_null "backendMode" bundle_json)
+      |> fun fields -> `Assoc (List.rev fields)
+  | _ -> member_json
+
+let official_replay_input_expansion_json ~input_path ~status ~is_bundle
+    ~expanded_paths ~failures =
+  `Assoc
+    [
+      ( "format",
+        `String "cabol-official-proof-runner-replay-input-expansion" );
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("inputPath", `String input_path);
+      ("inputFile", absolute_file_status_json input_path);
+      ("bundleInput", `Bool is_bundle);
+      ("status", `String status);
+      ("valid", `Bool (failures = []));
+      ("expandedReplayInputPaths", string_list_json expanded_paths);
+      ("expandedReplayInputCount", `Int (List.length expanded_paths));
+      ("failures", string_list_json failures);
+      ( "redactionPolicy",
+        `String "bundle-member-payloads-written-to-generated-replay-files-v1" );
+    ]
+
+let official_replay_input_expansion ~output_dir replay_input_path =
+  let single status failures =
+    {
+      expanded_replay_input_paths = [ replay_input_path ];
+      replay_input_expansion_status = status;
+      replay_input_expansion_failures = failures;
+      replay_input_expansion_is_bundle = false;
+      replay_input_expansion_json =
+        official_replay_input_expansion_json ~input_path:replay_input_path
+          ~status ~is_bundle:false ~expanded_paths:[ replay_input_path ]
+          ~failures;
+    }
+  in
+  try
+    let replay_json = Yojson.Safe.from_file replay_input_path in
+    if not (json_string_equals "format" "cabol-midnight-replay-input-bundle" replay_json)
+    then single "single-replay-input" []
+    else
+      let replay_rows, replay_section_failures =
+        match assoc "replays" replay_json with
+        | Some (`List rows) -> (rows, [])
+        | Some _ ->
+            ( [],
+              [ "official-proof-runner-replay-bundle-replays-not-array" ] )
+        | None ->
+            ( [], [ "official-proof-runner-replay-bundle-replays-missing" ] )
+      in
+      let row_shape_failures =
+        replay_rows
+        |> List.mapi (fun index row ->
+               match row with
+               | `Assoc _ -> []
+               | _ ->
+                   [
+                     Printf.sprintf
+                       "official-proof-runner-replay-bundle-row-not-object:replays:%d"
+                       (index + 1);
+                   ])
+        |> List.concat
+      in
+      let top_failures =
+        [
+          ( json_int_opt "version" replay_json = Some 1,
+            "official-proof-runner-replay-bundle-version-mismatch" );
+          ( json_string_equals "target" "MIDNIGHT-ZKIR-V1" replay_json,
+            "official-proof-runner-replay-bundle-target-mismatch" );
+          ( json_string_equals "backendMode"
+              (backend_mode_name Official_direct_zkir)
+              replay_json,
+            "official-proof-runner-replay-bundle-backend-mode-mismatch" );
+        ]
+        |> failure_list_from_checks
+      in
+      let empty_failures =
+        if replay_rows = [] then
+          [ "official-proof-runner-replay-bundle-replays-empty" ]
+        else []
+      in
+      let failures =
+        unique_strings
+          (top_failures @ replay_section_failures @ row_shape_failures
+         @ empty_failures)
+      in
+      if failures <> [] then
+        {
+          expanded_replay_input_paths = [];
+          replay_input_expansion_status = "replay-bundle-validation-failed";
+          replay_input_expansion_failures = failures;
+          replay_input_expansion_is_bundle = true;
+          replay_input_expansion_json =
+            official_replay_input_expansion_json ~input_path:replay_input_path
+              ~status:"replay-bundle-validation-failed" ~is_bundle:true
+              ~expanded_paths:[] ~failures;
+        }
+      else
+        let expanded_paths =
+          replay_rows
+          |> List.mapi (fun index row ->
+                 let member =
+                   replay_bundle_member_with_defaults replay_json row
+                 in
+                 let safe_name = replay_bundle_safe_name (index + 1) member in
+                 let relative_path =
+                   Printf.sprintf
+                     "direct-zkir/official/replay-inputs/%03d-%s.json"
+                     (index + 1) safe_name
+                 in
+                 let path = Filename.concat output_dir relative_path in
+                 write_file path (Midnight_ir.pp_json member);
+                 path)
+        in
+        {
+          expanded_replay_input_paths = expanded_paths;
+          replay_input_expansion_status = "replay-bundle-expanded";
+          replay_input_expansion_failures = [];
+          replay_input_expansion_is_bundle = true;
+          replay_input_expansion_json =
+            official_replay_input_expansion_json ~input_path:replay_input_path
+              ~status:"replay-bundle-expanded" ~is_bundle:true
+              ~expanded_paths ~failures:[];
+        }
+  with _ -> single "single-replay-input" []
+
+let official_verified_replay_run_summary_json run =
+  `Assoc
+    [
+      ("circuit", `String run.verified_replay_circuit);
+      ("replayInputPath", `String run.verified_replay_input_path);
+      ("replayInputValidation", run.verified_replay_input_validation);
+      ("proofRunnerInvocation", run.verified_replay_invocation);
+      ("proofOutput", run.verified_replay_proof_output);
+      ("verificationOutput", run.verified_replay_verification_output);
+      ("verifierResult", run.verified_replay_verifier_result);
+      ("proofRunnerOutputValidation", run.verified_replay_output_validation);
+    ]
+
 let official_replay_input_validation_json ~requested_official ~output_dir
     ~midnight_abi ~proof_artifacts_file ~replay_input_path =
   let file_status =
@@ -9103,19 +9292,16 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
   let replay_circuit_name_equal left right =
     String.equal (normalized_replay_name left) (normalized_replay_name right)
   in
-  let replay_coverage_for_selected selected_circuit =
+  let replay_coverage_for_selected_many selected_circuits =
     let covered =
-      match selected_circuit with
-      | Some circuit ->
-          proof_required_replay_circuit_names
-          |> List.find_opt (replay_circuit_name_equal circuit)
-          |> Option.to_list
-      | None -> []
+      proof_required_replay_circuit_names
+      |> List.filter (fun required ->
+             List.exists (replay_circuit_name_equal required) selected_circuits)
     in
     let missing =
       proof_required_replay_circuit_names
-      |> List.filter (fun circuit ->
-             not (List.exists (replay_circuit_name_equal circuit) covered))
+      |> List.filter (fun required ->
+             not (List.exists (replay_circuit_name_equal required) covered))
     in
     (covered, missing, replay_coverage_status_for covered missing)
   in
@@ -9179,7 +9365,8 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
       ?(verifier_result = verifier_result_json ~status:"not-run" ())
       ?(proof_output_validation = `Null)
       ?(output_validation_status = "not-run") ~status ~version_probe_status
-      ~tool_version ~version_probe ~ready_for_replay ~failures ~message () =
+      ?(extra_fields = []) ~tool_version ~version_probe ~ready_for_replay
+      ~failures ~message () =
     let replay_coverage_status =
       match replay_coverage_status with
       | Some status -> status
@@ -9194,9 +9381,8 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
     let incomplete_replay_coverage =
       List.mem proof_runner_replay_coverage_failure failures
     in
-    let json =
-      `Assoc
-        [
+    let fields =
+      [
           ("format", `String "cabol-official-proof-runner-contract");
           ("version", `Int 1);
           ("target", `String "MIDNIGHT-ZKIR-V1");
@@ -9401,8 +9587,11 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
               ] );
           ("blockers", string_list_json failures);
           ("failures", string_list_json failures);
-          ("message", `String message);
-        ]
+        ("message", `String message);
+      ]
+      @ extra_fields
+    in
+    let json = `Assoc fields
     in
     {
       proof_runner_status = status;
@@ -9516,272 +9705,463 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
                 ~message:
                   "A replay input was supplied, but CABOL has not written the proof artifact index needed by the proof runner yet."
                 ()
-          | Some replay_input, Some proof_artifacts ->
-              let validation =
-                official_replay_input_validation_json ~requested_official
-                  ~output_dir ~midnight_abi ~proof_artifacts_file:proof_artifacts
-                  ~replay_input_path:(Some replay_input)
-              in
-              if not validation.replay_input_valid then
-                let runtime_status =
-                  match validation.replay_input_status with
-                  | "missing-file" | "empty-file" | "invalid-json" -> "missing"
-                  | _ -> "invalid"
-                in
-                not_run
-                  ~status:"proof-runner-replay-input-validation-failed"
-                  ~version_probe_status:"version-probe-succeeded"
-                  ~tool_version:(Some version_stdout)
-                  ~version_probe:(captured_command_json version_probe)
-                  ~runtime_input_value_status:runtime_status
-                  ~replay_input_validation_status:
-                    validation.replay_input_status
-                  ~replay_input_validation:validation.replay_input_json
-                  ~ready_for_replay:false
-                  ~failures:validation.replay_input_failures
-                  ~message:
-                    "The configured replay input failed ABI input-adapter or proof-setup validation; CABOL did not invoke proof generation."
-                  ()
-              else
-                let circuit =
-                  Option.value validation.replay_input_circuit
-                    ~default:"unknown"
-                in
-                let rel_proof_output =
-                  official_direct_artifact_path circuit "proof.json"
-                in
-                let rel_verification_output =
-                  official_direct_artifact_path circuit "verification.json"
-                in
-                let proof_output =
-                  Filename.concat output_dir rel_proof_output
-                in
-                let verification_output =
-                  Filename.concat output_dir rel_verification_output
-                in
-                let stale_outputs =
-                  [
-                    (rel_proof_output, proof_output);
-                    (rel_verification_output, verification_output);
-                  ]
-                  |> List.filter_map (fun (rel, full) ->
-                         if Sys.file_exists full then
-                           Some
-                             ("official-proof-runner-stale-output:" ^ rel)
-                         else None)
-                in
-                if stale_outputs <> [] then
-                  not_run
-                    ~status:"proof-runner-output-stale"
-                    ~version_probe_status:"version-probe-succeeded"
-                    ~tool_version:(Some version_stdout)
-                    ~version_probe:(captured_command_json version_probe)
-                    ~runtime_input_value_status:"validated"
-                    ~replay_input_validation_status:
-                      validation.replay_input_status
-                    ~replay_input_validation:validation.replay_input_json
-                    ~ready_for_replay:false ~failures:stale_outputs
-                    ~message:
-                      "Existing proof-runner output files are present; CABOL will not overwrite them during the current compile."
-                    ()
-                else
-                  let midnight_abi_path =
-                    Filename.concat output_dir midnight_abi_artifact_name
-                  in
-                  let command_text =
-                    official_proof_runner_command ~runner_command:command
-                      ~midnight_abi:midnight_abi_path
-                      ~proof_artifacts ~replay_input
-                      ~proof_output ~verification_output
-                  in
-                  let invocation = run_captured_shell_command command_text in
-                  let invocation_json = captured_command_json invocation in
-                  if invocation.captured_exit_code <> 0 then
-                    not_run ~status:"proof-runner-invocation-failed"
-                      ~version_probe_status:"version-probe-succeeded"
-                      ~tool_version:(Some version_stdout)
-                      ~version_probe:(captured_command_json version_probe)
-                      ~runtime_input_value_status:"validated"
-                      ~replay_input_validation_status:
-                        validation.replay_input_status
-                      ~replay_input_validation:validation.replay_input_json
-                      ~proof_generation_invoked:true ~verification_invoked:false
-                      ~runner_invocation:invocation_json
-                      ~output_validation_status:
-                        "not-run-invocation-not-successful"
-                      ~ready_for_replay:false
-                      ~failures:[ "official-proof-runner-invocation-failed" ]
-                      ~message:
-                        "The configured proof runner was invoked, but prove-and-verify failed."
-                      ()
-                  else
-                    let proof_output_json =
-                      absolute_file_status_json proof_output
-                    in
-                    let verification_output_json =
-                      absolute_file_status_json verification_output
-                    in
-                    let proof_output_failures =
-                      if absolute_file_size proof_output = None then
-                        [
-                          "official-proof-runner-missing-proof-output:"
-                          ^ rel_proof_output;
-                        ]
-                      else if absolute_file_size proof_output = Some 0 then
-                        [
-                          "official-proof-runner-empty-proof-output:"
-                          ^ rel_proof_output;
-                        ]
-                      else []
-                    in
-                    let verification_output_file_failures =
-                      if absolute_file_size verification_output = None then
-                        [
-                          "official-proof-runner-missing-verification-output:"
-                          ^ rel_verification_output;
-                        ]
-                      else if absolute_file_size verification_output = Some 0
-                      then
-                        [
-                          "official-proof-runner-empty-verification-output:"
-                          ^ rel_verification_output;
-                        ]
-                      else []
-                    in
-                    let proof_output_validation, proof_output_schema_failures =
-                      proof_output_validation_json
-                        ~expected_circuit:circuit
-                        ~output_contract:proof_output_contract ~proof_output
-                        ~proof_output_file_failures:proof_output_failures
-                    in
-                    let verifier_result, verification_failures =
-                      verifier_result_from_output ~expected_circuit:circuit
-                        ~verification_output ~verification_output_file_failures
-                    in
-                    let output_failures =
-                      proof_output_failures @ proof_output_schema_failures
-                      @ verification_output_file_failures
-                    in
-                    let failures = output_failures @ verification_failures in
-                    if failures <> [] then
-                      let status =
-                        if
-                          failures = [ "official-proof-runner-verifier-rejected" ]
-                        then "proof-runner-verifier-rejected"
-                        else "proof-runner-output-validation-failed"
-                      in
-                      not_run ~status
-                        ~version_probe_status:"version-probe-succeeded"
-                        ~tool_version:(Some version_stdout)
-                        ~version_probe:(captured_command_json version_probe)
-                        ~runtime_input_value_status:"validated"
-                        ~replay_input_validation_status:
-                          validation.replay_input_status
-                        ~replay_input_validation:validation.replay_input_json
-                        ~proof_generation_invoked:true ~verification_invoked:true
-                        ~runner_invocation:invocation_json
-                        ~proof_output:proof_output_json
-                        ~verification_output:verification_output_json
-                        ~verifier_result
-                        ~proof_output_validation
-                        ~output_validation_status:
-                          "proof-runner-output-validation-failed"
-                        ~ready_for_replay:false ~failures
-                        ~message:
-                          "The proof runner exited successfully, but proof or verification outputs failed validation."
-                        ()
-                    else if runner_contract_verified then
-                      let covered_replay_circuit_names,
-                          missing_replay_circuit_names,
-                          replay_coverage_status =
-                        replay_coverage_for_selected
-                          validation.replay_input_circuit
-                      in
-                      let replay_coverage_failures =
-                        if missing_replay_circuit_names = [] then []
-                        else [ proof_runner_replay_coverage_failure ]
-                      in
-                      not_run
-                        ~status:
-                          (if replay_coverage_failures = [] then
-                             "proof-runner-prove-and-verify-succeeded-verified"
-                           else
-                             "proof-runner-prove-and-verify-succeeded-incomplete-replay-coverage")
-                        ~version_probe_status:"version-probe-succeeded"
-                        ~tool_version:(Some version_stdout)
-                        ~version_probe:(captured_command_json version_probe)
-                        ~runtime_input_value_status:"validated"
-                        ~replay_input_validation_status:
-                          validation.replay_input_status
-                        ~replay_input_validation:validation.replay_input_json
-                        ~proof_generation_invoked:true
-                        ~verification_invoked:true ~proof_runner_succeeded:true
-                        ~runner_invocation:invocation_json
-                        ~proof_output:proof_output_json
-                        ~verification_output:verification_output_json
-                        ~verifier_result
-                        ~proof_output_validation
-                        ~output_validation_status:
-                          "proof-runner-outputs-present-verified"
-                        ~ready_for_replay:true
-                        ~covered_replay_circuit_names
-                        ~missing_replay_circuit_names
-                        ~replay_coverage_status
-                        ~failures:replay_coverage_failures
-                        ~message:
-                          (if replay_coverage_failures = [] then
-                             "The configured proof runner produced non-empty proof and verifier-success outputs under an explicitly verified runner contract. CABOL records the replay as trusted, but official-direct backend success still requires a separate backend-availability promotion gate."
-                           else
-                             "The configured proof runner produced trusted proof and verifier-success outputs for one circuit, but this contract has additional proof circuits without verified replay coverage; CABOL keeps official-direct success blocked until every proof circuit is covered.")
-                        ()
-                    else
-                      let untrusted_runner_failures =
-                        unique_strings
-                          ([
-                             "official-success-disabled-unverified-proof-runner-contract";
-                           ]
-                          @
-                          match runner_pin_validation_status with
-                          | "no-pin-provided" ->
-                              [
-                                "official-proof-runner-contract-pin-not-provided";
-                              ]
-                              @
-                              if runner_contract_legacy_verified then
-                                [
-                                  "official-proof-runner-legacy-verified-flag-untrusted";
-                                ]
-                              else []
-                          | "valid-pin-shape-unverified" ->
-                              [
-                                "official-proof-runner-contract-pin-unverified";
-                              ]
-                          | _ -> [])
-                      in
-                      not_run
-                        ~status:
-                          "proof-runner-prove-and-verify-succeeded-untrusted"
-                        ~version_probe_status:"version-probe-succeeded"
-                        ~tool_version:(Some version_stdout)
-                        ~version_probe:(captured_command_json version_probe)
-                        ~runtime_input_value_status:"validated"
-                        ~replay_input_validation_status:
-                          validation.replay_input_status
-                        ~replay_input_validation:validation.replay_input_json
-                        ~proof_generation_invoked:true
-                        ~verification_invoked:true ~proof_runner_succeeded:true
-                        ~runner_invocation:invocation_json
-                        ~proof_output:proof_output_json
-                        ~verification_output:verification_output_json
-                        ~verifier_result
-                        ~proof_output_validation
-                        ~output_validation_status:
-                          "proof-runner-outputs-present-verified"
-                        ~ready_for_replay:true
-                        ~failures:untrusted_runner_failures
-                        ~message:
-                          "The configured proof runner produced non-empty proof and verifier-success outputs. CABOL still keeps official success disabled until a valid official proof-runner contract pin verifies the runner/tool contract."
-                        ()
+	          | Some replay_input, Some proof_artifacts ->
+	              let expansion =
+	                official_replay_input_expansion ~output_dir replay_input
+	              in
+	              let expansion_fields =
+	                [
+	                  ( "replayInputExpansion",
+	                    expansion.replay_input_expansion_json );
+	                ]
+	              in
+	              if expansion.replay_input_expansion_failures <> [] then
+	                not_run
+	                  ~status:"proof-runner-replay-input-validation-failed"
+	                  ~version_probe_status:"version-probe-succeeded"
+	                  ~tool_version:(Some version_stdout)
+	                  ~version_probe:(captured_command_json version_probe)
+	                  ~runtime_input_value_status:"invalid"
+	                  ~replay_input_validation_status:
+	                    expansion.replay_input_expansion_status
+	                  ~replay_input_validation:
+	                    expansion.replay_input_expansion_json
+	                  ~ready_for_replay:false
+	                  ~failures:expansion.replay_input_expansion_failures
+	                  ~extra_fields:expansion_fields
+	                  ~message:
+	                    "The configured replay input bundle failed wrapper validation; CABOL did not invoke proof generation."
+	                  ()
+	              else
+	                let run_replay_input replay_input =
+	                  let validation =
+	                    official_replay_input_validation_json ~requested_official
+	                      ~output_dir ~midnight_abi
+	                      ~proof_artifacts_file:proof_artifacts
+	                      ~replay_input_path:(Some replay_input)
+	                  in
+	                  if not validation.replay_input_valid then
+	                    let runtime_status =
+	                      match validation.replay_input_status with
+	                      | "missing-file" | "empty-file" | "invalid-json" ->
+	                          "missing"
+	                      | _ -> "invalid"
+	                    in
+	                    Error
+	                      (not_run
+	                         ~status:
+	                           "proof-runner-replay-input-validation-failed"
+	                         ~version_probe_status:"version-probe-succeeded"
+	                         ~tool_version:(Some version_stdout)
+	                         ~version_probe:(captured_command_json version_probe)
+	                         ~runtime_input_value_status:runtime_status
+	                         ~replay_input_validation_status:
+	                           validation.replay_input_status
+	                         ~replay_input_validation:validation.replay_input_json
+	                         ~ready_for_replay:false
+	                         ~failures:validation.replay_input_failures
+	                         ~extra_fields:expansion_fields
+	                         ~message:
+	                           "The configured replay input failed ABI input-adapter or proof-setup validation; CABOL did not invoke proof generation."
+	                         ())
+	                  else
+	                    let circuit =
+	                      Option.value validation.replay_input_circuit
+	                        ~default:"unknown"
+	                    in
+	                    let rel_proof_output =
+	                      official_direct_artifact_path circuit "proof.json"
+	                    in
+	                    let rel_verification_output =
+	                      official_direct_artifact_path circuit "verification.json"
+	                    in
+	                    let proof_output =
+	                      Filename.concat output_dir rel_proof_output
+	                    in
+	                    let verification_output =
+	                      Filename.concat output_dir rel_verification_output
+	                    in
+	                    let stale_outputs =
+	                      [
+	                        (rel_proof_output, proof_output);
+	                        (rel_verification_output, verification_output);
+	                      ]
+	                      |> List.filter_map (fun (rel, full) ->
+	                             if Sys.file_exists full then
+	                               Some
+	                                 ("official-proof-runner-stale-output:" ^ rel)
+	                             else None)
+	                    in
+	                    if stale_outputs <> [] then
+	                      Error
+	                        (not_run ~status:"proof-runner-output-stale"
+	                           ~version_probe_status:"version-probe-succeeded"
+	                           ~tool_version:(Some version_stdout)
+	                           ~version_probe:(captured_command_json version_probe)
+	                           ~runtime_input_value_status:"validated"
+	                           ~replay_input_validation_status:
+	                             validation.replay_input_status
+	                           ~replay_input_validation:validation.replay_input_json
+	                           ~ready_for_replay:false ~failures:stale_outputs
+	                           ~extra_fields:expansion_fields
+	                           ~message:
+	                             "Existing proof-runner output files are present; CABOL will not overwrite them during the current compile."
+	                           ())
+	                    else
+	                      let midnight_abi_path =
+	                        Filename.concat output_dir midnight_abi_artifact_name
+	                      in
+	                      let command_text =
+	                        official_proof_runner_command ~runner_command:command
+	                          ~midnight_abi:midnight_abi_path
+	                          ~proof_artifacts ~replay_input
+	                          ~proof_output ~verification_output
+	                      in
+	                      let invocation =
+	                        run_captured_shell_command command_text
+	                      in
+	                      let invocation_json =
+	                        captured_command_json invocation
+	                      in
+	                      if invocation.captured_exit_code <> 0 then
+	                        Error
+	                          (not_run
+	                             ~status:"proof-runner-invocation-failed"
+	                             ~version_probe_status:"version-probe-succeeded"
+	                             ~tool_version:(Some version_stdout)
+	                             ~version_probe:
+	                               (captured_command_json version_probe)
+	                             ~runtime_input_value_status:"validated"
+	                             ~replay_input_validation_status:
+	                               validation.replay_input_status
+	                             ~replay_input_validation:
+	                               validation.replay_input_json
+	                             ~proof_generation_invoked:true
+	                             ~verification_invoked:false
+	                             ~runner_invocation:invocation_json
+	                             ~output_validation_status:
+	                               "not-run-invocation-not-successful"
+	                             ~ready_for_replay:false
+	                             ~failures:
+	                               [
+	                                 "official-proof-runner-invocation-failed";
+	                               ]
+	                             ~extra_fields:expansion_fields
+	                             ~message:
+	                               "The configured proof runner was invoked, but prove-and-verify failed."
+	                             ())
+	                      else
+	                        let proof_output_json =
+	                          absolute_file_status_json proof_output
+	                        in
+	                        let verification_output_json =
+	                          absolute_file_status_json verification_output
+	                        in
+	                        let proof_output_failures =
+	                          if absolute_file_size proof_output = None then
+	                            [
+	                              "official-proof-runner-missing-proof-output:"
+	                              ^ rel_proof_output;
+	                            ]
+	                          else if absolute_file_size proof_output = Some 0 then
+	                            [
+	                              "official-proof-runner-empty-proof-output:"
+	                              ^ rel_proof_output;
+	                            ]
+	                          else []
+	                        in
+	                        let verification_output_file_failures =
+	                          if absolute_file_size verification_output = None then
+	                            [
+	                              "official-proof-runner-missing-verification-output:"
+	                              ^ rel_verification_output;
+	                            ]
+	                          else if
+	                            absolute_file_size verification_output = Some 0
+	                          then
+	                            [
+	                              "official-proof-runner-empty-verification-output:"
+	                              ^ rel_verification_output;
+	                            ]
+	                          else []
+	                        in
+	                        let ( proof_output_validation,
+	                              proof_output_schema_failures ) =
+	                          proof_output_validation_json
+	                            ~expected_circuit:circuit
+	                            ~output_contract:proof_output_contract
+	                            ~proof_output
+	                            ~proof_output_file_failures:
+	                              proof_output_failures
+	                        in
+	                        let verifier_result, verification_failures =
+	                          verifier_result_from_output
+	                            ~expected_circuit:circuit ~verification_output
+	                            ~verification_output_file_failures
+	                        in
+	                        let output_failures =
+	                          proof_output_failures
+	                          @ proof_output_schema_failures
+	                          @ verification_output_file_failures
+	                        in
+	                        let failures =
+	                          output_failures @ verification_failures
+	                        in
+	                        if failures <> [] then
+	                          let status =
+	                            if
+	                              failures
+	                              = [
+	                                  "official-proof-runner-verifier-rejected";
+	                                ]
+	                            then "proof-runner-verifier-rejected"
+	                            else "proof-runner-output-validation-failed"
+	                          in
+	                          Error
+	                            (not_run ~status
+	                               ~version_probe_status:
+	                                 "version-probe-succeeded"
+	                               ~tool_version:(Some version_stdout)
+	                               ~version_probe:
+	                                 (captured_command_json version_probe)
+	                               ~runtime_input_value_status:"validated"
+	                               ~replay_input_validation_status:
+	                                 validation.replay_input_status
+	                               ~replay_input_validation:
+	                                 validation.replay_input_json
+	                               ~proof_generation_invoked:true
+	                               ~verification_invoked:true
+	                               ~runner_invocation:invocation_json
+	                               ~proof_output:proof_output_json
+	                               ~verification_output:verification_output_json
+	                               ~verifier_result
+	                               ~proof_output_validation
+	                               ~output_validation_status:
+	                                 "proof-runner-output-validation-failed"
+	                               ~ready_for_replay:false ~failures
+	                               ~extra_fields:expansion_fields
+	                               ~message:
+	                                 "The proof runner exited successfully, but proof or verification outputs failed validation."
+	                               ())
+	                        else
+	                          Ok
+	                            {
+	                              verified_replay_circuit = circuit;
+	                              verified_replay_input_path = replay_input;
+	                              verified_replay_input_validation =
+	                                validation.replay_input_json;
+	                              verified_replay_invocation = invocation_json;
+	                              verified_replay_proof_output =
+	                                proof_output_json;
+	                              verified_replay_verification_output =
+	                                verification_output_json;
+	                              verified_replay_verifier_result =
+	                                verifier_result;
+	                              verified_replay_output_validation =
+	                                proof_output_validation;
+	                            }
+	                in
+	                let rec run_all acc = function
+	                  | [] -> Ok (List.rev acc)
+	                  | replay_input :: rest -> (
+	                      match run_replay_input replay_input with
+	                      | Error result -> Error result
+	                      | Ok run -> run_all (run :: acc) rest)
+	                in
+	                match run_all [] expansion.expanded_replay_input_paths with
+	                | Error result -> result
+	                | Ok runs ->
+	                    let replay_circuits =
+	                      List.map
+	                        (fun run -> run.verified_replay_circuit)
+	                        runs
+	                    in
+	                    let covered_replay_circuit_names,
+	                        missing_replay_circuit_names,
+	                        replay_coverage_status =
+	                      replay_coverage_for_selected_many replay_circuits
+	                    in
+	                    let duplicate_replay_circuit_failures =
+	                      let rec loop seen duplicates = function
+	                        | [] -> List.rev duplicates
+	                        | circuit :: rest ->
+	                            let normalized =
+	                              normalized_replay_name circuit
+	                            in
+	                            if List.mem normalized seen then
+	                              loop seen
+	                                (("official-proof-runner-replay-duplicate-covered-circuit:"
+	                                  ^ circuit)
+	                                :: duplicates)
+	                                rest
+	                            else loop (normalized :: seen) duplicates rest
+	                      in
+	                      loop [] [] replay_circuits
+	                    in
+	                    let replay_coverage_failures =
+	                      if
+	                        missing_replay_circuit_names = []
+	                        && duplicate_replay_circuit_failures = []
+	                      then []
+	                      else
+	                        proof_runner_replay_coverage_failure
+	                        :: duplicate_replay_circuit_failures
+	                    in
+	                    let untrusted_runner_failures =
+	                      unique_strings
+	                        ([
+	                           "official-success-disabled-unverified-proof-runner-contract";
+	                         ]
+	                        @
+	                        match runner_pin_validation_status with
+	                        | "no-pin-provided" ->
+	                            [
+	                              "official-proof-runner-contract-pin-not-provided";
+	                            ]
+	                            @
+	                            if runner_contract_legacy_verified then
+	                              [
+	                                "official-proof-runner-legacy-verified-flag-untrusted";
+	                              ]
+	                            else []
+	                        | "valid-pin-shape-unverified" ->
+	                            [
+	                              "official-proof-runner-contract-pin-unverified";
+	                            ]
+	                        | _ -> [])
+	                    in
+	                    let proof_runner_failures =
+	                      if runner_contract_verified then
+	                        replay_coverage_failures
+	                      else untrusted_runner_failures
+	                    in
+	                    let status =
+	                      if not runner_contract_verified then
+	                        "proof-runner-prove-and-verify-succeeded-untrusted"
+	                      else if replay_coverage_failures = [] then
+	                        "proof-runner-prove-and-verify-succeeded-verified"
+	                      else
+	                        "proof-runner-prove-and-verify-succeeded-incomplete-replay-coverage"
+	                    in
+	                    let primary_or_list field =
+	                      match runs with
+	                      | [ run ] -> field run
+	                      | _ -> `List (List.map field runs)
+	                    in
+	                    let replay_input_validation =
+	                      match runs with
+	                      | [ run ] -> run.verified_replay_input_validation
+	                      | _ ->
+	                          `Assoc
+	                            [
+	                              ( "format",
+	                                `String
+	                                  "cabol-official-proof-runner-replay-bundle-validation" );
+	                              ("version", `Int 1);
+	                              ( "status",
+	                                `String "replay-bundle-inputs-valid" );
+	                              ( "replayInputExpansion",
+	                                expansion.replay_input_expansion_json );
+	                              ( "replayInputValidations",
+	                                `List
+	                                  (List.map
+	                                     (fun run ->
+	                                       run.verified_replay_input_validation)
+	                                     runs) );
+	                              ("payloadRedacted", `Bool true);
+	                            ]
+	                    in
+	                    let replay_input_validation_status =
+	                      match runs with
+	                      | [ _ ] -> "replay-input-valid"
+	                      | _ -> "replay-bundle-inputs-valid"
+	                    in
+	                    let aggregate_fields =
+	                      expansion_fields
+	                      @ [
+	                          ( "proofRunnerReplayRunCount",
+	                            `Int (List.length runs) );
+	                          ( "proofRunnerReplayRuns",
+	                            `List
+	                              (List.map
+	                                 official_verified_replay_run_summary_json
+	                                 runs) );
+	                          ( "proofRunnerReplayBundleInput",
+	                            `Bool expansion.replay_input_expansion_is_bundle
+	                          );
+	                          ( "proofRunnerInvocations",
+	                            `List
+	                              (List.map
+	                                 (fun run ->
+	                                   run.verified_replay_invocation)
+	                                 runs) );
+	                          ( "proofOutputs",
+	                            `List
+	                              (List.map
+	                                 (fun run ->
+	                                   run.verified_replay_proof_output)
+	                                 runs) );
+	                          ( "verificationOutputs",
+	                            `List
+	                              (List.map
+	                                 (fun run ->
+	                                   run.verified_replay_verification_output)
+	                                 runs) );
+	                          ( "verifierResults",
+	                            `List
+	                              (List.map
+	                                 (fun run ->
+	                                   run.verified_replay_verifier_result)
+	                                 runs) );
+	                          ( "proofRunnerOutputValidations",
+	                            `List
+	                              (List.map
+	                                 (fun run ->
+	                                   run
+	                                     .verified_replay_output_validation)
+	                                 runs) );
+	                        ]
+	                    in
+	                    not_run ~status
+	                      ~version_probe_status:"version-probe-succeeded"
+	                      ~tool_version:(Some version_stdout)
+	                      ~version_probe:(captured_command_json version_probe)
+	                      ~runtime_input_value_status:"validated"
+	                      ~replay_input_validation_status
+	                      ~replay_input_validation
+	                      ~proof_generation_invoked:true
+	                      ~verification_invoked:true ~proof_runner_succeeded:true
+	                      ~runner_invocation:
+	                        (primary_or_list (fun run ->
+	                             run.verified_replay_invocation))
+	                      ~proof_output:
+	                        (primary_or_list (fun run ->
+	                             run.verified_replay_proof_output))
+	                      ~verification_output:
+	                        (primary_or_list (fun run ->
+	                             run.verified_replay_verification_output))
+	                      ~verifier_result:
+	                        (primary_or_list (fun run ->
+	                             run.verified_replay_verifier_result))
+	                      ~proof_output_validation:
+	                        (primary_or_list (fun run ->
+	                             run.verified_replay_output_validation))
+	                      ~output_validation_status:
+	                        "proof-runner-outputs-present-verified"
+	                      ~ready_for_replay:true
+	                      ~covered_replay_circuit_names
+	                      ~missing_replay_circuit_names
+	                      ~replay_coverage_status
+	                      ~failures:proof_runner_failures
+	                      ~extra_fields:aggregate_fields
+	                      ~message:
+	                        (if not runner_contract_verified then
+	                           "The configured proof runner produced non-empty proof and verifier-success outputs. CABOL still keeps official success disabled until a valid official proof-runner contract pin verifies the runner/tool contract."
+	                         else if replay_coverage_failures = [] then
+	                           "The configured proof runner produced trusted proof and verifier-success outputs for every proof-required circuit under an explicitly verified runner contract."
+	                         else
+	                           "The configured proof runner produced trusted proof and verifier-success outputs, but proof-circuit replay coverage is incomplete; CABOL keeps official-direct success blocked until every proof circuit is covered.")
+	                      ()
 
 let json_string_byte_length name json =
   match json_string_opt name json with
@@ -9980,6 +10360,18 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
   let invocation = field_or_null "proofRunnerInvocation" runner_json in
   let proof_output = field_or_null "proofOutput" runner_json in
   let verification_output = field_or_null "verificationOutput" runner_json in
+  let proof_outputs =
+    match field_or_null "proofOutputs" runner_json with
+    | `Null -> (
+        match proof_output with `List _ -> proof_output | _ -> `Null)
+    | value -> value
+  in
+  let verification_outputs =
+    match field_or_null "verificationOutputs" runner_json with
+    | `Null -> (
+        match verification_output with `List _ -> verification_output | _ -> `Null)
+    | value -> value
+  in
   let verifier_result = field_or_null "verifierResult" runner_json in
   let version_probe_plan = field_or_null "versionProbeCommand" runner_json in
   let invocation_plan =
@@ -10029,12 +10421,30 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
     then "trusted-proof-artifact-digests-recorded"
     else "trusted-proof-artifact-digests-incomplete"
   in
-  let proof_output_digest = field_or_null "contentDigest" proof_output in
-  let verification_output_digest =
-    field_or_null "contentDigest" verification_output
+  let digest_value_from_status = function
+    | `Assoc _ as status -> field_or_null "contentDigest" status
+    | `List statuses ->
+        `List
+          (List.map
+             (fun status -> field_or_null "contentDigest" status)
+             statuses)
+    | _ -> `Null
   in
-  let digest_json_present = function
+  let proof_output_artifact =
+    match proof_output with `Null -> proof_outputs | _ -> proof_output
+  in
+  let verification_output_artifact =
+    match verification_output with
+    | `Null -> verification_outputs
+    | _ -> verification_output
+  in
+  let proof_output_digest = digest_value_from_status proof_output_artifact in
+  let verification_output_digest =
+    digest_value_from_status verification_output_artifact
+  in
+  let rec digest_json_present = function
     | `String value -> String.trim value <> ""
+    | `List values -> values <> [] && List.for_all digest_json_present values
     | _ -> false
   in
   let missing_digest_fields =
@@ -10192,6 +10602,8 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
       ("proofRunnerOutputValidation", proof_output_validation);
       ("proofOutput", proof_output);
       ("verificationOutput", verification_output);
+      ("proofOutputs", proof_outputs);
+      ("verificationOutputs", verification_outputs);
       ("verifierResult", verifier_result);
       ( "sourceArtifactStatuses",
         `Assoc

@@ -109,22 +109,25 @@ and author key; `clear_message` has a ready v2 IrSource JSON sidecar with
 private witness chunks, `persistent_hash`, vacancy and authorization
 guard assertions, and typed reset outputs. The authorization guard is a
 supported private proof boundary, not a public disclosure of the witness
-hash. Focused verified official-direct replay now exercises both entry
-points separately and validates their replay inputs, redacted witness
-returns, guard/ledger-output boundaries, proof outputs, and verifier
-success under verified serializer/proof-tool/proof-runner pins. Each
-single-circuit run remains fail-closed for the whole contract under
+hash. Focused verified official-direct replay now covers both entry
+points. Single-circuit `post_message` and `clear_message` replays still
+remain fail-closed for the whole contract under
 `all-proof-circuits-require-verified-replay-v1`: the manifest/replay
 artifact reports canonical ABI circuit names after normalized replay-name
 matching, one covered and one missing proof circuit,
 `proofRunnerReplayCoverageStatus: incomplete-proof-circuit-coverage`,
 `officialSuccessGateStatus:
-blocked-incomplete-proof-circuit-replay-coverage`, and
-machine outcome `success-trusted-incomplete-replay-coverage` with
-`officialZkir: false`. Full bulletin-board official-direct success
-remains MZK-M work until a supported multi-circuit replay evidence model
-or equivalent complete coverage gate and Compact/direct comparison
-evidence cover the two-circuit privacy flow. The
+blocked-incomplete-proof-circuit-replay-coverage`, and machine outcome
+`success-trusted-incomplete-replay-coverage` with `officialZkir: false`.
+A versioned `cabol-midnight-replay-input-bundle` wrapper now provides the
+supported multi-circuit evidence model for this contract: CABOL expands
+the bundle to per-circuit v1 replay inputs, invokes the proof runner for
+both proof-required circuits, validates both proof/verifier outputs,
+records complete coverage, digest-binds the output arrays, and promotes
+the bulletin fixture to `officialZkir: true` under verified
+serializer/proof-tool/proof-runner pins. Remaining MZK-M work is to add
+audited real Compact/direct comparison evidence and public runner/tool
+compatibility beyond the fake verified harness. The
 backend replay adapter also consumes `mapLookupEvidence` for simple
 public selected-key membership checks and, for valid map snapshots,
 computes a redacted adapter-side snapshot commitment digest over
