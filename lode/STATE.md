@@ -605,6 +605,30 @@ as useful local evidence, but not closure; Bank-10 now needs a broader
 `runSteps` / CEK state residual strategy rather than only a
 `step.match_3` branch-walk shortcut.
 
+2026-07-04 bank-10 runSteps / builtin-frame reducer probe: the same
+scratch workspace then patched `OptimizeApp.lean` with a direct
+`CekMachine.runSteps` reducer for literal fuel and syntactically reducible
+`step` states, plus a narrow `Basic.lean` init-app hook so the reducer fires
+before argument traversal. The touched modules compiled, but direct
+`timeout 300s ... lake build CabolBlaster.Optimize` still timed out
+(`status=124`). The runSteps-only profile reached `progress@11981000`; app
+traversal dropped to `runSteps` 142, `runSteps.match_1` 72, and
+`step.match_3` 36, but residual builtin argument frames remained. A second
+scratch patch added CEK `State.Return` builtin-frame handling for
+`RightApplicationOfValue`, `LeftApplicationToValue`, `ForceFrame`, and
+known `ifArgV/Q`; those modules also compiled and a fresh 300s direct
+optimizer replay still timed out. Its final profile reached
+`progress@12016000` with `reduceMatch.hit=39419`,
+`reduceMatch.miss=0`, `appImplicit=4125937`, and
+`opaqueFallback=450348`, emitting 318 reduce-match samples, 1,059
+app-traversal samples, and 245 opaque-fallback samples. The remaining top
+heads were `runSteps` 129, `runSteps.match_1` 54, `State.Return` 43,
+`evalBuiltin.match_1` 31, `step.match_3` 28, and
+`ifArgVOtherwiseError.match_1` 13. This is a useful narrowing: generic
+`ifArg` traversal is no longer the main blocker, but Bank-10 still needs a
+direct `evalBuiltin` / builtin-result residual strategy before strict proof
+closure.
+
 2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
 drops proof-only config reference-input, inflated/owner datum-field, and
 zero-mint assumptions, keeps the exploit's negative-balance output plus

@@ -3442,7 +3442,17 @@ dependencies.
   to `runSteps`, `runSteps.match_1`, and CEK state heads. Treat the
   early hook as useful local evidence, not closure; the remaining
   Bank-10 track is broader `runSteps` / CEK-state residual strategy. A
-  later bank-04 source-pruning pass removed
+  later scratch `runSteps` reducer plus early `Basic.lean` init-app hook
+  compiled and reduced literal-fuel `runSteps` when the next `step` was
+  syntactically reducible, but direct Bank-10 `Optimize` still timed out
+  after 300s at `progress@11981000`. A follow-up CEK builtin-frame
+  reducer covered `RightApplicationOfValue`, `LeftApplicationToValue`,
+  `ForceFrame`, and known `ifArgV/Q`; it also compiled and still timed out
+  after 300s at `progress@12016000`, narrowing traversal to `runSteps`,
+  `runSteps.match_1`, `evalBuiltin.match_1`, `step.match_3`, and a much
+  smaller `ifArgVOtherwiseError.match_1` tail. The next Bank-10 track is
+  direct `evalBuiltin` / builtin-result residual handling. A later bank-04
+  source-pruning pass removed
   proof-only config-reference, attacker-signature, and owner-datum
   assumptions plus matching unused metadata, while keeping the forged
   account transition, bank lovelace relation, and attacker payout that

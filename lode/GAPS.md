@@ -712,6 +712,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > state traversal. Keep the early hook as useful local evidence, but the
 > remaining Bank-10 blocker is broader `runSteps` / CEK-state residual
 > strategy, not missing source Blasterization.
+> A later scratch `runSteps` reducer plus early `Basic.lean` init-app hook
+> compiled and reduced literal-fuel `runSteps` when the next `step` was
+> syntactically reducible, but direct Bank-10 `CabolBlaster.Optimize` still
+> timed out after 300s at `progress@11981000`. A follow-up CEK
+> builtin-frame reducer covered `RightApplicationOfValue`,
+> `LeftApplicationToValue`, `ForceFrame`, and known `ifArgV/Q`; it also
+> compiled and still timed out after 300s, reaching `progress@12016000`
+> with `reduceMatch.miss=0`, `appImplicit=4125937`, and
+> `opaqueFallback=450348`. App traversal narrowed to `runSteps` 129,
+> `runSteps.match_1` 54, `evalBuiltin.match_1` 31, `step.match_3` 28, and
+> `ifArgVOtherwiseError.match_1` 13. The next Bank-10 blocker is direct
+> `evalBuiltin` / builtin-result residual handling.
 > A later bank-11 source-pruning pass removed proof-only config,
 > victim-owner mirror, attacker-key mirror, and bank-continuation-lovelace
 > assumptions plus matching unused metadata. A later source pass kept the
