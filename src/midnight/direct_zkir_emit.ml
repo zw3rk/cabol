@@ -3169,6 +3169,125 @@ let lower_conditional_instruction ctx circuit instruction =
                 set_wire_memory ctx ~binding_kind:"conditional-output" circuit
                   output_wire_id output_widths output_indices))
 
+let lower_length_property_instruction ctx circuit instruction =
+  match instruction.encoder_payload with
+  | None ->
+      add_ir_source_blocker ctx
+        "official-irsource-length-property-payload-missing"
+  | Some payload -> (
+      match
+        ( json_string_value "receiverInputWireId" payload,
+          json_string_value "outputExpressionWireId" payload )
+      with
+      | None, _ ->
+          add_ir_source_blocker ctx
+            "official-irsource-length-property-receiver-missing"
+      | _, None ->
+          add_ir_source_blocker ctx
+            "official-irsource-length-property-output-missing"
+      | Some receiver_wire_id, Some output_wire_id ->
+          let property_mismatch =
+            match json_string_value "property" payload with
+            | Some "length" -> false
+            | Some property ->
+                add_ir_source_blocker ctx
+                  ("official-irsource-length-property-property-unsupported:"
+                 ^ property);
+                true
+            | None ->
+                add_ir_source_blocker ctx
+                  "official-irsource-length-property-property-missing";
+                true
+          in
+          let input_wire_mismatch =
+            instruction.input_wire_ids <> [ receiver_wire_id ]
+          in
+          let output_wire_mismatch =
+            instruction.output_wire_ids <> [ output_wire_id ]
+          in
+          if input_wire_mismatch then
+            add_ir_source_blocker ctx
+              "official-irsource-length-property-input-wire-mismatch";
+          if output_wire_mismatch then
+            add_ir_source_blocker ctx
+              "official-irsource-length-property-output-wire-mismatch";
+          let receiver_payload_type =
+            json_string_value "receiverType" payload
+          in
+          let receiver_wire_type = wire_type circuit receiver_wire_id in
+          let receiver_type =
+            match receiver_payload_type with
+            | Some _ as typ -> typ
+            | None -> receiver_wire_type
+          in
+          let receiver_type_mismatch =
+            match (receiver_payload_type, receiver_wire_type) with
+            | Some payload_type, Some wire_type ->
+                not (String.equal payload_type wire_type)
+            | _ -> false
+          in
+          if receiver_type_mismatch then
+            add_ir_source_blocker ctx
+              "official-irsource-length-property-receiver-type-mismatch";
+          let expression_type =
+            match json_string_value "expressionType" payload with
+            | Some _ as typ -> typ
+            | None -> wire_type circuit output_wire_id
+          in
+          let output_type = wire_type circuit output_wire_id in
+          let expression_type_mismatch =
+            expression_type <> Some "Uint<64>"
+          in
+          let output_type_mismatch =
+            Option.is_some output_type && output_type <> Some "Uint<64>"
+          in
+          if expression_type_mismatch then
+            add_ir_source_blocker ctx
+              "official-irsource-length-property-expression-type-mismatch";
+          if output_type_mismatch then
+            add_ir_source_blocker ctx
+              "official-irsource-length-property-output-type-mismatch";
+          match bytes_width_of_type receiver_type with
+          | None ->
+              add_ir_source_blocker ctx
+                "official-irsource-length-property-receiver-type-unsupported"
+          | Some receiver_width -> (
+              match
+                ( wire_memory ctx receiver_wire_id,
+                  wire_widths ctx circuit output_wire_id )
+              with
+              | Error reason, _ | _, Error reason ->
+                  add_ir_source_blocker_or_defer ctx reason
+              | Ok _receiver_indices, Ok output_widths ->
+                  if output_widths <> [ 8 ] then
+                    add_ir_source_blocker ctx
+                      "official-irsource-length-property-output-width-mismatch"
+                  else if
+                    property_mismatch || input_wire_mismatch
+                    || output_wire_mismatch || receiver_type_mismatch
+                    || expression_type_mismatch || output_type_mismatch
+                  then ()
+                  else
+                    match
+                      decimal_to_fixed_width_bytes ~width:8
+                        (string_of_int receiver_width)
+                    with
+                    | Error reason -> add_ir_source_blocker ctx reason
+                    | Ok bytes -> (
+                        match split_bytes_by_widths output_widths bytes with
+                        | Error reason -> add_ir_source_blocker ctx reason
+                        | Ok chunks ->
+                            let output_indices =
+                              List.map
+                                (fun chunk ->
+                                  emit_load_imm ~source_instruction:instruction
+                                    ctx (hex_of_bytes chunk))
+                                chunks
+                            in
+                            set_wire_memory ctx
+                              ~binding_kind:"length-property-output" circuit
+                              output_wire_id output_widths output_indices)))
+
 let uint_binary_bits payload =
   match
     ( uint_bits_of_type (json_string_value "leftType" payload),
@@ -3897,6 +4016,8 @@ let lower_ir_source_instruction ctx circuit instruction =
       lower_literal_instruction ctx circuit instruction
   | Expr_function_call -> lower_function_call_instruction ctx circuit instruction
   | Expr_conditional -> lower_conditional_instruction ctx circuit instruction
+  | Expr_length_property ->
+      lower_length_property_instruction ctx circuit instruction
   | Expr_binary_op -> lower_binary_op_instruction ctx circuit instruction
   | Expr_unary_op -> lower_unary_op_instruction ctx circuit instruction
   | Wire_branch -> lower_branch_return_instruction ctx circuit instruction

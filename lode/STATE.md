@@ -2528,6 +2528,11 @@ typed literal expressions, and `identity<T>` function calls for
 scalarized public `Boolean`, `Uint<N>`, and `Bytes<N>` values. The writer
 also lowers expression-level `condition ? then : else` rows for the same
 scalarized value domains by emitting one `cond_select` per output field.
+Fixed `Bytes<N>.length` expression rows now lower to an exact
+`Uint<64>` constant using one fixed-width big-endian `load_imm`, with
+`length-property-output` recorded in the IrSource map. Vector length
+remains outside the official IrSource subset even though it is direct
+handoff-ready at the typed row layer.
 `Field` identity calls and `Field` conditional branches remain blocked
 in the official IrSource writer until that scalarization policy is
 implemented there. `Uint<N>` literals are encoded as fixed-width
@@ -2542,9 +2547,11 @@ lowers to checked `copy` instructions recorded under
 expressions validate a Boolean condition, matching then/else/output
 types, typed-row input/output wire consistency, and identical field
 widths before recording a `conditional-output` binding. Non-identity
-function-call rows, including known crypto helper names, remain blocked
-at the IrSource layer until their official builtin semantics are pinned.
-The identity and expression-conditional slices are IrSource
+function-call rows, including known crypto helper names, and collection
+operations such as vector length, includes, and index access remain
+blocked at the IrSource layer until their official builtin/proof
+semantics are pinned. The identity, expression-conditional, and fixed
+byte-length slices are IrSource
 candidate-only broadenings at this point; they have not yet joined the
 verified proof-runner promoted official success set. The first promoted
 literal branch shape covers

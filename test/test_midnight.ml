@@ -7234,6 +7234,274 @@ let test_midnight_official_irsource_blocks_field_identity_function_call _ =
   assert_not_contains "field identity avoids generic function blocker"
     "official-irsource-function-call-unsupported" ir_source_validation
 
+let test_midnight_official_irsource_lowers_fixed_bytes_length_property _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-FIXED-BYTES-LENGTH.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 OUT-LENGTH PIC 9.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 PASSING-TEXT PIC X(5).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING PASSING-TEXT.
+    COMPUTE OUT-LENGTH = LENGTH OF PASSING-TEXT.
+    GOBACK RETURNING OUT-LENGTH.
+
+END CONTRACT OFFICIAL-IRSOURCE-FIXED-BYTES-LENGTH.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_fixed_bytes_length.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "length official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "length official text records length opcode"
+    {|"wireOpcode": "wire.expr.length-property"|} official_text;
+  assert_contains "length irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "length irsource records candidate circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|} official_text;
+  assert_contains "length irsource records scalarized input count"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
+  assert_not_contains "length irsource no longer blocks opcode"
+    "official-irsource-opcode-unsupported:wire.expr.length-property"
+    official_text;
+  let ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  let ir_source_path, ir_source_content =
+    match ir_source_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one length irsource file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
+    ir_source_path;
+  assert_contains "length irsource emits fixed uint literal"
+    {|"op": "load_imm", "imm": "0000000000000005"|}
+    ir_source_content;
+  assert_contains "length irsource emits public output"
+    {|"op": "output"|} ir_source_content;
+  let ir_source_map_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+  in
+  let ir_source_map_path, ir_source_map_content =
+    match ir_source_map_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one length irsource map file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
+    ir_source_map_path;
+  assert_contains "length map records length output binding"
+    {|"bindingKind": "length-property-output"|} ir_source_map_content;
+  assert_contains "length map records assignment output binding"
+    {|"bindingKind": "assignment-output"|} ir_source_map_content;
+  assert_contains "length map records uint64 field width"
+    {|"fieldByteWidths": [ 8 ]|} ir_source_map_content;
+  assert_contains "length map records length source opcode"
+    {|"wireOpcode": "wire.expr.length-property"|} ir_source_map_content
+
+let length_property_encoder_input
+    ?(contract = "LENGTH-PROPERTY-IRSOURCE")
+    ?(circuit = "length_fixture") ?(source_name = "LENGTH-FIXTURE")
+    ?return_type ?(receiver_type = "Bytes<5>")
+    ?(expression_type = "Uint<64>") ?(output_wire_type = "Uint<64>")
+    ?(property = "length") () =
+  let return_type = Option.value return_type ~default:output_wire_type in
+  let source_ref instruction_id =
+    `Assoc
+      [
+        ("sourceArtifact", `String "contract.direct-zkir-wire-program.json");
+        ("circuit", `String circuit);
+        ("instructionId", `String instruction_id);
+        ("sourceFingerprint", `String "synthetic");
+      ]
+  in
+  let string_list values =
+    `List (List.map (fun value -> `String value) values)
+  in
+  `Assoc
+    [
+      ("contract", `String contract);
+      ( "circuits",
+        `List
+          [
+            `Assoc
+              [
+                ("sourceName", `String source_name);
+                ("compactName", `String circuit);
+                ("returnType", `String return_type);
+                ( "encoderInputValidation",
+                  `Assoc [ ("readyForRawEncoder", `Bool true) ] );
+                ("publicInputWireIds", string_list [ "wire-receiver" ]);
+                ("ledgerReadWireIds", `List []);
+                ("ledgerWriteWireIds", `List []);
+                ("witnessCallbackArgumentWireIds", `List []);
+                ("witnessCallbackReturnWireIds", `List []);
+                ("witnessStorageWires", `List []);
+                ("returnWireIds", string_list [ "wire-out" ]);
+                ( "wires",
+                  `List
+                    [
+                      `Assoc
+                        [
+                          ("wireId", `String "wire-receiver");
+                          ("sourceKind", `String "value");
+                          ("role", `String "public-input");
+                          ("type", `String receiver_type);
+                          ("expressionId", `String "expr-receiver");
+                        ];
+                      `Assoc
+                        [
+                          ("wireId", `String "wire-out");
+                          ("sourceKind", `String "expression");
+                          ("type", `String output_wire_type);
+                          ("expressionId", `String "expr-out");
+                        ];
+                    ] );
+                ( "instructions",
+                  `List
+                    [
+                      `Assoc
+                        [
+                          ("instructionId", `String "instr-length");
+                          ("phase", `String "expression");
+                          ("wireOpcode", `String "wire.expr.length-property");
+                          ("inputWireIds", string_list [ "wire-receiver" ]);
+                          ("outputWireIds", string_list [ "wire-out" ]);
+                          ("expressionId", `String "expr-out");
+                          ( "encoderPayload",
+                            `Assoc
+                              [
+                                ("property", `String property);
+                                ( "receiverExpressionId",
+                                  `String "expr-receiver" );
+                                ("receiverType", `String receiver_type);
+                                ( "receiverInputWireId",
+                                  `String "wire-receiver" );
+                                ("expressionType", `String expression_type);
+                                ( "valueDependencyWireIds",
+                                  string_list [ "wire-receiver" ] );
+                                ( "outputExpressionWireId",
+                                  `String "wire-out" );
+                              ] );
+                          ( "sourceInstructionRef",
+                            source_ref "instr-length" );
+                        ];
+                      `Assoc
+                        [
+                          ("instructionId", `String "instr-return");
+                          ("phase", `String "operation");
+                          ("wireOpcode", `String "wire.return");
+                          ("inputWireIds", string_list [ "wire-out" ]);
+                          ("outputWireIds", `List []);
+                          ( "encoderPayload",
+                            `Assoc
+                              [
+                                ( "returnExpressionInputWireId",
+                                  `String "wire-out" );
+                                ("returnType", `String return_type);
+                              ] );
+                          ("sourceInstructionRef", source_ref "instr-return");
+                        ];
+                    ] );
+              ];
+          ] );
+    ]
+
+let test_midnight_official_irsource_blocks_length_unsupported_receiver _ =
+  let encoder_input =
+    length_property_encoder_input
+      ~contract:"LENGTH-UNSUPPORTED-RECEIVER"
+      ~circuit:"length_unsupported_receiver"
+      ~source_name:"LENGTH-UNSUPPORTED-RECEIVER" ~receiver_type:"Uint<64>" ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "unsupported length receiver keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "unsupported length receiver blocks irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "unsupported length receiver names blocker"
+    "official-irsource-length-property-receiver-type-unsupported"
+    ir_source_validation;
+  assert_not_contains "unsupported length receiver avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.length-property"
+    ir_source_validation
+
+let test_midnight_official_irsource_blocks_length_property_mismatch _ =
+  let encoder_input =
+    length_property_encoder_input ~contract:"LENGTH-BAD-PROPERTY"
+      ~circuit:"length_bad_property" ~source_name:"LENGTH-BAD-PROPERTY"
+      ~property:"size" ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "bad length property keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "bad length property blocks irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "bad length property names blocker"
+    "official-irsource-length-property-property-unsupported:size"
+    ir_source_validation;
+  assert_not_contains "bad length property avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.length-property"
+    ir_source_validation
+
+let test_midnight_official_irsource_blocks_length_output_type_mismatch _ =
+  let encoder_input =
+    length_property_encoder_input ~contract:"LENGTH-BAD-OUTPUT"
+      ~circuit:"length_bad_output" ~source_name:"LENGTH-BAD-OUTPUT"
+      ~output_wire_type:"Bytes<8>" ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "bad length output keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "bad length output blocks irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "bad length output names blocker"
+    "official-irsource-length-property-output-type-mismatch"
+    ir_source_validation;
+  assert_not_contains "bad length output avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.length-property"
+    ir_source_validation
+
 let test_midnight_official_irsource_lowers_conditional_expression _ =
   let module M = Cabol_midnight.Midnight_ir in
   let loc = Cabol_common.Ast.dummy_loc in
@@ -31874,6 +32142,18 @@ let suite =
          >:: test_midnight_official_irsource_blocks_identity_wire_divergence;
          "official irsource blocks field identity function call"
          >:: test_midnight_official_irsource_blocks_field_identity_function_call;
+         "official irsource lowers fixed bytes length property"
+         >::
+         test_midnight_official_irsource_lowers_fixed_bytes_length_property;
+         "official irsource blocks length unsupported receiver"
+         >::
+         test_midnight_official_irsource_blocks_length_unsupported_receiver;
+         "official irsource blocks length property mismatch"
+         >::
+         test_midnight_official_irsource_blocks_length_property_mismatch;
+         "official irsource blocks length output type mismatch"
+         >::
+         test_midnight_official_irsource_blocks_length_output_type_mismatch;
          "official irsource lowers conditional expression"
          >:: test_midnight_official_irsource_lowers_conditional_expression;
          "official irsource lowers scalar conditional rows"
