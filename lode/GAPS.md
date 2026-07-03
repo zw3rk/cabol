@@ -1,5 +1,11 @@
 # CABOL Implementation Gaps
 
+This file tracks core Cardano compiler correctness, Blaster, and
+implementation-debt gaps. It is not the authoritative backlog for the
+experimental Midnight/ZKIR target or the generated property-testing
+framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
+`lode/PROPERTY_TESTING_DESIGN.md` for those remaining-work checklists.
+
 > Last updated: 2026-07-03. No open CRITICAL/HIGH/MEDIUM compiler
 > correctness gaps are known. CTF-06, CTF-07, and CTF-09 now have
 > focused Nix-backed Blaster proof gates reporting `Valid` under the
@@ -567,8 +573,8 @@ maintainability findings are in `DEBT.md` (AUDIT-C4 resolved;
 AUDIT-D1/D2/M1/M2/M3 open).
 
 Validation after remediation: `dune build @runtest` green
-(determinism / O1–O3 idempotence / totality), and the pluc
-accept/reject integration went 621→**622** passed with the same 62
+(determinism / O1-O3 optimized-compilation determinism / totality), and
+the pluc accept/reject integration went 621→**622** passed with the same 62
 pre-existing "Expected bytestring constant" failures (a separate
 pluc-side issue, unaffected) — i.e. no regressions, +1 for the new
 `evaluate_fallthrough_test`.
@@ -740,9 +746,10 @@ over the existing `test/contracts/` corpus with three properties:
   UPLC across two consecutive runs. Catches mutable-state leaks
   (Hashtbl iteration ordering, fresh-var counters that fail to
   reset, etc.).
-- **optimize idempotence** — Compiling at O1 / O2 / O3 twice in
-  a row matches the single-shot output. Catches non-fixpoint
-  optimizer rewrites.
+- **optimized-compilation determinism** — Compiling from the same source
+  at O1 / O2 / O3 twice in a row matches the single-shot output. Catches
+  nondeterministic optimized output; this is not a true optimized-term
+  reoptimization fixpoint check.
 - **totality** — every corpus contract reaches the end of the
   compilation pipeline at O1 without exception. Tripwire against
   global-state bugs the determinism property would notice first.

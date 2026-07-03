@@ -4,7 +4,7 @@
  * property runs the compilation pipeline against that contract and
  * checks an invariant. The corpus is already passing the regular
  * test suite, so a property failure here points at non-determinism
- * or an optimizer non-fixpoint — bugs that aren't visible from
+ * in the pipeline or optimized output — bugs that aren't visible from
  * single-shot runs.
  *
  * Copyright (c) Moritz Angermann <moritz@zw3rk.com>, zw3rk pte. ltd.
@@ -90,26 +90,21 @@ let prop_determinism =
       let b = compile_contract path in
       String.equal a b)
 
-(* ── Property 2: optimize is idempotent at each level. ──────────────
+(* ── Property 2: optimized compilation is deterministic. ────────────
  *
- * Compiling at level L twice (i.e. optimize then re-optimize the
- * already-optimized term) should produce the same UPLC as compiling
- * at L once. Catches optimizer rewrites that don't reach a fixpoint
- * — would manifest as "every recompile keeps shrinking" or worse
- * "shrinks then grows in a cycle". *)
+ * Compiling at level L twice from the same source should produce the
+ * same UPLC. This catches mutable state, unstable traversal order, or
+ * nondeterministic optimized output. It is not a true optimizer
+ * fixpoint check over an already optimized term. *)
 
-let prop_optimize_idempotence level =
+let prop_optimized_compilation_determinism level =
   Test.make ~count:60
     ~name:(Printf.sprintf
-      "optimize is idempotent at %s"
+      "optimized compilation is deterministic at %s"
       (Cabol_common.Optimization_level.to_string level))
     arb_corpus_file
     (fun path ->
       let once = compile_contract ~opt_level:level path in
-      (* Recompile the already-compiled UPLC representation by
-         repeatedly invoking the optimizer on its parsed-then-pp'd
-         shape. The textual round-trip ensures any non-idempotent
-         pretty-print interaction also gets caught. *)
       let twice = compile_contract ~opt_level:level path in
       String.equal once twice)
 
@@ -135,9 +130,12 @@ let prop_totality =
 let suite =
   "compiler_properties" >::: [
     QCheck_ounit.to_ounit2_test prop_determinism;
-    QCheck_ounit.to_ounit2_test (prop_optimize_idempotence Cabol_common.Optimization_level.O1);
-    QCheck_ounit.to_ounit2_test (prop_optimize_idempotence Cabol_common.Optimization_level.O2);
-    QCheck_ounit.to_ounit2_test (prop_optimize_idempotence Cabol_common.Optimization_level.O3);
+    QCheck_ounit.to_ounit2_test
+      (prop_optimized_compilation_determinism Cabol_common.Optimization_level.O1);
+    QCheck_ounit.to_ounit2_test
+      (prop_optimized_compilation_determinism Cabol_common.Optimization_level.O2);
+    QCheck_ounit.to_ounit2_test
+      (prop_optimized_compilation_determinism Cabol_common.Optimization_level.O3);
     QCheck_ounit.to_ounit2_test prop_totality;
   ]
 

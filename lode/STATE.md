@@ -20,9 +20,10 @@
 with failures concentrated in existing complex valid-path scenarios
 reporting "Type mismatch: Expected bytestring constant"; **44 contracts
 in `examples/complex/` production-tested end-to-end in CI**; **5 / 5
-property tests pass** (determinism / O1-O3 idempotence / corpus
-totality). A 2026-07-02 full `dune build @runtest` rerun passes after
-the bounded Blaster theorem-function operand lowering.
+property tests pass** (determinism / O1-O3 optimized-compilation
+determinism / corpus totality). A 2026-07-02 full
+`dune build @runtest` rerun passes after the bounded Blaster
+theorem-function operand lowering.
 
 2026-07-01 bank cheque follow-up: the cheque theorems now carry explicit
 successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK
@@ -2938,8 +2939,9 @@ parser diagnostic codes (`CABOL-TARGET-MISSING`,
 `CABOL-TARGET-UNKNOWN`, `CABOL-TARGET-UNSUPPORTED`, and
 `CABOL-DISCLOSURE-DIRECTION`), and LSP parser diagnostics surface those
 codes. MZK-P is still blocked on broader positive renderers,
-generalized invalid-profile generation, malformed-emitter fixtures,
-scenario/ABI generation, shrinkers, and versioned replay files.
+generalized invalid-profile generation, randomized/generalized
+malformed-emitter generation, scenario/ABI generation, shrinkers, and
+versioned replay files.
 The LSP compile preview path is now target-aware: `cabol.compileToUplc`
 rejects `MIDNIGHT-ZKIR-V1` documents with a target diagnostic, while
 `cabol.compileToMidnight` returns `backendMode:
@@ -4022,7 +4024,7 @@ diagnostics plus blocked final direct raw-artifact diagnostics, while remaining
 | CIP-57 blueprint tests | 53 | Blueprint generation + CBOR round-trip per contract |
 | CIP-0171 manifest test | 1 | Manifest JSON validation + optional uplx encode/inspect compatibility |
 | Cross-language equivalence | 15 | CABOL-vs-Aiken via QCheck + `aiken uplc eval` (non-blocking in CI), including targeted vesting, multisig, and NFT minting accept/reject regimes |
-| Property-based tests | 5 | QCheck over the corpus: determinism, optimize-idempotence (O1/O2/O3), totality |
+| Property-based tests | 5 | QCheck over the corpus: determinism, optimized-compilation determinism (O1/O2/O3), totality |
 | Cost-profile baseline | 28 | bench/baseline.txt scenarios |
 | LSP tests | 22 | 12 build-only smoke + 10 OUnit2 assertion-based regression suites |
 | Unit tests | 55 | OUnit2 test cases across modules |

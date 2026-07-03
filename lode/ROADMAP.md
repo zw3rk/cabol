@@ -26,14 +26,15 @@ The authoritative step-by-step remaining-work checklists live in
 Midnight/ZKIR" and in `PROPERTY_TESTING_DESIGN.md` under "Remaining
 Implementation Checklist"; this roadmap intentionally points to those
 checklists instead of duplicating them. Each document now has an
-"Open-Only Step-by-Step TODO" for the filtered remaining work, an
-"Open Work Packets From HEAD" list for the exact dependency-ordered
-commit sequence, "Recommended Next Slices From HEAD", an "Immediate
-Atomic Work Queue", and an execution board that preserve the closed/open
-status of the whole plan. Use the open work packets to choose the next
-commit, the open-only TODOs to confirm dependencies, the atomic queues to
-keep review scope small, and the longer phase sections as the acceptance
-specification.
+"Authoritative Open TODO At HEAD" table for the precise remaining work,
+an "Open-Only Step-by-Step TODO" for the filtered remaining-work
+context, an "Open Work Packets From HEAD" list for the exact
+dependency-ordered commit sequence, "Recommended Next Slices From HEAD",
+an "Immediate Atomic Work Queue", and an execution board that preserve
+the closed/open status of the whole plan. Use the authoritative open
+TODO tables to choose the next slice, the open work packets to understand
+the acceptance evidence, the atomic queues to keep review scope small,
+and the longer phase sections as the full specification.
 Those documents record the breaking decision to require
 `COMPILER-TARGET`, use `CARDANO-UPLC-V3` for the current Cardano backend
 and `MIDNIGHT-ZKIR-V1` for the planned Midnight path, treat

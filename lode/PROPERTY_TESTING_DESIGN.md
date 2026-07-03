@@ -18,7 +18,7 @@ CABOL already has a small property suite in
 `test/contracts/*.cabol` files and checks:
 
 - compile determinism;
-- optimizer idempotence at O1, O2, and O3;
+- optimized compilation determinism at O1, O2, and O3;
 - corpus totality through the compile pipeline.
 
 That suite is useful and should stay. It is not a complete property
@@ -33,7 +33,8 @@ miss:
 
 - parser and validation edge cases across generated source shapes;
 - mutable-state leaks in fresh-name counters and source-map state;
-- non-fixpoint optimizer rewrites;
+- true optimizer fixpoint regressions once the property suite gains an
+  optimized-term reoptimization check;
 - arithmetic, branch, and loop semantic mismatches;
 - Cardano UPLC accept/reject regressions under `pluc`;
 - Midnight privacy-flow regressions around witnesses and disclosure;
@@ -452,7 +453,11 @@ framework work. The phase sections below remain the full specification.
 Current status:
 
 - Implemented: corpus-level QCheck properties for determinism, O1/O2/O3
-  optimizer idempotence, and corpus totality.
+  optimized compilation determinism, and corpus totality. The O1/O2/O3
+  checks compile the same source twice at the same optimization level;
+  they are not a true optimizer fixpoint check over an already optimized
+  term. Add that as a separate corpus property if the optimizer exposes a
+  clean re-entry path for optimized terms.
 - Implemented: generated-property harness executable with seed/count,
   shrink-limit, target/backend filter, property filter, optional
   replay-output, generated failure headers, and the first concrete
@@ -491,6 +496,50 @@ HEAD, new implementation work should start with the remaining PBT-F work:
 randomized invalid-profile model families, shrinker locks for the
 invalid classes, and replay file emission for minimized invalid cases.
 PBT-G through PBT-N remain blocked in order after that.
+
+#### Authoritative Open TODO At HEAD
+
+This is the concise remaining-work list as of 2026-07-03. It is ordered
+so that generated failures become reproducible before the framework adds
+expensive backend execution or source-level property declarations.
+
+| Order | Open item | Depends on | Immediate next action | Done when |
+| --- | --- | --- | --- | --- |
+| 0 | Preserve corpus guard (`PBT-A`) | Current HEAD | Keep `test/property/test_compiler_properties.ml` independent from generated replay and external tools. The existing O1/O2/O3 checks are optimized-compilation determinism checks, not true optimizer fixpoint checks; do not call them idempotence unless a real optimized-term reoptimization property is added. | Determinism, O1/O2/O3 optimized-compilation determinism, and corpus-totality properties pass before and after each generated-property slice. |
+| 1 | Randomized invalid-profile families (`PBT-F-01`) | Shipped typed model, invariant gate, positive renderer, deterministic invalid fixtures | Generalize deterministic invalid fixtures into seeded generators for target errors, old Midnight syntax, byte/scalar type errors, overwide public/ledger/witness payloads, duplicate ABI names, malformed map payloads, and malformed direct-emitter rows. | Every generated invalid model carries target, backend mode, stable model IDs, expected phase/code, redaction policy, and enough typed intent before any source or scenario is rendered. |
+| 2 | Invalid shrinker locks (`PBT-F-02`) | PBT-F-01 | Add shrinkers that delete unrelated code, reduce map entries, and minimize payload sizes while preserving the invalid class. | Tests prove shrinking cannot accept `PLUTUS-UPLC-V3`, rewrite hash `CALL` to `FUNCTION`, swap disclosure operands, reinterpret `OCTET-VECTOR` as a scalar, remove the duplicate boundary causing failure, or shrink a 65-byte `PIC X(64)` input to success. |
+| 3 | Minimized invalid replay files (`PBT-F-03`) | PBT-F-02 | Persist invalid failures with source, model IDs, seed, shrink path, target, backend mode, expected phase/code, source spans, canonical PIC/USAGE/domain records, boundary payload lengths, artifact digests, and redaction status. | A lightweight replay path reproduces parser, target, type, adapter, proof-setup, and malformed-artifact failures without `pluc`, Compact, official Midnight tools, or the random generator. |
+| 4 | Positive parser-intent roundtrip (`PBT-G-01`) | PBT-F replay protection | Parse rendered positive sources with the real parser and compare the AST/lowered intent to the model. After that guard exists, broaden positive renderers beyond the current Cardano scalar and Midnight pure-hash models to ABI-backed ledger-read, map-boundary, and bulletin-board shapes, gated by the matching MZK support state. | Target directive, divisions, storage sections, entry boundaries, canonical type/domain metadata, `FUNCTION PERSISTENT-HASH`, host `CALL`, disclosure direction, public boundary names, and privacy roles roundtrip with model IDs and source spans. |
+| 5 | Invalid diagnostic roundtrip (`PBT-G-02`) | PBT-F replay protection and representative diagnostics | Extend invalid checks to assert machine phase/code/source location instead of human message text. | Parser, target, type, privacy, adapter, proof-setup, direct-emitter, artifact-lifecycle, proof-runner, and comparison failures are checked by machine fields. |
+| 6 | ABI-driven scenario generators (`PBT-H-01`) | PBT-G and stable ABI sidecars | Generate entry arguments, ledger snapshots, map snapshots, witness returns, expected returns, expected ledger writes, and expected failure phases from `contract.midnight-abi.json` and `inputAdapterContract`. | Pure, scalar ledger, byte ledger, group-leaf ledger, map-boundary-negative, witness, and bulletin-board scenario models replay from ABI metadata alone; map lookup success remains blocked until MZK-K has proof semantics. |
+| 7 | Full intent-preserving shrinkers (`PBT-I-01`) | PBT-H | Shrink program shape, declarations, expressions, statements, scenarios, and expected outcomes while holding target, spelling class, canonical type record, semantic domain, privacy role, disclosure order, boundary phase, and diagnostic code fixed. | Shrink traces are stored in replay files, and every minimized case still passes `Generated_model.validate_program` and `validate_scenario`. |
+| 8 | Versioned replay runner (`PBT-J-01`) | PBT-H and PBT-I | Implement a replay command that reloads generated source, normalized model intent, scenario values, expected result, artifact digests, tool versions, and redaction metadata, then reruns only the relevant phase. | Parser, validation, lowering, ABI adapter, proof-setup, direct-emitter, proof-runner, and comparison failures reproduce from disk without random generation. |
+| 9 | Independent pure oracle (`PBT-K-01`) | PBT-J and positive parser-intent roundtrip | Add an evaluator for integers, booleans, fixed bytes, byte vectors, scalar fields, simple maps/vectors, conditionals, bounded loops, deterministic intrinsics, rejection codes, and local boundary checks. | Generated pure Cardano and Midnight cases can be checked before invoking `pluc`, Compact, or Midnight tools, and oracle disagreements name model IDs/source spans. |
+| 10 | Backend property layers (`PBT-L-01`) | PBT-J and PBT-K | Add parser/validation/lowering checks first, then Cardano `pluc`, Midnight privacy/artifact determinism, Compact-managed comparison, and official-direct comparison only for MZK-supported subsets. | Optional tools skip in default runs; strict tool-required runs fail with actionable missing-tool diagnostics; every backend mismatch preserves replay and artifact context. |
+| 11 | Command and CI surface (`PBT-M-01`) | Stable replay files and at least one useful generated-property layer | Add `make test-property`, `make test-property-pluc`, `make test-property-midnight`, and `make test-property-long`. | Fast deterministic runs are CI-safe, long runs retain artifacts, logs point to replay paths, and private payloads are never dumped. |
+| 12 | Source-level property declarations (`PBT-N-01`) | Replay, oracle, backend layers, and command surface | Parse and typecheck `VERIFICATION DIVISION` / `PROPERTY-TESTING SECTION` and connect them to the mature property runner. | Normal compilation ignores property declarations for production artifacts, while property commands execute them through replay; artifacts match the same contract with the property section removed. |
+
+#### Critical Review Of The Remaining Plan
+
+- PBT-F is the current blocker. Broad parser roundtrips, backend
+  execution, and source-level property declarations should wait until
+  invalid generation has shrinker locks and replay files.
+- The typed model must own expected phase/code before rendering. A
+  renderer that decides whether a case is valid or invalid is already too
+  late and will make shrinking unsound.
+- Shrinkers must minimize within the same semantic case. They may shorten
+  an overwide `PIC X(64)` payload to 65 bytes, but 64 bytes is not a
+  smaller failure; it is a different successful scenario.
+- Replay comes before backend cost. A generated failure that cannot be
+  rerun from disk should not enter default CI, long CI, `pluc`, Compact,
+  or official Midnight comparison.
+- Scenario generators must consume ABI/proof-plan metadata, not source
+  spelling heuristics. That is especially important for maps, witness
+  privacy, grouped ledger fields, and boundary phases.
+- Source-level property declarations are intentionally last. The
+  illustrative `.cabol` property examples describe the target user
+  syntax; they must not become executable production syntax until the
+  generated replay/oracle/backend runner exists.
 
 #### Open Work Packets From HEAD
 
@@ -531,8 +580,11 @@ direction, privacy role, boundary phase, and expected diagnostic code.
    sections, entry boundaries, canonical type/domain metadata,
    `FUNCTION PERSISTENT-HASH` expression nodes, host `CALL` nodes,
    disclosure source-to-target direction, public boundary names, and
-   privacy roles. Renderer bugs must fail with model ID and source span
-   before backend compilation.
+   privacy roles. Then broaden positive renderer families beyond the
+   current Cardano scalar and Midnight pure-hash shapes, starting with
+   ABI-backed ledger-read and bulletin-board models and keeping map
+   lookup success gated on MZK-K. Renderer bugs must fail with model ID
+   and source span before backend compilation.
 5. **PBT-G-02: invalid diagnostic roundtrip.**
    Extend invalid checks so parser, target, type, privacy, adapter,
    proof-setup, direct-emitter, artifact-lifecycle, proof-runner, and
@@ -695,8 +747,9 @@ generator from silently testing a different language than CABOL accepts.
 1. **Preserve the existing corpus guard first.**
    Before changing generated-property code, run
    `dune exec test/property/test_compiler_properties.exe` and confirm
-   the existing determinism, optimizer-idempotence, and corpus-totality
-   properties are independent from generated-model failures. New
+   the existing determinism, optimized-compilation determinism, and
+   corpus-totality properties are independent from generated-model
+   failures. New
    generated tests may share helper libraries, but they must not make the
    corpus executable depend on generated replay files or external tools.
 2. **Keep positive and invalid models separate in the type layer.**
@@ -838,8 +891,8 @@ Next actions:
 
 1. Ensure OUnit/QCheck suite names distinguish `corpus` from
    `generated-model`.
-2. Keep corpus determinism/idempotence/totality failures from being
-   hidden by generated-model failures.
+2. Keep corpus determinism, optimized-compilation determinism, and
+   totality failures from being hidden by generated-model failures.
 3. Keep generated-model failures from changing normal compile artifacts,
    UPLC, Compact output, Midnight handoff files, source maps, or
    Blaster metadata.
@@ -992,7 +1045,9 @@ Done when:
 
 #### PBT-G: Roundtrip Parser And Lowered Intent
 
-Status: blocked on PBT-E and PBT-F.
+Status: blocked on the remaining PBT-F randomized invalid generation,
+shrinker-lock, and replay-file work. PBT-E's first positive renderer
+slice is already shipped.
 
 Next actions:
 
@@ -1279,8 +1334,8 @@ PBT-00: Baseline guard.
 - Work:
   keep the current corpus property executable independent from every new
   generated-source executable; keep deterministic seeds for the existing
-  compile determinism, optimizer idempotence, and corpus totality
-  checks.
+  compile determinism, optimized-compilation determinism, and corpus
+  totality checks.
 - Done when:
   `dune exec test/property/test_compiler_properties.exe` still passes,
   a generated-model failure cannot hide a corpus-smoke failure, and no
@@ -1468,9 +1523,23 @@ PBT-11: Backend property layers.
   tool-required runs fail when the tool is unavailable, and every backend
   mismatch preserves replay, source, artifact, and diagnostic context.
 
-PBT-12: Source-level property declarations.
+PBT-12: Commands, CI, and reporting.
 
-- Depends on: PBT-09 through PBT-11.
+- Depends on: PBT-09 and at least one real generated-property layer.
+- Touchpoints: `Makefile`, dune aliases/executables, CI profile docs.
+- Work:
+  add `make test-property`, `make test-property-pluc`,
+  `make test-property-midnight`, and `make test-property-long`; add seed,
+  count, target, backend mode, artifact-retention, replay-path, and
+  shrink-limit flags.
+- Done when:
+  CI has a fast deterministic generated-property profile, local
+  developers can rerun one minimized failure, and long source/artifact
+  bodies stay on disk instead of flooding logs.
+
+PBT-13: Source-level property declarations.
+
+- Depends on: PBT-09 through PBT-12.
 - Touchpoints: parser grammar, AST, validation, property command runner.
 - Work:
   parse and typecheck `VERIFICATION DIVISION` /
@@ -1484,20 +1553,6 @@ PBT-12: Source-level property declarations.
   production artifacts as the same contract without them, while property
   commands can execute those declarations through the same replay runner
   used by generated cases.
-
-PBT-13: Commands, CI, and reporting.
-
-- Depends on: PBT-09 and at least one real generated-property layer.
-- Touchpoints: `Makefile`, dune aliases/executables, CI profile docs.
-- Work:
-  add `make test-property`, `make test-property-pluc`,
-  `make test-property-midnight`, and `make test-property-long`; add seed,
-  count, target, backend mode, artifact-retention, replay-path, and
-  shrink-limit flags.
-- Done when:
-  CI has a fast deterministic generated-property profile, local
-  developers can rerun one minimized failure, and long source/artifact
-  bodies stay on disk instead of flooding logs.
 
 PBT-14: Release-quality gate.
 
@@ -1521,8 +1576,8 @@ Required work:
 
 - keep `test/property/test_compiler_properties.ml` as the always-on
   corpus layer;
-- keep compile determinism, optimizer idempotence, and corpus totality
-  checks stable;
+- keep compile determinism, optimized-compilation determinism, and corpus
+  totality checks stable;
 - make any new generator failures report separately from existing corpus
   failures;
 - ensure property work does not change normal `cabol compile` output,
