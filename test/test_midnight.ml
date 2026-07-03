@@ -2840,6 +2840,53 @@ END CONTRACT PURE-CONSTANT-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_boolean_constant_program =
+    parse_source ~filename:"pure_boolean_constant_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-BOOLEAN-CONSTANT-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    GOBACK RETURNING TRUE.
+
+END CONTRACT PURE-BOOLEAN-CONSTANT-OFFICIAL.
+|}
+  in
+  let pure_boolean_constant_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-BOOLEAN-CONSTANT-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_boolean_constant_extra_input_replay =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-BOOLEAN-CONSTANT-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"unexpected_value\", \"value\": { \"boolean\": true } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_length_program =
     parse_source ~filename:"pure_length_official.cabol"
       {|
@@ -4848,6 +4895,124 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     {|"officialZkir": false|} constant_bad_manifest;
   assert_contains "pure constant extra replay input proof index blocks success"
     {|"officialZkir": false|} constant_bad_proof_index;
+  let ( pure_boolean_constant_dir,
+        pure_boolean_constant_manifest,
+        pure_boolean_constant_proof_index ) =
+    compile_with_scripts ~program_override:pure_boolean_constant_program
+      ~proof_runner_script:run_circuit_runner_script
+      ~replay_input_text:pure_boolean_constant_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_boolean_constant_success" success_proof_script
+  in
+  assert_contains "verified pure boolean constant replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_boolean_constant_manifest;
+  assert_contains
+    "verified pure boolean constant replay records zero required inputs"
+    {|"requiredReplayInputCount": 0|} pure_boolean_constant_manifest;
+  assert_contains "verified pure boolean constant replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_boolean_constant_manifest;
+  assert_contains
+    "verified pure boolean constant proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_boolean_constant_manifest;
+  assert_contains
+    "verified pure boolean constant replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_boolean_constant_manifest;
+  assert_contains "verified pure boolean constant replay marks selected backend"
+    {|"backendModeStatus": "selected"|} pure_boolean_constant_manifest;
+  assert_contains "verified pure boolean constant replay marks official zkir true"
+    {|"officialZkir": true|} pure_boolean_constant_manifest;
+  assert_contains "verified pure boolean constant replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_boolean_constant_manifest;
+  assert_contains "verified pure boolean constant replay records AST circuit"
+    {|"officialTextAstCircuits": [ "run" ]|}
+    pure_boolean_constant_manifest;
+  assert_contains "verified pure boolean constant replay records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+    pure_boolean_constant_manifest;
+  assert_contains "verified pure boolean constant replay records promoted text"
+    {|"direct-zkir/official/run.zkir"|} pure_boolean_constant_manifest;
+  assert_contains "verified pure boolean constant replay records generated binary"
+    {|"direct-zkir/official/run.bzkir"|} pure_boolean_constant_manifest;
+  assert_contains "verified pure boolean constant replay records proof output"
+    {|"direct-zkir/official/run.proof.json"|} pure_boolean_constant_manifest;
+  assert_contains
+    "verified pure boolean constant proof index marks official zkir true"
+    {|"officialZkir": true|} pure_boolean_constant_proof_index;
+  assert_contains "verified pure boolean constant proof index records circuit"
+    {|"run"|} pure_boolean_constant_proof_index;
+  let pure_boolean_constant_official_text =
+    read_file
+      (Filename.concat pure_boolean_constant_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure boolean constant official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_boolean_constant_official_text;
+  assert_contains "pure boolean constant official text records boolean opcode"
+    {|"wireOpcode": "wire.expr.boolean-literal"|}
+    pure_boolean_constant_official_text;
+  assert_contains "pure boolean constant irsource records zero proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 0|}
+    pure_boolean_constant_official_text;
+  assert_contains "pure boolean constant irsource records literal binding"
+    {|"bindingKind": "boolean-literal-output"|}
+    pure_boolean_constant_official_text;
+  assert_contains "pure boolean constant irsource records boolean width"
+    {|"fieldByteWidths": [ 1 ]|} pure_boolean_constant_official_text;
+  assert_contains "pure boolean constant irsource records true load"
+    {|"op": "load_imm", "imm": "01"|}
+    pure_boolean_constant_official_text;
+  let pure_boolean_constant_replay_artifact =
+    read_file
+      (Filename.concat pure_boolean_constant_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains
+    "verified pure boolean constant replay artifact allows official success"
+    {|"officialSuccessAllowed": true|} pure_boolean_constant_replay_artifact;
+  assert_contains
+    "verified pure boolean constant replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|}
+    pure_boolean_constant_replay_artifact;
+  assert_contains "verified pure boolean constant replay artifact records phase"
+    {|"phase": "verification"|} pure_boolean_constant_replay_artifact;
+  assert_contains
+    "verified pure boolean constant replay artifact records outcome"
+    {|"outcome": "success-verified"|} pure_boolean_constant_replay_artifact;
+  assert_bool "verified pure boolean constant replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_boolean_constant_dir
+          "direct-zkir/official/run.bzkir"));
+  assert_bool "verified pure boolean constant replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_boolean_constant_dir
+          "direct-zkir/official/run.proof.json"));
+  let ( _boolean_constant_bad_dir,
+        boolean_constant_bad_manifest,
+        boolean_constant_bad_proof_index ) =
+    compile_with_scripts ~program_override:pure_boolean_constant_program
+      ~proof_runner_script:replay_validation_failure_runner_script
+      ~replay_input_text:pure_boolean_constant_extra_input_replay
+      ~runner_contract_verified:true
+      "runner_replay_pure_boolean_constant_extra_input" success_proof_script
+  in
+  assert_contains "pure boolean constant extra replay input fails validation"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    boolean_constant_bad_manifest;
+  assert_contains
+    "pure boolean constant extra replay input names adapter failure"
+    "official-proof-runner-replay-extra-input:input-adapter:entryArguments:unexpected_value"
+    boolean_constant_bad_manifest;
+  assert_contains
+    "pure boolean constant extra replay input keeps official zkir false"
+    {|"officialZkir": false|} boolean_constant_bad_manifest;
+  assert_contains
+    "pure boolean constant extra replay input proof index blocks success"
+    {|"officialZkir": false|} boolean_constant_bad_proof_index;
   let pure_length_dir, pure_length_manifest, pure_length_proof_index =
     compile_with_scripts ~program_override:pure_length_program
       ~proof_runner_script:run_circuit_runner_script

@@ -2684,6 +2684,14 @@ typed constant wires in the candidate memory layout; malformed,
 negative, or overwide unsigned constants fail closed with
 `official-irsource-uint-constant-*` diagnostics, and malformed Boolean
 constants fail with `official-irsource-boolean-constant-*`.
+The source-level Boolean literal constant-return shape,
+`GOBACK RETURNING TRUE`, now also promotes through the verified
+official-direct path. It records `wire.expr.boolean-literal`, a
+zero-input IrSource candidate, a `boolean-literal-output` binding with
+field width `[1]`, and a `load_imm` immediate of `01`. This is a narrow
+literal-return promotion; arbitrary synthetic Boolean constant-wire rows
+and non-literal Boolean expressions still need their own proof-runner
+evidence before joining the official success subset.
 `Field` identity calls and `Field` conditional branches remain blocked
 in the official IrSource writer until that scalarization policy is
 implemented there. `Uint<N>` literals are encoded as fixed-width
@@ -2710,8 +2718,9 @@ identity candidate surface is also not fully promoted, but the first
 source-level `FUNCTION IDENTITY(SOURCE-VALUE)` shapes over an exact
 `OCTET-VECTOR LENGTH 32` public input and over a public `PIC 9` /
 `Uint<64>` input now promote through the verified official-direct path.
-The source-level `PIC 9 VALUE 1` zero-input constant-return shape and
-the source-level fixed `LENGTH OF` shapes over `PIC X(5)` and
+The source-level `PIC 9 VALUE 1` zero-input constant-return shape,
+the source-level `GOBACK RETURNING TRUE` Boolean literal return shape,
+and the source-level fixed `LENGTH OF` shapes over `PIC X(5)` and
 `OCTET-VECTOR LENGTH 32` also now promote through external validation,
 delegated proof artifact generation, verified proof-runner replay, and
 replay-input validation. The first source-level fixed byte equality
@@ -2730,6 +2739,9 @@ with `OCTET-VECTOR LENGTH 1`, `OCTET-VECTOR LENGTH 31`, and
 `OCTET-VECTOR LENGTH 32`, promotes through the verified path as
 `wire.expr.bytes-concat`, `bytes-concat-output`, assignment copies, and
 a `Bytes<32>` return over `[1, 31]`.
+The Boolean literal constant replay path requires no public inputs; an
+unexpected `entryArguments` row fails locally in the input adapter with
+`official-proof-runner-replay-extra-input` before proof generation.
 The ordinary `PIC X(5)` length replay path requires one public
 `entryArguments` row for `passing_text`. Shorter payloads are accepted
 under the ordinary max-width `PIC X(N)` replay policy; over-width byte
@@ -2860,7 +2872,8 @@ the first pure-hash circuit, the first scalar pure branch-return circuit,
 the first boolean-unary scalar pure branch-return circuit, the first
 unsigned-literal scalar pure branch-return circuit, the first
 boolean-binary scalar pure branch-return circuit, the first unsigned
-constant-only return circuit, the first fixed `LENGTH OF` return over
+constant-only return circuit, the first Boolean literal constant-only
+return circuit, the first fixed `LENGTH OF` return over
 `PIC X(5)`, the first exact `OCTET-VECTOR LENGTH 32` `LENGTH OF`
 return, the first fixed byte equality branch-return circuits including
 the first multi-field `Bytes<32>` equality branch, the first
@@ -2893,7 +2906,8 @@ contract all pass. The currently promoted subset is deliberately narrow:
 pure hash; scalar, boolean-unary, unsigned-literal, and Boolean-binary
 branch-return fixtures; fixed byte equality branch-return including the
 first multi-field `Bytes<32>` equality branch; unsigned constant-only
-return; field-aligned fixed byte concat return; fixed
+return; Boolean literal constant-only return; field-aligned fixed byte
+concat return; fixed
 `LENGTH OF` over `PIC X(5)`; exact `OCTET-VECTOR LENGTH 32`
 `LENGTH OF`; exact byte-vector and `Uint<64>`
 `FUNCTION IDENTITY(...)`; scalar read-only ledger return; byte-vector
