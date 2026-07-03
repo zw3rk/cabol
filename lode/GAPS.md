@@ -171,6 +171,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `CabolBlaster.Theorems` under a 900s shell cap after replaying
 > `Prepared` and without Lean tactic errors. Keep Bank-02 classified as
 > proof-shape/search, not a short-timeout artifact.
+> A later `/tmp/cabol-bank02-codex-next` scratch reducer taught the local
+> Blaster `OptimizeApp` success-state path to consume direct
+> `cabolContinueValue` frames for final-argument CEK builtins
+> `HeadList`, `TailList`, `SndPair`, and `UnConstrData` over known
+> `VCon` list/pair/data values. The reducer compiled, kept warmed
+> `CabolBlaster.Optimize` fast at 3.5s with `Undetermined`, but warmed
+> `CabolBlaster.Theorems` still timed out under 240s. Do not promote the
+> direct builtin-return frame reducer alone; Bank-02 needs a deeper
+> proof-shape bridge than this local CEK-frame simplification.
 > Scratch follow-ups should not switch bounded `COUNT AT LEAST` lowering
 > to positive-only disjunction globally: Bank-00 and Bank-02 still timed
 > out in `Theorems`, and closed CTF-08 regressed to a 1200s theorem

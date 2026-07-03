@@ -3078,6 +3078,18 @@ dependencies.
   the first timed out under 240s and the direct field split also timed
   out under 240s. Do not promote the owner-datum bridge alone; Bank-02
   still needs a materially different theorem-side proof-shape bridge.
+  A later `/tmp/cabol-bank02-codex-next` scratch reducer targeted the
+  lower-level CEK residual suggested by optimizer traces: direct
+  `cabolContinueValue` frames whose stack head is
+  `RightApplicationOfValue (VBuiltin ...)` at the final `ArgV` position.
+  The local `OptimizeApp` patch reduced final-argument `HeadList`,
+  `TailList`, `SndPair`, and `UnConstrData` over known `VCon`
+  list/pair/data values. The patch compiled and kept warmed
+  `CabolBlaster.Optimize` fast (`Undetermined` in 3.5s), but warmed
+  `CabolBlaster.Theorems` still timed out under a 240s shell cap. Do not
+  promote the direct builtin-return frame reducer alone; the next Bank-02
+  pass needs a deeper theorem/proof-shape bridge than this local CEK-frame
+  simplification.
   A 2026-07-02 proof-lowering pass made bounded theorem FUNCTION
   operands use finite helpers when matching context `OCCURS` metadata is
   present: `COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
