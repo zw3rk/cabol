@@ -113,6 +113,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > replayed in 880ms, and warmed `Optimize` completed in 2.3s with
 > `Undetermined`; warmed `Theorems` still timed out under 180s. Do not
 > promote the typed bounded-signatory helper as a standalone Bank-00 fix.
+> A later fresh current-HEAD `/tmp/cabol-bank00-next` run rebuilt
+> `Spec`, `Obligations`, `Diagnostics`, and `Optimize` under
+> `BLASTER_LAKE_PREP_CEK=1`; `Optimize` completed in 1.5s with
+> `Undetermined`, while unchanged `CabolBlaster.Theorems` timed out under
+> a 240s shell cap. Scratch theorem variants that split only
+> `ctx.scriptContextScriptInfo` before final `blaster`, or only cleared
+> the irrelevant negative-balance output-datum source hypothesis
+> (`hSource5`), also timed out under 240s. Do not promote script-purpose
+> splitting or single unused-source-hypothesis clearing as standalone
+> Bank-00 fixes.
 > A fresh Bank-02 lower-bound run now builds `Prepared`, `Obligations`,
 > and `Diagnostics` for a nonrecursive 83,895-byte / 1,030-line /
 > 159-builtin profile. A later input-field pass kept exact account
