@@ -7178,6 +7178,91 @@ let official_proof_runner_command ~runner_command ~midnight_abi
     (Filename.quote proof_artifacts) (Filename.quote replay_input)
     (Filename.quote proof_output) (Filename.quote verification_output)
 
+let verifier_result_json ~status ?expected_circuit ?actual_circuit
+    ?circuit_matches_replay ?success_field ?success ?(failure_codes = []) () =
+  let normalized_expected_circuit =
+    Option.map normalized_replay_name expected_circuit
+  in
+  let normalized_actual_circuit =
+    Option.map normalized_replay_name actual_circuit
+  in
+  `Assoc
+    [
+      ("format", `String "cabol-official-proof-runner-verifier-result");
+      ("version", `Int 1);
+      ("status", `String status);
+      ("expectedCircuit", option_string_json expected_circuit);
+      ("actualCircuit", option_string_json actual_circuit);
+      ("normalizedExpectedCircuit", option_string_json normalized_expected_circuit);
+      ("normalizedActualCircuit", option_string_json normalized_actual_circuit);
+      ("circuitMatchesReplay", option_bool_json circuit_matches_replay);
+      ("circuitMatches", option_bool_json circuit_matches_replay);
+      ("successField", option_string_json success_field);
+      ("success", option_bool_json success);
+      ("verified", option_bool_json success);
+      ( "failureCode",
+        match failure_codes with first :: _ -> `String first | [] -> `Null );
+      ("failureCodes", string_list_json failure_codes);
+      ("payloadRedacted", `Bool true);
+    ]
+
+let verifier_result_from_output ~expected_circuit ~verification_output
+    ~verification_output_file_failures =
+  if verification_output_file_failures <> [] then
+    ( verifier_result_json ~status:"schema-invalid" ~expected_circuit
+        ~failure_codes:verification_output_file_failures (),
+      [] )
+  else
+    try
+      let verification_json = Yojson.Safe.from_file verification_output in
+      let success_field, success =
+        match
+          ( json_bool_opt "verified" verification_json,
+            json_bool_opt "success" verification_json )
+        with
+        | Some value, _ -> (Some "verified", Some value)
+        | None, Some value -> (Some "success", Some value)
+        | None, None -> (None, None)
+      in
+      let actual_circuit = json_string_opt "circuit" verification_json in
+      let circuit_matches_replay =
+        Option.map
+          (fun actual ->
+            String.equal
+              (normalized_replay_name actual)
+              (normalized_replay_name expected_circuit))
+          actual_circuit
+      in
+      let circuit_failures =
+        match actual_circuit with
+        | None -> [ "official-proof-runner-verification-circuit-missing" ]
+        | Some _ when circuit_matches_replay = Some true -> []
+        | Some _ -> [ "official-proof-runner-verification-circuit-mismatch" ]
+      in
+      let success_failures =
+        match success with
+        | None -> [ "official-proof-runner-verification-success-flag-missing" ]
+        | Some true -> []
+        | Some false -> [ "official-proof-runner-verifier-rejected" ]
+      in
+      let failure_codes = circuit_failures @ success_failures in
+      let status =
+        match failure_codes with
+        | [] -> "accepted"
+        | [ "official-proof-runner-verifier-rejected" ] -> "rejected"
+        | _ -> "schema-invalid"
+      in
+      ( verifier_result_json ~status ~expected_circuit ?actual_circuit
+          ?circuit_matches_replay ?success_field ?success ~failure_codes (),
+        failure_codes )
+    with _ ->
+      let failure_codes =
+        [ "official-proof-runner-verification-output-invalid-json" ]
+      in
+      ( verifier_result_json ~status:"schema-invalid" ~expected_circuit
+          ~failure_codes (),
+        failure_codes )
+
 let official_proof_runner_contract_result ?proof_artifacts_file ~requested_official
     ~output_dir ~official_proof_runner_config ~official_proof_tool_lifecycle
     ~midnight_abi () =
@@ -7281,6 +7366,7 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
       ?(proof_generation_invoked = false) ?(verification_invoked = false)
       ?(proof_runner_succeeded = false) ?(runner_invocation = `Null)
       ?(proof_output = `Null) ?(verification_output = `Null)
+      ?(verifier_result = verifier_result_json ~status:"not-run" ())
       ?(output_validation_status = "not-run") ~status ~version_probe_status
       ~tool_version ~version_probe ~ready_for_replay ~failures ~message () =
     let json =
@@ -7389,6 +7475,7 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
           ("proofRunnerInvocation", runner_invocation);
           ("proofOutput", proof_output);
           ("verificationOutput", verification_output);
+          ("verifierResult", verifier_result);
           ("proofRunnerOutputValidationStatus", `String output_validation_status);
           ("proofRunnerSucceeded", `Bool proof_runner_succeeded);
           ( "proofRunnerSuccessTrusted",
@@ -7636,19 +7723,20 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
                     let verification_output_json =
                       absolute_file_status_json verification_output
                     in
-                    let output_failures =
-                      (if absolute_file_size proof_output = None then
-                         [
-                           "official-proof-runner-missing-proof-output:"
-                           ^ rel_proof_output;
-                         ]
-                       else if absolute_file_size proof_output = Some 0 then
-                         [
-                           "official-proof-runner-empty-proof-output:"
-                           ^ rel_proof_output;
-                         ]
-                       else [])
-                      @
+                    let proof_output_failures =
+                      if absolute_file_size proof_output = None then
+                        [
+                          "official-proof-runner-missing-proof-output:"
+                          ^ rel_proof_output;
+                        ]
+                      else if absolute_file_size proof_output = Some 0 then
+                        [
+                          "official-proof-runner-empty-proof-output:"
+                          ^ rel_proof_output;
+                        ]
+                      else []
+                    in
+                    let verification_output_file_failures =
                       if absolute_file_size verification_output = None then
                         [
                           "official-proof-runner-missing-verification-output:"
@@ -7662,53 +7750,12 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
                         ]
                       else []
                     in
-                    let verification_failures =
-                      if output_failures <> [] then []
-                      else
-                        try
-                          let verification_json =
-                            Yojson.Safe.from_file verification_output
-                          in
-                          let success_flag =
-                            match
-                              ( json_bool_opt "verified" verification_json,
-                                json_bool_opt "success" verification_json )
-                            with
-                            | Some value, _ -> Some value
-                            | None, Some value -> Some value
-                            | None, None -> None
-                          in
-                          let circuit_failures =
-                            match json_string_opt "circuit" verification_json with
-                            | None ->
-                                [
-                                  "official-proof-runner-verification-circuit-missing";
-                                ]
-                            | Some actual ->
-                                if
-                                  String.equal
-                                    (normalized_replay_name actual)
-                                    (normalized_replay_name circuit)
-                                then []
-                                else
-                                  [
-                                    "official-proof-runner-verification-circuit-mismatch";
-                                  ]
-                          in
-                          circuit_failures
-                          @
-                          match success_flag with
-                          | None ->
-                              [
-                                "official-proof-runner-verification-success-flag-missing";
-                              ]
-                          | Some true -> []
-                          | Some false ->
-                              [ "official-proof-runner-verifier-rejected" ]
-                        with _ ->
-                          [
-                            "official-proof-runner-verification-output-invalid-json";
-                          ]
+                    let verifier_result, verification_failures =
+                      verifier_result_from_output ~expected_circuit:circuit
+                        ~verification_output ~verification_output_file_failures
+                    in
+                    let output_failures =
+                      proof_output_failures @ verification_output_file_failures
                     in
                     let failures = output_failures @ verification_failures in
                     if failures <> [] then
@@ -7730,6 +7777,7 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
                         ~runner_invocation:invocation_json
                         ~proof_output:proof_output_json
                         ~verification_output:verification_output_json
+                        ~verifier_result
                         ~output_validation_status:
                           "proof-runner-output-validation-failed"
                         ~ready_for_replay:false ~failures
@@ -7752,6 +7800,7 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
                         ~runner_invocation:invocation_json
                         ~proof_output:proof_output_json
                         ~verification_output:verification_output_json
+                        ~verifier_result
                         ~output_validation_status:
                           "proof-runner-outputs-present-verified"
                         ~ready_for_replay:true ~failures:[]
@@ -7797,6 +7846,7 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
                         ~runner_invocation:invocation_json
                         ~proof_output:proof_output_json
                         ~verification_output:verification_output_json
+                        ~verifier_result
                         ~output_validation_status:
                           "proof-runner-outputs-present-verified"
                         ~ready_for_replay:true
@@ -7884,6 +7934,7 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
   let invocation = field_or_null "proofRunnerInvocation" runner_json in
   let proof_output = field_or_null "proofOutput" runner_json in
   let verification_output = field_or_null "verificationOutput" runner_json in
+  let verifier_result = field_or_null "verifierResult" runner_json in
   let replay_input_validation =
     field_or_null "replayInputValidation" runner_json
   in
@@ -7961,6 +8012,7 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
                   "backendMode";
                   "machineStatus";
                   "replayInputSectionShapeStatus";
+                  "verifierResult";
                   "artifactDigests";
                   "digestBinding";
                   "redactionPolicy";
@@ -8047,6 +8099,7 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
         field_or_null "proofRunnerOutputValidationStatus" runner_json );
       ("proofOutput", proof_output);
       ("verificationOutput", verification_output);
+      ("verifierResult", verifier_result);
       ( "sourceArtifactStatuses",
         `Assoc
           [
@@ -8136,6 +8189,9 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
                   "artifactDigests.replayInput";
                   "artifactDigests.trustedOfficialProofArtifacts";
                   "replayInputSectionShapeStatus";
+                  "verifierResult.status";
+                  "verifierResult.successField";
+                  "verifierResult.success";
                   "digestBinding.status";
                 ] );
           ] );

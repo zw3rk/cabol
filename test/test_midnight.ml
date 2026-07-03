@@ -4274,6 +4274,18 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
   assert_contains "proof runner replay records output validation"
     {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
     replay_manifest;
+  assert_contains "proof runner replay records verifier result"
+    {|"verifierResult": {|} replay_manifest;
+  assert_contains "proof runner replay records verifier accepted"
+    {|"successField": "verified"|} replay_manifest;
+  assert_contains "proof runner replay records verifier success"
+    {|"verified": true|} replay_manifest;
+  assert_contains "proof runner replay records verifier circuit match"
+    {|"circuitMatches": true|} replay_manifest;
+  assert_contains "proof runner replay records verifier expected circuit"
+    {|"expectedCircuit": "commit"|} replay_manifest;
+  assert_contains "proof runner replay records verifier actual circuit"
+    {|"actualCircuit": "commit"|} replay_manifest;
   assert_contains "proof runner replay records proof output"
     {|"direct-zkir/official/commit.proof.json"|} replay_manifest;
   assert_contains "proof runner replay records verification output"
@@ -4315,6 +4327,14 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
   assert_contains "standalone replay artifact records output validation"
     {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
     replay_artifact;
+  assert_contains "standalone replay artifact records verifier result"
+    {|"verifierResult": {|} replay_artifact;
+  assert_contains "standalone replay artifact records verifier accepted"
+    {|"successField": "verified"|} replay_artifact;
+  assert_contains "standalone replay artifact records verifier success"
+    {|"verified": true|} replay_artifact;
+  assert_contains "standalone replay artifact records verifier circuit match"
+    {|"circuitMatches": true|} replay_artifact;
   assert_contains "standalone replay artifact records redacted replay payload"
     {|"payloadRedacted": true|} replay_artifact;
   assert_contains "standalone replay artifact records section shape status"
@@ -4326,6 +4346,33 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     {|"replayInputFile": {|} replay_artifact;
   assert_contains "standalone replay artifact records replay input digest"
     {|"replayInput": "|} replay_artifact;
+  let success_alias_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"success\":true}\\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  let _success_alias_dir, success_alias_manifest, _ =
+    compile_with_scripts
+      ~proof_runner_script:success_alias_runner_script
+      ~replay_input_text:valid_replay_input
+      "runner_replay_success_alias" success_proof_script
+  in
+  assert_contains "proof runner success alias records status"
+    {|"status": "proof-runner-prove-and-verify-succeeded-untrusted"|}
+    success_alias_manifest;
+  assert_contains "proof runner success alias records verifier success field"
+    {|"successField": "success"|} success_alias_manifest;
+  assert_contains "proof runner success alias records normalized success"
+    {|"success": true|} success_alias_manifest;
   assert_contains "standalone replay artifact records proof output digest"
     {|"proofOutput": "|} replay_artifact;
   assert_contains "standalone replay artifact records digest binding"
@@ -6765,8 +6812,8 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     {|"proofGenerationInvoked": true|} invocation_failure_manifest;
   assert_contains "proof runner invocation failure skips verification"
     {|"verificationInvoked": false|} invocation_failure_manifest;
-  let assert_runner_output_validation_failure label runner_script
-      expected_failure =
+  let assert_runner_output_validation_failure ?verifier_result_fragment label
+      runner_script expected_failure =
     let dir, manifest, proof_index =
       compile_with_scripts ~proof_runner_script:runner_script
         ~replay_input_text:valid_replay_input
@@ -6784,6 +6831,13 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     assert_contains
       ("proof runner output validation " ^ label ^ " records failure")
       expected_failure manifest;
+    (match verifier_result_fragment with
+    | Some fragment ->
+        assert_contains
+          ("proof runner output validation " ^ label
+         ^ " records verifier result")
+          fragment manifest
+    | None -> ());
     assert_contains
       ("proof runner output validation " ^ label
      ^ " invoked proof generation")
@@ -6812,6 +6866,13 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     assert_contains
       ("proof runner output validation artifact " ^ label ^ " records code")
       expected_failure replay_artifact;
+    (match verifier_result_fragment with
+    | Some fragment ->
+        assert_contains
+          ("proof runner output validation artifact " ^ label
+         ^ " records verifier result")
+          fragment replay_artifact
+    | None -> ());
     assert_contains
       ("proof runner output validation artifact " ^ label
      ^ " blocks official success")
@@ -6837,6 +6898,24 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
   assert_runner_output_validation_failure "missing_proof_output"
     missing_proof_output_runner_script
     "official-proof-runner-missing-proof-output:direct-zkir/official/commit.proof.json";
+  let missing_verification_output_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  assert_runner_output_validation_failure
+    ~verifier_result_fragment:
+      {|"failureCode": "official-proof-runner-missing-verification-output:direct-zkir/official/commit.verification.json"|}
+    "missing_verification_output" missing_verification_output_runner_script
+    "official-proof-runner-missing-verification-output:direct-zkir/official/commit.verification.json";
   let empty_verification_output_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -6851,7 +6930,10 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
      fi\n\
      exit 41\n"
   in
-  assert_runner_output_validation_failure "empty_verification_output"
+  assert_runner_output_validation_failure
+    ~verifier_result_fragment:
+      {|"failureCode": "official-proof-runner-empty-verification-output:direct-zkir/official/commit.verification.json"|}
+    "empty_verification_output"
     empty_verification_output_runner_script
     "official-proof-runner-empty-verification-output:direct-zkir/official/commit.verification.json";
   let invalid_verification_json_runner_script =
@@ -6868,7 +6950,10 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
      fi\n\
      exit 41\n"
   in
-  assert_runner_output_validation_failure "invalid_verification_json"
+  assert_runner_output_validation_failure
+    ~verifier_result_fragment:
+      {|"failureCode": "official-proof-runner-verification-output-invalid-json"|}
+    "invalid_verification_json"
     invalid_verification_json_runner_script
     "official-proof-runner-verification-output-invalid-json";
   let missing_verification_circuit_runner_script =
@@ -6885,7 +6970,10 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
      fi\n\
      exit 41\n"
   in
-  assert_runner_output_validation_failure "missing_verification_circuit"
+  assert_runner_output_validation_failure
+    ~verifier_result_fragment:
+      {|"failureCode": "official-proof-runner-verification-circuit-missing"|}
+    "missing_verification_circuit"
     missing_verification_circuit_runner_script
     "official-proof-runner-verification-circuit-missing";
   let missing_verification_success_runner_script =
@@ -6902,7 +6990,10 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
      fi\n\
      exit 41\n"
   in
-  assert_runner_output_validation_failure "missing_verification_success"
+  assert_runner_output_validation_failure
+    ~verifier_result_fragment:
+      {|"failureCode": "official-proof-runner-verification-success-flag-missing"|}
+    "missing_verification_success"
     missing_verification_success_runner_script
     "official-proof-runner-verification-success-flag-missing";
   let verification_circuit_mismatch_runner_script =
@@ -6919,7 +7010,10 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
      fi\n\
      exit 41\n"
   in
-  assert_runner_output_validation_failure "verification_circuit_mismatch"
+  assert_runner_output_validation_failure
+    ~verifier_result_fragment:
+      {|"failureCode": "official-proof-runner-verification-circuit-mismatch"|}
+    "verification_circuit_mismatch"
     verification_circuit_mismatch_runner_script
     "official-proof-runner-verification-circuit-mismatch";
   let verifier_reject_runner_script =
@@ -6936,7 +7030,7 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
      fi\n\
      exit 41\n"
   in
-  let _verifier_reject_dir, verifier_reject_manifest, _ =
+  let verifier_reject_dir, verifier_reject_manifest, _ =
     compile_with_scripts ~proof_runner_script:verifier_reject_runner_script
       ~replay_input_text:valid_replay_input "runner_replay_verifier_reject"
       success_proof_script
@@ -6949,6 +7043,33 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     verifier_reject_manifest;
   assert_contains "proof runner verifier reject invokes verification"
     {|"verificationInvoked": true|} verifier_reject_manifest;
+  assert_contains "proof runner verifier reject records normalized result"
+    {|"verifierResult": {|} verifier_reject_manifest;
+  assert_contains "proof runner verifier reject records rejected status"
+    {|"status": "rejected"|} verifier_reject_manifest;
+  assert_contains "proof runner verifier reject records verifier false"
+    {|"verified": false|} verifier_reject_manifest;
+  assert_contains "proof runner verifier reject records failure code"
+    {|"failureCode": "official-proof-runner-verifier-rejected"|}
+    verifier_reject_manifest;
+  let verifier_reject_artifact =
+    read_file
+      (Filename.concat verifier_reject_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "proof runner verifier reject artifact records phase"
+    {|"phase": "verifier-reject"|} verifier_reject_artifact;
+  assert_contains "proof runner verifier reject artifact records normalized result"
+    {|"verifierResult": {|} verifier_reject_artifact;
+  assert_contains "proof runner verifier reject artifact records rejected status"
+    {|"status": "rejected"|} verifier_reject_artifact;
+  assert_contains "proof runner verifier reject artifact records verifier false"
+    {|"verified": false|} verifier_reject_artifact;
+  assert_contains "proof runner verifier reject artifact records failure code"
+    {|"failureCode": "official-proof-runner-verifier-rejected"|}
+    verifier_reject_artifact;
+  assert_contains "proof runner verifier reject artifact records circuit match"
+    {|"circuitMatches": true|} verifier_reject_artifact;
   let _no_runner_dir, no_runner_manifest, _no_runner_proof_index =
     compile_with_scripts "runner_not_configured" success_proof_script
   in

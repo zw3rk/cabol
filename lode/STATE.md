@@ -2406,11 +2406,19 @@ and the standalone replay artifact. The verifier output schema is now
 strict enough for replay hardening: the verification JSON must be
 well-formed, must name the replayed circuit, and must contain an
 explicit Boolean `verified` or `success` field. Missing proof output,
-empty verification output, invalid verification JSON, missing circuit,
-wrong circuit, and missing success flag all remain
+missing or empty verification output, invalid verification JSON, missing
+circuit, wrong circuit, and missing success flag all remain
 `proof-runner-output-validation-failed`; only a schema-valid
 `verified: false` / `success: false` result is classified as
-`proof-runner-verifier-rejected`.
+`proof-runner-verifier-rejected`. CABOL also normalizes every verifier
+path into a replay-stable `verifierResult` object under
+`officialDirectProofRunner` and the standalone replay artifact. That
+object records `accepted` / `rejected` / `schema-invalid` / `not-run`,
+raw and normalized circuit names, circuit match status, the accepted
+success alias (`verified` or `success`), normalized success/verified
+booleans, and machine failure code fields. The standalone replay
+artifact advertises `verifierResult` as a required top-level field and
+keeps verifier status/success fields in `propertyReplay.stableFields`.
 This is still not full official ZKIR support. Verified official-direct
 success is now real only for the first pure-hash path, the first scalar
 pure branch-return path, the first boolean-unary scalar pure
@@ -3220,13 +3228,14 @@ or lowered IR to validate the local boundary contract. Generated
 property replay files and randomized replay scenarios remain future
 MZK-P work, but the first generated Midnight replay-schema property now
 keeps the proof-runner replay artifact contract, including stable
-section-shape status and shape rows, under the generated property harness
-across static readiness, untrusted successful replay, verified
-successful replay, verified scalar read-only ledger replay, and verified
-byte-vector read-only ledger replay, scalar ledger snapshot overflow
-rejection, and byte-vector ledger snapshot exact-width rejection, plus
-overwide public-input rejection. The typed generated model skeleton also
-exists for PBT-C,
+section-shape status, shape rows, and normalized verifier-result fields,
+under the generated property harness across static readiness, untrusted
+successful replay, verified successful replay, verified scalar read-only
+ledger replay, verified byte-vector read-only ledger replay, scalar
+ledger snapshot overflow rejection, byte-vector ledger snapshot
+exact-width rejection, overwide public-input rejection, and a
+schema-valid verifier-reject scenario. The typed generated model
+skeleton also exists for PBT-C,
 canonical model invariants exist for PBT-D, and the first PBT-E positive
 renderer/parser-roundtrip slice is in place for the Cardano scalar and
 Midnight pure-hash generated models. The first deterministic
