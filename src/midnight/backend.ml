@@ -36,6 +36,9 @@ let official_proof_tool_version_arg_env_var =
 
 let official_proof_tool_default_version_arg = "--version"
 
+let official_proof_tool_contract_pin_env_var =
+  "CABOL_MIDNIGHT_OFFICIAL_PROOF_TOOL_CONTRACT_PIN"
+
 let official_proof_runner_env_var = "CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER"
 
 let official_proof_runner_version_arg_env_var =
@@ -1571,6 +1574,30 @@ type official_fake_serializer_lifecycle = {
   serializer_outputs : (string * official_fake_tool_output_state) list;
 }
 
+let official_proof_tool_pin_kinds =
+  [
+    "official-proof-tool-command-contract";
+    "official-proof-tool-library-interface";
+    "official-proof-tool-validation-contract";
+  ]
+
+type official_proof_tool_pin = {
+  proof_tool_pin_kind : string;
+  proof_tool_contract_name : string;
+  proof_tool_contract_version : string;
+  proof_tool_authority : string;
+  proof_tool_source_uri : string option;
+  proof_tool_content_digest : string option;
+  proof_tool_source_repository_ref : string option;
+  proof_tool_binary_tool_name : string option;
+  proof_tool_version_probe_command : string option;
+  proof_tool_compile_command : string option;
+  proof_tool_supported_cli_subcommands : string list;
+  proof_tool_accepted_input_extensions : string list;
+  proof_tool_generated_output_extensions : string list;
+  proof_tool_verified_official : bool;
+}
+
 let official_proof_runner_pin_kinds =
   [
     "official-proof-runner-command-contract";
@@ -1599,6 +1626,9 @@ type official_proof_tool_config = {
   command : string option;
   version_arg : string option;
   fake_lifecycle : official_fake_tool_lifecycle option;
+  tool_contract_pin : official_proof_tool_pin option;
+  tool_contract_pin_source : string option;
+  tool_contract_pin_error : string option;
 }
 
 type official_proof_runner_config = {
@@ -1820,8 +1850,151 @@ let official_proof_runner_pin_from_env () =
       | Ok pin -> (Some pin, Some path, None)
       | Error msg -> (None, Some path, Some msg))
 
-let make_official_proof_tool_config ?command ?version_arg ?fake_lifecycle () =
-  { command; version_arg; fake_lifecycle }
+let make_official_proof_tool_pin ?source_uri ?content_digest
+    ?source_repository_ref ?binary_tool_name ?version_probe_command
+    ?compile_command ?(supported_cli_subcommands = [])
+    ?(accepted_input_extensions = []) ?(generated_output_extensions = [])
+    ?(verified_official = false) ~pin_kind ~contract_name
+    ~contract_version ~authority () =
+  {
+    proof_tool_pin_kind = pin_kind;
+    proof_tool_contract_name = contract_name;
+    proof_tool_contract_version = contract_version;
+    proof_tool_authority = authority;
+    proof_tool_source_uri = source_uri;
+    proof_tool_content_digest = content_digest;
+    proof_tool_source_repository_ref = source_repository_ref;
+    proof_tool_binary_tool_name = binary_tool_name;
+    proof_tool_version_probe_command = version_probe_command;
+    proof_tool_compile_command = compile_command;
+    proof_tool_supported_cli_subcommands = supported_cli_subcommands;
+    proof_tool_accepted_input_extensions = accepted_input_extensions;
+    proof_tool_generated_output_extensions = generated_output_extensions;
+    proof_tool_verified_official = verified_official;
+  }
+
+let official_proof_tool_pin_to_json pin =
+  `Assoc
+    [
+      ("format", `String "cabol-official-proof-tool-pin");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("pinKind", `String pin.proof_tool_pin_kind);
+      ("contractName", `String pin.proof_tool_contract_name);
+      ("contractVersion", `String pin.proof_tool_contract_version);
+      ("authority", `String pin.proof_tool_authority);
+      ("sourceUri", option_string_json pin.proof_tool_source_uri);
+      ("contentDigest", option_string_json pin.proof_tool_content_digest);
+      ( "sourceRepositoryRef",
+        option_string_json pin.proof_tool_source_repository_ref );
+      ("binaryToolName", option_string_json pin.proof_tool_binary_tool_name);
+      ( "versionProbeCommand",
+        option_string_json pin.proof_tool_version_probe_command );
+      ("compileCommand", option_string_json pin.proof_tool_compile_command);
+      ( "supportedCliSubcommands",
+        string_list_json pin.proof_tool_supported_cli_subcommands );
+      ( "acceptedInputExtensions",
+        string_list_json pin.proof_tool_accepted_input_extensions );
+      ( "generatedOutputExtensions",
+        string_list_json pin.proof_tool_generated_output_extensions );
+      ("verifiedOfficial", `Bool pin.proof_tool_verified_official);
+    ]
+
+let official_proof_tool_pin_of_json json =
+  let ( let* ) = bind_result in
+  match json with
+  | `Assoc _ ->
+      let* format = required_json_string_field "format" json in
+      let* version = required_json_int_field "version" json in
+      let* target = required_json_string_field "target" json in
+      if not (String.equal format "cabol-official-proof-tool-pin") then
+        Error "format-must-be-cabol-official-proof-tool-pin"
+      else if version <> 1 then Error "version-must-be-1"
+      else if not (String.equal target "MIDNIGHT-ZKIR-V1") then
+        Error "target-must-be-MIDNIGHT-ZKIR-V1"
+      else
+        let* pin_kind = required_json_string_field "pinKind" json in
+        let* contract_name = required_json_string_field "contractName" json in
+        let* contract_version =
+          required_json_string_field "contractVersion" json
+        in
+        let* authority = required_json_string_field "authority" json in
+        let* source_uri = optional_json_string_field "sourceUri" json in
+        let* content_digest =
+          optional_json_string_field "contentDigest" json
+        in
+        let* source_repository_ref =
+          optional_json_string_field "sourceRepositoryRef" json
+        in
+        let* binary_tool_name =
+          optional_json_string_field "binaryToolName" json
+        in
+        let* version_probe_command =
+          optional_json_string_field "versionProbeCommand" json
+        in
+        let* compile_command =
+          optional_json_string_field "compileCommand" json
+        in
+        let* supported_cli_subcommands =
+          optional_json_string_list_field "supportedCliSubcommands" json
+        in
+        let* accepted_input_extensions =
+          optional_json_string_list_field "acceptedInputExtensions" json
+        in
+        let* generated_output_extensions =
+          optional_json_string_list_field "generatedOutputExtensions" json
+        in
+        let* verified_official =
+          required_json_bool_field "verifiedOfficial" json
+        in
+        Ok
+          (make_official_proof_tool_pin ?source_uri ?content_digest
+             ?source_repository_ref ?binary_tool_name ?version_probe_command
+             ?compile_command ~supported_cli_subcommands
+             ~accepted_input_extensions ~generated_output_extensions
+             ~verified_official ~pin_kind ~contract_name ~contract_version
+             ~authority ())
+  | _ -> Error "proof-tool-pin-json-must-be-object"
+
+let official_proof_tool_pin_of_string text =
+  try Yojson.Safe.from_string text |> official_proof_tool_pin_of_json with
+  | Yojson.Json_error msg -> Error ("json-parse-error: " ^ msg)
+
+let official_proof_tool_pin_from_file path =
+  try Yojson.Safe.from_file path |> official_proof_tool_pin_of_json with
+  | Sys_error msg -> Error ("proof-tool-pin-file-error: " ^ msg)
+  | Yojson.Json_error msg -> Error ("json-parse-error: " ^ msg)
+
+let official_proof_tool_pin_path_from_sources ?cli_path ?env_path () =
+  match cli_path with
+  | Some path -> Some path
+  | None -> (
+      match env_path with
+      | Some path when String.trim path <> "" -> Some path
+      | _ -> None)
+
+let official_proof_tool_pin_from_env () =
+  match
+    official_proof_tool_pin_path_from_sources
+      ?env_path:(Sys.getenv_opt official_proof_tool_contract_pin_env_var)
+      ()
+  with
+  | None -> (None, None, None)
+  | Some path -> (
+      match official_proof_tool_pin_from_file path with
+      | Ok pin -> (Some pin, Some path, None)
+      | Error msg -> (None, Some path, Some msg))
+
+let make_official_proof_tool_config ?command ?version_arg ?fake_lifecycle
+    ?contract_pin ?contract_pin_source ?contract_pin_error () =
+  {
+    command;
+    version_arg;
+    fake_lifecycle;
+    tool_contract_pin = contract_pin;
+    tool_contract_pin_source = contract_pin_source;
+    tool_contract_pin_error = contract_pin_error;
+  }
 
 let make_official_proof_runner_config ?command ?version_arg ?replay_input_path
     ?(contract_verified = false) ?contract_name ?contract_version
@@ -1849,10 +2022,16 @@ let make_official_serializer_tool_config ?command ?version_arg ?fake_lifecycle
   }
 
 let official_proof_tool_config_from_env () =
+  let tool_contract_pin, tool_contract_pin_source, tool_contract_pin_error =
+    official_proof_tool_pin_from_env ()
+  in
   {
     command = configured_command official_proof_tool_env_var;
     version_arg = configured_command official_proof_tool_version_arg_env_var;
     fake_lifecycle = None;
+    tool_contract_pin;
+    tool_contract_pin_source;
+    tool_contract_pin_error;
   }
 
 let official_proof_runner_config_from_env () =
@@ -1899,6 +2078,112 @@ let string_is_nonempty value = String.trim value <> ""
 let official_source_uri value =
   string_has_prefix ~prefix:"https://docs.midnight.network/" value
   || string_has_prefix ~prefix:"https://github.com/midnightntwrk/" value
+
+let official_proof_tool_pin_failures pin =
+  let failures = ref [] in
+  let require_nonempty field value =
+    if not (string_is_nonempty value) then
+      failures := (field ^ "-missing") :: !failures
+  in
+  require_nonempty "pin-kind" pin.proof_tool_pin_kind;
+  require_nonempty "contract-name" pin.proof_tool_contract_name;
+  require_nonempty "contract-version" pin.proof_tool_contract_version;
+  require_nonempty "authority" pin.proof_tool_authority;
+  if
+    string_is_nonempty pin.proof_tool_pin_kind
+    && not (List.mem pin.proof_tool_pin_kind official_proof_tool_pin_kinds)
+  then failures := "pin-kind-not-accepted" :: !failures;
+  (match pin.proof_tool_pin_kind with
+  | "official-proof-tool-command-contract"
+  | "official-proof-tool-library-interface" ->
+      if Option.is_none pin.proof_tool_binary_tool_name then
+        failures := "binary-tool-name-required" :: !failures;
+      if Option.is_none pin.proof_tool_version_probe_command then
+        failures := "version-probe-command-required" :: !failures;
+      if Option.is_none pin.proof_tool_compile_command then
+        failures := "compile-command-required" :: !failures
+  | "official-proof-tool-validation-contract" ->
+      if Option.is_none pin.proof_tool_compile_command then
+        failures := "compile-command-required" :: !failures
+  | _ -> ());
+  if pin.proof_tool_verified_official then (
+    if not (String.equal pin.proof_tool_authority "midnight-official") then
+      failures :=
+        "verified-pin-authority-not-midnight-official" :: !failures;
+    (match pin.proof_tool_content_digest with
+    | Some digest when string_is_nonempty digest -> ()
+    | _ -> failures := "verified-pin-content-digest-required" :: !failures);
+    (match pin.proof_tool_source_uri with
+    | Some uri when official_source_uri uri -> ()
+    | Some _ -> failures := "verified-pin-source-not-official" :: !failures
+    | None -> failures := "verified-pin-source-uri-required" :: !failures));
+  List.rev !failures
+
+let official_proof_tool_pin_validation_json ?load_error pin =
+  match load_error, pin with
+  | Some msg, _ ->
+      let failures = [ "proof-tool-pin-load-error:" ^ msg ] in
+      ( false,
+        false,
+        "invalid-pin",
+        failures,
+        `Assoc
+          [
+            ("format", `String "cabol-official-proof-tool-pin-validation");
+            ("version", `Int 1);
+            ("target", `String "MIDNIGHT-ZKIR-V1");
+            ("pinProvided", `Bool true);
+            ("status", `String "invalid-pin");
+            ("validShape", `Bool false);
+            ("verifiedOfficial", `Bool false);
+            ("loadError", `String msg);
+            ("failures", string_list_json failures);
+            ("pin", `Null);
+          ] )
+  | None, None ->
+      ( false,
+        false,
+        "no-pin-provided",
+        [],
+        `Assoc
+          [
+            ("format", `String "cabol-official-proof-tool-pin-validation");
+            ("version", `Int 1);
+            ("target", `String "MIDNIGHT-ZKIR-V1");
+            ("pinProvided", `Bool false);
+            ("status", `String "no-pin-provided");
+            ("validShape", `Bool false);
+            ("verifiedOfficial", `Bool false);
+            ("loadError", `Null);
+            ("failures", `List []);
+            ("pin", `Null);
+          ] )
+  | None, Some pin ->
+      let failures = official_proof_tool_pin_failures pin in
+      let valid_shape = failures = [] in
+      let verified_official = valid_shape && pin.proof_tool_verified_official in
+      let status =
+        if not valid_shape then "invalid-pin"
+        else if verified_official then "valid-official-pin"
+        else "valid-pin-shape-unverified"
+      in
+      ( valid_shape,
+        verified_official,
+        status,
+        failures,
+        `Assoc
+          [
+            ("format", `String "cabol-official-proof-tool-pin-validation");
+            ("version", `Int 1);
+            ("target", `String "MIDNIGHT-ZKIR-V1");
+            ("pinProvided", `Bool true);
+            ("status", `String status);
+            ("validShape", `Bool valid_shape);
+            ("verifiedOfficial", `Bool verified_official);
+            ("loadError", `Null);
+            ("failures", string_list_json failures);
+            ("pin", official_proof_tool_pin_to_json pin);
+          ] )
 
 let official_proof_runner_pin_failures pin =
   let failures = ref [] in
@@ -2032,6 +2317,7 @@ type official_proof_tool_lifecycle_result = {
   proof_lifecycle_tool_version : string option;
   proof_lifecycle_invoked : bool;
   proof_lifecycle_succeeded : bool;
+  proof_lifecycle_generated_paths : string list;
   proof_lifecycle_trusted_paths : string list;
   proof_lifecycle_failures : string list;
   proof_lifecycle_json : Yojson.Safe.t;
@@ -4109,6 +4395,38 @@ let official_direct_proof_tool_contract_json ?official_proof_tool_lifecycle
   let tool_available =
     Option.map (fun command -> command_exists command) tool_command
   in
+  let ( tool_pin_valid_shape,
+        tool_pin_verified_official,
+        tool_pin_validation_status,
+        tool_pin_failures,
+        tool_pin_validation ) =
+    official_proof_tool_pin_validation_json
+      ?load_error:official_proof_tool_config.tool_contract_pin_error
+      official_proof_tool_config.tool_contract_pin
+  in
+  let tool_contract_verification_source =
+    if tool_pin_verified_official then "official-proof-tool-pin"
+    else if tool_pin_validation_status = "invalid-pin" then
+      "invalid-proof-tool-pin"
+    else if tool_pin_validation_status = "valid-pin-shape-unverified" then
+      "unverified-proof-tool-pin"
+    else "none"
+  in
+  let tool_pin_contract_name =
+    Option.map
+      (fun pin -> pin.proof_tool_contract_name)
+      official_proof_tool_config.tool_contract_pin
+  in
+  let tool_pin_contract_version =
+    Option.map
+      (fun pin -> pin.proof_tool_contract_version)
+      official_proof_tool_config.tool_contract_pin
+  in
+  let tool_pin_authority =
+    Option.map
+      (fun pin -> pin.proof_tool_authority)
+      official_proof_tool_config.tool_contract_pin
+  in
   let serializer_blockers =
     string_list_field "officialSerializerBlockers" official_text
   in
@@ -4184,6 +4502,10 @@ let official_direct_proof_tool_contract_json ?official_proof_tool_lifecycle
   in
   let blockers =
     tool_blockers
+    @
+    (if String.equal tool_pin_validation_status "invalid-pin" then
+       "official-proof-tool-contract-pin-invalid" :: tool_pin_failures
+     else [])
     @ (if official_serializer_ready then [] else serializer_blockers)
     @
     (match official_proof_tool_lifecycle with
@@ -4211,6 +4533,42 @@ let official_direct_proof_tool_contract_json ?official_proof_tool_lifecycle
         ("toolEnvVar", `String official_proof_tool_env_var);
         ( "toolVersionArgEnvVar",
           `String official_proof_tool_version_arg_env_var );
+        ( "toolContractPinEnvVar",
+          `String official_proof_tool_contract_pin_env_var );
+        ( "toolContractVerificationSource",
+          `String tool_contract_verification_source );
+        ("toolContractPinValidation", tool_pin_validation);
+        ( "toolContractPinSource",
+          option_string_json official_proof_tool_config.tool_contract_pin_source
+        );
+        ( "toolContractPinProvided",
+          `Bool
+            (Option.is_some official_proof_tool_config.tool_contract_pin
+           || Option.is_some official_proof_tool_config.tool_contract_pin_error)
+        );
+        ( "toolContractPinValidationStatus",
+          `String tool_pin_validation_status );
+        ("toolContractPinValidShape", `Bool tool_pin_valid_shape);
+        ("toolContractPinVerifiedOfficial", `Bool tool_pin_verified_official);
+        ( "toolContractPinValidationFailures",
+          string_list_json tool_pin_failures );
+        ( "providedProofToolPinContract",
+          option_string_json tool_pin_contract_name );
+        ( "providedProofToolPinContractVersion",
+          option_string_json tool_pin_contract_version );
+        ( "providedProofToolPinAuthority",
+          option_string_json tool_pin_authority );
+        ( "pinnedOfficialProofToolContract",
+          if tool_pin_verified_official then
+            option_string_json tool_pin_contract_name
+          else `Null );
+        ( "pinnedOfficialProofToolContractVersion",
+          if tool_pin_verified_official then
+            option_string_json tool_pin_contract_version
+          else `Null );
+        ( "pinnedOfficialProofToolAuthority",
+          if tool_pin_verified_official then option_string_json tool_pin_authority
+          else `Null );
         ("toolCommand", option_string_json tool_command);
         ("toolName", option_string_json tool_command);
         ("toolAvailable", option_bool_json tool_available);
@@ -4311,12 +4669,15 @@ let official_direct_circuit_proof_artifacts_json ~output_dir ~failure_phase
     let trusted_for_current_compile =
       List.exists (fun trusted -> String.equal trusted path) trusted_paths
     in
+    let generated_for_current_compile =
+      List.exists
+        (fun generated -> String.equal generated path)
+        generated_paths
+    in
     let generation_status =
-      if
-        List.exists
-          (fun generated -> String.equal generated path)
-          generated_paths
-      then "generated-current"
+      if generated_for_current_compile && trusted_for_current_compile then
+        "generated-current"
+      else if generated_for_current_compile then "generated-current-untrusted"
       else if
         List.exists (fun promoted -> String.equal promoted path) promoted_paths
       then "promoted-current"
@@ -4622,6 +4983,38 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
     | Some _, Some false -> "configured-tool-missing"
     | Some _, None -> "configured-tool-unknown"
   in
+  let ( tool_pin_valid_shape,
+        tool_pin_verified_official,
+        tool_pin_validation_status,
+        tool_pin_failures,
+        tool_pin_validation ) =
+    official_proof_tool_pin_validation_json
+      ?load_error:official_proof_tool_config.tool_contract_pin_error
+      official_proof_tool_config.tool_contract_pin
+  in
+  let tool_contract_verification_source =
+    if tool_pin_verified_official then "official-proof-tool-pin"
+    else if tool_pin_validation_status = "invalid-pin" then
+      "invalid-proof-tool-pin"
+    else if tool_pin_validation_status = "valid-pin-shape-unverified" then
+      "unverified-proof-tool-pin"
+    else "none"
+  in
+  let tool_pin_contract_name =
+    Option.map
+      (fun pin -> pin.proof_tool_contract_name)
+      official_proof_tool_config.tool_contract_pin
+  in
+  let tool_pin_contract_version =
+    Option.map
+      (fun pin -> pin.proof_tool_contract_version)
+      official_proof_tool_config.tool_contract_pin
+  in
+  let tool_pin_authority =
+    Option.map
+      (fun pin -> pin.proof_tool_authority)
+      official_proof_tool_config.tool_contract_pin
+  in
   let circuits =
     official_direct_artifact_circuits ~proof_circuits official_text
   in
@@ -4642,7 +5035,8 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
   let base_json ~status ~contract_status ~generation_strategy
       ~version_probe_status ~version_probe ~tool_version ~invoked
       ~invocation_status ~invocation_runs ~artifact_validation_status
-      ~artifact_checks ~trusted_paths ~succeeded ~failures ~message =
+      ~artifact_checks ~generated_paths ~trusted_paths ~succeeded ~failures
+      ~message =
     `Assoc
       [
         ("format", `String "cabol-official-proof-tool-external-lifecycle");
@@ -4660,6 +5054,41 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
         ("toolCommand", option_string_json tool_command);
         ("toolAvailable", option_bool_json tool_available);
         ("toolDiscoveryStatus", `String tool_discovery_status);
+        ( "toolContractVerificationSource",
+          `String tool_contract_verification_source );
+        ( "toolContractPinValidation",
+          tool_pin_validation );
+        ( "toolContractPinSource",
+          option_string_json official_proof_tool_config.tool_contract_pin_source
+        );
+        ( "toolContractPinProvided",
+          `Bool
+            (Option.is_some official_proof_tool_config.tool_contract_pin
+           || Option.is_some official_proof_tool_config.tool_contract_pin_error)
+        );
+        ( "toolContractPinValidationStatus",
+          `String tool_pin_validation_status );
+        ("toolContractPinValidShape", `Bool tool_pin_valid_shape);
+        ("toolContractPinVerifiedOfficial", `Bool tool_pin_verified_official);
+        ( "toolContractPinValidationFailures",
+          string_list_json tool_pin_failures );
+        ( "providedProofToolPinContract",
+          option_string_json tool_pin_contract_name );
+        ( "providedProofToolPinContractVersion",
+          option_string_json tool_pin_contract_version );
+        ( "providedProofToolPinAuthority",
+          option_string_json tool_pin_authority );
+        ( "pinnedOfficialProofToolContract",
+          if tool_pin_verified_official then
+            option_string_json tool_pin_contract_name
+          else `Null );
+        ( "pinnedOfficialProofToolContractVersion",
+          if tool_pin_verified_official then
+            option_string_json tool_pin_contract_version
+          else `Null );
+        ( "pinnedOfficialProofToolAuthority",
+          if tool_pin_verified_official then option_string_json tool_pin_authority
+          else `Null );
         ("versionProbeArgument", `String version_arg);
         ("versionProbeCommand", command_json);
         ( "versionProbePolicy",
@@ -4709,13 +5138,15 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
         ("plannedCircuitCount", `Int (List.length circuits));
         ("plannedCircuits", string_list_json circuits);
         ("preExistingStaleArtifacts", string_list_json stale_artifacts);
+        ("generatedOfficialProofArtifacts", string_list_json generated_paths);
         ("trustedOfficialProofArtifacts", string_list_json trusted_paths);
         ("artifactChecks", `List artifact_checks);
         ("failures", string_list_json failures);
         ("message", `String message);
       ]
   in
-  let make_result ~status ~contract_status ~generation_strategy
+  let make_result ~generated_paths ~status ~contract_status
+      ~generation_strategy
       ~version_probe_status ~version_probe ~tool_version ~invoked
       ~invocation_status ~invocation_runs ~artifact_validation_status
       ~artifact_checks ~trusted_paths ~succeeded ~failures ~message =
@@ -4729,23 +5160,25 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
       proof_lifecycle_tool_version = tool_version;
       proof_lifecycle_invoked = invoked;
       proof_lifecycle_succeeded = succeeded;
+      proof_lifecycle_generated_paths = generated_paths;
       proof_lifecycle_trusted_paths = trusted_paths;
       proof_lifecycle_failures = failures;
       proof_lifecycle_json =
         base_json ~status ~contract_status ~generation_strategy
           ~version_probe_status ~version_probe ~tool_version ~invoked
           ~invocation_status ~invocation_runs ~artifact_validation_status
-          ~artifact_checks ~trusted_paths ~succeeded ~failures ~message;
+          ~artifact_checks ~generated_paths ~trusted_paths ~succeeded
+          ~failures ~message;
     }
   in
   let not_run ~status ~contract_status ~generation_strategy
       ~version_probe_status ~invocation_status ~artifact_validation_status
       ~failures ~message =
-    make_result ~status ~contract_status ~generation_strategy
-      ~version_probe_status ~version_probe:`Null ~tool_version:None
-      ~invoked:false ~invocation_status ~invocation_runs:[]
-      ~artifact_validation_status ~artifact_checks:[] ~trusted_paths:[]
-      ~succeeded:false ~failures ~message
+	    make_result ~status ~contract_status ~generation_strategy
+	      ~version_probe_status ~version_probe:`Null ~tool_version:None
+	      ~invoked:false ~invocation_status ~invocation_runs:[]
+	      ~artifact_validation_status ~artifact_checks:[] ~generated_paths:[]
+	      ~trusted_paths:[] ~succeeded:false ~failures ~message
   in
   if not requested_official then
     not_run ~status:"not-requested" ~contract_status:"not-requested"
@@ -4777,6 +5210,18 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
       ~failures:("stale-official-artifacts-present" :: stale_artifacts)
       ~message:
         "Existing untrusted official proof artifacts are present; CABOL will not overwrite them during the current compile."
+  else if String.equal tool_pin_validation_status "invalid-pin" then
+    not_run ~status:"proof-tool-contract-pin-invalid"
+      ~contract_status:"invalid-official-proof-tool-contract-pin"
+      ~generation_strategy:"delegated-official-proof-tool-invalid-contract-pin"
+      ~version_probe_status:"not-run-invalid-proof-tool-pin"
+      ~invocation_status:"not-invoked-invalid-proof-tool-pin"
+      ~artifact_validation_status:"not-run-invalid-proof-tool-pin"
+      ~failures:
+        (unique_strings
+           ("official-proof-tool-contract-pin-invalid" :: tool_pin_failures))
+      ~message:
+        "Official text/source-map artifacts were promoted, but the configured proof-tool contract pin is invalid; CABOL did not probe or invoke the proof artifact tool."
   else
     match tool_command, tool_available with
     | None, _ ->
@@ -4868,8 +5313,8 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
                 "official-proof-tool-version-probe-empty-output"
               else "official-proof-tool-version-incompatible"
             in
-            make_result ~status:"external-proof-tool-lifecycle-failed"
-              ~contract_status:"configured-proof-artifact-lifecycle-failed"
+	            make_result ~status:"external-proof-tool-lifecycle-failed"
+	              ~contract_status:"configured-proof-artifact-lifecycle-failed"
               ~generation_strategy:
                 "delegated-official-proof-tool-version-probe-failed"
               ~version_probe_status:"version-probe-failed"
@@ -4877,8 +5322,9 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
               ~tool_version:None ~invoked:false
               ~invocation_status:"not-invoked-version-probe-failed"
               ~invocation_runs:[]
-              ~artifact_validation_status:"not-run-version-probe-failed"
-              ~artifact_checks:[] ~trusted_paths:[] ~succeeded:false
+	              ~artifact_validation_status:"not-run-version-probe-failed"
+	              ~artifact_checks:[] ~generated_paths:[] ~trusted_paths:[]
+	              ~succeeded:false
               ~failures:[ failure ]
               ~message:
                 "The configured official proof tool failed its version probe; CABOL did not invoke proof artifact generation."
@@ -4940,7 +5386,7 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
             let invocation_successes, invocation_rows = List.split runs in
             let invocation_ok = List.for_all Fun.id invocation_successes in
             if not invocation_ok then
-              make_result ~status:"external-proof-tool-lifecycle-failed"
+	              make_result ~status:"external-proof-tool-lifecycle-failed"
                 ~contract_status:"configured-proof-artifact-lifecycle-failed"
                 ~generation_strategy:
                   "delegated-official-proof-tool-invocation-failed"
@@ -4949,9 +5395,10 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
                 ~tool_version:(Some version_stdout) ~invoked:true
                 ~invocation_status:"proof-artifact-generation-failed"
                 ~invocation_runs:invocation_rows
-                ~artifact_validation_status:
-                  "not-run-invocation-not-successful"
-                ~artifact_checks:[] ~trusted_paths:[] ~succeeded:false
+	                ~artifact_validation_status:
+	                  "not-run-invocation-not-successful"
+	                ~artifact_checks:[] ~generated_paths:[] ~trusted_paths:[]
+	                ~succeeded:false
                 ~failures:[ "official-proof-tool-invocation-failed" ]
                 ~message:
                   "The configured official proof tool was invoked, but at least one circuit generation command failed."
@@ -4972,8 +5419,14 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
                        else [])
               in
               let validation_ok = output_failures = [] in
-              let trusted_paths =
+              let generated_output_paths =
                 if validation_ok then List.map snd output_specs else []
+              in
+              let trusted_outputs =
+                validation_ok && tool_pin_verified_official
+              in
+              let trusted_paths =
+                if trusted_outputs then generated_output_paths else []
               in
               let artifact_checks =
                 output_specs
@@ -4988,6 +5441,8 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
                          ~artifact_kind
                          ~generation_status:
                            (if trusted then "generated-current"
+                            else if validation_ok then
+                              "generated-current-untrusted"
                             else "proof-tool-validation-failed")
                          ~trusted_for_current_compile:trusted
                          ~failure_phase:
@@ -4995,7 +5450,7 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
                             else Some "official-proof-artifact-lifecycle")
                          path)
               in
-              if validation_ok then
+              if trusted_outputs then
                 make_result
                   ~status:"external-proof-artifacts-generated"
                   ~contract_status:
@@ -5009,12 +5464,45 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
                   ~invocation_runs:invocation_rows
                   ~artifact_validation_status:
                     "external-artifacts-present-nonempty-current"
-                  ~artifact_checks ~trusted_paths ~succeeded:true
+                  ~artifact_checks ~generated_paths:generated_output_paths
+                  ~trusted_paths ~succeeded:true
                   ~failures:[]
                   ~message:
                     "The configured official proof tool generated current binary ZKIR, prover-key, and verifier-key artifacts for every promoted circuit."
+              else if validation_ok then
+                let trust_failures =
+                  unique_strings
+                    ([
+                       "official-proof-tool-contract-pin-not-verified";
+                     ]
+                    @
+                    match tool_pin_validation_status with
+                    | "no-pin-provided" ->
+                        [ "official-proof-tool-contract-pin-not-provided" ]
+                    | "valid-pin-shape-unverified" ->
+                        [ "official-proof-tool-contract-pin-unverified" ]
+                    | _ -> [])
+                in
+                make_result
+                  ~status:"external-proof-artifacts-generated-untrusted"
+                  ~contract_status:
+                    "configured-proof-artifact-lifecycle-succeeded-untrusted"
+                  ~generation_strategy:
+                    "delegated-official-proof-tool-generated-untrusted-binary-and-keys"
+                  ~version_probe_status:"version-probe-succeeded"
+                  ~version_probe:(captured_command_json version_probe)
+                  ~tool_version:(Some version_stdout) ~invoked:true
+                  ~invocation_status:"proof-artifact-generation-succeeded"
+                  ~invocation_runs:invocation_rows
+                  ~artifact_validation_status:
+                    "external-artifacts-present-nonempty-untrusted"
+                  ~artifact_checks ~generated_paths:generated_output_paths
+                  ~trusted_paths:[] ~succeeded:false
+                  ~failures:trust_failures
+                  ~message:
+                    "The configured proof tool generated non-empty binary ZKIR, prover-key, and verifier-key artifacts, but CABOL did not trust them because the proof-tool contract pin is not verified official."
               else
-                make_result ~status:"external-proof-tool-lifecycle-failed"
+	                make_result ~status:"external-proof-tool-lifecycle-failed"
                   ~contract_status:
                     "configured-proof-artifact-lifecycle-failed"
                   ~generation_strategy:
@@ -5026,7 +5514,8 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
                   ~invocation_runs:invocation_rows
                   ~artifact_validation_status:
                     "external-artifact-validation-failed"
-                  ~artifact_checks ~trusted_paths:[] ~succeeded:false
+	                  ~artifact_checks ~generated_paths:[] ~trusted_paths:[]
+	                  ~succeeded:false
                   ~failures:output_failures
                   ~message:
                     "The configured official proof tool exited successfully, but one or more delegated proof artifacts were missing or empty."
@@ -5101,6 +5590,13 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
     | Some result -> result.proof_lifecycle_failures
     | None -> []
   in
+  let external_lifecycle_generated_untrusted =
+    match external_lifecycle_result with
+    | Some result ->
+        String.equal result.proof_lifecycle_status
+          "external-proof-artifacts-generated-untrusted"
+    | None -> false
+  in
   let proof_runner_verified_success =
     match official_proof_runner_status with
     | Some "proof-runner-prove-and-verify-succeeded-verified" -> true
@@ -5108,8 +5604,7 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
   in
   let generated_paths =
     match external_lifecycle_result with
-    | Some result when result.proof_lifecycle_succeeded ->
-        result.proof_lifecycle_trusted_paths
+    | Some result -> result.proof_lifecycle_generated_paths
     | _ -> []
   in
   let trusted_paths = promoted_paths @ generated_paths in
@@ -5176,6 +5671,8 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
   let generation_status =
     if Option.is_some fake_lifecycle_result then "fake-lifecycle"
     else if external_lifecycle_succeeded then "generated-current"
+    else if external_lifecycle_generated_untrusted then
+      "generated-current-untrusted"
     else if external_lifecycle_invoked then "proof-tool-lifecycle-failed"
     else if promotion_succeeded then "not-generated-binary-key-lifecycle"
     else if requested_official && official_serializer_ready then "missing"
@@ -5296,6 +5793,8 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
           "Official text/source-map, binary ZKIR, prover-key, verifier-key, and verified proof-runner replay artifacts were generated for this compile. CABOL still keeps official-direct-zkir fail-closed until backend availability is explicitly promoted."
       | None when external_lifecycle_succeeded ->
           "Official text/source-map, binary ZKIR, prover-key, and verifier-key artifacts were generated for this compile, but proof-runner replay was not invoked."
+      | None when external_lifecycle_generated_untrusted ->
+          "Official text/source-map, binary ZKIR, prover-key, and verifier-key artifacts were generated for this compile, but the proof-tool contract pin was not verified official, so CABOL did not trust those artifacts."
       | None
         when external_lifecycle_invoked || external_lifecycle_failures <> [] ->
           "Configured official proof-tool lifecycle failed closed. CABOL did not claim official ZKIR success."
