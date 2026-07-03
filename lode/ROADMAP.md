@@ -2943,6 +2943,18 @@ dependencies.
   remained dominant). Do not promote either mapper bridge or null-only
   fastpath by itself; keep the next Bank-01 pass on structural
   Data/list/CEK traversal.
+  A later broad structural compact scratch patch in the same workdir
+  skipped recursive optimization of already-built `List.cons`, Data
+  constructors, CEK values, environments, and selected CEK frames before
+  application-argument traversal. The patch compiled and made
+  `CabolBlaster.Optimize` fail quickly instead of timing out, but the
+  optimized shape was invalid for Blaster's downstream constant
+  translator: `mkCstLet` rejected preserved `OfNat.ofNat Int 2`, and a
+  follow-up literal-normalizing variant still rejected preserved
+  `OfNat.ofNat Nat 2`. Do not promote broad early structural compaction
+  without a complete literal/constant normalization story; the next
+  Bank-01 pass should either compact a narrower proven-safe payload or
+  normalize structural payloads to the forms Blaster's translator expects.
   Bank 07 now carries the corresponding deposit-flow/account-balance
   runtime guards in its theorem witness: bank input/output lovelace,
   non-negative bank delta, updated-account equality, and non-negative
@@ -3055,6 +3067,17 @@ dependencies.
   `CabolBlaster.Theorems` under a 900s shell cap after replaying
   `Prepared` and without Lean tactic errors. Keep Bank-02 classified as
   proof-shape/search, not a short-timeout artifact.
+  A later scratch owner-datum bridge in
+  `/tmp/cabol-bank02-clean-head/bank-02-mutual-exclusion.blaster`
+  unfolded `cabolData_owner_pkh_of_account_datum`,
+  `cabolDatumBytesPathField`, `cabolDatumPathField`, and
+  `cabolDataPathField` around the existing `ownDatum` split. A stronger
+  variant also split `cabolDatumPathField [1] ctx` before destructuring
+  `ctx`, using the bytes-field validity hypothesis to force the owner
+  datum field branch. Both variants elaborated into the proof path, but
+  the first timed out under 240s and the direct field split also timed
+  out under 240s. Do not promote the owner-datum bridge alone; Bank-02
+  still needs a materially different theorem-side proof-shape bridge.
   A 2026-07-02 proof-lowering pass made bounded theorem FUNCTION
   operands use finite helpers when matching context `OCCURS` metadata is
   present: `COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
