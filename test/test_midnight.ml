@@ -1316,6 +1316,174 @@ let test_midnight_artifacts_are_written _ =
     (Sys.file_exists
        (Filename.concat dir
           "direct-zkir/raw-artifact/clear_message.zkir.experimental"));
+  let official_text =
+    read_file (Filename.concat dir "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "official text records one bulletin IrSource candidate"
+    {|"officialIrSourceJsonCandidateReadyCircuitCount": 1|} official_text;
+  assert_contains "official text emits post IrSource sidecar"
+    {|"direct-zkir/official-text/post_message.ir-source-v2.zkir"|}
+    official_text;
+  assert_contains "official text emits post IrSource map sidecar"
+    {|"direct-zkir/official-text/post_message.ir-source-v2.zkir.map.json"|}
+    official_text;
+  assert_contains "official text lists only post as IrSource-ready"
+    {|"officialIrSourceJsonCandidateCircuits": [ "post_message" ]|}
+    official_text;
+  let official_text_json = Yojson.Safe.from_string official_text in
+  let official_text_rows = json_list_field "circuits" official_text_json in
+  let post_official_text_row =
+    find_json_with_string_field "bulletin official text rows" "compactName"
+      "post_message" official_text_rows
+  in
+  let clear_official_text_row =
+    find_json_with_string_field "bulletin official text rows" "compactName"
+      "clear_message" official_text_rows
+  in
+  let json_string_list_field label field json =
+    json_list_field field json
+    |> List.map (function
+         | `String value -> value
+         | value ->
+             assert_failure
+               (Printf.sprintf "%s expected string list field %s, got %s"
+                  label field
+                  (Yojson.Safe.to_string value)))
+  in
+  assert_bool "post message IrSource candidate is ready"
+    (json_bool_field "officialIrSourceJsonCandidateReady"
+       post_official_text_row);
+  assert_equal ~msg:"post message IrSource candidate path"
+    "direct-zkir/official-text/post_message.ir-source-v2.zkir"
+    (json_string_field "officialIrSourceJsonCandidatePath"
+       post_official_text_row);
+  assert_equal ~msg:"post message IrSource map path"
+    "direct-zkir/official-text/post_message.ir-source-v2.zkir.map.json"
+    (json_string_field "officialIrSourceJsonCandidateMapPath"
+       post_official_text_row);
+  assert_equal ~msg:"post message IrSource input count" 6
+    (json_int_field "officialIrSourceJsonCandidateNumInputs"
+       post_official_text_row);
+  assert_equal ~msg:"post message IrSource blockers" 0
+    (List.length
+       (json_list_field "officialIrSourceJsonCandidateBlockers"
+          post_official_text_row));
+  assert_json_bool_path "post message IrSource internal shape"
+    [ "officialIrSourceJsonCandidateValidation"; "internalShapeReady" ]
+    true post_official_text_row;
+  assert_json_bool_path "post message IrSource external validation readiness"
+    [ "officialIrSourceJsonCandidateValidation"; "readyForExternalValidation" ]
+    true post_official_text_row;
+  let post_witness_lowering =
+    match
+      json_path
+        [
+          "officialIrSourceJsonCandidateValidation";
+          "witnessPrivateInputLowering";
+        ]
+        post_official_text_row
+    with
+    | `List rows -> only_json "post witness private input lowering" rows
+    | value ->
+        assert_failure
+          (Printf.sprintf
+             "post witness private input lowering expected list, got %s"
+             (Yojson.Safe.to_string value))
+  in
+  assert_json_string_path "post witness lowering is promoted"
+    [ "loweringStatus" ] "private-input-bound-proof-semantics-promoted"
+    post_witness_lowering;
+  assert_json_bool_path "post witness lowering reaches a proof boundary"
+    [ "supportedProofBoundaryConnected" ] true post_witness_lowering;
+  assert_equal ~msg:"post witness promotion blockers" 0
+    (List.length (json_list_field "officialPromotionBlockedBy"
+                    post_witness_lowering));
+  assert_bool "clear message IrSource candidate is still blocked"
+    (not
+       (json_bool_field "officialIrSourceJsonCandidateReady"
+          clear_official_text_row));
+  assert_equal ~msg:"clear message remaining IrSource blockers"
+    [
+      "official-irsource-type-unsupported";
+      "official-irsource-opcode-unsupported:wire.reject";
+    ]
+    (json_string_list_field "clear message blockers"
+       "officialIrSourceJsonCandidateBlockers" clear_official_text_row);
+  let clear_witness_lowering =
+    match
+      json_path
+        [
+          "officialIrSourceJsonCandidateValidation";
+          "witnessPrivateInputLowering";
+        ]
+        clear_official_text_row
+    with
+    | `List rows -> only_json "clear witness private input lowering" rows
+    | value ->
+        assert_failure
+          (Printf.sprintf
+             "clear witness private input lowering expected list, got %s"
+             (Yojson.Safe.to_string value))
+  in
+  assert_json_string_path "clear witness lowering remains unconnected"
+    [ "loweringStatus" ]
+    "private-input-bound-not-connected-to-supported-proof-boundary"
+    clear_witness_lowering;
+  assert_bool "bulletin post circuit writes IrSource sidecar"
+    (Sys.file_exists
+       (Filename.concat dir
+          "direct-zkir/official-text/post_message.ir-source-v2.zkir"));
+  assert_bool "bulletin post circuit writes IrSource map sidecar"
+    (Sys.file_exists
+       (Filename.concat dir
+          "direct-zkir/official-text/post_message.ir-source-v2.zkir.map.json"));
+  let post_ir_source =
+    read_file
+      (Filename.concat dir
+         "direct-zkir/official-text/post_message.ir-source-v2.zkir")
+  in
+  let post_ir_source_json = Yojson.Safe.from_string post_ir_source in
+  let post_ir_source_instructions =
+    json_list_field "instructions" post_ir_source_json
+  in
+  let post_ir_source_op_count op =
+    post_ir_source_instructions
+    |> List.filter (fun row ->
+           match json_string_field_opt "op" row with
+           | Some actual -> String.equal actual op
+           | None -> false)
+    |> List.length
+  in
+  assert_equal ~msg:"post IrSource input count" 6
+    (json_int_field "num_inputs" post_ir_source_json);
+  assert_equal ~msg:"post IrSource declares public chunks only" 4
+    (post_ir_source_op_count "declare_pub_input");
+  assert_equal ~msg:"post IrSource emits one reject guard assertion" 1
+    (post_ir_source_op_count "assert");
+  assert_equal ~msg:"post IrSource computes one persistent hash" 1
+    (post_ir_source_op_count "persistent_hash");
+  assert_equal ~msg:"post IrSource emits six ledger output chunks" 6
+    (post_ir_source_op_count "output");
+  let post_ir_source_map =
+    read_file
+      (Filename.concat dir
+         "direct-zkir/official-text/post_message.ir-source-v2.zkir.map.json")
+  in
+  assert_contains "post IrSource map records private witness binding"
+    {|"bindingKind": "witness-callback-return-private-input"|}
+    post_ir_source_map;
+  assert_contains "post IrSource map keeps witness chunks private"
+    {|"fieldIndices": [ 4, 5 ]|} post_ir_source_map;
+  assert_contains "post IrSource map maps reject guard to branch assert"
+    {|"wireOpcode": "wire.branch"|} post_ir_source_map;
+  assert_contains "post IrSource map records assert instruction"
+    {|"op": "assert"|} post_ir_source_map;
+  assert_contains "post IrSource map labels status output"
+    {|"outputValueName": "board_status"|} post_ir_source_map;
+  assert_contains "post IrSource map labels message output"
+    {|"outputValueName": "current_message"|} post_ir_source_map;
+  assert_contains "post IrSource map labels author output"
+    {|"outputValueName": "author_public_key"|} post_ir_source_map;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in
@@ -23931,6 +24099,48 @@ END CONTRACT PURE-REJECT-DIRECT-ARTIFACT.
     {|"wireOpcode": "wire.reject"|} official_text;
   assert_contains "reject official text carries reject reason"
     {|"reason": "ZERO INPUT"|} official_text;
+  assert_contains "reject official text stages IrSource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "reject official text records IrSource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "check" ]|} official_text;
+  assert_contains "reject official text has no IrSource blockers"
+    {|"officialIrSourceJsonCandidateBlockers": []|} official_text;
+  let official_ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  let official_ir_source_path, official_ir_source_content =
+    match official_ir_source_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one reject IrSource sidecar, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/check.ir-source-v2.zkir"
+    official_ir_source_path;
+  assert_contains "reject IrSource lowers guard to assertion"
+    {|"op": "assert"|} official_ir_source_content;
+  assert_not_contains "reject IrSource has no reject opcode"
+    "wire.reject" official_ir_source_content;
+  let official_ir_source_map_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+  in
+  let official_ir_source_map_path, official_ir_source_map_content =
+    match official_ir_source_map_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one reject IrSource map sidecar, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/check.ir-source-v2.zkir.map.json"
+    official_ir_source_map_path;
+  assert_contains "reject IrSource map ties assertion to branch"
+    {|"wireOpcode": "wire.branch"|} official_ir_source_map_content;
+  assert_contains "reject IrSource map records assertion"
+    {|"op": "assert"|} official_ir_source_map_content;
+  assert_not_contains "reject IrSource map skips reject instruction"
+    {|"wireOpcode": "wire.reject"|} official_ir_source_map_content;
   let official_text_files =
     Cabol_midnight.Direct_zkir_emit.official_text_candidate_files ir
   in

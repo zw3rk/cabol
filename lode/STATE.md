@@ -3678,8 +3678,24 @@ redacted `witnessReturns` replay row in `proof-setup`, emits two private
 IrSource input chunks with no public-input declarations, validates the
 `Bytes<32>` ledger-write proof output, and reaches `officialZkir: true`
 only under verified serializer/proof-tool/proof-runner gates. Full
-bulletin-board `post_message` / `clear_message` promotion and broader
-witness authorization semantics remain MZK-M work.
+bulletin-board official-success promotion remains MZK-M work, but the
+first real bulletin-board circuit now reaches the IrSource candidate
+line: `post_message` emits
+`direct-zkir/official-text/post_message.ir-source-v2.zkir` and its
+source map with `officialIrSourceJsonCandidateReady: true`, six proof
+input chunks, four public declarations for `PASSING-MESSAGE` plus
+`BOARD-STATUS`, two private witness chunks for `SECRET-KEY`, one
+`persistent_hash`, one guard `assert`, and six ledger-output chunks for
+`BOARD-STATUS`, `CURRENT-MESSAGE`, and `AUTHOR-PUBLIC-KEY`. The initial
+`IF NOT STATUS-VACANT REJECT-TRANSACTION` path is lowered as an IrSource
+assertion and the rejected branch operation is skipped in the source map.
+`clear_message` still remains blocked with
+`private-input-bound-not-connected-to-supported-proof-boundary` on the
+witness-derived authorization path, plus
+`official-irsource-type-unsupported` /
+`official-irsource-opcode-unsupported:wire.reject`; that needs an
+explicit authorization-assertion proof boundary before CABOL can claim
+full bulletin-board witness promotion.
 The manifest now also records `directZkirArtifactStatus` entries for
 the CABOL-owned direct plan, boundary, draft, wire-program, encoder-input,
 raw-preview, raw-encoder, raw-text candidate, raw-artifact, and comparison

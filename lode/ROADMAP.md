@@ -101,7 +101,13 @@ declarations. Runtime-only witness callbacks still remain
 proof boundary but do not reach a supported ledger-output or
 return-output boundary now remain blocked by
 `witness-private-input-not-connected-to-supported-proof-boundary`.
-Broader bulletin-board witness flows remain MZK-M work. The
+The first real bulletin-board witness flow is now staged at the IrSource
+candidate layer: `post_message` has a ready v2 IrSource JSON sidecar,
+private witness chunks for `SECRET-KEY`, a guard `assert` for
+`BB-POST-001`, and typed ledger outputs for status, message, and author
+key. Full bulletin-board official-direct success remains MZK-M work
+because `clear_message` still needs authorization-assertion proof-boundary
+semantics before its witness-derived reject guard can be promoted. The
 backend replay adapter also consumes `mapLookupEvidence` for simple
 public selected-key membership checks and, for valid map snapshots,
 computes a redacted adapter-side snapshot commitment digest over

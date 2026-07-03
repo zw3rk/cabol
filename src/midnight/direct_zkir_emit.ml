@@ -4509,6 +4509,46 @@ let branch_assignment_pairs then_arms else_arms =
     in
     loop [] then_arms
 
+let operation_id_is_reject circuit operation_id =
+  match instruction_by_id circuit.instructions operation_id with
+  | Some { opcode = Wire_reject; _ } -> true
+  | _ -> false
+
+let lower_branch_reject_guard_instruction ctx circuit instruction =
+  match instruction.encoder_payload with
+  | None -> false
+  | Some payload -> (
+      match json_string_value "conditionExpressionInputWireId" payload with
+      | None -> false
+      | Some condition_wire_id -> (
+          let then_ids = assoc_string_list "thenOperationIds" payload in
+          let else_ids = assoc_string_list "elseOperationIds" payload in
+          let reject_id, assertion_matches_condition =
+            match (then_ids, else_ids) with
+            | [ reject_id ], [] when operation_id_is_reject circuit reject_id ->
+                (Some reject_id, false)
+            | [], [ reject_id ] when operation_id_is_reject circuit reject_id ->
+                (Some reject_id, true)
+            | _ -> (None, false)
+          in
+          match reject_id with
+          | None -> false
+          | Some reject_id -> (
+              match scalar_wire_memory ctx condition_wire_id with
+              | Error reason ->
+                  add_ir_source_blocker_or_defer ctx reason;
+                  true
+              | Ok condition_index ->
+                  let assertion_index =
+                    if assertion_matches_condition then condition_index
+                    else
+                      emit_not ~source_instruction:instruction ctx
+                        ~a:condition_index
+                  in
+                  emit_assert ~source_instruction:instruction ctx assertion_index;
+                  mark_operation_skipped ctx reject_id;
+                  true)))
+
 let branch_assignment_pair_is_disclosed_ledger_write circuit pair =
   pair.branch_assignment_then_arm.branch_assignment_disclosure
   && pair.branch_assignment_else_arm.branch_assignment_disclosure
@@ -4821,7 +4861,9 @@ let lower_ir_source_instruction ctx circuit instruction =
   | Expr_unary_op -> lower_unary_op_instruction ctx circuit instruction
   | Wire_branch ->
       if not (lower_branch_ledger_write_instruction ctx circuit instruction)
-      then lower_branch_return_instruction ctx circuit instruction
+      then
+        if not (lower_branch_reject_guard_instruction ctx circuit instruction)
+        then lower_branch_return_instruction ctx circuit instruction
   | Wire_assign -> lower_assign_instruction ctx circuit instruction
   | Wire_host_call -> lower_host_call_instruction ctx circuit instruction
   | Wire_return -> lower_return_instruction ctx circuit instruction
