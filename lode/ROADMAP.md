@@ -3219,7 +3219,15 @@ dependencies.
   `OptimizeReduced.lean` probe still timed out under 240s after about
   12.24M steps with the same traversal family. Keep Bank-04 on the
   Bank-01/05 optimizer-scale track, not another source-Blasterization or
-  bounded-tail-splitting pass. A later bank-05
+  bounded-tail-splitting pass. A later current-HEAD
+  `/tmp/cabol-bank04-reduced-opt` run rebuilt `Spec`, `Prepared`, and
+  `Obligations`, then showed both candidate reduced optimizer shapes
+  still timing out: `CabolBlaster.OptimizeReduced` reused the theorem
+  prelude and hit a 600s cap, while `CabolBlaster.OptimizeProjected`
+  kept only projected/cleared facts and hit a 300s cap. A traced 180s
+  projected rerun emitted no optimizer log files. Do not promote the
+  simple Optimize/Theorems projection-sharing refactor as a standalone
+  Bank-04 closure. A later bank-05
   source-pruning pass removed
   proof-only attacker-signature and owner-datum assumptions plus matching
   unused signatory/owner metadata, while keeping the fake-config

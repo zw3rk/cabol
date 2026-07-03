@@ -346,6 +346,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > timed out under 240s after about 12.24M steps with the same traversal
 > family. Keep Bank-04 grouped with Bank-01/05 optimizer scale; it is not
 > missing source Blasterization or a standalone bounded-tail fix.
+> A later fresh current-HEAD Bank-04 projected-optimizer probe rebuilt
+> `Spec`, `Prepared`, and `Obligations` in
+> `/tmp/cabol-bank04-reduced-opt`. `CabolBlaster.OptimizeReduced`
+> copied the theorem proof prelude and used `blaster (only-optimize: 1)`,
+> but timed out under 600s; the narrower
+> `CabolBlaster.OptimizeProjected` kept only projected/cleared facts,
+> skipped structural `cases`/`simp`, and timed out under 300s. A traced
+> 180s projected rerun emitted no `cabol-*` optimizer logs. Do not retry
+> a plain Optimize-vs-Theorems projection refactor as a standalone
+> Bank-04 fix.
 > A later bank-05 source-pruning pass removed proof-only
 > attacker-signature and owner-datum assumptions plus matching unused
 > signatory/owner metadata while keeping the fake-config exploit shape.

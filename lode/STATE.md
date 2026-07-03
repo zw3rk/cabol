@@ -471,6 +471,21 @@ Bank-01/05-style optimizer traversal scale work; there is no current
 evidence of missing source Blasterization, a malformed generated
 theorem, or a standalone bounded-tail proof gap.
 
+2026-07-03 bank-04 projected-optimizer follow-up: a fresh current-HEAD
+`/tmp/cabol-bank04-reduced-opt` run rebuilt `Spec`, `Prepared`, and
+`Obligations` for the same nonrecursive 116,159-byte / 1,417-line /
+208-builtin profile. A scratch `CabolBlaster.OptimizeReduced` module
+copied the generated theorem proof prelude and replaced the final solver
+call with `blaster (only-optimize: 1)` plus a diagnostic
+`Blaster.Tactic.blasterProven` close; it replayed `Prepared` and then
+timed out under a 600s shell cap. A narrower
+`CabolBlaster.OptimizeProjected` module kept only the projected/cleared
+hypotheses and skipped the theorem's structural `cases`/`simp` block;
+it timed out under 300s, and a traced 180s rerun emitted no
+`cabol-*` optimizer logs. Do not promote the simple Optimize/Theorems
+projection-sharing refactor as a Bank-04 closure; the blocker is deeper
+than raw bundled hypotheses or the standard theorem structural splits.
+
 2026-07-02 bank-05 pruning follow-up: the fake-config misconfiguration
 theorem now drops proof-only attacker-signature and owner-datum
 assumptions plus the matching unused signatory and owner metadata. It
