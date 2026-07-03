@@ -2166,7 +2166,15 @@ snapshot commitment as the bound snapshot-root proof input. It also records
 `duplicateKeyPolicyBound: true` with the
 `replay-adapter-rejects-duplicate-normalized-map-keys-v1` policy, making
 duplicate-key rejection an explicit adapter-bound fail-closed proof
-boundary rule rather than a missing IrSource blocker.
+boundary rule rather than a missing IrSource blocker. The boundary,
+ABI, replay report, and IrSource evidence rows now also name the
+still-missing `membershipProof` and
+`selectedValueMembershipBinding` contracts explicitly: membership proof
+is required, not materialized, rooted in the snapshot-commitment proof
+input, tied to the selected-entry commitment proof input, and blocked as
+`blocked-official-map-membership-proof-not-lowered`; selected-value
+membership remains blocked as
+`blocked-map-membership-proof-not-lowered`.
 These digests are still replay-derived or selected-entry evidence, not
 the final Midnight map root. This is not yet a generated official-direct
 map scenario because CABOL cannot honestly emit official map lookup
@@ -3167,7 +3175,13 @@ binds a `Bytes<16>` `map-lookup-snapshot-commitment-proof-input`, keeps
 selected-key-value-hash-asserted-against-selected-entry-commitment`,
 records `selectedEntryCommitmentAssertionOpcode: assert`, records
 `selectedEntryCommitmentReplayMaterializationStatus` for the replay
-adapter bridge, and replaces the
+adapter bridge, records `membershipProofBound: false` with binding kind
+`map-lookup-membership-proof`, root binding kind
+`map-lookup-snapshot-commitment-proof-input`, selected-entry binding
+kind `map-lookup-selected-entry-commitment-proof-input`, status
+`blocked-official-map-membership-proof-not-lowered`, and records the
+`map-lookup-selected-value-membership-binding` dependency set before
+replacing the
 generic `official-irsource-opcode-unsupported:wire.expr.map-lookup`
 failure with map-specific blockers:
 `official-irsource-map-lookup-membership-proof-missing`,

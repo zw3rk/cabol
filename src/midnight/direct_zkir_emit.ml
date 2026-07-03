@@ -2620,6 +2620,17 @@ let map_selected_entry_commitment_type = "Bytes<32>"
 
 let map_selected_entry_commitment_widths = [ 1; 31 ]
 
+let map_membership_proof_binding_kind = "map-lookup-membership-proof"
+
+let map_membership_proof_status =
+  "blocked-official-map-membership-proof-not-lowered"
+
+let map_selected_value_membership_binding_kind =
+  "map-lookup-selected-value-membership-binding"
+
+let map_selected_value_membership_binding_status =
+  "blocked-map-membership-proof-not-lowered"
+
 let host_call_callback_name payload =
   match json_string_value "compactTarget" payload with
   | Some _ as value -> value
@@ -4908,6 +4919,18 @@ let map_lookup_lowering_evidence_json circuit =
                        (if snapshot_commitment_proof_input_bound then
                           "snapshot-root-proof-input-bound-membership-proof-not-lowered"
                         else "blocked-map-root-proof-input-not-lowered") );
+                   ("membershipProofBound", `Bool false);
+                   ( "membershipProofBindingKind",
+                     `String map_membership_proof_binding_kind );
+                   ( "membershipProofRootBindingKind",
+                     `String map_snapshot_commitment_binding_kind );
+                   ( "membershipProofSelectedEntryBindingKind",
+                     `String map_selected_entry_commitment_binding_kind );
+                   ( "membershipProofStatus",
+                     `String map_membership_proof_status );
+                   ( "membershipProofFailureCode",
+                     `String
+                       "official-irsource-map-lookup-membership-proof-missing" );
                    ("mapInputWireId", opt_string_json map_wire_id);
                    ("mapWireRole", role_json map_role);
                    ("mapType", opt_string_json map_type);
@@ -4927,8 +4950,21 @@ let map_lookup_lowering_evidence_json circuit =
                      if selected_value_proof_input_bound then
                        `String "map-lookup-selected-value-proof-input"
                      else `Null );
+                   ( "selectedValueMembershipBindingKind",
+                     `String map_selected_value_membership_binding_kind );
+                   ( "selectedValueMembershipBindingDependsOn",
+                     string_list_json
+                       [
+                         "map-root-or-snapshot-commitment";
+                         "selected-entry-commitment";
+                         "membership-proof";
+                       ] );
                    ( "selectedValueMembershipBindingStatus",
-                     `String "blocked-map-membership-proof-not-lowered" );
+                     `String map_selected_value_membership_binding_status );
+                   ( "selectedValueMembershipBindingFailureCode",
+                     `String
+                       "official-irsource-map-lookup-selected-value-membership-binding-missing"
+                   );
                    ("duplicateKeyPolicyBound", `Bool true);
                    ( "duplicateKeyPolicy",
                      `String map_lookup_duplicate_key_policy );

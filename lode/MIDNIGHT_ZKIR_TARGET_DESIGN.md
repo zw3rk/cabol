@@ -1321,7 +1321,7 @@ evidence.
 | 1 | Real official ZKIR/proof contract pin (`MZK-F/I/J`) | Closed MZK-C/D/E metadata and fake-tool lifecycle; stable ledger-v8 / `midnight-zkir` 2.1 is now selected in a machine-readable external contract decision; ledger-v9 / ZKIR 2.2 is recorded as observed-not-selected pre-release evidence; serializer/proof-tool/proof-runner pins now validate shape/authority/source/digest and selected contract identity before trust | Replace the remaining test-harness execution evidence with audited public runner/tool contract evidence for the selected stable contracts; keep authority, URI/ref, version probe, command/library entry points, suffixes, schemas, digest policy, and proof-runner replay evidence synchronized with the selected external contract decision. | No-pin, invalid-pin, selected-name mismatch, unverified-pin, verified-but-tool-missing, validation-failed, stale-output, untrusted generation, untrusted replay success, and verified-current states are machine-distinct, and pinning alone cannot produce official success. |
 | 2 | Broaden pure IrSource by closed semantics only (`MZK-G/O`) | Existing first pure official-success subset | Add one small pure operation at a time to `src/midnight/direct_zkir_emit.ml` only when the IrSource semantics are explicit. The `wire.expr.function-call` / `identity<T>` checked-copy and `wire.expr.conditional` candidate slices are shipped for scalarized public `Boolean`, `Uint<N>`, and `Bytes<N>` values only, fixed `Bytes<N>.length` now lowers to an exact `Uint<64>` constant, fixed byte equality now covers both single-field and the first multi-field `Bytes<32>` branch fixture, field-aligned fixed byte concat lowers only when component field widths exactly match output field widths, field-aligned fixed byte slice now lowers only when the requested range selects whole scalarized fields, the first source-level fixed byte-length returns over `PIC X(5)` and exact `OCTET-VECTOR LENGTH 32`, the first source-level `FUNCTION IDENTITY(...)` byte-vector and `Uint<64>` checked-copy returns, the first source-level field-aligned `FUNCTION SLICE-BYTES(1, 31, SOURCE-VALUE)` return, and the source-level `GOBACK RETURNING TRUE` / `FALSE` Boolean literal returns have verified proof-runner promotion evidence; Boolean / `Uint<N>` constant wires now initialize directly. `Field`, generic function calls beyond the explicitly typed pure intrinsics, crypto helper calls without pinned IrSource builtin semantics, vector length, includes, indexed reads, packed/intra-field byte slice, packed byte concat, arithmetic, mutable merges, maps, disclosure, and private data stay blocked. The next pure slice must choose another closed-semantics family without relying on unresolved assertion, arithmetic overflow, or proof-output policy. | Each new operation has a positive fixture, malformed-row fixture, source-map and memory-layout assertions, validator evidence, and verified proof-runner replay before joining the official success subset. |
 | 3 | Freeze replay input and verifier output schemas (`MZK-J`) | Current replay artifact contract and fake-runner coverage | Finalize versioned replay JSON fields for public inputs, ledger snapshots, witness returns, proof artifacts, command summaries, proof output, verifier output, runner status, digests, and redaction. | Stale ABI/proof-index digests, wrong circuit, malformed command outputs, missing success flags, schema-valid verifier rejection, and untrusted success all fail by machine phase/code. |
-| 4 | True read-only map lookup promotion (`MZK-K`) | Shipped `mapLookupEvidence`, map replay validation, snapshot-root derived proof input, selected-value proof-input staging, selected-entry commitment staging, selected-entry hash assertion, and adapter-bound duplicate-key policy metadata | Lower membership/non-membership evidence and selected-value membership binding into IrSource/proof semantics while keeping duplicate-key rejection fail-closed before proof-runner invocation. | A verified official-direct map lookup fixture succeeds, bad map replay rows fail before verifier submission, and no whole-map scalarization path exists. |
+| 4 | True read-only map lookup promotion (`MZK-K`) | Shipped `mapLookupEvidence`, map replay validation, snapshot-root derived proof input, selected-value proof-input staging, selected-entry commitment staging, selected-entry hash assertion, adapter-bound duplicate-key policy metadata, and explicit blocked `membershipProof` / `selectedValueMembershipBinding` contracts | Lower membership/non-membership evidence and selected-value membership binding into IrSource/proof semantics once an official map root/path schema is pinned; until then keep duplicate-key rejection fail-closed before proof-runner invocation and keep map lookup promotion blocked. | A verified official-direct map lookup fixture succeeds, bad map replay rows fail before verifier submission, and no whole-map scalarization path exists. |
 | 5 | Disclosed scalar and byte-vector writes (`MZK-L.1`) | Scalar and exact fixed-byte `MOVE ... WITH DISCLOSURE` assignments now emit v2 IrSource `output` rows for ledger-write wires, the IrSource map labels those rows as `outputKind: ledger-write` with target metadata, and the proof runner carries a `proofRunnerOutputContract` plus scoped structured `ledgerWrites` validation for scalar and exact `Bytes<32>` disclosed-write fixtures. The `DISCLOSE source TO target` alias normalizes to the same disclosure node and now has scalar and exact `Bytes<32>` direct-handoff coverage. Configured fake-Compact byte-reference comparison fixtures now cover scalar and exact `Bytes<32>` disclosed writes as comparison-plumbing evidence. Verified official-direct promotion evidence now covers the canonical scalar and exact `Bytes<32>` `MOVE ... WITH DISCLOSURE` fixtures; independent real-Compact semantic comparison remains open. | Add independent semantic comparison for the simple disclosed-write subset and keep ledger-write outputs separate from return outputs as later group/map/branch shapes are added. | Scalar and byte-vector write fixtures have independent semantic comparison or verified official-direct promotion evidence, and ABI/proof-plan/source-map/manifest rows name each ledger target precisely. |
 | 6 | Group disclosure and map output ordering (`MZK-L.2`) | Simple `MOVE CORRESPONDING ... WITH DISCLOSURE` group writes now preserve source-order matching leaf writes through boundary metadata, local proof outputs, wire-program / encoder ledger-write wires, raw-artifact metadata, and IrSource `ledger-write` output map rows even when ledger declaration order differs. Straight-line distinct-leaf group writes also have verified official-direct promotion evidence: the lifecycle fixture validates two structured ledger-write proof outputs, zero return outputs, and ordered `ledger_dst_beta`, `ledger_dst_alpha` proof-output contract / redacted validation rows in the manifest, proof index, and standalone replay artifact. Repeated disclosed writes are also preserved in ordered `ledgerWriteEvents` metadata with one-based source traversal ordinals while legacy `ledgerWrites` summaries remain deduplicated, and repeated scalar writes to the same ledger field now fail closed under `reject-repeated-targets-v1` before proof-runner invocation. Branch/path runtime write semantics, map-key duplicate semantics, and map outputs remain open. | Add map insert/update rows and read-modify-write map output semantics, define map-key duplicate handling and branch/path runtime write semantics, and add comparison evidence for repeated-write policy beyond the scalar same-field fail-closed fixture. | Manifests, source maps, proof outputs, replay files, and comparison artifacts preserve write order, reject repeated scalar ledger-field writes deterministically, and distinguish scalar, group, duplicate, and map outputs. |
 | 7 | Full witness/private input promotion (`MZK-M`) | Proof-output and replay schemas; candidate-only private input layout from `MZK-M-00` | Promote `CALL "GET-LOCAL-WITNESS" RETURNING target` and callback rows to private proof input wires with proof-setup validation and redacted replay. | Bad witness values never reach proof generation; witness-tainted public return/display/control flow is rejected; bulletin-board `post_message` and `clear_message` compare against Compact-managed output. |
@@ -1345,6 +1345,11 @@ evidence.
 - The current map work is still boundary/proof-input staging. A
   redacted map snapshot digest, selected-entry material digest, or
   `mapLookupEvidenceLowering` row is not an in-circuit membership proof.
+  The current ledger-8 `zkir` / `zkir-v3` reference material exposes
+  generic `assert`, `persistent_hash`, `test_eq`, and proof input/output
+  primitives, but no official map/Merkle/membership/non-membership
+  instruction or schema in the checked sources; CABOL must not invent a
+  private map proof contract and call it official.
 - `MZK-M-00` is only candidate-only private input staging. It proves that
   witness callback returns are not declared public; it does not make
   `wire.host-call` an official text opcode or prove bulletin-board
@@ -2400,7 +2405,10 @@ input-adapter contract, and proof-runner input contract. The row records
 the selected map, selected key expression, key/value domains, redacted
 payload policy, required map-root/snapshot commitment, membership
 evidence, non-membership policy, duplicate-key rejection, and
-selected-value domain checks. Backend replay validation now consumes the
+selected-value domain checks. It now also exposes explicit
+`membershipProof` and `selectedValueMembershipBinding` contracts so the
+missing proof obligations are machine-readable rather than implied by
+free-form blockers. Backend replay validation now consumes the
 row for the simple public selected-key case, rejects a replay where the
 selected entry argument is absent from the named `mapEntries`, and adds a
 redacted `mapLookupEvidence` row to the replay-validation payload. Valid
@@ -2438,6 +2446,15 @@ key/value hash-equality checks, binds the selected value output to an
 explicit selected-value proof
 input, and blocks with map-specific proof obligations instead of the old generic
 `official-irsource-opcode-unsupported:wire.expr.map-lookup` failure.
+The evidence rows explicitly report `membershipProofBound: false` with
+binding kind `map-lookup-membership-proof`, root binding kind
+`map-lookup-snapshot-commitment-proof-input`, selected-entry binding
+kind `map-lookup-selected-entry-commitment-proof-input`, and status
+`blocked-official-map-membership-proof-not-lowered`. They also record
+`selectedValueMembershipBindingKind:
+map-lookup-selected-value-membership-binding` and its dependency on the
+map root/snapshot commitment, selected-entry commitment, and membership
+proof.
 Those rows are not yet lowered into membership/non-membership,
 selected-value membership, or proof-runner artifact semantics.
 Duplicate-key rejection is an explicit
@@ -2459,7 +2476,8 @@ Next actions:
    names the selected key, because the IrSource candidate can list the
    proof obligations, because the replay adapter can confirm simple
    public selected-key membership, or because it can compute a redacted
-   adapter-side snapshot commitment digest; the official circuit must
+   adapter-side snapshot commitment digest, or because the boundary now
+   names a blocked membership-proof contract; the official circuit must
    encode how membership/non-membership is proven and how the map root or
    ledger snapshot is bound into public proof inputs, while duplicate-key
    rejection stays adapter-bound and fail-closed before proof-runner
@@ -2514,6 +2532,41 @@ Ninety-third implementation slice (2026-07-04):
   commitment proof input; it does not prove that selected entry is a
   member of the committed map snapshot/root. Membership/non-membership
   proof semantics and selected-value membership binding remain open.
+
+Ninety-fourth implementation slice (2026-07-04):
+
+- Map lookup boundary metadata now names the remaining proof gap as
+  structured contracts instead of only as blocker strings. The
+  `membershipProof` contract records binding kind
+  `map-lookup-membership-proof`, root binding kind
+  `map-lookup-snapshot-commitment-proof-input`, selected-entry binding
+  kind `map-lookup-selected-entry-commitment-proof-input`, proof-witness
+  visibility, redaction, and status
+  `blocked-official-map-membership-proof-not-lowered`.
+- The same boundary row now records
+  `selectedValueMembershipBinding` with binding kind
+  `map-lookup-selected-value-membership-binding`, selected-value and
+  selected-entry proof-input dependencies, membership-proof dependency,
+  status `blocked-map-membership-proof-not-lowered`, and the stable
+  failure code
+  `official-irsource-map-lookup-selected-value-membership-binding-missing`.
+- Backend replay validation mirrors those contracts in the redacted
+  `mapLookupEvidence` replay row. Valid selected-key membership still
+  materializes only the snapshot-root and selected-entry commitment
+  derived proof inputs; it records `membershipProofRequired: true`,
+  `membershipProofMaterialized: false`,
+  `selectedValueMembershipBindingRequired: true`, and
+  `selectedValueMembershipBindingMaterialized: false`.
+- `mapLookupEvidenceLowering` rows now carry the same explicit
+  membership-proof and selected-value-membership fields for public/linkage
+  and ledger map lookup fixtures. The candidate blocker list deliberately
+  still includes
+  `official-irsource-map-lookup-membership-proof-missing` and
+  `official-irsource-map-lookup-selected-value-membership-binding-missing`.
+- This is a contract-hardening slice, not promotion. A read-only map
+  lookup remains blocked until an official map root/path or equivalent
+  membership/non-membership schema is pinned and lowered into actual
+  IrSource/proof semantics.
 
 #### MZK-L: Promote Disclosed Ledger Writes And Map Outputs
 

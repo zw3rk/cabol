@@ -5946,6 +5946,17 @@ let map_lookup_selected_entry_commitment_contract evidence =
   | `Assoc _ as selected_entry_commitment -> Some selected_entry_commitment
   | _ -> None
 
+let map_lookup_membership_proof_contract evidence =
+  match field_or_null "membershipProof" evidence with
+  | `Assoc _ as membership_proof -> Some membership_proof
+  | _ -> None
+
+let map_lookup_selected_value_membership_binding_contract evidence =
+  match field_or_null "selectedValueMembershipBinding" evidence with
+  | `Assoc _ as selected_value_membership_binding ->
+      Some selected_value_membership_binding
+  | _ -> None
+
 let map_lookup_snapshot_commitment_contract evidence =
   match field_or_null "mapSnapshotCommitment" evidence with
   | `Assoc _ as snapshot_commitment -> Some snapshot_commitment
@@ -7089,6 +7100,10 @@ let redacted_map_lookup_evidence_row_json (evidence : Yojson.Safe.t) ~map_name
     | Some (digest, algorithm) -> (`String digest, `String algorithm)
     | None -> (`Null, `Null)
   in
+  let membership_proof = map_lookup_membership_proof_contract evidence in
+  let selected_value_membership_binding =
+    map_lookup_selected_value_membership_binding_contract evidence
+  in
   `Assoc
     [
       ("section", `String "mapLookupEvidence");
@@ -7134,6 +7149,41 @@ let redacted_map_lookup_evidence_row_json (evidence : Yojson.Safe.t) ~map_name
            else if not membership_matched then
              "blocked-selected-entry-membership-not-matched"
            else "blocked-selected-entry-commitment-material-unavailable") );
+      ("membershipProofRequired", `Bool (Option.is_some membership_proof));
+      ("membershipProofMaterialized", `Bool false);
+      ( "membershipProofBindingKind",
+        match membership_proof with
+        | Some proof -> field_or_null "bindingKind" proof
+        | None -> `Null );
+      ( "membershipProofRootBindingKind",
+        match membership_proof with
+        | Some proof -> field_or_null "rootBindingKind" proof
+        | None -> `Null );
+      ( "membershipProofSelectedEntryBindingKind",
+        match membership_proof with
+        | Some proof -> field_or_null "selectedEntryBindingKind" proof
+        | None -> `Null );
+      ( "membershipProofStatus",
+        match membership_proof with
+        | Some proof -> field_or_null "materializationStatus" proof
+        | None -> `String "blocked-map-membership-proof-contract-missing" );
+      ( "selectedValueMembershipBindingRequired",
+        `Bool (Option.is_some selected_value_membership_binding) );
+      ("selectedValueMembershipBindingMaterialized", `Bool false);
+      ( "selectedValueMembershipBindingKind",
+        match selected_value_membership_binding with
+        | Some binding -> field_or_null "bindingKind" binding
+        | None -> `Null );
+      ( "selectedValueMembershipBindingStatus",
+        match selected_value_membership_binding with
+        | Some binding -> field_or_null "status" binding
+        | None ->
+            `String "blocked-map-selected-value-membership-contract-missing"
+      );
+      ( "selectedValueMembershipBindingFailureCode",
+        match selected_value_membership_binding with
+        | Some binding -> field_or_null "failureCode" binding
+        | None -> `Null );
       ("blockedByMapValidation", `Bool blocked_by_map_validation);
       ( "blockedBySelectedKeyValidation",
         `Bool blocked_by_selected_key_validation );

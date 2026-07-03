@@ -344,6 +344,40 @@ let map_lookup_evidence_json ir map_name key_compact loc =
             ("payloadRedacted", `Bool true);
           ]
       in
+      let membership_proof =
+        `Assoc
+          [
+            ("inputKind", `String "map-membership-proof");
+            ("source", `String "official-zkir-map-membership-proof");
+            ("bindingKind", `String "map-lookup-membership-proof");
+            ( "rootBindingKind",
+              `String "map-lookup-snapshot-commitment-proof-input" );
+            ( "selectedEntryBindingKind",
+              `String "map-lookup-selected-entry-commitment-proof-input" );
+            ("visibility", `String "proof-witness");
+            ("payloadRedacted", `Bool true);
+            ( "materializationStatus",
+              `String "blocked-official-map-membership-proof-not-lowered" );
+          ]
+      in
+      let selected_value_membership_binding =
+        `Assoc
+          [
+            ("bindingKind", `String "map-lookup-selected-value-membership-binding");
+            ( "selectedValueBindingKind",
+              `String "map-lookup-selected-value-proof-input" );
+            ( "selectedEntryBindingKind",
+              `String "map-lookup-selected-entry-commitment-proof-input" );
+            ("membershipProofBindingKind", `String "map-lookup-membership-proof");
+            ( "status",
+              `String
+                "blocked-map-membership-proof-not-lowered" );
+            ( "failureCode",
+              `String
+                "official-irsource-map-lookup-selected-value-membership-binding-missing"
+            );
+          ]
+      in
       Some
         (`Assoc
           [
@@ -362,6 +396,9 @@ let map_lookup_evidence_json ir map_name key_compact loc =
             ("selectedValueVisibility", `String "public-proof-input");
             ("mapSnapshotCommitment", snapshot_commitment);
             ("selectedEntryCommitment", selected_entry_commitment);
+            ("membershipProof", membership_proof);
+            ( "selectedValueMembershipBinding",
+              selected_value_membership_binding );
             ("mapPayloadVisibility", `String "redacted-replay-payload");
             ( "requiredEvidence",
               string_list_json
@@ -375,7 +412,9 @@ let map_lookup_evidence_json ir map_name key_compact loc =
                   "value-domain-check";
                 ] );
             ( "currentReplayValidation",
-              `String "map-shape-domain-and-duplicate-key-only" );
+              `String
+                "map-shape-domain-duplicate-key-selected-entry-and-value-domain"
+            );
             ( "promotionStatus",
               `String "blocked-map-lookup-evidence-not-lowered" );
             ("location", loc_to_yojson loc);
