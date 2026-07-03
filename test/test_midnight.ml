@@ -14181,6 +14181,169 @@ END CONTRACT READ-ONLY-LEDGER-DIRECT.
   assert_contains "read-only ledger comparison records return value"
     {|"rawArtifactLocalProofReturnValuePresent": true|} direct_comparison
 
+let test_midnight_direct_handoff_allows_disclose_to_alias _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DISCLOSE-TO-ALIAS-DIRECT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 PASSING-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-VALUE USING PASSING-VALUE.
+    DISCLOSE PASSING-VALUE TO CURRENT-VALUE.
+    EXIT-CIRCUIT.
+
+END CONTRACT DISCLOSE-TO-ALIAS-DIRECT.
+|}
+  in
+  let program =
+    parse_source ~filename:"disclose_to_alias_direct.cabol" source
+  in
+  let dir = make_temp_dir "cabol_midnight_disclose_to_alias_direct" in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~output_dir:dir program
+  in
+  assert_bool "DISCLOSE source TO target direct handoff should compile"
+    (not (Cabol_midnight.Backend.has_errors result));
+  let compact = read_file (Filename.concat dir "contract.compact") in
+  assert_contains "DISCLOSE TO lowers through Compact disclosure"
+    "current_value = disclose(passing_value);" compact;
+  let direct_plan =
+    read_file (Filename.concat dir "contract.direct-zkir-plan.json")
+  in
+  assert_contains "DISCLOSE TO circuit is direct eligible"
+    {|"eligibleCircuits": [ "set_value" ]|} direct_plan;
+  assert_contains "DISCLOSE TO circuit is emitter ready"
+    {|"emitterReadyCircuits": [ "set_value" ]|} direct_plan;
+  assert_contains "DISCLOSE TO records ledger value write"
+    {|"valueWrites": [ "current_value" ]|} direct_plan;
+  assert_contains "DISCLOSE TO assignment is supported"
+    {|"allOperationsSupported": true|} direct_plan;
+  assert_not_contains "DISCLOSE TO has no disclosure blocker"
+    {|"disclosure-boundary"|} direct_plan;
+  let direct_boundary =
+    read_file (Filename.concat dir "contract.direct-zkir-boundary.json")
+  in
+  assert_contains "DISCLOSE TO boundary records write"
+    {|"ledgerWrites": [ "current_value" ]|} direct_boundary;
+  assert_contains "DISCLOSE TO boundary records disclosure move"
+    {|"disclosureMoves": [|} direct_boundary;
+  assert_contains "DISCLOSE TO boundary classifies output"
+    {|"outputKind": "ledger-write"|} direct_boundary;
+  let official_text =
+    read_file (Filename.concat dir "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "DISCLOSE TO emits irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "DISCLOSE TO official text keeps assign opcode"
+    {|"wireOpcode": "wire.assign"|} official_text;
+  let ir_source_map =
+    read_file
+      (Filename.concat dir
+         "direct-zkir/official-text/set_value.ir-source-v2.zkir.map.json")
+  in
+  assert_contains "DISCLOSE TO irsource map labels ledger output"
+    {|"outputKind": "ledger-write"|} ir_source_map;
+  assert_contains "DISCLOSE TO irsource map names ledger output"
+    {|"outputValueName": "current_value"|} ir_source_map;
+  let direct_comparison =
+    read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
+  in
+  assert_contains "DISCLOSE TO comparison records ledger write count"
+    {|"rawArtifactLocalProofLedgerWriteCount": 1|} direct_comparison;
+  assert_contains "DISCLOSE TO comparison records no return value"
+    {|"rawArtifactLocalProofReturnValuePresent": false|}
+    direct_comparison;
+  let byte_source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DISCLOSE-TO-BYTES-ALIAS-DIRECT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 LEDGER-KEY OCTET-VECTOR LENGTH 32 VALUE LOW-VALUES.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 PASSING-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-KEY USING PASSING-KEY.
+    DISCLOSE PASSING-KEY TO LEDGER-KEY.
+    EXIT-CIRCUIT.
+
+END CONTRACT DISCLOSE-TO-BYTES-ALIAS-DIRECT.
+|}
+  in
+  let byte_program =
+    parse_source ~filename:"disclose_to_bytes_alias_direct.cabol" byte_source
+  in
+  let byte_dir =
+    make_temp_dir "cabol_midnight_disclose_to_bytes_alias_direct"
+  in
+  let byte_result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~output_dir:byte_dir byte_program
+  in
+  assert_bool "DISCLOSE bytes source TO target direct handoff should compile"
+    (not (Cabol_midnight.Backend.has_errors byte_result));
+  let byte_compact = read_file (Filename.concat byte_dir "contract.compact") in
+  assert_contains "DISCLOSE bytes TO lowers through Compact disclosure"
+    "ledger_key = disclose(passing_key);" byte_compact;
+  let byte_direct_plan =
+    read_file (Filename.concat byte_dir "contract.direct-zkir-plan.json")
+  in
+  assert_contains "DISCLOSE bytes TO circuit is direct eligible"
+    {|"eligibleCircuits": [ "set_key" ]|} byte_direct_plan;
+  assert_contains "DISCLOSE bytes TO records ledger value write"
+    {|"valueWrites": [ "ledger_key" ]|} byte_direct_plan;
+  assert_not_contains "DISCLOSE bytes TO has no disclosure blocker"
+    {|"disclosure-boundary"|} byte_direct_plan;
+  let byte_official_text =
+    read_file
+      (Filename.concat byte_dir "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "DISCLOSE bytes TO emits irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|} byte_official_text;
+  assert_contains "DISCLOSE bytes TO records scalarized inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 2|} byte_official_text;
+  let byte_ir_source =
+    read_file
+      (Filename.concat byte_dir
+         "direct-zkir/official-text/set_key.ir-source-v2.zkir")
+  in
+  assert_contains "DISCLOSE bytes TO irsource emits output"
+    {|"op": "output"|} byte_ir_source;
+  let byte_ir_source_map =
+    read_file
+      (Filename.concat byte_dir
+         "direct-zkir/official-text/set_key.ir-source-v2.zkir.map.json")
+  in
+  assert_contains "DISCLOSE bytes TO map labels ledger output"
+    {|"outputKind": "ledger-write"|} byte_ir_source_map;
+  assert_contains "DISCLOSE bytes TO map names ledger output"
+    {|"outputValueName": "ledger_key"|} byte_ir_source_map;
+  assert_contains "DISCLOSE bytes TO map records byte type"
+    {|"outputType": "Bytes<32>"|} byte_ir_source_map;
+  assert_contains "DISCLOSE bytes TO map records scalar widths"
+    {|"fieldByteWidths": [ 1, 31 ]|} byte_ir_source_map
+
 let test_midnight_direct_handoff_allows_disclosed_ledger_write _ =
   let source =
     {|
@@ -36441,6 +36604,8 @@ let suite =
          >:: test_midnight_manifest_records_pure_direct_zkir_eligibility;
          "direct handoff allows read-only ledger state"
          >:: test_midnight_direct_handoff_allows_read_only_ledger_state;
+         "direct handoff allows DISCLOSE TO alias"
+         >:: test_midnight_direct_handoff_allows_disclose_to_alias;
          "direct handoff allows disclosed ledger write"
          >:: test_midnight_direct_handoff_allows_disclosed_ledger_write;
          "direct zkir plan structures binary nodes"

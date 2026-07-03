@@ -2977,8 +2977,10 @@ contract now also derives `proofRunnerOutputContract` from
 `proofPlan.circuits[].localProofOutputs`, records required proof-output
 counts, and validates structured `ledgerWrites` proof-output rows for
 simple scalar and exact `Bytes<32>` disclosed-write replay while
-redacting payloads in `proofRunnerOutputValidation`. Disclosed ledger map
-inserts reach the gate through a ledger map wire plus a
+redacting payloads in `proofRunnerOutputValidation`. The
+`DISCLOSE source TO target` alias now exercises the same direct handoff
+for scalar and exact `Bytes<32>` writes. Disclosed ledger map inserts
+reach the gate through a ledger map wire plus a
 `wire.map-insert` payload marked `disclosure: true`. The emitter now
 exposes
 `deterministicBoundaryCandidate` /
@@ -3898,9 +3900,10 @@ candidate now emits `output` rows for scalarized ledger-write assignment
 fields and records `ledger-write` output metadata in the candidate map;
 proof-runner output contracts and scoped structured ledger-write output
 validation are also present for scalar and exact fixed-byte disclosed
-write replay. Compact-managed disclosed-write comparison, the `DISCLOSE
-source TO target` alias path, verified-promotion evidence, grouped
-output ordering, and map-output semantics remain MZK-L work.
+write replay. The `DISCLOSE source TO target` alias path now has focused
+direct-handoff coverage for scalar and exact `Bytes<32>` writes.
+Compact-managed disclosed-write comparison, verified-promotion evidence,
+grouped output ordering, and map-output semantics remain MZK-L work.
 Witness-callback circuits whose callbacks have typed witness-storage
 return sinks can now reach this stage as well. The full privacy bulletin
 board reaches raw-preview,

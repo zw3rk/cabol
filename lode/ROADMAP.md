@@ -108,11 +108,12 @@ IrSource map rows label those outputs as `ledger-write` with target
 wire/name/type metadata. The proof-runner path now derives a
 `proofRunnerOutputContract` from `localProofOutputs` and validates
 structured `ledgerWrites` proof-output rows for scalar and exact
-`Bytes<32>` disclosed-write replay. Full MZK-L still needs `DISCLOSE
-source TO target`, Compact-managed write comparison, verified-promotion
-evidence, grouped output ordering, and map-output semantics. Other
-shapes remain candidate-only, unavailable, or explicitly blocked until
-their MZK milestones land.
+`Bytes<32>` disclosed-write replay. The `DISCLOSE source TO target`
+alias now has focused direct-handoff coverage for scalar and exact
+`Bytes<32>` ledger writes. Full MZK-L still needs Compact-managed write
+comparison, verified-promotion evidence, grouped output ordering, and
+map-output semantics. Other shapes remain candidate-only, unavailable,
+or explicitly blocked until their MZK milestones land.
 Mentions of the
 old hash-call, reversed disclosure, byte/scalar conflation, or
 truncating behavior in those documents are negative-test fixtures, not
