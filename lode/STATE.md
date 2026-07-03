@@ -2979,9 +2979,15 @@ counts, and validates structured `ledgerWrites` proof-output rows for
 simple scalar and exact `Bytes<32>` disclosed-write replay while
 redacting payloads in `proofRunnerOutputValidation`. The
 `DISCLOSE source TO target` alias now exercises the same direct handoff
-for scalar and exact `Bytes<32>` writes. Disclosed ledger map inserts
-reach the gate through a ledger map wire plus a
-`wire.map-insert` payload marked `disclosure: true`. The emitter now
+for scalar and exact `Bytes<32>` writes. Configured fake-Compact
+byte-reference comparison fixtures now cover the same scalar and exact
+`Bytes<32>` disclosed-write subset, reaching `ready-for-byte-comparison`
+and `byte-match` while preserving ledger-write boundary and local
+proof-output counts in `contract.direct-zkir-comparison.json`. This is
+comparison-plumbing evidence, not independent real-Compact semantic
+equivalence. Disclosed ledger map inserts reach the gate through a
+ledger map wire plus a `wire.map-insert` payload marked
+`disclosure: true`. The emitter now
 exposes
 `deterministicBoundaryCandidate` /
 `deterministicBoundaryCandidateCircuits` fields while keeping the older
@@ -3902,8 +3908,10 @@ proof-runner output contracts and scoped structured ledger-write output
 validation are also present for scalar and exact fixed-byte disclosed
 write replay. The `DISCLOSE source TO target` alias path now has focused
 direct-handoff coverage for scalar and exact `Bytes<32>` writes.
-Compact-managed disclosed-write comparison, verified-promotion evidence,
-grouped output ordering, and map-output semantics remain MZK-L work.
+Configured fake-Compact byte-reference comparison fixtures now also cover
+that subset as comparison-plumbing evidence. Independent semantic
+comparison or verified-promotion evidence, grouped output ordering, and
+map-output semantics remain MZK-L work.
 Witness-callback circuits whose callbacks have typed witness-storage
 return sinks can now reach this stage as well. The full privacy bulletin
 board reaches raw-preview,

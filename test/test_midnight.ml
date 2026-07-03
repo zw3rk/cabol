@@ -21349,6 +21349,189 @@ let test_midnight_direct_comparison_compares_bulletin_proof_artifacts _ =
   assert_contains "mixed bulletin comparison reports mismatch result"
     {|"comparisonResult": "byte-mismatch"|} mixed
 
+let test_midnight_direct_comparison_compares_disclosed_write_proof_artifacts _ =
+  let fake_compact_script ~circuit ~ledger =
+    Printf.sprintf
+      {|
+#!/bin/sh
+if [ "$1" = "compile" ] && [ "$2" = "--version" ]; then
+  printf '0.31.0\n'
+  exit 0
+fi
+if [ "$1" = "compile" ] && [ "$2" = "--language-version" ]; then
+  printf '0.23.0\n'
+  exit 0
+fi
+if [ "$1" = "compile" ] && [ "$2" = "--ledger-version" ]; then
+  printf 'ledger-8.0.0\n'
+  exit 0
+fi
+if [ "$1" = "compile" ] && [ "$2" = "--runtime-version" ]; then
+  printf '0.15.0\n'
+  exit 0
+fi
+if [ "$1" != "compile" ]; then
+  exit 17
+fi
+out="$3"
+mkdir -p "$out/compiler" "$out/contract" "$out/keys" "$out/zkir"
+cat > "$out/compiler/contract-info.json" <<'JSON'
+{
+  "circuits": ["%s"],
+  "witnesses": [],
+  "ledger": ["%s"]
+}
+JSON
+printf 'export {}\n' > "$out/contract/index.js"
+printf 'export {}\n' > "$out/contract/index.d.ts"
+printf '{}\n' > "$out/contract/index.js.map"
+if [ ! -s "$out/direct-zkir/raw-artifact/%s.zkir.experimental" ]; then
+  exit 41
+fi
+cp "$out/direct-zkir/raw-artifact/%s.zkir.experimental" "$out/zkir/%s.zkir"
+printf 'fake-bzkir\n' > "$out/zkir/%s.bzkir"
+printf 'fake-prover-key\n' > "$out/keys/%s.prover"
+printf 'fake-verifier-key\n' > "$out/keys/%s.verifier"
+exit 0
+|}
+      circuit ledger circuit circuit circuit circuit circuit circuit
+  in
+  let compile_with_reference ~label ~filename ~source ~circuit ~ledger =
+    let program = parse_source ~filename source in
+    let root = make_temp_dir ("cabol_midnight_" ^ label) in
+    let tool = Filename.concat root "fake-compact" in
+    let out_dir = Filename.concat root "out" in
+    write_executable tool (fake_compact_script ~circuit ~ledger);
+    let result =
+      Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+        ~compact_tool:tool ~output_dir:out_dir program
+    in
+    assert_bool (label ^ " Compact-managed compile should succeed")
+      (not (Cabol_midnight.Backend.has_errors result));
+    ( out_dir,
+      read_file (Filename.concat out_dir "contract.direct-zkir-comparison.json"),
+      read_file (Filename.concat out_dir "contract.midnight-artifacts.json") )
+  in
+  let assert_comparison label circuit ledger comparison manifest =
+    assert_contains (label ^ " comparison reaches byte-comparison state")
+      {|"status": "ready-for-byte-comparison"|} comparison;
+    assert_contains (label ^ " manifest summarizes comparison state")
+      {|"directZkirComparisonStatus": {|} manifest;
+    assert_contains (label ^ " manifest records byte comparison state")
+      {|"status": "ready-for-byte-comparison"|} manifest;
+    assert_contains (label ^ " comparison records eligible circuit")
+      (Printf.sprintf {|"eligibleCircuits": [ "%s" ]|} circuit)
+      comparison;
+    assert_contains (label ^ " comparison records proof circuit")
+      (Printf.sprintf {|"proofCircuits": [ "%s" ]|} circuit)
+      comparison;
+    assert_contains (label ^ " comparison uses proof reference")
+      {|"comparisonKind": "proof-zkir-byte-reference"|} comparison;
+    assert_contains (label ^ " comparison records managed proof reference")
+      {|"managedReferenceKind": "proof-zkir"|} comparison;
+    assert_contains (label ^ " comparison requires proof artifacts")
+      {|"requiredForProof": true|} comparison;
+    assert_contains (label ^ " comparison has byte reference")
+      {|"byteComparisonAvailable": true|} comparison;
+    assert_contains (label ^ " comparison reports byte match")
+      {|"comparisonResult": "byte-match"|} comparison;
+    assert_contains (label ^ " comparison confirms direct/managed digest")
+      {|"directRawArtifactMatchesManagedTextZkir": true|} comparison;
+    assert_contains (label ^ " comparison counts one byte match")
+      {|"byteComparisonMatchCount": 1|} comparison;
+    assert_contains (label ^ " comparison counts no byte mismatches")
+      {|"byteComparisonMismatchCount": 0|} comparison;
+    assert_contains (label ^ " comparison records ledger write boundary")
+      {|"rawArtifactLedgerWriteBoundaryCount": 1|} comparison;
+    assert_contains (label ^ " comparison records proof ledger output")
+      {|"rawArtifactLocalProofLedgerWriteCount": 1|} comparison;
+    assert_contains (label ^ " comparison records no return output")
+      {|"rawArtifactLocalProofReturnValuePresent": false|} comparison;
+    assert_contains (label ^ " comparison records managed zkir path")
+      (Printf.sprintf {|"path": "zkir/%s.zkir"|} circuit)
+      comparison;
+    assert_contains (label ^ " comparison records managed bzkir path")
+      (Printf.sprintf {|"path": "zkir/%s.bzkir"|} circuit)
+      comparison;
+    assert_contains (label ^ " comparison records prover path")
+      (Printf.sprintf {|"path": "keys/%s.prover"|} circuit)
+      comparison;
+    assert_contains (label ^ " comparison records verifier path")
+      (Printf.sprintf {|"path": "keys/%s.verifier"|} circuit)
+      comparison;
+    assert_contains (label ^ " comparison records managed reference")
+      {|"managedReference": {|} comparison;
+    assert_contains (label ^ " comparison records managed artifact availability")
+      {|"available": true|} comparison;
+    assert_contains (label ^ " comparison records ledger target")
+      (Printf.sprintf {|"compactName": "%s"|} ledger)
+      comparison
+  in
+  let scalar_source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DISCLOSED-WRITE-COMPACT-COMPARISON.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 PASSING-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-VALUE USING PASSING-VALUE.
+    MOVE PASSING-VALUE TO CURRENT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT DISCLOSED-WRITE-COMPACT-COMPARISON.
+|}
+  in
+  let _scalar_dir, scalar_comparison, scalar_manifest =
+    compile_with_reference ~label:"disclosed_scalar_comparison"
+      ~filename:"disclosed_scalar_comparison.cabol" ~source:scalar_source
+      ~circuit:"set_value" ~ledger:"current_value"
+  in
+  assert_comparison "scalar disclosed write" "set_value" "current_value"
+    scalar_comparison scalar_manifest;
+  let bytes_source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DISCLOSED-BYTES-COMPACT-COMPARISON.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 LEDGER-KEY OCTET-VECTOR LENGTH 32 VALUE LOW-VALUES.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 PASSING-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-KEY USING PASSING-KEY.
+    MOVE PASSING-KEY TO LEDGER-KEY WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT DISCLOSED-BYTES-COMPACT-COMPARISON.
+|}
+  in
+  let _bytes_dir, bytes_comparison, bytes_manifest =
+    compile_with_reference ~label:"disclosed_bytes_comparison"
+      ~filename:"disclosed_bytes_comparison.cabol" ~source:bytes_source
+      ~circuit:"set_key" ~ledger:"ledger_key"
+  in
+  assert_comparison "bytes disclosed write" "set_key" "ledger_key"
+    bytes_comparison bytes_manifest
+
 let assert_midnight_golden_matches name source_file =
   let dir = midnight_golden_dir name in
   let program = parse_midnight_golden name source_file in
@@ -36748,6 +36931,9 @@ let suite =
          "direct zkir comparison compares bulletin proof artifacts"
          >::
          test_midnight_direct_comparison_compares_bulletin_proof_artifacts;
+         "direct zkir comparison compares disclosed write proof artifacts"
+         >::
+         test_midnight_direct_comparison_compares_disclosed_write_proof_artifacts;
          "bulletin board matches golden"
          >:: test_midnight_bulletin_board_matches_golden;
          "pure hash commitment matches golden"
