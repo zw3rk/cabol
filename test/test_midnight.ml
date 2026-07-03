@@ -2752,6 +2752,14 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
           \  ],\n")
       passing_secret_hex_32
   in
+  let numeric_bytes_entry_argument_replay_input =
+    pure_hash_replay_input ~version_field:"1"
+      ~entry_arguments_section:
+        "  \"entryArguments\": [\n\
+        \    { \"compactName\": \"passing_secret\", \"value\": { \"bytesHex\": 1234 } }\n\
+         \  ],\n"
+      passing_secret_hex_32
+  in
   let overwide_replay_input =
     pure_hash_replay_input ~version_field:"1" (passing_secret_hex_32 ^ "20")
   in
@@ -4787,7 +4795,21 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      fi\n\
      exit 41\n"
   in
-  let assert_disclosed_output_identity_failure label runner_script
+  let disclosed_ledger_write_numeric_output_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"set_value\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_value\",\"value\":{\"integer\":7}}]}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_value\",\"verified\":true}\\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  let assert_disclosed_output_validation_failure label runner_script
       expected_failure =
     let dir, manifest, _ =
       compile_with_scripts
@@ -4818,12 +4840,15 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
       ("disclosed write " ^ label ^ " artifact records stable code")
       expected_failure replay_artifact
   in
-  assert_disclosed_output_identity_failure "unnamed_output"
+  assert_disclosed_output_validation_failure "unnamed_output"
     disclosed_ledger_write_unnamed_output_runner_script
     "official-proof-runner-output-row-missing-name:proof-output:ledgerWrites:<unnamed>";
-  assert_disclosed_output_identity_failure "callback_output_name"
+  assert_disclosed_output_validation_failure "callback_output_name"
     disclosed_ledger_write_callback_output_runner_script
     "official-proof-runner-output-row-invalid-name-field:proof-output:ledgerWrites:current_value";
+  assert_disclosed_output_validation_failure "numeric_integer_output"
+    disclosed_ledger_write_numeric_output_runner_script
+    "official-proof-runner-output-integer-not-string:proof-output:ledgerWrites:current_value";
   let repeated_dir, repeated_manifest, repeated_proof_index =
     compile_with_scripts
       ~program_override:repeated_ledger_write_program
@@ -7351,6 +7376,9 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
   assert_replay_input_validation_failure "conflicting_entry_alias"
     conflicting_entry_alias_replay_input
     "official-proof-runner-replay-row-invalid-name-field:input-adapter:entryArguments:passing_secret";
+  assert_replay_input_validation_failure "numeric_bytes_entry_argument"
+    numeric_bytes_entry_argument_replay_input
+    "official-proof-runner-replay-bytes-hex-not-string:input-adapter:entryArguments:passing_secret";
   ignore
     (assert_ledger_replay_validation_failure "missing_snapshot" "[]"
        "official-proof-runner-replay-missing-input:input-adapter:ledgerSnapshots:current_value");
@@ -7374,6 +7402,12 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
        \    { \"compactName\": \"current_value\", \"value\": { \"bytesHex\": \"00\" } }\n\
        \  ]"
        "official-proof-runner-replay-missing-integer:input-adapter:ledgerSnapshots:current_value");
+  ignore
+    (assert_ledger_replay_validation_failure "numeric_integer_snapshot"
+       "[\n\
+       \    { \"compactName\": \"current_value\", \"value\": { \"integer\": 7 } }\n\
+       \  ]"
+       "official-proof-runner-replay-integer-not-string:input-adapter:ledgerSnapshots:current_value");
   ignore
     (assert_ledger_replay_validation_failure "negative_snapshot"
        "[\n\
@@ -24344,6 +24378,13 @@ let test_midnight_official_replay_validates_witness_returns _ =
     \    { \"compactName\": \"get_local_witness\", \"value\": { \"integer\": \"424242\" } }\n\
     \  ]"
     "official-proof-runner-replay-missing-bytes-hex:proof-setup:witnessReturns:get_local_witness";
+  assert_invalid
+    ~redacted_fragment:{|"compactType":"Bytes<32>"|}
+    "numeric_bytes_witness"
+    "[\n\
+    \    { \"compactName\": \"get_local_witness\", \"value\": { \"bytesHex\": 1234 } }\n\
+    \  ]"
+    "official-proof-runner-replay-bytes-hex-not-string:proof-setup:witnessReturns:get_local_witness";
   let overwide_secret_hex = secret_hex ^ "20" in
   assert_invalid
     ~redacted_fragment:{|"boundaryKind":"bytes"|}

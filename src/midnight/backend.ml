@@ -6316,11 +6316,7 @@ let replay_row_display_name_for_section section row =
         (replay_first_present_name (replay_disallowed_name_fields section) row)
         ~default:"<unnamed>"
 
-let json_string_value = function
-  | `String value -> Some value
-  | `Int value -> Some (string_of_int value)
-  | `Intlit value -> Some value
-  | _ -> None
+type replay_string_field = Missing_string | Invalid_string | Present_string of string
 
 let replay_payload row =
   match assoc "value" row with Some value -> value | None -> row
@@ -6347,8 +6343,14 @@ let replay_payload_field name row =
 
 let replay_payload_string_field name row =
   match replay_payload_field name row with
-  | Some value -> json_string_value value
-  | None -> None
+  | Some (`String value) -> Some value
+  | Some _ | None -> None
+
+let replay_payload_string_field_status name row =
+  match replay_payload_field name row with
+  | None -> Missing_string
+  | Some (`String value) -> Present_string value
+  | Some _ -> Invalid_string
 
 let replay_payload_bool_field name row =
   match replay_payload_field name row with
@@ -6641,9 +6643,12 @@ let rec replay_value_validation_failures_named ~section ~name boundary
   else
     match boundary_kind with
     | "bytes" -> (
-        match replay_payload_string_field "bytesHex" replay_row with
-        | None -> [ fail "official-proof-runner-replay-missing-bytes-hex" ]
-        | Some raw_hex ->
+        match replay_payload_string_field_status "bytesHex" replay_row with
+        | Missing_string ->
+            [ fail "official-proof-runner-replay-missing-bytes-hex" ]
+        | Invalid_string ->
+            [ fail "official-proof-runner-replay-bytes-hex-not-string" ]
+        | Present_string raw_hex ->
             let hex = strip_hex_prefix raw_hex in
             let shape_failures =
               (if String.length hex mod 2 = 0 then []
@@ -6673,9 +6678,12 @@ let rec replay_value_validation_failures_named ~section ~name boundary
             in
             shape_failures @ width_failures)
     | "uint" -> (
-        match replay_payload_string_field "integer" replay_row with
-        | None -> [ fail "official-proof-runner-replay-missing-integer" ]
-        | Some integer ->
+        match replay_payload_string_field_status "integer" replay_row with
+        | Missing_string ->
+            [ fail "official-proof-runner-replay-missing-integer" ]
+        | Invalid_string ->
+            [ fail "official-proof-runner-replay-integer-not-string" ]
+        | Present_string integer ->
             let compact_type =
               boundary_compact_type boundary |> Option.value ~default:"Uint<64>"
             in
@@ -6684,9 +6692,12 @@ let rec replay_value_validation_failures_named ~section ~name boundary
             | Some _ | None ->
                 [ fail "official-proof-runner-replay-integer-out-of-range" ])
     | "field" -> (
-        match replay_payload_string_field "integer" replay_row with
-        | None -> [ fail "official-proof-runner-replay-missing-integer" ]
-        | Some integer ->
+        match replay_payload_string_field_status "integer" replay_row with
+        | Missing_string ->
+            [ fail "official-proof-runner-replay-missing-integer" ]
+        | Invalid_string ->
+            [ fail "official-proof-runner-replay-integer-not-string" ]
+        | Present_string integer ->
             if decimal_string_is_nonnegative integer then []
             else [ fail "official-proof-runner-replay-integer-out-of-range" ])
     | "boolean" -> (

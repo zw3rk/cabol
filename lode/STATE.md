@@ -2480,7 +2480,11 @@ while witness returns may also use `callbackCompactName` /
 callback identity fields in non-witness sections, and conflicting
 aliases fail with stable `official-proof-runner-replay-row-*` or
 `official-proof-runner-output-row-*` codes instead of disappearing from
-the required/extra/duplicate matching pass. CABOL writes a
+the required/extra/duplicate matching pass. Replay and proof-output
+scalar payload fields are also strictly typed: `bytesHex` and `integer`
+must be JSON strings, not JSON numbers or other scalar forms. Non-string
+payload fields fail with stable `*-bytes-hex-not-string` or
+`*-integer-not-string` machine codes in the section's phase. CABOL writes a
 provisional `contract.proof-artifacts.json` before invoking the runner
 so the configured command receives the documented artifact-index input,
 then overwrites the final manifest/index with the completed replay
@@ -3031,7 +3035,8 @@ deterministic `verification-circuit-mismatch` scenario. Malformed
 replay/proof-output row identity now fails closed for unnamed rows,
 conflicting aliases, and callback identity fields outside
 `witnessReturns`, while legitimate witness callback identity remains
-accepted. The
+accepted. Numeric JSON payloads are no longer coerced into string
+`bytesHex` / `integer` values at replay or proof-output boundaries. The
 `DISCLOSE source TO target` alias now exercises the same direct handoff
 for scalar and exact `Bytes<32>` writes. Configured fake-Compact
 byte-reference comparison fixtures now cover the same scalar and exact
