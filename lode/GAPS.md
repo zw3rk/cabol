@@ -238,6 +238,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > before the shared proof tail. A `case cons` variant reaches the shared
 > proof tail but times out under a 600s shell cap before any Blaster
 > proof marker. Do not retry bounded output-tail splitting alone.
+> A later fresh `/tmp/cabol-bank02-next-strict` focused strict run with
+> `BLASTER_LAKE_REUSE=0`, `BLASTER_LAKE_PREP_CEK=1`, and a 1200s Lake
+> timeout rebuilt `Spec`, `Prepared`, and `Obligations`, then timed out
+> in `CabolBlaster.Theorems`; the manifest remained nonrecursive at
+> 83,895 bytes / 1,030 lines / 159 builtins. A scratch finite
+> selected-output lemma compiled and derived a combined same-account-
+> output field witness from the exact account-output selector plus the
+> two lower-bound field witnesses, but importing it into the theorem and
+> carrying the combined witness still timed out under a 600s theorem cap.
+> Do not promote the finite selected-output lemma alone.
 > A later `/tmp/cabol-bank02-codex-next` scratch reducer taught the local
 > Blaster `OptimizeApp` success-state path to consume direct
 > `cabolContinueValue` frames for final-argument CEK builtins

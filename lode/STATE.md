@@ -1088,6 +1088,22 @@ under a 600s shell cap before any Blaster proof marker. Do not promote
 bounded output-tail splitting alone; Bank-02 remains a spending-path
 proof-shape/search problem after non-theorem targets.
 
+2026-07-04 bank-02 fresh strict/selected-output-lemma probe: a fresh
+`/tmp/cabol-bank02-next-strict` focused run with
+`BLASTER_LAKE_REUSE=0`, `BLASTER_LAKE_PREP_CEK=1`, and a 1200s Lake
+timeout rebuilt `Spec`, `Prepared`, and `Obligations`, then timed out in
+`CabolBlaster.Theorems`. The manifest stayed nonrecursive at
+83,895 UPLC bytes / 1,030 lines / 159 builtins. A scratch finite
+selected-output lemma in
+`/tmp/cabol-bank02-clean-head/bank-02-mutual-exclusion.blaster`
+compiled: exact one account-script output plus separate lower-bound
+field-0 and field-1 witnesses imply a single selected account output
+with both field facts. Importing that lemma into the theorem and carrying
+the combined witness through the generated simplification path still
+timed out under a 600s `CabolBlaster.Theorems` cap. Do not promote the
+finite selected-output lemma alone; Bank-02 still needs a stronger
+spending-path bridge or a materially different theorem layout.
+
 2026-07-02 theorem-function operand follow-up: bounded
 `FUNCTION COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
 `FUNCTION SUM-INPUT/OUTPUT-VALUE-AT-SCRIPT`, and

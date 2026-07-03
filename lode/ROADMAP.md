@@ -3146,6 +3146,19 @@ dependencies.
   the first timed out under 240s and the direct field split also timed
   out under 240s. Do not promote the owner-datum bridge alone; Bank-02
   still needs a materially different theorem-side proof-shape bridge.
+  A later fresh `/tmp/cabol-bank02-next-strict` focused strict run with
+  `BLASTER_LAKE_REUSE=0`, `BLASTER_LAKE_PREP_CEK=1`, and a 1200s Lake
+  timeout rebuilt `Spec`, `Prepared`, and `Obligations`, then timed out
+  in `CabolBlaster.Theorems`; the manifest remained nonrecursive at
+  83,895 bytes / 1,030 lines / 159 builtins. A scratch finite
+  selected-output lemma in `/tmp/cabol-bank02-clean-head` compiled and
+  derives a combined selected account-output field witness from the
+  exact account-output selector plus the two lower-bound field
+  witnesses. Importing that lemma into the theorem and carrying the
+  combined witness through the generated simplification path still timed
+  out under a 600s theorem cap. Do not promote the finite
+  selected-output lemma alone; the next Bank-02 attempt needs a stronger
+  spending-path bridge or a materially different theorem layout.
   A later `/tmp/cabol-bank02-codex-next` scratch reducer targeted the
   lower-level CEK residual suggested by optimizer traces: direct
   `cabolContinueValue` frames whose stack head is
