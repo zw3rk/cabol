@@ -725,6 +725,20 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > still timed out under a 600s wall-time cap; a 30s `pipefail` rerun
 > returned `exit=124`. Do not retry witness-copy destructuring or
 > broad post-split source-witness joining as a standalone Bank-11 fix.
+> A later Bank-11 input/output proof-shape probe added local
+> bank/account script-hash disjointness, split the bank/account input
+> contradiction, and cleared proof-only account-input datum plus
+> attacker-payout witnesses before the output/final tail. It replayed
+> `Prepared` and entered
+> `CabolBlaster.TheoremsInputContradictionClearUnused`, but timed out
+> under a 600s wall cap. A second selected-output probe in
+> `CabolBlaster.TheoremsOutputSlot` drove the output side from the exact
+> account-output count witness (`hSource8`) and only copied/destructured
+> the account-output balance/owner datum witnesses (`hSource9`,
+> `hSource10`) after output-list splitting; it also replayed `Prepared`
+> and timed out under a 600s wall cap. Do not promote input-role
+> contradiction, unused-source clearing, or selected account-output
+> co-location alone as the Bank-11 fix.
 > A later bank-12 source-pruning pass removed proof-only config, owner
 > mirror, and bank-continuation-lovelace assumptions plus matching unused
 > metadata. A later source pass kept the exact account input/output

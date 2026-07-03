@@ -82,6 +82,22 @@ tail needed `set_option maxHeartbeats 0` and then timed out under a 600s
 wall cap; a 30s pipefail rerun returned `exit=124`. Do not promote
 witness-copy destructuring as the Bank-11 fix.
 
+2026-07-04 bank-11 input/output proof-shape probes: a scratch
+`/tmp/cabol-bank11-bank-input-lower-bound` theorem added local
+bank/account script-hash disjointness, split the Bank-11 bank/account
+input contradiction, and cleared the proof-only account-input datum and
+attacker-payout witnesses before the output/final tail. It replayed
+`Prepared` and entered
+`CabolBlaster.TheoremsInputContradictionClearUnused`, but timed out under
+a 600s wall cap. A second scratch theorem in
+`/private/tmp/cabol-bank11-witness-join` drove the output side from the
+exact account-output count witness (`hSource8`) and copied/destructured
+only the account-output balance/owner datum witnesses (`hSource9`,
+`hSource10`) after output-list splitting. It also replayed `Prepared`
+and timed out in `CabolBlaster.TheoremsOutputSlot` under a 600s wall cap.
+Do not promote input-role contradiction, unused source clearing, or
+selected account-output witness co-location alone as the Bank-11 fix.
+
 2026-07-02 bank-12 pruning follow-up: the free-pass cheque theorem now
 drops proof-only config-reference, owner mirror, and
 bank-continuation-lovelace assumptions plus matching unused metadata. It

@@ -3519,7 +3519,19 @@ dependencies.
   `hSource9`, and `hSource10` before the generated structural tail still
   timed out under a 600s wall cap after disabling Lean heartbeats, with a
   30s pipefail rerun returning `exit=124`; do not retry broad
-  witness-copy joining as a standalone Bank-11 fix. A later bank-12
+  witness-copy joining as a standalone Bank-11 fix. A later Bank-11
+  input/output proof-shape probe split bank/account input role
+  contradictions, cleared proof-only account-input datum and
+  attacker-payout witnesses, and timed out in
+  `CabolBlaster.TheoremsInputContradictionClearUnused` under a 600s wall
+  cap after replaying `Prepared`. A second selected-output probe drove
+  the output side from the exact account-output count (`hSource8`) and
+  only copied/destructured the account-output balance/owner datum
+  witnesses (`hSource9`, `hSource10`) after output-list splitting; it
+  timed out in `CabolBlaster.TheoremsOutputSlot` under a 600s wall cap.
+  Do not promote input-role contradiction, unused-source clearing, or
+  selected account-output co-location alone as the Bank-11 fix. A later
+  bank-12
   source-pruning pass removed proof-only config-reference, owner mirror,
   and bank-continuation-lovelace assumptions plus matching unused
   metadata, while keeping the runtime cheque amount/key/signature,
