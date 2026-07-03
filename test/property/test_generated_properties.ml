@@ -32,6 +32,9 @@ type scenario =
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Overwide_public_input
+  | Replay_invalid_json
+  | Replay_top_level_array
+  | Replay_missing_entry_arguments_section
   | Proof_output_circuit_mismatch
   | Verification_circuit_mismatch
   | Verification_success_conflict
@@ -58,7 +61,7 @@ let backend_mode_name = "official-direct-zkir"
 let default_config =
   {
     seed = 0xCAB0;
-    count = 13;
+    count = 16;
     shrink_limit = 0;
     target_filter = None;
     backend_mode_filter = None;
@@ -551,6 +554,22 @@ let ledger_bytes_replay_input = ledger_bytes_replay_input_for base_secret_hex
 let ledger_bytes_short_replay_input =
   ledger_bytes_replay_input_for (String.sub base_secret_hex 0 62)
 
+let invalid_json_replay_input = "{\n"
+
+let top_level_array_replay_input = "[]\n"
+
+let missing_entry_arguments_replay_input =
+  "{\n\
+  \  \"format\": \"cabol-midnight-replay-input\",\n\
+  \  \"version\": 1,\n\
+  \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+  \  \"contract\": \"PURE-HASH-COMMITMENT\",\n\
+  \  \"backendMode\": \"official-direct-zkir\",\n\
+  \  \"circuit\": \"commit\",\n\
+  \  \"ledgerSnapshots\": [],\n\
+  \  \"witnessReturns\": []\n\
+  }\n"
+
 let scenario_name = function
   | Static_readiness -> "static-readiness"
   | Successful_replay -> "successful-replay"
@@ -560,6 +579,10 @@ let scenario_name = function
   | Ledger_snapshot_overflow -> "ledger-snapshot-overflow"
   | Ledger_bytes_short_snapshot -> "ledger-bytes-short-snapshot"
   | Overwide_public_input -> "overwide-public-input"
+  | Replay_invalid_json -> "replay-invalid-json"
+  | Replay_top_level_array -> "replay-top-level-array"
+  | Replay_missing_entry_arguments_section ->
+      "replay-missing-entry-arguments-section"
   | Proof_output_circuit_mismatch -> "proof-output-circuit-mismatch"
   | Verification_circuit_mismatch -> "verification-circuit-mismatch"
   | Verification_success_conflict -> "verification-success-conflict"
@@ -572,6 +595,8 @@ let scenario_trusted_success = function
       true
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot | Overwide_public_input
+  | Replay_invalid_json | Replay_top_level_array
+  | Replay_missing_entry_arguments_section
   | Proof_output_circuit_mismatch | Verification_circuit_mismatch
   | Verification_success_conflict | Verification_success_not_boolean
   | Verifier_reject ->
@@ -583,7 +608,8 @@ let scenario_gate_status = function
     ->
       "proof-runner-success-trusted"
   | Static_readiness | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
-  | Overwide_public_input | Proof_output_circuit_mismatch
+  | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
+  | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
   | Verification_circuit_mismatch | Verification_success_conflict
   | Verification_success_not_boolean | Verifier_reject ->
       "proof-runner-not-successful"
@@ -600,6 +626,8 @@ let scenario_official_success = function
       true
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot | Overwide_public_input
+  | Replay_invalid_json | Replay_top_level_array
+  | Replay_missing_entry_arguments_section
   | Proof_output_circuit_mismatch | Verification_circuit_mismatch
   | Verification_success_conflict | Verification_success_not_boolean
   | Verifier_reject ->
@@ -610,7 +638,8 @@ let scenario_proof_runner_succeeded = function
   | Verified_ledger_bytes_success ->
       true
   | Static_readiness | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
-  | Overwide_public_input | Proof_output_circuit_mismatch
+  | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
+  | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
   | Verification_circuit_mismatch | Verification_success_conflict
   | Verification_success_not_boolean | Verifier_reject ->
       false
@@ -636,15 +665,43 @@ let scenario_verifier_circuit_matches = function
   | _ -> true
 
 let scenario_replay_input_validation_status = function
-  | Verified_ledger_success | Verified_ledger_bytes_success ->
-      Some "replay-input-valid"
-  | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot ->
-      Some "replay-input-validation-failed"
-  | Static_readiness | Successful_replay | Verified_success
-  | Overwide_public_input | Proof_output_circuit_mismatch
+  | Successful_replay | Verified_success | Verified_ledger_success
+  | Verified_ledger_bytes_success | Proof_output_circuit_mismatch
   | Verification_circuit_mismatch | Verification_success_conflict
   | Verification_success_not_boolean | Verifier_reject ->
+      Some "replay-input-valid"
+  | Replay_invalid_json -> Some "invalid-json"
+  | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot ->
+      Some "replay-input-validation-failed"
+  | Overwide_public_input | Replay_top_level_array
+  | Replay_missing_entry_arguments_section ->
+      Some "replay-input-validation-failed"
+  | Static_readiness ->
       None
+
+let scenario_replay_input_top_level_shape_status = function
+  | Static_readiness -> None
+  | Replay_invalid_json -> Some "replay-top-level-unparseable"
+  | Replay_top_level_array -> Some "replay-top-level-not-object"
+  | Successful_replay | Verified_success | Verified_ledger_success
+  | Verified_ledger_bytes_success | Ledger_snapshot_overflow
+  | Ledger_bytes_short_snapshot | Overwide_public_input
+  | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
+  | Verification_circuit_mismatch | Verification_success_conflict
+  | Verification_success_not_boolean | Verifier_reject ->
+      Some "replay-top-level-valid"
+
+let scenario_replay_input_section_shape_status = function
+  | Successful_replay | Verified_success | Verified_ledger_success
+  | Verified_ledger_bytes_success | Ledger_snapshot_overflow
+  | Ledger_bytes_short_snapshot | Overwide_public_input
+  | Proof_output_circuit_mismatch | Verification_circuit_mismatch
+  | Verification_success_conflict | Verification_success_not_boolean
+  | Verifier_reject ->
+      Some "replay-sections-valid"
+  | Replay_missing_entry_arguments_section ->
+      Some "replay-section-shape-invalid"
+  | Static_readiness | Replay_invalid_json | Replay_top_level_array -> None
 
 let scenario_contract = function
   | Verified_ledger_success | Ledger_snapshot_overflow ->
@@ -652,7 +709,8 @@ let scenario_contract = function
   | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
       "READ-ONLY-LEDGER-BYTES"
   | Static_readiness | Successful_replay | Verified_success
-  | Overwide_public_input | Proof_output_circuit_mismatch
+  | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
+  | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
   | Verification_circuit_mismatch | Verification_success_conflict
   | Verification_success_not_boolean | Verifier_reject ->
       "PURE-HASH-COMMITMENT"
@@ -695,6 +753,24 @@ let scenario_expectation = function
         overwide_public_input_code,
         "blocked-before-runner-invocation",
         false )
+  | Replay_invalid_json ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-input-invalid-json",
+        "blocked-before-runner-invocation",
+        false )
+  | Replay_top_level_array ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-top-level-not-object",
+        "blocked-before-runner-invocation",
+        false )
+  | Replay_missing_entry_arguments_section ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-section-missing:input-adapter:entryArguments",
+        "blocked-before-runner-invocation",
+        false )
   | Proof_output_circuit_mismatch ->
       ( "proof-runner-output-validation-failed",
         "proof-output",
@@ -730,7 +806,8 @@ let scenario_missing_digest_fields = function
   | Static_readiness ->
       [ "replayInputDigest"; "proofOutputDigest"; "verificationOutputDigest" ]
   | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
-  | Overwide_public_input ->
+  | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
+  | Replay_missing_entry_arguments_section ->
       [ "proofOutputDigest"; "verificationOutputDigest" ]
   | Successful_replay | Verified_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Proof_output_circuit_mismatch
@@ -739,7 +816,7 @@ let scenario_missing_digest_fields = function
       []
 
 let scenario_for_iteration seed iteration =
-  match (seed + iteration) mod 13 with
+  match (seed + iteration) mod 16 with
   | 0 -> Static_readiness
   | 1 -> Successful_replay
   | 2 -> Verified_success
@@ -748,10 +825,13 @@ let scenario_for_iteration seed iteration =
   | 5 -> Ledger_snapshot_overflow
   | 6 -> Ledger_bytes_short_snapshot
   | 7 -> Overwide_public_input
-  | 8 -> Verifier_reject
-  | 9 -> Proof_output_circuit_mismatch
-  | 10 -> Verification_circuit_mismatch
-  | 11 -> Verification_success_conflict
+  | 8 -> Replay_invalid_json
+  | 9 -> Replay_top_level_array
+  | 10 -> Replay_missing_entry_arguments_section
+  | 11 -> Verifier_reject
+  | 12 -> Proof_output_circuit_mismatch
+  | 13 -> Verification_circuit_mismatch
+  | 14 -> Verification_success_conflict
   | _ -> Verification_success_not_boolean
 
 module Model = Generated_model
@@ -894,7 +974,8 @@ let expected_ledger_replay_row = function
   | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
       Some ("ledger_key", "bytes", "Bytes<32>")
   | Static_readiness | Successful_replay | Verified_success
-  | Overwide_public_input | Proof_output_circuit_mismatch
+  | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
+  | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
   | Verification_circuit_mismatch | Verification_success_conflict
   | Verification_success_not_boolean | Verifier_reject ->
       None
@@ -1739,7 +1820,9 @@ let compile_midnight_replay_scenario scenario iteration =
         verification_success_not_boolean_proof_runner_script
     | Verified_ledger_success -> ledger_proof_runner_script
     | Verified_ledger_bytes_success -> ledger_bytes_proof_runner_script
-    | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot ->
+    | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
+    | Replay_invalid_json | Replay_top_level_array
+    | Replay_missing_entry_arguments_section ->
         validation_failure_runner_script
     | Static_readiness | Successful_replay | Verified_success
     | Overwide_public_input ->
@@ -1772,6 +1855,18 @@ let compile_midnight_replay_scenario scenario iteration =
     | Ledger_bytes_short_snapshot ->
         let path = Filename.concat dir "contract.midnight-replay-input.json" in
         write_text_file path ledger_bytes_short_replay_input;
+        Some path
+    | Replay_invalid_json ->
+        let path = Filename.concat dir "contract.midnight-replay-input.json" in
+        write_text_file path invalid_json_replay_input;
+        Some path
+    | Replay_top_level_array ->
+        let path = Filename.concat dir "contract.midnight-replay-input.json" in
+        write_text_file path top_level_array_replay_input;
+        Some path
+    | Replay_missing_entry_arguments_section ->
+        let path = Filename.concat dir "contract.midnight-replay-input.json" in
+        write_text_file path missing_entry_arguments_replay_input;
         Some path
   in
   let serializer_config =
@@ -1807,7 +1902,8 @@ let compile_midnight_replay_scenario scenario iteration =
       | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
           parse_read_only_ledger_bytes ()
       | Static_readiness | Successful_replay | Verified_success
-      | Overwide_public_input | Proof_output_circuit_mismatch
+      | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
+      | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
       | Verification_circuit_mismatch | Verification_success_conflict
       | Verification_success_not_boolean | Verifier_reject ->
           parse_pure_hash_commitment ()
@@ -1899,6 +1995,8 @@ let assert_replay_artifact scenario json =
   assert_string_list_contains [ "propertyReplay"; "stableFields" ]
     "digestBinding.missingDigestFields" json;
   assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "replayInputTopLevelShapeStatus" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
     "commandSummaries.versionProbe.kind" json;
   assert_string_list_contains [ "propertyReplay"; "stableFields" ]
     "commandSummaries.versionProbe.present" json;
@@ -1932,11 +2030,22 @@ let assert_replay_artifact scenario json =
     "commandSummaries.proofRunnerInvocation.stdoutByteLength" json;
   (match scenario_replay_input_validation_status scenario with
   | Some status ->
-      assert_string [ "replayInputValidationStatus" ] status json;
-      assert_string [ "replayInputSectionShapeStatus" ] "replay-sections-valid" json;
-      assert_list_length [ "replayInputSectionShapes" ] 3 json;
-      assert_ledger_replay_input_row scenario json
+      assert_string [ "replayInputValidationStatus" ] status json
   | None -> ());
+  (match scenario_replay_input_top_level_shape_status scenario with
+  | Some status ->
+      assert_string [ "replayInputTopLevelShapeStatus" ] status json
+  | None -> assert_null [ "replayInputTopLevelShapeStatus" ] json);
+  (match scenario_replay_input_section_shape_status scenario with
+  | Some status ->
+      assert_string [ "replayInputSectionShapeStatus" ] status json;
+      assert_list_length [ "replayInputSectionShapes" ] 3 json
+  | None -> ());
+  (match scenario with
+  | Verified_ledger_success | Verified_ledger_bytes_success
+  | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot ->
+      assert_ledger_replay_input_row scenario json
+  | _ -> ());
   assert_non_null [ "artifactDigests"; "midnightAbi" ] json;
   assert_bool [ "digestBinding"; "complete" ]
     (scenario_missing_digest_fields scenario = [])
@@ -1977,6 +2086,8 @@ let assert_replay_artifact scenario json =
   | Successful_replay | Verified_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot | Overwide_public_input
+  | Replay_invalid_json | Replay_top_level_array
+  | Replay_missing_entry_arguments_section
   | Proof_output_circuit_mismatch | Verification_circuit_mismatch
   | Verification_success_conflict | Verification_success_not_boolean
   | Verifier_reject ->

@@ -2540,12 +2540,17 @@ selected`, `effectiveBackendMode: official-direct-zkir`,
 `officialDirectAvailable: true`, `officialZkir: true`,
 `rawZkirEmitted: true`, and `officialSuccessAllowed: true`. Replay input
 validation reads `contract.midnight-replay-input.json`-style data,
-checks the top-level replay format, integer `version: 1`,
+checks that the replay file parses as a top-level JSON object, checks the
+top-level replay format, integer `version: 1`,
 target/contract/backend/circuit identity, optional ABI/proof-index digest
 strings, required/extra/duplicate entry arguments, ledger snapshots,
 required witness returns, exact byte widths, decimal `Uint<N>` range shape
 including upper-bound overflow, and boolean shape, and redacts payloads in
-manifest reports. Missing, non-integer, or unsupported replay schema
+manifest reports. Invalid JSON records `topLevelShapeStatus:
+replay-top-level-unparseable`; parsed arrays or scalars fail before section
+validation with `official-proof-runner-replay-top-level-not-object` and
+`topLevelShapeStatus: replay-top-level-not-object`. Missing, non-integer,
+or unsupported replay schema
 versions fail as
 `official-proof-runner-replay-version-mismatch` under
 `proof-runner-replay-input-validation-failed`; CABOL does not invoke proof
@@ -2563,8 +2568,9 @@ with `official-proof-runner-replay-section-missing` or
 malformed `witnessReturns` fails under `proof-setup`. Manifest replay
 validation and redacted replay payloads record `sectionShapeStatus` plus
 `sectionShapes`, and the standalone replay artifact records the stable
-top-level `replayInputSectionShapeStatus` and
-`replayInputSectionShapes` fields for property replay. Replay row
+top-level `replayInputTopLevelShapeStatus`,
+`replayInputSectionShapeStatus`, and `replayInputSectionShapes` fields for
+property replay. Replay row
 identity is now section-aware: public entry arguments, ledger snapshots,
 and proof-output ledger writes accept only `compactName` / `sourceName`,
 while witness returns may also use `callbackCompactName` /
@@ -2604,8 +2610,11 @@ byte lengths and md5 digests, digest algorithms, and an explicit
 `summaryRedaction` policy. Raw command strings and path-derived
 digest/length evidence remain artifact-local evidence, not
 property-stable replay fields; generated replay-schema properties assert
-the version-probe fields and both executed and skipped proof-runner
-invocation fields. The
+the top-level replay shape, version-probe fields, and both executed and
+skipped proof-runner invocation fields. The deterministic generated replay
+cycle now includes invalid JSON, non-object top-level replay JSON, and a
+missing required `entryArguments` section, while vector/compound replay
+value encodings remain open. The
 standalone replay artifact now also records the trusted official proof
 artifact family used by the runner: `.bzkir`, prover-key, and
 verifier-key status/digest rows appear under both source artifact
@@ -3537,15 +3546,16 @@ or lowered IR to validate the local boundary contract. Generated
 property replay files and randomized replay scenarios remain future
 MZK-P work, but the first generated Midnight replay-schema property now
 keeps the proof-runner replay artifact contract, including stable
-section-shape status, shape rows, and normalized verifier-result fields,
-under the generated property harness across static readiness, untrusted
-successful replay, verified successful replay, verified scalar read-only
-ledger replay, verified byte-vector read-only ledger replay, scalar
-ledger snapshot overflow rejection, byte-vector ledger snapshot
-exact-width rejection, overwide public-input rejection, proof-output
-circuit mismatch, verifier-output circuit mismatch, schema-valid
-verifier rejection, verifier success alias conflict, and non-Boolean
-verifier success alias rejection. The typed generated model
+top-level replay shape status, section-shape status, shape rows, and
+normalized verifier-result fields, under the generated property harness
+across static readiness, untrusted successful replay, verified successful
+replay, verified scalar read-only ledger replay, verified byte-vector
+read-only ledger replay, scalar ledger snapshot overflow rejection,
+byte-vector ledger snapshot exact-width rejection, overwide public-input
+rejection, invalid replay JSON, non-object top-level replay JSON, missing
+required `entryArguments`, proof-output circuit mismatch, verifier-output
+circuit mismatch, schema-valid verifier rejection, verifier success alias
+conflict, and non-Boolean verifier success alias rejection. The typed generated model
 skeleton also exists for PBT-C,
 canonical model invariants exist for PBT-D, and the first PBT-E positive
 renderer/parser-roundtrip slice is in place for the Cardano scalar and

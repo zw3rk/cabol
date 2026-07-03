@@ -7376,8 +7376,8 @@ let official_replay_input_validation_json ~requested_official ~output_dir
     | None -> `Null
     | Some path -> absolute_file_status_json path
   in
-  let not_valid ~status ~circuit ~failures ~message ?(replay_json = `Null)
-      () =
+  let not_valid ~status ~circuit ~failures ~message
+      ?(top_level_shape_status = "not-run") ?(replay_json = `Null) () =
     {
       replay_input_path;
       replay_input_circuit = circuit;
@@ -7396,6 +7396,7 @@ let official_replay_input_validation_json ~requested_official ~output_dir
             ("replayInputPath", option_string_json replay_input_path);
             ("replayInputFile", file_status);
             ("replayInputCircuit", option_string_json circuit);
+            ("topLevelShapeStatus", `String top_level_shape_status);
             ("replayInputPayload", replay_json);
             ("payloadRedacted", `Bool true);
             ("failures", string_list_json failures);
@@ -7429,6 +7430,8 @@ let official_replay_input_validation_json ~requested_official ~output_dir
         else
           try
             let replay_json = Yojson.Safe.from_file path in
+            match replay_json with
+            | `Assoc _ ->
             let circuit = assoc_string "circuit" replay_json in
             let contract = assoc_string "contract" midnight_abi in
             let input_adapter = field_or_null "inputAdapterContract" midnight_abi in
@@ -7557,6 +7560,7 @@ let official_replay_input_validation_json ~requested_official ~output_dir
             let redacted_replay =
               `Assoc
                 [
+                  ("topLevelShapeStatus", `String "replay-top-level-valid");
                   ("format", field_or_null "format" replay_json);
                   ("version", field_or_null "version" replay_json);
                   ("target", field_or_null "target" replay_json);
@@ -7593,6 +7597,8 @@ let official_replay_input_validation_json ~requested_official ~output_dir
                     ("replayInputPath", `String path);
                     ("replayInputFile", file_status);
                     ("replayInputCircuit", option_string_json circuit);
+                    ( "topLevelShapeStatus",
+                      `String "replay-top-level-valid" );
                     ("sectionShapeStatus", `String section_shape_status);
                     ("sectionShapes", `List section_shape_rows);
                     ("replayInputPayload", redacted_replay);
@@ -7606,8 +7612,31 @@ let official_replay_input_validation_json ~requested_official ~output_dir
                            "The replay input artifact failed ABI input-adapter or proof-setup validation; CABOL did not invoke proof generation.") );
                   ];
             }
+            | _ ->
+                not_valid ~status:"replay-input-validation-failed" ~circuit:None
+                  ~top_level_shape_status:"replay-top-level-not-object"
+                  ~replay_json:
+                    (`Assoc
+                      [
+                        ( "topLevelShapeStatus",
+                          `String "replay-top-level-not-object" );
+                        ("payloadRedacted", `Bool true);
+                      ])
+                  ~failures:
+                    [ "official-proof-runner-replay-top-level-not-object" ]
+                  ~message:
+                    "The configured proof-runner replay input JSON must be an object."
+                  ()
           with exn ->
             not_valid ~status:"invalid-json" ~circuit:None
+              ~top_level_shape_status:"replay-top-level-unparseable"
+              ~replay_json:
+                (`Assoc
+                  [
+                    ( "topLevelShapeStatus",
+                      `String "replay-top-level-unparseable" );
+                    ("payloadRedacted", `Bool true);
+                  ])
               ~failures:[ "official-proof-runner-replay-input-invalid-json" ]
               ~message:
                 (Printf.sprintf
@@ -8941,6 +8970,9 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
   let replay_input_validation =
     field_or_null "replayInputValidation" runner_json
   in
+  let replay_input_top_level_shape_status =
+    field_or_null "topLevelShapeStatus" replay_input_validation
+  in
   let replay_input_section_shape_status =
     field_or_null "sectionShapeStatus" replay_input_validation
   in
@@ -9039,6 +9071,7 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
                   "contract";
                   "backendMode";
                   "machineStatus";
+                  "replayInputTopLevelShapeStatus";
                   "replayInputSectionShapeStatus";
                   "verifierResult";
                   "artifactDigests";
@@ -9121,6 +9154,8 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
         absolute_file_status_from_json_path "replayInputPath" runner_json );
       ( "replayInputValidationStatus",
         field_or_null "replayInputValidationStatus" runner_json );
+      ( "replayInputTopLevelShapeStatus",
+        replay_input_top_level_shape_status );
       ( "replayInputSectionShapeStatus",
         replay_input_section_shape_status );
       ( "replayInputSectionShapes",
@@ -9233,6 +9268,7 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
                   "artifactDigests.preReplayProofArtifactIndex";
                   "artifactDigests.replayInput";
                   "artifactDigests.trustedOfficialProofArtifacts";
+                  "replayInputTopLevelShapeStatus";
                   "replayInputSectionShapeStatus";
                   "verifierResult.status";
                   "verifierResult.successField";

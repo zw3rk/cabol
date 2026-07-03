@@ -2753,6 +2753,8 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
       ~extra_top_level_fields:"  \"midnightAbiDigest\": 1,\n"
       passing_secret_hex_32
   in
+  let invalid_json_replay_input = "{\n" in
+  let top_level_array_replay_input = "[]\n" in
   let missing_entry_arguments_section_replay_input =
     pure_hash_replay_input ~version_field:"1" ~entry_arguments_section:""
       passing_secret_hex_32
@@ -4756,6 +4758,8 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
   assert_contains "proof runner replay validates input"
     {|"replayInputValidationStatus": "replay-input-valid"|}
     replay_manifest;
+  assert_contains "proof runner replay records valid top-level shape"
+    {|"topLevelShapeStatus": "replay-top-level-valid"|} replay_manifest;
   assert_contains "proof runner replay records valid section shapes"
     {|"sectionShapeStatus": "replay-sections-valid"|} replay_manifest;
   assert_contains "proof runner replay records validated inputs"
@@ -4820,6 +4824,9 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
   let replay_artifact_json = Yojson.Safe.from_string replay_artifact in
   assert_contains "standalone replay artifact records replay success"
     {|"status": "proof-runner-prove-and-verify-succeeded-untrusted"|}
+    replay_artifact;
+  assert_contains "standalone replay artifact records valid top-level shape"
+    {|"replayInputTopLevelShapeStatus": "replay-top-level-valid"|}
     replay_artifact;
   assert_contains "standalone replay artifact records success phase"
     {|"phase": "verification"|} replay_artifact;
@@ -7554,7 +7561,9 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     (manifest, replay_artifact)
   in
   let assert_replay_input_validation_failure ?(expected_phase = "input-adapter")
-      ?payload_fragment label replay_input expected_failure =
+      ?(validation_status = "replay-input-validation-failed")
+      ?top_level_shape_status ?payload_fragment label replay_input
+      expected_failure =
     let dir, manifest, proof_index =
       compile_with_scripts
         ~proof_runner_script:replay_validation_failure_runner_script
@@ -7569,7 +7578,8 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     assert_contains
       ("replay input validation " ^ label
      ^ " records validation failed status")
-      {|"replayInputValidationStatus": "replay-input-validation-failed"|}
+      (Printf.sprintf {|"replayInputValidationStatus": "%s"|}
+         validation_status)
       manifest;
     assert_contains
       ("replay input validation " ^ label ^ " records failure")
@@ -7624,6 +7634,15 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
       ("replay input validation artifact " ^ label
      ^ " blocks official success")
       {|"officialSuccessAllowed": false|} replay_artifact;
+    (match top_level_shape_status with
+    | Some status ->
+        assert_contains
+          ("replay input validation artifact " ^ label
+         ^ " records top-level replay shape")
+          (Printf.sprintf
+             {|"replayInputTopLevelShapeStatus": "%s"|} status)
+          replay_artifact
+    | None -> ());
     match payload_fragment with
     | Some fragment ->
         assert_contains
@@ -7635,6 +7654,18 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
   let replay_version_failure =
     "official-proof-runner-replay-version-mismatch"
   in
+  assert_replay_input_validation_failure ~validation_status:"invalid-json"
+    ~top_level_shape_status:"replay-top-level-unparseable"
+    ~payload_fragment:
+      {|"topLevelShapeStatus": "replay-top-level-unparseable"|}
+    "invalid_json" invalid_json_replay_input
+    "official-proof-runner-replay-input-invalid-json";
+  assert_replay_input_validation_failure
+    ~top_level_shape_status:"replay-top-level-not-object"
+    ~payload_fragment:
+      {|"topLevelShapeStatus": "replay-top-level-not-object"|}
+    "top_level_array" top_level_array_replay_input
+    "official-proof-runner-replay-top-level-not-object";
   assert_replay_input_validation_failure "missing_version"
     missing_version_replay_input replay_version_failure;
   assert_replay_input_validation_failure "string_version"
