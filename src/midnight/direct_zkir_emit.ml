@@ -2527,6 +2527,10 @@ let emit_constrain_bits ctx var bits =
     (`Assoc
       [ ("op", `String "constrain_bits"); ("var", `Int var); ("bits", `Int bits) ])
 
+let emit_assert ?source_instruction ctx cond =
+  add_ir_source_instruction ?source_instruction ctx
+    (`Assoc [ ("op", `String "assert"); ("cond", `Int cond) ])
+
 let emit_declare_pub_input ctx var =
   add_ir_source_instruction ctx
     (`Assoc [ ("op", `String "declare_pub_input"); ("var", `Int var) ])
@@ -3956,7 +3960,7 @@ let map_lookup_snapshot_commitment_bound circuit ~instruction_id ~map_wire_id =
       && String.equal commitment_map_wire_id map_wire_id)
     (map_lookup_snapshot_commitment_inputs circuit)
 
-let emit_map_lookup_selected_entry_commitment_indicator ctx
+let emit_map_lookup_selected_entry_commitment_assertion ctx
     (instruction : instruction) ~key_wire_id ~output_wire_id ~key_type
     ~value_type =
   match
@@ -3987,19 +3991,13 @@ let emit_map_lookup_selected_entry_commitment_indicator ctx
             (fun a b -> emit_test_eq ~source_instruction:instruction ctx ~a ~b)
             hash_indices commitment_indices
         in
-        ignore
-          (match equality_indices with
-          | [] -> None
-          | [ index ] -> Some index
-          | first :: rest ->
-              let zero = emit_load_imm ~source_instruction:instruction ctx "00" in
-              Some
-                (List.fold_left
-                   (fun acc index ->
-                     emit_cond_select ~source_instruction:instruction ctx ~bit:acc
-                       ~a:index ~b:zero)
-                   first rest)
-            : int option)
+        let assertion_result =
+          emit_boolean_and ~source_instruction:instruction ctx equality_indices
+        in
+        (match assertion_result with
+        | Error reason -> add_ir_source_blocker ctx reason
+        | Ok assertion_index ->
+            emit_assert ~source_instruction:instruction ctx assertion_index)
   | Error "official-irsource-wire-memory-unbound", _, _, _, _
   | _, Error "official-irsource-wire-memory-unbound", _, _, _ ->
       raise Ir_source_deferred
@@ -4112,7 +4110,7 @@ let lower_map_lookup_instruction ctx circuit instruction =
              @ selected_entry_commitment_blockers)
           in
           if presemantic_blockers = [] then
-            emit_map_lookup_selected_entry_commitment_indicator ctx instruction
+            emit_map_lookup_selected_entry_commitment_assertion ctx instruction
               ~key_wire_id ~output_wire_id ~key_type ~value_type:expression_type;
           List.iter (add_ir_source_blocker ctx)
             (unique_strings
@@ -4860,10 +4858,26 @@ let map_lookup_lowering_evidence_json circuit =
                    ( "selectedEntryCommitmentHashBindingStatus",
                      `String
                        (if selected_entry_commitment_proof_input_bound then
-                          "selected-key-value-hash-equality-indicator-emitted-assertion-not-lowered"
+                          "selected-key-value-hash-asserted-against-selected-entry-commitment"
                         else
                           "blocked-selected-entry-commitment-proof-input-not-lowered")
                    );
+                   ( "selectedEntryCommitmentAssertionBound",
+                     `Bool selected_entry_commitment_proof_input_bound );
+                   ( "selectedEntryCommitmentAssertionOpcode",
+                     if selected_entry_commitment_proof_input_bound then
+                       `String "assert"
+                     else `Null );
+                   ( "selectedEntryCommitmentAssertionFailureCode",
+                     if selected_entry_commitment_proof_input_bound then
+                       `String
+                         "official-irsource-map-lookup-selected-entry-commitment-assertion-failed"
+                     else `Null );
+                   ( "selectedEntryCommitmentAssertionInputPolicy",
+                     if selected_entry_commitment_proof_input_bound then
+                       `String
+                         "persistent-hash-selected-key-value-compared-to-selected-entry-commitment"
+                     else `Null );
                    ( "selectedEntryCommitmentReplayMaterializationStatus",
                      `String
                        (if selected_entry_commitment_proof_input_bound then

@@ -25402,8 +25402,18 @@ let test_midnight_map_lookup_boundary_records_selected_evidence _ =
   assert_contains "ledger map IrSource records selected entry digest algorithm"
     {|"selectedEntryCommitmentDigestAlgorithm": "persistent-hash-selected-key-value-v1"|}
     official_text;
-  assert_contains "ledger map IrSource records selected entry hash indicator gap"
-    {|"selectedEntryCommitmentHashBindingStatus": "selected-key-value-hash-equality-indicator-emitted-assertion-not-lowered"|}
+  assert_contains "ledger map IrSource records selected entry hash assertion"
+    {|"selectedEntryCommitmentHashBindingStatus": "selected-key-value-hash-asserted-against-selected-entry-commitment"|}
+    official_text;
+  assert_contains "ledger map IrSource binds selected entry assertion"
+    {|"selectedEntryCommitmentAssertionBound": true|} official_text;
+  assert_contains "ledger map IrSource records selected entry assertion opcode"
+    {|"selectedEntryCommitmentAssertionOpcode": "assert"|} official_text;
+  assert_contains "ledger map IrSource records selected entry assertion failure code"
+    {|"selectedEntryCommitmentAssertionFailureCode": "official-irsource-map-lookup-selected-entry-commitment-assertion-failed"|}
+    official_text;
+  assert_contains "ledger map IrSource records selected entry assertion input policy"
+    {|"selectedEntryCommitmentAssertionInputPolicy": "persistent-hash-selected-key-value-compared-to-selected-entry-commitment"|}
     official_text;
   assert_contains "ledger map IrSource records replay materialization bridge"
     {|"selectedEntryCommitmentReplayMaterializationStatus": "replay-adapter-materializes-redacted-proof-input-row-when-membership-matches"|}
@@ -26224,8 +26234,18 @@ let test_midnight_linkage_map_lookup_is_pure_direct_ready _ =
   assert_contains "linkage map IrSource records selected entry digest algorithm"
     {|"selectedEntryCommitmentDigestAlgorithm": "persistent-hash-selected-key-value-v1"|}
     official_text;
-  assert_contains "linkage map IrSource records selected entry hash indicator gap"
-    {|"selectedEntryCommitmentHashBindingStatus": "selected-key-value-hash-equality-indicator-emitted-assertion-not-lowered"|}
+  assert_contains "linkage map IrSource records selected entry hash assertion"
+    {|"selectedEntryCommitmentHashBindingStatus": "selected-key-value-hash-asserted-against-selected-entry-commitment"|}
+    official_text;
+  assert_contains "linkage map IrSource binds selected entry assertion"
+    {|"selectedEntryCommitmentAssertionBound": true|} official_text;
+  assert_contains "linkage map IrSource records selected entry assertion opcode"
+    {|"selectedEntryCommitmentAssertionOpcode": "assert"|} official_text;
+  assert_contains "linkage map IrSource records selected entry assertion failure code"
+    {|"selectedEntryCommitmentAssertionFailureCode": "official-irsource-map-lookup-selected-entry-commitment-assertion-failed"|}
+    official_text;
+  assert_contains "linkage map IrSource records selected entry assertion input policy"
+    {|"selectedEntryCommitmentAssertionInputPolicy": "persistent-hash-selected-key-value-compared-to-selected-entry-commitment"|}
     official_text;
   assert_contains "linkage map IrSource records replay materialization bridge"
     {|"selectedEntryCommitmentReplayMaterializationStatus": "replay-adapter-materializes-redacted-proof-input-row-when-membership-matches"|}
