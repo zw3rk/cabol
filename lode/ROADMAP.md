@@ -160,25 +160,26 @@ now also classify plain assignment versus disclosed `ADD`/`SUBTRACT`
 read-modify-write map operations and fail closed for duplicate normalized
 map output keys, but remain blocked under
 `blocked-map-output-semantics-not-lowered` until map output semantics are
-promoted. Path-sensitive scalar ledger writes now carry branch-arm path
+promoted. Path-sensitive non-map ledger writes now carry branch-arm path
 metadata, including arm statement counts; exhaustive public `IF` writes
 where both arms contain exactly one statement and each statement discloses
-one assignment to the same `Uint`/`Boolean` scalar ledger target promote as
-one selected ledger-write output under
+one assignment to the same `Uint`/`Boolean` scalar or exact fixed-byte
+ledger target promote as one selected ledger-write output under
 `select-exhaustive-same-target-if-else-ledger-write-v1`, while unsupported
-path-sensitive scalar writes fail closed under
+path-sensitive non-map writes fail closed under
 `block-path-sensitive-ledger-writes-v1` before proof-runner invocation.
 Full MZK-L still needs
 independent real-Compact semantic comparison, branch path/runtime write
-promotion semantics beyond that same-target one-statement scalar `IF` shape,
+promotion semantics beyond that same-target one-statement selected `IF` shape,
 promoted map insert/update semantics, and read-modify-write map output
 semantics.
 Repeated scalar writes to the same ledger field now fail closed
 under `reject-repeated-targets-v1` before proof-runner invocation; branch
-path writes either use the selected same-target one-statement scalar `IF`
-policy or fail closed under `block-path-sensitive-ledger-writes-v1`. Other
-shapes remain candidate-only, unavailable, or explicitly blocked until their
-MZK milestones land.
+path writes either use the selected same-target one-statement scalar or
+fixed-byte `IF` policy or fail closed under
+`block-path-sensitive-ledger-writes-v1`. Other shapes remain
+candidate-only, unavailable, or explicitly blocked until their MZK
+milestones land.
 Mentions of the
 old hash-call, reversed disclosure, byte/scalar conflation, or
 truncating behavior in those documents are negative-test fixtures, not

@@ -6251,11 +6251,11 @@ let ledger_write_path_step_branch_key step =
 let ledger_write_event_disclosed row =
   match json_bool_opt "disclosure" row with Some true -> true | _ -> false
 
-let ledger_write_event_scalar_boundary row =
+let ledger_write_event_selectable_branch_boundary row =
   match assoc "boundary" row with
   | Some (`Assoc _ as boundary) -> (
       match assoc_string "boundaryKind" boundary with
-      | Some ("uint" | "boolean") -> true
+      | Some ("uint" | "boolean" | "bytes") -> true
       | _ -> false)
   | _ -> false
 
@@ -6264,8 +6264,8 @@ let selected_branch_ledger_write_target_group events =
   | [ first; second ]
     when ledger_write_event_disclosed first
          && ledger_write_event_disclosed second
-         && ledger_write_event_scalar_boundary first
-         && ledger_write_event_scalar_boundary second -> (
+         && ledger_write_event_selectable_branch_boundary first
+         && ledger_write_event_selectable_branch_boundary second -> (
       match (ledger_write_path_step first, ledger_write_path_step second) with
       | Some first_step, Some second_step -> (
           match

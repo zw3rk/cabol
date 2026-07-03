@@ -3974,6 +3974,38 @@ ENTRY-POINT SET-SELECTED USING SELECTOR THEN-VALUE ELSE-VALUE.
 END CONTRACT BRANCH-SAME-TARGET-LEDGER-WRITE-OFFICIAL.
 |}
   in
+  let branch_same_target_ledger_bytes_program =
+    parse_source ~filename:"branch_same_target_ledger_bytes_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BRANCH-SAME-TARGET-LEDGER-BYTES-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-KEY OCTET-VECTOR LENGTH 32 VALUE LOW-VALUES.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 SELECTOR PIC 9.
+   05 THEN-KEY OCTET-VECTOR LENGTH 32.
+   05 ELSE-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-KEY-SELECTED USING SELECTOR THEN-KEY ELSE-KEY.
+    IF SELECTOR EQUAL 1
+        MOVE THEN-KEY TO CURRENT-KEY WITH DISCLOSURE
+    ELSE
+        MOVE ELSE-KEY TO CURRENT-KEY WITH DISCLOSURE
+    END-IF.
+    EXIT-CIRCUIT.
+
+END CONTRACT BRANCH-SAME-TARGET-LEDGER-BYTES-OFFICIAL.
+|}
+  in
   let disclosed_ledger_write_replay_input =
     "{\n\
     \  \"format\": \"cabol-midnight-replay-input\",\n\
@@ -4068,6 +4100,50 @@ END CONTRACT BRANCH-SAME-TARGET-LEDGER-WRITE-OFFICIAL.
     \  \"ledgerSnapshots\": [],\n\
     \  \"witnessReturns\": []\n\
     }\n"
+  in
+  let branch_then_key_hex_32 =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
+  let branch_else_key_hex_32 =
+    "f0e1d2c3b4a5968778695a4b3c2d1e0f102132435465768798a9bacbdcedfe0f"
+  in
+  let branch_same_target_ledger_bytes_replay_input =
+    Printf.sprintf
+      "{\n\
+      \  \"format\": \"cabol-midnight-replay-input\",\n\
+      \  \"version\": 1,\n\
+      \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+      \  \"contract\": \"BRANCH-SAME-TARGET-LEDGER-BYTES-OFFICIAL\",\n\
+      \  \"backendMode\": \"official-direct-zkir\",\n\
+      \  \"circuit\": \"set_key_selected\",\n\
+      \  \"entryArguments\": [\n\
+      \    { \"compactName\": \"selector\", \"value\": { \"integer\": \"1\" } },\n\
+      \    { \"compactName\": \"then_key\", \"value\": { \"bytesHex\": \"%s\" } },\n\
+      \    { \"compactName\": \"else_key\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+      \  ],\n\
+      \  \"ledgerSnapshots\": [],\n\
+      \  \"witnessReturns\": []\n\
+      }\n"
+      branch_then_key_hex_32 branch_else_key_hex_32
+  in
+  let branch_same_target_else_ledger_bytes_replay_input =
+    Printf.sprintf
+      "{\n\
+      \  \"format\": \"cabol-midnight-replay-input\",\n\
+      \  \"version\": 1,\n\
+      \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+      \  \"contract\": \"BRANCH-SAME-TARGET-LEDGER-BYTES-OFFICIAL\",\n\
+      \  \"backendMode\": \"official-direct-zkir\",\n\
+      \  \"circuit\": \"set_key_selected\",\n\
+      \  \"entryArguments\": [\n\
+      \    { \"compactName\": \"selector\", \"value\": { \"integer\": \"0\" } },\n\
+      \    { \"compactName\": \"then_key\", \"value\": { \"bytesHex\": \"%s\" } },\n\
+      \    { \"compactName\": \"else_key\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+      \  ],\n\
+      \  \"ledgerSnapshots\": [],\n\
+      \  \"witnessReturns\": []\n\
+      }\n"
+      branch_then_key_hex_32 branch_else_key_hex_32
   in
   let disclosed_ledger_bytes_program =
     parse_source ~filename:"disclosed_ledger_bytes_official.cabol"
@@ -4402,6 +4478,42 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      fi\n\
      printf 'proof runner replay should not run during compile\\n' >&2\n\
      exit 41\n"
+  in
+  let branch_same_target_ledger_bytes_runner_script =
+    Printf.sprintf
+      "#!/bin/sh\n\
+       if [ \"$1\" = \"--fake-version\" ]; then\n\
+      \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+      \  exit 0\n\
+       fi\n\
+       if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+      \  printf '{\"circuit\":\"set_key_selected\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_key\",\"value\":{\"bytesHex\":\"%s\"}}]}\\n' > \"$5\"\n\
+      \  printf '{\"circuit\":\"set_key_selected\",\"verified\":true}\\n' > \"$6\"\n\
+      \  printf 'proved %%s verified %%s\\n' \"$5\" \"$6\"\n\
+      \  exit 0\n\
+       fi\n\
+       printf 'proof runner replay should not run during compile\\n' >&2\n\
+       exit 41\n"
+      branch_then_key_hex_32
+  in
+  let branch_same_target_else_ledger_bytes_runner_script =
+    Printf.sprintf
+      "#!/bin/sh\n\
+       if [ \"$1\" = \"--fake-version\" ]; then\n\
+      \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+      \  exit 0\n\
+       fi\n\
+       if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+      \  printf '{\"circuit\":\"set_key_selected\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_key\",\"value\":{\"bytesHex\":\"%s\"}}]}\\n' > \"$5\"\n\
+      \  printf '{\"circuit\":\"set_key_selected\",\"verified\":true}\\n' > \"$6\"\n\
+      \  printf 'proved %%s verified %%s\\n' \"$5\" \"$6\"\n\
+      \  exit 0\n\
+       fi\n\
+       printf 'proof runner replay should not run during compile\\n' >&2\n\
+       exit 41\n"
+      branch_else_key_hex_32
   in
   let disclosed_ledger_write_missing_output_runner_script =
     "#!/bin/sh\n\
@@ -5812,6 +5924,109 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
   in
   assert_contains "same-target branch else proof output records else value"
     {|"integer":"9"|} branch_same_target_else_proof_output;
+  let ( branch_same_target_bytes_dir,
+        branch_same_target_bytes_manifest,
+        branch_same_target_bytes_proof_index ) =
+    compile_with_scripts
+      ~program_override:branch_same_target_ledger_bytes_program
+      ~proof_runner_script:branch_same_target_ledger_bytes_runner_script
+      ~replay_input_text:branch_same_target_ledger_bytes_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_branch_same_target_ledger_bytes_success"
+      success_proof_script
+  in
+  assert_contains "same-target branch bytes write promotes official success"
+    {|"officialZkir": true|} branch_same_target_bytes_manifest;
+  assert_contains "same-target branch bytes write marks raw zkir"
+    {|"rawZkirEmitted": true|} branch_same_target_bytes_manifest;
+  assert_contains "same-target branch bytes write records verified runner"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    branch_same_target_bytes_manifest;
+  assert_contains "same-target branch bytes write output contract is valid"
+    {|"proofRunnerOutputContractStatus": "valid-for-proof-runner-output-validation"|}
+    branch_same_target_bytes_manifest;
+  assert_contains "same-target branch bytes write validates proof output"
+    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    branch_same_target_bytes_manifest;
+  assert_contains "same-target branch bytes write requires one ledger output"
+    {|"requiredLedgerWriteOutputCount": 1|}
+    branch_same_target_bytes_manifest;
+  assert_contains "same-target branch bytes write observes one ledger output"
+    {|"observedLedgerWriteOutputCount": 1|}
+    branch_same_target_bytes_manifest;
+  assert_contains "same-target branch bytes write records selection policy"
+    {|"ledgerWritePathSelectionPolicy": "select-exhaustive-same-target-if-else-ledger-write-v1"|}
+    branch_same_target_bytes_manifest;
+  assert_contains "same-target branch bytes write records selected target"
+    {|"selectedBranchLedgerWriteTargets": [ "current_key" ]|}
+    branch_same_target_bytes_manifest;
+  assert_contains "same-target branch bytes write has no blocked path targets"
+    {|"pathSensitiveLedgerWriteTargets": []|}
+    branch_same_target_bytes_manifest;
+  assert_contains "same-target branch bytes write records byte output type"
+    {|"compactType": "Bytes<32>"|} branch_same_target_bytes_manifest;
+  assert_contains "same-target branch bytes proof index marks official zkir"
+    {|"officialZkir": true|} branch_same_target_bytes_proof_index;
+  assert_contains "same-target branch bytes proof index records selected target"
+    {|"selectedBranchLedgerWriteTargets": [ "current_key" ]|}
+    branch_same_target_bytes_proof_index;
+  let branch_same_target_bytes_official_text =
+    read_file
+      (Filename.concat branch_same_target_bytes_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "same-target branch bytes official text records branch opcode"
+    {|"wireOpcode": "wire.branch"|} branch_same_target_bytes_official_text;
+  assert_contains "same-target branch bytes irsource emits selection"
+    {|"op": "cond_select"|} branch_same_target_bytes_official_text;
+  assert_contains "same-target branch bytes irsource emits ledger output"
+    {|"outputKind": "ledger-write"|} branch_same_target_bytes_official_text;
+  assert_contains "same-target branch bytes irsource records selected binding"
+    {|"bindingKind": "branch-selected-ledger-write-output"|}
+    branch_same_target_bytes_official_text;
+  assert_contains "same-target branch bytes irsource records exact byte chunking"
+    {|"fieldByteWidths": [ 1, 31 ]|}
+    branch_same_target_bytes_official_text;
+  let branch_same_target_bytes_replay_artifact =
+    read_file
+      (Filename.concat branch_same_target_bytes_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "same-target branch bytes artifact allows official success"
+    {|"officialSuccessAllowed": true|}
+    branch_same_target_bytes_replay_artifact;
+  assert_contains "same-target branch bytes artifact validates output"
+    {|"status": "proof-output-valid"|} branch_same_target_bytes_replay_artifact;
+  assert_contains "same-target branch bytes artifact records selected target"
+    {|"selectedBranchLedgerWriteTargets": [ "current_key" ]|}
+    branch_same_target_bytes_replay_artifact;
+  let branch_same_target_else_bytes_dir, branch_same_target_else_bytes_manifest, _
+      =
+    compile_with_scripts
+      ~program_override:branch_same_target_ledger_bytes_program
+      ~proof_runner_script:branch_same_target_else_ledger_bytes_runner_script
+      ~replay_input_text:branch_same_target_else_ledger_bytes_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_branch_same_target_ledger_bytes_else_success"
+      success_proof_script
+  in
+  assert_contains "same-target branch bytes else write records verified runner"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    branch_same_target_else_bytes_manifest;
+  assert_contains "same-target branch bytes else write records selection policy"
+    {|"ledgerWritePathSelectionPolicy": "select-exhaustive-same-target-if-else-ledger-write-v1"|}
+    branch_same_target_else_bytes_manifest;
+  assert_contains "same-target branch bytes else write validates proof output"
+    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    branch_same_target_else_bytes_manifest;
+  let branch_same_target_else_bytes_proof_output =
+    read_file
+      (Filename.concat branch_same_target_else_bytes_dir
+         "direct-zkir/official/set_key_selected.proof.json")
+  in
+  assert_contains "same-target branch bytes else proof output records else value"
+    (Printf.sprintf {|"bytesHex":"%s"|} branch_else_key_hex_32)
+    branch_same_target_else_bytes_proof_output;
   let success_alias_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\

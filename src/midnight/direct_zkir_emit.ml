@@ -4489,7 +4489,6 @@ let lower_branch_ledger_write_instruction ctx circuit instruction =
                             <> List.length else_indices
                             || then_widths <> else_widths
                             || then_widths <> output_widths
-                            || List.length output_widths <> 1
                           then
                             add_ir_source_blocker ctx
                               "official-irsource-branch-ledger-write-width-mismatch"
