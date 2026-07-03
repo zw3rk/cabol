@@ -2484,7 +2484,13 @@ the required/extra/duplicate matching pass. Replay and proof-output
 scalar payload fields are also strictly typed: `bytesHex` and `integer`
 must be JSON strings, not JSON numbers or other scalar forms. Non-string
 payload fields fail with stable `*-bytes-hex-not-string` or
-`*-integer-not-string` machine codes in the section's phase. CABOL writes a
+`*-integer-not-string` machine codes in the section's phase. `valueRef`
+is witness-only and exclusive with inline payloads: public
+`entryArguments`, `ledgerSnapshots`, and proof-output `ledgerWrites`
+reject any `valueRef` field, even if it is empty or not a string, while
+witness returns accept only a non-empty string `valueRef` without an
+inline `value`. Malformed witness references fail with stable
+`official-proof-runner-replay-value-ref-*` codes. CABOL writes a
 provisional `contract.proof-artifacts.json` before invoking the runner
 so the configured command receives the documented artifact-index input,
 then overwrites the final manifest/index with the completed replay
@@ -3036,7 +3042,11 @@ replay/proof-output row identity now fails closed for unnamed rows,
 conflicting aliases, and callback identity fields outside
 `witnessReturns`, while legitimate witness callback identity remains
 accepted. Numeric JSON payloads are no longer coerced into string
-`bytesHex` / `integer` values at replay or proof-output boundaries. The
+`bytesHex` / `integer` values at replay or proof-output boundaries, and
+`valueRef` is rejected outside witness returns, rejected when paired with
+an inline value, and treated as present by field existence rather than by
+valid string shape. Witness `valueRef` rows must be non-empty strings;
+structured return-value payload validation is still deferred. The
 `DISCLOSE source TO target` alias now exercises the same direct handoff
 for scalar and exact `Bytes<32>` writes. Configured fake-Compact
 byte-reference comparison fixtures now cover the same scalar and exact

@@ -6318,6 +6318,12 @@ let replay_row_display_name_for_section section row =
 
 type replay_string_field = Missing_string | Invalid_string | Present_string of string
 
+type replay_value_ref_field =
+  | Missing_value_ref
+  | Invalid_value_ref
+  | Empty_value_ref
+  | Present_value_ref
+
 let replay_payload row =
   match assoc "value" row with Some value -> value | None -> row
 
@@ -6334,12 +6340,21 @@ let replay_payload_has_value row =
       | _ -> true)
   | Some _ -> true
 
-let replay_payload_has_value_ref row =
-  match assoc "valueRef" row with Some (`String value) -> String.trim value <> "" | _ -> false
-
 let replay_payload_field name row =
   let payload = replay_payload row in
   match assoc name payload with Some value -> Some value | None -> assoc name row
+
+let replay_payload_value_ref_field row =
+  match replay_payload_field "valueRef" row with
+  | None -> Missing_value_ref
+  | Some (`String value) when String.trim value = "" -> Empty_value_ref
+  | Some (`String _) -> Present_value_ref
+  | Some _ -> Invalid_value_ref
+
+let replay_payload_has_value_ref row =
+  match replay_payload_value_ref_field row with
+  | Missing_value_ref -> false
+  | Invalid_value_ref | Empty_value_ref | Present_value_ref -> true
 
 let replay_payload_string_field name row =
   match replay_payload_field name row with
@@ -6636,10 +6651,23 @@ let rec replay_value_validation_failures_named ~section ~name boundary
     replay_boundary_kind boundary
   in
   let value_present = replay_payload_has_value replay_row in
-  let value_ref_present = replay_payload_has_value_ref replay_row in
+  let value_ref_status = replay_payload_value_ref_field replay_row in
+  let value_ref_present =
+    match value_ref_status with Missing_value_ref -> false | _ -> true
+  in
   if (not value_present) && not value_ref_present then
     [ fail "official-proof-runner-replay-missing-value" ]
-  else if String.equal section "witnessReturns" && value_ref_present then []
+  else if value_present && value_ref_present then
+    [ fail "official-proof-runner-replay-ambiguous-value-ref" ]
+  else if value_ref_present then
+    if String.equal section "witnessReturns" then
+      match value_ref_status with
+      | Present_value_ref -> []
+      | Empty_value_ref -> [ fail "official-proof-runner-replay-value-ref-empty" ]
+      | Invalid_value_ref ->
+          [ fail "official-proof-runner-replay-value-ref-not-string" ]
+      | Missing_value_ref -> []
+    else [ fail "official-proof-runner-replay-value-ref-not-allowed" ]
   else
     match boundary_kind with
     | "bytes" -> (
