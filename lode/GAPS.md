@@ -371,6 +371,20 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > Do not promote constructor compaction that skips scalar normalization,
 > and do not expect post-argument constructor compaction alone to close
 > Bank-01.
+> A later closed-constructor memoization probe in
+> `/tmp/cabol-bank01-struct-memo/bank-01-deposit.blaster` reused
+> Blaster's existing optimized-expression cache without rebuilding or
+> normalizing constructor expressions. Fresh Bank-01 `Spec`, `Prepared`,
+> and `Obligations` rebuilt cleanly under `BLASTER_LAKE_PREP_CEK=1`;
+> the scratch `Basic.lean` patch compiled, but warmed
+> `CabolBlaster.Optimize` still timed out under a 600s shell cap. The
+> final complete profile line reached `progress@36979000` with
+> `funProp.calls=0` and `opaqueFallback=0`; app traversal was still
+> dominated by structural heads (`List.cons` 1,144 samples,
+> CEK `Environment.NonEmptyEnvironment` 479, `Data.Constr` 285) plus
+> residual TxInfo mapper workers. Do not promote closed-constructor
+> memoization alone; it removes the fallback/fun-propagation symptom but
+> leaves raw structural app traversal as the Bank-01 bottleneck.
 > A bank-07 guard-aligned
 > theorem witness now carries the deposit-flow/account-balance runtime
 > guards and also still times out in `CabolBlaster.Theorems` after 300s.
