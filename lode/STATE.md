@@ -2759,6 +2759,16 @@ or `selectedValueMembershipBinding` fields fail closed in
 The redacted replay row records the missing snapshot/selected-entry
 contract status without echoing selected keys, map keys, map values, or
 malformed ABI payloads.
+The generated invalid-profile harness now covers the same ABI contract
+surface as a first-class `map-abi-contract` family. It generates the
+full four-field by two-shape matrix (missing field and malformed
+non-object field), preserves both the selected field and shape through
+shrinking, and writes replay JSON containing only the mutation recipe,
+model IDs, expected phase/code/status, and SHA-256 replay-input digests.
+Replay execution rebuilds the valid map snapshot locally, mutates the
+trusted ABI contract, and re-runs
+`official_replay_input_validation_json` to prove the failure reproduces
+without exposing raw map keys, values, or malformed ABI payload strings.
 These digests are still replay-derived or selected-entry evidence, not
 the final Midnight map root. This is not yet a generated official-direct
 map scenario because CABOL cannot honestly emit official map lookup

@@ -2301,7 +2301,8 @@ let replace_json_field name value = function
   | `Assoc fields -> `Assoc ((name, value) :: List.remove_assoc name fields)
   | _ -> failwith ("cannot replace JSON field " ^ name ^ " on non-object")
 
-let direct_emitter_source_ref fixture instruction_id =
+let direct_emitter_source_ref
+    (fixture : Model.malformed_direct_emitter_fixture) instruction_id =
   `Assoc
     [
       ("sourceArtifact", `String fixture.Model.source_encoder_input);
@@ -2365,7 +2366,7 @@ let direct_emitter_instruction ?(phase = "operation")
     @ optional "sourceInstructionRef" source_instruction_ref)
 
 let direct_emitter_return_instruction ?input_wire ?encoder_payload
-    ?source_instruction_ref fixture =
+    ?source_instruction_ref (fixture : Model.malformed_direct_emitter_fixture) =
   let input_wire = Option.value input_wire ~default:"wire-ret" in
   let encoder_payload =
     match encoder_payload with
@@ -2380,7 +2381,8 @@ let direct_emitter_return_instruction ?input_wire ?encoder_payload
   direct_emitter_instruction "instr-return" ~input_wire_ids:[ input_wire ]
     ?encoder_payload ?source_instruction_ref
 
-let direct_emitter_bytes_literal_instruction fixture instruction_id output_wire =
+let direct_emitter_bytes_literal_instruction
+    (fixture : Model.malformed_direct_emitter_fixture) instruction_id output_wire =
   direct_emitter_instruction instruction_id ~phase:"expression"
     ~wire_opcode:"wire.expr.bytes-literal" ~input_wire_ids:[]
     ~output_wire_ids:[ output_wire ] ~expression_id:("expr-" ^ instruction_id)
@@ -2393,7 +2395,8 @@ let direct_emitter_base_wires =
     direct_emitter_wire "wire-ret" ~role:"working";
   ]
 
-let direct_emitter_base_circuit fixture =
+let direct_emitter_base_circuit
+    (fixture : Model.malformed_direct_emitter_fixture) =
   `Assoc
     [
       ("sourceName", `String "GENERATED-BAD");
@@ -2412,7 +2415,8 @@ let direct_emitter_base_circuit fixture =
       ("instructions", `List [ direct_emitter_return_instruction fixture ]);
     ]
 
-let direct_emitter_encoder_input fixture =
+let direct_emitter_encoder_input
+    (fixture : Model.malformed_direct_emitter_fixture) =
   let with_circuit field value =
     direct_emitter_base_circuit fixture |> replace_json_field field value
   in
@@ -2595,6 +2599,25 @@ let assert_generated_malformed_direct_emitter_fixtures () =
   Model.malformed_direct_emitter_fixtures ()
   |> List.iter assert_generated_malformed_direct_emitter_fixture
 
+let assert_generated_map_abi_contract_fixtures () =
+  let fixtures = Model.map_abi_contract_fixtures () in
+  if List.length fixtures <> 8 then
+    failwith "generated map ABI contract fixture matrix must have 8 cases";
+  let pairs =
+    fixtures
+    |> List.map (fun fixture ->
+           Model.map_abi_contract_field fixture.Model.map_abi_field ^ "/"
+           ^ Model.map_abi_contract_shape_name fixture.map_abi_shape)
+  in
+  if List.length (List.sort_uniq String.compare pairs) <> 8 then
+    failwith "generated map ABI contract fixture matrix lost a field/shape pair";
+  fixtures
+  |> List.iter (fun fixture ->
+         assert_no_model_violations
+           ("generated map ABI contract fixture "
+           ^ fixture.Model.map_abi_fixture_id)
+           (Model.validate_map_abi_contract_fixture fixture))
+
 let assert_generated_model_invalid_renderers () =
   [
     ("missing target fixture", Model.invalid_missing_target_program ());
@@ -2609,6 +2632,7 @@ let assert_generated_model_invalid_renderers () =
   |> List.iter (fun (label, program) ->
          assert_invalid_rendered_source label program);
   assert_generated_invalid_boundary_scenarios ();
+  assert_generated_map_abi_contract_fixtures ();
   assert_generated_malformed_direct_emitter_fixtures ()
 
 let assert_invalid_profile_family_case case =
@@ -2629,6 +2653,10 @@ let assert_invalid_profile_family_case case =
       assert_scenario_valid
         ("generated invalid-profile scenario " ^ scenario.scenario_id)
         scenario
+  | Model.Invalid_map_abi_contract_payload fixture ->
+      assert_no_model_violations
+        ("generated map ABI contract fixture " ^ fixture.map_abi_fixture_id)
+        (Model.validate_map_abi_contract_fixture fixture)
   | Model.Invalid_direct_emitter_payload fixture ->
       assert_generated_malformed_direct_emitter_fixture fixture
 
@@ -2644,6 +2672,7 @@ let assert_invalid_profile_family_coverage cases =
       Model.Invalid_family_overwide_boundary;
       Model.Invalid_family_duplicate_boundary;
       Model.Invalid_family_malformed_map_payload;
+      Model.Invalid_family_map_abi_contract;
       Model.Invalid_family_malformed_direct_emitter;
     ]
   in
@@ -2661,10 +2690,11 @@ let assert_generated_model_invalid_families cfg =
   in
   if cases = [] then failwith "generated invalid-profile family is empty";
   cases |> List.iter assert_invalid_profile_family_case;
-  if cfg.count >= 7 then assert_invalid_profile_family_coverage cases;
+  if cfg.count >= 8 then assert_invalid_profile_family_coverage cases;
   assert_generated_invalid_boundary_scenarios ();
   assert_duplicate_boundary_scenario ();
-  assert_duplicate_map_key_scenario ()
+  assert_duplicate_map_key_scenario ();
+  assert_generated_map_abi_contract_fixtures ()
 
 let invalid_case ~family ?(seed = 0xCAB0) ?(iteration = 0) payload =
   Model.invalid_profile_case ~seed ~iteration ~family payload
@@ -2970,6 +3000,25 @@ let assert_invalid_shrinker_locks_manual_cases () =
         failwith "duplicate map shrink removed the duplicate key pair";
       assert_scenario_valid "duplicate map shrink" scenario
   | _ -> failwith "duplicate map shrink expected scenario payload");
+  let map_abi_fixture =
+    Model.map_abi_contract_fixture Model.Map_abi_selected_value_membership_binding
+      Model.Map_abi_contract_malformed_non_object
+  in
+  let map_abi =
+    shrink_case "map ABI contract shrink"
+      (invalid_case ~family:Model.Invalid_family_map_abi_contract
+         (Model.Invalid_map_abi_contract_payload map_abi_fixture))
+  in
+  (match map_abi.payload with
+  | Model.Invalid_map_abi_contract_payload fixture ->
+      if
+        fixture.map_abi_field
+        <> Model.Map_abi_selected_value_membership_binding
+        || fixture.map_abi_shape <> Model.Map_abi_contract_malformed_non_object
+      then failwith "map ABI contract shrink changed the field or shape";
+      assert_no_model_violations "map ABI contract shrink"
+        (Model.validate_map_abi_contract_fixture fixture)
+  | _ -> failwith "map ABI contract shrink expected map ABI payload");
   let bad_plutus =
     let original =
       invalid_case ~family:Model.Invalid_family_target
@@ -3089,7 +3138,27 @@ let assert_invalid_shrinker_locks_manual_cases () =
   in
   assert_bad_shrink_result "bad duplicate map shrink"
     "CABOL-MODEL-SHRINK-REPAIRED-DUPLICATE-MAP-KEY"
-    bad_duplicate_map
+    bad_duplicate_map;
+  let bad_map_abi =
+    let original_fixture =
+      Model.map_abi_contract_fixture Model.Map_abi_membership_proof
+        Model.Map_abi_contract_missing
+    in
+    let repaired_fixture =
+      Model.map_abi_contract_fixture Model.Map_abi_membership_proof
+        Model.Map_abi_contract_malformed_non_object
+    in
+    let original =
+      invalid_case ~family:Model.Invalid_family_map_abi_contract
+        (Model.Invalid_map_abi_contract_payload original_fixture)
+    in
+    bad_shrink_result "bad-map-abi-shape-rewrite" original
+      (bad_minimized_case original
+         (Model.Invalid_map_abi_contract_payload repaired_fixture))
+  in
+  assert_bad_shrink_result "bad map ABI contract shrink"
+    "CABOL-MODEL-SHRINK-REPAIRED-MAP-ABI-CONTRACT"
+    bad_map_abi
 
 let assert_generated_model_invalid_shrinkers cfg =
   let cases =
@@ -3429,10 +3498,82 @@ let direct_emitter_replay_payload fixture =
       ];
   }
 
+let map_abi_contract_replay_input_for ~contract_name ~circuit_name ~map_name =
+  let key_hex =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
+  Printf.sprintf
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"%s\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"%s\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"account_key\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [\n\
+    \    { \"compactName\": \"%s\", \"value\": { \"mapEntries\": [\n\
+    \      { \"key\": { \"bytesHex\": \"%s\" }, \"value\": { \"integer\": \"10\" } }\n\
+    \    ] } }\n\
+    \  ],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+    contract_name circuit_name key_hex map_name key_hex
+
+let map_abi_contract_replay_input
+    (fixture : Model.map_abi_contract_fixture) =
+  map_abi_contract_replay_input_for ~contract_name:fixture.Model.contract_name
+    ~circuit_name:fixture.circuit_name ~map_name:fixture.map_name
+
+let map_abi_contract_replay_payload
+    (fixture : Model.map_abi_contract_fixture) =
+  let replay_input = map_abi_contract_replay_input fixture in
+  let payload_json =
+    `Assoc
+      [
+        ("fixtureId", `String fixture.Model.map_abi_fixture_id);
+        ("caseName", `String fixture.map_abi_case_name);
+        ("abiFixture", `String fixture.abi_fixture_name);
+        ("contractName", `String fixture.contract_name);
+        ("circuitName", `String fixture.circuit_name);
+        ("mapName", `String fixture.map_name);
+        ("contractField", `String fixture.contract_field);
+        ( "mutationKind",
+          `String (Model.map_abi_contract_shape_name fixture.map_abi_shape) );
+        ( "validReplayInputArtifact",
+          sha256_status_json
+            ~name:"map-proof-abi-valid-replay-input-template"
+            replay_input );
+        ( "expectedRedactedStatusField",
+          `String fixture.expected_redacted_status_field );
+        ("expectedRedactedStatus", `String fixture.expected_redacted_status);
+      ]
+  in
+  {
+    replay_payload_kind = "map-abi-contract";
+    replay_kind = "input-adapter";
+    replay_payload_json = payload_json;
+    replay_model_ids = [ fixture.map_abi_fixture_id ];
+    replay_declarations = [ Model.map_balances_declaration ];
+    replay_boundary_payloads = [];
+    replay_source_spans = [];
+    replay_artifact_digests =
+      [
+        ( "validReplayInputTemplate",
+          sha256_status_json
+            ~name:"map-proof-abi-valid-replay-input-template"
+            replay_input );
+      ];
+  }
+
 let invalid_replay_payload label case =
   match case.Model.payload with
   | Model.Invalid_program_payload program -> program_replay_payload label program
   | Model.Invalid_scenario_payload scenario -> scenario_replay_payload scenario
+  | Model.Invalid_map_abi_contract_payload fixture ->
+      map_abi_contract_replay_payload fixture
   | Model.Invalid_direct_emitter_payload fixture ->
       direct_emitter_replay_payload fixture
 
@@ -3702,6 +3843,136 @@ let assert_direct_emitter_invalid_replay label (json : Yojson.Safe.t) =
   assert_string_list_contains [ "officialEmitterValidation"; "issueReasons" ]
     expected_code emitter
 
+let mutate_map_lookup_evidence_contract_field label field mutation_kind abi =
+  let replacement =
+    match mutation_kind with
+    | "missing" -> None
+    | "malformed-non-object" ->
+        Some (`String ("malformed-map-proof-abi-contract:" ^ field))
+    | other -> failwith (label ^ " unsupported map ABI mutation " ^ other)
+  in
+  let mutated = ref false in
+  let rewrite_evidence_row = function
+    | `Assoc fields ->
+        let fields =
+          fields
+          |> List.filter_map (fun (name, value) ->
+                 if String.equal name field then (
+                   mutated := true;
+                   match replacement with
+                   | None -> None
+                   | Some replacement -> Some (name, replacement))
+                 else Some (name, value))
+        in
+        `Assoc fields
+    | row -> row
+  in
+  let rewrite_circuit = function
+    | `Assoc fields ->
+        `Assoc
+          (fields
+          |> List.map (fun (name, value) ->
+                 if String.equal name "mapLookupEvidence" then
+                   match value with
+                   | `List rows ->
+                       (name, `List (List.map rewrite_evidence_row rows))
+                   | _ -> (name, value)
+                 else (name, value)))
+    | row -> row
+  in
+  let rewrite_input_adapter = function
+    | `Assoc fields ->
+        `Assoc
+          (fields
+          |> List.map (fun (name, value) ->
+                 if String.equal name "circuits" then
+                   match value with
+                   | `List rows -> (name, `List (List.map rewrite_circuit rows))
+                   | _ -> (name, value)
+                 else (name, value)))
+    | row -> row
+  in
+  let rewritten =
+    match abi with
+    | `Assoc fields ->
+        `Assoc
+          (fields
+          |> List.map (fun (name, value) ->
+                 if String.equal name "inputAdapterContract" then
+                   (name, rewrite_input_adapter value)
+                 else (name, value)))
+    | _ -> failwith (label ^ " Midnight ABI JSON is not an object")
+  in
+  if not !mutated then
+    failwith (label ^ " mapLookupEvidence contract field not found: " ^ field);
+  rewritten
+
+let assert_map_abi_contract_invalid_replay label (json : Yojson.Safe.t) =
+  let payload = require_json_value label [ "payload" ] json in
+  let _fixture_id = require_json_string label [ "fixtureId" ] payload in
+  let _case_name = require_json_string label [ "caseName" ] payload in
+  let abi_fixture = require_json_string label [ "abiFixture" ] payload in
+  let contract_name = require_json_string label [ "contractName" ] payload in
+  let circuit_name = require_json_string label [ "circuitName" ] payload in
+  let map_name = require_json_string label [ "mapName" ] payload in
+  let field = require_json_string label [ "contractField" ] payload in
+  let mutation_kind = require_json_string label [ "mutationKind" ] payload in
+  let expected_phase =
+    require_json_string label [ "expectedFailure"; "phase" ] json
+  in
+  let expected_code =
+    require_json_string label [ "expectedFailure"; "code" ] json
+  in
+  if not (String.equal expected_phase "input-adapter") then
+    failwith (label ^ " expected map ABI replay to fail in input-adapter");
+  assert_non_null [ "payload"; "validReplayInputArtifact"; "contentDigest" ]
+    json;
+  assert_private_values_redacted label payload;
+  let replay_input =
+    map_abi_contract_replay_input_for ~contract_name ~circuit_name ~map_name
+  in
+  let abi =
+    replay_abi_json label abi_fixture
+    |> mutate_map_lookup_evidence_contract_field label field mutation_kind
+  in
+  let dir = make_temp_dir "cabol_generated_map_abi_contract_replay" in
+  let proof_artifacts_file = Filename.concat dir "contract.proof-artifacts.json" in
+  let replay_input_path =
+    Filename.concat dir "contract.midnight-map-abi-replay-input.json"
+  in
+  write_text_file proof_artifacts_file "{}\n";
+  write_text_file replay_input_path replay_input;
+  let validation =
+    Cabol_midnight.Backend.official_replay_input_validation_json
+      ~requested_official:true ~output_dir:dir ~midnight_abi:abi
+      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path)
+  in
+  if validation.Cabol_midnight.Backend.replay_input_valid then
+    failwith (label ^ " map ABI contract replay unexpectedly validated");
+  let failures =
+    String.concat "\n"
+      validation.Cabol_midnight.Backend.replay_input_failures
+  in
+  assert_contains_text label
+    (expected_code ^ ":input-adapter:mapLookupEvidence:" ^ map_name)
+    failures;
+  let validation_json =
+    Yojson.Safe.to_string validation.Cabol_midnight.Backend.replay_input_json
+  in
+  let status_field =
+    require_json_string label [ "expectedRedactedStatusField" ] payload
+  in
+  let status = require_json_string label [ "expectedRedactedStatus" ] payload in
+  assert_contains_text label {|"payloadRedacted":true|} validation_json;
+  assert_contains_text label
+    (Printf.sprintf {|"%s":"%s"|} status_field status)
+    validation_json;
+  assert_not_contains_text label
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+    validation_json;
+  assert_not_contains_text label ("malformed-map-proof-abi-contract:" ^ field)
+    validation_json
+
 let assert_invalid_replay_json label (json : Yojson.Safe.t) =
   assert_string [ "format" ] "cabol-generated-invalid-profile-replay" json;
   assert_int [ "version" ] 1 json;
@@ -3713,6 +3984,7 @@ let assert_invalid_replay_json label (json : Yojson.Safe.t) =
   (match require_json_string label [ "payloadKind" ] json with
   | "source" -> assert_source_invalid_replay label json
   | "scenario" -> assert_scenario_invalid_replay label json
+  | "map-abi-contract" -> assert_map_abi_contract_invalid_replay label json
   | "direct-emitter" -> assert_direct_emitter_invalid_replay label json
   | kind -> failwith (label ^ " unsupported invalid replay payload " ^ kind))
 
@@ -3720,7 +3992,8 @@ let invalid_replay_coverage_cases cfg =
   let case ?(iteration = -1) family payload =
     invalid_case ~seed:cfg.seed ~iteration ~family payload
   in
-  [
+  let base_cases =
+    [
     case ~iteration:(-101) Model.Invalid_family_target
       (Model.Invalid_program_payload (Model.invalid_target_program ()));
     case ~iteration:(-102) Model.Invalid_family_old_midnight_syntax
@@ -3736,7 +4009,15 @@ let invalid_replay_coverage_cases cfg =
     case ~iteration:(-106) Model.Invalid_family_malformed_direct_emitter
       (Model.Invalid_direct_emitter_payload
          (List.hd (Model.malformed_direct_emitter_fixtures ())));
-  ]
+    ]
+  in
+  let map_abi_cases =
+    Model.map_abi_contract_fixtures ()
+    |> List.mapi (fun index fixture ->
+           case ~iteration:(-200 - index) Model.Invalid_family_map_abi_contract
+             (Model.Invalid_map_abi_contract_payload fixture))
+  in
+  base_cases @ map_abi_cases
 
 let assert_replay_coverage labels =
   let has replay_kind =

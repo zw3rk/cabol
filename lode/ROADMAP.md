@@ -267,6 +267,10 @@ proof-runner invocation; it is not a membership proof. Replay validation
 also rejects missing or non-object ABI-side map proof contracts
 (`mapSnapshotCommitment`, `selectedEntryCommitment`, `membershipProof`,
 and `selectedValueMembershipBinding`) before proof-runner invocation.
+The generated invalid-profile replay harness now covers the full
+four-field by missing/malformed shape matrix for that ABI contract
+surface and shrink-locks both the field and shape, while persisting only
+mutation recipes and digests.
 Simple scalar and exact
 fixed-byte `MOVE ... WITH DISCLOSURE` ledger writes now emit v2
 IrSource `output` rows for assigned ledger-write wires, and their

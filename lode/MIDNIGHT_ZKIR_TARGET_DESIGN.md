@@ -7423,6 +7423,35 @@ One hundred-twelfth implementation slice (2026-07-05):
   semantics and selected-value membership binding remain required before
   generated map proof-runner artifacts can be trusted.
 
+One hundred-thirteenth implementation slice (2026-07-05):
+
+- The generated invalid-profile harness now models map proof ABI
+  contract failures directly instead of relying only on focused
+  hand-written backend tests. `Generated_model` has a
+  `map-abi-contract` family covering each required
+  `mapLookupEvidence` proof-contract field
+  (`mapSnapshotCommitment`, `selectedEntryCommitment`,
+  `membershipProof`, and `selectedValueMembershipBinding`) under both
+  missing-field and malformed-non-object shapes.
+- `generated-model-invalid-families` includes that family in the seeded
+  rotation. `generated-model-invalid-shrinkers` rejects minimizations
+  that change either the ABI field or the missing-vs-malformed shape,
+  even when the backend failure code is identical for the same field.
+- `generated-model-invalid-replays` persists a new
+  `map-abi-contract` replay payload kind. It records the mutation
+  recipe, expected phase/code/status, model IDs, and SHA-256 digests,
+  but not raw selected map keys, map values, or malformed ABI payload
+  strings. Replay execution rebuilds the valid map replay input locally,
+  mutates the trusted Midnight ABI, invokes
+  `official_replay_input_validation_json`, and asserts the same
+  fail-closed `input-adapter` diagnostics and redacted status fields as
+  the focused backend test.
+- This is still property/replay hardening, not MZK-K promotion. The
+  generated replay proves the ABI contract cannot be weakened by a
+  malformed sidecar, but real map lookup proof semantics remain blocked
+  on official membership/non-membership and selected-value membership
+  lowering.
+
 Required work:
 
 - keep hardening the typed internal direct-emitter AST and v2
