@@ -5193,6 +5193,7 @@ DATA DIVISION.
 WORKING-STORAGE SECTION.
 01 LEFT-COPY PIC X(2).
 01 JOINED PIC X(5).
+01 PART-A-LENGTH PIC 9 VALUE 0.
 
 LINKAGE SECTION.
 01 RUN-INPUTS.
@@ -5201,6 +5202,7 @@ LINKAGE SECTION.
 
 PROCEDURE DIVISION.
 ENTRY-POINT JOIN-VALUES USING PART-A PART-B.
+    COMPUTE PART-A-LENGTH = LENGTH OF PART-A.
     MOVE FUNCTION IDENTITY(PART-A) TO LEFT-COPY.
     STRING LEFT-COPY DELIMITED BY SIZE
            PART-B DELIMITED BY SIZE
@@ -12105,6 +12107,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"wireOpcode": "wire.expr.function-call"|}
     pure_identity_mixed_concat_official_text;
   assert_contains
+    "pure identity mixed concat official text records length opcode"
+    {|"wireOpcode": "wire.expr.length-property"|}
+    pure_identity_mixed_concat_official_text;
+  assert_contains
     "pure identity mixed concat official text records concat opcode"
     {|"wireOpcode": "wire.expr.bytes-concat"|}
     pure_identity_mixed_concat_official_text;
@@ -12119,6 +12125,14 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains
     "pure identity mixed concat irsource records split assignment output"
     {|"bindingKind": "assignment-output"|}
+    pure_identity_mixed_concat_official_text;
+  assert_contains
+    "pure identity mixed concat irsource records length output"
+    {|"bindingKind": "length-property-output"|}
+    pure_identity_mixed_concat_official_text;
+  assert_contains
+    "pure identity mixed concat irsource emits fixed length literal"
+    {|"op": "load_imm", "imm": "0000000000000002"|}
     pure_identity_mixed_concat_official_text;
   assert_contains
     "pure identity mixed concat irsource records split identity widths"
@@ -20194,7 +20208,7 @@ END CONTRACT OFFICIAL-IRSOURCE-IDENTITY-LOCAL-PUBLIC-BYTES-CONCAT.
     "official-irsource-opcode-unsupported:wire.expr.bytes-concat"
     official_text
 
-let test_midnight_official_irsource_blocks_identity_concat_with_canonical_consumer
+let test_midnight_official_irsource_lowers_identity_concat_with_length_consumer
     _ =
   let source =
     {|
@@ -20246,9 +20260,23 @@ END CONTRACT OFFICIAL-IRSOURCE-IDENTITY-CONCAT-CANONICAL-CONSUMER.
     {|"wireOpcode": "wire.expr.function-call"|} official_text;
   assert_contains "canonical consumer concat records concat opcode"
     {|"wireOpcode": "wire.expr.bytes-concat"|} official_text;
-  assert_contains "canonical consumer concat remains blocked"
-    {|"officialIrSourceJsonCandidateReady": false|} official_text;
-  assert_contains "canonical consumer concat names alignment blocker"
+  assert_contains "canonical consumer concat irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "canonical consumer concat records split proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 5|} official_text;
+  assert_contains "canonical consumer concat records public byte-split input"
+    {|"bindingKind": "public-input-byte-split"|} official_text;
+  assert_contains "canonical consumer concat records length output binding"
+    {|"bindingKind": "length-property-output"|} official_text;
+  assert_contains "canonical consumer concat emits fixed length literal"
+    {|"op": "load_imm", "imm": "0000000000000002"|}
+    official_text;
+  assert_contains "canonical consumer concat records split identity output"
+    {|"bindingKind": "identity-function-call-output"|} official_text;
+  assert_contains "canonical consumer concat records split concat widths"
+    {|"fieldByteWidths": [ 1, 1, 1, 1, 1 ]|}
+    official_text;
+  assert_not_contains "canonical consumer concat avoids alignment blocker"
     "official-irsource-bytes-concat-field-alignment-unsupported"
     official_text;
   assert_not_contains "canonical consumer concat avoids generic opcode blocker"
@@ -49037,9 +49065,9 @@ let suite =
          "official irsource lowers identity local public bytes concat"
          >::
          test_midnight_official_irsource_lowers_identity_local_public_bytes_concat;
-         "official irsource blocks identity concat with canonical consumer"
+         "official irsource lowers identity concat with length consumer"
          >::
-         test_midnight_official_irsource_blocks_identity_concat_with_canonical_consumer;
+         test_midnight_official_irsource_lowers_identity_concat_with_length_consumer;
          "official irsource blocks length unsupported receiver"
          >::
          test_midnight_official_irsource_blocks_length_unsupported_receiver;

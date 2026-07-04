@@ -1450,7 +1450,10 @@ official support before its prerequisites are complete.
    same scalarized domains; fixed `Bytes<N>.length` candidate lowering
    is implemented as an exact `Uint<64>` constant, and the source-level
    `LENGTH OF` shapes over `PIC X(5)` and `OCTET-VECTOR LENGTH 32` now
-   have verified official-direct replay evidence. Single-field fixed
+   have verified official-direct replay evidence, and fixed byte-length
+   consumers are layout-compatible side consumers for byte-split
+   concat/copy chains because they lower to exact `Uint<64>` constants.
+   Single-field fixed
    byte equality (`OCTET-VECTOR LENGTH 5`) can now drive a verified
    branch return, the source-level `GOBACK RETURNING TRUE` /
    `GOBACK RETURNING FALSE` Boolean literal returns now have zero-input
@@ -7094,15 +7097,19 @@ Ninety-ninth implementation slice (2026-07-04):
   `MOVE FUNCTION IDENTITY(PART-A) TO LEFT-COPY` as byte-split preserving
   only when `PART-A`, the identity expression output, the assignment
   target, and every downstream consumer are fixed-byte and byte-split safe.
+  Fixed `LENGTH OF` consumers are accepted as layout-compatible side
+  consumers because they lower to exact `Uint<64>` constants and do not
+  read canonical byte-field memory.
   The promoted source fixture takes public `PART-A OCTET-VECTOR LENGTH 2`
-  and `PART-B OCTET-VECTOR LENGTH 3`, copies `PART-A` through
-  `identity<Bytes<2>>` and `MOVE`, then concatenates `LEFT-COPY || PART-B`
-  as five one-byte output fields.
+  and `PART-B OCTET-VECTOR LENGTH 3`, computes `LENGTH OF PART-A`,
+  copies `PART-A` through `identity<Bytes<2>>` and `MOVE`, then
+  concatenates `LEFT-COPY || PART-B` as five one-byte output fields.
 - The lowerer still emits only existing IrSource `copy` rows for this
   path. It records `identity-function-call-output` and `assignment-output`
-  with `fieldByteWidths: [1, 1]`, records the final
-  `bytes-concat-output` with `[1, 1, 1, 1, 1]`, and promotes through
-  verified replay for `PART-A = 4142` and `PART-B = 434445`.
+  with `fieldByteWidths: [1, 1]`, records the `length-property-output`
+  as `0000000000000002`, records the final `bytes-concat-output` with
+  `[1, 1, 1, 1, 1]`, and promotes through verified replay for
+  `PART-A = 4142` and `PART-B = 434445`.
 - This is not mutable byte merging or true packing. Any non-copy
   transformation that would need to split an already canonical runtime
   field, merge dynamic/private bytes, or recombine proof fields into one

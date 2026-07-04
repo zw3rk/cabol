@@ -2294,6 +2294,28 @@ let length_property_static_vector_receiver instruction receiver_wire_id =
       | None -> false)
   | _ -> false
 
+let length_property_static_fixed_bytes_receiver instruction receiver_wire_id =
+  match (instruction.opcode, instruction.encoder_payload) with
+  | Expr_length_property, Some payload ->
+      let payload_receiver =
+        match json_string_value "receiverInputWireId" payload with
+        | Some id -> id
+        | None -> (
+            match instruction.input_wire_ids with
+            | [ id ] -> id
+            | _ -> "")
+      in
+      String.equal payload_receiver receiver_wire_id
+      &&
+      (match
+         ( json_string_value "property" payload,
+           json_string_value "receiverType" payload )
+       with
+      | Some "length", Some receiver_type ->
+          Option.is_some (bytes_width_of_type (Some receiver_type))
+      | _ -> false)
+  | _ -> false
+
 let vector_typed_wire circuit wire_id =
   match wire_by_id circuit.wires wire_id with
   | Some wire -> Option.is_some (wire_vector_element_type wire)
@@ -2715,6 +2737,8 @@ let rec fixed_bytes_wire_supported_byte_split_receiver_with_seen circuit seen
                     instruction wire_id
                || fixed_bytes_identity_byte_split_only_with_seen circuit seen
                     instruction wire_id
+               || length_property_static_fixed_bytes_receiver instruction
+                    wire_id
                || assignment_bookkeeping_dependency instruction wire_id
                || branch_bookkeeping_dependency instruction wire_id
                || return_bookkeeping_dependency instruction wire_id)
@@ -2786,6 +2810,8 @@ let fixed_bytes_public_input_byte_split_only circuit wire_id =
               (fun instruction ->
                 fixed_bytes_supported_receiver instruction wire_id
                 || fixed_bytes_reference_byte_split_only circuit instruction
+                     wire_id
+                || length_property_static_fixed_bytes_receiver instruction
                      wire_id
                 || assignment_bookkeeping_dependency instruction wire_id
                 || branch_bookkeeping_dependency instruction wire_id
