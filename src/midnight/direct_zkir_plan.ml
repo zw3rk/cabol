@@ -2325,6 +2325,14 @@ let rec expression_node_json ctx expr =
                                                         expression_type_with_hints ctx
                                                           receiver_expr
                                                       in
+                                                      let receiver_vector_element_type =
+                                                        vector_element_type
+                                                          receiver_type
+                                                      in
+                                                      let receiver_vector_length =
+                                                        vector_length_for_receiver
+                                                          ctx.ir receiver
+                                                      in
                                                       let index_type =
                                                         expression_type_with_hints ctx
                                                           index_expr
@@ -2342,6 +2350,22 @@ let rec expression_node_json ctx expr =
                                                             `String receiver_id );
                                                           ( "receiverType",
                                                             `String receiver_type
+                                                          );
+                                                          ( "receiverVectorElementType",
+                                                            (match
+                                                               receiver_vector_element_type
+                                                             with
+                                                            | Some typ ->
+                                                                `String typ
+                                                            | None -> `Null)
+                                                          );
+                                                          ( "receiverVectorLength",
+                                                            (match
+                                                               receiver_vector_length
+                                                             with
+                                                            | Some count ->
+                                                                `Int count
+                                                            | None -> `Null)
                                                           );
                                                           ( "indexExpressionId",
                                                             `String index_id );

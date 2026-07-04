@@ -4312,7 +4312,14 @@ public vector path: CABOL's 1-based index is guarded with
 `OCCURS-INDEX-RANGE`, Compact receives a zero-based `Vector<T>[index]`
 read, and the direct handoff preserves typed `index-access`,
 assignment, branch, rejection, and return rows without falling back to
-opaque Compact text.
+opaque Compact text. For static `Vector<Bytes<N>>` receivers with a
+`Uint<64>` index, that row now also reaches the official IrSource
+success subset: the public vector is scalarized into repeated fixed-byte
+chunks, the index is range-asserted, element selection is emitted as
+field-wise `test_eq` / `cond_select` muxes, and the selected value is
+bound as an `index-access-output`. Source-generated
+`(input_idx - 1)` is recognized only as CABOL's one-based index adapter;
+general unsigned subtraction remains outside this promotion.
 The proof-boundary metadata records the vector kind, element type, and
 `OCCURS` count, and the local input adapter validates supplied vector
 arguments recursively, including exact occurrence count and element
@@ -4431,6 +4438,12 @@ block with `unsupported-length-receiver-type`,
 `unsupported-includes-needle-type`,
 `unsupported-index-access-receiver-type`, or
 `unsupported-index-access-index-type`.
+The official IrSource subset is narrower than this direct-handoff
+surface: vector length over static public vectors, static
+`Vector<Bytes<N>>.includes(Bytes<N>)`, and static
+`Vector<Bytes<N>>[Uint<64>]` reads are promoted; fixed-byte indexing,
+non-byte vectors, vector returns, nested vectors, and general vector
+scalarization still fail closed.
 For `.includes(value)`, the receiver's `Vector<T>` element type is a
 target-typing context for the needle. That lets vector membership guards
 use narrowed byte-field extractions such as

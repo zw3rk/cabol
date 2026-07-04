@@ -358,6 +358,10 @@ let expression_instruction_json value_lookup wire_lookup idx expr =
         opt_string_field "receiverExpressionId"
           (node_string "receiverExpressionId")
         @ opt_string_field "receiverType" (node_string "receiverType")
+        @ opt_string_field "receiverVectorElementType"
+            (node_string "receiverVectorElementType")
+        @ opt_int_field "receiverVectorLength"
+            (node_int "receiverVectorLength")
         @ opt_string_field "receiverInputWireId" first_child_wire
         @ opt_string_field "indexExpressionId" (node_string "indexExpressionId")
         @ opt_string_field "indexType" (node_string "indexType")

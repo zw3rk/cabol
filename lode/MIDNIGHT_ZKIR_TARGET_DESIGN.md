@@ -1329,7 +1329,7 @@ evidence.
 | --- | --- | --- | --- | --- |
 | 0 | Baseline guard | Current HEAD | Run the Midnight, LSP, property, full build, and `git diff --check` guard before and after every slice. | Existing Cardano, Compact-managed Midnight, experimental direct handoff, official-direct fail-closed behavior, source maps, and generated-property harness all stay green. |
 | 1 | Real official ZKIR/proof contract pin (`MZK-F/I/J`) | Closed MZK-C/D/E metadata and fake-tool lifecycle; stable ledger-v8 / `midnight-zkir` 2.1 is now selected in a machine-readable external contract decision; ledger-v9 / ZKIR 2.2 is recorded as observed-not-selected pre-release evidence; serializer/proof-tool/proof-runner pins now validate shape/authority/source/digest and selected contract identity before trust; serializer/proof-tool/proof-runner command/library pins also reject command-surface mismatches for declared `mock-compile`, `compile`, and `prove-and-verify` placeholders, subcommands, trusted input suffixes, and generated output suffixes | Replace the remaining test-harness execution evidence with audited public runner/tool contract evidence for the selected stable contracts; keep authority, URI/ref, version probe, command/library entry points, suffixes, schemas, digest policy, and proof-runner replay evidence synchronized with the selected external contract decision. | No-pin, invalid-pin, selected-name mismatch, unverified-pin, verified-but-tool-missing, validation-failed, stale-output, untrusted generation, untrusted replay success, and verified-current states are machine-distinct, and pinning alone cannot produce official success. |
-| 2 | Broaden pure IrSource by closed semantics only (`MZK-G/O`) | Existing first pure official-success subset | Add one small pure operation at a time to `src/midnight/direct_zkir_emit.ml` only when the IrSource semantics are explicit. The `wire.expr.function-call` / `identity<T>` checked-copy and `wire.expr.conditional` candidate slices are shipped for scalarized public `Boolean`, `Uint<N>`, and `Bytes<N>` values only, fixed `Bytes<N>.length` now lowers to an exact `Uint<64>` constant, fixed byte equality now covers both single-field and the first multi-field `Bytes<32>` branch fixture, field-aligned fixed byte concat lowers only when component field widths exactly match output field widths, field-aligned fixed byte slice now lowers only when the requested range selects whole scalarized fields, the first source-level fixed byte-length returns over `PIC X(5)` and exact `OCTET-VECTOR LENGTH 32`, the first source-level `FUNCTION IDENTITY(...)` byte-vector and `Uint<64>` checked-copy returns, the first source-level field-aligned `FUNCTION SLICE-BYTES(1, 31, SOURCE-VALUE)` return, and the source-level `GOBACK RETURNING TRUE` / `FALSE` Boolean literal returns have verified proof-runner promotion evidence; Boolean / `Uint<N>` constant wires now initialize directly. `Field`, generic function calls beyond the explicitly typed pure intrinsics, crypto helper calls without pinned IrSource builtin semantics, vector length, includes, indexed reads, packed/intra-field byte slice, packed byte concat, arithmetic, mutable merges, maps, disclosure, and private data stay blocked. The next pure slice must choose another closed-semantics family without relying on unresolved assertion, arithmetic overflow, or proof-output policy. | Each new operation has a positive fixture, malformed-row fixture, source-map and memory-layout assertions, validator evidence, and verified proof-runner replay before joining the official success subset. |
+| 2 | Broaden pure IrSource by closed semantics only (`MZK-G/O`) | Existing first pure official-success subset | Add one small pure operation at a time to `src/midnight/direct_zkir_emit.ml` only when the IrSource semantics are explicit. The `wire.expr.function-call` / `identity<T>` checked-copy and `wire.expr.conditional` candidate slices are shipped for scalarized public `Boolean`, `Uint<N>`, and `Bytes<N>` values only, fixed `Bytes<N>.length` now lowers to an exact `Uint<64>` constant, fixed byte equality now covers both single-field and the first multi-field `Bytes<32>` branch fixture, field-aligned fixed byte concat lowers only when component field widths exactly match output field widths, field-aligned fixed byte slice now lowers only when the requested range selects whole scalarized fields, source-level fixed byte-length returns over `PIC X(5)` and exact `OCTET-VECTOR LENGTH 32`, source-level `FUNCTION IDENTITY(...)` byte-vector and `Uint<64>` checked-copy returns, source-level field-aligned `FUNCTION SLICE-BYTES(1, 31, SOURCE-VALUE)` return, source-level `GOBACK RETURNING TRUE` / `FALSE` Boolean literal returns, static vector length, static `Vector<Bytes<N>>.includes(Bytes<N>)`, vector membership authorization branches, and static `Vector<Bytes<N>>[Uint<64>]` indexed reads have focused official-success coverage; Boolean / `Uint<N>` constant wires now initialize directly. `Field`, generic function calls beyond the explicitly typed pure intrinsics, crypto helper calls without pinned IrSource builtin semantics, fixed-byte indexed reads in the official path, non-byte/nested vector elements, vector returns, general vector scalarization, packed/intra-field byte slice, packed byte concat, arithmetic, mutable merges, maps, disclosure, and private data stay blocked. The next pure slice must choose another closed-semantics family without relying on unresolved assertion, arithmetic overflow, or proof-output policy. | Each new operation has a positive fixture, malformed-row fixture, source-map and memory-layout assertions, validator evidence, and verified proof-runner replay before joining the official success subset. |
 | 3 | Freeze replay input and verifier output schemas (`MZK-J`) | Current replay artifact contract and fake-runner coverage | Finalize versioned replay JSON fields for public inputs, ledger snapshots, witness returns, proof artifacts, command summaries, proof output, verifier output, runner status, digests, and redaction. | Stale ABI/proof-index digests, wrong circuit, malformed command outputs, missing success flags, schema-valid verifier rejection, and untrusted success all fail by machine phase/code. |
 | 4 | True read-only map lookup promotion (`MZK-K`) | Shipped `mapLookupEvidence`, map replay validation, snapshot-root derived proof input, selected-value proof-input staging, selected-entry commitment staging, selected-entry hash assertion, adapter-bound duplicate-key policy metadata, and explicit blocked `membershipProof` / `selectedValueMembershipBinding` contracts | Lower membership/non-membership evidence and selected-value membership binding into IrSource/proof semantics once an official map root/path schema is pinned; until then keep duplicate-key rejection fail-closed before proof-runner invocation and keep map lookup promotion blocked. | A verified official-direct map lookup fixture succeeds, bad map replay rows fail before verifier submission, and no whole-map scalarization path exists. |
 | 5 | Disclosed scalar and byte-vector writes (`MZK-L.1`) | Scalar and exact fixed-byte `MOVE ... WITH DISCLOSURE` assignments now emit v2 IrSource `output` rows for ledger-write wires, the IrSource map labels those rows as `outputKind: ledger-write` with target metadata, and the proof runner carries a `proofRunnerOutputContract` plus scoped structured `ledgerWrites` validation for scalar and exact `Bytes<32>` disclosed-write fixtures. The `DISCLOSE source TO target` alias normalizes to the same disclosure node and now has scalar and exact `Bytes<32>` direct-handoff coverage. Configured fake-Compact byte-reference comparison fixtures now cover scalar and exact `Bytes<32>` disclosed writes as comparison-plumbing evidence. Verified official-direct promotion evidence now covers the canonical scalar and exact `Bytes<32>` `MOVE ... WITH DISCLOSURE` fixtures; independent real-Compact semantic comparison remains open. | Add independent semantic comparison for the simple disclosed-write subset and keep ledger-write outputs separate from return outputs as later group/map/branch shapes are added. | Scalar and byte-vector write fixtures have independent semantic comparison or verified official-direct promotion evidence, and ABI/proof-plan/source-map/manifest rows name each ledger target precisely. |
@@ -6688,15 +6688,16 @@ Eighty-sixth implementation slice (2026-07-04):
   membership now carries static vector metadata through the direct plan,
   draft, wire program, encoder input, and official IrSource writer. The
   wire rows preserve `occursCount` and `vectorElementType`; includes-call
-  payloads preserve `receiverVectorElementType` and
+  and index-access payloads preserve `receiverVectorElementType` and
   `receiverVectorLength`.
 - The official IrSource writer lowers `Vector<Bytes<N>>.includes(needle)`
   when the vector length is statically known and the needle type is the
   same `Bytes<N>` element type. Vector public inputs are scalarized as
-  repeated fixed-byte chunks only for supported includes consumers. For
+  repeated fixed-byte chunks only for supported collection consumers. For
   example, `Vector<Bytes<32>> OCCURS 3` plus a `Bytes<32>` needle uses
   eight proof inputs: six vector chunks (`[1,31]` times three) and two
-  needle chunks.
+  needle chunks. The same vector plus a `Uint<64>` index uses seven proof
+  inputs: six vector chunks and one index field.
 - The lowering compares each vector element field-by-field with `test_eq`,
   combines fields with Boolean `and`, combines element matches with
   Boolean `or`, and binds the result as an `includes-call-output` Boolean.
@@ -6705,17 +6706,27 @@ Eighty-sixth implementation slice (2026-07-04):
   `official-irsource-includes-call-needle-type-mismatch`, and
   `official-irsource-includes-call-output-type-mismatch` instead of
   falling through to a generic unsupported opcode.
+- The official IrSource writer also lowers static
+  `Vector<Bytes<N>>[Uint<64>]` reads. It emits upper-bound assertions for
+  zero-based direct reads and both lower/upper assertions for CABOL
+  source reads that arrive as the compiler-generated `(index - 1)`
+  adapter. Element selection is a finite mux: compare the index to every
+  non-final position with `test_eq`, then use `cond_select` per scalarized
+  byte field. Malformed rows report index-specific blockers such as
+  `official-irsource-index-access-vector-length-missing`,
+  `official-irsource-index-access-index-type-mismatch`, or
+  `official-irsource-index-access-output-type-mismatch`.
 - Verified official-direct lifecycle coverage now includes
   `PURE-VECTOR-INCLUDES-OFFICIAL`: replay validation accepts two entry
   arguments (`allowed_keys` vector plus `account_key`), validates the
   vector recursively, emits a ready IrSource candidate with eight scalar
   inputs, runs the fake verified proof runner, and promotes the proof
   index to `officialZkir: true`.
-- At this slice boundary, CABOL promoted only fixed-byte static vector
-  membership in return/return branch shapes. `LINKAGE OCCURS` indexed
-  reads, vector returns, membership branches whose other arm is
-  `REJECT-TRANSACTION`, non-byte vector elements, nested vectors, and
-  general vector scalarization still failed closed until later slices.
+- At this slice boundary, CABOL promoted static fixed-byte vector length,
+  membership, membership authorization branches, and indexed reads.
+  Fixed-byte indexing in the official path, vector returns, non-byte
+  vector elements, nested vectors, and general vector scalarization still
+  fail closed until later slices.
 
 Eighty-seventh implementation slice (2026-07-04):
 
@@ -6744,6 +6755,34 @@ Eighty-seventh implementation slice (2026-07-04):
   GOBACK RETURNING ...` and verifies the generated `not` plus `assert`
   success condition.
 
+Eighty-eighth implementation slice (2026-07-04):
+
+- Static `Vector<Bytes<N>>[Uint<64>]` indexed reads now reach the official
+  IrSource success subset. The direct plan and draft/encoder rows carry
+  `receiverVectorElementType` and `receiverVectorLength` for
+  `index-access` payloads, letting the IrSource writer validate element
+  type, static count, index type, output type, and scalarized field
+  widths without rediscovering facts from Compact text.
+- CABOL source reads such as `ALLOWED-KEYS(INPUT-IDX)` keep CABOL's
+  one-based table semantics. The source lowerer still emits the public
+  `OCCURS-INDEX-RANGE` guard and zero-based Compact expression
+  `allowed_keys[(input_idx - 1)]`; the official writer recognizes only
+  that compiler-generated subtract-one shape as an index adapter. It does
+  not promote general unsigned subtraction.
+- The emitted IrSource scalarizes the vector argument into repeated
+  fixed-byte chunks, keeps the public index as a single `Uint<64>` proof
+  input, emits range assertions, compares the index to each non-final
+  position with `test_eq`, and selects each scalarized element field with
+  `cond_select`. The selected value is bound as `index-access-output` in
+  the candidate map.
+- Focused coverage now proves the `OCCURS 3` / `Bytes<32>` source case
+  has seven proof inputs, emits `less_than`, `assert`, `test_eq`,
+  `cond_select`, and `output`, and records vector field widths
+  `[1,31,1,31,1,31]`. Malformed synthetic rows cover missing static
+  vector length, non-`Uint<64>` index type, and output type mismatch with
+  index-specific blockers rather than generic unsupported-opcode
+  fallthrough.
+
 Required work:
 
 - keep hardening the typed internal direct-emitter AST and v2
@@ -6758,9 +6797,9 @@ Required work:
   references, booleans, unsigned integers, fixed bytes, padded bytes,
   packed byte concat, broader packed/intra-field byte slice,
   remaining binary arithmetic/comparison/boolean ops, `persistentHash`, known
-  crypto helpers, verifier helpers, data-constr helper calls, vector
-  indexed reads, vector returns/general vector scalarization, and map
-  lookup where permitted by phase scope;
+  crypto helpers, verifier helpers, data-constr helper calls, fixed-byte
+  indexed reads in the official path, vector returns/general vector
+  scalarization, and map lookup where permitted by phase scope;
 - broaden supported operation rows beyond assignment, return, and the
   first branch-return `cond_select` lowering: mutable branch assignment
   merge, rejection/assertion, unit return, display metadata, host-call
@@ -8304,6 +8343,13 @@ renders the Compact read as `allowed_keys[(input_idx - 1)]`. That guard
 is a circuit/contract range rejection for a well-typed integer index; it
 is separate from adapter errors for malformed vector arguments, wrong
 element widths, or wrong occurrence counts.
+For static `Vector<Bytes<N>>` receivers and a `Uint<64>` index, this
+indexed read now reaches the official IrSource success subset. The vector
+argument is scalarized into repeated fixed-byte chunks, the index remains
+a scalar proof input, the writer emits range assertions, and each output
+field is selected by finite `test_eq` / `cond_select` muxes. The
+compiler-generated `(index - 1)` form is the only accepted subtract shape
+in this path.
 Malformed collection expressions stay structured but block with
 `unsupported-length-receiver-type`,
 `unsupported-includes-receiver-type`,
@@ -9627,7 +9673,11 @@ Backend tests:
 - source-level `LINKAGE OCCURS` indexed reads such as
   `ALLOWED-KEYS(INPUT-IDX)` reach the same direct handoff as typed
   `Vector<T>[Uint<64>]` `index-access` rows, preserving CABOL's 1-based
-  range guard and zero-based Compact read;
+  range guard and zero-based Compact read. For static
+  `Vector<Bytes<N>>` receivers with a `Uint<64>` index, those rows also
+  reach the official IrSource success subset with scalarized vector
+  chunks, range assertions, finite `test_eq` / `cond_select` selection,
+  and an `index-access-output` map binding;
 - source-level exact-width `STRING ... DELIMITED BY SIZE` reaches the
   experimental direct raw-artifact handoff for pure circuits, preserving
   direct `bytes-concat` rows and padded byte literal rows;

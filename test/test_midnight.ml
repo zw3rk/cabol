@@ -16187,6 +16187,143 @@ let includes_call_encoder_input
           ] );
     ]
 
+let index_access_encoder_input
+    ?(contract = "INDEX-ACCESS-IRSOURCE")
+    ?(circuit = "index_fixture") ?(source_name = "INDEX-FIXTURE")
+    ?(return_type = "Bytes<32>") ?(receiver_type = "Vector<Bytes<32>>")
+    ?receiver_vector_element_type ?receiver_vector_length ?receiver_occurs_count
+    ?receiver_wire_vector_element_type ?(index_type = "Uint<64>")
+    ?(expression_type = "Bytes<32>") ?(output_wire_type = "Bytes<32>") () =
+  let receiver_wire_vector_element_type =
+    match receiver_wire_vector_element_type with
+    | Some _ as typ -> typ
+    | None -> receiver_vector_element_type
+  in
+  let source_ref instruction_id =
+    `Assoc
+      [
+        ("sourceArtifact", `String "contract.direct-zkir-wire-program.json");
+        ("circuit", `String circuit);
+        ("instructionId", `String instruction_id);
+        ("sourceFingerprint", `String "synthetic");
+      ]
+  in
+  let string_list values =
+    `List (List.map (fun value -> `String value) values)
+  in
+  let opt_string_field name = function
+    | None -> []
+    | Some value -> [ (name, `String value) ]
+  in
+  let opt_int_field name = function
+    | None -> []
+    | Some value -> [ (name, `Int value) ]
+  in
+  let receiver_wire_fields =
+    [
+      ("wireId", `String "wire-receiver");
+      ("sourceKind", `String "value");
+      ("role", `String "public-input");
+      ("type", `String receiver_type);
+      ("expressionId", `String "expr-receiver");
+    ]
+    @ opt_int_field "occursCount" receiver_occurs_count
+    @ opt_string_field "vectorElementType" receiver_wire_vector_element_type
+  in
+  let index_payload_fields =
+    [
+      ("receiverExpressionId", `String "expr-receiver");
+      ("receiverType", `String receiver_type);
+      ("receiverInputWireId", `String "wire-receiver");
+      ("indexExpressionId", `String "expr-index");
+      ("indexType", `String index_type);
+      ("indexInputWireId", `String "wire-index");
+      ("expressionType", `String expression_type);
+      ( "valueDependencyWireIds",
+        string_list [ "wire-receiver"; "wire-index" ] );
+      ("outputExpressionWireId", `String "wire-out");
+    ]
+    @ opt_string_field "receiverVectorElementType"
+        receiver_vector_element_type
+    @ opt_int_field "receiverVectorLength" receiver_vector_length
+  in
+  `Assoc
+    [
+      ("contract", `String contract);
+      ( "circuits",
+        `List
+          [
+            `Assoc
+              [
+                ("sourceName", `String source_name);
+                ("compactName", `String circuit);
+                ("returnType", `String return_type);
+                ( "encoderInputValidation",
+                  `Assoc [ ("readyForRawEncoder", `Bool true) ] );
+                ( "publicInputWireIds",
+                  string_list [ "wire-receiver"; "wire-index" ] );
+                ("ledgerReadWireIds", `List []);
+                ("ledgerWriteWireIds", `List []);
+                ("witnessCallbackArgumentWireIds", `List []);
+                ("witnessCallbackReturnWireIds", `List []);
+                ("witnessStorageWires", `List []);
+                ("returnWireIds", string_list [ "wire-out" ]);
+                ( "wires",
+                  `List
+                    [
+                      `Assoc receiver_wire_fields;
+                      `Assoc
+                        [
+                          ("wireId", `String "wire-index");
+                          ("sourceKind", `String "value");
+                          ("role", `String "public-input");
+                          ("type", `String index_type);
+                          ("expressionId", `String "expr-index");
+                        ];
+                      `Assoc
+                        [
+                          ("wireId", `String "wire-out");
+                          ("sourceKind", `String "expression");
+                          ("type", `String output_wire_type);
+                          ("expressionId", `String "expr-out");
+                        ];
+                    ] );
+                ( "instructions",
+                  `List
+                    [
+                      `Assoc
+                        [
+                          ("instructionId", `String "instr-index");
+                          ("phase", `String "expression");
+                          ("wireOpcode", `String "wire.expr.index-access");
+                          ( "inputWireIds",
+                            string_list [ "wire-receiver"; "wire-index" ] );
+                          ("outputWireIds", string_list [ "wire-out" ]);
+                          ("expressionId", `String "expr-out");
+                          ("encoderPayload", `Assoc index_payload_fields);
+                          ("sourceInstructionRef", source_ref "instr-index");
+                        ];
+                      `Assoc
+                        [
+                          ("instructionId", `String "instr-return");
+                          ("phase", `String "operation");
+                          ("wireOpcode", `String "wire.return");
+                          ("inputWireIds", string_list [ "wire-out" ]);
+                          ("outputWireIds", `List []);
+                          ( "encoderPayload",
+                            `Assoc
+                              [
+                                ( "returnExpressionInputWireId",
+                                  `String "wire-out" );
+                                ("returnType", `String return_type);
+                              ] );
+                          ("sourceInstructionRef", source_ref "instr-return");
+                        ];
+                    ] );
+              ];
+          ] );
+    ]
+
 let test_midnight_official_irsource_blocks_length_unsupported_receiver _ =
   let encoder_input =
     length_property_encoder_input
@@ -16391,6 +16528,85 @@ let test_midnight_official_irsource_blocks_includes_output_type_mismatch _ =
     ir_source_validation;
   assert_not_contains "includes bad output avoids generic opcode blocker"
     "official-irsource-opcode-unsupported:wire.expr.includes-call"
+    ir_source_validation
+
+let test_midnight_official_irsource_blocks_index_missing_static_count _ =
+  let encoder_input =
+    index_access_encoder_input ~contract:"INDEX-VECTOR-MISSING-COUNT"
+      ~circuit:"index_vector_missing_count"
+      ~source_name:"INDEX-VECTOR-MISSING-COUNT"
+      ~receiver_vector_element_type:"Bytes<32>"
+      ~receiver_occurs_count:3 ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "missing index vector count row keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "missing index vector count blocks official irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "missing index vector count names blocker"
+    "official-irsource-index-access-vector-length-missing"
+    ir_source_validation;
+  assert_not_contains "missing index vector count avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.index-access"
+    ir_source_validation
+
+let test_midnight_official_irsource_blocks_index_type_mismatch _ =
+  let encoder_input =
+    index_access_encoder_input ~contract:"INDEX-BAD-INDEX"
+      ~circuit:"index_bad_index" ~source_name:"INDEX-BAD-INDEX"
+      ~receiver_vector_element_type:"Bytes<32>"
+      ~receiver_vector_length:3 ~receiver_occurs_count:3
+      ~index_type:"Bytes<8>" ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "index type mismatch row keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "index type mismatch blocks official irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "index type mismatch names blocker"
+    "official-irsource-index-access-index-type-mismatch"
+    ir_source_validation;
+  assert_not_contains "index type mismatch avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.index-access"
+    ir_source_validation
+
+let test_midnight_official_irsource_blocks_index_output_type_mismatch _ =
+  let encoder_input =
+    index_access_encoder_input ~contract:"INDEX-BAD-OUTPUT"
+      ~circuit:"index_bad_output" ~source_name:"INDEX-BAD-OUTPUT"
+      ~receiver_vector_element_type:"Bytes<32>"
+      ~receiver_vector_length:3 ~receiver_occurs_count:3
+      ~expression_type:"Bytes<31>" ~output_wire_type:"Bytes<31>"
+      ~return_type:"Bytes<31>" ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "index output mismatch row keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "index output mismatch blocks official irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "index output mismatch names blocker"
+    "official-irsource-index-access-output-type-mismatch"
+    ir_source_validation;
+  assert_not_contains "index output mismatch avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.index-access"
     ir_source_validation
 
 let test_midnight_official_irsource_lowers_uint_constant_wire _ =
@@ -23910,6 +24126,10 @@ END CONTRACT SOURCE-LINKAGE-OCCURS-INDEX-HANDOFF.
     {|"kind": "index-access"|} direct_plan;
   assert_contains "source linkage OCCURS index records receiver type"
     {|"receiverType": "Vector<Bytes<32>>"|} direct_plan;
+  assert_contains "source linkage OCCURS index records element type"
+    {|"receiverVectorElementType": "Bytes<32>"|} direct_plan;
+  assert_contains "source linkage OCCURS index records static vector length"
+    {|"receiverVectorLength": 3|} direct_plan;
   assert_contains "source linkage OCCURS index records index type"
     {|"indexType": "Uint<64>"|} direct_plan;
   assert_contains "source linkage OCCURS index records result type"
@@ -23938,7 +24158,72 @@ END CONTRACT SOURCE-LINKAGE-OCCURS-INDEX-HANDOFF.
   assert_contains "source linkage OCCURS index raw artifact keeps assign"
     "encode.assign" direct_raw_artifact;
   assert_contains "source linkage OCCURS index raw artifact keeps return"
-    "encode.return" direct_raw_artifact
+    "encode.return" direct_raw_artifact;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "source linkage OCCURS index official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "source linkage OCCURS index records official index opcode"
+    {|"wireOpcode": "wire.expr.index-access"|} official_text;
+  assert_contains "source linkage OCCURS index official text records element type"
+    {|"receiverVectorElementType": "Bytes<32>"|} official_text;
+  assert_contains "source linkage OCCURS index official text records vector length"
+    {|"receiverVectorLength": 3|} official_text;
+  assert_contains "source linkage OCCURS index irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source linkage OCCURS index records scalarized inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 7|} official_text;
+  assert_not_contains "source linkage OCCURS index avoids vector type blocker"
+    "official-irsource-type-unsupported" official_text;
+  assert_not_contains "source linkage OCCURS index avoids subtract blocker"
+    "official-irsource-binary-op-unsupported:subtract" official_text;
+  assert_not_contains "source linkage OCCURS index avoids generic index blocker"
+    "official-irsource-opcode-unsupported:wire.expr.index-access"
+    official_text;
+  let ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  let ir_source_path, ir_source_content =
+    match ir_source_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one source vector index irsource file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
+    ir_source_path;
+  assert_contains "source linkage OCCURS index emits range checks"
+    {|"op": "less_than"|} ir_source_content;
+  assert_contains "source linkage OCCURS index emits range assertions"
+    {|"op": "assert"|} ir_source_content;
+  assert_contains "source linkage OCCURS index emits equality checks"
+    {|"op": "test_eq"|} ir_source_content;
+  assert_contains "source linkage OCCURS index emits selected field muxes"
+    {|"op": "cond_select"|} ir_source_content;
+  assert_contains "source linkage OCCURS index emits public output"
+    {|"op": "output"|} ir_source_content;
+  let ir_source_map_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+  in
+  let ir_source_map_path, ir_source_map_content =
+    match ir_source_map_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one source vector index map file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
+    ir_source_map_path;
+  assert_contains "source linkage OCCURS index map records output binding"
+    {|"bindingKind": "index-access-output"|} ir_source_map_content;
+  assert_contains "source linkage OCCURS index map records vector chunks"
+    {|"fieldByteWidths": [ 1, 31, 1, 31, 1, 31 ]|}
+    ir_source_map_content;
+  assert_contains "source linkage OCCURS index map records source opcode"
+    {|"wireOpcode": "wire.expr.index-access"|} ir_source_map_content
 
 let test_midnight_source_perform_varying_static_lowers_to_direct_handoff _ =
   let source =
@@ -43256,6 +43541,14 @@ let suite =
          "official irsource blocks includes output type mismatch"
          >::
          test_midnight_official_irsource_blocks_includes_output_type_mismatch;
+         "official irsource blocks index missing static count"
+         >::
+         test_midnight_official_irsource_blocks_index_missing_static_count;
+         "official irsource blocks index type mismatch"
+         >:: test_midnight_official_irsource_blocks_index_type_mismatch;
+         "official irsource blocks index output type mismatch"
+         >::
+         test_midnight_official_irsource_blocks_index_output_type_mismatch;
          "official irsource lowers uint constant wire"
          >:: test_midnight_official_irsource_lowers_uint_constant_wire;
          "official irsource lowers boolean constant wire"
