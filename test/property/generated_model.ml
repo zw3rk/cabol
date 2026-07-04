@@ -276,6 +276,21 @@ type invalid_profile_case = {
   payload : invalid_profile_payload;
 }
 
+type invalid_profile_shrink_step = {
+  shrink_step_id : model_id;
+  action : string;
+  preserved_family : invalid_profile_family;
+  preserved_phase : failure_phase;
+  preserved_code : string;
+  preserved_source_construct : string;
+}
+
+type invalid_profile_shrink_result = {
+  original_case : invalid_profile_case;
+  minimized_case : invalid_profile_case;
+  shrink_path : invalid_profile_shrink_step list;
+}
+
 type invariant_violation = {
   violation_id : model_id;
   model_id : model_id;
@@ -2120,6 +2135,8 @@ let validate_invalid_profile_case case =
       expected.phase = case.expected_failure.phase
       && String.equal expected.diagnostic_code
            case.expected_failure.diagnostic_code
+      && String.equal expected.source_construct
+           case.expected_failure.source_construct
       && expected.private_data_must_be_redacted
          = case.expected_failure.private_data_must_be_redacted
     then []
@@ -2129,7 +2146,7 @@ let validate_invalid_profile_case case =
           ~code:"CABOL-MODEL-INVALID-FAMILY-EXPECTED-FAILURE"
           ~message:
             "invalid-profile family case must mirror the payload expected \
-             failure";
+             failure phase, code, source construct, and redaction policy";
       ]
   in
   let target =
@@ -2166,6 +2183,319 @@ let validate_invalid_profile_case case =
     (Expect_failure case.expected_failure)
   @ expected_match @ target @ backend @ family
   @ invalid_profile_payload_violations case.payload
+
+let repeated_hex_byte byte count =
+  String.concat "" (List.init count (fun _index -> byte))
+
+let first_hex_byte bytes_hex =
+  if String.length bytes_hex >= 2 then String.sub bytes_hex 0 2 else "00"
+
+let shrink_bytes_to_shortest_still_overwide declaration bytes_hex =
+  match (parse_pic_x_width declaration.canonical_pic, byte_length_of_hex bytes_hex) with
+  | Some width, Some byte_length when byte_length > width ->
+      repeated_hex_byte (first_hex_byte bytes_hex) (width + 1)
+  | _ -> bytes_hex
+
+let rec shrink_scenario_value_for_declaration declaration = function
+  | Scenario_bytes_hex fields ->
+      Scenario_bytes_hex
+        {
+          fields with
+          bytes_hex =
+            shrink_bytes_to_shortest_still_overwide declaration
+              fields.bytes_hex;
+        }
+  | Scenario_map_entries fields ->
+      Scenario_map_entries
+        {
+          fields with
+          entries = shrink_map_entries_to_duplicate_pair fields.entries;
+        }
+  | Scenario_integer _ as value -> value
+
+and shrink_map_entries_to_duplicate_pair entries =
+  let seen = Hashtbl.create 16 in
+  let rec loop = function
+    | [] -> entries
+    | entry :: rest -> (
+        let fingerprint =
+          match entry.key with
+          | Scenario_bytes_hex { bytes_hex; _ } ->
+              Some ("bytes:" ^ String.lowercase_ascii bytes_hex)
+          | Scenario_integer { value; _ } -> Some ("integer:" ^ string_of_int value)
+          | Scenario_map_entries _ -> None
+        in
+        match fingerprint with
+        | None -> loop rest
+        | Some key -> (
+            match Hashtbl.find_opt seen key with
+            | Some first -> [ first; entry ]
+            | None ->
+                Hashtbl.add seen key entry;
+                loop rest))
+  in
+  loop entries
+
+let shrink_scenario_input input =
+  {
+    input with
+    value = shrink_scenario_value_for_declaration input.declaration input.value;
+  }
+
+let shrink_duplicate_boundary_inputs inputs =
+  let seen = Hashtbl.create 16 in
+  let rec loop = function
+    | [] -> inputs
+    | input :: rest ->
+        let normalized = String.lowercase_ascii input.compact_name in
+        (match Hashtbl.find_opt seen normalized with
+        | Some first -> [ first; input ]
+        | None ->
+            Hashtbl.add seen normalized input;
+            loop rest)
+  in
+  loop inputs
+
+let shrink_scenario scenario =
+  let inputs =
+    match duplicate_scenario_input_names scenario.inputs with
+    | [] -> List.map shrink_scenario_input scenario.inputs
+    | _ :: _ -> shrink_duplicate_boundary_inputs scenario.inputs
+  in
+  { scenario with inputs = List.map shrink_scenario_input inputs }
+
+let shrink_invalid_profile_payload = function
+  | Invalid_scenario_payload scenario ->
+      Invalid_scenario_payload (shrink_scenario scenario)
+  | Invalid_program_payload _ as payload -> payload
+  | Invalid_direct_emitter_payload _ as payload -> payload
+
+let invalid_profile_shrink_step case action =
+  {
+    shrink_step_id =
+      Printf.sprintf "%s:shrink:%s" case.invalid_case_id action;
+    action;
+    preserved_family = case.family;
+    preserved_phase = case.expected_failure.phase;
+    preserved_code = case.expected_failure.diagnostic_code;
+    preserved_source_construct = case.expected_failure.source_construct;
+  }
+
+let shrink_invalid_profile_case case =
+  let minimized_payload = shrink_invalid_profile_payload case.payload in
+  let minimized_case =
+    {
+      case with
+      invalid_case_id = case.invalid_case_id ^ ":minimized";
+      payload = minimized_payload;
+    }
+  in
+  {
+    original_case = case;
+    minimized_case;
+    shrink_path =
+      [
+        invalid_profile_shrink_step case "preserve-invalid-family";
+        invalid_profile_shrink_step case "preserve-phase-code";
+      ];
+  }
+
+let scenario_input_has_overwide_value input =
+  match input.value with
+  | Scenario_bytes_hex { bytes_hex; _ } -> (
+      match (parse_pic_x_width input.declaration.canonical_pic, byte_length_of_hex bytes_hex) with
+      | Some width, Some byte_length -> byte_length > width
+      | _ -> false)
+  | Scenario_integer _ | Scenario_map_entries _ -> false
+
+let scenario_has_duplicate_map_keys scenario =
+  scenario.inputs
+  |> List.exists (fun input ->
+         match input.value with
+         | Scenario_map_entries { entries; _ } ->
+             duplicate_scenario_map_keys entries <> []
+         | Scenario_integer _ | Scenario_bytes_hex _ -> false)
+
+let program_preserves_mixed_byte_scalar_declarations program =
+  let has_octet_as_field =
+    program.declarations
+    |> List.exists (fun declaration ->
+           source_mentions declaration "OCTET-VECTOR"
+           && source_mentions declaration "USAGE IS ZK-FIELD-ELEMENT")
+  in
+  let has_field_as_octet =
+    program.declarations
+    |> List.exists (fun declaration ->
+           source_mentions declaration "ZK-FIELD-ELEMENT"
+           && source_mentions declaration "USAGE IS OCTET-VECTOR")
+  in
+  has_octet_as_field && has_field_as_octet
+
+let shrink_result_cause_violations result =
+  let minimized = result.minimized_case in
+  match (minimized.family, minimized.payload) with
+  | Invalid_family_byte_scalar_type, Invalid_program_payload program ->
+      if program_preserves_mixed_byte_scalar_declarations program then []
+      else
+        [
+          violation ~owner:minimized.invalid_case_id
+            ~code:"CABOL-MODEL-SHRINK-REPAIRED-BYTE-SCALAR"
+            ~message:
+              "invalid shrinker must keep both byte-vector-as-field and \
+               field-as-byte-vector declaration forms";
+        ]
+  | Invalid_family_overwide_boundary, Invalid_scenario_payload scenario ->
+      if List.exists scenario_input_has_overwide_value scenario.inputs then []
+      else
+        [
+          violation ~owner:minimized.invalid_case_id
+            ~code:"CABOL-MODEL-SHRINK-REPAIRED-OVERWIDE"
+            ~message:
+              "invalid shrinker must keep overwide boundary payloads \
+               overwide";
+        ]
+  | Invalid_family_duplicate_boundary, Invalid_scenario_payload scenario ->
+      if duplicate_scenario_input_names scenario.inputs <> [] then []
+      else
+        [
+          violation ~owner:minimized.invalid_case_id
+            ~code:"CABOL-MODEL-SHRINK-REPAIRED-DUPLICATE-BOUNDARY"
+            ~message:
+              "invalid shrinker must keep the duplicate boundary input pair";
+        ]
+  | Invalid_family_malformed_map_payload, Invalid_scenario_payload scenario ->
+      if scenario_has_duplicate_map_keys scenario then []
+      else
+        [
+          violation ~owner:minimized.invalid_case_id
+            ~code:"CABOL-MODEL-SHRINK-REPAIRED-DUPLICATE-MAP-KEY"
+            ~message:"invalid shrinker must keep the duplicate map key pair";
+        ]
+  | _ -> []
+
+let validate_invalid_profile_shrink_result result =
+  let original = result.original_case in
+  let minimized = result.minimized_case in
+  let path =
+    if result.shrink_path <> [] then []
+    else
+      [
+        violation ~owner:original.invalid_case_id
+          ~code:"CABOL-MODEL-SHRINK-PATH-MISSING"
+          ~message:"invalid shrink results must record a shrink path";
+      ]
+  in
+  let path_steps =
+    result.shrink_path
+    |> List.concat_map (fun step ->
+           let family =
+             if step.preserved_family = original.family then []
+             else
+               [
+                 violation ~owner:step.shrink_step_id
+                   ~code:"CABOL-MODEL-SHRINK-FAMILY"
+                   ~message:"shrink step changed invalid family";
+               ]
+           in
+           let phase =
+             if step.preserved_phase = original.expected_failure.phase then []
+             else
+               [
+                 violation ~owner:step.shrink_step_id
+                   ~code:"CABOL-MODEL-SHRINK-PHASE"
+                   ~message:"shrink step changed expected phase";
+               ]
+           in
+           let code =
+             if
+               String.equal step.preserved_code
+                 original.expected_failure.diagnostic_code
+             then []
+             else
+               [
+                 violation ~owner:step.shrink_step_id
+                   ~code:"CABOL-MODEL-SHRINK-CODE"
+                   ~message:"shrink step changed expected diagnostic code";
+               ]
+           in
+           let source_construct =
+             if
+               String.equal step.preserved_source_construct
+                 original.expected_failure.source_construct
+             then []
+             else
+               [
+                 violation ~owner:step.shrink_step_id
+                   ~code:"CABOL-MODEL-SHRINK-SOURCE-CONSTRUCT"
+                   ~message:"shrink step changed expected source construct";
+               ]
+           in
+           family @ phase @ code @ source_construct)
+  in
+  let family =
+    if minimized.family = original.family then []
+    else
+      [
+        violation ~owner:minimized.invalid_case_id
+          ~code:"CABOL-MODEL-SHRINK-FAMILY"
+          ~message:"minimized invalid case changed family";
+      ]
+  in
+  let target =
+    if minimized.target = original.target then []
+    else
+      [
+        violation ~owner:minimized.invalid_case_id
+          ~code:"CABOL-MODEL-SHRINK-TARGET"
+          ~message:"minimized invalid case changed target";
+      ]
+  in
+  let backend =
+    if minimized.backend_mode = original.backend_mode then []
+    else
+      [
+        violation ~owner:minimized.invalid_case_id
+          ~code:"CABOL-MODEL-SHRINK-BACKEND"
+          ~message:"minimized invalid case changed backend mode";
+      ]
+  in
+  let phase =
+    if minimized.expected_failure.phase = original.expected_failure.phase then []
+    else
+      [
+        violation ~owner:minimized.invalid_case_id
+          ~code:"CABOL-MODEL-SHRINK-PHASE"
+          ~message:"minimized invalid case changed expected phase";
+      ]
+  in
+  let code =
+    if
+      String.equal minimized.expected_failure.diagnostic_code
+        original.expected_failure.diagnostic_code
+    then []
+    else
+      [
+        violation ~owner:minimized.invalid_case_id
+          ~code:"CABOL-MODEL-SHRINK-CODE"
+          ~message:"minimized invalid case changed expected diagnostic code";
+      ]
+  in
+  let source_construct =
+    if
+      String.equal minimized.expected_failure.source_construct
+        original.expected_failure.source_construct
+    then []
+    else
+      [
+        violation ~owner:minimized.invalid_case_id
+          ~code:"CABOL-MODEL-SHRINK-SOURCE-CONSTRUCT"
+          ~message:"minimized invalid case changed expected source construct";
+      ]
+  in
+  path @ path_steps @ family @ target @ backend @ phase @ code
+  @ source_construct
+  @ shrink_result_cause_violations result
+  @ validate_invalid_profile_case minimized
 
 let invalid_octet_vector_reinterpreted_as_field_program () =
   let declaration =

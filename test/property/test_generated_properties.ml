@@ -60,6 +60,9 @@ let property_generated_model_invalid_renderers =
 let property_generated_model_invalid_families =
   "generated-model-invalid-families"
 
+let property_generated_model_invalid_shrinkers =
+  "generated-model-invalid-shrinkers"
+
 let target_name = "MIDNIGHT-ZKIR-V1"
 
 let backend_mode_name = "official-direct-zkir"
@@ -86,7 +89,8 @@ let usage () =
     ^ property_generated_model_invariants ^ "\n  "
     ^ property_generated_model_positive_renderers ^ "\n  "
     ^ property_generated_model_invalid_renderers ^ "\n  "
-    ^ property_generated_model_invalid_families ^ "\n"
+    ^ property_generated_model_invalid_families ^ "\n  "
+    ^ property_generated_model_invalid_shrinkers ^ "\n"
   in
   Printf.eprintf "%s" text
 
@@ -1230,6 +1234,18 @@ let assert_no_model_violations label violations =
         (Printf.sprintf "%s unexpected invariant violations: %s" label
            (Model.format_invariant_violations violations))
 
+let assert_model_violation label expected_code violations =
+  if
+    not
+      (List.exists
+         (fun violation ->
+           String.equal violation.Model.diagnostic_code expected_code)
+         violations)
+  then
+    failwith
+      (Printf.sprintf "%s expected invariant violation %s, got %s" label
+         expected_code (Model.format_invariant_violations violations))
+
 let assert_program_valid label program =
   assert_no_model_violations label (Model.validate_program program)
 
@@ -1242,29 +1258,11 @@ let assert_malformed_direct_emitter_fixture_valid label fixture =
 
 let assert_program_violation label expected_code program =
   let violations = Model.validate_program program in
-  if
-    not
-      (List.exists
-         (fun violation ->
-           String.equal violation.Model.diagnostic_code expected_code)
-         violations)
-  then
-    failwith
-      (Printf.sprintf "%s expected invariant violation %s, got %s" label
-         expected_code (Model.format_invariant_violations violations))
+  assert_model_violation label expected_code violations
 
 let assert_scenario_violation label expected_code scenario =
   let violations = Model.validate_scenario scenario in
-  if
-    not
-      (List.exists
-         (fun violation ->
-           String.equal violation.Model.diagnostic_code expected_code)
-         violations)
-  then
-    failwith
-      (Printf.sprintf "%s expected invariant violation %s, got %s" label
-         expected_code (Model.format_invariant_violations violations))
+  assert_model_violation label expected_code violations
 
 let assert_contains_text label needle haystack =
   let needle_length = String.length needle in
@@ -1275,6 +1273,18 @@ let assert_contains_text label needle haystack =
   in
   if needle_length > 0 && not (loop 0) then
     failwith (Printf.sprintf "%s expected rendered source to contain %S" label needle)
+
+let assert_not_contains_text label needle haystack =
+  let needle_length = String.length needle in
+  let haystack_length = String.length haystack in
+  let rec loop index =
+    index + needle_length <= haystack_length
+    && (String.sub haystack index needle_length = needle || loop (index + 1))
+  in
+  if needle_length > 0 && loop 0 then
+    failwith
+      (Printf.sprintf "%s did not expect rendered source to contain %S" label
+         needle)
 
 let parse_rendered_source label (rendered : Renderer.rendered_source) =
   match
@@ -2127,6 +2137,446 @@ let assert_generated_model_invalid_families cfg =
   assert_duplicate_boundary_scenario ();
   assert_duplicate_map_key_scenario ()
 
+let invalid_case ~family ?(seed = 0xCAB0) ?(iteration = 0) payload =
+  Model.invalid_profile_case ~seed ~iteration ~family payload
+
+let assert_invalid_shrink_result label result =
+  assert_no_model_violations label
+    (Model.validate_invalid_profile_shrink_result result)
+
+let shrink_case label case =
+  let result = Model.shrink_invalid_profile_case case in
+  assert_invalid_shrink_result label result;
+  result.Model.minimized_case
+
+let bad_minimized_case ?target ?backend_mode ?expected_failure original payload
+    =
+  {
+    original with
+    Model.invalid_case_id = original.Model.invalid_case_id ^ ":bad-minimized";
+    target = Option.value target ~default:original.Model.target;
+    backend_mode =
+      Option.value backend_mode ~default:original.Model.backend_mode;
+    expected_failure =
+      Option.value expected_failure ~default:original.Model.expected_failure;
+    payload;
+  }
+
+let bad_shrink_result action original minimized =
+  {
+    Model.original_case = original;
+    minimized_case = minimized;
+    shrink_path = [ Model.invalid_profile_shrink_step original action ];
+  }
+
+let assert_bad_shrink_result label expected_code result =
+  assert_model_violation label expected_code
+    (Model.validate_invalid_profile_shrink_result result)
+
+let program_failure label (program : Model.program) =
+  match program.expected_outcome with
+  | Model.Expect_failure failure -> failure
+  | Model.Expect_success _ -> failwith (label ^ " expected failure program")
+
+let program_with_failure_source_construct label source_construct
+    (program : Model.program) =
+  let failure =
+    { (program_failure label program) with source_construct }
+  in
+  ({ program with Model.expected_outcome = Model.Expect_failure failure }, failure)
+
+let program_with_expected_failure failure (program : Model.program) =
+  { program with Model.expected_outcome = Model.Expect_failure failure }
+
+let bytes_hex byte count = String.concat "" (List.init count (fun _ -> byte))
+
+let inflate_single_bytes_scenario scenario byte count =
+  match scenario.Model.inputs with
+  | [ input ] -> (
+      match input.value with
+      | Model.Scenario_bytes_hex fields ->
+          {
+            scenario with
+            inputs =
+              [
+                {
+                  input with
+                  value =
+                    Model.Scenario_bytes_hex
+                      { fields with bytes_hex = bytes_hex byte count };
+                };
+              ];
+          }
+      | Model.Scenario_integer _ | Model.Scenario_map_entries _ ->
+          failwith "expected a byte-valued generated scenario")
+  | _ -> failwith "expected one generated scenario input"
+
+let scenario_single_bytes_len label scenario =
+  match scenario.Model.inputs with
+  | [ input ] -> (
+      match input.value with
+      | Model.Scenario_bytes_hex { bytes_hex; _ } -> String.length bytes_hex / 2
+      | Model.Scenario_integer _ | Model.Scenario_map_entries _ ->
+          failwith (label ^ " expected byte-valued scenario"))
+  | _ -> failwith (label ^ " expected one scenario input")
+
+let duplicate_boundary_with_extra_input () =
+  let scenario = Model.duplicate_boundary_entry_scenario () in
+  match scenario.inputs with
+  | first :: second :: _ ->
+      {
+        scenario with
+        inputs =
+          [
+            first;
+            second;
+            {
+              second with
+              input_id = second.input_id ^ ":extra";
+              value =
+                Model.Scenario_bytes_hex
+                  {
+                    value_id = "model:value:midnight:duplicate-entry:extra";
+                    bytes_hex = bytes_hex "43" 64;
+                    semantic_domain = Model.Domain_bytes;
+                    private_payload = false;
+                  };
+            };
+          ];
+      }
+  | _ -> failwith "duplicate boundary fixture expected at least two inputs"
+
+let duplicate_map_with_extra_entry () =
+  let scenario = Model.duplicate_map_key_scenario () in
+  match scenario.inputs with
+  | [ input ] -> (
+      match input.value with
+      | Model.Scenario_map_entries fields ->
+          let extra =
+            {
+              Model.map_entry_id =
+                "model:map-entry:midnight:duplicate-map:extra";
+              key =
+                Model.Scenario_bytes_hex
+                  {
+                    value_id = "model:value:midnight:duplicate-map:key:extra";
+                    bytes_hex = bytes_hex "7a" 32;
+                    semantic_domain = Model.Domain_byte_vector;
+                    private_payload = false;
+                  };
+              value =
+                Model.Scenario_integer
+                  {
+                    value_id =
+                      "model:value:midnight:duplicate-map:value:extra";
+                    value = 12;
+                  };
+            }
+          in
+          {
+            scenario with
+            inputs =
+              [
+                {
+                  input with
+                  value =
+                    Model.Scenario_map_entries
+                      { fields with entries = fields.entries @ [ extra ] };
+                };
+              ];
+          }
+      | Model.Scenario_integer _ | Model.Scenario_bytes_hex _ ->
+          failwith "duplicate map fixture expected map entries")
+  | _ -> failwith "duplicate map fixture expected one input"
+
+let repair_duplicate_boundary_scenario scenario =
+  match scenario.Model.inputs with
+  | first :: _ -> { scenario with inputs = [ first ] }
+  | [] -> failwith "duplicate boundary repair expected scenario inputs"
+
+let repair_duplicate_map_scenario scenario =
+  match scenario.Model.inputs with
+  | [ input ] -> (
+      match input.value with
+      | Model.Scenario_map_entries fields -> (
+          match fields.entries with
+          | first :: _ ->
+              {
+                scenario with
+                inputs =
+                  [
+                    {
+                      input with
+                      value =
+                        Model.Scenario_map_entries
+                          { fields with entries = [ first ] };
+                    };
+                  ];
+              }
+          | [] -> failwith "duplicate map repair expected map entries")
+      | Model.Scenario_integer _ | Model.Scenario_bytes_hex _ ->
+          failwith "duplicate map repair expected map entries")
+  | _ -> failwith "duplicate map repair expected one input"
+
+let scenario_input_count scenario = List.length scenario.Model.inputs
+
+let scenario_map_entry_count label scenario =
+  match scenario.Model.inputs with
+  | [ input ] -> (
+      match input.value with
+      | Model.Scenario_map_entries { entries; _ } -> List.length entries
+      | Model.Scenario_integer _ | Model.Scenario_bytes_hex _ ->
+          failwith (label ^ " expected map entries"))
+  | _ -> failwith (label ^ " expected one input")
+
+let assert_invalid_shrinker_locks_manual_cases () =
+  let plutus =
+    shrink_case "PLUTUS target shrink"
+      (invalid_case ~family:Model.Invalid_family_target
+         (Model.Invalid_program_payload (Model.invalid_target_program ())))
+  in
+  (match plutus.payload with
+  | Model.Invalid_program_payload program ->
+      assert_target "PLUTUS target shrink" "PLUTUS-UPLC-V3" program;
+      assert_invalid_rendered_source "PLUTUS target shrink" program
+  | _ -> failwith "PLUTUS target shrink expected program payload");
+  let old_hash =
+    shrink_case "old hash CALL shrink"
+      (invalid_case ~family:Model.Invalid_family_old_midnight_syntax
+         (Model.Invalid_program_payload
+            (Model.invalid_old_hash_call_program ())))
+  in
+  (match old_hash.payload with
+  | Model.Invalid_program_payload program ->
+      let rendered = render_invalid_or_fail "old hash CALL shrink" program in
+      assert_contains_text "old hash CALL shrink" "CALL \"PERSISTENT-HASH\""
+        rendered.source;
+      assert_not_contains_text "old hash CALL shrink"
+        "FUNCTION PERSISTENT-HASH" rendered.source;
+      assert_invalid_rendered_source "old hash CALL shrink" program
+  | _ -> failwith "old hash CALL shrink expected program payload");
+  let disclosure =
+    shrink_case "reversed disclosure shrink"
+      (invalid_case ~family:Model.Invalid_family_old_midnight_syntax
+         (Model.Invalid_program_payload
+            (Model.invalid_reversed_disclosure_program ())))
+  in
+  (match disclosure.payload with
+  | Model.Invalid_program_payload program ->
+      let rendered =
+        render_invalid_or_fail "reversed disclosure shrink" program
+      in
+      assert_contains_text "reversed disclosure shrink"
+        "DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE." rendered.source;
+      assert_not_contains_text "reversed disclosure shrink"
+        "DISCLOSE PASSING-MESSAGE TO CURRENT-MESSAGE." rendered.source;
+      assert_invalid_rendered_source "reversed disclosure shrink" program
+  | _ -> failwith "reversed disclosure shrink expected program payload");
+  let mixed =
+    shrink_case "byte scalar shrink"
+      (invalid_case ~family:Model.Invalid_family_byte_scalar_type
+         (Model.Invalid_program_payload
+            (Model.invalid_mixed_zk_storage_sugar_fixture_program ())))
+  in
+  (match mixed.payload with
+  | Model.Invalid_program_payload program ->
+      let rendered = render_invalid_or_fail "byte scalar shrink" program in
+      assert_contains_text "byte scalar shrink"
+        "OCTET-VECTOR LENGTH 32 USAGE IS ZK-FIELD-ELEMENT" rendered.source;
+      assert_contains_text "byte scalar shrink"
+        "ZK-FIELD-ELEMENT USAGE IS OCTET-VECTOR" rendered.source;
+      assert_invalid_rendered_source "byte scalar shrink" program
+  | _ -> failwith "byte scalar shrink expected program payload");
+  let overwide =
+    let scenario =
+      inflate_single_bytes_scenario (Model.overwide_boundary_scenario ())
+        "41" 100
+    in
+    shrink_case "overwide public shrink"
+      (invalid_case ~family:Model.Invalid_family_overwide_boundary
+         (Model.Invalid_scenario_payload scenario))
+  in
+  (match overwide.payload with
+  | Model.Invalid_scenario_payload scenario ->
+      if scenario_single_bytes_len "overwide public shrink" scenario <> 65
+      then failwith "overwide public shrink did not keep shortest overwide";
+      assert_scenario_valid "overwide public shrink" scenario
+  | _ -> failwith "overwide public shrink expected scenario payload");
+  let witness =
+    let scenario =
+      inflate_single_bytes_scenario
+        (Model.overwide_witness_return_scenario ()) "73" 80
+    in
+    shrink_case "overwide witness shrink"
+      (invalid_case ~family:Model.Invalid_family_overwide_boundary
+         (Model.Invalid_scenario_payload scenario))
+  in
+  (match witness.payload with
+  | Model.Invalid_scenario_payload scenario ->
+      if scenario_single_bytes_len "overwide witness shrink" scenario <> 33
+      then failwith "overwide witness shrink did not keep shortest overwide";
+      assert_scenario_valid "overwide witness shrink" scenario
+  | _ -> failwith "overwide witness shrink expected scenario payload");
+  let duplicate_boundary =
+    let scenario = duplicate_boundary_with_extra_input () in
+    shrink_case "duplicate boundary shrink"
+      (invalid_case ~family:Model.Invalid_family_duplicate_boundary
+         (Model.Invalid_scenario_payload scenario))
+  in
+  (match duplicate_boundary.payload with
+  | Model.Invalid_scenario_payload scenario ->
+      if scenario_input_count scenario <> 2 then
+        failwith "duplicate boundary shrink removed the duplicate pair";
+      assert_scenario_valid "duplicate boundary shrink" scenario
+  | _ -> failwith "duplicate boundary shrink expected scenario payload");
+  let duplicate_map =
+    let scenario = duplicate_map_with_extra_entry () in
+    shrink_case "duplicate map shrink"
+      (invalid_case ~family:Model.Invalid_family_malformed_map_payload
+         (Model.Invalid_scenario_payload scenario))
+  in
+  (match duplicate_map.payload with
+  | Model.Invalid_scenario_payload scenario ->
+      if scenario_map_entry_count "duplicate map shrink" scenario <> 2 then
+        failwith "duplicate map shrink removed the duplicate key pair";
+      assert_scenario_valid "duplicate map shrink" scenario
+  | _ -> failwith "duplicate map shrink expected scenario payload");
+  let bad_plutus =
+    let original =
+      invalid_case ~family:Model.Invalid_family_target
+        (Model.Invalid_program_payload (Model.invalid_target_program ()))
+    in
+    let repaired = Model.cardano_scalar_program () in
+    let minimized =
+      bad_minimized_case original
+        ~target:repaired.Model.target
+        (Model.Invalid_program_payload repaired)
+    in
+    bad_shrink_result "bad-accepted-target" original minimized
+  in
+  assert_bad_shrink_result "bad PLUTUS target shrink"
+    "CABOL-MODEL-SHRINK-TARGET" bad_plutus;
+  let bad_hash_call =
+    let original =
+      invalid_case ~family:Model.Invalid_family_old_midnight_syntax
+        (Model.Invalid_program_payload (Model.invalid_old_hash_call_program ()))
+    in
+    let repaired, repaired_failure =
+      program_with_failure_source_construct "bad old hash CALL shrink"
+        "FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)"
+        (Model.invalid_old_hash_call_program ())
+    in
+    bad_shrink_result "bad-hash-call-rewrite" original
+      (bad_minimized_case original ~expected_failure:repaired_failure
+         (Model.Invalid_program_payload repaired))
+  in
+  assert_bad_shrink_result "bad old hash CALL shrink"
+    "CABOL-MODEL-SHRINK-SOURCE-CONSTRUCT" bad_hash_call;
+  let bad_disclosure =
+    let original =
+      invalid_case ~family:Model.Invalid_family_old_midnight_syntax
+        (Model.Invalid_program_payload
+           (Model.invalid_reversed_disclosure_program ()))
+    in
+    let repaired, repaired_failure =
+      program_with_failure_source_construct "bad reversed disclosure shrink"
+        "DISCLOSE PASSING-MESSAGE TO CURRENT-MESSAGE"
+        (Model.invalid_reversed_disclosure_program ())
+    in
+    bad_shrink_result "bad-disclosure-rewrite" original
+      (bad_minimized_case original ~expected_failure:repaired_failure
+         (Model.Invalid_program_payload repaired))
+  in
+  assert_bad_shrink_result "bad reversed disclosure shrink"
+    "CABOL-MODEL-SHRINK-SOURCE-CONSTRUCT" bad_disclosure;
+  let bad_octet_as_field =
+    let original =
+      invalid_case ~family:Model.Invalid_family_byte_scalar_type
+        (Model.Invalid_program_payload
+           (Model.invalid_mixed_zk_storage_sugar_fixture_program ()))
+    in
+    let reinterpreted =
+      Model.invalid_octet_vector_reinterpreted_as_field_program ()
+      |> program_with_expected_failure original.Model.expected_failure
+    in
+    bad_shrink_result "bad-byte-scalar-reinterpretation" original
+      (bad_minimized_case original
+         (Model.Invalid_program_payload reinterpreted))
+  in
+  assert_bad_shrink_result "bad OCTET-VECTOR-to-field shrink"
+    "CABOL-MODEL-SHRINK-REPAIRED-BYTE-SCALAR" bad_octet_as_field;
+  let bad_field_as_octet =
+    let original =
+      invalid_case ~family:Model.Invalid_family_byte_scalar_type
+        (Model.Invalid_program_payload
+           (Model.invalid_mixed_zk_storage_sugar_fixture_program ()))
+    in
+    let reinterpreted =
+      Model.invalid_zk_field_reinterpreted_as_byte_vector_program ()
+      |> program_with_expected_failure original.Model.expected_failure
+    in
+    bad_shrink_result "bad-field-byte-reinterpretation" original
+      (bad_minimized_case original
+         (Model.Invalid_program_payload reinterpreted))
+  in
+  assert_bad_shrink_result "bad ZK-FIELD-ELEMENT-to-bytes shrink"
+    "CABOL-MODEL-SHRINK-REPAIRED-BYTE-SCALAR" bad_field_as_octet;
+  let bad_overwide =
+    let original =
+      invalid_case ~family:Model.Invalid_family_overwide_boundary
+        (Model.Invalid_scenario_payload (Model.overwide_boundary_scenario ()))
+    in
+    let repaired =
+      inflate_single_bytes_scenario (Model.overwide_boundary_scenario ())
+        "41" 64
+    in
+    bad_shrink_result "bad-overwide-truncation" original
+      (bad_minimized_case original (Model.Invalid_scenario_payload repaired))
+  in
+  assert_bad_shrink_result "bad overwide shrink"
+    "CABOL-MODEL-SHRINK-REPAIRED-OVERWIDE" bad_overwide;
+  let bad_duplicate_boundary =
+    let source = duplicate_boundary_with_extra_input () in
+    let original =
+      invalid_case ~family:Model.Invalid_family_duplicate_boundary
+        (Model.Invalid_scenario_payload source)
+    in
+    let repaired = repair_duplicate_boundary_scenario source in
+    bad_shrink_result "bad-duplicate-boundary-removal" original
+      (bad_minimized_case original (Model.Invalid_scenario_payload repaired))
+  in
+  assert_bad_shrink_result "bad duplicate boundary shrink"
+    "CABOL-MODEL-SHRINK-REPAIRED-DUPLICATE-BOUNDARY"
+    bad_duplicate_boundary;
+  let bad_duplicate_map =
+    let source = duplicate_map_with_extra_entry () in
+    let original =
+      invalid_case ~family:Model.Invalid_family_malformed_map_payload
+        (Model.Invalid_scenario_payload source)
+    in
+    let repaired = repair_duplicate_map_scenario source in
+    bad_shrink_result "bad-duplicate-map-removal" original
+      (bad_minimized_case original (Model.Invalid_scenario_payload repaired))
+  in
+  assert_bad_shrink_result "bad duplicate map shrink"
+    "CABOL-MODEL-SHRINK-REPAIRED-DUPLICATE-MAP-KEY"
+    bad_duplicate_map
+
+let assert_generated_model_invalid_shrinkers cfg =
+  let cases =
+    Model.generated_invalid_profile_cases ~seed:cfg.seed ~count:cfg.count
+  in
+  if cases = [] then failwith "generated invalid-profile shrink family is empty";
+  cases
+  |> List.iteri (fun index case ->
+         let minimized =
+           shrink_case
+             (Printf.sprintf "generated invalid shrink iteration %d" index)
+             case
+         in
+         assert_invalid_profile_family_case minimized);
+  assert_invalid_shrinker_locks_manual_cases ()
+
 let compile_midnight_replay_scenario scenario iteration =
   let dir =
     make_temp_dir
@@ -2795,6 +3245,21 @@ let run_generated_model_invalid_families_property cfg =
       ~message:(Printexc.to_string exn);
     exit 1
 
+let run_generated_model_invalid_shrinkers_property cfg =
+  try
+    assert_generated_model_invalid_shrinkers cfg;
+    Printf.printf "generated-property-ok property=%s seed=%d iteration=0 "
+      property_generated_model_invalid_shrinkers cfg.seed;
+    Printf.printf "scenario=typed-model-invalid-shrinkers ";
+    Printf.printf "target=mixed backend=mixed shrinkLimit=%d count=%d\n%!"
+      cfg.shrink_limit cfg.count
+  with exn ->
+    report_model_failure cfg
+      ~property:property_generated_model_invalid_shrinkers
+      ~code:"generated-model-invalid-shrinker-invalid"
+      ~message:(Printexc.to_string exn);
+    exit 1
+
 let selected_properties cfg =
   match cfg.property_filter with
   | None | Some "all" ->
@@ -2804,6 +3269,7 @@ let selected_properties cfg =
         property_generated_model_positive_renderers;
         property_generated_model_invalid_renderers;
         property_generated_model_invalid_families;
+        property_generated_model_invalid_shrinkers;
         property_midnight_replay_schema;
       ]
   | Some name when String.equal name property_midnight_replay_schema ->
@@ -2821,6 +3287,9 @@ let selected_properties cfg =
   | Some name
     when String.equal name property_generated_model_invalid_families ->
       [ property_generated_model_invalid_families ]
+  | Some name
+    when String.equal name property_generated_model_invalid_shrinkers ->
+      [ property_generated_model_invalid_shrinkers ]
   | Some name ->
       failwith ("unknown generated property: " ^ name)
 
@@ -2846,4 +3315,8 @@ let () =
          when String.equal property property_generated_model_invalid_families
          ->
            run_generated_model_invalid_families_property cfg
+       | property
+         when String.equal property property_generated_model_invalid_shrinkers
+         ->
+           run_generated_model_invalid_shrinkers_property cfg
        | property -> failwith ("unhandled generated property: " ^ property))
