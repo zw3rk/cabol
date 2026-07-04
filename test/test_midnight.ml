@@ -37656,6 +37656,68 @@ END CONTRACT PRIVATE-CONDITION-LEDGER-WRITE.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
 
+let test_midnight_private_condition_display_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PRIVATE-CONDITION-DISPLAY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WITNESS-STORAGE SECTION.
+01 SECRET-FLAG PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    IF SECRET-FLAG IS EQUAL TO 1
+        DISPLAY "SECRET-SELECTED"
+    END-IF.
+    EXIT-CIRCUIT.
+
+END CONTRACT PRIVATE-CONDITION-DISPLAY.
+|}
+  in
+  let program =
+    parse_source ~filename:"private_condition_display.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
+
+let test_midnight_private_search_display_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PRIVATE-SEARCH-DISPLAY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES INDEXED BY IDX VALUE 0.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-NEEDLE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    SEARCH NUMS VARYING IDX
+        WHEN NUMS(IDX) = SECRET-NEEDLE
+            DISPLAY "FOUND"
+    END-SEARCH.
+    EXIT-CIRCUIT.
+
+END CONTRACT PRIVATE-SEARCH-DISPLAY.
+|}
+  in
+  let program = parse_source ~filename:"private_search_display.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
+
 let test_midnight_overwide_literal_is_diagnostic _ =
   let source =
     {|
@@ -48181,6 +48243,10 @@ let suite =
          >:: test_midnight_display_witness_is_diagnostic;
          "private condition ledger write is diagnostic"
          >:: test_midnight_private_condition_ledger_write_is_diagnostic;
+         "private condition display is diagnostic"
+         >:: test_midnight_private_condition_display_is_diagnostic;
+         "private search display is diagnostic"
+         >:: test_midnight_private_search_display_is_diagnostic;
          "private condition reject lowers"
          >:: test_midnight_private_condition_reject_lowers;
          "overwide literal is diagnostic"

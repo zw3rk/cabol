@@ -2480,10 +2480,11 @@ Compact generation renders repeated local CABOL assignments as SSA-style
 `const` bindings because Compact locals are immutable. Privacy-flow
 checks cover missing ledger disclosure, witness-tainted `DISPLAY`, and
 witness-tainted `IF` / `EVALUATE` / `SEARCH` conditions that control
-public ledger writes or public circuit returns. The `SEARCH` check also
-covers the unrolled continuation path, so a witness-tainted search
-predicate cannot privately choose whether an `AT END` ledger write is
-executed. Witness-tainted conditions may guard literal
+public ledger writes, public `DISPLAY`, or public circuit returns. The
+`SEARCH` check also covers the unrolled continuation path, so a
+witness-tainted search predicate cannot privately choose whether an
+`AT END` ledger write or public display is executed. Witness-tainted
+conditions may guard literal
 `REJECT-TRANSACTION` statements; this is the intended ZK assertion
 pattern for witness authorization. Direct witness-tainted
 `GOBACK RETURNING` values report `MIDNIGHT-PRIVACY-003`.

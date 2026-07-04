@@ -3322,7 +3322,11 @@ Next actions:
    disclosure. The current privacy-flow guard covers `IF`, `EVALUATE`,
    `EVALUATE MATCHING`, and unrolled `SEARCH`; for `SEARCH`, the checked
    controlled body includes both matching branches and the continuation,
-   so witness-tainted predicates cannot select an `AT END` ledger write.
+   so witness-tainted predicates cannot select an `AT END` ledger write or
+   public display. Path-sensitive handling for witness-tainted empty
+   successful exits (`EXIT-CIRCUIT`, bare `GOBACK`, `ACCEPT`) remains a
+   separate follow-up so harmless identical exits are not rejected
+   conservatively.
 7. Redact or digest private values in diagnostics, manifests, source
    maps, and property replay.
 8. Promote replay/proof-runner validation and compare bulletin-board

@@ -2314,7 +2314,8 @@ let rec statement_has_public_boundary_effect declarations = function
   | If { then_body; else_body; _ } ->
       List.exists (statement_has_public_boundary_effect declarations) then_body
       || List.exists (statement_has_public_boundary_effect declarations) else_body
-  | Reject _ | HostCall _ | Display _ | ExitCircuit _ -> false
+  | Display _ -> true
+  | Reject _ | HostCall _ | ExitCircuit _ -> false
 
 let private_control_diagnostics declarations loc condition_private lowered =
   if
