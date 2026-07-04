@@ -259,8 +259,8 @@ let verified_official_serializer_pin () =
     ~validation_command:"zkir mock-compile <candidate>"
     ~supported_cli_subcommands:
       [ "mock-compile"; "mock-compile-many"; "compile"; "compile-many" ]
-    ~accepted_input_extensions:[ ".zkir"; ".bzkir" ]
-    ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
+    ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
+    ~generated_output_extensions:[ ".zkir"; ".zkir.map.json" ]
     ~verified_official:true ()
 
 let verified_official_proof_tool_pin () =
@@ -327,14 +327,26 @@ let proof_tool_script =
    \  exit 0\n\
    fi\n\
    if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
-   \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\" \"$(dirname \"$7\")\"\n\
+   \  official_dir=$(dirname \"$2\")\n\
+   \  root_dir=$(dirname \"$(dirname \"$official_dir\")\")\n\
+   \  circuit=$(basename \"$2\" .zkir)\n\
+   \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\" \"$(dirname \"$7\")\" \"$root_dir/zkir\" \"$root_dir/keys\"\n\
    \  printf 'fake-bzkir:%s\\n' \"$2\" > \"$5\"\n\
    \  printf 'fake-prover:%s\\n' \"$4\" > \"$6\"\n\
    \  printf 'fake-verifier:%s\\n' \"$4\" > \"$7\"\n\
+   \  raw_ref=\"$root_dir/direct-zkir/raw-artifact/$circuit.zkir.experimental\"\n\
+   \  if [ -s \"$raw_ref\" ]; then\n\
+   \    cp \"$raw_ref\" \"$root_dir/zkir/$circuit.zkir\"\n\
+   \  else\n\
+   \    printf 'fake-managed-zkir:%s\\n' \"$2\" > \"$root_dir/zkir/$circuit.zkir\"\n\
+   \  fi\n\
+   \  cp \"$5\" \"$root_dir/zkir/$circuit.bzkir\"\n\
+   \  cp \"$6\" \"$root_dir/keys/$circuit.prover\"\n\
+   \  cp \"$7\" \"$root_dir/keys/$circuit.verifier\"\n\
    \  printf 'generated %s %s %s\\n' \"$5\" \"$6\" \"$7\"\n\
    \  exit 0\n\
    fi\n\
-   printf 'unexpected proof arguments\\n' >&2\n\
+   printf 'unexpected proof arguments: %s %s %s %s %s %s %s\\n' \"$1\" \"$2\" \"$3\" \"$4\" \"$5\" \"$6\" \"$7\" >&2\n\
    exit 31\n"
 
 let proof_runner_script =
@@ -2052,7 +2064,6 @@ let assert_replay_artifact scenario json =
     json;
   assert_string_list [ "digestBinding"; "missingDigestFields" ]
     (scenario_missing_digest_fields scenario) json;
-  assert_non_null [ "commandSummaries"; "versionProbe"; "exitCode" ] json;
   assert_string [ "commandSummaries"; "versionProbe"; "format" ]
     "cabol-command-summary" json;
   assert_int [ "commandSummaries"; "versionProbe"; "version" ] 1 json;
@@ -2066,6 +2077,7 @@ let assert_replay_artifact scenario json =
   assert_bool [ "commandSummaries"; "versionProbe"; "executed" ] true json;
   assert_string [ "commandSummaries"; "versionProbe"; "status" ]
     "succeeded" json;
+  assert_non_null [ "commandSummaries"; "versionProbe"; "exitCode" ] json;
   assert_bool [ "commandSummaries"; "versionProbe"; "commandPresent" ] true json;
   assert_non_null [ "commandSummaries"; "versionProbe"; "commandDigest" ] json;
   assert_string [ "commandSummaries"; "versionProbe"; "commandDigestAlgorithm" ]
@@ -2074,8 +2086,10 @@ let assert_replay_artifact scenario json =
   assert_non_null [ "commandSummaries"; "versionProbe"; "stdoutDigest" ] json;
   assert_string [ "commandSummaries"; "versionProbe"; "stdoutDigestAlgorithm" ]
     "md5" json;
-  assert_bool [ "commandSummaries"; "versionProbe"; "stderrPresent" ] true json;
-  assert_non_null [ "commandSummaries"; "versionProbe"; "stderrDigest" ] json;
+  assert_bool [ "commandSummaries"; "versionProbe"; "stderrPresent" ] true
+    json;
+  assert_non_null [ "commandSummaries"; "versionProbe"; "stderrDigest" ]
+    json;
   assert_string [ "commandSummaries"; "versionProbe"; "stderrDigestAlgorithm" ]
     "md5" json;
   assert_string [ "commandSummaries"; "versionProbe"; "summaryRedaction" ]

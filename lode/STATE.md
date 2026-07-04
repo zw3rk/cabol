@@ -54,9 +54,14 @@ proof-runner invocation.
 path. The public input is scalarized as one proof input per byte with
 `bindingKind: "public-input-byte-split"`, the selected byte is recorded
 as a `slice-output` with field width `[1]`, and the source-level replay
-fixture promotes through the verified official-direct lifecycle. Wider
-packed or intra-field slices and runtime fixed-byte indexed reads remain
-blocked/open.
+fixture promotes through the verified official-direct lifecycle. Runtime
+fixed-byte indexed reads now use the same byte-split proof input layout
+for one-byte public reads: `SOURCE-BYTES(INPUT-IDX)` over an exact
+`OCTET-VECTOR LENGTH N` argument lowers to range assertions, finite
+`test_eq` / `cond_select` selection, an `index-access-output` with field
+width `[1]`, and verified replay promotion; negative indexes and wrong
+exact byte widths fail before proof-runner invocation. Wider packed or
+intra-field slices remain blocked/open.
 
 2026-07-01 bank cheque follow-up: the cheque theorems now carry explicit
 successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK
@@ -4360,7 +4365,9 @@ fixed-byte indexed reads now reach the same path: `PIC X(N)` /
 syntax lower through a public range guard plus zero-based Compact
 `Bytes<N>[Uint<64>]` access, and the direct handoff preserves the
 structured `index-access`, assignment, branch, rejection, and return
-rows without falling back to opaque Compact text. Source-level
+rows without falling back to opaque Compact text. The exact public
+`OCTET-VECTOR LENGTH N` one-byte indexed-read fixture now also promotes
+through official IrSource and verified replay. Source-level
 `LINKAGE SECTION` elementary `OCCURS N TIMES` declarations now lower as
 public `Vector<T>` circuit arguments, while `WORKING-STORAGE OCCURS`
 keeps the materialized local table model. This lets source conditions
@@ -4522,9 +4529,9 @@ surface: vector length over static public vectors, static
 `Vector<Bytes<N>>.includes(Bytes<N>)`, and static
 `Vector<Bytes<N>>[Uint<64>]` reads are promoted. The narrow packed
 single-byte public-input byte-split path for `SLICE-BYTES(1, 1,
-SOURCE-VALUE)` is also promoted; wider packed slices, fixed-byte
-indexing, non-byte vectors, vector returns, nested vectors, and general
-vector scalarization still fail closed.
+SOURCE-VALUE)` and runtime public fixed-byte one-byte indexed reads are
+also promoted; wider packed slices, non-byte vectors, vector returns,
+nested vectors, and general vector scalarization still fail closed.
 For `.includes(value)`, the receiver's `Vector<T>` element type is a
 target-typing context for the needle. That lets vector membership guards
 use narrowed byte-field extractions such as

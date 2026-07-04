@@ -2426,38 +2426,56 @@ let single_byte_slice_receiver instruction wire_id =
       | _ -> false)
   | _ -> false
 
+let single_byte_index_access_receiver instruction wire_id =
+  match (instruction.opcode, instruction.encoder_payload) with
+  | Expr_index_access, Some payload -> (
+      match
+        ( json_string_value "receiverInputWireId" payload,
+          json_string_value "receiverType" payload,
+          json_string_value "expressionType" payload )
+      with
+      | Some receiver_wire_id, Some receiver_type, Some expression_type ->
+          String.equal receiver_wire_id wire_id
+          && Option.is_some (bytes_width_of_type (Some receiver_type))
+          && bytes_width_of_type (Some expression_type) = Some 1
+      | _ -> false)
+  | _ -> false
+
+let fixed_bytes_single_byte_receiver instruction wire_id =
+  single_byte_slice_receiver instruction wire_id
+  || single_byte_index_access_receiver instruction wire_id
+
 let fixed_bytes_typed_wire circuit wire_id =
   match wire_by_id circuit.wires wire_id with
   | Some wire -> Option.is_some (bytes_width_of_type wire.typ)
   | None -> false
 
-let fixed_bytes_wire_supported_single_byte_slice_receiver circuit wire_id =
+let fixed_bytes_wire_supported_single_byte_receiver circuit wire_id =
   fixed_bytes_typed_wire circuit wire_id
   &&
   match wire_consumers circuit wire_id with
   | [] -> false
   | consumers ->
       List.exists
-        (fun instruction -> single_byte_slice_receiver instruction wire_id)
+        (fun instruction -> fixed_bytes_single_byte_receiver instruction wire_id)
         consumers
       && List.for_all
            (fun instruction ->
-             single_byte_slice_receiver instruction wire_id
+             fixed_bytes_single_byte_receiver instruction wire_id
              || assignment_bookkeeping_dependency instruction wire_id
              || branch_bookkeeping_dependency instruction wire_id
              || return_bookkeeping_dependency instruction wire_id)
            consumers
 
-let fixed_bytes_reference_single_byte_slice_only circuit instruction wire_id =
+let fixed_bytes_reference_single_byte_only circuit instruction wire_id =
   match reference_source_and_output instruction with
   | Some (Some source_wire_id, Some output_wire_id) ->
       String.equal source_wire_id wire_id
       && fixed_bytes_typed_wire circuit source_wire_id
-      && fixed_bytes_wire_supported_single_byte_slice_receiver circuit
-           output_wire_id
+      && fixed_bytes_wire_supported_single_byte_receiver circuit output_wire_id
   | _ -> false
 
-let fixed_bytes_public_input_single_byte_slice_only circuit wire_id =
+let fixed_bytes_public_input_single_byte_only circuit wire_id =
   match wire_by_id circuit.wires wire_id with
   | Some wire when Option.is_some (bytes_width_of_type wire.typ) -> (
       match wire_consumers circuit wire_id with
@@ -2465,20 +2483,21 @@ let fixed_bytes_public_input_single_byte_slice_only circuit wire_id =
       | consumers ->
           let has_supported_slice_path =
             List.exists
-              (fun instruction -> single_byte_slice_receiver instruction wire_id)
+              (fun instruction ->
+                fixed_bytes_single_byte_receiver instruction wire_id)
               consumers
             || List.exists
                  (fun instruction ->
-                   fixed_bytes_reference_single_byte_slice_only circuit
-                     instruction wire_id)
+                   fixed_bytes_reference_single_byte_only circuit instruction
+                     wire_id)
                  consumers
           in
           let all_consumers_supported =
             List.for_all
               (fun instruction ->
-                single_byte_slice_receiver instruction wire_id
-                || fixed_bytes_reference_single_byte_slice_only circuit
-                     instruction wire_id
+                fixed_bytes_single_byte_receiver instruction wire_id
+                || fixed_bytes_reference_single_byte_only circuit instruction
+                     wire_id
                 || assignment_bookkeeping_dependency instruction wire_id
                 || branch_bookkeeping_dependency instruction wire_id
                 || return_bookkeeping_dependency instruction wire_id)
@@ -3213,7 +3232,7 @@ let initialize_proof_inputs ctx circuit =
     | Some wire when vector_public_input_static_length_only circuit wire.wire_id ->
         ()
     | Some wire
-      when fixed_bytes_public_input_single_byte_slice_only circuit wire.wire_id -> (
+      when fixed_bytes_public_input_single_byte_only circuit wire.wire_id -> (
         match bytes_width_of_type wire.typ with
         | None ->
             add_ir_source_blocker ctx
@@ -4256,8 +4275,17 @@ let lower_index_access_instruction ctx circuit instruction =
           let payload_element_type =
             json_string_value "receiverVectorElementType" payload
           in
-          let receiver_element_type_from_type =
+          let receiver_vector_element_type_from_type =
             vector_element_type receiver_type
+          in
+          let receiver_bytes_width = bytes_width_of_type receiver_type in
+          let receiver_element_type_from_type =
+            match receiver_vector_element_type_from_type with
+            | Some _ as typ -> typ
+            | None -> (
+                match receiver_bytes_width with
+                | Some _ -> Some "Bytes<1>"
+                | None -> None)
           in
           let receiver_element_type =
             match payload_element_type with
@@ -4278,7 +4306,13 @@ let lower_index_access_instruction ctx circuit instruction =
           if receiver_type_mismatch then
             add_ir_source_blocker ctx
               "official-irsource-index-access-receiver-type-mismatch";
+          let receiver_collection_supported =
+            Option.is_some receiver_vector_element_type_from_type
+            || Option.is_some receiver_bytes_width
+          in
           let receiver_type_unsupported =
+            (not receiver_collection_supported)
+            ||
             match receiver_element_type with
             | Some element_type ->
                 Option.is_none (bytes_width_of_type (Some element_type))
@@ -4287,18 +4321,25 @@ let lower_index_access_instruction ctx circuit instruction =
           if receiver_type_unsupported then
             add_ir_source_blocker ctx
               "official-irsource-index-access-receiver-type-unsupported";
-          let vector_length = json_int_value "receiverVectorLength" payload in
-          let vector_length_invalid =
-            match vector_length with
-            | Some count when count > 0 -> false
-            | Some _ ->
+          let collection_count, collection_count_invalid =
+            match (receiver_vector_element_type_from_type, receiver_bytes_width) with
+            | Some _, _ -> (
+                match json_int_value "receiverVectorLength" payload with
+                | Some count when count > 0 -> (Some count, false)
+                | Some _ ->
+                    add_ir_source_blocker ctx
+                      "official-irsource-index-access-vector-length-invalid";
+                    (None, true)
+                | None ->
+                    add_ir_source_blocker ctx
+                      "official-irsource-index-access-vector-length-missing";
+                    (None, true))
+            | None, Some width when width > 0 -> (Some width, false)
+            | None, Some _ ->
                 add_ir_source_blocker ctx
-                  "official-irsource-index-access-vector-length-invalid";
-                true
-            | None ->
-                add_ir_source_blocker ctx
-                  "official-irsource-index-access-vector-length-missing";
-                true
+                  "official-irsource-index-access-bytes-width-invalid";
+                (None, true)
+            | None, None -> (None, true)
           in
           let index_type =
             payload_type_or_wire_type payload "indexType" circuit index_wire_id
@@ -4320,10 +4361,10 @@ let lower_index_access_instruction ctx circuit instruction =
           if output_type_mismatch then
             add_ir_source_blocker ctx
               "official-irsource-index-access-output-type-mismatch";
-          match (receiver_element_type, vector_length) with
+          match (receiver_element_type, collection_count) with
           | Some element_type, Some count
             when (not receiver_type_unsupported)
-                 && (not vector_length_invalid)
+                 && (not collection_count_invalid)
                  && (not index_type_mismatch)
                  && not output_type_mismatch -> (
               let effective_index_wire_id, one_based =
@@ -6735,11 +6776,11 @@ let official_ir_source_candidate_json ~contract circuit =
              match wire_by_id circuit.wires wire_id with
              | None -> None
              | Some wire
-              when vector_public_input_static_length_only circuit wire.wire_id ->
+               when vector_public_input_static_length_only circuit wire.wire_id ->
                  None
              | Some wire
-               when fixed_bytes_public_input_single_byte_slice_only circuit
-                      wire.wire_id -> (
+               when fixed_bytes_public_input_single_byte_only circuit wire.wire_id
+               -> (
                  match bytes_width_of_type wire.typ with
                  | Some width -> Some (single_byte_field_widths width)
                  | None -> None)

@@ -4118,6 +4118,81 @@ END CONTRACT PURE-VECTOR-INDEX-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_fixed_byte_index_program =
+    parse_source ~filename:"pure_fixed_byte_index_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-FIXED-BYTE-INDEX-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SELECTED-BYTE PIC X(1) USAGE IS OCTET-VECTOR.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 SOURCE-BYTES PIC X(5) USAGE IS OCTET-VECTOR.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING SOURCE-BYTES INPUT-IDX.
+    MOVE SOURCE-BYTES(INPUT-IDX) TO SELECTED-BYTE.
+    GOBACK RETURNING SELECTED-BYTE.
+
+END CONTRACT PURE-FIXED-BYTE-INDEX-OFFICIAL.
+|}
+  in
+  let pure_fixed_byte_index_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-FIXED-BYTE-INDEX-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"source_bytes\", \"value\": { \"bytesHex\": \"0001020304\" } },\n\
+    \    { \"compactName\": \"input_idx\", \"value\": { \"integer\": \"3\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_fixed_byte_index_negative_idx_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-FIXED-BYTE-INDEX-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"source_bytes\", \"value\": { \"bytesHex\": \"0001020304\" } },\n\
+    \    { \"compactName\": \"input_idx\", \"value\": { \"integer\": \"-1\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_fixed_byte_index_short_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-FIXED-BYTE-INDEX-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"source_bytes\", \"value\": { \"bytesHex\": \"00010203\" } },\n\
+    \    { \"compactName\": \"input_idx\", \"value\": { \"integer\": \"3\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_vector_includes_program =
     parse_source ~filename:"pure_vector_includes_official.cabol"
       {|
@@ -5439,6 +5514,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let run_fixed_byte_index_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"02\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
@@ -9336,6 +9427,162 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"officialZkir": false|} vector_index_negative_idx_manifest;
   assert_contains "pure vector index negative index proof index blocks success"
     {|"officialZkir": false|} vector_index_negative_idx_proof_index;
+  let ( pure_fixed_byte_index_dir,
+        pure_fixed_byte_index_manifest,
+        pure_fixed_byte_index_proof_index ) =
+    compile_with_scripts ~program_override:pure_fixed_byte_index_program
+      ~proof_runner_script:run_fixed_byte_index_runner_script
+      ~replay_input_text:pure_fixed_byte_index_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_fixed_byte_index_success"
+      success_proof_script
+  in
+  assert_contains "verified pure fixed byte index replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_fixed_byte_index_manifest;
+  assert_contains "verified pure fixed byte index replay records two inputs"
+    {|"requiredReplayInputCount": 2|} pure_fixed_byte_index_manifest;
+  assert_contains "verified pure fixed byte index replay records byte source"
+    {|"compactName": "source_bytes"|} pure_fixed_byte_index_manifest;
+  assert_contains "verified pure fixed byte index replay records index source"
+    {|"compactName": "input_idx"|} pure_fixed_byte_index_manifest;
+  assert_contains "verified pure fixed byte index replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_fixed_byte_index_manifest;
+  assert_contains
+    "verified pure fixed byte index proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_fixed_byte_index_manifest;
+  assert_contains "verified pure fixed byte index replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_fixed_byte_index_manifest;
+  assert_contains "verified pure fixed byte index replay marks selected backend"
+    {|"backendModeStatus": "selected"|} pure_fixed_byte_index_manifest;
+  assert_contains "verified pure fixed byte index replay marks official zkir true"
+    {|"officialZkir": true|} pure_fixed_byte_index_manifest;
+  assert_contains "verified pure fixed byte index replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_fixed_byte_index_manifest;
+  assert_contains "verified pure fixed byte index replay records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+    pure_fixed_byte_index_manifest;
+  assert_contains "verified pure fixed byte index replay records promoted text"
+    {|"direct-zkir/official/run.zkir"|} pure_fixed_byte_index_manifest;
+  assert_contains "verified pure fixed byte index replay records generated binary"
+    {|"direct-zkir/official/run.bzkir"|} pure_fixed_byte_index_manifest;
+  assert_contains "verified pure fixed byte index replay records proof output"
+    {|"direct-zkir/official/run.proof.json"|}
+    pure_fixed_byte_index_manifest;
+  assert_contains
+    "verified pure fixed byte index proof index marks official zkir true"
+    {|"officialZkir": true|} pure_fixed_byte_index_proof_index;
+  assert_contains "verified pure fixed byte index proof index records circuit"
+    {|"run"|} pure_fixed_byte_index_proof_index;
+  let pure_fixed_byte_index_official_text =
+    read_file
+      (Filename.concat pure_fixed_byte_index_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure fixed byte index official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_fixed_byte_index_official_text;
+  assert_contains "pure fixed byte index official text records index opcode"
+    {|"wireOpcode": "wire.expr.index-access"|}
+    pure_fixed_byte_index_official_text;
+  assert_contains "pure fixed byte index official text records receiver type"
+    {|"receiverType": "Bytes<5>"|} pure_fixed_byte_index_official_text;
+  assert_contains "pure fixed byte index irsource records byte-split inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 6|}
+    pure_fixed_byte_index_official_text;
+  assert_contains "pure fixed byte index irsource records byte-split binding"
+    {|"bindingKind": "public-input-byte-split"|}
+    pure_fixed_byte_index_official_text;
+  assert_contains "pure fixed byte index irsource records split widths"
+    {|"fieldByteWidths": [ 1, 1, 1, 1, 1 ]|}
+    pure_fixed_byte_index_official_text;
+  assert_contains "pure fixed byte index irsource records output binding"
+    {|"bindingKind": "index-access-output"|}
+    pure_fixed_byte_index_official_text;
+  assert_contains "pure fixed byte index irsource emits range checks"
+    {|"op": "less_than"|} pure_fixed_byte_index_official_text;
+  assert_contains "pure fixed byte index irsource emits range assertions"
+    {|"op": "assert"|} pure_fixed_byte_index_official_text;
+  assert_contains "pure fixed byte index irsource emits equality checks"
+    {|"op": "test_eq"|} pure_fixed_byte_index_official_text;
+  assert_contains "pure fixed byte index irsource emits selected field muxes"
+    {|"op": "cond_select"|} pure_fixed_byte_index_official_text;
+  assert_contains "pure fixed byte index irsource emits public output"
+    {|"op": "output"|} pure_fixed_byte_index_official_text;
+  let pure_fixed_byte_index_replay_artifact =
+    read_file
+      (Filename.concat pure_fixed_byte_index_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains
+    "verified pure fixed byte index replay artifact allows official success"
+    {|"officialSuccessAllowed": true|}
+    pure_fixed_byte_index_replay_artifact;
+  assert_contains
+    "verified pure fixed byte index replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|}
+    pure_fixed_byte_index_replay_artifact;
+  assert_contains "verified pure fixed byte index replay artifact records phase"
+    {|"phase": "verification"|} pure_fixed_byte_index_replay_artifact;
+  assert_contains "verified pure fixed byte index replay artifact records outcome"
+    {|"outcome": "success-verified"|} pure_fixed_byte_index_replay_artifact;
+  assert_bool "verified pure fixed byte index replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_fixed_byte_index_dir
+          "direct-zkir/official/run.bzkir"));
+  assert_bool "verified pure fixed byte index replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_fixed_byte_index_dir
+          "direct-zkir/official/run.proof.json"));
+  let ( _fixed_byte_index_negative_idx_dir,
+        fixed_byte_index_negative_idx_manifest,
+        fixed_byte_index_negative_idx_proof_index ) =
+    compile_with_scripts ~program_override:pure_fixed_byte_index_program
+      ~proof_runner_script:replay_validation_failure_runner_script
+      ~replay_input_text:pure_fixed_byte_index_negative_idx_replay_input
+      ~runner_contract_verified:true
+      "runner_replay_pure_fixed_byte_index_negative_idx_input"
+      success_proof_script
+  in
+  assert_contains "pure fixed byte index negative index replay input fails"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    fixed_byte_index_negative_idx_manifest;
+  assert_contains "pure fixed byte index negative index names range failure"
+    "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:input_idx"
+    fixed_byte_index_negative_idx_manifest;
+  assert_contains
+    "pure fixed byte index negative index does not invoke proof runner"
+    {|"proofGenerationInvoked": false|}
+    fixed_byte_index_negative_idx_manifest;
+  assert_contains "pure fixed byte index negative index keeps official zkir false"
+    {|"officialZkir": false|} fixed_byte_index_negative_idx_manifest;
+  assert_contains "pure fixed byte index negative index proof index blocks success"
+    {|"officialZkir": false|} fixed_byte_index_negative_idx_proof_index;
+  let ( _fixed_byte_index_short_dir,
+        fixed_byte_index_short_manifest,
+        fixed_byte_index_short_proof_index ) =
+    compile_with_scripts ~program_override:pure_fixed_byte_index_program
+      ~proof_runner_script:replay_validation_failure_runner_script
+      ~replay_input_text:pure_fixed_byte_index_short_replay_input
+      ~runner_contract_verified:true
+      "runner_replay_pure_fixed_byte_index_short_input" success_proof_script
+  in
+  assert_contains "pure fixed byte index short replay input fails validation"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    fixed_byte_index_short_manifest;
+  assert_contains "pure fixed byte index short input names exact width failure"
+    "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:source_bytes"
+    fixed_byte_index_short_manifest;
+  assert_contains
+    "pure fixed byte index short input does not invoke proof runner"
+    {|"proofGenerationInvoked": false|} fixed_byte_index_short_manifest;
+  assert_contains "pure fixed byte index short input keeps official zkir false"
+    {|"officialZkir": false|} fixed_byte_index_short_manifest;
+  assert_contains "pure fixed byte index short proof index blocks success"
+    {|"officialZkir": false|} fixed_byte_index_short_proof_index;
   let ( pure_vector_includes_dir,
         pure_vector_includes_manifest,
         pure_vector_includes_proof_index ) =
@@ -25026,7 +25273,73 @@ END CONTRACT SOURCE-FIXED-BYTE-INDEX-HANDOFF.
   assert_contains "source fixed byte index raw artifact keeps assign opcode"
     "encode.assign" direct_raw_artifact;
   assert_contains "source fixed byte index raw artifact keeps return opcode"
-    "encode.return" direct_raw_artifact
+    "encode.return" direct_raw_artifact;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "source fixed byte index official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "source fixed byte index records official index opcode"
+    {|"wireOpcode": "wire.expr.index-access"|} official_text;
+  assert_contains "source fixed byte index official text records receiver type"
+    {|"receiverType": "Bytes<5>"|} official_text;
+  assert_contains "source fixed byte index irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source fixed byte index records scalarized inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 6|} official_text;
+  assert_not_contains "source fixed byte index avoids receiver type blocker"
+    "official-irsource-index-access-receiver-type-unsupported" official_text;
+  assert_not_contains "source fixed byte index avoids missing vector count blocker"
+    "official-irsource-index-access-vector-length-missing" official_text;
+  assert_not_contains "source fixed byte index avoids generic index blocker"
+    "official-irsource-opcode-unsupported:wire.expr.index-access" official_text;
+  let ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  let ir_source_path, ir_source_content =
+    match ir_source_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one source fixed byte index irsource file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
+    ir_source_path;
+  assert_contains "source fixed byte index emits range checks"
+    {|"op": "less_than"|} ir_source_content;
+  assert_contains "source fixed byte index emits range assertions"
+    {|"op": "assert"|} ir_source_content;
+  assert_contains "source fixed byte index emits equality checks"
+    {|"op": "test_eq"|} ir_source_content;
+  assert_contains "source fixed byte index emits selected byte muxes"
+    {|"op": "cond_select"|} ir_source_content;
+  assert_contains "source fixed byte index emits public output"
+    {|"op": "output"|} ir_source_content;
+  let ir_source_map_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+  in
+  let ir_source_map_path, ir_source_map_content =
+    match ir_source_map_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one source fixed byte index map file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
+    ir_source_map_path;
+  assert_contains "source fixed byte index map records byte-split input"
+    {|"bindingKind": "public-input-byte-split"|} ir_source_map_content;
+  assert_contains "source fixed byte index map records byte split widths"
+    {|"fieldByteWidths": [ 1, 1, 1, 1, 1 ]|}
+    ir_source_map_content;
+  assert_contains "source fixed byte index map records output binding"
+    {|"bindingKind": "index-access-output"|} ir_source_map_content;
+  assert_contains "source fixed byte index map records output width"
+    {|"fieldByteWidths": [ 1 ]|} ir_source_map_content;
+  assert_contains "source fixed byte index map records source opcode"
+    {|"wireOpcode": "wire.expr.index-access"|} ir_source_map_content
 
 let test_midnight_source_linkage_occurs_contains_lowers_to_direct_handoff _ =
   let source =
