@@ -311,6 +311,20 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > and `CabolBlaster.Optimize` remains fast (`Undetermined` in 3.8s),
 > but `CabolBlaster.Theorems` still timed out under a 600s cap. Keep
 > Bank-02 open as spending-path proof-shape work.
+> A later fresh Bank-02 fact-scoped split probe in
+> `/tmp/cabol-bank02-next-layout/bank-02-mutual-exclusion.blaster`
+> rebuilt `Spec`, `Prepared`, `Obligations`, and fast `Optimize`
+> (`Undetermined` in 2.0s). The generated theorem was patched to clear
+> the unused bank-output lovelace equality and attacker-payout output
+> witness (`hSource7Eq`, `hSource8`) before the structural script/input/
+> output/datum splits and to omit them from all split-time `simp` fact
+> sets. Warmed `CabolBlaster.Theorems` still timed out under a 900s shell
+> cap. Replacing the final `blaster` tail with `admit` built the same
+> split shape in 72s, proving the narrowed structural split elaborates;
+> adding `try simp_all; try omega` before the final `blaster` still timed
+> out under a 600s cap. Do not promote fact-scoped output-source clearing
+> as a standalone Bank-02 fix; the remaining blocker is final
+> spending-path proof search over the post-split goals.
 > Scratch follow-ups should not switch bounded `COUNT AT LEAST` lowering
 > to positive-only disjunction globally: Bank-00 and Bank-02 still timed
 > out in `Theorems`, and closed CTF-08 regressed to a 1200s theorem
