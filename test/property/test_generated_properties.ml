@@ -1022,6 +1022,8 @@ module Model = Generated_model
 
 module Renderer = Generated_renderer
 
+module Ast = Cabol_common.Ast
+
 let assoc name = function
   | `Assoc fields -> List.assoc_opt name fields
   | _ -> None
@@ -1374,6 +1376,342 @@ let assert_rendered_target label expected (rendered : Renderer.rendered_source) 
       (Printf.sprintf "%s parsed target expected %s, got %s" label expected
          actual)
 
+let assert_string_equal label expected actual =
+  if not (String.equal expected actual) then
+    failwith (Printf.sprintf "%s expected %S, got %S" label expected actual)
+
+let assert_string_list_equal label expected actual =
+  if expected <> actual then
+    failwith
+      (Printf.sprintf "%s expected [%s], got [%s]" label
+         (String.concat ", " expected)
+         (String.concat ", " actual))
+
+let expected_picture_of_canonical_pic = function
+  | None -> None
+  | Some pic ->
+      let prefix = "PIC " in
+      let prefix_len = String.length prefix in
+      if String.length pic >= prefix_len
+         && String.sub pic 0 prefix_len = prefix
+      then Some (String.sub pic prefix_len (String.length pic - prefix_len))
+      else Some pic
+
+let expected_ast_usage = function
+  | Model.Usage_display -> None
+  | Model.Usage_octet_vector -> Some Ast.OctetVector
+  | Model.Usage_computational_x | Model.Usage_zk_field_element ->
+      Some Ast.ComputationalX
+  | Model.Usage_data -> Some Ast.Data
+
+let option_usage_name = function
+  | None -> "<none>"
+  | Some usage -> Ast.string_of_usage usage
+
+let rec find_data_descriptions name entries =
+  entries
+  |> List.concat_map (fun entry ->
+         match entry.Ast.node with
+         | Ast.DataDescription desc ->
+             let nested = find_data_descriptions name desc.subordinates in
+             if String.equal desc.name name then desc :: nested else nested
+         | Ast.ConditionName _ -> [])
+
+let linkage_entries (parsed : Ast.program) =
+  parsed.data.node.linkage_records
+  |> List.concat_map (fun (_record_name, _loc, entries) -> entries)
+
+let entries_for_privacy_role (parsed : Ast.program) = function
+  | Model.Public_entry_input -> linkage_entries parsed
+  | Model.Public_ledger_output | Model.Public_ledger_snapshot ->
+      parsed.data.node.ledger_storage
+  | Model.Private_witness_input -> parsed.data.node.witness_storage
+  | Model.Source_only | Model.Local_scratch -> parsed.data.node.working_storage
+  | Model.Invalid_profile_fixture ->
+      failwith "invalid-profile declarations cannot appear in positive source"
+
+let assert_parsed_declaration_intent label parsed
+    (declaration : Model.declaration) =
+  let entries = entries_for_privacy_role parsed declaration.privacy_role in
+  match find_data_descriptions declaration.source_name entries with
+  | [ actual ] ->
+      let expected_picture =
+        expected_picture_of_canonical_pic declaration.canonical_pic
+      in
+      if actual.picture <> expected_picture then
+        failwith
+          (Printf.sprintf "%s declaration %s picture expected %s, got %s"
+             label declaration.source_name
+             (Option.value expected_picture ~default:"<none>")
+             (Option.value actual.picture ~default:"<none>"));
+      let expected_usage = expected_ast_usage declaration.canonical_usage in
+      if actual.usage <> expected_usage then
+        failwith
+          (Printf.sprintf "%s declaration %s usage expected %s, got %s"
+             label declaration.source_name
+             (option_usage_name expected_usage)
+             (option_usage_name actual.usage))
+  | [] ->
+      failwith
+        (Printf.sprintf "%s missing declaration %s in expected storage section"
+           label declaration.source_name)
+  | _ :: _ :: _ ->
+      failwith
+        (Printf.sprintf "%s declaration %s parsed more than once in storage section"
+           label declaration.source_name)
+
+let model_source_name_by_compact label program compact_name =
+  match
+    List.find_opt
+      (fun (declaration : Model.declaration) ->
+        String.equal declaration.compact_name compact_name)
+      (Model.program_declarations program)
+  with
+  | Some declaration -> declaration.source_name
+  | None ->
+      failwith
+        (Printf.sprintf "%s model has no declaration for compact name %s"
+           label compact_name)
+
+let expected_source_name_of_expr label program = function
+  | Model.Expr_variable { compact_name; _ } ->
+      model_source_name_by_compact label program compact_name
+  | Model.Expr_bytes_hex _ -> "DOMAIN-SEPARATOR"
+  | Model.Expr_integer { value; _ } -> string_of_int value
+  | Model.Expr_intrinsic_call { expression_id; _ } ->
+      failwith
+        (Printf.sprintf
+           "%s nested intrinsic expression %s is not supported by this \
+            roundtrip check"
+           label expression_id)
+
+let assert_operand_identifier label expected = function
+  | Ast.OpIdentifier actual -> assert_string_equal label expected actual
+  | operand ->
+      failwith
+        (Printf.sprintf "%s expected identifier %s, got %s" label expected
+           (Cabol_common.Ast_pp.show_operand operand))
+
+let rec statement_has_persistent_hash_call (statement : Ast.statement) =
+  match statement with
+  | Ast.CallStmt { call_target = Ast.CallLiteral "PERSISTENT-HASH"; _ }
+  | Ast.CallStmt { call_target = Ast.CallIdentifier "PERSISTENT-HASH"; _ } ->
+      true
+  | Ast.CallStmt _ -> false
+  | Ast.IfStmt { then_stmts; else_stmts; _ } ->
+      List.exists
+        (fun stmt -> statement_has_persistent_hash_call stmt.Ast.node)
+        then_stmts
+      || Option.value
+           (Option.map
+              (List.exists (fun stmt ->
+                   statement_has_persistent_hash_call stmt.Ast.node))
+              else_stmts)
+           ~default:false
+  | Ast.EvaluateStmt { when_clauses; when_other; _ } ->
+      List.exists
+        (fun (_when_value, stmts) ->
+          List.exists
+            (fun stmt -> statement_has_persistent_hash_call stmt.Ast.node)
+            stmts)
+        when_clauses
+      || Option.value
+           (Option.map
+              (List.exists (fun stmt ->
+                   statement_has_persistent_hash_call stmt.Ast.node))
+              when_other)
+           ~default:false
+  | Ast.EvaluateMatchingStmt { arms; when_other; _ } ->
+      List.exists
+        (fun arm ->
+          List.exists
+            (fun stmt -> statement_has_persistent_hash_call stmt.Ast.node)
+            arm.Ast.arm_stmts)
+        arms
+      || Option.value
+           (Option.map
+              (List.exists (fun stmt ->
+                   statement_has_persistent_hash_call stmt.Ast.node))
+              when_other)
+           ~default:false
+  | Ast.PerformStmt (Ast.PerformVarying { body; _ })
+  | Ast.PerformStmt (Ast.PerformUntil { body; _ })
+  | Ast.PerformStmt (Ast.PerformVaryingMap { body; _ }) ->
+      List.exists
+        (fun stmt -> statement_has_persistent_hash_call stmt.Ast.node)
+        body
+  | Ast.PerformStmt (Ast.PerformParagraph _ | Ast.PerformThru _)
+  | Ast.MoveStmt _ | Ast.MoveDisclosureStmt _ | Ast.MoveCorresponding _
+  | Ast.AddStmt _ | Ast.SubtractStmt _ | Ast.ComputeStmt _
+  | Ast.InspectStmt _ | Ast.InspectReplacingStmt _ | Ast.ValidateStmt _
+  | Ast.AssertStmt _ | Ast.RejectStmt _ | Ast.RejectTransactionStmt _
+  | Ast.GobackStmt _ | Ast.AcceptStmt | Ast.DisplayStmt _ | Ast.StringStmt _
+  | Ast.UnstringStmt _ | Ast.SetStmt _ | Ast.SearchStmt _ | Ast.ExitCircuitStmt
+  | Ast.ExitPerformStmt | Ast.ContinueStmt ->
+      false
+
+let assert_midnight_disclosure_statement_intent label model_program
+    model_statement actual_statement =
+  match (model_statement, actual_statement.Ast.node) with
+  | ( Model.Stmt_disclose
+        {
+          source =
+            Model.Expr_intrinsic_call
+              { intrinsic_name; arguments; semantic_domain; _ };
+          target;
+          _;
+        },
+      Ast.MoveDisclosureStmt
+        ({ node = Ast.OpFunctionCall (actual_intrinsic, actual_args); _ }, dest)
+    ) ->
+      assert_string_equal (label ^ " intrinsic") intrinsic_name
+        actual_intrinsic;
+      if semantic_domain <> Model.Domain_byte_vector then
+        failwith (label ^ " expected byte-vector hash result domain");
+      let expected_args =
+        List.map
+          (expected_source_name_of_expr label model_program)
+          arguments
+      in
+      let actual_args =
+        List.map
+          (function
+            | Ast.OpIdentifier name -> name
+            | operand ->
+                failwith
+                  (Printf.sprintf "%s expected identifier hash argument, got %s"
+                     label (Cabol_common.Ast_pp.show_operand operand)))
+          actual_args
+      in
+      assert_string_list_equal (label ^ " intrinsic arguments") expected_args
+        actual_args;
+      assert_operand_identifier (label ^ " disclosure target")
+        (expected_source_name_of_expr label model_program target)
+        dest
+  | Model.Stmt_disclose _, _ ->
+      failwith (label ^ " expected parsed MOVE ... WITH DISCLOSURE")
+  | _, _ -> failwith (label ^ " expected model disclosure statement")
+
+let assert_midnight_positive_intent label model_program (parsed : Ast.program) =
+  if parsed.procedure.node.paragraphs <> [] then
+    failwith (label ^ " Midnight positive source should not parse paragraphs");
+  match (model_program.Model.entry_points, parsed.procedure.node.entry_points) with
+  | [ model_entry ], [ parsed_entry_node ] ->
+      let parsed_entry = parsed_entry_node.Ast.node in
+      assert_string_equal (label ^ " entry name") model_entry.source_name
+        parsed_entry.entry_name;
+      assert_string_list_equal (label ^ " entry USING")
+        (List.map
+           (fun (declaration : Model.declaration) -> declaration.source_name)
+           model_entry.public_arguments)
+        parsed_entry.entry_using;
+      let parsed_statements = List.concat parsed_entry.entry_sentences in
+      if
+        List.exists
+          (fun stmt -> statement_has_persistent_hash_call stmt.Ast.node)
+          parsed_statements
+      then failwith (label ^ " parsed old PERSISTENT-HASH CALL");
+      (match (model_entry.statements, parsed_statements) with
+      | [ model_disclosure; Model.Stmt_exit_circuit _ ],
+        [ parsed_disclosure; parsed_exit ] ->
+          assert_midnight_disclosure_statement_intent label model_program
+            model_disclosure parsed_disclosure;
+          (match parsed_exit.Ast.node with
+          | Ast.ExitCircuitStmt -> ()
+          | _ -> failwith (label ^ " expected EXIT-CIRCUIT after disclosure"))
+      | _ -> failwith (label ^ " expected disclosure followed by EXIT-CIRCUIT"));
+      let ir = Cabol_midnight.Midnight_ir.lower_program parsed in
+      (match ir.diagnostics with
+      | [] -> ()
+      | diagnostics ->
+          failwith
+            (Printf.sprintf "%s expected no Midnight IR diagnostics, got [%s]"
+               label
+               (String.concat ", "
+                  (List.map
+                     (fun (diagnostic : Cabol_midnight.Midnight_ir.diagnostic) ->
+                       diagnostic.code)
+                     diagnostics))));
+      (match ir.circuits with
+      | [ circuit ] ->
+          assert_string_equal (label ^ " lowered circuit name")
+            model_entry.source_name circuit.source_name;
+          assert_string_list_equal (label ^ " lowered public args")
+            (List.map
+               (fun (declaration : Model.declaration) ->
+                 declaration.compact_name)
+               model_entry.public_arguments)
+            (List.map
+               (fun (declaration : Cabol_midnight.Midnight_ir.declaration) ->
+                 declaration.compact_name)
+               circuit.public_args)
+      | circuits ->
+          failwith
+            (Printf.sprintf "%s expected one lowered circuit, got %d" label
+               (List.length circuits)))
+  | _ ->
+      failwith
+        (Printf.sprintf "%s expected one model entry and one parsed entry"
+           label)
+
+let expected_cardano_paragraph_name label (model_entry : Model.entry_point) =
+  match model_entry.source_name with
+  | "VALIDATE" -> "MAIN-LOGIC"
+  | source_name ->
+      failwith
+        (Printf.sprintf
+           "%s has no legacy Cardano paragraph mapping for model entry %s"
+           label source_name)
+
+let assert_cardano_positive_intent label model_program (parsed : Ast.program) =
+  if parsed.procedure.node.entry_points <> [] then
+    failwith (label ^ " Cardano positive source should not parse ENTRY-POINTs");
+  match (model_program.Model.entry_points, parsed.procedure.node.paragraphs) with
+  | [ model_entry ], [ paragraph ] ->
+      assert_string_list_equal (label ^ " Cardano public args")
+        (List.map
+           (fun (declaration : Model.declaration) -> declaration.source_name)
+           model_entry.public_arguments)
+        (List.map (fun (declaration : Model.declaration) -> declaration.source_name)
+           model_program.declarations);
+      assert_string_equal (label ^ " paragraph name")
+        (expected_cardano_paragraph_name label model_entry)
+        paragraph.Ast.node.name
+  | [ _ ], paragraphs ->
+      failwith
+        (Printf.sprintf "%s expected one paragraph, got %d" label
+           (List.length paragraphs))
+  | entries, _ ->
+      failwith
+        (Printf.sprintf "%s expected one model entry, got %d" label
+           (List.length entries))
+
+let assert_positive_parser_intent label model_program
+    (rendered : Renderer.rendered_source) =
+  assert_string_equal (label ^ " renderer model id") model_program.Model.program_id
+    rendered.program_id;
+  assert_string_list_equal (label ^ " renderer model ids")
+    (Model.all_model_ids model_program)
+    rendered.source_model_ids;
+  let parsed = parse_rendered_source label rendered in
+  assert_string_equal (label ^ " contract id") model_program.contract_name
+    parsed.identification.node.contract_id;
+  assert_string_equal (label ^ " end contract") model_program.contract_name
+    parsed.end_contract_name;
+  assert_string_equal (label ^ " target")
+    (Model.target_name model_program.target)
+    (parsed_target_name parsed);
+  List.iter
+    (assert_parsed_declaration_intent label parsed)
+    model_program.declarations;
+  match model_program.target with
+  | Model.Cardano_uplc_v3 ->
+      assert_cardano_positive_intent label model_program parsed
+  | Model.Midnight_zkir_v1 ->
+      assert_midnight_positive_intent label model_program parsed
+  | Model.Unsupported_target _ ->
+      failwith (label ^ " unsupported targets cannot be positive")
+
 let render_positive_or_fail label program =
   match Renderer.render_positive_program program with
   | Ok rendered -> rendered
@@ -1560,18 +1898,20 @@ let assert_generated_model_invariants () =
     (Model.overwide_boundary_success_scenario ())
 
 let assert_generated_model_positive_renderers () =
+  let cardano_model = Model.cardano_scalar_program () in
   let cardano =
-    render_positive_or_fail "cardano scalar model"
-      (Model.cardano_scalar_program ())
+    render_positive_or_fail "cardano scalar model" cardano_model
   in
   assert_contains_text "cardano scalar renderer"
     "COMPILER-TARGET. CARDANO-UPLC-V3." cardano.source;
   assert_contains_text "cardano scalar renderer" "05  AMOUNT PIC 9(10)."
     cardano.source;
   assert_rendered_target "cardano scalar renderer" "CARDANO-UPLC-V3" cardano;
+  assert_positive_parser_intent "cardano scalar renderer" cardano_model
+    cardano;
+  let midnight_model = Model.midnight_pure_hash_program () in
   let midnight =
-    render_positive_or_fail "midnight pure-hash model"
-      (Model.midnight_pure_hash_program ())
+    render_positive_or_fail "midnight pure-hash model" midnight_model
   in
   assert_contains_text "midnight pure-hash renderer"
     "COMPILER-TARGET. MIDNIGHT-ZKIR-V1." midnight.source;
@@ -1581,6 +1921,8 @@ let assert_generated_model_positive_renderers () =
   assert_contains_text "midnight pure-hash renderer"
     "TO COMMITMENT WITH DISCLOSURE." midnight.source;
   assert_rendered_target "midnight pure-hash renderer" "MIDNIGHT-ZKIR-V1"
+    midnight;
+  assert_positive_parser_intent "midnight pure-hash renderer" midnight_model
     midnight;
   assert_render_error "invalid target renderer" "CABOL-RENDER-NOT-POSITIVE"
     (Model.invalid_target_program ());
