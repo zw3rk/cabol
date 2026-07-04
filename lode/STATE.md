@@ -141,7 +141,8 @@ runtime `WS-BANK-INPUTS < 1` guard. A fresh
 `Obligations`, and `Diagnostics` with the same nonrecursive profile and
 the same 12-source-hypothesis / 250-line theorem shape; the bank-input
 hypothesis is now lower-bound. Warmed `CabolBlaster.Theorems` still times
-out after 300s, so Bank-11 remains theorem-side proof-search work.
+out after 300s; later optimizer splits supersede this as an
+optimizer/proof-shape classification.
 
 2026-07-03 bank-11 cheque/source simplification probe: the same
 `/tmp/cabol-bank11-bank-input-lower-bound` scratch theorem added a
@@ -183,6 +184,17 @@ only the account-output balance/owner datum witnesses (`hSource9`,
 and timed out in `CabolBlaster.TheoremsOutputSlot` under a 600s wall cap.
 Do not promote input-role contradiction, unused source clearing, or
 selected account-output witness co-location alone as the Bank-11 fix.
+
+2026-07-04 bank-11 fresh strict/optimizer recheck: a fresh
+`/tmp/cabol-bank11-current-proof/bank-11-cheques.blaster` run with
+`BLASTER_LAKE_REUSE=0`, `BLASTER_LAKE_PREP_CEK=1`, and a 1200s Lake cap
+rebuilt the current nonrecursive 94,262-byte / 1,152-line / 181-builtin
+profile. `Spec`, prep-CEK `Prepared`, and `Obligations` built; strict
+`CabolBlaster.Theorems` timed out after the full 1200s cap. Direct warmed
+`CabolBlaster.Optimize` then timed out under a 900s shell cap and left no
+`Optimize.olean`. Bank-11 is therefore optimizer/proof-shape scale after
+successful preparation and obligations, not missing source Blasterization
+or final-SMT-only work.
 
 2026-07-02 bank-12 pruning follow-up: the free-pass cheque theorem now
 drops proof-only config-reference, owner mirror, and

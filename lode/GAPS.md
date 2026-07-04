@@ -967,6 +967,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > and timed out under a 600s wall cap. Do not promote input-role
 > contradiction, unused-source clearing, or selected account-output
 > co-location alone as the Bank-11 fix.
+> A fresh 2026-07-04 strict/prep-CEK Bank-11 recheck in
+> `/tmp/cabol-bank11-current-proof/bank-11-cheques.blaster` rebuilt the
+> same nonrecursive 94,262-byte / 1,152-line / 181-builtin profile through
+> `Spec`, prep-CEK `Prepared`, and `Obligations`; strict
+> `CabolBlaster.Theorems` timed out after the full 1200s Lake cap, and
+> direct warmed `CabolBlaster.Optimize` timed out under a 900s shell cap
+> with no `Optimize.olean`. Bank-11 remains optimizer/proof-shape scale
+> after preparation and obligations, not missing source Blasterization or
+> final-SMT-only work.
 > A later bank-12 source-pruning pass removed proof-only config, owner
 > mirror, and bank-continuation-lovelace assumptions plus matching unused
 > metadata. A later source pass kept the exact account input/output
