@@ -3461,7 +3461,13 @@ dependencies.
   `CabolBlaster.TheoremsBranchCanonical`, but still timed out under a
   300s wall cap (`exit=124`). Do not promote exact tail/role splitting
   alone; the next Bank-00 proof needs a smaller branch-local theorem or
-  deeper CEK/Data residual bridge.
+  deeper CEK/Data residual bridge. A fresh 2026-07-04 strict recheck in
+  `/tmp/cabol-bank00-current-proof/bank-00-core-invariant.blaster`
+  rebuilt `Spec`, `Prepared`, and `Obligations`; warmed
+  `CabolBlaster.Optimize` completed in 7.0s with `Undetermined`, while
+  strict `CabolBlaster.Theorems` still timed out after the full 1200s
+  Lake cap. Keep Bank-00 classified as theorem/SMT proof-search work
+  after optimization.
   Later cheque probes added
   explicit source hypotheses for successful `VERIFY-ED25519-SIGNATURE`
   and extended the local prep-CEK patch with compact residual handling

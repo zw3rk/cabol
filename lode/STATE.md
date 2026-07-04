@@ -473,6 +473,16 @@ timed out under a 300s wall cap (`exit=124`). Do not promote exact
 tail/role splitting alone; the next Bank-00 proof needs a smaller
 branch-local theorem or a deeper CEK/Data residual bridge.
 
+2026-07-04 bank-00 fresh strict recheck: a fresh
+`/tmp/cabol-bank00-current-proof/bank-00-core-invariant.blaster` run with
+`BLASTER_LAKE_REUSE=0`, `BLASTER_LAKE_PREP_CEK=1`, and a 1200s Lake
+timeout rebuilt the current nonrecursive 61,848-byte / 763-line /
+99-builtin profile. `Spec`, `Prepared`, and `Obligations` all built, and
+the direct warmed `CabolBlaster.Optimize` target completed in 7.0s with
+`Undetermined`. The strict `CabolBlaster.Theorems` target still timed out
+after 1200s, so Bank-00 remains theorem/SMT proof-search work after
+optimization, not generated source, CEK preparation, or optimizer scale.
+
 2026-07-02 bank-09/bank-10/cheque witness follow-up: the remaining
 unclosed source theorems now mirror more of their validator runtime
 guards. Bank-09 carries the non-negative account-output balance check;

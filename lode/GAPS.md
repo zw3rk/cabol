@@ -43,6 +43,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > lowered that negative-balance datum witness to `COUNT AT LEAST 1`;
 > fresh non-theorem targets still build for the nonrecursive profile,
 > while warmed `Theorems` still times out after 300s.
+> A fresh 2026-07-04 strict recheck in
+> `/tmp/cabol-bank00-current-proof/bank-00-core-invariant.blaster` rebuilt
+> `Spec`, `Prepared`, and `Obligations` with the current prep-CEK profile;
+> direct warmed `CabolBlaster.Optimize` completed in 7.0s with
+> `Undetermined`, while strict `CabolBlaster.Theorems` timed out after
+> the full 1200s Lake cap. Bank-00 is still theorem/SMT proof-search work
+> after optimization, not generated source, CEK preparation, or optimizer
+> scale.
 > A later current-HEAD Bank-00 probe rebuilt `Prepared`, `Obligations`,
 > and `Diagnostics`, then confirmed that scratch output-only output/address
 > splitting, reduced-hypothesis clearing, and `CabolBlaster.Optimize` all
