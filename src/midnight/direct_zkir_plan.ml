@@ -962,6 +962,14 @@ let vector_element_type compact_type =
       |> trim)
   else None
 
+let vector_length_for_receiver ir receiver =
+  match find_decl_by_compact ir receiver with
+  | Some decl -> (
+      match (decl.occurs, vector_element_type decl.value_type.compact_type) with
+      | Some (count, _), Some _ when count > 0 -> Some count
+      | _ -> None)
+  | None -> None
+
 let bytes_width_of_type compact_type =
   let prefix = "Bytes<" in
   let prefix_len = String.length prefix in
@@ -2038,6 +2046,12 @@ let rec expression_node_json ctx expr =
                       let receiver_type =
                         expression_type_with_hints ctx receiver_expr
                       in
+                      let receiver_vector_element_type =
+                        vector_element_type receiver_type
+                      in
+                      let receiver_vector_length =
+                        vector_length_for_receiver ctx.ir receiver
+                      in
                       `Assoc
                         [
                           ("kind", `String "length-property");
@@ -2045,6 +2059,14 @@ let rec expression_node_json ctx expr =
                           ("resultType", `String "Uint<64>");
                           ("receiverExpressionId", `String receiver_id);
                           ("receiverType", `String receiver_type);
+                          ( "receiverVectorElementType",
+                            (match receiver_vector_element_type with
+                            | Some typ -> `String typ
+                            | None -> `Null) );
+                          ( "receiverVectorLength",
+                            (match receiver_vector_length with
+                            | Some count -> `Int count
+                            | None -> `Null) );
                           ("receiver", expression_ref_json ctx receiver_expr);
                         ]
                   | None -> (

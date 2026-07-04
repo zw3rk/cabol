@@ -1,6 +1,6 @@
 # CABOL Midnight ZKIR Target Design
 
-> Last updated: 2026-07-03
+> Last updated: 2026-07-04
 
 This document specifies the planned `MIDNIGHT-ZKIR-V1` compiler target
 for CABOL. It also records the required target directive for the
@@ -6649,6 +6649,39 @@ Eighty-fourth implementation slice (2026-07-04):
   still does not prove compatibility with the public official serializer,
   proof tool, or proof runner binaries/libraries.
 
+Eighty-fifth implementation slice (2026-07-04):
+
+- Source-level `LINKAGE SECTION` elementary `OCCURS N TIMES` vector
+  `LENGTH OF` now carries static vector metadata through the direct
+  plan, draft, encoder-input payload, and official IrSource writer:
+  `receiverVectorElementType` records the element compact type and
+  `receiverVectorLength` records the declared `OCCURS` count.
+- The official IrSource writer lowers `LENGTH OF` over a static
+  `Vector<T>` receiver to a `Uint<64>` constant without scalarizing the
+  vector argument into proof inputs. This skip is intentionally narrow:
+  it applies only to vectors whose real consumers are static
+  `length-property` rows; vector references that feed membership,
+  indexing, hashing, returns, or other computation still fail closed
+  until proper vector lowering exists. Assignment dependency rows may
+  carry the vector wire as bookkeeping only when the assignment source is
+  the non-vector length result.
+- Official replay input validation now recognizes
+  `value.vectorElements` as a first-class replay payload. Vector rows
+  validate `occursCount`, reject malformed or wrong-count arrays with
+  `official-proof-runner-replay-vector-*` codes, and recursively validate
+  each element against the vector element boundary. Exact
+  `PIC X(N) USAGE IS OCTET-VECTOR OCCURS ...` elements therefore reject
+  short or long byte payloads before proof-runner invocation.
+- Verified official-direct lifecycle coverage now includes
+  `PURE-VECTOR-LENGTH-OFFICIAL`: a valid `allowed_keys` vector replay
+  promotes through official text/map, IrSource JSON, delegated
+  `.bzkir`/key artifacts, verified proof-runner replay, and proof index;
+  a bad-count replay input fails before runner invocation and keeps
+  `officialZkir: false`.
+- This promotes only static vector length. It does not promote
+  `Vector<T>.includes`, vector indexed reads, vector returns, or general
+  vector scalarization.
+
 Required work:
 
 - keep hardening the typed internal direct-emitter AST and v2
@@ -6664,7 +6697,7 @@ Required work:
   packed byte concat, broader packed/intra-field byte slice,
   remaining binary arithmetic/comparison/boolean ops, `persistentHash`, known
   crypto helpers, verifier helpers, data-constr helper calls, vector
-  length, includes, indexed reads, and map lookup where permitted by phase
+  includes, vector indexed reads, and map lookup where permitted by phase
   scope;
 - broaden supported operation rows beyond assignment, return, and the
   first branch-return `cond_select` lowering: mutable branch assignment
@@ -9511,8 +9544,9 @@ Backend tests:
 - source-level `LINKAGE SECTION` elementary `OCCURS N TIMES` fields
   lower as public `Vector<T>` arguments under `MIDNIGHT-ZKIR-V1`;
 - source-level `LENGTH OF` over `LINKAGE OCCURS` vectors reaches the
-  experimental direct raw-artifact handoff as a typed `length-property`
-  row over `Vector<T>`;
+  experimental direct raw-artifact handoff and the official IrSource
+  success subset as a typed `length-property` row over `Vector<T>` with
+  static `receiverVectorLength` metadata;
 - source-level `CONTAINS` / `IN` membership over `LINKAGE OCCURS`
   vectors reaches the experimental direct raw-artifact handoff as a
   typed `includes-call` expression with branch, rejection, and return

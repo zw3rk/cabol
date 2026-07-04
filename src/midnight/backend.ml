@@ -410,12 +410,27 @@ let compact_type_starts_with compact_type prefix =
   String.length compact_type >= prefix_len
   && String.sub compact_type 0 prefix_len = prefix
 
+let vector_element_type compact_type =
+  let prefix = "Vector<" in
+  let prefix_len = String.length prefix in
+  if
+    String.length compact_type > prefix_len
+    && String.sub compact_type 0 prefix_len = prefix
+    && compact_type.[String.length compact_type - 1] = '>'
+  then
+    Some
+      (String.sub compact_type prefix_len
+         (String.length compact_type - prefix_len - 1)
+      |> String.trim)
+  else None
+
 let boundary_kind compact_type =
   if compact_type_starts_with compact_type "Bytes<" then "bytes"
   else if compact_type_starts_with compact_type "Uint<" then "uint"
   else if String.equal compact_type "Boolean" then "boolean"
   else if String.equal compact_type "Field" then "field"
   else if compact_type_starts_with compact_type "Map<" then "map"
+  else if Option.is_some (vector_element_type compact_type) then "vector"
   else if String.equal compact_type "[]" then "unit"
   else "unknown"
 
@@ -435,11 +450,20 @@ let field_payload_required_json compact_type =
   `Bool (String.equal compact_type "Field")
 
 let abi_boundary_fields ?usage compact_type =
+  let vector_element_type = vector_element_type compact_type in
   [
     ("boundaryKind", `String (boundary_kind compact_type));
     ("byteLengthPolicy", byte_length_policy_json usage compact_type);
     ("minimumInteger", minimum_integer_json compact_type);
     ("fieldPayloadRequired", field_payload_required_json compact_type);
+    ( "vectorElementType",
+      match vector_element_type with
+      | None -> `Null
+      | Some element_type -> `String element_type );
+    ( "vectorElementKind",
+      match vector_element_type with
+      | None -> `Null
+      | Some element_type -> `String (boundary_kind element_type) );
   ]
 
 let compact_type_of_map_type = function
@@ -6932,9 +6956,10 @@ let replay_payload_has_value row =
         ( assoc "bytesHex" row,
           assoc "integer" row,
           assoc "boolean" row,
-          assoc "mapEntries" row )
+          assoc "mapEntries" row,
+          assoc "vectorElements" row )
       with
-      | None, None, None, None -> false
+      | None, None, None, None, None -> false
       | _ -> true)
   | Some _ -> true
 
@@ -6955,7 +6980,7 @@ let replay_payload_has_value_ref row =
   | Invalid_value_ref | Empty_value_ref | Present_value_ref -> true
 
 let replay_payload_value_field_names row =
-  [ "bytesHex"; "integer"; "boolean"; "mapEntries" ]
+  [ "bytesHex"; "integer"; "boolean"; "mapEntries"; "vectorElements" ]
   |> List.filter (fun name ->
          match replay_payload_field name row with
          | Some `Null | None -> false
@@ -7205,6 +7230,26 @@ let map_component_boundary boundary component =
       | _ -> None)
   | _ -> None
 
+let vector_occurs_count boundary =
+  match boundary_field_or_return "occursCount" "returnOccursCount" boundary with
+  | `Int value -> Some value
+  | _ -> None
+
+let vector_element_boundary boundary =
+  match boundary_string_or_return "vectorElementType" "returnVectorElementType" boundary with
+  | None -> None
+  | Some element_type ->
+      let usage =
+        match boundary_string_or_return "usage" "returnUsage" boundary with
+        | Some "OCTET-VECTOR" -> Some OctetVector
+        | _ -> None
+      in
+      Some
+        (`Assoc
+          ([ ("compactType", `String element_type);
+             ("exactByteLength", exact_byte_length_json element_type) ]
+          @ abi_boundary_fields ?usage element_type))
+
 let replay_value_fingerprint boundary replay_row =
   match replay_boundary_kind boundary with
   | "bytes" -> (
@@ -7341,9 +7386,53 @@ let rec replay_value_validation_failures_named ~section ~name boundary
         match replay_payload_bool_field "boolean" replay_row with
         | Some _ -> []
         | None -> [ fail "official-proof-runner-replay-missing-boolean" ])
+    | "vector" ->
+        replay_vector_validation_failures ~section ~name boundary replay_row
     | "map" ->
         replay_map_validation_failures ~section ~name boundary replay_row
     | _ -> []
+
+and replay_vector_validation_failures ~section ~name boundary replay_row =
+  let fail code = replay_failure ~section ~name code in
+  let boundary_failures, element_boundary, expected_count =
+    match (vector_element_boundary boundary, vector_occurs_count boundary) with
+    | Some element_boundary, Some count when count >= 0 ->
+        ([], Some element_boundary, Some count)
+    | _ ->
+        ( [ fail "official-proof-runner-replay-vector-boundary-missing" ],
+          None,
+          None )
+  in
+  match replay_payload_field "vectorElements" replay_row with
+  | None ->
+      boundary_failures
+      @ [ fail "official-proof-runner-replay-missing-vector-elements" ]
+  | Some (`List elements) -> (
+      let count_failures =
+        match expected_count with
+        | Some expected when List.length elements = expected -> []
+        | Some _ -> [ fail "official-proof-runner-replay-vector-count-mismatch" ]
+        | None -> []
+      in
+      let element_failures =
+        match element_boundary with
+        | None -> []
+        | Some element_boundary ->
+            elements
+            |> List.mapi (fun index element ->
+                   let element_name =
+                     Printf.sprintf "%s.element%d" name (index + 1)
+                   in
+                   replay_value_validation_failures_named ~section
+                     ~name:element_name
+                     (replay_boundary_named element_name element_boundary)
+                     element)
+            |> List.concat
+      in
+      boundary_failures @ count_failures @ element_failures)
+  | Some _ ->
+      boundary_failures
+      @ [ fail "official-proof-runner-replay-vector-elements-invalid" ]
 
 and replay_map_validation_failures ~section ~name boundary replay_row =
   let fail code = replay_failure ~section ~name code in
@@ -7442,6 +7531,13 @@ let redacted_replay_input_row_json ~section boundary replay_row =
       ( "boundaryKind",
         boundary_field_or_return "boundaryKind" "returnBoundaryKind" boundary );
       ("compactType", boundary_field_or_return "compactType" "returnType" boundary);
+      ("occursCount", boundary_field_or_return "occursCount" "returnOccursCount" boundary);
+      ( "vectorElementType",
+        boundary_field_or_return "vectorElementType" "returnVectorElementType"
+          boundary );
+      ( "vectorElementKind",
+        boundary_field_or_return "vectorElementKind" "returnVectorElementKind"
+          boundary );
       ("mapBoundary", field_or_null "mapBoundary" boundary);
       ("required", field_or_null "required" boundary);
       ("valuePresent", `Bool (replay_payload_has_value replay_row));

@@ -3988,6 +3988,69 @@ END CONTRACT PURE-OCTET-LENGTH-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_vector_length_program =
+    parse_source ~filename:"pure_vector_length_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-VECTOR-LENGTH-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 OUT-LENGTH PIC 9.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 ALLOWED-KEYS PIC X(32) USAGE IS OCTET-VECTOR OCCURS 3 TIMES.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ALLOWED-KEYS.
+    COMPUTE OUT-LENGTH = LENGTH OF ALLOWED-KEYS.
+    GOBACK RETURNING OUT-LENGTH.
+
+END CONTRACT PURE-VECTOR-LENGTH-OFFICIAL.
+|}
+  in
+  let pure_vector_length_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-VECTOR-LENGTH-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"allowed_keys\", \"value\": { \"vectorElements\": [\n\
+    \      { \"bytesHex\": \"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\" },\n\
+    \      { \"bytesHex\": \"202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f\" },\n\
+    \      { \"bytesHex\": \"404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f\" }\n\
+    \    ] } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_vector_length_bad_count_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-VECTOR-LENGTH-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"allowed_keys\", \"value\": { \"vectorElements\": [\n\
+    \      { \"bytesHex\": \"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\" },\n\
+    \      { \"bytesHex\": \"202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f\" }\n\
+    \    ] } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_identity_program =
     parse_source ~filename:"pure_identity_official.cabol"
       {|
@@ -5116,6 +5179,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"42\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let run_vector_length_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"3\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
@@ -8724,6 +8803,129 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     (Sys.file_exists
        (Filename.concat pure_octet_length_dir
           "direct-zkir/official/run.proof.json"));
+  let ( pure_vector_length_dir,
+        pure_vector_length_manifest,
+        pure_vector_length_proof_index ) =
+    compile_with_scripts ~program_override:pure_vector_length_program
+      ~proof_runner_script:run_vector_length_runner_script
+      ~replay_input_text:pure_vector_length_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_vector_length_success" success_proof_script
+  in
+  assert_contains "verified pure vector length replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_vector_length_manifest;
+  assert_contains "verified pure vector length replay records required input"
+    {|"requiredReplayInputCount": 1|} pure_vector_length_manifest;
+  assert_contains "verified pure vector length replay records source value"
+    {|"compactName": "allowed_keys"|} pure_vector_length_manifest;
+  assert_contains "verified pure vector length replay records vector boundary"
+    {|"boundaryKind": "vector"|} pure_vector_length_manifest;
+  assert_contains "verified pure vector length replay records occurs count"
+    {|"occursCount": 3|} pure_vector_length_manifest;
+  assert_contains "verified pure vector length replay records element type"
+    {|"vectorElementType": "Bytes<32>"|} pure_vector_length_manifest;
+  assert_contains "verified pure vector length replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_vector_length_manifest;
+  assert_contains
+    "verified pure vector length proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_vector_length_manifest;
+  assert_contains "verified pure vector length replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_vector_length_manifest;
+  assert_contains "verified pure vector length replay marks selected backend"
+    {|"backendModeStatus": "selected"|} pure_vector_length_manifest;
+  assert_contains "verified pure vector length replay marks official zkir true"
+    {|"officialZkir": true|} pure_vector_length_manifest;
+  assert_contains "verified pure vector length replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_vector_length_manifest;
+  assert_contains "verified pure vector length replay records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+    pure_vector_length_manifest;
+  assert_contains "verified pure vector length replay records promoted text"
+    {|"direct-zkir/official/run.zkir"|} pure_vector_length_manifest;
+  assert_contains "verified pure vector length replay records generated binary"
+    {|"direct-zkir/official/run.bzkir"|} pure_vector_length_manifest;
+  assert_contains "verified pure vector length replay records proof output"
+    {|"direct-zkir/official/run.proof.json"|} pure_vector_length_manifest;
+  assert_contains "verified pure vector length proof index marks official zkir true"
+    {|"officialZkir": true|} pure_vector_length_proof_index;
+  assert_contains "verified pure vector length proof index records circuit"
+    {|"run"|} pure_vector_length_proof_index;
+  let pure_vector_length_official_text =
+    read_file
+      (Filename.concat pure_vector_length_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure vector length official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_vector_length_official_text;
+  assert_contains "pure vector length official text records length opcode"
+    {|"wireOpcode": "wire.expr.length-property"|}
+    pure_vector_length_official_text;
+  assert_contains "pure vector length official text records receiver type"
+    {|"receiverType": "Vector<Bytes<32>>"|}
+    pure_vector_length_official_text;
+  assert_contains "pure vector length official text records static count"
+    {|"receiverVectorLength": 3|} pure_vector_length_official_text;
+  assert_contains "pure vector length irsource records zero proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 0|}
+    pure_vector_length_official_text;
+  assert_contains "pure vector length irsource records length output binding"
+    {|"bindingKind": "length-property-output"|}
+    pure_vector_length_official_text;
+  assert_contains "pure vector length irsource records uint64 width"
+    {|"fieldByteWidths": [ 8 ]|} pure_vector_length_official_text;
+  assert_contains "pure vector length irsource records static count literal"
+    {|"op": "load_imm", "imm": "0000000000000003"|}
+    pure_vector_length_official_text;
+  let pure_vector_length_replay_artifact =
+    read_file
+      (Filename.concat pure_vector_length_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains
+    "verified pure vector length replay artifact allows official success"
+    {|"officialSuccessAllowed": true|} pure_vector_length_replay_artifact;
+  assert_contains
+    "verified pure vector length replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|} pure_vector_length_replay_artifact;
+  assert_contains "verified pure vector length replay artifact records phase"
+    {|"phase": "verification"|} pure_vector_length_replay_artifact;
+  assert_contains "verified pure vector length replay artifact records outcome"
+    {|"outcome": "success-verified"|} pure_vector_length_replay_artifact;
+  assert_bool "verified pure vector length replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_vector_length_dir
+          "direct-zkir/official/run.bzkir"));
+  assert_bool "verified pure vector length replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_vector_length_dir
+          "direct-zkir/official/run.proof.json"));
+  let ( _vector_length_bad_count_dir,
+        vector_length_bad_count_manifest,
+        vector_length_bad_count_proof_index ) =
+    compile_with_scripts ~program_override:pure_vector_length_program
+      ~proof_runner_script:replay_validation_failure_runner_script
+      ~replay_input_text:pure_vector_length_bad_count_replay_input
+      ~runner_contract_verified:true
+      "runner_replay_pure_vector_length_bad_count_input" success_proof_script
+  in
+  assert_contains "pure vector length bad count replay input fails validation"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    vector_length_bad_count_manifest;
+  assert_contains "pure vector length bad count names count mismatch"
+    "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:allowed_keys"
+    vector_length_bad_count_manifest;
+  assert_contains
+    "pure vector length bad count replay input does not invoke proof runner"
+    {|"proofGenerationInvoked": false|} vector_length_bad_count_manifest;
+  assert_contains "pure vector length bad count keeps official zkir false"
+    {|"officialZkir": false|} vector_length_bad_count_manifest;
+  assert_contains "pure vector length bad count proof index blocks success"
+    {|"officialZkir": false|} vector_length_bad_count_proof_index;
   let ( _octet_length_short_dir,
         octet_length_short_manifest,
         octet_length_short_proof_index ) =
@@ -14542,6 +14744,101 @@ END CONTRACT OFFICIAL-IRSOURCE-FIXED-BYTES-LENGTH.
   assert_contains "length map records length source opcode"
     {|"wireOpcode": "wire.expr.length-property"|} ir_source_map_content
 
+let test_midnight_official_irsource_lowers_occurs_vector_length_property _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-OCCURS-VECTOR-LENGTH.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 OUT-LENGTH PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 ALLOWED-KEYS PIC X(32) OCCURS 3 TIMES.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ALLOWED-KEYS.
+    COMPUTE OUT-LENGTH = LENGTH OF ALLOWED-KEYS.
+    GOBACK RETURNING OUT-LENGTH.
+
+END CONTRACT OFFICIAL-IRSOURCE-OCCURS-VECTOR-LENGTH.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_occurs_vector_length.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "vector length official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "vector length official text records length opcode"
+    {|"wireOpcode": "wire.expr.length-property"|} official_text;
+  assert_contains "vector length official text records receiver type"
+    {|"receiverType": "Vector<Bytes<32>>"|} official_text;
+  assert_contains "vector length official text records element type"
+    {|"receiverVectorElementType": "Bytes<32>"|} official_text;
+  assert_contains "vector length official text records static count"
+    {|"receiverVectorLength": 3|} official_text;
+  assert_contains "vector length irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "vector length irsource records candidate circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|} official_text;
+  assert_contains "vector length irsource records no scalarized inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 0|} official_text;
+  assert_not_contains "vector length irsource avoids vector type blocker"
+    "official-irsource-type-unsupported" official_text;
+  assert_not_contains "vector length irsource avoids missing count blocker"
+    "official-irsource-length-property-vector-length-missing" official_text;
+  let ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  let ir_source_path, ir_source_content =
+    match ir_source_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one vector length irsource file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
+    ir_source_path;
+  assert_contains "vector length irsource emits static count literal"
+    {|"op": "load_imm", "imm": "0000000000000003"|}
+    ir_source_content;
+  assert_contains "vector length irsource emits public output"
+    {|"op": "output"|} ir_source_content;
+  let ir_source_map_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+  in
+  let ir_source_map_path, ir_source_map_content =
+    match ir_source_map_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one vector length irsource map file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
+    ir_source_map_path;
+  assert_contains "vector length map records length output binding"
+    {|"bindingKind": "length-property-output"|} ir_source_map_content;
+  assert_contains "vector length map records uint64 width"
+    {|"fieldByteWidths": [ 8 ]|} ir_source_map_content;
+  assert_contains "vector length map records no scalar public input"
+    {|"numInputs": 0|} ir_source_map_content;
+  assert_contains "vector length map records length source opcode"
+    {|"wireOpcode": "wire.expr.length-property"|} ir_source_map_content
+
 let test_midnight_official_irsource_lowers_aligned_bytes_concat _ =
   let source =
     {|
@@ -15211,6 +15508,7 @@ let length_property_encoder_input
     ?(contract = "LENGTH-PROPERTY-IRSOURCE")
     ?(circuit = "length_fixture") ?(source_name = "LENGTH-FIXTURE")
     ?return_type ?(receiver_type = "Bytes<5>")
+    ?receiver_vector_element_type ?receiver_vector_length
     ?(expression_type = "Uint<64>") ?(output_wire_type = "Uint<64>")
     ?(property = "length") () =
   let return_type = Option.value return_type ~default:output_wire_type in
@@ -15225,6 +15523,28 @@ let length_property_encoder_input
   in
   let string_list values =
     `List (List.map (fun value -> `String value) values)
+  in
+  let opt_string_field name = function
+    | None -> []
+    | Some value -> [ (name, `String value) ]
+  in
+  let opt_int_field name = function
+    | None -> []
+    | Some value -> [ (name, `Int value) ]
+  in
+  let length_payload_fields =
+    [
+      ("property", `String property);
+      ("receiverExpressionId", `String "expr-receiver");
+      ("receiverType", `String receiver_type);
+      ("receiverInputWireId", `String "wire-receiver");
+      ("expressionType", `String expression_type);
+      ("valueDependencyWireIds", string_list [ "wire-receiver" ]);
+      ("outputExpressionWireId", `String "wire-out");
+    ]
+    @ opt_string_field "receiverVectorElementType"
+        receiver_vector_element_type
+    @ opt_int_field "receiverVectorLength" receiver_vector_length
   in
   `Assoc
     [
@@ -15276,21 +15596,7 @@ let length_property_encoder_input
                           ("inputWireIds", string_list [ "wire-receiver" ]);
                           ("outputWireIds", string_list [ "wire-out" ]);
                           ("expressionId", `String "expr-out");
-                          ( "encoderPayload",
-                            `Assoc
-                              [
-                                ("property", `String property);
-                                ( "receiverExpressionId",
-                                  `String "expr-receiver" );
-                                ("receiverType", `String receiver_type);
-                                ( "receiverInputWireId",
-                                  `String "wire-receiver" );
-                                ("expressionType", `String expression_type);
-                                ( "valueDependencyWireIds",
-                                  string_list [ "wire-receiver" ] );
-                                ( "outputExpressionWireId",
-                                  `String "wire-out" );
-                              ] );
+                          ("encoderPayload", `Assoc length_payload_fields);
                           ( "sourceInstructionRef",
                             source_ref "instr-length" );
                         ];
@@ -15385,6 +15691,59 @@ let test_midnight_official_irsource_blocks_length_output_type_mismatch _ =
     "official-irsource-length-property-output-type-mismatch"
     ir_source_validation;
   assert_not_contains "bad length output avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.length-property"
+    ir_source_validation
+
+let test_midnight_official_irsource_blocks_vector_length_missing_static_count _ =
+  let encoder_input =
+    length_property_encoder_input ~contract:"LENGTH-VECTOR-MISSING-COUNT"
+      ~circuit:"length_vector_missing_count"
+      ~source_name:"LENGTH-VECTOR-MISSING-COUNT"
+      ~receiver_type:"Vector<Bytes<32>>"
+      ~receiver_vector_element_type:"Bytes<32>" ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "missing vector count row keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "missing vector count blocks official irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "missing vector count names blocker"
+    "official-irsource-length-property-vector-length-missing"
+    ir_source_validation;
+  assert_not_contains "missing vector count avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.length-property"
+    ir_source_validation
+
+let test_midnight_official_irsource_blocks_vector_length_invalid_static_count _ =
+  let encoder_input =
+    length_property_encoder_input ~contract:"LENGTH-VECTOR-INVALID-COUNT"
+      ~circuit:"length_vector_invalid_count"
+      ~source_name:"LENGTH-VECTOR-INVALID-COUNT"
+      ~receiver_type:"Vector<Bytes<32>>"
+      ~receiver_vector_element_type:"Bytes<32>"
+      ~receiver_vector_length:(-1) ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "invalid vector count row keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "invalid vector count blocks official irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "invalid vector count names blocker"
+    "official-irsource-length-property-vector-length-invalid"
+    ir_source_validation;
+  assert_not_contains "invalid vector count avoids generic opcode blocker"
     "official-irsource-opcode-unsupported:wire.expr.length-property"
     ir_source_validation
 
@@ -22657,6 +23016,10 @@ END CONTRACT SOURCE-LINKAGE-OCCURS-LENGTH-HANDOFF.
     {|"kind": "length-property"|} direct_plan;
   assert_contains "source linkage OCCURS LENGTH records receiver type"
     {|"receiverType": "Vector<Bytes<32>>"|} direct_plan;
+  assert_contains "source linkage OCCURS LENGTH records element type"
+    {|"receiverVectorElementType": "Bytes<32>"|} direct_plan;
+  assert_contains "source linkage OCCURS LENGTH records static count"
+    {|"receiverVectorLength": 3|} direct_plan;
   assert_not_contains "source linkage OCCURS LENGTH has no fallback"
     "compact-expression-fallback" direct_plan;
   assert_not_contains "source linkage OCCURS LENGTH has no length blocker"
@@ -28166,6 +28529,133 @@ let test_midnight_input_adapter_checks_entry_map_ledger_snapshots _ =
   in
   assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
     "MIDNIGHT-INPUT-004" duplicate_map_key
+
+let test_midnight_official_replay_validates_vector_entry_arguments _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. VECTOR-REPLAY-VALIDATION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 OUT-LENGTH PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 ALLOWED-KEYS PIC X(32) USAGE IS OCTET-VECTOR OCCURS 3 TIMES.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ALLOWED-KEYS.
+    COMPUTE OUT-LENGTH = LENGTH OF ALLOWED-KEYS.
+    GOBACK RETURNING OUT-LENGTH.
+
+END CONTRACT VECTOR-REPLAY-VALIDATION.
+|}
+  in
+  let ir =
+    parse_source ~filename:"vector_replay_validation.cabol" source
+    |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  assert_equal [] ir.diagnostics;
+  let midnight_abi =
+    Cabol_midnight.Backend.midnight_abi
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir ir
+    |> Yojson.Safe.from_string
+  in
+  let dir = make_temp_dir "cabol_midnight_vector_replay_validation" in
+  let proof_artifacts_file =
+    Filename.concat dir "contract.proof-artifacts.json"
+  in
+  write_text_file proof_artifacts_file "{}\n";
+  let hex32 ch = String.make 64 ch in
+  let hex31 ch = String.make 62 ch in
+  let vector_payload elements =
+    Printf.sprintf
+      "{ \"compactName\": \"allowed_keys\", \"value\": { \"vectorElements\": [ %s ] } }"
+      (String.concat ", "
+         (List.map
+            (fun hex -> Printf.sprintf "{ \"bytesHex\": \"%s\" }" hex)
+            elements))
+  in
+  let replay_input_for entry_arguments =
+    Printf.sprintf
+      "{\n\
+      \  \"format\": \"cabol-midnight-replay-input\",\n\
+      \  \"version\": 1,\n\
+      \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+      \  \"contract\": \"VECTOR-REPLAY-VALIDATION\",\n\
+      \  \"backendMode\": \"official-direct-zkir\",\n\
+      \  \"circuit\": \"run\",\n\
+      \  \"entryArguments\": [ %s ],\n\
+      \  \"ledgerSnapshots\": [],\n\
+      \  \"witnessReturns\": []\n\
+      }\n"
+      entry_arguments
+  in
+  let validate label entry_arguments =
+    let replay_input_path =
+      Filename.concat dir
+        ("contract.midnight-vector-" ^ label ^ "-replay-input.json")
+    in
+    write_text_file replay_input_path (replay_input_for entry_arguments);
+    Cabol_midnight.Backend.official_replay_input_validation_json
+      ~requested_official:true ~output_dir:dir ~midnight_abi
+      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path)
+  in
+  let valid =
+    validate "valid"
+      (vector_payload [ hex32 'a'; hex32 'b'; hex32 'c' ])
+  in
+  let valid_failures =
+    String.concat "\n"
+      valid.Cabol_midnight.Backend.replay_input_failures
+  in
+  assert_bool
+    ("valid vector replay should have no validation failures: "
+    ^ valid_failures)
+    (String.equal "" valid_failures);
+  assert_bool "valid vector replay input should pass"
+    valid.Cabol_midnight.Backend.replay_input_valid;
+  let valid_json =
+    Yojson.Safe.to_string valid.Cabol_midnight.Backend.replay_input_json
+  in
+  assert_contains "vector replay validation records vector boundary"
+    {|"boundaryKind":"vector"|} valid_json;
+  assert_contains "vector replay validation records vector count"
+    {|"occursCount":3|} valid_json;
+  assert_contains "vector replay validation records element type"
+    {|"vectorElementType":"Bytes<32>"|} valid_json;
+  assert_contains "vector replay validation redacts payload"
+    {|"payloadRedacted":true|} valid_json;
+  let bad_count =
+    validate "bad-count" (vector_payload [ hex32 'a'; hex32 'b' ])
+  in
+  assert_bool "bad vector count replay input should fail"
+    (not bad_count.Cabol_midnight.Backend.replay_input_valid);
+  let bad_count_failures =
+    String.concat "\n"
+      bad_count.Cabol_midnight.Backend.replay_input_failures
+  in
+  assert_contains "bad vector count names mismatch"
+    "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:allowed_keys"
+    bad_count_failures;
+  let short_element =
+    validate "short-element"
+      (vector_payload [ hex32 'a'; hex31 'b'; hex32 'c' ])
+  in
+  assert_bool "short vector element replay input should fail"
+    (not short_element.Cabol_midnight.Backend.replay_input_valid);
+  let short_element_failures =
+    String.concat "\n"
+      short_element.Cabol_midnight.Backend.replay_input_failures
+  in
+  assert_contains "short vector element names exact width failure"
+    "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:allowed_keys.element2"
+    short_element_failures
 
 let test_midnight_official_replay_validates_map_ledger_snapshots _ =
   let ir =
@@ -42065,6 +42555,9 @@ let suite =
          "official irsource lowers fixed bytes length property"
          >::
          test_midnight_official_irsource_lowers_fixed_bytes_length_property;
+         "official irsource lowers occurs vector length property"
+         >::
+         test_midnight_official_irsource_lowers_occurs_vector_length_property;
          "official irsource lowers aligned bytes concat"
          >:: test_midnight_official_irsource_lowers_aligned_bytes_concat;
          "official irsource lowers field aligned bytes slice"
@@ -42093,6 +42586,12 @@ let suite =
          "official irsource blocks length output type mismatch"
          >::
          test_midnight_official_irsource_blocks_length_output_type_mismatch;
+         "official irsource blocks vector length missing static count"
+         >::
+         test_midnight_official_irsource_blocks_vector_length_missing_static_count;
+         "official irsource blocks vector length invalid static count"
+         >::
+         test_midnight_official_irsource_blocks_vector_length_invalid_static_count;
          "official irsource lowers uint constant wire"
          >:: test_midnight_official_irsource_lowers_uint_constant_wire;
          "official irsource lowers boolean constant wire"
@@ -42353,6 +42852,9 @@ let suite =
          >:: test_midnight_input_adapter_checks_entry_ledger_snapshots;
          "input adapter checks entry map ledger snapshots"
          >:: test_midnight_input_adapter_checks_entry_map_ledger_snapshots;
+         "official replay validates vector entry arguments"
+         >::
+         test_midnight_official_replay_validates_vector_entry_arguments;
          "official replay validates map ledger snapshots"
          >:: test_midnight_official_replay_validates_map_ledger_snapshots;
          "official replay validates witness returns"

@@ -141,8 +141,15 @@ fail-closed runtime coverage independently for serializer, proof-tool,
 and proof-runner pins. Remaining MZK-M work is to replace that
 controlled evidence with audited real Compact/direct comparison evidence
 and public runner/tool compatibility beyond the fake verified harness.
-The
-backend replay adapter also consumes `mapLookupEvidence` for simple
+Static `LENGTH OF` over public `LINKAGE OCCURS` vectors is now in the
+verified official-direct success subset: the direct payload records
+`receiverVectorElementType` and `receiverVectorLength`, official IrSource
+emits the declared count as a `Uint<64>` constant without scalarizing the
+vector argument, and replay validation checks `value.vectorElements`
+against `occursCount` and recursive element boundaries before runner
+invocation. Vector membership, indexed reads, returns, and general
+scalarization remain open. The backend replay adapter also consumes
+`mapLookupEvidence` for simple
 public selected-key membership checks and, for valid map snapshots,
 computes a redacted adapter-side snapshot commitment digest over
 normalized key/value fingerprints. For matched selected entries it also

@@ -25,6 +25,18 @@ determinism / corpus totality). A 2026-07-02 full
 `dune build @runtest` rerun passes after the bounded Blaster
 theorem-function operand lowering.
 
+2026-07-04 Midnight vector length follow-up: `LINKAGE SECTION`
+elementary `OCCURS N TIMES` arguments now carry static vector length
+metadata through the direct ZKIR handoff and the official IrSource
+writer. `LENGTH OF` over such vectors lowers to a zero-proof-input
+`Uint<64>` constant in the official IrSource success subset, while
+official replay validation now accepts and validates
+`value.vectorElements` recursively against `occursCount` and element
+boundaries. Focused tests cover direct metadata, official IrSource
+lowering, malformed vector length rows, replay vector validation, and a
+verified official-direct lifecycle promotion plus bad-count replay
+failure.
+
 2026-07-01 bank cheque follow-up: the cheque theorems now carry explicit
 successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK
 patch handles `SerializeData`, `VerifyEd25519Signature`, and

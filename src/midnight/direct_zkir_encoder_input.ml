@@ -210,6 +210,8 @@ let payload_field_names opcode =
       "targetValueOutputWireId";
       "returningValueOutputWireId";
       "mapReadModifyOperator";
+      "receiverVectorElementType";
+      "receiverVectorLength";
     ]
   |> unique_strings
 

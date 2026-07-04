@@ -11,6 +11,12 @@ let assoc_string name json =
 let assoc_bool name json =
   match assoc name json with Some (`Bool value) -> Some value | _ -> None
 
+let assoc_int name json =
+  match assoc name json with
+  | Some (`Int value) -> Some value
+  | Some (`Intlit value) -> int_of_string_opt value
+  | _ -> None
+
 let assoc_list name json =
   match assoc name json with Some (`List values) -> values | _ -> []
 
@@ -43,6 +49,10 @@ let first_string = function first :: _ -> Some first | [] -> None
 let opt_string_field name = function
   | None -> []
   | Some value -> [ (name, `String value) ]
+
+let opt_int_field name = function
+  | None -> []
+  | Some value -> [ (name, `Int value) ]
 
 let opt_json_field name = function
   | None -> []
@@ -251,6 +261,9 @@ let expression_instruction_json value_lookup wire_lookup idx expr =
   let node_string name =
     match node with Some node -> assoc_string name node | None -> None
   in
+  let node_int name =
+    match node with Some node -> assoc_int name node | None -> None
+  in
   let node_json name =
     match node with Some node -> assoc name node | None -> None
   in
@@ -319,6 +332,10 @@ let expression_instruction_json value_lookup wire_lookup idx expr =
         @ opt_string_field "receiverExpressionId"
             (node_string "receiverExpressionId")
         @ opt_string_field "receiverType" (node_string "receiverType")
+        @ opt_string_field "receiverVectorElementType"
+            (node_string "receiverVectorElementType")
+        @ opt_int_field "receiverVectorLength"
+            (node_int "receiverVectorLength")
         @ opt_string_field "receiverInputWireId" first_child_wire
     | "includes-call" ->
         opt_string_field "method" (node_string "method")
