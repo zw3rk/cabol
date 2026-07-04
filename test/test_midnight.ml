@@ -4427,6 +4427,39 @@ END CONTRACT PURE-IDENTITY-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_identity_boolean_program =
+    parse_source ~filename:"pure_identity_boolean_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-IDENTITY-BOOLEAN-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    GOBACK RETURNING FUNCTION IDENTITY(TRUE).
+
+END CONTRACT PURE-IDENTITY-BOOLEAN-OFFICIAL.
+|}
+  in
+  let pure_identity_boolean_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-IDENTITY-BOOLEAN-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_identity_uint_program =
     parse_source ~filename:"pure_identity_uint_official.cabol"
       {|
@@ -10525,6 +10558,70 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"officialZkir": false|} identity_bad_manifest;
   assert_contains "pure identity short replay input proof index blocks success"
     {|"officialZkir": false|} identity_bad_proof_index;
+  let ( pure_identity_boolean_dir,
+        pure_identity_boolean_manifest,
+        pure_identity_boolean_proof_index ) =
+    compile_with_scripts ~program_override:pure_identity_boolean_program
+      ~proof_runner_script:run_boolean_runner_script
+      ~replay_input_text:pure_identity_boolean_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_identity_boolean_success"
+      success_proof_script
+  in
+  assert_contains "verified pure identity boolean replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_identity_boolean_manifest;
+  assert_contains "verified pure identity boolean replay records no inputs"
+    {|"requiredReplayInputCount": 0|} pure_identity_boolean_manifest;
+  assert_contains "verified pure identity boolean replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_identity_boolean_manifest;
+  assert_contains
+    "verified pure identity boolean proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_identity_boolean_manifest;
+  assert_contains "verified pure identity boolean replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_identity_boolean_manifest;
+  assert_contains "verified pure identity boolean replay marks official zkir true"
+    {|"officialZkir": true|} pure_identity_boolean_manifest;
+  assert_contains
+    "verified pure identity boolean proof index marks official zkir true"
+    {|"officialZkir": true|} pure_identity_boolean_proof_index;
+  let pure_identity_boolean_official_text =
+    read_file
+      (Filename.concat pure_identity_boolean_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure identity boolean official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_identity_boolean_official_text;
+  assert_contains
+    "pure identity boolean official text records function call opcode"
+    {|"wireOpcode": "wire.expr.function-call"|}
+    pure_identity_boolean_official_text;
+  assert_contains "pure identity boolean official text preserves function name"
+    {|"functionName": "identity<Boolean>"|}
+    pure_identity_boolean_official_text;
+  assert_contains "pure identity boolean irsource records no proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 0|}
+    pure_identity_boolean_official_text;
+  assert_contains "pure identity boolean irsource records checked copy"
+    {|"op": "copy"|} pure_identity_boolean_official_text;
+  assert_contains
+    "pure identity boolean irsource records identity output binding"
+    {|"bindingKind": "identity-function-call-output"|}
+    pure_identity_boolean_official_text;
+  assert_contains "pure identity boolean irsource records boolean width"
+    {|"fieldByteWidths": [ 1 ]|} pure_identity_boolean_official_text;
+  assert_bool "verified pure identity boolean replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_identity_boolean_dir
+          "direct-zkir/official/run.bzkir"));
+  assert_bool "verified pure identity boolean replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_identity_boolean_dir
+          "direct-zkir/official/run.proof.json"));
   let ( pure_identity_uint_dir,
         pure_identity_uint_manifest,
         pure_identity_uint_proof_index ) =
@@ -16591,6 +16688,58 @@ let ir_source_validation_for_encoder_input encoder_input =
   Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_validation_json
     ~circuit ir_source_result
   |> Cabol_midnight.Midnight_ir.pp_json
+
+let test_midnight_official_irsource_lowers_boolean_identity_function_call _ =
+  let encoder_input =
+    identity_function_call_encoder_input
+      ~contract:"IDENTITY-BOOLEAN-IRSOURCE"
+      ~circuit:"identity_boolean"
+      ~source_name:"IDENTITY-BOOLEAN"
+      ~return_type:"Boolean"
+      ~public_wires:[ ("wire-flag", "Boolean") ]
+      ~instruction_input_wire_ids:[ "wire-flag" ]
+      ~output_wire_type:"Boolean" ~expression_type:"Boolean" ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "boolean identity row keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  assert_contains "boolean identity row preserves function name"
+    {|"functionName": "identity<Boolean>"|} emitter;
+  let circuit, ir_source_result =
+    ir_source_candidate_for_encoder_input encoder_input
+  in
+  let ir_source_validation =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_validation_json
+      ~circuit ir_source_result
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "boolean identity irsource candidate is ready"
+    {|"internalShapeReady": true|} ir_source_validation;
+  assert_contains "boolean identity irsource records one proof input"
+    {|"numInputs": 1|} ir_source_validation;
+  assert_contains "boolean identity irsource emits one input"
+    {|"num_inputs": 1|} ir_source_result.ir_source_text;
+  assert_contains "boolean identity irsource copies scalar input"
+    {|"op": "copy", "var": 0|} ir_source_result.ir_source_text;
+  assert_contains "boolean identity irsource emits public output"
+    {|"op": "output"|} ir_source_result.ir_source_text;
+  let ir_source_map_content =
+    match ir_source_result.ir_source_map with
+    | Some map -> Cabol_midnight.Midnight_ir.pp_json map
+    | None -> assert_failure "expected boolean identity irsource map"
+  in
+  assert_contains "boolean identity map records public boolean input"
+    {|"bindingKind": "public-input"|} ir_source_map_content;
+  assert_contains "boolean identity map records identity output binding"
+    {|"bindingKind": "identity-function-call-output"|}
+    ir_source_map_content;
+  assert_contains "boolean identity map records boolean field width"
+    {|"fieldByteWidths": [ 1 ]|} ir_source_map_content;
+  assert_contains "boolean identity map records function-call source opcode"
+    {|"wireOpcode": "wire.expr.function-call"|} ir_source_map_content
 
 let test_midnight_official_irsource_blocks_identity_wire_divergence _ =
   let encoder_input =
@@ -46309,6 +46458,9 @@ let suite =
          test_midnight_official_text_candidate_supports_pure_expression_opcodes;
          "official irsource lowers identity function call"
          >:: test_midnight_official_irsource_lowers_identity_function_call;
+         "official irsource lowers boolean identity function call"
+         >::
+         test_midnight_official_irsource_lowers_boolean_identity_function_call;
          "official irsource blocks non-identity function call"
          >:: test_midnight_official_irsource_blocks_non_identity_function_call;
          "official irsource blocks malformed identity function call row"

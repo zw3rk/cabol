@@ -3462,7 +3462,11 @@ the verified proof-runner promoted official success set. The broader
 identity candidate surface is also not fully promoted, but the first
 source-level `FUNCTION IDENTITY(SOURCE-VALUE)` shapes over an exact
 `OCTET-VECTOR LENGTH 32` public input and over a public `PIC 9` /
-`Uint<64>` input now promote through the verified official-direct path.
+`Uint<64>` input, plus the first source-level
+`GOBACK RETURNING FUNCTION IDENTITY(TRUE)` Boolean literal identity
+shape, now promote through the verified official-direct path. Focused
+synthetic coverage also proves public `Boolean` input identity rows emit
+one checked copy over `[1]`.
 Fixed-byte identity can also preserve a byte-split public layout through
 a following `MOVE` when every downstream consumer is byte-split safe; the
 first promoted source-level case feeds that copy chain into fixed-byte
@@ -3751,7 +3755,8 @@ return, the first fixed byte equality branch-return circuits including
 the first multi-field `Bytes<32>` equality branch, the first
 field-aligned fixed byte concat return circuit, the first exact
 byte-vector and `Uint<64>`
-`FUNCTION IDENTITY(...)` checked-copy returns, the first scalar
+`FUNCTION IDENTITY(...)` checked-copy returns, the first Boolean
+`FUNCTION IDENTITY(TRUE)` checked-copy return circuit, the first scalar
 read-only ledger return circuit, the first byte-vector read-only ledger
 return circuit, and the first qualified group-leaf ledger return circuit
 after official text/map, delegated proof artifacts, replay validation,

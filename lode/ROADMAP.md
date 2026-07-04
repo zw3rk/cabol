@@ -176,6 +176,13 @@ promotes only for all-constant folds such as `"AB" || "CDE" ->
 "ABCDE"`. Source-level padded fixed-byte literals such as
 `pad(2, "AB")` now have verified official-direct promotion evidence and
 the official IrSource writer rejects divergent `literalWidth` metadata.
+The checked-copy identity subset now has promoted evidence for exact
+fixed bytes, `Uint<64>`, and Boolean: `FUNCTION IDENTITY(TRUE)` lowers
+to `identity<Boolean>`, emits a one-field checked copy, and promotes
+through verified replay; synthetic public-Boolean row coverage proves the
+same `[1]` copy shape for public Boolean inputs. `Field` identity and
+private/disclosed identity flows remain outside the promoted subset until
+their scalarization and boundary semantics are explicit.
 Mixed constant/public fixed-byte concat now also promotes when public
 runtime components are already byte-split and the remaining components
 are compile-time fixed bytes, such as `"AB" || PART-B`.

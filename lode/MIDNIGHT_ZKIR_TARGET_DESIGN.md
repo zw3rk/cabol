@@ -6134,8 +6134,10 @@ Sixtieth implementation slice (2026-07-03):
   boundary. The later Sixty-first slice supersedes this for the first
   source-level byte-vector identity checked-copy fixture, the later
   Sixty-second slice adds the first numeric identity checked-copy
-  fixture, and the later Sixty-third slice adds the first exact
-  `OCTET-VECTOR LENGTH 32` length fixture.
+  fixture, the later Sixty-third slice adds the first exact
+  `OCTET-VECTOR LENGTH 32` length fixture, and the later one hundredth
+  slice adds the first source-level Boolean identity checked-copy
+  fixture.
 
 Sixty-first implementation slice (2026-07-03):
 
@@ -6162,6 +6164,8 @@ Sixty-first implementation slice (2026-07-03):
   pinned official IrSource builtin semantics, arithmetic, maps,
   disclosure writes, and private witness semantics still need their own
   promotion evidence before joining the verified official success set.
+  The later Sixty-second slice adds `Uint<64>` identity evidence, and the
+  later one hundredth slice adds Boolean identity evidence.
 
 Sixty-second implementation slice (2026-07-03):
 
@@ -6182,7 +6186,8 @@ Sixty-second implementation slice (2026-07-03):
   crypto helper calls without pinned official IrSource builtin
   semantics, arithmetic, maps, disclosure writes, and private witness
   semantics still need their own promotion evidence before joining the
-  verified official success set.
+  verified official success set. The later one hundredth slice adds
+  Boolean identity evidence.
 
 Sixty-third implementation slice (2026-07-03):
 
@@ -7015,6 +7020,27 @@ Ninety-ninth implementation slice (2026-07-04):
   field, merge dynamic/private bytes, or recombine proof fields into one
   packed field remains outside the official subset.
 
+One hundredth implementation slice (2026-07-04):
+
+- The source-level Boolean identity fixture,
+  `GOBACK RETURNING FUNCTION IDENTITY(TRUE)`, now has verified
+  official-direct promotion evidence. The Midnight lowering preserves the
+  source as `wire.expr.function-call` with the function name
+  `identity<Boolean>`; the IrSource writer emits a Boolean literal
+  immediate followed by a checked `copy`, records
+  `identity-function-call-output` with `fieldByteWidths: [1]`, and
+  promotes through verified proof-runner replay with zero replay inputs.
+- Focused synthetic encoder coverage also proves the public Boolean
+  input case: one `Boolean` public wire feeding `identity<Boolean>` emits
+  exactly one proof input, one checked `copy`, a public `output`, and
+  `[1]` memory-layout metadata.
+- This closes the promoted checked-copy evidence for the scalarized
+  `Boolean`, `Uint<64>`, and fixed-byte identity domains that already had
+  explicit IrSource semantics. `Field` identity, non-identity function
+  calls, crypto helper calls without pinned official IrSource builtin
+  semantics, and broader private/disclosed identity flows remain blocked
+  or out of the promoted subset.
+
 Required work:
 
 - keep hardening the typed internal direct-emitter AST and v2
@@ -7029,7 +7055,8 @@ Required work:
   byte concat return, fixed-byte constant-only return, constant-folded
   fixed byte concat return, source-level padded fixed-byte literal return,
   byte-split-preserving fixed-byte copy-chain concat return, unsigned
-  constant-only return, and Boolean literal constant-only
+  constant-only return, Boolean literal constant-only return, and
+  Boolean identity checked-copy
   return candidates:
   references, booleans, unsigned integers, fixed bytes,
   broader dynamic/non-public packed byte concat beyond copy chains, broader
@@ -7139,9 +7166,10 @@ Required fixtures:
   explicit evidence);
 - data-constr helper extraction with target-typed bytes;
 - `identity<T>(x)` no-op return (source spelling
-  `FUNCTION IDENTITY(x)`; first `OCTET-VECTOR LENGTH 32` and
-  `Uint<64>` fixtures promoted, other identity domains still need
-  explicit evidence).
+  `FUNCTION IDENTITY(x)`; first `OCTET-VECTOR LENGTH 32`, `Uint<64>`,
+  and Boolean fixtures promoted; `Field` identity and broader
+  private/disclosed identity flows still need explicit semantics or
+  evidence).
 
 Exit criteria:
 
