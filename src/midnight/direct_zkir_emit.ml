@@ -2409,6 +2409,21 @@ let return_bookkeeping_dependency instruction wire_id =
       | None -> false)
   | _ -> false
 
+let identity_type_argument name =
+  let prefix = "identity<" in
+  let prefix_len = String.length prefix in
+  if
+    String.length name > prefix_len
+    && String.sub name 0 prefix_len = prefix
+    && name.[String.length name - 1] = '>'
+  then
+    let typ =
+      String.sub name prefix_len (String.length name - prefix_len - 1)
+      |> String.trim
+    in
+    if typ = "" then None else Some typ
+  else None
+
 let slice_range_cuts_field ~offset ~width widths =
   if offset < 0 || width <= 0 then false
   else
@@ -2561,30 +2576,117 @@ let fixed_bytes_typed_wire circuit wire_id =
   | Some wire -> Option.is_some (bytes_width_of_type wire.typ)
   | None -> false
 
-let fixed_bytes_wire_supported_byte_split_receiver circuit wire_id =
-  fixed_bytes_typed_wire circuit wire_id
-  &&
-  match wire_consumers circuit wire_id with
-  | [] -> false
-  | consumers ->
-      List.exists
-        (fun instruction -> fixed_bytes_byte_split_receiver instruction wire_id)
-        consumers
-      && List.for_all
-           (fun instruction ->
-             fixed_bytes_supported_receiver instruction wire_id
-             || assignment_bookkeeping_dependency instruction wire_id
-             || branch_bookkeeping_dependency instruction wire_id
-             || return_bookkeeping_dependency instruction wire_id)
-           consumers
+let assignment_source_and_output instruction =
+  match (instruction.opcode, instruction.encoder_payload) with
+  | Wire_assign, Some payload -> (
+      match
+        ( json_string_value "sourceExpressionInputWireId" payload,
+          json_string_value "targetValueOutputWireId" payload )
+      with
+      | Some source_wire_id, Some output_wire_id ->
+          Some (source_wire_id, output_wire_id)
+      | _ -> None)
+  | _ -> None
 
-let fixed_bytes_reference_byte_split_only circuit instruction wire_id =
+let identity_source_and_output instruction =
+  match (instruction.opcode, instruction.encoder_payload) with
+  | Expr_function_call, Some payload -> (
+      match
+        ( json_string_value "functionName" payload,
+          assoc_string_list "argumentExpressionInputWireIds" payload,
+          json_string_value "outputExpressionWireId" payload )
+      with
+      | Some function_name, [ source_wire_id ], Some output_wire_id -> (
+          match identity_type_argument function_name with
+          | Some identity_type
+            when instruction.input_wire_ids = [ source_wire_id ]
+                 && instruction.output_wire_ids = [ output_wire_id ] ->
+              Some (identity_type, source_wire_id, output_wire_id)
+          | _ -> None)
+      | _ -> None)
+  | _ -> None
+
+let fixed_bytes_wire_type_equals circuit wire_id typ =
+  match wire_by_id circuit.wires wire_id with
+  | Some wire -> wire.typ = Some typ
+  | None -> false
+
+let rec fixed_bytes_wire_supported_byte_split_receiver_with_seen circuit seen
+    wire_id =
+  if List.mem wire_id seen || not (fixed_bytes_typed_wire circuit wire_id)
+  then false
+  else
+    let seen = wire_id :: seen in
+    match wire_consumers circuit wire_id with
+    | [] -> false
+    | consumers ->
+        List.exists
+          (fun instruction ->
+            fixed_bytes_byte_split_receiver instruction wire_id
+            || fixed_bytes_reference_byte_split_only_with_seen circuit seen
+                 instruction wire_id
+            || fixed_bytes_assignment_byte_split_only_with_seen circuit seen
+                 instruction wire_id
+            || fixed_bytes_identity_byte_split_only_with_seen circuit seen
+                 instruction wire_id)
+          consumers
+        && List.for_all
+             (fun instruction ->
+               fixed_bytes_supported_receiver instruction wire_id
+               || fixed_bytes_reference_byte_split_only_with_seen circuit seen
+                    instruction wire_id
+               || fixed_bytes_assignment_byte_split_only_with_seen circuit seen
+                    instruction wire_id
+               || fixed_bytes_identity_byte_split_only_with_seen circuit seen
+                    instruction wire_id
+               || assignment_bookkeeping_dependency instruction wire_id
+               || branch_bookkeeping_dependency instruction wire_id
+               || return_bookkeeping_dependency instruction wire_id)
+             consumers
+
+and fixed_bytes_reference_byte_split_only_with_seen circuit seen instruction
+    wire_id =
   match reference_source_and_output instruction with
   | Some (Some source_wire_id, Some output_wire_id) ->
       String.equal source_wire_id wire_id
       && fixed_bytes_typed_wire circuit source_wire_id
-      && fixed_bytes_wire_supported_byte_split_receiver circuit output_wire_id
+      && fixed_bytes_wire_supported_byte_split_receiver_with_seen circuit seen
+           output_wire_id
   | _ -> false
+
+and fixed_bytes_assignment_byte_split_only_with_seen circuit seen instruction
+    wire_id =
+  match assignment_source_and_output instruction with
+  | Some (source_wire_id, output_wire_id) when String.equal source_wire_id wire_id
+    -> (
+      match wire_by_id circuit.wires source_wire_id with
+      | Some source_wire -> (
+          match source_wire.typ with
+          | Some typ
+            when fixed_bytes_wire_type_equals circuit output_wire_id typ ->
+              fixed_bytes_wire_supported_byte_split_receiver_with_seen circuit
+                seen output_wire_id
+          | _ -> false)
+      | None -> false)
+  | _ -> false
+
+and fixed_bytes_identity_byte_split_only_with_seen circuit seen instruction
+    wire_id =
+  match identity_source_and_output instruction with
+  | Some (identity_type, source_wire_id, output_wire_id)
+    when String.equal source_wire_id wire_id
+         && Option.is_some (bytes_width_of_type (Some identity_type))
+         && fixed_bytes_wire_type_equals circuit source_wire_id identity_type
+         && fixed_bytes_wire_type_equals circuit output_wire_id identity_type ->
+      fixed_bytes_wire_supported_byte_split_receiver_with_seen circuit seen
+        output_wire_id
+  | _ -> false
+
+let fixed_bytes_wire_supported_byte_split_receiver circuit wire_id =
+  fixed_bytes_wire_supported_byte_split_receiver_with_seen circuit [] wire_id
+
+let fixed_bytes_reference_byte_split_only circuit instruction wire_id =
+  fixed_bytes_reference_byte_split_only_with_seen circuit [] instruction wire_id
 
 let fixed_bytes_public_input_byte_split_only circuit wire_id =
   match wire_by_id circuit.wires wire_id with
@@ -3613,21 +3715,6 @@ let wire_type circuit wire_id =
   | None -> None
   | Some wire -> wire.typ
 
-let identity_type_argument name =
-  let prefix = "identity<" in
-  let prefix_len = String.length prefix in
-  if
-    String.length name > prefix_len
-    && String.sub name 0 prefix_len = prefix
-    && name.[String.length name - 1] = '>'
-  then
-    let typ =
-      String.sub name prefix_len (String.length name - prefix_len - 1)
-      |> String.trim
-    in
-    if typ = "" then None else Some typ
-  else None
-
 let lower_function_call_instruction ctx circuit instruction =
   match instruction.encoder_payload with
   | None ->
@@ -3703,13 +3790,38 @@ let lower_function_call_instruction ctx circuit instruction =
                       add_ir_source_blocker_or_defer ctx reason
                   | Ok expected_widths, Ok argument_indices, Ok argument_widths,
                     Ok output_widths ->
-                      if expected_widths <> argument_widths then
+                      let byte_split_identity_widths =
+                        match bytes_width_of_type expected_type with
+                        | Some width -> Some (single_byte_field_widths width)
+                        | None -> None
+                      in
+                      let preserve_byte_split =
+                        match byte_split_identity_widths with
+                        | Some widths ->
+                            argument_widths = widths
+                            && fixed_bytes_wire_supported_byte_split_receiver
+                                 circuit output_wire_id
+                        | None -> false
+                      in
+                      let effective_output_widths =
+                        if preserve_byte_split then argument_widths
+                        else expected_widths
+                      in
+                      if
+                        expected_widths <> argument_widths
+                        && not preserve_byte_split
+                      then
                         add_ir_source_blocker ctx
                           "official-irsource-function-call-argument-width-mismatch"
-                      else if expected_widths <> output_widths then
+                      else if
+                        output_widths <> expected_widths
+                        && output_widths <> effective_output_widths
+                      then
                         add_ir_source_blocker ctx
                           "official-irsource-function-call-width-mismatch"
-                      else if List.length argument_indices <> List.length output_widths
+                      else if
+                        List.length argument_indices
+                        <> List.length effective_output_widths
                       then
                         add_ir_source_blocker ctx
                           "official-irsource-function-call-input-width-mismatch"
@@ -3728,7 +3840,7 @@ let lower_function_call_instruction ctx circuit instruction =
                         in
                         set_wire_memory ctx
                           ~binding_kind:"identity-function-call-output" circuit
-                          output_wire_id output_widths output_indices)
+                          output_wire_id effective_output_widths output_indices)
               | _ ->
                   add_ir_source_blocker ctx
                     "official-irsource-function-call-arity-unsupported")))

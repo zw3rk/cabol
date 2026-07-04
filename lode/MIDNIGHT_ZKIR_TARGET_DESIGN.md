@@ -6987,12 +6987,33 @@ Ninety-eighth implementation slice (2026-07-04):
   bytes, records `bindingKind: "bytes-concat-output"` with
   `fieldByteWidths: [1, 1, 1, 1, 1]`, and promotes through verified
   replay for `PART-B = 434445`.
-- This still does not implement true byte packing. A canonical local
-  component such as `identity<Bytes<2>>(PART-A)` feeding concat remains
-  blocked with
+- This still does not implement true byte packing. Runtime components that
+  cannot be represented as byte-split proof fields or compile-time bytes
+  remain blocked with
   `official-irsource-bytes-concat-field-alignment-unsupported` because
   producing one canonical `Bytes<5>` field from runtime component fields
   needs explicit packing semantics.
+
+Ninety-ninth implementation slice (2026-07-04):
+
+- Byte-split fixed-byte layouts now propagate through copy-only local
+  chains before concat. The official IrSource receiver analysis treats
+  `MOVE FUNCTION IDENTITY(PART-A) TO LEFT-COPY` as byte-split preserving
+  only when `PART-A`, the identity expression output, the assignment
+  target, and every downstream consumer are fixed-byte and byte-split safe.
+  The promoted source fixture takes public `PART-A OCTET-VECTOR LENGTH 2`
+  and `PART-B OCTET-VECTOR LENGTH 3`, copies `PART-A` through
+  `identity<Bytes<2>>` and `MOVE`, then concatenates `LEFT-COPY || PART-B`
+  as five one-byte output fields.
+- The lowerer still emits only existing IrSource `copy` rows for this
+  path. It records `identity-function-call-output` and `assignment-output`
+  with `fieldByteWidths: [1, 1]`, records the final
+  `bytes-concat-output` with `[1, 1, 1, 1, 1]`, and promotes through
+  verified replay for `PART-A = 4142` and `PART-B = 434445`.
+- This is not mutable byte merging or true packing. Any non-copy
+  transformation that would need to split an already canonical runtime
+  field, merge dynamic/private bytes, or recombine proof fields into one
+  packed field remains outside the official subset.
 
 Required work:
 
@@ -7006,11 +7027,12 @@ Required work:
   fixed byte slice return, packed byte-split fixed byte slice returns for
   the one-byte and first multi-byte fixtures, public byte-split fixed
   byte concat return, fixed-byte constant-only return, constant-folded
-  fixed byte concat return, source-level padded fixed-byte literal
-  return, unsigned constant-only return, and Boolean literal constant-only
+  fixed byte concat return, source-level padded fixed-byte literal return,
+  byte-split-preserving fixed-byte copy-chain concat return, unsigned
+  constant-only return, and Boolean literal constant-only
   return candidates:
   references, booleans, unsigned integers, fixed bytes,
-  broader dynamic/non-public packed byte concat, broader
+  broader dynamic/non-public packed byte concat beyond copy chains, broader
   dynamic/private packed/intra-field byte slices and true byte packing,
   unsigned arithmetic with pinned overflow/range semantics,
   `persistentHash`, known crypto helpers, verifier helpers,
@@ -8516,8 +8538,9 @@ structured `slice` nodes but block direct emission with
 The official IrSource subset is narrower: it lowers field-aligned
 whole-field fixed-byte slices, static public packed slices, static
 public fixed-byte concat when the value can be represented entirely as
-byte-split proof fields, and local/literal fixed-byte concat when every
-component is compile-time bytes and the result folds to a constant. The
+byte-split proof fields, copy-only local fixed-byte chains that preserve
+byte-split layouts into concat, and local/literal fixed-byte concat when
+every component is compile-time bytes and the result folds to a constant. The
 promoted byte-split cases include the one-byte slice, the first
 multi-byte `SLICE-BYTES(2, 2, SOURCE-VALUE)` fixture whose `Bytes<2>`
 result is carried as `[1, 1]`, and the first public concat fixture whose
@@ -8526,9 +8549,11 @@ concat fixture emits one folded `Bytes<5>` immediate for `"ABCDE"`, and
 the promoted mixed constant/public concat fixture emits one-byte
 constants for `"AB"` plus byte-split public input fields for the public
 suffix. Dynamic/private slices, mutable byte merges, canonical local
-packed concat such as an `identity<Bytes<2>>` component, and output
-shapes requiring a true byte-pack operation still fail closed until
-byte-packing semantics are explicit.
+suffix. The promoted copy-chain concat fixture carries
+`identity<Bytes<2>>(PART-A)` and the following `MOVE` as `[1, 1]` fields
+before concat. Dynamic/private slices, mutable byte merges, non-copy local
+packed concat, and output shapes requiring a true byte-pack operation still
+fail closed until byte-packing semantics are explicit.
 `map.lookup(key)` expressions are direct-handoff ready only when the
 receiver is a declared `MAP-OF` value and the key expression type matches
 the map's declared key type. Malformed lookups remain structured

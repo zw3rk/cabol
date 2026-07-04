@@ -69,9 +69,13 @@ proof-runner invocation. Static public fixed-byte concat now has the
 same byte-split path when byte-splitting is the complete representation:
 `OCTET-VECTOR LENGTH 2` plus `OCTET-VECTOR LENGTH 3` into
 `OCTET-VECTOR LENGTH 5` is carried as five one-byte proof fields and
-promotes through verified replay. Dynamic/private slices, true byte
-packing, local/literal packed concat, and mutable merge/indexing shapes
-remain blocked/open.
+promotes through verified replay. Byte-split fixed-byte layouts now also
+propagate through copy-only local chains before concat: a public
+`PART-A` copied by `FUNCTION IDENTITY(PART-A)` and `MOVE` into
+`LEFT-COPY` remains `[1, 1]`, then joins public `PART-B` as a split
+`Bytes<5>` output through verified replay. Dynamic/private slices, true
+byte packing, non-copy local packed concat, and mutable merge/indexing
+shapes remain blocked/open.
 
 2026-07-01 bank cheque follow-up: the cheque theorems now carry explicit
 successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK
@@ -3459,6 +3463,10 @@ identity candidate surface is also not fully promoted, but the first
 source-level `FUNCTION IDENTITY(SOURCE-VALUE)` shapes over an exact
 `OCTET-VECTOR LENGTH 32` public input and over a public `PIC 9` /
 `Uint<64>` input now promote through the verified official-direct path.
+Fixed-byte identity can also preserve a byte-split public layout through
+a following `MOVE` when every downstream consumer is byte-split safe; the
+first promoted source-level case feeds that copy chain into fixed-byte
+concat without introducing true byte packing.
 The source-level `PIC 9 VALUE 1` zero-input constant-return shape,
 the source-level `GOBACK RETURNING TRUE` / `FALSE` Boolean literal
 return shapes, and the source-level fixed `LENGTH OF` shapes over
@@ -4624,9 +4632,12 @@ to one constant `Bytes<N>` output, such as `"AB" || "CDE" -> "ABCDE"`.
 Mixed constant/public fixed-byte concat now also promotes when the
 public runtime components are already byte-split and the remaining
 components are compile-time fixed bytes, such as `"AB" || PART-B`.
-Dynamic/private slices, true byte packing, canonical local packed concat
-requiring runtime recombination, non-byte vectors, vector returns, nested
-vectors, and general vector scalarization still fail closed.
+Copy-only local chains such as `FUNCTION IDENTITY(PART-A)` followed by
+`MOVE ... TO LEFT-COPY` may also preserve a public byte-split layout into
+concat when every downstream consumer is byte-split safe. Dynamic/private
+slices, true byte packing, non-copy local packed concat requiring runtime
+recombination, non-byte vectors, vector returns, nested vectors, and
+general vector scalarization still fail closed.
 For `.includes(value)`, the receiver's `Vector<T>` element type is a
 target-typing context for the needle. That lets vector membership guards
 use narrowed byte-field extractions such as

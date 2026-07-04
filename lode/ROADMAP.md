@@ -179,8 +179,12 @@ the official IrSource writer rejects divergent `literalWidth` metadata.
 Mixed constant/public fixed-byte concat now also promotes when public
 runtime components are already byte-split and the remaining components
 are compile-time fixed bytes, such as `"AB" || PART-B`.
-Dynamic/private slices, true byte packing, canonical local packed concat,
-and broader non-public packed concat remain open. The
+Byte-split fixed-byte layouts now also propagate through copy-only local
+chains before concat: `FUNCTION IDENTITY(PART-A)` plus `MOVE ... TO
+LEFT-COPY` can preserve `[1, 1]` into `LEFT-COPY || PART-B` when every
+downstream consumer is byte-split safe. Dynamic/private slices, true byte
+packing, non-copy local packed concat, and broader non-public packed
+concat remain open. The
 source-level dynamic `WORKING-STORAGE OCCURS` return shape is promoted
 separately as a local materialized-table lowering: literal table slots
 feed finite `conditional` selection, range assertions, and a scalar

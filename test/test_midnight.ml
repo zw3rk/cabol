@@ -4890,6 +4890,54 @@ END CONTRACT PURE-MIXED-CONCAT-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_identity_mixed_concat_program =
+    parse_source ~filename:"pure_identity_mixed_concat_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-IDENTITY-MIXED-CONCAT-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 LEFT-COPY PIC X(2).
+01 JOINED PIC X(5).
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 PART-A OCTET-VECTOR LENGTH 2.
+   05 PART-B OCTET-VECTOR LENGTH 3.
+
+PROCEDURE DIVISION.
+ENTRY-POINT JOIN-VALUES USING PART-A PART-B.
+    MOVE FUNCTION IDENTITY(PART-A) TO LEFT-COPY.
+    STRING LEFT-COPY DELIMITED BY SIZE
+           PART-B DELIMITED BY SIZE
+        INTO JOINED
+    END-STRING.
+    GOBACK RETURNING JOINED.
+
+END CONTRACT PURE-IDENTITY-MIXED-CONCAT-OFFICIAL.
+|}
+  in
+  let pure_identity_mixed_concat_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-IDENTITY-MIXED-CONCAT-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"join_values\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"part_a\", \"value\": { \"bytesHex\": \"4142\" } },\n\
+    \    { \"compactName\": \"part_b\", \"value\": { \"bytesHex\": \"434445\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_slice_program =
     parse_source ~filename:"pure_slice_official.cabol"
       {|
@@ -5990,6 +6038,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      exit 41\n"
   in
   let pure_mixed_concat_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"join_values\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"4142434445\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"join_values\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let pure_identity_mixed_concat_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
      \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
@@ -11205,6 +11269,93 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_bool "verified pure mixed concat replay writes proof output"
     (Sys.file_exists
        (Filename.concat pure_mixed_concat_dir
+          "direct-zkir/official/join_values.proof.json"));
+  let ( pure_identity_mixed_concat_dir,
+        pure_identity_mixed_concat_manifest,
+        pure_identity_mixed_concat_proof_index ) =
+    compile_with_scripts ~program_override:pure_identity_mixed_concat_program
+      ~proof_runner_script:pure_identity_mixed_concat_runner_script
+      ~replay_input_text:pure_identity_mixed_concat_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_identity_mixed_concat_success"
+      success_proof_script
+  in
+  assert_contains
+    "verified pure identity mixed concat replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_identity_mixed_concat_manifest;
+  assert_contains
+    "verified pure identity mixed concat records required inputs"
+    {|"requiredReplayInputCount": 2|}
+    pure_identity_mixed_concat_manifest;
+  assert_contains
+    "verified pure identity mixed concat records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_identity_mixed_concat_manifest;
+  assert_contains
+    "verified pure identity mixed concat promotes official zkir"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_identity_mixed_concat_manifest;
+  assert_contains
+    "verified pure identity mixed concat marks official zkir true"
+    {|"officialZkir": true|} pure_identity_mixed_concat_manifest;
+  assert_contains
+    "verified pure identity mixed concat proof index marks official zkir true"
+    {|"officialZkir": true|} pure_identity_mixed_concat_proof_index;
+  let pure_identity_mixed_concat_official_text =
+    read_file
+      (Filename.concat pure_identity_mixed_concat_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains
+    "pure identity mixed concat official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_identity_mixed_concat_official_text;
+  assert_contains
+    "pure identity mixed concat irsource records byte-split proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 5|}
+    pure_identity_mixed_concat_official_text;
+  assert_contains
+    "pure identity mixed concat official text records identity opcode"
+    {|"wireOpcode": "wire.expr.function-call"|}
+    pure_identity_mixed_concat_official_text;
+  assert_contains
+    "pure identity mixed concat official text records concat opcode"
+    {|"wireOpcode": "wire.expr.bytes-concat"|}
+    pure_identity_mixed_concat_official_text;
+  assert_contains
+    "pure identity mixed concat irsource records public byte-split input"
+    {|"bindingKind": "public-input-byte-split"|}
+    pure_identity_mixed_concat_official_text;
+  assert_contains
+    "pure identity mixed concat irsource records split identity output"
+    {|"bindingKind": "identity-function-call-output"|}
+    pure_identity_mixed_concat_official_text;
+  assert_contains
+    "pure identity mixed concat irsource records split assignment output"
+    {|"bindingKind": "assignment-output"|}
+    pure_identity_mixed_concat_official_text;
+  assert_contains
+    "pure identity mixed concat irsource records split identity widths"
+    {|"fieldByteWidths": [ 1, 1 ]|}
+    pure_identity_mixed_concat_official_text;
+  assert_contains
+    "pure identity mixed concat irsource records split concat widths"
+    {|"fieldByteWidths": [ 1, 1, 1, 1, 1 ]|}
+    pure_identity_mixed_concat_official_text;
+  assert_not_contains
+    "pure identity mixed concat avoids alignment blocker"
+    "official-irsource-bytes-concat-field-alignment-unsupported"
+    pure_identity_mixed_concat_official_text;
+  assert_bool
+    "verified pure identity mixed concat replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_identity_mixed_concat_dir
+          "direct-zkir/official/join_values.bzkir"));
+  assert_bool
+    "verified pure identity mixed concat replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_identity_mixed_concat_dir
           "direct-zkir/official/join_values.proof.json"));
   let pure_slice_dir, pure_slice_manifest, pure_slice_proof_index =
     compile_with_scripts ~program_override:pure_slice_program
@@ -18236,7 +18387,7 @@ END CONTRACT OFFICIAL-IRSOURCE-MIXED-CONSTANT-PUBLIC-BYTES-CONCAT.
     "official-irsource-opcode-unsupported:wire.expr.bytes-concat"
     official_text
 
-let test_midnight_official_irsource_blocks_identity_local_public_bytes_concat _ =
+let test_midnight_official_irsource_lowers_identity_local_public_bytes_concat _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
@@ -18282,12 +18433,89 @@ END CONTRACT OFFICIAL-IRSOURCE-IDENTITY-LOCAL-PUBLIC-BYTES-CONCAT.
     {|"wireOpcode": "wire.expr.function-call"|} official_text;
   assert_contains "identity local concat records concat opcode"
     {|"wireOpcode": "wire.expr.bytes-concat"|} official_text;
-  assert_contains "identity local concat remains blocked"
-    {|"officialIrSourceJsonCandidateReady": false|} official_text;
-  assert_contains "identity local concat names alignment blocker"
+  assert_contains "identity local concat irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "identity local concat irsource records split proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 5|} official_text;
+  assert_contains "identity local concat records public byte-split input"
+    {|"bindingKind": "public-input-byte-split"|} official_text;
+  assert_contains "identity local concat records split identity output"
+    {|"bindingKind": "identity-function-call-output"|}
+    official_text;
+  assert_contains "identity local concat records split assignment output"
+    {|"bindingKind": "assignment-output"|} official_text;
+  assert_contains "identity local concat records concat output binding"
+    {|"bindingKind": "bytes-concat-output"|} official_text;
+  assert_contains "identity local concat records split identity widths"
+    {|"fieldByteWidths": [ 1, 1 ]|} official_text;
+  assert_contains "identity local concat records split concat widths"
+    {|"fieldByteWidths": [ 1, 1, 1, 1, 1 ]|}
+    official_text;
+  assert_not_contains "identity local concat avoids alignment blocker"
     "official-irsource-bytes-concat-field-alignment-unsupported"
     official_text;
   assert_not_contains "identity local concat avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.bytes-concat"
+    official_text
+
+let test_midnight_official_irsource_blocks_identity_concat_with_canonical_consumer
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-IDENTITY-CONCAT-CANONICAL-CONSUMER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 LEFT-COPY PIC X(2).
+01 JOINED PIC X(5).
+01 PART-A-LENGTH PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 PART-A OCTET-VECTOR LENGTH 2.
+   05 PART-B OCTET-VECTOR LENGTH 3.
+
+PROCEDURE DIVISION.
+ENTRY-POINT JOIN-VALUES USING PART-A PART-B.
+    COMPUTE PART-A-LENGTH = LENGTH OF PART-A.
+    MOVE FUNCTION IDENTITY(PART-A) TO LEFT-COPY.
+    STRING LEFT-COPY DELIMITED BY SIZE
+           PART-B DELIMITED BY SIZE
+        INTO JOINED
+    END-STRING.
+    GOBACK RETURNING JOINED.
+
+END CONTRACT OFFICIAL-IRSOURCE-IDENTITY-CONCAT-CANONICAL-CONSUMER.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:
+        "official_irsource_identity_concat_canonical_consumer.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "canonical consumer concat official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "canonical consumer concat records length opcode"
+    {|"wireOpcode": "wire.expr.length-property"|} official_text;
+  assert_contains "canonical consumer concat records identity opcode"
+    {|"wireOpcode": "wire.expr.function-call"|} official_text;
+  assert_contains "canonical consumer concat records concat opcode"
+    {|"wireOpcode": "wire.expr.bytes-concat"|} official_text;
+  assert_contains "canonical consumer concat remains blocked"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "canonical consumer concat names alignment blocker"
+    "official-irsource-bytes-concat-field-alignment-unsupported"
+    official_text;
+  assert_not_contains "canonical consumer concat avoids generic opcode blocker"
     "official-irsource-opcode-unsupported:wire.expr.bytes-concat"
     official_text
 
@@ -46146,9 +46374,12 @@ let suite =
          "official irsource lowers mixed constant public bytes concat"
          >::
          test_midnight_official_irsource_lowers_mixed_constant_public_bytes_concat;
-         "official irsource blocks identity local public bytes concat"
+         "official irsource lowers identity local public bytes concat"
          >::
-         test_midnight_official_irsource_blocks_identity_local_public_bytes_concat;
+         test_midnight_official_irsource_lowers_identity_local_public_bytes_concat;
+         "official irsource blocks identity concat with canonical consumer"
+         >::
+         test_midnight_official_irsource_blocks_identity_concat_with_canonical_consumer;
          "official irsource blocks length unsupported receiver"
          >::
          test_midnight_official_irsource_blocks_length_unsupported_receiver;
