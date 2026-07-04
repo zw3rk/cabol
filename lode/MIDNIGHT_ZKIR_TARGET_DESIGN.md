@@ -2938,10 +2938,11 @@ Eighty-third implementation slice (2026-07-03):
   matching the replay circuit. Return-value payload validation remains
   deferred until that schema is designed.
 - Focused fake-runner negatives now cover invalid proof-output JSON,
-  missing proof-output `circuit`, and proof-output circuit mismatch while
-  verifier output still reports success. These fail with phase
-  `proof-output` and stable codes
+  parsed non-object proof-output JSON, missing proof-output `circuit`, and
+  proof-output circuit mismatch while verifier output still reports success.
+  These fail with phase `proof-output` and stable codes
   `official-proof-runner-proof-output-invalid-json:proof-output:proofOutput`,
+  `official-proof-runner-proof-output-not-object:proof-output:proofOutput`,
   `official-proof-runner-output-circuit-missing:proof-output:circuit`,
   or `official-proof-runner-output-circuit-mismatch:proof-output:circuit`.
 - Generated replay-schema coverage now includes a deterministic
@@ -7170,6 +7171,25 @@ One hundred-fifth implementation slice (2026-07-04):
   fake-runner contract gate. This is evidence for scalar public branch
   returns only; arithmetic overflow/range semantics, maps, and broader
   mutable branch merges remain outside the promoted subset.
+
+One hundred-sixth implementation slice (2026-07-04):
+
+- Proof-output and verifier-output envelope validation now require parsed
+  JSON to be a top-level object before circuit, return-value, ledger-write,
+  and success-alias checks run. A valid JSON array or scalar proof output
+  fails under
+  `official-proof-runner-proof-output-not-object:proof-output:proofOutput`;
+  a valid JSON array or scalar verifier output fails under
+  `official-proof-runner-verification-output-not-object`.
+- Focused proof-runner lifecycle coverage now writes `[]` independently as
+  the proof output and as the verification output. The proof-output case
+  stays in replay machine phase `proof-output` while the verifier-output
+  case stays in phase `verification`; both record stable failure codes and
+  block official success. Invalid JSON and object-shaped output schema
+  failures keep their existing codes.
+- This is MZK-J output-envelope hardening only. It does not change the
+  accepted object-shaped proof/verifier outputs, prove real public-runner
+  compatibility, or broaden the official success subset.
 
 Required work:
 

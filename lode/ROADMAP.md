@@ -157,7 +157,10 @@ proof-output keys are digest-redacted and duplicate-checked instead of
 unfingerprintable. Stable proof-runner replay artifact file-status rows
 plus `artifactDigests` / `digestBinding` now use SHA-256 for replay
 inputs, source proof artifacts, trusted proof artifacts, proof outputs,
-and verification outputs.
+and verification outputs. Proof and verifier output parsing now fail
+parsed non-object JSON under dedicated phase-specific machine codes
+instead of reporting incidental missing circuit, return, or verifier
+fields.
 Remaining MZK-J work is broader real-runner semantic formats and final
 compatibility binding to the real runner format.
 Static `LENGTH OF` over public `LINKAGE OCCURS` vectors and static

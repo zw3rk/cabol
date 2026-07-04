@@ -12944,6 +12944,25 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     ~verifier_result_fragment:{|"verified": true|}
     "invalid_proof_output_json" invalid_proof_output_json_runner_script
     "official-proof-runner-proof-output-invalid-json:proof-output:proofOutput";
+  let non_object_proof_output_json_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '[]\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  assert_runner_output_validation_failure
+    ~verifier_result_fragment:{|"verified": true|}
+    "non_object_proof_output_json"
+    non_object_proof_output_json_runner_script
+    "official-proof-runner-proof-output-not-object:proof-output:proofOutput";
   let missing_proof_output_circuit_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -13161,6 +13180,27 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     "invalid_verification_json"
     invalid_verification_json_runner_script
     "official-proof-runner-verification-output-invalid-json";
+  let non_object_verification_json_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
+     \  printf '[]\\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  assert_runner_output_validation_failure
+    ~expected_phase:"verification"
+    ~verifier_result_fragment:
+      {|"failureCode": "official-proof-runner-verification-output-not-object"|}
+    "non_object_verification_json"
+    non_object_verification_json_runner_script
+    "official-proof-runner-verification-output-not-object";
   let missing_verification_circuit_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\

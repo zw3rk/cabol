@@ -9061,43 +9061,55 @@ let verifier_result_from_output ~expected_circuit ~verification_output
   else
     try
       let verification_json = Yojson.Safe.from_file verification_output in
-      let success_field, success, success_failures =
-        verifier_success_alias_result verification_json
-      in
-      let actual_circuit = json_string_opt "circuit" verification_json in
-      let circuit_matches_replay =
-        Option.map
-          (fun actual ->
-            String.equal
-              (normalized_replay_name actual)
-              (normalized_replay_name expected_circuit))
-          actual_circuit
-      in
-      let circuit_failures =
-        match actual_circuit with
-        | None -> [ "official-proof-runner-verification-circuit-missing" ]
-        | Some _ when circuit_matches_replay = Some true -> []
-        | Some _ -> [ "official-proof-runner-verification-circuit-mismatch" ]
-      in
-      let success_failures =
-        match success_failures with
-        | [] -> (
-            match success with
-            | Some true -> []
-            | Some false -> [ "official-proof-runner-verifier-rejected" ]
-            | None -> [ "official-proof-runner-verification-success-flag-missing" ])
-        | failures -> failures
-      in
-      let failure_codes = circuit_failures @ success_failures in
-      let status =
-        match failure_codes with
-        | [] -> "accepted"
-        | [ "official-proof-runner-verifier-rejected" ] -> "rejected"
-        | _ -> "schema-invalid"
-      in
-      ( verifier_result_json ~status ~expected_circuit ?actual_circuit
-          ?circuit_matches_replay ?success_field ?success ~failure_codes (),
-        failure_codes )
+      (match verification_json with
+      | `Assoc _ ->
+          let success_field, success, success_failures =
+            verifier_success_alias_result verification_json
+          in
+          let actual_circuit = json_string_opt "circuit" verification_json in
+          let circuit_matches_replay =
+            Option.map
+              (fun actual ->
+                String.equal
+                  (normalized_replay_name actual)
+                  (normalized_replay_name expected_circuit))
+              actual_circuit
+          in
+          let circuit_failures =
+            match actual_circuit with
+            | None -> [ "official-proof-runner-verification-circuit-missing" ]
+            | Some _ when circuit_matches_replay = Some true -> []
+            | Some _ -> [ "official-proof-runner-verification-circuit-mismatch" ]
+          in
+          let success_failures =
+            match success_failures with
+            | [] -> (
+                match success with
+                | Some true -> []
+                | Some false -> [ "official-proof-runner-verifier-rejected" ]
+                | None ->
+                    [
+                      "official-proof-runner-verification-success-flag-missing";
+                    ])
+            | failures -> failures
+          in
+          let failure_codes = circuit_failures @ success_failures in
+          let status =
+            match failure_codes with
+            | [] -> "accepted"
+            | [ "official-proof-runner-verifier-rejected" ] -> "rejected"
+            | _ -> "schema-invalid"
+          in
+          ( verifier_result_json ~status ~expected_circuit ?actual_circuit
+              ?circuit_matches_replay ?success_field ?success ~failure_codes (),
+            failure_codes )
+      | _ ->
+          let failure_codes =
+            [ "official-proof-runner-verification-output-not-object" ]
+          in
+          ( verifier_result_json ~status:"schema-invalid" ~expected_circuit
+              ~failure_codes (),
+            failure_codes ))
     with _ ->
       let failure_codes =
         [ "official-proof-runner-verification-output-invalid-json" ]
@@ -9915,95 +9927,108 @@ let proof_output_validation_json ~expected_circuit ~output_contract
   else
     try
       let proof_output_json = Yojson.Safe.from_file proof_output in
-      let actual_circuit = json_string_opt "circuit" proof_output_json in
-      let circuit_failures =
-        match actual_circuit with
-        | None ->
+      (match proof_output_json with
+      | `Assoc _ ->
+          let actual_circuit = json_string_opt "circuit" proof_output_json in
+          let circuit_failures =
+            match actual_circuit with
+            | None ->
+                [
+                  proof_output_section_failure "circuit"
+                    "official-proof-runner-output-circuit-missing";
+                ]
+            | Some actual
+              when String.equal (normalized_replay_name actual)
+                     (normalized_replay_name expected_circuit) ->
+                []
+            | Some _ ->
+                [
+                  proof_output_section_failure "circuit"
+                    "official-proof-runner-output-circuit-mismatch";
+                ]
+          in
+          let ledger_write_failures, ledger_write_rows, redacted_rows =
+            match assoc "ledgerWrites" proof_output_json with
+            | Some (`List rows) ->
+                let failures, redacted_rows =
+                  proof_output_section_validation ~section:"ledgerWrites"
+                    ~expected_rows:expected_ledger_writes rows
+                in
+                (failures, rows, redacted_rows)
+            | None when structured_required ->
+                ( [
+                    proof_output_section_failure "ledgerWrites"
+                      "official-proof-runner-output-ledger-writes-missing";
+                  ],
+                  [],
+                  [] )
+            | None -> ([], [], [])
+            | Some _ ->
+                ( [
+                    proof_output_section_failure "ledgerWrites"
+                      "official-proof-runner-output-ledger-writes-not-array";
+                  ],
+                  [],
+                  [] )
+          in
+          let ( map_ledger_write_failures,
+                map_ledger_write_rows,
+                duplicate_map_key_maps,
+                redacted_map_rows ) =
+            match assoc "mapLedgerWrites" proof_output_json with
+            | Some (`List rows) ->
+                let failures, duplicate_map_key_maps, redacted_rows =
+                  proof_output_map_ledger_write_section_validation
+                    ~section:"mapLedgerWrites"
+                    ~expected_rows:expected_map_ledger_writes rows
+                in
+                (failures, rows, duplicate_map_key_maps, redacted_rows)
+            | None when map_structured_required ->
+                ( [
+                    proof_output_section_failure "mapLedgerWrites"
+                      "official-proof-runner-output-map-ledger-writes-missing";
+                  ],
+                  [],
+                  [],
+                  [] )
+            | None -> ([], [], [], [])
+            | Some _ ->
+                ( [
+                    proof_output_section_failure "mapLedgerWrites"
+                      "official-proof-runner-output-map-ledger-writes-not-array";
+                  ],
+                  [],
+                  [],
+                  [] )
+          in
+          let ( return_failures,
+                observed_return_output_count,
+                redacted_return_value ) =
+            proof_output_return_value_validation ~expected_return_value
+              proof_output_json
+          in
+          let failures =
+            circuit_failures @ ledger_write_failures
+            @ map_ledger_write_failures @ return_failures
+          in
+          let status =
+            if failures = [] then "proof-output-valid"
+            else "proof-output-schema-invalid"
+          in
+          ( base_fields ?actual_circuit ~ledger_write_rows
+              ~map_ledger_write_rows ~duplicate_map_key_maps ~redacted_rows
+              ~redacted_map_rows ~status ~observed_return_output_count
+              ~redacted_return_value ~failures (),
+            failures )
+      | _ ->
+          let failures =
             [
-              proof_output_section_failure "circuit"
-                "official-proof-runner-output-circuit-missing";
+              proof_output_section_failure "proofOutput"
+                "official-proof-runner-proof-output-not-object";
             ]
-        | Some actual
-          when String.equal (normalized_replay_name actual)
-                 (normalized_replay_name expected_circuit) ->
-            []
-        | Some _ ->
-            [
-              proof_output_section_failure "circuit"
-                "official-proof-runner-output-circuit-mismatch";
-            ]
-      in
-      let ledger_write_failures, ledger_write_rows, redacted_rows =
-        match assoc "ledgerWrites" proof_output_json with
-        | Some (`List rows) ->
-            let failures, redacted_rows =
-              proof_output_section_validation ~section:"ledgerWrites"
-                ~expected_rows:expected_ledger_writes rows
-            in
-            (failures, rows, redacted_rows)
-        | None when structured_required ->
-            ( [
-                proof_output_section_failure "ledgerWrites"
-                  "official-proof-runner-output-ledger-writes-missing";
-              ],
-              [],
-              [] )
-        | None -> ([], [], [])
-        | Some _ ->
-            ( [
-                proof_output_section_failure "ledgerWrites"
-                  "official-proof-runner-output-ledger-writes-not-array";
-              ],
-              [],
-              [] )
-      in
-      let ( map_ledger_write_failures,
-            map_ledger_write_rows,
-            duplicate_map_key_maps,
-            redacted_map_rows ) =
-        match assoc "mapLedgerWrites" proof_output_json with
-        | Some (`List rows) ->
-            let failures, duplicate_map_key_maps, redacted_rows =
-              proof_output_map_ledger_write_section_validation
-                ~section:"mapLedgerWrites"
-                ~expected_rows:expected_map_ledger_writes rows
-            in
-            (failures, rows, duplicate_map_key_maps, redacted_rows)
-        | None when map_structured_required ->
-            ( [
-                proof_output_section_failure "mapLedgerWrites"
-                  "official-proof-runner-output-map-ledger-writes-missing";
-              ],
-              [],
-              [],
-              [] )
-        | None -> ([], [], [], [])
-        | Some _ ->
-            ( [
-                proof_output_section_failure "mapLedgerWrites"
-                  "official-proof-runner-output-map-ledger-writes-not-array";
-              ],
-              [],
-              [],
-              [] )
-      in
-      let return_failures, observed_return_output_count, redacted_return_value =
-        proof_output_return_value_validation ~expected_return_value
-          proof_output_json
-      in
-      let failures =
-        circuit_failures @ ledger_write_failures @ map_ledger_write_failures
-        @ return_failures
-      in
-      let status =
-        if failures = [] then "proof-output-valid"
-        else "proof-output-schema-invalid"
-      in
-      ( base_fields ?actual_circuit ~ledger_write_rows
-          ~map_ledger_write_rows ~duplicate_map_key_maps ~redacted_rows
-          ~redacted_map_rows ~status
-          ~observed_return_output_count ~redacted_return_value ~failures (),
-        failures )
+          in
+          ( base_fields ~status:"proof-output-schema-invalid" ~failures (),
+            failures ))
     with _ ->
       let failures =
         [
@@ -11122,6 +11147,7 @@ let verifier_output_failure_phase failure =
   else
     match failure with
     | "official-proof-runner-verification-output-invalid-json"
+    | "official-proof-runner-verification-output-not-object"
     | "official-proof-runner-verification-circuit-missing"
     | "official-proof-runner-verification-circuit-mismatch"
     | "official-proof-runner-verification-success-flag-not-boolean"
