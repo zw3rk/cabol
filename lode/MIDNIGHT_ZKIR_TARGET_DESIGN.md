@@ -6783,6 +6783,27 @@ Eighty-eighth implementation slice (2026-07-04):
   index-specific blockers rather than generic unsupported-opcode
   fallthrough.
 
+Eighty-ninth implementation slice (2026-07-04):
+
+- Official IrSource scalar binary lowering now validates the typed row
+  before emitting `test_eq`, `less_than`, `not`, or `cond_select`.
+  Payload type metadata and wire type metadata must agree when both are
+  present, Boolean binary operators must have Boolean operands and a
+  Boolean result, scalar equality/inequality requires matching promoted
+  scalar types and a Boolean result, and unsigned comparisons require
+  matching `Uint<N>` operands plus a Boolean result.
+- The writer also checks that Boolean binary results occupy exactly one
+  IrSource field. This prevents malformed rows such as `Boolean ==
+  Uint<8>` or `Uint<64> < Uint<64> -> Bytes<1>` from becoming valid
+  official candidates merely because the values have compatible scalar
+  field widths.
+- Focused coverage now exercises the remaining comparison spellings
+  (`<=`, `>=`, `!=`) and malformed scalar binary rows for scalar equality
+  type mismatch, comparison result type mismatch, and payload/wire type
+  divergence. Arithmetic operators remain blocked except for the narrow
+  compiler-generated subtract-one adapter used by source `OCCURS`
+  vector indexing.
+
 Required work:
 
 - keep hardening the typed internal direct-emitter AST and v2
@@ -6796,10 +6817,11 @@ Required work:
   literal constant-only return candidates:
   references, booleans, unsigned integers, fixed bytes, padded bytes,
   packed byte concat, broader packed/intra-field byte slice,
-  remaining binary arithmetic/comparison/boolean ops, `persistentHash`, known
-  crypto helpers, verifier helpers, data-constr helper calls, fixed-byte
-  indexed reads in the official path, vector returns/general vector
-  scalarization, and map lookup where permitted by phase scope;
+  unsigned arithmetic with pinned overflow/range semantics,
+  `persistentHash`, known crypto helpers, verifier helpers,
+  data-constr helper calls, fixed-byte indexed reads in the official
+  path, vector returns/general vector scalarization, and map lookup where
+  permitted by phase scope;
 - broaden supported operation rows beyond assignment, return, and the
   first branch-return `cond_select` lowering: mutable branch assignment
   merge, rejection/assertion, unit return, display metadata, host-call
@@ -8371,6 +8393,14 @@ stay structured but block with `unsupported-unary-operand-type`,
 `unsupported-binary-numeric-operand-type`,
 `unsupported-binary-equality-operand-type`, or
 `unsupported-binary-operator`.
+The official IrSource scalar binary writer rechecks the handoff row
+before emission. Payload operand/result types must agree with wire types
+when both are present; promoted scalar equality and inequality require
+matching Boolean or unsigned integer operands and a Boolean single-field
+result; unsigned comparisons require matching unsigned operands and a
+Boolean single-field result. This intentionally leaves arithmetic
+operators blocked until CABOL's unsigned overflow/range policy is pinned
+for official IrSource.
 Equality and inequality conditions may also target-type one
 `data_constr_field_bytes(...)` operand from the opposite fixed
 `Bytes<N>` operand, so common predicates such as

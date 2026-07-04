@@ -159,7 +159,11 @@ adapted only for compiler-generated `(index - 1)` reads, and element
 selection lowers to field-wise equality plus `cond_select` muxes. Fixed
 `Bytes<N>[Uint<64>]` indexed reads, vector returns, non-byte vector
 elements, nested vectors, and general scalarization remain open. The
-backend replay adapter also consumes
+scalar binary IrSource subset is now fail-closed on payload/wire type
+divergence, mismatched scalar equality operands, non-Boolean comparison
+results, and non-single-field Boolean outputs; arithmetic remains open
+until unsigned overflow/range semantics are pinned. The backend replay
+adapter also consumes
 `mapLookupEvidence` for simple
 public selected-key membership checks and, for valid map snapshots,
 computes a redacted adapter-side snapshot commitment digest over

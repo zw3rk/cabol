@@ -15882,6 +15882,283 @@ let test_midnight_official_irsource_blocks_mismatched_bytes_equality _ =
     "official-irsource-opcode-unsupported:wire.expr.binary-op"
     ir_source_validation
 
+let binary_op_encoder_input ?(contract = "BINARY-OP-IRSOURCE")
+    ?(circuit = "binary_fixture") ?(source_name = "BINARY-FIXTURE")
+    ?(return_type = "Boolean") ?(operator = "==")
+    ?(operator_kind = "equal") ?(left_type = "Uint<64>")
+    ?left_wire_type ?(right_type = "Uint<64>") ?right_wire_type
+    ?(expression_type = "Boolean") ?(output_wire_type = "Boolean") () =
+  let left_wire_type = Option.value left_wire_type ~default:left_type in
+  let right_wire_type = Option.value right_wire_type ~default:right_type in
+  let source_ref instruction_id =
+    `Assoc
+      [
+        ("sourceArtifact", `String "contract.direct-zkir-wire-program.json");
+        ("circuit", `String circuit);
+        ("instructionId", `String instruction_id);
+        ("sourceFingerprint", `String "synthetic");
+      ]
+  in
+  let string_list values = `List (List.map (fun value -> `String value) values) in
+  `Assoc
+    [
+      ("contract", `String contract);
+      ( "circuits",
+        `List
+          [
+            `Assoc
+              [
+                ("sourceName", `String source_name);
+                ("compactName", `String circuit);
+                ("returnType", `String return_type);
+                ( "encoderInputValidation",
+                  `Assoc [ ("readyForRawEncoder", `Bool true) ] );
+                ("publicInputWireIds", string_list [ "wire-left"; "wire-right" ]);
+                ("ledgerReadWireIds", `List []);
+                ("ledgerWriteWireIds", `List []);
+                ("witnessCallbackArgumentWireIds", `List []);
+                ("witnessCallbackReturnWireIds", `List []);
+                ("witnessStorageWires", `List []);
+                ("returnWireIds", string_list [ "wire-out" ]);
+                ( "wires",
+                  `List
+                    [
+                      `Assoc
+                        [
+                          ("wireId", `String "wire-left");
+                          ("sourceKind", `String "value");
+                          ("role", `String "public-input");
+                          ("type", `String left_wire_type);
+                        ];
+                      `Assoc
+                        [
+                          ("wireId", `String "wire-right");
+                          ("sourceKind", `String "value");
+                          ("role", `String "public-input");
+                          ("type", `String right_wire_type);
+                        ];
+                      `Assoc
+                        [
+                          ("wireId", `String "wire-out");
+                          ("sourceKind", `String "expression");
+                          ("type", `String output_wire_type);
+                          ("expressionId", `String "expr-out");
+                        ];
+                    ] );
+                ( "instructions",
+                  `List
+                    [
+                      `Assoc
+                        [
+                          ("instructionId", `String "instr-binary");
+                          ("phase", `String "expression");
+                          ("wireOpcode", `String "wire.expr.binary-op");
+                          ( "inputWireIds",
+                            string_list [ "wire-left"; "wire-right" ] );
+                          ("outputWireIds", string_list [ "wire-out" ]);
+                          ("expressionId", `String "expr-out");
+                          ( "encoderPayload",
+                            `Assoc
+                              [
+                                ("operator", `String operator);
+                                ("operatorKind", `String operator_kind);
+                                ("leftExpressionId", `String "expr-left");
+                                ("leftType", `String left_type);
+                                ("leftInputWireId", `String "wire-left");
+                                ("rightExpressionId", `String "expr-right");
+                                ("rightType", `String right_type);
+                                ("rightInputWireId", `String "wire-right");
+                                ("expressionType", `String expression_type);
+                                ( "valueDependencyWireIds",
+                                  string_list [ "wire-left"; "wire-right" ] );
+                                ( "outputExpressionWireId",
+                                  `String "wire-out" );
+                              ] );
+                          ("sourceInstructionRef", source_ref "instr-binary");
+                        ];
+                      `Assoc
+                        [
+                          ("instructionId", `String "instr-return");
+                          ("phase", `String "operation");
+                          ("wireOpcode", `String "wire.return");
+                          ("inputWireIds", string_list [ "wire-out" ]);
+                          ("outputWireIds", `List []);
+                          ( "encoderPayload",
+                            `Assoc
+                              [
+                                ( "returnExpressionInputWireId",
+                                  `String "wire-out" );
+                                ("returnType", `String return_type);
+                              ] );
+                          ("sourceInstructionRef", source_ref "instr-return");
+                        ];
+                    ] );
+              ];
+          ] );
+    ]
+
+let test_midnight_official_irsource_lowers_remaining_comparison_spellings _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let uint = { M.picture = Some "9"; usage = None; compact_type = "Uint<64>" } in
+  let decl storage source_name compact_name =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type = uint;
+      map_of = None;
+      occurs = None;
+      value = None;
+      loc }
+  in
+  let expr compact = { M.source = compact; compact } in
+  let left = decl M.Linkage "LEFT-VALUE" "left_value" in
+  let right = decl M.Linkage "RIGHT-VALUE" "right_value" in
+  let floor = decl M.Linkage "FLOOR-VALUE" "floor_value" in
+  let bad = decl M.Linkage "BAD-VALUE" "bad_value" in
+  let match_value = decl M.Linkage "MATCH-VALUE" "match_value" in
+  let fallback_value = decl M.Linkage "FALLBACK-VALUE" "fallback_value" in
+  let ir =
+    { M.contract_name = "OFFICIAL-IRSOURCE-REMAINING-COMPARISONS";
+      compact_name = "official_irsource_remaining_comparisons";
+      synthetic_values = [];
+      declarations = [ left; right; floor; bad; match_value; fallback_value ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "CHOOSE-COMPARISON";
+            compact_name = "choose_comparison";
+            public_args =
+              [ left; right; floor; bad; match_value; fallback_value ];
+            return_type = "Uint<64>";
+            body =
+              [
+                M.If
+                  { condition =
+                      expr
+                        "((left_value <= right_value || left_value >= floor_value) && left_value != bad_value)";
+                    then_body =
+                      [
+                        M.Return
+                          { value = expr "match_value";
+                            value_type = "Uint<64>";
+                            loc };
+                      ];
+                    else_body =
+                      [
+                        M.Return
+                          { value = expr "fallback_value";
+                            value_type = "Uint<64>";
+                            loc };
+                      ];
+                    loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "remaining comparisons official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "remaining comparisons irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "remaining comparisons records less-or-equal"
+    {|"operatorKind": "less-or-equal"|} official_text;
+  assert_contains "remaining comparisons records greater-or-equal"
+    {|"operatorKind": "greater-or-equal"|} official_text;
+  assert_contains "remaining comparisons records not-equal"
+    {|"operatorKind": "not-equal"|} official_text;
+  assert_contains "remaining comparisons emits comparisons"
+    {|"op": "less_than"|} official_text;
+  assert_contains "remaining comparisons emits equality checks"
+    {|"op": "test_eq"|} official_text;
+  assert_contains "remaining comparisons emits negations"
+    {|"op": "not"|} official_text;
+  assert_contains "remaining comparisons emits branch select"
+    {|"op": "cond_select"|} official_text;
+  assert_not_contains "remaining comparisons avoids generic binary blocker"
+    "official-irsource-opcode-unsupported:wire.expr.binary-op"
+    official_text
+
+let test_midnight_official_irsource_blocks_scalar_equality_type_mismatch _ =
+  let encoder_input =
+    binary_op_encoder_input ~contract:"BINARY-SCALAR-EQUALITY-MISMATCH"
+      ~circuit:"binary_scalar_equality_mismatch"
+      ~source_name:"BINARY-SCALAR-EQUALITY-MISMATCH"
+      ~left_type:"Boolean" ~right_type:"Uint<8>" ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "scalar equality mismatch row keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "scalar equality mismatch blocks official irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "scalar equality mismatch names type blocker"
+    "official-irsource-binary-op-scalar-equality-type-mismatch"
+    ir_source_validation;
+  assert_not_contains "scalar equality mismatch avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.binary-op"
+    ir_source_validation
+
+let test_midnight_official_irsource_blocks_comparison_result_type_mismatch _ =
+  let encoder_input =
+    binary_op_encoder_input ~contract:"BINARY-COMPARISON-BAD-RESULT"
+      ~circuit:"binary_comparison_bad_result"
+      ~source_name:"BINARY-COMPARISON-BAD-RESULT"
+      ~operator:"<" ~operator_kind:"less-than"
+      ~expression_type:"Bytes<1>" ~output_wire_type:"Bytes<1>"
+      ~return_type:"Bytes<1>" ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "comparison bad result row keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "comparison bad result blocks official irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "comparison bad result names result blocker"
+    "official-irsource-binary-op-comparison-result-type-unsupported"
+    ir_source_validation;
+  assert_not_contains "comparison bad result avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.binary-op"
+    ir_source_validation
+
+let test_midnight_official_irsource_blocks_binary_payload_wire_type_mismatch
+    _ =
+  let encoder_input =
+    binary_op_encoder_input ~contract:"BINARY-PAYLOAD-WIRE-MISMATCH"
+      ~circuit:"binary_payload_wire_mismatch"
+      ~source_name:"BINARY-PAYLOAD-WIRE-MISMATCH"
+      ~left_type:"Boolean" ~left_wire_type:"Uint<8>"
+      ~right_type:"Boolean" ~right_wire_type:"Boolean" ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "binary payload/wire mismatch row keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "binary payload/wire mismatch blocks official irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "binary payload/wire mismatch names left mismatch"
+    "official-irsource-binary-op-left-type-mismatch" ir_source_validation;
+  assert_not_contains "binary payload/wire mismatch avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.binary-op"
+    ir_source_validation
+
 let test_midnight_official_irsource_blocks_unaligned_bytes_concat _ =
   let source =
     {|
@@ -43515,6 +43792,18 @@ let suite =
          "official irsource blocks mismatched bytes equality"
          >::
          test_midnight_official_irsource_blocks_mismatched_bytes_equality;
+         "official irsource lowers remaining comparison spellings"
+         >::
+         test_midnight_official_irsource_lowers_remaining_comparison_spellings;
+         "official irsource blocks scalar equality type mismatch"
+         >::
+         test_midnight_official_irsource_blocks_scalar_equality_type_mismatch;
+         "official irsource blocks comparison result type mismatch"
+         >::
+         test_midnight_official_irsource_blocks_comparison_result_type_mismatch;
+         "official irsource blocks binary payload wire type mismatch"
+         >::
+         test_midnight_official_irsource_blocks_binary_payload_wire_type_mismatch;
          "official irsource blocks unaligned bytes concat"
          >:: test_midnight_official_irsource_blocks_unaligned_bytes_concat;
          "official irsource blocks length unsupported receiver"

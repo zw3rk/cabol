@@ -4463,6 +4463,15 @@ expressions stay structured but block with
 `unsupported-binary-numeric-operand-type`,
 `unsupported-binary-equality-operand-type`, or
 `unsupported-binary-operator`.
+The official IrSource scalar binary subset is stricter than raw
+direct-handoff readiness. Boolean `&&` / `||`, scalar equality /
+inequality, and unsigned comparisons now check payload-vs-wire type
+consistency before emission; equality requires matching promoted scalar
+types and a Boolean result, comparisons require matching unsigned
+operands and a Boolean result, and all Boolean results must occupy a
+single IrSource field. Malformed rows block with explicit
+`official-irsource-binary-op-*` reasons instead of emitting a
+best-effort `test_eq` / `less_than` over merely same-width fields.
 Internal target-typing hints now recurse through already-supported
 operator nodes before readiness is checked. A fixed-width byte equality
 such as `data_constr_field_bytes(raw, 0) != expected` therefore keeps
