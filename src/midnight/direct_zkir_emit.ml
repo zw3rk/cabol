@@ -3255,6 +3255,102 @@ let map_selected_value_membership_binding_kind =
 let map_selected_value_membership_binding_status =
   "blocked-map-membership-proof-not-lowered"
 
+let data_constr_extraction_binding_kind =
+  "data-constr-extraction-proof-input"
+
+let data_constr_semantic_blocker =
+  "official-irsource-data-constr-semantics-not-lowered"
+
+let data_constr_semantic_blockers = [ data_constr_semantic_blocker ]
+
+let data_constr_expected_argument_types = function
+  | "data_constr_tag" -> Some [ "Field" ]
+  | "data_constr_field_int" -> Some [ "Field"; "Uint<64>" ]
+  | "data_constr_field_bytes" -> Some [ "Field"; "Uint<64>" ]
+  | "data_constr_field_data" -> Some [ "Field"; "Uint<64>" ]
+  | _ -> None
+
+let data_constr_wire_type circuit wire_id =
+  match wire_by_id circuit.wires wire_id with
+  | None -> None
+  | Some wire -> wire.typ
+
+let data_constr_payload_argument_wire_ids payload =
+  assoc_string_list "argumentExpressionInputWireIds" payload
+
+let data_constr_result_type payload circuit output_wire_id =
+  match json_string_value "expressionType" payload with
+  | Some _ as typ -> typ
+  | None -> data_constr_wire_type circuit output_wire_id
+
+let data_constr_result_widths function_name result_type =
+  match (function_name, result_type) with
+  | ("data_constr_tag" | "data_constr_field_int"), Some "Uint<64>" ->
+      field_byte_widths_for_type result_type
+  | "data_constr_field_bytes", Some typ
+    when Option.is_some (bytes_width_of_type (Some typ)) ->
+      field_byte_widths_for_type result_type
+  | "data_constr_field_data", Some "Field" ->
+      Error "official-irsource-data-constr-result-type-unsupported"
+  | _, None -> Error "official-irsource-data-constr-result-type-missing"
+  | _ -> Error "official-irsource-data-constr-result-type-mismatch"
+
+let data_constr_argument_types_match circuit argument_wire_ids
+    expected_argument_types =
+  List.length argument_wire_ids = List.length expected_argument_types
+  &&
+  try
+    List.for_all2
+      (fun wire_id expected_type ->
+        data_constr_wire_type circuit wire_id = Some expected_type)
+      argument_wire_ids expected_argument_types
+  with Invalid_argument _ -> false
+
+let data_constr_extraction_inputs circuit =
+  circuit.instructions
+  |> List.filter_map (fun (instruction : instruction) ->
+         match (instruction.opcode, instruction.encoder_payload) with
+         | Expr_data_constr_call, Some payload -> (
+             match
+               ( json_string_value "functionName" payload,
+                 json_string_value "outputExpressionWireId" payload )
+             with
+             | Some function_name, Some output_wire_id -> (
+                 match data_constr_expected_argument_types function_name with
+                 | None -> None
+                 | Some expected_argument_types ->
+                     let argument_wire_ids =
+                       data_constr_payload_argument_wire_ids payload
+                     in
+                     let result_type =
+                       data_constr_result_type payload circuit output_wire_id
+                     in
+                     let output_type = data_constr_wire_type circuit output_wire_id in
+                     let output_type_matches =
+                       match output_type with
+                       | None -> true
+                       | Some _ -> output_type = result_type
+                     in
+                     if
+                       argument_wire_ids = instruction.input_wire_ids
+                       && instruction.output_wire_ids = [ output_wire_id ]
+                       && data_constr_argument_types_match circuit
+                            argument_wire_ids expected_argument_types
+                       && output_type_matches
+                     then
+                       match data_constr_result_widths function_name result_type with
+                       | Ok widths ->
+                           Some
+                             ( instruction.instruction_id,
+                               function_name,
+                               output_wire_id,
+                               result_type,
+                               widths )
+                       | Error _ -> None
+                     else None)
+             | _ -> None)
+         | _ -> None)
+
 let host_call_callback_name payload =
   match json_string_value "compactTarget" payload with
   | Some _ as value -> value
@@ -3504,6 +3600,16 @@ let initialize_proof_inputs ctx circuit =
       indices widths;
     public_input_indices := !public_input_indices @ indices
   in
+  let initialize_data_constr_extraction
+      (_instruction_id, _function_name, output_wire_id, _result_type, widths)
+      =
+    let indices = allocate_input_indices widths in
+    set_wire_memory ctx ~binding_kind:data_constr_extraction_binding_kind
+      circuit output_wire_id widths indices;
+    List.iter2
+      (fun index width -> emit_constrain_bits ctx index (width * 8))
+      indices widths
+  in
   let initialize_map_lookup_snapshot_commitment
       (_instruction_id, _map_wire_id, widths) =
     let indices = allocate_input_indices widths in
@@ -3538,6 +3644,8 @@ let initialize_proof_inputs ctx circuit =
     circuit.ledger_read_wire_ids;
   List.iter initialize_witness_callback_return
     (witness_callback_return_inputs circuit);
+  List.iter initialize_data_constr_extraction
+    (data_constr_extraction_inputs circuit);
   List.iter initialize_map_lookup_selected_value
     (map_lookup_selected_value_inputs circuit);
   List.iter initialize_map_lookup_snapshot_commitment
@@ -5664,6 +5772,126 @@ let map_lookup_wire_role_supported = function
   | Some (Ledger | Ledger_read | Public_input | Public_argument | Linkage) -> true
   | _ -> false
 
+let data_constr_extraction_input_bound circuit ~instruction_id ~output_wire_id =
+  List.exists
+    (fun
+      ( candidate_instruction_id,
+        _function_name,
+        candidate_output_wire_id,
+        _result_type,
+        _widths )
+    ->
+      String.equal candidate_instruction_id instruction_id
+      && String.equal candidate_output_wire_id output_wire_id)
+    (data_constr_extraction_inputs circuit)
+
+let data_constr_result_type_blockers function_name result_type =
+  match data_constr_result_widths function_name result_type with
+  | Ok _ -> []
+  | Error "official-irsource-data-constr-result-type-unsupported" ->
+      [ "official-irsource-data-constr-result-type-unsupported" ]
+  | Error "official-irsource-data-constr-result-type-missing" ->
+      [ "official-irsource-data-constr-expression-type-missing" ]
+  | Error _ -> [ "official-irsource-data-constr-expression-type-mismatch" ]
+
+let data_constr_presemantic_blockers circuit instruction =
+  match instruction.encoder_payload with
+  | None -> [ "official-irsource-data-constr-payload-missing" ]
+  | Some payload ->
+      let function_name = json_string_value "functionName" payload in
+      let argument_wire_ids = data_constr_payload_argument_wire_ids payload in
+      let output_wire_id = json_string_value "outputExpressionWireId" payload in
+      let function_blockers, expected_argument_types =
+        match function_name with
+        | None ->
+            ([ "official-irsource-data-constr-function-missing" ], None)
+        | Some function_name -> (
+            match data_constr_expected_argument_types function_name with
+            | None ->
+                ( [
+                    "official-irsource-data-constr-function-unsupported:"
+                    ^ function_name;
+                  ],
+                  None )
+            | Some expected_argument_types -> ([], Some expected_argument_types))
+      in
+      let output_blockers =
+        match output_wire_id with
+        | None -> [ "official-irsource-data-constr-output-missing" ]
+        | Some _ -> []
+      in
+      let input_wire_blockers =
+        if argument_wire_ids = instruction.input_wire_ids then []
+        else [ "official-irsource-data-constr-input-wire-mismatch" ]
+      in
+      let output_wire_blockers =
+        match output_wire_id with
+        | Some output_wire_id
+          when instruction.output_wire_ids <> [ output_wire_id ] ->
+            [ "official-irsource-data-constr-output-wire-mismatch" ]
+        | _ -> []
+      in
+      let arity_blockers =
+        match expected_argument_types with
+        | Some expected_argument_types
+          when List.length argument_wire_ids
+               <> List.length expected_argument_types ->
+            [ "official-irsource-data-constr-arity-unsupported" ]
+        | _ -> []
+      in
+      let argument_type_blockers =
+        match expected_argument_types with
+        | Some expected_argument_types
+          when List.length argument_wire_ids
+               = List.length expected_argument_types
+               && not
+                    (data_constr_argument_types_match circuit argument_wire_ids
+                       expected_argument_types) ->
+            [ "official-irsource-data-constr-argument-type-mismatch" ]
+        | _ -> []
+      in
+      let result_type_blockers, output_type_blockers =
+        match (function_name, expected_argument_types, output_wire_id) with
+        | Some function_name, Some _, Some output_wire_id ->
+            let result_type =
+              data_constr_result_type payload circuit output_wire_id
+            in
+            let output_type = data_constr_wire_type circuit output_wire_id in
+            let output_type_blockers =
+              match output_type with
+              | Some _ when output_type <> result_type ->
+                  [ "official-irsource-data-constr-output-type-mismatch" ]
+              | _ -> []
+            in
+            ( data_constr_result_type_blockers function_name result_type,
+              output_type_blockers )
+        | _ -> ([], [])
+      in
+      let extraction_bound_blockers =
+        match (function_name, expected_argument_types, output_wire_id) with
+        | Some _, Some _, Some output_wire_id
+          when data_constr_extraction_input_bound circuit
+                 ~instruction_id:instruction.instruction_id ~output_wire_id ->
+            []
+        | Some _, Some _, Some _ ->
+            [ "official-irsource-data-constr-output-proof-input-unbound" ]
+        | _ -> []
+      in
+      unique_strings
+        (function_blockers @ output_blockers @ input_wire_blockers
+       @ output_wire_blockers @ arity_blockers @ argument_type_blockers
+       @ result_type_blockers @ output_type_blockers
+       @ extraction_bound_blockers)
+
+let data_constr_static_blockers circuit instruction =
+  unique_strings
+    (data_constr_presemantic_blockers circuit instruction
+    @ data_constr_semantic_blockers)
+
+let lower_data_constr_call_instruction ctx circuit instruction =
+  data_constr_static_blockers circuit instruction
+  |> List.iter (add_ir_source_blocker ctx)
+
 let map_lookup_snapshot_commitment_bound circuit ~instruction_id ~map_wire_id =
   List.exists
     (fun (candidate_instruction_id, commitment_map_wire_id, _widths) ->
@@ -6674,6 +6902,8 @@ let lower_ir_source_instruction ctx circuit instruction =
   | Expr_reference -> lower_reference_instruction ctx circuit instruction
   | Expr_persistent_hash -> lower_persistent_hash_instruction ctx circuit instruction
   | Expr_map_lookup -> lower_map_lookup_instruction ctx circuit instruction
+  | Expr_data_constr_call ->
+      lower_data_constr_call_instruction ctx circuit instruction
   | Expr_boolean_literal
   | Expr_bytes_literal
   | Expr_pad_bytes_literal
@@ -7120,6 +7350,108 @@ let map_lookup_lowering_evidence_json circuit =
                  ])
          | _ -> None)
 
+let data_constr_lowering_evidence_json circuit =
+  let extraction_inputs = data_constr_extraction_inputs circuit in
+  circuit.instructions
+  |> List.filter_map (fun (instruction : instruction) ->
+         match instruction.opcode with
+         | Expr_data_constr_call ->
+             let payload = instruction.encoder_payload in
+             let function_name =
+               Option.bind payload (json_string_value "functionName")
+             in
+             let argument_wire_ids =
+               match payload with
+               | Some payload -> data_constr_payload_argument_wire_ids payload
+               | None -> []
+             in
+             let argument_types =
+               List.map (data_constr_wire_type circuit) argument_wire_ids
+             in
+             let output_wire_id =
+               Option.bind payload (json_string_value "outputExpressionWireId")
+             in
+             let result_type =
+               match (payload, output_wire_id) with
+               | Some payload, Some output_wire_id ->
+                   data_constr_result_type payload circuit output_wire_id
+               | _ -> None
+             in
+             let result_widths =
+               match function_name with
+               | Some function_name -> (
+                   match data_constr_result_widths function_name result_type with
+                   | Ok widths -> Some widths
+                   | Error _ -> None)
+               | None -> None
+             in
+             let extraction_input =
+               match output_wire_id with
+               | None -> None
+               | Some output_wire_id ->
+                   extraction_inputs
+                   |> List.find_opt
+                        (fun
+                          ( instruction_id,
+                            _function_name,
+                            extracted_output_wire_id,
+                            _result_type,
+                            _widths )
+                        ->
+                          String.equal instruction_id instruction.instruction_id
+                          && String.equal extracted_output_wire_id output_wire_id)
+             in
+             let extraction_proof_input_bound =
+               Option.is_some extraction_input
+             in
+             let output_role =
+               match output_wire_id with
+               | None -> None
+               | Some wire_id -> wire_role circuit wire_id
+             in
+             Some
+               (`Assoc
+                 [
+                   ("instructionId", `String instruction.instruction_id);
+                   ("operationId", opt_string_json instruction.operation_id);
+                   ("expressionId", opt_string_json instruction.expression_id);
+                   ("wireOpcode", `String (opcode_to_string instruction.opcode));
+                   ("loweringKind", `String "data-constr-extraction");
+                   ( "loweringStatus",
+                     `String
+                       (if extraction_proof_input_bound then
+                          "blocked-data-constr-semantics-not-lowered"
+                        else
+                          "blocked-data-constr-extraction-proof-input-not-bound")
+                   );
+                   ("functionName", opt_string_json function_name);
+                   ("argumentInputWireIds", string_list_json argument_wire_ids);
+                   ( "argumentTypes",
+                     `List (List.map opt_string_json argument_types) );
+                   ("outputExpressionWireId", opt_string_json output_wire_id);
+                   ("outputWireRole", role_json output_role);
+                   ("resultType", opt_string_json result_type);
+                   ( "resultFieldByteWidths",
+                     match result_widths with
+                     | Some widths -> json_int_list widths
+                     | None -> `Null );
+                   ( "extractionProofInputBound",
+                     `Bool extraction_proof_input_bound );
+                   ( "extractionProofInputBindingKind",
+                     if extraction_proof_input_bound then
+                       `String data_constr_extraction_binding_kind
+                     else `Null );
+                   ( "proofInputPolicy",
+                     `String
+                       "private-extracted-value-awaiting-data-unpacking-semantics"
+                   );
+                   ("semanticFailureCode", `String data_constr_semantic_blocker);
+                   ( "candidateBlockers",
+                     string_list_json
+                       (data_constr_static_blockers circuit instruction) );
+                 ])
+         | _ -> None)
+
 let witness_private_input_lowering_json circuit =
   let private_inputs = witness_callback_return_inputs circuit in
   let assertion_boundary_wire_ids =
@@ -7333,6 +7665,10 @@ let official_ir_source_candidate_json ~contract circuit =
         |> List.map
              (fun (_instruction_id, _callback_name, _wire_id, _return_type, widths) ->
                widths))
+      @ (data_constr_extraction_inputs circuit
+        |> List.map
+             (fun (_instruction_id, _function_name, _wire_id, _result_type, widths) ->
+               widths))
       @ (map_lookup_selected_value_inputs circuit
         |> List.map (fun (_instruction_id, _wire_id, _value_type, widths) ->
                widths))
@@ -7447,6 +7783,8 @@ let official_ir_source_candidate_validation_json ~circuit result =
       ("blockers", string_list_json result.ir_source_blockers);
       ( "witnessPrivateInputLowering",
         `List (witness_private_input_lowering_json circuit) );
+      ( "dataConstrExtractionLowering",
+        `List (data_constr_lowering_evidence_json circuit) );
       ( "mapLookupEvidenceLowering",
         `List (map_lookup_lowering_evidence_json circuit) );
     ]

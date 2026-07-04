@@ -17535,6 +17535,120 @@ let ir_source_validation_for_encoder_input encoder_input =
     ~circuit ir_source_result
   |> Cabol_midnight.Midnight_ir.pp_json
 
+let data_constr_call_encoder_input ?(contract = "DATA-CONSTR-CALL")
+    ?(circuit = "data_constr_fixture")
+    ?(source_name = "DATA-CONSTR-FIXTURE") ?(return_type = "Uint<64>")
+    ?(public_wires = [ ("wire-datum", "Field") ])
+    ?(instruction_input_wire_ids = [ "wire-datum" ]) ?argument_payload_wire_ids
+    ?dependency_wire_ids ?(output_wire_id = "wire-out")
+    ?(output_wire_type = "Uint<64>") ?(expression_type = "Uint<64>")
+    ?(function_name = "data_constr_tag") () =
+  let argument_payload_wire_ids =
+    Option.value argument_payload_wire_ids ~default:instruction_input_wire_ids
+  in
+  let dependency_wire_ids =
+    Option.value dependency_wire_ids ~default:argument_payload_wire_ids
+  in
+  let source_ref instruction_id =
+    `Assoc
+      [
+        ("sourceArtifact", `String "contract.direct-zkir-wire-program.json");
+        ("circuit", `String circuit);
+        ("instructionId", `String instruction_id);
+        ("sourceFingerprint", `String "synthetic");
+      ]
+  in
+  let public_wire (wire_id, typ) =
+    `Assoc
+      [
+        ("wireId", `String wire_id);
+        ("sourceKind", `String "value");
+        ("role", `String "public-input");
+        ("type", `String typ);
+      ]
+  in
+  let string_list values = `List (List.map (fun value -> `String value) values) in
+  `Assoc
+    [
+      ("contract", `String contract);
+      ( "circuits",
+        `List
+          [
+            `Assoc
+              [
+                ("sourceName", `String source_name);
+                ("compactName", `String circuit);
+                ("returnType", `String return_type);
+                ( "encoderInputValidation",
+                  `Assoc [ ("readyForRawEncoder", `Bool true) ] );
+                ("publicInputWireIds", string_list (List.map fst public_wires));
+                ("ledgerReadWireIds", `List []);
+                ("ledgerWriteWireIds", `List []);
+                ("witnessCallbackArgumentWireIds", `List []);
+                ("witnessCallbackReturnWireIds", `List []);
+                ("witnessStorageWires", `List []);
+                ("returnWireIds", `List [ `String output_wire_id ]);
+                ( "wires",
+                  `List
+                    (List.map public_wire public_wires
+                    @ [
+                        `Assoc
+                          [
+                            ("wireId", `String output_wire_id);
+                            ("sourceKind", `String "expression");
+                            ("type", `String output_wire_type);
+                            ("expressionId", `String "expr-out");
+                          ];
+                      ]) );
+                ( "instructions",
+                  `List
+                    [
+                      `Assoc
+                        [
+                          ("instructionId", `String "instr-data-constr");
+                          ("phase", `String "expression");
+                          ( "wireOpcode",
+                            `String "wire.expr.data-constr-call" );
+                          ( "inputWireIds",
+                            string_list instruction_input_wire_ids );
+                          ("outputWireIds", `List [ `String output_wire_id ]);
+                          ("expressionId", `String "expr-out");
+                          ( "encoderPayload",
+                            `Assoc
+                              [
+                                ("functionName", `String function_name);
+                                ( "argumentExpressionInputWireIds",
+                                  string_list argument_payload_wire_ids );
+                                ("expressionType", `String expression_type);
+                                ( "valueDependencyWireIds",
+                                  string_list dependency_wire_ids );
+                                ( "outputExpressionWireId",
+                                  `String output_wire_id );
+                              ] );
+                          ( "sourceInstructionRef",
+                            source_ref "instr-data-constr" );
+                        ];
+                      `Assoc
+                        [
+                          ("instructionId", `String "instr-return");
+                          ("phase", `String "operation");
+                          ("wireOpcode", `String "wire.return");
+                          ("inputWireIds", `List [ `String output_wire_id ]);
+                          ("outputWireIds", `List []);
+                          ( "encoderPayload",
+                            `Assoc
+                              [
+                                ( "returnExpressionInputWireId",
+                                  `String output_wire_id );
+                                ("returnType", `String return_type);
+                              ] );
+                          ("sourceInstructionRef", source_ref "instr-return");
+                        ];
+                    ] );
+              ];
+          ] );
+    ]
+
 let test_midnight_official_irsource_lowers_boolean_identity_function_call _ =
   let encoder_input =
     identity_function_call_encoder_input
@@ -17642,6 +17756,117 @@ let test_midnight_official_irsource_blocks_field_identity_function_call _ =
     "official-irsource-type-unsupported" ir_source_validation;
   assert_not_contains "field identity avoids generic function blocker"
     "official-irsource-function-call-unsupported" ir_source_validation
+
+let test_midnight_official_irsource_stages_data_constr_call _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-DATA-CONSTR-STAGED.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 FIELD-TAG PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 RAW-DATUM USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING RAW-DATUM.
+    CALL "data-constr-tag" USING RAW-DATUM
+        RETURNING FIELD-TAG.
+    GOBACK RETURNING FIELD-TAG.
+
+END CONTRACT OFFICIAL-IRSOURCE-DATA-CONSTR-STAGED.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_data_constr_staged.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "data-constr official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "data-constr official text records data opcode"
+    {|"wireOpcode": "wire.expr.data-constr-call"|} official_text;
+  assert_contains "data-constr irsource remains gated"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "data-constr irsource counts extraction proof input"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
+  assert_contains "data-constr validation exposes lowering evidence"
+    {|"dataConstrExtractionLowering": [|} official_text;
+  assert_contains "data-constr validation records lowering kind"
+    {|"loweringKind": "data-constr-extraction"|} official_text;
+  assert_contains "data-constr validation records helper name"
+    {|"functionName": "data_constr_tag"|} official_text;
+  assert_contains "data-constr validation records result type"
+    {|"resultType": "Uint<64>"|} official_text;
+  assert_contains "data-constr validation records result width"
+    {|"resultFieldByteWidths": [ 8 ]|} official_text;
+  assert_contains "data-constr validation binds extraction proof input"
+    {|"extractionProofInputBound": true|} official_text;
+  assert_contains "data-constr validation names binding kind"
+    {|"extractionProofInputBindingKind": "data-constr-extraction-proof-input"|}
+    official_text;
+  assert_contains "data-constr validation names semantic blocker"
+    "official-irsource-data-constr-semantics-not-lowered" official_text;
+  assert_not_contains "data-constr no longer uses generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.data-constr-call"
+    official_text;
+  let ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  assert_equal [] ir_source_files;
+  let ir_source_map_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+  in
+  assert_equal [] ir_source_map_files
+
+let test_midnight_official_irsource_blocks_malformed_data_constr_call_row
+    _ =
+  let encoder_input =
+    data_constr_call_encoder_input
+      ~contract:"MALFORMED-DATA-CONSTR-CALL"
+      ~circuit:"data_constr_bad_arity"
+      ~source_name:"DATA-CONSTR-BAD-ARITY"
+      ~function_name:"data_constr_field_int"
+      ~public_wires:[ ("wire-datum", "Field") ]
+      ~instruction_input_wire_ids:[ "wire-datum" ]
+      ~argument_payload_wire_ids:[ "wire-datum" ] ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "malformed data-constr row keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "malformed data-constr row blocks irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "malformed data-constr row reports arity blocker"
+    "official-irsource-data-constr-arity-unsupported"
+    ir_source_validation;
+  assert_contains "malformed data-constr row reports proof input blocker"
+    "official-irsource-data-constr-output-proof-input-unbound"
+    ir_source_validation;
+  assert_contains "malformed data-constr row exposes lowering evidence"
+    {|"dataConstrExtractionLowering": [|} ir_source_validation;
+  assert_not_contains "malformed data-constr avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.data-constr-call"
+    ir_source_validation;
+  assert_contains "malformed data-constr row stays non-official"
+    {|"officialZkir": false|} emitter;
+  assert_contains "malformed data-constr row emits no raw zkir"
+    {|"rawZkirEmitted": false|} emitter
 
 let test_midnight_official_irsource_lowers_fixed_bytes_length_property _ =
   let source =
@@ -47350,6 +47575,11 @@ let suite =
          >:: test_midnight_official_irsource_blocks_identity_wire_divergence;
          "official irsource blocks field identity function call"
          >:: test_midnight_official_irsource_blocks_field_identity_function_call;
+         "official irsource stages data-constr call"
+         >:: test_midnight_official_irsource_stages_data_constr_call;
+         "official irsource blocks malformed data-constr call row"
+         >::
+         test_midnight_official_irsource_blocks_malformed_data_constr_call_row;
          "official irsource lowers fixed bytes length property"
          >::
          test_midnight_official_irsource_lowers_fixed_bytes_length_property;
