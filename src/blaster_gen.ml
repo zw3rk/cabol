@@ -12192,6 +12192,12 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         script_info_facts @ input_facts @ output_facts
         |> List.sort_uniq String.compare
       in
+      let transparent_datum_facts =
+        valid_fact_names (fun guard ->
+            string_contains
+              ~needle:"inputData1.txInInfoResolved.txOutDatum"
+              guard)
+      in
       let record_split =
         match record_facts with
         | [] -> ""
@@ -12475,16 +12481,18 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
             (String.concat " " record_facts)
           ^ "    try contradiction\n"
       in
+      let transparent_datum_contradiction =
+        if has_input_bound_guard && transparent_datum_facts <> [] then
+          "  all_goals\n"
+          ^ (transparent_datum_facts
+            |> List.map (Printf.sprintf "    try cases %s\n")
+            |> String.concat "")
+          ^ "    try contradiction\n"
+        else
+          ""
+      in
       let datum_split =
-        let has_transparent_datum_guard =
-          List.exists
-            (fun guard ->
-              string_contains
-                ~needle:"inputData1.txInInfoResolved.txOutDatum"
-                guard)
-            valid_context
-        in
-        if not has_transparent_datum_guard then
+        if transparent_datum_facts = [] then
           ""
         else
           Printf.sprintf
@@ -12514,6 +12522,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
       ^ output_slot_fact_projection
       ^ datum_split
       ^ input_datum_split
+      ^ transparent_datum_contradiction
   | Certifying | Rewarding | Voting | Proposing -> ""
 
 let diagnostic_theorem_defs ~program theorem =

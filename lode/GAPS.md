@@ -80,9 +80,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > the final solver. Adding `try simp_all; try omega` before the final
 > solver did not build under a 300s shell cap, and lowering the final
 > solver to `blaster (timeout: 1)` still timed out under a 180s shell cap.
+> A later transparent-datum contradiction split cases the valid-context
+> fact that equates the transparent input datum with the spending input
+> datum after the generated own/input datum split. A scratch trace reduced
+> the residual Bank-02 spending goals from four to two, but a fresh strict
+> run in
+> `/tmp/cabol-bank02-transparent-proof/bank-02-mutual-exclusion.blaster`
+> still built `Spec`, `Prepared`, and `Obligations` before
+> `CabolBlaster.Theorems` timed out after the full 1200s Lake cap.
 > Do not spend the next Bank-02 pass on source count witnesses, generic
-> pre-solver simplification, or solver-timeout tuning; target a smaller
-> residual theorem or a deeper prepared-residual bridge.
+> pre-solver simplification, solver-timeout tuning, or transparent-datum
+> contradiction splitting; target a smaller residual theorem or a deeper
+> prepared-residual bridge.
 > A later current-HEAD Bank-00 probe rebuilt `Prepared`, `Obligations`,
 > and `Diagnostics`, then confirmed that scratch output-only output/address
 > splitting, reduced-hypothesis clearing, and `CabolBlaster.Optimize` all

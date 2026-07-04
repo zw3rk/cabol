@@ -15613,6 +15613,11 @@ let test_generated_bank02_theorem_splits_indexed_output_datum_fields
     "try clear hSource4";
   assert_contains lean
     "try clear hSource8";
+  assert_contains lean
+    "try cases hValidContext8";
+  assert_occurs_before lean
+    "try cases hValidContext8"
+    "blaster (timeout: 10)";
   assert_occurs_before lean
     "try rename_i outputInlineDatum"
     "blaster (timeout: 10)"

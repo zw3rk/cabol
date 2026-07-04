@@ -1,6 +1,6 @@
 # CABOL Implementation Roadmap
 
-> Last updated: 2026-07-04
+> Last updated: 2026-07-05
 
 ## Status
 
@@ -2834,7 +2834,7 @@ dependencies.
   repository currently lists the original challenge folders
   `00_hello_world` through `10_king_of_cardano` plus the bank-series
   folders `bank_00_core_invariant` through `bank_13_almost_there`.
-  Status as of 2026-07-04: local CTF-01 through CTF-10 and bank-00
+  Status as of 2026-07-05: local CTF-01 through CTF-10 and bank-00
   through bank-13 transcriptions carry in-file Blaster defect theorems.
   CTF-01 through CTF-10 have strict focused/Nix `Valid` proof evidence.
   Bank manifests are fully in-source Blasterized and nonrecursive; only
@@ -3588,10 +3588,20 @@ dependencies.
   exactly four residual spending goals before the final solver. Adding
   `try simp_all; try omega` before the final solver did not build under a
   300s shell cap, and lowering the final solver to
-  `blaster (timeout: 1)` still timed out under a 180s shell cap. The next
-  Bank-02 pass should be a smaller residual theorem or a deeper prepared
-  residual bridge, not source count witnesses, generic pre-solver
-  simplification, or solver-timeout tuning.
+  `blaster (timeout: 1)` still timed out under a 180s shell cap. A later
+  transparent-datum contradiction split cases the valid-context fact
+  tying `inputData1.txInInfoResolved.txOutDatum` to the spending input
+  datum after the generated own/input datum split; a scratch trace
+  reduced the residual Bank-02 spending goals from four to two. A fresh
+  strict
+  `/tmp/cabol-bank02-transparent-proof/bank-02-mutual-exclusion.blaster`
+  run with `BLASTER_LAKE_REUSE=0`, `BLASTER_LAKE_PREP_CEK=1`, and a
+  1200s Lake timeout still built `Spec`, `Prepared`, and `Obligations`,
+  but strict `CabolBlaster.Theorems` timed out after the full cap. The
+  next Bank-02 pass should be a smaller residual theorem or a deeper
+  prepared residual bridge, not source count witnesses, generic
+  pre-solver simplification, solver-timeout tuning, or transparent-datum
+  contradiction splitting.
   Later cheque probes added
   explicit source hypotheses for successful `VERIFY-ED25519-SIGNATURE`
   and extended the local prep-CEK patch with compact residual handling
@@ -4323,15 +4333,17 @@ dependencies.
   also printed constant `State.Error`, full 10,000 fuel with chunk 50
   was still CPU-bound in Lean when killed after 627.719s, and full
   10,000 fuel with chunk 500 was still CPU-bound when killed after
-  768.586s. The blocker is therefore Blaster `#prep_uplc`
+  768.586s. At that historical checkpoint, the blocker was Blaster
+  `#prep_uplc`
   CEK-preparation scale over the whole imported CTF-06 UPLC program,
   with `runSteps` / `step` match reduction and WHNF as the hot
   mechanism. It is not `#import_uplc`, missing CABOL syntax/lowering,
   cold Lake dependency cache, SMT solving, recursive UPLC walkers,
   textual builtin count, or one isolated CABOL/UPLC source span. The
-  CTF-06 theorem has been tightened to include the runtime one-input
-  guard and whole-datum replacement predicate, but proof is still
-  blocked before theorem solving. Next mitigation work is to make
+  CTF-06 theorem had been tightened to include the runtime one-input
+  guard and whole-datum replacement predicate, but proof was still
+  blocked before theorem solving. The then-next mitigation work was to
+  make
   Blaster checkpointing cheap on real preserved CEK states, likely by
   combining checkpointing with memoized CEK state normalization or
   stronger `runSteps` / `step` match-reduction caches upstream.
@@ -4391,7 +4403,8 @@ dependencies.
   unlimited-heartbeat run stayed CPU-bound past 100 seconds before being
   killed. Residualizing symbolic `ifThenElse` through an irreducible
   continuation helper reduced one eager-branch source but did not finish
-  CTF-06 under a 120s guard. The next proper fix is therefore
+  CTF-06 under a 120s guard. At that historical checkpoint, the next
+  proper fix was therefore
   residual-sharing/memoization for symbolic CEK continuations and
   symbolic data/list case residuals, not more checkpoint cache tuning
   and not CABOL UPLC reshaping.

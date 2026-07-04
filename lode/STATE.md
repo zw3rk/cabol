@@ -606,10 +606,19 @@ Scratch theorem modules in the preserved workspace then showed the
 generated prelude leaves exactly four residual spending goals before the
 final solver. Adding `try simp_all; try omega` before the final solver
 did not build under a 300s shell cap, and replacing the final solver with
-`blaster (timeout: 1)` still timed out under a 180s shell cap. The next
+`blaster (timeout: 1)` still timed out under a 180s shell cap. A later
+transparent-datum contradiction split cases the valid-context fact tying
+`inputData1.txInInfoResolved.txOutDatum` to the spending input datum
+after the generated own/input datum split; a scratch trace reduced the
+residual Bank-02 spending goals from four to two. A fresh strict
+`/tmp/cabol-bank02-transparent-proof/bank-02-mutual-exclusion.blaster`
+run with `BLASTER_LAKE_REUSE=0`, `BLASTER_LAKE_PREP_CEK=1`, and a 1200s
+Lake timeout still built `Spec`, `Prepared`, and `Obligations`, but
+strict `CabolBlaster.Theorems` timed out after the full cap. The next
 Bank-02 pass should target a smaller residual theorem or deeper prepared
 residual bridge, not source count witnesses, generic pre-solver
-simplification, or solver-timeout tuning.
+simplification, solver-timeout tuning, or transparent-datum contradiction
+splitting.
 
 2026-07-02 bank-09/bank-10/cheque witness follow-up: the remaining
 unclosed source theorems now mirror more of their validator runtime
@@ -2008,7 +2017,7 @@ optimizing every branch. Verified locally with
 `scripts/test_blaster_manifest_runner.sh` and a cold generated CTF-06
 `BLASTER_CTF_TARGETS=CabolBlaster.Optimize` run under
 `BLASTER_LAKE_PREP_CEK=1`: `CabolBlaster.Optimize` built successfully
-and reported `Undetermined` in 1.7s. At that point, full
+and reported `Undetermined` in 1.7s. At that historical checkpoint, full
 `CabolBlaster.Theorems` / SMT proof remained open; scratch translator
 experiments were not shipped after reaching a Lean stack overflow.
 
