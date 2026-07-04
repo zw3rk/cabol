@@ -1142,6 +1142,18 @@ mapper residual bridge alone; Bank-01 remains structural
 CEK/data-constructor/app-traversal scale work rather than missing source
 Blasterization.
 
+2026-07-04 Bank-01 fresh strict/optimizer recheck: a fresh
+`/tmp/cabol-bank01-current-proof/bank-01-deposit.blaster` run with
+`BLASTER_LAKE_REUSE=0`, `BLASTER_LAKE_PREP_CEK=1`, and a 1200s Lake
+timeout rebuilt the current nonrecursive 83,567-byte / 1,027-line /
+151-builtin profile. `Spec`, `Prepared`, and `Obligations` all built
+quickly under the current generated-project patch stack, but strict
+`CabolBlaster.Theorems` timed out after 1200s. A direct warmed
+`CabolBlaster.Optimize` split then timed out under a 900s shell cap and
+left no `Optimize.olean`, so Bank-01 remains structural optimizer /
+proof-shape scale after preparation, not generated source, preparation,
+or final-SMT-only work.
+
 2026-07-02 bank-07 follow-up: the token-escape theorem now carries the
 deposit-flow and account-balance runtime guards: bank input/output
 lovelace, non-negative bank delta, updated-account equality, and

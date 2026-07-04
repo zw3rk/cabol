@@ -3163,6 +3163,15 @@ dependencies.
   stale. Do not promote the op 0/1 mapper residual bridge alone; keep the
   next Bank-01 pass on structural CEK/data-constructor/app-traversal
   scale, not source Blasterization.
+  A fresh 2026-07-04 strict/prep-CEK Bank-01 recheck in
+  `/tmp/cabol-bank01-current-proof/bank-01-deposit.blaster` rebuilt the
+  current nonrecursive 83,567-byte / 1,027-line / 151-builtin profile
+  through `Spec`, `Prepared`, and `Obligations`; strict
+  `CabolBlaster.Theorems` timed out after the full 1200s Lake cap, and
+  direct warmed `CabolBlaster.Optimize` timed out under a 900s shell cap
+  with no `Optimize.olean`. Keep Bank-01 on structural optimizer /
+  proof-shape scale after preparation, not generated source,
+  CEK-preparation, or final-SMT-only work.
   Bank 07 now carries the corresponding deposit-flow/account-balance
   runtime guards in its theorem witness: bank input/output lovelace,
   non-negative bank delta, updated-account equality, and non-negative

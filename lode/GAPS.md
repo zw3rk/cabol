@@ -561,6 +561,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `CabolBlaster.Optimize` target after 300s without reaching a proof
 > result. Keep Bank-01 open as structural optimizer/proof-shape work; the
 > hook is a reusable fast path, not closure.
+> A fresh 2026-07-04 strict/prep-CEK Bank-01 recheck in
+> `/tmp/cabol-bank01-current-proof/bank-01-deposit.blaster` rebuilt the
+> current nonrecursive 83,567-byte / 1,027-line / 151-builtin profile
+> through `Spec`, `Prepared`, and `Obligations`; strict
+> `CabolBlaster.Theorems` timed out after the full 1200s Lake cap, and
+> direct warmed `CabolBlaster.Optimize` timed out under a 900s shell cap
+> with no `Optimize.olean`. Bank-01 remains structural optimizer /
+> proof-shape scale after preparation, not generated source,
+> CEK-preparation, or final-SMT-only work.
 > A bank-07 guard-aligned
 > theorem witness now carries the deposit-flow/account-balance runtime
 > guards and also still times out in `CabolBlaster.Theorems` after 300s.
