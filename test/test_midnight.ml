@@ -344,6 +344,12 @@ let assert_has_diagnostic code diagnostics =
          diag.code = code)
        diagnostics)
 
+let diagnostic_count code diagnostics =
+  diagnostics
+  |> List.filter (fun (diag : Cabol_midnight.Midnight_ir.diagnostic) ->
+         diag.code = code)
+  |> List.length
+
 let assert_has_phased_diagnostic phase code diagnostics =
   assert_bool
     (Printf.sprintf "expected diagnostic %s in phase %s" code
@@ -38304,6 +38310,239 @@ END CONTRACT NESTED-PRIVATE-IDENTICAL-EMPTY-EXITS.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_equal [] ir.diagnostics
 
+let test_midnight_performed_private_exit_controls_public_continuation_is_diagnostic
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORMED-PRIVATE-EXIT-CONTINUATION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 BOARD-STATUS PIC 9 VALUE 0.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-FLAG PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM CHECK-SECRET.
+    MOVE 1 TO BOARD-STATUS WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+CHECK-SECRET.
+    IF SECRET-FLAG IS EQUAL TO 1
+        EXIT-CIRCUIT
+    END-IF.
+
+END CONTRACT PERFORMED-PRIVATE-EXIT-CONTINUATION.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"performed_private_exit_continuation.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
+
+let test_midnight_private_if_performing_empty_exit_controls_public_continuation_is_diagnostic
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PRIVATE-IF-PERFORMED-EMPTY-EXIT-CONTINUATION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WITNESS-STORAGE SECTION.
+01 SECRET-FLAG PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    IF SECRET-FLAG IS EQUAL TO 1
+        PERFORM EXIT-PARAGRAPH
+    END-IF.
+    DISPLAY "PUBLIC-CONTINUATION".
+    EXIT-CIRCUIT.
+
+EXIT-PARAGRAPH.
+    EXIT-CIRCUIT.
+
+END CONTRACT PRIVATE-IF-PERFORMED-EMPTY-EXIT-CONTINUATION.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"private_if_performed_empty_exit_continuation.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
+
+let test_midnight_perform_thru_private_exit_controls_public_continuation_is_diagnostic
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-THRU-PRIVATE-EXIT-CONTINUATION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WITNESS-STORAGE SECTION.
+01 SECRET-FLAG PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM FIRST-CHECK THRU SECOND-CHECK.
+    DISPLAY "PUBLIC-CONTINUATION".
+    EXIT-CIRCUIT.
+
+FIRST-CHECK.
+    IF SECRET-FLAG IS EQUAL TO 1
+        GOBACK
+    END-IF.
+
+SECOND-CHECK.
+    CONTINUE.
+
+END CONTRACT PERFORM-THRU-PRIVATE-EXIT-CONTINUATION.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"perform_thru_private_exit_continuation.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
+
+let test_midnight_perform_thru_private_exit_controls_later_paragraph_public_boundary_is_diagnostic
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-THRU-PRIVATE-EXIT-LATER-PUBLIC.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WITNESS-STORAGE SECTION.
+01 SECRET-FLAG PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM FIRST-CHECK THRU SECOND-CHECK.
+    EXIT-CIRCUIT.
+
+FIRST-CHECK.
+    IF SECRET-FLAG IS EQUAL TO 1
+        GOBACK
+    END-IF.
+
+SECOND-CHECK.
+    DISPLAY "PUBLIC-IN-PARAGRAPH".
+
+END CONTRACT PERFORM-THRU-PRIVATE-EXIT-LATER-PUBLIC.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"perform_thru_private_exit_later_public.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
+
+let test_midnight_perform_thru_private_exit_reports_single_public_boundary_diagnostic
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-THRU-PRIVATE-EXIT-SINGLE-DIAGNOSTIC.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WITNESS-STORAGE SECTION.
+01 SECRET-FLAG PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM FIRST-CHECK THRU SECOND-CHECK.
+    DISPLAY "PUBLIC-CONTINUATION".
+    EXIT-CIRCUIT.
+
+FIRST-CHECK.
+    IF SECRET-FLAG IS EQUAL TO 1
+        EXIT-CIRCUIT
+    END-IF.
+
+SECOND-CHECK.
+    DISPLAY "PUBLIC-IN-PARAGRAPH".
+
+END CONTRACT PERFORM-THRU-PRIVATE-EXIT-SINGLE-DIAGNOSTIC.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"perform_thru_private_exit_single_diagnostic.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal 1 (diagnostic_count "MIDNIGHT-PRIVACY-002" ir.diagnostics)
+
+let test_midnight_performed_private_exit_before_terminal_paragraph_do_not_diagnose
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORMED-PRIVATE-EXIT-TERMINAL-PARAGRAPH.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WITNESS-STORAGE SECTION.
+01 SECRET-FLAG PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM CHECK-SECRET.
+    DISPLAY "UNREACHABLE-CONTINUATION".
+
+CHECK-SECRET.
+    IF SECRET-FLAG IS EQUAL TO 1
+        EXIT-CIRCUIT
+    END-IF.
+    ACCEPT.
+
+END CONTRACT PERFORMED-PRIVATE-EXIT-TERMINAL-PARAGRAPH.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"performed_private_exit_terminal_paragraph.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics
+
 let test_midnight_private_evaluate_exit_controls_public_continuation_is_diagnostic
     _ =
   let source =
@@ -48996,6 +49235,18 @@ let suite =
          >:: test_midnight_nested_private_exit_before_terminal_outer_paths_do_not_diagnose;
          "nested private identical empty exits do not diagnose"
          >:: test_midnight_nested_private_identical_empty_exits_do_not_diagnose;
+         "performed private exit controls public continuation is diagnostic"
+         >:: test_midnight_performed_private_exit_controls_public_continuation_is_diagnostic;
+         "private if performing empty exit controls public continuation is diagnostic"
+         >:: test_midnight_private_if_performing_empty_exit_controls_public_continuation_is_diagnostic;
+         "perform thru private exit controls public continuation is diagnostic"
+         >:: test_midnight_perform_thru_private_exit_controls_public_continuation_is_diagnostic;
+         "perform thru private exit controls later paragraph public boundary is diagnostic"
+         >:: test_midnight_perform_thru_private_exit_controls_later_paragraph_public_boundary_is_diagnostic;
+         "perform thru private exit reports single public boundary diagnostic"
+         >:: test_midnight_perform_thru_private_exit_reports_single_public_boundary_diagnostic;
+         "performed private exit before terminal paragraph do not diagnose"
+         >:: test_midnight_performed_private_exit_before_terminal_paragraph_do_not_diagnose;
          "private evaluate exit controls public continuation is diagnostic"
          >:: test_midnight_private_evaluate_exit_controls_public_continuation_is_diagnostic;
          "private evaluate matching exit controls public continuation is diagnostic"

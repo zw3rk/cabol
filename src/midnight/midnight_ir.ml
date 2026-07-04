@@ -6470,85 +6470,138 @@ let option_guarantees_terminal pred = function
   | None -> false
   | Some value -> pred value
 
-let rec statements_have_empty_successful_exit stmts =
-  List.exists statement_has_empty_successful_exit stmts
+let rec statements_have_empty_successful_exit paragraphs active stmts =
+  List.exists (statement_has_empty_successful_exit paragraphs active) stmts
 
-and statement_has_empty_successful_exit stmt =
+and statement_has_empty_successful_exit paragraphs active stmt =
   match stmt.node with
   | ExitCircuitStmt | AcceptStmt | GobackStmt None -> true
   | IfStmt { then_stmts; else_stmts; _ } ->
-      statements_have_empty_successful_exit then_stmts
-      || option_exists statements_have_empty_successful_exit else_stmts
+      statements_have_empty_successful_exit paragraphs active then_stmts
+      || option_exists
+           (statements_have_empty_successful_exit paragraphs active)
+           else_stmts
   | EvaluateStmt { when_clauses; when_other; _ } ->
       List.exists
-        (fun (_value, body) -> statements_have_empty_successful_exit body)
+        (fun (_value, body) ->
+          statements_have_empty_successful_exit paragraphs active body)
         when_clauses
-      || option_exists statements_have_empty_successful_exit when_other
+      || option_exists
+           (statements_have_empty_successful_exit paragraphs active)
+           when_other
   | EvaluateMatchingStmt { arms; when_other; _ } ->
       List.exists
-        (fun arm -> statements_have_empty_successful_exit arm.arm_stmts)
+        (fun arm ->
+          statements_have_empty_successful_exit paragraphs active arm.arm_stmts)
         arms
-      || option_exists statements_have_empty_successful_exit when_other
+      || option_exists
+           (statements_have_empty_successful_exit paragraphs active)
+           when_other
   | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
-      statements_have_empty_successful_exit at_end
+      statements_have_empty_successful_exit paragraphs active at_end
       || List.exists
            (fun (_condition, body) ->
-             statements_have_empty_successful_exit body)
+             statements_have_empty_successful_exit paragraphs active body)
            when_clauses
   | SearchStmt (SearchAll { at_end; when_clause = _condition, body; _ }) ->
-      statements_have_empty_successful_exit at_end
-      || statements_have_empty_successful_exit body
+      statements_have_empty_successful_exit paragraphs active at_end
+      || statements_have_empty_successful_exit paragraphs active body
+  | PerformStmt (PerformParagraph name) ->
+      if paragraph_is_active active name then false
+      else (
+        match find_paragraph paragraphs name with
+        | None -> false
+        | Some body ->
+            statements_have_empty_successful_exit paragraphs
+              (body.paragraph_name :: active)
+              body.paragraph_statements)
+  | PerformStmt (PerformThru { from_para; to_para }) ->
+      let bodies, diags = paragraph_range paragraphs stmt.loc from_para to_para in
+      diags = []
+      && paragraph_bodies_have_empty_successful_exit paragraphs active bodies
   | PerformStmt
       (PerformVarying { body; _ }
       | PerformUntil { body; _ }
       | PerformVaryingMap { body; _ }) ->
-      statements_have_empty_successful_exit body
+      statements_have_empty_successful_exit paragraphs active body
   | AddStmt { on_size_error; not_on_size_error; _ }
   | SubtractStmt { on_size_error; not_on_size_error; _ }
   | ComputeStmt { on_size_error; not_on_size_error; _ } ->
-      option_exists statements_have_empty_successful_exit on_size_error
-      || option_exists statements_have_empty_successful_exit not_on_size_error
+      option_exists
+        (statements_have_empty_successful_exit paragraphs active)
+        on_size_error
+      || option_exists
+           (statements_have_empty_successful_exit paragraphs active)
+           not_on_size_error
   | GobackStmt (Some _) | RejectTransactionStmt _ -> false
-  | PerformStmt (PerformParagraph _ | PerformThru _) | MoveStmt _
-  | MoveDisclosureStmt _ | MoveCorresponding _ | InspectStmt _
+  | MoveStmt _ | MoveDisclosureStmt _ | MoveCorresponding _ | InspectStmt _
   | InspectReplacingStmt _ | ValidateStmt _ | AssertStmt _ | RejectStmt _
   | DisplayStmt _ | StringStmt _ | UnstringStmt _ | SetStmt _ | CallStmt _
   | ExitPerformStmt | ContinueStmt ->
       false
 
-let rec statements_guarantee_terminal stmts =
-  List.exists statement_guarantees_terminal stmts
+and paragraph_bodies_have_empty_successful_exit paragraphs active bodies =
+  List.exists
+    (fun body ->
+      (not (paragraph_is_active active body.paragraph_name))
+      && statements_have_empty_successful_exit paragraphs
+           (body.paragraph_name :: active)
+           body.paragraph_statements)
+    bodies
 
-and statement_guarantees_terminal stmt =
+let rec source_statements_guarantee_terminal paragraphs active stmts =
+  List.exists (source_statement_guarantees_terminal paragraphs active) stmts
+
+and source_statement_guarantees_terminal paragraphs active stmt =
   match stmt.node with
   | ExitCircuitStmt | AcceptStmt | GobackStmt _ | RejectTransactionStmt _ ->
       true
   | IfStmt { then_stmts; else_stmts; _ } ->
-      statements_guarantee_terminal then_stmts
-      && option_guarantees_terminal statements_guarantee_terminal else_stmts
+      source_statements_guarantee_terminal paragraphs active then_stmts
+      && option_guarantees_terminal
+           (source_statements_guarantee_terminal paragraphs active)
+           else_stmts
   | EvaluateStmt { when_clauses; when_other; _ } ->
       List.for_all
-        (fun (_value, body) -> statements_guarantee_terminal body)
+        (fun (_value, body) ->
+          source_statements_guarantee_terminal paragraphs active body)
         when_clauses
-      && option_guarantees_terminal statements_guarantee_terminal when_other
+      && option_guarantees_terminal
+           (source_statements_guarantee_terminal paragraphs active)
+           when_other
   | EvaluateMatchingStmt { arms; when_other; _ } ->
       let unmatched_terminal =
         match when_other with
-        | Some body -> statements_guarantee_terminal body
+        | Some body -> source_statements_guarantee_terminal paragraphs active body
         | None -> true
       in
       List.for_all
-        (fun arm -> statements_guarantee_terminal arm.arm_stmts)
+        (fun arm ->
+          source_statements_guarantee_terminal paragraphs active arm.arm_stmts)
         arms
       && unmatched_terminal
   | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
-      statements_guarantee_terminal at_end
+      source_statements_guarantee_terminal paragraphs active at_end
       && List.for_all
-           (fun (_condition, body) -> statements_guarantee_terminal body)
+           (fun (_condition, body) ->
+             source_statements_guarantee_terminal paragraphs active body)
            when_clauses
   | SearchStmt (SearchAll { at_end; when_clause = _condition, body; _ }) ->
-      statements_guarantee_terminal at_end
-      && statements_guarantee_terminal body
+      source_statements_guarantee_terminal paragraphs active at_end
+      && source_statements_guarantee_terminal paragraphs active body
+  | PerformStmt (PerformParagraph name) ->
+      if paragraph_is_active active name then false
+      else (
+        match find_paragraph paragraphs name with
+        | None -> false
+        | Some body ->
+            source_statements_guarantee_terminal paragraphs
+              (body.paragraph_name :: active)
+              body.paragraph_statements)
+  | PerformStmt (PerformThru { from_para; to_para }) ->
+      let bodies, diags = paragraph_range paragraphs stmt.loc from_para to_para in
+      diags = []
+      && source_paragraph_bodies_guarantee_terminal paragraphs active bodies
   | PerformStmt _ | AddStmt _ | SubtractStmt _ | ComputeStmt _ | MoveStmt _
   | MoveDisclosureStmt _ | MoveCorresponding _ | InspectStmt _
   | InspectReplacingStmt _ | ValidateStmt _ | AssertStmt _ | RejectStmt _
@@ -6556,53 +6609,82 @@ and statement_guarantees_terminal stmt =
   | ExitPerformStmt | ContinueStmt ->
       false
 
-let statements_may_fall_through stmts =
-  not (statements_guarantee_terminal stmts)
+and source_paragraph_bodies_guarantee_terminal paragraphs active bodies =
+  List.exists
+    (fun body ->
+      (not (paragraph_is_active active body.paragraph_name))
+      && source_statements_guarantee_terminal paragraphs
+           (body.paragraph_name :: active)
+           body.paragraph_statements)
+    bodies
 
-let private_empty_exit_controls_fallthrough selected_body alternative_bodies =
-  let selected_has_exit = statements_have_empty_successful_exit selected_body in
-  let selected_may_fall = statements_may_fall_through selected_body in
+let source_statements_may_fall_through paragraphs active stmts =
+  not (source_statements_guarantee_terminal paragraphs active stmts)
+
+let source_paragraph_bodies_may_fall_through paragraphs active bodies =
+  not (source_paragraph_bodies_guarantee_terminal paragraphs active bodies)
+
+let private_empty_exit_controls_fallthrough paragraphs active selected_body
+    alternative_bodies =
+  let selected_has_exit =
+    statements_have_empty_successful_exit paragraphs active selected_body
+  in
+  let selected_may_fall =
+    source_statements_may_fall_through paragraphs active selected_body
+  in
   let alternative_has_exit =
-    List.exists statements_have_empty_successful_exit alternative_bodies
+    List.exists
+      (statements_have_empty_successful_exit paragraphs active)
+      alternative_bodies
   in
   let alternative_may_fall =
-    List.exists statements_may_fall_through alternative_bodies
+    List.exists
+      (source_statements_may_fall_through paragraphs active)
+      alternative_bodies
   in
   (selected_has_exit && alternative_may_fall)
   || (selected_may_fall && alternative_has_exit)
 
-let evaluate_tail_has_empty_successful_exit clauses when_other =
+let evaluate_tail_has_empty_successful_exit paragraphs active clauses when_other =
   List.exists
-    (fun (_value, body) -> statements_have_empty_successful_exit body)
+    (fun (_value, body) ->
+      statements_have_empty_successful_exit paragraphs active body)
     clauses
-  || option_exists statements_have_empty_successful_exit when_other
+  || option_exists
+       (statements_have_empty_successful_exit paragraphs active)
+       when_other
 
-let evaluate_tail_may_fall_through clauses when_other =
+let evaluate_tail_may_fall_through paragraphs active clauses when_other =
   match (clauses, when_other) with
   | [], None -> true
-  | [], Some body -> statements_may_fall_through body
+  | [], Some body -> source_statements_may_fall_through paragraphs active body
   | _ ->
       List.exists
-        (fun (_value, body) -> statements_may_fall_through body)
+        (fun (_value, body) ->
+          source_statements_may_fall_through paragraphs active body)
         clauses
       ||
       match when_other with
       | None -> true
-      | Some body -> statements_may_fall_through body
+      | Some body -> source_statements_may_fall_through paragraphs active body
 
-let matching_tail_has_empty_successful_exit arms when_other =
+let matching_tail_has_empty_successful_exit paragraphs active arms when_other =
   List.exists
-    (fun arm -> statements_have_empty_successful_exit arm.arm_stmts)
+    (fun arm ->
+      statements_have_empty_successful_exit paragraphs active arm.arm_stmts)
     arms
-  || option_exists statements_have_empty_successful_exit when_other
+  || option_exists
+       (statements_have_empty_successful_exit paragraphs active)
+       when_other
 
-let matching_tail_may_fall_through arms when_other =
+let matching_tail_may_fall_through paragraphs active arms when_other =
   List.exists
-    (fun arm -> statements_may_fall_through arm.arm_stmts)
+    (fun arm ->
+      source_statements_may_fall_through paragraphs active arm.arm_stmts)
     arms
   ||
   match when_other with
-  | Some body -> statements_may_fall_through body
+  | Some body -> source_statements_may_fall_through paragraphs active body
   | None -> false
 
 let search_basic_alternatives target_index when_clauses at_end =
@@ -6622,8 +6704,122 @@ let unique_locs locs =
        (fun acc loc -> if List.mem loc acc then acc else acc @ [ loc ])
        []
 
+let rec source_statements_have_reachable_public_boundary declarations paragraphs
+    active stmts =
+  match stmts with
+  | [] -> false
+  | stmt :: rest ->
+      source_statement_has_public_boundary declarations paragraphs active stmt
+      || ((not (source_statement_guarantees_terminal paragraphs active stmt))
+         && source_statements_have_reachable_public_boundary declarations
+              paragraphs active rest)
+
+and source_paragraph_bodies_have_reachable_public_boundary declarations
+    paragraphs active bodies =
+  match bodies with
+  | [] -> false
+  | body :: rest ->
+      if paragraph_is_active active body.paragraph_name then
+        source_paragraph_bodies_have_reachable_public_boundary declarations
+          paragraphs active rest
+      else
+        source_statements_have_reachable_public_boundary declarations paragraphs
+          (body.paragraph_name :: active)
+          body.paragraph_statements
+        || ((not
+               (source_statements_guarantee_terminal paragraphs
+                  (body.paragraph_name :: active)
+                  body.paragraph_statements))
+           && source_paragraph_bodies_have_reachable_public_boundary
+                declarations paragraphs active rest)
+
+and source_statement_has_public_boundary declarations paragraphs active stmt =
+  match stmt.node with
+  | MoveStmt (_, target)
+  | MoveDisclosureStmt (_, target)
+  | AddStmt { dest = target; _ }
+  | SubtractStmt { dest = target; _ } -> (
+      match decl_of_operand declarations target with
+      | Some d -> d.storage = Ledger
+      | None -> false)
+  | ComputeStmt { dest; extra_dests; _ } ->
+      dest :: extra_dests
+      |> List.exists (fun name ->
+             match find_decl declarations name with
+             | Some d -> d.storage = Ledger
+             | None -> false)
+  | MoveCorresponding (_src, dest, _disclosure) ->
+      declarations_under_group declarations dest
+      |> List.exists (fun (d : declaration) -> d.storage = Ledger)
+  | IfStmt { then_stmts; else_stmts; _ } ->
+      source_statements_have_reachable_public_boundary declarations paragraphs
+        active then_stmts
+      || option_exists
+           (source_statements_have_reachable_public_boundary declarations
+              paragraphs active)
+           else_stmts
+  | EvaluateStmt { when_clauses; when_other; _ } ->
+      List.exists
+        (fun (_value, body) ->
+          source_statements_have_reachable_public_boundary declarations
+            paragraphs active body)
+        when_clauses
+      || option_exists
+           (source_statements_have_reachable_public_boundary declarations
+              paragraphs active)
+           when_other
+  | EvaluateMatchingStmt { arms; when_other; _ } ->
+      List.exists
+        (fun arm ->
+          source_statements_have_reachable_public_boundary declarations
+            paragraphs active arm.arm_stmts)
+        arms
+      || option_exists
+           (source_statements_have_reachable_public_boundary declarations
+              paragraphs active)
+           when_other
+  | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+      source_statements_have_reachable_public_boundary declarations paragraphs
+        active at_end
+      || List.exists
+           (fun (_condition, body) ->
+             source_statements_have_reachable_public_boundary declarations
+               paragraphs active body)
+           when_clauses
+  | SearchStmt (SearchAll { at_end; when_clause = _condition, body; _ }) ->
+      source_statements_have_reachable_public_boundary declarations paragraphs
+        active at_end
+      || source_statements_have_reachable_public_boundary declarations
+           paragraphs active body
+  | PerformStmt (PerformParagraph name) -> (
+      if paragraph_is_active active name then false
+      else
+        match find_paragraph paragraphs name with
+        | None -> false
+        | Some body ->
+            source_statements_have_reachable_public_boundary declarations
+              paragraphs
+              (body.paragraph_name :: active)
+              body.paragraph_statements)
+  | PerformStmt (PerformThru { from_para; to_para }) ->
+      let bodies, diags = paragraph_range paragraphs stmt.loc from_para to_para in
+      diags = []
+      && source_paragraph_bodies_have_reachable_public_boundary declarations
+           paragraphs active bodies
+  | PerformStmt (PerformVarying { body; _ })
+  | PerformStmt (PerformUntil { body; _ })
+  | PerformStmt (PerformVaryingMap { body; _ }) ->
+      source_statements_have_reachable_public_boundary declarations paragraphs
+        active body
+  | GobackStmt (Some _) | DisplayStmt _ -> true
+  | RejectStmt _ | RejectTransactionStmt _ | GobackStmt None | AcceptStmt
+  | InspectStmt _ | InspectReplacingStmt _ | ValidateStmt _ | AssertStmt _
+  | StringStmt _ | UnstringStmt _ | SetStmt _ | CallStmt _ | ExitCircuitStmt
+  | ExitPerformStmt | ContinueStmt ->
+      false
+
 let rec private_controlled_empty_exit_continuation_locs env declarations
-    conditions stmt =
+    conditions paragraphs active stmt =
   match stmt.node with
   | IfStmt { condition; then_stmts; else_stmts } ->
       let condition_private =
@@ -6634,27 +6830,29 @@ let rec private_controlled_empty_exit_continuation_locs env declarations
       in
       let then_controls =
         condition_private
-        && private_empty_exit_controls_fallthrough then_stmts alternatives
+        && private_empty_exit_controls_fallthrough paragraphs active then_stmts
+             alternatives
       in
       let else_controls =
         match else_stmts with
         | None -> false
         | Some body ->
             condition_private
-            && private_empty_exit_controls_fallthrough body [ then_stmts ]
+            && private_empty_exit_controls_fallthrough paragraphs active body
+                 [ then_stmts ]
       in
       let direct_locs =
         if then_controls || else_controls then [ stmt.loc ] else []
       in
       let nested_locs =
         private_controlled_empty_exit_body_fallthrough_locs env declarations
-          conditions then_stmts
+          conditions paragraphs active then_stmts
         @
         match else_stmts with
         | None -> []
         | Some body ->
             private_controlled_empty_exit_body_fallthrough_locs env declarations
-              conditions body
+              conditions paragraphs active body
       in
       direct_locs @ nested_locs
   | EvaluateStmt { expr; when_clauses; when_other } ->
@@ -6666,15 +6864,18 @@ let rec private_controlled_empty_exit_continuation_locs env declarations
               evaluate_value_is_private env declarations conditions expr value
             in
             let rest_has_exit =
-              evaluate_tail_has_empty_successful_exit rest when_other
+              evaluate_tail_has_empty_successful_exit paragraphs active rest
+                when_other
             in
             let rest_may_fall =
-              evaluate_tail_may_fall_through rest when_other
+              evaluate_tail_may_fall_through paragraphs active rest when_other
             in
             let controls =
               condition_private
-              && ((statements_have_empty_successful_exit body && rest_may_fall)
-                 || (statements_may_fall_through body && rest_has_exit))
+              && ((statements_have_empty_successful_exit paragraphs active body
+                  && rest_may_fall)
+                 || (source_statements_may_fall_through paragraphs active body
+                    && rest_has_exit))
             in
             let locs = if controls then [ stmt.loc ] else [] in
             locs @ loop rest
@@ -6683,14 +6884,14 @@ let rec private_controlled_empty_exit_continuation_locs env declarations
         List.concat_map
           (fun (_value, body) ->
             private_controlled_empty_exit_body_fallthrough_locs env declarations
-              conditions body)
+              conditions paragraphs active body)
           when_clauses
         @
         match when_other with
         | None -> []
         | Some body ->
             private_controlled_empty_exit_body_fallthrough_locs env declarations
-              conditions body
+              conditions paragraphs active body
       in
       loop when_clauses @ nested_locs
   | EvaluateMatchingStmt { scrutinee; arms; when_other } ->
@@ -6701,15 +6902,19 @@ let rec private_controlled_empty_exit_continuation_locs env declarations
             | [] -> []
             | arm :: rest ->
                 let rest_has_exit =
-                  matching_tail_has_empty_successful_exit rest when_other
+                  matching_tail_has_empty_successful_exit paragraphs active rest
+                    when_other
                 in
                 let rest_may_fall =
-                  matching_tail_may_fall_through rest when_other
+                  matching_tail_may_fall_through paragraphs active rest
+                    when_other
                 in
                 let controls =
-                  (statements_have_empty_successful_exit arm.arm_stmts
+                  (statements_have_empty_successful_exit paragraphs active
+                     arm.arm_stmts
                  && rest_may_fall)
-                  || (statements_may_fall_through arm.arm_stmts
+                  || (source_statements_may_fall_through paragraphs active
+                        arm.arm_stmts
                      && rest_has_exit)
                 in
                 let locs = if controls then [ stmt.loc ] else [] in
@@ -6722,14 +6927,14 @@ let rec private_controlled_empty_exit_continuation_locs env declarations
         List.concat_map
           (fun arm ->
             private_controlled_empty_exit_body_fallthrough_locs env declarations
-              conditions arm.arm_stmts)
+              conditions paragraphs active arm.arm_stmts)
           arms
         @
         match when_other with
         | None -> []
         | Some body ->
             private_controlled_empty_exit_body_fallthrough_locs env declarations
-              conditions body
+              conditions paragraphs active body
       in
       direct_locs @ nested_locs
   | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
@@ -6738,7 +6943,7 @@ let rec private_controlled_empty_exit_continuation_locs env declarations
         |> List.mapi (fun index (condition, body) ->
                let controls =
                  condition_is_private env declarations conditions condition
-                 && private_empty_exit_controls_fallthrough body
+                 && private_empty_exit_controls_fallthrough paragraphs active body
                       (search_basic_alternatives index when_clauses at_end)
                in
                if controls then Some stmt.loc else None)
@@ -6746,28 +6951,44 @@ let rec private_controlled_empty_exit_continuation_locs env declarations
       in
       let nested_locs =
         private_controlled_empty_exit_body_fallthrough_locs env declarations
-          conditions at_end
+          conditions paragraphs active at_end
         @ List.concat_map
             (fun (_condition, body) ->
               private_controlled_empty_exit_body_fallthrough_locs env
-                declarations conditions body)
+                declarations conditions paragraphs active body)
             when_clauses
       in
       direct_locs @ nested_locs
   | SearchStmt (SearchAll { at_end; when_clause = condition, body; _ }) ->
       let controls =
         condition_is_private env declarations conditions condition
-        && private_empty_exit_controls_fallthrough body
+        && private_empty_exit_controls_fallthrough paragraphs active body
              (search_all_alternatives at_end)
       in
       let direct_locs = if controls then [ stmt.loc ] else [] in
       let nested_locs =
         private_controlled_empty_exit_body_fallthrough_locs env declarations
-          conditions at_end
+          conditions paragraphs active at_end
         @ private_controlled_empty_exit_body_fallthrough_locs env declarations
-            conditions body
+            conditions paragraphs active body
       in
       direct_locs @ nested_locs
+  | PerformStmt (PerformParagraph name) ->
+      if paragraph_is_active active name then []
+      else (
+        match find_paragraph paragraphs name with
+        | None -> []
+        | Some body ->
+            private_controlled_empty_exit_body_fallthrough_locs env declarations
+              conditions paragraphs
+              (body.paragraph_name :: active)
+              body.paragraph_statements)
+  | PerformStmt (PerformThru { from_para; to_para }) ->
+      let bodies, diags = paragraph_range paragraphs stmt.loc from_para to_para in
+      if diags <> [] then []
+      else
+        private_controlled_empty_exit_paragraph_bodies_fallthrough_locs env
+          declarations conditions paragraphs active bodies
   | AddStmt { on_size_error; not_on_size_error; _ }
   | SubtractStmt { on_size_error; not_on_size_error; _ }
   | ComputeStmt { on_size_error; not_on_size_error; _ } ->
@@ -6776,35 +6997,99 @@ let rec private_controlled_empty_exit_continuation_locs env declarations
         | None -> []
         | Some body ->
             private_controlled_empty_exit_body_fallthrough_locs env declarations
-              conditions body
+              conditions paragraphs active body
       in
       let not_size_error_locs =
         match not_on_size_error with
         | None -> []
         | Some body ->
             private_controlled_empty_exit_body_fallthrough_locs env declarations
-              conditions body
+              conditions paragraphs active body
       in
       size_error_locs @ not_size_error_locs
   | _ -> []
 
 and private_controlled_empty_exit_body_fallthrough_locs env declarations
-    conditions stmts =
+    conditions paragraphs active stmts =
   match stmts with
   | [] -> []
   | stmt :: rest ->
       let stmt_locs =
         private_controlled_empty_exit_continuation_locs env declarations
-          conditions stmt
+          conditions paragraphs active stmt
       in
       let propagated_stmt_locs =
-        if statements_may_fall_through rest then stmt_locs else []
+        if source_statements_may_fall_through paragraphs active rest then
+          stmt_locs
+        else []
       in
       let rest_locs =
         private_controlled_empty_exit_body_fallthrough_locs env declarations
-          conditions rest
+          conditions paragraphs active rest
       in
       propagated_stmt_locs @ rest_locs
+
+and private_controlled_empty_exit_paragraph_bodies_fallthrough_locs env
+    declarations conditions paragraphs active bodies =
+  match bodies with
+  | [] -> []
+  | body :: rest ->
+      let body_locs =
+        if paragraph_is_active active body.paragraph_name then []
+        else
+          private_controlled_empty_exit_body_fallthrough_locs env declarations
+            conditions paragraphs
+            (body.paragraph_name :: active)
+            body.paragraph_statements
+      in
+      let propagated_body_locs =
+        if source_paragraph_bodies_may_fall_through paragraphs active rest then
+          body_locs
+        else []
+      in
+      let rest_locs =
+        private_controlled_empty_exit_paragraph_bodies_fallthrough_locs env
+          declarations conditions paragraphs active rest
+      in
+      propagated_body_locs @ rest_locs
+
+and private_controlled_empty_exit_internal_public_locs env declarations
+    conditions paragraphs active stmt =
+  match stmt.node with
+  | PerformStmt (PerformThru { from_para; to_para }) ->
+      let bodies, diags = paragraph_range paragraphs stmt.loc from_para to_para in
+      if diags <> [] then []
+      else
+        private_controlled_empty_exit_paragraph_bodies_internal_public_locs env
+          declarations conditions paragraphs active bodies
+  | _ -> []
+
+and private_controlled_empty_exit_paragraph_bodies_internal_public_locs env
+    declarations conditions paragraphs active bodies =
+  match bodies with
+  | [] -> []
+  | body :: rest ->
+      let body_locs =
+        if paragraph_is_active active body.paragraph_name then []
+        else
+          private_controlled_empty_exit_body_fallthrough_locs env declarations
+            conditions paragraphs
+            (body.paragraph_name :: active)
+            body.paragraph_statements
+      in
+      let local_public_locs =
+        if
+          body_locs <> []
+          && source_paragraph_bodies_have_reachable_public_boundary declarations
+               paragraphs active rest
+        then body_locs
+        else []
+      in
+      let rest_locs =
+        private_controlled_empty_exit_paragraph_bodies_internal_public_locs env
+          declarations conditions paragraphs active rest
+      in
+      local_public_locs @ rest_locs
 
 let evaluate_matching_field_function declarations bind_name =
   match find_decl declarations bind_name with
@@ -13155,7 +13440,11 @@ and lower_statements env declarations conditions paragraphs active stmts =
   | stmt :: rest ->
       let empty_exit_locs =
         private_controlled_empty_exit_continuation_locs env declarations
-          conditions stmt
+          conditions paragraphs active stmt
+      in
+      let internal_public_locs =
+        private_controlled_empty_exit_internal_public_locs env declarations
+          conditions paragraphs active stmt
       in
       let stmt_stmts, stmt_diags =
         lower_statement env declarations conditions paragraphs active stmt
@@ -13164,15 +13453,19 @@ and lower_statements env declarations conditions paragraphs active stmts =
         lower_statements env declarations conditions paragraphs active rest
       in
       let continuation_diags =
-        if
-          empty_exit_locs <> []
-          && List.exists
-               (statement_has_public_boundary_effect declarations)
-               rest_stmts
-        then
-          empty_exit_locs |> unique_locs
-          |> List.map private_control_public_boundary_diagnostic
-        else []
+        let caller_continuation_locs =
+          if
+            empty_exit_locs <> []
+            && List.exists
+                 (statement_has_public_boundary_effect declarations)
+                 rest_stmts
+          then
+            empty_exit_locs
+          else []
+        in
+        internal_public_locs @ caller_continuation_locs
+        |> unique_locs
+        |> List.map private_control_public_boundary_diagnostic
       in
       (stmt_stmts @ rest_stmts, stmt_diags @ continuation_diags @ rest_diags)
 

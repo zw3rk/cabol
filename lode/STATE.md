@@ -2491,9 +2491,10 @@ witness-tainted search predicate cannot privately choose whether an
 conditions that choose an empty successful exit (`EXIT-CIRCUIT`, bare
 `GOBACK`, or `ACCEPT`) before a later public boundary also report
 `MIDNIGHT-PRIVACY-002`, including through nested source `IF`,
-`EVALUATE`, `EVALUATE MATCHING`, and `SEARCH` containers; identical
-empty-success exits on all selected paths remain allowed. Witness-tainted
-conditions may guard literal
+`EVALUATE`, `EVALUATE MATCHING`, `SEARCH`, performed paragraph bodies,
+and `PERFORM ... THRU ...` paragraph ranges; identical empty-success
+exits on all selected paths remain allowed. Witness-tainted conditions
+may guard literal
 `REJECT-TRANSACTION` statements; this is the intended ZK assertion
 pattern for witness authorization. Direct witness-tainted
 `GOBACK RETURNING` values report `MIDNIGHT-PRIVACY-003`.

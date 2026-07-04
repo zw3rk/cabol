@@ -3335,8 +3335,9 @@ Next actions:
    (`EXIT-CIRCUIT`, bare `GOBACK`, `ACCEPT`) are also checked against the
    later public continuation for source `IF`, `EVALUATE`,
    `EVALUATE MATCHING`, and unrolled `SEARCH`, including when those
-   constructs are nested inside one another, while identical
-   empty-success exits on all selected paths are not rejected
+   constructs are nested inside one another or inside performed
+   paragraph bodies and `PERFORM ... THRU ...` paragraph ranges, while
+   identical empty-success exits on all selected paths are not rejected
    conservatively.
 7. Redact or digest private values in diagnostics, manifests, source
    maps, and property replay.
@@ -10327,9 +10328,10 @@ Backend tests:
 - witness-tainted conditions selecting `EXIT-CIRCUIT`, bare `GOBACK`, or
   `ACCEPT` before a later public ledger write, public `DISPLAY`, or
   public return report `MIDNIGHT-PRIVACY-002`, including through nested
-  source `IF`, `EVALUATE`, `EVALUATE MATCHING`, and `SEARCH` containers,
-  while paths that all terminate with identical empty-success exits
-  remain allowed;
+  source `IF`, `EVALUATE`, `EVALUATE MATCHING`, `SEARCH`, performed
+  paragraph bodies, and `PERFORM ... THRU ...` paragraph ranges, while
+  paths that all terminate with identical empty-success exits remain
+  allowed;
 - witness-tainted branch conditions may select literal
   `REJECT-TRANSACTION` statements, preserving Midnight authorization
   assertions without reporting `MIDNIGHT-PRIVACY-002`;
