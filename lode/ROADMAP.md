@@ -3583,7 +3583,16 @@ dependencies.
   chunking probe regressed to `progress@13706000`. The next Bank-10 track
   is direct handling of remaining `runSteps.match_1` / `step.match_3`
   residuals around CEK `State.Return` builtin frames and list/data builtin
-  wrappers, not direct `evalBuiltin` alone. A later bank-04
+  wrappers, not direct `evalBuiltin` alone. A later return-frame fastpath
+  probe for `runSteps` / CEK `State.Return` with
+  `RightApplicationOfValue (VBuiltin UnConstrData [])` compiled in the
+  generated Blaster dependency checkout, but warm Bank-10 `Optimize`
+  still timed out after 900s at `progress@12042000`; the trace did not
+  show the recognizer firing, and the lone `RightApplicationOfValue`
+  sample was a large `List.cons` CEK stack argument. Do not promote or
+  retry that hook as the next Bank-10 fix. The next track is avoiding or
+  summarizing traversal of full `ScriptContext` / ledger serialization
+  paths and large CEK stack `LeftApplicationToTerm` frames. A later bank-04
   source-pruning pass removed
   proof-only config-reference, attacker-signature, and owner-datum
   assumptions plus matching unused metadata, while keeping the forged

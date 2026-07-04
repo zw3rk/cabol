@@ -702,6 +702,25 @@ remaining `runSteps.match_1` / `step.match_3` residuals around CEK
 `State.Return` builtin frames and list/data builtin wrappers, not missing
 source Blasterization.
 
+2026-07-04 bank-10 return-frame fastpath probe: a fresh
+`/tmp/cabol-bank10-return-frame-next/bank-10-transfer.blaster` workspace
+tested an `OptimizeApp.lean` recognizer for `runSteps` / CEK
+`State.Return` with a `RightApplicationOfValue (VBuiltin UnConstrData [])`
+frame over `VCon (Const.Data ...)`. The patched Blaster dependencies
+compiled through `OptimizeApp`, `Optimize.Basic`, SMT translation, and the
+generated `Prepared` / `Obligations`, but warm direct
+`timeout 900s ... lake build CabolBlaster.Optimize` still timed out in the
+final optimizer step. The trace did not show the new path firing: sampled
+logs contained no `UnConstrData`, `State.Return`, `CekMachine.runSteps`,
+`cabolReturnFrameSuccess`, or `cabolRunStepsReturnFrameSuccess`; the lone
+`RightApplicationOfValue` sample was inside a 5,000-node `List.cons`
+CEK stack argument, not a top-level reducible return state. The final
+profile reached `progress@12042000` with `funProp.miss=2004546`,
+`opaqueFallback=1115454`, and `structCache.miss=943838`. Do not promote
+that fastpath as Bank-10 closure; the next target is avoiding or
+summarizing repeated traversal of full `ScriptContext` / ledger
+serialization paths and large CEK stack `LeftApplicationToTerm` frames.
+
 2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
 drops proof-only config reference-input, inflated/owner datum-field, and
 zero-mint assumptions, keeps the exploit's negative-balance output plus

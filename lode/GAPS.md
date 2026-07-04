@@ -866,6 +866,21 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > spines report `assignedFVarArgs=false`, so the next Bank-10 reducer
 > should be a hygiene-preserving local structural sharing/CEK-Data bridge,
 > not another source Blasterization pass or a broad constructor compaction.
+> A later 2026-07-04 return-frame fastpath probe in
+> `/tmp/cabol-bank10-return-frame-next/bank-10-transfer.blaster` added a
+> scratch `OptimizeApp.lean` recognizer for `runSteps` / CEK
+> `State.Return` with a `RightApplicationOfValue (VBuiltin UnConstrData [])`
+> frame over `VCon (Const.Data ...)`. The patched dependency modules
+> compiled, but warm direct `CabolBlaster.Optimize` still timed out under
+> a 900s shell cap. The trace did not show the recognizer firing: sampled
+> logs contained no `UnConstrData`, `State.Return`, `CekMachine.runSteps`,
+> `cabolReturnFrameSuccess`, or `cabolRunStepsReturnFrameSuccess`, and the
+> lone `RightApplicationOfValue` sample was only a large `List.cons` CEK
+> stack argument. The final profile reached `progress@12042000` with
+> `funProp.miss=2004546`, `opaqueFallback=1115454`, and
+> `structCache.miss=943838`. Do not retry that return-frame hook as the
+> next Bank-10 fix; target repeated traversal of full `ScriptContext` /
+> ledger serialization paths and large CEK stack frames instead.
 > A later bank-11 source-pruning pass removed proof-only config,
 > victim-owner mirror, attacker-key mirror, and bank-continuation-lovelace
 > assumptions plus matching unused metadata. A later source pass kept the
