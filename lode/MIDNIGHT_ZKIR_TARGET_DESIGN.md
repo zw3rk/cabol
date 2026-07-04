@@ -6939,6 +6939,26 @@ Ninety-fifth implementation slice (2026-07-04):
   merge support, private packed concat, or recombination into canonical
   packed result fields.
 
+Ninety-sixth implementation slice (2026-07-04):
+
+- Source-level fixed-byte constants now have verified official-direct
+  promotion evidence for zero-input `Bytes<N>` return circuits. The
+  first promoted fixture returns `OCTET-VECTOR LENGTH 5 VALUE "HELLO"`,
+  emits a canonical `load_imm` for `48454C4C4F`, records a
+  `bindingKind: "constant"` memory row with field width `[5]`, and
+  promotes through verified replay with no required public inputs.
+- Local/literal fixed-byte concat now promotes only when every component
+  is compile-time fixed bytes and the result can be folded to a single
+  constant `Bytes<N>` value. The first promoted source-level fixture is
+  `STRING PART-A VALUE "AB" PART-B VALUE "CDE" INTO JOINED`, which
+  lowers through padded byte literal expression rows and then folds the
+  concat to `load_imm "4142434445"` under
+  `bindingKind: "bytes-concat-output"`.
+- This is a constant-folding rule, not runtime byte packing. The
+  lowerer still rejects mixed constant/public packed concat and any
+  dynamic/local/private concat that would require packing runtime fields
+  into a canonical result field.
+
 Required work:
 
 - keep hardening the typed internal direct-emitter AST and v2
@@ -6950,12 +6970,13 @@ Required work:
   branch-return, field-aligned fixed byte concat return, field-aligned
   fixed byte slice return, packed byte-split fixed byte slice returns for
   the one-byte and first multi-byte fixtures, public byte-split fixed
-  byte concat return, unsigned constant-only return, and Boolean
+  byte concat return, fixed-byte constant-only return, constant-folded
+  fixed byte concat return, unsigned constant-only return, and Boolean
   literal constant-only
   return candidates:
   references, booleans, unsigned integers, fixed bytes, padded bytes,
-  broader non-public packed byte concat, broader dynamic/private
-  packed/intra-field byte slices and true byte packing,
+  broader mixed/dynamic non-public packed byte concat, broader
+  dynamic/private packed/intra-field byte slices and true byte packing,
   unsigned arithmetic with pinned overflow/range semantics,
   `persistentHash`, known crypto helpers, verifier helpers,
   data-constr helper calls, broader fixed-byte indexed-read shapes beyond
@@ -8453,16 +8474,18 @@ structured `slice` nodes but block direct emission with
 `unsupported-slice-source-type`, `unsupported-slice-width`,
 `unsupported-slice-offset`, or `unsupported-slice-bounds`.
 The official IrSource subset is narrower: it lowers field-aligned
-whole-field fixed-byte slices, static public packed slices, and static
-public fixed-byte concat only when the value can be represented entirely
-as byte-split proof fields. The promoted byte-split cases include the
-one-byte slice, the first multi-byte `SLICE-BYTES(2, 2, SOURCE-VALUE)`
-fixture whose `Bytes<2>` result is carried as `[1, 1]`, and the first
-public concat fixture whose `Bytes<5>` result is carried as
-`[1, 1, 1, 1, 1]`. Dynamic/private slices, mutable byte merges,
-local/literal packed concat, and output shapes requiring a true
-byte-pack operation still fail closed until byte-packing semantics are
-explicit.
+whole-field fixed-byte slices, static public packed slices, static
+public fixed-byte concat when the value can be represented entirely as
+byte-split proof fields, and local/literal fixed-byte concat when every
+component is compile-time bytes and the result folds to a constant. The
+promoted byte-split cases include the one-byte slice, the first
+multi-byte `SLICE-BYTES(2, 2, SOURCE-VALUE)` fixture whose `Bytes<2>`
+result is carried as `[1, 1]`, and the first public concat fixture whose
+`Bytes<5>` result is carried as `[1, 1, 1, 1, 1]`. The promoted constant
+concat fixture emits one folded `Bytes<5>` immediate for `"ABCDE"`.
+Dynamic/private slices, mutable byte merges, mixed constant/public
+packed concat, and output shapes requiring a true byte-pack operation
+still fail closed until byte-packing semantics are explicit.
 `map.lookup(key)` expressions are direct-handoff ready only when the
 receiver is a declared `MAP-OF` value and the key expression type matches
 the map's declared key type. Malformed lookups remain structured

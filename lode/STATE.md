@@ -3374,7 +3374,11 @@ Working-storage `Boolean` and `Uint<N>` constants now initialize as
 typed constant wires in the candidate memory layout; malformed,
 negative, or overwide unsigned constants fail closed with
 `official-irsource-uint-constant-*` diagnostics, and malformed Boolean
-constants fail with `official-irsource-boolean-constant-*`.
+constants fail with `official-irsource-boolean-constant-*`. Source-level
+fixed-byte constants such as `OCTET-VECTOR LENGTH 5 VALUE "HELLO"` now
+also promote through verified official-direct replay as zero-input
+`Bytes<N>` return circuits, preserving exact field width and literal
+`load_imm` bytes in the IrSource map.
 The source-level Boolean literal constant-return shapes,
 `GOBACK RETURNING TRUE` and `GOBACK RETURNING FALSE`, now also promote
 through the verified official-direct path. They record
@@ -4567,9 +4571,12 @@ one-byte and first multi-byte static cases, including
 SOURCE-VALUE)`, and runtime public fixed-byte one-byte indexed reads are
 promoted. Public fixed-byte concat is promoted for byte-split-only
 layouts such as `Bytes<2> + Bytes<3> -> Bytes<5>` carried as
-`[1, 1, 1, 1, 1]`; dynamic/private slices, true byte packing,
-local/literal packed concat, non-byte vectors, vector returns, nested
-vectors, and general vector scalarization still fail closed.
+`[1, 1, 1, 1, 1]`, and local/literal fixed-byte concat is promoted only
+when every component is compile-time fixed bytes and the concat can fold
+to one constant `Bytes<N>` output, such as `"AB" || "CDE" -> "ABCDE"`.
+Dynamic/private slices, true byte packing, mixed constant/public packed
+concat, non-byte vectors, vector returns, nested vectors, and general
+vector scalarization still fail closed.
 For `.includes(value)`, the receiver's `Vector<T>` element type is a
 target-typing context for the needle. That lets vector membership guards
 use narrowed byte-field extractions such as
