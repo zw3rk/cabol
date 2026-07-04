@@ -57,6 +57,9 @@ let property_generated_model_positive_renderers =
 let property_generated_model_invalid_renderers =
   "generated-model-invalid-renderers"
 
+let property_generated_model_invalid_families =
+  "generated-model-invalid-families"
+
 let target_name = "MIDNIGHT-ZKIR-V1"
 
 let backend_mode_name = "official-direct-zkir"
@@ -82,7 +85,8 @@ let usage () =
     ^ property_generated_model_skeleton ^ "\n  "
     ^ property_generated_model_invariants ^ "\n  "
     ^ property_generated_model_positive_renderers ^ "\n  "
-    ^ property_generated_model_invalid_renderers ^ "\n"
+    ^ property_generated_model_invalid_renderers ^ "\n  "
+    ^ property_generated_model_invalid_families ^ "\n"
   in
   Printf.eprintf "%s" text
 
@@ -232,6 +236,31 @@ let parse_privacy_bulletin_board () =
       "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol"
   in
   parse_source ~filename:path (read_file path)
+
+let parse_ledger_map_lookup_program () =
+  parse_source ~filename:"ledger_map_lookup.generated.cabol"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. LEDGER-MAP-LOOKUP.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+LINKAGE SECTION.
+01 LOOKUP-INPUTS.
+   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT LOOKUP-BALANCE USING ACCOUNT-KEY.
+    GOBACK RETURNING BALANCES(ACCOUNT-KEY).
+
+END CONTRACT LEDGER-MAP-LOOKUP.
+|}
 
 let midnight_abi_json program =
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
@@ -1365,13 +1394,13 @@ let assert_render_error label expected_code program =
           (Printf.sprintf "%s expected render error %s, got %s" label
              expected_code (Renderer.format_render_errors errors))
 
-let assert_target label expected program =
+let assert_target label expected (program : Model.program) =
   let actual = Model.target_name program.Model.target in
   if not (String.equal actual expected) then
     failwith
       (Printf.sprintf "%s target expected %s, got %s" label expected actual)
 
-let assert_backend label expected program =
+let assert_backend label expected (program : Model.program) =
   let actual =
     Option.map Model.backend_mode_name program.Model.backend_mode
     |> Option.value ~default:"<none>"
@@ -1456,7 +1485,7 @@ let assert_generated_model_skeleton () =
             failwith "overwide scenario must keep a 65-byte value";
           if private_payload then
             failwith "overwide public input must not be private payload"
-      | Model.Scenario_integer _ ->
+      | Model.Scenario_integer _ | Model.Scenario_map_entries _ ->
           failwith "overwide scenario must preserve byte payload")
   | _ -> failwith "overwide scenario must contain one input");
   let malformed = Model.malformed_direct_emitter_fixtures () in
@@ -1596,7 +1625,7 @@ let assert_overwide_scenario_payload label expected_bytes expected_private
             failwith
               (Printf.sprintf "%s expected private_payload=%b" label
                  expected_private)
-      | Model.Scenario_integer _ ->
+      | Model.Scenario_integer _ | Model.Scenario_map_entries _ ->
           failwith (label ^ " expected bytes payload"))
   | _ -> failwith (label ^ " expected one scenario input")
 
@@ -1649,6 +1678,83 @@ let assert_generated_invalid_boundary_scenarios () =
   assert_has_phased_diagnostic "overwide witness return fixture"
     Cabol_midnight.Input_adapter.Proof_setup "MIDNIGHT-SIZE-001"
     witness_diagnostics
+
+let byte_of_hex_pair high low =
+  let nibble = function
+    | '0' .. '9' as c -> Char.code c - Char.code '0'
+    | 'a' .. 'f' as c -> 10 + Char.code c - Char.code 'a'
+    | 'A' .. 'F' as c -> 10 + Char.code c - Char.code 'A'
+    | c -> failwith (Printf.sprintf "invalid hex character %C" c)
+  in
+  Char.chr ((nibble high lsl 4) + nibble low)
+
+let bytes_of_hex hex =
+  if String.length hex mod 2 <> 0 then
+    failwith "generated hex payload has odd length";
+  String.init (String.length hex / 2) (fun index ->
+      byte_of_hex_pair hex.[index * 2] hex.[(index * 2) + 1])
+
+let rec input_adapter_value_of_scenario_value = function
+  | Model.Scenario_integer { value; _ } ->
+      Cabol_midnight.Input_adapter.Integer value
+  | Model.Scenario_bytes_hex { bytes_hex; semantic_domain; _ } -> (
+      match semantic_domain with
+      | Model.Domain_field | Model.Domain_data ->
+          Cabol_midnight.Input_adapter.Field bytes_hex
+      | Model.Domain_bytes | Model.Domain_byte_vector ->
+          Cabol_midnight.Input_adapter.Bytes (bytes_of_hex bytes_hex)
+      | Model.Domain_integer | Model.Domain_boolean | Model.Domain_map
+      | Model.Domain_invalid_profile ->
+          failwith
+            (Printf.sprintf "cannot adapt generated scenario domain %s"
+               (Model.semantic_domain_name semantic_domain)))
+  | Model.Scenario_map_entries { entries; _ } ->
+      Cabol_midnight.Input_adapter.MapEntries
+        (List.map
+           (fun entry ->
+             ( input_adapter_value_of_scenario_value entry.Model.key,
+               input_adapter_value_of_scenario_value entry.Model.value ))
+           entries)
+
+let assert_duplicate_boundary_scenario () =
+  let bulletin_abi = midnight_abi_json (parse_privacy_bulletin_board ()) in
+  let scenario = Model.duplicate_boundary_entry_scenario () in
+  assert_scenario_valid "duplicate boundary generated scenario" scenario;
+  assert_expected_failure "duplicate boundary generated scenario"
+    "input-adapter" "MIDNIGHT-INPUT-004" scenario.expected_outcome;
+  let inputs =
+    scenario.inputs
+    |> List.map (fun (input : Model.scenario_input) ->
+           ( input.compact_name,
+             input_adapter_value_of_scenario_value input.value ))
+  in
+  let diagnostics =
+    Cabol_midnight.Input_adapter.validate_entry_arguments_from_abi_with_phase
+      bulletin_abi ~entry_name:"POST-MESSAGE" inputs
+  in
+  assert_has_phased_diagnostic "duplicate boundary generated scenario"
+    Cabol_midnight.Input_adapter.Input_adapter "MIDNIGHT-INPUT-004"
+    diagnostics
+
+let assert_duplicate_map_key_scenario () =
+  let map_abi = midnight_abi_json (parse_ledger_map_lookup_program ()) in
+  let scenario = Model.duplicate_map_key_scenario () in
+  assert_scenario_valid "duplicate map key generated scenario" scenario;
+  assert_expected_failure "duplicate map key generated scenario"
+    "input-adapter" "MIDNIGHT-INPUT-004" scenario.expected_outcome;
+  let inputs =
+    scenario.inputs
+    |> List.map (fun (input : Model.scenario_input) ->
+           ( input.compact_name,
+             input_adapter_value_of_scenario_value input.value ))
+  in
+  let diagnostics =
+    Cabol_midnight.Input_adapter.validate_ledger_snapshots_from_abi_with_phase
+      map_abi ~entry_name:"LOOKUP-BALANCE" inputs
+  in
+  assert_has_phased_diagnostic "duplicate map key generated scenario"
+    Cabol_midnight.Input_adapter.Input_adapter "MIDNIGHT-INPUT-004"
+    diagnostics
 
 let string_list values = `List (List.map (fun value -> `String value) values)
 
@@ -1965,6 +2071,61 @@ let assert_generated_model_invalid_renderers () =
          assert_invalid_rendered_source label program);
   assert_generated_invalid_boundary_scenarios ();
   assert_generated_malformed_direct_emitter_fixtures ()
+
+let assert_invalid_profile_family_case case =
+  assert_no_model_violations
+    ("generated invalid-profile family case " ^ case.Model.invalid_case_id)
+    (Model.validate_invalid_profile_case case);
+  assert_expected_failure
+    ("generated invalid-profile family case " ^ case.invalid_case_id)
+    (Model.failure_phase_name case.expected_failure.phase)
+    case.expected_failure.diagnostic_code
+    (Model.Expect_failure case.expected_failure);
+  match case.payload with
+  | Model.Invalid_program_payload program ->
+      assert_invalid_rendered_source
+        ("generated invalid-profile program " ^ program.program_id)
+        program
+  | Model.Invalid_scenario_payload scenario ->
+      assert_scenario_valid
+        ("generated invalid-profile scenario " ^ scenario.scenario_id)
+        scenario
+  | Model.Invalid_direct_emitter_payload fixture ->
+      assert_generated_malformed_direct_emitter_fixture fixture
+
+let assert_invalid_profile_family_coverage cases =
+  let has_family family =
+    List.exists (fun case -> case.Model.family = family) cases
+  in
+  let required =
+    [
+      Model.Invalid_family_target;
+      Model.Invalid_family_old_midnight_syntax;
+      Model.Invalid_family_byte_scalar_type;
+      Model.Invalid_family_overwide_boundary;
+      Model.Invalid_family_duplicate_boundary;
+      Model.Invalid_family_malformed_map_payload;
+      Model.Invalid_family_malformed_direct_emitter;
+    ]
+  in
+  required
+  |> List.iter (fun family ->
+         if not (has_family family) then
+           failwith
+             (Printf.sprintf
+                "generated invalid-profile family did not cover %s"
+                (Model.invalid_profile_family_name family)))
+
+let assert_generated_model_invalid_families cfg =
+  let cases =
+    Model.generated_invalid_profile_cases ~seed:cfg.seed ~count:cfg.count
+  in
+  if cases = [] then failwith "generated invalid-profile family is empty";
+  cases |> List.iter assert_invalid_profile_family_case;
+  if cfg.count >= 7 then assert_invalid_profile_family_coverage cases;
+  assert_generated_invalid_boundary_scenarios ();
+  assert_duplicate_boundary_scenario ();
+  assert_duplicate_map_key_scenario ()
 
 let compile_midnight_replay_scenario scenario iteration =
   let dir =
@@ -2619,6 +2780,21 @@ let run_generated_model_invalid_renderers_property cfg =
       ~message:(Printexc.to_string exn);
     exit 1
 
+let run_generated_model_invalid_families_property cfg =
+  try
+    assert_generated_model_invalid_families cfg;
+    Printf.printf "generated-property-ok property=%s seed=%d iteration=0 "
+      property_generated_model_invalid_families cfg.seed;
+    Printf.printf "scenario=typed-model-invalid-families ";
+    Printf.printf "target=mixed backend=mixed shrinkLimit=%d count=%d\n%!"
+      cfg.shrink_limit cfg.count
+  with exn ->
+    report_model_failure cfg
+      ~property:property_generated_model_invalid_families
+      ~code:"generated-model-invalid-family-invalid"
+      ~message:(Printexc.to_string exn);
+    exit 1
+
 let selected_properties cfg =
   match cfg.property_filter with
   | None | Some "all" ->
@@ -2627,6 +2803,7 @@ let selected_properties cfg =
         property_generated_model_invariants;
         property_generated_model_positive_renderers;
         property_generated_model_invalid_renderers;
+        property_generated_model_invalid_families;
         property_midnight_replay_schema;
       ]
   | Some name when String.equal name property_midnight_replay_schema ->
@@ -2641,6 +2818,9 @@ let selected_properties cfg =
   | Some name
     when String.equal name property_generated_model_invalid_renderers ->
       [ property_generated_model_invalid_renderers ]
+  | Some name
+    when String.equal name property_generated_model_invalid_families ->
+      [ property_generated_model_invalid_families ]
   | Some name ->
       failwith ("unknown generated property: " ^ name)
 
@@ -2662,4 +2842,8 @@ let () =
          when String.equal property property_generated_model_invalid_renderers
          ->
            run_generated_model_invalid_renderers_property cfg
+       | property
+         when String.equal property property_generated_model_invalid_families
+         ->
+           run_generated_model_invalid_families_property cfg
        | property -> failwith ("unhandled generated property: " ^ property))

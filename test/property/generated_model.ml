@@ -171,6 +171,17 @@ type scenario_value =
       semantic_domain : semantic_domain;
       private_payload : bool;
     }
+  | Scenario_map_entries of {
+      value_id : model_id;
+      entries : scenario_map_entry list;
+      private_payload : bool;
+    }
+
+and scenario_map_entry = {
+  map_entry_id : model_id;
+  key : scenario_value;
+  value : scenario_value;
+}
 
 type scenario_input = {
   input_id : model_id;
@@ -240,6 +251,31 @@ type program = {
   expected_outcome : expected_outcome;
 }
 
+type invalid_profile_family =
+  | Invalid_family_target
+  | Invalid_family_old_midnight_syntax
+  | Invalid_family_byte_scalar_type
+  | Invalid_family_overwide_boundary
+  | Invalid_family_duplicate_boundary
+  | Invalid_family_malformed_map_payload
+  | Invalid_family_malformed_direct_emitter
+
+type invalid_profile_payload =
+  | Invalid_program_payload of program
+  | Invalid_scenario_payload of scenario
+  | Invalid_direct_emitter_payload of malformed_direct_emitter_fixture
+
+type invalid_profile_case = {
+  invalid_case_id : model_id;
+  seed : int;
+  iteration : int;
+  family : invalid_profile_family;
+  target : compiler_target;
+  backend_mode : backend_mode;
+  expected_failure : expected_failure;
+  payload : invalid_profile_payload;
+}
+
 type invariant_violation = {
   violation_id : model_id;
   model_id : model_id;
@@ -283,6 +319,15 @@ let semantic_domain_name = function
   | Domain_data -> "data"
   | Domain_map -> "map"
   | Domain_invalid_profile -> "invalid-profile"
+
+let invalid_profile_family_name = function
+  | Invalid_family_target -> "target-errors"
+  | Invalid_family_old_midnight_syntax -> "old-midnight-syntax"
+  | Invalid_family_byte_scalar_type -> "byte-scalar-type"
+  | Invalid_family_overwide_boundary -> "overwide-boundary"
+  | Invalid_family_duplicate_boundary -> "duplicate-boundary"
+  | Invalid_family_malformed_map_payload -> "malformed-map-payload"
+  | Invalid_family_malformed_direct_emitter -> "malformed-direct-emitter"
 
 let canonical_usage_name = function
   | Usage_display -> "DISPLAY"
@@ -592,6 +637,17 @@ let byte_length_of_hex bytes_hex =
   if String.length bytes_hex mod 2 = 0 then Some (String.length bytes_hex / 2)
   else None
 
+let scenario_value_domain = function
+  | Scenario_integer _ -> Domain_integer
+  | Scenario_bytes_hex { semantic_domain; _ } -> semantic_domain
+  | Scenario_map_entries _ -> Domain_map
+
+let scenario_value_private_payload = function
+  | Scenario_integer _ -> false
+  | Scenario_bytes_hex { private_payload; _ }
+  | Scenario_map_entries { private_payload; _ } ->
+      private_payload
+
 let expected_boundary_phase declaration =
   match declaration.privacy_role with
   | Private_witness_input -> Phase_proof_setup
@@ -599,6 +655,88 @@ let expected_boundary_phase declaration =
   | Source_only | Public_ledger_output | Local_scratch
   | Invalid_profile_fixture ->
       declaration.boundary_phase
+
+let duplicate_scenario_input_names inputs =
+  let seen = Hashtbl.create 16 in
+  inputs
+  |> List.filter_map (fun input ->
+         let normalized = String.lowercase_ascii input.compact_name in
+         match Hashtbl.find_opt seen normalized with
+         | Some first -> Some (first, input.input_id)
+         | None ->
+             Hashtbl.add seen normalized input.input_id;
+             None)
+
+let duplicate_scenario_map_keys entries =
+  let seen = Hashtbl.create 16 in
+  entries
+  |> List.filter_map (fun entry ->
+         match entry.key with
+         | Scenario_bytes_hex { bytes_hex; _ } ->
+             let normalized = String.lowercase_ascii bytes_hex in
+             (match Hashtbl.find_opt seen normalized with
+             | Some first -> Some (first, entry.map_entry_id)
+             | None ->
+                 Hashtbl.add seen normalized entry.map_entry_id;
+                 None)
+         | Scenario_integer { value; _ } ->
+             let normalized = string_of_int value in
+             (match Hashtbl.find_opt seen normalized with
+             | Some first -> Some (first, entry.map_entry_id)
+             | None ->
+                 Hashtbl.add seen normalized entry.map_entry_id;
+                 None)
+         | Scenario_map_entries _ -> None)
+
+let validate_map_entry (scenario : scenario) entry =
+  let key_domain = scenario_value_domain entry.key in
+  let value_domain = scenario_value_domain entry.value in
+  let key =
+    if key_domain = Domain_byte_vector || key_domain = Domain_bytes then []
+    else
+      [
+        violation ~owner:entry.map_entry_id
+          ~code:"CABOL-MODEL-MAP-KEY-DOMAIN"
+          ~message:"generated Midnight map keys must be byte values";
+      ]
+  in
+  let value =
+    if value_domain = Domain_integer then []
+    else
+      [
+        violation ~owner:entry.map_entry_id
+          ~code:"CABOL-MODEL-MAP-VALUE-DOMAIN"
+          ~message:"generated Midnight map values must be integer values";
+      ]
+  in
+  let nested =
+    match (entry.key, entry.value) with
+    | Scenario_map_entries _, _ | _, Scenario_map_entries _ ->
+        [
+          violation ~owner:entry.map_entry_id
+            ~code:"CABOL-MODEL-MAP-NESTING"
+            ~message:"generated map payloads must not contain nested maps";
+        ]
+    | _ -> []
+  in
+  let private_payload =
+    if
+      scenario_value_private_payload entry.key
+      || scenario_value_private_payload entry.value
+    then
+      match expected_failure_opt scenario.expected_outcome with
+      | Some failure when failure.private_data_must_be_redacted -> []
+      | _ ->
+          [
+            violation ~owner:entry.map_entry_id
+              ~code:"CABOL-MODEL-MAP-PRIVATE-REDACTION"
+              ~message:
+                "private generated map payloads must carry a redaction \
+                 failure policy";
+          ]
+    else []
+  in
+  key @ value @ nested @ private_payload
 
 let validate_scenario_input (scenario : scenario) input =
   let declaration = input.declaration in
@@ -615,7 +753,7 @@ let validate_scenario_input (scenario : scenario) input =
               ~code:"CABOL-MODEL-SCENARIO-DOMAIN"
               ~message:"integer scenario value must target an integer field";
           ]
-    | Scenario_bytes_hex { bytes_hex; semantic_domain; _ } ->
+      | Scenario_bytes_hex { bytes_hex; semantic_domain; _ } ->
         let kind =
           if semantic_domain = declaration.semantic_domain then []
           else
@@ -662,6 +800,50 @@ let validate_scenario_input (scenario : scenario) input =
           | _ -> []
         in
         kind @ width
+    | Scenario_map_entries { entries; _ } ->
+        let kind =
+          if declaration.semantic_domain = Domain_map then []
+          else
+            [
+              violation ~owner:input.input_id
+                ~code:"CABOL-MODEL-SCENARIO-DOMAIN"
+                ~message:
+                  "map scenario value must target a map declaration";
+            ]
+        in
+        let duplicate =
+          match duplicate_scenario_map_keys entries with
+          | [] -> []
+          | _ :: _ -> (
+              match expected_failure_opt scenario.expected_outcome with
+              | Some failure
+                when String.equal failure.diagnostic_code "MIDNIGHT-INPUT-004"
+                     && failure.phase = expected_boundary_phase declaration ->
+                  []
+              | Some failure ->
+                  [
+                    violation ~owner:input.input_id
+                      ~code:"CABOL-MODEL-MAP-DUPLICATE-DIAGNOSTIC"
+                      ~message:
+                        (Printf.sprintf
+                           "duplicate map keys must expect \
+                            MIDNIGHT-INPUT-004/%s, got %s/%s"
+                           (failure_phase_name
+                              (expected_boundary_phase declaration))
+                           (failure_phase_name failure.phase)
+                           failure.diagnostic_code);
+                  ]
+              | None ->
+                  [
+                    violation ~owner:input.input_id
+                      ~code:"CABOL-MODEL-MAP-DUPLICATE-DIAGNOSTIC"
+                      ~message:
+                        "duplicate map keys must be modeled as a local input \
+                         diagnostic";
+                  ])
+        in
+        kind @ duplicate
+        @ List.concat_map (validate_map_entry scenario) entries
   in
   declaration_violations @ domain_violations
 
@@ -674,9 +856,37 @@ let validate_scenario (scenario : scenario) =
   validate_invalid_profile_expected_failure scenario.scenario_id
     scenario.expected_outcome has_invalid_profile
   @ validate_expected_failure_shape scenario.scenario_id scenario.expected_outcome
+  @ (match duplicate_scenario_input_names scenario.inputs with
+    | [] -> []
+    | _ :: _ -> (
+        match expected_failure_opt scenario.expected_outcome with
+        | Some failure
+          when String.equal failure.diagnostic_code "MIDNIGHT-INPUT-004"
+               && failure.phase = Phase_input_adapter ->
+            []
+        | Some failure ->
+            [
+              violation ~owner:scenario.scenario_id
+                ~code:"CABOL-MODEL-DUPLICATE-BOUNDARY-DIAGNOSTIC"
+                ~message:
+                  (Printf.sprintf
+                     "duplicate boundary inputs must expect \
+                      MIDNIGHT-INPUT-004/input-adapter, got %s/%s"
+                     (failure_phase_name failure.phase)
+                     failure.diagnostic_code);
+            ]
+        | None ->
+            [
+              violation ~owner:scenario.scenario_id
+                ~code:"CABOL-MODEL-DUPLICATE-BOUNDARY-DIAGNOSTIC"
+                ~message:
+                  "duplicate boundary inputs must be modeled as a local input \
+                   diagnostic";
+            ]))
   @ List.concat_map (validate_scenario_input scenario) scenario.inputs
 
-let validate_malformed_direct_emitter_fixture fixture =
+let validate_malformed_direct_emitter_fixture
+    (fixture : malformed_direct_emitter_fixture) =
   let failure = fixture.expected_failure in
   let target =
     if fixture.target = Midnight_zkir_v1 then []
@@ -810,8 +1020,22 @@ let statement_ids = function
 
 let scenario_value_id = function
   | Scenario_integer { value_id; _ }
-  | Scenario_bytes_hex { value_id; _ } ->
+  | Scenario_bytes_hex { value_id; _ }
+  | Scenario_map_entries { value_id; _ } ->
       value_id
+
+let rec scenario_value_ids = function
+  | Scenario_integer { value_id; _ }
+  | Scenario_bytes_hex { value_id; _ } ->
+      [ value_id ]
+  | Scenario_map_entries { value_id; entries; _ } ->
+      value_id
+      :: List.concat_map
+           (fun entry ->
+             entry.map_entry_id
+             :: scenario_value_ids entry.key
+             @ scenario_value_ids entry.value)
+           entries
 
 let expected_outcome_ids = function
   | Expect_success { outcome_id; _ } -> [ outcome_id ]
@@ -837,11 +1061,8 @@ let scenario_ids scenario =
   scenario.scenario_id
   :: List.concat_map
        (fun input ->
-         [
-           input.input_id;
-           input.declaration.declaration_id;
-           scenario_value_id input.value;
-         ])
+         [ input.input_id; input.declaration.declaration_id ]
+         @ scenario_value_ids input.value)
        scenario.inputs
   @ expected_outcome_ids scenario.expected_outcome
 
@@ -1459,6 +1680,128 @@ let overwide_witness_return_scenario () =
     expected_outcome = Expect_failure failure;
   }
 
+let duplicate_boundary_entry_scenario () =
+  let failure =
+    {
+      failure_id = "model:failure:midnight:duplicate-entry-argument";
+      phase = Phase_input_adapter;
+      diagnostic_code = "MIDNIGHT-INPUT-004";
+      source_construct = "ENTRY-POINT RUN USING PASSING-MESSAGE twice";
+      private_data_must_be_redacted = false;
+    }
+  in
+  let value suffix char =
+    Scenario_bytes_hex
+      {
+        value_id = "model:value:midnight:duplicate-entry:" ^ suffix;
+        bytes_hex = String.concat "" (List.init 64 (fun _index -> char));
+        semantic_domain = Domain_bytes;
+        private_payload = false;
+      }
+  in
+  let duplicate_message_declaration =
+    {
+      overwide_message_declaration with
+      declaration_id = "model:decl:midnight:message:duplicate";
+    }
+  in
+  {
+    scenario_id = "model:scenario:midnight:duplicate-entry-argument";
+    scenario_name = "duplicate-entry-argument-fails-locally";
+    entry_point = "post_message";
+    inputs =
+      [
+        {
+          input_id = "model:input:midnight:duplicate-entry:first";
+          compact_name = "passing_message";
+          value = value "first" "41";
+          declaration = overwide_message_declaration;
+        };
+        {
+          input_id = "model:input:midnight:duplicate-entry:second";
+          compact_name = "PASSING_MESSAGE";
+          value = value "second" "42";
+          declaration = duplicate_message_declaration;
+        };
+      ];
+    expected_outcome = Expect_failure failure;
+  }
+
+let map_balances_declaration =
+  {
+    declaration_id = "model:decl:midnight:ledger-map-balances";
+    source_name = "BALANCES";
+    compact_name = "balances";
+    spelling = spelling "05 BALANCES MAP-OF BYTESTRING TO INTEGER.";
+    canonical_pic = None;
+    canonical_usage = Usage_data;
+    semantic_domain = Domain_map;
+    privacy_role = Public_ledger_snapshot;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let duplicate_map_key_scenario () =
+  let failure =
+    {
+      failure_id = "model:failure:midnight:duplicate-map-key";
+      phase = Phase_input_adapter;
+      diagnostic_code = "MIDNIGHT-INPUT-004";
+      source_construct = "LEDGER-SNAPSHOT BALANCES mapEntries duplicate key";
+      private_data_must_be_redacted = false;
+    }
+  in
+  let key key_id =
+    Scenario_bytes_hex
+      {
+        value_id = "model:value:midnight:duplicate-map:key:" ^ key_id;
+        bytes_hex = String.concat "" (List.init 32 (fun _index -> "6b"));
+        semantic_domain = Domain_byte_vector;
+        private_payload = false;
+      }
+  in
+  let value value_id amount =
+    Scenario_integer
+      {
+        value_id = "model:value:midnight:duplicate-map:value:" ^ value_id;
+        value = amount;
+      }
+  in
+  {
+    scenario_id = "model:scenario:midnight:duplicate-map-key";
+    scenario_name = "duplicate-map-key-fails-locally";
+    entry_point = "lookup_balance";
+    inputs =
+      [
+        {
+          input_id = "model:input:midnight:duplicate-map:balances";
+          compact_name = "balances";
+          declaration = map_balances_declaration;
+          value =
+            Scenario_map_entries
+              {
+                value_id = "model:value:midnight:duplicate-map:entries";
+                private_payload = false;
+                entries =
+                  [
+                    {
+                      map_entry_id =
+                        "model:map-entry:midnight:duplicate-map:first";
+                      key = key "first";
+                      value = value "first" 10;
+                    };
+                    {
+                      map_entry_id =
+                        "model:map-entry:midnight:duplicate-map:second";
+                      key = key "second";
+                      value = value "second" 11;
+                    };
+                  ];
+              };
+        };
+      ];
+    expected_outcome = Expect_failure failure;
+  }
+
 let invalid_mixed_zk_storage_sugar_fixture_program () =
   let failure =
     {
@@ -1652,6 +1995,177 @@ let malformed_direct_emitter_fixtures () =
     Malformed_private_return_wire;
   ]
   |> List.map malformed_direct_emitter_fixture
+
+let invalid_profile_payload_expected_failure = function
+  | Invalid_program_payload program -> expected_failure_opt program.expected_outcome
+  | Invalid_scenario_payload scenario ->
+      expected_failure_opt scenario.expected_outcome
+  | Invalid_direct_emitter_payload fixture -> Some fixture.expected_failure
+
+let invalid_profile_payload_target = function
+  | Invalid_program_payload program -> program.target
+  | Invalid_scenario_payload _ | Invalid_direct_emitter_payload _ ->
+      Midnight_zkir_v1
+
+let invalid_profile_payload_backend_mode = function
+  | Invalid_program_payload program ->
+      Option.value program.backend_mode ~default:Official_direct_zkir
+  | Invalid_scenario_payload _ | Invalid_direct_emitter_payload _ ->
+      Official_direct_zkir
+
+let invalid_profile_payload_model_id = function
+  | Invalid_program_payload program -> program.program_id
+  | Invalid_scenario_payload scenario -> scenario.scenario_id
+  | Invalid_direct_emitter_payload fixture -> fixture.malformed_fixture_id
+
+let invalid_profile_payload_violations = function
+  | Invalid_program_payload program -> validate_program program
+  | Invalid_scenario_payload scenario -> validate_scenario scenario
+  | Invalid_direct_emitter_payload fixture ->
+      validate_malformed_direct_emitter_fixture fixture
+
+let invalid_profile_case ~seed ~iteration ~family payload =
+  match invalid_profile_payload_expected_failure payload with
+  | Some expected_failure ->
+      {
+        invalid_case_id =
+          Printf.sprintf "model:invalid-family:%s:%d:%d"
+            (invalid_profile_family_name family) seed iteration;
+        seed;
+        iteration;
+        family;
+        target = invalid_profile_payload_target payload;
+        backend_mode = invalid_profile_payload_backend_mode payload;
+        expected_failure;
+        payload;
+      }
+  | None ->
+      failwith
+        (Printf.sprintf
+           "invalid-profile payload %s does not carry an expected failure"
+           (invalid_profile_payload_model_id payload))
+
+let select_index seed iteration choices =
+  let length = List.length choices in
+  if length = 0 then failwith "empty generated invalid-profile choice list";
+  List.nth choices (abs (seed + iteration) mod length)
+
+let invalid_profile_payload_for_family seed iteration family =
+  match family with
+  | Invalid_family_target ->
+      Invalid_program_payload
+        (select_index seed iteration
+           [
+             invalid_missing_target_program ();
+             invalid_unknown_target_program ();
+             invalid_target_program ();
+           ])
+  | Invalid_family_old_midnight_syntax ->
+      Invalid_program_payload
+        (select_index seed iteration
+           [
+             invalid_old_hash_call_program ();
+             invalid_witness_using_program ();
+             invalid_reversed_disclosure_program ();
+           ])
+  | Invalid_family_byte_scalar_type ->
+      Invalid_program_payload (invalid_mixed_zk_storage_sugar_fixture_program ())
+  | Invalid_family_overwide_boundary ->
+      Invalid_scenario_payload
+        (select_index seed iteration
+           [
+             overwide_boundary_scenario ();
+             overwide_ledger_snapshot_scenario ();
+             overwide_witness_return_scenario ();
+           ])
+  | Invalid_family_duplicate_boundary ->
+      Invalid_scenario_payload (duplicate_boundary_entry_scenario ())
+  | Invalid_family_malformed_map_payload ->
+      Invalid_scenario_payload (duplicate_map_key_scenario ())
+  | Invalid_family_malformed_direct_emitter ->
+      Invalid_direct_emitter_payload
+        (select_index seed iteration (malformed_direct_emitter_fixtures ()))
+
+let invalid_profile_family_for_iteration seed iteration =
+  match abs (seed + iteration) mod 7 with
+  | 0 -> Invalid_family_target
+  | 1 -> Invalid_family_old_midnight_syntax
+  | 2 -> Invalid_family_byte_scalar_type
+  | 3 -> Invalid_family_overwide_boundary
+  | 4 -> Invalid_family_duplicate_boundary
+  | 5 -> Invalid_family_malformed_map_payload
+  | _ -> Invalid_family_malformed_direct_emitter
+
+let generated_invalid_profile_cases ~seed ~count =
+  List.init count (fun iteration ->
+      let family = invalid_profile_family_for_iteration seed iteration in
+      invalid_profile_case ~seed ~iteration ~family
+        (invalid_profile_payload_for_family seed iteration family))
+
+let validate_invalid_profile_case case =
+  let expected =
+    match invalid_profile_payload_expected_failure case.payload with
+    | Some failure -> failure
+    | None ->
+        {
+          failure_id = case.invalid_case_id ^ ":missing-failure";
+          phase = Phase_source_only;
+          diagnostic_code = "";
+          source_construct = "";
+          private_data_must_be_redacted = false;
+        }
+  in
+  let expected_match =
+    if
+      expected.phase = case.expected_failure.phase
+      && String.equal expected.diagnostic_code
+           case.expected_failure.diagnostic_code
+      && expected.private_data_must_be_redacted
+         = case.expected_failure.private_data_must_be_redacted
+    then []
+    else
+      [
+        violation ~owner:case.invalid_case_id
+          ~code:"CABOL-MODEL-INVALID-FAMILY-EXPECTED-FAILURE"
+          ~message:
+            "invalid-profile family case must mirror the payload expected \
+             failure";
+      ]
+  in
+  let target =
+    if case.target = invalid_profile_payload_target case.payload then []
+    else
+      [
+        violation ~owner:case.invalid_case_id
+          ~code:"CABOL-MODEL-INVALID-FAMILY-TARGET"
+          ~message:"invalid-profile family case target does not match payload";
+      ]
+  in
+  let backend =
+    if
+      case.backend_mode = invalid_profile_payload_backend_mode case.payload
+    then []
+    else
+      [
+        violation ~owner:case.invalid_case_id
+          ~code:"CABOL-MODEL-INVALID-FAMILY-BACKEND"
+          ~message:
+            "invalid-profile family case backend mode does not match payload";
+      ]
+  in
+  let family =
+    if String.trim (invalid_profile_family_name case.family) <> "" then []
+    else
+      [
+        violation ~owner:case.invalid_case_id
+          ~code:"CABOL-MODEL-INVALID-FAMILY-NAME"
+          ~message:"invalid-profile family case must have a stable family";
+      ]
+  in
+  validate_expected_failure_shape case.invalid_case_id
+    (Expect_failure case.expected_failure)
+  @ expected_match @ target @ backend @ family
+  @ invalid_profile_payload_violations case.payload
 
 let invalid_octet_vector_reinterpreted_as_field_program () =
   let declaration =
