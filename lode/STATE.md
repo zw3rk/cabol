@@ -3528,9 +3528,10 @@ unary `NOT` over a Boolean expression (`not`), Boolean binary `AND` /
 `OR` over Boolean operands (`cond_select` with `00` / `01` immediates),
 typed literal expressions, Boolean and `Uint<N>` constant wires, and
 `identity<T>` function calls for scalarized public `Boolean`, `Uint<N>`,
-and `Bytes<N>` values. The writer also lowers expression-level
-`condition ? then : else` rows for the same scalarized value domains by
-emitting one `cond_select` per output field; the standalone
+`Bytes<N>`, and the narrow native-field `Field` copy shape. The writer
+also lowers expression-level `condition ? then : else` rows for the same
+scalarized value domains by emitting one `cond_select` per output field;
+the standalone
 `Bytes<32>` conditional fixture now has verified official-direct replay
 promotion evidence, while `Field` conditionals and arithmetic-dependent
 conditions remain blocked.
@@ -3595,9 +3596,12 @@ through the verified official-direct path. They record
 promotion; arbitrary synthetic Boolean constant-wire rows and
 non-literal Boolean expressions still need their own proof-runner
 evidence before joining the official success subset.
-`Field` identity calls and `Field` conditional branches remain blocked
-in the official IrSource writer until that scalarization policy is
-implemented there. `Uint<N>` literals are encoded as fixed-width
+`identity<Field>` now lowers only as a one-slot native Field checked
+copy for public scalar arguments declared with `COMPUTATIONAL-X` /
+`ZK-FIELD-ELEMENT` and source-level `ZK-FIELD-ELEMENT` identity returns;
+raw `USAGE DATA` identity and `Field` conditional branches remain blocked
+in the official IrSource writer until broader Field/Data scalarization
+policy is implemented there. `Uint<N>` literals are encoded as fixed-width
 big-endian immediates and fail closed if malformed, negative, or
 overwide; Boolean literals use `00` / `01`; byte literals preserve exact
 payload bytes; padded byte literals append zero bytes to the declared

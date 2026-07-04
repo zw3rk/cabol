@@ -410,6 +410,7 @@ let normalized_wire_json wire =
      ]
     @ opt_string_field "role" (assoc_string "role" wire)
     @ opt_string_field "type" (assoc_string "type" wire)
+    @ opt_string_field "usage" (assoc_string "usage" wire)
     @ opt_string_field "valueName" (assoc_string "valueName" wire)
     @ opt_string_field "sourceName" (assoc_string "sourceName" wire)
     @ opt_int_field "occursCount" (assoc_int "occursCount" wire)

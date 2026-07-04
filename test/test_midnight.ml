@@ -17656,6 +17656,7 @@ let identity_function_call_encoder_input ?(contract = "IDENTITY-FUNCTION-CALL")
     ?(circuit = "identity_fixture") ?(source_name = "IDENTITY-FIXTURE")
     ?(return_type = "Bytes<32>")
     ?(public_wires = [ ("wire-arg", "Bytes<32>") ])
+    ?(public_wire_usages = [])
     ?(instruction_input_wire_ids = [ "wire-arg" ]) ?argument_payload_wire_ids
     ?dependency_wire_ids ?(output_wire_id = "wire-out")
     ?(output_wire_type = "Bytes<32>") ?(expression_type = "Bytes<32>")
@@ -17680,13 +17681,23 @@ let identity_function_call_encoder_input ?(contract = "IDENTITY-FUNCTION-CALL")
       ]
   in
   let public_wire (wire_id, typ) =
+    let usage =
+      public_wire_usages
+      |> List.find_opt (fun (candidate_wire_id, _usage) ->
+             String.equal candidate_wire_id wire_id)
+      |> Option.map snd
+    in
     `Assoc
-      [
-        ("wireId", `String wire_id);
-        ("sourceKind", `String "value");
-        ("role", `String "public-input");
-        ("type", `String typ);
-      ]
+      ([
+         ("wireId", `String wire_id);
+         ("sourceKind", `String "value");
+         ("role", `String "public-input");
+         ("type", `String typ);
+       ]
+      @
+      (match usage with
+      | None -> []
+      | Some usage -> [ ("usage", `String usage) ]))
   in
   let string_list values = `List (List.map (fun value -> `String value) values) in
   `Assoc
@@ -17994,13 +18005,14 @@ let test_midnight_official_irsource_blocks_identity_wire_divergence _ =
     "official-irsource-opcode-unsupported:wire.expr.function-call"
     ir_source_validation
 
-let test_midnight_official_irsource_blocks_field_identity_function_call _ =
+let test_midnight_official_irsource_lowers_field_identity_function_call _ =
   let encoder_input =
     identity_function_call_encoder_input
-      ~contract:"IDENTITY-FIELD-IRSOURCE-BLOCKED"
-      ~circuit:"identity_field_blocked"
-      ~source_name:"IDENTITY-FIELD-BLOCKED" ~return_type:"Field"
+      ~contract:"IDENTITY-FIELD-IRSOURCE"
+      ~circuit:"identity_field"
+      ~source_name:"IDENTITY-FIELD" ~return_type:"Field"
       ~public_wires:[ ("wire-field", "Field") ]
+      ~public_wire_usages:[ ("wire-field", "COMPUTATIONAL-X") ]
       ~instruction_input_wire_ids:[ "wire-field" ]
       ~output_wire_type:"Field" ~expression_type:"Field" ()
   in
@@ -18010,15 +18022,184 @@ let test_midnight_official_irsource_blocks_field_identity_function_call _ =
   in
   assert_contains "field identity row keeps typed model valid"
     {|"typedModelValid": true|} emitter;
-  let ir_source_validation =
-    ir_source_validation_for_encoder_input encoder_input
+  assert_contains "field identity row preserves function name"
+    {|"functionName": "identity<Field>"|} emitter;
+  assert_contains "field identity row records native field usage"
+    {|"usage": "COMPUTATIONAL-X"|} emitter;
+  let circuit, ir_source_result =
+    ir_source_candidate_for_encoder_input encoder_input
   in
-  assert_contains "field identity blocks official irsource"
-    {|"internalShapeReady": false|} ir_source_validation;
-  assert_contains "field identity names unsupported scalarizer"
+  let ir_source_validation =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_validation_json
+      ~circuit ir_source_result
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "field identity irsource candidate is ready"
+    {|"internalShapeReady": true|} ir_source_validation;
+  assert_contains "field identity irsource records one proof input"
+    {|"numInputs": 1|} ir_source_validation;
+  assert_contains "field identity irsource emits one input"
+    {|"num_inputs": 1|} ir_source_result.ir_source_text;
+  assert_contains "field identity irsource copies scalar input"
+    {|"op": "copy", "var": 0|} ir_source_result.ir_source_text;
+  assert_contains "field identity irsource emits public output"
+    {|"op": "output"|} ir_source_result.ir_source_text;
+  let ir_source_map_content =
+    match ir_source_result.ir_source_map with
+    | Some map -> Cabol_midnight.Midnight_ir.pp_json map
+    | None -> assert_failure "expected field identity irsource map"
+  in
+  assert_contains "field identity map records public field input"
+    {|"bindingKind": "public-input"|} ir_source_map_content;
+  assert_contains "field identity map records identity output binding"
+    {|"bindingKind": "identity-function-call-output"|}
+    ir_source_map_content;
+  assert_contains "field identity map records native field width"
+    {|"fieldByteWidths": [ 32 ]|} ir_source_map_content;
+  assert_contains "field identity map records function-call source opcode"
+    {|"wireOpcode": "wire.expr.function-call"|} ir_source_map_content;
+  assert_not_contains "field identity avoids unsupported scalarizer"
     "official-irsource-type-unsupported" ir_source_validation;
   assert_not_contains "field identity avoids generic function blocker"
     "official-irsource-function-call-unsupported" ir_source_validation
+
+let test_midnight_official_irsource_lowers_source_field_identity_function_call
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-FIELD-IDENTITY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 OUTPUT-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 SOURCE-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING SOURCE-FIELD.
+    MOVE FUNCTION IDENTITY(SOURCE-FIELD) TO OUTPUT-FIELD.
+    GOBACK RETURNING OUTPUT-FIELD.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-FIELD-IDENTITY.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_source_field_identity.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "source field identity official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "source field identity records function call opcode"
+    {|"wireOpcode": "wire.expr.function-call"|} official_text;
+  assert_contains "source field identity preserves function name"
+    {|"functionName": "identity<Field>"|} official_text;
+  assert_contains "source field identity irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source field identity records candidate circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|} official_text;
+  assert_contains "source field identity records one proof input"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
+  assert_not_contains "source field identity avoids unsupported scalarizer"
+    "official-irsource-type-unsupported" official_text;
+  assert_not_contains "source field identity avoids generic function blocker"
+    "official-irsource-function-call-unsupported" official_text;
+  let ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  let ir_source_path, ir_source_content =
+    match ir_source_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one field identity irsource file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
+    ir_source_path;
+  assert_contains "source field identity irsource emits one input"
+    {|"num_inputs": 1|} ir_source_content;
+  assert_contains "source field identity irsource copies scalar input"
+    {|"op": "copy", "var": 0|} ir_source_content;
+  assert_contains "source field identity irsource emits public output"
+    {|"op": "output"|} ir_source_content;
+  let ir_source_map_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+  in
+  let ir_source_map_path, ir_source_map_content =
+    match ir_source_map_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one field identity irsource map file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
+    ir_source_map_path;
+  assert_contains "source field identity map records public field input"
+    {|"bindingKind": "public-input"|} ir_source_map_content;
+  assert_contains "source field identity map records identity output binding"
+    {|"bindingKind": "identity-function-call-output"|}
+    ir_source_map_content;
+  assert_contains "source field identity map records assignment output binding"
+    {|"bindingKind": "assignment-output"|} ir_source_map_content;
+  assert_contains "source field identity map records native field width"
+    {|"fieldByteWidths": [ 32 ]|} ir_source_map_content;
+  assert_contains "source field identity map records function-call source opcode"
+    {|"wireOpcode": "wire.expr.function-call"|} ir_source_map_content
+
+let test_midnight_official_irsource_blocks_source_data_identity_function_call
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-DATA-IDENTITY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 OUTPUT-DATA USAGE DATA.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 RAW-DATUM USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING RAW-DATUM.
+    MOVE FUNCTION IDENTITY(RAW-DATUM) TO OUTPUT-DATA.
+    GOBACK RETURNING OUTPUT-DATA.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-DATA-IDENTITY.
+|}
+  in
+  let program =
+    parse_source ~filename:"official_irsource_source_data_identity.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "source data identity preserves function name"
+    {|"functionName": "identity<Field>"|} official_text;
+  assert_contains "source data identity blocks irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source data identity records unsupported field scalarizer"
+    "official-irsource-type-unsupported" official_text;
+  assert_not_contains "source data identity does not use generic function blocker"
+    "official-irsource-function-call-unsupported" official_text
 
 let test_midnight_official_irsource_stages_data_constr_call _ =
   let source =
@@ -48693,8 +48874,12 @@ let suite =
          test_midnight_official_irsource_blocks_malformed_identity_function_call_row;
          "official irsource blocks identity wire divergence"
          >:: test_midnight_official_irsource_blocks_identity_wire_divergence;
-         "official irsource blocks field identity function call"
-         >:: test_midnight_official_irsource_blocks_field_identity_function_call;
+         "official irsource lowers field identity function call"
+         >:: test_midnight_official_irsource_lowers_field_identity_function_call;
+         "official irsource lowers source field identity function call"
+         >:: test_midnight_official_irsource_lowers_source_field_identity_function_call;
+         "official irsource blocks source data identity function call"
+         >:: test_midnight_official_irsource_blocks_source_data_identity_function_call;
          "official irsource stages data-constr call"
          >:: test_midnight_official_irsource_stages_data_constr_call;
          "official irsource blocks malformed data-constr call row"

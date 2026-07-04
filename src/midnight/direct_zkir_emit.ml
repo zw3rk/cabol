@@ -48,6 +48,7 @@ type wire = {
   source_kind : source_kind;
   role : wire_role option;
   typ : string option;
+  usage : string option;
   value_name : string option;
   source_name : string option;
   occurs_count : int option;
@@ -890,6 +891,7 @@ let wire_of_yojson json =
         (Option.value (assoc_string "sourceKind" json) ~default:"unknown");
     role = Option.map role_of_string (assoc_string "role" json);
     typ = assoc_string "type" json;
+    usage = assoc_string "usage" json;
     value_name = assoc_string "valueName" json;
     source_name = assoc_string "sourceName" json;
     occurs_count = assoc_int "occursCount" json;
@@ -1336,6 +1338,7 @@ let wire_to_yojson (wire : wire) =
       ("sourceKind", `String (source_kind_to_string wire.source_kind));
       ("role", opt_string_json (Option.map role_to_string wire.role));
       ("type", opt_string_json wire.typ);
+      ("usage", opt_string_json wire.usage);
       ("valueName", opt_string_json wire.value_name);
       ("sourceName", opt_string_json wire.source_name);
       ( "occursCount",
@@ -1625,6 +1628,7 @@ let wire_map_row ~circuit_name row_index (wire : wire) =
       ("sourceKind", `String (source_kind_to_string wire.source_kind));
       ("role", opt_string_json (Option.map role_to_string wire.role));
       ("type", opt_string_json wire.typ);
+      ("usage", opt_string_json wire.usage);
       ("valueName", opt_string_json wire.value_name);
       ("sourceName", opt_string_json wire.source_name);
       ("expressionId", opt_string_json wire.expression_id);
@@ -2223,6 +2227,14 @@ let field_byte_widths_for_type typ =
           | Some "Boolean" -> Ok [ 1 ]
           | _ -> Error "official-irsource-type-unsupported"))
 
+(* Field identity is intentionally scoped to the native checked-copy
+   candidate path; it is not general Field/Data scalarization. *)
+let native_field_identity_byte_widths = [ 32 ]
+
+let field_byte_widths_for_identity_type = function
+  | Some "Field" -> Ok native_field_identity_byte_widths
+  | typ -> field_byte_widths_for_type typ
+
 let vector_field_byte_widths ~element_type ~count =
   if count <= 0 then Error "official-irsource-vector-length-invalid"
   else
@@ -2610,6 +2622,70 @@ let fixed_bytes_wire_type_equals circuit wire_id typ =
   match wire_by_id circuit.wires wire_id with
   | Some wire -> wire.typ = Some typ
   | None -> false
+
+let field_typed_wire circuit wire_id =
+  match wire_by_id circuit.wires wire_id with
+  | Some wire -> wire.typ = Some "Field"
+  | None -> false
+
+let native_field_identity_source_wire circuit wire_id =
+  match wire_by_id circuit.wires wire_id with
+  | Some wire ->
+      wire.typ = Some "Field" && wire.usage = Some "COMPUTATIONAL-X"
+  | None -> false
+
+let field_identity_receiver instruction wire_id =
+  match identity_source_and_output instruction with
+  | Some (identity_type, source_wire_id, _output_wire_id) ->
+      String.equal identity_type "Field" && String.equal source_wire_id wire_id
+  | _ -> false
+
+let rec field_wire_identity_receiver_with_seen circuit seen wire_id =
+  if List.mem wire_id seen || not (field_typed_wire circuit wire_id) then false
+  else
+    let seen = wire_id :: seen in
+    match wire_consumers circuit wire_id with
+    | [] -> false
+    | consumers ->
+        List.exists
+          (fun instruction ->
+            field_identity_receiver instruction wire_id
+            || field_reference_identity_only_with_seen circuit seen instruction
+                 wire_id
+            || field_assignment_identity_only_with_seen circuit seen
+                 instruction wire_id)
+          consumers
+        && List.for_all
+             (fun instruction ->
+               field_identity_receiver instruction wire_id
+               || field_reference_identity_only_with_seen circuit seen
+                    instruction wire_id
+               || field_assignment_identity_only_with_seen circuit seen
+                    instruction wire_id
+               || assignment_bookkeeping_dependency instruction wire_id
+               || branch_bookkeeping_dependency instruction wire_id
+               || return_bookkeeping_dependency instruction wire_id)
+             consumers
+
+and field_reference_identity_only_with_seen circuit seen instruction wire_id =
+  match reference_source_and_output instruction with
+  | Some (Some source_wire_id, Some output_wire_id) ->
+      String.equal source_wire_id wire_id
+      && field_typed_wire circuit output_wire_id
+      && field_wire_identity_receiver_with_seen circuit seen output_wire_id
+  | _ -> false
+
+and field_assignment_identity_only_with_seen circuit seen instruction wire_id =
+  match assignment_source_and_output instruction with
+  | Some (source_wire_id, output_wire_id) ->
+      String.equal source_wire_id wire_id
+      && field_typed_wire circuit output_wire_id
+      && field_wire_identity_receiver_with_seen circuit seen output_wire_id
+  | _ -> false
+
+let field_public_input_identity_only circuit wire_id =
+  native_field_identity_source_wire circuit wire_id
+  && field_wire_identity_receiver_with_seen circuit [] wire_id
 
 let rec fixed_bytes_wire_supported_byte_split_receiver_with_seen circuit seen
     wire_id =
@@ -3573,6 +3649,15 @@ let initialize_proof_inputs ctx circuit =
            handled by map-lookup evidence lowering, not by scalar public-input
            slots. *)
         ()
+    | Some wire
+      when public && field_public_input_identity_only circuit wire.wire_id -> (
+        let widths = native_field_identity_byte_widths in
+        let indices = allocate_input_indices widths in
+        set_wire_memory ctx ~binding_kind circuit wire_id widths indices;
+        List.iter2
+          (fun index width -> emit_constrain_bits ctx index (width * 8))
+          indices widths;
+        public_input_indices := !public_input_indices @ indices)
     | Some wire -> (
         match field_byte_widths_for_type wire.typ with
         | Error reason -> add_ir_source_blocker ctx reason
@@ -3886,10 +3971,14 @@ let lower_function_call_instruction ctx circuit instruction =
                     add_ir_source_blocker ctx
                       "official-irsource-function-call-output-type-mismatch";
                   match
-                    ( field_byte_widths_for_type expected_type,
+                    ( field_byte_widths_for_identity_type expected_type,
                       wire_memory ctx argument_wire_id,
                       wire_widths ctx circuit argument_wire_id,
-                      wire_widths ctx circuit output_wire_id )
+                      match wire_widths ctx circuit output_wire_id with
+                      | Error "official-irsource-type-unsupported"
+                        when expected_type = Some "Field" ->
+                          Ok native_field_identity_byte_widths
+                      | other -> other )
                   with
                   | Error reason, _, _, _
                   | _, Error reason, _, _
@@ -7657,6 +7746,9 @@ let official_ir_source_candidate_json ~contract circuit =
                  match wire_vector_field_byte_widths wire with
                  | Ok widths -> Some widths
                  | Error _ -> None)
+             | Some wire when field_public_input_identity_only circuit wire.wire_id
+               ->
+                 Some native_field_identity_byte_widths
              | Some wire -> (
                  match field_byte_widths_for_type wire.typ with
                  | Ok widths -> Some widths
@@ -8128,7 +8220,7 @@ let official_serializer_contract_json ?official_serializer_pin rows =
                 "Current tutorials expose compact-zkir-lint as an optional inspection tool over generated zkir/ directories." );
             ( "textGrammarAvailability",
               `String
-                "The public midnight-ledger zkir crate defines a serde JSON IR and zkir CLI contract. CABOL emits a first untrusted IrSource JSON candidate for the pure hash shape, but has not validated or promoted it as official ZKIR yet." );
+                "The public midnight-ledger zkir crate defines a serde JSON IR and zkir CLI contract. CABOL emits untrusted IrSource JSON candidates for a closed pure-public subset, but has not validated or promoted them as official ZKIR by text emission alone." );
           ] );
       ( "observedOfficialArtifactContract",
         `Assoc
@@ -8227,7 +8319,7 @@ let official_serializer_contract_json ?official_serializer_pin rows =
           ] );
       ( "message",
         `String
-          "CABOL has a deterministic official-text candidate AST and a first untrusted Midnight IrSource JSON candidate for the pure hash shape, but it has not validated or promoted official .zkir artifacts. Candidate files under direct-zkir/official-text/ are staging artifacts only." );
+          "CABOL has a deterministic official-text candidate AST and untrusted Midnight IrSource JSON candidates for a closed pure-public subset, but it has not validated or promoted official .zkir artifacts by text emission alone. Candidate files under direct-zkir/official-text/ are staging artifacts only." );
     ]
 
 let official_text_json

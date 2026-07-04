@@ -2693,6 +2693,10 @@ let declaration_ref_json (decl : declaration) =
       ("sourceName", `String decl.source_name);
       ("compactName", `String decl.compact_name);
       ("type", `String decl.value_type.compact_type);
+      ( "usage",
+        match decl.value_type.usage with
+        | None -> `Null
+        | Some usage -> `String (Cabol_common.Ast.string_of_usage usage) );
       ("storage", `String (storage_to_string decl.storage));
     ]
 
@@ -3026,6 +3030,10 @@ let value_json ir public_names (decl : declaration) =
       ("sourceName", `String decl.source_name);
       ("compactName", `String decl.compact_name);
       ("type", `String decl.value_type.compact_type);
+      ( "usage",
+        match decl.value_type.usage with
+        | None -> `Null
+        | Some usage -> `String (Cabol_common.Ast.string_of_usage usage) );
       ( "occursCount",
         match decl.occurs with
         | Some (count, _) -> `Int count

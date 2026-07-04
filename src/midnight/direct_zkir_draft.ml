@@ -178,6 +178,7 @@ let value_wire_json idx value =
       @ opt_string_field "valueName" (assoc_string "compactName" value)
       @ opt_string_field "sourceName" (assoc_string "sourceName" value)
       @ opt_string_field "type" (assoc_string "type" value)
+      @ opt_string_field "usage" (assoc_string "usage" value)
       @ opt_int_field "occursCount" (assoc_int "occursCount" value)
       @ opt_string_field "vectorElementType"
           (assoc_string "vectorElementType" value)

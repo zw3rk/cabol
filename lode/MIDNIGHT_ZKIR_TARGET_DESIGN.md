@@ -1338,7 +1338,7 @@ semantics.
 | --- | --- | --- | --- | --- |
 | 0 | Baseline guard | Current HEAD | Run the Midnight, LSP, property, full build, and `git diff --check` guard before and after every slice. | Existing Cardano, Compact-managed Midnight, experimental direct handoff, official-direct fail-closed behavior, source maps, and generated-property harness all stay green. |
 | 1 | Real official ZKIR/proof contract pin (`MZK-F/I/J`) | Closed MZK-C/D/E metadata and fake-tool lifecycle; stable ledger-v8 / `midnight-zkir` 2.1 is now selected in a machine-readable external contract decision; ledger-v9 / ZKIR 2.2 is recorded as observed-not-selected pre-release evidence; serializer/proof-tool/proof-runner pins now validate shape/authority/source/digest and selected contract identity before trust; serializer/proof-tool/proof-runner command/library pins also reject command-surface mismatches for declared `mock-compile`, `compile`, and `prove-and-verify` placeholders, subcommands, trusted input suffixes, and generated output suffixes | Replace the remaining test-harness execution evidence with audited public runner/tool contract evidence for the selected stable contracts; keep authority, URI/ref, version probe, command/library entry points, suffixes, schemas, digest policy, and proof-runner replay evidence synchronized with the selected external contract decision. | No-pin, invalid-pin, selected-name mismatch, unverified-pin, verified-but-tool-missing, validation-failed, stale-output, untrusted generation, untrusted replay success, and verified-current states are machine-distinct, and pinning alone cannot produce official success. |
-| 2 | Broaden pure IrSource by closed semantics only (`MZK-G/O`) | Existing first pure official-success subset | Add one small pure operation at a time to `src/midnight/direct_zkir_emit.ml` only when the IrSource semantics are explicit. The `wire.expr.function-call` / `identity<T>` checked-copy and `wire.expr.conditional` candidate slices are shipped for scalarized public `Boolean`, `Uint<N>`, and `Bytes<N>` values only, fixed `Bytes<N>.length` now lowers to an exact `Uint<64>` constant, fixed byte equality now covers both single-field and the first multi-field `Bytes<32>` branch fixture, field-aligned fixed byte concat lowers only when component field widths exactly match output field widths, field-aligned fixed byte slice now lowers only when the requested range selects whole scalarized fields, packed public-input byte-split slice paths now scalarize fixed public `Bytes<N>` into one proof input per byte for the one-byte `SLICE-BYTES(1, 1, SOURCE-VALUE)` fixture and the first multi-byte `SLICE-BYTES(2, 2, SOURCE-VALUE)` fixture, public fixed-byte `Bytes<N>[Uint<64>]` one-byte indexed reads now use the same byte-split receiver layout, source-level fixed byte-length returns over `PIC X(5)` and exact `OCTET-VECTOR LENGTH 32`, source-level `FUNCTION IDENTITY(...)` byte-vector and `Uint<64>` checked-copy returns, source-level field-aligned `FUNCTION SLICE-BYTES(1, 31, SOURCE-VALUE)` return, source-level packed byte-split `FUNCTION SLICE-BYTES` returns for the one-byte and first multi-byte fixtures, source-level fixed-byte indexed read return, source-level `GOBACK RETURNING TRUE` / `FALSE` Boolean literal returns, static vector length, static `Vector<Bytes<N>>.includes(Bytes<N>)`, vector membership authorization branches, static `Vector<Bytes<N>>[Uint<64>]` indexed reads, and local materialized `WORKING-STORAGE OCCURS` finite-conditional returns have focused official-success coverage, with vector length/membership/indexed-read, local `OCCURS` return, packed byte-split slice, and fixed-byte indexed-read cases promoted through verified proof-runner replay; Boolean / `Uint<N>` constant wires now initialize directly. `Field`, generic function calls beyond the explicitly typed pure intrinsics, crypto helper calls without pinned IrSource builtin semantics, non-byte/nested vector elements, vector returns, general vector scalarization, broader dynamic/private packed/intra-field byte slices, true byte packing, packed byte concat, arithmetic, mutable merges, maps, disclosure, and private data stay blocked. The next pure slice must choose another closed-semantics family without relying on unresolved assertion, arithmetic overflow, or proof-output policy. | Each new operation has a positive fixture, malformed-row fixture, source-map and memory-layout assertions, validator evidence, and verified proof-runner replay before joining the official success subset. |
+| 2 | Broaden pure IrSource by closed semantics only (`MZK-G/O`) | Existing first pure official-success subset | Add one small pure operation at a time to `src/midnight/direct_zkir_emit.ml` only when the IrSource semantics are explicit. The `wire.expr.function-call` / `identity<T>` checked-copy and `wire.expr.conditional` candidate slices are shipped for scalarized public `Boolean`, `Uint<N>`, and `Bytes<N>` values, plus the narrow source-level `identity<Field>` native-scalar copy, fixed `Bytes<N>.length` now lowers to an exact `Uint<64>` constant, fixed byte equality now covers both single-field and the first multi-field `Bytes<32>` branch fixture, field-aligned fixed byte concat lowers only when component field widths exactly match output field widths, field-aligned fixed byte slice now lowers only when the requested range selects whole scalarized fields, packed public-input byte-split slice paths now scalarize fixed public `Bytes<N>` into one proof input per byte for the one-byte `SLICE-BYTES(1, 1, SOURCE-VALUE)` fixture and the first multi-byte `SLICE-BYTES(2, 2, SOURCE-VALUE)` fixture, public fixed-byte `Bytes<N>[Uint<64>]` one-byte indexed reads now use the same byte-split receiver layout, source-level fixed byte-length returns over `PIC X(5)` and exact `OCTET-VECTOR LENGTH 32`, source-level `FUNCTION IDENTITY(...)` byte-vector and `Uint<64>` checked-copy returns, source-level `FUNCTION IDENTITY(...)` `ZK-FIELD-ELEMENT` checked-copy candidate returns, source-level field-aligned `FUNCTION SLICE-BYTES(1, 31, SOURCE-VALUE)` return, source-level packed byte-split `FUNCTION SLICE-BYTES` returns for the one-byte and first multi-byte fixtures, source-level fixed-byte indexed read return, source-level `GOBACK RETURNING TRUE` / `FALSE` Boolean literal returns, static vector length, static `Vector<Bytes<N>>.includes(Bytes<N>)`, vector membership authorization branches, static `Vector<Bytes<N>>[Uint<64>]` indexed reads, and local materialized `WORKING-STORAGE OCCURS` finite-conditional returns have focused official-success coverage except that `ZK-FIELD-ELEMENT` identity is candidate-only until verified Field replay is pinned; vector length/membership/indexed-read, local `OCCURS` return, packed byte-split slice, and fixed-byte indexed-read cases are promoted through verified proof-runner replay; Boolean / `Uint<N>` constant wires now initialize directly. General `Field` / Data scalarization, raw `USAGE DATA` identity, `Field` conditionals, generic function calls beyond the explicitly typed pure intrinsics, crypto helper calls without pinned IrSource builtin semantics, non-byte/nested vector elements, vector returns, general vector scalarization, broader dynamic/private packed/intra-field byte slices, true byte packing, packed byte concat, arithmetic, mutable merges, maps, disclosure, and private data stay blocked. The next pure slice must choose another closed-semantics family without relying on unresolved assertion, arithmetic overflow, or proof-output policy. | Each new operation has a positive fixture, malformed-row fixture, source-map and memory-layout assertions, validator evidence, and verified proof-runner replay before joining the official success subset. |
 | 3 | Freeze replay input and verifier output schemas (`MZK-J`) | Current replay artifact contract and fake-runner coverage | Finalize versioned replay JSON fields for public inputs, ledger snapshots, witness returns, proof artifacts, command summaries, proof output, verifier output, runner status, digests, and redaction. | Stale ABI/proof-index digests, wrong circuit, malformed command outputs, missing success flags, schema-valid verifier rejection, and untrusted success all fail by machine phase/code. |
 | 4 | True read-only map lookup promotion (`MZK-K`) | Shipped `mapLookupEvidence`, map replay validation, snapshot-root derived proof input, selected-value proof-input staging, selected-entry commitment staging, selected-entry hash assertion, adapter-bound duplicate-key policy metadata, and explicit blocked `membershipProof` / `selectedValueMembershipBinding` contracts | Lower membership/non-membership evidence and selected-value membership binding into IrSource/proof semantics once an official map root/path schema is pinned; until then keep duplicate-key rejection fail-closed before proof-runner invocation and keep map lookup promotion blocked. | A verified official-direct map lookup fixture succeeds, bad map replay rows fail before verifier submission, and no whole-map scalarization path exists. |
 | 5 | Disclosed scalar and byte-vector writes (`MZK-L.1`) | Scalar and exact fixed-byte `MOVE ... WITH DISCLOSURE` assignments now emit v2 IrSource `output` rows for ledger-write wires, the IrSource map labels those rows as `outputKind: ledger-write` with target metadata, and the proof runner carries a `proofRunnerOutputContract` plus scoped structured `ledgerWrites` validation for scalar and exact `Bytes<32>` disclosed-write fixtures. The `DISCLOSE source TO target` alias normalizes to the same disclosure node and now has scalar and exact `Bytes<32>` direct-handoff coverage. Configured fake-Compact byte-reference comparison fixtures now cover scalar and exact `Bytes<32>` disclosed writes as comparison-plumbing evidence. Verified official-direct promotion evidence now covers the canonical scalar and exact `Bytes<32>` `MOVE ... WITH DISCLOSURE` fixtures; independent real-Compact semantic comparison remains open. | Add independent semantic comparison for the simple disclosed-write subset and keep ledger-write outputs separate from return outputs as later group/map/branch shapes are added. | Scalar and byte-vector write fixtures have independent semantic comparison or verified official-direct promotion evidence, and ABI/proof-plan/source-map/manifest rows name each ledger target precisely. |
@@ -1440,10 +1440,12 @@ official support before its prerequisites are complete.
    boolean operations, public returns, simple supported branches, and
    deterministic intrinsic calls. The `wire.expr.function-call` /
    `identity<T>` checked-copy candidate slice is now implemented for
-   scalarized public `Boolean`, `Uint<N>`, and `Bytes<N>` values only,
-   and the first source-level `FUNCTION IDENTITY(...)` byte-vector and
-   `Uint<64>` checked-copy fixtures now have verified official-direct
-   replay evidence;
+   scalarized public `Boolean`, `Uint<N>`, `Bytes<N>`, and the narrow
+   native-field `identity<Field>` copy shape; the first source-level
+   `FUNCTION IDENTITY(...)` byte-vector and `Uint<64>` checked-copy
+   fixtures now have verified official-direct replay evidence, while the
+   source-level `ZK-FIELD-ELEMENT` identity fixture currently proves
+   official IrSource candidate lowering;
    `wire.expr.conditional` candidate lowering is implemented for those
    same scalarized domains; fixed `Bytes<N>.length` candidate lowering
    is implemented as an exact `Uint<64>` constant, and the source-level
@@ -1458,9 +1460,10 @@ official support before its prerequisites are complete.
    EQUAL TO` branch guards, and
    field-aligned fixed byte concat can now copy
    component fields directly when their widths match the output field
-   layout. `Field` identity,
-   `Field` conditional branches, and vector `.length` remain blocked in
-   the official IrSource writer. Boolean and `Uint<N>` constant wires
+   layout. Native `ZK-FIELD-ELEMENT` identity now has a candidate-only
+   checked-copy path, while raw `USAGE DATA` identity, `Field`
+   conditional branches, and vector `.length` remain blocked in the
+   official IrSource writer. Boolean and `Uint<N>` constant wires
    now initialize directly in the candidate memory layout; malformed
    scalar constants fail closed with constant-specific blockers. Keep
    non-identity function calls and known crypto helper calls blocked
@@ -1689,11 +1692,12 @@ records a narrower verification reason.
    lowerer for scalarized public `Boolean`, `Uint<N>`, and `Bytes<N>`
    branch values. The first pure function-call slice,
    `identity<T>` as a checked copy over scalarized public `Boolean`,
-   `Uint<N>`, and `Bytes<N>` values, is now implemented as a candidate
-   lowerer; the source-level spelling is `FUNCTION IDENTITY(x)`, which
-   infers `T` from `x` and lowers to the internal `identity<T>(x)` direct
-   expression. The first source-level `FUNCTION IDENTITY(...)` fixture
-   over `OCTET-VECTOR LENGTH 32` and the first source-level
+   `Uint<N>`, `Bytes<N>`, and the narrow native-field `Field` copy
+   shape, is now implemented as a candidate lowerer; the source-level
+   spelling is `FUNCTION IDENTITY(x)`, which infers `T` from `x` and
+   lowers to the internal `identity<T>(x)` direct expression. The first
+   source-level `FUNCTION IDENTITY(...)` fixture over
+   `OCTET-VECTOR LENGTH 32` and the first source-level
    `FUNCTION IDENTITY(...)` fixture over `PIC 9` / `Uint<64>` have joined
    the verified proof-runner promoted subset. The first property-access slice, fixed
    `Bytes<N>.length`,
@@ -1714,9 +1718,11 @@ records a narrower verification reason.
    remains unsupported. Boolean and
    `Uint<N>` constant wires now
    initialize as direct `load_imm` values in the candidate memory layout;
-   byte constants keep the existing exact-width path. `Field` identity
-   and other function-call names, including crypto helpers without
-   pinned official IrSource builtin semantics, remain unsupported.
+   byte constants keep the existing exact-width path. Native
+   `ZK-FIELD-ELEMENT` identity has candidate-only coverage; raw
+   `USAGE DATA` identity and other function-call names, including crypto
+   helpers without pinned official IrSource builtin semantics, remain
+   unsupported.
    The source-level numeric identity slice is now shipped: valid integer
    replay promotes through the full official-direct gate, while negative
    and overflow replay inputs fail locally in the adapter before proof
@@ -2078,11 +2084,10 @@ command/library pins must match the selected
 official evidence.
 CABOL can ingest that contract through a verified
 serializer-command pin and can emit untrusted v2 JSON candidates for the
-pure hash shape, first scalar branch-return shape, first boolean-unary
-scalar branch-return shape, and first unsigned-literal scalar
-branch-return shape, plus the first Boolean-binary scalar branch-return
-shape and the first source-level unsigned constant-only return shape. It
-now has a configured-command validation path
+closed pure-public subset summarized in `MZK-G`, including the early
+pure hash and scalar branch-return shapes plus later checked-copy,
+length, vector, slice, concat, indexed-read, and selected branch/write
+fixtures. It now has a configured-command validation path
 that probes the serializer version and runs `mock-compile` against each
 generated IrSource JSON candidate, recording captured command status and
 stable failure codes in the manifest/proof-index serializer contract.
@@ -3600,7 +3605,7 @@ promotion.
 | MZK-D | Closed | direct writer versus delegated tool decision | Make the explicit engineering decision for official text/binary/key generation: CABOL-owned serializer/writer, official Midnight tool delegation, or official library binding. Document inputs, outputs, determinism expectations, versioning, and error classification. | The design names one primary path, fallback policy if any, and the exact command/library contract. There is no ambiguous "maybe direct, maybe tool" wording in the active acceptance gate. |
 | MZK-E | Closed | fake official proof tool tests | Before real tool integration, add fake-tool tests for version probe success/failure, missing output, empty `.bzkir`, empty prover key, empty verifier key, stale output, incompatible version, and nonzero exit. | The official lifecycle fails closed for every bad fake-tool case and never writes a success manifest when a required artifact is absent, empty, stale, or incompatible. |
 | MZK-F | In progress; public `midnight-zkir` v2 JSON/CLI contract metadata accepted by verified pins, stable ledger-v8 / `midnight-zkir` 2.1 selected in the shared external contract decision, ledger-v9 / ZKIR 2.2 recorded as observed-not-selected, first pure-hash `IrSource` JSON writer shipped, configured external validator path available, validated text/map promotion shipped for that first shape | official grammar or serializer contract pin | Keep the public `midnightntwrk/midnight-ledger` `zkir` crate contract machine-recorded: source URI/ref, crate/version, IR format, instruction-set version, binary tool name, CLI subcommands, accepted inputs, generated outputs, validation command, version probe, external validation result, promotion result, and selected serializer/proof contract identity. | Verified pins can identify the selected public ZKIR contract and configured validators can validate/promote generated candidates while `officialZkir: false` and `rawZkirEmitted: false` remain mandatory until CABOL produces binary/key artifacts. |
-| MZK-G | In progress; pure-hash, first scalar branch-return, first boolean-unary scalar branch-return, first unsigned-literal scalar branch-return, first Boolean-binary scalar branch-return, fixed-byte equality branch-return including the first multi-field `Bytes<32>` fixture, first field-aligned fixed-byte concat return, first field-aligned fixed-byte slice candidate and source-level `FUNCTION SLICE-BYTES` promotion, first packed single-byte and multi-byte public-input byte-split slice returns, first fixed-byte indexed-read return, first source-level `PIC 9 VALUE` constant-only return, source-level `GOBACK RETURNING TRUE` / `FALSE` Boolean literal constant-only returns, source-level fixed `Bytes<N>.length` returns over `PIC X(5)` and exact `OCTET-VECTOR LENGTH 32`, source-level `FUNCTION IDENTITY(...)` byte-vector and `Uint<64>` checked-copy returns, static vector length, static vector membership, static vector indexed-read returns, local materialized `WORKING-STORAGE OCCURS` finite-conditional returns, expression-level conditional, and Boolean / `Uint<N>` constant-wire v2 JSON candidates emit; local IrSource preflight runs, configured `mock-compile` validation is recorded, and validated text/map artifacts promote for the previously covered promoted subset plus the first fixed byte-length, identity, field-aligned slice, packed byte-split slice, fixed-byte index, Boolean literal, static vector length/membership/index, and local `OCCURS` finite-conditional return fixtures; broader fixed byte-length shapes, packed byte concat, scalar constant-wire proof-runner promotion beyond the source-level Boolean / `Uint<N>` constant-only fixtures, broader dynamic/private packed/intra-field byte slices and true byte packing, and identity domains beyond `Bytes<32>` / `Uint<64>` are still absent; broader subset and default validator policy still absent | real official text serializer, pure subset | Implement validator-gated official `.zkir` text emission from the typed official-text AST for the first pure-public fixture set only. Keep non-pure rows blocked before official text is written and never treat text/map promotion alone as official success. | Pure hash, the scalar branch-return fixture, the boolean-unary branch-return fixture, the unsigned-literal branch-return fixture, the Boolean-binary branch-return fixture, the fixed-byte equality branch fixtures, the field-aligned fixed-byte concat fixture, the field-aligned `FUNCTION SLICE-BYTES` fixture, the packed byte-split `FUNCTION SLICE-BYTES` fixtures, the fixed-byte indexed-read fixture, the source-level `PIC 9 VALUE` constant-only fixture, the source-level `GOBACK RETURNING TRUE` / `FALSE` Boolean literal constant-only fixtures, the source-level `LENGTH OF` fixed byte-length fixtures over `PIC X(5)` and `OCTET-VECTOR LENGTH 32`, the source-level `FUNCTION IDENTITY(...)` byte-vector and `Uint<64>` checked-copy fixtures, the static vector length/membership/indexed-read fixtures, and the local materialized `OCCURS` finite-conditional return fixture produce deterministic official `.zkir` plus source map without Compact; broader fixed byte-length, remaining scalar constant-wire, packed byte concat, broader dynamic/private packed/intra-field byte slices, true byte packing, and other identity-domain fixtures must add external validation and verified replay before they join this promoted set. Unsupported rows fail with structured emitter diagnostics before writing official text. |
+| MZK-G | In progress; pure-hash, first scalar branch-return, first boolean-unary scalar branch-return, first unsigned-literal scalar branch-return, first Boolean-binary scalar branch-return, fixed-byte equality branch-return including the first multi-field `Bytes<32>` fixture, first field-aligned fixed-byte concat return, first field-aligned fixed-byte slice candidate and source-level `FUNCTION SLICE-BYTES` promotion, first packed single-byte and multi-byte public-input byte-split slice returns, first fixed-byte indexed-read return, first source-level `PIC 9 VALUE` constant-only return, source-level `GOBACK RETURNING TRUE` / `FALSE` Boolean literal constant-only returns, source-level fixed `Bytes<N>.length` returns over `PIC X(5)` and exact `OCTET-VECTOR LENGTH 32`, source-level `FUNCTION IDENTITY(...)` byte-vector and `Uint<64>` checked-copy returns, candidate-only native `ZK-FIELD-ELEMENT` checked-copy returns, static vector length, static vector membership, static vector indexed-read returns, local materialized `WORKING-STORAGE OCCURS` finite-conditional returns, expression-level conditional, and Boolean / `Uint<N>` constant-wire v2 JSON candidates emit; local IrSource preflight runs, configured `mock-compile` validation is recorded, and validated text/map artifacts promote for the previously covered promoted subset plus the first fixed byte-length, byte-vector/`Uint<64>` identity, field-aligned slice, packed byte-split slice, fixed-byte index, Boolean literal, static vector length/membership/index, and local `OCCURS` finite-conditional return fixtures; broader fixed byte-length shapes, packed byte concat, scalar constant-wire proof-runner promotion beyond the source-level Boolean / `Uint<N>` constant-only fixtures, broader dynamic/private packed/intra-field byte slices and true byte packing, verified identity replay beyond `Bytes<32>` / `Uint<64>` / Boolean, native Field replay, raw `USAGE DATA` identity, and general Field/Data scalarization are still absent; broader subset and default validator policy still absent | real official text serializer, pure subset | Implement validator-gated official `.zkir` text emission from the typed official-text AST for the first pure-public fixture set only. Keep non-pure rows blocked before official text is written and never treat text/map promotion alone as official success. | Pure hash, the scalar branch-return fixture, the boolean-unary branch-return fixture, the unsigned-literal branch-return fixture, the Boolean-binary branch-return fixture, the fixed-byte equality branch fixtures, the field-aligned fixed-byte concat fixture, the field-aligned `FUNCTION SLICE-BYTES` fixture, the packed byte-split `FUNCTION SLICE-BYTES` fixtures, the fixed-byte indexed-read fixture, the source-level `PIC 9 VALUE` constant-only fixture, the source-level `GOBACK RETURNING TRUE` / `FALSE` Boolean literal constant-only fixtures, the source-level `LENGTH OF` fixed byte-length fixtures over `PIC X(5)` and `OCTET-VECTOR LENGTH 32`, the source-level `FUNCTION IDENTITY(...)` byte-vector and `Uint<64>` checked-copy fixtures, the static vector length/membership/indexed-read fixtures, and the local materialized `OCCURS` finite-conditional return fixture produce deterministic official `.zkir` plus source map without Compact; native `ZK-FIELD-ELEMENT` identity remains candidate-only until Field replay is pinned, and broader fixed byte-length, remaining scalar constant-wire, packed byte concat, broader dynamic/private packed/intra-field byte slices, true byte packing, and verified replay for other identity-domain fixtures must add external validation and verified replay before they join this promoted set. Unsupported rows fail with structured emitter diagnostics before writing official text. |
 | MZK-H | Partially implemented for the first pure hash success path, first scalar branch-return success path, first boolean-unary scalar branch-return success path, first unsigned-literal scalar branch-return success path, first Boolean-binary scalar branch-return success path, fixed-byte equality branch-return success paths including the first multi-field `Bytes<32>` fixture, first field-aligned fixed-byte concat success path, first field-aligned fixed-byte slice success path, first packed single-byte and multi-byte public-input byte-split slice success paths, first fixed-byte indexed-read success path, first source-level unsigned constant-only success path, first source-level Boolean literal constant-only success path, first source-level fixed byte-length success paths over `PIC X(5)` and exact `OCTET-VECTOR LENGTH 32`, first source-level byte-vector plus `Uint<64>` identity checked-copy success paths, first static vector length/membership/indexed-read success paths, and first local materialized `OCCURS` finite-conditional return success path; broader pure subset and non-pure fixtures remain open | first official pure success manifests | Allow `official-direct-zkir` to report success only for the closed pure-public subset and only when all required text/source-map/binary/key/proof-runner checks pass and the backend mode is explicitly promoted from unavailable to available. Do not claim proof artifacts if `.bzkir`/keys are absent, untrusted, not replayed, or replayed only under an unverified runner contract. | The pure hash, scalar branch-return, boolean-unary branch-return, unsigned-literal branch-return, Boolean-binary branch-return, fixed-byte equality branch-return including multi-field `Bytes<32>` equality, field-aligned fixed-byte concat, field-aligned fixed-byte slice, packed single-byte and multi-byte public-input byte-split slices, fixed-byte indexed read, unsigned constant-only, Boolean literal constant-only, fixed byte-length, byte-vector plus `Uint<64>` identity checked-copy, static vector length/membership/indexed-read, and local materialized `OCCURS` finite-conditional return fixtures can now truthfully carry `officialZkir: true`, `rawZkirEmitted: true`, `backendModeStatus: selected`, and a clean compile result after verified proof-runner replay; unsupported branch mutation beyond promoted return/selected-write shapes, witness, non-promoted disclosure, packed byte concat, broader dynamic/private packed/intra-field byte slices, true byte packing, and broader non-pure fixtures still fail before official promotion. |
 | MZK-I | Partially implemented for promoted pure hash, scalar branch-return, boolean-unary branch-return, unsigned-literal branch-return, Boolean-binary branch-return, fixed-byte equality branch-return including multi-field `Bytes<32>` equality, field-aligned fixed-byte concat, field-aligned fixed-byte slice, packed single-byte and multi-byte public-input byte-split slices, fixed-byte indexed read, unsigned constant-only, Boolean literal constant-only, fixed byte-length over both `PIC X(5)` and exact `OCTET-VECTOR LENGTH 32`, byte-vector plus `Uint<64>` identity checked-copy, static vector length/membership/indexed-read, and local materialized `OCCURS` finite-conditional return fixtures through configured external command; proof-tool and proof-runner contract pins now validate shape, authority, source URI, digest, command fields, selected stable contract name/version, and `verifiedOfficial`; still needs audited public runner/tool execution evidence beyond the test harness pins | binary `.bzkir` and key lifecycle | Produce or delegate `.bzkir`, prover key, verifier key, source map, digests, sizes, tool versions, command evidence, generation statuses, and proof-tool pin evidence for the pure milestone. Keep the current one-shot post-promotion lifecycle and fail closed on missing/empty/stale/incompatible/invalid-pin/selected-name-mismatch outputs; generated outputs from no-pin or unverified-pin tools remain untrusted. | Official proof artifact index rows show present, non-empty, digest-recorded, current-compile-trusted artifacts under selected verified official proof-tool/library and proof-runner contracts. Any missing/empty/stale/incompatible/invalid-pin/mismatched-selected-contract output, or generated output without a selected verified official proof-tool pin, makes the official compile fail. |
 | MZK-J | Partially implemented for configured-runner pure hash, scalar branch-return, boolean-unary branch-return, unsigned-literal branch-return, Boolean-binary branch-return, fixed-byte equality branch-return including multi-field `Bytes<32>` equality, field-aligned fixed-byte concat, field-aligned fixed-byte slice, packed single-byte and multi-byte public-input byte-split slices, fixed-byte indexed read, unsigned constant-only, Boolean literal constant-only, fixed byte-length over both `PIC X(5)` and exact `OCTET-VECTOR LENGTH 32`, byte-vector plus `Uint<64>` identity checked-copy replay, static vector length/membership/indexed-read replay, and local materialized `OCCURS` finite-conditional return replay; replay input validation, runner invocation, output validation, section-aware replay/proof-output row identity validation, strict string typing for replay/proof-output `bytesHex` and `integer` payload fields, witness-only/non-ambiguous/non-empty-string `valueRef` policy, proof-output JSON envelope circuit validation, normalized `verifierResult` metadata with non-Boolean/conflicting success-alias rejection, verifier rejection, success-untrusted states, valid selected official proof-runner-pin success promotion, invalid/no-pin/selected-name-mismatch/legacy-boolean-untrusted states, standalone replay artifacts with top-level selected external contract decision, stable v1 replay machine-status/digest/selected-contract fields, top-level replay object-shape validation, required top-level replay section-shape validation for `entryArguments` / `ledgerSnapshots` / `witnessReturns`, ABI replay validation for witness-return proof-setup rows, over-width fixed-byte entry-argument rejection, exact-width fixed-byte branch argument rejection including the 31-byte `Bytes<32>` branch failure, exact-width field-aligned concat and slice argument rejection, exact-width packed byte-split slice argument rejection, exact-width fixed-byte indexed-read argument rejection, exact-width `OCTET-VECTOR` length and identity byte-vector entry-argument rejection, negative/overflow identity `Uint<64>` entry-argument rejection, vector count mismatch rejection, negative vector-index and local-`OCCURS` `Uint<64>` entry-argument rejection, zero-input Boolean literal extra-entry-argument rejection, generated invalid-JSON replay coverage, generated non-object top-level replay coverage, generated missing-section replay coverage, generated verifier-reject replay coverage, generated proof-output-circuit-mismatch replay coverage, generated verification-circuit-mismatch replay coverage, generated verifier-success-alias failure replay coverage, fail-closed per-contract proof-circuit replay coverage metadata, and versioned replay-bundle aggregation for the bulletin-board two-circuit fixture are recorded, but broader generated property replay and audited real runner/tool compatibility remain open | proof runner integration | Harden replay input artifacts and local proof-generation/verifier invocation using the ABI sidecar, artifact index, selected proof-runner contract, public inputs, ledger snapshots, witness values, proof output, and verifier output. Finish generated property replay wiring and audited real runner/tool compatibility beyond the fake-runner contract harness. | A pure official fixture can run through proof generation and verification locally under a configured runner, bad public/proof/verifier or witness replay inputs fail with machine phases rather than message matching, unverified or selected-name-mismatched runner success remains blocked, a valid selected official proof-runner pin promotes the first pure official success paths, and multi-circuit contracts cannot promote until every proof-required circuit has verified replay coverage. |
@@ -6049,9 +6054,8 @@ Fifty-fifth implementation slice (2026-07-03):
 
 - The official IrSource candidate path now lowers the first
   closed-semantics function-call family: `wire.expr.function-call` for
-  `identity<T>` only over scalarized public `Boolean`, `Uint<N>`, and
-  `Bytes<N>` values. `Field` identity remains blocked in the official
-  IrSource writer until that scalarization policy is implemented there.
+  `identity<T>` over scalarized public `Boolean`, `Uint<N>`, `Bytes<N>`,
+  and the narrow native-field `Field` copy shape.
   The lowerer validates the typed payload, requires exactly one
   argument, checks that the argument, expression, and output types match
   `T`, cross-checks payload argument/output wires against the typed
@@ -6071,11 +6075,13 @@ Fifty-fifth implementation slice (2026-07-03):
 - Focused Midnight coverage now asserts the ready identity IrSource
   candidate, copy op emission, map memory-layout binding, malformed
   identity arity blocking, payload/input wire-divergence blocking,
-  explicit `identity<Field>` blocking, and continued non-identity
-  function-call blocking. This advances MZK-G/O by one pure expression
-  family at the candidate layer; it does not broaden verified official
-  success or promote cryptographic function calls, slice/concat,
-  arithmetic, maps, disclosure writes, or private witness semantics.
+  explicit `identity<Field>` lowering for synthetic and source-level
+  `ZK-FIELD-ELEMENT` rows, and continued non-identity function-call
+  blocking. This advances MZK-G/O by one pure expression family at the
+  candidate layer; it does not broaden verified official success or
+  promote cryptographic function calls, slice/concat, arithmetic, maps,
+  disclosure writes, general Field/Data scalarization, or private
+  witness semantics.
 
 Fifty-sixth implementation slice (2026-07-03):
 
@@ -6227,13 +6233,15 @@ Sixty-first implementation slice (2026-07-03):
   payload fails before proof-runner invocation with
   `official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:source_value`.
 - This promotes the first closed source-level identity checked-copy shape
-  only. Expression-level conditional, `Field` identity, broader identity
-  domains, non-identity function calls, crypto helper calls without
-  pinned official IrSource builtin semantics, arithmetic, maps,
-  disclosure writes, and private witness semantics still need their own
-  promotion evidence before joining the verified official success set.
-  The later Sixty-second slice adds `Uint<64>` identity evidence, and the
-  later one hundredth slice adds Boolean identity evidence.
+  only. Expression-level conditional, broader identity domains,
+  non-identity function calls, crypto helper calls without pinned official
+  IrSource builtin semantics, arithmetic, maps, disclosure writes, and
+  private witness semantics still need their own promotion evidence
+  before joining the verified official success set. The later
+  Sixty-second slice adds `Uint<64>` identity evidence, the later one
+  hundredth slice adds Boolean identity evidence, and a later candidate
+  slice adds native `ZK-FIELD-ELEMENT` `identity<Field>` lowering without
+  verified Field replay.
 
 Sixty-second implementation slice (2026-07-03):
 
@@ -6249,13 +6257,14 @@ Sixty-second implementation slice (2026-07-03):
   fail before proof-runner invocation with
   `official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:source_value`.
 - This promotes the first numeric source-level identity checked-copy
-  shape. Expression-level conditional, `Field` identity, other identity
-  domains, non-identity function calls,
-  crypto helper calls without pinned official IrSource builtin
-  semantics, arithmetic, maps, disclosure writes, and private witness
-  semantics still need their own promotion evidence before joining the
-  verified official success set. The later one hundredth slice adds
-  Boolean identity evidence.
+  shape. Expression-level conditional, other identity domains,
+  non-identity function calls, crypto helper calls without pinned
+  official IrSource builtin semantics, arithmetic, maps, disclosure
+  writes, and private witness semantics still need their own promotion
+  evidence before joining the verified official success set. The later
+  one hundredth slice adds Boolean identity evidence, and a later
+  candidate slice adds native `ZK-FIELD-ELEMENT` `identity<Field>`
+  lowering without verified Field replay.
 
 Sixty-third implementation slice (2026-07-03):
 
@@ -7104,10 +7113,13 @@ One hundredth implementation slice (2026-07-04):
   `[1]` memory-layout metadata.
 - This closes the promoted checked-copy evidence for the scalarized
   `Boolean`, `Uint<64>`, and fixed-byte identity domains that already had
-  explicit IrSource semantics. `Field` identity, non-identity function
-  calls, crypto helper calls without pinned official IrSource builtin
-  semantics, and broader private/disclosed identity flows remain blocked
-  or out of the promoted subset.
+  explicit IrSource semantics. A later slice added candidate-only
+  `identity<Field>` lowering for public/source-level `ZK-FIELD-ELEMENT`
+  checked-copy rows using the native one-slot Field layout. Verified
+  Field replay, non-identity function calls, crypto helper calls without
+  pinned official IrSource builtin semantics, broader private/disclosed
+  identity flows, and general Field/Data scalarization remain blocked or
+  out of the promoted subset.
 
 One hundred-first implementation slice (2026-07-04):
 
@@ -7409,7 +7421,8 @@ Required fixtures:
 - data-constr helper extraction with target-typed bytes;
 - `identity<T>(x)` no-op return (source spelling
   `FUNCTION IDENTITY(x)`; first `OCTET-VECTOR LENGTH 32`, `Uint<64>`,
-  and Boolean fixtures promoted; `Field` identity and broader
+  and Boolean fixtures promoted; native `ZK-FIELD-ELEMENT`
+  `identity<Field>` is candidate-only, while raw `USAGE DATA` and broader
   private/disclosed identity flows still need explicit semantics or
   evidence).
 
