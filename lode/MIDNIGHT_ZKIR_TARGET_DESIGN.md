@@ -5967,8 +5967,11 @@ Fifty-fourth implementation slice (2026-07-03):
   required placeholders, supported subcommands, trusted input suffixes,
   and generated output suffixes. Mismatched command surfaces are now
   `invalid-pin` blockers before version probing or external invocation.
-  This is local contract-surface hardening, not yet audited public
-  tool/runner execution evidence.
+  Runtime compile fixtures now cover selected-looking command-surface
+  mismatches for all three external surfaces and assert that no
+  validator, proof-tool, proof-runner, or version-probe command is
+  invoked. This is local contract-surface hardening, not yet audited
+  public tool/runner execution evidence.
 - Focused Midnight coverage now asserts that a witness-only runtime
   circuit emits an IrSource sidecar with two private witness input
   fields, records the private binding in the candidate map, and contains
@@ -6574,6 +6577,39 @@ Eighty-second implementation slice (2026-07-03):
   value and the circuit computation still belongs to verifier acceptance
   and later
   Compact/direct comparison evidence.
+
+Eighty-third implementation slice (2026-07-04):
+
+- The command-surface pin gate now has runtime compile coverage, not
+  only parser-level shape coverage. Selected-looking serializer,
+  proof-tool, and proof-runner pins with the right official contract
+  name/version, authority, source URI, digest, and `verifiedOfficial`
+  flag but mismatched command subcommands still validate as
+  `invalid-pin`.
+- The serializer fixture configures an executable fake serializer whose
+  marker file would be written on version probe or validation. The
+  invalid `zkir validate <candidate>` pin records
+  `validation-command-must-name-mock-compile-subcommand`,
+  `candidate-input-serializer-pin-not-verified`,
+  `externalIrSourceValidatorInvoked: false`, and
+  `toolVersionProbeStatus: not-run-candidate-inputs-invalid` while the
+  marker stays absent.
+- The proof-tool lifecycle fixture records
+  `proof-tool-contract-pin-invalid`, `toolContractPinValidationStatus:
+  invalid-pin`, `compile-command-must-name-subcommand`,
+  `versionProbeStatus: not-run-invalid-proof-tool-pin`,
+  `externalProofToolInvoked: false`, and
+  `toolInvocationStatus: not-invoked-invalid-proof-tool-pin`, with no
+  binary `.bzkir` promoted.
+- The proof-runner lifecycle fixture records
+  `proof-runner-contract-pin-invalid`,
+  `runnerContractPinValidationStatus: invalid-pin`,
+  `prove-and-verify-command-must-name-subcommand`,
+  `versionProbeStatus: not-run-invalid-proof-runner-pin`, and
+  `proofGenerationInvoked: false`; the standalone replay artifact also
+  blocks official success. This closes the command-surface invocation
+  evidence gap only. Selected contract/version mismatch runtime fixtures
+  and audited public tool/runner execution remain separate open work.
 
 Required work:
 

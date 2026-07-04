@@ -5969,6 +5969,70 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
          (Sys.file_exists
             (Filename.concat invalid_tool_dir
                "direct-zkir/official/commit.bzkir")));
+    let invalid_proof_tool_command_pin =
+      Cabol_midnight.Backend.make_official_proof_tool_pin
+        ~pin_kind:"official-proof-tool-command-contract"
+        ~contract_name:"midnight-zkir-proof-artifact-compile-v1"
+        ~contract_version:"ledger-v8-8.0.3-zkir-2.1.0"
+        ~authority:"midnight-official"
+        ~source_uri:
+          "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir"
+        ~content_digest:"git:b3551952593f44e82308ca4802bfb849453ea199"
+        ~source_repository_ref:"ledger-8:b3551952593f44e82308ca4802bfb849453ea199"
+        ~binary_tool_name:"zkir" ~version_probe_command:"zkir --version"
+        ~compile_command:
+          "zkir build <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+        ~supported_cli_subcommands:[ "compile" ]
+        ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
+        ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
+        ~verified_official:true ()
+    in
+    let invalid_tool_command_marker_dir =
+      make_temp_dir "cabol_midnight_invalid_proof_tool_command_marker"
+    in
+    let invalid_tool_command_marker =
+      Filename.concat invalid_tool_command_marker_dir "proof-tool-was-invoked"
+    in
+    let invalid_tool_command_script =
+      Printf.sprintf
+        "#!/bin/sh\nprintf 'invoked %%s\\n' \"$1\" >> %s\nexit 99\n"
+        (Filename.quote invalid_tool_command_marker)
+    in
+    let invalid_tool_command_dir, invalid_tool_command_manifest,
+        invalid_tool_command_proof_index =
+      compile_with_scripts ~proof_runner_script:runner_script
+        ~proof_tool_contract_pin_override:invalid_proof_tool_command_pin
+        "invalid_proof_tool_command_pin" invalid_tool_command_script
+    in
+    assert_contains "invalid proof tool command pin blocks lifecycle"
+      {|"externalProofToolLifecycleStatus": "proof-tool-contract-pin-invalid"|}
+      invalid_tool_command_manifest;
+    assert_contains "invalid proof tool command pin records invalid status"
+      {|"toolContractPinValidationStatus": "invalid-pin"|}
+      invalid_tool_command_manifest;
+    assert_contains "invalid proof tool command pin records command mismatch"
+      {|"compile-command-must-name-subcommand"|}
+      invalid_tool_command_manifest;
+    assert_contains "invalid proof tool command pin does not probe version"
+      {|"versionProbeStatus": "not-run-invalid-proof-tool-pin"|}
+      invalid_tool_command_manifest;
+    assert_contains "invalid proof tool command pin does not invoke proof tool"
+      {|"externalProofToolInvoked": false|}
+      invalid_tool_command_manifest;
+    assert_contains "invalid proof tool command pin records invocation blocker"
+      {|"toolInvocationStatus": "not-invoked-invalid-proof-tool-pin"|}
+      invalid_tool_command_manifest;
+    assert_contains "invalid proof tool command pin keeps official false"
+      {|"officialZkir": false|} invalid_tool_command_manifest;
+    assert_contains "invalid proof tool command proof index keeps official false"
+      {|"officialZkir": false|} invalid_tool_command_proof_index;
+    assert_bool "invalid proof tool command pin does not write binary zkir"
+      (not
+         (Sys.file_exists
+            (Filename.concat invalid_tool_command_dir
+               "direct-zkir/official/commit.bzkir")));
+    assert_bool "invalid proof tool command pin does not run configured tool"
+      (not (Sys.file_exists invalid_tool_command_marker));
     let replay_dir, replay_manifest, replay_proof_index =
       compile_with_scripts ~proof_runner_script:runner_script
         ~replay_input_text:valid_replay_input "runner_replay_success"
@@ -7400,6 +7464,78 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     invalid_pin_replay_artifact;
   assert_contains "invalid pin replay artifact blocks official success"
     {|"officialSuccessAllowed": false|} invalid_pin_replay_artifact;
+  let invalid_runner_command_pin =
+    Cabol_midnight.Backend.make_official_proof_runner_pin
+      ~pin_kind:"official-proof-runner-command-contract"
+      ~contract_name:"midnight-zkir-proof-runner-replay-v1"
+      ~contract_version:"ledger-v8-8.0.3-zkir-2.1.0"
+      ~authority:"midnight-official"
+      ~source_uri:
+        "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir"
+      ~content_digest:"git:b3551952593f44e82308ca4802bfb849453ea199"
+      ~source_repository_ref:"ledger-8:b3551952593f44e82308ca4802bfb849453ea199"
+      ~binary_tool_name:"midnight-proof-runner"
+      ~version_probe_command:"midnight-proof-runner --version"
+      ~prove_and_verify_command:
+        "midnight-proof-runner run <contract.midnight-abi.json> <contract.proof-artifacts.json> <replay-input.json> <proof-output.json> <verification-output.json>"
+      ~supported_cli_subcommands:[ "prove-and-verify" ]
+      ~accepted_input_extensions:[ ".json"; ".bzkir"; ".prover"; ".verifier" ]
+      ~generated_output_extensions:[ ".proof.json"; ".verification.json" ]
+      ~verified_official:true ()
+  in
+  let invalid_runner_command_marker_dir =
+    make_temp_dir "cabol_midnight_invalid_runner_command_marker"
+  in
+  let invalid_runner_command_marker =
+    Filename.concat invalid_runner_command_marker_dir "runner-was-invoked"
+  in
+  let invalid_runner_command_script =
+    Printf.sprintf
+      "#!/bin/sh\nprintf 'invoked %%s\\n' \"$1\" >> %s\nexit 99\n"
+      (Filename.quote invalid_runner_command_marker)
+  in
+  let invalid_runner_command_dir, invalid_runner_command_manifest,
+      invalid_runner_command_proof_index =
+    compile_with_scripts ~proof_runner_script:invalid_runner_command_script
+      ~replay_input_text:valid_replay_input
+      ~runner_contract_pin_override:invalid_runner_command_pin
+      "runner_replay_invalid_runner_command_pin" success_proof_script
+  in
+  assert_contains "invalid proof runner command pin blocks before invocation"
+    {|"status": "proof-runner-contract-pin-invalid"|}
+    invalid_runner_command_manifest;
+  assert_contains "invalid proof runner command pin records invalid status"
+    {|"runnerContractPinValidationStatus": "invalid-pin"|}
+    invalid_runner_command_manifest;
+  assert_contains "invalid proof runner command pin records command mismatch"
+    {|"prove-and-verify-command-must-name-subcommand"|}
+    invalid_runner_command_manifest;
+  assert_contains "invalid proof runner command pin skips version probe"
+    {|"versionProbeStatus": "not-run-invalid-proof-runner-pin"|}
+    invalid_runner_command_manifest;
+  assert_contains "invalid proof runner command pin does not invoke proof generation"
+    {|"proofGenerationInvoked": false|} invalid_runner_command_manifest;
+  assert_contains "invalid proof runner command pin keeps official false"
+    {|"officialZkir": false|} invalid_runner_command_manifest;
+  assert_contains "invalid proof runner command proof index keeps official false"
+    {|"officialZkir": false|} invalid_runner_command_proof_index;
+  assert_bool "invalid proof runner command pin does not write proof output"
+    (not
+       (Sys.file_exists
+          (Filename.concat invalid_runner_command_dir
+             "direct-zkir/official/commit.proof.json")));
+  assert_bool "invalid proof runner command pin does not run configured runner"
+    (not (Sys.file_exists invalid_runner_command_marker));
+  let invalid_runner_command_replay_artifact =
+    read_file
+      (Filename.concat invalid_runner_command_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "invalid runner command replay artifact records invalid status"
+    {|"status": "proof-runner-contract-pin-invalid"|}
+    invalid_runner_command_replay_artifact;
+  assert_contains "invalid runner command replay artifact blocks official success"
+    {|"officialSuccessAllowed": false|} invalid_runner_command_replay_artifact;
   let verified_replay_dir, verified_replay_manifest, verified_replay_proof_index
       =
     compile_with_scripts ~proof_runner_script:runner_script
@@ -11909,6 +12045,72 @@ let test_midnight_official_serializer_pin_validation _ =
     "generated-output-extensions-missing-zkir-map-json"
     (selected_serializer_command_pin_json
        ~generated_output_extensions:[ ".zkir" ] ());
+  let invalid_serializer_command_pin =
+    Cabol_midnight.Direct_zkir_emit.make_official_serializer_pin
+      ~pin_kind:"official-serializer-command-contract"
+      ~contract_name:"midnight-zkir-ir-json-v2"
+      ~contract_version:"midnight-zkir-2.1.0-ledger-8-b355195"
+      ~authority:"midnight-official"
+      ~source_uri:
+        "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir"
+      ~content_digest:"git:b3551952593f44e82308ca4802bfb849453ea199"
+      ~source_repository_ref:"ledger-8:b3551952593f44e82308ca4802bfb849453ea199"
+      ~crate_name:"midnight-zkir" ~crate_version:"2.1.0"
+      ~ir_format:"serde-json-ir-source-v2-generic"
+      ~instruction_set_version:"ir-source-v2.1" ~binary_tool_name:"zkir"
+      ~validation_command:"zkir validate <candidate>"
+      ~supported_cli_subcommands:[ "mock-compile" ]
+      ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
+      ~generated_output_extensions:[ ".zkir"; ".zkir.map.json" ]
+      ~verified_official:true ()
+  in
+  let invalid_command_dir =
+    make_temp_dir "cabol_midnight_invalid_serializer_command_pin"
+  in
+  let invalid_command_marker =
+    Filename.concat invalid_command_dir "serializer-was-invoked"
+  in
+  let invalid_command_serializer =
+    Filename.concat invalid_command_dir "fake-midnight-zkir-serializer"
+  in
+  write_executable invalid_command_serializer
+    (Printf.sprintf
+       "#!/bin/sh\nprintf 'invoked %%s\\n' \"$1\" >> %s\nexit 99\n"
+       (Filename.quote invalid_command_marker));
+  let invalid_command_serializer_config =
+    Cabol_midnight.Backend.make_official_serializer_tool_config
+      ~command:invalid_command_serializer ~version_arg:"--fake-version" ()
+  in
+  let invalid_command_result =
+    Cabol_midnight.Backend.compile_to_directory
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~official_serializer_pin:invalid_serializer_command_pin
+      ~official_serializer_tool_config:invalid_command_serializer_config
+      ~output_dir:invalid_command_dir program
+  in
+  assert_bool "invalid serializer command pin remains fail closed"
+    (Cabol_midnight.Backend.has_errors invalid_command_result);
+  assert_bool "invalid serializer command pin is not version probed"
+    (not (Sys.file_exists invalid_command_marker));
+  let invalid_command_manifest =
+    read_file
+      (Filename.concat invalid_command_dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "invalid serializer command pin blocks as invalid"
+    {|"serializerPinValidationStatus": "invalid-pin"|}
+    invalid_command_manifest;
+  assert_contains "invalid serializer command pin records command mismatch"
+    {|"validation-command-must-name-mock-compile-subcommand"|}
+    invalid_command_manifest;
+  assert_contains "invalid serializer command pin blocks candidate preflight"
+    {|"candidate-input-serializer-pin-not-verified"|}
+    invalid_command_manifest;
+  assert_contains "invalid serializer command pin does not invoke validator"
+    {|"externalIrSourceValidatorInvoked": false|}
+    invalid_command_manifest;
+  assert_contains "invalid serializer command pin skips version probe"
+    {|"toolVersionProbeStatus": "not-run-candidate-inputs-invalid"|}
+    invalid_command_manifest;
   assert_pin_validation_failure
     "verified serializer command pin must match selected contract"
     "verified-pin-contract-name-not-selected-serializer-contract"

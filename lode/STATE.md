@@ -3782,7 +3782,12 @@ verifier outputs. Official proof-runner pins must declare the
 `prove-and-verify` surface, including ABI, proof-index, replay-input,
 proof-output, and verification-output placeholders plus trusted proof
 artifact input suffixes. Malformed command-surface pins now fail as
-`invalid-pin` before version probing or external invocation.
+`invalid-pin` before version probing or external invocation. Focused
+runtime fixtures now prove the selected-looking bad command cases too:
+serializer `mock-compile`, proof-tool `compile`, and proof-runner
+`prove-and-verify` mismatches all stop before tool version probes and
+before validator/proof/prover invocation, while manifests and replay
+artifacts record the exact command-surface mismatch blocker.
 Remaining Midnight release work is to replace that controlled reference
 fixture with audited real Compact/direct comparison evidence across both
 entry points and compatibility with public runner/tool contracts beyond

@@ -134,7 +134,9 @@ proof-tool, and proof-runner pin validators now also reject official
 command/library pins that do not declare the same `mock-compile`,
 `compile`, and `prove-and-verify` placeholders, subcommands, trusted
 input suffixes, and generated output suffixes that CABOL's external
-invocation contracts use. Remaining MZK-M work is to replace that
+invocation contracts use; runtime fixtures now assert those invalid pins
+do not reach version probes or external invocation. Remaining MZK-M work
+is to replace that
 controlled evidence with audited real Compact/direct comparison evidence
 and public runner/tool compatibility beyond the fake verified harness.
 The
