@@ -6,7 +6,7 @@ experimental Midnight/ZKIR target or the generated property-testing
 framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 `lode/PROPERTY_TESTING_DESIGN.md` for those remaining-work checklists.
 
-> Last updated: 2026-07-04. No open CRITICAL/HIGH/MEDIUM compiler
+> Last updated: 2026-07-05. No open CRITICAL/HIGH/MEDIUM compiler
 > correctness gaps are known. CTF-06, CTF-07, and CTF-09 now have
 > focused Nix-backed Blaster proof gates reporting `Valid` under the
 > local `BLASTER_LAKE_PREP_CEK=1` generated-project patch profile. The
@@ -54,6 +54,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > the full 1200s Lake cap. Bank-00 is still theorem/SMT proof-search work
 > after optimization, not generated source, CEK preparation, or optimizer
 > scale.
+> A fresh 2026-07-05 Bank-00 indexed-output recheck in
+> `/tmp/cabol-bank00-indexed-output-proof/bank-00-core-invariant.blaster`
+> kept exact bank/account output counts while using indexed output
+> witnesses for the bank continuation, negative account datum, and
+> attacker payout. The generated theorem performed output-only bounded
+> output splitting and projected indexed output source facts; `Spec`,
+> `Prepared`, and `Obligations` built for the same 61,848-byte /
+> 763-line / 99-builtin nonrecursive profile, but strict
+> `CabolBlaster.Theorems` still timed out after the full 1200s Lake cap.
+> Treat Bank-00 as theorem/SMT proof-search, not missing indexed-output
+> Blasterization.
 > A later current-HEAD Bank-00 probe rebuilt `Prepared`, `Obligations`,
 > and `Diagnostics`, then confirmed that scratch output-only output/address
 > splitting, reduced-hypothesis clearing, and `CabolBlaster.Optimize` all

@@ -3554,7 +3554,16 @@ dependencies.
   `CabolBlaster.Optimize` completed in 7.0s with `Undetermined`, while
   strict `CabolBlaster.Theorems` still timed out after the full 1200s
   Lake cap. Keep Bank-00 classified as theorem/SMT proof-search work
-  after optimization.
+  after optimization. A fresh 2026-07-05 indexed-output recheck in
+  `/tmp/cabol-bank00-indexed-output-proof/bank-00-core-invariant.blaster`
+  kept exact bank/account output counts, used indexed output witnesses for
+  the bank continuation, account datum field, and attacker payout, and
+  generated output-only splitting plus indexed source-fact projections.
+  `Spec`, `Prepared`, and `Obligations` built for the same 61,848-byte /
+  763-line / 99-builtin nonrecursive profile, but strict
+  `CabolBlaster.Theorems` still timed out after the full 1200s Lake cap.
+  Treat this as proof-search work, not missing indexed-output
+  Blasterization.
   Later cheque probes added
   explicit source hypotheses for successful `VERIFY-ED25519-SIGNATURE`
   and extended the local prep-CEK patch with compact residual handling

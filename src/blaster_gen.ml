@@ -11699,6 +11699,64 @@ let indexed_output_datum_field_source_facts theorem =
       |> List.filter_map (fun fact -> fact)
   | BlasterAcceptsImplies _ -> []
 
+let indexed_output_source_fact_projection_lines theorem =
+  match theorem.conclusion with
+  | BlasterAcceptsImplies _ -> ""
+  | BlasterPredicatesImplyAccepts predicates ->
+      let projection_lines, clear_lines =
+        predicates
+        |> List.mapi (fun index predicate ->
+             let fact_name = Printf.sprintf "hSource%d" (index + 1) in
+             match predicate with
+             | BlasterOutputAtScriptHash _ ->
+                 Some
+                   ( [ Printf.sprintf
+                         "    try have %sIndexedOutput := %s\n"
+                         fact_name
+                         fact_name ],
+                     Printf.sprintf "    try clear %s\n" fact_name )
+             | BlasterOutputAtScriptHashDatumFieldEquals _ ->
+                 Some
+                   ( [ Printf.sprintf
+                         "    try have %sIndexedScript := %s.left\n"
+                         fact_name
+                         fact_name;
+                       Printf.sprintf
+                         "    try have %sIndexedDatumField := %s.right\n"
+                         fact_name
+                         fact_name ],
+                     Printf.sprintf "    try clear %s\n" fact_name )
+             | BlasterOutputAtScriptHashLovelaceTotalQuantity _ ->
+                 Some
+                   ( [ Printf.sprintf
+                         "    try have %sIndexedScript := %s.left\n"
+                         fact_name
+                         fact_name;
+                       Printf.sprintf
+                         "    try have %sIndexedLovelace := %s.right\n"
+                         fact_name
+                         fact_name ],
+                     Printf.sprintf "    try clear %s\n" fact_name )
+             | BlasterOutputAtAddress _
+             | BlasterOutputAtAddressLovelaceAtLeast _ ->
+                 Some
+                   ( [ Printf.sprintf
+                         "    try have %sIndexedOutput := %s\n"
+                         fact_name
+                         fact_name ],
+                     Printf.sprintf "    try clear %s\n" fact_name )
+             | _ -> None)
+        |> List.filter_map (fun projection -> projection)
+        |> List.split
+      in
+      let projection_lines = List.concat projection_lines in
+      if projection_lines = [] then
+        ""
+      else
+        "  all_goals\n"
+        ^ String.concat "" projection_lines
+        ^ String.concat "" clear_lines
+
 let indexed_projection_lemma ~name ~params ~source ~unfold_name ~target
     ~projection =
   Printf.sprintf
@@ -12006,7 +12064,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
     let source_hypotheses =
       source_hypotheses_exprs_for ~program theorem ~script_accepts
     in
-    let has_singleton_input_guard =
+    let has_input_bound_guard =
       List.exists
         (fun guard ->
           string_contains ~needle:"ctx.scriptContextTxInfo.txInfoInputs"
@@ -12014,7 +12072,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
           && string_contains ~needle:"inputBoundRest1" guard)
         valid_context
     in
-    let has_singleton_output_guard =
+    let has_output_bound_guard =
       List.exists
         (fun guard ->
           string_contains ~needle:"ctx.scriptContextTxInfo.txInfoOutputs"
@@ -12022,7 +12080,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
           && string_contains ~needle:"outputBoundRest1" guard)
         valid_context
     in
-    if not (has_singleton_input_guard && has_singleton_output_guard) then
+    if not (has_input_bound_guard || has_output_bound_guard) then
       ""
     else
       let valid_fact_names pred =
@@ -12086,18 +12144,18 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
               (simp_line facts)
       in
       let input_split =
-        match input_facts with
-        | [] -> ""
-        | facts ->
+        match has_input_bound_guard, input_facts with
+        | false, _ | _, [] -> ""
+        | true, facts ->
             Printf.sprintf
               "  cases txInfoInputs <;>\n%s  rename_i inputData1 inputRest\n  cases inputRest <;>\n%s"
               (simp_line facts)
               (simp_line facts)
       in
       let output_split =
-        match output_facts with
-        | [] -> ""
-        | facts ->
+        match has_output_bound_guard, output_facts with
+        | false, _ | _, [] -> ""
+        | true, facts ->
             let split_simp = simp_line_with_indent "      " facts in
             let max_index = max_indexed_output_index theorem in
             if max_index < 1 then
@@ -12139,17 +12197,35 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         | [] -> ""
         | facts ->
             let max_index = max_indexed_output_index theorem in
-            let extra_output_splits =
-              List.init max_index (fun i ->
-                  let index = i + 2 in
-                  Printf.sprintf
-                    "    rcases outputData%d with ⟨outputAddress%d, outputValue%d, outputDatum%d, outputRefScript%d⟩\n"
-                    index index index index index)
-              |> String.concat ""
+            let input_record_split =
+              if has_input_bound_guard && input_facts <> [] then
+                "    rcases inputData1 with ⟨inputOutRef, inputResolved⟩\n    rcases inputResolved with ⟨inputAddress, inputValue, inputDatum, inputRefScript⟩\n"
+              else
+                ""
             in
-            Printf.sprintf
-              "  all_goals\n    rcases inputData1 with ⟨inputOutRef, inputResolved⟩\n    rcases inputResolved with ⟨inputAddress, inputValue, inputDatum, inputRefScript⟩\n    rcases outputData1 with ⟨outputAddress, outputValue, outputDatum, outputRefScript⟩\n%s    simp at %s ⊢\n"
-              extra_output_splits
+            let output_record_split =
+              if has_output_bound_guard && output_facts <> [] then
+                let extra_output_splits =
+                  List.init max_index (fun i ->
+                      let index = i + 2 in
+                      Printf.sprintf
+                        "    rcases outputData%d with ⟨outputAddress%d, outputValue%d, outputDatum%d, outputRefScript%d⟩\n"
+                        index index index index index)
+                  |> String.concat ""
+                in
+                Printf.sprintf
+                  "    rcases outputData1 with ⟨outputAddress, outputValue, outputDatum, outputRefScript⟩\n%s"
+                  extra_output_splits
+              else
+                ""
+            in
+            if input_record_split = "" && output_record_split = "" then
+              ""
+            else
+              Printf.sprintf
+                "  all_goals\n%s%s    simp at %s ⊢\n"
+              input_record_split
+              output_record_split
               (String.concat " " facts)
       in
       let address_split =
@@ -12165,18 +12241,32 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         | facts when source_uses_script_address ->
             let fact_names = String.concat " " facts in
             let max_index = max_indexed_output_index theorem in
-            let extra_output_address_splits =
-              List.init max_index (fun i ->
-                  let index = i + 2 in
-                  Printf.sprintf
-                    "  all_goals\n    rcases outputAddress%d with ⟨outputCredential%d, outputStakeCredential%d⟩\n    cases outputCredential%d <;>\n      try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at %s ⊢\n"
-                    index index index index fact_names)
-              |> String.concat ""
+            let input_address_split =
+              if has_input_bound_guard && input_facts <> [] then
+                Printf.sprintf
+                  "  all_goals\n    rcases inputAddress with ⟨inputCredential, inputStakeCredential⟩\n    cases inputCredential <;>\n      try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at %s ⊢\n"
+                  fact_names
+              else
+                ""
             in
-            Printf.sprintf
-              "  all_goals\n    rcases inputAddress with ⟨inputCredential, inputStakeCredential⟩\n    cases inputCredential <;>\n      try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at %s ⊢\n  all_goals\n    rcases outputAddress with ⟨outputCredential, outputStakeCredential⟩\n    cases outputCredential <;>\n      try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at %s ⊢\n"
-              fact_names fact_names
-            ^ extra_output_address_splits
+            let output_address_split =
+              if has_output_bound_guard && output_facts <> [] then
+                let extra_output_address_splits =
+                  List.init max_index (fun i ->
+                      let index = i + 2 in
+                      Printf.sprintf
+                        "  all_goals\n    rcases outputAddress%d with ⟨outputCredential%d, outputStakeCredential%d⟩\n    cases outputCredential%d <;>\n      try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at %s ⊢\n"
+                        index index index index fact_names)
+                  |> String.concat ""
+                in
+                Printf.sprintf
+                  "  all_goals\n    rcases outputAddress with ⟨outputCredential, outputStakeCredential⟩\n    cases outputCredential <;>\n      try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at %s ⊢\n"
+                  fact_names
+                ^ extra_output_address_splits
+              else
+                ""
+            in
+            input_address_split ^ output_address_split
         | _ -> ""
       in
       let datum_simp_args hypotheses =
@@ -12219,7 +12309,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
               && has_datum_predicate hypothesis)
             source_hypotheses
         in
-        if not has_output_datum_fact then
+        if not (has_output_bound_guard && has_output_datum_fact) then
           ""
         else
           let output_datum_hypotheses =
@@ -12363,7 +12453,11 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                 guard)
             valid_context
         in
-        if not (has_input_datum_fact || has_transparent_datum_guard) then
+        if
+          not
+            (has_input_bound_guard
+             && (has_input_datum_fact || has_transparent_datum_guard))
+        then
           ""
         else
           let input_datum_hypotheses =
@@ -12398,6 +12492,16 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
             (String.concat " " record_facts)
           ^ "    try contradiction\n"
       in
+      let output_slot_fact_projection =
+        if
+          has_output_bound_guard
+          && output_facts <> []
+          && not (theorem_can_clear_projection_facts ~program theorem)
+        then
+          indexed_output_source_fact_projection_lines theorem
+        else
+          ""
+      in
       Printf.sprintf
         "  cases ctx\n  rename_i txInfo redeemer scriptInfo\n  cases txInfo\n  rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation\n%s%s%s"
         script_info_split
@@ -12407,6 +12511,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
       ^ address_split
       ^ output_datum_split
       ^ output_datum_field_split
+      ^ output_slot_fact_projection
       ^ datum_split
       ^ input_datum_split
   | Certifying | Rewarding | Voting | Proposing -> ""

@@ -15518,6 +15518,51 @@ let test_generated_ctf09_theorem_clears_current_redeemer_present _ =
     "cases txInfo\n  rename_i txInfoInputs"
     "blaster (timeout: 10)"
 
+let test_generated_bank00_theorem_projects_indexed_output_slots _ =
+  let source_path =
+    "contracts/bank_00_core_invariant_overdraw_defect.cabol"
+  in
+  let program = parse (read_file source_path) in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/bank_00_core_invariant_overdraw_defect.single-cbor.hex"
+  in
+  assert_contains lean
+    "OUTPUT 0 AT SCRIPT-HASH BANK-SCRIPT WITH LOVELACE TOTAL-QUANTITY REMAINING-BANK-LOVELACE OF BANK-REDEEMER";
+  assert_contains lean
+    "OUTPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO NEGATIVE-BALANCE OF BANK-REDEEMER";
+  assert_contains lean
+    "OUTPUT 2 AT ADDRESS ATTACKER-ADDRESS OF BANK-REDEEMER WITH LOVELACE AT LEAST WITHDRAWN-LOVELACE OF BANK-REDEEMER";
+  assert_contains lean
+    "cases txInfoOutputs <;>";
+  assert_contains lean
+    "rcases outputData1 with";
+  assert_contains lean
+    "rcases outputData2 with";
+  assert_contains lean
+    "rcases outputData3 with";
+  assert_contains lean
+    "try have hSource3IndexedScript := hSource3.left";
+  assert_contains lean
+    "try have hSource3IndexedLovelace := hSource3.right";
+  assert_contains lean
+    "try have hSource5IndexedScript := hSource5.left";
+  assert_contains lean
+    "try have hSource5IndexedDatumField := hSource5.right";
+  assert_contains lean
+    "try have hSource6IndexedOutput := hSource6";
+  assert_contains lean
+    "try clear hSource3";
+  assert_contains lean
+    "try clear hSource5";
+  assert_contains lean
+    "try clear hSource6";
+  assert_occurs_before lean
+    "try have hSource3IndexedScript := hSource3.left"
+    "blaster (timeout: 10)"
+
 let test_generated_bank02_theorem_splits_indexed_output_datum_fields
     _ =
   let source_path =
@@ -22424,6 +22469,8 @@ let suite =
       test_generated_ctf07_theorem_destructures_records_in_all_goals;
     "generated_ctf09_theorem_clears_current_redeemer_present" >::
       test_generated_ctf09_theorem_clears_current_redeemer_present;
+    "generated_bank00_theorem_projects_indexed_output_slots" >::
+      test_generated_bank00_theorem_projects_indexed_output_slots;
     "generated_bank02_theorem_splits_indexed_output_datum_fields" >::
       test_generated_bank02_theorem_splits_indexed_output_datum_fields;
     "generator_lowers_integer_function_theorem_operand" >::

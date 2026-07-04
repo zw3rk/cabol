@@ -12,7 +12,7 @@
 > focused/Nix Blaster evidence for `Valid` and focused Make gates,
 > while bank-00..02, bank-04..05, and bank-07..13 still need strict
 > proof closure. No mapped CTF or bank item is missing source-level
-> Blasterization. Current 2026-07-04 splits: Bank-00 and Bank-02 are
+> Blasterization. Current 2026-07-05 splits: Bank-00 and Bank-02 are
 > theorem/SMT proof-search after fast warmed `CabolBlaster.Optimize`;
 > Bank-10, Bank-12, and Bank-13 are optimizer/proof-shape scale after
 > preparation/obligations, with the Bank-10 return-frame fast path ruled
@@ -579,6 +579,18 @@ the direct warmed `CabolBlaster.Optimize` target completed in 7.0s with
 `Undetermined`. The strict `CabolBlaster.Theorems` target still timed out
 after 1200s, so Bank-00 remains theorem/SMT proof-search work after
 optimization, not generated source, CEK preparation, or optimizer scale.
+
+2026-07-05 bank-00 indexed-output recheck: a fresh
+`/tmp/cabol-bank00-indexed-output-proof/bank-00-core-invariant.blaster`
+run kept the exact bank/account output-count witnesses but used indexed
+output witnesses for the bank continuation, negative account datum, and
+attacker payout. The generated theorem now performs output-only bounded
+output splitting and projects indexed output source facts after output
+record/address/datum splitting. `Spec`, `Prepared`, and `Obligations`
+all built for the same nonrecursive 61,848-byte / 763-line / 99-builtin
+profile, but strict `CabolBlaster.Theorems` still timed out after the
+full 1200s Lake cap. Bank-00 therefore remains theorem/SMT proof-search
+work, not missing indexed-output Blasterization.
 
 2026-07-02 bank-09/bank-10/cheque witness follow-up: the remaining
 unclosed source theorems now mirror more of their validator runtime
