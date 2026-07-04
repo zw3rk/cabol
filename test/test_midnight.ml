@@ -4651,6 +4651,62 @@ END CONTRACT PURE-SLICE-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_packed_single_byte_slice_program =
+    parse_source ~filename:"pure_packed_single_byte_slice_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-PACKED-SINGLE-BYTE-SLICE-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SELECTED-BYTE OCTET-VECTOR LENGTH 1.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 SOURCE-VALUE OCTET-VECTOR LENGTH 5.
+
+PROCEDURE DIVISION.
+ENTRY-POINT TAKE-BYTE USING SOURCE-VALUE.
+    MOVE FUNCTION SLICE-BYTES(1, 1, SOURCE-VALUE) TO SELECTED-BYTE.
+    GOBACK RETURNING SELECTED-BYTE.
+
+END CONTRACT PURE-PACKED-SINGLE-BYTE-SLICE-OFFICIAL.
+|}
+  in
+  let pure_packed_single_byte_slice_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-PACKED-SINGLE-BYTE-SLICE-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"take_byte\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"source_value\", \"value\": { \"bytesHex\": \"0001020304\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_packed_single_byte_slice_short_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-PACKED-SINGLE-BYTE-SLICE-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"take_byte\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"source_value\", \"value\": { \"bytesHex\": \"00010203\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let read_only_ledger_program =
     parse_source ~filename:"read_only_ledger_official.cabol"
       {|
@@ -5512,6 +5568,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"take_tail\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"take_tail\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let pure_packed_single_byte_slice_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"take_byte\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"01\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"take_byte\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -10335,6 +10407,165 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     (Sys.file_exists
        (Filename.concat pure_slice_dir
           "direct-zkir/official/take_tail.proof.json"));
+  let ( pure_packed_single_byte_slice_dir,
+        pure_packed_single_byte_slice_manifest,
+        pure_packed_single_byte_slice_proof_index ) =
+    compile_with_scripts
+      ~program_override:pure_packed_single_byte_slice_program
+      ~proof_runner_script:pure_packed_single_byte_slice_runner_script
+      ~replay_input_text:pure_packed_single_byte_slice_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_packed_single_byte_slice_success"
+      success_proof_script
+  in
+  assert_contains "verified packed single-byte slice replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_packed_single_byte_slice_manifest;
+  assert_contains "verified packed single-byte slice replay records input"
+    {|"requiredReplayInputCount": 1|}
+    pure_packed_single_byte_slice_manifest;
+  assert_contains "verified packed single-byte slice replay records source value"
+    {|"compactName": "source_value"|}
+    pure_packed_single_byte_slice_manifest;
+  assert_contains
+    "verified packed single-byte slice replay records exact byte policy"
+    {|"byteLengthPolicy": "exact"|}
+    pure_packed_single_byte_slice_manifest;
+  assert_contains
+    "verified packed single-byte slice replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_packed_single_byte_slice_manifest;
+  assert_contains
+    "verified packed single-byte slice proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_packed_single_byte_slice_manifest;
+  assert_contains
+    "verified packed single-byte slice replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_packed_single_byte_slice_manifest;
+  assert_contains "verified packed single-byte slice replay marks selected backend"
+    {|"backendModeStatus": "selected"|}
+    pure_packed_single_byte_slice_manifest;
+  assert_contains "verified packed single-byte slice replay marks official zkir true"
+    {|"officialZkir": true|} pure_packed_single_byte_slice_manifest;
+  assert_contains "verified packed single-byte slice replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_packed_single_byte_slice_manifest;
+  assert_contains "verified packed single-byte slice replay records AST circuit"
+    {|"officialTextAstCircuits": [ "take_byte" ]|}
+    pure_packed_single_byte_slice_manifest;
+  assert_contains
+    "verified packed single-byte slice replay records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "take_byte" ]|}
+    pure_packed_single_byte_slice_manifest;
+  assert_contains "verified packed single-byte slice replay records promoted text"
+    {|"direct-zkir/official/take_byte.zkir"|}
+    pure_packed_single_byte_slice_manifest;
+  assert_contains
+    "verified packed single-byte slice replay records generated binary"
+    {|"direct-zkir/official/take_byte.bzkir"|}
+    pure_packed_single_byte_slice_manifest;
+  assert_contains "verified packed single-byte slice replay records proof output"
+    {|"direct-zkir/official/take_byte.proof.json"|}
+    pure_packed_single_byte_slice_manifest;
+  assert_contains
+    "verified packed single-byte slice proof index marks official zkir true"
+    {|"officialZkir": true|} pure_packed_single_byte_slice_proof_index;
+  assert_contains
+    "verified packed single-byte slice proof index records circuit"
+    {|"take_byte"|} pure_packed_single_byte_slice_proof_index;
+  let pure_packed_single_byte_slice_official_text =
+    read_file
+      (Filename.concat pure_packed_single_byte_slice_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "packed single-byte slice official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_packed_single_byte_slice_official_text;
+  assert_contains "packed single-byte slice official text records slice opcode"
+    {|"wireOpcode": "wire.expr.slice"|}
+    pure_packed_single_byte_slice_official_text;
+  assert_contains "packed single-byte slice official text records offset"
+    {|"sliceOffset": 1|} pure_packed_single_byte_slice_official_text;
+  assert_contains "packed single-byte slice official text records width"
+    {|"sliceWidth": 1|} pure_packed_single_byte_slice_official_text;
+  assert_contains "packed single-byte slice irsource records byte-split inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 5|}
+    pure_packed_single_byte_slice_official_text;
+  assert_contains "packed single-byte slice irsource records byte-split binding"
+    {|"bindingKind": "public-input-byte-split"|}
+    pure_packed_single_byte_slice_official_text;
+  assert_contains "packed single-byte slice irsource records split widths"
+    {|"fieldByteWidths": [ 1, 1, 1, 1, 1 ]|}
+    pure_packed_single_byte_slice_official_text;
+  assert_contains "packed single-byte slice irsource records slice binding"
+    {|"bindingKind": "slice-output"|}
+    pure_packed_single_byte_slice_official_text;
+  assert_contains "packed single-byte slice irsource records assignment output"
+    {|"bindingKind": "assignment-output"|}
+    pure_packed_single_byte_slice_official_text;
+  assert_contains "packed single-byte slice irsource records one-byte output"
+    {|"fieldByteWidths": [ 1 ]|}
+    pure_packed_single_byte_slice_official_text;
+  assert_contains "packed single-byte slice irsource copies selected byte"
+    {|"op": "copy", "var": 1|}
+    pure_packed_single_byte_slice_official_text;
+  assert_contains "packed single-byte slice irsource records output op"
+    {|"op": "output"|} pure_packed_single_byte_slice_official_text;
+  let pure_packed_single_byte_slice_replay_artifact =
+    read_file
+      (Filename.concat pure_packed_single_byte_slice_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains
+    "verified packed single-byte slice replay artifact allows official success"
+    {|"officialSuccessAllowed": true|}
+    pure_packed_single_byte_slice_replay_artifact;
+  assert_contains
+    "verified packed single-byte slice replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|}
+    pure_packed_single_byte_slice_replay_artifact;
+  assert_contains
+    "verified packed single-byte slice replay artifact records phase"
+    {|"phase": "verification"|}
+    pure_packed_single_byte_slice_replay_artifact;
+  assert_contains
+    "verified packed single-byte slice replay artifact records outcome"
+    {|"outcome": "success-verified"|}
+    pure_packed_single_byte_slice_replay_artifact;
+  assert_bool "verified packed single-byte slice replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_packed_single_byte_slice_dir
+          "direct-zkir/official/take_byte.bzkir"));
+  assert_bool "verified packed single-byte slice replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_packed_single_byte_slice_dir
+          "direct-zkir/official/take_byte.proof.json"));
+  let ( _packed_single_byte_slice_short_dir,
+        packed_single_byte_slice_short_manifest,
+        packed_single_byte_slice_short_proof_index ) =
+    compile_with_scripts
+      ~program_override:pure_packed_single_byte_slice_program
+      ~proof_runner_script:replay_validation_failure_runner_script
+      ~replay_input_text:pure_packed_single_byte_slice_short_replay_input
+      ~runner_contract_verified:true
+      "runner_replay_pure_packed_single_byte_slice_short_input"
+      success_proof_script
+  in
+  assert_contains "packed single-byte slice short replay input fails validation"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    packed_single_byte_slice_short_manifest;
+  assert_contains
+    "packed single-byte slice short replay input names exact width failure"
+    "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:source_value"
+    packed_single_byte_slice_short_manifest;
+  assert_contains
+    "packed single-byte slice short replay input does not invoke proof runner"
+    {|"proofGenerationInvoked": false|}
+    packed_single_byte_slice_short_manifest;
+  assert_contains "packed single-byte slice short replay keeps official zkir false"
+    {|"officialZkir": false|} packed_single_byte_slice_short_manifest;
+  assert_contains "packed single-byte slice short proof index blocks success"
+    {|"officialZkir": false|} packed_single_byte_slice_short_proof_index;
   let _slice_short_dir, slice_short_manifest, slice_short_proof_index =
     compile_with_scripts ~program_override:pure_slice_program
       ~proof_runner_script:replay_validation_failure_runner_script
@@ -15897,6 +16128,120 @@ let test_midnight_official_irsource_lowers_field_aligned_bytes_slice _ =
   assert_contains "field-aligned slice map records tail width"
     {|"fieldByteWidths": [ 31 ]|} ir_source_map_content;
   assert_contains "field-aligned slice map records source opcode"
+    {|"wireOpcode": "wire.expr.slice"|} ir_source_map_content
+
+let test_midnight_official_irsource_lowers_packed_single_byte_slice _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let bytes width =
+    { M.picture = Some (Printf.sprintf "X(%d)" width);
+      usage = Some Cabol_common.Ast.OctetVector;
+      compact_type = Printf.sprintf "Bytes<%d>" width }
+  in
+  let decl storage source_name compact_name value_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type;
+      map_of = None;
+      occurs = None;
+      value = None;
+      loc }
+  in
+  let expr compact = { M.source = compact; compact } in
+  let source_value = decl M.Linkage "SOURCE-VALUE" "source_value" (bytes 5) in
+  let selected_byte =
+    decl M.Working "SELECTED-BYTE" "selected_byte" (bytes 1)
+  in
+  let target_expr = expr "selected_byte" in
+  let ir =
+    { M.contract_name = "OFFICIAL-IRSOURCE-PACKED-SINGLE-BYTE-SLICE";
+      compact_name = "official_irsource_packed_single_byte_slice";
+      synthetic_values = [];
+      declarations = [ source_value; selected_byte ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "TAKE-BYTE";
+            compact_name = "take_byte";
+            public_args = [ source_value ];
+            return_type = "Bytes<1>";
+            body =
+              [
+                M.Assign
+                  { target = target_expr;
+                    source = expr "slice<1>(source_value, 1)";
+                    disclosure = false;
+                    loc };
+                M.Return { value = target_expr; value_type = "Bytes<1>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "packed single-byte slice official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "packed single-byte slice official text records slice opcode"
+    {|"wireOpcode": "wire.expr.slice"|} official_text;
+  assert_contains "packed single-byte slice official text records offset"
+    {|"sliceOffset": 1|} official_text;
+  assert_contains "packed single-byte slice official text records width"
+    {|"sliceWidth": 1|} official_text;
+  assert_contains "packed single-byte slice irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "packed single-byte slice irsource records scalarized input count"
+    {|"officialIrSourceJsonCandidateNumInputs": 5|} official_text;
+  assert_not_contains "packed single-byte slice avoids alignment blocker"
+    "official-irsource-slice-field-alignment-unsupported" official_text;
+  assert_not_contains "packed single-byte slice avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.slice" official_text;
+  let ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  let ir_source_path, ir_source_content =
+    match ir_source_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one packed single-byte slice irsource file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/take_byte.ir-source-v2.zkir"
+    ir_source_path;
+  assert_contains "packed single-byte slice copies selected byte field"
+    {|"op": "copy", "var": 1|} ir_source_content;
+  assert_contains "packed single-byte slice emits public output"
+    {|"op": "output"|} ir_source_content;
+  let ir_source_map_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+  in
+  let ir_source_map_path, ir_source_map_content =
+    match ir_source_map_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one packed single-byte slice irsource map file, got %d"
+             (List.length rows))
+  in
+  assert_equal
+    "direct-zkir/official-text/take_byte.ir-source-v2.zkir.map.json"
+    ir_source_map_path;
+  assert_contains "packed single-byte slice map records byte-split input"
+    {|"bindingKind": "public-input-byte-split"|} ir_source_map_content;
+  assert_contains "packed single-byte slice map records split widths"
+    {|"fieldByteWidths": [ 1, 1, 1, 1, 1 ]|}
+    ir_source_map_content;
+  assert_contains "packed single-byte slice map records slice output"
+    {|"bindingKind": "slice-output"|} ir_source_map_content;
+  assert_contains "packed single-byte slice map records assignment output"
+    {|"bindingKind": "assignment-output"|} ir_source_map_content;
+  assert_contains "packed single-byte slice map records output width"
+    {|"fieldByteWidths": [ 1 ]|} ir_source_map_content;
+  assert_contains "packed single-byte slice map records source opcode"
     {|"wireOpcode": "wire.expr.slice"|} ir_source_map_content
 
 let test_midnight_official_irsource_blocks_unaligned_bytes_slice _ =
@@ -44209,6 +44554,9 @@ let suite =
          "official irsource lowers field aligned bytes slice"
          >::
          test_midnight_official_irsource_lowers_field_aligned_bytes_slice;
+         "official irsource lowers packed single byte slice"
+         >::
+         test_midnight_official_irsource_lowers_packed_single_byte_slice;
          "official irsource blocks unaligned bytes slice"
          >::
          test_midnight_official_irsource_blocks_unaligned_bytes_slice;

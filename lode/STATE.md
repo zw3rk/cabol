@@ -48,6 +48,16 @@ local table is lowered to finite `conditional` expressions, not public
 vector support, and negative `input_idx` replay rows fail before
 proof-runner invocation.
 
+2026-07-04 Midnight packed byte-split follow-up:
+`SLICE-BYTES(1, 1, SOURCE-VALUE)` over a fixed public `Bytes<N>` /
+`OCTET-VECTOR LENGTH N` argument now has a narrow official IrSource
+path. The public input is scalarized as one proof input per byte with
+`bindingKind: "public-input-byte-split"`, the selected byte is recorded
+as a `slice-output` with field width `[1]`, and the source-level replay
+fixture promotes through the verified official-direct lifecycle. Wider
+packed or intra-field slices and runtime fixed-byte indexed reads remain
+blocked/open.
+
 2026-07-01 bank cheque follow-up: the cheque theorems now carry explicit
 successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK
 patch handles `SerializeData`, `VerifyEd25519Signature`, and
@@ -3025,7 +3035,10 @@ first byte-vector read-only ledger return path, the first qualified
 group-leaf ledger return path, and the first source-level fixed
 byte-length return paths (`LENGTH OF PASSING-TEXT` over `PIC X(5)` and
 `LENGTH OF SOURCE-VALUE` over `OCTET-VECTOR LENGTH 32`), and
-the first source-level identity checked-copy paths (`FUNCTION
+the first source-level packed single-byte public-input byte-split slice
+return path (`FUNCTION SLICE-BYTES(1, 1, SOURCE-VALUE)` over an exact
+fixed byte argument), and the first source-level identity checked-copy
+paths (`FUNCTION
 IDENTITY(SOURCE-VALUE)` over `OCTET-VECTOR LENGTH 32` and over
 `PIC 9` / `Uint<64>`):
 each requires validated/promoted official text/source-map artifacts,
@@ -3285,11 +3298,16 @@ SLICE-BYTES(1, 31, SOURCE-VALUE) TO TAIL-VALUE` over an exact
 `OCTET-VECTOR LENGTH 32` argument, which lowers to
 `slice<31>(source_value, 1)` over a `Bytes<32>` / `[1, 31]` source,
 selects the `[31]` field, and records `slice-output` in the IrSource
-map. A 31-byte replay `source_value` for that 32-byte entry argument is
-rejected before proof-runner invocation with
+map. A narrow packed single-byte public-input byte-split path is also
+promoted: `MOVE FUNCTION SLICE-BYTES(1, 1, SOURCE-VALUE) TO
+SELECTED-BYTE` over a fixed `Bytes<N>` public argument scalarizes the
+source into one proof input per byte, records
+`bindingKind: "public-input-byte-split"`, and emits a `[1]`
+`slice-output`. Short replay `source_value` rows for either exact-width
+entry argument are rejected before proof-runner invocation with
 `official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:source_value`.
-Intra-field or packed slices such as `slice<2>(source_value, 1)` over
-`Bytes<5>` still fail closed with
+Wider intra-field or packed slices such as `slice<2>(source_value, 1)`
+over `Bytes<5>` still fail closed with
 `official-irsource-slice-field-alignment-unsupported`; malformed slice
 rows with incompatible output widths fail with slice-specific
 diagnostics rather than the generic unsupported-opcode blocker.
@@ -3329,8 +3347,9 @@ widths before recording a `conditional-output` binding. Non-identity
 function-call rows, including known crypto helper names, and collection
 operations such as vector length, includes, and index access remain
 blocked at the IrSource layer until their official builtin/proof
-semantics are pinned. Packed/intra-field byte slices also remain
-blocked until explicit byte-packing semantics exist. The
+semantics are pinned. Wider packed/intra-field byte slices remain
+blocked until explicit byte-packing semantics exist; the one-byte
+public-input byte-split is the narrow exception. The
 expression-conditional slice remains an
 IrSource candidate-only broadening at this point; it has not yet joined
 the verified proof-runner promoted official success set. The broader
@@ -4485,9 +4504,11 @@ block with `unsupported-length-receiver-type`,
 The official IrSource subset is narrower than this direct-handoff
 surface: vector length over static public vectors, static
 `Vector<Bytes<N>>.includes(Bytes<N>)`, and static
-`Vector<Bytes<N>>[Uint<64>]` reads are promoted; fixed-byte indexing,
-non-byte vectors, vector returns, nested vectors, and general vector
-scalarization still fail closed.
+`Vector<Bytes<N>>[Uint<64>]` reads are promoted. The narrow packed
+single-byte public-input byte-split path for `SLICE-BYTES(1, 1,
+SOURCE-VALUE)` is also promoted; wider packed slices, fixed-byte
+indexing, non-byte vectors, vector returns, nested vectors, and general
+vector scalarization still fail closed.
 For `.includes(value)`, the receiver's `Vector<T>` element type is a
 target-typing context for the needle. That lets vector membership guards
 use narrowed byte-field extractions such as

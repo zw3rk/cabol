@@ -161,7 +161,10 @@ replay validation checks both the vector boundary and `Uint<64>` index
 range before runner invocation. Negative index replay rows fail with a
 stable input-adapter range code and never invoke the proof runner. Fixed
 `Bytes<N>[Uint<64>]` indexed reads, vector returns, non-byte vector
-elements, nested vectors, and general scalarization remain open. The
+elements, nested vectors, and general scalarization remain open. A
+narrow packed single-byte public-input byte-split path for
+`SLICE-BYTES(1, 1, SOURCE-VALUE)` over fixed `Bytes<N>` is also promoted;
+wider packed slices and runtime indexed fixed-byte reads remain open. The
 source-level dynamic `WORKING-STORAGE OCCURS` return shape is promoted
 separately as a local materialized-table lowering: literal table slots
 feed finite `conditional` selection, range assertions, and a scalar
