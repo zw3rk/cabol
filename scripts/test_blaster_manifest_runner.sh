@@ -420,6 +420,21 @@ instance : Inhabited TranslateEnv where
 abbrev TranslateEnvT := StateRefT TranslateEnv MetaM
 
 LEAN
+cat > "$opt_trace_project/.lake/packages/Blaster/Blaster/Optimize/OptimizeStack.lean" <<'LEAN'
+def stackContinuity (stack : List OptimizeStack) (optExpr : Expr) (skipCache := false) : TranslateEnvT OptimizeContinuity := do
+  match stack with
+  | .InitOptimizeReturn e isGlobal :: xs =>
+       if !skipCache then updateOptimizeEnvCache e optExpr isGlobal
+       match xs with
+
+@[always_inline, inline]
+def isInOptimizeEnvCache (a : Expr) (stack : List OptimizeStack) : TranslateEnvT (Sum (List OptimizeStack) OptimizeContinuity) := do
+  -- NOTE: Always consider global context when `a` does not contain any FVar.
+  let isGlobal := !a.hasFVar || (← isGlobalContext)
+  match (← isInOptimizeCache? a isGlobal) with
+  | some b => Sum.inr <$> stackContinuity stack b
+  | none => return Sum.inl (.InitOptimizeReturn a isGlobal :: stack)
+LEAN
 cat > "$opt_trace_project/.lake/packages/Blaster/Blaster/Optimize/Basic.lean" <<'LEAN'
 partial def optimizeExprAux (stack : List OptimizeStack) : TranslateEnvT Expr := do
   match stack with
@@ -551,6 +566,7 @@ opt_trace_output=$(BLASTER_LAKE_REUSE=0 \
 assert_contains "$opt_trace_output" "enabled Blaster optimizer RCA counters:"
 assert_contains "$opt_trace_output" "Blaster manifest Lake targets complete:"
 opt_trace_env=$(cat "$opt_trace_project/.lake/packages/Blaster/Blaster/Optimize/Env.lean")
+opt_trace_stack=$(cat "$opt_trace_project/.lake/packages/Blaster/Blaster/Optimize/OptimizeStack.lean")
 opt_trace_basic=$(cat "$opt_trace_project/.lake/packages/Blaster/Blaster/Optimize/Basic.lean")
 opt_trace_match=$(cat "$opt_trace_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeMatch.lean")
 opt_trace_fun=$(cat "$opt_trace_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting/FunPropagation.lean")
@@ -565,17 +581,23 @@ assert_contains "$opt_trace_env" "cabolOpaqueFallbackEvents"
 assert_contains "$opt_trace_env" "cabol-opaque-fallback.log"
 assert_contains "$opt_trace_env" "cabolAppTraversalEvents"
 assert_contains "$opt_trace_env" "cabol-app-traversal.log"
+assert_contains "$opt_trace_env" "cabolStructuralCacheEvents"
+assert_contains "$opt_trace_env" "cabol-struct-cache.log"
 assert_contains "$opt_trace_env" "exprNodeCountBounded"
 assert_contains "$opt_trace_env" "summarizeCekState"
 assert_contains "$opt_trace_env" "summarizeUplcTerm"
 assert_contains "$opt_trace_env" "summarizeCekEnvLookup"
+assert_contains "$opt_trace_env" "assignedFVarArgs"
 assert_contains "$opt_trace_env" "bindings="
 assert_contains "$opt_trace_env" "PlutusCore.UPLC.CekMachine.State.Eval"
 assert_contains "$opt_trace_env" "emitReduceMatchCandidate"
 assert_contains "$opt_trace_env" "emitAppTraversalSample"
 assert_contains "$opt_trace_env" "Literal.natVal"
 assert_contains "$opt_trace_env" "IO.FS.writeFile"
-assert_contains "$opt_trace_env" "cabolOptProfileVersion : Nat := 9"
+assert_contains "$opt_trace_env" "cabolOptProfileVersion : Nat := 10"
+assert_contains "$opt_trace_stack" "emitStructuralCacheProbe \"stackContinuity\" \"store\""
+assert_contains "$opt_trace_stack" "emitStructuralCacheProbe \"isInOptimizeEnvCache\" \"hit\""
+assert_contains "$opt_trace_stack" "emitStructuralCacheProbe \"isInOptimizeEnvCache\" \"miss\""
 assert_contains "$opt_trace_basic" "bumpOptimizeTotalAndMaybeReport"
 assert_contains "$opt_trace_basic" "emitAppTraversalSample \"init-app\""
 assert_contains "$opt_trace_basic" "emitAppTraversalSample \"implicit\""

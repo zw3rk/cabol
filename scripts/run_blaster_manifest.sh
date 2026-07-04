@@ -3209,6 +3209,7 @@ patch_optimizer_trace() {
   local workspace=$1
   local opt_dir="$workspace/.lake/packages/Blaster/Blaster/Optimize"
   local env="$opt_dir/Env.lean"
+  local opt_stack="$opt_dir/OptimizeStack.lean"
   local basic="$opt_dir/Basic.lean"
   local match="$opt_dir/Rewriting/OptimizeMatch.lean"
   local fun="$opt_dir/Rewriting/FunPropagation.lean"
@@ -3220,14 +3221,14 @@ patch_optimizer_trace() {
     return 0
   fi
 
-  for path in "$env" "$basic" "$match" "$fun"; do
+  for path in "$env" "$opt_stack" "$basic" "$match" "$fun"; do
     if [ ! -f "$path" ]; then
       echo -e "${RED}cannot enable BLASTER_LAKE_OPT_TRACE; Blaster optimizer source not found:${NC} $path" >&2
       return 1
     fi
   done
 
-  if grep -qF "cabolOptProfileVersion : Nat := 9" "$env"; then
+  if grep -qF "cabolOptProfileVersion : Nat := 10" "$env"; then
     echo -e "${YELLOW}BLASTER_LAKE_OPT_TRACE already present:${NC} $opt_dir" >&2
     return 0
   fi
@@ -3237,11 +3238,11 @@ patch_optimizer_trace() {
     return 1
   fi
 
-  "$PYTHON3" - "$env" "$basic" "$match" "$fun" <<'PY'
+  "$PYTHON3" - "$env" "$opt_stack" "$basic" "$match" "$fun" <<'PY'
 from pathlib import Path
 import sys
 
-env_path, basic_path, match_path, fun_path = map(Path, sys.argv[1:])
+env_path, opt_stack_path, basic_path, match_path, fun_path = map(Path, sys.argv[1:])
 
 def replace_once(path: Path, old: str, new: str) -> None:
     text = path.read_text(encoding="utf-8")
@@ -3253,7 +3254,7 @@ replace_once(
     env_path,
     "abbrev TranslateEnvT := StateRefT TranslateEnv MetaM\n\n",
     "abbrev TranslateEnvT := StateRefT TranslateEnv MetaM\n\n"
-    "def cabolOptProfileVersion : Nat := 9\n\n"
+    "def cabolOptProfileVersion : Nat := 10\n\n"
     "initialize cabolOptTotal : IO.Ref Nat ←\n"
     "  IO.mkRef 0\n\n"
     "initialize cabolProfileCounters : IO.Ref (Std.HashMap String Nat) ←\n"
@@ -3271,6 +3272,10 @@ replace_once(
     "initialize cabolAppTraversalEvents : IO.Ref Nat ←\n"
     "  IO.mkRef 0\n\n"
     "initialize cabolAppTraversalLog : IO.Ref String ←\n"
+    "  IO.mkRef \"\"\n\n"
+    "initialize cabolStructuralCacheEvents : IO.Ref Nat ←\n"
+    "  IO.mkRef 0\n\n"
+    "initialize cabolStructuralCacheLog : IO.Ref String ←\n"
     "  IO.mkRef \"\"\n\n"
     "/-- [cabol-opt-profile] Increment an opt-in optimizer RCA counter. -/\n"
     "@[inline] def bumpProfileCounter (key : String) : TranslateEnvT Nat := do\n"
@@ -3503,6 +3508,74 @@ replace_once(
     "    let next := idx + 1\n"
     "    if next ≥ stop || next ≥ args.size then entry\n"
     "    else entry ++ \",\" ++ summarizeExprRangeHeads args next stop\n\n"
+    "def cabolTraceInertHeadTag (head : String) : Bool :=\n"
+    "  head == \"List.cons\" ||\n"
+    "  head == \"List.nil\" ||\n"
+    "  head == \"PlutusCore.Data.PlutusCore.DataInternal.Data.Constr\" ||\n"
+    "  head == \"PlutusCore.Data.PlutusCore.DataInternal.Data.Map\" ||\n"
+    "  head == \"PlutusCore.Data.PlutusCore.DataInternal.Data.List\" ||\n"
+    "  head == \"PlutusCore.Data.PlutusCore.DataInternal.Data.I\" ||\n"
+    "  head == \"PlutusCore.Data.PlutusCore.DataInternal.Data.B\" ||\n"
+    "  head == \"PlutusCore.UPLC.CekValue.CekValue.VCon\" ||\n"
+    "  head == \"PlutusCore.UPLC.Term.Term.Const\" ||\n"
+    "  head == \"PlutusCore.UPLC.CekValue.Environment.EmptyEnvironment\" ||\n"
+    "  head == \"PlutusCore.UPLC.CekValue.Environment.NonEmptyEnvironment\"\n\n"
+    "def cabolTraceInertExpr (e : Expr) : Bool :=\n"
+    "  cabolTraceInertHeadTag (exprHeadTag e)\n\n"
+    "partial def exprHasAssignedFVarBounded (fuel : Nat) (e : Expr) : TranslateEnvT Bool := do\n"
+    "  if fuel == 0 then return false\n"
+    "  else\n"
+    "    match e with\n"
+    "    | Expr.fvar .. =>\n"
+    "        try\n"
+    "          return (← e.fvarId!.getValue?).isSome\n"
+    "        catch _ =>\n"
+    "          return false\n"
+    "    | Expr.forallE _ d b _ =>\n"
+    "        if ← exprHasAssignedFVarBounded (fuel - 1) d then return true\n"
+    "        else exprHasAssignedFVarBounded (fuel - 1) b\n"
+    "    | Expr.lam _ d b _ =>\n"
+    "        if ← exprHasAssignedFVarBounded (fuel - 1) d then return true\n"
+    "        else exprHasAssignedFVarBounded (fuel - 1) b\n"
+    "    | Expr.letE _ t v b _ =>\n"
+    "        if ← exprHasAssignedFVarBounded (fuel - 1) t then return true\n"
+    "        else if ← exprHasAssignedFVarBounded (fuel - 1) v then return true\n"
+    "        else exprHasAssignedFVarBounded (fuel - 1) b\n"
+    "    | Expr.app f a =>\n"
+    "        if ← exprHasAssignedFVarBounded (fuel - 1) f then return true\n"
+    "        else exprHasAssignedFVarBounded (fuel - 1) a\n"
+    "    | Expr.mdata _ inner => exprHasAssignedFVarBounded (fuel - 1) inner\n"
+    "    | Expr.proj _ _ inner => exprHasAssignedFVarBounded (fuel - 1) inner\n"
+    "    | _ => return false\n\n"
+    "partial def summarizeAssignedFVarArgs (args : Array Expr) (idx stop fuel : Nat) : TranslateEnvT String := do\n"
+    "  if idx ≥ stop || idx ≥ args.size then return \"\"\n"
+    "  else\n"
+    "    let assigned ← exprHasAssignedFVarBounded fuel args[idx]!\n"
+    "    let entry := s!\"{idx}:{assigned}\"\n"
+    "    let next := idx + 1\n"
+    "    if next ≥ stop || next ≥ args.size then return entry\n"
+    "    else\n"
+    "      let rest ← summarizeAssignedFVarArgs args next stop fuel\n"
+    "      return entry ++ \",\" ++ rest\n\n"
+    "def emitStructuralCacheProbe (site outcome scope : String) (e : Expr) : TranslateEnvT Unit := do\n"
+    "  if cabolTraceInertExpr e then\n"
+    "    discard <| bumpProfileCounter \"structCache.inert\"\n"
+    "    discard <| bumpProfileCounter s!\"structCache.{site}.{outcome}\"\n"
+    "    let event ← cabolStructuralCacheEvents.get\n"
+    "    let next := event + 1\n"
+    "    cabolStructuralCacheEvents.set next\n"
+    "    if next ≤ 400 || next % 10000 == 0 then\n"
+    "      let args := exprAppArgsArray e\n"
+    "      let stop := min args.size 8\n"
+    "      let assigned ← summarizeAssignedFVarArgs args 0 stop 150\n"
+    "      let line := s!\"[cabol-struct-cache] event={next} site={site} outcome={outcome} scope={scope} head={exprHeadTag e} args={args.size} nodes={exprNodeCountBounded 5000 e} depth={e.approxDepth.toNat} hasFVar={e.hasFVar} argHeads={summarizeExprRangeHeads args 0 stop} assignedFVarArgs={assigned}\"\n"
+    "      IO.eprintln line\n"
+    "      (← IO.getStderr).flush\n"
+    "      let prior ← cabolStructuralCacheLog.get\n"
+    "      let updated := prior ++ line ++ \"\\n\"\n"
+    "      cabolStructuralCacheLog.set updated\n"
+    "      IO.FS.writeFile \"cabol-struct-cache.log\" updated\n"
+    "  pure ()\n\n"
     "def emitReduceMatchCandidate (phase : String) (f : Expr) (args : Array Expr) (mInfo : MatchInfo) (candidate : Expr) : TranslateEnvT Unit := do\n"
     "  let event ← cabolReduceMatchEvents.get\n"
     "  let next := event + 1\n"
@@ -3553,7 +3626,7 @@ replace_once(
     "  let env ← get\n"
     "  let total ← cabolOptTotal.get\n"
     "  let counters ← cabolProfileCounters.get\n"
-    "  let line := s!\"[cabol-opt-profile] {label} total={total} init={profileCounter counters \"stack.InitOptimizeExpr\"} appImplicit={profileCounter counters \"stack.AppOptimizeImplicitArgs\"} appExplicit={profileCounter counters \"stack.AppOptimizeExplicitArgs\"} matchChoice={profileCounter counters \"stack.MatchChoiceOptimizeDiscrs\"} matchReduce.calls={profileCounter counters \"matchReduction.calls\"} matchReduce.hit={profileCounter counters \"matchReduction.hit\"} matchReduce.miss={profileCounter counters \"matchReduction.miss\"} reduceMatch.calls={profileCounter counters \"reduceMatch.calls\"} reduceMatch.hit={profileCounter counters \"reduceMatch.hit\"} reduceMatch.miss={profileCounter counters \"reduceMatch.miss\"} reduceMatch.cacheHit={profileCounter counters \"reduceMatch.cacheHit\"} constMatch.calls={profileCounter counters \"constMatch.calls\"} constMatch.hit={profileCounter counters \"constMatch.hit\"} constMatch.miss={profileCounter counters \"constMatch.miss\"} funProp.calls={profileCounter counters \"funPropagation.calls\"} funProp.hit={profileCounter counters \"funPropagation.hit\"} funProp.miss={profileCounter counters \"funPropagation.miss\"} funProp.matchHit={profileCounter counters \"funPropagation.matchHit\"} funProp.diteHit={profileCounter counters \"funPropagation.diteHit\"} beta={profileCounter counters \"rule.betaLambda\"} unfold={profileCounter counters \"rule.unfoldDef.hit\"} reduceApp={profileCounter counters \"rule.reduceApp.hit\"} normChoice={profileCounter counters \"rule.normChoiceApplication.hit\"} opaqueFallback={profileCounter counters \"rule.opaqueFallback\"} whnfCache={env.optEnv.whnfCache.size} localCache={env.optEnv.localRewriteCache.size} globalCache={env.optEnv.globalRewriteCache.size} funInfoCache={env.optEnv.memCache.getFunEnvInfoCache.size} matcherCache={env.optEnv.memCache.isMatcherCache.size}\"\n"
+    "  let line := s!\"[cabol-opt-profile] {label} total={total} init={profileCounter counters \"stack.InitOptimizeExpr\"} appImplicit={profileCounter counters \"stack.AppOptimizeImplicitArgs\"} appExplicit={profileCounter counters \"stack.AppOptimizeExplicitArgs\"} matchChoice={profileCounter counters \"stack.MatchChoiceOptimizeDiscrs\"} matchReduce.calls={profileCounter counters \"matchReduction.calls\"} matchReduce.hit={profileCounter counters \"matchReduction.hit\"} matchReduce.miss={profileCounter counters \"matchReduction.miss\"} reduceMatch.calls={profileCounter counters \"reduceMatch.calls\"} reduceMatch.hit={profileCounter counters \"reduceMatch.hit\"} reduceMatch.miss={profileCounter counters \"reduceMatch.miss\"} reduceMatch.cacheHit={profileCounter counters \"reduceMatch.cacheHit\"} constMatch.calls={profileCounter counters \"constMatch.calls\"} constMatch.hit={profileCounter counters \"constMatch.hit\"} constMatch.miss={profileCounter counters \"constMatch.miss\"} funProp.calls={profileCounter counters \"funPropagation.calls\"} funProp.hit={profileCounter counters \"funPropagation.hit\"} funProp.miss={profileCounter counters \"funPropagation.miss\"} funProp.matchHit={profileCounter counters \"funPropagation.matchHit\"} funProp.diteHit={profileCounter counters \"funPropagation.diteHit\"} beta={profileCounter counters \"rule.betaLambda\"} unfold={profileCounter counters \"rule.unfoldDef.hit\"} reduceApp={profileCounter counters \"rule.reduceApp.hit\"} normChoice={profileCounter counters \"rule.normChoiceApplication.hit\"} opaqueFallback={profileCounter counters \"rule.opaqueFallback\"} structCache.inert={profileCounter counters \"structCache.inert\"} structCache.hit={profileCounter counters \"structCache.isInOptimizeEnvCache.hit\"} structCache.miss={profileCounter counters \"structCache.isInOptimizeEnvCache.miss\"} structCache.store={profileCounter counters \"structCache.stackContinuity.store\"} structCache.skip={profileCounter counters \"structCache.stackContinuity.skip\"} whnfCache={env.optEnv.whnfCache.size} localCache={env.optEnv.localRewriteCache.size} globalCache={env.optEnv.globalRewriteCache.size} funInfoCache={env.optEnv.memCache.getFunEnvInfoCache.size} matcherCache={env.optEnv.memCache.isMatcherCache.size}\"\n"
     "  IO.eprintln line\n"
     "  (← IO.getStderr).flush\n"
     "  let prior ← cabolProfileLog.get\n"
@@ -3568,6 +3641,32 @@ replace_once(
     "  if next % 1000 == 0 then\n"
     "    emitOptimizeProfile s!\"progress@{next}\"\n"
     "  return next\n\n",
+)
+
+replace_once(
+    opt_stack_path,
+    "       if !skipCache then updateOptimizeEnvCache e optExpr isGlobal\n"
+    "       match xs with\n",
+    "       if !skipCache then\n"
+    "         emitStructuralCacheProbe \"stackContinuity\" \"store\" (if isGlobal then \"global\" else \"local\") e\n"
+    "         updateOptimizeEnvCache e optExpr isGlobal\n"
+    "       else\n"
+    "         emitStructuralCacheProbe \"stackContinuity\" \"skip\" \"skipCache\" e\n"
+    "       match xs with\n",
+)
+
+replace_once(
+    opt_stack_path,
+    "  match (← isInOptimizeCache? a isGlobal) with\n"
+    "  | some b => Sum.inr <$> stackContinuity stack b\n"
+    "  | none => return Sum.inl (.InitOptimizeReturn a isGlobal :: stack)\n",
+    "  match (← isInOptimizeCache? a isGlobal) with\n"
+    "  | some b =>\n"
+    "      emitStructuralCacheProbe \"isInOptimizeEnvCache\" \"hit\" (if isGlobal then \"global\" else \"local\") a\n"
+    "      Sum.inr <$> stackContinuity stack b\n"
+    "  | none =>\n"
+    "      emitStructuralCacheProbe \"isInOptimizeEnvCache\" \"miss\" (if isGlobal then \"global\" else \"local\") a\n"
+    "      return Sum.inl (.InitOptimizeReturn a isGlobal :: stack)\n",
 )
 
 replace_once(

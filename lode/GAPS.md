@@ -779,6 +779,26 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > work on a principled structural CEK/Data traversal bridge rather than
 > another direct `evalBuiltin`, bounded `runSteps`, or broad constructor
 > compaction probe.
+> A follow-up 2026-07-04 structural-cache trace probe extended the
+> opt-in `BLASTER_LAKE_OPT_TRACE=1` runner patch with cache hit/miss/store
+> counters for inert CEK/Data/List heads. The preserved workspace is
+> `/tmp/cabol-bank10-struct-cache-probe`; the cold Make run compiled the
+> patched Blaster optimizer modules before timing out in shared
+> dependencies, and a warmed direct `CabolBlaster.Optimize` replay entered
+> the Bank-10 target and timed out under a 900s shell cap. The last
+> complete profile line in `cabol-opt-profile.log` reached
+> `progress@13571000`, with `appImplicit=4036662`,
+> `appExplicit=4000079`, `funProp.miss=2262368`,
+> `opaqueFallback=1255744`, `structCache.inert=3522438`,
+> `structCache.hit=1393415`, `structCache.miss=1064527`,
+> `structCache.store=1064496`, and `structCache.skip=0`.
+> `cabol-struct-cache.log` samples are led by `List.cons` (611),
+> `Data.Constr` (241), CEK `Environment.NonEmptyEnvironment` (186),
+> `List.nil` (118), `Data.B` (108), `Data.Map` (87), `VCon` (86),
+> `Data.I` (83), and `Data.List` (73). The top sampled local miss/store
+> spines report `assignedFVarArgs=false`, so the next Bank-10 reducer
+> should be a hygiene-preserving local structural sharing/CEK-Data bridge,
+> not another source Blasterization pass or a broad constructor compaction.
 > A later bank-11 source-pruning pass removed proof-only config,
 > victim-owner mirror, attacker-key mirror, and bank-continuation-lovelace
 > assumptions plus matching unused metadata. A later source pass kept the
