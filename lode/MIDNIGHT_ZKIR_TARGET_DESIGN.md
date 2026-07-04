@@ -7191,6 +7191,27 @@ One hundred-sixth implementation slice (2026-07-04):
   accepted object-shaped proof/verifier outputs, prove real public-runner
   compatibility, or broaden the official success subset.
 
+One hundred-seventh implementation slice (2026-07-04):
+
+- MZK-J digest binding now participates in official-direct promotion.
+  CABOL computes the replay-input, trusted official proof-artifact,
+  proof-output, and verification-output digest-binding status through one
+  shared helper used by both `contract.midnight-proof-runner-replay.json`
+  rendering and the final `official_direct_success` predicate.
+- A verified proof-runner replay can still record
+  `proofRunnerSuccessTrusted: true` and
+  `proof-runner-prove-and-verify-succeeded-verified`, but final promotion
+  now also requires `digestBinding.complete: true`. If a runner writes
+  valid proof/verifier outputs and then deletes the replay input before
+  CABOL writes the standalone replay artifact, the replay artifact records
+  `missingDigestFields: [ "replayInputDigest" ]`,
+  `officialSuccessPromotionStatus: blocked-incomplete-digest-binding`, and
+  `officialSuccessAllowed: false`; the manifest and proof index keep
+  `officialZkir: false` / `rawZkirEmitted: false`.
+- This remains local replay-artifact binding hardening. It does not prove
+  a public runner-native digest field format, and broader real-runner
+  semantic compatibility remains open.
+
 Required work:
 
 - keep hardening the typed internal direct-emitter AST and v2

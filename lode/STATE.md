@@ -3153,8 +3153,14 @@ absent replay/proof/verification digest components instead of requiring
 tools to infer incompleteness from null fields. Successful runner replay
 therefore binds the replay input, current trusted official proof
 artifacts, proof output, and verification output in one replayable
-artifact instead of relying on the proof index digest alone. The replay
-artifact also carries the selected external
+artifact instead of relying on the proof index digest alone. Official
+promotion now also requires that digest binding to be complete: a trusted
+runner/verifier success that removes the replay input or another bound
+artifact after validation remains `proofRunnerSuccessTrusted: true`, but
+the replay artifact reports
+`officialSuccessPromotionStatus: blocked-incomplete-digest-binding`,
+`digestBinding.complete: false`, and `officialSuccessAllowed: false`.
+The replay artifact also carries the selected external
 contract decision at top level and advertises selected ledger/ZKIR/proof
 contract fields through `propertyReplay.stableFields`, so generated
 properties and future replay tools do not need to scrape nested backend
@@ -3408,8 +3414,9 @@ configuration also supplies a valid official proof-runner pin, the same
 successful replay records
 `proof-runner-prove-and-verify-succeeded-verified`,
 `proofRunnerSuccessTrusted: true`, `outcome: success-verified`, and
-`officialSuccessPromotionStatus: promoted-official-direct-zkir`; the
-final manifest/proof index mark the backend selected and set
+`officialSuccessPromotionStatus: promoted-official-direct-zkir` only when
+the replay/proof/verification digest binding is also complete; the final
+manifest/proof index then mark the backend selected and set
 `officialZkir` / `rawZkirEmitted` true for the supported pure hash path
 and for the first scalar pure branch-return paths, including the
 boolean-unary `IF NOT (...)` guard shape and the Boolean `AND` / `OR`

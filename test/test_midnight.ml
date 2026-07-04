@@ -9000,6 +9000,58 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     "verified standalone replay artifact records trusted artifact digest count"
     {|"trustedOfficialProofArtifactDigestCount": 3|}
     verified_replay_artifact;
+  let replay_input_deleted_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
+     \  rm -f \"$4\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  let replay_deleted_dir, replay_deleted_manifest, replay_deleted_proof_index =
+    compile_with_scripts ~proof_runner_script:replay_input_deleted_runner_script
+      ~replay_input_text:valid_replay_input ~runner_contract_verified:true
+      "runner_replay_deleted_replay_input_after_validation"
+      success_proof_script
+  in
+  assert_contains "deleted replay input runner still records verified replay"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    replay_deleted_manifest;
+  assert_contains "deleted replay input runner still records trusted runner"
+    {|"proofRunnerSuccessTrusted": true|} replay_deleted_manifest;
+  assert_contains "deleted replay input blocks official zkir"
+    {|"officialZkir": false|} replay_deleted_manifest;
+  assert_contains "deleted replay input blocks raw zkir"
+    {|"rawZkirEmitted": false|} replay_deleted_manifest;
+  assert_contains "deleted replay input proof index blocks official zkir"
+    {|"officialZkir": false|} replay_deleted_proof_index;
+  let replay_deleted_artifact =
+    read_file
+      (Filename.concat replay_deleted_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "deleted replay input artifact blocks official success"
+    {|"officialSuccessAllowed": false|} replay_deleted_artifact;
+  assert_contains "deleted replay input artifact records promotion blocker"
+    {|"officialSuccessPromotionStatus": "blocked-incomplete-digest-binding"|}
+    replay_deleted_artifact;
+  assert_contains "deleted replay input artifact records incomplete binding"
+    {|"complete": false|} replay_deleted_artifact;
+  assert_contains "deleted replay input artifact records missing replay digest"
+    {|"missingDigestFields": [ "replayInputDigest" ]|}
+    replay_deleted_artifact;
+  assert_contains "deleted replay input artifact records null replay digest"
+    {|"replayInputDigest": null|} replay_deleted_artifact;
+  assert_contains "deleted replay input artifact keeps trusted proof digests"
+    {|"trustedOfficialProofArtifactDigestCount": 3|}
+    replay_deleted_artifact;
   let pure_branch_dir, pure_branch_manifest, pure_branch_proof_index =
     compile_with_scripts ~program_override:pure_branch_program
       ~proof_runner_script:pure_branch_runner_script

@@ -11203,6 +11203,120 @@ let official_proof_runner_replay_outcome ~status ~invoked ~succeeded =
   else if invoked then "runner-failed"
   else "blocked-before-runner-invocation"
 
+type official_proof_runner_digest_binding = {
+  proof_runner_digest_replay_input : string option;
+  proof_runner_digest_trusted_artifacts : string list;
+  proof_runner_digest_trusted_artifact_statuses : Yojson.Safe.t list;
+  proof_runner_digest_trusted_artifact_digest_count : int;
+  proof_runner_digest_status : string;
+  proof_runner_digest_proof_output : Yojson.Safe.t;
+  proof_runner_digest_verification_output : Yojson.Safe.t;
+  proof_runner_digest_missing_fields : string list;
+  proof_runner_digest_complete : bool;
+}
+
+let official_proof_runner_digest_value_from_status = function
+  | `Assoc _ as status -> field_or_null "contentDigest" status
+  | `List statuses ->
+      `List
+        (List.map
+           (fun status -> field_or_null "contentDigest" status)
+           statuses)
+  | _ -> `Null
+
+let rec official_proof_runner_digest_json_present = function
+  | `String value -> String.trim value <> ""
+  | `List values ->
+      values <> [] && List.for_all official_proof_runner_digest_json_present values
+  | _ -> false
+
+let official_proof_runner_digest_binding ~output_dir runner_json =
+  let proof_output = field_or_null "proofOutput" runner_json in
+  let verification_output = field_or_null "verificationOutput" runner_json in
+  let proof_outputs =
+    match field_or_null "proofOutputs" runner_json with
+    | `Null -> (
+        match proof_output with `List _ -> proof_output | _ -> `Null)
+    | value -> value
+  in
+  let verification_outputs =
+    match field_or_null "verificationOutputs" runner_json with
+    | `Null -> (
+        match verification_output with
+        | `List _ -> verification_output
+        | _ -> `Null)
+    | value -> value
+  in
+  let replay_input_digest =
+    Option.bind (json_string_opt "replayInputPath" runner_json)
+      absolute_file_sha256_digest
+  in
+  let trusted_artifacts =
+    string_list_field "trustedOfficialProofArtifacts" runner_json
+  in
+  let trusted_artifact_statuses =
+    trusted_artifacts |> List.map (artifact_sha256_status_json ~output_dir)
+  in
+  let trusted_artifact_digest_count =
+    trusted_artifact_statuses
+    |> List.fold_left
+         (fun count status ->
+           match field_or_null "contentDigest" status with
+           | `String _ -> count + 1
+           | _ -> count)
+         0
+  in
+  let digest_status =
+    if trusted_artifacts = [] then "blocked-before-trusted-proof-artifacts"
+    else if trusted_artifact_digest_count = List.length trusted_artifacts then
+      "trusted-proof-artifact-digests-recorded"
+    else "trusted-proof-artifact-digests-incomplete"
+  in
+  let proof_output_artifact =
+    match proof_output with `Null -> proof_outputs | _ -> proof_output
+  in
+  let verification_output_artifact =
+    match verification_output with
+    | `Null -> verification_outputs
+    | _ -> verification_output
+  in
+  let proof_output_digest =
+    official_proof_runner_digest_value_from_status proof_output_artifact
+  in
+  let verification_output_digest =
+    official_proof_runner_digest_value_from_status
+      verification_output_artifact
+  in
+  let missing_fields =
+    let missing = ref [] in
+    let add field = missing := field :: !missing in
+    if Option.is_none replay_input_digest then add "replayInputDigest";
+    if trusted_artifacts = [] then add "trustedOfficialProofArtifacts"
+    else if trusted_artifact_digest_count <> List.length trusted_artifacts then
+      add "trustedOfficialProofArtifacts.contentDigest";
+    if
+      not
+        (official_proof_runner_digest_json_present proof_output_digest)
+    then add "proofOutputDigest";
+    if
+      not
+        (official_proof_runner_digest_json_present verification_output_digest)
+    then add "verificationOutputDigest";
+    List.rev !missing
+  in
+  {
+    proof_runner_digest_replay_input = replay_input_digest;
+    proof_runner_digest_trusted_artifacts = trusted_artifacts;
+    proof_runner_digest_trusted_artifact_statuses = trusted_artifact_statuses;
+    proof_runner_digest_trusted_artifact_digest_count =
+      trusted_artifact_digest_count;
+    proof_runner_digest_status = digest_status;
+    proof_runner_digest_proof_output = proof_output_digest;
+    proof_runner_digest_verification_output = verification_output_digest;
+    proof_runner_digest_missing_fields = missing_fields;
+    proof_runner_digest_complete = missing_fields = [];
+  }
+
 let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
     ~output_dir ?(official_direct_success = false)
     official_proof_runner_contract =
@@ -11249,78 +11363,36 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
   let replay_input_section_shapes =
     field_or_null "sectionShapes" replay_input_validation
   in
+  let digest_binding =
+    official_proof_runner_digest_binding ~output_dir runner_json
+  in
   let replay_input_digest =
-    Option.bind (json_string_opt "replayInputPath" runner_json)
-      absolute_file_sha256_digest
+    digest_binding.proof_runner_digest_replay_input
   in
   let trusted_official_proof_artifacts =
-    string_list_field "trustedOfficialProofArtifacts" runner_json
+    digest_binding.proof_runner_digest_trusted_artifacts
   in
   let trusted_official_proof_artifact_statuses =
-    trusted_official_proof_artifacts
-    |> List.map (artifact_sha256_status_json ~output_dir)
+    digest_binding.proof_runner_digest_trusted_artifact_statuses
   in
   let trusted_official_proof_artifact_digest_count =
-    trusted_official_proof_artifact_statuses
-    |> List.fold_left
-         (fun count status ->
-           match field_or_null "contentDigest" status with
-           | `String _ -> count + 1
-           | _ -> count)
-         0
+    digest_binding.proof_runner_digest_trusted_artifact_digest_count
   in
   let trusted_official_proof_artifact_digest_status =
-    if trusted_official_proof_artifacts = [] then
-      "blocked-before-trusted-proof-artifacts"
-    else if
-      trusted_official_proof_artifact_digest_count
-      = List.length trusted_official_proof_artifacts
-    then "trusted-proof-artifact-digests-recorded"
-    else "trusted-proof-artifact-digests-incomplete"
+    digest_binding.proof_runner_digest_status
   in
-  let digest_value_from_status = function
-    | `Assoc _ as status -> field_or_null "contentDigest" status
-    | `List statuses ->
-        `List
-          (List.map
-             (fun status -> field_or_null "contentDigest" status)
-             statuses)
-    | _ -> `Null
+  let proof_output_digest =
+    digest_binding.proof_runner_digest_proof_output
   in
-  let proof_output_artifact =
-    match proof_output with `Null -> proof_outputs | _ -> proof_output
-  in
-  let verification_output_artifact =
-    match verification_output with
-    | `Null -> verification_outputs
-    | _ -> verification_output
-  in
-  let proof_output_digest = digest_value_from_status proof_output_artifact in
   let verification_output_digest =
-    digest_value_from_status verification_output_artifact
-  in
-  let rec digest_json_present = function
-    | `String value -> String.trim value <> ""
-    | `List values -> values <> [] && List.for_all digest_json_present values
-    | _ -> false
+    digest_binding.proof_runner_digest_verification_output
   in
   let missing_digest_fields =
-    let missing = ref [] in
-    let add field = missing := field :: !missing in
-    if Option.is_none replay_input_digest then add "replayInputDigest";
-    if trusted_official_proof_artifacts = [] then
-      add "trustedOfficialProofArtifacts"
-    else if
-      trusted_official_proof_artifact_digest_count
-      <> List.length trusted_official_proof_artifacts
-    then add "trustedOfficialProofArtifacts.contentDigest";
-    if not (digest_json_present proof_output_digest) then
-      add "proofOutputDigest";
-    if not (digest_json_present verification_output_digest) then
-      add "verificationOutputDigest";
-    List.rev !missing
+    digest_binding.proof_runner_digest_missing_fields
   in
-  let digest_binding_complete = missing_digest_fields = [] in
+  let digest_binding_complete =
+    digest_binding.proof_runner_digest_complete
+  in
   let proof_runner_success_trusted =
     match json_bool_opt "proofRunnerSuccessTrusted" runner_json with
     | Some value -> value
@@ -11333,6 +11405,8 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
   in
   let official_success_promotion_status =
     if official_direct_success then "promoted-official-direct-zkir"
+    else if proof_runner_success_trusted && not digest_binding_complete then
+      "blocked-incomplete-digest-binding"
     else if
       proof_runner_success_trusted
       && String.equal official_success_gate_status "proof-runner-success-trusted"
@@ -13936,6 +14010,10 @@ let compile_to_directory ?(invoke_toolchain = true)
         ()
     else official_proof_runner_preflight_contract
   in
+  let official_proof_runner_digest_binding_status =
+    official_proof_runner_digest_binding ~output_dir
+      official_proof_runner_contract.proof_runner_json
+  in
   let official_direct_success =
     let proof_tool_succeeded =
       match official_proof_tool_lifecycle with
@@ -13949,6 +14027,7 @@ let compile_to_directory ?(invoke_toolchain = true)
     && official_proof_runner_contract.proof_runner_failures = []
     && String.equal official_proof_runner_contract.proof_runner_status
          "proof-runner-prove-and-verify-succeeded-verified"
+    && official_proof_runner_digest_binding_status.proof_runner_digest_complete
   in
   let final_ir = if official_direct_success then base_ir else ir in
   let final_toolchain =

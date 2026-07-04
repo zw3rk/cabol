@@ -160,7 +160,9 @@ inputs, source proof artifacts, trusted proof artifacts, proof outputs,
 and verification outputs. Proof and verifier output parsing now fail
 parsed non-object JSON under dedicated phase-specific machine codes
 instead of reporting incidental missing circuit, return, or verifier
-fields.
+fields. Verified runner success now promotes only when replay, proof, and
+verification digest binding is complete; incomplete binding records
+`blocked-incomplete-digest-binding` and keeps official output disabled.
 Remaining MZK-J work is broader real-runner semantic formats and final
 compatibility binding to the real runner format.
 Static `LENGTH OF` over public `LINKAGE OCCURS` vectors and static
