@@ -75,6 +75,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > nonrecursive profile, but strict `CabolBlaster.Theorems` still timed
 > out after the full 1200s Lake cap. Treat Bank-02 as theorem/SMT
 > proof-search, not missing indexed-output source-fact projection.
+> Scratch theorem modules in that preserved workspace show the current
+> generated prelude leaves exactly four residual spending goals before
+> the final solver. Adding `try simp_all; try omega` before the final
+> solver did not build under a 300s shell cap, and lowering the final
+> solver to `blaster (timeout: 1)` still timed out under a 180s shell cap.
+> Do not spend the next Bank-02 pass on source count witnesses, generic
+> pre-solver simplification, or solver-timeout tuning; target a smaller
+> residual theorem or a deeper prepared-residual bridge.
 > A later current-HEAD Bank-00 probe rebuilt `Prepared`, `Obligations`,
 > and `Diagnostics`, then confirmed that scratch output-only output/address
 > splitting, reduced-hypothesis clearing, and `CabolBlaster.Optimize` all

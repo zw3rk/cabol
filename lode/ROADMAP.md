@@ -3572,7 +3572,15 @@ dependencies.
   the same 83,895-byte / 1,030-line / 159-builtin nonrecursive profile,
   but strict `CabolBlaster.Theorems` still timed out after the full 1200s
   Lake cap. Keep Bank-02 classified as theorem/SMT proof-search, not
-  missing indexed-output source-fact projection.
+  missing indexed-output source-fact projection. Scratch theorem modules
+  in that preserved workspace show the current generated prelude leaves
+  exactly four residual spending goals before the final solver. Adding
+  `try simp_all; try omega` before the final solver did not build under a
+  300s shell cap, and lowering the final solver to
+  `blaster (timeout: 1)` still timed out under a 180s shell cap. The next
+  Bank-02 pass should be a smaller residual theorem or a deeper prepared
+  residual bridge, not source count witnesses, generic pre-solver
+  simplification, or solver-timeout tuning.
   Later cheque probes added
   explicit source hypotheses for successful `VERIFY-ED25519-SIGNATURE`
   and extended the local prep-CEK patch with compact residual handling
