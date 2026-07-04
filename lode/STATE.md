@@ -1382,6 +1382,22 @@ out before emitting trace output. Do not promote those two standalone
 probes; keep the generated contradiction pruning as proof-shape progress
 and target the remaining two multi-output spending branches next.
 
+2026-07-04 bank-02 two-branch proof-shape follow-up: reusing the
+contradiction-pruned
+`/tmp/cabol-bank02-current-codex/bank-02-mutual-exclusion.blaster`
+workspace, raising the final solver call to `blaster (timeout: 30)` still
+timed out under a 900s shell cap after replaying `Prepared`. A fresh
+exact-field source probe changed the two account-output datum-field
+witnesses from `COUNT AT LEAST 1` to `COUNT 1` and regenerated
+`/tmp/cabol-bank02-exact-field-current/bank-02-mutual-exclusion.blaster`;
+`Spec`, `Prepared`, `Obligations`, and `Optimize` built, with
+`Optimize` reporting `Undetermined` in 4.5s. The trace-only theorem tail
+remained at the same 2 residual branches, and the real final theorem
+still timed out under a 600s shell cap. Keep the datum-field witnesses
+lower-bound; the next Bank-02 work should be a direct increase-branch
+acceptance bridge over the two residual multi-output spending cases, not
+solver-budget tuning or exact datum-field counts.
+
 2026-07-02 theorem-function operand follow-up: bounded
 `FUNCTION COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
 `FUNCTION SUM-INPUT/OUTPUT-VALUE-AT-SCRIPT`, and

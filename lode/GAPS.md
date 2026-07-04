@@ -358,7 +358,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > closure. A branch-local split of the exact account-output count fact
 > widened the trace to 4 branches, and late clearing of the unused
 > bank-output/payment facts timed out before trace output; do not promote
-> either standalone.
+> either standalone. Raising the final solver budget to
+> `blaster (timeout: 30)` on the same two-branch scaffold still timed out
+> under a 900s shell cap after replaying `Prepared`, so the remaining
+> blocker is not simple SMT underbudgeting. Rechecking exact
+> datum-field `COUNT 1` source witnesses with the contradiction-pruned
+> generator kept non-theorem targets green and fast (`Optimize`:
+> `Undetermined` in 4.5s), but the trace stayed at the same 2 branches
+> and the real final theorem still timed out under 600s. Keep the
+> datum-field witnesses lower-bound and target a direct increase-branch
+> acceptance bridge for the two residual multi-output spending cases.
 > Scratch follow-ups should not switch bounded `COUNT AT LEAST` lowering
 > to positive-only disjunction globally: Bank-00 and Bank-02 still timed
 > out in `Theorems`, and closed CTF-08 regressed to a 1200s theorem

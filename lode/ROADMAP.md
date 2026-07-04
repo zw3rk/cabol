@@ -3314,7 +3314,13 @@ dependencies.
   of the exact account-output count fact widens the trace to 4 branches,
   and late clearing of the bank-output/payment facts times out before
   trace output. Keep the contradiction pruning, but target the remaining
-  two multi-output spending branches with a stronger bridge.
+  two multi-output spending branches with a stronger bridge. A
+  follow-up timeout probe with `blaster (timeout: 30)` still timed out
+  under a 900s shell cap, and a fresh exact-field source probe changed
+  the two account-output datum-field witnesses to `COUNT 1` without
+  reducing the trace below 2 branches or closing the real theorem under
+  600s. Keep the datum-field witnesses lower-bound; do not spend the next
+  pass on solver-budget tuning or exact field counts.
   The next Bank-02 attempt needs a stronger
   spending-path bridge or a materially different theorem layout.
   A later `/tmp/cabol-bank02-codex-next` scratch reducer targeted the
