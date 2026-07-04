@@ -138,7 +138,10 @@ invocation contracts use; runtime fixtures now assert those invalid pins
 do not reach version probes or external invocation. Selected
 contract-name and contract-version mismatches now have the same
 fail-closed runtime coverage independently for serializer, proof-tool,
-and proof-runner pins. Remaining MZK-M work is to replace that
+and proof-runner pins. Witness-controlled source `IF`, `EVALUATE`, and
+`EVALUATE MATCHING` branches now also propagate taint to non-ledger
+local assignment targets before later public display/return checks.
+Remaining MZK-M work is to replace that
 controlled evidence with audited real Compact/direct comparison evidence
 and public runner/tool compatibility beyond the fake verified harness.
 MZK-J.1 replay/proof-output schema hardening now also records redacted

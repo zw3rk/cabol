@@ -2561,6 +2561,13 @@ conditions that choose an empty successful exit (`EXIT-CIRCUIT`, bare
 `EVALUATE`, `EVALUATE MATCHING`, `SEARCH`, performed paragraph bodies,
 and `PERFORM ... THRU ...` paragraph ranges; identical empty-success
 exits on all selected paths remain allowed. Witness-tainted conditions
+that select local assignment targets through source `IF`, `EVALUATE`,
+or `EVALUATE MATCHING` now conservatively mark those non-ledger targets
+as witness-tainted, so a later public `DISPLAY` reports
+`MIDNIGHT-PRIVACY-001` and a later `GOBACK RETURNING` reports
+`MIDNIGHT-PRIVACY-003` instead of treating the local as public. Ledger
+targets remain covered by the direct public-boundary diagnostic.
+Witness-tainted conditions
 may guard literal
 `REJECT-TRANSACTION` statements; this is the intended ZK assertion
 pattern for witness authorization. Direct witness-tainted

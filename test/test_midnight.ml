@@ -38757,6 +38757,121 @@ END CONTRACT PRIVATE-CONDITION-DISPLAY.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
 
+let test_midnight_private_condition_assignment_taints_later_display _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PRIVATE-CONDITION-ASSIGNMENT-DISPLAY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT-VALUE PIC 9 VALUE 0.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-FLAG PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    IF SECRET-FLAG IS EQUAL TO 1
+        MOVE 1 TO RESULT-VALUE
+    ELSE
+        MOVE 0 TO RESULT-VALUE
+    END-IF.
+    DISPLAY RESULT-VALUE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PRIVATE-CONDITION-ASSIGNMENT-DISPLAY.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"private_condition_assignment_display.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-001" ir.diagnostics
+
+let test_midnight_private_evaluate_assignment_taints_later_return _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PRIVATE-EVALUATE-ASSIGNMENT-RETURN.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT-VALUE PIC 9 VALUE 0.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-FLAG PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EVALUATE SECRET-FLAG
+        WHEN 1
+            MOVE 1 TO RESULT-VALUE
+        WHEN OTHER
+            MOVE 0 TO RESULT-VALUE
+    END-EVALUATE.
+    GOBACK RETURNING RESULT-VALUE.
+
+END CONTRACT PRIVATE-EVALUATE-ASSIGNMENT-RETURN.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"private_evaluate_assignment_return.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-003" ir.diagnostics
+
+let test_midnight_private_evaluate_matching_assignment_taints_later_display _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PRIVATE-EVALUATE-MATCHING-ASSIGNMENT-DISPLAY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT-VALUE PIC 9 VALUE 0.
+
+WITNESS-STORAGE SECTION.
+77 SECRET-DATA USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EVALUATE MATCHING SECRET-DATA
+        WHEN CONSTR 0 ()
+            MOVE 1 TO RESULT-VALUE
+        WHEN OTHER
+            MOVE 0 TO RESULT-VALUE
+    END-EVALUATE.
+    DISPLAY RESULT-VALUE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PRIVATE-EVALUATE-MATCHING-ASSIGNMENT-DISPLAY.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"private_evaluate_matching_assignment_display.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-001" ir.diagnostics
+
 let test_midnight_private_condition_exit_controls_public_continuation_is_diagnostic
     _ =
   let source =
@@ -50051,6 +50166,15 @@ let suite =
          >:: test_midnight_private_condition_ledger_write_is_diagnostic;
          "private condition display is diagnostic"
          >:: test_midnight_private_condition_display_is_diagnostic;
+         "private condition assignment taints later display"
+         >::
+         test_midnight_private_condition_assignment_taints_later_display;
+         "private evaluate assignment taints later return"
+         >::
+         test_midnight_private_evaluate_assignment_taints_later_return;
+         "private evaluate matching assignment taints later display"
+         >::
+         test_midnight_private_evaluate_matching_assignment_taints_later_display;
          "private condition exit controls public continuation is diagnostic"
          >:: test_midnight_private_condition_exit_controls_public_continuation_is_diagnostic;
          "private condition goback controls public continuation is diagnostic"

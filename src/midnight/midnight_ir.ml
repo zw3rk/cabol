@@ -2580,6 +2580,33 @@ let rec statement_assigned_identifiers conditions stmt =
   | PerformStmt _ | ExitCircuitStmt | ExitPerformStmt | ContinueStmt ->
       []
 
+let statements_assigned_identifiers conditions stmts =
+  List.concat_map (statement_assigned_identifiers conditions) stmts
+
+let evaluate_clause_assigned_identifiers conditions clauses when_other =
+  List.concat_map
+    (fun (_value, stmts) -> statements_assigned_identifiers conditions stmts)
+    clauses
+  @ statements_assigned_identifiers conditions
+      (Option.value when_other ~default:[])
+
+let evaluate_matching_assigned_identifiers conditions arms when_other =
+  List.concat_map
+    (fun arm ->
+      List.filter (fun bind -> not (String.equal bind "_")) arm.arm_binds
+      @ statements_assigned_identifiers conditions arm.arm_stmts)
+    arms
+  @ statements_assigned_identifiers conditions
+      (Option.value when_other ~default:[])
+
+let mark_private_assigned_by_private_control env declarations names =
+  names
+  |> List.sort_uniq String.compare
+  |> List.iter (fun name ->
+         match find_decl declarations name with
+         | Some { storage = Ledger; _ } -> ()
+         | _ -> mark_private env declarations name)
+
 let static_assignment_effect declarations loc bindings source target =
   match
     ( static_target_identifier declarations target,
@@ -7210,8 +7237,15 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
         @ condition_read.dynamic_operand_diags
       in
       let condition_private = condition_read.dynamic_operand_private in
+      if condition_private then
+        mark_private_assigned_by_private_control env declarations
+          (statements_assigned_identifiers conditions then_stmts
+          @ statements_assigned_identifiers conditions
+              (Option.value else_stmts ~default:[]));
       if condition_private && statement_has_loop_scoped_exit_perform stmt then
-        dynamic_loop_body_result [] (condition_diags @ [ nested_exit_perform_diagnostic stmt.loc ]) active
+        dynamic_loop_body_result []
+          (condition_diags @ [ nested_exit_perform_diagnostic stmt.loc ])
+          active
       else
         let active_guarded_condition =
           expression condition_expr.source
@@ -7287,6 +7321,11 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
               let condition_private =
                 condition_read.dynamic_operand_private
               in
+              if condition_private then
+                mark_private_assigned_by_private_control env declarations
+                  (statements_assigned_identifiers conditions body
+                  @ evaluate_clause_assigned_identifiers conditions rest
+                      when_other);
               let condition_expr = condition_read.dynamic_operand_expr in
               let condition_diags =
                 evaluate_value_diagnostics declarations when_value
@@ -7346,6 +7385,10 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
                   dynamic_loop_body_result result.body_stmts result.body_diags
                     result.active_after)
           | arm :: rest ->
+              if scrutinee_private then
+                mark_private_assigned_by_private_control env declarations
+                  (evaluate_matching_assigned_identifiers conditions
+                     (arm :: rest) when_other);
               let condition_expr =
                 dynamic_loop_evaluate_matching_condition declarations scrutinee
                   arm.arm_tag
@@ -12368,6 +12411,11 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
       let condition_private =
         condition_is_private env declarations conditions condition
       in
+      if condition_private then
+        mark_private_assigned_by_private_control env declarations
+          (statements_assigned_identifiers conditions then_stmts
+          @ statements_assigned_identifiers conditions
+              (Option.value else_stmts ~default:[]));
       let then_body, then_diags =
         lower_statements env declarations conditions paragraphs active then_stmts
       in
@@ -12697,6 +12745,10 @@ and lower_evaluate env declarations conditions paragraphs active loc subject cla
       let condition_private =
         evaluate_value_is_private env declarations conditions subject value
       in
+      if condition_private then
+        mark_private_assigned_by_private_control env declarations
+          (statements_assigned_identifiers conditions body
+          @ evaluate_clause_assigned_identifiers conditions rest when_other);
       let condition_expr =
         guarded_evaluate_value_expression env declarations conditions subject
           value
@@ -12763,6 +12815,13 @@ and lower_evaluate_matching env declarations conditions paragraphs active loc sc
       | Some stmts ->
           lower_statements env declarations conditions paragraphs active stmts)
   | arm :: rest ->
+      let condition_private =
+        operand_is_private env declarations (OpIdentifier scrutinee)
+      in
+      if condition_private then
+        mark_private_assigned_by_private_control env declarations
+          (evaluate_matching_assigned_identifiers conditions (arm :: rest)
+             when_other);
       let bind_stmts, bind_diags =
         lower_evaluate_matching_binds env declarations loc scrutinee arm.arm_binds
       in
@@ -12783,9 +12842,6 @@ and lower_evaluate_matching env declarations conditions paragraphs active loc sc
              arm.arm_tag)
       in
       let then_body = bind_stmts @ body_stmts in
-      let condition_private =
-        operand_is_private env declarations (OpIdentifier scrutinee)
-      in
       ( [
           If
             {
