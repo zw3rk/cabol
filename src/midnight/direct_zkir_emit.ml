@@ -2465,6 +2465,72 @@ let fixed_bytes_slice_requires_byte_split instruction wire_id =
       | Ok widths -> slice_range_cuts_field ~offset ~width widths
       | Error _ -> false)
 
+let fixed_bytes_concat_receiver_payload instruction wire_id =
+  match (instruction.opcode, instruction.encoder_payload) with
+  | Expr_bytes_concat, Some payload -> (
+      match
+        ( assoc_string_list "componentExpressionInputWireIds" payload,
+          assoc_string_list "componentTypes" payload,
+          json_string_value "expressionType" payload )
+      with
+      | [], _, _ | _, [], _ -> None
+      | component_wire_ids, component_types, Some expression_type -> (
+          if List.length component_wire_ids <> List.length component_types
+          then None
+          else
+            let rec collect ids types acc selected_width =
+              match (ids, types) with
+              | [], [] -> Some (List.rev acc, selected_width)
+              | component_wire_id :: rest_ids, typ :: rest_types -> (
+                  match bytes_width_of_type (Some typ) with
+                  | None -> None
+                  | Some width ->
+                      let selected_width =
+                        if String.equal component_wire_id wire_id then
+                          Some width
+                        else selected_width
+                      in
+                      collect rest_ids rest_types (width :: acc)
+                        selected_width)
+              | _ -> None
+            in
+            match
+              ( collect component_wire_ids component_types [] None,
+                bytes_width_of_type (Some expression_type) )
+            with
+            | Some (component_widths, Some selected_width), Some output_width ->
+                let component_total =
+                  List.fold_left ( + ) 0 component_widths
+                in
+                if component_total = output_width && selected_width > 0 then
+                  Some (component_widths, output_width)
+                else None
+            | _ -> None)
+      | _ -> None)
+  | _ -> None
+
+let fixed_bytes_concat_receiver instruction wire_id =
+  Option.is_some (fixed_bytes_concat_receiver_payload instruction wire_id)
+
+let fixed_bytes_concat_requires_byte_split instruction wire_id =
+  match fixed_bytes_concat_receiver_payload instruction wire_id with
+  | None -> false
+  | Some (component_widths, output_width) -> (
+      match field_byte_widths_for_bytes output_width with
+      | Error _ -> false
+      | Ok output_widths ->
+          let rec collect = function
+            | [] -> Ok []
+            | width :: rest -> (
+                match (field_byte_widths_for_bytes width, collect rest) with
+                | Ok widths, Ok rest_widths -> Ok (widths @ rest_widths)
+                | Error reason, _ | _, Error reason -> Error reason)
+          in
+          match collect component_widths with
+          | Error _ -> false
+          | Ok component_field_widths ->
+              component_field_widths <> output_widths)
+
 let single_byte_index_access_receiver instruction wire_id =
   match (instruction.opcode, instruction.encoder_payload) with
   | Expr_index_access, Some payload -> (
@@ -2482,10 +2548,12 @@ let single_byte_index_access_receiver instruction wire_id =
 
 let fixed_bytes_byte_split_receiver instruction wire_id =
   fixed_bytes_slice_requires_byte_split instruction wire_id
+  || fixed_bytes_concat_requires_byte_split instruction wire_id
   || single_byte_index_access_receiver instruction wire_id
 
 let fixed_bytes_supported_receiver instruction wire_id =
   fixed_bytes_slice_receiver instruction wire_id
+  || fixed_bytes_concat_receiver instruction wire_id
   || single_byte_index_access_receiver instruction wire_id
 
 let fixed_bytes_typed_wire circuit wire_id =
@@ -4748,17 +4816,14 @@ let lower_bytes_concat_instruction ctx circuit instruction =
                     | _, _, Error reason, _ ->
                         Error reason
                     | Ok indices, Ok wire_widths, Ok type_widths, wire_typ ->
-                        if wire_widths <> type_widths then
-                          Error
-                            "official-irsource-bytes-concat-component-width-mismatch"
-                        else if
+                        if
                           Option.is_some wire_typ && wire_typ <> Some typ
                         then
                           Error
                             "official-irsource-bytes-concat-component-type-mismatch"
                         else
                           loop rest_ids rest_types
-                            ((indices, type_widths) :: acc))
+                            ((indices, wire_widths, type_widths) :: acc))
                 | _ ->
                     Error
                       "official-irsource-bytes-concat-component-type-count-mismatch"
@@ -4774,15 +4839,59 @@ let lower_bytes_concat_instruction ctx circuit instruction =
               add_ir_source_blocker_or_defer ctx reason
           | Ok component_rows, Ok expected_output_widths, Ok output_widths ->
               let component_indices =
-                List.concat (List.map fst component_rows)
+                List.concat
+                  (List.map
+                     (fun (indices, _wire_widths, _type_widths) -> indices)
+                     component_rows)
               in
-              let component_widths =
-                List.concat (List.map snd component_rows)
+              let actual_component_widths =
+                List.concat
+                  (List.map
+                     (fun (_indices, wire_widths, _type_widths) -> wire_widths)
+                     component_rows)
               in
-              if component_widths <> expected_output_widths then
+              let canonical_component_widths =
+                List.concat
+                  (List.map
+                     (fun (_indices, _wire_widths, type_widths) -> type_widths)
+                     component_rows)
+              in
+              let byte_width widths = List.fold_left ( + ) 0 widths in
+              let byte_split_component_widths =
+                component_rows
+                |> List.map (fun (_indices, _wire_widths, type_widths) ->
+                       single_byte_field_widths (byte_width type_widths))
+                |> List.concat
+              in
+              let byte_split_output_widths =
+                single_byte_field_widths (byte_width expected_output_widths)
+              in
+              let canonical_concat =
+                canonical_component_widths = expected_output_widths
+              in
+              let byte_split_concat =
+                (not canonical_concat)
+                && byte_width canonical_component_widths
+                   = byte_width expected_output_widths
+                && actual_component_widths = byte_split_component_widths
+              in
+              let effective_output_widths =
+                if byte_split_concat then byte_split_output_widths
+                else expected_output_widths
+              in
+              if
+                canonical_concat
+                && actual_component_widths <> canonical_component_widths
+              then
+                add_ir_source_blocker ctx
+                  "official-irsource-bytes-concat-component-width-mismatch"
+              else if (not canonical_concat) && not byte_split_concat then
                 add_ir_source_blocker ctx
                   "official-irsource-bytes-concat-field-alignment-unsupported"
-              else if output_widths <> expected_output_widths then
+              else if
+                output_widths <> expected_output_widths
+                && output_widths <> effective_output_widths
+              then
                 add_ir_source_blocker ctx
                   "official-irsource-bytes-concat-output-width-mismatch"
               else if
@@ -4799,7 +4908,7 @@ let lower_bytes_concat_instruction ctx circuit instruction =
                     component_indices
                 in
                 set_wire_memory ctx ~binding_kind:"bytes-concat-output" circuit
-                  output_wire_id output_widths output_indices)
+                  output_wire_id effective_output_widths output_indices)
 
 let payload_or_wire_type payload field circuit wire_id ~mismatch_reason =
   let payload_type = json_string_value field payload in

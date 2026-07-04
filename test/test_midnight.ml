@@ -4670,6 +4670,68 @@ END CONTRACT PURE-CONCAT-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_packed_concat_program =
+    parse_source ~filename:"pure_packed_concat_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-PACKED-CONCAT-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 JOINED OCTET-VECTOR LENGTH 5.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 PART-A OCTET-VECTOR LENGTH 2.
+   05 PART-B OCTET-VECTOR LENGTH 3.
+
+PROCEDURE DIVISION.
+ENTRY-POINT JOIN-BYTES USING PART-A PART-B.
+    STRING PART-A DELIMITED BY SIZE
+           PART-B DELIMITED BY SIZE
+        INTO JOINED
+    END-STRING.
+    GOBACK RETURNING JOINED.
+
+END CONTRACT PURE-PACKED-CONCAT-OFFICIAL.
+|}
+  in
+  let pure_packed_concat_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-PACKED-CONCAT-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"join_bytes\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"part_a\", \"value\": { \"bytesHex\": \"0001\" } },\n\
+    \    { \"compactName\": \"part_b\", \"value\": { \"bytesHex\": \"020304\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_packed_concat_short_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-PACKED-CONCAT-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"join_bytes\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"part_a\", \"value\": { \"bytesHex\": \"0001\" } },\n\
+    \    { \"compactName\": \"part_b\", \"value\": { \"bytesHex\": \"0203\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_slice_program =
     parse_source ~filename:"pure_slice_official.cabol"
       {|
@@ -5698,6 +5760,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"join_bytes\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"join_bytes\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let pure_packed_concat_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"join_bytes\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"0001020304\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"join_bytes\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
@@ -10632,6 +10710,58 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     (Sys.file_exists
        (Filename.concat pure_concat_dir
           "direct-zkir/official/join_bytes.proof.json"));
+  let ( pure_packed_concat_dir,
+        pure_packed_concat_manifest,
+        pure_packed_concat_proof_index ) =
+    compile_with_scripts ~program_override:pure_packed_concat_program
+      ~proof_runner_script:pure_packed_concat_runner_script
+      ~replay_input_text:pure_packed_concat_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_packed_concat_success"
+      success_proof_script
+  in
+  assert_contains "verified pure packed concat replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_packed_concat_manifest;
+  assert_contains "verified pure packed concat replay records required inputs"
+    {|"requiredReplayInputCount": 2|} pure_packed_concat_manifest;
+  assert_contains "verified pure packed concat replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_packed_concat_manifest;
+  assert_contains "verified pure packed concat replay promotes official zkir"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_packed_concat_manifest;
+  assert_contains "verified pure packed concat marks official zkir true"
+    {|"officialZkir": true|} pure_packed_concat_manifest;
+  assert_contains "verified pure packed concat proof index marks official zkir true"
+    {|"officialZkir": true|} pure_packed_concat_proof_index;
+  let pure_packed_concat_official_text =
+    read_file
+      (Filename.concat pure_packed_concat_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure packed concat official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_packed_concat_official_text;
+  assert_contains "pure packed concat official text records concat opcode"
+    {|"wireOpcode": "wire.expr.bytes-concat"|}
+    pure_packed_concat_official_text;
+  assert_contains "pure packed concat irsource records byte-split inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 5|}
+    pure_packed_concat_official_text;
+  assert_contains "pure packed concat irsource records byte-split input layout"
+    {|"bindingKind": "public-input-byte-split"|}
+    pure_packed_concat_official_text;
+  assert_contains "pure packed concat irsource records concat output binding"
+    {|"bindingKind": "bytes-concat-output"|}
+    pure_packed_concat_official_text;
+  assert_contains "pure packed concat irsource records split output widths"
+    {|"fieldByteWidths": [ 1, 1, 1, 1, 1 ]|}
+    pure_packed_concat_official_text;
+  assert_contains "pure packed concat irsource copies fifth component field"
+    {|"op": "copy", "var": 4|} pure_packed_concat_official_text;
+  assert_contains "pure packed concat irsource records output op"
+    {|"op": "output"|} pure_packed_concat_official_text;
   let pure_slice_dir, pure_slice_manifest, pure_slice_proof_index =
     compile_with_scripts ~program_override:pure_slice_program
       ~proof_runner_script:pure_slice_runner_script
@@ -11034,6 +11164,29 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"officialZkir": false|} concat_short_manifest;
   assert_contains "pure concat short proof index blocks success"
     {|"officialZkir": false|} concat_short_proof_index;
+  let ( _packed_concat_short_dir,
+        packed_concat_short_manifest,
+        packed_concat_short_proof_index ) =
+    compile_with_scripts ~program_override:pure_packed_concat_program
+      ~proof_runner_script:replay_validation_failure_runner_script
+      ~replay_input_text:pure_packed_concat_short_replay_input
+      ~runner_contract_verified:true
+      "runner_replay_pure_packed_concat_short_input"
+      success_proof_script
+  in
+  assert_contains "pure packed concat short replay input fails validation"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    packed_concat_short_manifest;
+  assert_contains "pure packed concat short replay input names exact width failure"
+    "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:part_b"
+    packed_concat_short_manifest;
+  assert_contains
+    "pure packed concat short replay input does not invoke proof runner"
+    {|"proofGenerationInvoked": false|} packed_concat_short_manifest;
+  assert_contains "pure packed concat short replay keeps official zkir false"
+    {|"officialZkir": false|} packed_concat_short_manifest;
+  assert_contains "pure packed concat short proof index blocks success"
+    {|"officialZkir": false|} packed_concat_short_proof_index;
   let ledger_dir, ledger_manifest, ledger_proof_index =
     compile_with_scripts ~program_override:read_only_ledger_program
       ~proof_runner_script:read_only_ledger_runner_script
@@ -16449,6 +16602,95 @@ END CONTRACT OFFICIAL-IRSOURCE-ALIGNED-BYTES-CONCAT.
   assert_contains "aligned concat map records bytes32 field widths"
     {|"fieldByteWidths": [ 1, 31 ]|} ir_source_map_content;
   assert_contains "aligned concat map records source opcode"
+    {|"wireOpcode": "wire.expr.bytes-concat"|} ir_source_map_content
+
+let test_midnight_official_irsource_lowers_packed_public_bytes_concat _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-PACKED-PUBLIC-BYTES-CONCAT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 JOINED OCTET-VECTOR LENGTH 5.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 PART-A OCTET-VECTOR LENGTH 2.
+   05 PART-B OCTET-VECTOR LENGTH 3.
+
+PROCEDURE DIVISION.
+ENTRY-POINT JOIN-BYTES USING PART-A PART-B.
+    STRING PART-A DELIMITED BY SIZE
+           PART-B DELIMITED BY SIZE
+        INTO JOINED
+    END-STRING.
+    GOBACK RETURNING JOINED.
+
+END CONTRACT OFFICIAL-IRSOURCE-PACKED-PUBLIC-BYTES-CONCAT.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_packed_public_bytes_concat.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "packed public concat official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "packed public concat official text records concat opcode"
+    {|"wireOpcode": "wire.expr.bytes-concat"|} official_text;
+  assert_contains "packed public concat irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "packed public concat irsource records scalarized input count"
+    {|"officialIrSourceJsonCandidateNumInputs": 5|} official_text;
+  assert_not_contains "packed public concat avoids alignment blocker"
+    "official-irsource-bytes-concat-field-alignment-unsupported"
+    official_text;
+  let ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  let _ir_source_path, ir_source_content =
+    match ir_source_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one packed public concat irsource file, got %d"
+             (List.length rows))
+  in
+  assert_contains "packed public concat irsource copies first component byte"
+    {|"op": "copy", "var": 0|} ir_source_content;
+  assert_contains "packed public concat irsource copies last component byte"
+    {|"op": "copy", "var": 4|} ir_source_content;
+  assert_contains "packed public concat irsource emits public output"
+    {|"op": "output"|} ir_source_content;
+  let ir_source_map_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+  in
+  let _ir_source_map_path, ir_source_map_content =
+    match ir_source_map_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one packed public concat irsource map file, got %d"
+             (List.length rows))
+  in
+  assert_contains "packed public concat map records byte-split input binding"
+    {|"bindingKind": "public-input-byte-split"|} ir_source_map_content;
+  assert_contains "packed public concat map records concat output binding"
+    {|"bindingKind": "bytes-concat-output"|} ir_source_map_content;
+  assert_contains "packed public concat map records split bytes5 layout"
+    {|"fieldByteWidths": [ 1, 1, 1, 1, 1 ]|}
+    ir_source_map_content;
+  assert_contains "packed public concat map records source opcode"
     {|"wireOpcode": "wire.expr.bytes-concat"|} ir_source_map_content
 
 let test_midnight_official_irsource_lowers_field_aligned_bytes_slice _ =
@@ -45099,6 +45341,9 @@ let suite =
          test_midnight_official_irsource_lowers_vector_includes_reject_return_branch;
          "official irsource lowers aligned bytes concat"
          >:: test_midnight_official_irsource_lowers_aligned_bytes_concat;
+         "official irsource lowers packed public bytes concat"
+         >::
+         test_midnight_official_irsource_lowers_packed_public_bytes_concat;
          "official irsource lowers field aligned bytes slice"
          >::
          test_midnight_official_irsource_lowers_field_aligned_bytes_slice;

@@ -6249,11 +6249,15 @@ Sixty-fifth implementation slice (2026-07-03):
   `OCTET-VECTOR LENGTH 31` fails locally before proof-runner invocation
   with
   `official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:part_b`.
-- Packed byte concat remains blocked. Shapes such as
+- Packed byte concat remains blocked for local/literal or otherwise
+  canonical single-field components. Shapes such as local
   `Bytes<2> + Bytes<3> -> Bytes<5>` would require packing two component
-  fields into one result field, so the new lowerer fails closed with
+  fields into one result field, so the lowerer fails closed with
   `official-irsource-bytes-concat-field-alignment-unsupported` instead
-  of pretending that field aliasing is byte packing.
+  of pretending that field aliasing is byte packing. A later
+  public-input-only byte-split concat slice promotes the same logical
+  widths only when the components and result are represented entirely as
+  one-byte proof fields.
 
 Sixty-sixth implementation slice (2026-07-03):
 
@@ -6912,6 +6916,29 @@ Ninety-fourth implementation slice (2026-07-04):
   mutable byte merges, packed concat, and output shapes that require
   recombining proof fields into a canonical packed field remain blocked.
 
+Ninety-fifth implementation slice (2026-07-04):
+
+- Static public fixed-byte concat now promotes when byte-splitting is
+  the complete representation. The first source-level fixture uses
+  `OCTET-VECTOR LENGTH 2` plus `OCTET-VECTOR LENGTH 3` public entry
+  arguments and returns `OCTET-VECTOR LENGTH 5`; each component is
+  scalarized as one proof input per byte, and the `Bytes<5>` result is
+  recorded as five one-byte fields `[1, 1, 1, 1, 1]` under
+  `bindingKind: "bytes-concat-output"`.
+- The concat lowerer keeps the earlier field-aligned path unchanged for
+  layouts such as `[1] + [31] -> [1, 31]`. When canonical component
+  widths do not match the canonical output layout, it accepts only the
+  byte-split component layout and binds the output as byte-split; it
+  still rejects local/literal packed concat where the inputs are
+  canonical `[2]` and `[3]`.
+- Replay validation keeps exact byte-vector widths for each entry
+  argument. The promoted fixture returns `0001020304` from
+  `0001 || 020304` through verified replay, while a short `part_b`
+  payload fails before proof-runner invocation with the existing exact
+  width diagnostic. This is still not true byte packing, mutable byte
+  merge support, private packed concat, or recombination into canonical
+  packed result fields.
+
 Required work:
 
 - keep hardening the typed internal direct-emitter AST and v2
@@ -6922,12 +6949,13 @@ Required work:
   branch-return, Boolean-binary branch-return, fixed byte equality
   branch-return, field-aligned fixed byte concat return, field-aligned
   fixed byte slice return, packed byte-split fixed byte slice returns for
-  the one-byte and first multi-byte fixtures, unsigned constant-only
-  return, and Boolean literal constant-only
+  the one-byte and first multi-byte fixtures, public byte-split fixed
+  byte concat return, unsigned constant-only return, and Boolean
+  literal constant-only
   return candidates:
   references, booleans, unsigned integers, fixed bytes, padded bytes,
-  packed byte concat, broader dynamic/private packed/intra-field byte
-  slices and true byte packing,
+  broader non-public packed byte concat, broader dynamic/private
+  packed/intra-field byte slices and true byte packing,
   unsigned arithmetic with pinned overflow/range semantics,
   `persistentHash`, known crypto helpers, verifier helpers,
   data-constr helper calls, broader fixed-byte indexed-read shapes beyond
@@ -8425,13 +8453,16 @@ structured `slice` nodes but block direct emission with
 `unsupported-slice-source-type`, `unsupported-slice-width`,
 `unsupported-slice-offset`, or `unsupported-slice-bounds`.
 The official IrSource subset is narrower: it lowers field-aligned
-whole-field fixed-byte slices and static public packed slices that can
-be represented entirely as byte-split proof fields. The promoted
-byte-split cases include the one-byte slice and the first multi-byte
-`SLICE-BYTES(2, 2, SOURCE-VALUE)` fixture, whose `Bytes<2>` result is
-carried as `[1, 1]`. Dynamic/private slices, mutable byte merges, packed
-concat, and output shapes requiring a true byte-pack operation still
-fail closed until byte-packing semantics are explicit.
+whole-field fixed-byte slices, static public packed slices, and static
+public fixed-byte concat only when the value can be represented entirely
+as byte-split proof fields. The promoted byte-split cases include the
+one-byte slice, the first multi-byte `SLICE-BYTES(2, 2, SOURCE-VALUE)`
+fixture whose `Bytes<2>` result is carried as `[1, 1]`, and the first
+public concat fixture whose `Bytes<5>` result is carried as
+`[1, 1, 1, 1, 1]`. Dynamic/private slices, mutable byte merges,
+local/literal packed concat, and output shapes requiring a true
+byte-pack operation still fail closed until byte-packing semantics are
+explicit.
 `map.lookup(key)` expressions are direct-handoff ready only when the
 receiver is a declared `MAP-OF` value and the key expression type matches
 the map's declared key type. Malformed lookups remain structured

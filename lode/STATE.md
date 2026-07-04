@@ -65,8 +65,13 @@ also use this byte-split proof input layout for one-byte public reads:
 lowers to range assertions, finite `test_eq` / `cond_select` selection,
 an `index-access-output` with field width `[1]`, and verified replay
 promotion; negative indexes and wrong exact byte widths fail before
-proof-runner invocation. Dynamic/private slices, true byte packing,
-packed concat, and mutable merge/indexing shapes remain blocked/open.
+proof-runner invocation. Static public fixed-byte concat now has the
+same byte-split path when byte-splitting is the complete representation:
+`OCTET-VECTOR LENGTH 2` plus `OCTET-VECTOR LENGTH 3` into
+`OCTET-VECTOR LENGTH 5` is carried as five one-byte proof fields and
+promotes through verified replay. Dynamic/private slices, true byte
+packing, local/literal packed concat, and mutable merge/indexing shapes
+remain blocked/open.
 
 2026-07-01 bank cheque follow-up: the cheque theorems now carry explicit
 successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK
@@ -3330,9 +3335,13 @@ emitting one `cond_select` per output field.
 Fixed `Bytes[...]` concat rows now lower when the component field layout
 already matches the result field layout, such as
 `OCTET-VECTOR LENGTH 1` plus `OCTET-VECTOR LENGTH 31` producing
-`OCTET-VECTOR LENGTH 32` with `[1, 31]`. Non-aligned concatenations that
-would require byte packing, such as `Bytes<2>` plus `Bytes<3>` into
-`Bytes<5>`, fail closed with
+`OCTET-VECTOR LENGTH 32` with `[1, 31]`. Public fixed-byte concat also
+lowers when every component is byte-split proof input and the result is
+kept byte-split rather than repacked; the first promoted source-level
+fixture uses `OCTET-VECTOR LENGTH 2` plus `OCTET-VECTOR LENGTH 3`
+producing `OCTET-VECTOR LENGTH 5` with `[1, 1, 1, 1, 1]`. Local/literal
+non-aligned concatenations that would require true byte packing still
+fail closed with
 `official-irsource-bytes-concat-field-alignment-unsupported`.
 Field-aligned fixed byte slice rows now lower by copying whole
 scalarized fields and the first source-level fixture promotes through
@@ -4556,9 +4565,11 @@ byte-split slices for fixed public bytes are also promoted for the
 one-byte and first multi-byte static cases, including
 `SLICE-BYTES(1, 1, SOURCE-VALUE)` and `SLICE-BYTES(2, 2,
 SOURCE-VALUE)`, and runtime public fixed-byte one-byte indexed reads are
-promoted; dynamic/private slices, true byte packing, packed concat,
-non-byte vectors, vector returns, nested vectors, and general vector
-scalarization still fail closed.
+promoted. Public fixed-byte concat is promoted for byte-split-only
+layouts such as `Bytes<2> + Bytes<3> -> Bytes<5>` carried as
+`[1, 1, 1, 1, 1]`; dynamic/private slices, true byte packing,
+local/literal packed concat, non-byte vectors, vector returns, nested
+vectors, and general vector scalarization still fail closed.
 For `.includes(value)`, the receiver's `Vector<T>` element type is a
 target-typing context for the needle. That lets vector membership guards
 use narrowed byte-field extractions such as

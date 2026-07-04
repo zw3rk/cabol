@@ -169,8 +169,10 @@ packed public-input byte-split path for static fixed-byte slices is also
 promoted for the one-byte and first multi-byte cases:
 `SLICE-BYTES(1, 1, SOURCE-VALUE)` emits `[1]`, and
 `SLICE-BYTES(2, 2, SOURCE-VALUE)` over fixed `Bytes<5>` emits a split
-`[1, 1]` `Bytes<2>` output. Dynamic/private slices, true byte packing,
-and packed concat remain open. The
+`[1, 1]` `Bytes<2>` output. Public fixed-byte concat is also promoted
+for byte-split-only layouts such as `Bytes<2> + Bytes<3> -> Bytes<5>`
+carried as `[1, 1, 1, 1, 1]`; dynamic/private slices, true byte packing,
+and non-public/local packed concat remain open. The
 source-level dynamic `WORKING-STORAGE OCCURS` return shape is promoted
 separately as a local materialized-table lowering: literal table slots
 feed finite `conditional` selection, range assertions, and a scalar
