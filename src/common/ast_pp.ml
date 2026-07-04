@@ -831,6 +831,36 @@ let show_blaster_predicate = function
   | BlasterOutputsAtScriptHashCount (script_hash, expected) ->
       Printf.sprintf "OUTPUTS AT SCRIPT-HASH %s COUNT %s"
         (show_operand script_hash) (show_count_expectation expected)
+  | BlasterOutputAtScriptHash (index, script_hash) ->
+      Printf.sprintf "OUTPUT %d AT SCRIPT-HASH %s"
+        index
+        (show_operand script_hash)
+  | BlasterOutputAtScriptHashDatumFieldEquals
+      (output_index, script_hash, field_index, expected) ->
+      Printf.sprintf
+        "OUTPUT %d AT SCRIPT-HASH %s WITH DATUM-FIELD %d EQUAL TO %s"
+        output_index
+        (show_operand script_hash)
+        field_index
+        (show_operand expected)
+  | BlasterOutputAtScriptHashLovelaceTotalQuantity
+      (output_index, script_hash, expected) ->
+      Printf.sprintf
+        "OUTPUT %d AT SCRIPT-HASH %s WITH LOVELACE TOTAL-QUANTITY %s"
+        output_index
+        (show_operand script_hash)
+        (show_operand expected)
+  | BlasterOutputAtAddress (index, address) ->
+      Printf.sprintf "OUTPUT %d AT ADDRESS %s"
+        index
+        (show_operand address)
+  | BlasterOutputAtAddressLovelaceAtLeast
+      (output_index, address, minimum) ->
+      Printf.sprintf
+        "OUTPUT %d AT ADDRESS %s WITH LOVELACE AT LEAST %s"
+        output_index
+        (show_operand address)
+        (show_operand minimum)
   | BlasterInputsAtScriptHashAssetCount
       (script_hash, policy_id, asset_name, expected) ->
       Printf.sprintf

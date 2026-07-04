@@ -3418,8 +3418,15 @@ dependencies.
   splitting the helper `if` facts with `omega` widened the trace to 11
   branches. Do not promote simple source-field extraction, the
   Bank-02-specific runtime-facts helper, or helper-fact splitting alone.
-  The next Bank-02 attempt needs a stronger
-  spending-path bridge or a materially different theorem layout.
+  A later indexed-output predicate pass added singular output witnesses
+  plus generated inline-datum field splitting; Bank-02 now pins output 0
+  account continuation, output 1 bank script output, and output 2
+  attacker payout with indexed predicates. Fresh
+  `/tmp/cabol-bank02-indexed-field-split/bank-02-mutual-exclusion.blaster`
+  built `Spec`, `Prepared`, and `Obligations`, then strict
+  `CabolBlaster.Theorems` timed out after the full 1200s cap. The next
+  Bank-02 attempt needs a stronger spending-path bridge or materially
+  different theorem layout, not more source Blasterization.
   A later `/tmp/cabol-bank02-codex-next` scratch reducer targeted the
   lower-level CEK residual suggested by optimizer traces: direct
   `cabolContinueValue` frames whose stack head is

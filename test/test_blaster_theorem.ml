@@ -6422,6 +6422,53 @@ END-THEOREM.
 END CONTRACT BLASTER-OUTPUTS-AT-SCRIPT-THEOREM-TEST.
 |}
 
+let indexed_output_at_script_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-INDEXED-OUTPUT-AT-SCRIPT-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 FILLER PIC X(1).
+01 POOL-REDEEMER.
+   05 EXPECTED-OWNER PIC X(56) USAGE PKH.
+   05 EXPECTED-LOVELACE PIC S9(18) USAGE LOVELACE.
+   05 ATTACKER-ADDRESS USAGE DATA.
+   05 MIN-LOVELACE PIC S9(18) USAGE LOVELACE.
+01 POOL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-PRESERVES-FIRST-POOL-OUTPUT.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT
+       AND OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT
+           WITH DATUM-FIELD 0 EQUAL TO EXPECTED-OWNER OF POOL-REDEEMER
+       AND OUTPUT 1 AT SCRIPT-HASH POOL-SCRIPT
+           WITH LOVELACE TOTAL-QUANTITY EXPECTED-LOVELACE OF POOL-REDEEMER
+       AND OUTPUT 2 AT ADDRESS ATTACKER-ADDRESS OF POOL-REDEEMER
+           WITH LOVELACE AT LEAST MIN-LOVELACE OF POOL-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-INDEXED-OUTPUT-AT-SCRIPT-THEOREM-TEST.
+|}
+
 let outputs_at_script_redeemer_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-OUTPUTS-AT-SCRIPT-REDEEMER-THEOREM-TEST.
@@ -15471,6 +15518,40 @@ let test_generated_ctf09_theorem_clears_current_redeemer_present _ =
     "cases txInfo\n  rename_i txInfoInputs"
     "blaster (timeout: 10)"
 
+let test_generated_bank02_theorem_splits_indexed_output_datum_fields
+    _ =
+  let source_path =
+    "contracts/bank_02_mutual_exclusion_increase_branch_defect.cabol"
+  in
+  let program = parse (read_file source_path) in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/bank_02_mutual_exclusion_increase_branch_defect.single-cbor.hex"
+  in
+  assert_contains lean
+    "OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO ACCOUNT-BALANCE-AFTER OF ACCOUNT-REDEEMER";
+  assert_contains lean
+    "OUTPUT 0 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 1 EQUAL TO OWNER-PKH OF ACCOUNT-DATUM";
+  assert_contains lean
+    "try rename_i outputInlineDatum";
+  assert_contains lean
+    "try cases outputInlineDatum <;>";
+  assert_contains lean
+    "try rename_i outputDatumTag outputDatumFields";
+  assert_contains lean
+    "try cases outputDatumFields <;>";
+  assert_contains lean
+    "try rename_i outputDatumField_0 outputDatumFieldRest";
+  assert_contains lean
+    "try cases outputDatumFieldRest <;>";
+  assert_contains lean
+    "try rename_i outputDatumField_1 outputDatumFieldRest1";
+  assert_occurs_before lean
+    "try rename_i outputInlineDatum"
+    "blaster (timeout: 10)"
+
 let test_generator_lowers_integer_function_theorem_operand _ =
   let program = parse integer_function_theorem_operand_contract in
   let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
@@ -18962,6 +19043,59 @@ let test_generated_outputs_at_script_hash_selected_binding _ =
   assert_not_contains spec "opaque cabolScriptHash_pool_script";
   assert_not_contains spec "opaque cabolInteger_1"
 
+let test_generated_indexed_output_at_script_hash _ =
+  let program = parse indexed_output_at_script_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_indexed_output_at_script.single-cbor.hex"
+  in
+  assert_contains rendered
+    "OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT";
+  assert_contains rendered
+    "OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-FIELD 0 EQUAL TO EXPECTED-OWNER OF POOL-REDEEMER";
+  assert_contains rendered
+    "OUTPUT 1 AT SCRIPT-HASH POOL-SCRIPT WITH LOVELACE TOTAL-QUANTITY EXPECTED-LOVELACE OF POOL-REDEEMER";
+  assert_contains rendered
+    "OUTPUT 2 AT ADDRESS ATTACKER-ADDRESS OF POOL-REDEEMER WITH LOVELACE AT LEAST MIN-LOVELACE OF POOL-REDEEMER";
+  assert_contains spec
+    ("def cabolScriptHash_pool_script : ScriptHash := "
+     ^ lean_test_bytes_from_hex "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12");
+  assert_contains spec
+    "def cabolData_expected_owner_of_pool_redeemer (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "def cabolData_attacker_address_of_pool_redeemer (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "def cabolInteger_expected_lovelace_of_pool_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "def cabolInteger_min_lovelace_of_pool_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains lean
+    "match ctx.scriptContextTxInfo.txInfoOutputs[0]? with";
+  assert_contains lean
+    "true = cabolHasScriptAddress cabolScriptHash_pool_script outputData";
+  assert_contains lean
+    "true = cabolOutputInlineDatumFieldEquals 0 (cabolData_expected_owner_of_pool_redeemer ctx) outputData";
+  assert_contains lean
+    "match ctx.scriptContextTxInfo.txInfoOutputs[1]? with";
+  assert_contains lean
+    "lovelaceOf outputData.txOutValue = (cabolInteger_expected_lovelace_of_pool_redeemer ctx)";
+  assert_contains lean
+    "match ctx.scriptContextTxInfo.txInfoOutputs[2]? with";
+  assert_contains lean
+    "true = cabolOutputAddressMatches (cabolData_attacker_address_of_pool_redeemer ctx) outputData && lovelaceOf outputData.txOutValue >= (cabolInteger_min_lovelace_of_pool_redeemer ctx)";
+  assert_not_contains spec "opaque cabolScriptHash_pool_script";
+  assert_not_contains spec
+    "opaque cabolData_expected_owner_of_pool_redeemer";
+  assert_not_contains spec
+    "opaque cabolData_attacker_address_of_pool_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_lovelace_of_pool_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_min_lovelace_of_pool_redeemer"
+
 let test_generated_outputs_at_script_hash_redeemer_field _ =
   let program = parse outputs_at_script_redeemer_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -22290,6 +22424,8 @@ let suite =
       test_generated_ctf07_theorem_destructures_records_in_all_goals;
     "generated_ctf09_theorem_clears_current_redeemer_present" >::
       test_generated_ctf09_theorem_clears_current_redeemer_present;
+    "generated_bank02_theorem_splits_indexed_output_datum_fields" >::
+      test_generated_bank02_theorem_splits_indexed_output_datum_fields;
     "generator_lowers_integer_function_theorem_operand" >::
       test_generator_lowers_integer_function_theorem_operand;
     "generator_lowers_integer_arithmetic_function_theorem_operands" >::
@@ -22686,6 +22822,8 @@ let suite =
       test_generator_rejects_current_spending_utxo_bad_function;
     "generated_outputs_at_script_hash_selected_binding" >::
       test_generated_outputs_at_script_hash_selected_binding;
+    "generated_indexed_output_at_script_hash" >::
+      test_generated_indexed_output_at_script_hash;
     "generated_outputs_at_script_hash_redeemer_field" >::
       test_generated_outputs_at_script_hash_redeemer_field;
     "generator_rejects_outputs_at_script_hash_integer_field" >::

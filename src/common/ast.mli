@@ -547,6 +547,13 @@ and blaster_predicate =
   | BlasterReferenceInputsAtScriptHashDatumFromCount of
       operand * identifier * datum_replacement list * blaster_count_expectation
   | BlasterOutputsAtScriptHashCount of operand * blaster_count_expectation
+  | BlasterOutputAtScriptHash of int * operand
+  | BlasterOutputAtScriptHashDatumFieldEquals of
+      int * operand * int * operand
+  | BlasterOutputAtScriptHashLovelaceTotalQuantity of
+      int * operand * operand
+  | BlasterOutputAtAddress of int * operand
+  | BlasterOutputAtAddressLovelaceAtLeast of int * operand * operand
   | BlasterInputsAtScriptHashAssetCount of
       operand * operand * operand * blaster_count_expectation
   | BlasterReferenceInputsAtScriptHashAssetCount of

@@ -414,6 +414,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > the helper `if` facts with `omega` widened the trace to 11 branches.
 > Do not promote simple source-field extraction, the Bank-02-specific
 > runtime-facts helper, or helper-fact splitting as standalone closure.
+> A later indexed-output predicate pass added singular output witnesses
+> and generated inline-datum field splitting; Bank-02 now pins output 0
+> account continuation, output 1 bank script output, and output 2 attacker
+> payout with indexed predicates. Fresh
+> `/tmp/cabol-bank02-indexed-field-split/bank-02-mutual-exclusion.blaster`
+> built `Spec`, `Prepared`, and `Obligations`, then strict
+> `CabolBlaster.Theorems` timed out after the full 1200s cap. Treat this
+> as proof-shape work, not missing indexed output Blasterization.
 > Scratch follow-ups should not switch bounded `COUNT AT LEAST` lowering
 > to positive-only disjunction globally: Bank-00 and Bank-02 still timed
 > out in `Theorems`, and closed CTF-08 regressed to a 1200s theorem

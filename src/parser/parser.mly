@@ -743,6 +743,31 @@ blaster_predicate:
             "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT SCRIPT-HASH, got %s"
             io)
     }
+  | OUTPUT n = INTEGER_LITERAL AT SCRIPT_HASH script_hash = operand
+    WITH_KW DATUM_FIELD idx = INTEGER_LITERAL EQUAL TO expected = operand
+    { BlasterOutputAtScriptHashDatumFieldEquals
+        (n, script_hash, idx, expected) }
+  | OUTPUT n = INTEGER_LITERAL AT SCRIPT_HASH script_hash = operand
+    WITH_KW lovelace_kw = IDENTIFIER TOTAL_QUANTITY expected = blaster_int_expr
+    {
+      expect_keyword "LOVELACE" lovelace_kw;
+      BlasterOutputAtScriptHashLovelaceTotalQuantity
+        (n, script_hash, expected)
+    }
+  | OUTPUT n = INTEGER_LITERAL AT SCRIPT_HASH script_hash = operand
+    { BlasterOutputAtScriptHash (n, script_hash) }
+  | OUTPUT n = INTEGER_LITERAL AT address_kw = IDENTIFIER address = operand
+    WITH_KW lovelace_kw = IDENTIFIER AT LEAST minimum = operand
+    {
+      expect_keyword "ADDRESS" address_kw;
+      expect_keyword "LOVELACE" lovelace_kw;
+      BlasterOutputAtAddressLovelaceAtLeast (n, address, minimum)
+    }
+  | OUTPUT n = INTEGER_LITERAL AT address_kw = IDENTIFIER address = operand
+    {
+      expect_keyword "ADDRESS" address_kw;
+      BlasterOutputAtAddress (n, address)
+    }
   | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     WITH_KW DATUM_FIELD idx = INTEGER_LITERAL EQUAL TO expected = operand
     count = blaster_count_operand

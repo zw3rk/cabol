@@ -1616,6 +1616,22 @@ widened the residual trace to 11 branches. Do not promote simple source
 field extraction, the Bank-02-specific runtime-facts helper, or
 helper-fact splitting as standalone closure.
 
+2026-07-04 bank-02 indexed-output predicate follow-up: CABOL now accepts
+singular Blaster theorem witnesses for indexed outputs:
+`OUTPUT N AT SCRIPT-HASH ...`, indexed script-hash datum-field equality,
+indexed script-hash lovelace total, `OUTPUT N AT ADDRESS ...`, and
+indexed address lovelace lower bounds. The Bank-02 theorem uses that
+shape to pin output 0 as the account continuation, output 1 as the bank
+script output, and output 2 as the attacker payout; the generated theorem
+prelude also exposes the inline datum `Data.Constr` field spine for the
+indexed output datum-field facts before final proof search. A fresh
+`/tmp/cabol-bank02-indexed-field-split/bank-02-mutual-exclusion.blaster`
+run with `BLASTER_LAKE_REUSE=0`, `BLASTER_LAKE_PREP_CEK=1`, and a 1200s
+Lake timeout built `Spec`, `Prepared`, and `Obligations`, but strict
+`CabolBlaster.Theorems` still timed out after the full 1200s cap. Bank-02
+therefore remains theorem/SMT proof-search work, not missing source
+Blasterization or missing indexed output syntax.
+
 2026-07-02 theorem-function operand follow-up: bounded
 `FUNCTION COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
 `FUNCTION SUM-INPUT/OUTPUT-VALUE-AT-SCRIPT`, and

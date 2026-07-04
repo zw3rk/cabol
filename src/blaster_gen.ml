@@ -309,6 +309,36 @@ let show_predicate = function
   | BlasterOutputsAtScriptHashCount (script_hash, expected) ->
       Printf.sprintf "OUTPUTS AT SCRIPT-HASH %s COUNT %s"
         (show_operand script_hash) (show_count_expectation expected)
+  | BlasterOutputAtScriptHash (index, script_hash) ->
+      Printf.sprintf "OUTPUT %d AT SCRIPT-HASH %s"
+        index
+        (show_operand script_hash)
+  | BlasterOutputAtScriptHashDatumFieldEquals
+      (output_index, script_hash, field_index, expected) ->
+      Printf.sprintf
+        "OUTPUT %d AT SCRIPT-HASH %s WITH DATUM-FIELD %d EQUAL TO %s"
+        output_index
+        (show_operand script_hash)
+        field_index
+        (show_operand expected)
+  | BlasterOutputAtScriptHashLovelaceTotalQuantity
+      (output_index, script_hash, expected) ->
+      Printf.sprintf
+        "OUTPUT %d AT SCRIPT-HASH %s WITH LOVELACE TOTAL-QUANTITY %s"
+        output_index
+        (show_operand script_hash)
+        (show_operand expected)
+  | BlasterOutputAtAddress (index, address) ->
+      Printf.sprintf "OUTPUT %d AT ADDRESS %s"
+        index
+        (show_operand address)
+  | BlasterOutputAtAddressLovelaceAtLeast
+      (output_index, address, minimum) ->
+      Printf.sprintf
+        "OUTPUT %d AT ADDRESS %s WITH LOVELACE AT LEAST %s"
+        output_index
+        (show_operand address)
+        (show_operand minimum)
   | BlasterInputsAtScriptHashAssetCount
       (script_hash, policy_id, asset_name, expected) ->
       Printf.sprintf
@@ -1061,6 +1091,11 @@ let predicate_required_purpose = function
   | BlasterInputsAtScriptHashDatumFromCount _
   | BlasterReferenceInputsAtScriptHashDatumFromCount _
   | BlasterOutputsAtScriptHashCount _
+  | BlasterOutputAtScriptHash _
+  | BlasterOutputAtScriptHashDatumFieldEquals _
+  | BlasterOutputAtScriptHashLovelaceTotalQuantity _
+  | BlasterOutputAtAddress _
+  | BlasterOutputAtAddressLovelaceAtLeast _
   | BlasterInputsAtScriptHashAssetCount _
   | BlasterReferenceInputsAtScriptHashAssetCount _
   | BlasterOutputsAtScriptHashAssetCount _
@@ -4217,6 +4252,24 @@ let placeholders_for_predicate ~program = function
   | BlasterOutputsAtScriptHashCount (script_hash, expected) ->
       ([], [], [], integer_placeholders_of_count_expectation expected, [],
        script_hash_placeholders_of_operand script_hash, [])
+  | BlasterOutputAtScriptHash (_, script_hash) ->
+      ([], [], [], [], [],
+       script_hash_placeholders_of_operand script_hash, [])
+  | BlasterOutputAtScriptHashDatumFieldEquals
+      (_, script_hash, _, expected) ->
+      ([], [], [], [], [],
+       script_hash_placeholders_of_operand script_hash,
+       data_placeholders_of_operand expected)
+  | BlasterOutputAtScriptHashLovelaceTotalQuantity
+      (_, script_hash, expected) ->
+      ([], [], [], integer_placeholders_of_operand expected, [],
+       script_hash_placeholders_of_operand script_hash, [])
+  | BlasterOutputAtAddress (_, address) ->
+      ([], [], [], [], [], [], data_placeholders_of_operand address)
+  | BlasterOutputAtAddressLovelaceAtLeast
+      (_, address, minimum) ->
+      ([], [], [], integer_placeholders_of_operand minimum, [], [],
+       data_placeholders_of_operand address)
   | BlasterInputsAtScriptHashAssetCount
       (script_hash, policy_id, asset_name, expected)
   | BlasterReferenceInputsAtScriptHashAssetCount
@@ -5263,6 +5316,8 @@ let address_operands_for_predicate = function
   | BlasterInputsAtAddressCount (address, _)
   | BlasterReferenceInputsAtAddressCount (address, _)
   | BlasterOutputsAtAddressCount (address, _)
+  | BlasterOutputAtAddress (_, address)
+  | BlasterOutputAtAddressLovelaceAtLeast (_, address, _)
   | BlasterInputsAtAddressLovelaceAtLeastCount (address, _, _)
   | BlasterReferenceInputsAtAddressLovelaceAtLeastCount
       (address, _, _)
@@ -5347,6 +5402,11 @@ let datum_from_source_fields program = function
   | BlasterInputsAtScriptHashDatumFieldConstrTagCount _
   | BlasterReferenceInputsAtScriptHashDatumFieldConstrTagCount _
   | BlasterOutputsAtScriptHashCount _
+  | BlasterOutputAtScriptHash _
+  | BlasterOutputAtScriptHashDatumFieldEquals _
+  | BlasterOutputAtScriptHashLovelaceTotalQuantity _
+  | BlasterOutputAtAddress _
+  | BlasterOutputAtAddressLovelaceAtLeast _
   | BlasterInputsAtScriptHashAssetCount _
   | BlasterReferenceInputsAtScriptHashAssetCount _
   | BlasterOutputsAtScriptHashAssetCount _
@@ -10308,6 +10368,50 @@ let predicate_expr ~program = function
                 "cabolOutputsAtScriptHashCount %s ctx.scriptContextTxInfo.txInfoOutputs"
                 script_hash_expr)
              expected)
+  | BlasterOutputAtScriptHash (index, script_hash) ->
+      let script_hash_expr = lean_script_hash_operand program script_hash in
+      Printf.sprintf
+        "(match ctx.scriptContextTxInfo.txInfoOutputs[%d]? with\n   | some outputData => %s\n   | none => False)"
+        index
+        (lean_bool_prop
+           (Printf.sprintf "cabolHasScriptAddress %s outputData"
+              script_hash_expr))
+  | BlasterOutputAtScriptHashDatumFieldEquals
+      (output_index, script_hash, field_index, expected) ->
+      let script_hash_expr = lean_script_hash_operand program script_hash in
+      let expected_expr = lean_data_operand expected in
+      let has_script =
+        lean_bool_prop
+          (Printf.sprintf "cabolHasScriptAddress %s outputData"
+             script_hash_expr)
+      in
+      let has_datum =
+        lean_bool_prop
+          (Printf.sprintf
+             "cabolOutputInlineDatumFieldEquals %d (%s) outputData"
+             field_index expected_expr)
+      in
+      Printf.sprintf
+        "(match ctx.scriptContextTxInfo.txInfoOutputs[%d]? with\n   | some outputData => %s\n   | none => False)"
+        output_index
+        (lean_prop_and has_script has_datum)
+  | BlasterOutputAtScriptHashLovelaceTotalQuantity
+      (output_index, script_hash, expected) ->
+      let script_hash_expr = lean_script_hash_operand program script_hash in
+      let expected_expr = lean_integer_operand expected in
+      let has_script =
+        lean_bool_prop
+          (Printf.sprintf "cabolHasScriptAddress %s outputData"
+             script_hash_expr)
+      in
+      let has_lovelace =
+        Printf.sprintf "lovelaceOf outputData.txOutValue = (%s)"
+          expected_expr
+      in
+      Printf.sprintf
+        "(match ctx.scriptContextTxInfo.txInfoOutputs[%d]? with\n   | some outputData => %s\n   | none => False)"
+        output_index
+        (lean_prop_and has_script has_lovelace)
   | BlasterInputsAtScriptHashAssetCount
       (script_hash, policy_id, asset_name, expected) ->
       lean_count_expectation
@@ -10679,6 +10783,25 @@ let predicate_expr ~program = function
                 "cabolOutputsAtAddressLovelaceAtLeastCount (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs"
                 address_expr minimum_expr)
              count)
+  | BlasterOutputAtAddress (index, address) ->
+      let address_expr = lean_data_operand address in
+      Printf.sprintf
+        "(match ctx.scriptContextTxInfo.txInfoOutputs[%d]? with\n   | some outputData => %s\n   | none => False)"
+        index
+        (lean_bool_prop
+           (Printf.sprintf "cabolOutputAddressMatches (%s) outputData"
+              address_expr))
+  | BlasterOutputAtAddressLovelaceAtLeast
+      (output_index, address, minimum) ->
+      let address_expr = lean_data_operand address in
+      let minimum_expr = lean_integer_operand minimum in
+      Printf.sprintf
+        "(match ctx.scriptContextTxInfo.txInfoOutputs[%d]? with\n   | some outputData => %s\n   | none => False)"
+        output_index
+        (lean_bool_prop
+           (Printf.sprintf
+              "cabolOutputAddressMatches (%s) outputData && lovelaceOf outputData.txOutValue >= (%s)"
+              address_expr minimum_expr))
   | BlasterInputsAtAddressCount (address, expected) ->
       lean_count_expectation
         (Printf.sprintf
@@ -11536,6 +11659,46 @@ let source_hypotheses_exprs_for ~program theorem ~script_accepts =
   | BlasterPredicatesImplyAccepts predicates ->
       List.map (predicate_expr ~program) predicates
 
+let indexed_output_predicate_index = function
+  | BlasterOutputAtScriptHash (index, _)
+  | BlasterOutputAtScriptHashDatumFieldEquals (index, _, _, _)
+  | BlasterOutputAtScriptHashLovelaceTotalQuantity (index, _, _)
+  | BlasterOutputAtAddress (index, _)
+  | BlasterOutputAtAddressLovelaceAtLeast (index, _, _) ->
+      Some index
+  | _ -> None
+
+let max_indexed_output_index theorem =
+  let predicates =
+    match theorem.conclusion with
+    | BlasterAcceptsImplies predicates
+    | BlasterPredicatesImplyAccepts predicates ->
+        predicates
+  in
+  predicates
+  |> List.filter_map indexed_output_predicate_index
+  |> List.fold_left max 0
+
+let output_datum_record_name index =
+  if index = 0 then "outputDatum"
+  else Printf.sprintf "outputDatum%d" (index + 1)
+
+let indexed_output_datum_field_source_facts theorem =
+  match theorem.conclusion with
+  | BlasterPredicatesImplyAccepts predicates ->
+      predicates
+      |> List.mapi (fun index predicate ->
+           match predicate with
+           | BlasterOutputAtScriptHashDatumFieldEquals
+               (output_index, _, field_index, _) ->
+               Some
+                 ( output_index,
+                   field_index,
+                   Printf.sprintf "hSource%d" (index + 1) )
+           | _ -> None)
+      |> List.filter_map (fun fact -> fact)
+  | BlasterAcceptsImplies _ -> []
+
 let indexed_projection_lemma ~name ~params ~source ~unfold_name ~target
     ~projection =
   Printf.sprintf
@@ -11935,10 +12098,37 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         match output_facts with
         | [] -> ""
         | facts ->
-            Printf.sprintf
-              "  all_goals\n    cases txInfoOutputs <;>\n%s    rename_i outputData1 outputRest\n    cases outputRest <;>\n%s"
-              (simp_line_with_indent "      " facts)
-              (simp_line_with_indent "      " facts)
+            let split_simp = simp_line_with_indent "      " facts in
+            let max_index = max_indexed_output_index theorem in
+            if max_index < 1 then
+              Printf.sprintf
+                "  all_goals\n    cases txInfoOutputs <;>\n%s    rename_i outputData1 outputRest\n    cases outputRest <;>\n%s"
+                split_simp
+                split_simp
+            else
+              let rec tail_splits index =
+                if index > max_index then
+                  ""
+                else
+                  let rest_name =
+                    if index = 1 then "outputRest" else
+                      Printf.sprintf "outputRest%d" index
+                  in
+                  let next_rest_name =
+                    Printf.sprintf "outputRest%d" (index + 1)
+                  in
+                  Printf.sprintf
+                    "    cases %s <;>\n%s    try contradiction\n    rename_i outputData%d %s\n%s"
+                    rest_name
+                    split_simp
+                    (index + 1)
+                    next_rest_name
+                    (tail_splits (index + 1))
+              in
+              Printf.sprintf
+                "  all_goals\n    cases txInfoOutputs <;>\n%s    try contradiction\n    rename_i outputData1 outputRest\n%s"
+                split_simp
+                (tail_splits 1)
       in
       let record_facts =
         script_info_facts @ input_facts @ output_facts
@@ -11948,8 +12138,18 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         match record_facts with
         | [] -> ""
         | facts ->
+            let max_index = max_indexed_output_index theorem in
+            let extra_output_splits =
+              List.init max_index (fun i ->
+                  let index = i + 2 in
+                  Printf.sprintf
+                    "    rcases outputData%d with ⟨outputAddress%d, outputValue%d, outputDatum%d, outputRefScript%d⟩\n"
+                    index index index index index)
+              |> String.concat ""
+            in
             Printf.sprintf
-              "  all_goals\n    rcases inputData1 with ⟨inputOutRef, inputResolved⟩\n    rcases inputResolved with ⟨inputAddress, inputValue, inputDatum, inputRefScript⟩\n    rcases outputData1 with ⟨outputAddress, outputValue, outputDatum, outputRefScript⟩\n    simp at %s ⊢\n"
+              "  all_goals\n    rcases inputData1 with ⟨inputOutRef, inputResolved⟩\n    rcases inputResolved with ⟨inputAddress, inputValue, inputDatum, inputRefScript⟩\n    rcases outputData1 with ⟨outputAddress, outputValue, outputDatum, outputRefScript⟩\n%s    simp at %s ⊢\n"
+              extra_output_splits
               (String.concat " " facts)
       in
       let address_split =
@@ -11964,9 +12164,19 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         | [] -> ""
         | facts when source_uses_script_address ->
             let fact_names = String.concat " " facts in
+            let max_index = max_indexed_output_index theorem in
+            let extra_output_address_splits =
+              List.init max_index (fun i ->
+                  let index = i + 2 in
+                  Printf.sprintf
+                    "  all_goals\n    rcases outputAddress%d with ⟨outputCredential%d, outputStakeCredential%d⟩\n    cases outputCredential%d <;>\n      try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at %s ⊢\n"
+                    index index index index fact_names)
+              |> String.concat ""
+            in
             Printf.sprintf
               "  all_goals\n    rcases inputAddress with ⟨inputCredential, inputStakeCredential⟩\n    cases inputCredential <;>\n      try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at %s ⊢\n  all_goals\n    rcases outputAddress with ⟨outputCredential, outputStakeCredential⟩\n    cases outputCredential <;>\n      try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at %s ⊢\n"
               fact_names fact_names
+            ^ extra_output_address_splits
         | _ -> ""
       in
       let datum_simp_args hypotheses =
@@ -12025,6 +12235,108 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
             (datum_simp_args output_datum_hypotheses)
             (String.concat " " record_facts)
           ^ "    try contradiction\n"
+      in
+      let output_datum_field_split =
+        let field_facts =
+          indexed_output_datum_field_source_facts theorem
+        in
+        let add_fact grouped (output_index, field_index, fact_name) =
+          let rec loop = function
+            | [] -> [(output_index, field_index, [fact_name])]
+            | (existing_output, max_field, facts) :: rest
+              when existing_output = output_index ->
+                ( existing_output,
+                  max max_field field_index,
+                  fact_name :: facts )
+                :: rest
+            | head :: rest -> head :: loop rest
+          in
+          loop grouped
+        in
+        let split_field_list ~facts ~max_field_index ~fields_name
+            ~field_prefix ~rest_prefix =
+          let rec loop index list_name =
+            if index > max_field_index then
+              ""
+            else
+              let field_name =
+                Printf.sprintf "%s%d" field_prefix index
+              in
+              let rest_name =
+                if index = 0 then
+                  rest_prefix
+                else
+                  Printf.sprintf "%s%d" rest_prefix index
+              in
+              Printf.sprintf
+                "  all_goals\n    try cases %s <;>\n      try simp [cabolOutputInlineDatumFieldEquals] at %s ⊢\n    try contradiction\n    try rename_i %s %s\n%s"
+                list_name
+                facts
+                field_name
+                rest_name
+                (loop (index + 1) rest_name)
+          in
+          loop 0 fields_name
+        in
+        match field_facts, record_facts with
+        | [], _ | _, [] -> ""
+        | _ ->
+            field_facts
+            |> List.fold_left add_fact []
+            |> List.sort (fun (left, _, _) (right, _, _) ->
+                 compare left right)
+            |> List.map (fun (output_index, max_field_index, facts) ->
+                 let datum_name = output_datum_record_name output_index in
+                 let suffix =
+                   if output_index = 0 then
+                     ""
+                   else
+                     string_of_int (output_index + 1)
+                 in
+                 let inline_name =
+                   Printf.sprintf "outputInlineDatum%s" suffix
+                 in
+                 let tag_name =
+                   Printf.sprintf "outputDatumTag%s" suffix
+                 in
+                 let fields_name =
+                   Printf.sprintf "outputDatumFields%s" suffix
+                 in
+                 let field_prefix =
+                   Printf.sprintf "outputDatumField%s_" suffix
+                 in
+                 let rest_prefix =
+                   Printf.sprintf "outputDatumFieldRest%s" suffix
+                 in
+                 let fact_names =
+                   record_facts @ facts
+                   |> List.sort_uniq String.compare
+                   |> String.concat " "
+                 in
+                 let datum_cases =
+                   if output_index = 0 then
+                     ""
+                   else
+                     Printf.sprintf
+                       "  all_goals\n    cases %s <;>\n      try simp [cabolOutputInlineDatumFieldEquals] at %s ⊢\n    try contradiction\n"
+                       datum_name
+                       fact_names
+                 in
+                 datum_cases
+                 ^ Printf.sprintf
+                     "  all_goals\n    try rename_i %s\n    try cases %s <;>\n      try simp [cabolOutputInlineDatumFieldEquals] at %s ⊢\n    try contradiction\n  all_goals\n    try rename_i %s %s\n"
+                     inline_name
+                     inline_name
+                     fact_names
+                     tag_name
+                     fields_name
+                 ^ split_field_list
+                     ~facts:fact_names
+                     ~max_field_index
+                     ~fields_name
+                     ~field_prefix
+                     ~rest_prefix)
+            |> String.concat ""
       in
       let input_datum_split =
         let has_datum_predicate hypothesis =
@@ -12094,6 +12406,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
       ^ record_split
       ^ address_split
       ^ output_datum_split
+      ^ output_datum_field_split
       ^ datum_split
       ^ input_datum_split
   | Certifying | Rewarding | Voting | Proposing -> ""
