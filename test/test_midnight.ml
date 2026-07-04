@@ -17809,6 +17809,78 @@ let ir_source_validation_for_encoder_input encoder_input =
     ~circuit ir_source_result
   |> Cabol_midnight.Midnight_ir.pp_json
 
+let standalone_reject_encoder_input () =
+  let source_ref =
+    `Assoc
+      [
+        ("sourceArtifact", `String "contract.direct-zkir-wire-program.json");
+        ("circuit", `String "standalone_reject");
+        ("instructionId", `String "instr-reject");
+        ("sourceFingerprint", `String "synthetic");
+      ]
+  in
+  `Assoc
+    [
+      ("contract", `String "STANDALONE-REJECT-IRSOURCE");
+      ( "circuits",
+        `List
+          [
+            `Assoc
+              [
+                ("sourceName", `String "STANDALONE-REJECT");
+                ("compactName", `String "standalone_reject");
+                ("returnType", `String "[]");
+                ( "encoderInputValidation",
+                  `Assoc [ ("readyForRawEncoder", `Bool true) ] );
+                ("publicInputWireIds", `List []);
+                ("ledgerReadWireIds", `List []);
+                ("ledgerWriteWireIds", `List []);
+                ("witnessCallbackArgumentWireIds", `List []);
+                ("witnessCallbackReturnWireIds", `List []);
+                ("witnessStorageWires", `List []);
+                ("returnWireIds", `List []);
+                ("wires", `List []);
+                ( "instructions",
+                  `List
+                    [
+                      `Assoc
+                        [
+                          ("instructionId", `String "instr-reject");
+                          ("phase", `String "operation");
+                          ("wireOpcode", `String "wire.reject");
+                          ("inputWireIds", `List []);
+                          ("outputWireIds", `List []);
+                          ( "encoderPayload",
+                            `Assoc
+                              [
+                                ("code", `String "ALWAYS-REJECT-001");
+                                ("reason", `String "ALWAYS REJECT");
+                              ] );
+                          ("sourceInstructionRef", source_ref);
+                        ];
+                    ] );
+              ];
+          ] );
+    ]
+
+let test_midnight_official_irsource_classifies_standalone_reject_row _ =
+  let encoder_input = standalone_reject_encoder_input () in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "standalone reject row keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "standalone reject row blocks irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "standalone reject row names lowering blocker"
+    "official-irsource-reject-standalone-not-lowered" ir_source_validation;
+  assert_not_contains "standalone reject row avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.reject" ir_source_validation
+
 let data_constr_call_encoder_input ?(contract = "DATA-CONSTR-CALL")
     ?(circuit = "data_constr_fixture")
     ?(source_name = "DATA-CONSTR-FIXTURE") ?(return_type = "Uint<64>")
@@ -21778,6 +21850,12 @@ let test_midnight_direct_handoff_allows_disclosed_map_insert _ =
     "official-map-insert-deferred" official_text;
   assert_not_contains "disclosed map official text no longer defers ledger write"
     "official-ledger-write-deferred" official_text;
+  assert_contains "disclosed map IrSource stays blocked"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "disclosed map names IrSource blocker"
+    "official-irsource-map-insert-semantics-not-lowered" official_text;
+  assert_not_contains "disclosed map avoids generic IrSource blocker"
+    "official-irsource-opcode-unsupported:wire.map-insert" official_text;
   let direct_raw_artifact =
     read_file (Filename.concat dir "contract.direct-zkir-raw-artifact.json")
   in
@@ -21990,6 +22068,12 @@ let test_midnight_direct_raw_artifact_promotes_non_disclosure_map_insert _ =
     {|"mapValueType": "Uint<64>"|} official_text;
   assert_contains "non-disclosure map-insert official text carries disclosure flag"
     {|"disclosure": false|} official_text;
+  assert_contains "non-disclosure map-insert IrSource stays blocked"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "non-disclosure map-insert names IrSource blocker"
+    "official-irsource-map-insert-semantics-not-lowered" official_text;
+  assert_not_contains "non-disclosure map-insert avoids generic IrSource blocker"
+    "official-irsource-opcode-unsupported:wire.map-insert" official_text;
   let official_text_files =
     Cabol_midnight.Direct_zkir_emit.official_text_candidate_files ir
   in
@@ -31454,6 +31538,12 @@ END CONTRACT PURE-DISPLAY-DIRECT-ARTIFACT.
     {|"wireOpcode": "wire.display"|} official_text;
   assert_contains "display official text carries message input wire"
     {|"messageExpressionInputWireId": "wire-|} official_text;
+  assert_contains "display IrSource stays blocked"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "display names IrSource blocker"
+    "official-irsource-display-diagnostic-not-lowered" official_text;
+  assert_not_contains "display avoids generic IrSource blocker"
+    "official-irsource-opcode-unsupported:wire.display" official_text;
   let official_text_files =
     Cabol_midnight.Direct_zkir_emit.official_text_candidate_files ir
   in
@@ -48885,6 +48975,9 @@ let suite =
          "official irsource blocks malformed data-constr call row"
          >::
          test_midnight_official_irsource_blocks_malformed_data_constr_call_row;
+         "official irsource classifies standalone reject row"
+         >::
+         test_midnight_official_irsource_classifies_standalone_reject_row;
          "official irsource lowers fixed bytes length property"
          >::
          test_midnight_official_irsource_lowers_fixed_bytes_length_property;

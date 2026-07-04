@@ -7021,6 +7021,15 @@ let lower_ir_source_instruction ctx circuit instruction =
           then lower_branch_return_instruction ctx circuit instruction
   | Wire_assign -> lower_assign_instruction ctx circuit instruction
   | Wire_host_call -> lower_host_call_instruction ctx circuit instruction
+  | Wire_map_insert ->
+      add_ir_source_blocker ctx
+        "official-irsource-map-insert-semantics-not-lowered"
+  | Wire_display ->
+      add_ir_source_blocker ctx
+        "official-irsource-display-diagnostic-not-lowered"
+  | Wire_reject ->
+      add_ir_source_blocker ctx
+        "official-irsource-reject-standalone-not-lowered"
   | Wire_return -> lower_return_instruction ctx circuit instruction
   | Wire_return_unit -> ()
   | opcode ->

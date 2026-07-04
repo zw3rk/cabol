@@ -1,6 +1,6 @@
 # CABOL Implementation State
 
-> Last updated: 2026-07-04. CABOL is a mature Cardano UPLC compiler with
+> Last updated: 2026-07-05. CABOL is a mature Cardano UPLC compiler with
 > parser, CPS/desugaring, UPLC/source-map, LSP, Blaster proof-generation,
 > and experimental Midnight/ZKIR paths. All six Cardano V3 script purposes
 > are wired end-to-end. The active high-leverage proof status is now:
@@ -114,6 +114,17 @@ redacted presence/algorithm/match-status metadata without echoing digest
 strings or raw low-cardinality values. This is still a local contract
 check; final binding to the real runner's proof-output format remains
 open.
+
+2026-07-05 Midnight MZK-O diagnostic follow-up: official-text staging
+for `wire.map-insert`, `wire.display`, and `wire.reject` no longer falls
+through the generic IrSource opcode blocker when those operation rows are
+not part of an already-lowered assertion/write shape. Disclosed and
+non-disclosed map insert operation rows now fail closed with
+`official-irsource-map-insert-semantics-not-lowered`; public diagnostic
+`DISPLAY` rows fail with `official-irsource-display-diagnostic-not-lowered`;
+and unskipped standalone `REJECT-TRANSACTION` rows fail with
+`official-irsource-reject-standalone-not-lowered`. Branch-guard reject
+promotion remains the supported IrSource assertion path.
 
 2026-07-01 bank cheque follow-up: the cheque theorems now carry explicit
 successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK
