@@ -11965,9 +11965,33 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         | facts when source_uses_script_address ->
             let fact_names = String.concat " " facts in
             Printf.sprintf
-              "  all_goals\n    rcases inputAddress with ⟨inputCredential, inputStakeCredential⟩\n    cases inputCredential <;>\n      try simp at %s ⊢\n  all_goals\n    rcases outputAddress with ⟨outputCredential, outputStakeCredential⟩\n    cases outputCredential <;>\n      try simp at %s ⊢\n"
+              "  all_goals\n    rcases inputAddress with ⟨inputCredential, inputStakeCredential⟩\n    cases inputCredential <;>\n      try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at %s ⊢\n  all_goals\n    rcases outputAddress with ⟨outputCredential, outputStakeCredential⟩\n    cases outputCredential <;>\n      try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at %s ⊢\n"
               fact_names fact_names
         | _ -> ""
+      in
+      let datum_simp_args hypotheses =
+        let defs =
+          []
+          |> (fun acc ->
+               if
+                 List.exists
+                   (string_contains ~needle:"cabolOutputInlineDatumEquals")
+                   hypotheses
+               then "cabolOutputInlineDatumEquals" :: acc
+               else acc)
+          |> (fun acc ->
+               if
+                 List.exists
+                   (string_contains
+                      ~needle:"cabolOutputInlineDatumFieldEquals")
+                   hypotheses
+               then "cabolOutputInlineDatumFieldEquals" :: acc
+               else acc)
+          |> List.rev
+        in
+        match defs with
+        | [] -> ""
+        | defs -> Printf.sprintf "[%s] " (String.concat ", " defs)
       in
       let output_datum_split =
         let has_datum_predicate hypothesis =
@@ -11988,8 +12012,17 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         if not has_output_datum_fact then
           ""
         else
+          let output_datum_hypotheses =
+            List.filter
+              (fun hypothesis ->
+                string_contains ~needle:"ctx.scriptContextTxInfo.txInfoOutputs"
+                  hypothesis
+                && has_datum_predicate hypothesis)
+              source_hypotheses
+          in
           Printf.sprintf
-            "  all_goals\n    cases outputDatum <;>\n      try simp at %s ⊢\n"
+            "  all_goals\n    cases outputDatum <;>\n      try simp %sat %s ⊢\n"
+            (datum_simp_args output_datum_hypotheses)
             (String.concat " " record_facts)
       in
       let input_datum_split =
@@ -12020,8 +12053,18 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         if not (has_input_datum_fact || has_transparent_datum_guard) then
           ""
         else
+          let input_datum_hypotheses =
+            List.filter
+              (fun hypothesis ->
+                string_contains
+                  ~needle:"ctx.scriptContextTxInfo.txInfoInputs"
+                  hypothesis
+                && has_datum_predicate hypothesis)
+              source_hypotheses
+          in
           Printf.sprintf
-            "  all_goals\n    cases inputDatum <;>\n      try simp at %s ⊢\n"
+            "  all_goals\n    cases inputDatum <;>\n      try simp %sat %s ⊢\n"
+            (datum_simp_args input_datum_hypotheses)
             (String.concat " " record_facts)
       in
       let datum_split =

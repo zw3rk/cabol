@@ -325,6 +325,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > out under a 600s cap. Do not promote fact-scoped output-source clearing
 > as a standalone Bank-02 fix; the remaining blocker is final
 > spending-path proof search over the post-split goals.
+> A follow-up helper-unfold bridge now makes generated credential and
+> inline-datum structural splits unfold the local CABOL helper predicates
+> they just exposed. A fresh
+> `/tmp/cabol-bank02-helper-unfold/bank-02-mutual-exclusion.blaster`
+> regeneration rebuilt `Spec`, `Prepared`, `Obligations`, and `Optimize`
+> (`Undetermined` in 4.9s). Replacing only the final `blaster` tail with
+> `trace_state; admit` built in 47s and reduced the residual trace to 11
+> post-split branches. In the earlier fact-scoped scratch shape, the same
+> helper unfolding reduced the trace from 95 residual branches to 2, but
+> the real final `blaster` tail still timed out under a 600s cap. Keep
+> Bank-02 classified as proof-shape work over feasible multi-output
+> spending branches, not missing source Blasterization.
 > Scratch follow-ups should not switch bounded `COUNT AT LEAST` lowering
 > to positive-only disjunction globally: Bank-00 and Bank-02 still timed
 > out in `Theorems`, and closed CTF-08 regressed to a 1200s theorem
