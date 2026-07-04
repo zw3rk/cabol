@@ -3518,9 +3518,15 @@ dependencies.
   `Spec`, `Prepared`, and `Obligations`, but strict `Theorems` again
   timed out after 1200s and direct warmed `CabolBlaster.Optimize` timed
   out under 900s with no `Optimize.olean`; keep Bank-12 on
-  optimizer/proof-shape scale work after preparation. Bank-13 now also builds
-  `Prepared`, `Obligations`, and `Diagnostics`, but
-  `CabolBlaster.Theorems` times out after 1200s. Bank-04 and bank-10
+  optimizer/proof-shape scale work after preparation. A fresh 2026-07-04
+  Bank-13 strict recheck in
+  `/tmp/cabol-bank13-current-proof/bank-13-almost-there.blaster` rebuilt
+  `Spec`, `Prepared`, and `Obligations`, but strict
+  `CabolBlaster.Theorems` failed with a deterministic `whnf` heartbeat at
+  `CabolBlaster/Theorems.lean:14`, and direct warmed
+  `CabolBlaster.Optimize` timed out under 900s with no `Optimize.olean`;
+  keep Bank-13 on optimizer/proof-shape scale work after preparation.
+  Bank-04 and bank-10
   now build `Prepared`, `Obligations`, and `Diagnostics`, but
   `CabolBlaster.Theorems` times out after 1200s. A later 2026-07-02
   witness-alignment pass added bank-09's non-negative account-output
@@ -3859,8 +3865,16 @@ dependencies.
   nonrecursive 136,161-byte / 1,654-line / 245-builtin profile, but
   warmed `CabolBlaster.Optimize` times out under 180s. Keep Bank-13 on
   cheque optimizer/proof-shape scale work rather than ByteString import
-  cleanup or source Blasterization. A later input-disjointness theorem
-  probe closes the one-input and same-position two-input bank/account
+  cleanup or source Blasterization. A fresh 2026-07-04 strict recheck in
+  `/tmp/cabol-bank13-current-proof/bank-13-almost-there.blaster`: `Spec`,
+  `Prepared`, and `Obligations` build for the current nonrecursive
+  136,161-byte / 1,654-line / 245-builtin profile; strict
+  `CabolBlaster.Theorems` fails with a deterministic `whnf` heartbeat at
+  `CabolBlaster/Theorems.lean:14`, and direct warmed
+  `CabolBlaster.Optimize` times out under a 900s shell cap with no
+  `Optimize.olean`. Keep Bank-13 on optimizer/proof-shape scale after
+  preparation. A later input-disjointness theorem probe closes the
+  one-input and same-position two-input bank/account
   script-hash contradiction branches with a cheap trace checkpoint
   (`exit=0`), but the full theorem still times out under 300s
   (`exit=124`), so do not promote early input contradiction as a

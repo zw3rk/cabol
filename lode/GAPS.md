@@ -14,8 +14,11 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > nonrecursive at manifest level; bank-03 and bank-06 are strict
 > `Valid`, while bank-00..02, bank-04..05, and bank-07..13 still need
 > strict proof closure. The remaining hard fixtures are now classified
-> past source Blasterization:
-> bank-00/01/02/04/05/07/08/09/10/11/12/13 reach theorem-side timeout.
+> past source Blasterization. Bank-00 and Bank-02 are theorem/SMT
+> proof-search after fast warmed `CabolBlaster.Optimize`; Bank-10,
+> Bank-12, and Bank-13 are optimizer/proof-shape scale after
+> preparation/obligations; the other open bank fixtures remain strict
+> proof-closure work over generated nonrecursive profiles.
 > A fresh 2026-07-04 Bank-00 run with the productized known-case
 > proof-fastpath kept the generated workdir at
 > `/tmp/cabol-bank00-current-strict`; warm `CabolBlaster.Prepared`
@@ -1064,6 +1067,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > 245-builtin profile, but warmed `CabolBlaster.Optimize` times out under
 > 180s. Keep Bank-13 grouped with cheque optimizer/proof-shape scale
 > work, not ByteString import cleanup or missing source Blasterization.
+> A fresh 2026-07-04 strict/prep-CEK Bank-13 recheck in
+> `/tmp/cabol-bank13-current-proof/bank-13-almost-there.blaster` rebuilt
+> the same profile through `Spec`, `Prepared`, and `Obligations`; strict
+> `CabolBlaster.Theorems` failed with a deterministic `whnf` heartbeat
+> timeout at `CabolBlaster/Theorems.lean:14`, and direct warmed
+> `CabolBlaster.Optimize` timed out under a 900s shell cap with no
+> `Optimize.olean`. Bank-13 therefore stays on optimizer/proof-shape
+> scale after preparation, not generated source or theorem-module import
+> cleanup.
 > A later input-disjointness theorem probe in the same workspace closes
 > the one-input and same-position two-input bank/account script-hash
 > contradiction branches; a trace checkpoint exits with `exit=0`, but

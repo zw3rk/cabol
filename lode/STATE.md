@@ -11,7 +11,12 @@
 > nonrecursive at manifest level; bank-03 and bank-06 have strict
 > focused/Nix Blaster evidence for `Valid` and focused Make gates,
 > while bank-00..02, bank-04..05, and bank-07..13 still need strict
-> proof closure.
+> proof closure. No mapped CTF or bank item is missing source-level
+> Blasterization. Current 2026-07-04 splits: Bank-00 and Bank-02 are
+> theorem/SMT proof-search after fast warmed `CabolBlaster.Optimize`;
+> Bank-10, Bank-12, and Bank-13 are optimizer/proof-shape scale after
+> preparation/obligations, with the Bank-10 return-frame fast path ruled
+> out as a standalone fix.
 
 **Snapshot:** 85 example contracts total, including 52 under
 `examples/complex/`; 355 unit/regression `.cabol` contracts under
@@ -377,6 +382,18 @@ attacker-payout premise intact, replayed `Prepared`, and entered
 `CabolBlaster.TheoremsOutputCoLocate`, but still timed out under a 600s
 wall cap (`exit=124`). Do not promote output witness co-location alone
 as Bank-13 closure.
+
+2026-07-04 bank-13 fresh strict/optimizer recheck: a fresh
+`/tmp/cabol-bank13-current-proof/bank-13-almost-there.blaster` run with
+`BLASTER_LAKE_REUSE=0`, `BLASTER_LAKE_PREP_CEK=1`, and a 1200s Lake
+timeout rebuilt the current nonrecursive 136,161-byte / 1,654-line /
+245-builtin profile. `Spec`, `Prepared`, and `Obligations` all built, but
+strict `CabolBlaster.Theorems` failed with a deterministic `whnf`
+heartbeat timeout at `CabolBlaster/Theorems.lean:14`. A direct warmed
+`CabolBlaster.Optimize` split then timed out under a 900s shell cap and
+left no `Optimize.olean`, so Bank-13 remains optimizer/proof-shape scale
+work after preparation, not generated source, ByteString import, or
+source Blasterization work.
 
 2026-07-02 bank payout lower-bound follow-up: bank-00, bank-02,
 bank-04, bank-05, and bank-11 through bank-13 now state attacker/cheque
@@ -1855,9 +1872,9 @@ optimizing every branch. Verified locally with
 `scripts/test_blaster_manifest_runner.sh` and a cold generated CTF-06
 `BLASTER_CTF_TARGETS=CabolBlaster.Optimize` run under
 `BLASTER_LAKE_PREP_CEK=1`: `CabolBlaster.Optimize` built successfully
-and reported `Undetermined` in 1.7s. Full `CabolBlaster.Theorems` /
-SMT proof remains open; scratch translator experiments were not shipped
-after reaching a Lean stack overflow.
+and reported `Undetermined` in 1.7s. At that point, full
+`CabolBlaster.Theorems` / SMT proof remained open; scratch translator
+experiments were not shipped after reaching a Lean stack overflow.
 
 2026-06-30 theorem-side proper-fix follow-up: the local Blaster runner
 patch now gets CTF-06 past the concrete translator failures seen after
