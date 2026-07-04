@@ -201,16 +201,16 @@ promotes only for all-constant folds such as `"AB" || "CDE" ->
 `pad(2, "AB")` now have verified official-direct promotion evidence and
 the official IrSource writer rejects divergent `literalWidth` metadata.
 The checked-copy identity subset now has promoted evidence for exact
-fixed bytes, `Uint<64>`, and Boolean: `FUNCTION IDENTITY(TRUE)` lowers
-to `identity<Boolean>`, emits a one-field checked copy, and promotes
-through verified replay; synthetic public-Boolean row coverage proves the
-same `[1]` copy shape for public Boolean inputs. Source-level
-`ZK-FIELD-ELEMENT` identity now also lowers to `identity<Field>` and a
-one-slot native Field copy in the official IrSource candidate; scalar
-Field replay schema/range validation is pinned, but verified
-`identity<Field>` success promotion is still open. Broader raw
-`USAGE DATA`, private, and disclosed identity flows remain outside the
-promoted subset until their boundary semantics are explicit.
+fixed bytes, `Uint<64>`, Boolean, and scalar
+`ZK-FIELD-ELEMENT` / `COMPUTATIONAL-X`: `FUNCTION IDENTITY(TRUE)`
+lowers to `identity<Boolean>`, emits a one-field checked copy, and
+promotes through verified replay; source-level `ZK-FIELD-ELEMENT`
+identity lowers to `identity<Field>`, emits a one-slot native Field
+copy, validates decimal scalar Field replay under the pinned Compact v1
+range, and promotes through verified replay. Synthetic public-Boolean
+row coverage proves the same `[1]` copy shape for public Boolean inputs.
+Broader raw `USAGE DATA`, private, and disclosed identity flows remain
+outside the promoted subset until their boundary semantics are explicit.
 Mixed constant/public fixed-byte concat now also promotes when public
 runtime components are already byte-split and the remaining components
 are compile-time fixed bytes, such as `"AB" || PART-B`.

@@ -4691,6 +4691,9 @@ END CONTRACT PURE-IDENTITY-FIELD-OFFICIAL.
       }\n"
       integer
   in
+  let pure_identity_field_valid_replay_input =
+    pure_identity_field_replay_input "42"
+  in
   let pure_identity_field_negative_replay_input =
     pure_identity_field_replay_input "-1"
   in
@@ -11284,6 +11287,115 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"officialZkir": false|} identity_uint_overflow_proof_index;
   assert_not_contains "pure identity uint overflow manifest redacts raw value"
     "18446744073709551616" identity_uint_overflow_manifest;
+  let ( pure_identity_field_dir,
+        pure_identity_field_manifest,
+        pure_identity_field_proof_index ) =
+    compile_with_scripts ~program_override:pure_identity_field_program
+      ~proof_runner_script:run_circuit_runner_script
+      ~replay_input_text:pure_identity_field_valid_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_identity_field_success"
+      success_proof_script
+  in
+  assert_contains "verified pure identity field replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_identity_field_manifest;
+  assert_contains "verified pure identity field replay records required input"
+    {|"requiredReplayInputCount": 1|} pure_identity_field_manifest;
+  assert_contains "verified pure identity field replay records source field"
+    {|"compactName": "source_field"|} pure_identity_field_manifest;
+  assert_contains
+    "verified pure identity field replay records scalar field payload kind"
+    {|"fieldPayloadKind": "scalar-field"|} pure_identity_field_manifest;
+  assert_contains
+    "verified pure identity field replay records decimal field payload"
+    {|"fieldPayloadShape": "decimal-integer-string"|}
+    pure_identity_field_manifest;
+  assert_contains
+    "verified pure identity field replay records field range policy"
+    {|"fieldRangePolicy": "compact-v1-scalar-field"|}
+    pure_identity_field_manifest;
+  assert_contains "verified pure identity field replay records field maximum"
+    Cabol_midnight.Field_policy.maximum_value pure_identity_field_manifest;
+  assert_contains "verified pure identity field replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_identity_field_manifest;
+  assert_contains
+    "verified pure identity field proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_identity_field_manifest;
+  assert_contains "verified pure identity field replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_identity_field_manifest;
+  assert_contains "verified pure identity field replay marks selected backend"
+    {|"backendModeStatus": "selected"|} pure_identity_field_manifest;
+  assert_contains "verified pure identity field replay marks official zkir true"
+    {|"officialZkir": true|} pure_identity_field_manifest;
+  assert_contains "verified pure identity field replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_identity_field_manifest;
+  assert_contains "verified pure identity field replay records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+    pure_identity_field_manifest;
+  assert_contains "verified pure identity field replay records promoted text"
+    {|"direct-zkir/official/run.zkir"|} pure_identity_field_manifest;
+  assert_contains "verified pure identity field replay records generated binary"
+    {|"direct-zkir/official/run.bzkir"|} pure_identity_field_manifest;
+  assert_contains "verified pure identity field replay records proof output"
+    {|"direct-zkir/official/run.proof.json"|} pure_identity_field_manifest;
+  assert_contains
+    "verified pure identity field proof index marks official zkir true"
+    {|"officialZkir": true|} pure_identity_field_proof_index;
+  assert_contains "verified pure identity field proof index records circuit"
+    {|"run"|} pure_identity_field_proof_index;
+  let pure_identity_field_official_text =
+    read_file
+      (Filename.concat pure_identity_field_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure identity field official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_identity_field_official_text;
+  assert_contains "pure identity field official text records function call"
+    {|"wireOpcode": "wire.expr.function-call"|}
+    pure_identity_field_official_text;
+  assert_contains "pure identity field official text preserves function name"
+    {|"functionName": "identity<Field>"|}
+    pure_identity_field_official_text;
+  assert_contains "pure identity field irsource records one proof input"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|}
+    pure_identity_field_official_text;
+  assert_contains "pure identity field irsource copies scalar input"
+    {|"op": "copy", "var": 0|} pure_identity_field_official_text;
+  assert_contains
+    "pure identity field irsource records identity output binding"
+    {|"bindingKind": "identity-function-call-output"|}
+    pure_identity_field_official_text;
+  assert_contains "pure identity field irsource records native field width"
+    {|"fieldByteWidths": [ 32 ]|} pure_identity_field_official_text;
+  let pure_identity_field_replay_artifact =
+    read_file
+      (Filename.concat pure_identity_field_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains
+    "verified pure identity field replay artifact allows official success"
+    {|"officialSuccessAllowed": true|} pure_identity_field_replay_artifact;
+  assert_contains
+    "verified pure identity field replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|}
+    pure_identity_field_replay_artifact;
+  assert_contains "verified pure identity field replay artifact records phase"
+    {|"phase": "verification"|} pure_identity_field_replay_artifact;
+  assert_contains "verified pure identity field replay artifact records outcome"
+    {|"outcome": "success-verified"|} pure_identity_field_replay_artifact;
+  assert_bool "verified pure identity field replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_identity_field_dir
+          "direct-zkir/official/run.bzkir"));
+  assert_bool "verified pure identity field replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_identity_field_dir
+          "direct-zkir/official/run.proof.json"));
   let assert_identity_field_replay_failure label replay_input expected_failure =
     let dir, manifest, proof_index =
       compile_with_scripts ~program_override:pure_identity_field_program

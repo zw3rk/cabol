@@ -3648,11 +3648,12 @@ evidence before joining the official success subset.
 copy for public scalar arguments declared with `COMPUTATIONAL-X` /
 `ZK-FIELD-ELEMENT` and source-level `ZK-FIELD-ELEMENT` identity returns;
 scalar Field replay schema/range validation is pinned to Compact v1
-decimal payloads with `0 <= n < fieldModulus`, but valid
-`identity<Field>` proof-runner success is not promoted yet. Raw
-`USAGE DATA` identity and `Field` conditional branches remain blocked in
-the official IrSource writer until broader Field/Data scalarization
-policy is implemented there. `Uint<N>` literals are encoded as fixed-width
+decimal payloads with `0 <= n < fieldModulus`, and the narrow
+source-level scalar `identity<Field>` shape now promotes through verified
+official-direct proof-runner replay. Raw `USAGE DATA` identity and
+`Field` conditional branches remain blocked in the official IrSource
+writer until broader Field/Data scalarization policy is implemented
+there. `Uint<N>` literals are encoded as fixed-width
 big-endian immediates and fail closed if malformed, negative, or
 overwide; Boolean literals use `00` / `01`; byte literals preserve exact
 payload bytes; padded byte literals append zero bytes to the declared
@@ -3678,8 +3679,10 @@ source-level `FUNCTION IDENTITY(SOURCE-VALUE)` shapes over an exact
 `OCTET-VECTOR LENGTH 32` public input and over a public `PIC 9` /
 `Uint<64>` input, plus the first source-level
 `GOBACK RETURNING FUNCTION IDENTITY(TRUE)` Boolean literal identity
-shape, now promote through the verified official-direct path. Focused
-synthetic coverage also proves public `Boolean` input identity rows emit
+shape and the narrow source-level `ZK-FIELD-ELEMENT`
+`identity<Field>` checked-copy shape, now promote through the verified
+official-direct path. Focused synthetic coverage also proves public
+`Boolean` input identity rows emit
 one checked copy over `[1]`.
 Fixed-byte identity can also preserve a byte-split public layout through
 a following `MOVE` when every downstream consumer is byte-split safe; the
