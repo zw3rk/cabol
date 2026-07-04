@@ -17112,6 +17112,12 @@ let test_midnight_official_direct_emitter_rejects_malformed_typed_rows _ =
     {|"official-wire-role-unknown"|} emitter;
   assert_contains "unknown opcode is a blocker"
     {|"official-wire-opcode-unknown"|} emitter;
+  assert_contains "unknown opcode scope blocker preserves observed opcode"
+    "official-wire-opcode-unknown:wire.expr.future-unknown" emitter;
+  assert_not_contains "unknown opcode avoids legacy scope blocker"
+    "unsupported-wire-opcode:wire.expr.future-unknown" emitter;
+  assert_not_contains "unknown opcode avoids generic irsource opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.future-unknown" emitter;
   assert_contains "missing payload is a blocker"
     {|"official-encoder-payload-missing"|} emitter;
   assert_contains "missing payload field is a blocker"

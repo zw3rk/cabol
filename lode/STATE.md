@@ -128,7 +128,11 @@ non-disclosed map insert operation rows now fail closed with
 `DISPLAY` rows fail with `official-irsource-display-diagnostic-not-lowered`;
 and unskipped standalone `REJECT-TRANSACTION` rows fail with
 `official-irsource-reject-standalone-not-lowered`. Branch-guard reject
-promotion remains the supported IrSource assertion path.
+promotion remains the supported IrSource assertion path. Unknown serialized
+wire opcodes now keep the typed-model `official-wire-opcode-unknown`
+classification, preserve the observed opcode in the scope blocker, and no
+longer report the legacy `unsupported-wire-opcode:*` or generic IrSource
+opcode fallback.
 
 2026-07-01 bank cheque follow-up: the cheque theorems now carry explicit
 successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK

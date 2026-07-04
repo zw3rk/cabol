@@ -649,7 +649,7 @@ let opcode_scope_blocker = function
   | Expr_uint_literal | Wire_host_call ->
       None
   | Unsupported_opcode value ->
-      Some ("unsupported-wire-opcode:" ^ value)
+      Some ("official-wire-opcode-unknown:" ^ value)
 
 let payload_kind = function
   | Wire_assign -> "assign"
@@ -7058,9 +7058,9 @@ let lower_ir_source_instruction ctx circuit instruction =
         "official-irsource-reject-standalone-not-lowered"
   | Wire_return -> lower_return_instruction ctx circuit instruction
   | Wire_return_unit -> ()
-  | opcode ->
+  | Unsupported_opcode value ->
       add_ir_source_blocker ctx
-        ("official-irsource-opcode-unsupported:" ^ opcode_to_string opcode)
+        ("official-irsource-wire-opcode-unknown:" ^ value)
 
 let lower_ir_source_instructions ctx circuit instructions =
   let rec loop remaining =
