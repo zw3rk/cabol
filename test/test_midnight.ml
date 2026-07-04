@@ -37922,6 +37922,220 @@ END CONTRACT PRIVATE-CONDITION-DISPLAY.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
 
+let test_midnight_private_condition_exit_controls_public_continuation_is_diagnostic
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PRIVATE-CONDITION-EXIT-CONTINUATION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 BOARD-STATUS PIC 9 VALUE 0.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-FLAG PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    IF SECRET-FLAG IS EQUAL TO 1
+        EXIT-CIRCUIT
+    END-IF.
+    MOVE 1 TO BOARD-STATUS WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PRIVATE-CONDITION-EXIT-CONTINUATION.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"private_condition_exit_continuation.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
+
+let test_midnight_private_condition_goback_controls_public_continuation_is_diagnostic
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PRIVATE-CONDITION-GOBACK-CONTINUATION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WITNESS-STORAGE SECTION.
+01 SECRET-FLAG PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    IF SECRET-FLAG IS EQUAL TO 1
+        GOBACK
+    END-IF.
+    DISPLAY "PUBLIC-CONTINUATION".
+    EXIT-CIRCUIT.
+
+END CONTRACT PRIVATE-CONDITION-GOBACK-CONTINUATION.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"private_condition_goback_continuation.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
+
+let test_midnight_private_condition_accept_controls_public_continuation_is_diagnostic
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PRIVATE-CONDITION-ACCEPT-CONTINUATION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WITNESS-STORAGE SECTION.
+01 SECRET-FLAG PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    IF SECRET-FLAG IS EQUAL TO 1
+        ACCEPT
+    END-IF.
+    DISPLAY "PUBLIC-CONTINUATION".
+    EXIT-CIRCUIT.
+
+END CONTRACT PRIVATE-CONDITION-ACCEPT-CONTINUATION.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"private_condition_accept_continuation.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
+
+let test_midnight_private_condition_identical_empty_exits_do_not_diagnose _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PRIVATE-CONDITION-IDENTICAL-EMPTY-EXITS.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WITNESS-STORAGE SECTION.
+01 SECRET-FLAG PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    IF SECRET-FLAG IS EQUAL TO 1
+        EXIT-CIRCUIT
+    ELSE
+        ACCEPT
+    END-IF.
+    DISPLAY "UNREACHABLE-CONTINUATION".
+
+END CONTRACT PRIVATE-CONDITION-IDENTICAL-EMPTY-EXITS.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"private_condition_identical_empty_exits.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics
+
+let test_midnight_private_evaluate_exit_controls_public_continuation_is_diagnostic
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PRIVATE-EVALUATE-EXIT-CONTINUATION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WITNESS-STORAGE SECTION.
+01 SECRET-FLAG PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EVALUATE SECRET-FLAG
+        WHEN 1
+            EXIT-CIRCUIT
+    END-EVALUATE.
+    DISPLAY "PUBLIC-CONTINUATION".
+    EXIT-CIRCUIT.
+
+END CONTRACT PRIVATE-EVALUATE-EXIT-CONTINUATION.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"private_evaluate_exit_continuation.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
+
+let test_midnight_private_evaluate_matching_exit_controls_public_continuation_is_diagnostic
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PRIVATE-EVALUATE-MATCHING-EXIT-CONTINUATION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 BOARD-STATUS PIC 9 VALUE 0.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-DATA PIC X(32) USAGE IS DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EVALUATE MATCHING SECRET-DATA
+        WHEN CONSTR 0 ()
+            EXIT-CIRCUIT
+        WHEN OTHER
+            CONTINUE
+    END-EVALUATE.
+    MOVE 1 TO BOARD-STATUS WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PRIVATE-EVALUATE-MATCHING-EXIT-CONTINUATION.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"private_evaluate_matching_exit_continuation.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
+
 let test_midnight_private_search_display_is_diagnostic _ =
   let source =
     {|
@@ -37951,6 +38165,44 @@ END CONTRACT PRIVATE-SEARCH-DISPLAY.
 |}
   in
   let program = parse_source ~filename:"private_search_display.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
+
+let test_midnight_private_search_accept_controls_public_continuation_is_diagnostic
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PRIVATE-SEARCH-ACCEPT-CONTINUATION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES INDEXED BY IDX VALUE 0.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-NEEDLE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    SEARCH NUMS VARYING IDX
+        WHEN NUMS(IDX) = SECRET-NEEDLE
+            ACCEPT
+    END-SEARCH.
+    DISPLAY "PUBLIC-CONTINUATION".
+    EXIT-CIRCUIT.
+
+END CONTRACT PRIVATE-SEARCH-ACCEPT-CONTINUATION.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"private_search_accept_continuation.cabol"
+      source
+  in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
 
@@ -48481,8 +48733,22 @@ let suite =
          >:: test_midnight_private_condition_ledger_write_is_diagnostic;
          "private condition display is diagnostic"
          >:: test_midnight_private_condition_display_is_diagnostic;
+         "private condition exit controls public continuation is diagnostic"
+         >:: test_midnight_private_condition_exit_controls_public_continuation_is_diagnostic;
+         "private condition goback controls public continuation is diagnostic"
+         >:: test_midnight_private_condition_goback_controls_public_continuation_is_diagnostic;
+         "private condition accept controls public continuation is diagnostic"
+         >:: test_midnight_private_condition_accept_controls_public_continuation_is_diagnostic;
+         "private condition identical empty exits do not diagnose"
+         >:: test_midnight_private_condition_identical_empty_exits_do_not_diagnose;
+         "private evaluate exit controls public continuation is diagnostic"
+         >:: test_midnight_private_evaluate_exit_controls_public_continuation_is_diagnostic;
+         "private evaluate matching exit controls public continuation is diagnostic"
+         >:: test_midnight_private_evaluate_matching_exit_controls_public_continuation_is_diagnostic;
          "private search display is diagnostic"
          >:: test_midnight_private_search_display_is_diagnostic;
+         "private search accept controls public continuation is diagnostic"
+         >:: test_midnight_private_search_accept_controls_public_continuation_is_diagnostic;
          "private condition reject lowers"
          >:: test_midnight_private_condition_reject_lowers;
          "overwide literal is diagnostic"

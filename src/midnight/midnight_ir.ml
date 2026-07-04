@@ -6464,6 +6464,241 @@ let evaluate_value_is_private env declarations conditions subject value =
       || operand_is_private env declarations high
   | Condition cond -> condition_is_private env declarations conditions cond
 
+let option_exists pred = function None -> false | Some value -> pred value
+
+let option_guarantees_terminal pred = function
+  | None -> false
+  | Some value -> pred value
+
+let rec statements_have_empty_successful_exit stmts =
+  List.exists statement_has_empty_successful_exit stmts
+
+and statement_has_empty_successful_exit stmt =
+  match stmt.node with
+  | ExitCircuitStmt | AcceptStmt | GobackStmt None -> true
+  | IfStmt { then_stmts; else_stmts; _ } ->
+      statements_have_empty_successful_exit then_stmts
+      || option_exists statements_have_empty_successful_exit else_stmts
+  | EvaluateStmt { when_clauses; when_other; _ } ->
+      List.exists
+        (fun (_value, body) -> statements_have_empty_successful_exit body)
+        when_clauses
+      || option_exists statements_have_empty_successful_exit when_other
+  | EvaluateMatchingStmt { arms; when_other; _ } ->
+      List.exists
+        (fun arm -> statements_have_empty_successful_exit arm.arm_stmts)
+        arms
+      || option_exists statements_have_empty_successful_exit when_other
+  | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+      statements_have_empty_successful_exit at_end
+      || List.exists
+           (fun (_condition, body) ->
+             statements_have_empty_successful_exit body)
+           when_clauses
+  | SearchStmt (SearchAll { at_end; when_clause = _condition, body; _ }) ->
+      statements_have_empty_successful_exit at_end
+      || statements_have_empty_successful_exit body
+  | PerformStmt
+      (PerformVarying { body; _ }
+      | PerformUntil { body; _ }
+      | PerformVaryingMap { body; _ }) ->
+      statements_have_empty_successful_exit body
+  | AddStmt { on_size_error; not_on_size_error; _ }
+  | SubtractStmt { on_size_error; not_on_size_error; _ }
+  | ComputeStmt { on_size_error; not_on_size_error; _ } ->
+      option_exists statements_have_empty_successful_exit on_size_error
+      || option_exists statements_have_empty_successful_exit not_on_size_error
+  | GobackStmt (Some _) | RejectTransactionStmt _ -> false
+  | PerformStmt (PerformParagraph _ | PerformThru _) | MoveStmt _
+  | MoveDisclosureStmt _ | MoveCorresponding _ | InspectStmt _
+  | InspectReplacingStmt _ | ValidateStmt _ | AssertStmt _ | RejectStmt _
+  | DisplayStmt _ | StringStmt _ | UnstringStmt _ | SetStmt _ | CallStmt _
+  | ExitPerformStmt | ContinueStmt ->
+      false
+
+let rec statements_guarantee_terminal stmts =
+  List.exists statement_guarantees_terminal stmts
+
+and statement_guarantees_terminal stmt =
+  match stmt.node with
+  | ExitCircuitStmt | AcceptStmt | GobackStmt _ | RejectTransactionStmt _ ->
+      true
+  | IfStmt { then_stmts; else_stmts; _ } ->
+      statements_guarantee_terminal then_stmts
+      && option_guarantees_terminal statements_guarantee_terminal else_stmts
+  | EvaluateStmt { when_clauses; when_other; _ } ->
+      List.for_all
+        (fun (_value, body) -> statements_guarantee_terminal body)
+        when_clauses
+      && option_guarantees_terminal statements_guarantee_terminal when_other
+  | EvaluateMatchingStmt { arms; when_other; _ } ->
+      let unmatched_terminal =
+        match when_other with
+        | Some body -> statements_guarantee_terminal body
+        | None -> true
+      in
+      List.for_all
+        (fun arm -> statements_guarantee_terminal arm.arm_stmts)
+        arms
+      && unmatched_terminal
+  | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+      statements_guarantee_terminal at_end
+      && List.for_all
+           (fun (_condition, body) -> statements_guarantee_terminal body)
+           when_clauses
+  | SearchStmt (SearchAll { at_end; when_clause = _condition, body; _ }) ->
+      statements_guarantee_terminal at_end
+      && statements_guarantee_terminal body
+  | PerformStmt _ | AddStmt _ | SubtractStmt _ | ComputeStmt _ | MoveStmt _
+  | MoveDisclosureStmt _ | MoveCorresponding _ | InspectStmt _
+  | InspectReplacingStmt _ | ValidateStmt _ | AssertStmt _ | RejectStmt _
+  | DisplayStmt _ | StringStmt _ | UnstringStmt _ | SetStmt _ | CallStmt _
+  | ExitPerformStmt | ContinueStmt ->
+      false
+
+let statements_may_fall_through stmts =
+  not (statements_guarantee_terminal stmts)
+
+let private_empty_exit_controls_fallthrough selected_body alternative_bodies =
+  let selected_has_exit = statements_have_empty_successful_exit selected_body in
+  let selected_may_fall = statements_may_fall_through selected_body in
+  let alternative_has_exit =
+    List.exists statements_have_empty_successful_exit alternative_bodies
+  in
+  let alternative_may_fall =
+    List.exists statements_may_fall_through alternative_bodies
+  in
+  (selected_has_exit && alternative_may_fall)
+  || (selected_may_fall && alternative_has_exit)
+
+let evaluate_tail_has_empty_successful_exit clauses when_other =
+  List.exists
+    (fun (_value, body) -> statements_have_empty_successful_exit body)
+    clauses
+  || option_exists statements_have_empty_successful_exit when_other
+
+let evaluate_tail_may_fall_through clauses when_other =
+  match (clauses, when_other) with
+  | [], None -> true
+  | [], Some body -> statements_may_fall_through body
+  | _ ->
+      List.exists
+        (fun (_value, body) -> statements_may_fall_through body)
+        clauses
+      ||
+      match when_other with
+      | None -> true
+      | Some body -> statements_may_fall_through body
+
+let matching_tail_has_empty_successful_exit arms when_other =
+  List.exists
+    (fun arm -> statements_have_empty_successful_exit arm.arm_stmts)
+    arms
+  || option_exists statements_have_empty_successful_exit when_other
+
+let matching_tail_may_fall_through arms when_other =
+  List.exists
+    (fun arm -> statements_may_fall_through arm.arm_stmts)
+    arms
+  ||
+  match when_other with
+  | Some body -> statements_may_fall_through body
+  | None -> false
+
+let search_basic_alternatives target_index when_clauses at_end =
+  let other_when_bodies =
+    when_clauses
+    |> List.mapi (fun index (_condition, body) -> (index, body))
+    |> List.filter_map (fun (index, body) ->
+           if index = target_index then None else Some body)
+  in
+  at_end :: other_when_bodies
+
+let search_all_alternatives at_end = [ at_end ]
+
+let private_controlled_empty_exit_continuation_locs env declarations conditions
+    stmt =
+  match stmt.node with
+  | IfStmt { condition; then_stmts; else_stmts } ->
+      let alternatives =
+        [ Option.value else_stmts ~default:[] ]
+      in
+      let then_controls =
+        condition_is_private env declarations conditions condition
+        && private_empty_exit_controls_fallthrough then_stmts alternatives
+      in
+      let else_controls =
+        match else_stmts with
+        | None -> false
+        | Some body ->
+            condition_is_private env declarations conditions condition
+            && private_empty_exit_controls_fallthrough body [ then_stmts ]
+      in
+      if then_controls || else_controls then [ stmt.loc ] else []
+  | EvaluateStmt { expr; when_clauses; when_other } ->
+      let rec loop clauses =
+        match clauses with
+        | [] -> []
+        | (value, body) :: rest ->
+            let condition_private =
+              evaluate_value_is_private env declarations conditions expr value
+            in
+            let rest_has_exit =
+              evaluate_tail_has_empty_successful_exit rest when_other
+            in
+            let rest_may_fall =
+              evaluate_tail_may_fall_through rest when_other
+            in
+            let controls =
+              condition_private
+              && ((statements_have_empty_successful_exit body && rest_may_fall)
+                 || (statements_may_fall_through body && rest_has_exit))
+            in
+            let locs = if controls then [ stmt.loc ] else [] in
+            locs @ loop rest
+      in
+      loop when_clauses
+  | EvaluateMatchingStmt { scrutinee; arms; when_other } ->
+      if operand_is_private env declarations (OpIdentifier scrutinee) then
+        let rec loop arms =
+          match arms with
+          | [] -> []
+          | arm :: rest ->
+              let rest_has_exit =
+                matching_tail_has_empty_successful_exit rest when_other
+              in
+              let rest_may_fall =
+                matching_tail_may_fall_through rest when_other
+              in
+              let controls =
+                (statements_have_empty_successful_exit arm.arm_stmts
+               && rest_may_fall)
+                || (statements_may_fall_through arm.arm_stmts && rest_has_exit)
+              in
+              let locs = if controls then [ stmt.loc ] else [] in
+              locs @ loop rest
+        in
+        loop arms
+      else []
+  | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+      when_clauses
+      |> List.mapi (fun index (condition, body) ->
+             let controls =
+               condition_is_private env declarations conditions condition
+               && private_empty_exit_controls_fallthrough body
+                    (search_basic_alternatives index when_clauses at_end)
+             in
+             if controls then Some stmt.loc else None)
+      |> List.filter_map (fun loc -> loc)
+  | SearchStmt (SearchAll { at_end; when_clause = condition, body; _ }) ->
+      let controls =
+        condition_is_private env declarations conditions condition
+        && private_empty_exit_controls_fallthrough body
+             (search_all_alternatives at_end)
+      in
+      if controls then [ stmt.loc ] else []
+  | _ -> []
+
 let evaluate_matching_field_function declarations bind_name =
   match find_decl declarations bind_name with
   | Some decl -> (
@@ -12808,13 +13043,30 @@ and lower_search_statement env declarations conditions paragraphs active loc = f
         table_name None [ when_clause ] at_end
 
 and lower_statements env declarations conditions paragraphs active stmts =
-  List.fold_left
-    (fun (acc_stmts, acc_diags) stmt ->
-      let stmts, diags =
+  match stmts with
+  | [] -> ([], [])
+  | stmt :: rest ->
+      let empty_exit_locs =
+        private_controlled_empty_exit_continuation_locs env declarations
+          conditions stmt
+      in
+      let stmt_stmts, stmt_diags =
         lower_statement env declarations conditions paragraphs active stmt
       in
-      (acc_stmts @ stmts, acc_diags @ diags))
-    ([], []) stmts
+      let rest_stmts, rest_diags =
+        lower_statements env declarations conditions paragraphs active rest
+      in
+      let continuation_diags =
+        if
+          empty_exit_locs <> []
+          && List.exists
+               (statement_has_public_boundary_effect declarations)
+               rest_stmts
+        then
+          List.map private_control_public_boundary_diagnostic empty_exit_locs
+        else []
+      in
+      (stmt_stmts @ rest_stmts, stmt_diags @ continuation_diags @ rest_diags)
 
 let missing_entry_argument_diagnostic loc entry_name name =
   diagnostic Error loc "MIDNIGHT-ENTRY-ARG-001"

@@ -2488,7 +2488,10 @@ public ledger writes, public `DISPLAY`, or public circuit returns. The
 `SEARCH` check also covers the unrolled continuation path, so a
 witness-tainted search predicate cannot privately choose whether an
 `AT END` ledger write or public display is executed. Witness-tainted
-conditions may guard literal
+conditions that choose an empty successful exit (`EXIT-CIRCUIT`, bare
+`GOBACK`, or `ACCEPT`) before a later public boundary also report
+`MIDNIGHT-PRIVACY-002`; identical empty-success exits on all selected
+paths remain allowed. Witness-tainted conditions may guard literal
 `REJECT-TRANSACTION` statements; this is the intended ZK assertion
 pattern for witness authorization. Direct witness-tainted
 `GOBACK RETURNING` values report `MIDNIGHT-PRIVACY-003`.

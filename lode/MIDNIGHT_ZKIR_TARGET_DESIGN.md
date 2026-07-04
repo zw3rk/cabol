@@ -3331,9 +3331,11 @@ Next actions:
    `EVALUATE MATCHING`, and unrolled `SEARCH`; for `SEARCH`, the checked
    controlled body includes both matching branches and the continuation,
    so witness-tainted predicates cannot select an `AT END` ledger write or
-   public display. Path-sensitive handling for witness-tainted empty
-   successful exits (`EXIT-CIRCUIT`, bare `GOBACK`, `ACCEPT`) remains a
-   separate follow-up so harmless identical exits are not rejected
+   public display. Path-sensitive empty successful exits
+   (`EXIT-CIRCUIT`, bare `GOBACK`, `ACCEPT`) are also checked against the
+   later public continuation for source `IF`, `EVALUATE`,
+   `EVALUATE MATCHING`, and unrolled `SEARCH`, while identical
+   empty-success exits on all selected paths are not rejected
    conservatively.
 7. Redact or digest private values in diagnostics, manifests, source
    maps, and property replay.
@@ -10321,6 +10323,10 @@ Backend tests:
   types report `MIDNIGHT-GOBACK-001`; direct witness-tainted return
   values report `MIDNIGHT-PRIVACY-003`, and witness-tainted branch
   conditions selecting public returns report `MIDNIGHT-PRIVACY-002`;
+- witness-tainted conditions selecting `EXIT-CIRCUIT`, bare `GOBACK`, or
+  `ACCEPT` before a later public ledger write, public `DISPLAY`, or
+  public return report `MIDNIGHT-PRIVACY-002`, while paths that all
+  terminate with identical empty-success exits remain allowed;
 - witness-tainted branch conditions may select literal
   `REJECT-TRANSACTION` statements, preserving Midnight authorization
   assertions without reporting `MIDNIGHT-PRIVACY-002`;
