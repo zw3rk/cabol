@@ -4051,6 +4051,73 @@ END CONTRACT PURE-VECTOR-LENGTH-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_vector_index_program =
+    parse_source ~filename:"pure_vector_index_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-VECTOR-INDEX-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SELECTED-KEY PIC X(32) USAGE IS OCTET-VECTOR.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 ALLOWED-KEYS PIC X(32) USAGE IS OCTET-VECTOR OCCURS 3 TIMES.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ALLOWED-KEYS INPUT-IDX.
+    MOVE ALLOWED-KEYS(INPUT-IDX) TO SELECTED-KEY.
+    GOBACK RETURNING SELECTED-KEY.
+
+END CONTRACT PURE-VECTOR-INDEX-OFFICIAL.
+|}
+  in
+  let pure_vector_index_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-VECTOR-INDEX-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"allowed_keys\", \"value\": { \"vectorElements\": [\n\
+    \      { \"bytesHex\": \"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\" },\n\
+    \      { \"bytesHex\": \"202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f\" },\n\
+    \      { \"bytesHex\": \"404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f\" }\n\
+    \    ] } },\n\
+    \    { \"compactName\": \"input_idx\", \"value\": { \"integer\": \"2\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_vector_index_negative_idx_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-VECTOR-INDEX-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"allowed_keys\", \"value\": { \"vectorElements\": [\n\
+    \      { \"bytesHex\": \"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\" },\n\
+    \      { \"bytesHex\": \"202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f\" },\n\
+    \      { \"bytesHex\": \"404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f\" }\n\
+    \    ] } },\n\
+    \    { \"compactName\": \"input_idx\", \"value\": { \"integer\": \"-1\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_vector_includes_program =
     parse_source ~filename:"pure_vector_includes_official.cabol"
       {|
@@ -5242,6 +5309,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"3\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let run_vector_index_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
@@ -8973,6 +9056,140 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"officialZkir": false|} vector_length_bad_count_manifest;
   assert_contains "pure vector length bad count proof index blocks success"
     {|"officialZkir": false|} vector_length_bad_count_proof_index;
+  let ( pure_vector_index_dir,
+        pure_vector_index_manifest,
+        pure_vector_index_proof_index ) =
+    compile_with_scripts ~program_override:pure_vector_index_program
+      ~proof_runner_script:run_vector_index_runner_script
+      ~replay_input_text:pure_vector_index_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_vector_index_success" success_proof_script
+  in
+  assert_contains "verified pure vector index replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_vector_index_manifest;
+  assert_contains "verified pure vector index replay records two inputs"
+    {|"requiredReplayInputCount": 2|} pure_vector_index_manifest;
+  assert_contains "verified pure vector index replay records vector source"
+    {|"compactName": "allowed_keys"|} pure_vector_index_manifest;
+  assert_contains "verified pure vector index replay records index source"
+    {|"compactName": "input_idx"|} pure_vector_index_manifest;
+  assert_contains "verified pure vector index replay records vector boundary"
+    {|"boundaryKind": "vector"|} pure_vector_index_manifest;
+  assert_contains "verified pure vector index replay records occurs count"
+    {|"occursCount": 3|} pure_vector_index_manifest;
+  assert_contains "verified pure vector index replay records element type"
+    {|"vectorElementType": "Bytes<32>"|} pure_vector_index_manifest;
+  assert_contains "verified pure vector index replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_vector_index_manifest;
+  assert_contains
+    "verified pure vector index proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_vector_index_manifest;
+  assert_contains "verified pure vector index replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_vector_index_manifest;
+  assert_contains "verified pure vector index replay marks selected backend"
+    {|"backendModeStatus": "selected"|} pure_vector_index_manifest;
+  assert_contains "verified pure vector index replay marks official zkir true"
+    {|"officialZkir": true|} pure_vector_index_manifest;
+  assert_contains "verified pure vector index replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_vector_index_manifest;
+  assert_contains "verified pure vector index replay records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+    pure_vector_index_manifest;
+  assert_contains "verified pure vector index replay records promoted text"
+    {|"direct-zkir/official/run.zkir"|} pure_vector_index_manifest;
+  assert_contains "verified pure vector index replay records generated binary"
+    {|"direct-zkir/official/run.bzkir"|} pure_vector_index_manifest;
+  assert_contains "verified pure vector index replay records proof output"
+    {|"direct-zkir/official/run.proof.json"|} pure_vector_index_manifest;
+  assert_contains "verified pure vector index proof index marks official zkir true"
+    {|"officialZkir": true|} pure_vector_index_proof_index;
+  assert_contains "verified pure vector index proof index records circuit"
+    {|"run"|} pure_vector_index_proof_index;
+  let pure_vector_index_official_text =
+    read_file
+      (Filename.concat pure_vector_index_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure vector index official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_vector_index_official_text;
+  assert_contains "pure vector index official text records index opcode"
+    {|"wireOpcode": "wire.expr.index-access"|}
+    pure_vector_index_official_text;
+  assert_contains "pure vector index official text records receiver type"
+    {|"receiverType": "Vector<Bytes<32>>"|}
+    pure_vector_index_official_text;
+  assert_contains "pure vector index official text records static count"
+    {|"receiverVectorLength": 3|} pure_vector_index_official_text;
+  assert_contains "pure vector index irsource records scalarized inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 7|}
+    pure_vector_index_official_text;
+  assert_contains "pure vector index irsource records vector input chunks"
+    {|"fieldByteWidths": [ 1, 31, 1, 31, 1, 31 ]|}
+    pure_vector_index_official_text;
+  assert_contains "pure vector index irsource records output binding"
+    {|"bindingKind": "index-access-output"|}
+    pure_vector_index_official_text;
+  assert_contains "pure vector index irsource emits range checks"
+    {|"op": "less_than"|} pure_vector_index_official_text;
+  assert_contains "pure vector index irsource emits range assertions"
+    {|"op": "assert"|} pure_vector_index_official_text;
+  assert_contains "pure vector index irsource emits equality checks"
+    {|"op": "test_eq"|} pure_vector_index_official_text;
+  assert_contains "pure vector index irsource emits selected field muxes"
+    {|"op": "cond_select"|} pure_vector_index_official_text;
+  assert_contains "pure vector index irsource emits public output"
+    {|"op": "output"|} pure_vector_index_official_text;
+  let pure_vector_index_replay_artifact =
+    read_file
+      (Filename.concat pure_vector_index_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains
+    "verified pure vector index replay artifact allows official success"
+    {|"officialSuccessAllowed": true|} pure_vector_index_replay_artifact;
+  assert_contains
+    "verified pure vector index replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|} pure_vector_index_replay_artifact;
+  assert_contains "verified pure vector index replay artifact records phase"
+    {|"phase": "verification"|} pure_vector_index_replay_artifact;
+  assert_contains "verified pure vector index replay artifact records outcome"
+    {|"outcome": "success-verified"|} pure_vector_index_replay_artifact;
+  assert_bool "verified pure vector index replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_vector_index_dir
+          "direct-zkir/official/run.bzkir"));
+  assert_bool "verified pure vector index replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_vector_index_dir
+          "direct-zkir/official/run.proof.json"));
+  let ( _vector_index_negative_idx_dir,
+        vector_index_negative_idx_manifest,
+        vector_index_negative_idx_proof_index ) =
+    compile_with_scripts ~program_override:pure_vector_index_program
+      ~proof_runner_script:replay_validation_failure_runner_script
+      ~replay_input_text:pure_vector_index_negative_idx_replay_input
+      ~runner_contract_verified:true
+      "runner_replay_pure_vector_index_negative_idx_input"
+      success_proof_script
+  in
+  assert_contains "pure vector index negative index replay input fails"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    vector_index_negative_idx_manifest;
+  assert_contains "pure vector index negative index names range failure"
+    "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:input_idx"
+    vector_index_negative_idx_manifest;
+  assert_contains
+    "pure vector index negative index does not invoke proof runner"
+    {|"proofGenerationInvoked": false|} vector_index_negative_idx_manifest;
+  assert_contains "pure vector index negative index keeps official zkir false"
+    {|"officialZkir": false|} vector_index_negative_idx_manifest;
+  assert_contains "pure vector index negative index proof index blocks success"
+    {|"officialZkir": false|} vector_index_negative_idx_proof_index;
   let ( pure_vector_includes_dir,
         pure_vector_includes_manifest,
         pure_vector_includes_proof_index ) =

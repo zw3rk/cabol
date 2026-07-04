@@ -40,7 +40,8 @@ metadata, official IrSource length and membership lowering, malformed
 vector length/includes rows, vector membership return/reject
 authorization branch polarities, replay vector validation, and verified
 official-direct lifecycle promotion for both vector length and vector
-membership plus bad-count replay failure.
+membership plus vector indexed reads; bad-count and negative-index replay
+inputs fail before proof-runner invocation.
 
 2026-07-01 bank cheque follow-up: the cheque theorems now carry explicit
 successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK
@@ -4332,7 +4333,10 @@ chunks, the index is range-asserted, element selection is emitted as
 field-wise `test_eq` / `cond_select` muxes, and the selected value is
 bound as an `index-access-output`. Source-generated
 `(input_idx - 1)` is recognized only as CABOL's one-based index adapter;
-general unsigned subtraction remains outside this promotion.
+general unsigned subtraction remains outside this promotion. Verified
+official-direct lifecycle promotion now covers the source-level vector
+indexed-read fixture, and malformed replay inputs with a negative
+`input_idx` fail in the input adapter before proof generation.
 The proof-boundary metadata records the vector kind, element type, and
 `OCCURS` count, and the local input adapter validates supplied vector
 arguments recursively, including exact occurrence count and element

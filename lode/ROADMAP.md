@@ -152,11 +152,14 @@ one return arm and one `REJECT-TRANSACTION CODE ...` arm lower to an
 official assertion plus the surviving return output; and replay
 validation checks `value.vectorElements` against `occursCount` and
 recursive element boundaries before runner invocation. Static
-`Vector<Bytes<N>>[Uint<64>]` indexed reads are also in the official
-IrSource success subset: the vector is scalarized into repeated
+`Vector<Bytes<N>>[Uint<64>]` indexed reads are also in the verified
+official-direct success subset: the vector is scalarized into repeated
 fixed-byte chunks, CABOL's one-based source index is range-asserted and
-adapted only for compiler-generated `(index - 1)` reads, and element
-selection lowers to field-wise equality plus `cond_select` muxes. Fixed
+adapted only for compiler-generated `(index - 1)` reads, element
+selection lowers to field-wise equality plus `cond_select` muxes, and
+replay validation checks both the vector boundary and `Uint<64>` index
+range before runner invocation. Negative index replay rows fail with a
+stable input-adapter range code and never invoke the proof runner. Fixed
 `Bytes<N>[Uint<64>]` indexed reads, vector returns, non-byte vector
 elements, nested vectors, and general scalarization remain open. The
 scalar binary IrSource subset is now fail-closed on payload/wire type
