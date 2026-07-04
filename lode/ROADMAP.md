@@ -3303,6 +3303,15 @@ dependencies.
   post-split branches versus the 11-branch helper-unfold baseline. Do
   not promote selected-output witness/clearing as a standalone bridge;
   it increases the residual proof surface without proving progress.
+  A later generated contradiction-pruning pass adds `try contradiction`
+  immediately after the output/own/input datum structural splits. In
+  `/tmp/cabol-bank02-current-codex/bank-02-mutual-exclusion.blaster`
+  this reduces the trace-only residual from 11 branches to 2. The real
+  final `blaster` tail still times out under 600s, a branch-local split
+  of the exact account-output count fact widens the trace to 4 branches,
+  and late clearing of the bank-output/payment facts times out before
+  trace output. Keep the contradiction pruning, but target the remaining
+  two multi-output spending branches with a stronger bridge.
   The next Bank-02 attempt needs a stronger
   spending-path bridge or a materially different theorem layout.
   A later `/tmp/cabol-bank02-codex-next` scratch reducer targeted the

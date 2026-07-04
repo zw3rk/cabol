@@ -15403,9 +15403,15 @@ let test_generated_ctf06_theorem_has_singleton_context_splits _ =
   assert_contains lean
     "all_goals\n    cases outputDatum <;>\n      try simp [cabolOutputInlineDatumEquals] at hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext7 hValidContext9 ⊢";
   assert_contains lean
+    "try contradiction\n  all_goals\n    cases ownDatum <;>";
+  assert_contains lean
     "all_goals\n    cases ownDatum <;>\n      try simp at hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext7 hValidContext9 ⊢";
   assert_contains lean
+    "try contradiction\n  all_goals\n    cases inputDatum <;>";
+  assert_contains lean
     "all_goals\n    cases inputDatum <;>\n      try simp at hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext7 hValidContext9 ⊢";
+  assert_contains lean
+    "try contradiction\n  -- Projection lemmas replace the older fully-expanded proof shape:";
   assert_not_contains lean "rename_i ownDatumValue";
   assert_contains lean
     "all_goals\n    unfold cabolBlasterDiagnostic_token_bloat_can_continue_tipjar_goal\n    blaster (timeout: 10)";

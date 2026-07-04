@@ -348,6 +348,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > branches versus the 11-branch helper-unfold baseline. Do not promote
 > the selected-output witness/clearing bridge as a standalone Bank-02
 > fix; it increases residual branch surface without proving progress.
+> A later current-HEAD Bank-02 contradiction-pruning probe in
+> `/tmp/cabol-bank02-current-codex/bank-02-mutual-exclusion.blaster`
+> added `try contradiction` immediately after generated output/own/input
+> datum structural splits. The trace-only theorem tail now reduces the
+> helper-unfold residual from 11 branches to 2 branches. Re-enabling the
+> real final `blaster` tail still times out under a 600s shell cap after
+> replaying `Prepared`, so this is proof-shape progress but not Bank-02
+> closure. A branch-local split of the exact account-output count fact
+> widened the trace to 4 branches, and late clearing of the unused
+> bank-output/payment facts timed out before trace output; do not promote
+> either standalone.
 > Scratch follow-ups should not switch bounded `COUNT AT LEAST` lowering
 > to positive-only disjunction globally: Bank-00 and Bank-02 still timed
 > out in `Theorems`, and closed CTF-08 regressed to a 1200s theorem

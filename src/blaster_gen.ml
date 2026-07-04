@@ -12024,6 +12024,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
             "  all_goals\n    cases outputDatum <;>\n      try simp %sat %s ⊢\n"
             (datum_simp_args output_datum_hypotheses)
             (String.concat " " record_facts)
+          ^ "    try contradiction\n"
       in
       let input_datum_split =
         let has_datum_predicate hypothesis =
@@ -12066,6 +12067,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
             "  all_goals\n    cases inputDatum <;>\n      try simp %sat %s ⊢\n"
             (datum_simp_args input_datum_hypotheses)
             (String.concat " " record_facts)
+          ^ "    try contradiction\n"
       in
       let datum_split =
         let has_transparent_datum_guard =
@@ -12082,6 +12084,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
           Printf.sprintf
             "  all_goals\n    cases ownDatum <;>\n      try simp at %s ⊢\n"
             (String.concat " " record_facts)
+          ^ "    try contradiction\n"
       in
       Printf.sprintf
         "  cases ctx\n  rename_i txInfo redeemer scriptInfo\n  cases txInfo\n  rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation\n%s%s%s"

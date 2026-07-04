@@ -1355,6 +1355,23 @@ instead of the 11 branches from the plain helper-unfold baseline. Do not
 promote the selected-output witness/clearing bridge alone; it increases
 the residual proof surface without closing Bank-02.
 
+2026-07-04 bank-02 generated contradiction-pruning follow-up: a fresh
+`/tmp/cabol-bank02-current-codex/bank-02-mutual-exclusion.blaster`
+workspace confirmed the current nonrecursive 83,895-byte / 1,030-line /
+159-builtin profile. The first cold direct target run exhausted its 600s
+cap while finishing dependency closure, but the preserved generated
+project replayed warm enough for theorem probes. Adding
+`try contradiction` immediately after the generated output-datum,
+own-datum, and input-datum structural splits reduced the trace-only final
+tail from 11 residual branches to 2 residual branches. Restoring the real
+final `blaster (timeout: 10)` tail still timed out under a 600s shell cap
+after replaying `Prepared`, so Bank-02 remains open. A branch-local split
+of the exact account-output count fact widened the trace to 4 branches,
+and late clearing of the unused bank-output/payment source facts timed
+out before emitting trace output. Do not promote those two standalone
+probes; keep the generated contradiction pruning as proof-shape progress
+and target the remaining two multi-output spending branches next.
+
 2026-07-02 theorem-function operand follow-up: bounded
 `FUNCTION COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
 `FUNCTION SUM-INPUT/OUTPUT-VALUE-AT-SCRIPT`, and
