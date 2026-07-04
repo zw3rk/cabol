@@ -3064,7 +3064,9 @@ generation for those inputs. Explicit stale or non-string
 `proof-runner-replay-input-validation-failed` with the corresponding
 `official-proof-runner-replay-abi-digest-mismatch` or
 `official-proof-runner-replay-proof-artifact-digest-mismatch` code and
-block before the runner starts. The replay input schema now also treats
+block before the runner starts; current legacy MD5 and SHA-256 artifact
+digests are accepted during the transition. The replay input schema now
+also treats
 `entryArguments`, `ledgerSnapshots`, and `witnessReturns` as required
 top-level arrays rather than absent sections that silently mean empty
 rows. Missing or non-array public sections fail before proof generation
@@ -3126,7 +3128,11 @@ verifier-key status/digest rows appear under both source artifact
 statuses and artifact digests, and a `digestBinding` block records the
 trusted artifact count, trusted digest count, replay-input digest,
 proof-output digest, verification-output digest, digest algorithm, and
-binding scope. The block now also reports `complete` and
+binding scope. The replay artifact's stable file-status and binding
+surface now uses SHA-256 for replay inputs, source proof artifacts,
+trusted proof artifacts, proof outputs, and verification outputs; legacy
+command summaries keep their separate redacted command/stdout/stderr
+fingerprints. The block now also reports `complete` and
 `missingDigestFields`, so pre-runner and input-adapter failures name the
 absent replay/proof/verification digest components instead of requiring
 tools to infer incompleteness from null fields. Successful runner replay

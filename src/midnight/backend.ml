@@ -29,6 +29,152 @@ let midnight_abi_artifact_name = "contract.midnight-abi.json"
 let official_proof_runner_replay_artifact_name =
   "contract.midnight-proof-runner-replay.json"
 
+let sha256_k =
+  [|
+    0x428a2f98l; 0x71374491l; 0xb5c0fbcfl; 0xe9b5dba5l;
+    0x3956c25bl; 0x59f111f1l; 0x923f82a4l; 0xab1c5ed5l;
+    0xd807aa98l; 0x12835b01l; 0x243185bel; 0x550c7dc3l;
+    0x72be5d74l; 0x80deb1fel; 0x9bdc06a7l; 0xc19bf174l;
+    0xe49b69c1l; 0xefbe4786l; 0x0fc19dc6l; 0x240ca1ccl;
+    0x2de92c6fl; 0x4a7484aal; 0x5cb0a9dcl; 0x76f988dal;
+    0x983e5152l; 0xa831c66dl; 0xb00327c8l; 0xbf597fc7l;
+    0xc6e00bf3l; 0xd5a79147l; 0x06ca6351l; 0x14292967l;
+    0x27b70a85l; 0x2e1b2138l; 0x4d2c6dfcl; 0x53380d13l;
+    0x650a7354l; 0x766a0abbl; 0x81c2c92el; 0x92722c85l;
+    0xa2bfe8a1l; 0xa81a664bl; 0xc24b8b70l; 0xc76c51a3l;
+    0xd192e819l; 0xd6990624l; 0xf40e3585l; 0x106aa070l;
+    0x19a4c116l; 0x1e376c08l; 0x2748774cl; 0x34b0bcb5l;
+    0x391c0cb3l; 0x4ed8aa4al; 0x5b9cca4fl; 0x682e6ff3l;
+    0x748f82eel; 0x78a5636fl; 0x84c87814l; 0x8cc70208l;
+    0x90befffal; 0xa4506cebl; 0xbef9a3f7l; 0xc67178f2l;
+  |]
+
+let sha256_rotr value bits =
+  Int32.logor
+    (Int32.shift_right_logical value bits)
+    (Int32.shift_left value (32 - bits))
+
+let sha256_ch x y z =
+  Int32.logxor (Int32.logand x y) (Int32.logand (Int32.lognot x) z)
+
+let sha256_maj x y z =
+  Int32.logxor
+    (Int32.logxor (Int32.logand x y) (Int32.logand x z))
+    (Int32.logand y z)
+
+let sha256_big_sigma0 x =
+  Int32.logxor
+    (Int32.logxor (sha256_rotr x 2) (sha256_rotr x 13))
+    (sha256_rotr x 22)
+
+let sha256_big_sigma1 x =
+  Int32.logxor
+    (Int32.logxor (sha256_rotr x 6) (sha256_rotr x 11))
+    (sha256_rotr x 25)
+
+let sha256_small_sigma0 x =
+  Int32.logxor
+    (Int32.logxor (sha256_rotr x 7) (sha256_rotr x 18))
+    (Int32.shift_right_logical x 3)
+
+let sha256_small_sigma1 x =
+  Int32.logxor
+    (Int32.logxor (sha256_rotr x 17) (sha256_rotr x 19))
+    (Int32.shift_right_logical x 10)
+
+let sha256_hex input =
+  let input_length = String.length input in
+  let padded_length =
+    let minimum_length = input_length + 1 + 8 in
+    let remainder = minimum_length mod 64 in
+    if remainder = 0 then minimum_length
+    else minimum_length + (64 - remainder)
+  in
+  let message = Bytes.make padded_length '\000' in
+  Bytes.blit_string input 0 message 0 input_length;
+  Bytes.set message input_length (Char.chr 0x80);
+  let bit_length = Int64.mul (Int64.of_int input_length) 8L in
+  for i = 0 to 7 do
+    let shift = (7 - i) * 8 in
+    let byte =
+      Int64.(
+        shift_right_logical bit_length shift |> logand 0xffL |> to_int)
+    in
+    Bytes.set message (padded_length - 8 + i) (Char.chr byte)
+  done;
+  let read_u32 offset =
+    let byte i = Bytes.get message (offset + i) |> Char.code in
+    Int32.(
+      logor
+        (logor
+           (shift_left (of_int (byte 0)) 24)
+           (shift_left (of_int (byte 1)) 16))
+        (logor
+           (shift_left (of_int (byte 2)) 8)
+           (of_int (byte 3))))
+  in
+  let h0 = ref 0x6a09e667l in
+  let h1 = ref 0xbb67ae85l in
+  let h2 = ref 0x3c6ef372l in
+  let h3 = ref 0xa54ff53al in
+  let h4 = ref 0x510e527fl in
+  let h5 = ref 0x9b05688cl in
+  let h6 = ref 0x1f83d9abl in
+  let h7 = ref 0x5be0cd19l in
+  for chunk = 0 to (padded_length / 64) - 1 do
+    let base = chunk * 64 in
+    let w = Array.make 64 0l in
+    for i = 0 to 15 do
+      w.(i) <- read_u32 (base + (i * 4))
+    done;
+    for i = 16 to 63 do
+      w.(i) <-
+        Int32.add
+          (Int32.add (sha256_small_sigma1 w.(i - 2)) w.(i - 7))
+          (Int32.add (sha256_small_sigma0 w.(i - 15)) w.(i - 16))
+    done;
+    let a = ref !h0 in
+    let b = ref !h1 in
+    let c = ref !h2 in
+    let d = ref !h3 in
+    let e = ref !h4 in
+    let f = ref !h5 in
+    let g = ref !h6 in
+    let h = ref !h7 in
+    for i = 0 to 63 do
+      let t1 =
+        Int32.add
+          (Int32.add
+             (Int32.add
+                (Int32.add !h (sha256_big_sigma1 !e))
+                (sha256_ch !e !f !g))
+             sha256_k.(i))
+          w.(i)
+      in
+      let t2 =
+        Int32.add (sha256_big_sigma0 !a) (sha256_maj !a !b !c)
+      in
+      h := !g;
+      g := !f;
+      f := !e;
+      e := Int32.add !d t1;
+      d := !c;
+      c := !b;
+      b := !a;
+      a := Int32.add t1 t2
+    done;
+    h0 := Int32.add !h0 !a;
+    h1 := Int32.add !h1 !b;
+    h2 := Int32.add !h2 !c;
+    h3 := Int32.add !h3 !d;
+    h4 := Int32.add !h4 !e;
+    h5 := Int32.add !h5 !f;
+    h6 := Int32.add !h6 !g;
+    h7 := Int32.add !h7 !h
+  done;
+  Printf.sprintf "%08lx%08lx%08lx%08lx%08lx%08lx%08lx%08lx" !h0 !h1
+    !h2 !h3 !h4 !h5 !h6 !h7
+
 let official_proof_tool_env_var = "CABOL_MIDNIGHT_OFFICIAL_PROOF_TOOL"
 
 let official_proof_tool_version_arg_env_var =
@@ -525,6 +671,22 @@ let artifact_digest ~output_dir path =
     else None
   with _ -> None
 
+let file_sha256_digest path =
+  try
+    let stat = Unix.stat path in
+    if stat.Unix.st_kind = Unix.S_REG then
+      let ic = open_in_bin path in
+      Some
+        (Fun.protect
+           ~finally:(fun () -> close_in_noerr ic)
+           (fun () -> really_input_string ic (in_channel_length ic))
+        |> sha256_hex)
+    else None
+  with _ -> None
+
+let artifact_sha256_digest ~output_dir path =
+  file_sha256_digest (Filename.concat output_dir path)
+
 let artifact_status_json ~output_dir path =
   let byte_length = artifact_size ~output_dir path in
   let content_digest = artifact_digest ~output_dir path in
@@ -544,6 +706,28 @@ let artifact_status_json ~output_dir path =
       ( "digestAlgorithm",
         match content_digest with
         | Some _ -> `String "md5"
+        | None -> `Null );
+    ]
+
+let artifact_sha256_status_json ~output_dir path =
+  let byte_length = artifact_size ~output_dir path in
+  let content_digest = artifact_sha256_digest ~output_dir path in
+  `Assoc
+    [
+      ("path", `String path);
+      ("present", `Bool (byte_length <> None));
+      ( "byteLength",
+        match byte_length with Some size -> `Int size | None -> `Null );
+      ( "nonEmpty",
+        `Bool
+          (match byte_length with Some size -> size > 0 | None -> false) );
+      ( "contentDigest",
+        match content_digest with
+        | Some digest -> `String digest
+        | None -> `Null );
+      ( "digestAlgorithm",
+        match content_digest with
+        | Some _ -> `String "sha256"
         | None -> `Null );
     ]
 
@@ -6862,6 +7046,8 @@ let absolute_file_digest path =
     else None
   with _ -> None
 
+let absolute_file_sha256_digest = file_sha256_digest
+
 let absolute_file_status_json path =
   let byte_length = absolute_file_size path in
   let digest = absolute_file_digest path in
@@ -6878,6 +7064,24 @@ let absolute_file_status_json path =
         match digest with Some value -> `String value | None -> `Null );
       ( "digestAlgorithm",
         match digest with Some _ -> `String "md5" | None -> `Null );
+    ]
+
+let absolute_file_sha256_status_json path =
+  let byte_length = absolute_file_size path in
+  let digest = absolute_file_sha256_digest path in
+  `Assoc
+    [
+      ("path", `String path);
+      ("present", `Bool (byte_length <> None));
+      ( "byteLength",
+        match byte_length with Some size -> `Int size | None -> `Null );
+      ( "nonEmpty",
+        `Bool
+          (match byte_length with Some size -> size > 0 | None -> false) );
+      ( "contentDigest",
+        match digest with Some value -> `String value | None -> `Null );
+      ( "digestAlgorithm",
+        match digest with Some _ -> `String "sha256" | None -> `Null );
     ]
 
 let normalized_replay_name value =
@@ -7581,152 +7785,6 @@ and replay_map_validation_failures ~section ~name boundary replay_row =
 let replay_value_validation_failures ~section boundary replay_row =
   let name = replay_row_display_name boundary in
   replay_value_validation_failures_named ~section ~name boundary replay_row
-
-let sha256_k =
-  [|
-    0x428a2f98l; 0x71374491l; 0xb5c0fbcfl; 0xe9b5dba5l;
-    0x3956c25bl; 0x59f111f1l; 0x923f82a4l; 0xab1c5ed5l;
-    0xd807aa98l; 0x12835b01l; 0x243185bel; 0x550c7dc3l;
-    0x72be5d74l; 0x80deb1fel; 0x9bdc06a7l; 0xc19bf174l;
-    0xe49b69c1l; 0xefbe4786l; 0x0fc19dc6l; 0x240ca1ccl;
-    0x2de92c6fl; 0x4a7484aal; 0x5cb0a9dcl; 0x76f988dal;
-    0x983e5152l; 0xa831c66dl; 0xb00327c8l; 0xbf597fc7l;
-    0xc6e00bf3l; 0xd5a79147l; 0x06ca6351l; 0x14292967l;
-    0x27b70a85l; 0x2e1b2138l; 0x4d2c6dfcl; 0x53380d13l;
-    0x650a7354l; 0x766a0abbl; 0x81c2c92el; 0x92722c85l;
-    0xa2bfe8a1l; 0xa81a664bl; 0xc24b8b70l; 0xc76c51a3l;
-    0xd192e819l; 0xd6990624l; 0xf40e3585l; 0x106aa070l;
-    0x19a4c116l; 0x1e376c08l; 0x2748774cl; 0x34b0bcb5l;
-    0x391c0cb3l; 0x4ed8aa4al; 0x5b9cca4fl; 0x682e6ff3l;
-    0x748f82eel; 0x78a5636fl; 0x84c87814l; 0x8cc70208l;
-    0x90befffal; 0xa4506cebl; 0xbef9a3f7l; 0xc67178f2l;
-  |]
-
-let sha256_rotr value bits =
-  Int32.logor
-    (Int32.shift_right_logical value bits)
-    (Int32.shift_left value (32 - bits))
-
-let sha256_ch x y z =
-  Int32.logxor (Int32.logand x y) (Int32.logand (Int32.lognot x) z)
-
-let sha256_maj x y z =
-  Int32.logxor
-    (Int32.logxor (Int32.logand x y) (Int32.logand x z))
-    (Int32.logand y z)
-
-let sha256_big_sigma0 x =
-  Int32.logxor
-    (Int32.logxor (sha256_rotr x 2) (sha256_rotr x 13))
-    (sha256_rotr x 22)
-
-let sha256_big_sigma1 x =
-  Int32.logxor
-    (Int32.logxor (sha256_rotr x 6) (sha256_rotr x 11))
-    (sha256_rotr x 25)
-
-let sha256_small_sigma0 x =
-  Int32.logxor
-    (Int32.logxor (sha256_rotr x 7) (sha256_rotr x 18))
-    (Int32.shift_right_logical x 3)
-
-let sha256_small_sigma1 x =
-  Int32.logxor
-    (Int32.logxor (sha256_rotr x 17) (sha256_rotr x 19))
-    (Int32.shift_right_logical x 10)
-
-let sha256_hex input =
-  let input_length = String.length input in
-  let padded_length =
-    let minimum_length = input_length + 1 + 8 in
-    let remainder = minimum_length mod 64 in
-    if remainder = 0 then minimum_length
-    else minimum_length + (64 - remainder)
-  in
-  let message = Bytes.make padded_length '\000' in
-  Bytes.blit_string input 0 message 0 input_length;
-  Bytes.set message input_length (Char.chr 0x80);
-  let bit_length = Int64.mul (Int64.of_int input_length) 8L in
-  for i = 0 to 7 do
-    let shift = (7 - i) * 8 in
-    let byte =
-      Int64.(
-        shift_right_logical bit_length shift |> logand 0xffL |> to_int)
-    in
-    Bytes.set message (padded_length - 8 + i) (Char.chr byte)
-  done;
-  let read_u32 offset =
-    let byte i = Bytes.get message (offset + i) |> Char.code in
-    Int32.(
-      logor
-        (logor
-           (shift_left (of_int (byte 0)) 24)
-           (shift_left (of_int (byte 1)) 16))
-        (logor
-           (shift_left (of_int (byte 2)) 8)
-           (of_int (byte 3))))
-  in
-  let h0 = ref 0x6a09e667l in
-  let h1 = ref 0xbb67ae85l in
-  let h2 = ref 0x3c6ef372l in
-  let h3 = ref 0xa54ff53al in
-  let h4 = ref 0x510e527fl in
-  let h5 = ref 0x9b05688cl in
-  let h6 = ref 0x1f83d9abl in
-  let h7 = ref 0x5be0cd19l in
-  for chunk = 0 to (padded_length / 64) - 1 do
-    let base = chunk * 64 in
-    let w = Array.make 64 0l in
-    for i = 0 to 15 do
-      w.(i) <- read_u32 (base + (i * 4))
-    done;
-    for i = 16 to 63 do
-      w.(i) <-
-        Int32.add
-          (Int32.add (sha256_small_sigma1 w.(i - 2)) w.(i - 7))
-          (Int32.add (sha256_small_sigma0 w.(i - 15)) w.(i - 16))
-    done;
-    let a = ref !h0 in
-    let b = ref !h1 in
-    let c = ref !h2 in
-    let d = ref !h3 in
-    let e = ref !h4 in
-    let f = ref !h5 in
-    let g = ref !h6 in
-    let h = ref !h7 in
-    for i = 0 to 63 do
-      let t1 =
-        Int32.add
-          (Int32.add
-             (Int32.add
-                (Int32.add !h (sha256_big_sigma1 !e))
-                (sha256_ch !e !f !g))
-             sha256_k.(i))
-          w.(i)
-      in
-      let t2 =
-        Int32.add (sha256_big_sigma0 !a) (sha256_maj !a !b !c)
-      in
-      h := !g;
-      g := !f;
-      f := !e;
-      e := Int32.add !d t1;
-      d := !c;
-      c := !b;
-      b := !a;
-      a := Int32.add t1 t2
-    done;
-    h0 := Int32.add !h0 !a;
-    h1 := Int32.add !h1 !b;
-    h2 := Int32.add !h2 !c;
-    h3 := Int32.add !h3 !d;
-    h4 := Int32.add !h4 !e;
-    h5 := Int32.add !h5 !f;
-    h6 := Int32.add !h6 !g;
-    h7 := Int32.add !h7 !h
-  done;
-  Printf.sprintf "%08lx%08lx%08lx%08lx%08lx%08lx%08lx%08lx" !h0 !h1
-    !h2 !h3 !h4 !h5 !h6 !h7
 
 let semantic_value_digest_algorithm =
   "sha256-normalized-proof-output-value-fingerprint-v1"
@@ -8683,21 +8741,33 @@ let official_replay_input_validation_json ~requested_official ~output_dir
               |> Option.value ~default:([], [])
             in
             let digest_failures =
-              let check_digest field digest failure =
+              let check_digest field current_digests failure =
                 match field_or_null field replay_json with
                 | `Null -> []
-                | `String expected -> (
-                    match digest with
-                    | Some actual when String.equal expected actual -> []
-                    | Some _ -> [ failure ]
-                    | None -> [ failure ^ ":missing-current-digest" ])
+                | `String expected ->
+                    if
+                      List.exists
+                        (function
+                          | Some actual -> String.equal expected actual
+                          | None -> false)
+                        current_digests
+                    then []
+                    else if List.exists Option.is_some current_digests then
+                      [ failure ]
+                    else [ failure ^ ":missing-current-digest" ]
                 | _ -> [ failure ]
               in
               check_digest "midnightAbiDigest"
-                (artifact_digest ~output_dir midnight_abi_artifact_name)
+                [
+                  artifact_digest ~output_dir midnight_abi_artifact_name;
+                  artifact_sha256_digest ~output_dir midnight_abi_artifact_name;
+                ]
                 "official-proof-runner-replay-abi-digest-mismatch"
               @ check_digest "proofArtifactIndexDigest"
-                  (absolute_file_digest proof_artifacts_file)
+                  [
+                    absolute_file_digest proof_artifacts_file;
+                    absolute_file_sha256_digest proof_artifacts_file;
+                  ]
                   "official-proof-runner-replay-proof-artifact-digest-mismatch"
             in
             let section_failures, redacted_rows =
@@ -10523,10 +10593,10 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
 	                             ())
 	                      else
 	                        let proof_output_json =
-	                          absolute_file_status_json proof_output
+	                          absolute_file_sha256_status_json proof_output
 	                        in
 	                        let verification_output_json =
-	                          absolute_file_status_json verification_output
+	                          absolute_file_sha256_status_json verification_output
 	                        in
 	                        let proof_output_failures =
 	                          if absolute_file_size proof_output = None then
@@ -10938,6 +11008,11 @@ let absolute_file_status_from_json_path name json =
   | Some path -> absolute_file_status_json path
   | None -> `Null
 
+let absolute_file_sha256_status_from_json_path name json =
+  match json_string_opt name json with
+  | Some path -> absolute_file_sha256_status_json path
+  | None -> `Null
+
 let proof_runner_phase_from_failure failure =
   match String.split_on_char ':' failure with
   | _code :: ("input-adapter" as phase) :: _ -> Some phase
@@ -11065,14 +11140,14 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
   in
   let replay_input_digest =
     Option.bind (json_string_opt "replayInputPath" runner_json)
-      absolute_file_digest
+      absolute_file_sha256_digest
   in
   let trusted_official_proof_artifacts =
     string_list_field "trustedOfficialProofArtifacts" runner_json
   in
   let trusted_official_proof_artifact_statuses =
     trusted_official_proof_artifacts
-    |> List.map (artifact_status_json ~output_dir)
+    |> List.map (artifact_sha256_status_json ~output_dir)
   in
   let trusted_official_proof_artifact_digest_count =
     trusted_official_proof_artifact_statuses
@@ -11167,7 +11242,7 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
               `String "cabol-official-proof-runner-replay-artifact" );
             ("schemaVersion", `Int 1);
             ("stability", `String "stable-for-property-replay-v1");
-            ("digestAlgorithm", `String "md5");
+            ("digestAlgorithm", `String "sha256");
             ( "requiredTopLevelFields",
               string_list_json
                 [
@@ -11257,7 +11332,7 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
       ( "replayInputPath",
         field_or_null "replayInputPath" runner_json );
       ( "replayInputFile",
-        absolute_file_status_from_json_path "replayInputPath" runner_json );
+        absolute_file_sha256_status_from_json_path "replayInputPath" runner_json );
       ( "replayInputValidationStatus",
         field_or_null "replayInputValidationStatus" runner_json );
       ( "replayInputTopLevelShapeStatus",
@@ -11280,9 +11355,11 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
         `Assoc
           [
             ( "midnightAbi",
-              artifact_status_json ~output_dir midnight_abi_artifact_name );
+              artifact_sha256_status_json ~output_dir midnight_abi_artifact_name
+            );
             ( "preReplayProofArtifactIndex",
-              artifact_status_json ~output_dir "contract.proof-artifacts.json" );
+              artifact_sha256_status_json ~output_dir "contract.proof-artifacts.json"
+            );
             ( "trustedOfficialProofArtifacts",
               `List trusted_official_proof_artifact_statuses );
             ( "manifestFinalizedAfterReplayArtifact",
@@ -11293,10 +11370,12 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
           [
             ( "midnightAbi",
               option_string_json
-                (artifact_digest ~output_dir midnight_abi_artifact_name) );
+                (artifact_sha256_digest ~output_dir midnight_abi_artifact_name)
+            );
             ( "preReplayProofArtifactIndex",
               option_string_json
-                (artifact_digest ~output_dir "contract.proof-artifacts.json") );
+                (artifact_sha256_digest ~output_dir "contract.proof-artifacts.json")
+            );
             ("replayInput", option_string_json replay_input_digest);
             ( "trustedOfficialProofArtifacts",
               `List trusted_official_proof_artifact_statuses );
@@ -11323,7 +11402,7 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
               verification_output_digest );
             ( "trustedOfficialProofArtifacts",
               `List trusted_official_proof_artifact_statuses );
-            ("digestAlgorithm", `String "md5");
+            ("digestAlgorithm", `String "sha256");
             ( "bindingScope",
               `String
                 "replay-input-current-official-proof-artifacts-proof-output-verification-output" );
@@ -11388,6 +11467,7 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
                   "digestBinding.status";
                   "digestBinding.complete";
                   "digestBinding.missingDigestFields";
+                  "digestBinding.digestAlgorithm";
                   "commandSummaries.versionProbe.kind";
                   "commandSummaries.versionProbe.present";
                   "commandSummaries.versionProbe.planPresent";

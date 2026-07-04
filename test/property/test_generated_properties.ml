@@ -980,6 +980,27 @@ let assert_list_length path expected json =
         (Printf.sprintf "%s expected list length %d"
            (String.concat "." path) expected)
 
+let assert_list_items_string path field expected json =
+  match json_list_path json path with
+  | Some items ->
+      List.iteri
+        (fun index item ->
+          match json_string_path item [ field ] with
+          | Some actual when String.equal actual expected -> ()
+          | Some actual ->
+              failwith
+                (Printf.sprintf "%s[%d].%s expected %S, got %S"
+                   (String.concat "." path) index field expected actual)
+          | None ->
+              failwith
+                (Printf.sprintf "%s[%d].%s expected string %S"
+                   (String.concat "." path) index field expected))
+        items
+  | None ->
+      failwith
+        (Printf.sprintf "%s expected list for item field assertion"
+           (String.concat "." path))
+
 let expected_ledger_replay_row = function
   | Verified_ledger_success | Ledger_snapshot_overflow ->
       Some ("current_value", "uint", "Uint<64>")
@@ -1947,6 +1968,7 @@ let assert_replay_artifact scenario json =
   assert_string [ "format" ] "cabol-official-proof-runner-replay-artifact" json;
   assert_int [ "version" ] 1 json;
   assert_string [ "target" ] target_name json;
+  assert_string [ "schemaContract"; "digestAlgorithm" ] "sha256" json;
   assert_string [ "contract" ] (scenario_contract scenario) json;
   assert_string [ "backendMode" ] backend_mode_name json;
   assert_bool [ "officialZkir" ] (scenario_official_success scenario) json;
@@ -2007,6 +2029,8 @@ let assert_replay_artifact scenario json =
   assert_string_list_contains [ "propertyReplay"; "stableFields" ]
     "digestBinding.missingDigestFields" json;
   assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "digestBinding.digestAlgorithm" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
     "replayInputTopLevelShapeStatus" json;
   assert_string_list_contains [ "propertyReplay"; "stableFields" ]
     "commandSummaries.versionProbe.kind" json;
@@ -2059,11 +2083,14 @@ let assert_replay_artifact scenario json =
       assert_ledger_replay_input_row scenario json
   | _ -> ());
   assert_non_null [ "artifactDigests"; "midnightAbi" ] json;
+  assert_string [ "sourceArtifactStatuses"; "midnightAbi"; "digestAlgorithm" ]
+    "sha256" json;
   assert_bool [ "digestBinding"; "complete" ]
     (scenario_missing_digest_fields scenario = [])
     json;
   assert_string_list [ "digestBinding"; "missingDigestFields" ]
     (scenario_missing_digest_fields scenario) json;
+  assert_string [ "digestBinding"; "digestAlgorithm" ] "sha256" json;
   assert_string [ "commandSummaries"; "versionProbe"; "format" ]
     "cabol-command-summary" json;
   assert_int [ "commandSummaries"; "versionProbe"; "version" ] 1 json;
@@ -2106,7 +2133,11 @@ let assert_replay_artifact scenario json =
   | Verification_success_conflict | Verification_success_not_boolean
   | Verifier_reject ->
       assert_non_null [ "artifactDigests"; "preReplayProofArtifactIndex" ] json;
-      assert_non_null [ "artifactDigests"; "replayInput" ] json);
+      assert_non_null [ "artifactDigests"; "replayInput" ] json;
+      assert_string [ "replayInputFile"; "digestAlgorithm" ] "sha256" json;
+      assert_string
+        [ "sourceArtifactStatuses"; "preReplayProofArtifactIndex"; "digestAlgorithm" ]
+        "sha256" json);
   if proof_outputs_expected then (
     assert_string [ "commandSummaries"; "proofRunnerInvocation"; "format" ]
       "cabol-command-summary" json;
@@ -2190,10 +2221,18 @@ let assert_replay_artifact scenario json =
     assert_non_null [ "digestBinding"; "replayInputDigest" ] json;
     assert_non_null [ "digestBinding"; "proofOutputDigest" ] json;
     assert_non_null [ "digestBinding"; "verificationOutputDigest" ] json;
+    assert_string [ "proofOutput"; "digestAlgorithm" ] "sha256" json;
+    assert_string [ "verificationOutput"; "digestAlgorithm" ] "sha256" json;
     assert_list_length [ "digestBinding"; "trustedOfficialProofArtifacts" ] 3
       json;
     assert_list_length [ "artifactDigests"; "trustedOfficialProofArtifacts" ] 3
-      json)
+      json;
+    assert_list_items_string
+      [ "digestBinding"; "trustedOfficialProofArtifacts" ]
+      "digestAlgorithm" "sha256" json;
+    assert_list_items_string
+      [ "artifactDigests"; "trustedOfficialProofArtifacts" ]
+      "digestAlgorithm" "sha256" json)
   else (
     assert_string [ "commandSummaries"; "proofRunnerInvocation"; "format" ]
       "cabol-command-summary" json;

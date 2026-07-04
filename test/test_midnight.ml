@@ -3277,6 +3277,9 @@ let test_midnight_single_circuit_bulletin_board_verified_official_replay_coverag
     compile_with_replay ~expect_errors:false "bundle" bundle_replay_input
       bundle_runner_script
   in
+  let bundle_replay_artifact_json =
+    Yojson.Safe.from_string bundle_replay_artifact
+  in
   assert_contains "bundle replay validates bundle inputs"
     {|"replayInputValidationStatus": "replay-bundle-inputs-valid"|}
     bundle_manifest;
@@ -3343,6 +3346,12 @@ let test_midnight_single_circuit_bulletin_board_verified_official_replay_coverag
     {|"verificationOutputs": [|} bundle_replay_artifact;
   assert_contains "bundle replay artifact completes digest binding"
     {|"complete": true|} bundle_replay_artifact;
+  assert_json_string_path "bundle replay artifact schema uses sha256"
+    [ "schemaContract"; "digestAlgorithm" ]
+    "sha256" bundle_replay_artifact_json;
+  assert_json_string_path "bundle replay artifact binding uses sha256"
+    [ "digestBinding"; "digestAlgorithm" ]
+    "sha256" bundle_replay_artifact_json;
   assert_contains "bundle replay artifact has no missing digest fields"
     {|"missingDigestFields": []|} bundle_replay_artifact;
   assert_contains "bundle official text has both IrSource candidates"
@@ -6697,6 +6706,9 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "standalone replay artifact records stable replay schema"
     {|"stability": "stable-for-property-replay-v1"|}
     success_replay_artifact;
+  assert_json_string_path "standalone replay artifact schema uses sha256"
+    [ "schemaContract"; "digestAlgorithm" ]
+    "sha256" success_replay_artifact_json;
   assert_contains "standalone replay artifact records readiness status"
     {|"status": "proof-runner-contract-ready-runtime-inputs-required"|}
     success_replay_artifact;
@@ -6713,10 +6725,16 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     success_replay_artifact;
   assert_contains "standalone replay artifact records source statuses"
     {|"sourceArtifactStatuses": {|} success_replay_artifact;
+  assert_json_string_path "standalone replay source ABI status uses sha256"
+    [ "sourceArtifactStatuses"; "midnightAbi"; "digestAlgorithm" ]
+    "sha256" success_replay_artifact_json;
   assert_contains "standalone replay artifact records digest evidence"
     {|"artifactDigests": {|} success_replay_artifact;
   assert_contains "standalone replay artifact records digest binding"
     {|"digestBinding": {|} success_replay_artifact;
+  assert_json_string_path "standalone replay artifact binding uses sha256"
+    [ "digestBinding"; "digestAlgorithm" ]
+    "sha256" success_replay_artifact_json;
   assert_contains "standalone replay artifact records incomplete binding"
     {|"complete": false|} success_replay_artifact;
   assert_contains "standalone replay artifact records missing digest fields"
@@ -7172,6 +7190,27 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_json_string_path "standalone replay invocation command digest"
     [ "commandSummaries"; "proofRunnerInvocation"; "commandDigestAlgorithm" ]
     "md5" replay_artifact_json;
+  assert_json_string_path "standalone replay artifact schema digest algorithm"
+    [ "schemaContract"; "digestAlgorithm" ]
+    "sha256" replay_artifact_json;
+  assert_json_string_path "standalone replay artifact binding digest algorithm"
+    [ "digestBinding"; "digestAlgorithm" ]
+    "sha256" replay_artifact_json;
+  assert_json_string_path "standalone replay proof output digest algorithm"
+    [ "proofOutput"; "digestAlgorithm" ]
+    "sha256" replay_artifact_json;
+  assert_json_string_path "standalone replay verification output digest algorithm"
+    [ "verificationOutput"; "digestAlgorithm" ]
+    "sha256" replay_artifact_json;
+  assert_json_string_path "standalone replay input file digest algorithm"
+    [ "replayInputFile"; "digestAlgorithm" ]
+    "sha256" replay_artifact_json;
+  assert_json_string_path "standalone replay source ABI status digest algorithm"
+    [ "sourceArtifactStatuses"; "midnightAbi"; "digestAlgorithm" ]
+    "sha256" replay_artifact_json;
+  assert_json_string_path "standalone replay proof index status digest algorithm"
+    [ "sourceArtifactStatuses"; "preReplayProofArtifactIndex"; "digestAlgorithm" ]
+    "sha256" replay_artifact_json;
   assert_contains "standalone replay artifact records untrusted success flag"
     {|"proofRunnerSuccessTrusted": false|} replay_artifact;
   assert_contains "standalone replay artifact records untrusted promotion status"

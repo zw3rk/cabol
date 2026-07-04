@@ -151,8 +151,12 @@ metadata does not expose raw witness bytes, map keys, or proof-output
 values. Proof-output contracts can now request SHA-256 semantic digest
 equality for return values, scalar ledger writes, and map write
 key/value payloads, with redacted match-status metadata and fail-closed
-algorithm/mismatch codes. Remaining MZK-J work is broader real-runner
-semantic formats and final digest binding to the real runner format.
+algorithm/mismatch codes. Stable proof-runner replay artifact file-status
+rows plus `artifactDigests` / `digestBinding` now use SHA-256 for replay
+inputs, source proof artifacts, trusted proof artifacts, proof outputs,
+and verification outputs.
+Remaining MZK-J work is broader real-runner semantic formats and final
+compatibility binding to the real runner format.
 Static `LENGTH OF` over public `LINKAGE OCCURS` vectors and static
 `Vector<Bytes<N>>.includes(Bytes<N>)` membership are now in the verified
 official-direct success subset: the direct payload records

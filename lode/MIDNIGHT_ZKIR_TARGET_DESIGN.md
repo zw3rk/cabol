@@ -5465,8 +5465,9 @@ Thirty-ninth implementation slice (2026-07-03):
 
 - Replay inputs that explicitly carry `midnightAbiDigest` or
   `proofArtifactIndexDigest` now fail closed unless the field is a string
-  matching the current artifact digest. Non-string digest fields are no
-  longer treated as absent optional metadata.
+  matching either the current legacy MD5 artifact digest or the current
+  SHA-256 artifact digest. Non-string digest fields are no longer treated
+  as absent optional metadata.
 - Focused fake-runner coverage proves stale ABI digest, stale
   proof-artifact-index digest, and wrong-typed ABI digest inputs all become
   `proof-runner-replay-input-validation-failed` before proof generation.
@@ -7094,6 +7095,28 @@ One hundred-second implementation slice (2026-07-04):
   `Boolean` and small `Uint` payloads are enumerable. This slice is not a
   general proof-output evaluator, does not expose raw values, and does not
   yet bind to a real Midnight runner's final proof-output digest format.
+
+One hundred-third implementation slice (2026-07-04):
+
+- MZK-J replay digest binding now uses SHA-256 on the stable replay
+  evidence surface. The standalone proof-runner replay artifact's
+  `schemaContract.digestAlgorithm`, file status rows, `artifactDigests`,
+  and `digestBinding` rows now bind the replay input, source proof
+  artifacts, trusted current official proof artifacts, proof output, and
+  verification output with `sha256` digests.
+- The proof runner's generated proof-output and verification-output
+  status rows now use SHA-256 as well, and optional replay input
+  `midnightAbiDigest` / `proofArtifactIndexDigest` validation accepts
+  either the current legacy MD5 digest or the current SHA-256 digest.
+  Command summaries keep their separate redacted command/stdout/stderr
+  fingerprints and are not part of the proof artifact binding.
+- Focused backend coverage and the generated replay-schema property now
+  assert `schemaContract.digestAlgorithm = "sha256"`,
+  `digestBinding.digestAlgorithm = "sha256"`, SHA-256 replay/source file
+  status rows, trusted proof-artifact status rows, and SHA-256
+  proof-output / verification-output status rows. This is still CABOL's
+  local replay artifact binding; compatibility with a public real-runner
+  envelope and any runner-native digest fields remains open.
 
 Required work:
 
