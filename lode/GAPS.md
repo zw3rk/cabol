@@ -675,7 +675,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > workspace recognized `OfNat.ofNat` literal wrappers for `Nat`/`Int`.
 > That compiled and got past the immediate normalizer crash, but
 > `CabolBlaster.Optimize` then timed out under a 300.203s cap. Literal
-> wrapper support alone is not Bank-04 closure.
+> wrapper support alone is not Bank-04 closure. A later runner patch
+> productized just that narrow literal-wrapper support inside
+> `BLASTER_LAKE_PROOF_FASTPATH`, inherited by `BLASTER_LAKE_PREP_CEK=1`;
+> the preserved Bank-04 scratch `NormalizeMatch` module compiled, and a
+> fresh CTF-01 generated project built the real patched optimizer/SMT
+> stack plus generated `Spec`/`Obligations` after warm direct Lake
+> replay. Keep the open Bank classification unchanged: this removes a
+> normalizer prerequisite for future constructor-compaction probes, not a
+> strict proof closure.
 > A later bank-05 source-pruning pass removed proof-only
 > attacker-signature and owner-datum assumptions plus matching unused
 > signatory/owner metadata while keeping the fake-config exploit shape.

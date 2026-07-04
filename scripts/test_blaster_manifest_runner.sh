@@ -760,6 +760,37 @@ def optimizeLT (f : Expr) (args: Array Expr) : TranslateEnvT Expr := do
 
 end Blaster.Optimize
 LEAN
+cat > "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting/NormalizeMatch.lean" <<'LEAN'
+import Lean
+
+open Lean Meta
+
+namespace Blaster.Optimize
+
+def isCtorPattern (p : Expr) : TranslateEnvT (Option (Name × Array Expr)) := do
+ match p.getAppFn' with
+ | Expr.const n _ =>
+     match (← getConstEnvInfo n) with
+     | ConstantInfo.ctorInfo info =>
+         let args := p.getAppArgs
+         return (n, args[info.numParams:args.size].toArray)
+     | _ => return none
+ | _ => return none
+
+mutual
+
+ private partial def mkCstLet
+   (e : Expr) (t : Expr) (k : Expr → TranslateEnvT Expr) := do
+   if isCstLiteral e then return (← k t) -- case: isIntNatStrCst(e)
+   match e with
+   | Expr.app (Expr.app (Expr.const ``Int.ofNat _) pe) =>
+      mkCstLet pe t k
+   | _ => throwError "fixture"
+
+end
+
+end Blaster.Optimize
+LEAN
 cat > "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Smt/Translate.lean" <<'LEAN'
 namespace Blaster.Smt
 
@@ -830,6 +861,7 @@ proof_fastpath_output=$(BLASTER_LAKE_REUSE=0 \
 assert_contains "$proof_fastpath_output" "enabled Blaster theorem optimizer fast path:"
 assert_contains "$proof_fastpath_output" "Blaster manifest Lake targets complete:"
 proof_fastpath_opt_app=$(cat "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeApp.lean")
+proof_fastpath_normalize_match=$(cat "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting/NormalizeMatch.lean")
 proof_fastpath_hypotheses=$(cat "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Hypotheses.lean")
 proof_fastpath_relational=$(cat "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeRelational.lean")
 proof_fastpath_basic=$(cat "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Basic.lean")
@@ -922,6 +954,10 @@ assert_contains "$proof_fastpath_opt_app" "if let some e ← cabolReduceKnownTxI
 assert_contains "$proof_fastpath_opt_app" "if let some e := cabolReduceKnownCaseApp? f args then return e"
 assert_contains "$proof_fastpath_opt_app" "if let some e ← cabolReduceKnownEncodedCaseApp? f args then return e"
 assert_contains "$proof_fastpath_opt_app" "if let some e ← cabolOptimizeSuccessStateSimplified? f args then return e"
+assert_contains "$proof_fastpath_normalize_match" "private def cabolIsOfNatLiteral"
+assert_contains "$proof_fastpath_normalize_match" 'Expr.const ``OfNat.ofNat'
+assert_contains "$proof_fastpath_normalize_match" "isNatType ty || isIntType ty"
+assert_contains "$proof_fastpath_normalize_match" "if isCstLiteral e || cabolIsOfNatLiteral e then"
 assert_contains "$proof_fastpath_basic" "if let some r := cabolReduceKnownCaseApp? f ras then"
 assert_contains "$proof_fastpath_basic" "optimizeExprAux (.InitOptimizeExpr r :: i_stack)"
 assert_contains "$proof_fastpath_basic" "else if let some r ← cabolOptimizeSuccessStateSimplified? f args then"

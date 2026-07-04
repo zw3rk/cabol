@@ -3733,8 +3733,15 @@ dependencies.
   direct constructor-shell compaction without a real literal/constant
   normalization fix; a follow-up scratch-only `NormalizeMatch.mkCstLet`
   literal-wrapper patch compiled and got past that crash, but
-  `CabolBlaster.Optimize` still timed out under a 300.203s cap, so
-  literal support alone is not closure. A later bank-05
+  `CabolBlaster.Optimize` still timed out under a 300.203s cap. A later
+  runner patch productized the narrow `OfNat.ofNat` `Nat`/`Int`
+  literal-wrapper support in `BLASTER_LAKE_PROOF_FASTPATH` (and
+  therefore `BLASTER_LAKE_PREP_CEK=1`); the patched `NormalizeMatch`
+  module compiled in the preserved Bank-04 scratch, and a fresh CTF-01
+  generated project built the real patched optimizer/SMT stack plus
+  generated `Spec`/`Obligations` after warm direct Lake replay. Literal
+  support alone is not closure; it is only a prerequisite for future,
+  narrower constructor-compaction work. A later bank-05
   source-pruning pass removed
   proof-only attacker-signature and owner-datum assumptions plus matching
   unused signatory/owner metadata, while keeping the fake-config

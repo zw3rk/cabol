@@ -64,7 +64,9 @@ Environment:
   BLASTER_LAKE_PROOF_FASTPATH=1   Patch Blaster's theorem optimizer to reduce
                                   known Data/List/CEK case wrappers and
                                   isSuccessful over known states before
-                                  generic branch optimization. Requires
+                                  generic branch optimization, and normalize
+                                  Nat/Int OfNat literals in match lets.
+                                  Requires
                                   BLASTER_LAKE_REUSE=0. Also enabled by
                                   BLASTER_LAKE_PREP_CEK.
   BLASTER_LAKE_SMT_COMPAT=1       Patch Blaster's SMT application translator
@@ -954,6 +956,7 @@ PY
 patch_proof_fastpath() {
   local workspace=$1
   local opt_app="$workspace/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeApp.lean"
+  local normalize_match="$workspace/.lake/packages/Blaster/Blaster/Optimize/Rewriting/NormalizeMatch.lean"
   local hypotheses="$workspace/.lake/packages/Blaster/Blaster/Optimize/Hypotheses.lean"
   local relational="$workspace/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeRelational.lean"
   local basic="$workspace/.lake/packages/Blaster/Blaster/Optimize/Basic.lean"
@@ -966,7 +969,7 @@ patch_proof_fastpath() {
     return 0
   fi
 
-  for path in "$opt_app" "$hypotheses" "$relational" "$basic" "$translate"; do
+  for path in "$opt_app" "$normalize_match" "$hypotheses" "$relational" "$basic" "$translate"; do
     if [ ! -f "$path" ]; then
       echo -e "${RED}cannot enable BLASTER_LAKE_PROOF_FASTPATH; Blaster optimizer source not found:${NC} $path" >&2
       return 1
@@ -976,6 +979,7 @@ patch_proof_fastpath() {
   if grep -qF "def cabolOptimizeSuccessState?" "$opt_app" && \
      grep -qF "def cabolRunDataListOpResidualSuccess?" "$opt_app" && \
      grep -qF "def cabolReducePlutusIntegerBuiltin?" "$opt_app" && \
+     grep -qF "cabolIsOfNatLiteral" "$normalize_match" && \
      grep -qF "def rewriteUsingEqualityMap?" "$hypotheses" && \
      grep -qF "def rewriteRelationalOperands?" "$relational" && \
      grep -qF "cabolOptimizeSuccessStateSimplified? f args" "$basic" && \
@@ -986,6 +990,7 @@ patch_proof_fastpath() {
   if grep -qF "def cabolOptimizeSuccessState?" "$opt_app" || \
      grep -qF "def cabolRunDataListOpResidualSuccess?" "$opt_app" || \
      grep -qF "def cabolReducePlutusIntegerBuiltin?" "$opt_app" || \
+     grep -qF "cabolIsOfNatLiteral" "$normalize_match" || \
      grep -qF "def rewriteUsingEqualityMap?" "$hypotheses" || \
      grep -qF "def rewriteRelationalOperands?" "$relational" || \
      grep -qF "cabolOptimizeSuccessStateSimplified? f args" "$basic" || \
@@ -995,11 +1000,11 @@ patch_proof_fastpath() {
     return 1
   fi
 
-  "$PYTHON3" - "$opt_app" "$hypotheses" "$relational" "$basic" "$translate" <<'PY'
+  "$PYTHON3" - "$opt_app" "$normalize_match" "$hypotheses" "$relational" "$basic" "$translate" <<'PY'
 from pathlib import Path
 import sys
 
-opt_app_path, hypotheses_path, relational_path, basic_path, translate_path = map(Path, sys.argv[1:])
+opt_app_path, normalize_match_path, hypotheses_path, relational_path, basic_path, translate_path = map(Path, sys.argv[1:])
 
 def replace_once(text: str, old: str, new: str, path: Path, label: str) -> str:
     if old not in text:
@@ -1007,10 +1012,58 @@ def replace_once(text: str, old: str, new: str, path: Path, label: str) -> str:
     return text.replace(old, new, 1)
 
 opt_app = opt_app_path.read_text(encoding="utf-8")
+normalize_match = normalize_match_path.read_text(encoding="utf-8")
 hypotheses = hypotheses_path.read_text(encoding="utf-8")
 relational = relational_path.read_text(encoding="utf-8")
 basic = basic_path.read_text(encoding="utf-8")
 translate = translate_path.read_text(encoding="utf-8")
+
+normalize_match = replace_once(
+    normalize_match,
+    """def isCtorPattern (p : Expr) : TranslateEnvT (Option (Name × Array Expr)) := do
+ match p.getAppFn' with
+ | Expr.const n _ =>
+     match (← getConstEnvInfo n) with
+     | ConstantInfo.ctorInfo info =>
+         let args := p.getAppArgs
+         return (n, args[info.numParams:args.size].toArray)
+     | _ => return none
+ | _ => return none
+
+mutual
+""",
+    """def isCtorPattern (p : Expr) : TranslateEnvT (Option (Name × Array Expr)) := do
+ match p.getAppFn' with
+ | Expr.const n _ =>
+     match (← getConstEnvInfo n) with
+     | ConstantInfo.ctorInfo info =>
+         let args := p.getAppArgs
+         return (n, args[info.numParams:args.size].toArray)
+     | _ => return none
+ | _ => return none
+
+private def cabolIsOfNatLiteral (e : Expr) : Bool :=
+  match e with
+  | Expr.app (Expr.app (Expr.app (Expr.const ``OfNat.ofNat _) ty)
+      (Expr.lit (Literal.natVal _))) _inst =>
+      isNatType ty || isIntType ty
+  | _ => false
+
+mutual
+""",
+    normalize_match_path,
+    "NormalizeMatch OfNat literal helper",
+)
+
+normalize_match = replace_once(
+    normalize_match,
+    """   if isCstLiteral e then return (← k t) -- case: isIntNatStrCst(e)
+""",
+    """   if isCstLiteral e || cabolIsOfNatLiteral e then return (← k t) -- case: isIntNatStrCst(e)
+""",
+    normalize_match_path,
+    "NormalizeMatch constant-let literal guard",
+)
 
 hypotheses = replace_once(
     hypotheses,
@@ -2448,6 +2501,7 @@ translate = replace_once(
 )
 
 opt_app_path.write_text(opt_app, encoding="utf-8")
+normalize_match_path.write_text(normalize_match, encoding="utf-8")
 hypotheses_path.write_text(hypotheses, encoding="utf-8")
 relational_path.write_text(relational, encoding="utf-8")
 basic_path.write_text(basic, encoding="utf-8")

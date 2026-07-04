@@ -942,6 +942,17 @@ and got past the immediate normalizer crash, but `CabolBlaster.Optimize`
 then timed out under the 300s cap. Treat the literal-form support as a
 prerequisite for any future constructor-compaction route, not as a
 Bank-04 closure by itself.
+2026-07-04 runner follow-up: the `BLASTER_LAKE_PROOF_FASTPATH` patch
+now productizes that narrow `NormalizeMatch.mkCstLet` literal-wrapper
+support, and `BLASTER_LAKE_PREP_CEK=1` inherits it. A preserved
+Bank-04 scratch build of `Blaster.Optimize.Rewriting.NormalizeMatch`
+compiled with the helper, and a fresh
+`/tmp/cabol-ctf01-ofnat-normalize/ctf-01-sell-nft.blaster` generated
+project built the real patched `NormalizeMatch`, `OptimizeMatch`,
+`OptimizeApp`, `Optimize.Basic`, SMT translation stack, and generated
+`CabolBlaster.Spec`/`Obligations` after warm direct Lake replay. This is
+runner/tooling proof-shape hygiene only; the open Bank matrix is
+unchanged.
 
 2026-07-02 bank-05 pruning follow-up: the fake-config misconfiguration
 theorem now drops proof-only attacker-signature and owner-datum
