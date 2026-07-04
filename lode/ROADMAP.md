@@ -162,6 +162,11 @@ range before runner invocation. Negative index replay rows fail with a
 stable input-adapter range code and never invoke the proof runner. Fixed
 `Bytes<N>[Uint<64>]` indexed reads, vector returns, non-byte vector
 elements, nested vectors, and general scalarization remain open. The
+source-level dynamic `WORKING-STORAGE OCCURS` return shape is promoted
+separately as a local materialized-table lowering: literal table slots
+feed finite `conditional` selection, range assertions, and a scalar
+return output, with negative index replay rows blocked before runner
+invocation. This is not public `Vector<T>` support. The
 scalar binary IrSource subset is now fail-closed on payload/wire type
 divergence, mismatched scalar equality operands, non-Boolean comparison
 results, and non-single-field Boolean outputs; arithmetic remains open

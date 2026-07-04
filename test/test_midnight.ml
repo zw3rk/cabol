@@ -4165,6 +4165,64 @@ END CONTRACT PURE-VECTOR-INCLUDES-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_dynamic_occurs_return_program =
+    parse_source ~filename:"pure_dynamic_occurs_return_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-DYNAMIC-OCCURS-RETURN-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-IDX.
+    MOVE 5 TO NUMS(1).
+    MOVE 8 TO NUMS(2).
+    MOVE 13 TO NUMS(3).
+    GOBACK RETURNING NUMS(INPUT-IDX).
+
+END CONTRACT PURE-DYNAMIC-OCCURS-RETURN-OFFICIAL.
+|}
+  in
+  let pure_dynamic_occurs_return_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-DYNAMIC-OCCURS-RETURN-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"input_idx\", \"value\": { \"integer\": \"2\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_dynamic_occurs_return_negative_idx_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-DYNAMIC-OCCURS-RETURN-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"input_idx\", \"value\": { \"integer\": \"-1\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_identity_program =
     parse_source ~filename:"pure_identity_official.cabol"
       {|
@@ -5325,6 +5383,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let run_occurs_return_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"8\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
@@ -9294,6 +9368,144 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     (Sys.file_exists
        (Filename.concat pure_vector_includes_dir
           "direct-zkir/official/run.proof.json"));
+  let ( pure_dynamic_occurs_return_dir,
+        pure_dynamic_occurs_return_manifest,
+        pure_dynamic_occurs_return_proof_index ) =
+    compile_with_scripts ~program_override:pure_dynamic_occurs_return_program
+      ~proof_runner_script:run_occurs_return_runner_script
+      ~replay_input_text:pure_dynamic_occurs_return_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_dynamic_occurs_return_success"
+      success_proof_script
+  in
+  assert_contains "verified dynamic occurs return replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_dynamic_occurs_return_manifest;
+  assert_contains "verified dynamic occurs return replay records input"
+    {|"requiredReplayInputCount": 1|}
+    pure_dynamic_occurs_return_manifest;
+  assert_contains "verified dynamic occurs return replay records index source"
+    {|"compactName": "input_idx"|}
+    pure_dynamic_occurs_return_manifest;
+  assert_contains "verified dynamic occurs return replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_dynamic_occurs_return_manifest;
+  assert_contains
+    "verified dynamic occurs return proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_dynamic_occurs_return_manifest;
+  assert_contains
+    "verified dynamic occurs return replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_dynamic_occurs_return_manifest;
+  assert_contains "verified dynamic occurs return replay marks selected backend"
+    {|"backendModeStatus": "selected"|} pure_dynamic_occurs_return_manifest;
+  assert_contains "verified dynamic occurs return replay marks official zkir true"
+    {|"officialZkir": true|} pure_dynamic_occurs_return_manifest;
+  assert_contains "verified dynamic occurs return replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_dynamic_occurs_return_manifest;
+  assert_contains "verified dynamic occurs return replay records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+    pure_dynamic_occurs_return_manifest;
+  assert_contains "verified dynamic occurs return replay records promoted text"
+    {|"direct-zkir/official/run.zkir"|} pure_dynamic_occurs_return_manifest;
+  assert_contains "verified dynamic occurs return replay records generated binary"
+    {|"direct-zkir/official/run.bzkir"|}
+    pure_dynamic_occurs_return_manifest;
+  assert_contains "verified dynamic occurs return replay records proof output"
+    {|"direct-zkir/official/run.proof.json"|}
+    pure_dynamic_occurs_return_manifest;
+  assert_contains
+    "verified dynamic occurs return proof index marks official zkir true"
+    {|"officialZkir": true|} pure_dynamic_occurs_return_proof_index;
+  assert_contains "verified dynamic occurs return proof index records circuit"
+    {|"run"|} pure_dynamic_occurs_return_proof_index;
+  let pure_dynamic_occurs_return_official_text =
+    read_file
+      (Filename.concat pure_dynamic_occurs_return_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "dynamic occurs return official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_dynamic_occurs_return_official_text;
+  assert_contains "dynamic occurs return records branch guard"
+    {|"wireOpcode": "wire.branch"|}
+    pure_dynamic_occurs_return_official_text;
+  assert_contains "dynamic occurs return records conditional opcode"
+    {|"wireOpcode": "wire.expr.conditional"|}
+    pure_dynamic_occurs_return_official_text;
+  assert_contains "dynamic occurs return records scalarized input"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|}
+    pure_dynamic_occurs_return_official_text;
+  assert_contains "dynamic occurs return records conditional binding"
+    {|"bindingKind": "conditional-output"|}
+    pure_dynamic_occurs_return_official_text;
+  assert_contains "dynamic occurs return records uint64 width"
+    {|"fieldByteWidths": [ 8 ]|} pure_dynamic_occurs_return_official_text;
+  assert_contains "dynamic occurs return irsource emits range checks"
+    {|"op": "less_than"|} pure_dynamic_occurs_return_official_text;
+  assert_contains "dynamic occurs return irsource emits range assertions"
+    {|"op": "assert"|} pure_dynamic_occurs_return_official_text;
+  assert_contains "dynamic occurs return irsource emits equality checks"
+    {|"op": "test_eq"|} pure_dynamic_occurs_return_official_text;
+  assert_contains "dynamic occurs return irsource emits finite selection"
+    {|"op": "cond_select"|} pure_dynamic_occurs_return_official_text;
+  assert_contains "dynamic occurs return irsource emits public output"
+    {|"op": "output"|} pure_dynamic_occurs_return_official_text;
+  let pure_dynamic_occurs_return_replay_artifact =
+    read_file
+      (Filename.concat pure_dynamic_occurs_return_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains
+    "verified dynamic occurs return replay artifact allows official success"
+    {|"officialSuccessAllowed": true|}
+    pure_dynamic_occurs_return_replay_artifact;
+  assert_contains
+    "verified dynamic occurs return replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|}
+    pure_dynamic_occurs_return_replay_artifact;
+  assert_contains "verified dynamic occurs return replay artifact records phase"
+    {|"phase": "verification"|} pure_dynamic_occurs_return_replay_artifact;
+  assert_contains
+    "verified dynamic occurs return replay artifact records outcome"
+    {|"outcome": "success-verified"|}
+    pure_dynamic_occurs_return_replay_artifact;
+  assert_bool "verified dynamic occurs return replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_dynamic_occurs_return_dir
+          "direct-zkir/official/run.bzkir"));
+  assert_bool "verified dynamic occurs return replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_dynamic_occurs_return_dir
+          "direct-zkir/official/run.proof.json"));
+  let ( _dynamic_occurs_return_negative_idx_dir,
+        dynamic_occurs_return_negative_idx_manifest,
+        dynamic_occurs_return_negative_idx_proof_index ) =
+    compile_with_scripts ~program_override:pure_dynamic_occurs_return_program
+      ~proof_runner_script:replay_validation_failure_runner_script
+      ~replay_input_text:pure_dynamic_occurs_return_negative_idx_replay_input
+      ~runner_contract_verified:true
+      "runner_replay_pure_dynamic_occurs_return_negative_idx_input"
+      success_proof_script
+  in
+  assert_contains "dynamic occurs return negative index replay input fails"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    dynamic_occurs_return_negative_idx_manifest;
+  assert_contains "dynamic occurs return negative index names range failure"
+    "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:input_idx"
+    dynamic_occurs_return_negative_idx_manifest;
+  assert_contains
+    "dynamic occurs return negative index does not invoke proof runner"
+    {|"proofGenerationInvoked": false|}
+    dynamic_occurs_return_negative_idx_manifest;
+  assert_contains "dynamic occurs return negative index keeps official zkir false"
+    {|"officialZkir": false|}
+    dynamic_occurs_return_negative_idx_manifest;
+  assert_contains
+    "dynamic occurs return negative index proof index blocks success"
+    {|"officialZkir": false|}
+    dynamic_occurs_return_negative_idx_proof_index;
   let ( _octet_length_short_dir,
         octet_length_short_manifest,
         octet_length_short_proof_index ) =

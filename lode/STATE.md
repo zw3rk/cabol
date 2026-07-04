@@ -41,7 +41,12 @@ vector length/includes rows, vector membership return/reject
 authorization branch polarities, replay vector validation, and verified
 official-direct lifecycle promotion for both vector length and vector
 membership plus vector indexed reads; bad-count and negative-index replay
-inputs fail before proof-runner invocation.
+inputs fail before proof-runner invocation. Source-level dynamic
+`WORKING-STORAGE OCCURS` returns over statically materialized local
+tables now also have verified official-direct lifecycle promotion: the
+local table is lowered to finite `conditional` expressions, not public
+vector support, and negative `input_idx` replay rows fail before
+proof-runner invocation.
 
 2026-07-01 bank cheque follow-up: the cheque theorems now carry explicit
 successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK
@@ -4340,7 +4345,12 @@ indexed-read fixture, and malformed replay inputs with a negative
 The proof-boundary metadata records the vector kind, element type, and
 `OCCURS` count, and the local input adapter validates supplied vector
 arguments recursively, including exact occurrence count and element
-width. Source-level
+width. Separately, source-level `GOBACK RETURNING OCCURS(runtime-index)`
+over statically materialized local `WORKING-STORAGE OCCURS` tables now
+reaches verified official-direct replay promotion through finite
+`conditional` selection, range assertions, and a scalar return output;
+this is local table materialization, not public `Vector<T>` scalarization.
+Source-level
 exact-width `STRING ... DELIMITED BY SIZE` now reaches the same handoff
 as direct `bytes-concat` plus padded byte literals. Source-level
 fixed-width runtime `STRING ... DELIMITED BY operand` now reaches the
