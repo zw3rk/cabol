@@ -4852,6 +4852,90 @@ let constant_bytes_concat_payload circuit component_wire_ids component_types
           else Error "official-irsource-bytes-concat-output-width-mismatch")
   | _ -> Error "official-irsource-bytes-concat-output-type-mismatch"
 
+type mixed_byte_split_concat_component =
+  | Mixed_byte_split_copy of int list
+  | Mixed_byte_split_constant of string
+
+let mixed_byte_split_concat_components circuit component_wire_ids component_types
+    component_rows expression_type =
+  let byte_width widths = List.fold_left ( + ) 0 widths in
+  let rec collect ids types rows acc total_width =
+    match (ids, types, rows) with
+    | [], [], [] -> Ok (List.rev acc, total_width)
+    | wire_id :: rest_ids, typ :: rest_types,
+      (indices, wire_widths, type_widths) :: rest_rows ->
+        let component_width = byte_width type_widths in
+        let byte_split_widths = single_byte_field_widths component_width in
+        if
+          component_width > 0
+          && wire_widths = byte_split_widths
+          && List.length indices = List.length byte_split_widths
+        then
+          collect rest_ids rest_types rest_rows
+            (Mixed_byte_split_copy indices :: acc)
+            (total_width + component_width)
+        else (
+          match compile_time_fixed_bytes_for_wire circuit wire_id typ with
+          | Ok bytes when String.length bytes = component_width ->
+              collect rest_ids rest_types rest_rows
+                (Mixed_byte_split_constant bytes :: acc)
+                (total_width + component_width)
+          | Ok _ ->
+              Error
+                "official-irsource-bytes-concat-component-width-mismatch"
+          | Error _ ->
+              Error
+                "official-irsource-bytes-concat-field-alignment-unsupported")
+    | _ ->
+        Error "official-irsource-bytes-concat-component-type-count-mismatch"
+  in
+  match bytes_width_of_type expression_type with
+  | Some output_width when output_width > 0 -> (
+      match collect component_wire_ids component_types component_rows [] 0 with
+      | Error reason -> Error reason
+      | Ok (components, total_width) ->
+          if total_width = output_width then Ok components
+          else Error "official-irsource-bytes-concat-output-width-mismatch")
+  | _ -> Error "official-irsource-bytes-concat-output-type-mismatch"
+
+let emit_mixed_byte_split_concat ?source_instruction ctx components =
+  let emit_constant_byte byte =
+    emit_load_imm ?source_instruction ctx (hex_of_bytes byte)
+  in
+  let rec emit_components acc = function
+    | [] -> List.rev acc
+    | Mixed_byte_split_copy indices :: rest ->
+        let copied =
+          List.map
+            (fun index -> emit_copy ?source_instruction ctx index)
+            indices
+        in
+        emit_components (List.rev_append copied acc) rest
+    | Mixed_byte_split_constant bytes :: rest -> (
+        match
+          split_bytes_by_widths
+            (single_byte_field_widths (String.length bytes))
+            bytes
+        with
+        | Error reason ->
+            add_ir_source_blocker ctx reason;
+            emit_components acc rest
+        | Ok chunks ->
+            let indices = List.map emit_constant_byte chunks in
+            emit_components (List.rev_append indices acc) rest)
+  in
+  emit_components [] components
+
+let constant_bytes_from_mixed_components = function
+  | None -> None
+  | Some components ->
+      let rec collect acc = function
+        | [] -> Some (String.concat "" (List.rev acc))
+        | Mixed_byte_split_constant bytes :: rest -> collect (bytes :: acc) rest
+        | Mixed_byte_split_copy _ :: _ -> None
+      in
+      collect [] components
+
 let lower_bytes_concat_instruction ctx circuit instruction =
   match instruction.encoder_payload with
   | None ->
@@ -4981,6 +5065,22 @@ let lower_bytes_concat_instruction ctx circuit instruction =
                 | Ok bytes -> Some bytes
                 | Error _ -> None
               in
+              let mixed_byte_split_components =
+                match
+                  mixed_byte_split_concat_components circuit
+                    component_wire_ids component_types component_rows
+                    expression_type
+                with
+                | Ok components -> Some components
+                | Error _ -> None
+              in
+              let constant_concat_bytes =
+                match constant_concat_bytes with
+                | Some _ as bytes -> bytes
+                | None ->
+                    constant_bytes_from_mixed_components
+                      mixed_byte_split_components
+              in
               let canonical_concat =
                 canonical_component_widths = expected_output_widths
               in
@@ -4993,8 +5093,17 @@ let lower_bytes_concat_instruction ctx circuit instruction =
               let constant_concat =
                 (not canonical_concat) && Option.is_some constant_concat_bytes
               in
+              let mixed_byte_split_concat =
+                (not canonical_concat)
+                && (not byte_split_concat)
+                && Option.is_some mixed_byte_split_components
+                && Option.is_none
+                     (constant_bytes_from_mixed_components
+                        mixed_byte_split_components)
+              in
               let effective_output_widths =
-                if byte_split_concat then byte_split_output_widths
+                if byte_split_concat || mixed_byte_split_concat then
+                  byte_split_output_widths
                 else expected_output_widths
               in
               if
@@ -5006,6 +5115,7 @@ let lower_bytes_concat_instruction ctx circuit instruction =
               else if
                 (not canonical_concat) && not byte_split_concat
                 && not constant_concat
+                && not mixed_byte_split_concat
               then
                 add_ir_source_blocker ctx
                   "official-irsource-bytes-concat-field-alignment-unsupported"
@@ -5026,6 +5136,20 @@ let lower_bytes_concat_instruction ctx circuit instruction =
                     emit_bytes_binding ~source_instruction:instruction ctx
                       circuit ~binding_kind:"bytes-concat-output"
                       output_wire_id effective_output_widths bytes
+                | _ when mixed_byte_split_concat -> (
+                    match mixed_byte_split_components with
+                    | Some components ->
+                        let output_indices =
+                          emit_mixed_byte_split_concat
+                            ~source_instruction:instruction ctx components
+                        in
+                        set_wire_memory ctx
+                          ~binding_kind:"bytes-concat-output" circuit
+                          output_wire_id effective_output_widths
+                          output_indices
+                    | None ->
+                        add_ir_source_blocker ctx
+                          "official-irsource-bytes-concat-field-alignment-unsupported")
                 | _ ->
                     let output_indices =
                       List.map
@@ -5714,14 +5838,21 @@ let lower_literal_instruction ctx circuit instruction =
                       add_ir_source_blocker ctx
                         "official-irsource-literal-type-missing")
               | Expr_pad_bytes_literal -> (
-                  match (string_literal_value (literal_value payload), expression_type) with
-                  | Ok bytes, Some typ -> (
+                  match
+                    ( string_literal_value (literal_value payload),
+                      expression_type,
+                      json_int_value "literalWidth" payload )
+                  with
+                  | Ok bytes, Some typ, Some literal_width -> (
                       match bytes_width_of_type_allow_empty (Some typ) with
                       | None ->
                           add_ir_source_blocker ctx
                             "official-irsource-pad-bytes-literal-type-unsupported"
                       | Some expected_width ->
-                          if String.length bytes > expected_width then
+                          if literal_width <> expected_width then
+                            add_ir_source_blocker ctx
+                              "official-irsource-pad-bytes-literal-width-mismatch"
+                          else if String.length bytes > expected_width then
                             add_ir_source_blocker ctx
                               "official-irsource-pad-bytes-literal-overwide"
                           else
@@ -5734,8 +5865,11 @@ let lower_literal_instruction ctx circuit instruction =
                             emit_literal_bytes ctx circuit instruction
                               output_wire_id widths padded
                               "pad-bytes-literal-output")
-                  | Error reason, _ -> add_ir_source_blocker ctx reason
-                  | _, None ->
+                  | Ok _, Some _, None ->
+                      add_ir_source_blocker ctx
+                        "official-irsource-pad-bytes-literal-width-missing"
+                  | Error reason, _, _ -> add_ir_source_blocker ctx reason
+                  | _, None, _ ->
                       add_ir_source_blocker ctx
                         "official-irsource-literal-type-missing")
               | _ ->

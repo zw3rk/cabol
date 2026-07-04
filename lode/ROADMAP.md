@@ -173,9 +173,14 @@ promoted for the one-byte and first multi-byte cases:
 for byte-split-only layouts such as `Bytes<2> + Bytes<3> -> Bytes<5>`
 carried as `[1, 1, 1, 1, 1]`; local/literal fixed-byte concat now
 promotes only for all-constant folds such as `"AB" || "CDE" ->
-"ABCDE"`. Dynamic/private slices, true byte packing, mixed
-constant/public concat, and broader non-public packed concat remain
-open. The
+"ABCDE"`. Source-level padded fixed-byte literals such as
+`pad(2, "AB")` now have verified official-direct promotion evidence and
+the official IrSource writer rejects divergent `literalWidth` metadata.
+Mixed constant/public fixed-byte concat now also promotes when public
+runtime components are already byte-split and the remaining components
+are compile-time fixed bytes, such as `"AB" || PART-B`.
+Dynamic/private slices, true byte packing, canonical local packed concat,
+and broader non-public packed concat remain open. The
 source-level dynamic `WORKING-STORAGE OCCURS` return shape is promoted
 separately as a local materialized-table lowering: literal table slots
 feed finite `conditional` selection, range assertions, and a scalar

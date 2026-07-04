@@ -6959,6 +6959,41 @@ Ninety-sixth implementation slice (2026-07-04):
   dynamic/local/private concat that would require packing runtime fields
   into a canonical result field.
 
+Ninety-seventh implementation slice (2026-07-04):
+
+- Source-level padded byte literals now have verified official-direct
+  promotion evidence through a zero-input `STRING ... DELIMITED BY`
+  fixture. The promoted case takes `SOURCE-VALUE PIC X(5) VALUE "AB-CD"`
+  and `DELIMITER-BYTE PIC X(1) VALUE "-"`, emits the fixed result
+  `pad(2, "AB")` as `load_imm "4142"`, records
+  `bindingKind: "pad-bytes-literal-output"` with field width `[2]`,
+  and promotes through verified replay with no public inputs.
+- The official IrSource lowerer now rechecks the required
+  `literalWidth` payload for `wire.expr.pad-bytes-literal` against the
+  output `Bytes<N>` type. Malformed handoff rows with divergent payload
+  width and expression type fail closed with
+  `official-irsource-pad-bytes-literal-width-mismatch` instead of
+  silently trusting the output type.
+
+Ninety-eighth implementation slice (2026-07-04):
+
+- Mixed constant/public fixed-byte concat now reaches the official
+  IrSource success subset when the runtime public components are already
+  byte-split and the remaining components are compile-time fixed bytes.
+  The first promoted source-level fixture is `PART-A VALUE "AB"` plus
+  public `PART-B OCTET-VECTOR LENGTH 3`, producing `Bytes<5>` as five
+  one-byte output fields. CABOL emits `load_imm "41"` and
+  `load_imm "42"` for the constant prefix, copies the three public input
+  bytes, records `bindingKind: "bytes-concat-output"` with
+  `fieldByteWidths: [1, 1, 1, 1, 1]`, and promotes through verified
+  replay for `PART-B = 434445`.
+- This still does not implement true byte packing. A canonical local
+  component such as `identity<Bytes<2>>(PART-A)` feeding concat remains
+  blocked with
+  `official-irsource-bytes-concat-field-alignment-unsupported` because
+  producing one canonical `Bytes<5>` field from runtime component fields
+  needs explicit packing semantics.
+
 Required work:
 
 - keep hardening the typed internal direct-emitter AST and v2
@@ -6971,11 +7006,11 @@ Required work:
   fixed byte slice return, packed byte-split fixed byte slice returns for
   the one-byte and first multi-byte fixtures, public byte-split fixed
   byte concat return, fixed-byte constant-only return, constant-folded
-  fixed byte concat return, unsigned constant-only return, and Boolean
-  literal constant-only
+  fixed byte concat return, source-level padded fixed-byte literal
+  return, unsigned constant-only return, and Boolean literal constant-only
   return candidates:
-  references, booleans, unsigned integers, fixed bytes, padded bytes,
-  broader mixed/dynamic non-public packed byte concat, broader
+  references, booleans, unsigned integers, fixed bytes,
+  broader dynamic/non-public packed byte concat, broader
   dynamic/private packed/intra-field byte slices and true byte packing,
   unsigned arithmetic with pinned overflow/range semantics,
   `persistentHash`, known crypto helpers, verifier helpers,
@@ -8441,6 +8476,11 @@ width from Compact text.
 the payload length is at most `N`; malformed padded literals block with
 `unsupported-pad-bytes-width` or
 `unsupported-pad-bytes-payload-width`.
+The official IrSource subset now promotes source-level padded
+fixed-byte literals such as `pad(2, "AB")`, provided the payload
+`literalWidth` exactly matches the output `Bytes<N>` type; divergent
+handoff rows fail closed with
+`official-irsource-pad-bytes-literal-width-mismatch`.
 `Bytes[...]` concatenations are direct-handoff ready only when every
 spread component has a fixed `Bytes<N>` type; empty `Bytes[]` remains
 ready as `Bytes<0>`. Malformed concatenations stay structured
@@ -8482,10 +8522,13 @@ promoted byte-split cases include the one-byte slice, the first
 multi-byte `SLICE-BYTES(2, 2, SOURCE-VALUE)` fixture whose `Bytes<2>`
 result is carried as `[1, 1]`, and the first public concat fixture whose
 `Bytes<5>` result is carried as `[1, 1, 1, 1, 1]`. The promoted constant
-concat fixture emits one folded `Bytes<5>` immediate for `"ABCDE"`.
-Dynamic/private slices, mutable byte merges, mixed constant/public
-packed concat, and output shapes requiring a true byte-pack operation
-still fail closed until byte-packing semantics are explicit.
+concat fixture emits one folded `Bytes<5>` immediate for `"ABCDE"`, and
+the promoted mixed constant/public concat fixture emits one-byte
+constants for `"AB"` plus byte-split public input fields for the public
+suffix. Dynamic/private slices, mutable byte merges, canonical local
+packed concat such as an `identity<Bytes<2>>` component, and output
+shapes requiring a true byte-pack operation still fail closed until
+byte-packing semantics are explicit.
 `map.lookup(key)` expressions are direct-handoff ready only when the
 receiver is a declared `MAP-OF` value and the key expression type matches
 the map's declared key type. Malformed lookups remain structured

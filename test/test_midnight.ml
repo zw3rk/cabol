@@ -3786,6 +3786,45 @@ END CONTRACT PURE-BYTE-CONSTANT-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_pad_literal_program =
+    parse_source ~filename:"pure_pad_literal_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-PAD-LITERAL-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SOURCE-VALUE PIC X(5) VALUE "AB-CD".
+01 DELIMITER-BYTE PIC X(1) VALUE "-".
+01 RESULT-BYTES PIC X(2).
+
+PROCEDURE DIVISION.
+ENTRY-POINT LITERAL-RETURN.
+    STRING SOURCE-VALUE DELIMITED BY DELIMITER-BYTE
+        INTO RESULT-BYTES
+    END-STRING.
+    GOBACK RETURNING RESULT-BYTES.
+
+END CONTRACT PURE-PAD-LITERAL-OFFICIAL.
+|}
+  in
+  let pure_pad_literal_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-PAD-LITERAL-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"literal_return\",\n\
+    \  \"entryArguments\": [],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_boolean_constant_program =
     parse_source ~filename:"pure_boolean_constant_official.cabol"
       {|
@@ -4806,6 +4845,51 @@ END CONTRACT PURE-CONSTANT-CONCAT-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_mixed_concat_program =
+    parse_source ~filename:"pure_mixed_concat_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-MIXED-CONCAT-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 PART-A PIC X(2) VALUE "AB".
+01 JOINED PIC X(5).
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 PART-B OCTET-VECTOR LENGTH 3.
+
+PROCEDURE DIVISION.
+ENTRY-POINT JOIN-VALUES USING PART-B.
+    STRING PART-A DELIMITED BY SIZE
+           PART-B DELIMITED BY SIZE
+        INTO JOINED
+    END-STRING.
+    GOBACK RETURNING JOINED.
+
+END CONTRACT PURE-MIXED-CONCAT-OFFICIAL.
+|}
+  in
+  let pure_mixed_concat_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-MIXED-CONCAT-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"join_values\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"part_b\", \"value\": { \"bytesHex\": \"434445\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_slice_program =
     parse_source ~filename:"pure_slice_official.cabol"
       {|
@@ -5697,6 +5781,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      printf 'proof runner replay should not run during compile\\n' >&2\n\
      exit 41\n"
   in
+  let pure_pad_literal_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"literal_return\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"4142\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"literal_return\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
   let run_vector_length_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -5874,6 +5974,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      exit 41\n"
   in
   let pure_constant_concat_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"join_values\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"4142434445\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"join_values\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let pure_mixed_concat_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
      \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
@@ -9022,6 +9138,64 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     (Sys.file_exists
        (Filename.concat pure_byte_constant_dir
           "direct-zkir/official/run.proof.json"));
+  let ( pure_pad_literal_dir,
+        pure_pad_literal_manifest,
+        pure_pad_literal_proof_index ) =
+    compile_with_scripts ~program_override:pure_pad_literal_program
+      ~proof_runner_script:pure_pad_literal_runner_script
+      ~replay_input_text:pure_pad_literal_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_pad_literal_success"
+      success_proof_script
+  in
+  assert_contains "verified pure pad literal replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_pad_literal_manifest;
+  assert_contains "verified pure pad literal records zero required inputs"
+    {|"requiredReplayInputCount": 0|} pure_pad_literal_manifest;
+  assert_contains "verified pure pad literal records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_pad_literal_manifest;
+  assert_contains "verified pure pad literal promotes official zkir"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_pad_literal_manifest;
+  assert_contains "verified pure pad literal marks official zkir true"
+    {|"officialZkir": true|} pure_pad_literal_manifest;
+  assert_contains "verified pure pad literal proof index marks official zkir true"
+    {|"officialZkir": true|} pure_pad_literal_proof_index;
+  let pure_pad_literal_official_text =
+    read_file
+      (Filename.concat pure_pad_literal_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure pad literal official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_pad_literal_official_text;
+  assert_contains "pure pad literal irsource records zero proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 0|}
+    pure_pad_literal_official_text;
+  assert_contains "pure pad literal official text records pad opcode"
+    {|"wireOpcode": "wire.expr.pad-bytes-literal"|}
+    pure_pad_literal_official_text;
+  assert_contains "pure pad literal irsource records folded bytes"
+    {|"op": "load_imm", "imm": "4142"|}
+    pure_pad_literal_official_text;
+  assert_contains "pure pad literal irsource records pad binding"
+    {|"bindingKind": "pad-bytes-literal-output"|}
+    pure_pad_literal_official_text;
+  assert_contains "pure pad literal irsource records bytes2 width"
+    {|"fieldByteWidths": [ 2 ]|} pure_pad_literal_official_text;
+  assert_not_contains "pure pad literal avoids width mismatch blocker"
+    "official-irsource-pad-bytes-literal-width-mismatch"
+    pure_pad_literal_official_text;
+  assert_bool "verified pure pad literal replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_pad_literal_dir
+          "direct-zkir/official/literal_return.bzkir"));
+  assert_bool "verified pure pad literal replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_pad_literal_dir
+          "direct-zkir/official/literal_return.proof.json"));
   let _constant_bad_dir, constant_bad_manifest, constant_bad_proof_index =
     compile_with_scripts ~program_override:pure_constant_program
       ~proof_runner_script:replay_validation_failure_runner_script
@@ -10970,6 +11144,68 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     pure_constant_concat_official_text;
   assert_contains "pure constant concat irsource records bytes5 width"
     {|"fieldByteWidths": [ 5 ]|} pure_constant_concat_official_text;
+  let ( pure_mixed_concat_dir,
+        pure_mixed_concat_manifest,
+        pure_mixed_concat_proof_index ) =
+    compile_with_scripts ~program_override:pure_mixed_concat_program
+      ~proof_runner_script:pure_mixed_concat_runner_script
+      ~replay_input_text:pure_mixed_concat_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_mixed_concat_success"
+      success_proof_script
+  in
+  assert_contains "verified pure mixed concat replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_mixed_concat_manifest;
+  assert_contains "verified pure mixed concat records required input"
+    {|"requiredReplayInputCount": 1|} pure_mixed_concat_manifest;
+  assert_contains "verified pure mixed concat records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_mixed_concat_manifest;
+  assert_contains "verified pure mixed concat promotes official zkir"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_mixed_concat_manifest;
+  assert_contains "verified pure mixed concat marks official zkir true"
+    {|"officialZkir": true|} pure_mixed_concat_manifest;
+  assert_contains "verified pure mixed concat proof index marks official zkir true"
+    {|"officialZkir": true|} pure_mixed_concat_proof_index;
+  let pure_mixed_concat_official_text =
+    read_file
+      (Filename.concat pure_mixed_concat_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure mixed concat official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_mixed_concat_official_text;
+  assert_contains "pure mixed concat irsource records byte-split proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 3|}
+    pure_mixed_concat_official_text;
+  assert_contains "pure mixed concat official text records concat opcode"
+    {|"wireOpcode": "wire.expr.bytes-concat"|}
+    pure_mixed_concat_official_text;
+  assert_contains "pure mixed concat irsource records public byte-split input"
+    {|"bindingKind": "public-input-byte-split"|}
+    pure_mixed_concat_official_text;
+  assert_contains "pure mixed concat irsource records constant A byte"
+    {|"op": "load_imm", "imm": "41"|}
+    pure_mixed_concat_official_text;
+  assert_contains "pure mixed concat irsource records constant B byte"
+    {|"op": "load_imm", "imm": "42"|}
+    pure_mixed_concat_official_text;
+  assert_contains "pure mixed concat irsource records split output widths"
+    {|"fieldByteWidths": [ 1, 1, 1, 1, 1 ]|}
+    pure_mixed_concat_official_text;
+  assert_contains "pure mixed concat irsource records concat output binding"
+    {|"bindingKind": "bytes-concat-output"|}
+    pure_mixed_concat_official_text;
+  assert_bool "verified pure mixed concat replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_mixed_concat_dir
+          "direct-zkir/official/join_values.bzkir"));
+  assert_bool "verified pure mixed concat replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_mixed_concat_dir
+          "direct-zkir/official/join_values.proof.json"));
   let pure_slice_dir, pure_slice_manifest, pure_slice_proof_index =
     compile_with_scripts ~program_override:pure_slice_program
       ~proof_runner_script:pure_slice_runner_script
@@ -17936,7 +18172,7 @@ END CONTRACT OFFICIAL-IRSOURCE-CONSTANT-BYTES-CONCAT.
   assert_contains "constant concat map records bytes5 output width"
     {|"fieldByteWidths": [ 5 ]|} ir_source_map_content
 
-let test_midnight_official_irsource_blocks_mixed_constant_public_bytes_concat _ =
+let test_midnight_official_irsource_lowers_mixed_constant_public_bytes_concat _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
@@ -17978,12 +18214,80 @@ END CONTRACT OFFICIAL-IRSOURCE-MIXED-CONSTANT-PUBLIC-BYTES-CONCAT.
     {|"status": "official-text-candidate-ready"|} official_text;
   assert_contains "mixed concat official text records concat opcode"
     {|"wireOpcode": "wire.expr.bytes-concat"|} official_text;
-  assert_contains "mixed concat blocks irsource"
-    {|"officialIrSourceJsonCandidateReady": false|} official_text;
-  assert_contains "mixed concat names alignment blocker"
+  assert_contains "mixed concat irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "mixed concat irsource records byte-split proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 3|} official_text;
+  assert_contains "mixed concat emits constant A byte"
+    {|"op": "load_imm", "imm": "41"|} official_text;
+  assert_contains "mixed concat emits constant B byte"
+    {|"op": "load_imm", "imm": "42"|} official_text;
+  assert_contains "mixed concat records public byte-split input"
+    {|"bindingKind": "public-input-byte-split"|} official_text;
+  assert_contains "mixed concat records concat output binding"
+    {|"bindingKind": "bytes-concat-output"|} official_text;
+  assert_contains "mixed concat records byte-split output widths"
+    {|"fieldByteWidths": [ 1, 1, 1, 1, 1 ]|}
+    official_text;
+  assert_not_contains "mixed concat avoids alignment blocker"
     "official-irsource-bytes-concat-field-alignment-unsupported"
     official_text;
   assert_not_contains "mixed concat avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.bytes-concat"
+    official_text
+
+let test_midnight_official_irsource_blocks_identity_local_public_bytes_concat _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-IDENTITY-LOCAL-PUBLIC-BYTES-CONCAT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 LEFT-COPY PIC X(2).
+01 JOINED PIC X(5).
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 PART-A OCTET-VECTOR LENGTH 2.
+   05 PART-B OCTET-VECTOR LENGTH 3.
+
+PROCEDURE DIVISION.
+ENTRY-POINT JOIN-VALUES USING PART-A PART-B.
+    MOVE FUNCTION IDENTITY(PART-A) TO LEFT-COPY.
+    STRING LEFT-COPY DELIMITED BY SIZE
+           PART-B DELIMITED BY SIZE
+        INTO JOINED
+    END-STRING.
+    GOBACK RETURNING JOINED.
+
+END CONTRACT OFFICIAL-IRSOURCE-IDENTITY-LOCAL-PUBLIC-BYTES-CONCAT.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_identity_local_public_bytes_concat.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "identity local concat official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "identity local concat records identity opcode"
+    {|"wireOpcode": "wire.expr.function-call"|} official_text;
+  assert_contains "identity local concat records concat opcode"
+    {|"wireOpcode": "wire.expr.bytes-concat"|} official_text;
+  assert_contains "identity local concat remains blocked"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "identity local concat names alignment blocker"
+    "official-irsource-bytes-concat-field-alignment-unsupported"
+    official_text;
+  assert_not_contains "identity local concat avoids generic opcode blocker"
     "official-irsource-opcode-unsupported:wire.expr.bytes-concat"
     official_text
 
@@ -18813,6 +19117,111 @@ END CONTRACT OFFICIAL-IRSOURCE-BYTE-CONSTANT.
     {|"bindingKind": "constant"|} ir_source_map_content;
   assert_contains "byte constant map records bytes5 width"
     {|"fieldByteWidths": [ 5 ]|} ir_source_map_content
+
+let test_midnight_official_irsource_blocks_pad_bytes_literal_width_mismatch _ =
+  let source_ref =
+    `Assoc
+      [
+        ("sourceArtifact", `String "contract.direct-zkir-wire-program.json");
+        ("circuit", `String "pad_literal_width_mismatch");
+        ("instructionId", `String "instr-pad");
+        ("sourceFingerprint", `String "synthetic");
+      ]
+  in
+  let encoder_input =
+    `Assoc
+      [
+        ("contract", `String "PAD-LITERAL-WIDTH-MISMATCH");
+        ( "circuits",
+          `List
+            [
+              `Assoc
+                [
+                  ("sourceName", `String "PAD-LITERAL-WIDTH-MISMATCH");
+                  ("compactName", `String "pad_literal_width_mismatch");
+                  ("returnType", `String "Bytes<2>");
+                  ( "encoderInputValidation",
+                    `Assoc [ ("readyForRawEncoder", `Bool true) ] );
+                  ("publicInputWireIds", `List []);
+                  ("ledgerReadWireIds", `List []);
+                  ("ledgerWriteWireIds", `List []);
+                  ("witnessCallbackArgumentWireIds", `List []);
+                  ("witnessCallbackReturnWireIds", `List []);
+                  ("witnessStorageWires", `List []);
+                  ("returnWireIds", `List [ `String "wire-out" ]);
+                  ( "wires",
+                    `List
+                      [
+                        `Assoc
+                          [
+                            ("wireId", `String "wire-out");
+                            ("sourceKind", `String "expression");
+                            ("type", `String "Bytes<2>");
+                            ("expressionId", `String "expr-out");
+                          ];
+                      ] );
+                  ( "instructions",
+                    `List
+                      [
+                        `Assoc
+                          [
+                            ("instructionId", `String "instr-pad");
+                            ("phase", `String "expression");
+                            ( "wireOpcode",
+                              `String "wire.expr.pad-bytes-literal" );
+                            ("inputWireIds", `List []);
+                            ("outputWireIds", `List [ `String "wire-out" ]);
+                            ("expressionId", `String "expr-out");
+                            ( "encoderPayload",
+                              `Assoc
+                                [
+                                  ("literalValue", `String "AB");
+                                  ("literalWidth", `Int 3);
+                                  ("expressionType", `String "Bytes<2>");
+                                  ( "outputExpressionWireId",
+                                    `String "wire-out" );
+                                ] );
+                            ("sourceInstructionRef", source_ref);
+                          ];
+                        `Assoc
+                          [
+                            ("instructionId", `String "instr-return");
+                            ("phase", `String "operation");
+                            ("wireOpcode", `String "wire.return");
+                            ("inputWireIds", `List [ `String "wire-out" ]);
+                            ("outputWireIds", `List []);
+                            ( "encoderPayload",
+                              `Assoc
+                                [
+                                  ( "returnExpressionInputWireId",
+                                    `String "wire-out" );
+                                  ("returnType", `String "Bytes<2>");
+                                ] );
+                            ("sourceInstructionRef", source_ref);
+                          ];
+                      ] );
+                ];
+            ] );
+      ]
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input
+      encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "pad width mismatch keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "pad width mismatch blocks irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "pad width mismatch names exact blocker"
+    "official-irsource-pad-bytes-literal-width-mismatch"
+    ir_source_validation;
+  assert_not_contains "pad width mismatch avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.pad-bytes-literal"
+    ir_source_validation
 
 let constant_wire_encoder_input ?(contract = "CONSTANT-IRSOURCE")
     ?(circuit = "constant_fixture") ?(source_name = "CONSTANT-FIXTURE")
@@ -45734,9 +46143,12 @@ let suite =
          "official irsource blocks binary payload wire type mismatch"
          >::
          test_midnight_official_irsource_blocks_binary_payload_wire_type_mismatch;
-         "official irsource blocks mixed constant public bytes concat"
+         "official irsource lowers mixed constant public bytes concat"
          >::
-         test_midnight_official_irsource_blocks_mixed_constant_public_bytes_concat;
+         test_midnight_official_irsource_lowers_mixed_constant_public_bytes_concat;
+         "official irsource blocks identity local public bytes concat"
+         >::
+         test_midnight_official_irsource_blocks_identity_local_public_bytes_concat;
          "official irsource blocks length unsupported receiver"
          >::
          test_midnight_official_irsource_blocks_length_unsupported_receiver;
@@ -45773,6 +46185,9 @@ let suite =
          >:: test_midnight_official_irsource_lowers_uint_constant_wire;
          "official irsource lowers byte constant wire"
          >:: test_midnight_official_irsource_lowers_byte_constant_wire;
+         "official irsource blocks pad bytes literal width mismatch"
+         >::
+         test_midnight_official_irsource_blocks_pad_bytes_literal_width_mismatch;
          "official irsource lowers boolean constant wire"
          >:: test_midnight_official_irsource_lowers_boolean_constant_wire;
          "official irsource blocks malformed uint constant wire"

@@ -3408,6 +3408,11 @@ fixed-byte constants such as `OCTET-VECTOR LENGTH 5 VALUE "HELLO"` now
 also promote through verified official-direct replay as zero-input
 `Bytes<N>` return circuits, preserving exact field width and literal
 `load_imm` bytes in the IrSource map.
+Source-level padded fixed-byte literals now also promote through
+verified official-direct replay for zero-input circuits, starting with a
+`STRING ... DELIMITED BY` fixture that emits `pad(2, "AB")` as
+`load_imm "4142"` and records `pad-bytes-literal-output` with field
+width `[2]`.
 The source-level Boolean literal constant-return shapes,
 `GOBACK RETURNING TRUE` and `GOBACK RETURNING FALSE`, now also promote
 through the verified official-direct path. They record
@@ -4553,7 +4558,10 @@ block with
 `pad(N, "...")` byte literals are direct-ready only when `N >= 0` and
 the payload length is at most `N`; malformed padded literals block with
 `unsupported-pad-bytes-width` or
-`unsupported-pad-bytes-payload-width`.
+`unsupported-pad-bytes-payload-width`. The official IrSource writer now
+also rechecks the required `literalWidth` payload against the output
+`Bytes<N>` type and fails closed with
+`official-irsource-pad-bytes-literal-width-mismatch` when they diverge.
 `Bytes[...]` concatenations are direct-ready only when every spread
 component has a fixed `Bytes<N>` type; empty `Bytes[]` remains ready,
 while malformed concatenations block with
@@ -4603,9 +4611,12 @@ layouts such as `Bytes<2> + Bytes<3> -> Bytes<5>` carried as
 `[1, 1, 1, 1, 1]`, and local/literal fixed-byte concat is promoted only
 when every component is compile-time fixed bytes and the concat can fold
 to one constant `Bytes<N>` output, such as `"AB" || "CDE" -> "ABCDE"`.
-Dynamic/private slices, true byte packing, mixed constant/public packed
-concat, non-byte vectors, vector returns, nested vectors, and general
-vector scalarization still fail closed.
+Mixed constant/public fixed-byte concat now also promotes when the
+public runtime components are already byte-split and the remaining
+components are compile-time fixed bytes, such as `"AB" || PART-B`.
+Dynamic/private slices, true byte packing, canonical local packed concat
+requiring runtime recombination, non-byte vectors, vector returns, nested
+vectors, and general vector scalarization still fail closed.
 For `.includes(value)`, the receiver's `Vector<T>` element type is a
 target-typing context for the needle. That lets vector membership guards
 use narrowed byte-field extractions such as
