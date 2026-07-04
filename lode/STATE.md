@@ -1336,6 +1336,19 @@ the theorem module. Do not promote selected-output clearing as a
 standalone generator change; it still leaves Bank-02 in spending-path
 theorem proof-search.
 
+2026-07-04 bank-02 helper-unfold selected-output witness recheck:
+reusing
+`/tmp/cabol-bank02-helper-unfold/bank-02-mutual-exclusion.blaster`, a
+scratch theorem proved the finite helper that derives one compact
+selected account-output witness from the exact account-output selector
+and the two lower-bound datum-field witnesses, then cleared the three
+broad output source hypotheses before structural simplification. With
+only the final proof tail replaced by `trace_state; admit`, the generated
+theorem built, but the residual trace broadened to 27 post-split branches
+instead of the 11 branches from the plain helper-unfold baseline. Do not
+promote the selected-output witness/clearing bridge alone; it increases
+the residual proof surface without closing Bank-02.
+
 2026-07-02 theorem-function operand follow-up: bounded
 `FUNCTION COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
 `FUNCTION SUM-INPUT/OUTPUT-VALUE-AT-SCRIPT`, and

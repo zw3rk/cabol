@@ -3287,6 +3287,14 @@ dependencies.
   cap while compiling the theorem module. Do not promote selected-output
   clearing as a standalone generator change; Bank-02 still needs a
   materially different spending-path theorem layout or proof bridge.
+  A later recheck in
+  `/tmp/cabol-bank02-helper-unfold/bank-02-mutual-exclusion.blaster`
+  proved the finite selected-output helper and cleared the broad output
+  source hypotheses before structural simplification, but the
+  trace-only final-tail run broadened the residual trace to 27
+  post-split branches versus the 11-branch helper-unfold baseline. Do
+  not promote selected-output witness/clearing as a standalone bridge;
+  it increases the residual proof surface without proving progress.
   The next Bank-02 attempt needs a stronger
   spending-path bridge or a materially different theorem layout.
   A later `/tmp/cabol-bank02-codex-next` scratch reducer targeted the

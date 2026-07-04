@@ -337,6 +337,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > the real final `blaster` tail still timed out under a 600s cap. Keep
 > Bank-02 classified as proof-shape work over feasible multi-output
 > spending branches, not missing source Blasterization.
+> A follow-up selected-output witness probe in the same
+> `/tmp/cabol-bank02-helper-unfold/bank-02-mutual-exclusion.blaster`
+> workspace proved the finite helper that derives a compact selected
+> account-output witness from the exact account-output selector plus the
+> two lower-bound datum-field witnesses, then cleared the broad output
+> source hypotheses before structural simplification. With only the final
+> proof tail replaced by `trace_state; admit`, the helper-elaborated
+> theorem built but broadened the residual trace to 27 post-split
+> branches versus the 11-branch helper-unfold baseline. Do not promote
+> the selected-output witness/clearing bridge as a standalone Bank-02
+> fix; it increases residual branch surface without proving progress.
 > Scratch follow-ups should not switch bounded `COUNT AT LEAST` lowering
 > to positive-only disjunction globally: Bank-00 and Bank-02 still timed
 > out in `Theorems`, and closed CTF-08 regressed to a 1200s theorem
