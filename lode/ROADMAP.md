@@ -3326,7 +3326,15 @@ dependencies.
   the two account-output datum-field witnesses to `COUNT 1` without
   reducing the trace below 2 branches or closing the real theorem under
   600s. Keep the datum-field witnesses lower-bound; do not spend the next
-  pass on solver-budget tuning or exact field counts.
+  pass on solver-budget tuning or exact field counts. A later
+  ABI-preserving literal exploit-witness probe kept the redeemer fields
+  declared but changed only the theorem-side bank-output and
+  attacker-payout witnesses to `TOTAL-QUANTITY 0` and
+  `WITH LOVELACE AT LEAST 1000000`; warmed non-theorem targets built
+  (`Spec` 22s, `Prepared` 8.0s, `Obligations` 9.1s, `Optimize` 14s /
+  `Undetermined`), but the direct `CabolBlaster.Theorems` run still
+  timed out under a 900s cap after replaying `Prepared`. Do not promote
+  literal exploit witnesses alone.
   The next Bank-02 attempt needs a stronger
   spending-path bridge or a materially different theorem layout.
   A later `/tmp/cabol-bank02-codex-next` scratch reducer targeted the

@@ -1408,6 +1408,23 @@ lower-bound; the next Bank-02 work should be a direct increase-branch
 acceptance bridge over the two residual multi-output spending cases, not
 solver-budget tuning or exact datum-field counts.
 
+2026-07-04 bank-02 literal exploit-witness probe: a scratch
+`/tmp/cabol-bank02-literal-witness-codex` variant kept the Bank-02
+redeemer ABI unchanged but changed the theorem-only bank-output and
+attacker-payout witnesses from symbolic redeemer fields to concrete
+literals (`TOTAL-QUANTITY 0` and `WITH LOVELACE AT LEAST 1000000`).
+The generated UPLC profile stayed nonrecursive at 83,895 bytes /
+1,030 lines / 159 builtins, but `Obligations.lean` dropped the
+redeemer integer validity requirements for fields `[1]` and `[2]`,
+leaving only field `[3]`. A warmed patched workspace copied from
+`/tmp/cabol-bank02-current-codex` built `Spec` in 22s, `Prepared` in
+8.0s, `Obligations` in 9.1s, and `Optimize` in 14s (`Undetermined`).
+The direct theorem run replayed `Prepared` and then timed out under a
+900s shell cap with no `Theorems.olean`, so the literal-witness source
+shape is not sufficient as a standalone Bank-02 closure. Do not promote
+the ABI-preserving literal witness change unless it is paired with a
+stronger final theorem bridge.
+
 2026-07-02 theorem-function operand follow-up: bounded
 `FUNCTION COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
 `FUNCTION SUM-INPUT/OUTPUT-VALUE-AT-SCRIPT`, and

@@ -368,6 +368,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > and the real final theorem still timed out under 600s. Keep the
 > datum-field witnesses lower-bound and target a direct increase-branch
 > acceptance bridge for the two residual multi-output spending cases.
+> A later ABI-preserving literal exploit-witness probe kept the redeemer
+> fields declared but changed only the theorem-side bank-output and
+> attacker-payout witnesses to `TOTAL-QUANTITY 0` and
+> `WITH LOVELACE AT LEAST 1000000`. The generated nonrecursive profile
+> stayed at 83,895 bytes / 1,030 lines / 159 builtins and non-theorem
+> targets built in a warmed patched workspace (`Spec` 22s, `Prepared`
+> 8.0s, `Obligations` 9.1s, `Optimize` 14s / `Undetermined`), but the
+> direct theorem run still timed out under a 900s shell cap after
+> replaying `Prepared`. Do not promote literal exploit witnesses alone;
+> Bank-02 still needs a stronger final theorem bridge.
 > Scratch follow-ups should not switch bounded `COUNT AT LEAST` lowering
 > to positive-only disjunction globally: Bank-00 and Bank-02 still timed
 > out in `Theorems`, and closed CTF-08 regressed to a 1200s theorem
