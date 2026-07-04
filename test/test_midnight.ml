@@ -13844,7 +13844,7 @@ let test_midnight_proof_output_validates_map_ledger_writes _ =
     {|"status": "proof-output-valid"|} two_map_text;
   assert_contains "same key in different maps has no duplicate maps"
     {|"duplicateMapLedgerWriteKeyMapCount": 0|} two_map_text;
-  let unfingerprintable_key_boundary =
+  let vector_key_boundary =
     `Assoc
       [
         ("compactName", `String "vector_key");
@@ -13854,30 +13854,63 @@ let test_midnight_proof_output_validates_map_ledger_writes _ =
         ("vectorElementType", `String "Bytes<32>");
       ]
   in
-  let unfingerprintable_output_contract =
+  let vector_key_output_contract =
     output_contract_with_map_writes
       [
-        map_write ~key_boundary:unfingerprintable_key_boundary
+        map_write ~key_boundary:vector_key_boundary
           "ledger-write-event:balances:1";
       ]
   in
-  let unfingerprintable_json, unfingerprintable_failures =
-    validate ~output_contract:unfingerprintable_output_contract
-      "unfingerprintable_key"
+  let vector_key_json, vector_key_failures =
+    validate ~output_contract:vector_key_output_contract "vector_key"
       (Printf.sprintf
          "{\"circuit\":\"set_balance\",\"proof\":\"fake-proof\",\"mapLedgerWrites\":[{\"writeEventId\":\"ledger-write-event:balances:1\",\"compactName\":\"balances\",\"key\":{\"vectorElements\":[{\"bytesHex\":\"%s\"}]},\"value\":{\"integer\":\"7\"}}]}\n"
          key_hex)
   in
-  assert_bool "unfingerprintable map ledger write key has failures"
-    (unfingerprintable_failures <> []);
-  let unfingerprintable_text =
-    Yojson.Safe.pretty_to_string unfingerprintable_json
+  assert_equal ~msg:"vector map ledger write key has no failures" []
+    vector_key_failures;
+  let vector_key_text =
+    Yojson.Safe.pretty_to_string vector_key_json
   in
-  assert_contains "unfingerprintable key proof output records schema failure"
-    {|"status": "proof-output-schema-invalid"|} unfingerprintable_text;
-  assert_contains "unfingerprintable key proof output records stable failure"
-    "official-proof-runner-output-map-key-unfingerprintable:proof-output:mapLedgerWrites:ledger-write-event:balances:1.key"
-    unfingerprintable_text
+  assert_contains "vector key proof output stays valid"
+    {|"status": "proof-output-valid"|} vector_key_text;
+  assert_contains "vector key proof output records vector payload shape"
+    {|"keyPayloadShape": "vectorElements"|} vector_key_text;
+  assert_contains "vector key proof output records key digest presence"
+    {|"keySemanticValueDigestPresent": true|} vector_key_text;
+  assert_contains "vector key proof output redacts key digest"
+    {|"keySemanticValueDigest": null|} vector_key_text;
+  assert_not_contains "vector key proof output redacts raw key" key_hex
+    vector_key_text;
+  let duplicate_vector_key_output_contract =
+    output_contract_with_map_writes
+      [
+        map_write ~key_boundary:vector_key_boundary
+          "ledger-write-event:balances:1";
+        map_write ~key_boundary:vector_key_boundary
+          "ledger-write-event:balances:2";
+      ]
+  in
+  let duplicate_vector_key_json, duplicate_vector_key_failures =
+    validate ~output_contract:duplicate_vector_key_output_contract
+      "duplicate_vector_key"
+      (Printf.sprintf
+         "{\"circuit\":\"set_balance\",\"proof\":\"fake-proof\",\"mapLedgerWrites\":[{\"writeEventId\":\"ledger-write-event:balances:1\",\"compactName\":\"balances\",\"key\":{\"vectorElements\":[{\"bytesHex\":\"%s\"}]},\"value\":{\"integer\":\"7\"}},{\"writeEventId\":\"ledger-write-event:balances:2\",\"compactName\":\"balances\",\"key\":{\"vectorElements\":[{\"bytesHex\":\"%s\"}]},\"value\":{\"integer\":\"9\"}}]}\n"
+         key_hex ("0x" ^ String.uppercase_ascii key_hex))
+  in
+  assert_bool "duplicate vector map ledger write key has failures"
+    (duplicate_vector_key_failures <> []);
+  let duplicate_vector_key_text =
+    Yojson.Safe.pretty_to_string duplicate_vector_key_json
+  in
+  assert_contains "duplicate vector key proof output records schema failure"
+    {|"status": "proof-output-schema-invalid"|} duplicate_vector_key_text;
+  assert_contains "duplicate vector key proof output records stable failure"
+    "official-proof-runner-output-duplicate-map-key:proof-output:mapLedgerWrites:balances"
+    duplicate_vector_key_text;
+  assert_contains "duplicate vector key proof output records duplicate map"
+    {|"duplicateMapLedgerWriteKeyMaps": [ "balances" ]|}
+    duplicate_vector_key_text
 
 let test_midnight_official_serializer_candidate_input_abi_preflight _ =
   let program = parse_pure_hash_commitment () in

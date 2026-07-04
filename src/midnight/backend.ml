@@ -7515,7 +7515,10 @@ let vector_element_boundary boundary =
              ("exactByteLength", exact_byte_length_json element_type) ]
           @ abi_boundary_fields ?usage element_type))
 
-let replay_value_fingerprint boundary replay_row =
+let length_prefixed value =
+  Printf.sprintf "%d:%s" (String.length value) value
+
+let rec replay_value_fingerprint boundary replay_row =
   match replay_boundary_kind boundary with
   | "bytes" -> (
       match replay_payload_string_field "bytesHex" replay_row with
@@ -7541,6 +7544,88 @@ let replay_value_fingerprint boundary replay_row =
       match replay_payload_bool_field "boolean" replay_row with
       | Some value -> Some ("boolean:" ^ string_of_bool value)
       | None -> None)
+  | "vector" -> replay_vector_fingerprint boundary replay_row
+  | "map" -> replay_map_fingerprint boundary replay_row
+  | _ -> None
+
+and replay_vector_fingerprint boundary replay_row =
+  match
+    ( vector_element_boundary boundary,
+      replay_payload_field "vectorElements" replay_row )
+  with
+  | Some element_boundary, Some (`List elements) ->
+      let element_fingerprints =
+        elements
+        |> List.mapi (fun index element ->
+               let element_name =
+                 Printf.sprintf "%s.element%d"
+                   (replay_row_display_name boundary)
+                   (index + 1)
+               in
+               replay_value_fingerprint
+                 (replay_boundary_named element_name element_boundary)
+                 element
+               |> Option.map length_prefixed)
+      in
+      if List.for_all Option.is_some element_fingerprints then
+        Some
+          (Printf.sprintf "vector:%d:%s" (List.length elements)
+             (element_fingerprints
+             |> List.filter_map Fun.id
+             |> String.concat ""))
+      else None
+  | _ -> None
+
+and replay_map_fingerprint boundary replay_row =
+  match
+    ( map_component_boundary boundary "key",
+      map_component_boundary boundary "value",
+      replay_payload_field "mapEntries" replay_row )
+  with
+  | Some key_boundary, Some value_boundary, Some (`List entries) ->
+      let entry_fingerprints =
+        entries
+        |> List.mapi (fun index entry ->
+               let position = index + 1 in
+               match entry with
+               | `Assoc _ -> (
+                   match (assoc "key" entry, assoc "value" entry) with
+                   | Some key_payload, Some value_payload -> (
+                       let key_name =
+                         Printf.sprintf "%s.key%d"
+                           (replay_row_display_name boundary)
+                           position
+                       in
+                       let value_name =
+                         Printf.sprintf "%s.value%d"
+                           (replay_row_display_name boundary)
+                           position
+                       in
+                       match
+                         ( replay_value_fingerprint
+                             (replay_boundary_named key_name key_boundary)
+                             key_payload,
+                           replay_value_fingerprint
+                             (replay_boundary_named value_name value_boundary)
+                             value_payload )
+                       with
+                       | Some key_fingerprint, Some value_fingerprint ->
+                           Some
+                             (length_prefixed key_fingerprint ^ "=>"
+                            ^ length_prefixed value_fingerprint)
+                       | _ -> None)
+                   | _ -> None)
+               | _ -> None)
+      in
+      if List.for_all Option.is_some entry_fingerprints then
+        Some
+          (Printf.sprintf "map:%d:%s" (List.length entries)
+             (entry_fingerprints
+             |> List.filter_map Fun.id
+             |> List.sort String.compare
+             |> List.map length_prefixed
+             |> String.concat ""))
+      else None
   | _ -> None
 
 let replay_key_fingerprint = replay_value_fingerprint

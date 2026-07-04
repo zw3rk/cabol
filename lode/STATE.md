@@ -100,8 +100,11 @@ return values, scalar ledger writes, and map ledger-write key/value
 payloads can now carry optional expected semantic value digests in the
 proof-output contract. Validation computes an internal SHA-256 digest of
 the normalized accepted payload fingerprint only after ordinary schema
-validation succeeds, rejects missing/unsupported digest algorithms,
-rejects mismatches with stable
+validation succeeds. Normalized semantic fingerprints now recurse through
+validated `vectorElements` and `mapEntries`, so vector-valued proof-output
+map keys can be digest-redacted and duplicate-checked instead of being
+classified as unfingerprintable. The check rejects missing/unsupported
+digest algorithms, rejects mismatches with stable
 `official-proof-runner-output-semantic-value-*` codes, and records
 redacted presence/algorithm/match-status metadata without echoing digest
 strings or raw low-cardinality values. This is still a local contract
@@ -3120,8 +3123,8 @@ property-stable replay fields; generated replay-schema properties assert
 the top-level replay shape, version-probe fields, and both executed and
 skipped proof-runner invocation fields. The deterministic generated replay
 cycle now includes invalid JSON, non-object top-level replay JSON, and a
-missing required `entryArguments` section, while vector/compound replay
-value encodings remain open. The
+missing required `entryArguments` section; remaining generated replay
+work is broader scenario coverage and the final public runner format. The
 standalone replay artifact now also records the trusted official proof
 artifact family used by the runner: `.bzkir`, prover-key, and
 verifier-key status/digest rows appear under both source artifact

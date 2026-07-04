@@ -2377,10 +2377,10 @@ untrusted runner success remains blocked.
 Next actions:
 
 1. Harden the replay input value schema beyond the shipped top-level
-   object contract, integer `version: 1`, optional digest checks, and
-   required top-level section array contract: document exact accepted
-   vector/compound value encodings and bind the final real-runner artifact
-   digest chain once the official runner format is pinned.
+   object contract, integer `version: 1`, optional digest checks, required
+   top-level section array contract, and local vector/map payload
+   fingerprints: bind the final real-runner artifact digest chain once
+   the official runner format is pinned.
 2. Promote proof-setup validation from replay/ABI boundary checks into
    actual private witness proof wires. The current replay validator
    accepts redacted witness handles, validates raw witness values against
@@ -2424,8 +2424,8 @@ Next actions:
    disclosure, witness, and map circuits must each earn it through their
    own replay fixtures.
 7. Add the remaining generated replay/property negatives before any real
-   official runner is required: vector/compound replay value shape and
-   final digest mismatch cases once the real runner schema is pinned.
+   official runner is required: broader vector/map value-shape scenarios
+   and final digest mismatch cases once the real runner schema is pinned.
    Current focused coverage includes
    no replay file, stale/invalid replay digests, overwide public bytes,
    missing or non-array replay sections,
@@ -3067,8 +3067,8 @@ Eighty-ninth implementation slice (2026-07-03):
 - Generated replay-schema coverage now includes deterministic invalid-JSON,
   top-level-array, and missing-`entryArguments` replay inputs, raising the
   default replay-schema scenario count to sixteen. The remaining MZK-J input
-  shape work is vector/compound value encoding and final real-runner digest
-  binding, not basic malformed replay-file coverage.
+  shape work is broader generated vector/map scenarios and final real-runner
+  digest binding, not basic malformed replay-file coverage.
 
 Ninetieth implementation slice (2026-07-04):
 
@@ -3186,6 +3186,10 @@ Ninety-ninth implementation slice (2026-07-04):
   exposes only duplicate map names and counts; raw key bytes/integers stay
   redacted. Shape-valid keys that cannot be fingerprinted fail closed with
   `official-proof-runner-output-map-key-unfingerprintable`.
+- The shared semantic fingerprint path now recurses through validated
+  `vectorElements` and `mapEntries`, so vector-valued proof-output map
+  keys can be redacted, semantically digested, and duplicate-checked
+  instead of being classified as unfingerprintable.
 - The v1 policy deliberately allows the same key value in different maps
   and distinct keys in the same map. It does not promote map-root update
   semantics; branch/path runtime writes, read-modify-write output
@@ -7117,6 +7121,26 @@ One hundred-third implementation slice (2026-07-04):
   proof-output / verification-output status rows. This is still CABOL's
   local replay artifact binding; compatibility with a public real-runner
   envelope and any runner-native digest fields remains open.
+
+One hundred-fourth implementation slice (2026-07-04):
+
+- MZK-J compound value fingerprinting now recurses through validated
+  `vectorElements` and `mapEntries` in the shared normalized semantic
+  fingerprint path. Proof-output map keys that are vectors of supported
+  element payloads are no longer treated as unfingerprintable after schema
+  validation succeeds.
+- The proof-output map duplicate-key policy now applies to vector-valued
+  keys using the same redacted semantic fingerprinting used for scalar
+  keys. Duplicate vector keys fail with
+  `official-proof-runner-output-duplicate-map-key`, while the validation
+  summary continues to expose only duplicate map names/counts and redacted
+  digest-presence metadata.
+- Focused map proof-output coverage now asserts a vector key stays
+  `proof-output-valid`, records `keyPayloadShape = "vectorElements"`,
+  emits redacted key semantic-digest metadata, redacts the raw key bytes,
+  and rejects duplicate vector keys before verifier success can be
+  trusted. This still does not promote map-root update semantics or bind
+  to a public runner-native proof-output schema.
 
 Required work:
 
