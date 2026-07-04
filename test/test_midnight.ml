@@ -7861,8 +7861,8 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      fi\n\
      exit 41\n"
   in
-  let assert_disclosed_output_validation_failure label runner_script
-      expected_failure =
+  let assert_disclosed_output_validation_failure ?(replay_artifact_fragments = [])
+      label runner_script expected_failure =
     let dir, manifest, _ =
       compile_with_scripts
         ~program_override:disclosed_ledger_write_program
@@ -7890,7 +7890,14 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       {|"phase": "proof-output"|} replay_artifact;
     assert_contains
       ("disclosed write " ^ label ^ " artifact records stable code")
-      expected_failure replay_artifact
+      expected_failure replay_artifact;
+    List.iter
+      (fun fragment ->
+        assert_contains
+          ("disclosed write " ^ label
+         ^ " artifact records redacted payload metadata")
+          fragment replay_artifact)
+      replay_artifact_fragments
   in
   assert_disclosed_output_validation_failure "unnamed_output"
     disclosed_ledger_write_unnamed_output_runner_script
@@ -7901,13 +7908,33 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_disclosed_output_validation_failure "numeric_integer_output"
     disclosed_ledger_write_numeric_output_runner_script
     "official-proof-runner-output-integer-not-string:proof-output:ledgerWrites:current_value";
-  assert_disclosed_output_validation_failure "ambiguous_value_ref_output"
+  assert_disclosed_output_validation_failure
+    ~replay_artifact_fragments:
+      [
+        {|"payloadShape": "ambiguous"|};
+        {|"payloadShapeStatus": "payload-ambiguous-value-ref"|};
+      ]
+    "ambiguous_value_ref_output"
     disclosed_ledger_write_ambiguous_value_ref_runner_script
     "official-proof-runner-output-ambiguous-value-ref:proof-output:ledgerWrites:current_value";
-  assert_disclosed_output_validation_failure "value_ref_only_output"
+  assert_disclosed_output_validation_failure
+    ~replay_artifact_fragments:
+      [
+        {|"payloadShape": "valueRef"|};
+        {|"payloadShapeStatus": "payload-value-ref"|};
+        {|"payloadValueRefStatus": "present"|};
+      ]
+    "value_ref_only_output"
     disclosed_ledger_write_value_ref_only_runner_script
     "official-proof-runner-output-value-ref-not-allowed:proof-output:ledgerWrites:current_value";
-  assert_disclosed_output_validation_failure "malformed_value_ref_output"
+  assert_disclosed_output_validation_failure
+    ~replay_artifact_fragments:
+      [
+        {|"payloadShape": "ambiguous"|};
+        {|"payloadShapeStatus": "payload-ambiguous-value-ref"|};
+        {|"payloadValueRefStatus": "invalid"|};
+      ]
+    "malformed_value_ref_output"
     disclosed_ledger_write_malformed_value_ref_runner_script
     "official-proof-runner-output-ambiguous-value-ref:proof-output:ledgerWrites:current_value";
   assert_disclosed_output_validation_failure "extra_return_output"
@@ -12577,7 +12604,8 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "proof runner invocation failure skips verification"
     {|"verificationInvoked": false|} invocation_failure_manifest;
   let assert_runner_output_validation_failure ?(expected_phase = "proof-output")
-      ?verifier_result_fragment label runner_script expected_failure =
+      ?verifier_result_fragment ?(replay_artifact_fragments = []) label
+      runner_script expected_failure =
     let dir, manifest, proof_index =
       compile_with_scripts ~proof_runner_script:runner_script
         ~replay_input_text:valid_replay_input
@@ -12645,7 +12673,14 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     assert_contains
       ("proof runner output validation artifact " ^ label
      ^ " records runner failed outcome")
-      {|"outcome": "runner-failed"|} replay_artifact
+      {|"outcome": "runner-failed"|} replay_artifact;
+    List.iter
+      (fun fragment ->
+        assert_contains
+          ("proof runner output validation artifact " ^ label
+         ^ " records redacted payload metadata")
+          fragment replay_artifact)
+      replay_artifact_fragments
   in
   let invalid_proof_output_json_runner_script =
     "#!/bin/sh\n\
@@ -12755,6 +12790,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   in
   assert_runner_output_validation_failure
     ~verifier_result_fragment:{|"verified": true|}
+    ~replay_artifact_fragments:
+      [
+        {|"payloadShape": "ambiguous"|};
+        {|"payloadShapeStatus": "payload-ambiguous-value-payload"|};
+        {|"payloadValueFields": [ "bytesHex", "integer" ]|};
+      ]
     "ambiguous_return_value" ambiguous_return_value_runner_script
     "official-proof-runner-output-ambiguous-value-payload:proof-output:returnValue:returnValue";
   let return_value_ref_runner_script =
@@ -12773,6 +12814,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   in
   assert_runner_output_validation_failure
     ~verifier_result_fragment:{|"verified": true|}
+    ~replay_artifact_fragments:
+      [
+        {|"payloadShape": "valueRef"|};
+        {|"payloadShapeStatus": "payload-value-ref"|};
+        {|"payloadValueRefStatus": "present"|};
+      ]
     "return_value_ref" return_value_ref_runner_script
     "official-proof-runner-output-value-ref-not-allowed:proof-output:returnValue:returnValue";
   let overwide_return_value_runner_script =
@@ -13311,6 +13358,16 @@ let test_midnight_proof_output_validates_map_ledger_writes _ =
     {|"mapReadModifyWrite": true|} valid_text;
   assert_contains "map proof output validation redacts map operator"
     {|"mapReadModifyOperator": "+"|} valid_text;
+  assert_contains "map proof output validation records key payload shape"
+    {|"keyPayloadShape": "bytesHex"|} valid_text;
+  assert_contains "map proof output validation records key payload status"
+    {|"keyPayloadShapeStatus": "payload-single-value"|} valid_text;
+  assert_contains "map proof output validation records value payload shape"
+    {|"valuePayloadShape": "integer"|} valid_text;
+  assert_contains "map proof output validation records value payload status"
+    {|"valuePayloadShapeStatus": "payload-single-value"|} valid_text;
+  assert_not_contains "map proof output validation redacts raw key" key_hex
+    valid_text;
   let missing_json, missing_failures =
     validate "missing" "{\"circuit\":\"set_balance\",\"proof\":\"fake-proof\"}\n"
   in
@@ -32546,6 +32603,12 @@ END CONTRACT VECTOR-REPLAY-VALIDATION.
     {|"vectorElementType":"Bytes<32>"|} valid_json;
   assert_contains "vector replay validation redacts payload"
     {|"payloadRedacted":true|} valid_json;
+  assert_contains "vector replay validation records payload shape"
+    {|"payloadShape":"vectorElements"|} valid_json;
+  assert_contains "vector replay validation records single payload status"
+    {|"payloadShapeStatus":"payload-single-value"|} valid_json;
+  assert_contains "vector replay validation records payload field"
+    {|"payloadValueFields":["vectorElements"]|} valid_json;
   let bad_count =
     validate "bad-count" (vector_payload [ hex32 'a'; hex32 'b' ])
   in
@@ -32647,6 +32710,12 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
   in
   assert_contains "map replay validation redacts payload"
     {|"payloadRedacted":true|} valid_json;
+  assert_contains "map replay validation records payload shape"
+    {|"payloadShape":"mapEntries"|} valid_json;
+  assert_contains "map replay validation records single payload status"
+    {|"payloadShapeStatus":"payload-single-value"|} valid_json;
+  assert_contains "map replay validation records payload field"
+    {|"payloadValueFields":["mapEntries"]|} valid_json;
   assert_contains "map replay validation records map boundary"
     {|"boundaryKind":"map"|} valid_json;
   assert_contains "map replay validation records map boundary metadata"
@@ -32981,7 +33050,9 @@ let test_midnight_official_replay_validates_witness_returns _ =
       ~requested_official:true ~output_dir:dir ~midnight_abi
       ~proof_artifacts_file ~replay_input_path:(Some replay_input_path)
   in
-  let assert_valid label witness_returns expected_value_ref_present =
+  let assert_valid label witness_returns expected_value_ref_present
+      expected_payload_shape expected_payload_shape_status
+      expected_value_ref_status =
     let validation = validate label witness_returns in
     let failures =
       String.concat "\n"
@@ -33015,6 +33086,19 @@ let test_midnight_official_replay_validates_witness_returns _ =
       ("witness replay " ^ label ^ " records value-ref presence")
       (Printf.sprintf {|"valueRefPresent":%b|} expected_value_ref_present)
       validation_json;
+    assert_contains ("witness replay " ^ label ^ " records payload shape")
+      (Printf.sprintf {|"payloadShape":"%s"|} expected_payload_shape)
+      validation_json;
+    assert_contains
+      ("witness replay " ^ label ^ " records payload shape status")
+      (Printf.sprintf {|"payloadShapeStatus":"%s"|}
+         expected_payload_shape_status)
+      validation_json;
+    assert_contains
+      ("witness replay " ^ label ^ " records value-ref status")
+      (Printf.sprintf {|"payloadValueRefStatus":"%s"|}
+         expected_value_ref_status)
+      validation_json;
     assert_not_contains ("witness replay " ^ label ^ " does not echo secret")
       secret_hex validation_json
   in
@@ -33025,19 +33109,20 @@ let test_midnight_official_replay_validates_witness_returns _ =
       \  ]"
       secret_hex
   in
-  assert_valid "raw_secret" raw_witness_returns false;
+  assert_valid "raw_secret" raw_witness_returns false "bytesHex"
+    "payload-single-value" "missing";
   assert_valid "value_ref"
     "[\n\
     \    { \"callbackCompactName\": \"get_local_witness\", \"valueRef\": \"wallet://local/get-local-witness\" }\n\
     \  ]"
-    true;
+    true "valueRef" "payload-value-ref" "present";
   assert_valid "source_name"
     (Printf.sprintf
        "[\n\
        \    { \"sourceName\": \"GET-LOCAL-WITNESS\", \"value\": { \"bytesHex\": \"%s\" } }\n\
        \  ]"
        secret_hex)
-    false;
+    false "bytesHex" "payload-single-value" "missing";
   let assert_invalid ?redacted_fragment ?raw_fragment label witness_returns
       expected_failure =
     let validation = validate label witness_returns in
@@ -33083,7 +33168,8 @@ let test_midnight_official_replay_validates_witness_returns _ =
        secret_hex secret_hex)
     "official-proof-runner-replay-extra-input:proof-setup:witnessReturns:other_witness";
   assert_invalid
-    ~redacted_fragment:{|"valueRefPresent":true|}
+    ~redacted_fragment:
+      {|"valueRefPresent":true,"payloadShape":"ambiguous","payloadShapeStatus":"payload-ambiguous-value-ref"|}
     ~raw_fragment:secret_hex
     "ambiguous_value_ref_witness"
     (Printf.sprintf
@@ -33093,21 +33179,24 @@ let test_midnight_official_replay_validates_witness_returns _ =
        secret_hex)
     "official-proof-runner-replay-ambiguous-value-ref:proof-setup:witnessReturns:get_local_witness";
   assert_invalid
-    ~redacted_fragment:{|"valueRefPresent":true|}
+    ~redacted_fragment:
+      {|"valueRefPresent":true,"payloadShape":"valueRef","payloadShapeStatus":"payload-value-ref-invalid"|}
     "malformed_value_ref_witness"
     "[\n\
     \    { \"compactName\": \"get_local_witness\", \"valueRef\": 123 }\n\
     \  ]"
     "official-proof-runner-replay-value-ref-not-string:proof-setup:witnessReturns:get_local_witness";
   assert_invalid
-    ~redacted_fragment:{|"valueRefPresent":true|}
+    ~redacted_fragment:
+      {|"valueRefPresent":true,"payloadShape":"valueRef","payloadShapeStatus":"payload-value-ref-empty"|}
     "empty_value_ref_witness"
     "[\n\
     \    { \"compactName\": \"get_local_witness\", \"valueRef\": \"\" }\n\
     \  ]"
     "official-proof-runner-replay-value-ref-empty:proof-setup:witnessReturns:get_local_witness";
   assert_invalid
-    ~redacted_fragment:{|"valueRefPresent":true|}
+    ~redacted_fragment:
+      {|"valueRefPresent":true,"payloadShape":"ambiguous","payloadShapeStatus":"payload-ambiguous-value-ref"|}
     ~raw_fragment:secret_hex
     "malformed_ambiguous_value_ref_witness"
     (Printf.sprintf
@@ -33127,7 +33216,7 @@ let test_midnight_official_replay_validates_witness_returns _ =
        secret_hex secret_hex)
     "official-proof-runner-replay-duplicate-input:proof-setup:witnessReturns:get_local_witness";
   assert_invalid
-    ~redacted_fragment:{|"compactType":"Bytes<32>"|}
+    ~redacted_fragment:{|"payloadShape":"integer"|}
     ~raw_fragment:"424242" "wrong_domain_witness"
     "[\n\
     \    { \"compactName\": \"get_local_witness\", \"value\": { \"integer\": \"424242\" } }\n\

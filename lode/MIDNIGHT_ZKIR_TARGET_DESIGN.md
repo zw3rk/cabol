@@ -1739,9 +1739,15 @@ records a narrower verification reason.
    path-bearing command strings as property-stable values.
    Replay artifacts also expose `replayInputTopLevelShapeStatus`, so
    malformed JSON, non-object top-level JSON, and valid replay objects are
-   distinguishable without echoing raw replay payloads. Remaining work is
-   to freeze accepted vector/compound replay value encodings, semantic
-   equality for proof outputs, and the final digest binding between replay
+   distinguishable without echoing raw replay payloads. Replay and proof
+   output value rows now also expose redacted payload-shape metadata
+   (`payloadShape`, `payloadShapeStatus`, `payloadValueFields`,
+   `payloadValueFieldCount`, and `payloadValueRefStatus`) across scalar
+   values, `valueRef`, `vectorElements`, `mapEntries`, return values,
+   ledger writes, and map ledger-write key/value payloads. Ambiguous
+   `valueRef`+value and multi-value payloads keep the existing
+   fail-closed replay/output diagnostic codes. Remaining work is semantic
+   equality for proof outputs and the final digest binding between replay
    input, `.bzkir`, keys, proof output, and the real runner format.
 5. **MZK-K.2: design-lock true map lookup semantics before coding
    promotion.**
@@ -7040,6 +7046,29 @@ One hundredth implementation slice (2026-07-04):
   calls, crypto helper calls without pinned official IrSource builtin
   semantics, and broader private/disclosed identity flows remain blocked
   or out of the promoted subset.
+
+One hundred-first implementation slice (2026-07-04):
+
+- MZK-J.1 replay/proof-output schema hardening now records a stable,
+  redacted payload-shape summary for every replay/proof value row. The
+  backend classifies accepted payload families as `bytesHex`, `integer`,
+  `boolean`, `vectorElements`, `mapEntries`, and `valueRef`, records the
+  chosen `payloadShape`, `payloadShapeStatus`, `payloadValueFields`,
+  `payloadValueFieldCount`, and `payloadValueRefStatus`, and never echoes
+  raw byte, integer, map-key, map-value, or witness material in those
+  summaries.
+- The same classifier is reused for replay entry arguments, ledger
+  snapshots, witness returns, proof-output return values, scalar ledger
+  writes, and structured map ledger-write key/value payloads. Map proof
+  rows use `keyPayload*` and `valuePayload*` prefixes so key and value
+  shapes remain distinguishable while still redacted.
+- Existing fail-closed codes are preserved: ambiguous `valueRef`+value
+  rows still report `official-proof-runner-replay-ambiguous-value-ref` or
+  the corresponding `official-proof-runner-output-*` code, and multi-kind
+  value payloads still report `ambiguous-value-payload`. Focused tests now
+  assert vector/map compound replay shapes, valid and invalid witness
+  `valueRef` rows, ambiguous proof-output return values, disallowed
+  proof-output `valueRef`, and map ledger-write key/value payload shapes.
 
 Required work:
 

@@ -141,6 +141,15 @@ fail-closed runtime coverage independently for serializer, proof-tool,
 and proof-runner pins. Remaining MZK-M work is to replace that
 controlled evidence with audited real Compact/direct comparison evidence
 and public runner/tool compatibility beyond the fake verified harness.
+MZK-J.1 replay/proof-output schema hardening now also records redacted
+payload-shape metadata for scalar values, `valueRef`, `vectorElements`,
+`mapEntries`, proof-output return values, scalar ledger writes, and map
+ledger-write key/value payloads. Ambiguous `valueRef`+value and
+multi-kind payloads keep the existing fail-closed diagnostic codes, while
+the emitted `payloadShape` / `payloadShapeStatus` / `payloadValueFields`
+metadata does not expose raw witness bytes, map keys, or proof-output
+values. Remaining MZK-J work is semantic proof-output equality and final
+digest binding to the real runner format.
 Static `LENGTH OF` over public `LINKAGE OCCURS` vectors and static
 `Vector<Bytes<N>>.includes(Bytes<N>)` membership are now in the verified
 official-direct success subset: the direct payload records

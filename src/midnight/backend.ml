@@ -6986,6 +6986,67 @@ let replay_payload_value_field_names row =
          | Some `Null | None -> false
          | Some _ -> true)
 
+let replay_payload_value_ref_status_name = function
+  | Missing_value_ref -> "missing"
+  | Invalid_value_ref -> "invalid"
+  | Empty_value_ref -> "empty"
+  | Present_value_ref -> "present"
+
+let replay_payload_shape_summary row =
+  let value_fields = replay_payload_value_field_names row in
+  let value_present = replay_payload_has_value row in
+  let value_ref_status = replay_payload_value_ref_field row in
+  let value_ref_present =
+    match value_ref_status with Missing_value_ref -> false | _ -> true
+  in
+  let value_field_count = List.length value_fields in
+  let shape, status =
+    if (not value_present) && not value_ref_present then
+      ("missing", "payload-missing")
+    else if value_present && value_ref_present then
+      ("ambiguous", "payload-ambiguous-value-ref")
+    else if value_field_count > 1 then
+      ("ambiguous", "payload-ambiguous-value-payload")
+    else if value_ref_present then
+      match value_ref_status with
+      | Present_value_ref -> ("valueRef", "payload-value-ref")
+      | Empty_value_ref -> ("valueRef", "payload-value-ref-empty")
+      | Invalid_value_ref -> ("valueRef", "payload-value-ref-invalid")
+      | Missing_value_ref -> ("missing", "payload-missing")
+    else
+      match value_fields with
+      | [ field ] -> (field, "payload-single-value")
+      | [] -> ("emptyValue", "payload-empty-value")
+      | _ -> ("ambiguous", "payload-ambiguous-value-payload")
+  in
+  (shape, status, value_fields, value_field_count, value_ref_status)
+
+let replay_payload_shape_metadata_json ?(prefix = "payload") row =
+  let shape, status, value_fields, value_field_count, value_ref_status =
+    replay_payload_shape_summary row
+  in
+  [
+    (prefix ^ "Shape", `String shape);
+    (prefix ^ "ShapeStatus", `String status);
+    (prefix ^ "ValueFields", string_list_json value_fields);
+    (prefix ^ "ValueFieldCount", `Int value_field_count);
+    ( prefix ^ "ValueRefStatus",
+      `String (replay_payload_value_ref_status_name value_ref_status) );
+  ]
+
+let replay_absent_payload_shape_metadata_json ?(prefix = "payload") () =
+  [
+    (prefix ^ "Shape", `String "missing");
+    (prefix ^ "ShapeStatus", `String "payload-missing");
+    (prefix ^ "ValueFields", string_list_json []);
+    (prefix ^ "ValueFieldCount", `Int 0);
+    (prefix ^ "ValueRefStatus", `String "missing");
+  ]
+
+let replay_payload_shape_metadata_json_opt ?(prefix = "payload") = function
+  | None -> replay_absent_payload_shape_metadata_json ~prefix ()
+  | Some row -> replay_payload_shape_metadata_json ~prefix row
+
 let replay_payload_string_field name row =
   match replay_payload_field name row with
   | Some (`String value) -> Some value
@@ -7524,7 +7585,7 @@ let replay_value_validation_failures ~section boundary replay_row =
 let redacted_replay_input_row_json ~section boundary replay_row =
   let name = replay_row_display_name boundary in
   `Assoc
-    [
+    ([
       ("section", `String section);
       ("compactName", `String name);
       ("failurePhase", `String (validation_phase_for_section section));
@@ -7542,8 +7603,11 @@ let redacted_replay_input_row_json ~section boundary replay_row =
       ("required", field_or_null "required" boundary);
       ("valuePresent", `Bool (replay_payload_has_value replay_row));
       ("valueRefPresent", `Bool (replay_payload_has_value_ref replay_row));
-      ("payloadRedacted", `Bool true);
     ]
+    @ replay_payload_shape_metadata_json replay_row
+    @ [
+      ("payloadRedacted", `Bool true);
+    ])
 
 let duplicate_replay_names ~section rows =
   let counts = Hashtbl.create 16 in
@@ -8800,7 +8864,7 @@ let proof_output_value_failures ~section ~name boundary output_row =
 let redacted_proof_output_row_json ~section boundary output_row =
   let name = replay_row_display_name boundary in
   `Assoc
-    [
+    ([
       ("section", `String section);
       ("compactName", `String name);
       ("failurePhase", `String "proof-output");
@@ -8810,12 +8874,15 @@ let redacted_proof_output_row_json ~section boundary output_row =
       ("compactType", boundary_field_or_return "compactType" "returnType" boundary);
       ("valuePresent", `Bool (replay_payload_has_value output_row));
       ("valueRefPresent", `Bool (replay_payload_has_value_ref output_row));
-      ("payloadRedacted", `Bool true);
     ]
+    @ replay_payload_shape_metadata_json output_row
+    @ [
+      ("payloadRedacted", `Bool true);
+    ])
 
 let redacted_proof_output_return_value_json boundary output_row =
   `Assoc
-    [
+    ([
       ("section", `String "returnValue");
       ("compactName", `String "returnValue");
       ("failurePhase", `String "proof-output");
@@ -8827,8 +8894,11 @@ let redacted_proof_output_return_value_json boundary output_row =
       ("compactType", boundary_field_or_return "compactType" "returnType" boundary);
       ("valuePresent", `Bool (replay_payload_has_value output_row));
       ("valueRefPresent", `Bool (replay_payload_has_value_ref output_row));
-      ("payloadRedacted", `Bool true);
     ]
+    @ replay_payload_shape_metadata_json output_row
+    @ [
+      ("payloadRedacted", `Bool true);
+    ])
 
 type proof_output_map_event_id =
   | Missing_map_event_id
@@ -8979,18 +9049,20 @@ let duplicate_proof_output_map_keys ~section matched_rows =
     duplicate_maps )
 
 let redacted_proof_output_map_ledger_write_json ~section expected output_row =
+  let key_payload = proof_output_map_write_payload output_row "key" in
+  let value_payload = proof_output_map_write_payload output_row "value" in
   let payload_present field =
-    match proof_output_map_write_payload output_row field with
+    match if String.equal field "key" then key_payload else value_payload with
     | None -> false
     | Some payload -> replay_payload_has_value payload
   in
   let payload_value_ref_present field =
-    match proof_output_map_write_payload output_row field with
+    match if String.equal field "key" then key_payload else value_payload with
     | None -> false
     | Some payload -> replay_payload_has_value_ref payload
   in
   `Assoc
-    [
+    ([
       ("section", `String section);
       ("writeEventId", field_or_null "writeEventId" expected);
       ("compactName", field_or_null "compactName" expected);
@@ -9012,8 +9084,12 @@ let redacted_proof_output_map_ledger_write_json ~section expected output_row =
       ("valuePayloadPresent", `Bool (payload_present "value"));
       ("keyValueRefPresent", `Bool (payload_value_ref_present "key"));
       ("valueValueRefPresent", `Bool (payload_value_ref_present "value"));
-      ("payloadRedacted", `Bool true);
     ]
+    @ replay_payload_shape_metadata_json_opt ~prefix:"keyPayload" key_payload
+    @ replay_payload_shape_metadata_json_opt ~prefix:"valuePayload" value_payload
+    @ [
+      ("payloadRedacted", `Bool true);
+    ])
 
 let proof_output_map_ledger_write_section_validation ~section ~expected_rows
     output_rows =

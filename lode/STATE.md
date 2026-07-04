@@ -77,6 +77,19 @@ propagate through copy-only local chains before concat: a public
 byte packing, non-copy local packed concat, and mutable merge/indexing
 shapes remain blocked/open.
 
+2026-07-04 Midnight replay/proof schema follow-up: replay and
+proof-output value rows now carry stable redacted payload-shape metadata.
+The backend classifies `bytesHex`, `integer`, `boolean`,
+`vectorElements`, `mapEntries`, and `valueRef`, emits
+`payloadShape`, `payloadShapeStatus`, `payloadValueFields`,
+`payloadValueFieldCount`, and `payloadValueRefStatus`, and reuses the
+same classification for replay inputs, witness returns, proof-output
+return values, ledger writes, and map ledger-write key/value payloads.
+Ambiguous `valueRef`+value and multi-kind payloads keep the existing
+fail-closed replay/output diagnostic codes, while summaries remain
+redacted and do not echo raw witness bytes, map keys, map values, or
+proof outputs.
+
 2026-07-01 bank cheque follow-up: the cheque theorems now carry explicit
 successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK
 patch handles `SerializeData`, `VerifyEd25519Signature`, and
