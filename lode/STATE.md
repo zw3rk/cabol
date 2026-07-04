@@ -82,13 +82,14 @@ promotes through verified replay. Byte-split fixed-byte layouts now also
 propagate through copy-only local chains before concat: a public
 `PART-A` copied by `FUNCTION IDENTITY(PART-A)` and `MOVE` into
 `LEFT-COPY` remains `[1, 1]`, then joins public `PART-B` as a split
-`Bytes<5>` output through verified replay. A fixed `LENGTH OF PART-A`
-side consumer is now layout-compatible with that byte-split path because
-it lowers to an exact `Uint<64>` constant and does not require canonical
-byte-field memory; the verified replay fixture covers the combined
-length-plus-identity-concat shape. Dynamic/private slices, true byte
-packing, non-copy local packed concat, and mutable merge/indexing shapes
-remain blocked/open.
+`Bytes<5>` output through verified replay. Fixed `LENGTH OF PART-A` and
+static `SLICE-BYTES(1, 1, PART-A)` side consumers are now
+layout-compatible with that byte-split path because they lower to an
+exact `Uint<64>` constant and direct one-byte copies, respectively, and
+do not require canonical byte-field memory; the verified replay fixture
+covers the combined length-plus-slice-plus-identity-concat shape.
+Dynamic/private slices, true byte packing, non-copy local packed concat,
+and mutable merge/indexing shapes remain blocked/open.
 
 2026-07-04 Midnight replay/proof schema follow-up: replay and
 proof-output value rows now carry stable redacted payload-shape metadata.

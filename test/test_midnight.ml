@@ -5194,6 +5194,7 @@ WORKING-STORAGE SECTION.
 01 LEFT-COPY PIC X(2).
 01 JOINED PIC X(5).
 01 PART-A-LENGTH PIC 9 VALUE 0.
+01 PART-A-SLICE OCTET-VECTOR LENGTH 1.
 
 LINKAGE SECTION.
 01 RUN-INPUTS.
@@ -5203,6 +5204,7 @@ LINKAGE SECTION.
 PROCEDURE DIVISION.
 ENTRY-POINT JOIN-VALUES USING PART-A PART-B.
     COMPUTE PART-A-LENGTH = LENGTH OF PART-A.
+    MOVE FUNCTION SLICE-BYTES(1, 1, PART-A) TO PART-A-SLICE.
     MOVE FUNCTION IDENTITY(PART-A) TO LEFT-COPY.
     STRING LEFT-COPY DELIMITED BY SIZE
            PART-B DELIMITED BY SIZE
@@ -12111,6 +12113,18 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"wireOpcode": "wire.expr.length-property"|}
     pure_identity_mixed_concat_official_text;
   assert_contains
+    "pure identity mixed concat official text records slice opcode"
+    {|"wireOpcode": "wire.expr.slice"|}
+    pure_identity_mixed_concat_official_text;
+  assert_contains
+    "pure identity mixed concat official text records slice offset"
+    {|"sliceOffset": 1|}
+    pure_identity_mixed_concat_official_text;
+  assert_contains
+    "pure identity mixed concat official text records slice width"
+    {|"sliceWidth": 1|}
+    pure_identity_mixed_concat_official_text;
+  assert_contains
     "pure identity mixed concat official text records concat opcode"
     {|"wireOpcode": "wire.expr.bytes-concat"|}
     pure_identity_mixed_concat_official_text;
@@ -12131,6 +12145,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"bindingKind": "length-property-output"|}
     pure_identity_mixed_concat_official_text;
   assert_contains
+    "pure identity mixed concat irsource records slice output"
+    {|"bindingKind": "slice-output"|}
+    pure_identity_mixed_concat_official_text;
+  assert_contains
     "pure identity mixed concat irsource emits fixed length literal"
     {|"op": "load_imm", "imm": "0000000000000002"|}
     pure_identity_mixed_concat_official_text;
@@ -12145,6 +12163,10 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_not_contains
     "pure identity mixed concat avoids alignment blocker"
     "official-irsource-bytes-concat-field-alignment-unsupported"
+    pure_identity_mixed_concat_official_text;
+  assert_not_contains
+    "pure identity mixed concat avoids slice alignment blocker"
+    "official-irsource-slice-field-alignment-unsupported"
     pure_identity_mixed_concat_official_text;
   assert_bool
     "verified pure identity mixed concat replay writes binary zkir"
@@ -20230,6 +20252,7 @@ WORKING-STORAGE SECTION.
 01 LEFT-COPY PIC X(2).
 01 JOINED PIC X(5).
 01 PART-A-LENGTH PIC 9 VALUE 0.
+01 PART-A-SLICE OCTET-VECTOR LENGTH 1.
 
 LINKAGE SECTION.
 01 RUN-INPUTS.
@@ -20239,6 +20262,7 @@ LINKAGE SECTION.
 PROCEDURE DIVISION.
 ENTRY-POINT JOIN-VALUES USING PART-A PART-B.
     COMPUTE PART-A-LENGTH = LENGTH OF PART-A.
+    MOVE FUNCTION SLICE-BYTES(1, 1, PART-A) TO PART-A-SLICE.
     MOVE FUNCTION IDENTITY(PART-A) TO LEFT-COPY.
     STRING LEFT-COPY DELIMITED BY SIZE
            PART-B DELIMITED BY SIZE
@@ -20262,6 +20286,12 @@ END CONTRACT OFFICIAL-IRSOURCE-IDENTITY-CONCAT-CANONICAL-CONSUMER.
     {|"status": "official-text-candidate-ready"|} official_text;
   assert_contains "canonical consumer concat records length opcode"
     {|"wireOpcode": "wire.expr.length-property"|} official_text;
+  assert_contains "canonical consumer concat records slice opcode"
+    {|"wireOpcode": "wire.expr.slice"|} official_text;
+  assert_contains "canonical consumer concat records slice offset"
+    {|"sliceOffset": 1|} official_text;
+  assert_contains "canonical consumer concat records slice width"
+    {|"sliceWidth": 1|} official_text;
   assert_contains "canonical consumer concat records identity opcode"
     {|"wireOpcode": "wire.expr.function-call"|} official_text;
   assert_contains "canonical consumer concat records concat opcode"
@@ -20277,6 +20307,10 @@ END CONTRACT OFFICIAL-IRSOURCE-IDENTITY-CONCAT-CANONICAL-CONSUMER.
   assert_contains "canonical consumer concat emits fixed length literal"
     {|"op": "load_imm", "imm": "0000000000000002"|}
     official_text;
+  assert_contains "canonical consumer concat records slice output binding"
+    {|"bindingKind": "slice-output"|} official_text;
+  assert_contains "canonical consumer concat records slice output width"
+    {|"fieldByteWidths": [ 1 ]|} official_text;
   assert_contains "canonical consumer concat records split identity output"
     {|"bindingKind": "identity-function-call-output"|} official_text;
   assert_contains "canonical consumer concat records split concat widths"
@@ -20285,6 +20319,8 @@ END CONTRACT OFFICIAL-IRSOURCE-IDENTITY-CONCAT-CANONICAL-CONSUMER.
   assert_not_contains "canonical consumer concat avoids alignment blocker"
     "official-irsource-bytes-concat-field-alignment-unsupported"
     official_text;
+  assert_not_contains "canonical consumer concat avoids slice alignment blocker"
+    "official-irsource-slice-field-alignment-unsupported" official_text;
   assert_not_contains "canonical consumer concat avoids generic opcode blocker"
     "official-irsource-opcode-unsupported:wire.expr.bytes-concat"
     official_text
