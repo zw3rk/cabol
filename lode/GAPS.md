@@ -401,6 +401,19 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > direct matcher kept `Spec`/`Obligations` green and warmed
 > `CabolBlaster.Optimize` fast (`Undetermined` in 3.9s), but warmed
 > `CabolBlaster.Theorems` still timed out under a 300s shell cap.
+> A later `/private/tmp/cabol-bank02-bridge-codex` scratch pass extracted
+> the two account-output datum-field source facts into local conjuncts
+> before the final proof, but the real theorem still timed out under a
+> 300s shell cap. A follow-up
+> `/private/tmp/cabol-bank02-helper-test/bank-02-mutual-exclusion.blaster`
+> runtime-facts helper proved a finite bridge from
+> `hSource4`/`hSource5`/`hSource6` to bounded account-output count plus
+> first-account-output field facts, but wiring the facts into the theorem
+> still timed out under a 600s shell cap after replaying `Prepared`.
+> Trace-only helper output remained at 3 residual branches, and splitting
+> the helper `if` facts with `omega` widened the trace to 11 branches.
+> Do not promote simple source-field extraction, the Bank-02-specific
+> runtime-facts helper, or helper-fact splitting as standalone closure.
 > Scratch follow-ups should not switch bounded `COUNT AT LEAST` lowering
 > to positive-only disjunction globally: Bank-00 and Bank-02 still timed
 > out in `Theorems`, and closed CTF-08 regressed to a 1200s theorem

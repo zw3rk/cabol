@@ -1577,6 +1577,20 @@ A later `/tmp/cabol-bank02-natmatch` rerun with the productized
 Nat-literal direct matcher kept `Spec`/`Obligations` green and warmed
 `CabolBlaster.Optimize` fast (`Undetermined` in 3.9s), but warmed
 `CabolBlaster.Theorems` still timed out under a 300s shell cap.
+Another scratch pass kept the preserved generated profile in
+`/private/tmp/cabol-bank02-bridge-codex` and extracted the two account
+output datum-field source facts into local conjuncts before the final
+proof; the real theorem still timed out under a 300s shell cap. A
+runtime-facts helper probe in
+`/private/tmp/cabol-bank02-helper-test/bank-02-mutual-exclusion.blaster`
+proved a finite bridge from `hSource4`/`hSource5`/`hSource6` to a
+bounded account-output count plus first-account-output field facts, but
+wiring those facts into the theorem still timed out under a 600s shell
+cap after replaying `Prepared`. The trace-only helper shape remained at
+3 residual branches; splitting the helper `if` facts with `omega`
+widened the residual trace to 11 branches. Do not promote simple source
+field extraction, the Bank-02-specific runtime-facts helper, or
+helper-fact splitting as standalone closure.
 
 2026-07-02 theorem-function operand follow-up: bounded
 `FUNCTION COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
