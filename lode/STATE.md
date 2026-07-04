@@ -3837,6 +3837,15 @@ failure with map-specific blockers:
 `official-irsource-map-lookup-selected-value-membership-binding-missing`.
 The duplicate-key policy is now bound to the replay adapter's normalized
 map-key rejection rule and is reported as `adapterBoundEvidence`.
+Replay input validation also rejects replay-supplied proof-semantic map
+fields before proof generation: top-level `derivedProofInputs` and
+`mapLookupEvidence` are rejected as proof-semantic sections, and
+top-level or nested `membershipProof` /
+`selectedValueMembershipBinding` payloads are rejected as
+proof-semantic fields. The replay artifact keeps these spoofed payloads
+redacted and does not treat them as accepted replay-supplied proof
+inputs; valid `derivedProofInputs` rows remain explicitly
+`adapterDerived: true` and `replaySupplied: false`.
 It is still intentionally not promoted until those proof obligations are
 lowered to committed map-root and map-snapshot membership evidence.
 Non-disclosed `wire.map-insert` rows now reach the AST-backed

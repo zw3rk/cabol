@@ -7478,6 +7478,104 @@ let replay_section_shape_row replay_json section =
 
 let replay_required_sections = [ "entryArguments"; "ledgerSnapshots"; "witnessReturns" ]
 
+let replay_proof_semantic_top_level_sections =
+  [
+    ( "derivedProofInputs",
+      "adapter-derived-proof-inputs" );
+    ("mapLookupEvidence", "abi-derived-map-lookup-evidence");
+  ]
+
+let replay_proof_semantic_forbidden_fields =
+  [
+    ("membershipProof", "official-map-membership-proof");
+    ( "selectedValueMembershipBinding",
+      "selected-value-membership-binding" );
+  ]
+
+let replay_proof_semantic_rejected_row ~section ~field ~source_section
+    ~semantic_kind ~failure_code =
+  `Assoc
+    ([
+       ("section", `String section);
+       ("failurePhase", `String "input-adapter");
+       ("sourceSection", `String source_section);
+       ("proofSemanticKind", `String semantic_kind);
+       ("replayPayloadAccepted", `Bool false);
+       ("adapterDerived", `Bool false);
+       ("proofRequired", `Bool true);
+       ("spoofRejected", `Bool true);
+       ("failureCode", `String failure_code);
+       ("payloadRedacted", `Bool true);
+     ]
+    @
+    match field with
+    | None -> []
+    | Some field -> [ ("field", `String field) ])
+
+let replay_proof_semantic_top_level_section_rejections replay_json =
+  replay_proof_semantic_top_level_sections
+  |> List.filter_map (fun (field, semantic_kind) ->
+         match assoc field replay_json with
+         | None -> None
+         | Some _ ->
+             Some
+               (replay_proof_semantic_rejected_row ~section:field
+                  ~field:None
+                  ~source_section:"replay-top-level" ~semantic_kind
+                  ~failure_code:
+                    "official-proof-runner-replay-map-lookup-proof-semantic-section-not-allowed"))
+
+let replay_proof_semantic_top_level_field_rejections replay_json =
+  replay_proof_semantic_forbidden_fields
+  |> List.filter_map (fun (field, semantic_kind) ->
+         match assoc field replay_json with
+         | None -> None
+         | Some _ ->
+             Some
+               (replay_proof_semantic_rejected_row
+                  ~section:"mapLookupEvidence" ~field:(Some field)
+                  ~source_section:"replay-top-level" ~semantic_kind
+                  ~failure_code:
+                    "official-proof-runner-replay-map-lookup-proof-semantic-field-not-allowed"))
+
+let replay_proof_semantic_nested_field_rejections replay_json =
+  match assoc "mapLookupEvidence" replay_json with
+  | Some (`List rows) ->
+      rows
+      |> List.concat_map (fun row ->
+             replay_proof_semantic_forbidden_fields
+             |> List.filter_map (fun (field, semantic_kind) ->
+                    match assoc field row with
+                    | None -> None
+                    | Some _ ->
+                        Some
+                          (replay_proof_semantic_rejected_row
+                             ~section:"mapLookupEvidence" ~field:(Some field)
+                             ~source_section:"mapLookupEvidence"
+                             ~semantic_kind
+                             ~failure_code:
+                               "official-proof-runner-replay-map-lookup-proof-semantic-field-not-allowed")))
+  | _ -> []
+
+let replay_proof_semantic_spoof_rows replay_json =
+  replay_proof_semantic_top_level_section_rejections replay_json
+  @ replay_proof_semantic_top_level_field_rejections replay_json
+  @ replay_proof_semantic_nested_field_rejections replay_json
+
+let replay_proof_semantic_spoof_failures replay_json =
+  replay_proof_semantic_spoof_rows replay_json
+  |> List.filter_map (fun row ->
+         match (assoc_string "section" row, assoc_string "field" row) with
+         | Some section, None ->
+             Some
+               (replay_section_shape_failure section
+                  "official-proof-runner-replay-map-lookup-proof-semantic-section-not-allowed")
+         | Some section, Some field ->
+             Some
+               (replay_failure ~section ~name:field
+                  "official-proof-runner-replay-map-lookup-proof-semantic-field-not-allowed")
+         | None, _ -> None)
+
 let replay_boundary_kind boundary =
   Option.value
     (boundary_string_or_return "boundaryKind" "returnBoundaryKind" boundary)
@@ -8835,6 +8933,12 @@ let official_replay_input_validation_json ~requested_official ~output_dir
               section_shape_results
               |> List.concat_map (fun (failures, _rows, _shape) -> failures)
             in
+            let proof_semantic_spoof_failures =
+              replay_proof_semantic_spoof_failures replay_json
+            in
+            let proof_semantic_spoof_rows =
+              replay_proof_semantic_spoof_rows replay_json
+            in
             let section_shape_rows =
               section_shape_results
               |> List.map (fun (_failures, _rows, shape) -> shape)
@@ -8909,7 +9013,7 @@ let official_replay_input_validation_json ~requested_official ~output_dir
             let failures =
               unique_strings
                 (top_failures @ section_shape_failures @ digest_failures
-               @ section_failures)
+               @ proof_semantic_spoof_failures @ section_failures)
             in
             let status =
               if failures = [] then "replay-input-valid"
@@ -8935,7 +9039,8 @@ let official_replay_input_validation_json ~requested_official ~output_dir
                     field_or_null "proofArtifactIndexDigest" replay_json );
                   ("sectionShapeStatus", `String section_shape_status);
                   ("sectionShapes", `List section_shape_rows);
-                  ("inputRows", `List redacted_rows);
+                  ( "inputRows",
+                    `List (redacted_rows @ proof_semantic_spoof_rows) );
                   ("payloadRedacted", `Bool true);
                 ]
             in

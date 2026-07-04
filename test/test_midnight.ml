@@ -34548,7 +34548,16 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
     Digest.string ("bytes:" ^ key_hex ^ "=>uint:10") |> Digest.to_hex
   in
   let expected_selected_entry_material = expected_map_commitment in
-  let replay_input_for ledger_snapshots =
+  let valid_ledger_snapshots =
+    Printf.sprintf
+      "[\n\
+      \    { \"compactName\": \"balances\", \"value\": { \"mapEntries\": [\n\
+      \      { \"key\": { \"bytesHex\": \"%s\" }, \"value\": { \"integer\": \"10\" } }\n\
+      \    ] } }\n\
+      \  ]"
+      key_hex
+  in
+  let replay_input_for ?(extra_top_level_fields = "") ledger_snapshots =
     Printf.sprintf
       "{\n\
       \  \"format\": \"cabol-midnight-replay-input\",\n\
@@ -34561,30 +34570,22 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
       \    { \"compactName\": \"account_key\", \"value\": { \"bytesHex\": \"%s\" } }\n\
       \  ],\n\
       \  \"ledgerSnapshots\": %s,\n\
-      \  \"witnessReturns\": []\n\
+      \  \"witnessReturns\": []%s\n\
       }\n"
-      key_hex ledger_snapshots
+      key_hex ledger_snapshots extra_top_level_fields
   in
-  let validate label ledger_snapshots =
+  let validate ?extra_top_level_fields label ledger_snapshots =
     let replay_input_path =
       Filename.concat dir
         ("contract.midnight-map-" ^ label ^ "-replay-input.json")
     in
-    write_text_file replay_input_path (replay_input_for ledger_snapshots);
+    write_text_file replay_input_path
+      (replay_input_for ?extra_top_level_fields ledger_snapshots);
     Cabol_midnight.Backend.official_replay_input_validation_json
       ~requested_official:true ~output_dir:dir ~midnight_abi
       ~proof_artifacts_file ~replay_input_path:(Some replay_input_path)
   in
-  let valid =
-    validate "valid"
-      (Printf.sprintf
-         "[\n\
-         \    { \"compactName\": \"balances\", \"value\": { \"mapEntries\": [\n\
-         \      { \"key\": { \"bytesHex\": \"%s\" }, \"value\": { \"integer\": \"10\" } }\n\
-         \    ] } }\n\
-         \  ]"
-         key_hex)
-  in
+  let valid = validate "valid" valid_ledger_snapshots in
   let valid_failures =
     String.concat "\n"
       valid.Cabol_midnight.Backend.replay_input_failures
@@ -34724,6 +34725,104 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
     valid_json;
   assert_not_contains "map replay validation does not echo map key"
     key_hex valid_json;
+  let assert_spoofed_proof_semantic_field ?expected_field ?raw_fragment
+      ?additional_failure label extra_top_level_fields expected_section
+      expected_failure =
+    let validation =
+      validate ~extra_top_level_fields label valid_ledger_snapshots
+    in
+    assert_bool ("map replay " ^ label ^ " should fail validation")
+      (not validation.Cabol_midnight.Backend.replay_input_valid);
+    let failures =
+      String.concat "\n"
+        validation.Cabol_midnight.Backend.replay_input_failures
+    in
+    assert_contains
+      ("map replay " ^ label ^ " rejects replay-supplied proof semantic field")
+      expected_failure failures;
+    (match additional_failure with
+    | Some failure ->
+        assert_contains
+          ("map replay " ^ label
+         ^ " rejects nested replay-supplied proof semantic field")
+          failure failures
+    | None -> ());
+    let validation_json =
+      Yojson.Safe.to_string
+        validation.Cabol_midnight.Backend.replay_input_json
+    in
+    assert_contains ("map replay " ^ label ^ " records spoofed section")
+      (Printf.sprintf {|"section":"%s"|} expected_section)
+      validation_json;
+    (match expected_field with
+    | Some field ->
+        assert_contains ("map replay " ^ label ^ " records spoofed field")
+          (Printf.sprintf {|"field":"%s"|} field)
+          validation_json
+    | None -> ());
+    assert_contains ("map replay " ^ label ^ " marks spoof as rejected")
+      {|"replayPayloadAccepted":false|} validation_json;
+    assert_contains ("map replay " ^ label ^ " marks spoof as non-derived")
+      {|"adapterDerived":false|} validation_json;
+    assert_contains ("map replay " ^ label ^ " marks spoof rejection")
+      {|"spoofRejected":true|} validation_json;
+    assert_contains ("map replay " ^ label ^ " keeps derived adapter rows")
+      {|"adapterDerived":true|} validation_json;
+    assert_not_contains
+      ("map replay " ^ label ^ " never accepts replay-supplied proof input")
+      {|"replaySupplied":true|} validation_json;
+    assert_contains ("map replay " ^ label ^ " keeps payload redacted")
+      {|"payloadRedacted":true|} validation_json;
+    (match raw_fragment with
+    | Some fragment ->
+        assert_not_contains
+          ("map replay " ^ label ^ " does not echo spoofed proof payload")
+          fragment validation_json
+    | None -> ());
+    assert_not_contains ("map replay " ^ label ^ " does not echo map key")
+      key_hex validation_json
+  in
+  assert_spoofed_proof_semantic_field "spoofed_derived_proof_inputs"
+    ",\n\
+    \  \"derivedProofInputs\": [\n\
+    \    { \"derivationKind\": \"map-lookup-snapshot-commitment\", \"mapName\": \"balances\", \"value\": { \"bytesHex\": \"00000000000000000000000000000000\" } }\n\
+    \  ]"
+    "derivedProofInputs"
+    "official-proof-runner-replay-map-lookup-proof-semantic-section-not-allowed:input-adapter:derivedProofInputs";
+  assert_spoofed_proof_semantic_field
+    ~additional_failure:
+      "official-proof-runner-replay-map-lookup-proof-semantic-field-not-allowed:input-adapter:mapLookupEvidence:membershipProof"
+    ~raw_fragment:"ffff"
+    "spoofed_map_lookup_evidence"
+    ",\n\
+    \  \"mapLookupEvidence\": [\n\
+    \    { \"mapName\": \"balances\", \"membershipProof\": { \"value\": { \"bytesHex\": \"ffff\" } } }\n\
+    \  ]"
+    "mapLookupEvidence"
+    "official-proof-runner-replay-map-lookup-proof-semantic-section-not-allowed:input-adapter:mapLookupEvidence";
+  assert_spoofed_proof_semantic_field ~expected_field:"membershipProof"
+    ~raw_fragment:"ffff"
+    "spoofed_membership_binding"
+    ",\n\
+    \  \"membershipProof\": { \"mapName\": \"balances\", \"value\": { \"bytesHex\": \"ffff\" } },\n\
+    \  \"selectedValueMembershipBinding\": { \"mapName\": \"balances\", \"value\": { \"integer\": \"10\" } }"
+    "mapLookupEvidence"
+    "official-proof-runner-replay-map-lookup-proof-semantic-field-not-allowed:input-adapter:mapLookupEvidence:membershipProof";
+  let spoofed_binding =
+    validate ~extra_top_level_fields:
+      ",\n\
+      \  \"membershipProof\": { \"mapName\": \"balances\", \"value\": { \"bytesHex\": \"ffff\" } },\n\
+      \  \"selectedValueMembershipBinding\": { \"mapName\": \"balances\", \"value\": { \"integer\": \"10\" } }"
+      "spoofed_selected_value_binding" valid_ledger_snapshots
+  in
+  let spoofed_binding_failures =
+    String.concat "\n"
+      spoofed_binding.Cabol_midnight.Backend.replay_input_failures
+  in
+  assert_contains
+    "map replay spoofed selected value binding rejects replay-supplied binding"
+    "official-proof-runner-replay-map-lookup-proof-semantic-field-not-allowed:input-adapter:mapLookupEvidence:selectedValueMembershipBinding"
+    spoofed_binding_failures;
   let assert_invalid label ledger_snapshots expected_failure =
     let validation = validate label ledger_snapshots in
     assert_bool ("map replay " ^ label ^ " should fail validation")
