@@ -4593,6 +4593,59 @@ END CONTRACT PURE-BOOLEAN-BINARY-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_remaining_comparison_program =
+    parse_source ~filename:"pure_remaining_comparisons_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-REMAINING-COMPARISONS-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 INPUTS.
+   05 LEFT-VALUE     PIC 9.
+   05 RIGHT-VALUE    PIC 9.
+   05 FLOOR-VALUE    PIC 9.
+   05 BAD-VALUE      PIC 9.
+   05 MATCH-VALUE    PIC 9.
+   05 FALLBACK-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT CHOOSE-COMPARISON USING LEFT-VALUE RIGHT-VALUE FLOOR-VALUE BAD-VALUE MATCH-VALUE FALLBACK-VALUE.
+    IF ((LEFT-VALUE IS NOT GREATER THAN RIGHT-VALUE)
+       OR (LEFT-VALUE IS NOT LESS THAN FLOOR-VALUE))
+       AND (LEFT-VALUE IS NOT EQUAL TO BAD-VALUE)
+        GOBACK RETURNING MATCH-VALUE
+    ELSE
+        GOBACK RETURNING FALLBACK-VALUE
+    END-IF.
+
+END CONTRACT PURE-REMAINING-COMPARISONS-OFFICIAL.
+|}
+  in
+  let pure_remaining_comparison_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-REMAINING-COMPARISONS-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"choose_comparison\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"left_value\", \"value\": { \"integer\": \"7\" } },\n\
+    \    { \"compactName\": \"right_value\", \"value\": { \"integer\": \"7\" } },\n\
+    \    { \"compactName\": \"floor_value\", \"value\": { \"integer\": \"9\" } },\n\
+    \    { \"compactName\": \"bad_value\", \"value\": { \"integer\": \"3\" } },\n\
+    \    { \"compactName\": \"match_value\", \"value\": { \"integer\": \"11\" } },\n\
+    \    { \"compactName\": \"fallback_value\", \"value\": { \"integer\": \"2\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_byte_branch_program =
     parse_source ~filename:"pure_byte_branch_official.cabol"
       {|
@@ -6009,6 +6062,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"choose_logic\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"7\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"choose_logic\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let pure_remaining_comparison_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"choose_comparison\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"11\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"choose_comparison\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -10949,6 +11018,112 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     (Sys.file_exists
        (Filename.concat pure_boolean_binary_dir
           "direct-zkir/official/choose_logic.proof.json"));
+  let ( pure_remaining_comparison_dir,
+        pure_remaining_comparison_manifest,
+        pure_remaining_comparison_proof_index ) =
+    compile_with_scripts ~program_override:pure_remaining_comparison_program
+      ~proof_runner_script:pure_remaining_comparison_runner_script
+      ~replay_input_text:pure_remaining_comparison_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_remaining_comparison_success"
+      success_proof_script
+  in
+  assert_contains "verified remaining comparison replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_remaining_comparison_manifest;
+  assert_contains "verified remaining comparison records required inputs"
+    {|"requiredReplayInputCount": 6|} pure_remaining_comparison_manifest;
+  assert_contains "verified remaining comparison records bad argument"
+    {|"compactName": "bad_value"|} pure_remaining_comparison_manifest;
+  assert_contains "verified remaining comparison records match argument"
+    {|"compactName": "match_value"|} pure_remaining_comparison_manifest;
+  assert_contains "verified remaining comparison replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_remaining_comparison_manifest;
+  assert_contains
+    "verified remaining comparison proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_remaining_comparison_manifest;
+  assert_contains "verified remaining comparison records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_remaining_comparison_manifest;
+  assert_contains "verified remaining comparison marks selected backend"
+    {|"backendModeStatus": "selected"|} pure_remaining_comparison_manifest;
+  assert_contains "verified remaining comparison marks official zkir true"
+    {|"officialZkir": true|} pure_remaining_comparison_manifest;
+  assert_contains "verified remaining comparison marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_remaining_comparison_manifest;
+  assert_contains "verified remaining comparison records AST circuit"
+    {|"officialTextAstCircuits": [ "choose_comparison" ]|}
+    pure_remaining_comparison_manifest;
+  assert_contains "verified remaining comparison records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "choose_comparison" ]|}
+    pure_remaining_comparison_manifest;
+  assert_contains "verified remaining comparison records promoted text"
+    {|"direct-zkir/official/choose_comparison.zkir"|}
+    pure_remaining_comparison_manifest;
+  assert_contains "verified remaining comparison records generated binary"
+    {|"direct-zkir/official/choose_comparison.bzkir"|}
+    pure_remaining_comparison_manifest;
+  assert_contains "verified remaining comparison records proof output"
+    {|"direct-zkir/official/choose_comparison.proof.json"|}
+    pure_remaining_comparison_manifest;
+  assert_contains
+    "verified remaining comparison proof index marks official zkir true"
+    {|"officialZkir": true|} pure_remaining_comparison_proof_index;
+  assert_contains "verified remaining comparison proof index records circuit"
+    {|"choose_comparison"|} pure_remaining_comparison_proof_index;
+  let pure_remaining_comparison_official_text =
+    read_file
+      (Filename.concat pure_remaining_comparison_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "remaining comparison official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_remaining_comparison_official_text;
+  assert_contains "remaining comparison records less-or-equal operator"
+    {|"operatorKind": "less-or-equal"|}
+    pure_remaining_comparison_official_text;
+  assert_contains "remaining comparison records greater-or-equal operator"
+    {|"operatorKind": "greater-or-equal"|}
+    pure_remaining_comparison_official_text;
+  assert_contains "remaining comparison records not-equal operator"
+    {|"operatorKind": "not-equal"|}
+    pure_remaining_comparison_official_text;
+  assert_contains "remaining comparison irsource records comparison opcode"
+    {|"op": "less_than"|} pure_remaining_comparison_official_text;
+  assert_contains "remaining comparison irsource records equality opcode"
+    {|"op": "test_eq"|} pure_remaining_comparison_official_text;
+  assert_contains "remaining comparison irsource records negation opcode"
+    {|"op": "not"|} pure_remaining_comparison_official_text;
+  assert_contains "remaining comparison irsource records conditional select"
+    {|"op": "cond_select"|} pure_remaining_comparison_official_text;
+  let pure_remaining_comparison_replay_artifact =
+    read_file
+      (Filename.concat pure_remaining_comparison_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains
+    "verified remaining comparison replay artifact allows official success"
+    {|"officialSuccessAllowed": true|}
+    pure_remaining_comparison_replay_artifact;
+  assert_contains
+    "verified remaining comparison replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|}
+    pure_remaining_comparison_replay_artifact;
+  assert_contains "verified remaining comparison replay artifact records phase"
+    {|"phase": "verification"|} pure_remaining_comparison_replay_artifact;
+  assert_contains "verified remaining comparison replay artifact records outcome"
+    {|"outcome": "success-verified"|}
+    pure_remaining_comparison_replay_artifact;
+  assert_bool "verified remaining comparison replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_remaining_comparison_dir
+          "direct-zkir/official/choose_comparison.bzkir"));
+  assert_bool "verified remaining comparison replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_remaining_comparison_dir
+          "direct-zkir/official/choose_comparison.proof.json"));
   let ( pure_byte_branch_dir,
         pure_byte_branch_manifest,
         pure_byte_branch_proof_index ) =

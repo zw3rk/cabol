@@ -3192,8 +3192,11 @@ success is now real only for the first pure-hash path, the first scalar
 pure branch-return path, the first boolean-unary scalar pure
 branch-return path, the first unsigned-literal scalar pure
 branch-return path, the first boolean-binary scalar pure branch-return
-path, the first fixed byte equality pure branch-return paths including
-the first multi-field `Bytes<32>` equality path, the first field-aligned
+path, the first remaining scalar comparison-spelling pure branch-return
+path (`<=`, `>=`, `!=` via COBOL `IS NOT GREATER THAN`, `IS NOT LESS
+THAN`, and `IS NOT EQUAL TO`), the first fixed byte equality pure
+branch-return paths including the first multi-field `Bytes<32>` equality
+path, the first field-aligned
 fixed byte concat return path, the first unsigned
 constant-only return path, the first scalar
 read-only ledger return path, the
@@ -3409,7 +3412,8 @@ final manifest/proof index mark the backend selected and set
 `officialZkir` / `rawZkirEmitted` true for the supported pure hash path
 and for the first scalar pure branch-return paths, including the
 boolean-unary `IF NOT (...)` guard shape and the Boolean `AND` / `OR`
-guard shape.
+guard shape plus the remaining scalar comparison-spelling guard shape
+using `<=`, `>=`, and `!=`.
 Unverified replay success, bad replay inputs, verifier rejection,
 proof-runner output schema failures, missing tools, stale outputs, and
 non-promoted shapes still remain fail-closed.
@@ -3440,7 +3444,9 @@ map rows, and still keeps `officialZkir: false`,
 The v2 `IrSource` writer now supports the first branch lowering shapes:
 public `Uint<64>` scalar inputs, reference expressions, scalar
 equality/comparison (`==` lowered through upstream `test_eq`, `>`
-lowered through upstream `less_than` with reversed operands), fixed byte
+lowered through upstream `less_than` with reversed operands, and
+`<=` / `>=` / `!=` lowered through `less_than`, `test_eq`, and `not`),
+fixed byte
 equality over scalarized `Bytes<N>` operands, including multi-field
 `Bytes<32>` equality folded from per-field `test_eq` results, boolean
 unary `NOT` over a Boolean expression (`not`), Boolean binary `AND` /
@@ -3824,7 +3830,8 @@ the first boolean-unary scalar pure branch-return circuit, the first
 unsigned-literal scalar pure branch-return circuit, the first
 boolean-binary scalar pure branch-return circuit, the first unsigned
 constant-only return circuit, the first Boolean literal constant-only
-return circuit, the first fixed `LENGTH OF` return over
+return circuit, the first remaining scalar comparison-spelling
+branch-return circuit (`<=`, `>=`, and `!=`), the first fixed `LENGTH OF` return over
 `PIC X(5)`, the first exact `OCTET-VECTOR LENGTH 32` `LENGTH OF`
 return, the first fixed byte equality branch-return circuits including
 the first multi-field `Bytes<32>` equality branch, the first

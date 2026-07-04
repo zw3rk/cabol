@@ -1158,6 +1158,7 @@ phase sections below define the full deliverables and exit criteria.
    pure-hash success path, the first scalar pure branch-return path, and
    the first boolean-unary and unsigned-literal scalar pure
    branch-return paths plus the first Boolean-binary scalar pure
+   branch-return path and first remaining scalar comparison-spelling
    branch-return path: a verified proof-runner replay can now promote
    those narrow paths to `officialZkir: true` and `rawZkirEmitted:
    true`. Do not redo that gate. Multi-proof-circuit contracts now have a
@@ -1443,7 +1444,10 @@ official support before its prerequisites are complete.
    byte equality (`OCTET-VECTOR LENGTH 5`) can now drive a verified
    branch return, the source-level `GOBACK RETURNING TRUE` /
    `GOBACK RETURNING FALSE` Boolean literal returns now have zero-input
-   verified replay evidence, and
+   verified replay evidence, the remaining scalar comparison spellings
+   (`<=`, `>=`, `!=`) now have source-level verified replay evidence
+   through COBOL `IS NOT GREATER THAN`, `IS NOT LESS THAN`, and `IS NOT
+   EQUAL TO` branch guards, and
    field-aligned fixed byte concat can now copy
    component fields directly when their widths match the output field
    layout. `Field` identity,
@@ -3575,6 +3579,16 @@ blocked encoder-input handoff; non-emitter failure layers remain open.
 | MZK-P | Partially unblocked by PBT-B/PBT-C/PBT-D/PBT-E and the first deterministic PBT-F slices; generated harness, first Midnight replay-schema property with static/untrusted/verified/ledger/malformed replay scenarios, typed model skeleton, invariant validator, first positive renderer/parser roundtrip, first invalid-profile renderer/ABI-boundary checks, parser diagnostic codes for target/disclosure fixtures, and malformed direct-emitter artifact-shape fixtures exist, but generalized invalid generation, shrinkers, and persisted replay files are still open | property replay integration | Feed the ABI sidecar, proof-plan rows, direct artifacts, source-reference maps, and failure phases into the property framework once PBT replay exists. | Minimized Midnight failures replay from disk with target, backend mode, phase, diagnostic code, source span, ABI artifact, and direct artifact digest. |
 | MZK-Q | Blocked on official artifact lifecycle | CLI/LSP workflow completion | Add user-facing artifact summaries, official proof-file discovery from manifests, stale-artifact reporting, stable LSP preview fields, and strict target/backend gating for the finished official path. | A user can locate every required proof artifact from the manifest alone, and editor clients can preview the same ABI/boundary/diagnostic data without writing official proof artifacts. |
 | MZK-R | Final release gate | full-support acceptance gate | Close the release gate only after official `.zkir`, `.bzkir`, keys, source maps, manifest/proof index, ABI validation, proof input validation, private redaction, Compact comparison, property replay, and focused fixtures are all passing. | `STATE.md` records supported source subset, command names, artifact names, known gaps, and verification commands; this checklist is either complete or replaced by a maintenance checklist. |
+
+2026-07-04 MZK-G/H/I/J addendum: the first remaining scalar
+comparison-spelling branch-return fixture is now part of the promoted
+official-direct replay subset. The source-level fixture uses COBOL
+`IS NOT GREATER THAN`, `IS NOT LESS THAN`, and `IS NOT EQUAL TO` guards,
+emits `less-or-equal`, `greater-or-equal`, and `not-equal` typed binary
+rows, lowers them through `less_than`, `test_eq`, `not`, and
+`cond_select`, and promotes only after verified proof-runner replay under
+the selected fake-runner contract harness. Arithmetic, maps, and broader
+branch mutation remain outside this claim.
 
 Hard gates:
 
@@ -7142,6 +7156,21 @@ One hundred-fourth implementation slice (2026-07-04):
   trusted. This still does not promote map-root update semantics or bind
   to a public runner-native proof-output schema.
 
+One hundred-fifth implementation slice (2026-07-04):
+
+- MZK-G/H/I/J pure scalar comparison promotion now covers the remaining
+  comparison spellings under verified replay. A source-level CABOL
+  fixture using `IS NOT GREATER THAN`, `IS NOT LESS THAN`, and
+  `IS NOT EQUAL TO` lowers through the existing typed binary rows as
+  `less-or-equal`, `greater-or-equal`, and `not-equal`.
+- The official IrSource candidate emits the expected closed primitive
+  shape (`less_than`, `test_eq`, `not`, and `cond_select`) and the
+  proof-runner lifecycle promotes only after replay input validation,
+  proof output validation, verifier success, and the selected verified
+  fake-runner contract gate. This is evidence for scalar public branch
+  returns only; arithmetic overflow/range semantics, maps, and broader
+  mutable branch merges remain outside the promoted subset.
+
 Required work:
 
 - keep hardening the typed internal direct-emitter AST and v2
@@ -7149,15 +7178,16 @@ Required work:
   pretty-printed Compact text;
 - broaden existing ready expression rows beyond the current pure hash,
   scalar branch-return, boolean-unary branch-return, unsigned-literal
-  branch-return, Boolean-binary branch-return, fixed byte equality
-  branch-return, field-aligned fixed byte concat return, field-aligned
-  fixed byte slice return, packed byte-split fixed byte slice returns for
-  the one-byte and first multi-byte fixtures, public byte-split fixed
-  byte concat return, fixed-byte constant-only return, constant-folded
-  fixed byte concat return, source-level padded fixed-byte literal return,
+  branch-return, Boolean-binary branch-return, remaining scalar
+  comparison-spelling branch-return, fixed byte equality branch-return,
+  field-aligned fixed byte concat return, field-aligned fixed byte slice
+  return, packed byte-split fixed byte slice returns for the one-byte and
+  first multi-byte fixtures, public byte-split fixed byte concat return,
+  fixed-byte constant-only return, constant-folded fixed byte concat
+  return, source-level padded fixed-byte literal return,
   byte-split-preserving fixed-byte copy-chain concat return, unsigned
-  constant-only return, Boolean literal constant-only return, and
-  Boolean identity checked-copy
+  constant-only return, Boolean literal constant-only return, and Boolean
+  identity checked-copy
   return candidates:
   references, booleans, unsigned integers, fixed bytes,
   broader dynamic/non-public packed byte concat beyond copy chains, broader

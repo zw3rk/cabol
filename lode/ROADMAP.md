@@ -218,8 +218,11 @@ return output, with negative index replay rows blocked before runner
 invocation. This is not public `Vector<T>` support. The
 scalar binary IrSource subset is now fail-closed on payload/wire type
 divergence, mismatched scalar equality operands, non-Boolean comparison
-results, and non-single-field Boolean outputs; arithmetic remains open
-until unsigned overflow/range semantics are pinned. The backend replay
+results, and non-single-field Boolean outputs; the remaining scalar
+comparison spellings (`<=`, `>=`, `!=`) now have source-level verified
+official-direct replay promotion through `less_than`, `test_eq`, `not`,
+and `cond_select`. Arithmetic remains open until unsigned overflow/range
+semantics are pinned. The backend replay
 adapter also consumes
 `mapLookupEvidence` for simple
 public selected-key membership checks and, for valid map snapshots,
