@@ -454,7 +454,9 @@
             "boundaryKind": "unit",
             "byteLengthPolicy": null,
             "minimumInteger": null,
-            "fieldPayloadRequired": false
+            "fieldPayloadRequired": false,
+            "vectorElementType": null,
+            "vectorElementKind": null
           },
           "returnStatements": []
         },
@@ -958,7 +960,9 @@
             "boundaryKind": "unit",
             "byteLengthPolicy": null,
             "minimumInteger": null,
-            "fieldPayloadRequired": false
+            "fieldPayloadRequired": false,
+            "vectorElementType": null,
+            "vectorElementKind": null
           },
           "returnStatements": []
         },
@@ -1435,6 +1439,8 @@
         "returnByteLengthPolicy": null,
         "returnMinimumInteger": null,
         "returnFieldPayloadRequired": false,
+        "returnVectorElementType": null,
+        "returnVectorElementKind": null,
         "publicArgs": [
           {
             "sourceName": "PASSING-MESSAGE",
@@ -1449,6 +1455,8 @@
             "byteLengthPolicy": "max",
             "minimumInteger": null,
             "fieldPayloadRequired": false,
+            "vectorElementType": null,
+            "vectorElementKind": null,
             "mapOf": null,
             "mapBoundary": null
           }
@@ -1463,6 +1471,8 @@
         "returnByteLengthPolicy": null,
         "returnMinimumInteger": null,
         "returnFieldPayloadRequired": false,
+        "returnVectorElementType": null,
+        "returnVectorElementKind": null,
         "publicArgs": []
       }
     ],
@@ -1477,6 +1487,8 @@
         "returnByteLengthPolicy": "exact",
         "returnMinimumInteger": null,
         "returnFieldPayloadRequired": false,
+        "returnVectorElementType": null,
+        "returnVectorElementKind": null,
         "returning": {
           "source": "SECRET-KEY",
           "compact": "secret_key",
@@ -1485,7 +1497,9 @@
           "boundaryKind": "bytes",
           "byteLengthPolicy": "exact",
           "minimumInteger": null,
-          "fieldPayloadRequired": false
+          "fieldPayloadRequired": false,
+          "vectorElementType": null,
+          "vectorElementKind": null
         }
       }
     ],
@@ -1503,6 +1517,8 @@
         "byteLengthPolicy": "exact",
         "minimumInteger": null,
         "fieldPayloadRequired": false,
+        "vectorElementType": null,
+        "vectorElementKind": null,
         "mapOf": null,
         "mapBoundary": null
       },
@@ -1519,6 +1535,8 @@
         "byteLengthPolicy": null,
         "minimumInteger": 0,
         "fieldPayloadRequired": false,
+        "vectorElementType": null,
+        "vectorElementKind": null,
         "mapOf": null,
         "mapBoundary": null
       },
@@ -1535,6 +1553,8 @@
         "byteLengthPolicy": "max",
         "minimumInteger": null,
         "fieldPayloadRequired": false,
+        "vectorElementType": null,
+        "vectorElementKind": null,
         "mapOf": null,
         "mapBoundary": null
       },
@@ -1551,6 +1571,8 @@
         "byteLengthPolicy": "exact",
         "minimumInteger": null,
         "fieldPayloadRequired": false,
+        "vectorElementType": null,
+        "vectorElementKind": null,
         "mapOf": null,
         "mapBoundary": null
       },
@@ -1567,6 +1589,8 @@
         "byteLengthPolicy": "exact",
         "minimumInteger": null,
         "fieldPayloadRequired": false,
+        "vectorElementType": null,
+        "vectorElementKind": null,
         "mapOf": null,
         "mapBoundary": null
       },
@@ -1583,6 +1607,8 @@
         "byteLengthPolicy": "exact",
         "minimumInteger": null,
         "fieldPayloadRequired": false,
+        "vectorElementType": null,
+        "vectorElementKind": null,
         "mapOf": null,
         "mapBoundary": null
       },
@@ -1599,6 +1625,8 @@
         "byteLengthPolicy": "max",
         "minimumInteger": null,
         "fieldPayloadRequired": false,
+        "vectorElementType": null,
+        "vectorElementKind": null,
         "mapOf": null,
         "mapBoundary": null
       }
@@ -1952,7 +1980,9 @@
           "boundaryKind": "unit",
           "byteLengthPolicy": null,
           "minimumInteger": null,
-          "fieldPayloadRequired": false
+          "fieldPayloadRequired": false,
+          "vectorElementType": null,
+          "vectorElementKind": null
         },
         "localProofInputs": {
           "version": 1,
@@ -2769,7 +2799,9 @@
           "boundaryKind": "unit",
           "byteLengthPolicy": null,
           "minimumInteger": null,
-          "fieldPayloadRequired": false
+          "fieldPayloadRequired": false,
+          "vectorElementType": null,
+          "vectorElementKind": null
         },
         "localProofInputs": {
           "version": 1,

@@ -101,7 +101,9 @@
             "boundaryKind": "bytes",
             "byteLengthPolicy": "max",
             "minimumInteger": null,
-            "fieldPayloadRequired": false
+            "fieldPayloadRequired": false,
+            "vectorElementType": null,
+            "vectorElementKind": null
           },
           "returnStatements": [
             {
@@ -229,6 +231,8 @@
         "returnByteLengthPolicy": "max",
         "returnMinimumInteger": null,
         "returnFieldPayloadRequired": false,
+        "returnVectorElementType": null,
+        "returnVectorElementKind": null,
         "publicArgs": [
           {
             "sourceName": "PASSING-SECRET",
@@ -243,6 +247,8 @@
             "byteLengthPolicy": "exact",
             "minimumInteger": null,
             "fieldPayloadRequired": false,
+            "vectorElementType": null,
+            "vectorElementKind": null,
             "mapOf": null,
             "mapBoundary": null
           }
@@ -264,6 +270,8 @@
         "byteLengthPolicy": "exact",
         "minimumInteger": null,
         "fieldPayloadRequired": false,
+        "vectorElementType": null,
+        "vectorElementKind": null,
         "mapOf": null,
         "mapBoundary": null
       },
@@ -280,6 +288,8 @@
         "byteLengthPolicy": "exact",
         "minimumInteger": null,
         "fieldPayloadRequired": false,
+        "vectorElementType": null,
+        "vectorElementKind": null,
         "mapOf": null,
         "mapBoundary": null
       },
@@ -296,6 +306,8 @@
         "byteLengthPolicy": "exact",
         "minimumInteger": null,
         "fieldPayloadRequired": false,
+        "vectorElementType": null,
+        "vectorElementKind": null,
         "mapOf": null,
         "mapBoundary": null
       }
@@ -354,7 +366,9 @@
           "boundaryKind": "bytes",
           "byteLengthPolicy": "max",
           "minimumInteger": null,
-          "fieldPayloadRequired": false
+          "fieldPayloadRequired": false,
+          "vectorElementType": null,
+          "vectorElementKind": null
         },
         "localProofInputs": {
           "version": 1,

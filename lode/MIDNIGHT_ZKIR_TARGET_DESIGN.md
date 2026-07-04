@@ -6711,11 +6711,38 @@ Eighty-sixth implementation slice (2026-07-04):
   vector recursively, emits a ready IrSource candidate with eight scalar
   inputs, runs the fake verified proof runner, and promotes the proof
   index to `officialZkir: true`.
-- This promotes only fixed-byte static vector membership in return/return
-  branch shapes. `LINKAGE OCCURS` indexed reads, vector returns,
-  membership branches whose other arm is `REJECT-TRANSACTION`, non-byte
-  vector elements, nested vectors, and general vector scalarization remain
-  fail-closed.
+- At this slice boundary, CABOL promoted only fixed-byte static vector
+  membership in return/return branch shapes. `LINKAGE OCCURS` indexed
+  reads, vector returns, membership branches whose other arm is
+  `REJECT-TRANSACTION`, non-byte vector elements, nested vectors, and
+  general vector scalarization still failed closed until later slices.
+
+Eighty-seventh implementation slice (2026-07-04):
+
+- Official IrSource branch lowering now accepts the narrow authorization
+  shape with exactly one `GOBACK RETURNING ...` arm and exactly one
+  `REJECT-TRANSACTION CODE ...` arm. The lowerer emits an `assert` for
+  the condition that reaches the return arm, emits the return arm's value
+  as the circuit output, and marks both branch-arm operations as consumed
+  so the standalone `wire.return` / `wire.reject` rows do not emit again.
+- The implementation accepts either polarity: `THEN return ELSE reject`
+  asserts the branch condition, while `THEN reject ELSE return` asserts
+  its negation. This is intentionally not general path-sensitive control
+  flow; extra branch statements, nested effects, ledger writes, or
+  multiple returns/rejects remain unsupported unless covered by the
+  existing selected ledger-write branch lowerer or return/return branch
+  lowerer.
+- Focused source-level coverage now includes the original vector
+  membership authorization pattern:
+  `IF ALLOWED-KEYS CONTAINS ACCOUNT-KEY` / `GOBACK RETURNING ACCOUNT-KEY`
+  / `ELSE REJECT-TRANSACTION ... CODE "KEY-001"`. It proves that static
+  `Vector<Bytes<N>>.includes(Bytes<N>)` still scalarizes to the eight
+  expected proof inputs for the `OCCURS 3`/`Bytes<32>` case, emits
+  membership `test_eq` constraints, emits the authorization `assert`, and
+  no longer reports the return/return-only branch blockers. A companion
+  inverted-polarity fixture covers `THEN REJECT-TRANSACTION ... ELSE
+  GOBACK RETURNING ...` and verifies the generated `not` plus `assert`
+  success condition.
 
 Required work:
 
@@ -8262,7 +8289,10 @@ proof construction. For static `Vector<Bytes<N>>` receivers, the same
 metadata now reaches the official IrSource success subset: the public
 vector is scalarized into repeated fixed-byte proof-input chunks, the
 needle is scalarized with the same byte layout, and the membership result
-is a Boolean `includes-call-output`.
+is a Boolean `includes-call-output`. When that Boolean guards exactly one
+return arm and exactly one `REJECT-TRANSACTION CODE ...` arm, official
+IrSource emits an `assert` for the successful return path and emits the
+return value as the circuit output.
 `LENGTH OF ALLOWED-KEYS` renders as `allowed_keys.length` and can reach
 the same direct `length-property` handoff; its result is a public
 `Uint<64>` count of the declared vector argument length.
@@ -9590,9 +9620,10 @@ Backend tests:
   vectors reaches the experimental direct raw-artifact handoff as a
   typed `includes-call` expression with branch, rejection, and return
   rows. The official IrSource success subset now additionally supports
-  static `Vector<Bytes<N>>.includes(Bytes<N>)` in branch-return shapes,
-  scalarizing vector and needle chunks and emitting a Boolean
-  `includes-call-output`;
+  static `Vector<Bytes<N>>.includes(Bytes<N>)` in return/return branches
+  and in one-return/one-reject authorization branches, scalarizing vector
+  and needle chunks, emitting a Boolean `includes-call-output`, and
+  lowering the reject arm to an official assertion;
 - source-level `LINKAGE OCCURS` indexed reads such as
   `ALLOWED-KEYS(INPUT-IDX)` reach the same direct handoff as typed
   `Vector<T>[Uint<64>]` `index-access` rows, preserving CABOL's 1-based

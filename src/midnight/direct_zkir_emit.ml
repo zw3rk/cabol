@@ -5317,6 +5317,105 @@ let branch_return_source_wire = function
       json_string_value "returnExpressionInputWireId" payload
   | _ -> None
 
+type branch_return_reject_arm = {
+  branch_return_reject_return_operation_id : string;
+  branch_return_reject_reject_operation_id : string;
+  branch_return_reject_return_wire_id : string;
+  branch_return_reject_assertion_matches_condition : bool;
+}
+
+let branch_return_reject_arm circuit then_id else_id =
+  match
+    ( instruction_by_id circuit.instructions then_id,
+      instruction_by_id circuit.instructions else_id )
+  with
+  | Some then_instruction, Some else_instruction -> (
+      match
+        ( branch_return_source_wire then_instruction,
+          operation_id_is_reject circuit else_id,
+          operation_id_is_reject circuit then_id,
+          branch_return_source_wire else_instruction )
+      with
+      | Some return_wire_id, true, _, _ ->
+          Ok
+            {
+              branch_return_reject_return_operation_id = then_id;
+              branch_return_reject_reject_operation_id = else_id;
+              branch_return_reject_return_wire_id = return_wire_id;
+              branch_return_reject_assertion_matches_condition = true;
+            }
+      | _, _, true, Some return_wire_id ->
+          Ok
+            {
+              branch_return_reject_return_operation_id = else_id;
+              branch_return_reject_reject_operation_id = then_id;
+              branch_return_reject_return_wire_id = return_wire_id;
+              branch_return_reject_assertion_matches_condition = false;
+            }
+      | _ -> Error "official-irsource-branch-return-reject-arms-required")
+  | _ -> Error "official-irsource-branch-arm-unresolved"
+
+let lower_branch_return_reject_instruction ctx circuit instruction =
+  match instruction.encoder_payload with
+  | None -> false
+  | Some payload -> (
+      match json_string_value "conditionExpressionInputWireId" payload with
+      | None -> false
+      | Some condition_wire_id -> (
+          let then_ids = assoc_string_list "thenOperationIds" payload in
+          let else_ids = assoc_string_list "elseOperationIds" payload in
+          match (then_ids, else_ids) with
+          | [ then_id ], [ else_id ] -> (
+              match branch_return_reject_arm circuit then_id else_id with
+              | Error "official-irsource-branch-return-reject-arms-required" ->
+                  false
+              | Error reason ->
+                  add_ir_source_blocker ctx reason;
+                  true
+              | Ok arm -> (
+                  match
+                    ( scalar_wire_memory ctx condition_wire_id,
+                      wire_memory ctx
+                        arm.branch_return_reject_return_wire_id )
+                  with
+                  | Error reason, _ | _, Error reason ->
+                      add_ir_source_blocker_or_defer ctx reason;
+                      true
+                  | Ok condition_index, Ok return_indices ->
+                      let assertion_matches_condition =
+                        arm.branch_return_reject_assertion_matches_condition
+                      in
+                      let assertion_index =
+                        if assertion_matches_condition then condition_index
+                        else
+                          emit_not ~source_instruction:instruction ctx
+                            ~a:condition_index
+                      in
+                      emit_assert ~source_instruction:instruction ctx
+                        assertion_index;
+                      (match
+                         wire_by_id circuit.wires
+                           arm.branch_return_reject_return_wire_id
+                       with
+                      | None ->
+                          List.iter
+                            (fun return_index ->
+                              emit_output ~source_instruction:instruction
+                                ~output_kind:"return-value" ctx return_index)
+                            return_indices
+                      | Some return_wire ->
+                          List.iter
+                            (emit_output_for_wire
+                               ~source_instruction:instruction
+                               ~output_kind:"return-value" ctx return_wire)
+                            return_indices);
+                      mark_operation_skipped ctx
+                        arm.branch_return_reject_return_operation_id;
+                      mark_operation_skipped ctx
+                        arm.branch_return_reject_reject_operation_id;
+                      true))
+          | _ -> false))
+
 let lower_branch_return_instruction ctx circuit instruction =
   match instruction.encoder_payload with
   | None -> add_ir_source_blocker ctx "official-irsource-branch-payload-missing"
@@ -5435,7 +5534,11 @@ let lower_ir_source_instruction ctx circuit instruction =
       if not (lower_branch_ledger_write_instruction ctx circuit instruction)
       then
         if not (lower_branch_reject_guard_instruction ctx circuit instruction)
-        then lower_branch_return_instruction ctx circuit instruction
+        then
+          if
+            not
+              (lower_branch_return_reject_instruction ctx circuit instruction)
+          then lower_branch_return_instruction ctx circuit instruction
   | Wire_assign -> lower_assign_instruction ctx circuit instruction
   | Wire_host_call -> lower_host_call_instruction ctx circuit instruction
   | Wire_return -> lower_return_instruction ctx circuit instruction

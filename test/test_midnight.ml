@@ -11471,6 +11471,8 @@ let test_midnight_proof_output_validates_map_ledger_writes _ =
         ("compactName", `String "vector_key");
         ("boundaryKind", `String "vector");
         ("compactType", `String "Vector<Bytes<32>>");
+        ("occursCount", `Int 1);
+        ("vectorElementType", `String "Bytes<32>");
       ]
   in
   let unfingerprintable_output_contract =
@@ -11484,7 +11486,7 @@ let test_midnight_proof_output_validates_map_ledger_writes _ =
     validate ~output_contract:unfingerprintable_output_contract
       "unfingerprintable_key"
       (Printf.sprintf
-         "{\"circuit\":\"set_balance\",\"proof\":\"fake-proof\",\"mapLedgerWrites\":[{\"writeEventId\":\"ledger-write-event:balances:1\",\"compactName\":\"balances\",\"key\":{\"bytesHex\":\"%s\"},\"value\":{\"integer\":\"7\"}}]}\n"
+         "{\"circuit\":\"set_balance\",\"proof\":\"fake-proof\",\"mapLedgerWrites\":[{\"writeEventId\":\"ledger-write-event:balances:1\",\"compactName\":\"balances\",\"key\":{\"vectorElements\":[{\"bytesHex\":\"%s\"}]},\"value\":{\"integer\":\"7\"}}]}\n"
          key_hex)
   in
   assert_bool "unfingerprintable map ledger write key has failures"
@@ -15089,6 +15091,179 @@ END CONTRACT OFFICIAL-IRSOURCE-OCCURS-VECTOR-INCLUDES.
     {|"bindingKind": "includes-call-output"|} ir_source_map_content;
   assert_contains "vector includes map records source opcode"
     {|"wireOpcode": "wire.expr.includes-call"|} ir_source_map_content
+
+let test_midnight_official_irsource_lowers_vector_includes_return_reject_branch
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-VECTOR-INCLUDES-RETURN-REJECT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 ALLOWED-KEYS PIC X(32) OCCURS 3 TIMES.
+   05 ACCOUNT-KEY PIC X(32).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ALLOWED-KEYS ACCOUNT-KEY.
+    IF ALLOWED-KEYS CONTAINS ACCOUNT-KEY
+        GOBACK RETURNING ACCOUNT-KEY
+    ELSE
+        REJECT-TRANSACTION
+            BECAUSE "MISSING KEY"
+            CODE "KEY-001"
+    END-IF.
+
+END CONTRACT OFFICIAL-IRSOURCE-VECTOR-INCLUDES-RETURN-REJECT.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_vector_includes_return_reject.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "vector includes reject branch official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "vector includes reject branch records includes opcode"
+    {|"wireOpcode": "wire.expr.includes-call"|} official_text;
+  assert_contains "vector includes reject branch records branch opcode"
+    {|"wireOpcode": "wire.branch"|} official_text;
+  assert_contains "vector includes reject branch records reject opcode"
+    {|"wireOpcode": "wire.reject"|} official_text;
+  assert_contains "vector includes reject branch records return opcode"
+    {|"wireOpcode": "wire.return"|} official_text;
+  assert_contains "vector includes reject branch irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "vector includes reject branch records scalarized inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 8|} official_text;
+  assert_contains "vector includes reject branch emits assertion"
+    {|"op": "assert"|} official_text;
+  assert_contains "vector includes reject branch emits equality checks"
+    {|"op": "test_eq"|} official_text;
+  assert_contains "vector includes reject branch emits return output"
+    {|"outputKind": "return-value"|} official_text;
+  assert_contains "vector includes reject branch records includes binding"
+    {|"bindingKind": "includes-call-output"|} official_text;
+  assert_not_contains
+    "vector includes reject branch no longer requires two return arms"
+    "official-irsource-branch-return-arms-required" official_text;
+  assert_not_contains
+    "vector includes reject branch avoids generic branch shape blocker"
+    "official-irsource-branch-arm-shape-unsupported" official_text;
+  let ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  let ir_source_path, ir_source_content =
+    match ir_source_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one vector includes return/reject irsource file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
+    ir_source_path;
+  assert_contains "vector includes reject branch irsource emits assertion"
+    {|"op": "assert"|} ir_source_content;
+  assert_contains "vector includes reject branch irsource emits output"
+    {|"op": "output"|} ir_source_content;
+  let ir_source_map_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+  in
+  let ir_source_map_path, ir_source_map_content =
+    match ir_source_map_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one vector includes return/reject map file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
+    ir_source_map_path;
+  assert_contains "vector includes reject branch map records branch source"
+    {|"wireOpcode": "wire.branch"|} ir_source_map_content;
+  assert_contains "vector includes reject branch map records vector chunks"
+    {|"fieldByteWidths": [ 1, 31, 1, 31, 1, 31 ]|}
+    ir_source_map_content;
+  assert_contains "vector includes reject branch map records needle chunks"
+    {|"fieldByteWidths": [ 1, 31 ]|} ir_source_map_content
+
+let test_midnight_official_irsource_lowers_vector_includes_reject_return_branch
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-VECTOR-INCLUDES-REJECT-RETURN.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 ALLOWED-KEYS PIC X(32) OCCURS 3 TIMES.
+   05 ACCOUNT-KEY PIC X(32).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ALLOWED-KEYS ACCOUNT-KEY.
+    IF ALLOWED-KEYS CONTAINS ACCOUNT-KEY
+        REJECT-TRANSACTION
+            BECAUSE "KEY MUST BE ABSENT"
+            CODE "KEY-002"
+    ELSE
+        GOBACK RETURNING ACCOUNT-KEY
+    END-IF.
+
+END CONTRACT OFFICIAL-IRSOURCE-VECTOR-INCLUDES-REJECT-RETURN.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_vector_includes_reject_return.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains
+    "vector includes inverted reject branch official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "vector includes inverted reject branch records includes"
+    {|"wireOpcode": "wire.expr.includes-call"|} official_text;
+  assert_contains "vector includes inverted reject branch records branch"
+    {|"wireOpcode": "wire.branch"|} official_text;
+  assert_contains "vector includes inverted reject branch records reject"
+    {|"wireOpcode": "wire.reject"|} official_text;
+  assert_contains "vector includes inverted reject branch records return"
+    {|"wireOpcode": "wire.return"|} official_text;
+  assert_contains
+    "vector includes inverted reject branch irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "vector includes inverted reject branch scalarizes inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 8|} official_text;
+  assert_contains "vector includes inverted reject branch negates condition"
+    {|"op": "not"|} official_text;
+  assert_contains "vector includes inverted reject branch emits assertion"
+    {|"op": "assert"|} official_text;
+  assert_contains "vector includes inverted reject branch emits return output"
+    {|"outputKind": "return-value"|} official_text;
+  assert_not_contains
+    "vector includes inverted reject branch no longer requires two return arms"
+    "official-irsource-branch-return-arms-required" official_text;
+  assert_not_contains
+    "vector includes inverted reject branch avoids generic shape blocker"
+    "official-irsource-branch-arm-shape-unsupported" official_text
 
 let test_midnight_official_irsource_lowers_aligned_bytes_concat _ =
   let source =
@@ -43032,6 +43207,12 @@ let suite =
          "official irsource lowers occurs vector includes call"
          >::
          test_midnight_official_irsource_lowers_occurs_vector_includes_call;
+         "official irsource lowers vector includes return reject branch"
+         >::
+         test_midnight_official_irsource_lowers_vector_includes_return_reject_branch;
+         "official irsource lowers vector includes reject return branch"
+         >::
+         test_midnight_official_irsource_lowers_vector_includes_reject_return_branch;
          "official irsource lowers aligned bytes concat"
          >:: test_midnight_official_irsource_lowers_aligned_bytes_concat;
          "official irsource lowers field aligned bytes slice"

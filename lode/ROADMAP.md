@@ -147,11 +147,13 @@ official-direct success subset: the direct payload records
 `receiverVectorElementType` and `receiverVectorLength`; official IrSource
 emits the declared length as a `Uint<64>` constant without scalarizing the
 vector argument; membership scalarizes vector and needle chunks into a
-Boolean `includes-call-output`; and replay validation checks
-`value.vectorElements` against `occursCount` and recursive element
-boundaries before runner invocation. Vector indexed reads, returns,
-membership-with-reject branch shapes, non-byte vector elements, and
-general scalarization remain open. The backend replay adapter also consumes
+Boolean `includes-call-output`; membership authorization branches with
+one return arm and one `REJECT-TRANSACTION CODE ...` arm lower to an
+official assertion plus the surviving return output; and replay
+validation checks `value.vectorElements` against `occursCount` and
+recursive element boundaries before runner invocation. Vector indexed
+reads, vector returns, non-byte vector elements, and general scalarization
+remain open. The backend replay adapter also consumes
 `mapLookupEvidence` for simple
 public selected-key membership checks and, for valid map snapshots,
 computes a redacted adapter-side snapshot commitment digest over
