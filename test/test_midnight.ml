@@ -6033,10 +6033,113 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
                "direct-zkir/official/commit.bzkir")));
     assert_bool "invalid proof tool command pin does not run configured tool"
       (not (Sys.file_exists invalid_tool_command_marker));
+    let assert_mismatched_proof_tool_contract_pin case_id ~contract_name
+        ~contract_version ~expected_failure ?also_expected_failure
+        ?unexpected_failure () =
+      let pin =
+        Cabol_midnight.Backend.make_official_proof_tool_pin
+          ~pin_kind:"official-proof-tool-command-contract" ~contract_name
+          ~contract_version ~authority:"midnight-official"
+          ~source_uri:
+            "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir"
+          ~content_digest:"git:b3551952593f44e82308ca4802bfb849453ea199"
+          ~source_repository_ref:
+            "ledger-8:b3551952593f44e82308ca4802bfb849453ea199"
+          ~binary_tool_name:"zkir" ~version_probe_command:"zkir --version"
+          ~compile_command:
+            "zkir compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+          ~supported_cli_subcommands:[ "compile" ]
+          ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
+          ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
+          ~verified_official:true ()
+      in
+      let marker_dir =
+        make_temp_dir ("cabol_midnight_" ^ case_id ^ "_marker")
+      in
+      let marker = Filename.concat marker_dir "proof-tool-was-invoked" in
+      let script =
+        Printf.sprintf
+          "#!/bin/sh\nprintf 'invoked %%s\\n' \"$1\" >> %s\nexit 99\n"
+          (Filename.quote marker)
+      in
+      let dir, manifest, proof_index =
+        compile_with_scripts ~proof_runner_script:runner_script
+          ~proof_tool_contract_pin_override:pin case_id script
+      in
+      assert_contains (case_id ^ " blocks lifecycle")
+        {|"externalProofToolLifecycleStatus": "proof-tool-contract-pin-invalid"|}
+        manifest;
+      assert_contains (case_id ^ " records invalid status")
+        {|"toolContractPinValidationStatus": "invalid-pin"|} manifest;
+      assert_contains (case_id ^ " records selected mismatch")
+        expected_failure manifest;
+      assert_contains (case_id ^ " proof index records selected mismatch")
+        expected_failure proof_index;
+      (match also_expected_failure with
+      | None -> ()
+      | Some failure ->
+          assert_contains (case_id ^ " records second selected mismatch")
+            failure manifest;
+          assert_contains
+            (case_id ^ " proof index records second selected mismatch")
+            failure proof_index);
+      (match unexpected_failure with
+      | None -> ()
+      | Some failure ->
+          assert_not_contains (case_id ^ " does not record other mismatch")
+            failure manifest;
+          assert_not_contains
+            (case_id ^ " proof index does not record other mismatch")
+            failure proof_index);
+      assert_contains (case_id ^ " does not probe version")
+        {|"versionProbeStatus": "not-run-invalid-proof-tool-pin"|} manifest;
+      assert_contains (case_id ^ " does not invoke proof tool")
+        {|"externalProofToolInvoked": false|} manifest;
+      assert_contains (case_id ^ " records invocation blocker")
+        {|"toolInvocationStatus": "not-invoked-invalid-proof-tool-pin"|}
+        manifest;
+      assert_contains (case_id ^ " keeps official false")
+        {|"officialZkir": false|} manifest;
+      assert_contains (case_id ^ " proof index keeps official false")
+        {|"officialZkir": false|} proof_index;
+      assert_bool (case_id ^ " does not write binary zkir")
+        (not
+           (Sys.file_exists
+              (Filename.concat dir "direct-zkir/official/commit.bzkir")));
+      assert_bool (case_id ^ " does not run configured tool")
+        (not (Sys.file_exists marker))
+    in
+    assert_mismatched_proof_tool_contract_pin
+      "mismatched_proof_tool_contract_name_pin"
+      ~contract_name:"midnight-zkir-proof-artifact-compile-v0"
+      ~contract_version:"ledger-v8-8.0.3-zkir-2.1.0"
+      ~expected_failure:
+        "verified-pin-contract-name-not-selected-proof-tool-contract"
+      ~unexpected_failure:
+        "verified-pin-contract-version-not-selected-proof-tool-contract"
+      ();
+    assert_mismatched_proof_tool_contract_pin
+      "mismatched_proof_tool_contract_version_pin"
+      ~contract_name:"midnight-zkir-proof-artifact-compile-v1"
+      ~contract_version:"ledger-v7-0.0.0-zkir-1.0.0"
+      ~expected_failure:
+        "verified-pin-contract-version-not-selected-proof-tool-contract"
+      ~unexpected_failure:
+        "verified-pin-contract-name-not-selected-proof-tool-contract"
+      ();
+    assert_mismatched_proof_tool_contract_pin
+      "mismatched_proof_tool_contract_pin"
+      ~contract_name:"midnight-zkir-proof-artifact-compile-v0"
+      ~contract_version:"ledger-v7-0.0.0-zkir-1.0.0"
+      ~expected_failure:
+        "verified-pin-contract-name-not-selected-proof-tool-contract"
+      ~also_expected_failure:
+        "verified-pin-contract-version-not-selected-proof-tool-contract"
+      ();
     let replay_dir, replay_manifest, replay_proof_index =
       compile_with_scripts ~proof_runner_script:runner_script
         ~replay_input_text:valid_replay_input "runner_replay_success"
-      success_proof_script
+        success_proof_script
   in
   assert_contains "proof runner replay records success status"
     {|"status": "proof-runner-prove-and-verify-succeeded-untrusted"|}
@@ -7536,6 +7639,118 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     invalid_runner_command_replay_artifact;
   assert_contains "invalid runner command replay artifact blocks official success"
     {|"officialSuccessAllowed": false|} invalid_runner_command_replay_artifact;
+  let assert_mismatched_proof_runner_contract_pin case_id ~contract_name
+      ~contract_version ~expected_failure ?also_expected_failure
+      ?unexpected_failure () =
+    let pin =
+      Cabol_midnight.Backend.make_official_proof_runner_pin
+        ~pin_kind:"official-proof-runner-command-contract" ~contract_name
+        ~contract_version ~authority:"midnight-official"
+        ~source_uri:
+          "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir"
+        ~content_digest:"git:b3551952593f44e82308ca4802bfb849453ea199"
+        ~source_repository_ref:"ledger-8:b3551952593f44e82308ca4802bfb849453ea199"
+        ~binary_tool_name:"midnight-proof-runner"
+        ~version_probe_command:"midnight-proof-runner --version"
+        ~prove_and_verify_command:
+          "midnight-proof-runner prove-and-verify <contract.midnight-abi.json> <contract.proof-artifacts.json> <replay-input.json> <proof-output.json> <verification-output.json>"
+        ~supported_cli_subcommands:[ "prove-and-verify" ]
+        ~accepted_input_extensions:[ ".json"; ".bzkir"; ".prover"; ".verifier" ]
+        ~generated_output_extensions:[ ".proof.json"; ".verification.json" ]
+        ~verified_official:true ()
+    in
+    let marker_dir =
+      make_temp_dir ("cabol_midnight_" ^ case_id ^ "_marker")
+    in
+    let marker = Filename.concat marker_dir "runner-was-invoked" in
+    let script =
+      Printf.sprintf
+        "#!/bin/sh\nprintf 'invoked %%s\\n' \"$1\" >> %s\nexit 99\n"
+        (Filename.quote marker)
+    in
+    let dir, manifest, proof_index =
+      compile_with_scripts ~proof_runner_script:script
+        ~replay_input_text:valid_replay_input
+        ~runner_contract_pin_override:pin case_id success_proof_script
+    in
+    assert_contains (case_id ^ " blocks before invocation")
+      {|"status": "proof-runner-contract-pin-invalid"|} manifest;
+    assert_contains (case_id ^ " records invalid status")
+      {|"runnerContractPinValidationStatus": "invalid-pin"|} manifest;
+    assert_contains (case_id ^ " records selected mismatch")
+      expected_failure manifest;
+    assert_contains (case_id ^ " proof index records selected mismatch")
+      expected_failure proof_index;
+    (match also_expected_failure with
+    | None -> ()
+    | Some failure ->
+        assert_contains (case_id ^ " records second selected mismatch")
+          failure manifest;
+        assert_contains
+          (case_id ^ " proof index records second selected mismatch")
+          failure proof_index);
+    (match unexpected_failure with
+    | None -> ()
+    | Some failure ->
+        assert_not_contains (case_id ^ " does not record other mismatch")
+          failure manifest;
+        assert_not_contains
+          (case_id ^ " proof index does not record other mismatch")
+          failure proof_index);
+    assert_contains (case_id ^ " skips version probe")
+      {|"versionProbeStatus": "not-run-invalid-proof-runner-pin"|}
+      manifest;
+    assert_contains (case_id ^ " does not invoke proof generation")
+      {|"proofGenerationInvoked": false|} manifest;
+    assert_contains (case_id ^ " keeps official false")
+      {|"officialZkir": false|} manifest;
+    assert_contains (case_id ^ " proof index keeps official false")
+      {|"officialZkir": false|} proof_index;
+    assert_bool (case_id ^ " does not write proof output")
+      (not
+         (Sys.file_exists
+            (Filename.concat dir "direct-zkir/official/commit.proof.json")));
+    assert_bool (case_id ^ " does not run configured runner")
+      (not (Sys.file_exists marker));
+    let replay_artifact =
+      read_file
+        (Filename.concat dir "contract.midnight-proof-runner-replay.json")
+    in
+    assert_contains (case_id ^ " replay artifact records invalid status")
+      {|"status": "proof-runner-contract-pin-invalid"|} replay_artifact;
+    assert_contains (case_id ^ " replay artifact records machine code")
+      {|"code": "official-proof-runner-contract-pin-invalid"|}
+      replay_artifact;
+    assert_contains (case_id ^ " replay artifact blocks official success")
+      {|"officialSuccessAllowed": false|} replay_artifact
+  in
+  assert_mismatched_proof_runner_contract_pin
+    "runner_replay_mismatched_runner_contract_name_pin"
+    ~contract_name:"midnight-zkir-proof-runner-replay-v0"
+    ~contract_version:"ledger-v8-8.0.3-zkir-2.1.0"
+    ~expected_failure:
+      "verified-pin-contract-name-not-selected-proof-runner-contract"
+    ~unexpected_failure:
+      "verified-pin-contract-version-not-selected-proof-runner-contract"
+    ();
+  assert_mismatched_proof_runner_contract_pin
+    "runner_replay_mismatched_runner_contract_version_pin"
+    ~contract_name:"midnight-zkir-proof-runner-replay-v1"
+    ~contract_version:"ledger-v7-0.0.0-zkir-1.0.0"
+    ~expected_failure:
+      "verified-pin-contract-version-not-selected-proof-runner-contract"
+    ~unexpected_failure:
+      "verified-pin-contract-name-not-selected-proof-runner-contract"
+    ();
+  assert_mismatched_proof_runner_contract_pin
+    "runner_replay_mismatched_runner_contract_pin"
+    ~contract_name:"midnight-zkir-proof-runner-replay-v0"
+    ~contract_version:"ledger-v7-0.0.0-zkir-1.0.0"
+    ~expected_failure:
+      "verified-pin-contract-name-not-selected-proof-runner-contract"
+    ~also_expected_failure:
+      "verified-pin-contract-version-not-selected-proof-runner-contract"
+    ();
   let verified_replay_dir, verified_replay_manifest, verified_replay_proof_index
       =
     compile_with_scripts ~proof_runner_script:runner_script
@@ -12111,6 +12326,111 @@ let test_midnight_official_serializer_pin_validation _ =
   assert_contains "invalid serializer command pin skips version probe"
     {|"toolVersionProbeStatus": "not-run-candidate-inputs-invalid"|}
     invalid_command_manifest;
+  let assert_mismatched_serializer_contract_pin case_id ~contract_name
+      ~contract_version ~expected_failure ?also_expected_failure
+      ?unexpected_failure () =
+    let pin =
+      Cabol_midnight.Direct_zkir_emit.make_official_serializer_pin
+        ~pin_kind:"official-serializer-command-contract" ~contract_name
+        ~contract_version ~authority:"midnight-official"
+        ~source_uri:
+          "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir"
+        ~content_digest:"git:b3551952593f44e82308ca4802bfb849453ea199"
+        ~source_repository_ref:
+          "ledger-8:b3551952593f44e82308ca4802bfb849453ea199"
+        ~crate_name:"midnight-zkir" ~crate_version:"2.1.0"
+        ~ir_format:"serde-json-ir-source-v2-generic"
+        ~instruction_set_version:"ir-source-v2.1" ~binary_tool_name:"zkir"
+        ~validation_command:"zkir mock-compile <candidate>"
+        ~supported_cli_subcommands:[ "mock-compile" ]
+        ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
+        ~generated_output_extensions:[ ".zkir"; ".zkir.map.json" ]
+        ~verified_official:true ()
+    in
+    let dir = make_temp_dir ("cabol_midnight_" ^ case_id) in
+    let marker = Filename.concat dir "serializer-was-invoked" in
+    let serializer = Filename.concat dir "fake-midnight-zkir-serializer" in
+    write_executable serializer
+      (Printf.sprintf
+         "#!/bin/sh\nprintf 'invoked %%s\\n' \"$1\" >> %s\nexit 99\n"
+         (Filename.quote marker));
+    let config =
+      Cabol_midnight.Backend.make_official_serializer_tool_config
+        ~command:serializer ~version_arg:"--fake-version" ()
+    in
+    let result =
+      Cabol_midnight.Backend.compile_to_directory
+        ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+        ~official_serializer_pin:pin ~official_serializer_tool_config:config
+        ~output_dir:dir program
+    in
+    assert_bool (case_id ^ " remains fail closed")
+      (Cabol_midnight.Backend.has_errors result);
+    assert_bool (case_id ^ " is not invoked")
+      (not (Sys.file_exists marker));
+    let manifest =
+      read_file (Filename.concat dir "contract.midnight-artifacts.json")
+    in
+    let proof_index =
+      read_file (Filename.concat dir "contract.proof-artifacts.json")
+    in
+    assert_contains (case_id ^ " blocks as invalid")
+      {|"serializerPinValidationStatus": "invalid-pin"|} manifest;
+    assert_contains (case_id ^ " records selected mismatch")
+      expected_failure manifest;
+    assert_contains (case_id ^ " proof index records selected mismatch")
+      expected_failure proof_index;
+    (match also_expected_failure with
+    | None -> ()
+    | Some failure ->
+        assert_contains (case_id ^ " records second selected mismatch")
+          failure manifest;
+        assert_contains
+          (case_id ^ " proof index records second selected mismatch")
+          failure proof_index);
+    (match unexpected_failure with
+    | None -> ()
+    | Some failure ->
+        assert_not_contains (case_id ^ " does not record other mismatch")
+          failure manifest;
+        assert_not_contains
+          (case_id ^ " proof index does not record other mismatch")
+          failure proof_index);
+    assert_contains (case_id ^ " blocks candidate preflight")
+      {|"candidate-input-serializer-pin-not-verified"|} manifest;
+    assert_contains (case_id ^ " does not invoke validator")
+      {|"externalIrSourceValidatorInvoked": false|} manifest;
+    assert_contains (case_id ^ " skips version probe")
+      {|"toolVersionProbeStatus": "not-run-candidate-inputs-invalid"|}
+      manifest
+  in
+  assert_mismatched_serializer_contract_pin
+    "mismatched_serializer_contract_name_pin"
+    ~contract_name:"midnight-zkir-ir-json-v1"
+    ~contract_version:"midnight-zkir-2.1.0-ledger-8-b355195"
+    ~expected_failure:
+      "verified-pin-contract-name-not-selected-serializer-contract"
+    ~unexpected_failure:
+      "verified-pin-contract-version-not-selected-serializer-contract"
+    ();
+  assert_mismatched_serializer_contract_pin
+    "mismatched_serializer_contract_version_pin"
+    ~contract_name:"midnight-zkir-ir-json-v2"
+    ~contract_version:"midnight-zkir-2.0.0-ledger-7-obsolete"
+    ~expected_failure:
+      "verified-pin-contract-version-not-selected-serializer-contract"
+    ~unexpected_failure:
+      "verified-pin-contract-name-not-selected-serializer-contract"
+    ();
+  assert_mismatched_serializer_contract_pin
+    "mismatched_serializer_contract_pin"
+    ~contract_name:"midnight-zkir-ir-json-v1"
+    ~contract_version:"midnight-zkir-2.0.0-ledger-7-obsolete"
+    ~expected_failure:
+      "verified-pin-contract-name-not-selected-serializer-contract"
+    ~also_expected_failure:
+      "verified-pin-contract-version-not-selected-serializer-contract"
+    ();
   assert_pin_validation_failure
     "verified serializer command pin must match selected contract"
     "verified-pin-contract-name-not-selected-serializer-contract"
@@ -12122,6 +12442,26 @@ let test_midnight_official_serializer_pin_validation _ =
   "pinKind": "official-serializer-command-contract",
   "contractName": "midnight-zkir-serializer",
   "contractVersion": "midnight-zkir-2.1.0-ledger-8-b355195",
+  "authority": "midnight-official",
+  "sourceUri": "https://docs.midnight.network/compact/reference/compact-reference",
+  "contentDigest": "sha256:future-official-digest",
+  "instructionSetVersion": "ir-source-v2.1",
+  "binaryToolName": "zkir",
+  "validationCommand": "zkir mock-compile <candidate>",
+  "verifiedOfficial": true
+}
+|};
+  assert_pin_validation_failure
+    "verified serializer command pin must match selected version"
+    "verified-pin-contract-version-not-selected-serializer-contract"
+    {|
+{
+  "format": "cabol-official-zkir-serializer-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "pinKind": "official-serializer-command-contract",
+  "contractName": "midnight-zkir-ir-json-v2",
+  "contractVersion": "midnight-zkir-2.0.0-ledger-7-obsolete",
   "authority": "midnight-official",
   "sourceUri": "https://docs.midnight.network/compact/reference/compact-reference",
   "contentDigest": "sha256:future-official-digest",
@@ -12767,6 +13107,26 @@ let test_midnight_official_proof_tool_pin_validation _ =
   "verifiedOfficial": true
 }
 |};
+  assert_pin_validation_failure
+    "verified proof tool pin must match selected version"
+    "verified-pin-contract-version-not-selected-proof-tool-contract"
+    {|
+{
+  "format": "cabol-official-proof-tool-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "pinKind": "official-proof-tool-command-contract",
+  "contractName": "midnight-zkir-proof-artifact-compile-v1",
+  "contractVersion": "ledger-v7-0.0.0-zkir-1.0.0",
+  "authority": "midnight-official",
+  "sourceUri": "https://docs.midnight.network/compact/reference/compact-reference",
+  "contentDigest": "sha256:future-official-digest",
+  "binaryToolName": "zkir",
+  "versionProbeCommand": "zkir --version",
+  "compileCommand": "zkir compile <args>",
+  "verifiedOfficial": true
+}
+|};
   (match
      Cabol_midnight.Backend.official_proof_tool_pin_of_string
        valid_proof_tool_pin_json
@@ -13068,6 +13428,26 @@ let test_midnight_official_proof_runner_pin_validation _ =
   "pinKind": "official-proof-runner-command-contract",
   "contractName": "midnight-proof-runner",
   "contractVersion": "ledger-v8-8.0.3-zkir-2.1.0",
+  "authority": "midnight-official",
+  "sourceUri": "https://docs.midnight.network/compact/reference/compact-reference",
+  "contentDigest": "sha256:future-official-digest",
+  "binaryToolName": "midnight-proof-runner",
+  "versionProbeCommand": "midnight-proof-runner --version",
+  "proveAndVerifyCommand": "midnight-proof-runner prove-and-verify <args>",
+  "verifiedOfficial": true
+}
+|};
+  assert_pin_validation_failure
+    "verified proof runner pin must match selected version"
+    "verified-pin-contract-version-not-selected-proof-runner-contract"
+    {|
+{
+  "format": "cabol-official-proof-runner-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "pinKind": "official-proof-runner-command-contract",
+  "contractName": "midnight-zkir-proof-runner-replay-v1",
+  "contractVersion": "ledger-v7-0.0.0-zkir-1.0.0",
   "authority": "midnight-official",
   "sourceUri": "https://docs.midnight.network/compact/reference/compact-reference",
   "contentDigest": "sha256:future-official-digest",

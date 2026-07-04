@@ -6608,8 +6608,46 @@ Eighty-third implementation slice (2026-07-04):
   `versionProbeStatus: not-run-invalid-proof-runner-pin`, and
   `proofGenerationInvoked: false`; the standalone replay artifact also
   blocks official success. This closes the command-surface invocation
-  evidence gap only. Selected contract/version mismatch runtime fixtures
-  and audited public tool/runner execution remain separate open work.
+  evidence gap only. Audited public tool/runner execution remains
+  separate open work.
+
+Eighty-fourth implementation slice (2026-07-04):
+
+- Selected external contract identity now has compile-runtime matrix
+  coverage for all three external pin surfaces. Serializer, proof-tool,
+  and proof-runner fixtures independently exercise selected-name-only
+  mismatch, selected-version-only mismatch, and combined mismatch while
+  keeping authority, official source URI, digest, command surface,
+  suffix declarations, and `verifiedOfficial` otherwise valid.
+- Serializer mismatch fixtures record `serializerPinValidationStatus:
+  invalid-pin`, the relevant
+  `verified-pin-contract-*-not-selected-serializer-contract` blocker in
+  both manifest and proof index, `candidate-input-serializer-pin-not-verified`,
+  `externalIrSourceValidatorInvoked: false`, and
+  `toolVersionProbeStatus: not-run-candidate-inputs-invalid`. Marker
+  scripts prove the configured serializer is not probed or invoked.
+- Proof-tool mismatch fixtures record
+  `externalProofToolLifecycleStatus: proof-tool-contract-pin-invalid`,
+  `toolContractPinValidationStatus: invalid-pin`, the relevant
+  `verified-pin-contract-*-not-selected-proof-tool-contract` blocker in
+  both manifest and proof index,
+  `versionProbeStatus: not-run-invalid-proof-tool-pin`,
+  `externalProofToolInvoked: false`, and
+  `toolInvocationStatus: not-invoked-invalid-proof-tool-pin`. Marker
+  scripts prove the configured proof tool is not probed or invoked.
+- Proof-runner mismatch fixtures record
+  `status: proof-runner-contract-pin-invalid`,
+  `runnerContractPinValidationStatus: invalid-pin`, the relevant
+  `verified-pin-contract-*-not-selected-proof-runner-contract` blocker
+  in both manifest and proof index,
+  `versionProbeStatus: not-run-invalid-proof-runner-pin`, and
+  `proofGenerationInvoked: false`; replay artifacts record
+  `code: official-proof-runner-contract-pin-invalid` and
+  `officialSuccessAllowed: false`. Marker scripts prove the configured
+  runner is not probed or invoked.
+- This closes the local selected-contract invocation evidence gap. It
+  still does not prove compatibility with the public official serializer,
+  proof tool, or proof runner binaries/libraries.
 
 Required work:
 

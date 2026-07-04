@@ -3787,7 +3787,13 @@ runtime fixtures now prove the selected-looking bad command cases too:
 serializer `mock-compile`, proof-tool `compile`, and proof-runner
 `prove-and-verify` mismatches all stop before tool version probes and
 before validator/proof/prover invocation, while manifests and replay
-artifacts record the exact command-surface mismatch blocker.
+artifacts record the exact command-surface mismatch blocker. The
+selected external contract gate now also has runtime matrix coverage:
+serializer, proof-tool, and proof-runner pins with only a wrong selected
+contract name, only a wrong selected contract version, or both wrong all
+fail as `invalid-pin`, record the specific selected-name/version
+mismatch code in manifests and proof indexes, skip version probes, skip
+external invocation, and keep `officialZkir: false`.
 Remaining Midnight release work is to replace that controlled reference
 fixture with audited real Compact/direct comparison evidence across both
 entry points and compatibility with public runner/tool contracts beyond
