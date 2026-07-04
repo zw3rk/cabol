@@ -2957,8 +2957,8 @@ contract behavior. The sugar must expand exactly:
 | Generated spelling | Canonical form | Generator invariant |
 | --- | --- | --- |
 | `OCTET-VECTOR LENGTH N` | `PIC X(N) USAGE IS OCTET-VECTOR` | generated value has exactly `N` bytes |
-| `ZK-FIELD-ELEMENT` | `PIC 9(78) USAGE IS COMPUTATIONAL-X` | generated value is below the backend field modulus |
-| `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT` | `PIC 9(78) USAGE IS COMPUTATIONAL-X` | generated value is below the backend field modulus |
+| `ZK-FIELD-ELEMENT` | `PIC 9(78) USAGE IS COMPUTATIONAL-X` | generated decimal value is in the pinned Compact v1 Field range |
+| `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT` | `PIC 9(78) USAGE IS COMPUTATIONAL-X` | generated decimal value is in the pinned Compact v1 Field range |
 
 The generator should model declarations in the same two-layer form as
 the compiler: `PIC` shape plus `USAGE` interpretation. Syntactic sugar
@@ -3055,7 +3055,8 @@ OCTET-VECTOR LENGTH 32  ==  ZK-FIELD-ELEMENT
 
 That equivalence is false. `OCTET-VECTOR LENGTH 32` shrinks as bytes and
 is checked for exact length. `ZK-FIELD-ELEMENT` shrinks as a scalar and
-is checked against the backend field modulus.
+is checked as a decimal string against the pinned Compact v1 field
+maximum.
 
 When the generator emits `USAGE IS ZK-FIELD-ELEMENT`, the surrounding
 `PIC` must still be numeric and field-sized: exactly `PIC 9(78)`.
@@ -3228,8 +3229,11 @@ For generated properties:
   64 bytes before validation;
 - `Uint<N>` boundary values are generated as non-negative integers;
   negative integers are invalid-profile local input errors;
-- `Field` boundary values, including lowered `ZK-FIELD-ELEMENT` and
-  `USAGE DATA`, are generated as non-empty field/data payloads;
+- scalar `Field` boundary values from lowered `ZK-FIELD-ELEMENT` are
+  generated as decimal strings in the pinned Compact v1 Field range;
+  negative, non-decimal, and over-modulus values are invalid-profile
+  local input errors;
+- raw `USAGE DATA` boundary values remain non-empty data payloads;
   wrong-kind or empty payloads are invalid-profile local input errors;
 - generated ledger snapshots are complete when they model local proof
   setup; `MAP-OF` snapshots generate key/value entries from the declared

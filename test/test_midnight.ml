@@ -4648,6 +4648,73 @@ END CONTRACT PURE-IDENTITY-UINT-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_identity_field_program =
+    parse_source ~filename:"pure_identity_field_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-IDENTITY-FIELD-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 OUTPUT-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 SOURCE-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING SOURCE-FIELD.
+    MOVE FUNCTION IDENTITY(SOURCE-FIELD) TO OUTPUT-FIELD.
+    GOBACK RETURNING OUTPUT-FIELD.
+
+END CONTRACT PURE-IDENTITY-FIELD-OFFICIAL.
+|}
+  in
+  let pure_identity_field_replay_input integer =
+    Printf.sprintf
+      "{\n\
+      \  \"format\": \"cabol-midnight-replay-input\",\n\
+      \  \"version\": 1,\n\
+      \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+      \  \"contract\": \"PURE-IDENTITY-FIELD-OFFICIAL\",\n\
+      \  \"backendMode\": \"official-direct-zkir\",\n\
+      \  \"circuit\": \"run\",\n\
+      \  \"entryArguments\": [\n\
+      \    { \"compactName\": \"source_field\", \"value\": { \"integer\": \"%s\" } }\n\
+      \  ],\n\
+      \  \"ledgerSnapshots\": [],\n\
+      \  \"witnessReturns\": []\n\
+      }\n"
+      integer
+  in
+  let pure_identity_field_negative_replay_input =
+    pure_identity_field_replay_input "-1"
+  in
+  let pure_identity_field_over_modulus_value =
+    Cabol_midnight.Field_policy.modulus ^ "0"
+  in
+  let pure_identity_field_over_modulus_replay_input =
+    pure_identity_field_replay_input pure_identity_field_over_modulus_value
+  in
+  let pure_identity_field_bytes_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-IDENTITY-FIELD-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"source_field\", \"value\": { \"bytesHex\": \"00\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_boolean_binary_program =
     parse_source ~filename:"pure_boolean_binary_official.cabol"
       {|
@@ -11217,6 +11284,68 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"officialZkir": false|} identity_uint_overflow_proof_index;
   assert_not_contains "pure identity uint overflow manifest redacts raw value"
     "18446744073709551616" identity_uint_overflow_manifest;
+  let assert_identity_field_replay_failure label replay_input expected_failure =
+    let dir, manifest, proof_index =
+      compile_with_scripts ~program_override:pure_identity_field_program
+        ~proof_runner_script:replay_validation_failure_runner_script
+        ~replay_input_text:replay_input ~runner_contract_verified:true
+        ("runner_replay_pure_identity_field_" ^ label)
+        success_proof_script
+    in
+    assert_contains ("pure identity field " ^ label ^ " fails validation")
+      {|"status": "proof-runner-replay-input-validation-failed"|}
+      manifest;
+    assert_contains
+      ("pure identity field " ^ label ^ " records input-adapter phase")
+      {|"failurePhase": "input-adapter"|} manifest;
+    assert_contains ("pure identity field " ^ label ^ " records failure")
+      expected_failure manifest;
+    assert_contains
+      ("pure identity field " ^ label ^ " records scalar field payload kind")
+      {|"fieldPayloadKind": "scalar-field"|} manifest;
+    assert_contains
+      ("pure identity field " ^ label ^ " records decimal field payload")
+      {|"fieldPayloadShape": "decimal-integer-string"|} manifest;
+    assert_contains
+      ("pure identity field " ^ label ^ " records field range policy")
+      {|"fieldRangePolicy": "compact-v1-scalar-field"|} manifest;
+    assert_contains
+      ("pure identity field " ^ label ^ " records field maximum")
+      Cabol_midnight.Field_policy.maximum_value manifest;
+    assert_contains
+      ("pure identity field " ^ label ^ " does not invoke proof runner")
+      {|"proofGenerationInvoked": false|} manifest;
+    assert_contains ("pure identity field " ^ label ^ " keeps official false")
+      {|"officialZkir": false|} manifest;
+    assert_contains
+      ("pure identity field " ^ label ^ " proof index blocks success")
+      {|"officialZkir": false|} proof_index;
+    assert_bool ("pure identity field " ^ label ^ " writes no proof output")
+      (not
+         (Sys.file_exists
+            (Filename.concat dir "direct-zkir/official/run.proof.json")));
+    read_file
+      (Filename.concat dir "contract.midnight-proof-runner-replay.json")
+  in
+  let _identity_field_negative_replay_artifact =
+    assert_identity_field_replay_failure "negative_input"
+      pure_identity_field_negative_replay_input
+      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:source_field"
+  in
+  let identity_field_over_modulus_replay_artifact =
+    assert_identity_field_replay_failure "over_modulus_input"
+      pure_identity_field_over_modulus_replay_input
+      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:source_field"
+  in
+  assert_not_contains
+    "pure identity field over-modulus replay artifact redacts raw value"
+    pure_identity_field_over_modulus_value
+    identity_field_over_modulus_replay_artifact;
+  let _identity_field_bytes_replay_artifact =
+    assert_identity_field_replay_failure "bytes_payload"
+      pure_identity_field_bytes_replay_input
+      "official-proof-runner-replay-missing-integer:input-adapter:entryArguments:source_field"
+  in
   let ( pure_boolean_binary_dir,
         pure_boolean_binary_manifest,
         pure_boolean_binary_proof_index ) =
@@ -33870,7 +33999,38 @@ let test_midnight_input_adapter_checks_integer_and_field_types _ =
         ("RAW-VALUE", Cabol_midnight.Input_adapter.Field "Constr 0 []");
       ]
   in
-  assert_has_diagnostic "MIDNIGHT-INPUT-003" empty_field
+  assert_has_diagnostic "MIDNIGHT-INPUT-003" empty_field;
+  let non_decimal_field =
+    Cabol_midnight.Input_adapter.validate_entry_arguments ir ~entry_name:"RUN"
+      [
+        ("AMOUNT", Cabol_midnight.Input_adapter.Integer 7);
+        ("SCALAR", Cabol_midnight.Input_adapter.Field "not-a-decimal-field");
+        ("RAW-VALUE", Cabol_midnight.Input_adapter.Field "Constr 0 []");
+      ]
+  in
+  assert_has_diagnostic "MIDNIGHT-INPUT-003" non_decimal_field;
+  let over_modulus_field =
+    Cabol_midnight.Input_adapter.validate_entry_arguments ir ~entry_name:"RUN"
+      [
+        ("AMOUNT", Cabol_midnight.Input_adapter.Integer 7);
+        ( "SCALAR",
+          Cabol_midnight.Input_adapter.Field
+            (Cabol_midnight.Field_policy.modulus ^ "0") );
+        ("RAW-VALUE", Cabol_midnight.Input_adapter.Field "Constr 0 []");
+      ]
+  in
+  assert_has_diagnostic "MIDNIGHT-INPUT-003" over_modulus_field;
+  let max_field =
+    Cabol_midnight.Input_adapter.validate_entry_arguments ir ~entry_name:"RUN"
+      [
+        ("AMOUNT", Cabol_midnight.Input_adapter.Integer 7);
+        ( "SCALAR",
+          Cabol_midnight.Input_adapter.Field
+            Cabol_midnight.Field_policy.maximum_value );
+        ("RAW-VALUE", Cabol_midnight.Input_adapter.Field "Constr 0 []");
+      ]
+  in
+  assert_equal [] max_field
 
 let test_midnight_input_adapter_rejects_duplicate_entry_arguments _ =
   let ir =

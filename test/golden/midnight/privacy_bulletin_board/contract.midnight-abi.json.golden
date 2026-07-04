@@ -766,7 +766,13 @@
               "minimumInteger": null,
               "fieldPayloadRequired": true,
               "vectorElementType": null,
-              "vectorElementKind": null
+              "vectorElementKind": null,
+              "fieldPayloadKind": "scalar-field",
+              "fieldPayloadShape": "decimal-integer-string",
+              "fieldRangePolicy": "compact-v1-scalar-field",
+              "fieldMinimumInteger": "0",
+              "fieldMaximumInteger": "52435875175126190479447740508185965837690552500527637822603658699938581184512",
+              "fieldModulus": "52435875175126190479447740508185965837690552500527637822603658699938581184513"
             },
             "boundary": {
               "role": "ledger-write",
@@ -825,7 +831,13 @@
               "minimumInteger": null,
               "fieldPayloadRequired": true,
               "vectorElementType": null,
-              "vectorElementKind": null
+              "vectorElementKind": null,
+              "fieldPayloadKind": "scalar-field",
+              "fieldPayloadShape": "decimal-integer-string",
+              "fieldRangePolicy": "compact-v1-scalar-field",
+              "fieldMinimumInteger": "0",
+              "fieldMaximumInteger": "52435875175126190479447740508185965837690552500527637822603658699938581184512",
+              "fieldModulus": "52435875175126190479447740508185965837690552500527637822603658699938581184513"
             },
             "boundary": {
               "role": "ledger-write",
@@ -2701,7 +2713,13 @@
               "minimumInteger": null,
               "fieldPayloadRequired": true,
               "vectorElementType": null,
-              "vectorElementKind": null
+              "vectorElementKind": null,
+              "fieldPayloadKind": "scalar-field",
+              "fieldPayloadShape": "decimal-integer-string",
+              "fieldRangePolicy": "compact-v1-scalar-field",
+              "fieldMinimumInteger": "0",
+              "fieldMaximumInteger": "52435875175126190479447740508185965837690552500527637822603658699938581184512",
+              "fieldModulus": "52435875175126190479447740508185965837690552500527637822603658699938581184513"
             },
             "boundary": {
               "role": "ledger-write",
@@ -2760,7 +2778,13 @@
               "minimumInteger": null,
               "fieldPayloadRequired": true,
               "vectorElementType": null,
-              "vectorElementKind": null
+              "vectorElementKind": null,
+              "fieldPayloadKind": "scalar-field",
+              "fieldPayloadShape": "decimal-integer-string",
+              "fieldRangePolicy": "compact-v1-scalar-field",
+              "fieldMinimumInteger": "0",
+              "fieldMaximumInteger": "52435875175126190479447740508185965837690552500527637822603658699938581184512",
+              "fieldModulus": "52435875175126190479447740508185965837690552500527637822603658699938581184513"
             },
             "boundary": {
               "role": "ledger-write",
@@ -3170,7 +3194,13 @@
                 "minimumInteger": null,
                 "fieldPayloadRequired": true,
                 "vectorElementType": null,
-                "vectorElementKind": null
+                "vectorElementKind": null,
+                "fieldPayloadKind": "scalar-field",
+                "fieldPayloadShape": "decimal-integer-string",
+                "fieldRangePolicy": "compact-v1-scalar-field",
+                "fieldMinimumInteger": "0",
+                "fieldMaximumInteger": "52435875175126190479447740508185965837690552500527637822603658699938581184512",
+                "fieldModulus": "52435875175126190479447740508185965837690552500527637822603658699938581184513"
               },
               "boundary": {
                 "role": "ledger-write",
@@ -3229,7 +3259,13 @@
                 "minimumInteger": null,
                 "fieldPayloadRequired": true,
                 "vectorElementType": null,
-                "vectorElementKind": null
+                "vectorElementKind": null,
+                "fieldPayloadKind": "scalar-field",
+                "fieldPayloadShape": "decimal-integer-string",
+                "fieldRangePolicy": "compact-v1-scalar-field",
+                "fieldMinimumInteger": "0",
+                "fieldMaximumInteger": "52435875175126190479447740508185965837690552500527637822603658699938581184512",
+                "fieldModulus": "52435875175126190479447740508185965837690552500527637822603658699938581184513"
               },
               "boundary": {
                 "role": "ledger-write",

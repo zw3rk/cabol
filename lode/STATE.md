@@ -3635,8 +3635,11 @@ evidence before joining the official success subset.
 `identity<Field>` now lowers only as a one-slot native Field checked
 copy for public scalar arguments declared with `COMPUTATIONAL-X` /
 `ZK-FIELD-ELEMENT` and source-level `ZK-FIELD-ELEMENT` identity returns;
-raw `USAGE DATA` identity and `Field` conditional branches remain blocked
-in the official IrSource writer until broader Field/Data scalarization
+scalar Field replay schema/range validation is pinned to Compact v1
+decimal payloads with `0 <= n < fieldModulus`, but valid
+`identity<Field>` proof-runner success is not promoted yet. Raw
+`USAGE DATA` identity and `Field` conditional branches remain blocked in
+the official IrSource writer until broader Field/Data scalarization
 policy is implemented there. `Uint<N>` literals are encoded as fixed-width
 big-endian immediates and fail closed if malformed, negative, or
 overwide; Boolean literals use `00` / `01`; byte literals preserve exact
@@ -4021,8 +4024,12 @@ entry arguments, return types, witness callbacks, storage declarations,
 PIC/USAGE spellings, Compact types, exact `Bytes<N>` widths,
 byte-length policy (`max` for ordinary `PIC X(N)`, `exact` for
 `OCTET-VECTOR`), boundary kind, unsigned integer minimums, and required
-field/data payload flags, plus `MAP-OF` key/value boundary metadata and
-the replay-facing `mapBoundary` key/value boundary contract, and a
+field/data payload flags. Scalar `Field` boundaries also carry
+`fieldPayloadKind`, decimal payload shape, range policy, minimum,
+maximum, and modulus metadata, while raw-data Field slots stay
+distinguishable from scalar fields. The manifest also records `MAP-OF`
+key/value boundary metadata and the replay-facing `mapBoundary`
+key/value boundary contract, and a
 standalone `contract.midnight-abi.json` sidecar with the same
 `cabol-midnight-abi-v1` / schema-version-3 boundary contract,
 `sourceArtifacts`, `adapterFailurePhases`, `contractInterface`,
@@ -4341,8 +4348,10 @@ public arguments and witness callback returns are checked before proof
 construction, with ordinary `PIC X(N)` byte values rejecting overwide
 inputs, `OCTET-VECTOR LENGTH N` values requiring exactly `N` bytes,
 `Uint<N>` ABI slots accepting only non-negative integer values, and
-`Field` slots accepting only non-empty field/data payloads. Complete
-ledger-state snapshots can also be validated against `LEDGER-STORAGE`,
+scalar `Field` slots accepting only decimal strings in the pinned
+Compact v1 field range; raw `USAGE DATA` slots retain the non-empty
+data-payload path. Complete ledger-state snapshots can also be validated
+against `LEDGER-STORAGE`,
 and local proof runners can validate only the entry-specific ledger reads
 projected into `proofPlan.localProofInputs.ledgerSnapshots`.
 Both paths cover `MAP-OF` entries whose keys and values are checked

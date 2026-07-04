@@ -100,10 +100,12 @@ let boundary_fields ?usage compact_type =
       | None -> `Null
       | Some element_type -> `String (boundary_kind element_type) );
   ]
+  @ Field_policy.boundary_metadata_fields ?usage compact_type
 
 let usage_of_map_type = function
   | Cabol_common.Ast.MapBytestring -> Some Cabol_common.Ast.OctetVector
-  | Cabol_common.Ast.MapInteger | Cabol_common.Ast.MapData -> None
+  | Cabol_common.Ast.MapInteger -> None
+  | Cabol_common.Ast.MapData -> Some Cabol_common.Ast.Data
 
 let map_component_boundary_json map_type =
   let compact_type = compact_type_of_map_type map_type in
@@ -785,7 +787,26 @@ let proof_return_boundary_json compact_type =
        ("exactByteLength", exact_byte_length_json compact_type) ]
     @ boundary_fields compact_type)
 
+let optional_boundary_fields names row =
+  names
+  |> List.filter_map (fun name ->
+         match field_or_null name row with
+         | `Null -> None
+         | value -> Some (name, value))
+
 let local_proof_boundary_name_fields row =
+  let field_metadata =
+    optional_boundary_fields
+      [
+        "fieldPayloadKind";
+        "fieldPayloadShape";
+        "fieldRangePolicy";
+        "fieldMinimumInteger";
+        "fieldMaximumInteger";
+        "fieldModulus";
+      ]
+      row
+  in
   [
     ("sourceName", field_or_null "sourceName" row);
     ("compactName", field_or_null "compactName" row);
@@ -805,6 +826,7 @@ let local_proof_boundary_name_fields row =
     ("mapOf", field_or_null "mapOf" row);
     ("mapBoundary", field_or_null "mapBoundary" row);
   ]
+  @ field_metadata
 
 let local_proof_input_row ~input_kind ~failure_phase row =
   `Assoc
@@ -820,8 +842,20 @@ let local_proof_witness_return_row row =
   let return_type =
     Option.value (assoc_string "returnType" row) ~default:"[]"
   in
+  let return_field_metadata =
+    optional_boundary_fields
+      [
+        "returnFieldPayloadKind";
+        "returnFieldPayloadShape";
+        "returnFieldRangePolicy";
+        "returnFieldMinimumInteger";
+        "returnFieldMaximumInteger";
+        "returnFieldModulus";
+      ]
+      row
+  in
   `Assoc
-    [
+    ([
       ("inputKind", `String "witness-return");
       ("failurePhase", `String "proof-setup");
       ("required", `Bool (not (String.equal return_type "[]")));
@@ -838,6 +872,7 @@ let local_proof_witness_return_row row =
       ("returning", field_or_null "returning" row);
       ("boundary", row);
     ]
+    @ return_field_metadata)
 
 let local_proof_output_row ~output_kind row =
   `Assoc

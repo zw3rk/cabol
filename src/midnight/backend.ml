@@ -611,6 +611,7 @@ let abi_boundary_fields ?usage compact_type =
       | None -> `Null
       | Some element_type -> `String (boundary_kind element_type) );
   ]
+  @ Field_policy.boundary_metadata_fields ?usage compact_type
 
 let compact_type_of_map_type = function
   | MapBytestring -> "Bytes<32>"
@@ -619,7 +620,8 @@ let compact_type_of_map_type = function
 
 let usage_of_map_type = function
   | MapBytestring -> Some OctetVector
-  | MapInteger | MapData -> None
+  | MapInteger -> None
+  | MapData -> Some Data
 
 let map_component_boundary_json map_type =
   let compact_type = compact_type_of_map_type map_type in
@@ -7309,27 +7311,10 @@ let is_hex_string value =
   value <> "" && String.for_all is_hex_char value
 
 let decimal_string_is_nonnegative value =
-  let value = String.trim value in
-  value <> ""
-  &&
-  if value.[0] = '-' then false
-  else String.for_all (function '0' .. '9' -> true | _ -> false) value
+  Field_policy.decimal_string_is_nonnegative value
 
 let normalized_decimal_string value =
-  let value = String.trim value in
-  if value = "" || value.[0] = '-' then None
-  else if not (String.for_all (function '0' .. '9' -> true | _ -> false) value)
-  then None
-  else
-    let len = String.length value in
-    let rec first_nonzero index =
-      if index >= len then None
-      else if value.[index] = '0' then first_nonzero (index + 1)
-      else Some index
-    in
-    match first_nonzero 0 with
-    | None -> Some "0"
-    | Some index -> Some (String.sub value index (len - index))
+  Field_policy.normalized_decimal_string value
 
 let decimal_double value =
   let carry = ref 0 in
@@ -7353,11 +7338,7 @@ let decimal_power_of_two exponent =
   loop exponent "1"
 
 let decimal_compare left right =
-  let left = Option.value (normalized_decimal_string left) ~default:"0" in
-  let right = Option.value (normalized_decimal_string right) ~default:"0" in
-  match compare (String.length left) (String.length right) with
-  | 0 -> String.compare left right
-  | other -> other
+  Field_policy.decimal_compare left right
 
 let uint_bits_of_compact_type compact_type =
   let prefix = "Uint<" in
@@ -7501,6 +7482,12 @@ let replay_boundary_kind boundary =
   Option.value
     (boundary_string_or_return "boundaryKind" "returnBoundaryKind" boundary)
     ~default:"unknown"
+
+let replay_field_payload_kind boundary =
+  Option.value
+    (boundary_string_or_return "fieldPayloadKind" "returnFieldPayloadKind"
+       boundary)
+    ~default:Field_policy.scalar_payload_kind
 
 let replay_boundary_named name = function
   | `Assoc fields ->
@@ -7755,7 +7742,14 @@ let rec replay_value_validation_failures_named ~section ~name boundary
         | Invalid_string ->
             [ fail "official-proof-runner-replay-integer-not-string" ]
         | Present_string integer ->
-            if decimal_string_is_nonnegative integer then []
+            if
+              String.equal (replay_field_payload_kind boundary)
+                Field_policy.raw_data_payload_kind
+            then
+              if decimal_string_is_nonnegative integer then []
+              else [ fail "official-proof-runner-replay-integer-out-of-range" ]
+            else if Field_policy.decimal_string_in_scalar_field_range integer
+            then []
             else [ fail "official-proof-runner-replay-integer-out-of-range" ])
     | "boolean" -> (
         match replay_payload_bool_field "boolean" replay_row with
@@ -11920,7 +11914,26 @@ let proof_return_boundary_json compact_type =
        ("exactByteLength", exact_byte_length_json compact_type) ]
     @ abi_boundary_fields compact_type)
 
+let optional_boundary_fields names row =
+  names
+  |> List.filter_map (fun name ->
+         match field_or_null name row with
+         | `Null -> None
+         | value -> Some (name, value))
+
 let local_proof_boundary_name_fields row =
+  let field_metadata =
+    optional_boundary_fields
+      [
+        "fieldPayloadKind";
+        "fieldPayloadShape";
+        "fieldRangePolicy";
+        "fieldMinimumInteger";
+        "fieldMaximumInteger";
+        "fieldModulus";
+      ]
+      row
+  in
   [
     ("sourceName", field_or_null "sourceName" row);
     ("compactName", field_or_null "compactName" row);
@@ -11940,6 +11953,7 @@ let local_proof_boundary_name_fields row =
     ("mapOf", field_or_null "mapOf" row);
     ("mapBoundary", field_or_null "mapBoundary" row);
   ]
+  @ field_metadata
 
 let local_proof_input_row ~input_kind ~failure_phase row =
   `Assoc
@@ -11955,8 +11969,20 @@ let local_proof_witness_return_row row =
   let return_type =
     Option.value (assoc_string "returnType" row) ~default:"[]"
   in
+  let return_field_metadata =
+    optional_boundary_fields
+      [
+        "returnFieldPayloadKind";
+        "returnFieldPayloadShape";
+        "returnFieldRangePolicy";
+        "returnFieldMinimumInteger";
+        "returnFieldMaximumInteger";
+        "returnFieldModulus";
+      ]
+      row
+  in
   `Assoc
-    [
+    ([
       ("inputKind", `String "witness-return");
       ("failurePhase", `String "proof-setup");
       ("required", `Bool (not (String.equal return_type "[]")));
@@ -11973,6 +11999,7 @@ let local_proof_witness_return_row row =
       ("returning", field_or_null "returning" row);
       ("boundary", row);
     ]
+    @ return_field_metadata)
 
 let local_proof_output_row ~output_kind row =
   `Assoc

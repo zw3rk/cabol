@@ -149,7 +149,8 @@ let compact_type_of_map_type = function
 
 let usage_of_map_type = function
   | MapBytestring -> Some OctetVector
-  | MapInteger | MapData -> None
+  | MapInteger -> None
+  | MapData -> Some Data
 
 let boundary_key_fingerprint = function
   | Bytes bytes -> Some ("bytes:" ^ bytes)
@@ -181,9 +182,14 @@ let rec validate_compact_value ?(redact_actual = false) loc name usage
   | KindBool, Bool _ -> []
   | KindBool, _ -> [ type_error loc name "boolean" value ]
   | KindField, Field field ->
-      if String.trim field = "" then
+      if usage = Some Data && String.trim field <> "" then []
+      else if Field_policy.decimal_string_in_scalar_field_range field then []
+      else if String.trim field = "" then
         [ range_error ~redact_actual loc name "Field" "<empty>" ]
-      else []
+      else
+        [ range_error ~redact_actual loc name
+            ("Field decimal 0.." ^ Field_policy.maximum_value)
+            field ]
   | KindField, _ -> [ type_error loc name "field" value ]
   | KindUnknown, Unit -> [ type_error loc name compact_type value ]
   | KindUnknown, _ -> []
