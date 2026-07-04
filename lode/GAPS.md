@@ -396,7 +396,11 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `CabolBlaster.Optimize` completed in 6.1s with `Undetermined`, while
 > strict `CabolBlaster.Theorems` timed out after the full 1200s Lake cap.
 > Bank-02 is still theorem/SMT proof-search work after optimization, not
-> generated source, CEK preparation, or optimizer scale.
+> generated source, CEK preparation, or optimizer scale. A later
+> `/tmp/cabol-bank02-natmatch` rerun with the productized Nat-literal
+> direct matcher kept `Spec`/`Obligations` green and warmed
+> `CabolBlaster.Optimize` fast (`Undetermined` in 3.9s), but warmed
+> `CabolBlaster.Theorems` still timed out under a 300s shell cap.
 > Scratch follow-ups should not switch bounded `COUNT AT LEAST` lowering
 > to positive-only disjunction globally: Bank-00 and Bank-02 still timed
 > out in `Theorems`, and closed CTF-08 regressed to a 1200s theorem

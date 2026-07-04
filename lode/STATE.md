@@ -1562,6 +1562,10 @@ the direct warmed `CabolBlaster.Optimize` target completed in 6.1s with
 `Undetermined`. The strict `CabolBlaster.Theorems` target still timed out
 after 1200s, so Bank-02 remains theorem/SMT proof-search work after
 optimization, not generated source, CEK preparation, or optimizer scale.
+A later `/tmp/cabol-bank02-natmatch` rerun with the productized
+Nat-literal direct matcher kept `Spec`/`Obligations` green and warmed
+`CabolBlaster.Optimize` fast (`Undetermined` in 3.9s), but warmed
+`CabolBlaster.Theorems` still timed out under a 300s shell cap.
 
 2026-07-02 theorem-function operand follow-up: bounded
 `FUNCTION COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,

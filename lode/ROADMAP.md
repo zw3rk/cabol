@@ -3399,7 +3399,10 @@ dependencies.
   `CabolBlaster.Optimize` completed in 6.1s with `Undetermined`, while
   strict `CabolBlaster.Theorems` still timed out after the full 1200s
   Lake cap. Keep Bank-02 classified as theorem/SMT proof-search work
-  after optimization.
+  after optimization. A later `/tmp/cabol-bank02-natmatch` rerun with the
+  productized Nat-literal direct matcher kept `Spec`/`Obligations` green
+  and warmed `CabolBlaster.Optimize` fast (`Undetermined` in 3.9s), but
+  warmed `CabolBlaster.Theorems` still timed out under a 300s shell cap.
   The next Bank-02 attempt needs a stronger
   spending-path bridge or a materially different theorem layout.
   A later `/tmp/cabol-bank02-codex-next` scratch reducer targeted the
