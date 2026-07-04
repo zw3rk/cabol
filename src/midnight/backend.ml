@@ -8281,6 +8281,23 @@ let selected_entry_commitment_material ~map_name ~selected_key_fingerprint
       | None -> None)
   | _ -> None
 
+let map_lookup_evidence_contract_failures ~map_name evidence =
+  let section = "mapLookupEvidence" in
+  let fail code = replay_failure ~section ~name:map_name code in
+  let require_object field code =
+    match assoc field evidence with
+    | Some (`Assoc _) -> []
+    | _ -> [ fail code ]
+  in
+  require_object "mapSnapshotCommitment"
+    "official-proof-runner-replay-map-lookup-snapshot-commitment-contract-missing"
+  @ require_object "selectedEntryCommitment"
+      "official-proof-runner-replay-map-lookup-selected-entry-commitment-contract-missing"
+  @ require_object "membershipProof"
+      "official-proof-runner-replay-map-lookup-membership-proof-contract-missing"
+  @ require_object "selectedValueMembershipBinding"
+      "official-proof-runner-replay-map-lookup-selected-value-membership-binding-contract-missing"
+
 let redacted_map_lookup_evidence_row_json (evidence : Yojson.Safe.t) ~map_name
     ~selected_key_compact ~map_snapshot_present ~selected_key_present
     ~membership_matched ~selected_value_present ~blocked_by_map_validation
@@ -8296,6 +8313,12 @@ let redacted_map_lookup_evidence_row_json (evidence : Yojson.Safe.t) ~map_name
     match selected_entry_commitment_material with
     | Some (digest, algorithm) -> (`String digest, `String algorithm)
     | None -> (`Null, `Null)
+  in
+  let snapshot_commitment_contract =
+    map_lookup_snapshot_commitment_contract evidence
+  in
+  let selected_entry_commitment_contract =
+    map_lookup_selected_entry_commitment_contract evidence
   in
   let membership_proof = map_lookup_membership_proof_contract evidence in
   let selected_value_membership_binding =
@@ -8314,6 +8337,10 @@ let redacted_map_lookup_evidence_row_json (evidence : Yojson.Safe.t) ~map_name
       ("selectedKeyValuePresent", `Bool selected_key_present);
       ("membershipMatched", `Bool membership_matched);
       ("selectedValuePresent", `Bool selected_value_present);
+      ( "mapSnapshotCommitmentContractPresent",
+        `Bool (Option.is_some snapshot_commitment_contract) );
+      ( "selectedEntryCommitmentContractPresent",
+        `Bool (Option.is_some selected_entry_commitment_contract) );
       ( "mapSnapshotCommitmentPresent",
         `Bool (Option.is_some map_snapshot_commitment) );
       ("mapSnapshotCommitmentDigest", commitment_digest);
@@ -8321,8 +8348,13 @@ let redacted_map_lookup_evidence_row_json (evidence : Yojson.Safe.t) ~map_name
       ("mapSnapshotEntryCount", commitment_entry_count);
       ( "mapSnapshotCommitmentStatus",
         `String
-          (if Option.is_some map_snapshot_commitment then
+          (if
+             Option.is_some map_snapshot_commitment
+             && Option.is_some snapshot_commitment_contract
+           then
              "adapter-snapshot-commitment-computed"
+           else if Option.is_some map_snapshot_commitment then
+             "blocked-map-snapshot-commitment-contract-missing"
            else "blocked-map-snapshot-commitment-unavailable") );
       ( "selectedEntryCommitmentMaterialPresent",
         `Bool (Option.is_some selected_entry_commitment_material) );
@@ -8331,18 +8363,21 @@ let redacted_map_lookup_evidence_row_json (evidence : Yojson.Safe.t) ~map_name
       ( "selectedEntryCommitmentMaterialDigestAlgorithm",
         selected_entry_material_algorithm );
       ( "selectedEntryCommitmentProofInputDigestAlgorithm",
-        field_or_null "selectedEntryCommitment" evidence
-        |> fun selected_entry_commitment ->
-        match selected_entry_commitment with
-        | `Assoc fields -> (
+        match selected_entry_commitment_contract with
+        | Some (`Assoc fields) -> (
             match List.assoc_opt "digestAlgorithm" fields with
             | Some value -> value
             | None -> `Null)
         | _ -> `Null );
       ( "selectedEntryCommitmentStatus",
         `String
-          (if Option.is_some selected_entry_commitment_material then
+          (if
+             Option.is_some selected_entry_commitment_material
+             && Option.is_some selected_entry_commitment_contract
+           then
              "adapter-selected-entry-material-bound-as-redacted-proof-input"
+           else if Option.is_some selected_entry_commitment_material then
+             "blocked-selected-entry-commitment-contract-missing"
            else if not membership_matched then
              "blocked-selected-entry-membership-not-matched"
            else "blocked-selected-entry-commitment-material-unavailable") );
@@ -8400,6 +8435,9 @@ let replay_map_lookup_evidence_validation (adapter_row : Yojson.Safe.t)
   |> List.map (fun evidence ->
          let map_name =
            Option.value (map_lookup_evidence_name evidence) ~default:"<unnamed-map>"
+         in
+         let proof_contract_failures =
+           map_lookup_evidence_contract_failures ~map_name evidence
          in
          let selected_key_compact = map_lookup_selected_key_compact evidence in
          let map_snapshot =
@@ -8601,7 +8639,7 @@ let replay_map_lookup_evidence_validation (adapter_row : Yojson.Safe.t)
          in
          ( selected_key_failures @ map_validation_failures @ map_lookup_failures
            @ key_fingerprint_failure @ membership_failures
-           @ selected_value_failures,
+           @ selected_value_failures @ proof_contract_failures,
            [ evidence_row ] @ snapshot_proof_input_rows
            @ selected_entry_proof_input_rows ))
   |> List.split

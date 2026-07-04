@@ -7398,6 +7398,31 @@ One hundred-eleventh implementation slice (2026-07-05):
   the official ZKIR semantics beyond the already promoted public
   scalar checked-copy shape.
 
+One hundred-twelfth implementation slice (2026-07-05):
+
+- Map lookup replay validation now fails closed when the trusted
+  Midnight ABI/input-adapter `mapLookupEvidence` row is missing or
+  malforms any required proof-contract object:
+  `mapSnapshotCommitment`, `selectedEntryCommitment`,
+  `membershipProof`, or `selectedValueMembershipBinding`.
+- The new stable machine codes are
+  `official-proof-runner-replay-map-lookup-snapshot-commitment-contract-missing`,
+  `official-proof-runner-replay-map-lookup-selected-entry-commitment-contract-missing`,
+  `official-proof-runner-replay-map-lookup-membership-proof-contract-missing`,
+  and
+  `official-proof-runner-replay-map-lookup-selected-value-membership-binding-contract-missing`,
+  all reported in the local `input-adapter` phase before proof-runner
+  invocation.
+- The redacted replay evidence row now distinguishes computed
+  snapshot/selected-entry material from the presence of the ABI proof
+  contract. If the material can be computed but the contract object is
+  missing, status fields report the missing contract instead of claiming
+  the proof input was bound.
+- This is ABI contract-integrity hardening only. It does not make map
+  lookup official-direct promotable; in-circuit membership/non-membership
+  semantics and selected-value membership binding remain required before
+  generated map proof-runner artifacts can be trusted.
+
 Required work:
 
 - keep hardening the typed internal direct-emitter AST and v2

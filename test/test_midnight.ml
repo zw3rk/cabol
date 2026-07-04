@@ -34574,7 +34574,8 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
       }\n"
       key_hex ledger_snapshots extra_top_level_fields
   in
-  let validate ?extra_top_level_fields label ledger_snapshots =
+  let validate ?(midnight_abi_json = midnight_abi) ?extra_top_level_fields
+      label ledger_snapshots =
     let replay_input_path =
       Filename.concat dir
         ("contract.midnight-map-" ^ label ^ "-replay-input.json")
@@ -34582,8 +34583,67 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
     write_text_file replay_input_path
       (replay_input_for ?extra_top_level_fields ledger_snapshots);
     Cabol_midnight.Backend.official_replay_input_validation_json
-      ~requested_official:true ~output_dir:dir ~midnight_abi
+      ~requested_official:true ~output_dir:dir
+      ~midnight_abi:midnight_abi_json
       ~proof_artifacts_file ~replay_input_path:(Some replay_input_path)
+  in
+  let mutate_map_lookup_evidence_contract_field field replacement abi =
+    let mutated = ref false in
+    let rewrite_evidence_row = function
+      | `Assoc fields ->
+          let fields =
+            fields
+            |> List.filter_map (fun (name, value) ->
+                   if String.equal name field then (
+                     mutated := true;
+                     match replacement with
+                     | None -> None
+                     | Some replacement -> Some (name, replacement))
+                   else Some (name, value))
+          in
+          `Assoc fields
+      | row -> row
+    in
+    let rewrite_circuit = function
+      | `Assoc fields ->
+          `Assoc
+            (fields
+            |> List.map (fun (name, value) ->
+                   if String.equal name "mapLookupEvidence" then
+                     match value with
+                     | `List rows ->
+                         (name, `List (List.map rewrite_evidence_row rows))
+                     | _ -> (name, value)
+                   else (name, value)))
+      | row -> row
+    in
+    let rewrite_input_adapter = function
+      | `Assoc fields ->
+          `Assoc
+            (fields
+            |> List.map (fun (name, value) ->
+                   if String.equal name "circuits" then
+                     match value with
+                     | `List rows -> (name, `List (List.map rewrite_circuit rows))
+                     | _ -> (name, value)
+                   else (name, value)))
+      | row -> row
+    in
+    let rewritten =
+      match abi with
+      | `Assoc fields ->
+          `Assoc
+            (fields
+            |> List.map (fun (name, value) ->
+                   if String.equal name "inputAdapterContract" then
+                     (name, rewrite_input_adapter value)
+                   else (name, value)))
+      | _ -> assert_failure "Midnight ABI JSON is not an object"
+    in
+    if not !mutated then
+      assert_failure
+        ("mapLookupEvidence contract field not found in ABI: " ^ field);
+    rewritten
   in
   let valid = validate "valid" valid_ledger_snapshots in
   let valid_failures =
@@ -34725,6 +34785,63 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
     valid_json;
   assert_not_contains "map replay validation does not echo map key"
     key_hex valid_json;
+  let assert_tampered_abi_contract ?replacement label field expected_failure
+      expected_redacted_fragment =
+    let tampered_abi =
+      mutate_map_lookup_evidence_contract_field field replacement midnight_abi
+    in
+    let validation =
+      validate ~midnight_abi_json:tampered_abi label valid_ledger_snapshots
+    in
+    assert_bool ("map replay " ^ label ^ " should fail validation")
+      (not validation.Cabol_midnight.Backend.replay_input_valid);
+    let failures =
+      String.concat "\n"
+        validation.Cabol_midnight.Backend.replay_input_failures
+    in
+    assert_contains
+      ("map replay " ^ label ^ " rejects incomplete ABI evidence")
+      expected_failure failures;
+    let validation_json =
+      Yojson.Safe.to_string
+        validation.Cabol_midnight.Backend.replay_input_json
+    in
+    assert_contains ("map replay " ^ label ^ " redacts payload")
+      {|"payloadRedacted":true|} validation_json;
+    assert_contains
+      ("map replay " ^ label ^ " records redacted contract status")
+      expected_redacted_fragment validation_json;
+    assert_not_contains ("map replay " ^ label ^ " does not echo map key")
+      key_hex validation_json;
+    match replacement with
+    | Some (`String raw_fragment) ->
+        assert_not_contains
+          ("map replay " ^ label ^ " does not echo malformed ABI payload")
+          raw_fragment validation_json
+    | _ -> ()
+  in
+  assert_tampered_abi_contract "abi_missing_snapshot_commitment_contract"
+    "mapSnapshotCommitment"
+    "official-proof-runner-replay-map-lookup-snapshot-commitment-contract-missing:input-adapter:mapLookupEvidence:balances"
+    {|"mapSnapshotCommitmentStatus":"blocked-map-snapshot-commitment-contract-missing"|};
+  assert_tampered_abi_contract "abi_missing_selected_entry_contract"
+    "selectedEntryCommitment"
+    "official-proof-runner-replay-map-lookup-selected-entry-commitment-contract-missing:input-adapter:mapLookupEvidence:balances"
+    {|"selectedEntryCommitmentStatus":"blocked-selected-entry-commitment-contract-missing"|};
+  assert_tampered_abi_contract "abi_missing_membership_proof_contract"
+    "membershipProof"
+    "official-proof-runner-replay-map-lookup-membership-proof-contract-missing:input-adapter:mapLookupEvidence:balances"
+    {|"membershipProofStatus":"blocked-map-membership-proof-contract-missing"|};
+  assert_tampered_abi_contract
+    "abi_missing_selected_value_membership_binding_contract"
+    "selectedValueMembershipBinding"
+    "official-proof-runner-replay-map-lookup-selected-value-membership-binding-contract-missing:input-adapter:mapLookupEvidence:balances"
+    {|"selectedValueMembershipBindingStatus":"blocked-map-selected-value-membership-contract-missing"|};
+  assert_tampered_abi_contract
+    ~replacement:(`String "malformed-membership-proof-contract")
+    "abi_malformed_membership_proof_contract" "membershipProof"
+    "official-proof-runner-replay-map-lookup-membership-proof-contract-missing:input-adapter:mapLookupEvidence:balances"
+    {|"membershipProofStatus":"blocked-map-membership-proof-contract-missing"|};
   let assert_spoofed_proof_semantic_field ?expected_field ?raw_fragment
       ?additional_failure label extra_top_level_fields expected_section
       expected_failure =

@@ -2743,6 +2743,15 @@ input, tied to the selected-entry commitment proof input, and blocked as
 `blocked-official-map-membership-proof-not-lowered`; selected-value
 membership remains blocked as
 `blocked-map-membership-proof-not-lowered`.
+Replay validation now also treats the ABI-side map proof contract
+objects as required adapter contracts: missing or non-object
+`mapSnapshotCommitment`, `selectedEntryCommitment`, `membershipProof`,
+or `selectedValueMembershipBinding` fields fail closed in
+`input-adapter` with stable
+`official-proof-runner-replay-map-lookup-*-contract-missing` codes.
+The redacted replay row records the missing snapshot/selected-entry
+contract status without echoing selected keys, map keys, map values, or
+malformed ABI payloads.
 These digests are still replay-derived or selected-entry evidence, not
 the final Midnight map root. This is not yet a generated official-direct
 map scenario because CABOL cannot honestly emit official map lookup

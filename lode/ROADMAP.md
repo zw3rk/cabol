@@ -260,7 +260,11 @@ needs in-circuit membership/non-membership and selected-value
 membership-binding semantics before it can produce generated
 proof-runner artifacts. Duplicate-key rejection is enforced as an
 adapter-bound fail-closed policy over normalized map keys before
-proof-runner invocation; it is not a membership proof. Simple scalar and exact
+proof-runner invocation; it is not a membership proof. Replay validation
+also rejects missing or non-object ABI-side map proof contracts
+(`mapSnapshotCommitment`, `selectedEntryCommitment`, `membershipProof`,
+and `selectedValueMembershipBinding`) before proof-runner invocation.
+Simple scalar and exact
 fixed-byte `MOVE ... WITH DISCLOSURE` ledger writes now emit v2
 IrSource `output` rows for assigned ledger-write wires, and their
 IrSource map rows label those outputs as `ledger-write` with target
