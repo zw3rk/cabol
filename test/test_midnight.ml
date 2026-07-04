@@ -37229,6 +37229,73 @@ END CONTRACT PRIVATE-EVALUATE-LEDGER-WRITE.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
 
+let test_midnight_private_search_ledger_write_is_diagnostic _ =
+  let assert_private_search filename source =
+    let program = parse_source ~filename source in
+    let ir = Cabol_midnight.Midnight_ir.lower_program program in
+    assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
+  in
+  assert_private_search "private_search_ledger_write.cabol"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PRIVATE-SEARCH-LEDGER-WRITE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES INDEXED BY IDX VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-NEEDLE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    SEARCH NUMS VARYING IDX
+        WHEN NUMS(IDX) = SECRET-NEEDLE
+            MOVE IDX TO OUT-VALUE WITH DISCLOSURE
+    END-SEARCH.
+    EXIT-CIRCUIT.
+
+END CONTRACT PRIVATE-SEARCH-LEDGER-WRITE.
+|};
+  assert_private_search "private_search_at_end_ledger_write.cabol"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PRIVATE-SEARCH-AT-END-LEDGER-WRITE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES INDEXED BY IDX VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-NEEDLE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    SEARCH NUMS VARYING IDX
+        AT END
+            MOVE 99 TO OUT-VALUE WITH DISCLOSURE
+        WHEN NUMS(IDX) = SECRET-NEEDLE
+            DISPLAY "FOUND"
+    END-SEARCH.
+    EXIT-CIRCUIT.
+
+END CONTRACT PRIVATE-SEARCH-AT-END-LEDGER-WRITE.
+|}
+
 let test_midnight_rejects_bytes_arithmetic _ =
   let source =
     {|
@@ -48077,6 +48144,8 @@ let suite =
          >:: test_midnight_private_evaluate_matching_ledger_write_is_diagnostic;
          "private evaluate ledger write is diagnostic"
          >:: test_midnight_private_evaluate_ledger_write_is_diagnostic;
+         "private search ledger write is diagnostic"
+         >:: test_midnight_private_search_ledger_write_is_diagnostic;
          "bytes arithmetic is diagnostic"
          >:: test_midnight_rejects_bytes_arithmetic;
          "compute to ledger requires disclosure"

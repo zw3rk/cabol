@@ -3317,7 +3317,10 @@ Next actions:
    without pretending the private value is a public input.
 6. Reject witness-tainted public display, public return, ledger write, or
    control-flow cases that would leak private data without an allowed
-   disclosure.
+   disclosure. The current privacy-flow guard covers `IF`, `EVALUATE`,
+   `EVALUATE MATCHING`, and unrolled `SEARCH`; for `SEARCH`, the checked
+   controlled body includes both matching branches and the continuation,
+   so witness-tainted predicates cannot select an `AT END` ledger write.
 7. Redact or digest private values in diagnostics, manifests, source
    maps, and property replay.
 8. Promote replay/proof-runner validation and compare bulletin-board
