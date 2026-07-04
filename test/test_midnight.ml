@@ -4878,6 +4878,92 @@ END CONTRACT PURE-BYTE32-BRANCH-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_conditional_ir =
+    let module M = Cabol_midnight.Midnight_ir in
+    let loc = Cabol_common.Ast.dummy_loc in
+    let value_type ?picture ?usage compact_type =
+      { M.picture; usage; compact_type }
+    in
+    let decl storage source_name compact_name value_type =
+      { M.source_name;
+        compact_name;
+        group_path = [];
+        storage;
+        value_type;
+        map_of = None;
+        occurs = None;
+        value = None;
+        loc }
+    in
+    let expr compact = { M.source = compact; compact } in
+    let bool_type = value_type "Boolean" in
+    let bytes32 =
+      value_type ~picture:"X(32)" ~usage:Cabol_common.Ast.OctetVector
+        "Bytes<32>"
+    in
+    let flag = decl M.Linkage "FLAG" "flag" bool_type in
+    let yes_value = decl M.Linkage "YES-VALUE" "yes_value" bytes32 in
+    let no_value = decl M.Linkage "NO-VALUE" "no_value" bytes32 in
+    let choice = decl M.Working "CHOICE" "choice" bytes32 in
+    { M.contract_name = "PURE-CONDITIONAL-OFFICIAL";
+      compact_name = "pure_conditional_official";
+      synthetic_values = [];
+      declarations = [ flag; yes_value; no_value; choice ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "CHOOSE-BYTES";
+            compact_name = "choose_bytes";
+            public_args = [ flag; yes_value; no_value ];
+            return_type = "Bytes<32>";
+            body =
+              [
+                M.Assign
+                  { target = expr "choice";
+                    source = expr "(flag ? yes_value : no_value)";
+                    disclosure = false;
+                    loc };
+                M.Return
+                  { value = expr "choice"; value_type = "Bytes<32>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let pure_conditional_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-CONDITIONAL-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"choose_bytes\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"flag\", \"value\": { \"boolean\": true } },\n\
+    \    { \"compactName\": \"yes_value\", \"value\": { \"bytesHex\": \"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\" } },\n\
+    \    { \"compactName\": \"no_value\", \"value\": { \"bytesHex\": \"202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_conditional_short_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-CONDITIONAL-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"choose_bytes\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"flag\", \"value\": { \"boolean\": true } },\n\
+    \    { \"compactName\": \"yes_value\", \"value\": { \"bytesHex\": \"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\" } },\n\
+    \    { \"compactName\": \"no_value\", \"value\": { \"bytesHex\": \"202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_concat_program =
     parse_source ~filename:"pure_concat_official.cabol"
       {|
@@ -6205,6 +6291,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      printf 'proof runner replay should not run during compile\\n' >&2\n\
      exit 41\n"
   in
+  let pure_conditional_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"choose_bytes\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"choose_bytes\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
   let pure_concat_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -6593,7 +6695,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
         ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
         ~verified_official:true ()
     in
-    let compile_with_scripts ?program_override ?proof_runner_script
+    let compile_with_scripts ?program_override ?ir_override ?proof_runner_script
         ?replay_input_text
         ?(proof_tool_contract_verified = true)
         ?proof_tool_contract_pin_override
@@ -6602,9 +6704,6 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
         ?runner_contract_pin_override
       ?(expect_official_success = false)
       label proof_script =
-    let program_to_compile =
-      match program_override with Some program -> program | None -> program
-    in
     let dir =
       make_temp_dir ("cabol_midnight_external_proof_tool_" ^ label)
     in
@@ -6683,13 +6782,27 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
           ~command:proof_tool ~version_arg:"--fake-version" ?contract_pin ()
       in
     let result =
-      Cabol_midnight.Backend.compile_to_directory
-        ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
-        ~official_serializer_pin:pin
-        ~official_serializer_tool_config:serializer_config
-        ~official_proof_tool_config:proof_config ~output_dir:dir
-        program_to_compile
-        ~official_proof_runner_config:runner_config
+      match (program_override, ir_override) with
+      | Some _, Some _ ->
+          assert_failure
+            "compile_with_scripts accepts either program_override or ir_override"
+      | _, Some ir ->
+          Cabol_midnight.Backend.compile_ir_to_directory
+            ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+            ~official_serializer_pin:pin
+            ~official_serializer_tool_config:serializer_config
+            ~official_proof_tool_config:proof_config ~output_dir:dir
+            ~official_proof_runner_config:runner_config ir
+      | _ ->
+          let program_to_compile =
+            match program_override with Some program -> program | None -> program
+          in
+          Cabol_midnight.Backend.compile_to_directory
+            ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+            ~official_serializer_pin:pin
+            ~official_serializer_tool_config:serializer_config
+            ~official_proof_tool_config:proof_config ~output_dir:dir
+            ~official_proof_runner_config:runner_config program_to_compile
     in
     if expect_official_success then
       assert_bool ("official direct backend succeeds for " ^ label)
@@ -11555,6 +11668,129 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"officialZkir": false|} byte32_branch_short_manifest;
   assert_contains "pure byte32 branch short proof index blocks success"
     {|"officialZkir": false|} byte32_branch_short_proof_index;
+  let ( pure_conditional_dir,
+        pure_conditional_manifest,
+        pure_conditional_proof_index ) =
+    compile_with_scripts ~ir_override:pure_conditional_ir
+      ~proof_runner_script:pure_conditional_runner_script
+      ~replay_input_text:pure_conditional_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_conditional_success" success_proof_script
+  in
+  assert_contains "verified pure conditional replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_conditional_manifest;
+  assert_contains "verified pure conditional replay records required inputs"
+    {|"requiredReplayInputCount": 3|} pure_conditional_manifest;
+  assert_contains "verified pure conditional replay records flag argument"
+    {|"compactName": "flag"|} pure_conditional_manifest;
+  assert_contains "verified pure conditional replay records true value"
+    {|"compactName": "yes_value"|} pure_conditional_manifest;
+  assert_contains "verified pure conditional replay records false value"
+    {|"compactName": "no_value"|} pure_conditional_manifest;
+  assert_contains "verified pure conditional replay records exact byte policy"
+    {|"byteLengthPolicy": "exact"|} pure_conditional_manifest;
+  assert_contains "verified pure conditional replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_conditional_manifest;
+  assert_contains
+    "verified pure conditional proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_conditional_manifest;
+  assert_contains "verified pure conditional replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_conditional_manifest;
+  assert_contains "verified pure conditional replay marks selected backend"
+    {|"backendModeStatus": "selected"|} pure_conditional_manifest;
+  assert_contains "verified pure conditional replay marks official zkir true"
+    {|"officialZkir": true|} pure_conditional_manifest;
+  assert_contains "verified pure conditional replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_conditional_manifest;
+  assert_contains "verified pure conditional replay records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "choose_bytes" ]|}
+    pure_conditional_manifest;
+  assert_contains "verified pure conditional replay records promoted text"
+    {|"direct-zkir/official/choose_bytes.zkir"|}
+    pure_conditional_manifest;
+  assert_contains "verified pure conditional replay records generated binary"
+    {|"direct-zkir/official/choose_bytes.bzkir"|}
+    pure_conditional_manifest;
+  assert_contains "verified pure conditional replay records proof output"
+    {|"direct-zkir/official/choose_bytes.proof.json"|}
+    pure_conditional_manifest;
+  assert_contains
+    "verified pure conditional proof index marks official zkir true"
+    {|"officialZkir": true|} pure_conditional_proof_index;
+  assert_contains "verified pure conditional proof index records circuit"
+    {|"choose_bytes"|} pure_conditional_proof_index;
+  let pure_conditional_official_text =
+    read_file
+      (Filename.concat pure_conditional_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure conditional official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_conditional_official_text;
+  assert_contains "pure conditional official text records conditional opcode"
+    {|"wireOpcode": "wire.expr.conditional"|}
+    pure_conditional_official_text;
+  assert_contains "pure conditional irsource records scalarized inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 5|}
+    pure_conditional_official_text;
+  assert_contains "pure conditional irsource records bytes32 chunking"
+    {|"fieldByteWidths": [ 1, 31 ]|} pure_conditional_official_text;
+  assert_contains "pure conditional irsource records conditional output binding"
+    {|"bindingKind": "conditional-output"|}
+    pure_conditional_official_text;
+  assert_contains "pure conditional irsource records conditional select"
+    {|"op": "cond_select"|} pure_conditional_official_text;
+  assert_contains "pure conditional irsource records output op"
+    {|"op": "output"|} pure_conditional_official_text;
+  let pure_conditional_replay_artifact =
+    read_file
+      (Filename.concat pure_conditional_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains
+    "verified pure conditional replay artifact allows official success"
+    {|"officialSuccessAllowed": true|} pure_conditional_replay_artifact;
+  assert_contains
+    "verified pure conditional replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|} pure_conditional_replay_artifact;
+  assert_contains "verified pure conditional replay artifact records phase"
+    {|"phase": "verification"|} pure_conditional_replay_artifact;
+  assert_contains "verified pure conditional replay artifact records outcome"
+    {|"outcome": "success-verified"|} pure_conditional_replay_artifact;
+  assert_bool "verified pure conditional replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_conditional_dir
+          "direct-zkir/official/choose_bytes.bzkir"));
+  assert_bool "verified pure conditional replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_conditional_dir
+          "direct-zkir/official/choose_bytes.proof.json"));
+  let _conditional_short_dir, conditional_short_manifest,
+      conditional_short_proof_index =
+    compile_with_scripts ~ir_override:pure_conditional_ir
+      ~proof_runner_script:replay_validation_failure_runner_script
+      ~replay_input_text:pure_conditional_short_replay_input
+      ~runner_contract_verified:true
+      "runner_replay_pure_conditional_short_input" success_proof_script
+  in
+  assert_contains "pure conditional short replay input fails validation"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    conditional_short_manifest;
+  assert_contains
+    "pure conditional short replay input names exact width failure"
+    "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:no_value"
+    conditional_short_manifest;
+  assert_contains
+    "pure conditional short replay input does not invoke proof runner"
+    {|"proofGenerationInvoked": false|} conditional_short_manifest;
+  assert_contains "pure conditional short replay keeps official zkir false"
+    {|"officialZkir": false|} conditional_short_manifest;
+  assert_contains "pure conditional short proof index blocks success"
+    {|"officialZkir": false|} conditional_short_proof_index;
   let pure_concat_dir, pure_concat_manifest, pure_concat_proof_index =
     compile_with_scripts ~program_override:pure_concat_program
       ~proof_runner_script:pure_concat_runner_script

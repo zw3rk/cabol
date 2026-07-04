@@ -51,7 +51,11 @@ inputs fail before proof-runner invocation. Source-level dynamic
 tables now also have verified official-direct lifecycle promotion: the
 local table is lowered to finite `conditional` expressions, not public
 vector support, and negative `input_idx` replay rows fail before
-proof-runner invocation.
+proof-runner invocation. Standalone scalarized expression-level
+conditionals over public `Boolean` and exact `Bytes<32>` values now also
+have synthetic-IR verified official-direct lifecycle promotion, with
+`wire.expr.conditional` lowered to field-wise `cond_select` and bad
+exact-width branch inputs rejected before proof-runner invocation.
 
 2026-07-04 Midnight packed byte-split follow-up:
 `SLICE-BYTES(1, 1, SOURCE-VALUE)` over a fixed public `Bytes<N>` /
@@ -3520,7 +3524,10 @@ typed literal expressions, Boolean and `Uint<N>` constant wires, and
 `identity<T>` function calls for scalarized public `Boolean`, `Uint<N>`,
 and `Bytes<N>` values. The writer also lowers expression-level
 `condition ? then : else` rows for the same scalarized value domains by
-emitting one `cond_select` per output field.
+emitting one `cond_select` per output field; the standalone
+`Bytes<32>` conditional fixture now has verified official-direct replay
+promotion evidence, while `Field` conditionals and arithmetic-dependent
+conditions remain blocked.
 Fixed `Bytes[...]` concat rows now lower when the component field layout
 already matches the result field layout, such as
 `OCTET-VECTOR LENGTH 1` plus `OCTET-VECTOR LENGTH 31` producing

@@ -13717,21 +13717,14 @@ let proof_artifact_index ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_runner_contract ~official_direct_success
   |> Midnight_ir.pp_json
 
-let compile_to_directory ?(invoke_toolchain = true)
+let compile_ir_to_directory ?(invoke_toolchain = true)
     ?(backend_mode = default_backend_mode) ?compact_tool ?compactc_tool
     ?(official_proof_tool_config = official_proof_tool_config_from_env ())
     ?(official_proof_runner_config = official_proof_runner_config_from_env ())
     ?(official_serializer_tool_config = official_serializer_tool_config_from_env ())
     ?official_serializer_pin
-    ~output_dir program =
+    ~output_dir (base_ir : Midnight_ir.t) =
   ensure_dir output_dir;
-  let frontend_diagnostics = frontend_validation_diagnostics program in
-  let lowered_ir = Midnight_ir.lower_program program in
-  let base_ir =
-    { lowered_ir with
-      diagnostics = frontend_diagnostics @ lowered_ir.diagnostics
-    }
-  in
   let mode_diagnostics = backend_mode_diagnostics backend_mode in
   let ir =
     { base_ir with diagnostics = base_ir.diagnostics @ mode_diagnostics }
@@ -14125,6 +14118,25 @@ let compile_to_directory ?(invoke_toolchain = true)
   write_file proof_artifacts_file proof_artifact_index_text;
   write_file manifest_file artifact_manifest;
   { ir = final_ir; compact_source; diagnostics; artifact_manifest; output_dir }
+
+let compile_to_directory ?(invoke_toolchain = true)
+    ?(backend_mode = default_backend_mode) ?compact_tool ?compactc_tool
+    ?(official_proof_tool_config = official_proof_tool_config_from_env ())
+    ?(official_proof_runner_config = official_proof_runner_config_from_env ())
+    ?(official_serializer_tool_config = official_serializer_tool_config_from_env ())
+    ?official_serializer_pin
+    ~output_dir program =
+  let frontend_diagnostics = frontend_validation_diagnostics program in
+  let lowered_ir = Midnight_ir.lower_program program in
+  let base_ir =
+    { lowered_ir with
+      diagnostics = frontend_diagnostics @ lowered_ir.diagnostics
+    }
+  in
+  compile_ir_to_directory ~invoke_toolchain ~backend_mode ?compact_tool
+    ?compactc_tool ~official_proof_tool_config
+    ~official_proof_runner_config ~official_serializer_tool_config
+    ?official_serializer_pin ~output_dir base_ir
 
 let has_errors result =
   diagnostics_have_errors result.diagnostics

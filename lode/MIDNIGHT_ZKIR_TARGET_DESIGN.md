@@ -1326,6 +1326,14 @@ open row whose prerequisites are already true, and keep the result
 fail-closed unless the "done when" column is satisfied by executable
 evidence.
 
+2026-07-04 refinement: row 2's `wire.expr.conditional` scope now
+includes verified official-direct proof-runner replay for the standalone
+synthetic-IR `Bytes<32>` expression-level conditional fixture
+(`flag ? yes_value : no_value`). This does not promote `Field`
+conditionals, arithmetic-dependent conditionals, or broader source
+syntax; those remain blocked unless a later row/slice pins the missing
+semantics.
+
 | Order | Open item | Depends on | Immediate next action | Done when |
 | --- | --- | --- | --- | --- |
 | 0 | Baseline guard | Current HEAD | Run the Midnight, LSP, property, full build, and `git diff --check` guard before and after every slice. | Existing Cardano, Compact-managed Midnight, experimental direct handoff, official-direct fail-closed behavior, source maps, and generated-property harness all stay green. |
@@ -3568,6 +3576,17 @@ unsupported expression/operation rows now carry machine failure phase,
 stable diagnostic codes, redaction status, source locations, and
 target/backend/circuit/artifact context through the direct plan and
 blocked encoder-input handoff; non-emitter failure layers remain open.
+
+2026-07-04 MZK-G/H/I/J refinement: standalone scalarized
+expression-level conditional now has synthetic-IR verified replay
+promotion for public `Boolean` plus exact `Bytes<32>` branches and
+return output. The replay fixture validates `flag`, `yes_value`, and
+`no_value`, promotes through verified proof-tool/proof-runner pins,
+records `wire.expr.conditional` / `cond_select` / `[1, 31]` chunking
+evidence, and rejects a short `no_value` branch input before proof-runner
+invocation. General arithmetic, `Field` scalarization, maps, private
+data, and broader source-level ternary syntax remain outside this
+promotion.
 
 | Order | Status at HEAD | Slice | Build exactly this | Acceptance evidence |
 | --- | --- | --- | --- | --- |
