@@ -6616,25 +6616,47 @@ let search_basic_alternatives target_index when_clauses at_end =
 
 let search_all_alternatives at_end = [ at_end ]
 
-let private_controlled_empty_exit_continuation_locs env declarations conditions
-    stmt =
+let unique_locs locs =
+  locs
+  |> List.fold_left
+       (fun acc loc -> if List.mem loc acc then acc else acc @ [ loc ])
+       []
+
+let rec private_controlled_empty_exit_continuation_locs env declarations
+    conditions stmt =
   match stmt.node with
   | IfStmt { condition; then_stmts; else_stmts } ->
+      let condition_private =
+        condition_is_private env declarations conditions condition
+      in
       let alternatives =
         [ Option.value else_stmts ~default:[] ]
       in
       let then_controls =
-        condition_is_private env declarations conditions condition
+        condition_private
         && private_empty_exit_controls_fallthrough then_stmts alternatives
       in
       let else_controls =
         match else_stmts with
         | None -> false
         | Some body ->
-            condition_is_private env declarations conditions condition
+            condition_private
             && private_empty_exit_controls_fallthrough body [ then_stmts ]
       in
-      if then_controls || else_controls then [ stmt.loc ] else []
+      let direct_locs =
+        if then_controls || else_controls then [ stmt.loc ] else []
+      in
+      let nested_locs =
+        private_controlled_empty_exit_body_fallthrough_locs env declarations
+          conditions then_stmts
+        @
+        match else_stmts with
+        | None -> []
+        | Some body ->
+            private_controlled_empty_exit_body_fallthrough_locs env declarations
+              conditions body
+      in
+      direct_locs @ nested_locs
   | EvaluateStmt { expr; when_clauses; when_other } ->
       let rec loop clauses =
         match clauses with
@@ -6657,47 +6679,132 @@ let private_controlled_empty_exit_continuation_locs env declarations conditions
             let locs = if controls then [ stmt.loc ] else [] in
             locs @ loop rest
       in
-      loop when_clauses
+      let nested_locs =
+        List.concat_map
+          (fun (_value, body) ->
+            private_controlled_empty_exit_body_fallthrough_locs env declarations
+              conditions body)
+          when_clauses
+        @
+        match when_other with
+        | None -> []
+        | Some body ->
+            private_controlled_empty_exit_body_fallthrough_locs env declarations
+              conditions body
+      in
+      loop when_clauses @ nested_locs
   | EvaluateMatchingStmt { scrutinee; arms; when_other } ->
-      if operand_is_private env declarations (OpIdentifier scrutinee) then
-        let rec loop arms =
-          match arms with
-          | [] -> []
-          | arm :: rest ->
-              let rest_has_exit =
-                matching_tail_has_empty_successful_exit rest when_other
-              in
-              let rest_may_fall =
-                matching_tail_may_fall_through rest when_other
-              in
-              let controls =
-                (statements_have_empty_successful_exit arm.arm_stmts
-               && rest_may_fall)
-                || (statements_may_fall_through arm.arm_stmts && rest_has_exit)
-              in
-              let locs = if controls then [ stmt.loc ] else [] in
-              locs @ loop rest
-        in
-        loop arms
-      else []
+      let direct_locs =
+        if operand_is_private env declarations (OpIdentifier scrutinee) then
+          let rec loop arms =
+            match arms with
+            | [] -> []
+            | arm :: rest ->
+                let rest_has_exit =
+                  matching_tail_has_empty_successful_exit rest when_other
+                in
+                let rest_may_fall =
+                  matching_tail_may_fall_through rest when_other
+                in
+                let controls =
+                  (statements_have_empty_successful_exit arm.arm_stmts
+                 && rest_may_fall)
+                  || (statements_may_fall_through arm.arm_stmts
+                     && rest_has_exit)
+                in
+                let locs = if controls then [ stmt.loc ] else [] in
+                locs @ loop rest
+          in
+          loop arms
+        else []
+      in
+      let nested_locs =
+        List.concat_map
+          (fun arm ->
+            private_controlled_empty_exit_body_fallthrough_locs env declarations
+              conditions arm.arm_stmts)
+          arms
+        @
+        match when_other with
+        | None -> []
+        | Some body ->
+            private_controlled_empty_exit_body_fallthrough_locs env declarations
+              conditions body
+      in
+      direct_locs @ nested_locs
   | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
-      when_clauses
-      |> List.mapi (fun index (condition, body) ->
-             let controls =
-               condition_is_private env declarations conditions condition
-               && private_empty_exit_controls_fallthrough body
-                    (search_basic_alternatives index when_clauses at_end)
-             in
-             if controls then Some stmt.loc else None)
-      |> List.filter_map (fun loc -> loc)
+      let direct_locs =
+        when_clauses
+        |> List.mapi (fun index (condition, body) ->
+               let controls =
+                 condition_is_private env declarations conditions condition
+                 && private_empty_exit_controls_fallthrough body
+                      (search_basic_alternatives index when_clauses at_end)
+               in
+               if controls then Some stmt.loc else None)
+        |> List.filter_map (fun loc -> loc)
+      in
+      let nested_locs =
+        private_controlled_empty_exit_body_fallthrough_locs env declarations
+          conditions at_end
+        @ List.concat_map
+            (fun (_condition, body) ->
+              private_controlled_empty_exit_body_fallthrough_locs env
+                declarations conditions body)
+            when_clauses
+      in
+      direct_locs @ nested_locs
   | SearchStmt (SearchAll { at_end; when_clause = condition, body; _ }) ->
       let controls =
         condition_is_private env declarations conditions condition
         && private_empty_exit_controls_fallthrough body
              (search_all_alternatives at_end)
       in
-      if controls then [ stmt.loc ] else []
+      let direct_locs = if controls then [ stmt.loc ] else [] in
+      let nested_locs =
+        private_controlled_empty_exit_body_fallthrough_locs env declarations
+          conditions at_end
+        @ private_controlled_empty_exit_body_fallthrough_locs env declarations
+            conditions body
+      in
+      direct_locs @ nested_locs
+  | AddStmt { on_size_error; not_on_size_error; _ }
+  | SubtractStmt { on_size_error; not_on_size_error; _ }
+  | ComputeStmt { on_size_error; not_on_size_error; _ } ->
+      let size_error_locs =
+        match on_size_error with
+        | None -> []
+        | Some body ->
+            private_controlled_empty_exit_body_fallthrough_locs env declarations
+              conditions body
+      in
+      let not_size_error_locs =
+        match not_on_size_error with
+        | None -> []
+        | Some body ->
+            private_controlled_empty_exit_body_fallthrough_locs env declarations
+              conditions body
+      in
+      size_error_locs @ not_size_error_locs
   | _ -> []
+
+and private_controlled_empty_exit_body_fallthrough_locs env declarations
+    conditions stmts =
+  match stmts with
+  | [] -> []
+  | stmt :: rest ->
+      let stmt_locs =
+        private_controlled_empty_exit_continuation_locs env declarations
+          conditions stmt
+      in
+      let propagated_stmt_locs =
+        if statements_may_fall_through rest then stmt_locs else []
+      in
+      let rest_locs =
+        private_controlled_empty_exit_body_fallthrough_locs env declarations
+          conditions rest
+      in
+      propagated_stmt_locs @ rest_locs
 
 let evaluate_matching_field_function declarations bind_name =
   match find_decl declarations bind_name with
@@ -13063,7 +13170,8 @@ and lower_statements env declarations conditions paragraphs active stmts =
                (statement_has_public_boundary_effect declarations)
                rest_stmts
         then
-          List.map private_control_public_boundary_diagnostic empty_exit_locs
+          empty_exit_locs |> unique_locs
+          |> List.map private_control_public_boundary_diagnostic
         else []
       in
       (stmt_stmts @ rest_stmts, stmt_diags @ continuation_diags @ rest_diags)

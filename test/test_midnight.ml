@@ -38061,6 +38061,249 @@ END CONTRACT PRIVATE-CONDITION-IDENTICAL-EMPTY-EXITS.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_equal [] ir.diagnostics
 
+let test_midnight_nested_private_if_exit_controls_public_continuation_is_diagnostic
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. NESTED-PRIVATE-IF-EXIT-CONTINUATION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 PUBLIC-FLAG PIC 9 VALUE 1.
+
+LEDGER-STORAGE SECTION.
+01 BOARD-STATUS PIC 9 VALUE 0.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-FLAG PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    IF PUBLIC-FLAG IS EQUAL TO 1
+        IF SECRET-FLAG IS EQUAL TO 1
+            EXIT-CIRCUIT
+        END-IF
+    END-IF.
+    MOVE 1 TO BOARD-STATUS WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT NESTED-PRIVATE-IF-EXIT-CONTINUATION.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"nested_private_if_exit_continuation.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
+
+let test_midnight_nested_private_if_goback_controls_public_continuation_is_diagnostic
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. NESTED-PRIVATE-IF-GOBACK-CONTINUATION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 PUBLIC-FLAG PIC 9 VALUE 1.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-FLAG PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    IF PUBLIC-FLAG IS EQUAL TO 1
+        IF SECRET-FLAG IS EQUAL TO 1
+            GOBACK
+        END-IF
+    END-IF.
+    DISPLAY "PUBLIC-CONTINUATION".
+    EXIT-CIRCUIT.
+
+END CONTRACT NESTED-PRIVATE-IF-GOBACK-CONTINUATION.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"nested_private_if_goback_continuation.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
+
+let test_midnight_nested_private_evaluate_exit_controls_public_continuation_is_diagnostic
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. NESTED-PRIVATE-EVALUATE-EXIT-CONTINUATION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 PUBLIC-FLAG PIC 9 VALUE 1.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-FLAG PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    IF PUBLIC-FLAG IS EQUAL TO 1
+        EVALUATE SECRET-FLAG
+            WHEN 1
+                EXIT-CIRCUIT
+        END-EVALUATE
+    END-IF.
+    DISPLAY "PUBLIC-CONTINUATION".
+    EXIT-CIRCUIT.
+
+END CONTRACT NESTED-PRIVATE-EVALUATE-EXIT-CONTINUATION.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"nested_private_evaluate_exit_continuation.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
+
+let test_midnight_nested_private_search_accept_controls_public_continuation_is_diagnostic
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. NESTED-PRIVATE-SEARCH-ACCEPT-CONTINUATION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 PUBLIC-FLAG PIC 9 VALUE 1.
+01 NUMS PIC 9 OCCURS 3 TIMES INDEXED BY IDX VALUE 0.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-NEEDLE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    IF PUBLIC-FLAG IS EQUAL TO 1
+        SEARCH NUMS VARYING IDX
+            WHEN NUMS(IDX) = SECRET-NEEDLE
+                ACCEPT
+        END-SEARCH
+    END-IF.
+    DISPLAY "PUBLIC-CONTINUATION".
+    EXIT-CIRCUIT.
+
+END CONTRACT NESTED-PRIVATE-SEARCH-ACCEPT-CONTINUATION.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"nested_private_search_accept_continuation.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
+
+let test_midnight_nested_private_exit_before_terminal_outer_paths_do_not_diagnose
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. NESTED-PRIVATE-EXIT-TERMINAL-OUTER-PATHS.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 PUBLIC-FLAG PIC 9 VALUE 1.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-FLAG PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    IF PUBLIC-FLAG IS EQUAL TO 1
+        IF SECRET-FLAG IS EQUAL TO 1
+            EXIT-CIRCUIT
+        END-IF
+        ACCEPT
+    ELSE
+        GOBACK
+    END-IF.
+    DISPLAY "UNREACHABLE-CONTINUATION".
+
+END CONTRACT NESTED-PRIVATE-EXIT-TERMINAL-OUTER-PATHS.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"nested_private_exit_terminal_outer_paths.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics
+
+let test_midnight_nested_private_identical_empty_exits_do_not_diagnose _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. NESTED-PRIVATE-IDENTICAL-EMPTY-EXITS.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 PUBLIC-FLAG PIC 9 VALUE 1.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-FLAG PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    IF PUBLIC-FLAG IS EQUAL TO 1
+        IF SECRET-FLAG IS EQUAL TO 1
+            EXIT-CIRCUIT
+        ELSE
+            ACCEPT
+        END-IF
+    END-IF.
+    DISPLAY "PUBLIC-CONTINUATION".
+    EXIT-CIRCUIT.
+
+END CONTRACT NESTED-PRIVATE-IDENTICAL-EMPTY-EXITS.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"nested_private_identical_empty_exits.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics
+
 let test_midnight_private_evaluate_exit_controls_public_continuation_is_diagnostic
     _ =
   let source =
@@ -48741,6 +48984,18 @@ let suite =
          >:: test_midnight_private_condition_accept_controls_public_continuation_is_diagnostic;
          "private condition identical empty exits do not diagnose"
          >:: test_midnight_private_condition_identical_empty_exits_do_not_diagnose;
+         "nested private if exit controls public continuation is diagnostic"
+         >:: test_midnight_nested_private_if_exit_controls_public_continuation_is_diagnostic;
+         "nested private if goback controls public continuation is diagnostic"
+         >:: test_midnight_nested_private_if_goback_controls_public_continuation_is_diagnostic;
+         "nested private evaluate exit controls public continuation is diagnostic"
+         >:: test_midnight_nested_private_evaluate_exit_controls_public_continuation_is_diagnostic;
+         "nested private search accept controls public continuation is diagnostic"
+         >:: test_midnight_nested_private_search_accept_controls_public_continuation_is_diagnostic;
+         "nested private exit before terminal outer paths do not diagnose"
+         >:: test_midnight_nested_private_exit_before_terminal_outer_paths_do_not_diagnose;
+         "nested private identical empty exits do not diagnose"
+         >:: test_midnight_nested_private_identical_empty_exits_do_not_diagnose;
          "private evaluate exit controls public continuation is diagnostic"
          >:: test_midnight_private_evaluate_exit_controls_public_continuation_is_diagnostic;
          "private evaluate matching exit controls public continuation is diagnostic"
