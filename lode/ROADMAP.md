@@ -3563,7 +3563,16 @@ dependencies.
   763-line / 99-builtin nonrecursive profile, but strict
   `CabolBlaster.Theorems` still timed out after the full 1200s Lake cap.
   Treat this as proof-search work, not missing indexed-output
-  Blasterization.
+  Blasterization. A fresh 2026-07-05 Bank-02 indexed-projection recheck
+  in
+  `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
+  used the same current indexed-output prelude, including projections for
+  the output 0 account continuation, output 1 bank lovelace, and output 2
+  attacker payout facts. `Spec`, `Prepared`, and `Obligations` built for
+  the same 83,895-byte / 1,030-line / 159-builtin nonrecursive profile,
+  but strict `CabolBlaster.Theorems` still timed out after the full 1200s
+  Lake cap. Keep Bank-02 classified as theorem/SMT proof-search, not
+  missing indexed-output source-fact projection.
   Later cheque probes added
   explicit source hypotheses for successful `VERIFY-ED25519-SIGNATURE`
   and extended the local prep-CEK patch with compact residual handling

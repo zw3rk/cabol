@@ -65,6 +65,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `CabolBlaster.Theorems` still timed out after the full 1200s Lake cap.
 > Treat Bank-00 as theorem/SMT proof-search, not missing indexed-output
 > Blasterization.
+> A fresh 2026-07-05 Bank-02 indexed-projection recheck in
+> `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
+> used the current singular indexed-output theorem prelude, including
+> output-record/address/datum splitting plus local projections for the
+> output 0 account continuation, output 1 bank lovelace, and output 2
+> attacker payout source facts. `Spec`, `Prepared`, and `Obligations`
+> built for the same 83,895-byte / 1,030-line / 159-builtin
+> nonrecursive profile, but strict `CabolBlaster.Theorems` still timed
+> out after the full 1200s Lake cap. Treat Bank-02 as theorem/SMT
+> proof-search, not missing indexed-output source-fact projection.
 > A later current-HEAD Bank-00 probe rebuilt `Prepared`, `Obligations`,
 > and `Diagnostics`, then confirmed that scratch output-only output/address
 > splitting, reduced-hypothesis clearing, and `CabolBlaster.Optimize` all

@@ -592,6 +592,17 @@ profile, but strict `CabolBlaster.Theorems` still timed out after the
 full 1200s Lake cap. Bank-00 therefore remains theorem/SMT proof-search
 work, not missing indexed-output Blasterization.
 
+2026-07-05 bank-02 indexed-projection recheck: a fresh
+`/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
+run used the current singular indexed-output theorem prelude, including
+output-record/address/datum splitting plus local projections for the
+output 0 account continuation, output 1 bank lovelace, and output 2
+attacker payout source facts. `Spec`, `Prepared`, and `Obligations` all
+built for the same nonrecursive 83,895-byte / 1,030-line / 159-builtin
+profile, but strict `CabolBlaster.Theorems` still timed out after the
+full 1200s Lake cap. Bank-02 remains theorem/SMT proof-search after fast
+optimization, not missing indexed-output source-fact projection.
+
 2026-07-02 bank-09/bank-10/cheque witness follow-up: the remaining
 unclosed source theorems now mirror more of their validator runtime
 guards. Bank-09 carries the non-negative account-output balance check;

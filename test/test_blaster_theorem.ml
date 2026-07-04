@@ -15593,6 +15593,26 @@ let test_generated_bank02_theorem_splits_indexed_output_datum_fields
     "try cases outputDatumFieldRest <;>";
   assert_contains lean
     "try rename_i outputDatumField_1 outputDatumFieldRest1";
+  assert_contains lean
+    "try have hSource4IndexedOutput := hSource4";
+  assert_contains lean
+    "try have hSource5IndexedScript := hSource5.left";
+  assert_contains lean
+    "try have hSource5IndexedDatumField := hSource5.right";
+  assert_contains lean
+    "try have hSource6IndexedScript := hSource6.left";
+  assert_contains lean
+    "try have hSource6IndexedDatumField := hSource6.right";
+  assert_contains lean
+    "try have hSource7IndexedScript := hSource7.left";
+  assert_contains lean
+    "try have hSource7IndexedLovelace := hSource7.right";
+  assert_contains lean
+    "try have hSource8IndexedOutput := hSource8";
+  assert_contains lean
+    "try clear hSource4";
+  assert_contains lean
+    "try clear hSource8";
   assert_occurs_before lean
     "try rename_i outputInlineDatum"
     "blaster (timeout: 10)"
