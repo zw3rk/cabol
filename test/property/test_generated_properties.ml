@@ -36,10 +36,13 @@ type scenario =
   | Replay_top_level_array
   | Replay_missing_entry_arguments_section
   | Proof_output_circuit_mismatch
+  | Proof_output_not_object
   | Verification_circuit_mismatch
+  | Verification_output_not_object
   | Verification_success_conflict
   | Verification_success_not_boolean
   | Verifier_reject
+  | Verified_incomplete_replay_coverage
 
 let property_midnight_replay_schema =
   "midnight-proof-runner-replay-schema"
@@ -61,7 +64,7 @@ let backend_mode_name = "official-direct-zkir"
 let default_config =
   {
     seed = 0xCAB0;
-    count = 16;
+    count = 19;
     shrink_limit = 0;
     target_filter = None;
     backend_mode_filter = None;
@@ -397,6 +400,22 @@ let proof_output_circuit_mismatch_proof_runner_script =
    printf 'proof runner replay should not run\\n' >&2\n\
    exit 41\n"
 
+let proof_output_not_object_proof_runner_script =
+  "#!/bin/sh\n\
+   if [ \"$1\" = \"--fake-version\" ]; then\n\
+   \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+   \  exit 0\n\
+   fi\n\
+   if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+   \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+   \  printf '[]\\n' > \"$5\"\n\
+   \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
+   \  printf 'proved %s proof-output-not-object %s\\n' \"$5\" \"$6\"\n\
+   \  exit 0\n\
+   fi\n\
+   printf 'proof runner replay should not run\\n' >&2\n\
+   exit 41\n"
+
 let verification_circuit_mismatch_proof_runner_script =
   "#!/bin/sh\n\
    if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -408,6 +427,22 @@ let verification_circuit_mismatch_proof_runner_script =
    \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
    \  printf '{\"circuit\":\"wrong_circuit\",\"verified\":true}\\n' > \"$6\"\n\
    \  printf 'proved %s verifier-schema-mismatch %s\\n' \"$5\" \"$6\"\n\
+   \  exit 0\n\
+   fi\n\
+   printf 'proof runner replay should not run\\n' >&2\n\
+   exit 41\n"
+
+let verification_output_not_object_proof_runner_script =
+  "#!/bin/sh\n\
+   if [ \"$1\" = \"--fake-version\" ]; then\n\
+   \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+   \  exit 0\n\
+   fi\n\
+   if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+   \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+   \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
+   \  printf '[]\\n' > \"$6\"\n\
+   \  printf 'proved %s verification-output-not-object %s\\n' \"$5\" \"$6\"\n\
    \  exit 0\n\
    fi\n\
    printf 'proof runner replay should not run\\n' >&2\n\
@@ -491,6 +526,32 @@ let validation_failure_runner_script =
 
 let base_secret_hex =
   "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+
+let repeated_hex byte count =
+  String.concat "" (List.init count (fun _ -> byte))
+
+let bulletin_message_hex = repeated_hex "41" 64
+
+let bulletin_author_hex =
+  "f00102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+
+let bulletin_post_proof_runner_script =
+  Printf.sprintf
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"post_message\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"board_status\",\"value\":{\"integer\":\"1\"}},{\"compactName\":\"current_message\",\"value\":{\"bytesHex\":\"%s\"}},{\"compactName\":\"author_public_key\",\"value\":{\"bytesHex\":\"%s\"}}]}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"post_message\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %%s verified %%s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run\\n' >&2\n\
+     exit 41\n"
+    bulletin_message_hex bulletin_author_hex
 
 let overwide_public_input_code =
   "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:"
@@ -582,6 +643,27 @@ let missing_entry_arguments_replay_input =
   \  \"witnessReturns\": []\n\
   }\n"
 
+let bulletin_post_replay_input =
+  Printf.sprintf
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PRIVACY-BULLETIN-BOARD\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"post_message\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"passing_message\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [\n\
+    \    { \"compactName\": \"board_status\", \"value\": { \"integer\": \"0\" } }\n\
+    \  ],\n\
+    \  \"witnessReturns\": [\n\
+    \    { \"compactName\": \"get_local_witness\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+    \  ]\n\
+    }\n"
+    bulletin_message_hex base_secret_hex
+
 let scenario_name = function
   | Static_readiness -> "static-readiness"
   | Successful_replay -> "successful-replay"
@@ -596,20 +678,25 @@ let scenario_name = function
   | Replay_missing_entry_arguments_section ->
       "replay-missing-entry-arguments-section"
   | Proof_output_circuit_mismatch -> "proof-output-circuit-mismatch"
+  | Proof_output_not_object -> "proof-output-not-object"
   | Verification_circuit_mismatch -> "verification-circuit-mismatch"
+  | Verification_output_not_object -> "verification-output-not-object"
   | Verification_success_conflict -> "verification-success-conflict"
   | Verification_success_not_boolean -> "verification-success-not-boolean"
   | Verifier_reject -> "verifier-reject"
+  | Verified_incomplete_replay_coverage -> "verified-incomplete-replay-coverage"
 
 let scenario_trusted_success = function
   | Verified_success | Verified_ledger_success | Verified_ledger_bytes_success
+  | Verified_incomplete_replay_coverage
     ->
       true
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot | Overwide_public_input
   | Replay_invalid_json | Replay_top_level_array
   | Replay_missing_entry_arguments_section
-  | Proof_output_circuit_mismatch | Verification_circuit_mismatch
+  | Proof_output_circuit_mismatch | Proof_output_not_object
+  | Verification_circuit_mismatch | Verification_output_not_object
   | Verification_success_conflict | Verification_success_not_boolean
   | Verifier_reject ->
       false
@@ -619,10 +706,13 @@ let scenario_gate_status = function
   | Verified_success | Verified_ledger_success | Verified_ledger_bytes_success
     ->
       "proof-runner-success-trusted"
+  | Verified_incomplete_replay_coverage ->
+      "blocked-incomplete-proof-circuit-replay-coverage"
   | Static_readiness | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
   | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
-  | Verification_circuit_mismatch | Verification_success_conflict
+  | Proof_output_not_object | Verification_circuit_mismatch
+  | Verification_output_not_object | Verification_success_conflict
   | Verification_success_not_boolean | Verifier_reject ->
       "proof-runner-not-successful"
 
@@ -630,6 +720,8 @@ let scenario_promotion_status = function
   | Verified_success | Verified_ledger_success | Verified_ledger_bytes_success
     ->
       "promoted-official-direct-zkir"
+  | Verified_incomplete_replay_coverage ->
+      "blocked-incomplete-proof-circuit-replay-coverage"
   | scenario -> scenario_gate_status scenario
 
 let scenario_official_success = function
@@ -640,47 +732,60 @@ let scenario_official_success = function
   | Ledger_bytes_short_snapshot | Overwide_public_input
   | Replay_invalid_json | Replay_top_level_array
   | Replay_missing_entry_arguments_section
-  | Proof_output_circuit_mismatch | Verification_circuit_mismatch
+  | Proof_output_circuit_mismatch | Proof_output_not_object
+  | Verification_circuit_mismatch | Verification_output_not_object
   | Verification_success_conflict | Verification_success_not_boolean
-  | Verifier_reject ->
+  | Verifier_reject | Verified_incomplete_replay_coverage ->
       false
 
 let scenario_proof_runner_succeeded = function
   | Successful_replay | Verified_success | Verified_ledger_success
-  | Verified_ledger_bytes_success ->
+  | Verified_ledger_bytes_success | Verified_incomplete_replay_coverage ->
       true
   | Static_readiness | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
   | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
-  | Verification_circuit_mismatch | Verification_success_conflict
+  | Proof_output_not_object | Verification_circuit_mismatch
+  | Verification_output_not_object | Verification_success_conflict
   | Verification_success_not_boolean | Verifier_reject ->
       false
 
 let scenario_verifier_status = function
   | Verification_circuit_mismatch | Verification_success_conflict
-  | Verification_success_not_boolean ->
+  | Verification_success_not_boolean | Verification_output_not_object ->
       "schema-invalid"
   | Verifier_reject -> "rejected"
   | _ -> "accepted"
 
 let scenario_verifier_success = function
-  | Verification_success_conflict | Verification_success_not_boolean -> None
+  | Verification_success_conflict | Verification_success_not_boolean
+  | Verification_output_not_object ->
+      None
   | Verifier_reject -> Some false
   | _ -> Some true
 
 let scenario_verifier_success_field = function
-  | Verification_success_conflict | Verification_success_not_boolean -> None
+  | Verification_success_conflict | Verification_success_not_boolean
+  | Verification_output_not_object ->
+      None
   | _ -> Some "verified"
 
 let scenario_verifier_circuit_matches = function
-  | Verification_circuit_mismatch -> false
-  | _ -> true
+  | Verification_circuit_mismatch -> Some false
+  | Verification_output_not_object -> None
+  | _ -> Some true
+
+let scenario_trusted_proof_artifact_count = function
+  | Verified_incomplete_replay_coverage -> 6
+  | _ -> 3
 
 let scenario_replay_input_validation_status = function
   | Successful_replay | Verified_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Proof_output_circuit_mismatch
-  | Verification_circuit_mismatch | Verification_success_conflict
-  | Verification_success_not_boolean | Verifier_reject ->
+  | Proof_output_not_object | Verification_circuit_mismatch
+  | Verification_output_not_object | Verification_success_conflict
+  | Verification_success_not_boolean | Verifier_reject
+  | Verified_incomplete_replay_coverage ->
       Some "replay-input-valid"
   | Replay_invalid_json -> Some "invalid-json"
   | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot ->
@@ -699,17 +804,20 @@ let scenario_replay_input_top_level_shape_status = function
   | Verified_ledger_bytes_success | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot | Overwide_public_input
   | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
-  | Verification_circuit_mismatch | Verification_success_conflict
-  | Verification_success_not_boolean | Verifier_reject ->
+  | Proof_output_not_object | Verification_circuit_mismatch
+  | Verification_output_not_object | Verification_success_conflict
+  | Verification_success_not_boolean | Verifier_reject
+  | Verified_incomplete_replay_coverage ->
       Some "replay-top-level-valid"
 
 let scenario_replay_input_section_shape_status = function
   | Successful_replay | Verified_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot | Overwide_public_input
-  | Proof_output_circuit_mismatch | Verification_circuit_mismatch
+  | Proof_output_circuit_mismatch | Proof_output_not_object
+  | Verification_circuit_mismatch | Verification_output_not_object
   | Verification_success_conflict | Verification_success_not_boolean
-  | Verifier_reject ->
+  | Verifier_reject | Verified_incomplete_replay_coverage ->
       Some "replay-sections-valid"
   | Replay_missing_entry_arguments_section ->
       Some "replay-section-shape-invalid"
@@ -720,10 +828,12 @@ let scenario_contract = function
       "READ-ONLY-LEDGER-DIRECT"
   | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
       "READ-ONLY-LEDGER-BYTES"
+  | Verified_incomplete_replay_coverage -> "PRIVACY-BULLETIN-BOARD"
   | Static_readiness | Successful_replay | Verified_success
   | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
   | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
-  | Verification_circuit_mismatch | Verification_success_conflict
+  | Proof_output_not_object | Verification_circuit_mismatch
+  | Verification_output_not_object | Verification_success_conflict
   | Verification_success_not_boolean | Verifier_reject ->
       "PURE-HASH-COMMITMENT"
 
@@ -789,10 +899,22 @@ let scenario_expectation = function
         "official-proof-runner-output-circuit-mismatch:proof-output:circuit",
         "runner-failed",
         true )
+  | Proof_output_not_object ->
+      ( "proof-runner-output-validation-failed",
+        "proof-output",
+        "official-proof-runner-proof-output-not-object:proof-output:proofOutput",
+        "runner-failed",
+        true )
   | Verification_circuit_mismatch ->
       ( "proof-runner-output-validation-failed",
         "verification",
         "official-proof-runner-verification-circuit-mismatch",
+        "runner-failed",
+        true )
+  | Verification_output_not_object ->
+      ( "proof-runner-output-validation-failed",
+        "verification",
+        "official-proof-runner-verification-output-not-object",
         "runner-failed",
         true )
   | Verification_success_conflict ->
@@ -813,6 +935,14 @@ let scenario_expectation = function
         "official-proof-runner-verifier-rejected",
         "runner-failed",
         true )
+  | Verified_incomplete_replay_coverage ->
+      (* Successful runner paths keep machineStatus.code equal to status; the
+         replay-coverage blocker is asserted on the runner failure fields. *)
+      ( "proof-runner-prove-and-verify-succeeded-incomplete-replay-coverage",
+        "replay-coverage",
+        "proof-runner-prove-and-verify-succeeded-incomplete-replay-coverage",
+        "success-trusted-incomplete-replay-coverage",
+        true )
 
 let scenario_missing_digest_fields = function
   | Static_readiness ->
@@ -823,12 +953,14 @@ let scenario_missing_digest_fields = function
       [ "proofOutputDigest"; "verificationOutputDigest" ]
   | Successful_replay | Verified_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Proof_output_circuit_mismatch
-  | Verification_circuit_mismatch | Verification_success_conflict
-  | Verification_success_not_boolean | Verifier_reject ->
+  | Proof_output_not_object | Verification_circuit_mismatch
+  | Verification_output_not_object | Verification_success_conflict
+  | Verification_success_not_boolean | Verifier_reject
+  | Verified_incomplete_replay_coverage ->
       []
 
 let scenario_for_iteration seed iteration =
-  match (seed + iteration) mod 16 with
+  match (seed + iteration) mod 19 with
   | 0 -> Static_readiness
   | 1 -> Successful_replay
   | 2 -> Verified_success
@@ -842,9 +974,12 @@ let scenario_for_iteration seed iteration =
   | 10 -> Replay_missing_entry_arguments_section
   | 11 -> Verifier_reject
   | 12 -> Proof_output_circuit_mismatch
-  | 13 -> Verification_circuit_mismatch
-  | 14 -> Verification_success_conflict
-  | _ -> Verification_success_not_boolean
+  | 13 -> Proof_output_not_object
+  | 14 -> Verification_circuit_mismatch
+  | 15 -> Verification_output_not_object
+  | 16 -> Verification_success_conflict
+  | 17 -> Verification_success_not_boolean
+  | _ -> Verified_incomplete_replay_coverage
 
 module Model = Generated_model
 
@@ -1009,8 +1144,10 @@ let expected_ledger_replay_row = function
   | Static_readiness | Successful_replay | Verified_success
   | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
   | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
-  | Verification_circuit_mismatch | Verification_success_conflict
-  | Verification_success_not_boolean | Verifier_reject ->
+  | Proof_output_not_object | Verification_circuit_mismatch
+  | Verification_output_not_object | Verification_success_conflict
+  | Verification_success_not_boolean | Verifier_reject
+  | Verified_incomplete_replay_coverage ->
       None
 
 let assert_ledger_replay_input_row scenario json =
@@ -1845,12 +1982,17 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verifier_reject -> verifier_reject_proof_runner_script
     | Proof_output_circuit_mismatch ->
         proof_output_circuit_mismatch_proof_runner_script
+    | Proof_output_not_object -> proof_output_not_object_proof_runner_script
     | Verification_circuit_mismatch ->
         verification_circuit_mismatch_proof_runner_script
+    | Verification_output_not_object ->
+        verification_output_not_object_proof_runner_script
     | Verification_success_conflict ->
         verification_success_conflict_proof_runner_script
     | Verification_success_not_boolean ->
         verification_success_not_boolean_proof_runner_script
+    | Verified_incomplete_replay_coverage ->
+        bulletin_post_proof_runner_script
     | Verified_ledger_success -> ledger_proof_runner_script
     | Verified_ledger_bytes_success -> ledger_bytes_proof_runner_script
     | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
@@ -1864,7 +2006,8 @@ let compile_midnight_replay_scenario scenario iteration =
     match scenario with
     | Static_readiness -> None
     | Successful_replay | Verified_success | Overwide_public_input
-    | Proof_output_circuit_mismatch | Verification_circuit_mismatch
+    | Proof_output_circuit_mismatch | Proof_output_not_object
+    | Verification_circuit_mismatch | Verification_output_not_object
     | Verification_success_conflict | Verification_success_not_boolean
     | Verifier_reject ->
         let path = Filename.concat dir "contract.midnight-replay-input.json" in
@@ -1872,6 +2015,10 @@ let compile_midnight_replay_scenario scenario iteration =
           (replay_input
              ~overwide:
                (match scenario with Overwide_public_input -> true | _ -> false));
+        Some path
+    | Verified_incomplete_replay_coverage ->
+        let path = Filename.concat dir "contract.midnight-replay-input.json" in
+        write_text_file path bulletin_post_replay_input;
         Some path
     | Verified_ledger_success ->
         let path = Filename.concat dir "contract.midnight-replay-input.json" in
@@ -1934,10 +2081,12 @@ let compile_midnight_replay_scenario scenario iteration =
           parse_read_only_ledger ()
       | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
           parse_read_only_ledger_bytes ()
+      | Verified_incomplete_replay_coverage -> parse_privacy_bulletin_board ()
       | Static_readiness | Successful_replay | Verified_success
       | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
       | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
-      | Verification_circuit_mismatch | Verification_success_conflict
+      | Proof_output_not_object | Verification_circuit_mismatch
+      | Verification_output_not_object | Verification_success_conflict
       | Verification_success_not_boolean | Verifier_reject ->
           parse_pure_hash_commitment ()
     in
@@ -2091,6 +2240,26 @@ let assert_replay_artifact scenario json =
   assert_string_list [ "digestBinding"; "missingDigestFields" ]
     (scenario_missing_digest_fields scenario) json;
   assert_string [ "digestBinding"; "digestAlgorithm" ] "sha256" json;
+  (match scenario with
+  | Verified_incomplete_replay_coverage ->
+      assert_string
+        [ "officialDirectProofRunner"; "proofRunnerReplayCoverageStatus" ]
+        "incomplete-proof-circuit-coverage" json;
+      assert_int [ "officialDirectProofRunner"; "requiredReplayCircuitCount" ]
+        2 json;
+      assert_int [ "officialDirectProofRunner"; "coveredReplayCircuitCount" ]
+        1 json;
+      assert_int [ "officialDirectProofRunner"; "missingReplayCircuitCount" ]
+        1 json;
+      assert_bool
+        [ "officialDirectProofRunner"; "proofRunnerReplayCoverageComplete" ]
+        false json;
+      assert_string_list [ "officialDirectProofRunner"; "failures" ]
+        [
+          "official-proof-runner-replay-incomplete-proof-circuit-coverage";
+        ]
+        json
+  | _ -> ());
   assert_string [ "commandSummaries"; "versionProbe"; "format" ]
     "cabol-command-summary" json;
   assert_int [ "commandSummaries"; "versionProbe"; "version" ] 1 json;
@@ -2129,9 +2298,10 @@ let assert_replay_artifact scenario json =
   | Ledger_bytes_short_snapshot | Overwide_public_input
   | Replay_invalid_json | Replay_top_level_array
   | Replay_missing_entry_arguments_section
-  | Proof_output_circuit_mismatch | Verification_circuit_mismatch
+  | Proof_output_circuit_mismatch | Proof_output_not_object
+  | Verification_circuit_mismatch | Verification_output_not_object
   | Verification_success_conflict | Verification_success_not_boolean
-  | Verifier_reject ->
+  | Verifier_reject | Verified_incomplete_replay_coverage ->
       assert_non_null [ "artifactDigests"; "preReplayProofArtifactIndex" ] json;
       assert_non_null [ "artifactDigests"; "replayInput" ] json;
       assert_string [ "replayInputFile"; "digestAlgorithm" ] "sha256" json;
@@ -2196,12 +2366,17 @@ let assert_replay_artifact scenario json =
     | Some expected ->
         assert_string [ "verifierResult"; "successField" ] expected json
     | None -> assert_null [ "verifierResult"; "successField" ] json);
-    assert_bool [ "verifierResult"; "circuitMatches" ]
-      (scenario_verifier_circuit_matches scenario) json;
+    (match scenario_verifier_circuit_matches scenario with
+    | Some expected ->
+        assert_bool [ "verifierResult"; "circuitMatches" ] expected json
+    | None -> assert_null [ "verifierResult"; "circuitMatches" ] json);
     (match scenario with
     | Verification_circuit_mismatch ->
         assert_string [ "verifierResult"; "failureCode" ]
           "official-proof-runner-verification-circuit-mismatch" json
+    | Verification_output_not_object ->
+        assert_string [ "verifierResult"; "failureCode" ]
+          "official-proof-runner-verification-output-not-object" json
     | Verification_success_conflict ->
         assert_string [ "verifierResult"; "failureCode" ]
           "official-proof-runner-verification-success-flag-conflict" json
@@ -2216,17 +2391,22 @@ let assert_replay_artifact scenario json =
     assert_non_null [ "artifactDigests"; "verificationOutput" ] json;
     assert_string [ "digestBinding"; "status" ]
       "trusted-proof-artifact-digests-recorded" json;
-    assert_int [ "digestBinding"; "trustedOfficialProofArtifactCount" ] 3 json;
-    assert_int [ "digestBinding"; "trustedOfficialProofArtifactDigestCount" ] 3 json;
     assert_non_null [ "digestBinding"; "replayInputDigest" ] json;
     assert_non_null [ "digestBinding"; "proofOutputDigest" ] json;
     assert_non_null [ "digestBinding"; "verificationOutputDigest" ] json;
     assert_string [ "proofOutput"; "digestAlgorithm" ] "sha256" json;
     assert_string [ "verificationOutput"; "digestAlgorithm" ] "sha256" json;
-    assert_list_length [ "digestBinding"; "trustedOfficialProofArtifacts" ] 3
-      json;
-    assert_list_length [ "artifactDigests"; "trustedOfficialProofArtifacts" ] 3
-      json;
+    let trusted_proof_artifact_count =
+      scenario_trusted_proof_artifact_count scenario
+    in
+    assert_int [ "digestBinding"; "trustedOfficialProofArtifactCount" ]
+      trusted_proof_artifact_count json;
+    assert_int [ "digestBinding"; "trustedOfficialProofArtifactDigestCount" ]
+      trusted_proof_artifact_count json;
+    assert_list_length [ "digestBinding"; "trustedOfficialProofArtifacts" ]
+      trusted_proof_artifact_count json;
+    assert_list_length [ "artifactDigests"; "trustedOfficialProofArtifacts" ]
+      trusted_proof_artifact_count json;
     assert_list_items_string
       [ "digestBinding"; "trustedOfficialProofArtifacts" ]
       "digestAlgorithm" "sha256" json;
