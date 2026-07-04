@@ -63,6 +63,9 @@ let property_generated_model_invalid_families =
 let property_generated_model_invalid_shrinkers =
   "generated-model-invalid-shrinkers"
 
+let property_generated_model_invalid_replays =
+  "generated-model-invalid-replays"
+
 let target_name = "MIDNIGHT-ZKIR-V1"
 
 let backend_mode_name = "official-direct-zkir"
@@ -90,7 +93,8 @@ let usage () =
     ^ property_generated_model_positive_renderers ^ "\n  "
     ^ property_generated_model_invalid_renderers ^ "\n  "
     ^ property_generated_model_invalid_families ^ "\n  "
-    ^ property_generated_model_invalid_shrinkers ^ "\n"
+    ^ property_generated_model_invalid_shrinkers ^ "\n  "
+    ^ property_generated_model_invalid_replays ^ "\n"
   in
   Printf.eprintf "%s" text
 
@@ -2577,6 +2581,677 @@ let assert_generated_model_invalid_shrinkers cfg =
          assert_invalid_profile_family_case minimized);
   assert_invalid_shrinker_locks_manual_cases ()
 
+type invalid_replay_payload_record = {
+  replay_payload_kind : string;
+  replay_kind : string;
+  replay_payload_json : Yojson.Safe.t;
+  replay_model_ids : string list;
+  replay_declarations : Model.declaration list;
+  replay_boundary_payloads : Yojson.Safe.t list;
+  replay_source_spans : Yojson.Safe.t list;
+  replay_artifact_digests : (string * Yojson.Safe.t) list;
+}
+
+let option_string_json = function
+  | Some value -> `String value
+  | None -> `Null
+
+let sha256_status_json ~name content =
+  `Assoc
+    [
+      ("name", `String name);
+      ("byteLength", `Int (String.length content));
+      ("nonEmpty", `Bool (String.length content > 0));
+      ("contentDigest", `String (Cabol_midnight.Backend.sha256_hex content));
+      ("digestAlgorithm", `String "sha256");
+    ]
+
+let json_sha256_status_json ~name json =
+  sha256_status_json ~name (Yojson.Safe.to_string json)
+
+let sanitize_filename text =
+  String.map
+    (function
+      | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '-' | '_' as ch -> ch
+      | _ -> '-')
+    text
+
+let source_span_of_parse_error error =
+  `Assoc
+    [
+      ("kind", `String "parse-error");
+      ("filename", `String error.Cabol_parser.Parse.filename);
+      ("lineStart", `Int error.line);
+      ("lineEnd", `Int error.line);
+      ("columnStart", `Int error.column);
+      ("columnEnd", `Int (error.column + 1));
+      ("diagnosticCode", option_string_json error.diagnostic_code);
+    ]
+
+let source_span_of_midnight_diagnostic
+    (diagnostic : Cabol_midnight.Midnight_ir.diagnostic) =
+  let loc = diagnostic.loc in
+  `Assoc
+    [
+      ("kind", `String "midnight-ir-diagnostic");
+      ("filename", `String loc.filename);
+      ("lineStart", `Int loc.line_start);
+      ("lineEnd", `Int loc.line_end);
+      ("columnStart", `Int loc.col_start);
+      ("columnEnd", `Int loc.col_end);
+      ("diagnosticCode", `String diagnostic.code);
+    ]
+
+let expected_failure_json (failure : Model.expected_failure) =
+  `Assoc
+    [
+      ("failureId", `String failure.failure_id);
+      ("phase", `String (Model.failure_phase_name failure.phase));
+      ("code", `String failure.diagnostic_code);
+      ("sourceConstruct", `String failure.source_construct);
+      ( "privateDataMustBeRedacted",
+        `Bool failure.private_data_must_be_redacted );
+    ]
+
+let declaration_replay_json (declaration : Model.declaration) =
+  `Assoc
+    [
+      ("modelId", `String declaration.declaration_id);
+      ("sourceName", `String declaration.source_name);
+      ("compactName", `String declaration.compact_name);
+      ("sourceSpelling", `String declaration.spelling.source_text);
+      ("canonicalPic", option_string_json declaration.canonical_pic);
+      ( "canonicalUsage",
+        `String (Model.canonical_usage_name declaration.canonical_usage) );
+      ( "semanticDomain",
+        `String (Model.semantic_domain_name declaration.semantic_domain) );
+      ( "privacyRole",
+        `String
+          (match declaration.privacy_role with
+          | Model.Source_only -> "source-only"
+          | Model.Public_entry_input -> "public-entry-input"
+          | Model.Public_ledger_snapshot -> "public-ledger-snapshot"
+          | Model.Public_ledger_output -> "public-ledger-output"
+          | Model.Private_witness_input -> "private-witness-input"
+          | Model.Local_scratch -> "local-scratch"
+          | Model.Invalid_profile_fixture -> "invalid-profile-fixture") );
+      ( "boundaryPhase",
+        `String (Model.failure_phase_name declaration.boundary_phase) );
+    ]
+
+let rec scenario_value_replay_json = function
+  | Model.Scenario_integer { value_id; value } ->
+      let fingerprint = "integer:" ^ string_of_int value in
+      `Assoc
+        [
+          ("valueId", `String value_id);
+          ("kind", `String "integer");
+          ("value", `Int value);
+          ("privatePayload", `Bool false);
+          ("payloadShape", `String "integer");
+          ( "payloadDigest",
+            `String (Cabol_midnight.Backend.sha256_hex fingerprint) );
+          ("payloadDigestAlgorithm", `String "sha256");
+        ]
+  | Model.Scenario_bytes_hex
+      { value_id; bytes_hex; semantic_domain; private_payload } ->
+      let byte_length =
+        Option.value (Model.byte_length_of_hex bytes_hex) ~default:0
+      in
+      let raw_bytes =
+        if String.length bytes_hex mod 2 = 0 then bytes_of_hex bytes_hex
+        else bytes_hex
+      in
+      `Assoc
+        [
+          ("valueId", `String value_id);
+          ("kind", `String "bytesHex");
+          ( "semanticDomain",
+            `String (Model.semantic_domain_name semantic_domain) );
+          ("privatePayload", `Bool private_payload);
+          ("payloadShape", `String "bytesHex");
+          ("byteLength", `Int byte_length);
+          ( "bytesHex",
+            if private_payload then `Null else `String bytes_hex );
+          ("bytesHexRedacted", `Bool private_payload);
+          ( "payloadDigest",
+            `String (Cabol_midnight.Backend.sha256_hex raw_bytes) );
+          ("payloadDigestAlgorithm", `String "sha256");
+        ]
+  | Model.Scenario_map_entries { value_id; entries; private_payload } ->
+      let entries_json =
+        entries
+        |> List.map (fun entry ->
+               `Assoc
+                 [
+                   ("mapEntryId", `String entry.Model.map_entry_id);
+                   ("key", scenario_value_replay_json entry.key);
+                   ("value", scenario_value_replay_json entry.value);
+                 ])
+      in
+      let canonical = Yojson.Safe.to_string (`List entries_json) in
+      `Assoc
+        [
+          ("valueId", `String value_id);
+          ("kind", `String "mapEntries");
+          ("privatePayload", `Bool private_payload);
+          ("payloadShape", `String "mapEntries");
+          ("mapEntryCount", `Int (List.length entries));
+          ("entries", `List entries_json);
+          ( "payloadDigest",
+            `String (Cabol_midnight.Backend.sha256_hex canonical) );
+          ("payloadDigestAlgorithm", `String "sha256");
+        ]
+
+let scenario_input_replay_json (input : Model.scenario_input) =
+  let value_json = scenario_value_replay_json input.value in
+  `Assoc
+    [
+      ("inputId", `String input.input_id);
+      ("compactName", `String input.compact_name);
+      ("declaration", declaration_replay_json input.declaration);
+      ("value", value_json);
+    ]
+
+let boundary_payload_replay_json (input : Model.scenario_input) =
+  match scenario_value_replay_json input.value with
+  | `Assoc value_fields ->
+      `Assoc
+        ([
+           ("inputId", `String input.input_id);
+           ("compactName", `String input.compact_name);
+           ("declarationId", `String input.declaration.declaration_id);
+         ]
+        @ value_fields)
+  | _ -> failwith "scenario value replay JSON must be an object"
+
+let scenario_replay_adapter scenario =
+  match scenario.Model.entry_point with
+  | "post_message" ->
+      ("privacy-bulletin-board", "entry-arguments", Some "POST-MESSAGE", None)
+  | "clear_message" ->
+      ("privacy-bulletin-board", "ledger-snapshots", Some "CLEAR-MESSAGE", None)
+  | "get_local_witness" ->
+      ("privacy-bulletin-board", "witness-return", None, Some "GET-LOCAL-WITNESS")
+  | "lookup_balance" ->
+      ("ledger-map-lookup", "ledger-snapshots", Some "LOOKUP-BALANCE", None)
+  | other -> failwith ("no invalid replay adapter for scenario " ^ other)
+
+let scenario_replay_payload_json scenario =
+  let abi_fixture, adapter_kind, entry_name, callback_name =
+    scenario_replay_adapter scenario
+  in
+  let inputs = List.map scenario_input_replay_json scenario.Model.inputs in
+  `Assoc
+    [
+      ("scenarioId", `String scenario.scenario_id);
+      ("scenarioName", `String scenario.scenario_name);
+      ("entryPoint", `String scenario.entry_point);
+      ( "adapter",
+        `Assoc
+          [
+            ("abiFixture", `String abi_fixture);
+            ("adapterKind", `String adapter_kind);
+            ("entryName", option_string_json entry_name);
+            ("callbackName", option_string_json callback_name);
+          ] );
+      ("inputs", `List inputs);
+    ]
+
+let program_source_spans rendered =
+  match parse_invalid_rendered_source rendered with
+  | Cabol_parser.Parse.Error error -> [ source_span_of_parse_error error ]
+  | Cabol_parser.Parse.Ok parsed ->
+      let ir = Cabol_midnight.Midnight_ir.lower_program parsed in
+      let expected = rendered.Renderer.expected_lowerer_diagnostic_codes in
+      ir.diagnostics
+      |> List.filter (fun (diagnostic : Cabol_midnight.Midnight_ir.diagnostic) ->
+             expected = [] || List.exists (String.equal diagnostic.code) expected)
+      |> List.map source_span_of_midnight_diagnostic
+
+let program_replay_payload label program =
+  let rendered = render_invalid_or_fail label program in
+  let replay_kind =
+    match rendered.expected_parse_diagnostic_code with
+    | Some _ -> "parser"
+    | None -> "lowerer"
+  in
+  let payload_json =
+    `Assoc
+      [
+        ("programId", `String program.Model.program_id);
+        ("contractName", `String program.contract_name);
+        ("rendererId", `String rendered.renderer_id);
+        ("source", `String rendered.source);
+        ( "sourceArtifact",
+          sha256_status_json
+            ~name:(rendered.contract_name ^ ".invalid.generated.cabol")
+            rendered.source );
+        ( "expectedParseDiagnosticCode",
+          option_string_json rendered.expected_parse_diagnostic_code );
+        ( "expectedParseMessageFragment",
+          option_string_json rendered.expected_parse_message_fragment );
+        ( "expectedLowererDiagnosticCodes",
+          string_list rendered.expected_lowerer_diagnostic_codes );
+      ]
+  in
+  {
+    replay_payload_kind = "source";
+    replay_kind;
+    replay_payload_json = payload_json;
+    replay_model_ids = rendered.source_model_ids;
+    replay_declarations = Model.program_declarations program;
+    replay_boundary_payloads = [];
+    replay_source_spans = program_source_spans rendered;
+    replay_artifact_digests =
+      [
+        ( "source",
+          sha256_status_json
+            ~name:(rendered.contract_name ^ ".invalid.generated.cabol")
+            rendered.source );
+      ];
+  }
+
+let scenario_replay_payload scenario =
+  let payload_json = scenario_replay_payload_json scenario in
+  let replay_kind =
+    match scenario.Model.expected_outcome with
+    | Model.Expect_failure failure -> Model.failure_phase_name failure.phase
+    | Model.Expect_success _ -> "scenario-success"
+  in
+  {
+    replay_payload_kind = "scenario";
+    replay_kind;
+    replay_payload_json = payload_json;
+    replay_model_ids = Model.scenario_ids scenario;
+    replay_declarations = List.map (fun input -> input.Model.declaration) scenario.inputs;
+    replay_boundary_payloads =
+      List.map boundary_payload_replay_json scenario.inputs;
+    replay_source_spans = [];
+    replay_artifact_digests =
+      [ ("scenarioPayload", json_sha256_status_json ~name:"scenario" payload_json) ];
+  }
+
+let direct_emitter_replay_payload fixture =
+  let encoder_input = direct_emitter_encoder_input fixture in
+  let payload_json =
+    `Assoc
+      [
+        ("fixtureId", `String fixture.Model.malformed_fixture_id);
+        ("caseName", `String fixture.case_name);
+        ("contractName", `String fixture.contract_name);
+        ("circuitName", `String fixture.circuit_name);
+        ("sourceEncoderInput", `String fixture.source_encoder_input);
+        ("encoderInput", encoder_input);
+        ("expectedStatus", `String fixture.expected_status);
+        ("expectedValidationStatus", `String fixture.expected_validation_status);
+        ("expectedIssueReasons", string_list fixture.expected_issue_reasons);
+      ]
+  in
+  {
+    replay_payload_kind = "direct-emitter";
+    replay_kind = "direct-emitter";
+    replay_payload_json = payload_json;
+    replay_model_ids = [ fixture.malformed_fixture_id ];
+    replay_declarations = [];
+    replay_boundary_payloads = [];
+    replay_source_spans = [];
+    replay_artifact_digests =
+      [
+        ( "directEmitterEncoderInput",
+          json_sha256_status_json ~name:fixture.source_encoder_input
+            encoder_input );
+      ];
+  }
+
+let invalid_replay_payload label case =
+  match case.Model.payload with
+  | Model.Invalid_program_payload program -> program_replay_payload label program
+  | Model.Invalid_scenario_payload scenario -> scenario_replay_payload scenario
+  | Model.Invalid_direct_emitter_payload fixture ->
+      direct_emitter_replay_payload fixture
+
+let shrink_step_replay_json (step : Model.invalid_profile_shrink_step) =
+  `Assoc
+    [
+      ("stepId", `String step.shrink_step_id);
+      ("action", `String step.action);
+      ( "preservedFamily",
+        `String (Model.invalid_profile_family_name step.preserved_family) );
+      ("preservedPhase", `String (Model.failure_phase_name step.preserved_phase));
+      ("preservedCode", `String step.preserved_code);
+      ("preservedSourceConstruct", `String step.preserved_source_construct);
+    ]
+
+let invalid_replay_json cfg ~property ~replay_index result =
+  assert_invalid_shrink_result
+    (Printf.sprintf "invalid replay result %d" replay_index)
+    result;
+  let original = result.Model.original_case in
+  let minimized = result.minimized_case in
+  let payload =
+    invalid_replay_payload
+      (Printf.sprintf "invalid replay %d" replay_index)
+      minimized
+  in
+  let payload_digest =
+    json_sha256_status_json ~name:"invalid-replay-payload"
+      payload.replay_payload_json
+  in
+  `Assoc
+    [
+      ("format", `String "cabol-generated-invalid-profile-replay");
+      ("version", `Int 1);
+      ("property", `String property);
+      ("seed", `Int cfg.seed);
+      ("iteration", `Int minimized.iteration);
+      ("replayIndex", `Int replay_index);
+      ("shrinkLimit", `Int cfg.shrink_limit);
+      ("requiresRandomGenerator", `Bool false);
+      ("target", `String (Model.target_name minimized.target));
+      ("backendMode", `String (Model.backend_mode_name minimized.backend_mode));
+      ("family", `String (Model.invalid_profile_family_name minimized.family));
+      ("originalCaseId", `String original.invalid_case_id);
+      ("minimizedCaseId", `String minimized.invalid_case_id);
+      ("payloadKind", `String payload.replay_payload_kind);
+      ("replayKind", `String payload.replay_kind);
+      ("expectedFailure", expected_failure_json minimized.expected_failure);
+      ( "redaction",
+        `Assoc
+          [
+            ( "privateDataMustBeRedacted",
+              `Bool minimized.expected_failure.private_data_must_be_redacted );
+            ("privatePayloadsRedacted", `Bool true);
+          ] );
+      ("modelIds", string_list payload.replay_model_ids);
+      ( "canonicalDeclarations",
+        `List (List.map declaration_replay_json payload.replay_declarations) );
+      ("boundaryPayloads", `List payload.replay_boundary_payloads);
+      ("sourceSpans", `List payload.replay_source_spans);
+      ("shrinkPath", `List (List.map shrink_step_replay_json result.shrink_path));
+      ("payload", payload.replay_payload_json);
+      ( "artifactDigests",
+        `Assoc (("replayPayload", payload_digest) :: payload.replay_artifact_digests) );
+    ]
+
+let generated_invalid_replay_output_dir cfg =
+  match cfg.replay_output_dir with
+  | Some dir ->
+      ensure_dir dir;
+      dir
+  | None -> make_temp_dir "cabol_generated_invalid_profile_replays"
+
+let write_invalid_replay_file cfg ~property ~output_dir ~replay_index result =
+  let json = invalid_replay_json cfg ~property ~replay_index result in
+  let minimized = result.Model.minimized_case in
+  let filename =
+    Printf.sprintf "%03d-%s-%s.json" replay_index
+      (sanitize_filename (Model.invalid_profile_family_name minimized.family))
+      (sanitize_filename minimized.invalid_case_id)
+  in
+  let path = Filename.concat output_dir filename in
+  write_text_file path (Yojson.Safe.pretty_to_string json ^ "\n");
+  (path, json)
+
+let require_json_string label path json =
+  match json_string_path json path with
+  | Some value -> value
+  | None -> failwith (label ^ " expected string at " ^ String.concat "." path)
+
+let require_json_int label path json =
+  match json_int_path json path with
+  | Some value -> value
+  | None -> failwith (label ^ " expected int at " ^ String.concat "." path)
+
+let require_json_list label path json =
+  match json_list_path json path with
+  | Some value -> value
+  | None -> failwith (label ^ " expected list at " ^ String.concat "." path)
+
+let require_json_value label path json =
+  match json_path json path with
+  | Some value -> value
+  | None -> failwith (label ^ " expected value at " ^ String.concat "." path)
+
+let rec assert_private_values_redacted label (json : Yojson.Safe.t) =
+  match json with
+  | `Assoc fields ->
+      let private_payload =
+        match List.assoc_opt "privatePayload" fields with
+        | Some (`Bool value) -> value
+        | _ -> false
+      in
+      if private_payload then (
+        match List.assoc_opt "bytesHex" fields with
+        | Some `Null | None -> ()
+        | Some _ -> failwith (label ^ " leaked private bytesHex"));
+      fields
+      |> List.iter (fun (_name, value) -> assert_private_values_redacted label value)
+  | `List values -> List.iter (assert_private_values_redacted label) values
+  | `Tuple values -> List.iter (assert_private_values_redacted label) values
+  | `Variant (_tag, None) -> ()
+  | `Variant (_tag, Some value) -> assert_private_values_redacted label value
+  | `Null | `Bool _ | `Int _ | `Intlit _ | `Float _ | `String _ -> ()
+
+let replay_phase_of_name = function
+  | "input-adapter" -> Cabol_midnight.Input_adapter.Input_adapter
+  | "proof-setup" -> Cabol_midnight.Input_adapter.Proof_setup
+  | other -> failwith ("not an input-adapter replay phase: " ^ other)
+
+let rec replay_boundary_value_of_json label json =
+  match require_json_string label [ "kind" ] json with
+  | "integer" ->
+      Cabol_midnight.Input_adapter.Integer
+        (require_json_int label [ "value" ] json)
+  | "bytesHex" ->
+      let semantic_domain =
+        require_json_string label [ "semanticDomain" ] json
+      in
+      let byte_length = require_json_int label [ "byteLength" ] json in
+      let bytes_hex =
+        match json_string_path json [ "bytesHex" ] with
+        | Some value -> value
+        | None -> bytes_hex "00" byte_length
+      in
+      if String.equal semantic_domain "field" then
+        Cabol_midnight.Input_adapter.Field bytes_hex
+      else Cabol_midnight.Input_adapter.Bytes (bytes_of_hex bytes_hex)
+  | "mapEntries" ->
+      let entries =
+        require_json_list label [ "entries" ] json
+        |> List.map (fun entry ->
+               ( replay_boundary_value_of_json label
+                   (require_json_value label [ "key" ] entry),
+                 replay_boundary_value_of_json label
+                   (require_json_value label [ "value" ] entry) ))
+      in
+      Cabol_midnight.Input_adapter.MapEntries entries
+  | kind -> failwith (label ^ " unsupported replay value kind " ^ kind)
+
+let replay_abi_json label = function
+  | "privacy-bulletin-board" -> midnight_abi_json (parse_privacy_bulletin_board ())
+  | "ledger-map-lookup" -> midnight_abi_json (parse_ledger_map_lookup_program ())
+  | fixture -> failwith (label ^ " unsupported ABI fixture " ^ fixture)
+
+let assert_source_invalid_replay label (json : Yojson.Safe.t) =
+  let payload = require_json_value label [ "payload" ] json in
+  let source = require_json_string label [ "source" ] payload in
+  let expected_code =
+    require_json_string label [ "expectedFailure"; "code" ] json
+  in
+  let replay_kind = require_json_string label [ "replayKind" ] json in
+  if
+    replay_kind = "parser"
+    && require_json_list label [ "sourceSpans" ] json = []
+  then failwith (label ^ " parser replay must persist a source span");
+  if
+    replay_kind = "lowerer"
+    && require_json_list label [ "sourceSpans" ] json = []
+  then failwith (label ^ " lowerer replay must persist diagnostic spans");
+  match Cabol_parser.Parse.parse_string ~filename:(label ^ ".cabol") source with
+  | Cabol_parser.Parse.Error error ->
+      if not (String.equal replay_kind "parser") then
+        failwith (label ^ " source replay failed in parser, expected lowerer");
+      assert_parse_diagnostic_code label expected_code error
+  | Cabol_parser.Parse.Ok parsed ->
+      if not (String.equal replay_kind "lowerer") then
+        failwith (label ^ " source replay parsed, expected parser failure");
+      let ir = Cabol_midnight.Midnight_ir.lower_program parsed in
+      assert_has_diagnostic label expected_code ir.diagnostics;
+      let expected_lowerer_codes =
+        match json_string_list_path payload [ "expectedLowererDiagnosticCodes" ] with
+        | Some values -> values
+        | None -> []
+      in
+      List.iter
+        (fun code -> assert_has_diagnostic label code ir.diagnostics)
+        expected_lowerer_codes
+
+let assert_scenario_invalid_replay label (json : Yojson.Safe.t) =
+  let payload = require_json_value label [ "payload" ] json in
+  let adapter = require_json_value label [ "adapter" ] payload in
+  let abi_fixture = require_json_string label [ "abiFixture" ] adapter in
+  let adapter_kind = require_json_string label [ "adapterKind" ] adapter in
+  let expected_phase =
+    require_json_string label [ "expectedFailure"; "phase" ] json
+  in
+  let expected_code =
+    require_json_string label [ "expectedFailure"; "code" ] json
+  in
+  let abi = replay_abi_json label abi_fixture in
+  let input_rows = require_json_list label [ "inputs" ] payload in
+  let supplied =
+    input_rows
+    |> List.map (fun row ->
+           let compact_name = require_json_string label [ "compactName" ] row in
+           let value =
+             replay_boundary_value_of_json label
+               (require_json_value label [ "value" ] row)
+           in
+           (compact_name, value))
+  in
+  if require_json_list label [ "boundaryPayloads" ] json = [] then
+    failwith (label ^ " scenario replay must persist boundary payloads");
+  assert_private_values_redacted label (require_json_value label [ "payload" ] json);
+  let diagnostics =
+    match adapter_kind with
+    | "entry-arguments" ->
+        let entry_name = require_json_string label [ "entryName" ] adapter in
+        Cabol_midnight.Input_adapter.validate_entry_arguments_from_abi_with_phase
+          abi ~entry_name supplied
+    | "ledger-snapshots" ->
+        let entry_name = require_json_string label [ "entryName" ] adapter in
+        Cabol_midnight.Input_adapter.validate_ledger_snapshots_from_abi_with_phase
+          abi ~entry_name supplied
+    | "witness-return" -> (
+        let callback_name =
+          require_json_string label [ "callbackName" ] adapter
+        in
+        match supplied with
+        | [ (_name, value) ] ->
+            Cabol_midnight.Input_adapter
+            .validate_witness_return_from_abi_with_phase abi ~callback_name
+              value
+        | _ -> failwith (label ^ " witness replay expected one value"))
+    | other -> failwith (label ^ " unsupported scenario adapter " ^ other)
+  in
+  assert_has_phased_diagnostic label (replay_phase_of_name expected_phase)
+    expected_code diagnostics
+
+let assert_direct_emitter_invalid_replay label (json : Yojson.Safe.t) =
+  let payload = require_json_value label [ "payload" ] json in
+  let source_encoder_input =
+    require_json_string label [ "sourceEncoderInput" ] payload
+  in
+  let encoder_input = require_json_value label [ "encoderInput" ] payload in
+  let expected_code =
+    require_json_string label [ "expectedFailure"; "code" ] json
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input
+      ~source_encoder_input encoder_input
+  in
+  assert_string [ "status" ] "blocked-by-malformed-typed-model" emitter;
+  assert_string [ "officialEmitterValidation"; "status" ]
+    "blocked-by-malformed-typed-model" emitter;
+  assert_string_list_contains [ "officialEmitterValidation"; "issueReasons" ]
+    expected_code emitter
+
+let assert_invalid_replay_json label (json : Yojson.Safe.t) =
+  assert_string [ "format" ] "cabol-generated-invalid-profile-replay" json;
+  assert_int [ "version" ] 1 json;
+  assert_bool [ "requiresRandomGenerator" ] false json;
+  assert_bool [ "redaction"; "privatePayloadsRedacted" ] true json;
+  assert_string [ "artifactDigests"; "replayPayload"; "digestAlgorithm" ]
+    "sha256" json;
+  assert_non_null [ "artifactDigests"; "replayPayload"; "contentDigest" ] json;
+  (match require_json_string label [ "payloadKind" ] json with
+  | "source" -> assert_source_invalid_replay label json
+  | "scenario" -> assert_scenario_invalid_replay label json
+  | "direct-emitter" -> assert_direct_emitter_invalid_replay label json
+  | kind -> failwith (label ^ " unsupported invalid replay payload " ^ kind))
+
+let invalid_replay_coverage_cases cfg =
+  let case ?(iteration = -1) family payload =
+    invalid_case ~seed:cfg.seed ~iteration ~family payload
+  in
+  [
+    case ~iteration:(-101) Model.Invalid_family_target
+      (Model.Invalid_program_payload (Model.invalid_target_program ()));
+    case ~iteration:(-102) Model.Invalid_family_old_midnight_syntax
+      (Model.Invalid_program_payload (Model.invalid_old_hash_call_program ()));
+    case ~iteration:(-103) Model.Invalid_family_byte_scalar_type
+      (Model.Invalid_program_payload
+         (Model.invalid_mixed_zk_storage_sugar_fixture_program ()));
+    case ~iteration:(-104) Model.Invalid_family_overwide_boundary
+      (Model.Invalid_scenario_payload (Model.overwide_boundary_scenario ()));
+    case ~iteration:(-105) Model.Invalid_family_overwide_boundary
+      (Model.Invalid_scenario_payload
+         (Model.overwide_witness_return_scenario ()));
+    case ~iteration:(-106) Model.Invalid_family_malformed_direct_emitter
+      (Model.Invalid_direct_emitter_payload
+         (List.hd (Model.malformed_direct_emitter_fixtures ())));
+  ]
+
+let assert_replay_coverage labels =
+  let has replay_kind =
+    List.exists
+      (fun (_path, json) ->
+        json_string_path json [ "replayKind" ] = Some replay_kind)
+      labels
+  in
+  [ "parser"; "lowerer"; "input-adapter"; "proof-setup"; "direct-emitter" ]
+  |> List.iter (fun replay_kind ->
+         if not (has replay_kind) then
+           failwith
+             ("generated invalid replay property did not cover "
+            ^ replay_kind))
+
+let assert_generated_model_invalid_replays cfg =
+  let generated_cases =
+    Model.generated_invalid_profile_cases ~seed:cfg.seed ~count:cfg.count
+  in
+  if generated_cases = [] then failwith "generated invalid replay family is empty";
+  let output_dir = generated_invalid_replay_output_dir cfg in
+  let cases = generated_cases @ invalid_replay_coverage_cases cfg in
+  let replay_files =
+    cases
+    |> List.mapi (fun index case ->
+           let result = Model.shrink_invalid_profile_case case in
+           let path, _json =
+             write_invalid_replay_file cfg
+               ~property:property_generated_model_invalid_replays
+               ~output_dir ~replay_index:index result
+           in
+           let json = Yojson.Safe.from_file path in
+           assert_invalid_replay_json
+             (Printf.sprintf "invalid replay %d" index)
+             json;
+           (path, json))
+  in
+  assert_replay_coverage replay_files;
+  output_dir
+
 let compile_midnight_replay_scenario scenario iteration =
   let dir =
     make_temp_dir
@@ -3260,6 +3935,22 @@ let run_generated_model_invalid_shrinkers_property cfg =
       ~message:(Printexc.to_string exn);
     exit 1
 
+let run_generated_model_invalid_replays_property cfg =
+  try
+    let replay_output = assert_generated_model_invalid_replays cfg in
+    Printf.printf "generated-property-ok property=%s seed=%d iteration=0 "
+      property_generated_model_invalid_replays cfg.seed;
+    Printf.printf "scenario=typed-model-invalid-replays ";
+    Printf.printf "target=mixed backend=mixed shrinkLimit=%d count=%d "
+      cfg.shrink_limit cfg.count;
+    Printf.printf "replayOutput=%s\n%!" replay_output
+  with exn ->
+    report_model_failure cfg
+      ~property:property_generated_model_invalid_replays
+      ~code:"generated-model-invalid-replay-invalid"
+      ~message:(Printexc.to_string exn);
+    exit 1
+
 let selected_properties cfg =
   match cfg.property_filter with
   | None | Some "all" ->
@@ -3270,6 +3961,7 @@ let selected_properties cfg =
         property_generated_model_invalid_renderers;
         property_generated_model_invalid_families;
         property_generated_model_invalid_shrinkers;
+        property_generated_model_invalid_replays;
         property_midnight_replay_schema;
       ]
   | Some name when String.equal name property_midnight_replay_schema ->
@@ -3290,6 +3982,9 @@ let selected_properties cfg =
   | Some name
     when String.equal name property_generated_model_invalid_shrinkers ->
       [ property_generated_model_invalid_shrinkers ]
+  | Some name
+    when String.equal name property_generated_model_invalid_replays ->
+      [ property_generated_model_invalid_replays ]
   | Some name ->
       failwith ("unknown generated property: " ^ name)
 
@@ -3319,4 +4014,8 @@ let () =
          when String.equal property property_generated_model_invalid_shrinkers
          ->
            run_generated_model_invalid_shrinkers_property cfg
+       | property
+         when String.equal property property_generated_model_invalid_replays
+         ->
+           run_generated_model_invalid_replays_property cfg
        | property -> failwith ("unhandled generated property: " ^ property))
