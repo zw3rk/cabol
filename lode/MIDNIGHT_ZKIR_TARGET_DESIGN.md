@@ -5977,6 +5977,12 @@ Fifty-fourth implementation slice (2026-07-03):
   verified serializer/proof-tool/proof-runner pins. Full release
   confidence still needs audited Compact/direct comparison and public
   runner/tool compatibility beyond the fake verified harness.
+- The replay bundle expansion now propagates top-level
+  `midnightAbiDigest` and `proofArtifactIndexDigest` fields into
+  generated member replay inputs when the member omits them. Stale
+  wrapper-level ABI or proof-index digests therefore fail in the expanded
+  member's input-adapter validation before proof-runner invocation instead
+  of being silently ignored by the bundle wrapper.
 - The next comparison-evidence slice added a manifest-level
   `officialDirectComparisonGate` derived from
   `contract.direct-zkir-comparison.json`, including proof-circuit counts,

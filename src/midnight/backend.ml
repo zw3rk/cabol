@@ -8549,6 +8549,10 @@ let replay_bundle_member_with_defaults bundle_json member_json =
       |> add_if_missing "target" (field_or_null "target" bundle_json)
       |> add_if_missing "contract" (field_or_null "contract" bundle_json)
       |> add_if_missing "backendMode" (field_or_null "backendMode" bundle_json)
+      |> add_if_missing "midnightAbiDigest"
+           (field_or_null "midnightAbiDigest" bundle_json)
+      |> add_if_missing "proofArtifactIndexDigest"
+           (field_or_null "proofArtifactIndexDigest" bundle_json)
       |> fun fields -> `Assoc (List.rev fields)
   | _ -> member_json
 

@@ -3112,6 +3112,23 @@ let test_midnight_single_circuit_bulletin_board_verified_official_replay_coverag
       }\n"
       post_replay_input clear_replay_input
   in
+  let bundle_stale_digest_replay_input =
+    Printf.sprintf
+      "{\n\
+      \  \"format\": \"cabol-midnight-replay-input-bundle\",\n\
+      \  \"version\": 1,\n\
+      \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+      \  \"contract\": \"PRIVACY-BULLETIN-BOARD\",\n\
+      \  \"backendMode\": \"official-direct-zkir\",\n\
+      \  \"midnightAbiDigest\": \"stale-bundle-midnight-abi-digest\",\n\
+      \  \"proofArtifactIndexDigest\": \"stale-bundle-proof-artifact-digest\",\n\
+      \  \"replays\": [\n\
+      %s,\n\
+      %s\n\
+      \  ]\n\
+      }\n"
+      post_replay_input clear_replay_input
+  in
   let compile_with_replay ?(expect_errors = true) label replay_input runner_script =
     let dir = make_temp_dir ("cabol_midnight_bulletin_verified_" ^ label) in
     let serializer = Filename.concat dir "fake-midnight-zkir-serializer" in
@@ -3368,7 +3385,92 @@ let test_midnight_single_circuit_bulletin_board_verified_official_replay_coverag
   assert_not_contains "bundle manifest redacts witness secret" secret_hex
     bundle_manifest;
   assert_not_contains "bundle replay artifact redacts witness secret" secret_hex
-    bundle_replay_artifact
+    bundle_replay_artifact;
+  let stale_bundle_dir, stale_bundle_manifest, stale_bundle_proof_index,
+      stale_bundle_replay_artifact, _stale_bundle_official_text =
+    compile_with_replay "bundle_stale_wrapper_digests"
+      bundle_stale_digest_replay_input bundle_runner_script
+  in
+  assert_contains "stale bundle digest replay fails validation"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    stale_bundle_manifest;
+  assert_contains "stale bundle digest replay records expanded bundle"
+    {|"replayInputExpansion": {|} stale_bundle_manifest;
+  assert_contains "stale bundle digest replay expands two inputs"
+    {|"expandedReplayInputCount": 2|} stale_bundle_manifest;
+  assert_contains "stale bundle digest replay validates expanded member"
+    {|"replayInputValidationStatus": "replay-input-validation-failed"|}
+    stale_bundle_manifest;
+  assert_contains "stale bundle digest replay preserves wrapper ABI digest"
+    {|"midnightAbiDigest": "stale-bundle-midnight-abi-digest"|}
+    stale_bundle_manifest;
+  assert_contains "stale bundle digest replay preserves wrapper proof digest"
+    {|"proofArtifactIndexDigest": "stale-bundle-proof-artifact-digest"|}
+    stale_bundle_manifest;
+  assert_contains "stale bundle digest replay rejects ABI digest"
+    "official-proof-runner-replay-abi-digest-mismatch"
+    stale_bundle_manifest;
+  assert_contains "stale bundle digest replay rejects proof index digest"
+    "official-proof-runner-replay-proof-artifact-digest-mismatch"
+    stale_bundle_manifest;
+  assert_contains "stale bundle digest replay does not invoke proof"
+    {|"proofGenerationInvoked": false|} stale_bundle_manifest;
+  assert_contains "stale bundle digest replay does not invoke verifier"
+    {|"verificationInvoked": false|} stale_bundle_manifest;
+  assert_contains "stale bundle digest replay keeps official false"
+    {|"officialZkir": false|} stale_bundle_manifest;
+  assert_contains "stale bundle digest replay keeps raw zkir false"
+    {|"rawZkirEmitted": false|} stale_bundle_manifest;
+  assert_contains "stale bundle digest proof index keeps official false"
+    {|"officialZkir": false|} stale_bundle_proof_index;
+  assert_contains "stale bundle digest artifact records validation failure"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    stale_bundle_replay_artifact;
+  assert_contains "stale bundle digest artifact records input-adapter phase"
+    {|"phase": "input-adapter"|} stale_bundle_replay_artifact;
+  assert_contains "stale bundle digest artifact rejects ABI digest"
+    "official-proof-runner-replay-abi-digest-mismatch"
+    stale_bundle_replay_artifact;
+  assert_contains "stale bundle digest artifact rejects proof index digest"
+    "official-proof-runner-replay-proof-artifact-digest-mismatch"
+    stale_bundle_replay_artifact;
+  assert_contains "stale bundle digest artifact blocks official success"
+    {|"officialSuccessAllowed": false|} stale_bundle_replay_artifact;
+  assert_contains "stale bundle digest artifact blocks before invocation"
+    {|"outcome": "blocked-before-runner-invocation"|}
+    stale_bundle_replay_artifact;
+  let expanded_post_replay =
+    read_file
+      (Filename.concat stale_bundle_dir
+         "direct-zkir/official/replay-inputs/001-post_message.json")
+  in
+  let expanded_clear_replay =
+    read_file
+      (Filename.concat stale_bundle_dir
+         "direct-zkir/official/replay-inputs/002-clear_message.json")
+  in
+  assert_contains "expanded post replay inherits wrapper ABI digest"
+    {|"midnightAbiDigest": "stale-bundle-midnight-abi-digest"|}
+    expanded_post_replay;
+  assert_contains "expanded post replay inherits wrapper proof digest"
+    {|"proofArtifactIndexDigest": "stale-bundle-proof-artifact-digest"|}
+    expanded_post_replay;
+  assert_contains "expanded clear replay inherits wrapper ABI digest"
+    {|"midnightAbiDigest": "stale-bundle-midnight-abi-digest"|}
+    expanded_clear_replay;
+  assert_contains "expanded clear replay inherits wrapper proof digest"
+    {|"proofArtifactIndexDigest": "stale-bundle-proof-artifact-digest"|}
+    expanded_clear_replay;
+  assert_bool "stale bundle replay writes no post proof output"
+    (not
+       (Sys.file_exists
+          (Filename.concat stale_bundle_dir
+             "direct-zkir/official/post_message.proof.json")));
+  assert_bool "stale bundle replay writes no clear proof output"
+    (not
+       (Sys.file_exists
+          (Filename.concat stale_bundle_dir
+             "direct-zkir/official/clear_message.proof.json")))
 
 let test_midnight_official_direct_external_proof_tool_lifecycle _ =
   let program = parse_pure_hash_commitment () in
