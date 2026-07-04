@@ -2079,7 +2079,15 @@ let rec expression_node_json ctx expr =
                           let receiver_type =
                             expression_type_with_hints ctx receiver_expr
                           in
-                          let needle_type = expression_type_with_hints ctx needle_expr in
+                          let receiver_vector_element_type =
+                            vector_element_type receiver_type
+                          in
+                          let receiver_vector_length =
+                            vector_length_for_receiver ctx.ir receiver
+                          in
+                          let needle_type =
+                            expression_type_with_hints ctx needle_expr
+                          in
                           `Assoc
                             [
                               ("kind", `String "includes-call");
@@ -2087,6 +2095,14 @@ let rec expression_node_json ctx expr =
                               ("resultType", `String "Boolean");
                               ("receiverExpressionId", `String receiver_id);
                               ("receiverType", `String receiver_type);
+                              ( "receiverVectorElementType",
+                                (match receiver_vector_element_type with
+                                | Some typ -> `String typ
+                                | None -> `Null) );
+                              ( "receiverVectorLength",
+                                (match receiver_vector_length with
+                                | Some count -> `Int count
+                                | None -> `Null) );
                               ("needleExpressionId", `String needle_id);
                               ("needleType", `String needle_type);
                               ("receiver", expression_ref_json ctx receiver_expr);
@@ -2978,11 +2994,22 @@ let role_for_value public_names constant_value (decl : declaration) =
 
 let value_json ir public_names (decl : declaration) =
   let constant_value = Compact_gen.compact_value_for_decl ir decl in
+  let vector_element_type =
+    vector_element_type decl.value_type.compact_type
+  in
   `Assoc
     [
       ("sourceName", `String decl.source_name);
       ("compactName", `String decl.compact_name);
       ("type", `String decl.value_type.compact_type);
+      ( "occursCount",
+        match decl.occurs with
+        | Some (count, _) -> `Int count
+        | None -> `Null );
+      ( "vectorElementType",
+        match vector_element_type with
+        | Some typ -> `String typ
+        | None -> `Null );
       ("storage", `String (storage_to_string decl.storage));
       ("role", `String (role_for_value public_names constant_value decl));
       ( "constantValue",

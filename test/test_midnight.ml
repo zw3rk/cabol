@@ -4051,6 +4051,53 @@ END CONTRACT PURE-VECTOR-LENGTH-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_vector_includes_program =
+    parse_source ~filename:"pure_vector_includes_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-VECTOR-INCLUDES-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 ALLOWED-KEYS PIC X(32) USAGE IS OCTET-VECTOR OCCURS 3 TIMES.
+   05 ACCOUNT-KEY  PIC X(32) USAGE IS OCTET-VECTOR.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ALLOWED-KEYS ACCOUNT-KEY.
+    IF ALLOWED-KEYS CONTAINS ACCOUNT-KEY
+        GOBACK RETURNING TRUE
+    ELSE
+        GOBACK RETURNING FALSE
+    END-IF.
+
+END CONTRACT PURE-VECTOR-INCLUDES-OFFICIAL.
+|}
+  in
+  let pure_vector_includes_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-VECTOR-INCLUDES-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"allowed_keys\", \"value\": { \"vectorElements\": [\n\
+    \      { \"bytesHex\": \"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\" },\n\
+    \      { \"bytesHex\": \"202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f\" },\n\
+    \      { \"bytesHex\": \"404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f\" }\n\
+    \    ] } },\n\
+    \    { \"compactName\": \"account_key\", \"value\": { \"bytesHex\": \"202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_identity_program =
     parse_source ~filename:"pure_identity_official.cabol"
       {|
@@ -8926,6 +8973,110 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"officialZkir": false|} vector_length_bad_count_manifest;
   assert_contains "pure vector length bad count proof index blocks success"
     {|"officialZkir": false|} vector_length_bad_count_proof_index;
+  let ( pure_vector_includes_dir,
+        pure_vector_includes_manifest,
+        pure_vector_includes_proof_index ) =
+    compile_with_scripts ~program_override:pure_vector_includes_program
+      ~proof_runner_script:run_boolean_runner_script
+      ~replay_input_text:pure_vector_includes_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_vector_includes_success" success_proof_script
+  in
+  assert_contains "verified pure vector includes replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_vector_includes_manifest;
+  assert_contains "verified pure vector includes replay records two inputs"
+    {|"requiredReplayInputCount": 2|} pure_vector_includes_manifest;
+  assert_contains "verified pure vector includes replay records vector source"
+    {|"compactName": "allowed_keys"|} pure_vector_includes_manifest;
+  assert_contains "verified pure vector includes replay records account key"
+    {|"compactName": "account_key"|} pure_vector_includes_manifest;
+  assert_contains "verified pure vector includes replay records vector boundary"
+    {|"boundaryKind": "vector"|} pure_vector_includes_manifest;
+  assert_contains "verified pure vector includes replay records occurs count"
+    {|"occursCount": 3|} pure_vector_includes_manifest;
+  assert_contains "verified pure vector includes replay records element type"
+    {|"vectorElementType": "Bytes<32>"|} pure_vector_includes_manifest;
+  assert_contains "verified pure vector includes replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_vector_includes_manifest;
+  assert_contains
+    "verified pure vector includes proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_vector_includes_manifest;
+  assert_contains "verified pure vector includes replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_vector_includes_manifest;
+  assert_contains "verified pure vector includes replay marks selected backend"
+    {|"backendModeStatus": "selected"|} pure_vector_includes_manifest;
+  assert_contains "verified pure vector includes replay marks official zkir true"
+    {|"officialZkir": true|} pure_vector_includes_manifest;
+  assert_contains "verified pure vector includes replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_vector_includes_manifest;
+  assert_contains "verified pure vector includes replay records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+    pure_vector_includes_manifest;
+  assert_contains "verified pure vector includes replay records promoted text"
+    {|"direct-zkir/official/run.zkir"|} pure_vector_includes_manifest;
+  assert_contains "verified pure vector includes replay records generated binary"
+    {|"direct-zkir/official/run.bzkir"|} pure_vector_includes_manifest;
+  assert_contains "verified pure vector includes replay records proof output"
+    {|"direct-zkir/official/run.proof.json"|}
+    pure_vector_includes_manifest;
+  assert_contains "verified pure vector includes proof index marks official zkir true"
+    {|"officialZkir": true|} pure_vector_includes_proof_index;
+  assert_contains "verified pure vector includes proof index records circuit"
+    {|"run"|} pure_vector_includes_proof_index;
+  let pure_vector_includes_official_text =
+    read_file
+      (Filename.concat pure_vector_includes_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure vector includes official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_vector_includes_official_text;
+  assert_contains "pure vector includes official text records includes opcode"
+    {|"wireOpcode": "wire.expr.includes-call"|}
+    pure_vector_includes_official_text;
+  assert_contains "pure vector includes official text records receiver type"
+    {|"receiverType": "Vector<Bytes<32>>"|}
+    pure_vector_includes_official_text;
+  assert_contains "pure vector includes official text records static count"
+    {|"receiverVectorLength": 3|} pure_vector_includes_official_text;
+  assert_contains "pure vector includes irsource records scalarized inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 8|}
+    pure_vector_includes_official_text;
+  assert_contains "pure vector includes irsource records vector input chunks"
+    {|"fieldByteWidths": [ 1, 31, 1, 31, 1, 31 ]|}
+    pure_vector_includes_official_text;
+  assert_contains "pure vector includes irsource records includes output binding"
+    {|"bindingKind": "includes-call-output"|}
+    pure_vector_includes_official_text;
+  assert_contains "pure vector includes irsource emits equality"
+    {|"op": "test_eq"|} pure_vector_includes_official_text;
+  let pure_vector_includes_replay_artifact =
+    read_file
+      (Filename.concat pure_vector_includes_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains
+    "verified pure vector includes replay artifact allows official success"
+    {|"officialSuccessAllowed": true|} pure_vector_includes_replay_artifact;
+  assert_contains
+    "verified pure vector includes replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|} pure_vector_includes_replay_artifact;
+  assert_contains "verified pure vector includes replay artifact records phase"
+    {|"phase": "verification"|} pure_vector_includes_replay_artifact;
+  assert_contains "verified pure vector includes replay artifact records outcome"
+    {|"outcome": "success-verified"|} pure_vector_includes_replay_artifact;
+  assert_bool "verified pure vector includes replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_vector_includes_dir
+          "direct-zkir/official/run.bzkir"));
+  assert_bool "verified pure vector includes replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_vector_includes_dir
+          "direct-zkir/official/run.proof.json"));
   let ( _octet_length_short_dir,
         octet_length_short_manifest,
         octet_length_short_proof_index ) =
@@ -14839,6 +14990,106 @@ END CONTRACT OFFICIAL-IRSOURCE-OCCURS-VECTOR-LENGTH.
   assert_contains "vector length map records length source opcode"
     {|"wireOpcode": "wire.expr.length-property"|} ir_source_map_content
 
+let test_midnight_official_irsource_lowers_occurs_vector_includes_call _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-OCCURS-VECTOR-INCLUDES.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 ALLOWED-KEYS PIC X(32) OCCURS 3 TIMES.
+   05 ACCOUNT-KEY PIC X(32).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ALLOWED-KEYS ACCOUNT-KEY.
+    IF ALLOWED-KEYS CONTAINS ACCOUNT-KEY
+        GOBACK RETURNING TRUE
+    ELSE
+        GOBACK RETURNING FALSE
+    END-IF.
+
+END CONTRACT OFFICIAL-IRSOURCE-OCCURS-VECTOR-INCLUDES.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_occurs_vector_includes.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "vector includes official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "vector includes official text records includes opcode"
+    {|"wireOpcode": "wire.expr.includes-call"|} official_text;
+  assert_contains "vector includes official text records receiver type"
+    {|"receiverType": "Vector<Bytes<32>>"|} official_text;
+  assert_contains "vector includes official text records element type"
+    {|"receiverVectorElementType": "Bytes<32>"|} official_text;
+  assert_contains "vector includes official text records static count"
+    {|"receiverVectorLength": 3|} official_text;
+  assert_contains "vector includes irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "vector includes irsource records candidate circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|} official_text;
+  assert_contains "vector includes irsource records scalarized inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 8|} official_text;
+  assert_not_contains "vector includes irsource avoids vector type blocker"
+    "official-irsource-type-unsupported" official_text;
+  assert_not_contains "vector includes irsource avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.includes-call"
+    official_text;
+  let ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  let ir_source_path, ir_source_content =
+    match ir_source_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one vector includes irsource file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
+    ir_source_path;
+  assert_contains "vector includes irsource emits equality checks"
+    {|"op": "test_eq"|} ir_source_content;
+  assert_contains "vector includes irsource emits boolean selection"
+    {|"op": "cond_select"|} ir_source_content;
+  assert_contains "vector includes irsource emits public output"
+    {|"op": "output"|} ir_source_content;
+  let ir_source_map_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+  in
+  let ir_source_map_path, ir_source_map_content =
+    match ir_source_map_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one vector includes irsource map file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
+    ir_source_map_path;
+  assert_contains "vector includes map records scalarized vector input"
+    {|"fieldByteWidths": [ 1, 31, 1, 31, 1, 31 ]|}
+    ir_source_map_content;
+  assert_contains "vector includes map records needle input"
+    {|"fieldByteWidths": [ 1, 31 ]|} ir_source_map_content;
+  assert_contains "vector includes map records output binding"
+    {|"bindingKind": "includes-call-output"|} ir_source_map_content;
+  assert_contains "vector includes map records source opcode"
+    {|"wireOpcode": "wire.expr.includes-call"|} ir_source_map_content
+
 let test_midnight_official_irsource_lowers_aligned_bytes_concat _ =
   let source =
     {|
@@ -15621,6 +15872,146 @@ let length_property_encoder_input
           ] );
     ]
 
+let includes_call_encoder_input
+    ?(contract = "INCLUDES-CALL-IRSOURCE")
+    ?(circuit = "includes_fixture") ?(source_name = "INCLUDES-FIXTURE")
+    ?(return_type = "Boolean") ?(receiver_type = "Vector<Bytes<32>>")
+    ?receiver_vector_element_type ?receiver_vector_length ?receiver_occurs_count
+    ?receiver_wire_vector_element_type ?(needle_type = "Bytes<32>")
+    ?(expression_type = "Boolean") ?(output_wire_type = "Boolean")
+    ?(method_name = "includes") () =
+  let receiver_wire_vector_element_type =
+    match receiver_wire_vector_element_type with
+    | Some _ as typ -> typ
+    | None -> receiver_vector_element_type
+  in
+  let source_ref instruction_id =
+    `Assoc
+      [
+        ("sourceArtifact", `String "contract.direct-zkir-wire-program.json");
+        ("circuit", `String circuit);
+        ("instructionId", `String instruction_id);
+        ("sourceFingerprint", `String "synthetic");
+      ]
+  in
+  let string_list values =
+    `List (List.map (fun value -> `String value) values)
+  in
+  let opt_string_field name = function
+    | None -> []
+    | Some value -> [ (name, `String value) ]
+  in
+  let opt_int_field name = function
+    | None -> []
+    | Some value -> [ (name, `Int value) ]
+  in
+  let receiver_wire_fields =
+    [
+      ("wireId", `String "wire-receiver");
+      ("sourceKind", `String "value");
+      ("role", `String "public-input");
+      ("type", `String receiver_type);
+      ("expressionId", `String "expr-receiver");
+    ]
+    @ opt_int_field "occursCount" receiver_occurs_count
+    @ opt_string_field "vectorElementType" receiver_wire_vector_element_type
+  in
+  let includes_payload_fields =
+    [
+      ("method", `String method_name);
+      ("receiverExpressionId", `String "expr-receiver");
+      ("receiverType", `String receiver_type);
+      ("receiverInputWireId", `String "wire-receiver");
+      ("needleExpressionId", `String "expr-needle");
+      ("needleType", `String needle_type);
+      ("needleInputWireId", `String "wire-needle");
+      ("expressionType", `String expression_type);
+      ( "valueDependencyWireIds",
+        string_list [ "wire-receiver"; "wire-needle" ] );
+      ("outputExpressionWireId", `String "wire-out");
+    ]
+    @ opt_string_field "receiverVectorElementType"
+        receiver_vector_element_type
+    @ opt_int_field "receiverVectorLength" receiver_vector_length
+  in
+  `Assoc
+    [
+      ("contract", `String contract);
+      ( "circuits",
+        `List
+          [
+            `Assoc
+              [
+                ("sourceName", `String source_name);
+                ("compactName", `String circuit);
+                ("returnType", `String return_type);
+                ( "encoderInputValidation",
+                  `Assoc [ ("readyForRawEncoder", `Bool true) ] );
+                ( "publicInputWireIds",
+                  string_list [ "wire-receiver"; "wire-needle" ] );
+                ("ledgerReadWireIds", `List []);
+                ("ledgerWriteWireIds", `List []);
+                ("witnessCallbackArgumentWireIds", `List []);
+                ("witnessCallbackReturnWireIds", `List []);
+                ("witnessStorageWires", `List []);
+                ("returnWireIds", string_list [ "wire-out" ]);
+                ( "wires",
+                  `List
+                    [
+                      `Assoc receiver_wire_fields;
+                      `Assoc
+                        [
+                          ("wireId", `String "wire-needle");
+                          ("sourceKind", `String "value");
+                          ("role", `String "public-input");
+                          ("type", `String needle_type);
+                          ("expressionId", `String "expr-needle");
+                        ];
+                      `Assoc
+                        [
+                          ("wireId", `String "wire-out");
+                          ("sourceKind", `String "expression");
+                          ("type", `String output_wire_type);
+                          ("expressionId", `String "expr-out");
+                        ];
+                    ] );
+                ( "instructions",
+                  `List
+                    [
+                      `Assoc
+                        [
+                          ("instructionId", `String "instr-includes");
+                          ("phase", `String "expression");
+                          ("wireOpcode", `String "wire.expr.includes-call");
+                          ( "inputWireIds",
+                            string_list [ "wire-receiver"; "wire-needle" ] );
+                          ("outputWireIds", string_list [ "wire-out" ]);
+                          ("expressionId", `String "expr-out");
+                          ("encoderPayload", `Assoc includes_payload_fields);
+                          ( "sourceInstructionRef",
+                            source_ref "instr-includes" );
+                        ];
+                      `Assoc
+                        [
+                          ("instructionId", `String "instr-return");
+                          ("phase", `String "operation");
+                          ("wireOpcode", `String "wire.return");
+                          ("inputWireIds", string_list [ "wire-out" ]);
+                          ("outputWireIds", `List []);
+                          ( "encoderPayload",
+                            `Assoc
+                              [
+                                ( "returnExpressionInputWireId",
+                                  `String "wire-out" );
+                                ("returnType", `String return_type);
+                              ] );
+                          ("sourceInstructionRef", source_ref "instr-return");
+                        ];
+                    ] );
+              ];
+          ] );
+    ]
+
 let test_midnight_official_irsource_blocks_length_unsupported_receiver _ =
   let encoder_input =
     length_property_encoder_input
@@ -15745,6 +16136,86 @@ let test_midnight_official_irsource_blocks_vector_length_invalid_static_count _ 
     ir_source_validation;
   assert_not_contains "invalid vector count avoids generic opcode blocker"
     "official-irsource-opcode-unsupported:wire.expr.length-property"
+    ir_source_validation
+
+let test_midnight_official_irsource_blocks_includes_missing_static_count _ =
+  let encoder_input =
+    includes_call_encoder_input ~contract:"INCLUDES-VECTOR-MISSING-COUNT"
+      ~circuit:"includes_vector_missing_count"
+      ~source_name:"INCLUDES-VECTOR-MISSING-COUNT"
+      ~receiver_vector_element_type:"Bytes<32>"
+      ~receiver_occurs_count:3 ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "missing includes vector count row keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "missing includes vector count blocks official irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "missing includes vector count names blocker"
+    "official-irsource-includes-call-vector-length-missing"
+    ir_source_validation;
+  assert_not_contains "missing includes vector count avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.includes-call"
+    ir_source_validation
+
+let test_midnight_official_irsource_blocks_includes_needle_type_mismatch _ =
+  let encoder_input =
+    includes_call_encoder_input ~contract:"INCLUDES-NEEDLE-MISMATCH"
+      ~circuit:"includes_needle_mismatch"
+      ~source_name:"INCLUDES-NEEDLE-MISMATCH"
+      ~receiver_vector_element_type:"Bytes<32>"
+      ~receiver_vector_length:3 ~receiver_occurs_count:3
+      ~needle_type:"Bytes<31>" ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "includes needle mismatch row keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "includes needle mismatch blocks official irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "includes needle mismatch names blocker"
+    "official-irsource-includes-call-needle-type-mismatch"
+    ir_source_validation;
+  assert_not_contains "includes needle mismatch avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.includes-call"
+    ir_source_validation
+
+let test_midnight_official_irsource_blocks_includes_output_type_mismatch _ =
+  let encoder_input =
+    includes_call_encoder_input ~contract:"INCLUDES-BAD-OUTPUT"
+      ~circuit:"includes_bad_output" ~source_name:"INCLUDES-BAD-OUTPUT"
+      ~receiver_vector_element_type:"Bytes<32>"
+      ~receiver_vector_length:3 ~receiver_occurs_count:3
+      ~expression_type:"Bytes<1>" ~output_wire_type:"Bytes<1>"
+      ~return_type:"Bytes<1>" ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "includes bad output row keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "includes bad output blocks official irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "includes bad output names blocker"
+    "official-irsource-includes-call-output-type-mismatch"
+    ir_source_validation;
+  assert_not_contains "includes bad output avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.includes-call"
     ir_source_validation
 
 let test_midnight_official_irsource_lowers_uint_constant_wire _ =
@@ -42558,6 +43029,9 @@ let suite =
          "official irsource lowers occurs vector length property"
          >::
          test_midnight_official_irsource_lowers_occurs_vector_length_property;
+         "official irsource lowers occurs vector includes call"
+         >::
+         test_midnight_official_irsource_lowers_occurs_vector_includes_call;
          "official irsource lowers aligned bytes concat"
          >:: test_midnight_official_irsource_lowers_aligned_bytes_concat;
          "official irsource lowers field aligned bytes slice"
@@ -42592,6 +43066,15 @@ let suite =
          "official irsource blocks vector length invalid static count"
          >::
          test_midnight_official_irsource_blocks_vector_length_invalid_static_count;
+         "official irsource blocks includes missing static count"
+         >::
+         test_midnight_official_irsource_blocks_includes_missing_static_count;
+         "official irsource blocks includes needle type mismatch"
+         >::
+         test_midnight_official_irsource_blocks_includes_needle_type_mismatch;
+         "official irsource blocks includes output type mismatch"
+         >::
+         test_midnight_official_irsource_blocks_includes_output_type_mismatch;
          "official irsource lowers uint constant wire"
          >:: test_midnight_official_irsource_lowers_uint_constant_wire;
          "official irsource lowers boolean constant wire"

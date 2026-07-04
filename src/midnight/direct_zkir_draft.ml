@@ -178,6 +178,9 @@ let value_wire_json idx value =
       @ opt_string_field "valueName" (assoc_string "compactName" value)
       @ opt_string_field "sourceName" (assoc_string "sourceName" value)
       @ opt_string_field "type" (assoc_string "type" value)
+      @ opt_int_field "occursCount" (assoc_int "occursCount" value)
+      @ opt_string_field "vectorElementType"
+          (assoc_string "vectorElementType" value)
       @ opt_string_field "storage" (assoc_string "storage" value)
       @ opt_string_field "role" (assoc_string "role" value)
       @ opt_json_field "constantValue" (assoc "constantValue" value)) )
@@ -342,6 +345,10 @@ let expression_instruction_json value_lookup wire_lookup idx expr =
         @ opt_string_field "receiverExpressionId"
             (node_string "receiverExpressionId")
         @ opt_string_field "receiverType" (node_string "receiverType")
+        @ opt_string_field "receiverVectorElementType"
+            (node_string "receiverVectorElementType")
+        @ opt_int_field "receiverVectorLength"
+            (node_int "receiverVectorLength")
         @ opt_string_field "receiverInputWireId" first_child_wire
         @ opt_string_field "needleExpressionId"
             (node_string "needleExpressionId")

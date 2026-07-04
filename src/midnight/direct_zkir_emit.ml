@@ -50,6 +50,8 @@ type wire = {
   typ : string option;
   value_name : string option;
   source_name : string option;
+  occurs_count : int option;
+  vector_element_type : string option;
   expression_id : string option;
   constant_value : Yojson.Safe.t option;
 }
@@ -175,6 +177,9 @@ let assoc name = function
 
 let assoc_string name json =
   match assoc name json with Some (`String value) -> Some value | _ -> None
+
+let assoc_int name json =
+  match assoc name json with Some (`Int value) -> Some value | _ -> None
 
 let assoc_bool name json =
   match assoc name json with Some (`Bool value) -> Some value | _ -> None
@@ -887,6 +892,8 @@ let wire_of_yojson json =
     typ = assoc_string "type" json;
     value_name = assoc_string "valueName" json;
     source_name = assoc_string "sourceName" json;
+    occurs_count = assoc_int "occursCount" json;
+    vector_element_type = assoc_string "vectorElementType" json;
     expression_id = assoc_string "expressionId" json;
     constant_value = assoc "constantValue" json;
   }
@@ -1331,6 +1338,9 @@ let wire_to_yojson (wire : wire) =
       ("type", opt_string_json wire.typ);
       ("valueName", opt_string_json wire.value_name);
       ("sourceName", opt_string_json wire.source_name);
+      ( "occursCount",
+        match wire.occurs_count with Some count -> `Int count | None -> `Null );
+      ("vectorElementType", opt_string_json wire.vector_element_type);
       ("expressionId", opt_string_json wire.expression_id);
       ("constantValue", opt_json wire.constant_value);
     ]
@@ -2187,6 +2197,9 @@ let vector_element_type = function
 let rec repeat_value count value =
   if count <= 0 then [] else value :: repeat_value (count - 1) value
 
+let rec repeat_list count values =
+  if count <= 0 then [] else values @ repeat_list (count - 1) values
+
 let field_byte_widths_for_bytes width =
   if width <= 0 then Error "official-irsource-byte-width-invalid"
   else if width <= 31 then Ok [ width ]
@@ -2207,6 +2220,25 @@ let field_byte_widths_for_type typ =
           match typ with
           | Some "Boolean" -> Ok [ 1 ]
           | _ -> Error "official-irsource-type-unsupported"))
+
+let vector_field_byte_widths ~element_type ~count =
+  if count <= 0 then Error "official-irsource-vector-length-invalid"
+  else
+    match field_byte_widths_for_type (Some element_type) with
+    | Error _ -> Error "official-irsource-vector-element-type-unsupported"
+    | Ok element_widths -> Ok (repeat_list count element_widths)
+
+let wire_vector_element_type (wire : wire) =
+  match wire.vector_element_type with
+  | Some _ as typ -> typ
+  | None -> vector_element_type wire.typ
+
+let wire_vector_field_byte_widths (wire : wire) =
+  match (wire_vector_element_type wire, wire.occurs_count) with
+  | None, _ -> Error "official-irsource-vector-element-type-missing"
+  | _, None -> Error "official-irsource-vector-length-missing"
+  | Some element_type, Some count ->
+      vector_field_byte_widths ~element_type ~count
 
 let field_bit_widths_for_wire_type typ widths =
   match uint_bits_of_type typ with
@@ -2250,13 +2282,29 @@ let length_property_static_vector_receiver instruction receiver_wire_id =
 
 let vector_typed_wire circuit wire_id =
   match wire_by_id circuit.wires wire_id with
-  | Some wire -> Option.is_some (vector_element_type wire.typ)
+  | Some wire -> Option.is_some (wire_vector_element_type wire)
   | None -> false
 
 let wire_consumers circuit wire_id =
   circuit.instructions
   |> List.filter (fun (instruction : instruction) ->
          List.mem wire_id instruction.input_wire_ids)
+
+let includes_call_static_vector_receiver instruction receiver_wire_id =
+  match (instruction.opcode, instruction.encoder_payload) with
+  | Expr_includes_call, Some payload ->
+      let payload_receiver =
+        match json_string_value "receiverInputWireId" payload with
+        | Some id -> id
+        | None -> (
+            match instruction.input_wire_ids with
+            | id :: _ -> id
+            | _ -> "")
+      in
+      String.equal payload_receiver receiver_wire_id
+      && Option.is_some
+           (vector_element_type (json_string_value "receiverType" payload))
+  | _ -> false
 
 let vector_wire_static_length_receiver circuit wire_id =
   vector_typed_wire circuit wire_id
@@ -2267,6 +2315,23 @@ let vector_wire_static_length_receiver circuit wire_id =
       List.for_all
         (fun instruction ->
           length_property_static_vector_receiver instruction wire_id)
+        consumers
+
+let vector_wire_supported_includes_receiver circuit wire_id =
+  vector_typed_wire circuit wire_id
+  &&
+  match wire_consumers circuit wire_id with
+  | [] -> false
+  | consumers ->
+      List.exists
+        (fun instruction ->
+          includes_call_static_vector_receiver instruction wire_id)
+        consumers
+      &&
+      List.for_all
+        (fun instruction ->
+          length_property_static_vector_receiver instruction wire_id
+          || includes_call_static_vector_receiver instruction wire_id)
         consumers
 
 let reference_source_and_output instruction =
@@ -2293,11 +2358,35 @@ let vector_reference_static_length_only circuit instruction =
       && vector_wire_static_length_receiver circuit output_wire_id
   | _ -> false
 
+let vector_reference_supported_includes_only circuit instruction =
+  match reference_source_and_output instruction with
+  | Some (Some source_wire_id, Some output_wire_id) ->
+      vector_typed_wire circuit source_wire_id
+      && vector_typed_wire circuit output_wire_id
+      && vector_wire_supported_includes_receiver circuit output_wire_id
+  | _ -> false
+
 let assignment_bookkeeping_dependency instruction wire_id =
   match (instruction.opcode, instruction.encoder_payload) with
   | Wire_assign, Some payload -> (
       match json_string_value "sourceExpressionInputWireId" payload with
       | Some source_wire_id -> not (String.equal source_wire_id wire_id)
+      | None -> false)
+  | _ -> false
+
+let branch_bookkeeping_dependency instruction wire_id =
+  match (instruction.opcode, instruction.encoder_payload) with
+  | Wire_branch, Some payload -> (
+      match json_string_value "conditionExpressionInputWireId" payload with
+      | Some condition_wire_id -> not (String.equal condition_wire_id wire_id)
+      | None -> false)
+  | _ -> false
+
+let return_bookkeeping_dependency instruction wire_id =
+  match (instruction.opcode, instruction.encoder_payload) with
+  | Wire_return, Some payload -> (
+      match json_string_value "returnExpressionInputWireId" payload with
+      | Some return_wire_id -> not (String.equal return_wire_id wire_id)
       | None -> false)
   | _ -> false
 
@@ -2317,6 +2406,34 @@ let vector_public_input_static_length_only circuit wire_id =
               && vector_typed_wire circuit output_wire_id
               && vector_wire_static_length_receiver circuit output_wire_id
           | _ -> assignment_bookkeeping_dependency instruction wire_id)
+        consumers
+
+let vector_public_input_supported_includes_only circuit wire_id =
+  vector_typed_wire circuit wire_id
+  &&
+  match wire_consumers circuit wire_id with
+  | [] -> false
+  | consumers ->
+      List.exists
+        (fun instruction ->
+          includes_call_static_vector_receiver instruction wire_id
+          || vector_reference_supported_includes_only circuit instruction)
+        consumers
+      &&
+      List.for_all
+        (fun instruction ->
+          length_property_static_vector_receiver instruction wire_id
+          || includes_call_static_vector_receiver instruction wire_id
+          ||
+          (match reference_source_and_output instruction with
+          | Some (Some source_wire_id, Some output_wire_id) ->
+              String.equal source_wire_id wire_id
+              && vector_typed_wire circuit output_wire_id
+              && vector_wire_supported_includes_receiver circuit output_wire_id
+          | _ -> false)
+          || assignment_bookkeeping_dependency instruction wire_id
+          || branch_bookkeeping_dependency instruction wire_id
+          || return_bookkeeping_dependency instruction wire_id)
         consumers
 
 let trim_ascii text = String.trim text
@@ -2669,6 +2786,18 @@ let emit_boolean_and ?source_instruction ctx indices =
              emit_cond_select ?source_instruction ctx ~bit:acc ~a:index ~b:zero)
            first rest)
 
+let emit_boolean_or ?source_instruction ctx indices =
+  match indices with
+  | [] -> Error "official-irsource-boolean-or-empty"
+  | [ index ] -> Ok index
+  | first :: rest ->
+      let one = emit_load_imm ?source_instruction ctx "01" in
+      Ok
+        (List.fold_left
+           (fun acc index ->
+             emit_cond_select ?source_instruction ctx ~bit:acc ~a:one ~b:index)
+           first rest)
+
 let emit_less_than ?source_instruction ctx ~a ~b ~bits =
   let index = reserve_memory_indices ctx 1 |> List.hd in
   add_ir_source_instruction ?source_instruction ctx
@@ -2979,6 +3108,18 @@ let initialize_proof_inputs ctx circuit =
     | None -> add_ir_source_blocker ctx "official-irsource-proof-input-unresolved"
     | Some wire when vector_public_input_static_length_only circuit wire.wire_id ->
         ()
+    | Some wire
+      when vector_public_input_supported_includes_only circuit wire.wire_id -> (
+        match wire_vector_field_byte_widths wire with
+        | Error reason -> add_ir_source_blocker ctx reason
+        | Ok widths ->
+            let indices = allocate_input_indices widths in
+            set_wire_memory ctx ~binding_kind circuit wire_id widths indices;
+            List.iter2
+              (fun index width -> emit_constrain_bits ctx index (width * 8))
+              indices widths;
+            if public then
+              public_input_indices := !public_input_indices @ indices)
     | Some wire when map_shaped_type wire.typ ->
         (* MAP-OF boundaries are non-scalar proof objects. They must be
            handled by map-lookup evidence lowering, not by scalar public-input
@@ -3608,6 +3749,236 @@ let lower_length_property_instruction ctx circuit instruction =
                   add_ir_source_blocker_or_defer ctx reason
               | Ok _receiver_indices, Ok output_widths ->
                   emit_length_constant ~length_value:receiver_width output_widths))
+
+let split_vector_field_indices ~element_widths ~count indices widths =
+  let expected_widths = repeat_list count element_widths in
+  if widths <> expected_widths then
+    Error "official-irsource-includes-call-receiver-width-mismatch"
+  else
+    let field_count = List.length element_widths in
+    if field_count = 0 || List.length indices <> field_count * count then
+      Error "official-irsource-includes-call-receiver-field-count-mismatch"
+    else
+      let rec take n values acc =
+        if n = 0 then (List.rev acc, values)
+        else
+          match values with
+          | [] -> (List.rev acc, [])
+          | value :: rest -> take (n - 1) rest (value :: acc)
+      in
+      let rec loop remaining values acc =
+        if remaining = 0 then Ok (List.rev acc)
+        else
+          let chunk, rest = take field_count values [] in
+          if List.length chunk <> field_count then
+            Error "official-irsource-includes-call-receiver-field-count-mismatch"
+          else loop (remaining - 1) rest (chunk :: acc)
+      in
+      loop count indices []
+
+let lower_includes_call_instruction ctx circuit instruction =
+  match instruction.encoder_payload with
+  | None ->
+      add_ir_source_blocker ctx
+        "official-irsource-includes-call-payload-missing"
+  | Some payload -> (
+      match
+        ( json_string_value "receiverInputWireId" payload,
+          json_string_value "needleInputWireId" payload,
+          json_string_value "outputExpressionWireId" payload )
+      with
+      | None, _, _ ->
+          add_ir_source_blocker ctx
+            "official-irsource-includes-call-receiver-missing"
+      | _, None, _ ->
+          add_ir_source_blocker ctx
+            "official-irsource-includes-call-needle-missing"
+      | _, _, None ->
+          add_ir_source_blocker ctx
+            "official-irsource-includes-call-output-missing"
+      | Some receiver_wire_id, Some needle_wire_id, Some output_wire_id -> (
+          let method_mismatch =
+            match json_string_value "method" payload with
+            | Some "includes" -> false
+            | Some method_name ->
+                add_ir_source_blocker ctx
+                  ("official-irsource-includes-call-method-unsupported:"
+                 ^ method_name);
+                true
+            | None ->
+                add_ir_source_blocker ctx
+                  "official-irsource-includes-call-method-missing";
+                true
+          in
+          let input_wire_mismatch =
+            instruction.input_wire_ids <> [ receiver_wire_id; needle_wire_id ]
+          in
+          let output_wire_mismatch =
+            instruction.output_wire_ids <> [ output_wire_id ]
+          in
+          if input_wire_mismatch then
+            add_ir_source_blocker ctx
+              "official-irsource-includes-call-input-wire-mismatch";
+          if output_wire_mismatch then
+            add_ir_source_blocker ctx
+              "official-irsource-includes-call-output-wire-mismatch";
+          let receiver_payload_type =
+            json_string_value "receiverType" payload
+          in
+          let receiver_wire_type = wire_type circuit receiver_wire_id in
+          let receiver_type =
+            match receiver_payload_type with
+            | Some _ as typ -> typ
+            | None -> receiver_wire_type
+          in
+          let payload_element_type =
+            json_string_value "receiverVectorElementType" payload
+          in
+          let receiver_element_type_from_type =
+            vector_element_type receiver_type
+          in
+          let receiver_element_type =
+            match payload_element_type with
+            | Some _ as typ -> typ
+            | None -> receiver_element_type_from_type
+          in
+          let receiver_type_mismatch =
+            (match (receiver_payload_type, receiver_wire_type) with
+            | Some payload_type, Some wire_type ->
+                not (String.equal payload_type wire_type)
+            | _ -> false)
+            ||
+            match (payload_element_type, receiver_element_type_from_type) with
+            | Some payload_type, Some type_element ->
+                not (String.equal payload_type type_element)
+            | _ -> false
+          in
+          if receiver_type_mismatch then
+            add_ir_source_blocker ctx
+              "official-irsource-includes-call-receiver-type-mismatch";
+          let receiver_type_unsupported =
+            match receiver_element_type with
+            | Some element_type ->
+                Option.is_none (bytes_width_of_type (Some element_type))
+            | None -> true
+          in
+          if receiver_type_unsupported then
+            add_ir_source_blocker ctx
+              "official-irsource-includes-call-receiver-type-unsupported";
+          let vector_length = json_int_value "receiverVectorLength" payload in
+          let vector_length_invalid =
+            match vector_length with
+            | Some count when count > 0 -> false
+            | Some _ ->
+                add_ir_source_blocker ctx
+                  "official-irsource-includes-call-vector-length-invalid";
+                true
+            | None ->
+                add_ir_source_blocker ctx
+                  "official-irsource-includes-call-vector-length-missing";
+                true
+          in
+          let needle_type =
+            payload_type_or_wire_type payload "needleType" circuit needle_wire_id
+          in
+          let needle_type_mismatch =
+            match (receiver_element_type, needle_type) with
+            | Some element_type, Some needle_type ->
+                not (String.equal element_type needle_type)
+            | _ -> true
+          in
+          if needle_type_mismatch then
+            add_ir_source_blocker ctx
+              "official-irsource-includes-call-needle-type-mismatch";
+          let expression_type =
+            match json_string_value "expressionType" payload with
+            | Some _ as typ -> typ
+            | None -> wire_type circuit output_wire_id
+          in
+          let output_type = wire_type circuit output_wire_id in
+          let output_type_mismatch =
+            expression_type <> Some "Boolean"
+            || (Option.is_some output_type && output_type <> Some "Boolean")
+          in
+          if output_type_mismatch then
+            add_ir_source_blocker ctx
+              "official-irsource-includes-call-output-type-mismatch";
+          match (receiver_element_type, vector_length) with
+          | Some element_type, Some count
+            when (not receiver_type_unsupported)
+                 && (not vector_length_invalid)
+                 && not needle_type_mismatch -> (
+              match
+                ( field_byte_widths_for_type (Some element_type),
+                  wire_memory ctx receiver_wire_id,
+                  wire_memory ctx needle_wire_id,
+                  wire_widths ctx circuit receiver_wire_id,
+                  wire_widths ctx circuit needle_wire_id,
+                  wire_widths ctx circuit output_wire_id )
+              with
+              | Error reason, _, _, _, _, _
+              | _, Error reason, _, _, _, _
+              | _, _, Error reason, _, _, _
+              | _, _, _, Error reason, _, _
+              | _, _, _, _, Error reason, _
+              | _, _, _, _, _, Error reason ->
+                  add_ir_source_blocker_or_defer ctx reason
+              | Ok element_widths, Ok receiver_indices, Ok needle_indices,
+                Ok receiver_widths, Ok needle_widths, Ok output_widths -> (
+                  if output_widths <> [ 1 ] then
+                    add_ir_source_blocker ctx
+                      "official-irsource-includes-call-output-width-mismatch"
+                  else if needle_widths <> element_widths then
+                    add_ir_source_blocker ctx
+                      "official-irsource-includes-call-needle-width-mismatch"
+                  else if List.length needle_indices <> List.length element_widths
+                  then
+                    add_ir_source_blocker ctx
+                      "official-irsource-includes-call-needle-width-mismatch"
+                  else
+                    match
+                      split_vector_field_indices ~element_widths ~count
+                        receiver_indices receiver_widths
+                    with
+                    | Error reason -> add_ir_source_blocker ctx reason
+                    | Ok element_indices ->
+                        if
+                          method_mismatch || input_wire_mismatch
+                          || output_wire_mismatch || receiver_type_mismatch
+                          || output_type_mismatch
+                        then ()
+                        else
+                          let equality_indices =
+                            element_indices
+                            |> List.filter_map (fun indices ->
+                                   let field_equalities =
+                                     List.map2
+                                       (fun element_index needle_index ->
+                                         emit_test_eq
+                                           ~source_instruction:instruction ctx
+                                           ~a:element_index ~b:needle_index)
+                                       indices needle_indices
+                                   in
+                                   match
+                                     emit_boolean_and
+                                       ~source_instruction:instruction ctx
+                                       field_equalities
+                                   with
+                                   | Ok equality_index -> Some equality_index
+                                   | Error reason ->
+                                       add_ir_source_blocker ctx reason;
+                                       None)
+                          in
+                          match
+                            emit_boolean_or ~source_instruction:instruction ctx
+                              equality_indices
+                          with
+                          | Error reason -> add_ir_source_blocker ctx reason
+                          | Ok output_index ->
+                              set_wire_memory ctx
+                                ~binding_kind:"includes-call-output" circuit
+                                output_wire_id output_widths [ output_index ]))
+          | _ -> ()))
 
 let field_aligned_slice_fields ~indices ~widths ~offset ~width =
   if width <= 0 then Error "official-irsource-slice-width-unsupported"
@@ -5054,6 +5425,8 @@ let lower_ir_source_instruction ctx circuit instruction =
   | Expr_conditional -> lower_conditional_instruction ctx circuit instruction
   | Expr_length_property ->
       lower_length_property_instruction ctx circuit instruction
+  | Expr_includes_call ->
+      lower_includes_call_instruction ctx circuit instruction
   | Expr_slice -> lower_slice_instruction ctx circuit instruction
   | Expr_bytes_concat -> lower_bytes_concat_instruction ctx circuit instruction
   | Expr_binary_op -> lower_binary_op_instruction ctx circuit instruction
@@ -5676,6 +6049,12 @@ let official_ir_source_candidate_json ~contract circuit =
              | Some wire
                when vector_public_input_static_length_only circuit wire.wire_id ->
                  None
+             | Some wire
+               when vector_public_input_supported_includes_only circuit
+                      wire.wire_id -> (
+                 match wire_vector_field_byte_widths wire with
+                 | Ok widths -> Some widths
+                 | Error _ -> None)
              | Some wire -> (
                  match field_byte_widths_for_type wire.typ with
                  | Ok widths -> Some widths

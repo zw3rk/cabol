@@ -25,17 +25,19 @@ determinism / corpus totality). A 2026-07-02 full
 `dune build @runtest` rerun passes after the bounded Blaster
 theorem-function operand lowering.
 
-2026-07-04 Midnight vector length follow-up: `LINKAGE SECTION`
-elementary `OCCURS N TIMES` arguments now carry static vector length
-metadata through the direct ZKIR handoff and the official IrSource
-writer. `LENGTH OF` over such vectors lowers to a zero-proof-input
-`Uint<64>` constant in the official IrSource success subset, while
-official replay validation now accepts and validates
-`value.vectorElements` recursively against `occursCount` and element
-boundaries. Focused tests cover direct metadata, official IrSource
-lowering, malformed vector length rows, replay vector validation, and a
-verified official-direct lifecycle promotion plus bad-count replay
-failure.
+2026-07-04 Midnight vector follow-up: `LINKAGE SECTION` elementary
+`OCCURS N TIMES` arguments now carry static vector metadata through the
+direct ZKIR handoff and the official IrSource writer. `LENGTH OF` over
+such vectors lowers to a zero-proof-input `Uint<64>` constant. Static
+`Vector<Bytes<N>>.includes(Bytes<N>)` now lowers in the official
+IrSource success subset by scalarizing vector and needle chunks and
+emitting a Boolean `includes-call-output`. Official replay validation
+accepts and validates `value.vectorElements` recursively against
+`occursCount` and element boundaries. Focused tests cover direct
+metadata, official IrSource length and membership lowering, malformed
+vector length/includes rows, replay vector validation, and verified
+official-direct lifecycle promotion for both vector length and vector
+membership plus bad-count replay failure.
 
 2026-07-01 bank cheque follow-up: the cheque theorems now carry explicit
 successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK
@@ -4290,6 +4292,11 @@ such as `ALLOWED-KEYS CONTAINS ACCOUNT-KEY` lower to
 `allowed_keys.includes(account_key)` with a direct `includes-call`
 expression row, typed `Vector<Bytes<N>>` receiver metadata, matching
 needle type checks, and raw-artifact-ready branch/reject/return rows.
+For static `Vector<Bytes<N>>` receivers and matching `Bytes<N>` needles,
+that row now also reaches the official IrSource success subset in
+branch-return shapes: vector elements and the needle are scalarized into
+fixed-byte chunks, each element comparison is field-wise, and the result
+is bound as a Boolean `includes-call-output`.
 Source arithmetic such as `LENGTH OF ALLOWED-KEYS` renders as
 `allowed_keys.length` and reaches the same direct handoff as a typed
 `length-property` row over `Vector<Bytes<N>>`.

@@ -6678,9 +6678,44 @@ Eighty-fifth implementation slice (2026-07-04):
   `.bzkir`/key artifacts, verified proof-runner replay, and proof index;
   a bad-count replay input fails before runner invocation and keeps
   `officialZkir: false`.
-- This promotes only static vector length. It does not promote
-  `Vector<T>.includes`, vector indexed reads, vector returns, or general
-  vector scalarization.
+- At this slice boundary, CABOL promoted only static vector length; vector
+  membership, vector indexed reads, vector returns, and general vector
+  scalarization still failed closed until later slices.
+
+Eighty-sixth implementation slice (2026-07-04):
+
+- Source-level `LINKAGE SECTION` elementary `OCCURS N TIMES` vector
+  membership now carries static vector metadata through the direct plan,
+  draft, wire program, encoder input, and official IrSource writer. The
+  wire rows preserve `occursCount` and `vectorElementType`; includes-call
+  payloads preserve `receiverVectorElementType` and
+  `receiverVectorLength`.
+- The official IrSource writer lowers `Vector<Bytes<N>>.includes(needle)`
+  when the vector length is statically known and the needle type is the
+  same `Bytes<N>` element type. Vector public inputs are scalarized as
+  repeated fixed-byte chunks only for supported includes consumers. For
+  example, `Vector<Bytes<32>> OCCURS 3` plus a `Bytes<32>` needle uses
+  eight proof inputs: six vector chunks (`[1,31]` times three) and two
+  needle chunks.
+- The lowering compares each vector element field-by-field with `test_eq`,
+  combines fields with Boolean `and`, combines element matches with
+  Boolean `or`, and binds the result as an `includes-call-output` Boolean.
+  Malformed rows now report includes-specific blockers such as
+  `official-irsource-includes-call-vector-length-missing`,
+  `official-irsource-includes-call-needle-type-mismatch`, and
+  `official-irsource-includes-call-output-type-mismatch` instead of
+  falling through to a generic unsupported opcode.
+- Verified official-direct lifecycle coverage now includes
+  `PURE-VECTOR-INCLUDES-OFFICIAL`: replay validation accepts two entry
+  arguments (`allowed_keys` vector plus `account_key`), validates the
+  vector recursively, emits a ready IrSource candidate with eight scalar
+  inputs, runs the fake verified proof runner, and promotes the proof
+  index to `officialZkir: true`.
+- This promotes only fixed-byte static vector membership in return/return
+  branch shapes. `LINKAGE OCCURS` indexed reads, vector returns,
+  membership branches whose other arm is `REJECT-TRANSACTION`, non-byte
+  vector elements, nested vectors, and general vector scalarization remain
+  fail-closed.
 
 Required work:
 
@@ -6697,8 +6732,8 @@ Required work:
   packed byte concat, broader packed/intra-field byte slice,
   remaining binary arithmetic/comparison/boolean ops, `persistentHash`, known
   crypto helpers, verifier helpers, data-constr helper calls, vector
-  includes, vector indexed reads, and map lookup where permitted by phase
-  scope;
+  indexed reads, vector returns/general vector scalarization, and map
+  lookup where permitted by phase scope;
 - broaden supported operation rows beyond assignment, return, and the
   first branch-return `cond_select` lowering: mutable branch assignment
   merge, rejection/assertion, unit return, display metadata, host-call
@@ -8223,7 +8258,11 @@ occurrence values. A condition such as
 `includes-call` handoff when the receiver's element type matches the
 needle. The proof boundary records the vector element type and declared
 `OCCURS` count so adapters can reject malformed public inputs before
-proof construction.
+proof construction. For static `Vector<Bytes<N>>` receivers, the same
+metadata now reaches the official IrSource success subset: the public
+vector is scalarized into repeated fixed-byte proof-input chunks, the
+needle is scalarized with the same byte layout, and the membership result
+is a Boolean `includes-call-output`.
 `LENGTH OF ALLOWED-KEYS` renders as `allowed_keys.length` and can reach
 the same direct `length-property` handoff; its result is a public
 `Uint<64>` count of the declared vector argument length.
@@ -9550,7 +9589,10 @@ Backend tests:
 - source-level `CONTAINS` / `IN` membership over `LINKAGE OCCURS`
   vectors reaches the experimental direct raw-artifact handoff as a
   typed `includes-call` expression with branch, rejection, and return
-  rows;
+  rows. The official IrSource success subset now additionally supports
+  static `Vector<Bytes<N>>.includes(Bytes<N>)` in branch-return shapes,
+  scalarizing vector and needle chunks and emitting a Boolean
+  `includes-call-output`;
 - source-level `LINKAGE OCCURS` indexed reads such as
   `ALLOWED-KEYS(INPUT-IDX)` reach the same direct handoff as typed
   `Vector<T>[Uint<64>]` `index-access` rows, preserving CABOL's 1-based

@@ -8,6 +8,9 @@ let assoc name = function
 let assoc_string name json =
   match assoc name json with Some (`String value) -> Some value | _ -> None
 
+let assoc_int name json =
+  match assoc name json with Some (`Int value) -> Some value | _ -> None
+
 let assoc_bool name json =
   match assoc name json with Some (`Bool value) -> Some value | _ -> None
 
@@ -21,6 +24,10 @@ let assoc_string_list name json =
 let opt_string_field name = function
   | None -> []
   | Some value -> [ (name, `String value) ]
+
+let opt_int_field name = function
+  | None -> []
+  | Some value -> [ (name, `Int value) ]
 
 let opt_json_field name = function
   | None -> []
@@ -405,6 +412,9 @@ let normalized_wire_json wire =
     @ opt_string_field "type" (assoc_string "type" wire)
     @ opt_string_field "valueName" (assoc_string "valueName" wire)
     @ opt_string_field "sourceName" (assoc_string "sourceName" wire)
+    @ opt_int_field "occursCount" (assoc_int "occursCount" wire)
+    @ opt_string_field "vectorElementType"
+        (assoc_string "vectorElementType" wire)
     @ opt_string_field "expressionId" (assoc_string "expressionId" wire)
     @ opt_string_field "emitterKind" (assoc_string "emitterKind" wire)
     @ opt_json_field "constantValue" (assoc "constantValue" wire))
