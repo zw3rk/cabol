@@ -7129,6 +7129,9 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       (Filename.concat replay_dir "contract.midnight-proof-runner-replay.json")
   in
   let replay_artifact_json = Yojson.Safe.from_string replay_artifact in
+  let proof_output_bytes32_hex =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
   assert_contains "standalone replay artifact records replay success"
     {|"status": "proof-runner-prove-and-verify-succeeded-untrusted"|}
     replay_artifact;
@@ -7189,6 +7192,20 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"observedReturnOutputCount": 1|} replay_artifact;
   assert_contains "standalone replay artifact redacts return output"
     {|"returnValue": {|} replay_artifact;
+  assert_contains "standalone replay artifact records return digest presence"
+    {|"semanticValueDigestPresent": true|} replay_artifact;
+  assert_contains "standalone replay artifact redacts return semantic digest"
+    {|"semanticValueDigest": null|} replay_artifact;
+  assert_contains
+    "standalone replay artifact records return semantic digest algorithm"
+    {|"semanticValueDigestAlgorithm": "sha256-normalized-proof-output-value-fingerprint-v1"|}
+    replay_artifact;
+  assert_contains
+    "standalone replay artifact records return semantic digest redaction"
+    {|"semanticValueDigestRedacted": true|}
+    replay_artifact;
+  assert_not_contains "standalone replay artifact does not echo return bytes"
+    proof_output_bytes32_hex replay_artifact;
   assert_contains "standalone replay artifact records proof output circuit"
     {|"actualCircuit": "commit"|}
     replay_artifact;
@@ -7247,6 +7264,12 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"ledgerWrites": [|} disclosed_manifest;
   assert_contains "disclosed write replay names ledger output"
     {|"compactName": "current_value"|} disclosed_manifest;
+  assert_contains "disclosed write replay records ledger digest presence"
+    {|"semanticValueDigestPresent": true|} disclosed_manifest;
+  assert_contains "disclosed write replay redacts ledger semantic digest"
+    {|"semanticValueDigest": null|} disclosed_manifest;
+  assert_contains "disclosed write replay records ledger semantic digest redaction"
+    {|"semanticValueDigestRedacted": true|} disclosed_manifest;
   assert_contains "disclosed write replay redacts proof output payload"
     {|"payloadRedacted": true|} disclosed_manifest;
   let disclosed_replay_artifact =
@@ -7278,6 +7301,13 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"compactName": "ledger_key"|} disclosed_bytes_manifest;
   assert_contains "disclosed bytes replay records byte output type"
     {|"compactType": "Bytes<32>"|} disclosed_bytes_manifest;
+  assert_contains "disclosed bytes replay records ledger digest presence"
+    {|"semanticValueDigestPresent": true|} disclosed_bytes_manifest;
+  assert_contains "disclosed bytes replay redacts ledger semantic digest"
+    {|"semanticValueDigest": null|} disclosed_bytes_manifest;
+  assert_contains
+    "disclosed bytes replay records ledger semantic digest redaction"
+    {|"semanticValueDigestRedacted": true|} disclosed_bytes_manifest;
   assert_contains "disclosed bytes replay redacts proof output payload"
     {|"payloadRedacted": true|} disclosed_bytes_manifest;
   let disclosed_bytes_replay_artifact =
@@ -13222,9 +13252,210 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"externalProofToolArtifactValidationStatus": "external-artifact-validation-failed"|}
     missing_proof_index
 
+let test_midnight_proof_output_validates_semantic_value_digests _ =
+  let semantic_value_digest_algorithm =
+    Cabol_midnight.Backend.semantic_value_digest_algorithm
+  in
+  let expected_uint7_digest =
+    "0ad873c613947293d5039fbcf8ba7f675d8706bab75a37334f8e4e28f247436e"
+  in
+  let expected_uint9_digest =
+    "19eed7dd68336ec0ffbef8523be8c085267a916678e97b34dde8ce77ae152a4c"
+  in
+  assert_equal ~msg:"semantic digest helper uses SHA-256"
+    expected_uint7_digest
+    (Cabol_midnight.Backend.semantic_value_digest "uint:7");
+  let uint_boundary ?expected_digest ?expected_algorithm compact_name =
+    `Assoc
+      ([
+         ("compactName", `String compact_name);
+         ("boundaryKind", `String "uint");
+         ("compactType", `String "Uint<64>");
+       ]
+      @
+      match expected_digest with
+      | None -> []
+      | Some digest ->
+          [
+            ("expectedSemanticValueDigest", `String digest);
+          ]
+          @
+          match expected_algorithm with
+          | None -> []
+          | Some algorithm ->
+              [
+                ( "expectedSemanticValueDigestAlgorithm",
+                  `String algorithm );
+              ])
+  in
+  let output_contract ~return_algorithm ~ledger_algorithm
+      ~return_digest ~ledger_digest =
+    `Assoc
+      [
+        ( "circuits",
+          `List
+            [
+              `Assoc
+                [
+                  ("compactName", `String "commit");
+                  ( "ledgerWrites",
+                    `List
+                      [
+                        uint_boundary ~expected_digest:ledger_digest
+                          ?expected_algorithm:ledger_algorithm
+                          "current_value";
+                      ] );
+                  ("mapLedgerWrites", `List []);
+                  ("duplicateLedgerWriteTargets", `List []);
+                  ("returnValuePresent", `Bool true);
+                  ( "returnValue",
+                    uint_boundary ~expected_digest:return_digest
+                      ?expected_algorithm:return_algorithm
+                      "return_value" );
+                ];
+            ] );
+      ]
+  in
+  let validate ?return_algorithm ?ledger_algorithm label ~return_digest
+      ~ledger_digest proof_output_text =
+    let return_algorithm =
+      Option.value return_algorithm
+        ~default:(Some semantic_value_digest_algorithm)
+    in
+    let ledger_algorithm =
+      Option.value ledger_algorithm
+        ~default:(Some semantic_value_digest_algorithm)
+    in
+    let dir = make_temp_dir ("cabol_midnight_semantic_output_" ^ label) in
+    let proof_output = Filename.concat dir "commit.proof.json" in
+    write_text_file proof_output proof_output_text;
+    Cabol_midnight.Backend.proof_output_validation_json
+      ~expected_circuit:"commit"
+      ~output_contract:
+        (output_contract ~return_algorithm ~ledger_algorithm
+           ~return_digest ~ledger_digest)
+      ~proof_output ~proof_output_file_failures:[]
+  in
+  let proof_output ~return_value ~ledger_value =
+    Printf.sprintf
+      "{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_value\",\"value\":{\"integer\":\"%s\"}}],\"returnValue\":{\"value\":{\"integer\":\"%s\"}}}\n"
+      ledger_value return_value
+  in
+  let valid_json, valid_failures =
+    validate "valid" ~return_digest:expected_uint7_digest
+      ~ledger_digest:expected_uint7_digest
+      (proof_output ~return_value:"7" ~ledger_value:"7")
+  in
+  assert_equal ~msg:"semantic digest proof output has no failures" []
+    valid_failures;
+  let valid_text = Yojson.Safe.pretty_to_string valid_json in
+  assert_contains "semantic digest validation stays valid"
+    {|"status": "proof-output-valid"|} valid_text;
+  assert_contains "semantic digest validation records observed digest presence"
+    {|"semanticValueDigestPresent": true|} valid_text;
+  assert_contains "semantic digest validation redacts observed digest"
+    {|"semanticValueDigest": null|} valid_text;
+  assert_contains "semantic digest validation records observed digest redaction"
+    {|"semanticValueDigestRedacted": true|} valid_text;
+  assert_contains "semantic digest validation records expected digest presence"
+    {|"expectedSemanticValueDigestPresent": true|} valid_text;
+  assert_contains "semantic digest validation redacts expected digest"
+    {|"expectedSemanticValueDigest": null|} valid_text;
+  assert_contains "semantic digest validation records expected digest redaction"
+    {|"expectedSemanticValueDigestRedacted": true|} valid_text;
+  assert_contains "semantic digest validation records matched status"
+    {|"semanticValueDigestMatchStatus": "matched"|} valid_text;
+  assert_not_contains "semantic digest validation omits digest bytes"
+    expected_uint7_digest valid_text;
+  assert_not_contains "semantic digest validation redacts raw integer payload"
+    {|"integer": "7"|} valid_text;
+  let return_mismatch_json, return_mismatch_failures =
+    validate "return_mismatch" ~return_digest:expected_uint9_digest
+      ~ledger_digest:expected_uint7_digest
+      (proof_output ~return_value:"7" ~ledger_value:"7")
+  in
+  assert_bool "return semantic digest mismatch has failures"
+    (return_mismatch_failures <> []);
+  let return_mismatch_text =
+    Yojson.Safe.pretty_to_string return_mismatch_json
+  in
+  assert_contains "return semantic digest mismatch records schema failure"
+    {|"status": "proof-output-schema-invalid"|} return_mismatch_text;
+  assert_contains "return semantic digest mismatch records stable code"
+    "official-proof-runner-output-semantic-value-mismatch:proof-output:returnValue:returnValue"
+    return_mismatch_text;
+  assert_contains "return semantic digest mismatch records status"
+    {|"semanticValueDigestMatchStatus": "mismatched"|}
+    return_mismatch_text;
+  assert_contains "return semantic digest mismatch redacts observed digest"
+    {|"semanticValueDigest": null|} return_mismatch_text;
+  assert_contains "return semantic digest mismatch redacts expected digest"
+    {|"expectedSemanticValueDigest": null|} return_mismatch_text;
+  assert_not_contains "return semantic digest mismatch omits observed digest bytes"
+    expected_uint7_digest return_mismatch_text;
+  assert_not_contains "return semantic digest mismatch omits expected digest bytes"
+    expected_uint9_digest return_mismatch_text;
+  let ledger_mismatch_json, ledger_mismatch_failures =
+    validate "ledger_mismatch" ~return_digest:expected_uint7_digest
+      ~ledger_digest:expected_uint9_digest
+      (proof_output ~return_value:"7" ~ledger_value:"7")
+  in
+  assert_bool "ledger semantic digest mismatch has failures"
+    (ledger_mismatch_failures <> []);
+  let ledger_mismatch_text =
+    Yojson.Safe.pretty_to_string ledger_mismatch_json
+  in
+  assert_contains "ledger semantic digest mismatch records schema failure"
+    {|"status": "proof-output-schema-invalid"|} ledger_mismatch_text;
+  assert_contains "ledger semantic digest mismatch records stable code"
+    "official-proof-runner-output-semantic-value-mismatch:proof-output:ledgerWrites:current_value"
+    ledger_mismatch_text;
+  assert_contains "ledger semantic digest mismatch records status"
+    {|"semanticValueDigestMatchStatus": "mismatched"|}
+    ledger_mismatch_text;
+  let missing_algorithm_json, missing_algorithm_failures =
+    validate ~return_algorithm:None "missing_algorithm"
+      ~return_digest:expected_uint7_digest
+      ~ledger_digest:expected_uint7_digest
+      (proof_output ~return_value:"7" ~ledger_value:"7")
+  in
+  assert_bool "missing digest algorithm has failures"
+    (missing_algorithm_failures <> []);
+  let missing_algorithm_text =
+    Yojson.Safe.pretty_to_string missing_algorithm_json
+  in
+  assert_contains "missing digest algorithm records stable code"
+    "official-proof-runner-output-semantic-value-digest-algorithm-missing:proof-output:returnValue:returnValue"
+    missing_algorithm_text;
+  assert_contains "missing digest algorithm records status"
+    {|"semanticValueDigestMatchStatus": "algorithm-missing"|}
+    missing_algorithm_text;
+  let unsupported_algorithm_json, unsupported_algorithm_failures =
+    validate
+      ~return_algorithm:
+        (Some "sha512-normalized-proof-output-value-fingerprint-v1")
+      "unsupported_algorithm" ~return_digest:expected_uint7_digest
+      ~ledger_digest:expected_uint7_digest
+      (proof_output ~return_value:"7" ~ledger_value:"7")
+  in
+  assert_bool "unsupported digest algorithm has failures"
+    (unsupported_algorithm_failures <> []);
+  let unsupported_algorithm_text =
+    Yojson.Safe.pretty_to_string unsupported_algorithm_json
+  in
+  assert_contains "unsupported digest algorithm records stable code"
+    "official-proof-runner-output-semantic-value-digest-algorithm-unsupported:proof-output:returnValue:returnValue"
+    unsupported_algorithm_text;
+  assert_contains "unsupported digest algorithm records status"
+    {|"semanticValueDigestMatchStatus": "algorithm-unsupported"|}
+    unsupported_algorithm_text
+
 let test_midnight_proof_output_validates_map_ledger_writes _ =
   let key_hex =
     "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
+  let semantic_value_digest_algorithm =
+    Cabol_midnight.Backend.semantic_value_digest_algorithm
   in
   let key_boundary_json =
     `Assoc
@@ -13235,7 +13466,7 @@ let test_midnight_proof_output_validates_map_ledger_writes _ =
         ("exactByteLength", `Int 32);
       ]
   in
-  let value_boundary =
+  let value_boundary_json =
     `Assoc
       [
         ("compactName", `String "new_balance");
@@ -13243,7 +13474,19 @@ let test_midnight_proof_output_validates_map_ledger_writes _ =
         ("compactType", `String "Uint<64>");
       ]
   in
+  let boundary_with_expected_digest digest = function
+    | `Assoc fields ->
+        `Assoc
+          (fields
+          @ [
+              ("expectedSemanticValueDigest", `String digest);
+              ( "expectedSemanticValueDigestAlgorithm",
+                `String semantic_value_digest_algorithm );
+            ])
+    | boundary -> boundary
+  in
   let map_write ?(map_name = "balances") ?(key_boundary = key_boundary_json)
+      ?(value_boundary = value_boundary_json)
       event_id =
     `Assoc
       [
@@ -13313,11 +13556,13 @@ let test_midnight_proof_output_validates_map_ledger_writes _ =
       ~expected_circuit:"set_balance" ~output_contract ~proof_output
       ~proof_output_file_failures:[]
   in
+  let valid_map_proof_output =
+    Printf.sprintf
+      "{\"circuit\":\"set_balance\",\"proof\":\"fake-proof\",\"mapLedgerWrites\":[{\"writeEventId\":\"ledger-write-event:balances:1\",\"compactName\":\"balances\",\"key\":{\"bytesHex\":\"%s\"},\"value\":{\"integer\":\"7\"}}]}\n"
+      key_hex
+  in
   let valid_json, valid_failures =
-    validate "valid"
-      (Printf.sprintf
-         "{\"circuit\":\"set_balance\",\"proof\":\"fake-proof\",\"mapLedgerWrites\":[{\"writeEventId\":\"ledger-write-event:balances:1\",\"compactName\":\"balances\",\"key\":{\"bytesHex\":\"%s\"},\"value\":{\"integer\":\"7\"}}]}\n"
-         key_hex)
+    validate "valid" valid_map_proof_output
   in
   assert_equal ~msg:"valid map ledger write proof output has no failures" []
     valid_failures;
@@ -13366,8 +13611,108 @@ let test_midnight_proof_output_validates_map_ledger_writes _ =
     {|"valuePayloadShape": "integer"|} valid_text;
   assert_contains "map proof output validation records value payload status"
     {|"valuePayloadShapeStatus": "payload-single-value"|} valid_text;
+  assert_contains "map proof output validation records key digest presence"
+    {|"keySemanticValueDigestPresent": true|} valid_text;
+  assert_contains "map proof output validation redacts key semantic digest"
+    {|"keySemanticValueDigest": null|} valid_text;
+  assert_contains "map proof output validation records key digest redaction"
+    {|"keySemanticValueDigestRedacted": true|} valid_text;
+  assert_contains "map proof output validation records key match status"
+    {|"keySemanticValueDigestMatchStatus": "not-required"|} valid_text;
+  assert_contains "map proof output validation records value digest presence"
+    {|"valueSemanticValueDigestPresent": true|} valid_text;
+  assert_contains "map proof output validation redacts value semantic digest"
+    {|"valueSemanticValueDigest": null|} valid_text;
+  assert_contains "map proof output validation records value digest redaction"
+    {|"valueSemanticValueDigestRedacted": true|} valid_text;
+  assert_contains "map proof output validation records value match status"
+    {|"valueSemanticValueDigestMatchStatus": "not-required"|} valid_text;
   assert_not_contains "map proof output validation redacts raw key" key_hex
     valid_text;
+  let semantic_key_digest =
+    "41d3c2fd2b3a339c69d5b81271f348d1527fa5d15082ad68796484e4f569fee0"
+  in
+  let semantic_wrong_key_digest =
+    "df7dcf645d01b3e51375a0c6027d1612f3d236ff96c031a7264b6868d1a84214"
+  in
+  let semantic_value7_digest =
+    "0ad873c613947293d5039fbcf8ba7f675d8706bab75a37334f8e4e28f247436e"
+  in
+  let semantic_wrong_value_digest =
+    "19eed7dd68336ec0ffbef8523be8c085267a916678e97b34dde8ce77ae152a4c"
+  in
+  let key_mismatch_contract =
+    output_contract_with_map_writes
+      [
+        map_write
+          ~key_boundary:
+            (boundary_with_expected_digest semantic_wrong_key_digest
+               key_boundary_json)
+          ~value_boundary:
+            (boundary_with_expected_digest semantic_value7_digest
+               value_boundary_json)
+          "ledger-write-event:balances:1";
+      ]
+  in
+  let key_mismatch_json, key_mismatch_failures =
+    validate ~output_contract:key_mismatch_contract
+      "semantic_key_mismatch" valid_map_proof_output
+  in
+  assert_bool "map key semantic digest mismatch has failures"
+    (key_mismatch_failures <> []);
+  let key_mismatch_text = Yojson.Safe.pretty_to_string key_mismatch_json in
+  assert_contains "map key semantic digest mismatch records schema failure"
+    {|"status": "proof-output-schema-invalid"|} key_mismatch_text;
+  assert_contains "map key semantic digest mismatch records stable code"
+    "official-proof-runner-output-semantic-value-mismatch:proof-output:mapLedgerWrites:ledger-write-event:balances:1.key"
+    key_mismatch_text;
+  assert_contains "map key semantic digest mismatch records status"
+    {|"keySemanticValueDigestMatchStatus": "mismatched"|}
+    key_mismatch_text;
+  assert_contains "map key semantic digest mismatch redacts expected digest"
+    {|"expectedKeySemanticValueDigest": null|} key_mismatch_text;
+  assert_not_contains "map key semantic digest mismatch omits observed digest bytes"
+    semantic_key_digest key_mismatch_text;
+  assert_not_contains "map key semantic digest mismatch omits expected digest bytes"
+    semantic_wrong_key_digest key_mismatch_text;
+  let value_mismatch_contract =
+    output_contract_with_map_writes
+      [
+        map_write
+          ~key_boundary:
+            (boundary_with_expected_digest semantic_key_digest
+               key_boundary_json)
+          ~value_boundary:
+            (boundary_with_expected_digest semantic_wrong_value_digest
+               value_boundary_json)
+          "ledger-write-event:balances:1";
+      ]
+  in
+  let value_mismatch_json, value_mismatch_failures =
+    validate ~output_contract:value_mismatch_contract
+      "semantic_value_mismatch" valid_map_proof_output
+  in
+  assert_bool "map value semantic digest mismatch has failures"
+    (value_mismatch_failures <> []);
+  let value_mismatch_text =
+    Yojson.Safe.pretty_to_string value_mismatch_json
+  in
+  assert_contains "map value semantic digest mismatch records schema failure"
+    {|"status": "proof-output-schema-invalid"|} value_mismatch_text;
+  assert_contains "map value semantic digest mismatch records stable code"
+    "official-proof-runner-output-semantic-value-mismatch:proof-output:mapLedgerWrites:ledger-write-event:balances:1.value"
+    value_mismatch_text;
+  assert_contains "map value semantic digest mismatch records status"
+    {|"valueSemanticValueDigestMatchStatus": "mismatched"|}
+    value_mismatch_text;
+  assert_contains "map value semantic digest mismatch redacts expected digest"
+    {|"expectedValueSemanticValueDigest": null|} value_mismatch_text;
+  assert_not_contains
+    "map value semantic digest mismatch omits observed digest bytes"
+    semantic_value7_digest value_mismatch_text;
+  assert_not_contains
+    "map value semantic digest mismatch omits expected digest bytes"
+    semantic_wrong_value_digest value_mismatch_text;
   let missing_json, missing_failures =
     validate "missing" "{\"circuit\":\"set_balance\",\"proof\":\"fake-proof\"}\n"
   in
@@ -13393,6 +13738,9 @@ let test_midnight_proof_output_validates_map_ledger_writes _ =
   assert_contains "numeric map proof output records stable value code"
     "official-proof-runner-output-integer-not-string:proof-output:mapLedgerWrites:ledger-write-event:balances:1.value"
     numeric_text;
+  assert_contains
+    "numeric map proof output omits invalid value semantic digest"
+    {|"valueSemanticValueDigestPresent": false|} numeric_text;
   let duplicate_output_contract =
     output_contract_with_map_writes
       [
@@ -46526,6 +46874,8 @@ let suite =
          >:: test_midnight_single_circuit_bulletin_board_verified_official_replay_coverage_gate;
          "official direct external proof tool lifecycle"
          >:: test_midnight_official_direct_external_proof_tool_lifecycle;
+         "proof output validates semantic value digests"
+         >:: test_midnight_proof_output_validates_semantic_value_digests;
          "proof output validates map ledger writes"
          >:: test_midnight_proof_output_validates_map_ledger_writes;
          "official serializer candidate input ABI preflight"

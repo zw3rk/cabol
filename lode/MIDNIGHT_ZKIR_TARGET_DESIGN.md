@@ -1728,8 +1728,10 @@ records a narrower verification reason.
    empty verifier output,
    invalid verifier JSON, missing circuit, circuit mismatch, missing
    success flag, runner nonzero exit, schema-valid verifier rejection,
-   structured `returnValue` proof-output validation, and digest-binding
-   completeness reporting now use machine fields rather than human
+   structured `returnValue` proof-output validation, optional redacted
+   SHA-256 semantic digest equality for proof-output return/ledger/map
+   payloads, and digest-binding completeness reporting now use machine
+   fields rather than human
    message matching. Replay artifacts expose `digestBinding.complete`,
    `digestBinding.missingDigestFields`, and stable v1 command-summary
    rows with explicit kind, plan/result presence, execution state,
@@ -7069,6 +7071,29 @@ One hundred-first implementation slice (2026-07-04):
   assert vector/map compound replay shapes, valid and invalid witness
   `valueRef` rows, ambiguous proof-output return values, disallowed
   proof-output `valueRef`, and map ledger-write key/value payload shapes.
+
+One hundred-second implementation slice (2026-07-04):
+
+- MZK-J.2 proof-output semantic equality now has a local fail-closed
+  contract check for structured proof-output rows. `returnValue`, scalar
+  `ledgerWrites`, and structured `mapLedgerWrites` key/value boundaries
+  may carry `expectedSemanticValueDigest` plus
+  `expectedSemanticValueDigestAlgorithm`; after ordinary payload/schema
+  validation succeeds, the backend computes a SHA-256 digest of the
+  normalized semantic payload fingerprint and compares it to the expected
+  digest.
+- The check rejects missing expected algorithms, unsupported algorithms,
+  unavailable observed semantic fingerprints, and digest mismatches using
+  stable `official-proof-runner-output-semantic-value-*` machine codes in
+  the `proof-output` phase. Focused coverage now exercises matched
+  return/ledger rows, return mismatch, ledger mismatch, missing algorithm,
+  unsupported algorithm, map key mismatch, and map value mismatch.
+- Redacted validation rows report only digest presence, algorithm,
+  redaction state, and match status. They intentionally do not echo the
+  expected or observed digest strings because deterministic hashes of
+  `Boolean` and small `Uint` payloads are enumerable. This slice is not a
+  general proof-output evaluator, does not expose raw values, and does not
+  yet bind to a real Midnight runner's final proof-output digest format.
 
 Required work:
 

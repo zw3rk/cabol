@@ -7582,6 +7582,196 @@ let replay_value_validation_failures ~section boundary replay_row =
   let name = replay_row_display_name boundary in
   replay_value_validation_failures_named ~section ~name boundary replay_row
 
+let sha256_k =
+  [|
+    0x428a2f98l; 0x71374491l; 0xb5c0fbcfl; 0xe9b5dba5l;
+    0x3956c25bl; 0x59f111f1l; 0x923f82a4l; 0xab1c5ed5l;
+    0xd807aa98l; 0x12835b01l; 0x243185bel; 0x550c7dc3l;
+    0x72be5d74l; 0x80deb1fel; 0x9bdc06a7l; 0xc19bf174l;
+    0xe49b69c1l; 0xefbe4786l; 0x0fc19dc6l; 0x240ca1ccl;
+    0x2de92c6fl; 0x4a7484aal; 0x5cb0a9dcl; 0x76f988dal;
+    0x983e5152l; 0xa831c66dl; 0xb00327c8l; 0xbf597fc7l;
+    0xc6e00bf3l; 0xd5a79147l; 0x06ca6351l; 0x14292967l;
+    0x27b70a85l; 0x2e1b2138l; 0x4d2c6dfcl; 0x53380d13l;
+    0x650a7354l; 0x766a0abbl; 0x81c2c92el; 0x92722c85l;
+    0xa2bfe8a1l; 0xa81a664bl; 0xc24b8b70l; 0xc76c51a3l;
+    0xd192e819l; 0xd6990624l; 0xf40e3585l; 0x106aa070l;
+    0x19a4c116l; 0x1e376c08l; 0x2748774cl; 0x34b0bcb5l;
+    0x391c0cb3l; 0x4ed8aa4al; 0x5b9cca4fl; 0x682e6ff3l;
+    0x748f82eel; 0x78a5636fl; 0x84c87814l; 0x8cc70208l;
+    0x90befffal; 0xa4506cebl; 0xbef9a3f7l; 0xc67178f2l;
+  |]
+
+let sha256_rotr value bits =
+  Int32.logor
+    (Int32.shift_right_logical value bits)
+    (Int32.shift_left value (32 - bits))
+
+let sha256_ch x y z =
+  Int32.logxor (Int32.logand x y) (Int32.logand (Int32.lognot x) z)
+
+let sha256_maj x y z =
+  Int32.logxor
+    (Int32.logxor (Int32.logand x y) (Int32.logand x z))
+    (Int32.logand y z)
+
+let sha256_big_sigma0 x =
+  Int32.logxor
+    (Int32.logxor (sha256_rotr x 2) (sha256_rotr x 13))
+    (sha256_rotr x 22)
+
+let sha256_big_sigma1 x =
+  Int32.logxor
+    (Int32.logxor (sha256_rotr x 6) (sha256_rotr x 11))
+    (sha256_rotr x 25)
+
+let sha256_small_sigma0 x =
+  Int32.logxor
+    (Int32.logxor (sha256_rotr x 7) (sha256_rotr x 18))
+    (Int32.shift_right_logical x 3)
+
+let sha256_small_sigma1 x =
+  Int32.logxor
+    (Int32.logxor (sha256_rotr x 17) (sha256_rotr x 19))
+    (Int32.shift_right_logical x 10)
+
+let sha256_hex input =
+  let input_length = String.length input in
+  let padded_length =
+    let minimum_length = input_length + 1 + 8 in
+    let remainder = minimum_length mod 64 in
+    if remainder = 0 then minimum_length
+    else minimum_length + (64 - remainder)
+  in
+  let message = Bytes.make padded_length '\000' in
+  Bytes.blit_string input 0 message 0 input_length;
+  Bytes.set message input_length (Char.chr 0x80);
+  let bit_length = Int64.mul (Int64.of_int input_length) 8L in
+  for i = 0 to 7 do
+    let shift = (7 - i) * 8 in
+    let byte =
+      Int64.(
+        shift_right_logical bit_length shift |> logand 0xffL |> to_int)
+    in
+    Bytes.set message (padded_length - 8 + i) (Char.chr byte)
+  done;
+  let read_u32 offset =
+    let byte i = Bytes.get message (offset + i) |> Char.code in
+    Int32.(
+      logor
+        (logor
+           (shift_left (of_int (byte 0)) 24)
+           (shift_left (of_int (byte 1)) 16))
+        (logor
+           (shift_left (of_int (byte 2)) 8)
+           (of_int (byte 3))))
+  in
+  let h0 = ref 0x6a09e667l in
+  let h1 = ref 0xbb67ae85l in
+  let h2 = ref 0x3c6ef372l in
+  let h3 = ref 0xa54ff53al in
+  let h4 = ref 0x510e527fl in
+  let h5 = ref 0x9b05688cl in
+  let h6 = ref 0x1f83d9abl in
+  let h7 = ref 0x5be0cd19l in
+  for chunk = 0 to (padded_length / 64) - 1 do
+    let base = chunk * 64 in
+    let w = Array.make 64 0l in
+    for i = 0 to 15 do
+      w.(i) <- read_u32 (base + (i * 4))
+    done;
+    for i = 16 to 63 do
+      w.(i) <-
+        Int32.add
+          (Int32.add (sha256_small_sigma1 w.(i - 2)) w.(i - 7))
+          (Int32.add (sha256_small_sigma0 w.(i - 15)) w.(i - 16))
+    done;
+    let a = ref !h0 in
+    let b = ref !h1 in
+    let c = ref !h2 in
+    let d = ref !h3 in
+    let e = ref !h4 in
+    let f = ref !h5 in
+    let g = ref !h6 in
+    let h = ref !h7 in
+    for i = 0 to 63 do
+      let t1 =
+        Int32.add
+          (Int32.add
+             (Int32.add
+                (Int32.add !h (sha256_big_sigma1 !e))
+                (sha256_ch !e !f !g))
+             sha256_k.(i))
+          w.(i)
+      in
+      let t2 =
+        Int32.add (sha256_big_sigma0 !a) (sha256_maj !a !b !c)
+      in
+      h := !g;
+      g := !f;
+      f := !e;
+      e := Int32.add !d t1;
+      d := !c;
+      c := !b;
+      b := !a;
+      a := Int32.add t1 t2
+    done;
+    h0 := Int32.add !h0 !a;
+    h1 := Int32.add !h1 !b;
+    h2 := Int32.add !h2 !c;
+    h3 := Int32.add !h3 !d;
+    h4 := Int32.add !h4 !e;
+    h5 := Int32.add !h5 !f;
+    h6 := Int32.add !h6 !g;
+    h7 := Int32.add !h7 !h
+  done;
+  Printf.sprintf "%08lx%08lx%08lx%08lx%08lx%08lx%08lx%08lx" !h0 !h1
+    !h2 !h3 !h4 !h5 !h6 !h7
+
+let semantic_value_digest_algorithm =
+  "sha256-normalized-proof-output-value-fingerprint-v1"
+
+let semantic_value_digest = sha256_hex
+
+let semantic_value_digest_result ~section ~name boundary row =
+  match replay_value_validation_failures_named ~section ~name boundary row with
+  | _ :: _ -> None
+  | [] -> (
+      match replay_value_fingerprint boundary row with
+      | None -> None
+      | Some fingerprint ->
+          Some
+            ( semantic_value_digest fingerprint,
+              semantic_value_digest_algorithm ))
+
+let absent_semantic_value_digest_metadata_json ?(prefix = "semanticValue") () =
+  [
+    (prefix ^ "DigestPresent", `Bool false);
+    (prefix ^ "Digest", `Null);
+    (prefix ^ "DigestAlgorithm", `String semantic_value_digest_algorithm);
+    (prefix ^ "DigestRedacted", `Bool false);
+  ]
+
+let semantic_value_digest_metadata_json ?(prefix = "semanticValue") ~section
+    ~name boundary row =
+  match semantic_value_digest_result ~section ~name boundary row with
+  | None -> absent_semantic_value_digest_metadata_json ~prefix ()
+  | Some (_digest, algorithm) ->
+      [
+        (prefix ^ "DigestPresent", `Bool true);
+        (prefix ^ "Digest", `Null);
+        (prefix ^ "DigestAlgorithm", `String algorithm);
+        (prefix ^ "DigestRedacted", `Bool true);
+      ]
+
+let semantic_value_digest_metadata_json_opt ?(prefix = "semanticValue")
+    ~section ~name boundary payload =
+  match (boundary, payload) with
+  | Some boundary, Some payload ->
+      semantic_value_digest_metadata_json ~prefix ~section ~name boundary
+        payload
+  | None, _ | _, None -> absent_semantic_value_digest_metadata_json ~prefix ()
+
 let redacted_replay_input_row_json ~section boundary replay_row =
   let name = replay_row_display_name boundary in
   `Assoc
@@ -8851,15 +9041,148 @@ let path_sensitive_expected_ledger_write_failures output_contract =
          proof_output_failure ~section:"ledgerWriteEvents" ~name
            ledger_write_path_failure_code)
 
+let proof_output_expected_semantic_value_digest boundary =
+  assoc_string "expectedSemanticValueDigest" boundary
+
+let proof_output_expected_semantic_value_digest_algorithm boundary =
+  assoc_string "expectedSemanticValueDigestAlgorithm" boundary
+
+type proof_output_semantic_value_match_status =
+  | Semantic_value_not_required
+  | Semantic_value_algorithm_missing
+  | Semantic_value_algorithm_unsupported
+  | Semantic_value_observed_unavailable
+  | Semantic_value_matched
+  | Semantic_value_mismatched
+
+let proof_output_semantic_value_match_status_json = function
+  | Semantic_value_not_required -> "not-required"
+  | Semantic_value_algorithm_missing -> "algorithm-missing"
+  | Semantic_value_algorithm_unsupported -> "algorithm-unsupported"
+  | Semantic_value_observed_unavailable -> "observed-unavailable"
+  | Semantic_value_matched -> "matched"
+  | Semantic_value_mismatched -> "mismatched"
+
+let proof_output_semantic_value_failure_code = function
+  | Semantic_value_not_required | Semantic_value_matched -> None
+  | Semantic_value_algorithm_missing ->
+      Some
+        "official-proof-runner-output-semantic-value-digest-algorithm-missing"
+  | Semantic_value_algorithm_unsupported ->
+      Some
+        "official-proof-runner-output-semantic-value-digest-algorithm-unsupported"
+  | Semantic_value_observed_unavailable ->
+      Some
+        "official-proof-runner-output-semantic-value-digest-unavailable"
+  | Semantic_value_mismatched ->
+      Some "official-proof-runner-output-semantic-value-mismatch"
+
+let proof_output_semantic_value_match_status boundary observed =
+  match proof_output_expected_semantic_value_digest boundary with
+  | None -> Semantic_value_not_required
+  | Some expected_digest -> (
+      match proof_output_expected_semantic_value_digest_algorithm boundary with
+      | None -> Semantic_value_algorithm_missing
+      | Some algorithm
+        when not (String.equal algorithm semantic_value_digest_algorithm) ->
+          Semantic_value_algorithm_unsupported
+      | Some _ -> (
+          match observed with
+          | None -> Semantic_value_observed_unavailable
+          | Some (observed_digest, _observed_algorithm)
+            when String.equal expected_digest observed_digest ->
+              Semantic_value_matched
+          | Some _ -> Semantic_value_mismatched))
+
+let proof_output_semantic_value_digest_failures ~section ~name boundary
+    output_row =
+  let expected_digest = proof_output_expected_semantic_value_digest boundary in
+  match expected_digest with
+  | None -> []
+  | Some _ ->
+      let observed =
+        semantic_value_digest_result ~section ~name boundary output_row
+      in
+      let fail code = proof_output_failure ~section ~name code in
+      let code =
+        proof_output_semantic_value_match_status boundary observed
+        |> proof_output_semantic_value_failure_code
+      in
+      Option.to_list (Option.map fail code)
+
+let proof_output_semantic_value_digest_metadata_json
+    ?(prefix = "semanticValue") ~section ~name boundary output_row =
+  let observed =
+    semantic_value_digest_result ~section ~name boundary output_row
+  in
+  let expected_digest = proof_output_expected_semantic_value_digest boundary in
+  let expected_algorithm =
+    proof_output_expected_semantic_value_digest_algorithm boundary
+  in
+  let match_status =
+    proof_output_semantic_value_match_status boundary observed
+    |> proof_output_semantic_value_match_status_json
+  in
+  let observed_fields =
+    match observed with
+    | None -> absent_semantic_value_digest_metadata_json ~prefix ()
+    | Some (_digest, algorithm) ->
+        [
+          (prefix ^ "DigestPresent", `Bool true);
+          (prefix ^ "Digest", `Null);
+          (prefix ^ "DigestAlgorithm", `String algorithm);
+          (prefix ^ "DigestRedacted", `Bool true);
+        ]
+  in
+  let expected_prefix = "expected" ^ String.capitalize_ascii prefix in
+  let expected_digest_present = Option.is_some expected_digest in
+  observed_fields
+  @ [
+      (expected_prefix ^ "DigestPresent", `Bool expected_digest_present);
+      (expected_prefix ^ "Digest", `Null);
+      ( expected_prefix ^ "DigestAlgorithm",
+        option_string_json expected_algorithm );
+      (expected_prefix ^ "DigestRedacted", `Bool expected_digest_present);
+      (prefix ^ "DigestMatchStatus", `String match_status);
+    ]
+
+let proof_output_semantic_value_digest_metadata_json_opt
+    ?(prefix = "semanticValue") ~section ~name boundary payload =
+  match (boundary, payload) with
+  | Some boundary, Some payload ->
+      proof_output_semantic_value_digest_metadata_json ~prefix ~section ~name
+        boundary payload
+  | None, _ | _, None ->
+      absent_semantic_value_digest_metadata_json ~prefix ()
+      @ [
+          ( "expected" ^ String.capitalize_ascii prefix ^ "DigestPresent",
+            `Bool false );
+          ( "expected" ^ String.capitalize_ascii prefix ^ "Digest", `Null );
+          ( "expected" ^ String.capitalize_ascii prefix ^ "DigestAlgorithm",
+            `Null );
+          ( "expected" ^ String.capitalize_ascii prefix ^ "DigestRedacted",
+            `Bool false );
+          (prefix ^ "DigestMatchStatus", `String "not-required");
+        ]
+
 let proof_output_value_failures ~section ~name boundary output_row =
   let replay_prefix = "official-proof-runner-replay-" in
-  replay_value_validation_failures_named ~section ~name boundary output_row
-  |> List.map (fun failure ->
-         if string_has_prefix ~prefix:replay_prefix failure then
-           "official-proof-runner-output-"
-           ^ String.sub failure (String.length replay_prefix)
-               (String.length failure - String.length replay_prefix)
-         else failure)
+  let value_failures =
+    replay_value_validation_failures_named ~section ~name boundary output_row
+    |> List.map (fun failure ->
+           if string_has_prefix ~prefix:replay_prefix failure then
+             "official-proof-runner-output-"
+             ^ String.sub failure (String.length replay_prefix)
+                 (String.length failure - String.length replay_prefix)
+           else failure)
+  in
+  let semantic_failures =
+    if value_failures = [] then
+      proof_output_semantic_value_digest_failures ~section ~name boundary
+        output_row
+    else []
+  in
+  value_failures @ semantic_failures
 
 let redacted_proof_output_row_json ~section boundary output_row =
   let name = replay_row_display_name boundary in
@@ -8876,6 +9199,8 @@ let redacted_proof_output_row_json ~section boundary output_row =
       ("valueRefPresent", `Bool (replay_payload_has_value_ref output_row));
     ]
     @ replay_payload_shape_metadata_json output_row
+    @ proof_output_semantic_value_digest_metadata_json ~section ~name boundary
+        output_row
     @ [
       ("payloadRedacted", `Bool true);
     ])
@@ -8896,6 +9221,8 @@ let redacted_proof_output_return_value_json boundary output_row =
       ("valueRefPresent", `Bool (replay_payload_has_value_ref output_row));
     ]
     @ replay_payload_shape_metadata_json output_row
+    @ proof_output_semantic_value_digest_metadata_json ~section:"returnValue"
+        ~name:"returnValue" boundary output_row
     @ [
       ("payloadRedacted", `Bool true);
     ])
@@ -9051,6 +9378,9 @@ let duplicate_proof_output_map_keys ~section matched_rows =
 let redacted_proof_output_map_ledger_write_json ~section expected output_row =
   let key_payload = proof_output_map_write_payload output_row "key" in
   let value_payload = proof_output_map_write_payload output_row "value" in
+  let key_boundary = proof_output_map_write_boundary expected "key" in
+  let value_boundary = proof_output_map_write_boundary expected "value" in
+  let event_name = proof_output_map_event_display_name expected in
   let payload_present field =
     match if String.equal field "key" then key_payload else value_payload with
     | None -> false
@@ -9087,6 +9417,12 @@ let redacted_proof_output_map_ledger_write_json ~section expected output_row =
     ]
     @ replay_payload_shape_metadata_json_opt ~prefix:"keyPayload" key_payload
     @ replay_payload_shape_metadata_json_opt ~prefix:"valuePayload" value_payload
+    @ proof_output_semantic_value_digest_metadata_json_opt
+        ~prefix:"keySemanticValue" ~section ~name:(event_name ^ ".key")
+        key_boundary key_payload
+    @ proof_output_semantic_value_digest_metadata_json_opt
+        ~prefix:"valueSemanticValue" ~section ~name:(event_name ^ ".value")
+        value_boundary value_payload
     @ [
       ("payloadRedacted", `Bool true);
     ])

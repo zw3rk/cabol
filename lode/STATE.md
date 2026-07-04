@@ -90,6 +90,19 @@ fail-closed replay/output diagnostic codes, while summaries remain
 redacted and do not echo raw witness bytes, map keys, map values, or
 proof outputs.
 
+2026-07-04 Midnight proof-output semantic digest follow-up: proof-output
+return values, scalar ledger writes, and map ledger-write key/value
+payloads can now carry optional expected semantic value digests in the
+proof-output contract. Validation computes an internal SHA-256 digest of
+the normalized accepted payload fingerprint only after ordinary schema
+validation succeeds, rejects missing/unsupported digest algorithms,
+rejects mismatches with stable
+`official-proof-runner-output-semantic-value-*` codes, and records
+redacted presence/algorithm/match-status metadata without echoing digest
+strings or raw low-cardinality values. This is still a local contract
+check; final binding to the real runner's proof-output format remains
+open.
+
 2026-07-01 bank cheque follow-up: the cheque theorems now carry explicit
 successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK
 patch handles `SerializeData`, `VerifyEd25519Signature`, and
