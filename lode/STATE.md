@@ -3176,13 +3176,15 @@ input validation summary, proof/verification output status, a stable v1
 source-artifact statuses, ABI/provisional-proof-index/replay-input/proof
 output digests, command stdout/stderr byte-length summaries,
 `propertyReplay` assertion fields, deterministic runner inputs,
-redaction policy, and the full `officialDirectProofRunner` object. The
-command summaries are stable v1 rows for captured and skipped commands:
-they record command kind, plan/result presence, executed state, status,
-command presence, command byte length/digest, exit code, stdout/stderr
-byte lengths and md5 digests, digest algorithms, and an explicit
-`summaryRedaction` policy. Raw command strings and path-derived
-digest/length evidence remain artifact-local evidence, not
+redaction policy, and an `officialDirectProofRunner` object whose
+captured command stdout/stderr fields are recursively replaced with
+length/digest redaction metadata. The command summaries are stable v1
+rows for captured and skipped commands: they record command kind,
+plan/result presence, executed state, status, command presence, command
+byte length/digest, exit code, stdout/stderr byte lengths and md5
+digests, digest algorithms, and an explicit `summaryRedaction` policy.
+Raw command strings and path-derived digest/length evidence remain
+artifact-local evidence, not
 property-stable replay fields; generated replay-schema properties assert
 the top-level replay shape, version-probe fields, and both executed and
 skipped proof-runner invocation fields. The deterministic generated replay
@@ -3205,7 +3207,9 @@ absent replay/proof/verification digest components instead of requiring
 tools to infer incompleteness from null fields. Successful runner replay
 therefore binds the replay input, current trusted official proof
 artifacts, proof output, and verification output in one replayable
-artifact instead of relying on the proof index digest alone. Official
+artifact instead of relying on the proof index digest alone, without
+retaining raw runner logs in the public manifest, proof index, or replay
+artifact. Official
 promotion now also requires that digest binding to be complete: a trusted
 runner/verifier success that removes the replay input or another bound
 artifact after validation remains `proofRunnerSuccessTrusted: true`, but

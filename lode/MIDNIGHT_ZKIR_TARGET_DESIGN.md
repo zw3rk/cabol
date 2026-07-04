@@ -2320,8 +2320,9 @@ Next actions:
    tool/library.
 3. Keep recording `.bzkir`, prover key, verifier key, source map,
    digest, size, freshness, generation status, validation status, tool
-   name, tool version, command line, stdout/stderr, and exit code in the
-   proof artifact index and primary manifest.
+   name, tool version, command line, stdout/stderr length/digest
+   redaction metadata, and exit code in the proof artifact index and
+   primary manifest.
 4. Continue to fail official mode on missing, empty, stale,
    incompatible, wrong circuit, wrong target, wrong version,
    digest-mismatched, invalid-pin, unpinned, or unverified-pin outputs.
@@ -2406,14 +2407,15 @@ Next actions:
 5. Persist replay metadata sufficient for deterministic reruns:
    command argv, runner version, ABI digest, proof-artifact digest,
    replay-input digest, trusted official `.bzkir` / prover-key /
-   verifier-key digests, output digests, exit code, stdout/stderr length,
-   redaction status, and source/circuit context. The standalone
+   verifier-key digests, output digests, exit code, stdout/stderr
+   length/digest summaries, redaction status, and source/circuit context.
+   The standalone
    `contract.midnight-proof-runner-replay.json` artifact now carries a
    stable v1 schema contract, machine phase/code/outcome fields,
    ABI/provisional-proof-index/replay-input/trusted-proof-artifact/
    proof-output digests, digest-binding status, command summaries,
-   property-replay assertions, and the full runner object. Command
-   summaries are now a stable v1 sub-contract with command kind,
+   property-replay assertions, and a runner object with raw command logs
+   redacted. Command summaries are now a stable v1 sub-contract with command kind,
    plan/result presence, executed state, status, command presence,
    command byte length/digest, exit code, stdout/stderr byte
    lengths/digests, digest algorithms, and an explicit summary redaction
@@ -5226,8 +5228,10 @@ Twenty-ninth implementation slice (2026-07-03):
   presence, executed state, status, exit code, command length/digest,
   stdout/stderr byte lengths/digests, digest algorithms, and a redaction
   policy. Raw command strings are retained as non-stable artifact
-  evidence; full captured stdout/stderr stay only in the embedded
-  `officialDirectProofRunner` object.
+  evidence; full captured stdout/stderr are not retained in the embedded
+  `officialDirectProofRunner` object. Public manifest, proof-index, and
+  replay-artifact embeddings recursively replace those fields with
+  length/digest redaction metadata.
 - It adds a `propertyReplay` object with generator-free replay intent,
   assertable phase/code/status/outcome fields, private-payload redaction
   policy, and stable field names for the future generated PBT replay

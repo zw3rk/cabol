@@ -3780,6 +3780,31 @@ let captured_command_json result =
       ("stderr", `String (String.trim result.captured_stderr));
     ]
 
+let redacted_command_output_json stream value =
+  let trimmed = String.trim value in
+  `Assoc
+    [
+      ("stream", `String stream);
+      ("redacted", `Bool true);
+      ("byteLength", `Int (String.length trimmed));
+      ("digest", `String (Digest.string trimmed |> Digest.to_hex));
+      ("digestAlgorithm", `String "md5");
+      ( "redactionStatus",
+        `String "stdout-stderr-length-and-digest-only-v1" );
+    ]
+
+let rec redact_command_output_fields_json = function
+  | `Assoc fields ->
+      `Assoc
+        (fields
+        |> List.map (fun (name, value) ->
+               match name, value with
+               | ("stdout" | "stderr"), `String text ->
+                   (name, redacted_command_output_json name text)
+               | _ -> (name, redact_command_output_fields_json value)))
+  | `List values -> `List (List.map redact_command_output_fields_json values)
+  | value -> value
+
 let official_serializer_validation_command ~tool_command ~candidate_path =
   Printf.sprintf "%s mock-compile %s" (Filename.quote tool_command)
     (Filename.quote candidate_path)
@@ -11325,6 +11350,7 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
     ~output_dir ?(official_direct_success = false)
     official_proof_runner_contract =
   let runner_json = official_proof_runner_contract.proof_runner_json in
+  let redacted_runner_json = redact_command_output_fields_json runner_json in
   let status = official_proof_runner_contract.proof_runner_status in
   let failures = official_proof_runner_contract.proof_runner_failures in
   let invoked = official_proof_runner_contract.proof_runner_invoked in
@@ -11611,7 +11637,8 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
           [
             ("privateWitnessPayloads", `String "redacted");
             ("replayInputPayloads", `String "redacted");
-            ("stdoutStderr", `String "captured-verbatim");
+            ( "stdoutStderr",
+              `String "embedded-runner-json-length-and-digest-only-v1" );
           ] );
       ( "propertyReplay",
         `Assoc
@@ -11696,7 +11723,7 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
                 runner_json );
           ] );
       ( "officialDirectProofRunner",
-        official_proof_runner_contract.proof_runner_json );
+        redacted_runner_json );
       ( "failures",
         string_list_json official_proof_runner_contract.proof_runner_failures );
     ]
@@ -13440,7 +13467,8 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
           ?official_proof_tool_lifecycle
           ~proof_circuits:proof_circuit_names direct_zkir_official_text );
       ( "officialDirectProofRunner",
-        official_proof_runner_contract.proof_runner_json );
+        redact_command_output_fields_json
+          official_proof_runner_contract.proof_runner_json );
       ( "officialDirectProofRunnerReplayArtifact",
         `String official_proof_runner_replay_artifact_name );
       ( "officialDirectProofRunnerReplayArtifactStatus",
@@ -13663,7 +13691,8 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
           ?official_proof_tool_lifecycle
           ~proof_circuits:proof_circuit_names official_text );
       ( "officialDirectProofRunner",
-        official_proof_runner_contract.proof_runner_json );
+        redact_command_output_fields_json
+          official_proof_runner_contract.proof_runner_json );
       ( "officialDirectProofRunnerReplayArtifact",
         `String official_proof_runner_replay_artifact_name );
       ( "officialDirectProofRunnerReplayArtifactStatus",

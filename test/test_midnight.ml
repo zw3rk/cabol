@@ -5937,6 +5937,8 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
        fi\n\
        if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
       \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+      \  printf 'runner stdout leaked witness %s\\n'\n\
+      \  printf 'runner stderr leaked witness %s\\n' >&2\n\
       \  printf '{\"circuit\":\"post\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"author_public_key\",\"value\":{\"bytesHex\":\"%s\"}}]}\\n' > \"$5\"\n\
       \  printf '{\"circuit\":\"post\",\"verified\":true}\\n' > \"$6\"\n\
       \  printf 'proved %%s verified %%s\\n' \"$5\" \"$6\"\n\
@@ -5944,6 +5946,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
        fi\n\
        printf 'proof runner replay should not run during compile\\n' >&2\n\
        exit 41\n"
+      witness_hash_secret_hex_32 witness_hash_secret_hex_32
       witness_hash_public_key_hex_32
   in
   let pure_branch_runner_script =
@@ -7661,12 +7664,23 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"compactType": "Bytes<32>"|} witness_hash_verified_manifest;
   assert_contains "verified witness hash replay redacts payloads"
     {|"payloadRedacted": true|} witness_hash_verified_manifest;
+  assert_contains "verified witness hash manifest redacts runner stdout"
+    {|"stream": "stdout"|} witness_hash_verified_manifest;
+  assert_contains "verified witness hash manifest redacts runner stderr"
+    {|"stream": "stderr"|} witness_hash_verified_manifest;
+  assert_contains "verified witness hash manifest records log redaction"
+    {|"redactionStatus": "stdout-stderr-length-and-digest-only-v1"|}
+    witness_hash_verified_manifest;
   assert_not_contains "verified witness hash manifest does not leak secret"
     witness_hash_secret_hex_32 witness_hash_verified_manifest;
   assert_contains "verified witness hash proof index marks official zkir"
     {|"officialZkir": true|} witness_hash_verified_proof_index;
   assert_contains "verified witness hash proof index marks raw zkir"
     {|"rawZkirEmitted": true|} witness_hash_verified_proof_index;
+  assert_contains "verified witness hash proof index redacts runner stdout"
+    {|"stream": "stdout"|} witness_hash_verified_proof_index;
+  assert_contains "verified witness hash proof index redacts runner stderr"
+    {|"stream": "stderr"|} witness_hash_verified_proof_index;
   assert_not_contains "verified witness hash proof index does not leak secret"
     witness_hash_secret_hex_32 witness_hash_verified_proof_index;
   let witness_hash_official_text =
@@ -7831,6 +7845,13 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     witness_hash_replay_artifact;
   assert_contains "verified witness hash artifact redacts payloads"
     {|"payloadRedacted": true|} witness_hash_replay_artifact;
+  assert_contains "verified witness hash artifact records log redaction policy"
+    {|"stdoutStderr": "embedded-runner-json-length-and-digest-only-v1"|}
+    witness_hash_replay_artifact;
+  assert_contains "verified witness hash artifact redacts runner stdout"
+    {|"stream": "stdout"|} witness_hash_replay_artifact;
+  assert_contains "verified witness hash artifact redacts runner stderr"
+    {|"stream": "stderr"|} witness_hash_replay_artifact;
   assert_not_contains "verified witness hash artifact does not leak secret"
     witness_hash_secret_hex_32 witness_hash_replay_artifact;
   let ( group_disclosure_verified_dir,
