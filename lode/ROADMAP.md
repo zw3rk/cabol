@@ -3633,10 +3633,14 @@ dependencies.
   treat Lean Nat literals as `Nat.zero` / `Nat.succ`; the direct Bank-10
   optimizer replay still timed out after 600s, but the final profile
   reached about `progress@22382000` with `reduceMatch.miss=0`,
-  `reduceMatch.hit=70882`, and `opaqueFallback=268976`. Keep this as a
-  useful local reducer direction, but the remaining Bank-10 track is CEK
-  state/step residual traversal after direct match reduction, not the old
-  Nat-pattern miss alone. A later scratch CEK-step reducer in
+  `reduceMatch.hit=70882`, and `opaqueFallback=268976`. This narrow
+  Nat-literal branch is now productized in `patch_match_fastpath()`, with
+  a fresh `/tmp/cabol-bank02-natmatch` Bank-02 `Spec`/`Obligations`
+  rebuild and warmed `CabolBlaster.Optimize` check still fast
+  (`Undetermined` in 3.9s). Keep this as a useful reducer improvement,
+  but the remaining Bank-10 track is CEK state/step residual traversal
+  after direct match reduction, not the old Nat-pattern miss alone. A
+  later scratch CEK-step reducer in
   `OptimizeApp.lean` compiled and reduced obvious `CekMachine.step` /
   `ifBoundOtherwiseError` states, but direct Bank-10 `Optimize` still
   timed out after 300s at `progress@16417000`; traversal shifted to

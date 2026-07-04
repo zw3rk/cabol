@@ -786,6 +786,12 @@ private def ctorAppInfo? (e : Expr) : TranslateEnvT (Option (Name × Array Expr)
       | _ => return none
   | _ => return none
 
+private partial def natLit? (e : Expr) : Option Nat :=
+  match e with
+  | Expr.lit (Literal.natVal n) => some n
+  | Expr.mdata _ body => natLit? body
+  | _ => none
+
 private partial def matchCtorPattern? (value pattern : Expr) : TranslateEnvT CtorPatternMatch := do
   match pattern with
   | Expr.fvar .. => return .yes #[value]
@@ -797,22 +803,34 @@ private partial def matchCtorPattern? (value pattern : Expr) : TranslateEnvT Cto
       else
         return .unknown
   | Expr.const n _ =>
-      match (← getConstEnvInfo n) with
-      | ConstantInfo.ctorInfo _ =>
-          match (← ctorAppInfo? value) with
-          | some (valueCtor, valueArgs) =>
-              if valueCtor == n && valueArgs.isEmpty then
-                return .yes #[]
-              else
-                return .no
-          | none => return .unknown
-      | _ => return .unknown
+      if n == ``Nat.zero then
+        match natLit? value with
+        | some 0 => return .yes #[]
+        | some _ => return .no
+        | none => return .unknown
+      else
+        match (← getConstEnvInfo n) with
+        | ConstantInfo.ctorInfo _ =>
+            match (← ctorAppInfo? value) with
+            | some (valueCtor, valueArgs) =>
+                if valueCtor == n && valueArgs.isEmpty then
+                  return .yes #[]
+                else
+                  return .no
+            | none => return .unknown
+        | _ => return .unknown
   | Expr.app .. =>
       let (patternFn, patternArgs) := getAppFnWithArgs pattern
       match patternFn with
       | Expr.const n _ =>
           if n == ``namedPattern then
             return .unknown
+          else if n == ``Nat.succ then
+            match natLit? value, patternArgs[0]? with
+            | some 0, _ => return .no
+            | some (Nat.succ pred), some predPattern =>
+                matchCtorPattern? (Expr.lit (Literal.natVal pred)) predPattern
+            | _, _ => return .unknown
           else
             match (← getConstEnvInfo n) with
             | ConstantInfo.ctorInfo info =>

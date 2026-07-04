@@ -814,9 +814,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > profile reached about `progress@22382000`; the last complete point had
 > `reduceMatch.hit=70882`, `reduceMatch.miss=0`,
 > `reduceMatch.cacheHit=443125`, `appImplicit=13722562`, and
-> `opaqueFallback=268976`. Keep the Nat matcher as useful local evidence,
-> but do not classify it as Bank-10 closure; the next pass should target
-> CEK state/step residual traversal after direct match reduction.
+> `opaqueFallback=268976`. The narrow Nat-literal branch is now
+> productized in `patch_match_fastpath()`, and a fresh
+> `/tmp/cabol-bank02-natmatch` run rebuilt Bank-02 `Spec`/`Obligations`
+> from a clean checkout; warmed `CabolBlaster.Optimize` still completes
+> quickly in 3.9s with `Undetermined`. Keep the Nat matcher as useful
+> local progress, but do not classify it as Bank-10 closure; the next
+> pass should target CEK state/step residual traversal after direct match
+> reduction.
 > A later scratch CEK-step reducer in `OptimizeApp.lean` compiled and
 > reduced obvious `CekMachine.step` / `ifBoundOtherwiseError` states, but a
 > direct `CabolBlaster.Optimize` replay still timed out after 300s. The

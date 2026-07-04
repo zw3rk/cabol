@@ -694,7 +694,16 @@ sampling remained dominated by `CekMachine.runSteps.match_1` with
 `step.match_3` as the next CEK app-traversal head. This confirms the
 Nat-literal direct matcher as a real local improvement, but not Bank-10
 closure; the remaining blocker is CEK state/step residual traversal, not
-the old Nat-pattern direct-match miss alone.
+the old Nat-pattern direct-match miss alone. A later runner follow-up
+productized this narrow Nat-literal branch inside
+`patch_match_fastpath()`: direct constructor-pattern matching now treats
+Lean Nat literals as `Nat.zero` / `Nat.succ` patterns when the
+`BLASTER_LAKE_PREP_CEK=1` match fast path is enabled. A fresh
+`/tmp/cabol-bank02-natmatch` Bank-02 generated-project run rebuilt
+`Spec` and `Obligations` from a clean dependency checkout, and warmed
+`CabolBlaster.Optimize` still completed quickly in 3.9s with
+`Undetermined`. This validates the runner patch shape without changing
+the Bank-10 classification.
 
 2026-07-04 bank-10 CEK-step reducer probe: the same scratch workspace
 then patched `OptimizeApp.lean` with a small syntactic reducer for
