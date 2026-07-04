@@ -2409,22 +2409,61 @@ let return_bookkeeping_dependency instruction wire_id =
       | None -> false)
   | _ -> false
 
-let single_byte_slice_receiver instruction wire_id =
+let slice_range_cuts_field ~offset ~width widths =
+  if offset < 0 || width <= 0 then false
+  else
+    let slice_start = offset in
+    let slice_end = offset + width in
+    let rec loop byte_offset = function
+      | [] -> false
+      | field_width :: rest ->
+          let field_start = byte_offset in
+          let field_end = byte_offset + field_width in
+          let overlaps = field_end > slice_start && field_start < slice_end in
+          let fully_selected =
+            field_start >= slice_start && field_end <= slice_end
+          in
+          (overlaps && not fully_selected) || loop field_end rest
+    in
+    loop 0 widths
+
+let fixed_bytes_slice_receiver_payload instruction wire_id =
   match (instruction.opcode, instruction.encoder_payload) with
   | Expr_slice, Some payload -> (
       match
         ( json_string_value "sourceExpressionInputWireId" payload,
+          json_int_value "sliceOffset" payload,
           json_int_value "sliceWidth" payload,
           json_string_value "sourceType" payload,
           json_string_value "expressionType" payload )
       with
-      | Some source_wire_id, Some 1, Some source_type, Some expression_type
-        ->
-          String.equal source_wire_id wire_id
-          && Option.is_some (bytes_width_of_type (Some source_type))
-          && bytes_width_of_type (Some expression_type) = Some 1
-      | _ -> false)
-  | _ -> false
+      | Some source_wire_id, Some offset, Some width, Some source_type,
+        Some expression_type -> (
+          match
+            ( bytes_width_of_type (Some source_type),
+              bytes_width_of_type (Some expression_type) )
+          with
+          | Some source_width, Some output_width
+            when String.equal source_wire_id wire_id
+                 && width = output_width
+                 && offset >= 0
+                 && width > 0
+                 && offset + width <= source_width ->
+              Some (source_width, offset, width)
+          | _ -> None)
+      | _ -> None)
+  | _ -> None
+
+let fixed_bytes_slice_receiver instruction wire_id =
+  Option.is_some (fixed_bytes_slice_receiver_payload instruction wire_id)
+
+let fixed_bytes_slice_requires_byte_split instruction wire_id =
+  match fixed_bytes_slice_receiver_payload instruction wire_id with
+  | None -> false
+  | Some (source_width, offset, width) -> (
+      match field_byte_widths_for_bytes source_width with
+      | Ok widths -> slice_range_cuts_field ~offset ~width widths
+      | Error _ -> false)
 
 let single_byte_index_access_receiver instruction wire_id =
   match (instruction.opcode, instruction.encoder_payload) with
@@ -2441,8 +2480,12 @@ let single_byte_index_access_receiver instruction wire_id =
       | _ -> false)
   | _ -> false
 
-let fixed_bytes_single_byte_receiver instruction wire_id =
-  single_byte_slice_receiver instruction wire_id
+let fixed_bytes_byte_split_receiver instruction wire_id =
+  fixed_bytes_slice_requires_byte_split instruction wire_id
+  || single_byte_index_access_receiver instruction wire_id
+
+let fixed_bytes_supported_receiver instruction wire_id =
+  fixed_bytes_slice_receiver instruction wire_id
   || single_byte_index_access_receiver instruction wire_id
 
 let fixed_bytes_typed_wire circuit wire_id =
@@ -2450,60 +2493,60 @@ let fixed_bytes_typed_wire circuit wire_id =
   | Some wire -> Option.is_some (bytes_width_of_type wire.typ)
   | None -> false
 
-let fixed_bytes_wire_supported_single_byte_receiver circuit wire_id =
+let fixed_bytes_wire_supported_byte_split_receiver circuit wire_id =
   fixed_bytes_typed_wire circuit wire_id
   &&
   match wire_consumers circuit wire_id with
   | [] -> false
   | consumers ->
       List.exists
-        (fun instruction -> fixed_bytes_single_byte_receiver instruction wire_id)
+        (fun instruction -> fixed_bytes_byte_split_receiver instruction wire_id)
         consumers
       && List.for_all
            (fun instruction ->
-             fixed_bytes_single_byte_receiver instruction wire_id
+             fixed_bytes_supported_receiver instruction wire_id
              || assignment_bookkeeping_dependency instruction wire_id
              || branch_bookkeeping_dependency instruction wire_id
              || return_bookkeeping_dependency instruction wire_id)
            consumers
 
-let fixed_bytes_reference_single_byte_only circuit instruction wire_id =
+let fixed_bytes_reference_byte_split_only circuit instruction wire_id =
   match reference_source_and_output instruction with
   | Some (Some source_wire_id, Some output_wire_id) ->
       String.equal source_wire_id wire_id
       && fixed_bytes_typed_wire circuit source_wire_id
-      && fixed_bytes_wire_supported_single_byte_receiver circuit output_wire_id
+      && fixed_bytes_wire_supported_byte_split_receiver circuit output_wire_id
   | _ -> false
 
-let fixed_bytes_public_input_single_byte_only circuit wire_id =
+let fixed_bytes_public_input_byte_split_only circuit wire_id =
   match wire_by_id circuit.wires wire_id with
   | Some wire when Option.is_some (bytes_width_of_type wire.typ) -> (
       match wire_consumers circuit wire_id with
       | [] -> false
       | consumers ->
-          let has_supported_slice_path =
+          let has_supported_byte_split_path =
             List.exists
               (fun instruction ->
-                fixed_bytes_single_byte_receiver instruction wire_id)
+                fixed_bytes_byte_split_receiver instruction wire_id)
               consumers
             || List.exists
                  (fun instruction ->
-                   fixed_bytes_reference_single_byte_only circuit instruction
+                   fixed_bytes_reference_byte_split_only circuit instruction
                      wire_id)
                  consumers
           in
           let all_consumers_supported =
             List.for_all
               (fun instruction ->
-                fixed_bytes_single_byte_receiver instruction wire_id
-                || fixed_bytes_reference_single_byte_only circuit instruction
+                fixed_bytes_supported_receiver instruction wire_id
+                || fixed_bytes_reference_byte_split_only circuit instruction
                      wire_id
                 || assignment_bookkeeping_dependency instruction wire_id
                 || branch_bookkeeping_dependency instruction wire_id
                 || return_bookkeeping_dependency instruction wire_id)
               consumers
           in
-          has_supported_slice_path && all_consumers_supported)
+          has_supported_byte_split_path && all_consumers_supported)
   | _ -> false
 
 let vector_public_input_static_length_only circuit wire_id =
@@ -3232,11 +3275,11 @@ let initialize_proof_inputs ctx circuit =
     | Some wire when vector_public_input_static_length_only circuit wire.wire_id ->
         ()
     | Some wire
-      when fixed_bytes_public_input_single_byte_only circuit wire.wire_id -> (
+      when fixed_bytes_public_input_byte_split_only circuit wire.wire_id -> (
         match bytes_width_of_type wire.typ with
         | None ->
             add_ir_source_blocker ctx
-              "official-irsource-single-byte-slice-source-type-unsupported"
+              "official-irsource-byte-split-source-type-unsupported"
         | Some width ->
             let widths = single_byte_field_widths width in
             let indices = allocate_input_indices widths in
@@ -4570,9 +4613,15 @@ let lower_slice_instruction ctx circuit instruction =
           | Some source_width, Some output_width, Ok source_indices,
             Ok source_widths, Ok output_widths, Ok expected_source_widths,
             Ok expected_output_widths ->
-              let source_uses_single_byte_split =
-                width = 1 && output_width = 1
-                && source_widths = single_byte_field_widths source_width
+              let source_uses_byte_split =
+                source_widths = single_byte_field_widths source_width
+              in
+              let byte_split_output_widths =
+                single_byte_field_widths output_width
+              in
+              let effective_output_widths =
+                if source_uses_byte_split then byte_split_output_widths
+                else expected_output_widths
               in
               if offset < 0 then
                 add_ir_source_blocker ctx
@@ -4588,11 +4637,14 @@ let lower_slice_instruction ctx circuit instruction =
                   "official-irsource-slice-bounds-unsupported"
               else if
                 source_widths <> expected_source_widths
-                && not source_uses_single_byte_split
+                && not source_uses_byte_split
               then
                 add_ir_source_blocker ctx
                   "official-irsource-slice-source-width-mismatch"
-              else if output_widths <> expected_output_widths then
+              else if
+                output_widths <> expected_output_widths
+                && output_widths <> effective_output_widths
+              then
                 add_ir_source_blocker ctx
                   "official-irsource-slice-output-width-mismatch"
               else if
@@ -4611,7 +4663,7 @@ let lower_slice_instruction ctx circuit instruction =
                 with
                 | Error reason -> add_ir_source_blocker ctx reason
                 | Ok (selected_indices, selected_widths) ->
-                    if selected_widths <> expected_output_widths then
+                    if selected_widths <> effective_output_widths then
                       add_ir_source_blocker ctx
                         "official-irsource-slice-output-width-mismatch"
                     else
@@ -4623,7 +4675,7 @@ let lower_slice_instruction ctx circuit instruction =
                           selected_indices
                       in
                       set_wire_memory ctx ~binding_kind:"slice-output" circuit
-                        output_wire_id output_widths output_indices))
+                        output_wire_id effective_output_widths output_indices))
 
 let lower_bytes_concat_instruction ctx circuit instruction =
   match instruction.encoder_payload with
@@ -6779,7 +6831,7 @@ let official_ir_source_candidate_json ~contract circuit =
                when vector_public_input_static_length_only circuit wire.wire_id ->
                  None
              | Some wire
-               when fixed_bytes_public_input_single_byte_only circuit wire.wire_id
+               when fixed_bytes_public_input_byte_split_only circuit wire.wire_id
                -> (
                  match bytes_width_of_type wire.typ with
                  | Some width -> Some (single_byte_field_widths width)
