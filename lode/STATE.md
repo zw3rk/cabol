@@ -4413,12 +4413,15 @@ top-level replay shape status, section-shape status, shape rows, and
 normalized verifier-result fields, under the generated property harness
 across static readiness, untrusted successful replay, verified successful
 replay, verified scalar read-only ledger replay, verified byte-vector
-read-only ledger replay, scalar ledger snapshot overflow rejection,
-byte-vector ledger snapshot exact-width rejection, overwide public-input
-rejection, invalid replay JSON, non-object top-level replay JSON, missing
-required `entryArguments`, proof-output circuit mismatch, verifier-output
-circuit mismatch, schema-valid verifier rejection, verifier success alias
-conflict, and non-Boolean verifier success alias rejection. The typed generated model
+read-only ledger replay, verified scalar `ZK-FIELD-ELEMENT` identity
+replay, scalar ledger snapshot overflow rejection, byte-vector ledger
+snapshot exact-width rejection, scalar Field identity over-modulus
+rejection, scalar Field wrong-domain replay rejection, overwide
+public-input rejection, invalid replay JSON, non-object top-level replay
+JSON, missing required `entryArguments`, proof-output circuit mismatch,
+verifier-output circuit mismatch, schema-valid verifier rejection,
+verifier success alias conflict, and non-Boolean verifier success alias
+rejection. The typed generated model
 skeleton also exists for PBT-C,
 canonical model invariants exist for PBT-D, and the first PBT-E positive
 renderer/parser-roundtrip slice is in place for the Cardano scalar and

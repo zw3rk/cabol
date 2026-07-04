@@ -530,6 +530,11 @@ Current status:
   parser/lowerer/input-adapter/proof-setup/direct-emitter reproduction,
   checks source spans or boundary payloads where applicable, and redacts
   private witness bytes while retaining length and digest metadata.
+- Implemented in the generated Midnight replay-schema property: scalar
+  `ZK-FIELD-ELEMENT` identity success plus over-modulus and wrong-domain
+  replay failures. The property checks stable replay artifact
+  phase/code/status fields, redacted `source_field` payload rows, scalar
+  Field ABI metadata, and raw over-modulus value redaction.
 - Implemented in focused Midnight backend coverage, not yet in generated
   replay: map-shaped ledger snapshot input validation using ABI
   `mapBoundary` metadata, recursive key/value payload checks, duplicate
