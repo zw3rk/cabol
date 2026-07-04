@@ -3509,7 +3509,13 @@ dependencies.
   Bank-11 builds `Prepared`, `Obligations`, and `Diagnostics`, but
   `CabolBlaster.Theorems` times out after 1200s. A prior bank-12 run
   built `Prepared` in 288s plus `Obligations` and `Diagnostics`, but
-  `CabolBlaster.Theorems` times out after 1200s. Bank-13 now also builds
+  `CabolBlaster.Theorems` times out after 1200s. A fresh 2026-07-04
+  Bank-12 strict recheck in
+  `/tmp/cabol-bank12-current-proof/bank-12-free-pass.blaster` rebuilt
+  `Spec`, `Prepared`, and `Obligations`, but strict `Theorems` again
+  timed out after 1200s and direct warmed `CabolBlaster.Optimize` timed
+  out under 900s with no `Optimize.olean`; keep Bank-12 on
+  optimizer/proof-shape scale work after preparation. Bank-13 now also builds
   `Prepared`, `Obligations`, and `Diagnostics`, but
   `CabolBlaster.Theorems` times out after 1200s. Bank-04 and bank-10
   now build `Prepared`, `Obligations`, and `Diagnostics`, but

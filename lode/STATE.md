@@ -268,6 +268,17 @@ splitting while leaving the attacker-payout premise intact. It replayed
 timed out under a 600s wall cap (`exit=124`). Do not promote output
 witness co-location alone as Bank-12 closure.
 
+2026-07-04 bank-12 fresh strict/optimizer recheck: a fresh
+`/tmp/cabol-bank12-current-proof/bank-12-free-pass.blaster` run with
+`BLASTER_LAKE_REUSE=0`, `BLASTER_LAKE_PREP_CEK=1`, and a 1200s Lake
+timeout rebuilt the current nonrecursive 95,551-byte / 1,167-line /
+185-builtin profile. `Spec`, `Prepared`, and `Obligations` all built, but
+strict `CabolBlaster.Theorems` still timed out after 1200s. Unlike
+Bank-00 and Bank-02, the direct warmed `CabolBlaster.Optimize` split also
+timed out under a 900s shell cap, leaving no `Optimize.olean`; Bank-12
+therefore remains optimizer/proof-shape scale work after preparation, not
+generated source or CEK-preparation work.
+
 2026-07-02 bank-13 pruning follow-up: the almost-there cheque-id theorem
 now drops proof-only config-reference, owner mirror, and
 bank-continuation-lovelace assumptions plus matching unused metadata. It

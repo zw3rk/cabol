@@ -991,6 +991,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `CabolBlaster.Theorems` still times out under 180s. Keep Bank-12 as
 > optimizer/proof-shape scale work; do not reopen it as a missing
 > ByteString open, missing datum split, or source Blasterization issue.
+> A fresh 2026-07-04 strict recheck in
+> `/tmp/cabol-bank12-current-proof/bank-12-free-pass.blaster` rebuilt
+> `Spec`, `Prepared`, and `Obligations` for the same nonrecursive
+> 95,551-byte / 1,167-line / 185-builtin profile. Strict
+> `CabolBlaster.Theorems` still timed out after the full 1200s Lake cap,
+> and direct warmed `CabolBlaster.Optimize` also timed out under a 900s
+> shell cap with no `Optimize.olean`. Bank-12 remains optimizer/proof-shape
+> scale after preparation, unlike Bank-00/02 where only-Optimize finishes
+> quickly.
 > A later script-hash disjointness scratch in the same preserved
 > workspace proved standalone bank/account script-hash non-overlap
 > lemmas, but generated-theorem variants exposing the first input, then
