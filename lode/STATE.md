@@ -1459,6 +1459,16 @@ shape is not sufficient as a standalone Bank-02 closure. Do not promote
 the ABI-preserving literal witness change unless it is paired with a
 stronger final theorem bridge.
 
+2026-07-04 bank-02 fresh strict recheck: a fresh
+`/tmp/cabol-bank02-current-proof/bank-02-mutual-exclusion.blaster` run
+with `BLASTER_LAKE_REUSE=0`, `BLASTER_LAKE_PREP_CEK=1`, and a 1200s Lake
+timeout rebuilt the current nonrecursive 83,895-byte / 1,030-line /
+159-builtin profile. `Spec`, `Prepared`, and `Obligations` all built, and
+the direct warmed `CabolBlaster.Optimize` target completed in 6.1s with
+`Undetermined`. The strict `CabolBlaster.Theorems` target still timed out
+after 1200s, so Bank-02 remains theorem/SMT proof-search work after
+optimization, not generated source, CEK preparation, or optimizer scale.
+
 2026-07-02 theorem-function operand follow-up: bounded
 `FUNCTION COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
 `FUNCTION SUM-INPUT/OUTPUT-VALUE-AT-SCRIPT`, and

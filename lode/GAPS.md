@@ -386,6 +386,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > direct theorem run still timed out under a 900s shell cap after
 > replaying `Prepared`. Do not promote literal exploit witnesses alone;
 > Bank-02 still needs a stronger final theorem bridge.
+> A fresh 2026-07-04 strict recheck in
+> `/tmp/cabol-bank02-current-proof/bank-02-mutual-exclusion.blaster`
+> rebuilt `Spec`, `Prepared`, and `Obligations` for the same nonrecursive
+> 83,895-byte / 1,030-line / 159-builtin profile; direct warmed
+> `CabolBlaster.Optimize` completed in 6.1s with `Undetermined`, while
+> strict `CabolBlaster.Theorems` timed out after the full 1200s Lake cap.
+> Bank-02 is still theorem/SMT proof-search work after optimization, not
+> generated source, CEK preparation, or optimizer scale.
 > Scratch follow-ups should not switch bounded `COUNT AT LEAST` lowering
 > to positive-only disjunction globally: Bank-00 and Bank-02 still timed
 > out in `Theorems`, and closed CTF-08 regressed to a 1200s theorem

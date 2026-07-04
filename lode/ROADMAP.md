@@ -3345,6 +3345,13 @@ dependencies.
   `Undetermined`), but the direct `CabolBlaster.Theorems` run still
   timed out under a 900s cap after replaying `Prepared`. Do not promote
   literal exploit witnesses alone.
+  A fresh 2026-07-04 strict recheck in
+  `/tmp/cabol-bank02-current-proof/bank-02-mutual-exclusion.blaster`
+  rebuilt `Spec`, `Prepared`, and `Obligations`; warmed
+  `CabolBlaster.Optimize` completed in 6.1s with `Undetermined`, while
+  strict `CabolBlaster.Theorems` still timed out after the full 1200s
+  Lake cap. Keep Bank-02 classified as theorem/SMT proof-search work
+  after optimization.
   The next Bank-02 attempt needs a stronger
   spending-path bridge or a materially different theorem layout.
   A later `/tmp/cabol-bank02-codex-next` scratch reducer targeted the
