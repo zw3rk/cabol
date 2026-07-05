@@ -106,7 +106,13 @@ native one-slot Field layout for the two return arms, lowers the
 `wire.branch` row to `cond_select` plus `output`, promotes through
 verified official-direct replay for both the true and false branches,
 and rejects out-of-range scalar Field branch-arm replay inputs before
-proof-runner invocation. General Field/Data scalarization remains open.
+proof-runner invocation. Public native scalar Field equality now also
+lowers for the narrow `Field == Field` / `Field != Field` IrSource
+shape. Verified lifecycle replay currently covers the source-level
+`IF LEFT-FIELD IS EQUAL TO RIGHT-FIELD` Boolean-return shape, which
+lowers to `test_eq`, Boolean branch selection, and a Boolean return with
+two 32-byte scalar Field proof inputs and local scalar Field range
+validation. General Field/Data scalarization remains open.
 
 2026-07-04 Midnight packed byte-split follow-up:
 `SLICE-BYTES(1, 1, SOURCE-VALUE)` over a fixed public `Bytes<N>` /
@@ -4194,6 +4200,13 @@ shape. The new receiver is deliberately limited to standalone
 `wire.return` consumers outside branch arms, so return/reject
 authorization branches and broader Field control flow still need their
 own explicit promotion.
+Public native scalar Field equality now shares the same layout for
+`Field == Field` and `Field != Field` only when both operands are public
+`COMPUTATIONAL-X` / `ZK-FIELD-ELEMENT` wires. The equality row emits
+`test_eq` plus `not` for inequality, records a Boolean
+`binary-op-output`, and remains blocked for raw `USAGE DATA` fields,
+malformed binary-op input/output wire lists, and broader Field/Data
+scalarization.
 Raw `USAGE DATA` identity and broader Field/Data scalarization remain
 blocked until explicit semantics are implemented; they now fail closed
 with `official-irsource-data-identity-semantics-not-lowered` or
@@ -4314,6 +4327,12 @@ record one native 32-byte public Field proof input, emit the return
 output directly, and reject a negative `source_field` replay payload in
 the local input adapter before proof-runner invocation. The source-level
 IrSource fixture also covers the copy-only working-storage variant.
+Source-level public scalar Field equality now promotes through verified
+official-direct replay for the narrow `IF LEFT-FIELD IS EQUAL TO
+RIGHT-FIELD` Boolean-return shape, records two native 32-byte scalar
+Field proof inputs, validates the Boolean proof output, and rejects a
+negative `left_field` replay payload in the input adapter before
+proof-runner invocation.
 Pure unit completion (`EXIT-CIRCUIT` / bare `GOBACK`) is now in the
 verified proof-runner promoted subset as a zero-input,
 zero-instruction program with zero proof/return outputs.
@@ -5575,6 +5594,10 @@ operands and a Boolean result, and all Boolean results must occupy a
 single IrSource field. Malformed rows block with explicit
 `official-irsource-binary-op-*` reasons instead of emitting a
 best-effort `test_eq` / `less_than` over merely same-width fields.
+Native scalar Field equality is included only for public
+`COMPUTATIONAL-X` / `ZK-FIELD-ELEMENT` operands and emits `test_eq`
+plus `not` for inequality over the one-slot `[32]` Field layout; raw
+`USAGE DATA` fields remain blocked.
 Literal-only `Uint<64>` arithmetic operators (`add` / `+`, `subtract` /
 `-`, `multiply` / `*`, and `divide` / `/`) now fold to exact immediate
 rows when both operands are compile-time uint literals and the result
@@ -5586,6 +5609,10 @@ Midnight IR to preserve a `wire.expr.binary-op` `add` over two
 `binary-op-constant-fold-output`, and validates the folded scalar return
 boundary under the proof runner, including the structured proof-output
 status, expected return count, observed return count, and circuit match.
+Parsed source-level `COMPUTE RESULT-VALUE = 1 + 2` folds before direct
+emission to a zero-input `wire.expr.uint-literal` /
+`uint-literal-output` path and now has verified replay evidence for the
+resulting `load_imm` return.
 Runtime/nonconstant
 `Uint<64>` arithmetic still fails closed with
 `official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:<op>`

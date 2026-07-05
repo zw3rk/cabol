@@ -5787,6 +5787,57 @@ END CONTRACT PURE-RETURN-FIELD-OFFICIAL.
   let pure_return_field_negative_replay_input =
     pure_return_field_replay_input "-1"
   in
+  let pure_field_equality_program =
+    parse_source ~filename:"pure_field_equality_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-FIELD-EQUALITY-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 LEFT-FIELD  PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+   05 RIGHT-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LEFT-FIELD RIGHT-FIELD.
+    IF LEFT-FIELD IS EQUAL TO RIGHT-FIELD
+        GOBACK RETURNING TRUE
+    ELSE
+        GOBACK RETURNING FALSE
+    END-IF.
+
+END CONTRACT PURE-FIELD-EQUALITY-OFFICIAL.
+|}
+  in
+  let pure_field_equality_replay_input ~left ~right =
+    Printf.sprintf
+      "{\n\
+      \  \"format\": \"cabol-midnight-replay-input\",\n\
+      \  \"version\": 1,\n\
+      \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+      \  \"contract\": \"PURE-FIELD-EQUALITY-OFFICIAL\",\n\
+      \  \"backendMode\": \"official-direct-zkir\",\n\
+      \  \"circuit\": \"run\",\n\
+      \  \"entryArguments\": [\n\
+      \    { \"compactName\": \"left_field\", \"value\": { \"integer\": \"%s\" } },\n\
+      \    { \"compactName\": \"right_field\", \"value\": { \"integer\": \"%s\" } }\n\
+      \  ],\n\
+      \  \"ledgerSnapshots\": [],\n\
+      \  \"witnessReturns\": []\n\
+      }\n"
+      left right
+  in
+  let pure_field_equality_valid_replay_input =
+    pure_field_equality_replay_input ~left:"42" ~right:"42"
+  in
+  let pure_field_equality_negative_replay_input =
+    pure_field_equality_replay_input ~left:"-1" ~right:"42"
+  in
   let pure_identity_field_program =
     parse_source ~filename:"pure_identity_field_official.cabol"
       {|
@@ -6372,6 +6423,41 @@ END CONTRACT PURE-BYTE32-BRANCH-OFFICIAL.
     \  \"version\": 1,\n\
     \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
     \  \"contract\": \"PURE-CONSTANT-ARITHMETIC-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"constant_arithmetic\",\n\
+    \  \"entryArguments\": [],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_source_constant_arithmetic_program =
+    parse_source ~filename:"pure_source_constant_arithmetic_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-SOURCE-CONSTANT-ARITHMETIC-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT CONSTANT-ARITHMETIC.
+    COMPUTE RESULT-VALUE = 1 + 2.
+    GOBACK RETURNING RESULT-VALUE.
+
+END CONTRACT PURE-SOURCE-CONSTANT-ARITHMETIC-OFFICIAL.
+|}
+  in
+  let pure_source_constant_arithmetic_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-SOURCE-CONSTANT-ARITHMETIC-OFFICIAL\",\n\
     \  \"backendMode\": \"official-direct-zkir\",\n\
     \  \"circuit\": \"constant_arithmetic\",\n\
     \  \"entryArguments\": [],\n\
@@ -11585,6 +11671,106 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     (Sys.file_exists
        (Filename.concat pure_constant_arithmetic_dir
           "direct-zkir/official/constant_arithmetic.verification.json"));
+  let ( pure_source_constant_arithmetic_dir,
+        pure_source_constant_arithmetic_manifest,
+        pure_source_constant_arithmetic_proof_index ) =
+    compile_with_scripts
+      ~program_override:pure_source_constant_arithmetic_program
+      ~proof_runner_script:pure_constant_arithmetic_runner_script
+      ~replay_input_text:pure_source_constant_arithmetic_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_source_constant_arithmetic_success"
+      success_proof_script
+  in
+  assert_contains
+    "verified pure source constant arithmetic replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_source_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure source constant arithmetic replay records zero inputs"
+    {|"requiredReplayInputCount": 0|}
+    pure_source_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure source constant arithmetic replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_source_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure source constant arithmetic proof artifacts record success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_source_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure source constant arithmetic replay records promotion"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_source_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure source constant arithmetic replay marks official zkir true"
+    {|"officialZkir": true|} pure_source_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure source constant arithmetic replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_source_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure source constant arithmetic replay validates proof output"
+    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    pure_source_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure source constant arithmetic proof index marks official zkir true"
+    {|"officialZkir": true|} pure_source_constant_arithmetic_proof_index;
+  let pure_source_constant_arithmetic_official_text =
+    read_file
+      (Filename.concat pure_source_constant_arithmetic_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains
+    "pure source constant arithmetic official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_source_constant_arithmetic_official_text;
+  assert_contains
+    "pure source constant arithmetic official text records uint literal opcode"
+    {|"wireOpcode": "wire.expr.uint-literal"|}
+    pure_source_constant_arithmetic_official_text;
+  assert_contains
+    "pure source constant arithmetic official text records folded value"
+    {|"literalValue": 3|}
+    pure_source_constant_arithmetic_official_text;
+  assert_contains
+    "pure source constant arithmetic irsource records zero proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 0|}
+    pure_source_constant_arithmetic_official_text;
+  assert_contains
+    "pure source constant arithmetic irsource records literal binding"
+    {|"bindingKind": "uint-literal-output"|}
+    pure_source_constant_arithmetic_official_text;
+  assert_contains
+    "pure source constant arithmetic irsource records folded load"
+    {|"op": "load_imm", "imm": "0000000000000003"|}
+    pure_source_constant_arithmetic_official_text;
+  assert_not_contains
+    "pure source constant arithmetic avoids runtime range-policy blocker"
+    "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned"
+    pure_source_constant_arithmetic_official_text;
+  let pure_source_constant_arithmetic_replay_artifact =
+    read_file
+      (Filename.concat pure_source_constant_arithmetic_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains
+    "verified pure source constant arithmetic replay artifact allows official success"
+    {|"officialSuccessAllowed": true|}
+    pure_source_constant_arithmetic_replay_artifact;
+  assert_contains
+    "verified pure source constant arithmetic replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|}
+    pure_source_constant_arithmetic_replay_artifact;
+  assert_bool
+    "verified pure source constant arithmetic replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_source_constant_arithmetic_dir
+          "direct-zkir/official/constant_arithmetic.bzkir"));
+  assert_bool
+    "verified pure source constant arithmetic replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_source_constant_arithmetic_dir
+          "direct-zkir/official/constant_arithmetic.proof.json"));
   assert_verified_unit_replay
     ~label:"runner_replay_verified_pure_unit_exit_success"
     ~description:"pure unit EXIT-CIRCUIT"
@@ -14254,6 +14440,118 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"officialZkir": false|} return_field_negative_manifest;
   assert_contains "pure return field negative proof index blocks success"
     {|"officialZkir": false|} return_field_negative_proof_index;
+  let ( pure_field_equality_dir,
+        pure_field_equality_manifest,
+        pure_field_equality_proof_index ) =
+    compile_with_scripts ~program_override:pure_field_equality_program
+      ~proof_runner_script:run_boolean_runner_script
+      ~replay_input_text:pure_field_equality_valid_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_field_equality_success"
+      success_proof_script
+  in
+  assert_contains "verified pure field equality replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_field_equality_manifest;
+  assert_contains "verified pure field equality replay records required inputs"
+    {|"requiredReplayInputCount": 2|} pure_field_equality_manifest;
+  assert_contains "verified pure field equality replay records left field"
+    {|"compactName": "left_field"|} pure_field_equality_manifest;
+  assert_contains "verified pure field equality replay records right field"
+    {|"compactName": "right_field"|} pure_field_equality_manifest;
+  assert_contains
+    "verified pure field equality replay records scalar field payload kind"
+    {|"fieldPayloadKind": "scalar-field"|} pure_field_equality_manifest;
+  assert_contains
+    "verified pure field equality replay records field range policy"
+    {|"fieldRangePolicy": "compact-v1-scalar-field"|}
+    pure_field_equality_manifest;
+  assert_contains "verified pure field equality replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_field_equality_manifest;
+  assert_contains
+    "verified pure field equality proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_field_equality_manifest;
+  assert_contains "verified pure field equality replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_field_equality_manifest;
+  assert_contains "verified pure field equality replay marks official zkir true"
+    {|"officialZkir": true|} pure_field_equality_manifest;
+  assert_contains "verified pure field equality replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_field_equality_manifest;
+  assert_contains
+    "verified pure field equality proof index marks official zkir true"
+    {|"officialZkir": true|} pure_field_equality_proof_index;
+  let pure_field_equality_official_text =
+    read_file
+      (Filename.concat pure_field_equality_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure field equality official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_field_equality_official_text;
+  assert_contains "pure field equality official text records binary opcode"
+    {|"wireOpcode": "wire.expr.binary-op"|} pure_field_equality_official_text;
+  assert_contains "pure field equality official text records equal operator"
+    {|"operatorKind": "equal"|} pure_field_equality_official_text;
+  assert_contains "pure field equality irsource records two proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 2|}
+    pure_field_equality_official_text;
+  assert_contains "pure field equality irsource records native field width"
+    {|"fieldByteWidths": [ 32 ]|} pure_field_equality_official_text;
+  assert_contains "pure field equality irsource emits equality test"
+    {|"op": "test_eq"|} pure_field_equality_official_text;
+  assert_contains "pure field equality irsource emits branch select"
+    {|"op": "cond_select"|} pure_field_equality_official_text;
+  assert_not_contains "pure field equality avoids scalar equality blocker"
+    "official-irsource-binary-op-scalar-equality-type-unsupported"
+    pure_field_equality_official_text;
+  assert_not_contains "pure field equality avoids unsupported scalarizer"
+    "official-irsource-type-unsupported" pure_field_equality_official_text;
+  assert_not_contains "pure field equality avoids unbound field wires"
+    "official-irsource-wire-memory-unbound" pure_field_equality_official_text;
+  let pure_field_equality_replay_artifact =
+    read_file
+      (Filename.concat pure_field_equality_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains
+    "verified pure field equality replay artifact allows official success"
+    {|"officialSuccessAllowed": true|} pure_field_equality_replay_artifact;
+  assert_contains
+    "verified pure field equality replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|}
+    pure_field_equality_replay_artifact;
+  assert_bool "verified pure field equality replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_field_equality_dir
+          "direct-zkir/official/run.bzkir"));
+  assert_bool "verified pure field equality replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_field_equality_dir
+          "direct-zkir/official/run.proof.json"));
+  let _field_equality_negative_dir, field_equality_negative_manifest,
+      field_equality_negative_proof_index =
+    compile_with_scripts ~program_override:pure_field_equality_program
+      ~proof_runner_script:replay_validation_failure_runner_script
+      ~replay_input_text:pure_field_equality_negative_replay_input
+      ~runner_contract_verified:true
+      "runner_replay_pure_field_equality_negative_input"
+      success_proof_script
+  in
+  assert_contains "pure field equality negative replay input fails validation"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    field_equality_negative_manifest;
+  assert_contains "pure field equality negative input names range failure"
+    "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:left_field"
+    field_equality_negative_manifest;
+  assert_contains "pure field equality negative input does not invoke proof runner"
+    {|"proofGenerationInvoked": false|} field_equality_negative_manifest;
+  assert_contains "pure field equality negative input keeps official zkir false"
+    {|"officialZkir": false|} field_equality_negative_manifest;
+  assert_contains "pure field equality negative proof index blocks success"
+    {|"officialZkir": false|} field_equality_negative_proof_index;
   let ( pure_identity_field_dir,
         pure_identity_field_manifest,
         pure_identity_field_proof_index ) =
@@ -25113,7 +25411,10 @@ let binary_op_encoder_input ?(contract = "BINARY-OP-IRSOURCE")
     ?(return_type = "Boolean") ?(operator = "==")
     ?(operator_kind = "equal") ?(left_type = "Uint<64>")
     ?left_wire_type ?(right_type = "Uint<64>") ?right_wire_type
-    ?(expression_type = "Boolean") ?(output_wire_type = "Boolean") () =
+    ?(binary_input_wire_ids = [ "wire-left"; "wire-right" ])
+    ?(binary_output_wire_ids = [ "wire-out" ])
+    ?(public_wire_usages = []) ?(expression_type = "Boolean")
+    ?(output_wire_type = "Boolean") () =
   let left_wire_type = Option.value left_wire_type ~default:left_type in
   let right_wire_type = Option.value right_wire_type ~default:right_type in
   let source_ref instruction_id =
@@ -25126,6 +25427,25 @@ let binary_op_encoder_input ?(contract = "BINARY-OP-IRSOURCE")
       ]
   in
   let string_list values = `List (List.map (fun value -> `String value) values) in
+  let public_wire_usage wire_id =
+    public_wire_usages
+    |> List.find_opt (fun (candidate_wire_id, _usage) ->
+           String.equal candidate_wire_id wire_id)
+    |> Option.map snd
+  in
+  let public_wire wire_id typ =
+    `Assoc
+      ([
+         ("wireId", `String wire_id);
+         ("sourceKind", `String "value");
+         ("role", `String "public-input");
+         ("type", `String typ);
+       ]
+      @
+      (match public_wire_usage wire_id with
+      | None -> []
+      | Some usage -> [ ("usage", `String usage) ]))
+  in
   `Assoc
     [
       ("contract", `String contract);
@@ -25149,20 +25469,8 @@ let binary_op_encoder_input ?(contract = "BINARY-OP-IRSOURCE")
                 ( "wires",
                   `List
                     [
-                      `Assoc
-                        [
-                          ("wireId", `String "wire-left");
-                          ("sourceKind", `String "value");
-                          ("role", `String "public-input");
-                          ("type", `String left_wire_type);
-                        ];
-                      `Assoc
-                        [
-                          ("wireId", `String "wire-right");
-                          ("sourceKind", `String "value");
-                          ("role", `String "public-input");
-                          ("type", `String right_wire_type);
-                        ];
+                      public_wire "wire-left" left_wire_type;
+                      public_wire "wire-right" right_wire_type;
                       `Assoc
                         [
                           ("wireId", `String "wire-out");
@@ -25179,9 +25487,8 @@ let binary_op_encoder_input ?(contract = "BINARY-OP-IRSOURCE")
                           ("instructionId", `String "instr-binary");
                           ("phase", `String "expression");
                           ("wireOpcode", `String "wire.expr.binary-op");
-                          ( "inputWireIds",
-                            string_list [ "wire-left"; "wire-right" ] );
-                          ("outputWireIds", string_list [ "wire-out" ]);
+                          ("inputWireIds", string_list binary_input_wire_ids);
+                          ("outputWireIds", string_list binary_output_wire_ids);
                           ("expressionId", `String "expr-out");
                           ( "encoderPayload",
                             `Assoc
@@ -25505,6 +25812,59 @@ let test_midnight_official_irsource_lowers_constant_uint_arithmetic _ =
         ir_source_validation)
     cases
 
+let test_midnight_official_irsource_lowers_source_constant_uint_arithmetic
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-CONSTANT-ARITHMETIC.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    COMPUTE RESULT-VALUE = 1 + 2.
+    GOBACK RETURNING RESULT-VALUE.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-CONSTANT-ARITHMETIC.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_source_constant_arithmetic.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "source constant arithmetic official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "source constant arithmetic official text records uint literal opcode"
+    {|"wireOpcode": "wire.expr.uint-literal"|} official_text;
+  assert_contains "source constant arithmetic official text records folded value"
+    {|"literalValue": 3|} official_text;
+  assert_contains "source constant arithmetic irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source constant arithmetic records zero proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 0|} official_text;
+  assert_contains "source constant arithmetic records literal binding"
+    {|"bindingKind": "uint-literal-output"|} official_text;
+  assert_contains "source constant arithmetic records uint64 width"
+    {|"fieldByteWidths": [ 8 ]|} official_text;
+  assert_contains "source constant arithmetic emits folded load"
+    {|"op": "load_imm", "imm": "0000000000000003"|} official_text;
+  assert_not_contains "source constant arithmetic avoids runtime range policy"
+    "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned"
+    official_text;
+  assert_not_contains "source constant arithmetic avoids unbound result"
+    "official-irsource-wire-memory-unbound" official_text
+
 let test_midnight_official_irsource_blocks_constant_uint_arithmetic_bounds _ =
   let cases =
     [
@@ -25615,6 +25975,219 @@ let test_midnight_official_irsource_blocks_uint_arithmetic_policy _ =
         (case_id ^ " arithmetic avoids unbound fallback")
         "official-irsource-wire-memory-unbound" ir_source_validation)
     cases
+
+let test_midnight_official_irsource_lowers_field_scalar_equality _ =
+  let cases =
+    [
+      ("equal", "==", "==", false);
+      ("not_equal", "!=", "!=", true);
+    ]
+  in
+  List.iter
+    (fun (case_id, operator, operator_kind, expect_not) ->
+      let encoder_input =
+        binary_op_encoder_input
+          ~contract:("BINARY-FIELD-EQUALITY-" ^ String.uppercase_ascii case_id)
+          ~circuit:("binary_field_equality_" ^ case_id)
+          ~source_name:
+          ("BINARY-FIELD-EQUALITY-" ^ String.uppercase_ascii case_id)
+          ~return_type:"Boolean" ~operator ~operator_kind ~left_type:"Field"
+          ~right_type:"Field" ~expression_type:"Boolean"
+          ~output_wire_type:"Boolean"
+          ~public_wire_usages:
+            [
+              ("wire-left", "COMPUTATIONAL-X");
+              ("wire-right", "COMPUTATIONAL-X");
+            ]
+          ()
+      in
+      let emitter =
+        Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input
+          encoder_input
+        |> Cabol_midnight.Midnight_ir.pp_json
+      in
+      assert_contains (case_id ^ " field equality row keeps typed model valid")
+        {|"typedModelValid": true|} emitter;
+      let circuit, ir_source_result =
+        ir_source_candidate_for_encoder_input encoder_input
+      in
+      let ir_source_validation =
+        Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_validation_json
+          ~circuit ir_source_result
+        |> Cabol_midnight.Midnight_ir.pp_json
+      in
+      assert_contains (case_id ^ " field equality irsource is ready")
+        {|"internalShapeReady": true|} ir_source_validation;
+      assert_contains (case_id ^ " field equality records two proof inputs")
+        {|"numInputs": 2|} ir_source_validation;
+      assert_contains (case_id ^ " field equality declares public inputs")
+        {|"op": "declare_pub_input"|} ir_source_result.ir_source_text;
+      assert_contains (case_id ^ " field equality compares scalar fields")
+        {|"op": "test_eq"|} ir_source_result.ir_source_text;
+      if expect_not then
+        assert_contains (case_id ^ " field inequality negates equality")
+          {|"op": "not"|} ir_source_result.ir_source_text;
+      assert_contains (case_id ^ " field equality emits public output")
+        {|"op": "output"|} ir_source_result.ir_source_text;
+      let ir_source_map_content =
+        match ir_source_result.ir_source_map with
+        | Some map -> Cabol_midnight.Midnight_ir.pp_json map
+        | None -> assert_failure "expected field equality irsource map"
+      in
+      assert_contains (case_id ^ " field equality map records public inputs")
+        {|"bindingKind": "public-input"|} ir_source_map_content;
+      assert_contains (case_id ^ " field equality map records native width")
+        {|"fieldByteWidths": [ 32 ]|} ir_source_map_content;
+      assert_contains (case_id ^ " field equality map records binary output")
+        {|"bindingKind": "binary-op-output"|} ir_source_map_content;
+      assert_not_contains (case_id ^ " field equality avoids type unsupported")
+        "official-irsource-binary-op-scalar-equality-type-unsupported"
+        ir_source_validation;
+      assert_not_contains (case_id ^ " field equality avoids Field fallback")
+        "official-irsource-type-unsupported" ir_source_validation;
+      assert_not_contains (case_id ^ " field equality avoids unbound wires")
+        "official-irsource-wire-memory-unbound" ir_source_validation)
+    cases
+
+let test_midnight_official_irsource_blocks_raw_data_field_scalar_equality _ =
+  let encoder_input =
+    binary_op_encoder_input ~contract:"BINARY-RAW-DATA-FIELD-EQUALITY"
+      ~circuit:"binary_raw_data_field_equality"
+      ~source_name:"BINARY-RAW-DATA-FIELD-EQUALITY"
+      ~return_type:"Boolean" ~operator:"==" ~operator_kind:"=="
+      ~left_type:"Field" ~right_type:"Field" ~expression_type:"Boolean"
+      ~output_wire_type:"Boolean"
+      ~public_wire_usages:
+        [ ("wire-left", "DATA"); ("wire-right", "COMPUTATIONAL-X") ]
+      ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "raw DATA field equality row keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let circuit, ir_source_result =
+    ir_source_candidate_for_encoder_input encoder_input
+  in
+  let ir_source_validation =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_validation_json
+      ~circuit ir_source_result
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "raw DATA field equality blocks official irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "raw DATA field equality records data boundary blocker"
+    "official-irsource-data-boundary-semantics-not-lowered"
+    ir_source_validation;
+  assert_not_contains "raw DATA field equality does not emit native equality"
+    {|"op": "test_eq"|} ir_source_result.ir_source_text;
+  assert_not_contains "raw DATA field equality avoids scalar equality promotion"
+    {|"bindingKind": "binary-op-output"|} ir_source_validation
+
+let test_midnight_official_irsource_blocks_malformed_field_scalar_equality_row
+    _ =
+  let encoder_input =
+    binary_op_encoder_input ~contract:"BINARY-MALFORMED-FIELD-EQUALITY"
+      ~circuit:"binary_malformed_field_equality"
+      ~source_name:"BINARY-MALFORMED-FIELD-EQUALITY"
+      ~return_type:"Boolean" ~operator:"==" ~operator_kind:"=="
+      ~left_type:"Field" ~right_type:"Field" ~expression_type:"Boolean"
+      ~output_wire_type:"Boolean"
+      ~binary_input_wire_ids:[ "wire-right"; "wire-left" ]
+      ~public_wire_usages:
+        [
+          ("wire-left", "COMPUTATIONAL-X");
+          ("wire-right", "COMPUTATIONAL-X");
+        ]
+      ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "malformed field equality row keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let circuit, ir_source_result =
+    ir_source_candidate_for_encoder_input encoder_input
+  in
+  let ir_source_validation =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_validation_json
+      ~circuit ir_source_result
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "malformed field equality blocks official irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "malformed field equality records input mismatch"
+    "official-irsource-binary-op-input-wire-mismatch" ir_source_validation;
+  assert_not_contains "malformed field equality does not emit native equality"
+    {|"op": "test_eq"|} ir_source_result.ir_source_text;
+  assert_not_contains "malformed field equality avoids scalar equality promotion"
+    {|"bindingKind": "binary-op-output"|} ir_source_validation
+
+let test_midnight_official_irsource_lowers_source_field_scalar_equality _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-FIELD-EQUALITY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 LEFT-FIELD  PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+   05 RIGHT-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LEFT-FIELD RIGHT-FIELD.
+    IF LEFT-FIELD IS EQUAL TO RIGHT-FIELD
+        GOBACK RETURNING TRUE
+    ELSE
+        GOBACK RETURNING FALSE
+    END-IF.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-FIELD-EQUALITY.
+|}
+  in
+  let program =
+    parse_source ~filename:"official_irsource_source_field_equality.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source field equality Compact keeps field signature"
+    "export pure circuit run(left_field: Field, right_field: Field): Boolean"
+    compact;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "source field equality official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "source field equality official text records binary opcode"
+    {|"wireOpcode": "wire.expr.binary-op"|} official_text;
+  assert_contains "source field equality official text records equal operator"
+    {|"operatorKind": "equal"|} official_text;
+  assert_contains "source field equality irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source field equality records two proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
+  assert_contains "source field equality records native field width"
+    {|"fieldByteWidths": [ 32 ]|} official_text;
+  assert_contains "source field equality emits equality test"
+    {|"op": "test_eq"|} official_text;
+  assert_contains "source field equality emits branch select"
+    {|"op": "cond_select"|} official_text;
+  assert_contains "source field equality emits Boolean output"
+    {|"op": "output"|} official_text;
+  assert_not_contains "source field equality avoids scalar equality blocker"
+    "official-irsource-binary-op-scalar-equality-type-unsupported"
+    official_text;
+  assert_not_contains "source field equality avoids type fallback"
+    "official-irsource-type-unsupported" official_text;
+  assert_not_contains "source field equality avoids unbound wires"
+    "official-irsource-wire-memory-unbound" official_text
 
 let test_midnight_official_irsource_blocks_scalar_equality_type_mismatch _ =
   let encoder_input =
@@ -56078,12 +56651,27 @@ let suite =
          "official irsource lowers constant uint arithmetic"
          >::
          test_midnight_official_irsource_lowers_constant_uint_arithmetic;
+         "official irsource lowers source constant uint arithmetic"
+         >::
+         test_midnight_official_irsource_lowers_source_constant_uint_arithmetic;
          "official irsource blocks constant uint arithmetic bounds"
          >::
          test_midnight_official_irsource_blocks_constant_uint_arithmetic_bounds;
          "official irsource blocks uint arithmetic policy"
          >::
          test_midnight_official_irsource_blocks_uint_arithmetic_policy;
+         "official irsource lowers field scalar equality"
+         >::
+         test_midnight_official_irsource_lowers_field_scalar_equality;
+         "official irsource blocks raw data field scalar equality"
+         >::
+         test_midnight_official_irsource_blocks_raw_data_field_scalar_equality;
+         "official irsource blocks malformed field scalar equality row"
+         >::
+         test_midnight_official_irsource_blocks_malformed_field_scalar_equality_row;
+         "official irsource lowers source field scalar equality"
+         >::
+         test_midnight_official_irsource_lowers_source_field_scalar_equality;
          "official irsource blocks scalar equality type mismatch"
          >::
          test_midnight_official_irsource_blocks_scalar_equality_type_mismatch;
