@@ -229,6 +229,116 @@ let midnight_preview_proof_file_discovery_json ~backend_mode ~proof_circuits =
           ] );
     ]
 
+let midnight_preview_artifact_staleness_summary_json ~backend_mode
+    ~proof_circuits =
+  let not_scanned_family ~family ?status_path ?status_paths
+      ?manifest_status_paths ?artifact_root ?artifact_roots
+      ?(toolchain_status = None) ~stale_detection_status ~digest_binding () =
+    `Assoc
+      ([
+         ("family", `String family);
+         ("staleDetectionStatus", `String stale_detection_status);
+         ("digestBinding", `String digest_binding);
+         ("staleArtifactScanStatus", `String "not-scanned-lsp-preview");
+         ("filesystemScanPerformed", `Bool false);
+         ("confirmedStaleArtifactCount", `Int 0);
+         ("confirmedStaleArtifacts", `List []);
+         ("potentiallyStaleArtifactCount", `Int 0);
+         ("potentiallyStaleArtifacts", `List []);
+       ]
+      @
+      (match status_path with
+      | Some value -> [ ("statusPath", `String value) ]
+      | None -> [])
+      @
+      (match status_paths with
+      | Some values -> [ ("statusPaths", string_list_json values) ]
+      | None -> [])
+      @
+      (match manifest_status_paths with
+      | Some values -> [ ("manifestStatusPaths", string_list_json values) ]
+      | None -> [])
+      @
+      (match artifact_root with
+      | Some value -> [ ("artifactRoot", `String value) ]
+      | None -> [])
+      @
+      (match artifact_roots with
+      | Some values -> [ ("artifactRoots", string_list_json values) ]
+      | None -> [])
+      @
+      (match toolchain_status with
+      | Some value -> [ ("toolchainStatus", `String value) ]
+      | None -> []))
+  in
+  let compact =
+    not_scanned_family ~family:"compact-managed-artifacts"
+      ~status_path:"proofArtifactStatus"
+      ~artifact_roots:[ "zkir/"; "keys/" ]
+      ~toolchain_status:(Some "not-invoked-lsp-preview")
+      ~stale_detection_status:"not-scanned-lsp-preview"
+      ~digest_binding:"external-tool-owned-not-cabol-digest-bound" ()
+  in
+  let candidate =
+    not_scanned_family ~family:"candidate-direct-artifacts"
+      ~manifest_status_paths:
+        [
+          "directZkirArtifactStatus";
+          "directZkirRawPreviewFileStatus";
+          "directZkirRawEncoderFileStatus";
+          "directZkirOfficialTextCandidateFileStatus";
+          "directZkirOfficialIrSourceCandidateFileStatus";
+          "directZkirRawTextCandidateFileStatus";
+          "directZkirRawArtifactFileStatus";
+        ]
+      ~artifact_roots:
+        [
+          "direct-zkir/raw-preview/";
+          "direct-zkir/raw-encoder/";
+          "direct-zkir/raw-text/";
+          "direct-zkir/raw-artifact/";
+          "direct-zkir/official-text/";
+        ]
+      ~stale_detection_status:"not-scanned-lsp-preview"
+      ~digest_binding:"cabol-rendered-expected-content-md5" ()
+  in
+  let official =
+    not_scanned_family ~family:"official-direct-artifacts"
+      ~status_path:"officialDirectProofArtifacts"
+      ~artifact_root:"direct-zkir/official/"
+      ~stale_detection_status:"not-scanned-lsp-preview"
+      ~digest_binding:"trusted-current-compile-official-artifact-list" ()
+  in
+  `Assoc
+    [
+      ("format", `String "cabol-lsp-midnight-artifact-staleness-preview");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ( "backendMode",
+        `String (Cabol_midnight.Backend.backend_mode_name backend_mode) );
+      ("previewMode", `String "lsp-in-memory");
+      ("filesystemScanPerformed", `Bool false);
+      ("filesystemArtifactsWritten", `Bool false);
+      ("officialToolchainInvoked", `Bool false);
+      ("proofArtifactsRequired", `Bool (proof_circuits <> []));
+      ("proofCircuitCount", `Int (List.length proof_circuits));
+      ("proofCircuits", string_list_json proof_circuits);
+      ("familyCount", `Int 3);
+      ("confirmedStaleArtifactsPresent", `Bool false);
+      ("confirmedStaleArtifactCount", `Int 0);
+      ("confirmedStaleArtifacts", `List []);
+      ("potentiallyStaleArtifactsPresent", `Bool false);
+      ("potentiallyStaleArtifactCount", `Int 0);
+      ("potentiallyStaleArtifacts", `List []);
+      ("staleOrPotentiallyStaleArtifactsPresent", `Bool false);
+      ("families", `List [ compact; candidate; official ]);
+      ("compactManagedArtifacts", compact);
+      ("candidateDirectArtifacts", candidate);
+      ("officialDirectArtifacts", official);
+      ( "redactionPolicy",
+        `String "public-artifact-metadata-only-no-private-payloads" );
+    ]
+
 let midnight_preview_official_direct_proof_artifacts_json ~backend_mode
     ~backend_readiness ~proof_circuits =
   let tool_status =
@@ -492,6 +602,9 @@ let midnight_preview_summary_json ~contract_name ~backend_mode ~backend_mode_pol
           ] );
       ( "proofFileDiscovery",
         midnight_preview_proof_file_discovery_json ~backend_mode
+          ~proof_circuits );
+      ( "artifactStalenessSummary",
+        midnight_preview_artifact_staleness_summary_json ~backend_mode
           ~proof_circuits );
       ( "officialDirectProofArtifacts",
         midnight_preview_official_direct_proof_artifacts_json ~backend_mode

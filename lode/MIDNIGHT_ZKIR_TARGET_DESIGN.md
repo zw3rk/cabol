@@ -3473,11 +3473,14 @@ summary forwards it, and LSP previews expose a no-write planned-path
 version. LSP previews now also expose an exact-name
 `officialDirectProofArtifacts` preview projection with planned
 per-circuit official artifact rows, no-write/no-scan/no-tool statuses,
-and empty machine diagnostics. Remaining stale-artifact lifecycle
-variants, full external-tool lifecycle, remaining official-workflow LSP
-projections, human-readable CLI summaries if desired, and broader
-property expectation coverage still need the same schema before MZK-N can
-close.
+and empty machine diagnostics. Manifest, proof-index, CLI summary, and
+LSP preview surfaces now also expose `artifactStalenessSummary`, which
+distinguishes Compact-managed potential stale artifacts, digest-bound
+candidate direct stale artifacts, and official-direct lifecycle stale
+artifacts. Remaining stale-artifact lifecycle variants, full
+external-tool lifecycle, remaining official-workflow LSP projections,
+human-readable CLI summaries if desired, and broader property expectation
+coverage still need the same schema before MZK-N can close.
 
 Next actions:
 
@@ -3643,7 +3646,12 @@ project `officialDirectProofArtifacts` under the same field name used by
 the manifest and proof index, but with preview-specific no-write,
 no-scan, no-tool, and untrusted statuses. Remaining LSP
 official-workflow projections, human-readable CLI summaries if needed,
-and broader stale variants remain open.
+and broader stale lifecycle variants remain open. The
+`artifactStalenessSummary` family taxonomy is now available from
+manifest, proof index, CLI summary, and LSP preview, so users can
+distinguish Compact-managed potential stale files, candidate direct
+digest mismatches, and official direct lifecycle stale files without
+scraping unrelated status rows.
 
 Next actions:
 
@@ -3657,8 +3665,9 @@ Next actions:
    artifacts, diagnostics, source spans, and toolchain evidence.
 4. Document required external Midnight tool versions only after they are
    pinned or discoverable by a stable command/library contract.
-5. Add stale-artifact summaries that distinguish Compact-managed
-   artifacts, candidate direct artifacts, and official direct artifacts.
+5. Extend stale-artifact lifecycle summaries beyond the current
+   family-level `artifactStalenessSummary` where external tool contracts
+   expose stronger current-run evidence.
 
 Done when:
 
@@ -3798,7 +3807,7 @@ promotion.
 | MZK-N | Partially shipped for direct-emitter unsupported rows, direct-comparison artifact rows, `diagnostics.json` compile/lowerer rows, proof-runner replay input validation rows, proof-runner replay artifact rows including observed contract rejection, manifest/proof-index proof-runner machine summaries, static contract-interface rejection rows, and stale official proof-artifact lifecycle rows | machine failure semantics | Finish the stable failure vocabulary across remaining stale-artifact lifecycle variants, full external-tool lifecycle, CLI/LSP, and broader property expectation surfaces. Direct-emitter unsupported diagnostics already carry phase/code/redaction/source-location/context metadata. Direct comparison artifacts and manifest summaries now carry phase/code/redaction/location rows for missing references, byte mismatches, direct readiness blockers, digest/source-reference integrity blockers, and skipped ineligible circuits. `diagnostics.json` now carries machine rows for non-info compile/lowerer diagnostics. Replay input validation now carries machine rows for local `input-adapter` and `proof-setup` failures without exposing replay payloads. Proof-runner replay artifacts now carry machine rows for proof-generation, contract-reject, proof-output, verification, verifier-reject, replay-coverage, and blocked tool/artifact states, and manifest/proof-index `officialDirectProofRunnerMachine` summaries project those rows without changing the stable replay artifact schema. Manifest/proof-index contract-interface rows carry declared-not-observed contract-reject metadata, and official proof-artifact summaries now carry artifact-lifecycle rows for stale official artifacts. Other layers still need the same schema. | Property replay and local proof tooling can classify every failure by machine fields. Adapter/proof-setup failures produce no proof or transaction artifacts; observed contract rejects are separated from verifier rejection and static declared rejection points. |
 | MZK-O | In progress; structured data-constr helper rows now stage fixed-width outputs as private proof inputs and fail closed with `official-irsource-data-constr-semantics-not-lowered`; disclosed and non-disclosed `wire.map-insert` rows now fail closed with `official-irsource-map-insert-semantics-not-lowered`; public `wire.display` diagnostics and unskipped standalone `wire.reject` rows now fail closed with named IrSource blockers instead of the generic opcode fallback; unknown serialized wire opcodes now keep `official-wire-opcode-unknown` typed-model classification and no longer emit the legacy `unsupported-wire-opcode:*` scope blocker or generic IrSource opcode fallback; known crypto helper function-call rows now fail closed with `official-irsource-crypto-helper-semantics-not-pinned:<name>` while arbitrary unknown calls keep the generic function-call blocker; broader lowerer gap closure remains blocked on supported-subset decisions | remaining lowerer gap closure | Classify maps, data-constr unpacking semantics, bounded dynamic loops, dynamic string/table/search forms, branch/state merge semantics, and nested exits as implemented, v1-rejected, or deferred behind named diagnostics. | No generic unsupported fallback remains for source shapes that can be diagnosed more precisely before official emission. |
 | MZK-P | Partially unblocked by PBT-B/PBT-C/PBT-D/PBT-E and the first deterministic PBT-F slices; generated harness, first Midnight replay-schema property with static/untrusted/verified/fixed-byte-constant/scalar-and-exact-byte-disclosed-write/witness-hash-disclosure/ledger/scalar-Field/malformed replay scenarios, typed model skeleton, invariant validator, positive renderer/parser roundtrip for Cardano scalar plus Midnight pure-hash, scalar disclosed ledger write, exact byte-vector disclosed ledger write, scalar read-only ledger, byte-vector read-only ledger, fixed-byte constant return, and witness-backed hash-disclosure shapes, first invalid-profile renderer/ABI-boundary checks, parser diagnostic codes for target/disclosure fixtures, and malformed direct-emitter artifact-shape fixtures exist, but broader generated scenario families and standalone replay-runner support are still open | property replay integration | Feed the ABI sidecar, proof-plan rows, direct artifacts, source-reference maps, and failure phases into the property framework once PBT replay exists. | Minimized Midnight failures replay from disk with target, backend mode, phase, diagnostic code, source span, ABI artifact, and direct artifact digest. |
-| MZK-Q | Partially implemented for current LSP previews, opt-in CLI JSON summaries, manifest/proof-index proof-file discovery, and exact-name LSP `officialDirectProofArtifacts` preview parity; finished workflow blocked on official artifact lifecycle | CLI/LSP workflow completion | Finish broader stale-artifact reporting, remaining additive official-workflow LSP preview fields, human-readable CLI summaries if needed, and strict target/backend gating for the finished official path. Current LSP previews already expose `midnightPreviewSummary` with ABI/proof/diagnostic/comparison navigation metadata and no-filesystem/no-toolchain status; `--midnight-summary-json` exposes compile/batch/watch artifact navigation plus `officialDirectProofRunnerMachine` paths without changing default CLI output; `proofFileDiscovery` maps managed/official proof file roles from manifests, proof indexes, CLI summaries, and no-write LSP previews; and LSP `officialDirectProofArtifacts` projects planned official artifact rows with no-write/no-scan/no-tool statuses. | A user can locate every required proof artifact from the manifest, proof index, CLI summary, or LSP preview, and editor clients can preview the same ABI/boundary/diagnostic data without writing official proof artifacts. |
+| MZK-Q | Partially implemented for current LSP previews, opt-in CLI JSON summaries, manifest/proof-index proof-file discovery, exact-name LSP `officialDirectProofArtifacts` preview parity, and family-level `artifactStalenessSummary`; finished workflow blocked on official artifact lifecycle | CLI/LSP workflow completion | Finish remaining stale-artifact lifecycle variants, remaining additive official-workflow LSP preview fields, human-readable CLI summaries if needed, and strict target/backend gating for the finished official path. Current LSP previews already expose `midnightPreviewSummary` with ABI/proof/diagnostic/comparison navigation metadata and no-filesystem/no-toolchain status; `--midnight-summary-json` exposes compile/batch/watch artifact navigation plus `officialDirectProofRunnerMachine` paths without changing default CLI output; `proofFileDiscovery` maps managed/official proof file roles from manifests, proof indexes, CLI summaries, and no-write LSP previews; LSP `officialDirectProofArtifacts` projects planned official artifact rows with no-write/no-scan/no-tool statuses; and `artifactStalenessSummary` separates Compact-managed potential stale files, candidate direct digest mismatches, and official direct lifecycle stale files. | A user can locate every required proof artifact from the manifest, proof index, CLI summary, or LSP preview, and editor clients can preview the same ABI/boundary/diagnostic/staleness data without writing official proof artifacts. |
 | MZK-R | Final release gate | full-support acceptance gate | Close the release gate only after official `.zkir`, `.bzkir`, keys, source maps, manifest/proof index, ABI validation, proof input validation, private redaction, Compact comparison, property replay, and focused fixtures are all passing. | `STATE.md` records supported source subset, command names, artifact names, known gaps, and verification commands; this checklist is either complete or replaced by a maintenance checklist. |
 
 2026-07-04 MZK-G/H/I/J addendum: the first remaining scalar

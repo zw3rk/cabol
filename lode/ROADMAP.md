@@ -172,11 +172,15 @@ proof-runner replay/machine-summary paths; the CLI summary forwards it,
 and LSP previews expose a no-write planned-path version. LSP previews
 also now expose an exact-name `officialDirectProofArtifacts` preview
 projection with planned per-circuit artifact rows, explicit no-write /
-no-scan / no-tool statuses, and empty machine diagnostics. Remaining
-workflow work is now narrower: broader stale-artifact reporting,
-additional official-workflow LSP projections as external contracts become
-pinned or discoverable, human-readable CLI summaries if needed, and
-strict target/backend gating for the final official path.
+no-scan / no-tool statuses, and empty machine diagnostics. Manifest,
+proof-index, CLI summary, and LSP preview surfaces now also expose
+`artifactStalenessSummary`, distinguishing Compact-managed potential
+stale artifacts, digest-bound candidate direct stale artifacts, and
+official-direct lifecycle stale artifacts. Remaining workflow work is now
+narrower: remaining stale-artifact lifecycle variants, additional
+official-workflow LSP projections as external contracts become pinned or
+discoverable, human-readable CLI summaries if needed, and strict
+target/backend gating for the final official path.
 Path-suffixed proof-tool/proof-runner failures are normalized to stable
 code values, with the full failure retained in raw failure lists and
 diagnostic locations.

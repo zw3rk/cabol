@@ -241,6 +241,21 @@ required artifact names, proof-runner status placeholders, and empty
 machine diagnostics without reading the filesystem, invoking an official
 proof tool, or marking any artifact present/trusted.
 
+2026-07-05 Midnight MZK-Q artifact staleness summary follow-up:
+`contract.midnight-artifacts.json` and `contract.proof-artifacts.json`
+now include `artifactStalenessSummary`, and `--midnight-summary-json`
+forwards it from the manifest. The summary separates
+Compact-managed `zkir/`/`keys/` artifacts, digest-bound candidate direct
+artifacts, and official-direct `direct-zkir/official/` artifacts.
+Candidate direct files are confirmed stale only when a present file no
+longer matches CABOL's current expected digest; official direct files are
+confirmed stale through the existing official lifecycle/trust boundary;
+Compact-managed files are reported separately as potential stale only
+when present without a successful current managed toolchain run. LSP
+Midnight previews expose the same family taxonomy as
+`artifactStalenessSummary` with explicit `not-scanned-lsp-preview`
+status and no filesystem reads.
+
 2026-07-01 bank cheque follow-up: the cheque theorems now carry explicit
 successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK
 patch handles `SerializeData`, `VerifyEd25519Signature`, and

@@ -768,6 +768,71 @@ let test_midnight_artifacts_are_written _ =
     {|"outputKind": "ledger-write"|} midnight_abi;
   let manifest = read_file manifest_path in
   let manifest_json = Yojson.Safe.from_string manifest in
+  let assert_artifact_staleness_summary label json =
+    let summary = json_field "artifactStalenessSummary" json in
+    assert_json_string_path (label ^ " staleness summary format")
+      [ "artifactStalenessSummary"; "format" ]
+      "cabol-midnight-artifact-staleness-summary" json;
+    assert_json_string_path (label ^ " staleness summary target")
+      [ "artifactStalenessSummary"; "target" ] "MIDNIGHT-ZKIR-V1" json;
+    assert_json_int_path (label ^ " staleness family count")
+      [ "artifactStalenessSummary"; "familyCount" ] 3 json;
+    assert_json_bool_path (label ^ " no confirmed stale artifacts")
+      [ "artifactStalenessSummary"; "confirmedStaleArtifactsPresent" ] false
+      json;
+    assert_json_int_path (label ^ " confirmed stale artifact count")
+      [ "artifactStalenessSummary"; "confirmedStaleArtifactCount" ] 0 json;
+    assert_json_bool_path (label ^ " no stale or potential stale artifacts")
+      [ "artifactStalenessSummary"; "staleOrPotentiallyStaleArtifactsPresent" ]
+      false json;
+    assert_json_string_path (label ^ " compact staleness family")
+      [ "artifactStalenessSummary"; "compactManagedArtifacts"; "family" ]
+      "compact-managed-artifacts" json;
+    assert_json_string_path (label ^ " compact staleness status path")
+      [ "artifactStalenessSummary"; "compactManagedArtifacts"; "statusPath" ]
+      "proofArtifactStatus" json;
+    assert_json_string_path (label ^ " candidate staleness family")
+      [ "artifactStalenessSummary"; "candidateDirectArtifacts"; "family" ]
+      "candidate-direct-artifacts" json;
+    assert_json_string_path (label ^ " candidate staleness detection")
+      [
+        "artifactStalenessSummary";
+        "candidateDirectArtifacts";
+        "staleDetectionStatus";
+      ]
+      "digest-bound-current-content" json;
+    let candidate_family =
+      json_path [ "artifactStalenessSummary"; "candidateDirectArtifacts" ] json
+    in
+    assert_bool (label ^ " candidate manifest status paths are listed")
+      (List.length (json_list_field "manifestStatusPaths" candidate_family) > 0);
+    assert_json_int_path (label ^ " candidate confirmed stale count")
+      [
+        "artifactStalenessSummary";
+        "candidateDirectArtifacts";
+        "confirmedStaleArtifactCount";
+      ]
+      0 json;
+    assert_json_string_path (label ^ " official staleness family")
+      [ "artifactStalenessSummary"; "officialDirectArtifacts"; "family" ]
+      "official-direct-artifacts" json;
+    assert_json_string_path (label ^ " official staleness status path")
+      [
+        "artifactStalenessSummary";
+        "officialDirectArtifacts";
+        "statusPath";
+      ]
+      "officialDirectProofArtifacts" json;
+    assert_json_int_path (label ^ " official confirmed stale count")
+      [
+        "artifactStalenessSummary";
+        "officialDirectArtifacts";
+        "confirmedStaleArtifactCount";
+      ]
+      0 json;
+    assert_bool (label ^ " staleness family rows are listed")
+      (List.length (json_list_field "families" summary) = 3)
+  in
   let assert_proof_file_discovery label json =
     let discovery = json_field "proofFileDiscovery" json in
     assert_json_string_path (label ^ " proof file discovery format")
@@ -849,6 +914,7 @@ let test_midnight_artifacts_are_written _ =
       ]
       "officialDirectProofRunnerMachine.machineStatus" json
   in
+  assert_artifact_staleness_summary "manifest" manifest_json;
   assert_proof_file_discovery "manifest" manifest_json;
   assert_contract_reject_machine_diagnostics "manifest" manifest_json;
   assert_equal result.artifact_manifest manifest;
@@ -1947,6 +2013,7 @@ let test_midnight_artifacts_are_written _ =
     read_file (Filename.concat dir "contract.proof-artifacts.json")
   in
   let proof_index_json = Yojson.Safe.from_string proof_index in
+  assert_artifact_staleness_summary "proof artifact index" proof_index_json;
   assert_proof_file_discovery "proof artifact index" proof_index_json;
   assert_contract_reject_machine_diagnostics "proof artifact index"
     proof_index_json;
@@ -2111,6 +2178,21 @@ let test_midnight_cli_summary_projects_artifact_navigation _ =
       "machineStatusPath";
     ]
     "officialDirectProofRunnerMachine.machineStatus" summary;
+  assert_json_string_path "CLI summary staleness summary format"
+    [ "artifactStalenessSummary"; "format" ]
+    "cabol-midnight-artifact-staleness-summary" summary;
+  assert_json_int_path "CLI summary staleness family count"
+    [ "artifactStalenessSummary"; "familyCount" ] 3 summary;
+  assert_json_bool_path "CLI summary staleness has no confirmed stale"
+    [ "artifactStalenessSummary"; "confirmedStaleArtifactsPresent" ] false
+    summary;
+  assert_json_string_path "CLI summary candidate staleness family"
+    [
+      "artifactStalenessSummary";
+      "candidateDirectArtifacts";
+      "family";
+    ]
+    "candidate-direct-artifacts" summary;
   assert_json_string_path "CLI summary replay machine format"
     [ "officialDirectProofRunnerMachine"; "format" ]
     "cabol-official-proof-runner-machine-summary" summary;
@@ -2419,6 +2501,7 @@ let test_midnight_official_direct_artifact_lifecycle_flags_stale_outputs _ =
   let manifest =
     read_file (Filename.concat dir "contract.midnight-artifacts.json")
   in
+  let manifest_json = Yojson.Safe.from_string manifest in
   assert_contains "stale official proof artifacts are reported"
     {|"status": "stale-official-artifacts-present"|} manifest;
   assert_contains "stale official proof artifacts keep lifecycle phase"
@@ -2463,9 +2546,36 @@ let test_midnight_official_direct_artifact_lifecycle_flags_stale_outputs _ =
     {|"invocationStatus": "not-invoked-stale-artifacts-present"|} manifest;
   assert_contains "stale official serializer tool contract records blocker"
     {|"stale-official-serializer-artifacts-present"|} manifest;
+  assert_json_string_path "stale summary format"
+    [ "artifactStalenessSummary"; "format" ]
+    "cabol-midnight-artifact-staleness-summary" manifest_json;
+  assert_json_bool_path "stale summary has confirmed stale"
+    [ "artifactStalenessSummary"; "confirmedStaleArtifactsPresent" ] true
+    manifest_json;
+  assert_json_int_path "stale summary confirmed stale count"
+    [ "artifactStalenessSummary"; "confirmedStaleArtifactCount" ] 2
+    manifest_json;
+  assert_json_string_path "stale summary official family"
+    [ "artifactStalenessSummary"; "officialDirectArtifacts"; "family" ]
+    "official-direct-artifacts" manifest_json;
+  assert_json_int_path "stale summary official confirmed stale count"
+    [
+      "artifactStalenessSummary";
+      "officialDirectArtifacts";
+      "confirmedStaleArtifactCount";
+    ]
+    2 manifest_json;
+  assert_json_string_path "stale summary official lifecycle"
+    [
+      "artifactStalenessSummary";
+      "officialDirectArtifacts";
+      "lifecycleStatus";
+    ]
+    "stale-official-artifacts-present" manifest_json;
   let proof_index =
     read_file (Filename.concat dir "contract.proof-artifacts.json")
   in
+  let proof_index_json = Yojson.Safe.from_string proof_index in
   assert_contains "proof index reports stale official proof artifacts"
     {|"status": "stale-official-artifacts-present"|} proof_index;
   assert_contains "proof index exposes stale machine diagnostics"
@@ -2485,7 +2595,17 @@ let test_midnight_official_direct_artifact_lifecycle_flags_stale_outputs _ =
     proof_index;
   assert_contains "proof index records stale serializer invocation"
     {|"invocationStatus": "not-invoked-stale-artifacts-present"|}
-    proof_index
+    proof_index;
+  assert_json_int_path "proof index staleness summary confirmed count"
+    [ "artifactStalenessSummary"; "confirmedStaleArtifactCount" ] 2
+    proof_index_json;
+  assert_json_int_path "proof index official staleness confirmed count"
+    [
+      "artifactStalenessSummary";
+      "officialDirectArtifacts";
+      "confirmedStaleArtifactCount";
+    ]
+    2 proof_index_json
 
 let test_midnight_official_direct_proof_tool_contract_metadata _ =
   let program = parse_pure_hash_commitment () in

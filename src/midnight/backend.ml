@@ -6442,6 +6442,304 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
       ("message", `String message);
     ]
 
+type artifact_staleness_family_summary = {
+  family_json : Yojson.Safe.t;
+  confirmed_stale_paths : string list;
+  potentially_stale_paths : string list;
+}
+
+let artifact_status_present json = assoc_bool "present" json
+
+let artifact_status_matches_expected = function
+  | `Assoc fields -> (
+    match List.assoc_opt "matchesExpectedContentDigest" fields with
+    | Some (`Bool value) -> Some value
+    | _ -> None )
+  | _ -> None
+
+let artifact_staleness_summary_json ~output_dir ~backend_mode ~toolchain
+    ~proof_circuits ~direct_zkir_expected_contents ~direct_zkir_sidecar_files
+    ~official_direct_proof_artifacts =
+  let toolchain_status =
+    Option.value (assoc_string "status" toolchain.manifest) ~default:"unknown"
+  in
+  let toolchain_succeeded = String.equal toolchain_status "success" in
+  let compact_artifact_specs =
+    proof_circuits
+    |> List.concat_map (fun circuit ->
+           let path suffix =
+             Printf.sprintf "%s/%s.%s"
+               (if suffix = "prover" || suffix = "verifier" then "keys"
+                else "zkir")
+               circuit suffix
+           in
+           [
+             ("managed-text-zkir", circuit, path "zkir");
+             ("managed-binary-zkir", circuit, path "bzkir");
+             ("managed-prover-key", circuit, path "prover");
+             ("managed-verifier-key", circuit, path "verifier");
+           ])
+  in
+  let compact_rows, compact_potentially_stale =
+    compact_artifact_specs
+    |> List.fold_left
+         (fun (rows, potentially_stale) (artifact_kind, circuit, path) ->
+           let status = artifact_status_json ~output_dir path in
+           let present = artifact_status_present status in
+           let is_potentially_stale = present && not toolchain_succeeded in
+           let freshness =
+             if not present then "missing"
+             else if toolchain_succeeded then "current-or-external-tool-output"
+             else "potentially-stale-no-current-managed-success"
+           in
+           ( `Assoc
+               [
+                 ("artifactKind", `String artifact_kind);
+                 ("circuit", `String circuit);
+                 ("path", `String path);
+                 ("artifactStatus", status);
+                 ("freshnessStatus", `String freshness);
+                 ("confirmedStale", `Bool false);
+                 ("potentiallyStale", `Bool is_potentially_stale);
+               ]
+             :: rows,
+             if is_potentially_stale then path :: potentially_stale
+             else potentially_stale ))
+         ([], [])
+  in
+  let compact_family =
+    let potentially_stale = List.rev compact_potentially_stale in
+    {
+      family_json =
+        `Assoc
+          [
+            ("family", `String "compact-managed-artifacts");
+            ("statusPath", `String "proofArtifactStatus");
+            ("artifactRoots", string_list_json [ "zkir/"; "keys/" ]);
+            ("toolchainStatus", `String toolchain_status);
+            ( "staleDetectionStatus",
+              `String
+                (if toolchain_succeeded then "current-toolchain-success"
+                 else
+                   "presence-only-potential-stale-when-toolchain-not-success")
+            );
+            ( "digestBinding",
+              `String "external-tool-owned-not-cabol-digest-bound" );
+            ("artifactCount", `Int (List.length compact_artifact_specs));
+            ( "presentArtifactCount",
+              `Int
+                (List.length
+                   (List.filter
+                      (fun (_kind, _circuit, path) ->
+                        artifact_status_json ~output_dir path
+                        |> artifact_status_present)
+                      compact_artifact_specs)) );
+            ("confirmedStaleArtifactCount", `Int 0);
+            ("confirmedStaleArtifacts", `List []);
+            ( "potentiallyStaleArtifactCount",
+              `Int (List.length potentially_stale) );
+            ( "potentiallyStaleArtifacts",
+              string_list_json potentially_stale );
+            ("artifacts", `List (List.rev compact_rows));
+          ];
+      confirmed_stale_paths = [];
+      potentially_stale_paths = potentially_stale;
+    }
+  in
+  let candidate_specs =
+    let top_level =
+      direct_zkir_expected_contents
+      |> List.map (fun (path, content) ->
+             ("direct-json-artifact", None, path, content))
+    in
+    let sidecar kind files =
+      files
+      |> List.map (fun (circuit, path, content) ->
+             (kind, Some circuit, path, content))
+    in
+    top_level
+    @ sidecar "raw-preview" direct_zkir_sidecar_files.raw_preview_files
+    @ sidecar "raw-preview-map" direct_zkir_sidecar_files.raw_preview_map_files
+    @ sidecar "raw-preview-program"
+        direct_zkir_sidecar_files.raw_preview_program_files
+    @ sidecar "raw-encoder" direct_zkir_sidecar_files.raw_encoder_files
+    @ sidecar "official-text-candidate"
+        direct_zkir_sidecar_files.official_text_candidate_files
+    @ sidecar "official-text-candidate-map"
+        direct_zkir_sidecar_files.official_text_candidate_map_files
+    @ sidecar "official-ir-source-candidate"
+        direct_zkir_sidecar_files.official_ir_source_candidate_files
+    @ sidecar "official-ir-source-candidate-map"
+        direct_zkir_sidecar_files.official_ir_source_candidate_map_files
+    @ sidecar "raw-text-candidate"
+        direct_zkir_sidecar_files.raw_text_candidate_files
+    @ sidecar "raw-text-candidate-map"
+        direct_zkir_sidecar_files.raw_text_candidate_map_files
+    @ sidecar "raw-artifact" direct_zkir_sidecar_files.raw_artifact_files
+    @ sidecar "raw-artifact-map" direct_zkir_sidecar_files.raw_artifact_map_files
+  in
+  let candidate_rows, candidate_confirmed_stale =
+    candidate_specs
+    |> List.fold_left
+         (fun (rows, confirmed_stale) (artifact_kind, circuit, path, content)
+         ->
+           let status =
+             artifact_status_with_expected_json ~output_dir ~content path
+           in
+           let present = artifact_status_present status in
+           let matches =
+             Option.value (artifact_status_matches_expected status)
+               ~default:false
+           in
+           let is_confirmed_stale = present && not matches in
+           let freshness =
+             if not present then "missing"
+             else if matches then "matches-current-cabol-render"
+             else "stale-digest-mismatch"
+           in
+           ( `Assoc
+               ([
+                  ("artifactKind", `String artifact_kind);
+                  ("path", `String path);
+                  ("artifactStatus", status);
+                  ("freshnessStatus", `String freshness);
+                  ("confirmedStale", `Bool is_confirmed_stale);
+                  ("potentiallyStale", `Bool false);
+                ]
+               @
+               match circuit with
+               | Some circuit -> [ ("circuit", `String circuit) ]
+               | None -> [])
+             :: rows,
+             if is_confirmed_stale then path :: confirmed_stale
+             else confirmed_stale ))
+         ([], [])
+  in
+  let candidate_confirmed_stale = List.rev candidate_confirmed_stale in
+  let candidate_family =
+    {
+      family_json =
+        `Assoc
+          [
+            ("family", `String "candidate-direct-artifacts");
+            ( "manifestStatusPaths",
+              string_list_json
+                [
+                  "directZkirArtifactStatus";
+                  "directZkirRawPreviewFileStatus";
+                  "directZkirRawEncoderFileStatus";
+                  "directZkirOfficialTextCandidateFileStatus";
+                  "directZkirOfficialIrSourceCandidateFileStatus";
+                  "directZkirRawTextCandidateFileStatus";
+                  "directZkirRawArtifactFileStatus";
+                ] );
+            ( "artifactRoots",
+              string_list_json
+                [
+                  "direct-zkir/raw-preview/";
+                  "direct-zkir/raw-encoder/";
+                  "direct-zkir/raw-text/";
+                  "direct-zkir/raw-artifact/";
+                  "direct-zkir/official-text/";
+                ] );
+            ("staleDetectionStatus", `String "digest-bound-current-content");
+            ("digestBinding", `String "cabol-rendered-expected-content-md5");
+            ("artifactCount", `Int (List.length candidate_specs));
+            ( "presentArtifactCount",
+              `Int
+                (List.length
+                   (List.filter
+                      (fun (_kind, _circuit, path, content) ->
+                        artifact_status_with_expected_json ~output_dir ~content
+                          path
+                        |> artifact_status_present)
+                      candidate_specs)) );
+            ( "confirmedStaleArtifactCount",
+              `Int (List.length candidate_confirmed_stale) );
+            ( "confirmedStaleArtifacts",
+              string_list_json candidate_confirmed_stale );
+            ("potentiallyStaleArtifactCount", `Int 0);
+            ("potentiallyStaleArtifacts", `List []);
+            ("artifacts", `List (List.rev candidate_rows));
+          ];
+      confirmed_stale_paths = candidate_confirmed_stale;
+      potentially_stale_paths = [];
+    }
+  in
+  let official_confirmed_stale =
+    string_list_field "staleArtifacts" official_direct_proof_artifacts
+  in
+  let official_family =
+    {
+      family_json =
+        `Assoc
+          [
+            ("family", `String "official-direct-artifacts");
+            ("statusPath", `String "officialDirectProofArtifacts");
+            ("artifactRoot", `String "direct-zkir/official/");
+            ( "lifecycleStatus",
+              field_or_null "status" official_direct_proof_artifacts );
+            ( "machineStatusPath",
+              `String "officialDirectProofArtifacts.machineStatus" );
+            ( "machineDiagnosticsPath",
+              `String "officialDirectProofArtifacts.machineDiagnostics" );
+            ( "machineDiagnosticCountPath",
+              `String "officialDirectProofArtifacts.machineDiagnosticCount" );
+            ( "staleDetectionStatus",
+              `String "official-lifecycle-trust-boundary" );
+            ( "digestBinding",
+              `String "trusted-current-compile-official-artifact-list" );
+            ( "confirmedStaleArtifactsPresent",
+              field_or_null "staleArtifactsPresent"
+                official_direct_proof_artifacts );
+            ( "confirmedStaleArtifactCount",
+              field_or_null "staleArtifactCount" official_direct_proof_artifacts
+            );
+            ( "confirmedStaleArtifacts",
+              field_or_null "staleArtifacts" official_direct_proof_artifacts );
+            ("potentiallyStaleArtifactCount", `Int 0);
+            ("potentiallyStaleArtifacts", `List []);
+          ];
+      confirmed_stale_paths = official_confirmed_stale;
+      potentially_stale_paths = [];
+    }
+  in
+  let families = [ compact_family; candidate_family; official_family ] in
+  let confirmed_stale_paths =
+    families |> List.concat_map (fun family -> family.confirmed_stale_paths)
+  in
+  let potentially_stale_paths =
+    families |> List.concat_map (fun family -> family.potentially_stale_paths)
+  in
+  `Assoc
+    [
+      ("format", `String "cabol-midnight-artifact-staleness-summary");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("backendMode", `String (backend_mode_name backend_mode));
+      ("familyCount", `Int (List.length families));
+      ( "confirmedStaleArtifactsPresent",
+        `Bool (confirmed_stale_paths <> []) );
+      ( "confirmedStaleArtifactCount",
+        `Int (List.length confirmed_stale_paths) );
+      ("confirmedStaleArtifacts", string_list_json confirmed_stale_paths);
+      ( "potentiallyStaleArtifactsPresent",
+        `Bool (potentially_stale_paths <> []) );
+      ( "potentiallyStaleArtifactCount",
+        `Int (List.length potentially_stale_paths) );
+      ( "potentiallyStaleArtifacts",
+        string_list_json potentially_stale_paths );
+      ( "staleOrPotentiallyStaleArtifactsPresent",
+        `Bool (confirmed_stale_paths <> [] || potentially_stale_paths <> [])
+      );
+      ("families", `List (List.map (fun family -> family.family_json) families));
+      ("compactManagedArtifacts", compact_family.family_json);
+      ("candidateDirectArtifacts", candidate_family.family_json);
+      ("officialDirectArtifacts", official_family.family_json);
+      ( "redactionPolicy",
+        `String "public-artifact-metadata-only-no-private-payloads" );
+    ]
+
 let proof_file_discovery_json ~output_dir ~backend_mode ~proof_circuits
     ~official_direct_proof_artifacts =
   let managed_artifact_path circuit suffix =
@@ -14468,6 +14766,11 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
     proof_file_discovery_json ~output_dir ~backend_mode
       ~proof_circuits:proof_circuit_names ~official_direct_proof_artifacts
   in
+  let artifact_staleness_summary =
+    artifact_staleness_summary_json ~output_dir ~backend_mode ~toolchain
+      ~proof_circuits:proof_circuit_names ~direct_zkir_expected_contents
+      ~direct_zkir_sidecar_files ~official_direct_proof_artifacts
+  in
   `Assoc
     [
       ("target", `String "MIDNIGHT-ZKIR-V1");
@@ -14560,6 +14863,7 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
           direct_zkir_official_text );
       ("officialDirectProofArtifacts", official_direct_proof_artifacts);
       ("proofFileDiscovery", proof_file_discovery);
+      ("artifactStalenessSummary", artifact_staleness_summary);
       ( "officialDirectProofRunner",
         redact_command_output_fields_json
           official_proof_runner_contract.proof_runner_json );
@@ -14693,7 +14997,8 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_tool_config ~official_serializer_tool_config
     ~official_serializer_pin ~official_serializer_external_validation
     ~official_serializer_promotion ~official_proof_tool_lifecycle
-    ~official_proof_runner_contract ~official_direct_success =
+    ~official_proof_runner_contract ~official_direct_success
+    ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files =
   let proof_circuit_names = proof_circuits ir in
   let proof_plan_circuit_rows = proof_plan_circuit_rows ir in
   let proof_plan =
@@ -14719,6 +15024,14 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
   let proof_file_discovery =
     proof_file_discovery_json ~output_dir ~backend_mode
       ~proof_circuits:proof_circuit_names ~official_direct_proof_artifacts
+  in
+  let direct_zkir_expected_contents =
+    direct_zkir_artifact_expected_contents direct_zkir_rendered_artifacts
+  in
+  let artifact_staleness_summary =
+    artifact_staleness_summary_json ~output_dir ~backend_mode ~toolchain
+      ~proof_circuits:proof_circuit_names ~direct_zkir_expected_contents
+      ~direct_zkir_sidecar_files ~official_direct_proof_artifacts
   in
   `Assoc
     [
@@ -14793,6 +15106,7 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
           official_text );
       ("officialDirectProofArtifacts", official_direct_proof_artifacts);
       ("proofFileDiscovery", proof_file_discovery);
+      ("artifactStalenessSummary", artifact_staleness_summary);
       ( "officialDirectProofRunner",
         redact_command_output_fields_json
           official_proof_runner_contract.proof_runner_json );
@@ -14816,12 +15130,14 @@ let proof_artifact_index ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_tool_config ~official_serializer_tool_config
     ~official_serializer_pin ~official_serializer_external_validation
     ~official_serializer_promotion ~official_proof_tool_lifecycle
-    ~official_proof_runner_contract ~official_direct_success =
+    ~official_proof_runner_contract ~official_direct_success
+    ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files =
   proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_tool_config ~official_serializer_tool_config
     ~official_serializer_pin ~official_serializer_external_validation
     ~official_serializer_promotion ~official_proof_tool_lifecycle
     ~official_proof_runner_contract ~official_direct_success
+    ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files
   |> Midnight_ir.pp_json
 
 let compile_ir_to_directory ?(invoke_toolchain = true)
@@ -15045,6 +15361,23 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
       ()
     |> Midnight_ir.pp_json
   in
+  let direct_zkir_rendered_artifacts_with_comparison comparison =
+    {
+      plan = direct_zkir_plan;
+      boundary = direct_zkir_boundary;
+      draft = direct_zkir_draft;
+      wire_program = direct_zkir_wire_program;
+      encoder_input = direct_zkir_encoder_input;
+      official_emitter = direct_zkir_official_emitter;
+      official_emitter_map = direct_zkir_official_emitter_map;
+      official_text = direct_zkir_official_text;
+      raw_preview = direct_zkir_raw_preview;
+      raw_encoder = direct_zkir_raw_encoder;
+      raw_text = direct_zkir_raw_text;
+      raw_artifact = direct_zkir_raw_artifact;
+      comparison;
+    }
+  in
   let midnight_abi_sidecar_json = midnight_abi_json ~backend_mode ir in
   let official_text_for_validation = direct_zkir_official_text_json in
   let official_serializer_contract_for_validation =
@@ -15130,6 +15463,10 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
          ~official_proof_runner_contract:
            official_proof_runner_preflight_contract
          ~official_direct_success:false
+         ~direct_zkir_rendered_artifacts:
+           (direct_zkir_rendered_artifacts_with_comparison
+              (render_direct_zkir_comparison toolchain))
+         ~direct_zkir_sidecar_files
      in
      write_file proof_artifacts_file provisional_proof_artifact_index_text
    else ());
@@ -15192,21 +15529,7 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
   in
   write_file direct_zkir_comparison_file direct_zkir_comparison;
   let direct_zkir_rendered_artifacts =
-    {
-      plan = direct_zkir_plan;
-      boundary = direct_zkir_boundary;
-      draft = direct_zkir_draft;
-      wire_program = direct_zkir_wire_program;
-      encoder_input = direct_zkir_encoder_input;
-      official_emitter = direct_zkir_official_emitter;
-      official_emitter_map = direct_zkir_official_emitter_map;
-      official_text = direct_zkir_official_text;
-      raw_preview = direct_zkir_raw_preview;
-      raw_encoder = direct_zkir_raw_encoder;
-      raw_text = direct_zkir_raw_text;
-      raw_artifact = direct_zkir_raw_artifact;
-      comparison = direct_zkir_comparison;
-    }
+    direct_zkir_rendered_artifacts_with_comparison direct_zkir_comparison
   in
   let artifact_manifest =
     artifact_manifest ~ir:final_ir ~output_dir ~toolchain:final_toolchain
@@ -15225,6 +15548,7 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
       ~official_serializer_promotion ~official_proof_tool_lifecycle
       ~official_proof_runner_contract
       ~official_direct_success
+      ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files
   in
   write_file proof_artifacts_file proof_artifact_index_text;
   write_file manifest_file artifact_manifest;

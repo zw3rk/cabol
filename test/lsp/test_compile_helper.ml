@@ -460,6 +460,45 @@ let midnight_preview_compiles _ =
     assert_json_bool
       "midnightPreviewSummary.officialDirectProofArtifacts textZkir"
       "present" false official_direct_text;
+    let staleness_summary =
+      json_member "midnightPreviewSummary" "artifactStalenessSummary"
+        midnight_preview_summary_json
+    in
+    assert_json_string "midnightPreviewSummary.artifactStalenessSummary"
+      "format" "cabol-lsp-midnight-artifact-staleness-preview"
+      staleness_summary;
+    assert_json_bool "midnightPreviewSummary.artifactStalenessSummary"
+      "filesystemScanPerformed" false staleness_summary;
+    assert_json_int "midnightPreviewSummary.artifactStalenessSummary"
+      "familyCount" 3 staleness_summary;
+    assert_json_int "midnightPreviewSummary.artifactStalenessSummary"
+      "proofCircuitCount" 1 staleness_summary;
+    assert_json_bool "midnightPreviewSummary.artifactStalenessSummary"
+      "confirmedStaleArtifactsPresent" false staleness_summary;
+    let staleness_candidate =
+      json_member "midnightPreviewSummary.artifactStalenessSummary"
+        "candidateDirectArtifacts" staleness_summary
+    in
+    assert_json_string
+      "midnightPreviewSummary.artifactStalenessSummary.candidateDirectArtifacts"
+      "family" "candidate-direct-artifacts" staleness_candidate;
+    assert_json_string
+      "midnightPreviewSummary.artifactStalenessSummary.candidateDirectArtifacts"
+      "staleArtifactScanStatus" "not-scanned-lsp-preview"
+      staleness_candidate;
+    assert_bool
+      "midnightPreviewSummary.artifactStalenessSummary candidate manifest paths"
+      (json_list_member
+         "midnightPreviewSummary.artifactStalenessSummary.candidateDirectArtifacts"
+         "manifestStatusPaths" staleness_candidate
+      <> []);
+    let staleness_official =
+      json_member "midnightPreviewSummary.artifactStalenessSummary"
+        "officialDirectArtifacts" staleness_summary
+    in
+    assert_json_string
+      "midnightPreviewSummary.artifactStalenessSummary.officialDirectArtifacts"
+      "statusPath" "officialDirectProofArtifacts" staleness_official;
     let official_runner_replay =
       json_member "midnightPreviewSummary" "officialProofRunnerReplay"
         midnight_preview_summary_json
