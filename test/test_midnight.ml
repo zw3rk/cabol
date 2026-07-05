@@ -295,6 +295,30 @@ ENTRY-POINT RUN.
 END CONTRACT LEDGER-ADAPTER.
 |}
 
+let parse_duplicate_ledger_group_leaf_program () =
+  parse_source ~filename:"duplicate_ledger_group_leaf.cabol"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DUPLICATE-LEDGER-GROUP-LEAF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 LEFT-STATE.
+   05 ACCOUNT-NONCE PIC 9 VALUE 0.
+01 RIGHT-STATE.
+   05 ACCOUNT-NONCE PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT READ-RIGHT-NONCE.
+    GOBACK RETURNING ACCOUNT-NONCE OF RIGHT-STATE.
+
+END CONTRACT DUPLICATE-LEDGER-GROUP-LEAF.
+|}
+
 let write_executable path content =
   let oc = open_out path in
   Fun.protect
@@ -6202,6 +6226,42 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let duplicate_group_leaf_program =
+    parse_duplicate_ledger_group_leaf_program ()
+  in
+  let duplicate_group_leaf_replay_input_for ledger_snapshots =
+    Printf.sprintf
+      "{\n\
+      \  \"format\": \"cabol-midnight-replay-input\",\n\
+      \  \"version\": 1,\n\
+      \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+      \  \"contract\": \"DUPLICATE-LEDGER-GROUP-LEAF\",\n\
+      \  \"backendMode\": \"official-direct-zkir\",\n\
+      \  \"circuit\": \"read_right_nonce\",\n\
+      \  \"entryArguments\": [],\n\
+      \  \"ledgerSnapshots\": %s,\n\
+      \  \"witnessReturns\": []\n\
+      }\n"
+      ledger_snapshots
+  in
+  let duplicate_group_leaf_replay_input =
+    duplicate_group_leaf_replay_input_for
+      "[\n\
+      \    { \"compactName\": \"right_state_account_nonce\", \"value\": { \"integer\": \"77\" } }\n\
+      \  ]"
+  in
+  let duplicate_group_leaf_bare_replay_input =
+    duplicate_group_leaf_replay_input_for
+      "[\n\
+      \    { \"compactName\": \"account_nonce\", \"value\": { \"integer\": \"77\" } }\n\
+      \  ]"
+  in
+  let duplicate_group_leaf_source_only_replay_input =
+    duplicate_group_leaf_replay_input_for
+      "[\n\
+      \    { \"sourceName\": \"ACCOUNT-NONCE\", \"value\": { \"integer\": \"77\" } }\n\
+      \  ]"
+  in
   let disclosed_ledger_write_program =
     parse_source ~filename:"disclosed_ledger_write_official.cabol"
       {|
@@ -7211,6 +7271,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"read_nonce\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"42\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"read_nonce\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let duplicate_group_leaf_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"read_right_nonce\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"77\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"read_right_nonce\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -14159,6 +14235,59 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     (Sys.file_exists
        (Filename.concat group_leaf_dir
           "direct-zkir/official/read_nonce.proof.json"));
+  let ( duplicate_group_leaf_dir,
+        duplicate_group_leaf_manifest,
+        duplicate_group_leaf_proof_index ) =
+    compile_with_scripts ~program_override:duplicate_group_leaf_program
+      ~proof_runner_script:duplicate_group_leaf_runner_script
+      ~replay_input_text:duplicate_group_leaf_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_duplicate_group_leaf_success" success_proof_script
+  in
+  assert_contains "verified duplicate group leaf replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    duplicate_group_leaf_manifest;
+  assert_contains "verified duplicate group leaf replay records snapshot"
+    {|"section": "ledgerSnapshots"|} duplicate_group_leaf_manifest;
+  assert_contains
+    "verified duplicate group leaf replay records qualified compact name"
+    {|"compactName": "right_state_account_nonce"|}
+    duplicate_group_leaf_manifest;
+  assert_contains
+    "verified duplicate group leaf replay records source leaf name"
+    {|"sourceName": "ACCOUNT-NONCE"|} duplicate_group_leaf_manifest;
+  assert_contains "verified duplicate group leaf replay records group path"
+    {|"groupPath": [ "RIGHT-STATE" ]|} duplicate_group_leaf_manifest;
+  assert_contains "verified duplicate group leaf replay records promoted text"
+    {|"direct-zkir/official/read_right_nonce.zkir"|}
+    duplicate_group_leaf_manifest;
+  assert_contains "verified duplicate group leaf replay records success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    duplicate_group_leaf_manifest;
+  assert_contains "verified duplicate group leaf replay marks official true"
+    {|"officialZkir": true|} duplicate_group_leaf_manifest;
+  assert_contains "verified duplicate group leaf proof index marks official true"
+    {|"officialZkir": true|} duplicate_group_leaf_proof_index;
+  let duplicate_group_leaf_ir_source_map =
+    read_file
+      (Filename.concat duplicate_group_leaf_dir
+         "direct-zkir/official-text/read_right_nonce.ir-source-v2.zkir.map.json")
+  in
+  assert_contains "duplicate group leaf irsource map records ledger binding"
+    {|"bindingKind": "ledger-snapshot"|} duplicate_group_leaf_ir_source_map;
+  assert_contains "duplicate group leaf irsource map records qualified value name"
+    {|"valueName": "right_state_account_nonce"|}
+    duplicate_group_leaf_ir_source_map;
+  assert_contains "duplicate group leaf irsource map records source name"
+    {|"sourceName": "ACCOUNT-NONCE"|} duplicate_group_leaf_ir_source_map;
+  assert_bool "verified duplicate group leaf replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat duplicate_group_leaf_dir
+          "direct-zkir/official/read_right_nonce.bzkir"));
+  assert_bool "verified duplicate group leaf replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat duplicate_group_leaf_dir
+          "direct-zkir/official/read_right_nonce.proof.json"));
   let assert_ledger_replay_validation_failure label ledger_snapshots
       expected_failure =
     let replay_input = read_only_ledger_replay_input_for ledger_snapshots in
@@ -14379,6 +14508,87 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
           fragment replay_artifact
     | None -> ()
   in
+  let assert_duplicate_group_leaf_replay_validation_failure label replay_input
+      expected_missing expected_extra =
+    let dir, manifest, proof_index =
+      compile_with_scripts ~program_override:duplicate_group_leaf_program
+        ~proof_runner_script:replay_validation_failure_runner_script
+        ~replay_input_text:replay_input ~runner_contract_verified:true
+        ("runner_replay_duplicate_group_leaf_" ^ label) success_proof_script
+    in
+    assert_contains
+      ("duplicate group leaf replay " ^ label
+     ^ " fails before runner invocation")
+      {|"status": "proof-runner-replay-input-validation-failed"|}
+      manifest;
+    assert_contains
+      ("duplicate group leaf replay " ^ label
+     ^ " records validation failed status")
+      {|"replayInputValidationStatus": "replay-input-validation-failed"|}
+      manifest;
+    assert_contains
+      ("duplicate group leaf replay " ^ label
+     ^ " records missing qualified boundary")
+      expected_missing manifest;
+    assert_contains
+      ("duplicate group leaf replay " ^ label
+     ^ " records unqualified replay row as extra")
+      expected_extra manifest;
+    assert_contains
+      ("duplicate group leaf replay " ^ label ^ " keeps official zkir false")
+      {|"officialZkir": false|} manifest;
+    assert_contains
+      ("duplicate group leaf replay " ^ label ^ " keeps raw zkir false")
+      {|"rawZkirEmitted": false|} manifest;
+    assert_contains
+      ("duplicate group leaf replay " ^ label
+     ^ " does not invoke proof generation")
+      {|"proofGenerationInvoked": false|} manifest;
+    assert_contains
+      ("duplicate group leaf replay " ^ label ^ " does not invoke verifier")
+      {|"verificationInvoked": false|} manifest;
+    assert_contains
+      ("duplicate group leaf proof index " ^ label ^ " keeps official false")
+      {|"officialZkir": false|} proof_index;
+    let replay_artifact =
+      read_file
+        (Filename.concat dir "contract.midnight-proof-runner-replay.json")
+    in
+    assert_contains
+      ("duplicate group leaf replay artifact " ^ label
+     ^ " records validation failure")
+      {|"status": "proof-runner-replay-input-validation-failed"|}
+      replay_artifact;
+    assert_contains
+      ("duplicate group leaf replay artifact " ^ label ^ " records phase")
+      {|"phase": "input-adapter"|} replay_artifact;
+    assert_contains
+      ("duplicate group leaf replay artifact " ^ label
+     ^ " records missing qualified boundary")
+      expected_missing replay_artifact;
+    assert_contains
+      ("duplicate group leaf replay artifact " ^ label
+     ^ " records unqualified replay row as extra")
+      expected_extra replay_artifact;
+    assert_contains
+      ("duplicate group leaf replay artifact " ^ label
+     ^ " blocks official success")
+      {|"officialSuccessAllowed": false|} replay_artifact;
+    assert_bool
+      ("duplicate group leaf replay " ^ label ^ " writes no proof output")
+      (not
+         (Sys.file_exists
+            (Filename.concat dir
+               "direct-zkir/official/read_right_nonce.proof.json")))
+  in
+  assert_duplicate_group_leaf_replay_validation_failure "bare_compact"
+    duplicate_group_leaf_bare_replay_input
+    "official-proof-runner-replay-missing-input:input-adapter:ledgerSnapshots:right_state_account_nonce"
+    "official-proof-runner-replay-extra-input:input-adapter:ledgerSnapshots:account_nonce";
+  assert_duplicate_group_leaf_replay_validation_failure "source_only"
+    duplicate_group_leaf_source_only_replay_input
+    "official-proof-runner-replay-missing-input:input-adapter:ledgerSnapshots:right_state_account_nonce"
+    "official-proof-runner-replay-extra-input:input-adapter:ledgerSnapshots:ACCOUNT-NONCE";
   let replay_version_failure =
     "official-proof-runner-replay-version-mismatch"
   in
@@ -36163,6 +36373,39 @@ let test_midnight_input_adapter_checks_entry_ledger_snapshots _ =
   assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
     "MIDNIGHT-SIZE-001" overwide_clear_author
 
+let test_midnight_input_adapter_disambiguates_grouped_ledger_snapshots _ =
+  let program = parse_duplicate_ledger_group_leaf_program () in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let integer value = Cabol_midnight.Input_adapter.Integer value in
+  let qualified_name = "right_state_account_nonce" in
+  assert_equal []
+    (Cabol_midnight.Input_adapter.validate_ledger_snapshots_with_phase ir
+       ~entry_name:"READ-RIGHT-NONCE" [ (qualified_name, integer 77) ]);
+  let bare_ir_snapshot =
+    Cabol_midnight.Input_adapter.validate_ledger_snapshots_with_phase ir
+      ~entry_name:"READ-RIGHT-NONCE"
+      [ ("ACCOUNT-NONCE", integer 77) ]
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
+    "MIDNIGHT-INPUT-001" bare_ir_snapshot;
+  let abi = midnight_abi_json program in
+  let abi_text = Yojson.Safe.to_string abi in
+  assert_contains "duplicate group leaf ABI records qualified compact name"
+    {|"compactName":"right_state_account_nonce"|} abi_text;
+  assert_contains "duplicate group leaf ABI records group path"
+    {|"groupPath":["RIGHT-STATE"]|} abi_text;
+  assert_equal []
+    (Cabol_midnight.Input_adapter.validate_ledger_snapshots_from_abi_with_phase
+       abi ~entry_name:"READ-RIGHT-NONCE" [ (qualified_name, integer 77) ]);
+  let bare_abi_snapshot =
+    Cabol_midnight.Input_adapter.validate_ledger_snapshots_from_abi_with_phase
+      abi ~entry_name:"READ-RIGHT-NONCE"
+      [ ("ACCOUNT-NONCE", integer 77) ]
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
+    "MIDNIGHT-INPUT-001" bare_abi_snapshot
+
 let test_midnight_input_adapter_checks_entry_map_ledger_snapshots _ =
   let ir =
     parse_ledger_map_lookup_program ()
@@ -52160,6 +52403,9 @@ let suite =
          >:: test_midnight_input_adapter_rejects_duplicate_ledger_state;
          "input adapter checks entry ledger snapshots"
          >:: test_midnight_input_adapter_checks_entry_ledger_snapshots;
+         "input adapter disambiguates grouped ledger snapshots"
+         >::
+         test_midnight_input_adapter_disambiguates_grouped_ledger_snapshots;
          "input adapter checks entry map ledger snapshots"
          >:: test_midnight_input_adapter_checks_entry_map_ledger_snapshots;
          "official replay validates vector entry arguments"

@@ -255,6 +255,35 @@ let name_matches supplied source compact =
   String.equal supplied (normalized_name source)
   || String.equal supplied (normalized_name compact)
 
+let source_name_counts declarations =
+  let counts = Hashtbl.create 16 in
+  declarations
+  |> List.iter (fun (decl : Midnight_ir.declaration) ->
+         let key = normalized_name decl.source_name in
+         let count = Option.value (Hashtbl.find_opt counts key) ~default:0 in
+         Hashtbl.replace counts key (count + 1));
+  counts
+
+let source_alias_allowed source_counts (decl : Midnight_ir.declaration) =
+  let source = normalized_name decl.source_name in
+  let compact = normalized_name decl.compact_name in
+  String.equal source compact
+  || (decl.group_path = []
+     && Option.value (Hashtbl.find_opt source_counts source) ~default:0 <= 1)
+
+let supplied_name_matches_decl source_counts supplied
+    (decl : Midnight_ir.declaration) =
+  let supplied = normalized_name supplied in
+  String.equal supplied (normalized_name decl.compact_name)
+  || (source_alias_allowed source_counts decl
+     && String.equal supplied (normalized_name decl.source_name))
+
+let supplied_lookup_with_counts source_counts supplied
+    (decl : Midnight_ir.declaration) =
+  supplied
+  |> List.find_opt (fun (name, _value) ->
+         supplied_name_matches_decl source_counts name decl)
+
 let find_entry (ir : Midnight_ir.t) name =
   ir.circuits
   |> List.find_opt (fun (circuit : Midnight_ir.circuit) ->
@@ -316,6 +345,16 @@ let duplicate_supplied_for_decl supplied (decl : Midnight_ir.declaration) =
   | _ :: _ :: _ as names -> Some names
   | _ -> None
 
+let duplicate_supplied_for_decl_with_counts source_counts supplied
+    (decl : Midnight_ir.declaration) =
+  supplied
+  |> List.filter_map (fun (name, _value) ->
+         if supplied_name_matches_decl source_counts name decl then Some name
+         else None)
+  |> function
+  | _ :: _ :: _ as names -> Some names
+  | _ -> None
+
 let assoc name = function
   | `Assoc fields -> List.assoc_opt name fields
   | _ -> None
@@ -331,6 +370,12 @@ let assoc_bool name json =
 
 let assoc_list name json =
   match assoc name json with Some (`List values) -> values | _ -> []
+
+let assoc_string_list name json =
+  match assoc name json with
+  | Some (`List values) ->
+      values |> List.filter_map (function `String value -> Some value | _ -> None)
+  | _ -> []
 
 let adapter_contract_json json =
   match assoc "inputAdapterContract" json with
@@ -388,7 +433,7 @@ let boundary_decl_of_abi_row row =
   {
     Midnight_ir.source_name;
     compact_name;
-    group_path = [];
+    group_path = assoc_string_list "groupPath" row;
     storage = Working;
     value_type =
       {
@@ -459,17 +504,18 @@ let validate_abi_boundary_rows_with_phase ~phase ~role ~entry_name rows supplied
     |> List.filter (fun row -> Option.value (assoc_bool "required" row) ~default:true)
     |> List.map boundary_decl_of_abi_row
   in
+  let source_counts = source_name_counts expected in
   let missing_or_invalid =
     expected
     |> List.concat_map (fun (decl : Midnight_ir.declaration) ->
-           match supplied_lookup supplied decl with
+           match supplied_lookup_with_counts source_counts supplied decl with
            | None -> [ abi_missing_boundary_error role entry_name decl ]
            | Some (_name, value) -> validate_decl_value decl value)
   in
   let duplicates =
     expected
     |> List.filter_map (fun decl ->
-           duplicate_supplied_for_decl supplied decl
+           duplicate_supplied_for_decl_with_counts source_counts supplied decl
            |> Option.map (abi_duplicate_boundary_error role entry_name decl))
   in
   let unexpected =
@@ -478,8 +524,7 @@ let validate_abi_boundary_rows_with_phase ~phase ~role ~entry_name rows supplied
            let matches_expected =
              List.exists
                (fun (decl : Midnight_ir.declaration) ->
-                 name_matches name decl.Midnight_ir.source_name
-                   decl.compact_name)
+                 supplied_name_matches_decl source_counts name decl)
                expected
            in
            if matches_expected then None
@@ -595,17 +640,18 @@ let validate_entry_arguments_with_phase ir ~entry_name supplied =
   | None -> with_phase Input_adapter [ missing_entry_error entry_name ]
   | Some entry ->
       let expected : Midnight_ir.declaration list = entry.public_args in
+      let source_counts = source_name_counts expected in
       let missing_or_invalid =
         expected
         |> List.concat_map (fun (decl : Midnight_ir.declaration) ->
-               match supplied_lookup supplied decl with
+               match supplied_lookup_with_counts source_counts supplied decl with
                | None -> [ missing_argument_error entry decl ]
                | Some (_name, value) -> validate_decl_value decl value)
       in
       let duplicates =
         expected
         |> List.filter_map (fun decl ->
-               duplicate_supplied_for_decl supplied decl
+               duplicate_supplied_for_decl_with_counts source_counts supplied decl
                |> Option.map (duplicate_argument_error entry decl))
       in
       let unexpected =
@@ -614,8 +660,7 @@ let validate_entry_arguments_with_phase ir ~entry_name supplied =
                if
                  List.exists
 	               (fun (decl : Midnight_ir.declaration) ->
-	                 name_matches name decl.Midnight_ir.source_name
-	                   decl.compact_name)
+	                 supplied_name_matches_decl source_counts name decl)
 	               expected
            then None
            else Some (unexpected_argument_error entry name))
@@ -627,17 +672,18 @@ let validate_entry_arguments ir ~entry_name supplied =
   |> diagnostics_of_phased
 
 let validate_ledger_declarations_with_phase ~unexpected_error expected supplied =
+  let source_counts = source_name_counts expected in
   let missing_or_invalid =
     expected
     |> List.concat_map (fun (decl : Midnight_ir.declaration) ->
-           match supplied_lookup supplied decl with
+           match supplied_lookup_with_counts source_counts supplied decl with
            | None -> [ missing_ledger_state_error decl ]
            | Some (_name, value) -> validate_decl_value decl value)
   in
   let duplicates =
     expected
     |> List.filter_map (fun decl ->
-           duplicate_supplied_for_decl supplied decl
+           duplicate_supplied_for_decl_with_counts source_counts supplied decl
            |> Option.map (fun names -> duplicate_ledger_state_error decl names))
   in
   let unexpected =
@@ -646,8 +692,7 @@ let validate_ledger_declarations_with_phase ~unexpected_error expected supplied 
            let matches_expected =
              List.exists
                (fun (decl : Midnight_ir.declaration) ->
-                 name_matches name decl.Midnight_ir.source_name
-                   decl.compact_name)
+                 supplied_name_matches_decl source_counts name decl)
                expected
            in
            if matches_expected then None

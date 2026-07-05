@@ -1180,10 +1180,13 @@ phase sections below define the full deliverables and exit criteria.
    `ledgerSnapshots` from the ABI replay contract. Scalar bad replay
    snapshots fail before proof generation, byte-vector snapshots pin
    exact-width and wrong-domain replay failures, and group-leaf reads
-   preserve the ABI `groupPath` while whole-group `GOBACK RETURNING`
-   fails with `MIDNIGHT-GROUP-001`. The replay validator now understands
-   map-shaped snapshot payloads through ABI `mapBoundary` metadata plus
-   `value.mapEntries` key/value rows. This map replay validation is a
+   preserve the ABI `groupPath`. Duplicate grouped leaf names now require
+   the group-qualified compact `ledgerSnapshots` boundary name; bare
+   source-only rows fail locally in `input-adapter`. Whole-group
+   `GOBACK RETURNING` fails with `MIDNIGHT-GROUP-001`. The replay
+   validator now understands map-shaped snapshot payloads through ABI
+   `mapBoundary` metadata plus `value.mapEntries` key/value rows. This
+   map replay validation is a
    boundary contract slice only, and ledger lookup expressions now also
    expose `mapLookupEvidence` rows naming the selected key and the
    required commitment/membership evidence vocabulary. The backend replay
@@ -2511,9 +2514,14 @@ N-bit constraints, treats `Bytes<32>` ledger reads as exact byte-vector
 inputs scalarized into field byte widths `[1, 31]` / bit widths
 `[8, 248]`, and maps `ledgerReadWireIds` to `ledger-snapshot` proof
 inputs. Qualified group-leaf reads use the elementary leaf boundary and
-preserve `groupPath` in the ABI/proof metadata; whole-group
-`GOBACK RETURNING` now fails with `MIDNIGHT-GROUP-001` because
-whole-group return ABI encoding is not specified. Replay validation
+preserve `groupPath` in the ABI/proof metadata. When duplicate leaf
+names under different ledger groups force compact-name qualification,
+the input adapter and official replay contract now require the
+group-qualified compact `ledgerSnapshots` name and reject bare
+`account_nonce` / source-only `ACCOUNT-NONCE` rows before proof-runner
+invocation. Whole-group `GOBACK RETURNING` now fails with
+`MIDNIGHT-GROUP-001` because whole-group return ABI encoding is not
+specified. Replay validation
 rejects missing, extra, duplicate, wrong-domain, negative, and overflow
 scalar ledger snapshots in `input-adapter` before proof-runner
 invocation. Byte-vector ledger snapshots now also reject short, long,
@@ -7948,6 +7956,27 @@ One hundred-twenty-fourth implementation slice (2026-07-05):
   instruction. Unit completion remains represented as `return-unit` in
   plan/draft/wire/direct artifacts and as no emitted IrSource
   instruction at the official v2.1 layer.
+
+One hundred-twenty-fifth implementation slice (2026-07-05):
+
+- Grouped read-only ledger snapshot identity is now hardened for
+  duplicate COBOL leaf names. ABI-derived boundary declarations preserve
+  `groupPath`, and the local adapter no longer lets a grouped leaf whose
+  compact name was qualified for disambiguation be satisfied by the bare
+  source leaf name.
+- The new focused duplicate-group fixture declares both `LEFT-STATE` and
+  `RIGHT-STATE` with an `ACCOUNT-NONCE` leaf. The verified
+  official-direct replay succeeds only when `ledgerSnapshots` supplies
+  `right_state_account_nonce`; bare `account_nonce` and source-only
+  `ACCOUNT-NONCE` rows fail in `input-adapter` before proof generation
+  or verifier invocation.
+- The promoted duplicate-group path still preserves `sourceName:
+  ACCOUNT-NONCE`, `compactName: right_state_account_nonce`, and
+  `groupPath: [RIGHT-STATE]` in ABI/proof metadata, while the IrSource
+  map records the same ledger snapshot as `valueName:
+  right_state_account_nonce` with `[64]` field-bit width. This is grouped
+  ledger-read hardening only; map membership/non-membership promotion
+  remains open.
 
 Required work:
 

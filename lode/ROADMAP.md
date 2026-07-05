@@ -77,7 +77,10 @@ ledger-write paths, and first verified qualified group-leaf ledger
 return path, plus pure `EXIT-CIRCUIT` / bare `GOBACK` unit-completion
 paths can now promote after official text/map validation, delegated
 proof artifact generation, replay input validation, verifier success,
-and verified proof-runner contract metadata all succeed. The selected
+and verified proof-runner contract metadata all succeed. Duplicate
+read-only ledger leaves under different groups now require their
+group-qualified compact `ledgerSnapshots` names; unqualified/bare source
+replay rows are local `input-adapter` failures. The selected
 Midnight
 external contract line is now machine-readable: CABOL keeps stable
 `ledger-v8` / `@midnight-ntwrk/ledger-v8` 8.0.3 / `midnight-zkir` 2.1.0

@@ -3705,9 +3705,14 @@ short, long, and wrong-domain `Bytes<32>` `ledgerSnapshots` rows before
 proof-runner invocation. For the group-leaf path, a qualified elementary
 ledger field such as `ACCOUNT-NONCE OF ACCOUNT-STATE` is promoted as the
 leaf's compact ledger-snapshot input while preserving the ABI
-`groupPath`; a whole-group `GOBACK RETURNING ACCOUNT-STATE` now fails
-with `MIDNIGHT-GROUP-001` instead of silently becoming a scalar proof
-output. For future map lookup paths, replay validation already checks
+`groupPath`; duplicate leaf names under different ledger groups now
+require the group-qualified compact snapshot name such as
+`right_state_account_nonce`, and bare `account_nonce` /
+source-only `ACCOUNT-NONCE` replay rows fail locally in
+`input-adapter` before proof-runner invocation. A whole-group
+`GOBACK RETURNING ACCOUNT-STATE` now fails with `MIDNIGHT-GROUP-001`
+instead of silently becoming a scalar proof output. For future map
+lookup paths, replay validation already checks
 `mapBoundary` metadata, requires `value.mapEntries`, validates each
 key/value payload, rejects duplicate normalized keys, and redacts the
 supplied entries. The ABI/proof boundary now also exposes
