@@ -261,6 +261,7 @@ let render_persistent_hash_statement program = function
         ]
   | Model.Stmt_assign { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
+  | Model.Stmt_return { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id } ->
       Error
         [
@@ -353,13 +354,142 @@ let render_midnight_pure_hash_program program =
             ~message:"Midnight pure-hash renderer expects one entry point";
         ]
 
+let render_return_statement program = function
+  | Model.Stmt_return { value = Model.Expr_variable value; _ } -> (
+      match expression_variable_source program value.compact_name with
+      | Ok value_name ->
+          Ok [ Printf.sprintf "    GOBACK RETURNING %s." value_name ]
+      | Error error -> Error [ error ])
+  | Model.Stmt_return { statement_id; _ } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight read-only ledger renderer expects a variable return";
+        ]
+  | Model.Stmt_assign { statement_id; _ }
+  | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_reject { statement_id; _ }
+  | Model.Stmt_exit_circuit { statement_id } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight read-only ledger renderer expected GOBACK RETURNING";
+        ]
+
+let render_midnight_read_only_ledger_program program =
+  match program.Model.entry_points with
+  | [ entry ] -> (
+      match (entry.public_arguments, entry.statements) with
+      | [], [ return_statement ] -> (
+          match render_return_statement program return_statement with
+          | Error errors -> Error errors
+          | Ok statements -> (
+              match return_statement with
+              | Model.Stmt_return { value = Model.Expr_variable value; _ } -> (
+                  match find_declaration value.compact_name program with
+                  | Some ledger_declaration
+                    when ledger_declaration.privacy_role
+                         = Model.Public_ledger_snapshot -> (
+                      match render_declaration ledger_declaration with
+                      | Ok ledger_line ->
+                          let source =
+                            concat_lines
+                              ([
+                                 "IDENTIFICATION DIVISION.";
+                                 Printf.sprintf "CONTRACT-ID. %s."
+                                   program.contract_name;
+                                 "";
+                                 "ENVIRONMENT DIVISION.";
+                                 "CONFIGURATION SECTION.";
+                                 "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+                                 "";
+                                 "DATA DIVISION.";
+                                 "LEDGER-STORAGE SECTION.";
+                                 ledger_line;
+                                 "";
+                                 "PROCEDURE DIVISION.";
+                                 Printf.sprintf "ENTRY-POINT %s."
+                                   entry.source_name;
+                               ]
+                              @ statements
+                              @ [
+                                  "";
+                                  Printf.sprintf "END CONTRACT %s."
+                                    program.contract_name;
+                                ])
+                          in
+                          Ok
+                            {
+                              renderer_id = positive_renderer_id;
+                              program_id = program.program_id;
+                              contract_name = program.contract_name;
+                              target = program.target;
+                              source;
+                              source_model_ids = all_ids program;
+                            }
+                      | Error error -> Error [ error ])
+                  | Some _ ->
+                      Error
+                        [
+                          render_error ~model_id:entry.entry_id
+                            ~code:"CABOL-RENDER-SHAPE"
+                            ~message:
+                              "Midnight read-only ledger renderer expects a \
+                               ledger snapshot return value";
+                        ]
+                  | None ->
+                      Error
+                        [
+                          render_error ~model_id:program.program_id
+                            ~code:"CABOL-RENDER-UNBOUND-VARIABLE"
+                            ~message:
+                              (Printf.sprintf
+                                 "no declaration found for variable %s"
+                                 value.compact_name);
+                        ])
+              | _ ->
+                  Error
+                    [
+                      render_error ~model_id:entry.entry_id
+                        ~code:"CABOL-RENDER-SHAPE"
+                        ~message:
+                          "Midnight read-only ledger renderer expects one \
+                           return statement";
+                    ]))
+      | _ ->
+          Error
+            [
+              render_error ~model_id:entry.entry_id ~code:"CABOL-RENDER-SHAPE"
+                ~message:
+                  "Midnight read-only ledger renderer expects one no-argument \
+                   return entry";
+            ])
+  | _ ->
+      Error
+        [
+          render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight read-only ledger renderer expects one entry point";
+        ]
+
+let render_midnight_program program =
+  match program.Model.entry_points with
+  | [ { statements = [ Model.Stmt_disclose _; Model.Stmt_exit_circuit _ ]; _ } ]
+    ->
+      render_midnight_pure_hash_program program
+  | [ { statements = [ Model.Stmt_return _ ]; _ } ] ->
+      render_midnight_read_only_ledger_program program
+  | _ -> render_midnight_pure_hash_program program
+
 let render_positive_program program =
   match validate_before_render program with
   | Error errors -> Error errors
   | Ok () -> (
       match program.Model.target with
       | Model.Cardano_uplc_v3 -> render_cardano_scalar_program program
-      | Model.Midnight_zkir_v1 -> render_midnight_pure_hash_program program
+      | Model.Midnight_zkir_v1 -> render_midnight_program program
       | Model.Unsupported_target { spelling; _ } ->
           Error
             [

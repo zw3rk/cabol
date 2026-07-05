@@ -1775,6 +1775,98 @@ let assert_midnight_disclosure_statement_intent label model_program
       failwith (label ^ " expected parsed MOVE ... WITH DISCLOSURE")
   | _, _ -> failwith (label ^ " expected model disclosure statement")
 
+let assert_midnight_return_statement_intent label model_program model_statement
+    parsed_statement =
+  match (model_statement, parsed_statement.Ast.node) with
+  | Model.Stmt_return { value; _ }, Ast.GobackStmt (Some operand) ->
+      assert_operand_identifier (label ^ " return value")
+        (expected_source_name_of_expr label model_program value)
+        operand
+  | Model.Stmt_return _, Ast.GobackStmt None ->
+      failwith (label ^ " expected GOBACK RETURNING value")
+  | Model.Stmt_return _, _ ->
+      failwith (label ^ " expected parsed GOBACK RETURNING")
+  | _, _ -> failwith (label ^ " expected model return statement")
+
+let assert_midnight_lowering label model_entry parsed =
+  let ir = Cabol_midnight.Midnight_ir.lower_program parsed in
+  (match ir.diagnostics with
+  | [] -> ()
+  | diagnostics ->
+      failwith
+        (Printf.sprintf "%s expected no Midnight IR diagnostics, got [%s]" label
+           (String.concat ", "
+              (List.map
+                 (fun (diagnostic : Cabol_midnight.Midnight_ir.diagnostic) ->
+                   diagnostic.code)
+                 diagnostics))));
+  match ir.circuits with
+  | [ circuit ] ->
+      assert_string_equal (label ^ " lowered circuit name")
+        model_entry.Model.source_name circuit.source_name;
+      assert_string_list_equal (label ^ " lowered public args")
+        (List.map
+           (fun (declaration : Model.declaration) -> declaration.compact_name)
+           model_entry.public_arguments)
+        (List.map
+           (fun (declaration : Cabol_midnight.Midnight_ir.declaration) ->
+             declaration.compact_name)
+           circuit.public_args);
+      (ir, circuit)
+  | circuits ->
+      failwith
+        (Printf.sprintf "%s expected one lowered circuit, got %d" label
+           (List.length circuits))
+
+let assert_midnight_read_only_ledger_ir label model_program model_statement ir
+    circuit =
+  match model_statement with
+  | Model.Stmt_return
+      { value = Model.Expr_variable { compact_name = expected_compact; _ }; _ }
+    ->
+      let expected_source =
+        model_source_name_by_compact label model_program expected_compact
+      in
+      let matching_declarations =
+        ir.Cabol_midnight.Midnight_ir.declarations
+        |> List.filter
+             (fun (declaration : Cabol_midnight.Midnight_ir.declaration) ->
+               String.equal declaration.compact_name expected_compact)
+      in
+      (match matching_declarations with
+      | [ declaration ] ->
+          if
+            declaration.storage <> Cabol_midnight.Midnight_ir.Ledger
+          then
+            failwith
+              (Printf.sprintf
+                 "%s expected %s to lower as ledger storage, got %s" label
+                 expected_compact
+                 (Cabol_midnight.Midnight_ir.storage_to_string
+                    declaration.storage))
+      | declarations ->
+          failwith
+            (Printf.sprintf "%s expected one lowered declaration for %s, got %d"
+               label expected_compact (List.length declarations)));
+      assert_string_equal (label ^ " read-only return type") "Uint<64>"
+        circuit.Cabol_midnight.Midnight_ir.return_type;
+      (match circuit.body with
+      | [ Cabol_midnight.Midnight_ir.Return { value; value_type; _ } ] ->
+          assert_string_equal (label ^ " return source") expected_source
+            value.source;
+          assert_string_equal (label ^ " return compact") expected_compact
+            value.compact;
+          assert_string_equal (label ^ " return value type") "Uint<64>"
+            value_type
+      | body ->
+          failwith
+            (Printf.sprintf
+               "%s expected one lowered return statement, got %d statements"
+               label (List.length body)))
+  | Model.Stmt_return _ ->
+      failwith (label ^ " expected variable return model")
+  | _ -> failwith (label ^ " expected return model")
+
 let assert_midnight_positive_intent label model_program (parsed : Ast.program) =
   if parsed.procedure.node.paragraphs <> [] then
     failwith (label ^ " Midnight positive source should not parse paragraphs");
@@ -1801,37 +1893,21 @@ let assert_midnight_positive_intent label model_program (parsed : Ast.program) =
             model_disclosure parsed_disclosure;
           (match parsed_exit.Ast.node with
           | Ast.ExitCircuitStmt -> ()
-          | _ -> failwith (label ^ " expected EXIT-CIRCUIT after disclosure"))
-      | _ -> failwith (label ^ " expected disclosure followed by EXIT-CIRCUIT"));
-      let ir = Cabol_midnight.Midnight_ir.lower_program parsed in
-      (match ir.diagnostics with
-      | [] -> ()
-      | diagnostics ->
+          | _ -> failwith (label ^ " expected EXIT-CIRCUIT after disclosure"));
+          ignore (assert_midnight_lowering label model_entry parsed)
+      | [ model_return ], [ parsed_return ] ->
+          assert_midnight_return_statement_intent label model_program
+            model_return parsed_return;
+          let ir, circuit =
+            assert_midnight_lowering label model_entry parsed
+          in
+          assert_midnight_read_only_ledger_ir label model_program model_return
+            ir circuit
+      | _ ->
           failwith
-            (Printf.sprintf "%s expected no Midnight IR diagnostics, got [%s]"
-               label
-               (String.concat ", "
-                  (List.map
-                     (fun (diagnostic : Cabol_midnight.Midnight_ir.diagnostic) ->
-                       diagnostic.code)
-                     diagnostics))));
-      (match ir.circuits with
-      | [ circuit ] ->
-          assert_string_equal (label ^ " lowered circuit name")
-            model_entry.source_name circuit.source_name;
-          assert_string_list_equal (label ^ " lowered public args")
-            (List.map
-               (fun (declaration : Model.declaration) ->
-                 declaration.compact_name)
-               model_entry.public_arguments)
-            (List.map
-               (fun (declaration : Cabol_midnight.Midnight_ir.declaration) ->
-                 declaration.compact_name)
-               circuit.public_args)
-      | circuits ->
-          failwith
-            (Printf.sprintf "%s expected one lowered circuit, got %d" label
-               (List.length circuits)))
+            (label
+            ^ " expected disclosure followed by EXIT-CIRCUIT or GOBACK \
+               RETURNING"));
   | _ ->
       failwith
         (Printf.sprintf "%s expected one model entry and one parsed entry"
@@ -1970,6 +2046,8 @@ let statement_contains_intrinsic intrinsic_name = function
   | Model.Stmt_disclose { source; target; _ } ->
       expression_contains_intrinsic intrinsic_name source
       || expression_contains_intrinsic intrinsic_name target
+  | Model.Stmt_return { value; _ } ->
+      expression_contains_intrinsic intrinsic_name value
   | Model.Stmt_reject _ | Model.Stmt_exit_circuit _ -> false
 
 let program_contains_intrinsic intrinsic_name program =
@@ -1996,6 +2074,23 @@ let assert_generated_model_skeleton () =
   assert_backend "midnight pure-hash model" "official-direct-zkir" midnight;
   if not (program_contains_intrinsic "PERSISTENT-HASH" midnight) then
     failwith "midnight pure-hash model must preserve intrinsic hash intent";
+  let read_only = Model.midnight_read_only_ledger_program () in
+  assert_model_ids_nonempty "midnight read-only ledger model" read_only;
+  assert_target "midnight read-only ledger model" "MIDNIGHT-ZKIR-V1"
+    read_only;
+  assert_backend "midnight read-only ledger model" "official-direct-zkir"
+    read_only;
+  if program_contains_intrinsic "PERSISTENT-HASH" read_only then
+    failwith "midnight read-only ledger model must not contain hash intent";
+  (match read_only.declarations with
+  | [ declaration ] ->
+      if declaration.semantic_domain <> Model.Domain_integer then
+        failwith
+          "midnight read-only ledger declaration must preserve integer domain";
+      if declaration.privacy_role <> Model.Public_ledger_snapshot then
+        failwith
+          "midnight read-only ledger declaration must be a ledger snapshot"
+  | _ -> failwith "midnight read-only ledger model must contain one declaration");
   let invalid = Model.invalid_target_program () in
   assert_model_ids_nonempty "invalid target model" invalid;
   assert_target "invalid target model" "PLUTUS-UPLC-V3" invalid;
@@ -2036,6 +2131,8 @@ let assert_generated_model_invariants () =
   assert_program_valid "cardano scalar model" (Model.cardano_scalar_program ());
   assert_program_valid "midnight pure-hash model"
     (Model.midnight_pure_hash_program ());
+  assert_program_valid "midnight read-only ledger model"
+    (Model.midnight_read_only_ledger_program ());
   assert_program_valid "invalid target fixture"
     (Model.invalid_target_program ());
   assert_program_valid "missing target fixture"
@@ -2107,6 +2204,24 @@ let assert_generated_model_positive_renderers () =
     midnight;
   assert_positive_parser_intent "midnight pure-hash renderer" midnight_model
     midnight;
+  let read_only_model = Model.midnight_read_only_ledger_program () in
+  let read_only =
+    render_positive_or_fail "midnight read-only ledger model" read_only_model
+  in
+  assert_contains_text "midnight read-only ledger renderer"
+    "COMPILER-TARGET. MIDNIGHT-ZKIR-V1." read_only.source;
+  assert_contains_text "midnight read-only ledger renderer"
+    "LEDGER-STORAGE SECTION." read_only.source;
+  assert_contains_text "midnight read-only ledger renderer"
+    "01  CURRENT-VALUE PIC 9." read_only.source;
+  assert_contains_text "midnight read-only ledger renderer"
+    "ENTRY-POINT READ-VALUE." read_only.source;
+  assert_contains_text "midnight read-only ledger renderer"
+    "GOBACK RETURNING CURRENT-VALUE." read_only.source;
+  assert_rendered_target "midnight read-only ledger renderer" "MIDNIGHT-ZKIR-V1"
+    read_only;
+  assert_positive_parser_intent "midnight read-only ledger renderer"
+    read_only_model read_only;
   assert_render_error "invalid target renderer" "CABOL-RENDER-NOT-POSITIVE"
     (Model.invalid_target_program ());
   assert_render_error "invalid octet-vector-as-field renderer"

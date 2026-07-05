@@ -2806,10 +2806,12 @@ open.
 The first positive renderer layer now exists in
 `test/property/generated_renderer.ml`. It validates a positive model
 before rendering, emits complete `.cabol` contracts for the Cardano
-scalar and Midnight pure-hash models, uses the v1 Midnight hash and
-disclosure forms, and the `generated-model-positive-renderers` property
-parses the rendered source through the real parser while checking the
-parsed compiler target. This closes only the first PBT-E renderer slice:
+scalar, Midnight pure-hash, and Midnight scalar read-only ledger models,
+uses the v1 Midnight hash/disclosure and read-only `GOBACK RETURNING`
+forms, and the `generated-model-positive-renderers` property parses the
+rendered source through the real parser while checking the parsed
+compiler target and lowered Midnight intent. This closes the first PBT-E
+renderer slice plus the first PBT-G scalar ledger-read broadening case:
 invalid-profile renderers, broader positive shapes, scenario/ABI
 generation, shrinkers, replay files, oracles, and source-level
 `PROPERTY-TESTING SECTION` syntax remain open.
@@ -4487,8 +4489,9 @@ verifier success alias conflict, and non-Boolean verifier success alias
 rejection. The typed generated model
 skeleton also exists for PBT-C,
 canonical model invariants exist for PBT-D, and the first PBT-E positive
-renderer/parser-roundtrip slice is in place for the Cardano scalar and
-Midnight pure-hash generated models. The first deterministic
+renderer/parser-roundtrip slice is in place for the Cardano scalar,
+Midnight pure-hash, and Midnight scalar read-only ledger generated
+models. The first deterministic
 PBT-F invalid-profile renderer and ABI-boundary scenario slice now exists
 as `generated-model-invalid-renderers`: it covers missing/unknown target,
 rejected `PLUTUS-UPLC-V3`, old hash `CALL`, implicit witness `USING`,
@@ -4498,7 +4501,8 @@ Parser-owned target/disclosure failures now carry machine-readable
 parser diagnostic codes (`CABOL-TARGET-MISSING`,
 `CABOL-TARGET-UNKNOWN`, `CABOL-TARGET-UNSUPPORTED`, and
 `CABOL-DISCLOSURE-DIRECTION`), and LSP parser diagnostics surface those
-codes. MZK-P is still blocked on broader positive renderers,
+codes. MZK-P is still blocked on broader positive renderers beyond the
+scalar ledger-read case,
 generalized invalid-profile generation, randomized/generalized
 malformed-emitter generation, scenario/ABI generation, shrinkers, and
 versioned replay files.

@@ -139,6 +139,11 @@ type statement =
       failure : expected_failure;
       spelling : source_spelling;
     }
+  | Stmt_return of {
+      statement_id : model_id;
+      value : expression;
+      spelling : source_spelling;
+    }
   | Stmt_exit_circuit of { statement_id : model_id }
 
 type entry_point = {
@@ -1283,6 +1288,8 @@ let statement_ids = function
       statement_id :: expression_ids target @ expression_ids source
   | Stmt_reject { statement_id; failure; _ } ->
       [ statement_id; failure.failure_id ]
+  | Stmt_return { statement_id; value; _ } ->
+      statement_id :: expression_ids value
   | Stmt_exit_circuit { statement_id } -> [ statement_id ]
 
 let scenario_value_id = function
@@ -1455,6 +1462,19 @@ let midnight_commitment_declaration =
     boundary_phase = Phase_artifact_lifecycle;
   }
 
+let midnight_current_value_declaration =
+  {
+    declaration_id = "model:decl:midnight:current-value";
+    source_name = "CURRENT-VALUE";
+    compact_name = "current_value";
+    spelling = spelling "01 CURRENT-VALUE PIC 9.";
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
+    privacy_role = Public_ledger_snapshot;
+    boundary_phase = Phase_input_adapter;
+  }
+
 let midnight_pure_hash_program () =
   let secret =
     Expr_variable
@@ -1558,6 +1578,99 @@ let midnight_pure_hash_program () =
     entry_points = [ entry ];
     scenarios = [];
     expected_outcome = success "model:outcome:midnight:program";
+  }
+
+let midnight_read_only_ledger_program () =
+  let ledger_value =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:current-value";
+        compact_name = "current_value";
+      }
+  in
+  let return_value =
+    Stmt_return
+      {
+        statement_id = "model:stmt:midnight:return-current-value";
+        value = ledger_value;
+        spelling = spelling "GOBACK RETURNING CURRENT-VALUE.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:read-value";
+      source_name = "READ-VALUE";
+      compact_name = "read_value";
+      public_arguments = [];
+      statements = [ return_value ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:read-value:success";
+            return_value = Some "current_value";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:read-only-ledger";
+    contract_name = "READ-ONLY-LEDGER-DIRECT";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id = "model:division:midnight:read-only:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:read-only:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:read-only:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:read-only:ledger-storage";
+                section_kind = Ledger_storage_section;
+                declarations = [ midnight_current_value_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:read-only:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id = "model:section:midnight:read-only:entry";
+                section_kind = Linkage_section;
+                declarations = [];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations = [ midnight_current_value_declaration ];
+    entry_points = [ entry ];
+    scenarios = [];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:read-only-ledger:program";
+          return_value = Some "current_value";
+          ledger_writes = [];
+        };
   }
 
 let invalid_target_program () =
