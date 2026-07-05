@@ -1969,6 +1969,8 @@ let source_machine_diagnostic_json_from_fields ~phase ~layer ~code
       ("phase", `String phase);
       ("layer", `String layer);
       ("code", `String code);
+      ("locationKind", `String "source-span");
+      ("location", source_span);
       ("sourceSpan", source_span);
       ("sourceConstruct", `String source_construct);
       ("sourceConstructPresent", `Bool source_construct_present);
@@ -4945,6 +4947,54 @@ let boundary_payload_replay_json_from_input_json label input =
   | Some _ | None ->
       failwith (label ^ " scenario input value JSON must be an object")
 
+let non_source_machine_diagnostic_json ~phase ~layer ~code ~location_kind
+    ~location ~source_construct =
+  `Assoc
+    [
+      ("phase", `String phase);
+      ("layer", `String layer);
+      ("code", `String code);
+      ("locationKind", `String location_kind);
+      ("location", location);
+      ("sourceConstruct", `String source_construct);
+      ("sourceConstructPresent", `Bool false);
+    ]
+
+let scenario_machine_diagnostics_from_payload_json label failure payload_json =
+  let adapter =
+    match json_path payload_json [ "adapter" ] with
+    | Some adapter -> adapter
+    | None -> failwith (label ^ " scenario replay payload missing adapter")
+  in
+  let adapter_kind = replay_json_string label [ "adapterKind" ] adapter in
+  let abi_fixture = replay_json_string label [ "abiFixture" ] adapter in
+  let entry_name = json_string_path adapter [ "entryName" ] in
+  let callback_name = json_string_path adapter [ "callbackName" ] in
+  let input_names =
+    replay_json_list label [ "inputs" ] payload_json
+    |> List.map (fun input -> replay_json_string label [ "compactName" ] input)
+  in
+  let scenario_id = replay_json_string label [ "scenarioId" ] payload_json in
+  [
+    non_source_machine_diagnostic_json
+      ~phase:(Model.failure_phase_name failure.Model.phase)
+      ~layer:(Model.failure_phase_name failure.Model.phase)
+      ~code:failure.diagnostic_code
+      ~location_kind:"abi-boundary"
+      ~location:
+        (`Assoc
+          [
+            ("kind", `String "abi-boundary");
+            ("scenarioId", `String scenario_id);
+            ("adapterKind", `String adapter_kind);
+            ("abiFixture", `String abi_fixture);
+            ("entryName", option_string_json entry_name);
+            ("callbackName", option_string_json callback_name);
+            ("inputCompactNames", string_list input_names);
+          ])
+      ~source_construct:failure.source_construct;
+  ]
+
 let scenario_replay_payload_json scenario =
   let abi_fixture, adapter_kind, entry_name, callback_name =
     scenario_replay_adapter scenario
@@ -5034,6 +5084,14 @@ let scenario_replay_payload scenario =
   let payload_inputs =
     replay_json_list scenario.Model.scenario_name [ "inputs" ] payload_json
   in
+  let failure =
+    match scenario.Model.expected_outcome with
+    | Model.Expect_failure failure -> failure
+    | Model.Expect_success _ ->
+        failwith
+          (scenario.scenario_name
+         ^ " invalid replay scenario must carry an expected failure")
+  in
   let replay_kind =
     match scenario.Model.expected_outcome with
     | Model.Expect_failure failure -> Model.failure_phase_name failure.phase
@@ -5050,7 +5108,9 @@ let scenario_replay_payload scenario =
         (boundary_payload_replay_json_from_input_json scenario.Model.scenario_name)
         payload_inputs;
     replay_source_spans = [];
-    replay_machine_diagnostics = [];
+    replay_machine_diagnostics =
+      scenario_machine_diagnostics_from_payload_json scenario.scenario_name
+        failure payload_json;
     replay_artifact_digests =
       [ ("scenarioPayload", json_sha256_status_json ~name:"scenario" payload_json) ];
   }
@@ -5071,6 +5131,27 @@ let direct_emitter_replay_payload fixture =
         ("expectedIssueReasons", string_list fixture.expected_issue_reasons);
       ]
   in
+  let machine_diagnostics =
+    [
+      non_source_machine_diagnostic_json
+        ~phase:(Model.failure_phase_name fixture.expected_failure.phase)
+        ~layer:"direct-emitter"
+        ~code:fixture.expected_failure.diagnostic_code
+        ~location_kind:"artifact-json"
+        ~location:
+          (`Assoc
+            [
+              ("kind", `String "artifact-json");
+              ("artifact", `String fixture.source_encoder_input);
+              ("contractName", `String fixture.contract_name);
+              ("circuitName", `String fixture.circuit_name);
+              ("caseName", `String fixture.case_name);
+              ( "jsonPointer",
+                `String "/officialEmitterValidation/issueReasons" );
+            ])
+        ~source_construct:fixture.expected_failure.source_construct;
+    ]
+  in
   {
     replay_payload_kind = "direct-emitter";
     replay_kind = "direct-emitter";
@@ -5079,7 +5160,7 @@ let direct_emitter_replay_payload fixture =
     replay_declarations = [];
     replay_boundary_payloads = [];
     replay_source_spans = [];
-    replay_machine_diagnostics = [];
+    replay_machine_diagnostics = machine_diagnostics;
     replay_artifact_digests =
       [
         ( "directEmitterEncoderInput",
@@ -5141,6 +5222,29 @@ let map_abi_contract_replay_payload
         ("expectedRedactedStatus", `String fixture.expected_redacted_status);
       ]
   in
+  let machine_diagnostics =
+    [
+      non_source_machine_diagnostic_json
+        ~phase:(Model.failure_phase_name fixture.expected_failure.phase)
+        ~layer:"input-adapter"
+        ~code:fixture.expected_failure.diagnostic_code
+        ~location_kind:"map-abi-contract"
+        ~location:
+          (`Assoc
+            [
+              ("kind", `String "map-abi-contract");
+              ("abiFixture", `String fixture.abi_fixture_name);
+              ("contractName", `String fixture.contract_name);
+              ("circuitName", `String fixture.circuit_name);
+              ("mapName", `String fixture.map_name);
+              ("contractField", `String fixture.contract_field);
+              ( "mutationKind",
+                `String
+                  (Model.map_abi_contract_shape_name fixture.map_abi_shape) );
+            ])
+        ~source_construct:fixture.expected_failure.source_construct;
+    ]
+  in
   {
     replay_payload_kind = "map-abi-contract";
     replay_kind = "input-adapter";
@@ -5149,7 +5253,7 @@ let map_abi_contract_replay_payload
     replay_declarations = [ Model.map_balances_declaration ];
     replay_boundary_payloads = [];
     replay_source_spans = [];
-    replay_machine_diagnostics = [];
+    replay_machine_diagnostics = machine_diagnostics;
     replay_artifact_digests =
       [
         ( "validReplayInputTemplate",
@@ -5636,6 +5740,128 @@ let assert_scenario_values_follow_abi label adapter_kind expected_code
       assert_abi_value_failure label
         "duplicate-boundary scenario did not preserve an ABI duplicate"
 
+let assert_machine_diagnostic_row_shape label ~expected_phase
+    ~expected_code diagnostic =
+  assert_string [ "phase" ] expected_phase diagnostic;
+  let code = require_json_string label [ "code" ] diagnostic in
+  if String.trim code = "" then
+    failwith (label ^ " machine diagnostic code must be non-empty");
+  assert_non_null [ "location" ] diagnostic;
+  let location_kind =
+    require_json_string label [ "locationKind" ] diagnostic
+  in
+  if String.trim location_kind = "" then
+    failwith (label ^ " machine diagnostic locationKind must be non-empty");
+  if String.equal code expected_code then ()
+  else
+    failwith
+      (Printf.sprintf "%s expected machine diagnostic code %s, got %s"
+         label expected_code code)
+
+let assert_machine_diagnostic_roundtrip label json regenerated =
+  assert_string [ "diagnosticRoundtrip"; "status" ] "captured" json;
+  let persisted = require_json_list label [ "machineDiagnostics" ] json in
+  if persisted = [] then
+    failwith (label ^ " replay must persist machine diagnostics");
+  let expected_phase =
+    require_json_string label [ "expectedFailure"; "phase" ] json
+  in
+  let expected_code =
+    require_json_string label [ "expectedFailure"; "code" ] json
+  in
+  persisted
+  |> List.iter
+       (assert_machine_diagnostic_row_shape label ~expected_phase
+          ~expected_code);
+  if persisted <> regenerated then
+    failwith
+      (Printf.sprintf
+         "%s machine diagnostics changed on replay:\nexpected %s\n\
+          got %s"
+         label (Yojson.Safe.pretty_to_string (`List persisted))
+         (Yojson.Safe.pretty_to_string (`List regenerated)))
+
+let scenario_machine_diagnostics_from_replay_json label json payload =
+  let failure =
+    {
+      Model.failure_id = "replay:" ^ label ^ ":expected-failure";
+      phase =
+        (match require_json_string label [ "expectedFailure"; "phase" ] json with
+        | "input-adapter" -> Model.Phase_input_adapter
+        | "proof-setup" -> Model.Phase_proof_setup
+        | "compile" -> Model.Phase_compile
+        | "artifact-lifecycle" -> Model.Phase_artifact_lifecycle
+        | other -> failwith (label ^ " unsupported expected phase " ^ other));
+      diagnostic_code =
+        require_json_string label [ "expectedFailure"; "code" ] json;
+      source_construct =
+        require_json_string label [ "expectedFailure"; "sourceConstruct" ] json;
+      private_data_must_be_redacted =
+        Option.value
+          (json_bool_path json [ "expectedFailure"; "privateDataMustBeRedacted" ])
+          ~default:false;
+    }
+  in
+  scenario_machine_diagnostics_from_payload_json label failure payload
+
+let direct_emitter_machine_diagnostics_from_replay_json label json payload =
+  let phase = require_json_string label [ "expectedFailure"; "phase" ] json in
+  let code = require_json_string label [ "expectedFailure"; "code" ] json in
+  let source_construct =
+    require_json_string label [ "expectedFailure"; "sourceConstruct" ] json
+  in
+  let source_encoder_input =
+    require_json_string label [ "sourceEncoderInput" ] payload
+  in
+  [
+    non_source_machine_diagnostic_json ~phase ~layer:"direct-emitter" ~code
+      ~location_kind:"artifact-json"
+      ~location:
+        (`Assoc
+          [
+            ("kind", `String "artifact-json");
+            ("artifact", `String source_encoder_input);
+            ( "contractName",
+              `String (require_json_string label [ "contractName" ] payload) );
+            ( "circuitName",
+              `String (require_json_string label [ "circuitName" ] payload) );
+            ( "caseName",
+              `String (require_json_string label [ "caseName" ] payload) );
+            ( "jsonPointer",
+              `String "/officialEmitterValidation/issueReasons" );
+          ])
+      ~source_construct;
+  ]
+
+let map_abi_contract_machine_diagnostics_from_replay_json label json payload =
+  let phase = require_json_string label [ "expectedFailure"; "phase" ] json in
+  let code = require_json_string label [ "expectedFailure"; "code" ] json in
+  let source_construct =
+    require_json_string label [ "expectedFailure"; "sourceConstruct" ] json
+  in
+  [
+    non_source_machine_diagnostic_json ~phase ~layer:"input-adapter" ~code
+      ~location_kind:"map-abi-contract"
+      ~location:
+        (`Assoc
+          [
+            ("kind", `String "map-abi-contract");
+            ( "abiFixture",
+              `String (require_json_string label [ "abiFixture" ] payload) );
+            ( "contractName",
+              `String (require_json_string label [ "contractName" ] payload) );
+            ( "circuitName",
+              `String (require_json_string label [ "circuitName" ] payload) );
+            ( "mapName",
+              `String (require_json_string label [ "mapName" ] payload) );
+            ( "contractField",
+              `String (require_json_string label [ "contractField" ] payload) );
+            ( "mutationKind",
+              `String (require_json_string label [ "mutationKind" ] payload) );
+          ])
+      ~source_construct;
+  ]
+
 let source_replay_filename label payload =
   require_json_string label [ "contractName" ] payload
   ^ ".invalid.generated.cabol"
@@ -5699,6 +5925,10 @@ let assert_source_machine_diagnostic_json label ~expected_phase
   let source_span = require_json_value label [ "sourceSpan" ] diagnostic in
   if not (source_span_has_location source_span) then
     failwith (label ^ " machine diagnostic JSON is missing source location");
+  assert_string [ "locationKind" ] "source-span" diagnostic;
+  let location = require_json_value label [ "location" ] diagnostic in
+  if location <> source_span then
+    failwith (label ^ " source diagnostic location must match sourceSpan");
   assert_string [ "sourceConstruct" ] source_construct diagnostic;
   if
     source_construct_should_be_present source_construct
@@ -5857,7 +6087,9 @@ let assert_scenario_invalid_replay label (json : Yojson.Safe.t) =
     | other -> failwith (label ^ " unsupported scenario adapter " ^ other)
   in
   assert_has_phased_diagnostic label (replay_phase_of_name expected_phase)
-    expected_code diagnostics
+    expected_code diagnostics;
+  assert_machine_diagnostic_roundtrip label json
+    (scenario_machine_diagnostics_from_replay_json label json payload)
 
 let assert_direct_emitter_invalid_replay label (json : Yojson.Safe.t) =
   let payload = require_json_value label [ "payload" ] json in
@@ -5876,7 +6108,9 @@ let assert_direct_emitter_invalid_replay label (json : Yojson.Safe.t) =
   assert_string [ "officialEmitterValidation"; "status" ]
     "blocked-by-malformed-typed-model" emitter;
   assert_string_list_contains [ "officialEmitterValidation"; "issueReasons" ]
-    expected_code emitter
+    expected_code emitter;
+  assert_machine_diagnostic_roundtrip label json
+    (direct_emitter_machine_diagnostics_from_replay_json label json payload)
 
 let mutate_map_lookup_evidence_contract_field label field mutation_kind abi =
   let replacement =
@@ -6006,7 +6240,9 @@ let assert_map_abi_contract_invalid_replay label (json : Yojson.Safe.t) =
     "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
     validation_json;
   assert_not_contains_text label ("malformed-map-proof-abi-contract:" ^ field)
-    validation_json
+    validation_json;
+  assert_machine_diagnostic_roundtrip label json
+    (map_abi_contract_machine_diagnostics_from_replay_json label json payload)
 
 let assert_invalid_replay_json label (json : Yojson.Safe.t) =
   assert_string [ "format" ] "cabol-generated-invalid-profile-replay" json;
@@ -6018,6 +6254,22 @@ let assert_invalid_replay_json label (json : Yojson.Safe.t) =
   assert_string [ "diagnosticRoundtrip"; "assertionSurface" ]
     "phase-code-location" json;
   assert_bool [ "diagnosticRoundtrip"; "humanMessageAsserted" ] false json;
+  assert_string [ "diagnosticRoundtrip"; "status" ] "captured" json;
+  let observed_count =
+    require_json_int label [ "diagnosticRoundtrip"; "observedDiagnosticCount" ]
+      json
+  in
+  let machine_diagnostic_count =
+    require_json_list label [ "machineDiagnostics" ] json |> List.length
+  in
+  if observed_count <> machine_diagnostic_count then
+    failwith
+      (Printf.sprintf
+         "%s observedDiagnosticCount %d did not match %d machineDiagnostics \
+          rows"
+         label observed_count machine_diagnostic_count);
+  if observed_count < 1 then
+    failwith (label ^ " replay must record at least one machine diagnostic");
   assert_string [ "artifactDigests"; "replayPayload"; "digestAlgorithm" ]
     "sha256" json;
   assert_non_null [ "artifactDigests"; "replayPayload"; "contentDigest" ] json;

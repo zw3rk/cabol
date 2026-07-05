@@ -2877,16 +2877,19 @@ hash-disclosure success scenario, from generated models rather than
 hand-written source strings. This closes the first PBT-E renderer slice
 plus the first PBT-G scalar/exact byte disclosed-write,
 scalar/byte-vector ledger-read, fixed-byte constant, and witness-backed
-hash-disclosure broadening cases:
-the first PBT-G.2 source-invalid machine diagnostic roundtrip is now
-also shipped. Parser and Midnight lowerer invalid-profile source replay
-files persist `machineDiagnostics` rows with phase, layer, code, source
-span, source construct, and source-construct-presence fields, regenerate
-those rows during replay, compare them exactly, and mark
-`humanMessageAsserted: false` under the stable
+hash-disclosure broadening cases. PBT-G.2 generated invalid replay now
+persists and roundtrips machine diagnostics for both source and current
+non-source invalid locations: parser/Midnight-lowerer source spans,
+ABI-boundary adapter/proof-setup failures, map proof ABI contract
+failures, and malformed direct-emitter artifact failures. Replay files
+record stable phase, layer, code, location kind/location, source
+construct, and source-construct-presence fields, regenerate those rows
+during replay, compare them exactly, require at least one observed
+diagnostic, and mark `humanMessageAsserted: false` under the stable
 `diagnosticRoundtrip` schema. Broader positive shapes,
-non-source diagnostic machine rows, scenario/ABI generation, shrinkers,
-oracles, and source-level `PROPERTY-TESTING SECTION` syntax remain open.
+proof-runner/comparison diagnostic rows, scenario/ABI generation,
+shrinkers, oracles, and source-level `PROPERTY-TESTING SECTION` syntax
+remain open.
 The latest lode clarification turns those choices into normalized
 compiler records: `PERSISTENT-HASH` is a pure intrinsic expression,
 `OCTET-VECTOR LENGTH N` is exact byte-vector metadata, `ZK-FIELD-ELEMENT`
