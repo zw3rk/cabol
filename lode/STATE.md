@@ -479,6 +479,19 @@ the theorem declaration. A scratch high-heartbeat trace module builds in
 high-heartbeat strict theorem still times out under a 300s cap. Bank-11
 therefore remains open, but the split-time theorem layout is smaller.
 
+2026-07-06 bank-11 final-goal `dsimp` scratch: replaying
+`/tmp/cabol-bank11-redeemer-narrow/bank-11-cheques.blaster` with a
+trace-only `dsimp` immediately after
+`unfold cabolBlasterDiagnostic_attacker_cheque_key_can_spend_victim_account_goal`
+removed the generated `have x := ctx` wrapper but left the same six
+residual `isSuccessful` goals across the 1/2 input by 1/2/3 output
+branches (`/tmp/cabol-bank11-redeemer-narrow-dsimp-trace.log`, 4,646
+lines). A matching high-heartbeat strict theorem with the same `dsimp`
+produced only startup warnings under a 360s shell cap and no
+`TheoremsHighHB.olean`. Do not promote theorem-local `dsimp` as a
+Bank-11 fix; the remaining work is still a prepared-residual/final
+theorem bridge.
+
 2026-07-02 bank-12 pruning follow-up: the free-pass cheque theorem now
 drops proof-only config-reference, owner mirror, and
 bank-continuation-lovelace assumptions plus matching unused metadata. It

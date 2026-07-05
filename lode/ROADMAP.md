@@ -4081,7 +4081,12 @@ dependencies.
   out after 1200s, and direct warmed `Optimize` timed out under 900s
   with no `Optimize.olean`. Keep Bank-11 grouped with the cheque
   optimizer/proof-shape scale work rather than source theorem tweaks or
-  final-SMT-only work. A later bank-12
+  final-SMT-only work. A later 2026-07-06 final-goal `dsimp` scratch in
+  `/tmp/cabol-bank11-redeemer-narrow/bank-11-cheques.blaster` removed
+  the generated `have x := ctx` wrapper but left the same six residual
+  `isSuccessful` goals, and the matching high-heartbeat strict theorem
+  still timed out under a 360s shell cap with no `TheoremsHighHB.olean`;
+  do not promote `dsimp` alone. A later bank-12
   source-pruning pass removed proof-only config-reference, owner mirror,
   and bank-continuation-lovelace assumptions plus matching unused
   metadata, while keeping the runtime cheque amount/key/signature,

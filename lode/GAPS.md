@@ -1398,6 +1398,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > Lake cap. Do not promote the broad cheque opaque-tail heuristic alone;
 > Bank-11 still needs a materially smaller residual helper or theorem
 > layout.
+> A later Bank-11 final-goal `dsimp` scratch in
+> `/tmp/cabol-bank11-redeemer-narrow/bank-11-cheques.blaster` added
+> `dsimp` after unfolding the generated goal. The trace-only rerun
+> removed the `have x := ctx` wrapper but still left six residual
+> `isSuccessful` goals over the same 1/2 input by 1/2/3 output branches
+> (4,646 log lines). A matching high-heartbeat strict theorem emitted
+> only startup warnings under a 360s cap and left no
+> `TheoremsHighHB.olean`. Do not promote final-goal `dsimp`; Bank-11
+> still needs a prepared-residual/final theorem bridge.
 > A later bank-12 source-pruning pass removed proof-only config, owner
 > mirror, and bank-continuation-lovelace assumptions plus matching unused
 > metadata. A later source pass kept the exact account input/output
