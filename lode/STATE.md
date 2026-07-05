@@ -1156,6 +1156,17 @@ residual `isSuccessful` goals and 6,924 log lines, larger than the
 current six-goal trace. Do not promote indexed role witnesses as Bank-09
 closure.
 
+2026-07-06 bank-09 redeemer-tag premise probe: a fresh
+`/tmp/cabol-bank09-tag-premise-probe/bank-09-twin-bank.blaster`
+generation added `CURRENT-REDEEMER CONSTR-TAG IS 0` to the source
+theorem premise. The generator emitted the expected source hypothesis and
+valid-context bridge, and the nonrecursive 176,912-byte / 2,134-line /
+305-builtin profile built `Prepared` and `Obligations` under the
+prep-CEK profile. Strict `CabolBlaster.Theorems` still timed out after
+the full 1200s Lake cap, so the source variant was reverted. Do not
+promote the redeemer-tag premise alone; Bank-09 remains theorem
+proof-shape work, not missing current-redeemer tag Blasterization.
+
 2026-07-02 bank-10 focused follow-up: a fresh generated-project run
 after the bank-input lovelace witness rebuilds `CabolBlaster.Prepared`,
 `Obligations`, and `Diagnostics` for the nonrecursive 116,917-byte /

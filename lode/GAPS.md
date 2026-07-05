@@ -1181,6 +1181,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > a 420s cap with no `Theorems.olean`. The trace-only module built in
 > 6.9s but kept six residual `isSuccessful` goals and grew to 6,924 log
 > lines, so do not promote indexed role witnesses as the Bank-09 fix.
+> A later 2026-07-06 redeemer-tag premise probe in
+> `/tmp/cabol-bank09-tag-premise-probe/bank-09-twin-bank.blaster` added
+> `CURRENT-REDEEMER CONSTR-TAG IS 0` to the theorem premise. The
+> generated source hypothesis and valid-context bridge were present, and
+> `Prepared` plus `Obligations` built for the same nonrecursive profile,
+> but strict `CabolBlaster.Theorems` still timed out after the full
+> 1200s Lake cap. The source variant was reverted; do not promote the
+> redeemer-tag premise alone or classify Bank-09 as missing
+> current-redeemer tag Blasterization.
 > A later 2026-07-06 rerun of the preserved current-recheck workspace
 > confirmed the baseline trace still has six residual branches
 > (5,825 lines), all ending in the shallow `have x := ctx; isSuccessful`
