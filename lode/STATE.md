@@ -697,6 +697,17 @@ in the warmed `/tmp/cabol-bank00-theorem-scratch` workspace entered
 `CabolBlaster.Theorems` and timed out under a 180s shell cap, instead of
 the deterministic `whnf` heartbeat and stack overflow seen with the broad
 redeemer split. Bank-00 is back to final theorem/SMT search.
+A later warmed trace-only probe in the same theorem scratch workspace
+replaced only the final `blaster` tail with `trace_state; admit`; it
+built in about 15s and printed six residual spending goals. Clearing the
+broad exact bank/account output-count scans (`hSource2`/`hSource4`) or
+the exploit-only negative-balance indexed datum projection before the
+real final solver still timed out under a 300s shell cap after replaying
+`Prepared`. Naively splitting the exact bank/account count disjunctions
+increased the trace to 24 residual goals. Do not promote count-source
+clearing, exploit-datum projection clearing, or broad count-branch
+splitting as standalone Bank-00 fixes; target a smaller branch-local
+acceptance bridge or deeper prepared-residual bridge.
 
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`

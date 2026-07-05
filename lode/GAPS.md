@@ -72,6 +72,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > a 180s shell cap instead of failing early with a deterministic `whnf`
 > heartbeat and stack overflow. Do not re-enable broad redeemer splitting
 > for Bank-00's valid-context field guards.
+> A later warmed trace-only probe in `/tmp/cabol-bank00-theorem-scratch`
+> replaced only the final solver with `trace_state; admit`; it built in
+> about 15s and printed six residual spending goals. Clearing the broad
+> exact bank/account output-count scans (`hSource2`/`hSource4`) before the
+> real final solver still timed out under a 300s shell cap after replaying
+> `Prepared`, and clearing the exploit-only negative-balance indexed datum
+> projection did the same. Naively splitting the exact bank/account count
+> disjunctions widened the trace to 24 residual goals. Keep Bank-00 on a
+> smaller branch-local acceptance bridge or deeper prepared-residual
+> bridge; do not spend the next pass on count-source clearing,
+> exploit-datum projection clearing, or broad count-branch splitting.
 > A fresh 2026-07-05 Bank-02 indexed-projection recheck in
 > `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
 > used the current singular indexed-output theorem prelude, including
