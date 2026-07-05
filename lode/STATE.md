@@ -173,6 +173,15 @@ conditionals additionally report
 `official-irsource-source-search-dynamic-table-materialization-not-lowered`.
 No official success is claimed for SEARCH until its unrolled control and
 table-materialization semantics are explicitly promoted.
+Source `IF` / `EVALUATE` / `EVALUATE MATCHING` shapes that assign
+`WORKING-STORAGE` state in branch arms and later return, display, or
+write that branch-merged value now also keep direct/raw handoff readiness
+while blocking official IrSource readiness with
+`official-irsource-source-mutable-branch-state-merge-not-lowered`. This
+does not block already-promoted branch-return/reject, selected
+same-target ledger-write, vector, fixed-byte index, or local
+materialized `OCCURS` return shapes that do not rely on mutable local
+state joins.
 
 2026-07-05 Midnight MZK-N contract-reject follow-up: the versioned
 `contractInterface` object now projects declared
@@ -4097,7 +4106,9 @@ success path.
 Mutable state merge across branch arms, branch-local assignments
 followed by a post-branch return, private-tainted conditions,
 non-return branch arms, arithmetic expressions, and non-Boolean unary
-operands remain outside the supported official IrSource subset;
+operands remain outside the supported official IrSource subset. The
+mutable local state-join source shape is now fail-closed with
+`official-irsource-source-mutable-branch-state-merge-not-lowered`;
 non-Boolean binary operands are likewise rejected before official
 promotion.
 Pure public `REJECT-TRANSACTION` and public `DISPLAY` operation rows now

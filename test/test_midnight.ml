@@ -39259,7 +39259,15 @@ END CONTRACT EVALUATE-DIRECT-HANDOFF.
   assert_contains "source EVALUATE raw artifact keeps branch opcode"
     "encode.branch" direct_raw_artifact;
   assert_contains "source EVALUATE raw artifact keeps binary opcode"
-    "encode.expr.binary-op" direct_raw_artifact
+    "encode.expr.binary-op" direct_raw_artifact;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "source EVALUATE IrSource stays blocked"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source EVALUATE names mutable branch merge blocker"
+    "official-irsource-source-mutable-branch-state-merge-not-lowered"
+    official_text;
+  assert_not_contains "source EVALUATE avoids generic opcode fallback"
+    "official-irsource-opcode-unsupported" official_text
 
 let test_midnight_evaluate_matching_lowers_to_tag_dispatch _ =
   let source =
@@ -39386,7 +39394,15 @@ END CONTRACT EVALUATE-MATCHING-DIRECT-HANDOFF.
   assert_contains "source evaluate matching raw artifact keeps data opcode"
     "encode.expr.data-constr-call" direct_raw_artifact;
   assert_contains "source evaluate matching raw artifact keeps target byte width"
-    {|"expressionType": "Bytes<2>"|} direct_raw_artifact
+    {|"expressionType": "Bytes<2>"|} direct_raw_artifact;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "source evaluate matching IrSource stays blocked"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source evaluate matching names mutable branch merge blocker"
+    "official-irsource-source-mutable-branch-state-merge-not-lowered"
+    official_text;
+  assert_not_contains "source evaluate matching avoids generic opcode fallback"
+    "official-irsource-opcode-unsupported" official_text
 
 let test_midnight_evaluate_matching_without_other_rejects _ =
   let source =

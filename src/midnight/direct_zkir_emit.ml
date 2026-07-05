@@ -8460,46 +8460,148 @@ let source_shape_markers_of_reject ?(search_index_compacts = []) code reason =
   | None -> []
   | Some reason -> source_shape_markers_of_text ~search_index_compacts reason
 
-let rec source_shape_markers_of_statement ~search_index_compacts = function
-  | Midnight_ir.Assign { target; source; _ } ->
-      source_shape_markers_of_expression ~search_index_compacts target
-      @ source_shape_markers_of_expression ~search_index_compacts source
-  | Midnight_ir.MapInsert { key; value; _ } ->
-      source_shape_markers_of_expression ~search_index_compacts key
-      @ source_shape_markers_of_expression ~search_index_compacts value
-  | Midnight_ir.If { condition; then_body; else_body; _ } ->
-      source_shape_markers_of_expression ~search_index_compacts condition
-      @ source_shape_markers_of_statements ~search_index_compacts then_body
-      @ source_shape_markers_of_statements ~search_index_compacts else_body
-  | Midnight_ir.Reject { code; reason; _ } ->
-      source_shape_markers_of_reject ~search_index_compacts code reason
-  | Midnight_ir.HostCall { args; returning; _ } ->
-      List.concat_map
-        (source_shape_markers_of_expression ~search_index_compacts)
-        args
-      @
-      (match returning with
-      | None -> []
-      | Some returning ->
-          source_shape_markers_of_expression ~search_index_compacts returning)
-  | Midnight_ir.Display { message; _ } ->
-      source_shape_markers_of_expression ~search_index_compacts message
-  | Midnight_ir.Return { value; _ } ->
-      source_shape_markers_of_expression ~search_index_compacts value
-  | Midnight_ir.ExitCircuit _ -> []
+let expression_references_any_compact names (expr : Midnight_ir.expression) =
+  List.exists
+    (fun identifier ->
+      string_references_compact_identifier ~identifier expr.Midnight_ir.source
+      || string_references_compact_identifier ~identifier expr.Midnight_ir.compact)
+    names
 
-and source_shape_markers_of_statements ~search_index_compacts statements =
+let expression_list_references_any_compact names exprs =
+  List.exists (expression_references_any_compact names) exprs
+
+let working_target_name working_compacts (expr : Midnight_ir.expression) =
+  if string_list_contains expr.Midnight_ir.compact working_compacts then
+    Some expr.Midnight_ir.compact
+  else None
+
+let add_unique_string value values =
+  if string_list_contains value values then values else values @ [ value ]
+
+let remove_string value values =
+  List.filter (fun existing -> not (String.equal existing value)) values
+
+let update_branch_merge_state_after_working_assignment working_compacts
+    merged_names ~source_refs_merged target =
+  match working_target_name working_compacts target with
+  | None -> merged_names
+  | Some target_name ->
+      if source_refs_merged then add_unique_string target_name merged_names
+      else remove_string target_name merged_names
+
+let rec branch_assigned_working_names_of_statement working_compacts = function
+  | Midnight_ir.Assign { target; disclosure = false; _ } -> (
+      match working_target_name working_compacts target with
+      | Some name -> [ name ]
+      | None -> [])
+  | Midnight_ir.HostCall { returning = Some returning; _ } -> (
+      match working_target_name working_compacts returning with
+      | Some name -> [ name ]
+      | None -> [])
+  | Midnight_ir.If { then_body; else_body; _ } ->
+      branch_assigned_working_names_of_statements working_compacts then_body
+      @ branch_assigned_working_names_of_statements working_compacts else_body
+      |> unique_strings
+  | Midnight_ir.Assign { disclosure = true; _ }
+  | Midnight_ir.MapInsert _ | Midnight_ir.Reject _ | Midnight_ir.HostCall _
+  | Midnight_ir.Display _ | Midnight_ir.Return _ | Midnight_ir.ExitCircuit _ ->
+      []
+
+and branch_assigned_working_names_of_statements working_compacts statements =
   statements
-  |> List.concat_map
-       (source_shape_markers_of_statement ~search_index_compacts)
+  |> List.concat_map (branch_assigned_working_names_of_statement working_compacts)
+  |> unique_strings
+
+let mutable_branch_state_merge_marker refs_merged =
+  if refs_merged then [ "mutable-branch-state-merge" ] else []
+
+let rec source_shape_markers_of_statement ~working_compacts
+    ~search_index_compacts merged_names = function
+  | Midnight_ir.Assign { target; source; _ } ->
+      let source_refs_merged =
+        expression_references_any_compact merged_names source
+      in
+      ( source_shape_markers_of_expression ~search_index_compacts target
+        @ source_shape_markers_of_expression ~search_index_compacts source
+        @ mutable_branch_state_merge_marker source_refs_merged,
+        update_branch_merge_state_after_working_assignment working_compacts
+          merged_names ~source_refs_merged target )
+  | Midnight_ir.MapInsert { key; value; _ } ->
+      let refs_merged =
+        expression_list_references_any_compact merged_names [ key; value ]
+      in
+      ( source_shape_markers_of_expression ~search_index_compacts key
+        @ source_shape_markers_of_expression ~search_index_compacts value
+        @ mutable_branch_state_merge_marker refs_merged,
+        merged_names )
+  | Midnight_ir.If { condition; then_body; else_body; _ } ->
+      let then_markers, _then_merged =
+        source_shape_markers_of_statements ~working_compacts
+          ~search_index_compacts merged_names then_body
+      in
+      let else_markers, _else_merged =
+        source_shape_markers_of_statements ~working_compacts
+          ~search_index_compacts merged_names else_body
+      in
+      let branch_assigned =
+        branch_assigned_working_names_of_statements working_compacts
+          (then_body @ else_body)
+      in
+      ( source_shape_markers_of_expression ~search_index_compacts condition
+        @ mutable_branch_state_merge_marker
+            (expression_references_any_compact merged_names condition)
+        @ then_markers @ else_markers,
+        unique_strings (merged_names @ branch_assigned) )
+  | Midnight_ir.Reject { code; reason; _ } ->
+      (source_shape_markers_of_reject ~search_index_compacts code reason, merged_names)
+  | Midnight_ir.HostCall { args; returning; _ } ->
+      let args_ref_merged =
+        expression_list_references_any_compact merged_names args
+      in
+      ( List.concat_map
+          (source_shape_markers_of_expression ~search_index_compacts)
+          args
+        @
+        (match returning with
+        | None -> []
+        | Some returning ->
+            source_shape_markers_of_expression ~search_index_compacts returning)
+        @ mutable_branch_state_merge_marker args_ref_merged,
+        match returning with
+        | None -> merged_names
+        | Some returning ->
+            update_branch_merge_state_after_working_assignment working_compacts
+              merged_names ~source_refs_merged:args_ref_merged returning )
+  | Midnight_ir.Display { message; _ } ->
+      ( source_shape_markers_of_expression ~search_index_compacts message
+        @ mutable_branch_state_merge_marker
+            (expression_references_any_compact merged_names message),
+        merged_names )
+  | Midnight_ir.Return { value; _ } ->
+      ( source_shape_markers_of_expression ~search_index_compacts value
+        @ mutable_branch_state_merge_marker
+            (expression_references_any_compact merged_names value),
+        merged_names )
+  | Midnight_ir.ExitCircuit _ -> ([], merged_names)
+
+and source_shape_markers_of_statements ~working_compacts ~search_index_compacts
+    merged_names statements =
+  List.fold_left
+    (fun (markers, merged_names) statement ->
+      let statement_markers, next_merged =
+        source_shape_markers_of_statement ~working_compacts
+          ~search_index_compacts merged_names statement
+      in
+      (markers @ statement_markers, next_merged))
+    ([], merged_names) statements
 
 let official_ir_source_source_shape_blockers_for_circuit
-    ~search_index_compacts (circuit : Midnight_ir.circuit) =
-  let markers =
-    source_shape_markers_of_statements ~search_index_compacts
-      circuit.Midnight_ir.body
-    |> unique_strings
+    ~working_compacts ~search_index_compacts (circuit : Midnight_ir.circuit) =
+  let markers, _merged_names =
+    source_shape_markers_of_statements ~working_compacts ~search_index_compacts
+      [] circuit.Midnight_ir.body
   in
+  let markers = unique_strings markers in
   let has marker = string_list_contains marker markers in
   let dynamic_loop =
     has "dynamic-perform-marker" || has "perform-varying-dynamic"
@@ -8517,6 +8619,8 @@ let official_ir_source_source_shape_blockers_for_circuit
        "official-irsource-source-search-unrolled-control-not-lowered"
   |> add (has "search-unrolled" && has "finite-conditional-expression")
        "official-irsource-source-search-dynamic-table-materialization-not-lowered"
+  |> add (has "mutable-branch-state-merge")
+       "official-irsource-source-mutable-branch-state-merge-not-lowered"
   |> add (dynamic_loop && has "string-runtime-delimiter")
        "official-irsource-source-dynamic-string-runtime-delimiter-not-lowered"
   |> add (dynamic_loop && has "string-pointer")
@@ -8532,6 +8636,13 @@ let official_ir_source_source_shape_blockers_for_circuit
   |> unique_strings
 
 let official_ir_source_source_shape_blockers_by_circuit (ir : Midnight_ir.t) =
+  let working_compacts =
+    ir.Midnight_ir.declarations
+    |> List.filter_map (fun (decl : Midnight_ir.declaration) ->
+           match decl.Midnight_ir.storage with
+           | Midnight_ir.Working -> Some decl.Midnight_ir.compact_name
+           | Midnight_ir.Ledger | Midnight_ir.Witness | Midnight_ir.Linkage -> None)
+  in
   let search_index_compacts =
     ir.Midnight_ir.synthetic_values
     |> List.filter_map (fun value ->
@@ -8542,7 +8653,7 @@ let official_ir_source_source_shape_blockers_by_circuit (ir : Midnight_ir.t) =
   |> List.map (fun (circuit : Midnight_ir.circuit) ->
          ( circuit.Midnight_ir.compact_name,
            official_ir_source_source_shape_blockers_for_circuit
-             ~search_index_compacts circuit ))
+             ~working_compacts ~search_index_compacts circuit ))
 
 let official_text_json
     ?official_serializer_pin
