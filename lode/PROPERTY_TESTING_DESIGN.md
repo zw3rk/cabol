@@ -464,11 +464,20 @@ framework work. The phase sections below remain the full specification.
    asserts that the named circuit, boundary row, or witness callback
    exists in the trusted `inputAdapterContract` using the production
    `Input_adapter` row projection helpers before replaying the
-   diagnostic. The replay assertion now also checks supplied scenario
-   values against the resolved ABI rows: byte domains, exact/max byte
-   lengths, witness-return redaction, unsigned integer minima,
-   `mapBoundary` key/value domains, duplicate boundary names, and
-   duplicate map keys. Its manual coverage cases guarantee parser,
+   diagnostic. Invalid scenario replay inputs are now constructed from
+   the selected ABI rows: source/Compact names, boundary kind,
+   Compact type, exact/max byte width, witness callback identity, and
+   `mapBoundary` key/value metadata come from `inputAdapterContract`;
+   the hand-authored model values only provide deterministic fill bytes,
+   scalar amounts, and duplicate-name/key profiles. The generator uses
+   the same unique-row matching semantics as replay validation: missing
+   row names do not fall back to model declaration names, and ambiguous
+   ABI rows fail replay generation. The replay assertion still rechecks
+   supplied scenario values against the resolved ABI rows:
+   byte domains, exact/max byte lengths, witness-return redaction,
+   unsigned integer minima, `mapBoundary` key/value domains, duplicate
+   boundary names, and duplicate map keys. Its manual coverage cases
+   guarantee parser,
    lowerer/type, input-adapter, proof-setup, and malformed
    direct-emitter replay paths even for small `--count` values. This is
    a generated-property harness replay path, not yet the standalone PBT-J
@@ -566,7 +575,13 @@ Current status:
   replay JSON, reloads it without the random generator, validates
   parser/lowerer/input-adapter/proof-setup/direct-emitter reproduction,
   checks source spans or boundary payloads where applicable, and redacts
-  private witness bytes while retaining length and digest metadata.
+  private witness bytes while retaining length and digest metadata. For
+  invalid scenario replay, the payload rows and persisted
+  `boundaryPayloads` are now built from the selected ABI contract rows;
+  model fixtures provide the deterministic payload profile, not the
+  boundary contract. Replay input rows record this split with
+  `boundaryContractSource: "inputAdapterContract"` and
+  `payloadProfileSource: "generatedModel"`.
 - Implemented in the generated Midnight replay-schema property: scalar
   `ZK-FIELD-ELEMENT` identity success plus over-modulus and wrong-domain
   replay failures. The property checks stable replay artifact
@@ -606,16 +621,20 @@ and replay shape. The first PBT-H-adjacent guard is also shipped inside
 PBT-F replay: invalid scenario replays carry typed ABI-boundary metadata
 and prove that metadata against `inputAdapterContract` instead of
 inferring adapter kind from strings such as `post_message` or
-`get_local_witness`. They also assert the current scenario payloads
-against ABI row contracts for width/domain/redaction/range/map-duplicate
-shape, which is the first PBT-H value-contract bridge. New
+`get_local_witness`. Invalid scenario replay inputs and their persisted
+boundary summaries are now constructed from selected ABI rows, then
+asserted back against those row contracts for
+width/domain/redaction/range/map-duplicate shape. The existing model
+values still provide deterministic byte/scalar/duplicate profiles, which
+keeps this a PBT-H bridge rather than full ABI-driven scenario
+generation. New
 implementation work should either broaden
 positive renderer families beyond scalar/exact byte disclosed writes
 and the minimal witness-hash path, add PBT-G invalid diagnostic
 roundtrip, add narrow invalid-family breadth with stable phase/code
 expectations, or continue PBT-H by constructing more scenario values
-directly from ABI sidecars. Full PBT-H through PBT-N remain open in
-dependency order.
+directly from ABI sidecars and adding positive family breadth. Full
+PBT-H through PBT-N remain open in dependency order.
 
 #### Authoritative Open TODO At HEAD
 
@@ -628,10 +647,10 @@ expensive backend execution or source-level property declarations.
 | 0 | Preserve corpus guard (`PBT-A`) | Current HEAD | Keep `test/property/test_compiler_properties.ml` independent from generated replay and external tools. The existing O1/O2/O3 checks are optimized-compilation determinism checks, not true optimizer fixpoint checks; do not call them idempotence unless a real optimized-term reoptimization property is added. | Determinism, O1/O2/O3 optimized-compilation determinism, and corpus-totality properties pass before and after each generated-property slice. |
 | 1 | Invalid-family breadth follow-up (`PBT-F-01 follow-up`) | Seeded invalid-family layer | Keep `generated-model-invalid-families` as the seeded target/old-syntax/type/overwide/duplicate-boundary/duplicate-map/map-ABI-contract/direct-emitter family property. Add missing duplicate declaration/ABI-name variants only when they have stable phase/code expectations. | Every generated invalid model continues to carry target, backend mode, stable model IDs, expected phase/code, redaction policy, and enough typed intent before any source, scenario, ABI mutation, or artifact fixture is rendered. |
 | 2 | Preserve invalid shrinker locks (`PBT-F-02` shipped guard) | Seeded PBT-F-01 layer | Keep `generated-model-invalid-shrinkers` as the seeded shrinker-lock property. It minimizes invalid-profile payloads, records shrink paths, and validates `Generated_model.validate_invalid_profile_shrink_result`, including source-construct preservation and deliberately repaired bad candidates. | Tests prove shrinking cannot accept `PLUTUS-UPLC-V3`, rewrite hash `CALL` to `FUNCTION`, swap disclosure operands, reinterpret `OCTET-VECTOR` as a scalar, reinterpret `ZK-FIELD-ELEMENT` as bytes, remove the duplicate boundary causing failure, remove the duplicate map key, change a map proof ABI contract field or missing-vs-malformed shape, or shrink a 65-byte `PIC X(64)` input to success. |
-| 3 | Preserve invalid replay files (`PBT-F-03` shipped guard) | PBT-F-02 | Keep `generated-model-invalid-replays` writing and reloading minimized invalid replay JSON. Extend the schema only compatibly until the standalone PBT-J runner is ready. | The harness replay path continues to reproduce parser, target/lowerer/type, adapter, proof-setup, malformed-artifact, and map ABI proof-contract failures without `pluc`, Compact, official Midnight tools, or the random generator, while persisting source, model IDs, seed, shrink path, target, backend mode, expected phase/code, source spans, canonical PIC/USAGE/domain records, typed ABI-boundary descriptors, boundary payload lengths, ABI mutation recipes, SHA-256 digests, and redaction status. Invalid scenario replays prove their adapter kind and entry/callback identifier against `inputAdapterContract`, not source-name heuristics, and verify payload domains/widths/redaction/ranges/map keys against the selected ABI rows. |
+| 3 | Preserve invalid replay files (`PBT-F-03` shipped guard) | PBT-F-02 | Keep `generated-model-invalid-replays` writing and reloading minimized invalid replay JSON. Extend the schema only compatibly until the standalone PBT-J runner is ready. | The harness replay path continues to reproduce parser, target/lowerer/type, adapter, proof-setup, malformed-artifact, and map ABI proof-contract failures without `pluc`, Compact, official Midnight tools, or the random generator, while persisting source, model IDs, seed, shrink path, target, backend mode, expected phase/code, source spans, canonical PIC/USAGE/domain records, typed ABI-boundary descriptors, boundary payload lengths, ABI mutation recipes, SHA-256 digests, and redaction status. Invalid scenario replays prove their adapter kind and entry/callback identifier against `inputAdapterContract`, not source-name heuristics; they construct replay input rows from the selected ABI rows and re-verify payload domains/widths/redaction/ranges/map keys against those rows. |
 | 4 | Preserve positive parser-intent roundtrip (`PBT-G-01` initial guard shipped) | PBT-F replay protection | Keep `generated-model-positive-renderers` comparing current positive rendered sources to parsed and lowered intent. Broaden positive renderers beyond the current Cardano scalar, Midnight pure-hash, Midnight scalar disclosed ledger write, Midnight exact byte-vector disclosed ledger write, Midnight scalar and byte-vector read-only ledger, Midnight fixed-byte constant return, and minimal witness-backed hash-disclosure models to map-boundary and full bulletin-board shapes, gated by the matching MZK support state. | Current guard checks target directive, contract names, storage declarations, canonical PIC/USAGE metadata, Midnight `ENTRY-POINT`, `FUNCTION PERSISTENT-HASH`, disclosure direction, public boundary names, scalar and exact byte-vector disclosed ledger-write assignment lowering, scalar and byte-vector read-only ledger `GOBACK RETURNING` over `LEDGER-STORAGE`, local fixed-byte constant `GOBACK RETURNING` over initialized `WORKING-STORAGE`, host `CALL "GET-LOCAL-WITNESS" RETURNING target`, private `WITNESS-STORAGE`, witness-hash local assignment, disclosed `author_public_key` ledger-write lowering, and no-diagnostic Midnight lowering. Done when broadened families also preserve divisions, storage sections, entry boundaries, canonical type/domain metadata, richer host-call rows, disclosure direction, privacy roles, model IDs, and source spans. |
 | 5 | Invalid diagnostic roundtrip (`PBT-G-02`) | PBT-F replay protection and representative diagnostics | Extend invalid checks to assert machine phase/code/source location instead of human message text. | Parser, target, type, privacy, adapter, proof-setup, direct-emitter, artifact-lifecycle, proof-runner, and comparison failures are checked by machine fields. |
-| 6 | ABI-driven scenario generators (`PBT-H-01`) | PBT-G and stable ABI sidecars | Continue from the shipped invalid-replay ABI-boundary and ABI value-contract guards: generate entry arguments, ledger snapshots, map snapshots, witness returns, expected returns, expected ledger writes, and expected failure phases from `contract.midnight-abi.json` and `inputAdapterContract`, instead of only checking hand-authored values after the fact. | Pure, scalar ledger, byte ledger, group-leaf ledger, map-boundary-negative, witness, and bulletin-board scenario models replay from ABI metadata alone; map lookup success remains blocked until MZK-K has proof semantics. |
+| 6 | ABI-driven scenario generators (`PBT-H-01`) | PBT-G and stable ABI sidecars | Continue from the shipped invalid-replay ABI-row construction guard: broaden generated entry arguments, ledger snapshots, map snapshots, witness returns, expected returns, expected ledger writes, and expected failure phases from `contract.midnight-abi.json` and `inputAdapterContract`. The remaining gap is family breadth and positive scenarios, not the basic invalid-row projection shape. | Pure, scalar ledger, byte ledger, group-leaf ledger, map-boundary-negative, witness, and bulletin-board scenario models replay from ABI metadata alone; map lookup success remains blocked until MZK-K has proof semantics. |
 | 7 | Full intent-preserving shrinkers (`PBT-I-01`) | PBT-H | Shrink program shape, declarations, expressions, statements, scenarios, and expected outcomes while holding target, spelling class, canonical type record, semantic domain, privacy role, disclosure order, boundary phase, and diagnostic code fixed. | Shrink traces are stored in replay files, and every minimized case still passes `Generated_model.validate_program` and `validate_scenario`. |
 | 8 | Versioned replay runner (`PBT-J-01`) | PBT-H and PBT-I | Implement a replay command that reloads generated source, normalized model intent, scenario values, expected result, artifact digests, tool versions, and redaction metadata, then reruns only the relevant phase. | Parser, validation, lowering, ABI adapter, proof-setup, direct-emitter, proof-runner, and comparison failures reproduce from disk without random generation. |
 | 9 | Independent pure oracle (`PBT-K-01`) | PBT-J and positive parser-intent roundtrip | Add an evaluator for integers, booleans, fixed bytes, byte vectors, scalar fields, simple maps/vectors, conditionals, bounded loops, deterministic intrinsics, rejection codes, and local boundary checks. | Generated pure Cardano and Midnight cases can be checked before invoking `pluc`, Compact, or Midnight tools, and oracle disagreements name model IDs/source spans. |
@@ -734,9 +753,11 @@ direction, privacy role, boundary phase, and expected diagnostic code.
    emit `value.mapEntries`. Generated map lookup success remains blocked
    until MZK-K has honest map proof semantics; map-boundary negative
    cases are still valid generated adapter tests. The invalid replay
-   path already proves scenario boundary metadata against
-   `inputAdapterContract`; the remaining work is value generation and
-   positive/negative scenario family breadth from those ABI rows.
+   path already constructs boundary input rows from
+   `inputAdapterContract` for overwide entry/ledger/witness cases,
+   duplicate entry inputs, and duplicate map keys. The remaining work is
+   broader value generation plus positive/negative scenario family
+   breadth from those ABI rows.
 7. **PBT-I-01: full intent-preserving shrinkers.**
    Shrink program shape, declarations, expressions, statements,
    scenarios, and expected outcomes while holding the semantic contract
@@ -838,9 +859,11 @@ no truncating an overwide boundary value into success.
    but keep map lookup official-direct success blocked until MZK-K has
    real map proof semantics. The initial invalid-replay guard already
    binds scenario boundary metadata to `inputAdapterContract` instead of
-   strings such as `post_message` or `get_local_witness`, and the replay
-   path now checks current payloads against selected ABI rows. This slice
-   finishes actual value construction and family breadth from ABI rows.
+   strings such as `post_message` or `get_local_witness`, constructs the
+   current invalid scenario payload rows from selected ABI rows, and
+   checks those payloads back against the same rows. This slice finishes
+   broader value construction and positive/negative family breadth from
+   ABI rows.
    Acceptance: pure, scalar ledger, byte ledger, group-leaf ledger,
    map-boundary-negative, witness, and bulletin-board scenario models
    can replay from ABI metadata alone.

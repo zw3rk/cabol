@@ -4392,27 +4392,10 @@ let rec scenario_value_replay_json = function
           ("payloadDigestAlgorithm", `String "sha256");
         ]
 
-let scenario_input_replay_json (input : Model.scenario_input) =
-  let value_json = scenario_value_replay_json input.value in
-  `Assoc
-    [
-      ("inputId", `String input.input_id);
-      ("compactName", `String input.compact_name);
-      ("declaration", declaration_replay_json input.declaration);
-      ("value", value_json);
-    ]
-
-let boundary_payload_replay_json (input : Model.scenario_input) =
-  match scenario_value_replay_json input.value with
-  | `Assoc value_fields ->
-      `Assoc
-        ([
-           ("inputId", `String input.input_id);
-           ("compactName", `String input.compact_name);
-           ("declarationId", `String input.declaration.declaration_id);
-         ]
-        @ value_fields)
-  | _ -> failwith "scenario value replay JSON must be an object"
+let replay_abi_json label = function
+  | "privacy-bulletin-board" -> midnight_abi_json (parse_privacy_bulletin_board ())
+  | "ledger-map-lookup" -> midnight_abi_json (parse_ledger_map_lookup_program ())
+  | fixture -> failwith (label ^ " unsupported ABI fixture " ^ fixture)
 
 let scenario_replay_adapter scenario =
   let boundary = scenario.Model.boundary in
@@ -4421,11 +4404,370 @@ let scenario_replay_adapter scenario =
     Model.scenario_boundary_entry_name boundary,
     Model.scenario_boundary_callback_name boundary )
 
+let json_string_field_or fallback field json =
+  Option.value (json_string_path json [ field ]) ~default:fallback
+
+let abi_row_compact_name ~adapter_kind fallback row =
+  match adapter_kind with
+  | "witness-return" ->
+      json_string_field_or fallback "callbackCompactName" row
+  | _ -> json_string_field_or fallback "compactName" row
+
+let abi_row_source_name ~adapter_kind fallback row =
+  match adapter_kind with
+  | "witness-return" ->
+      json_string_field_or fallback "callbackSourceName" row
+  | _ -> json_string_field_or fallback "sourceName" row
+
+let abi_row_boundary_kind ~adapter_kind row =
+  match adapter_kind with
+  | "witness-return" -> json_string_path row [ "returnBoundaryKind" ]
+  | _ -> json_string_path row [ "boundaryKind" ]
+
+let abi_row_compact_type ~adapter_kind row =
+  match adapter_kind with
+  | "witness-return" -> json_string_path row [ "returnType" ]
+  | _ -> json_string_path row [ "compactType" ]
+
+let abi_row_exact_byte_length ~adapter_kind row =
+  match adapter_kind with
+  | "witness-return" -> json_int_path row [ "returnExactByteLength" ]
+  | _ -> json_int_path row [ "exactByteLength" ]
+
+let abi_row_byte_length_policy ~adapter_kind row =
+  match adapter_kind with
+  | "witness-return" -> json_string_path row [ "returnByteLengthPolicy" ]
+  | _ -> json_string_path row [ "byteLengthPolicy" ]
+
+let semantic_domain_name_of_abi_row ~adapter_kind ~fallback row =
+  match abi_row_boundary_kind ~adapter_kind row with
+  | Some "bytes" -> (
+      match abi_row_byte_length_policy ~adapter_kind row with
+      | Some "exact" -> "byte-vector"
+      | Some "max" | None -> fallback
+      | Some _ -> fallback)
+  | Some "field" -> "field"
+  | Some "uint" -> "integer"
+  | Some "boolean" -> "boolean"
+  | Some "map" -> "map"
+  | Some _ | None -> fallback
+
+let usage_name_of_abi_row ~adapter_kind ~fallback row =
+  match adapter_kind with
+  | "witness-return" -> (
+      match json_string_path row [ "returnByteLengthPolicy" ] with
+      | Some "exact" -> "OCTET-VECTOR"
+      | _ -> fallback)
+  | _ -> (
+      match json_string_path row [ "usage" ] with
+      | Some usage -> usage
+      | None -> fallback)
+
+let model_value_fill_byte = function
+  | Model.Scenario_bytes_hex { bytes_hex; _ } when String.length bytes_hex >= 2 ->
+      String.sub bytes_hex 0 2
+  | _ -> "00"
+
+let repeated_hex byte count =
+  String.concat "" (List.init count (fun _ -> byte))
+
+let abi_derived_bytes_value_json ~label ~adapter_kind ~expected_code input row =
+  let fallback =
+    Model.semantic_domain_name (Model.scenario_value_domain input.Model.value)
+  in
+  let semantic_domain = semantic_domain_name_of_abi_row ~adapter_kind ~fallback row in
+  let exact =
+    match abi_row_exact_byte_length ~adapter_kind row with
+    | Some n -> n
+    | None -> failwith (label ^ " ABI bytes row missing exact byte length")
+  in
+  let byte_length =
+    if String.equal expected_code "MIDNIGHT-SIZE-001" then exact + 1
+    else exact
+  in
+  let private_payload = String.equal adapter_kind "witness-return" in
+  let bytes_hex = repeated_hex (model_value_fill_byte input.value) byte_length in
+  scenario_value_replay_json
+    (Model.Scenario_bytes_hex
+       {
+         value_id = Model.scenario_value_id input.value;
+         bytes_hex;
+         semantic_domain =
+           (match semantic_domain with
+           | "field" -> Model.Domain_field
+           | "byte-vector" -> Model.Domain_byte_vector
+           | _ -> Model.Domain_bytes);
+         private_payload;
+       })
+
+let abi_derived_map_entry_value_json ~label ~expected_code boundary value =
+  match json_string_path boundary [ "boundaryKind" ], value with
+  | Some "bytes", Model.Scenario_bytes_hex _ ->
+      abi_derived_bytes_value_json ~label ~adapter_kind:"ledger-snapshots"
+        ~expected_code
+        {
+          Model.input_id = "model:input:abi-derived-map-component";
+          compact_name = "abi-derived-map-component";
+          value;
+          declaration = Model.map_balances_declaration;
+        }
+        boundary
+  | Some "uint", Model.Scenario_integer _ -> scenario_value_replay_json value
+  | Some "field", Model.Scenario_bytes_hex _ ->
+      abi_derived_bytes_value_json ~label ~adapter_kind:"ledger-snapshots"
+        ~expected_code
+        {
+          Model.input_id = "model:input:abi-derived-map-component";
+          compact_name = "abi-derived-map-component";
+          value;
+          declaration = Model.map_balances_declaration;
+        }
+        boundary
+  | Some kind, _ ->
+      failwith
+        (Printf.sprintf "%s unsupported ABI map component kind %s" label kind)
+  | None, _ -> failwith (label ^ " ABI map component missing boundaryKind")
+
+let abi_derived_map_entries_value_json ~label ~expected_code input row =
+  match input.Model.value with
+  | Model.Scenario_map_entries { value_id; entries; private_payload } ->
+      let map_boundary =
+        match json_path row [ "mapBoundary" ] with
+        | Some boundary -> boundary
+        | None -> failwith (label ^ " ABI map row missing mapBoundary")
+      in
+      let key_boundary =
+        match json_path map_boundary [ "key" ] with
+        | Some boundary -> boundary
+        | None -> failwith (label ^ " ABI map row missing key boundary")
+      in
+      let value_boundary =
+        match json_path map_boundary [ "value" ] with
+        | Some boundary -> boundary
+        | None -> failwith (label ^ " ABI map row missing value boundary")
+      in
+      let entries_json =
+        entries
+        |> List.map (fun entry ->
+               `Assoc
+                 [
+                   ("mapEntryId", `String entry.Model.map_entry_id);
+                   ( "key",
+                     abi_derived_map_entry_value_json ~label ~expected_code
+                       key_boundary entry.key );
+                   ( "value",
+                     abi_derived_map_entry_value_json ~label ~expected_code
+                       value_boundary entry.value );
+                 ])
+      in
+      let canonical = Yojson.Safe.to_string (`List entries_json) in
+      `Assoc
+        [
+          ("valueId", `String value_id);
+          ("kind", `String "mapEntries");
+          ("privatePayload", `Bool private_payload);
+          ("payloadShape", `String "mapEntries");
+          ("mapEntryCount", `Int (List.length entries));
+          ("entries", `List entries_json);
+          ( "payloadDigest",
+            `String (Cabol_midnight.Backend.sha256_hex canonical) );
+          ("payloadDigestAlgorithm", `String "sha256");
+        ]
+  | _ -> failwith (label ^ " expected generated map entries value")
+
+let abi_derived_value_json ~label ~adapter_kind ~expected_code input row =
+  match input.Model.value with
+  | Model.Scenario_bytes_hex _ ->
+      abi_derived_bytes_value_json ~label ~adapter_kind ~expected_code input row
+  | Model.Scenario_integer _ -> scenario_value_replay_json input.value
+  | Model.Scenario_map_entries _ ->
+      abi_derived_map_entries_value_json ~label ~expected_code input row
+
+let abi_declaration_replay_json ~adapter_kind input row =
+  let fallback = input.Model.declaration in
+  let source_name =
+    abi_row_source_name ~adapter_kind fallback.source_name row
+  in
+  let compact_name =
+    abi_row_compact_name ~adapter_kind fallback.compact_name row
+  in
+  `Assoc
+    [
+      ("modelId", `String fallback.declaration_id);
+      ("sourceName", `String source_name);
+      ("compactName", `String compact_name);
+      ("sourceSpelling", `String ("inputAdapterContract:" ^ source_name));
+      ( "canonicalPic",
+        match json_string_path row [ "picture" ] with
+        | Some picture -> `String picture
+        | None -> option_string_json fallback.canonical_pic );
+      ( "canonicalUsage",
+        `String
+          (usage_name_of_abi_row ~adapter_kind
+             ~fallback:(Model.canonical_usage_name fallback.canonical_usage)
+             row) );
+      ( "semanticDomain",
+        `String
+          (semantic_domain_name_of_abi_row ~adapter_kind
+             ~fallback:(Model.semantic_domain_name fallback.semantic_domain)
+             row) );
+      ( "privacyRole",
+        `String
+          (match adapter_kind with
+          | "entry-arguments" -> "public-entry-input"
+          | "ledger-snapshots" -> "public-ledger-snapshot"
+          | "witness-return" -> "private-witness-input"
+          | _ -> "invalid-profile-fixture") );
+      ( "boundaryPhase",
+        `String
+          (if String.equal adapter_kind "witness-return" then "proof-setup"
+           else "input-adapter") );
+      ( "abiContract",
+        `Assoc
+          [
+            ( "compactType",
+              match abi_row_compact_type ~adapter_kind row with
+              | Some compact_type -> `String compact_type
+              | None -> `Null );
+            ( "boundaryKind",
+              match abi_row_boundary_kind ~adapter_kind row with
+              | Some boundary_kind -> `String boundary_kind
+              | None -> `Null );
+          ] );
+    ]
+
+let scenario_input_row_matches (input : Model.scenario_input) row =
+  let source =
+    Option.value (json_string_path row [ "sourceName" ]) ~default:""
+  in
+  let compact =
+    Option.value (json_string_path row [ "compactName" ]) ~default:source
+  in
+  Cabol_midnight.Input_adapter.name_matches input.compact_name source compact
+
+let find_scenario_abi_row label rows input =
+  let matches = rows |> List.filter (scenario_input_row_matches input) in
+  match matches with
+  | [ row ] -> row
+  | [] ->
+      failwith
+        (Printf.sprintf
+           "%s could not derive scenario input %s from inputAdapterContract"
+           label input.Model.compact_name)
+  | _ :: _ :: _ ->
+      failwith
+        (Printf.sprintf
+           "%s ambiguous inputAdapterContract rows for scenario input %s"
+           label input.Model.compact_name)
+
+let scenario_abi_rows label abi ~adapter_kind ~entry_name ~callback_name
+    scenario =
+  match adapter_kind with
+  | "entry-arguments" | "ledger-snapshots" ->
+      let section =
+        if String.equal adapter_kind "entry-arguments" then "entryArguments"
+        else "ledgerSnapshots"
+      in
+      let entry =
+        match entry_name with
+        | Some entry -> entry
+        | None -> failwith (label ^ " entry scenario missing entryName")
+      in
+      let rows =
+        Cabol_midnight.Input_adapter.adapter_boundary_rows abi ~entry_name:entry
+          ~section
+      in
+      scenario.Model.inputs
+      |> List.map (fun input ->
+             (input, find_scenario_abi_row label rows input))
+  | "witness-return" ->
+      let callback =
+        match callback_name with
+        | Some callback -> callback
+        | None -> failwith (label ^ " witness scenario missing callbackName")
+      in
+      let row =
+        match
+          Cabol_midnight.Input_adapter.witness_return_boundary_row abi
+            ~callback_name:callback
+        with
+        | Some row -> row
+        | None ->
+            failwith
+              (label
+             ^ " could not derive witness return from inputAdapterContract")
+      in
+      List.map (fun input -> (input, row)) scenario.inputs
+  | other -> failwith (label ^ " unsupported scenario adapter " ^ other)
+
+let scenario_input_replay_json_from_abi label ~adapter_kind ~expected_code
+    (input, row) =
+  let compact_name =
+    abi_row_compact_name ~adapter_kind input.Model.compact_name row
+  in
+  let value_json =
+    abi_derived_value_json ~label ~adapter_kind ~expected_code input row
+  in
+  `Assoc
+    [
+      ("inputId", `String input.input_id);
+      ("compactName", `String compact_name);
+      ("declaration", abi_declaration_replay_json ~adapter_kind input row);
+      ("value", value_json);
+      ("boundaryContractSource", `String "inputAdapterContract");
+      ("payloadProfileSource", `String "generatedModel");
+    ]
+
+let replay_json_string label path json =
+  match json_string_path json path with
+  | Some value -> value
+  | None ->
+      failwith
+        (Printf.sprintf "%s expected JSON string at %s" label
+           (String.concat "." path))
+
+let replay_json_list label path json =
+  match json_list_path json path with
+  | Some values -> values
+  | None ->
+      failwith
+        (Printf.sprintf "%s expected JSON list at %s" label
+           (String.concat "." path))
+
+let boundary_payload_replay_json_from_input_json label input =
+  match json_path input [ "value" ] with
+  | Some (`Assoc value_fields) ->
+      let declaration_id =
+        replay_json_string label [ "declaration"; "modelId" ] input
+      in
+      `Assoc
+        ([
+           ("inputId", `String (replay_json_string label [ "inputId" ] input));
+           ( "compactName",
+             `String (replay_json_string label [ "compactName" ] input) );
+           ("declarationId", `String declaration_id);
+         ]
+        @ value_fields)
+  | Some _ | None ->
+      failwith (label ^ " scenario input value JSON must be an object")
+
 let scenario_replay_payload_json scenario =
   let abi_fixture, adapter_kind, entry_name, callback_name =
     scenario_replay_adapter scenario
   in
-  let inputs = List.map scenario_input_replay_json scenario.Model.inputs in
+  let expected_code =
+    match scenario.Model.expected_outcome with
+    | Model.Expect_failure failure -> failure.diagnostic_code
+    | Model.Expect_success _ -> "success"
+  in
+  let abi = replay_abi_json scenario.Model.scenario_name abi_fixture in
+  let inputs =
+    scenario_abi_rows scenario.scenario_name abi ~adapter_kind ~entry_name
+      ~callback_name scenario
+    |> List.map
+         (scenario_input_replay_json_from_abi scenario.scenario_name
+            ~adapter_kind ~expected_code)
+  in
   `Assoc
     [
       ("scenarioId", `String scenario.scenario_id);
@@ -4498,6 +4840,9 @@ let program_replay_payload label program =
 
 let scenario_replay_payload scenario =
   let payload_json = scenario_replay_payload_json scenario in
+  let payload_inputs =
+    replay_json_list scenario.Model.scenario_name [ "inputs" ] payload_json
+  in
   let replay_kind =
     match scenario.Model.expected_outcome with
     | Model.Expect_failure failure -> Model.failure_phase_name failure.phase
@@ -4510,7 +4855,9 @@ let scenario_replay_payload scenario =
     replay_model_ids = Model.scenario_ids scenario;
     replay_declarations = List.map (fun input -> input.Model.declaration) scenario.inputs;
     replay_boundary_payloads =
-      List.map boundary_payload_replay_json scenario.inputs;
+      List.map
+        (boundary_payload_replay_json_from_input_json scenario.Model.scenario_name)
+        payload_inputs;
     replay_source_spans = [];
     replay_artifact_digests =
       [ ("scenarioPayload", json_sha256_status_json ~name:"scenario" payload_json) ];
@@ -4783,11 +5130,6 @@ let rec replay_boundary_value_of_json label json =
       in
       Cabol_midnight.Input_adapter.MapEntries entries
   | kind -> failwith (label ^ " unsupported replay value kind " ^ kind)
-
-let replay_abi_json label = function
-  | "privacy-bulletin-board" -> midnight_abi_json (parse_privacy_bulletin_board ())
-  | "ledger-map-lookup" -> midnight_abi_json (parse_ledger_map_lookup_program ())
-  | fixture -> failwith (label ^ " unsupported ABI fixture " ^ fixture)
 
 let replay_normalized_name name =
   Cabol_midnight.Input_adapter.normalized_name name

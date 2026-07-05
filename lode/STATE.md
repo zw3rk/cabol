@@ -4560,10 +4560,17 @@ The invalid replay-file guard now persists typed ABI-boundary descriptors
 for entry arguments, ledger snapshots, witness returns, and map
 snapshots, and verifies those descriptors against
 `inputAdapterContract` before adapter/proof-setup validation. It also
-checks current replay payloads against the selected ABI row contracts
-before invoking the adapter validator, turning no-truncation,
-byte/scalar preservation, witness redaction, unsigned minimum, and map
-duplicate-key expectations into generated replay evidence.
+constructs current invalid scenario replay payload rows and persisted
+boundary summaries from the selected ABI row contracts before invoking
+the adapter validator; model fixtures only provide deterministic
+byte/scalar/duplicate profiles. Replay input rows record the split with
+`boundaryContractSource: "inputAdapterContract"` and
+`payloadProfileSource: "generatedModel"`, and ordinary ABI row selection
+fails on missing or ambiguous names instead of falling back to model
+declaration names. The replay assertion rechecks those rows, turning
+no-truncation, byte/scalar preservation, witness redaction, unsigned
+minimum, and map duplicate-key expectations into generated replay
+evidence.
 Parser-owned target/disclosure failures now carry machine-readable
 parser diagnostic codes (`CABOL-TARGET-MISSING`,
 `CABOL-TARGET-UNKNOWN`, `CABOL-TARGET-UNSUPPORTED`, and
