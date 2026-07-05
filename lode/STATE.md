@@ -5529,7 +5529,14 @@ Literal-only `Uint<64>` arithmetic operators (`add` / `+`, `subtract` /
 `-`, `multiply` / `*`, and `divide` / `/`) now fold to exact immediate
 rows when both operands are compile-time uint literals and the result
 fits the unsigned 64-bit range. Underflow, overflow, and divide-by-zero
-fail with dedicated constant-arithmetic blockers. Runtime/nonconstant
+fail with dedicated constant-arithmetic blockers. The first verified
+official-direct replay fixture for that row family uses synthetic
+Midnight IR to preserve a `wire.expr.binary-op` `add` over two
+`wire.expr.uint-literal` producers, emits
+`binary-op-constant-fold-output`, and validates the folded scalar return
+boundary under the proof runner, including the structured proof-output
+status, expected return count, observed return count, and circuit match.
+Runtime/nonconstant
 `Uint<64>` arithmetic still fails closed with
 `official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:<op>`
 instead of the generic binary-op fallback until CABOL pins bounded

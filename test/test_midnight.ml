@@ -6276,6 +6276,64 @@ END CONTRACT PURE-BYTE32-BRANCH-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_constant_arithmetic_ir =
+    let module M = Cabol_midnight.Midnight_ir in
+    let loc = Cabol_common.Ast.dummy_loc in
+    let uint_type =
+      { M.picture = Some "9"; usage = None; compact_type = "Uint<64>" }
+    in
+    let result =
+      { M.source_name = "RESULT-VALUE";
+        compact_name = "result_value";
+        group_path = [];
+        storage = M.Working;
+        value_type = uint_type;
+        map_of = None;
+        occurs = None;
+        value = None;
+        loc }
+    in
+    let expr compact = { M.source = compact; compact } in
+    { M.contract_name = "PURE-CONSTANT-ARITHMETIC-OFFICIAL";
+      compact_name = "pure_constant_arithmetic_official";
+      synthetic_values = [];
+      declarations = [ result ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "CONSTANT-ARITHMETIC";
+            compact_name = "constant_arithmetic";
+            public_args = [];
+            return_type = "Uint<64>";
+            body =
+              [
+                M.Assign
+                  { target = expr "result_value";
+                    source = expr "(1 + 2)";
+                    disclosure = false;
+                    loc };
+                M.Return
+                  { value = expr "result_value";
+                    value_type = "Uint<64>";
+                    loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let pure_constant_arithmetic_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-CONSTANT-ARITHMETIC-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"constant_arithmetic\",\n\
+    \  \"entryArguments\": [],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_concat_program =
     parse_source ~filename:"pure_concat_official.cabol"
       {|
@@ -7794,6 +7852,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   in
   let pure_field_branch_false_runner_script =
     pure_field_branch_runner_script "7"
+  in
+  let pure_constant_arithmetic_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"constant_arithmetic\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"3\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"constant_arithmetic\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
   in
   let pure_concat_runner_script =
     "#!/bin/sh\n\
@@ -11296,6 +11370,176 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     (Sys.file_exists
        (Filename.concat pure_constant_dir
           "direct-zkir/official/run.proof.json"));
+  let ( pure_constant_arithmetic_dir,
+        pure_constant_arithmetic_manifest,
+        pure_constant_arithmetic_proof_index ) =
+    compile_with_scripts ~ir_override:pure_constant_arithmetic_ir
+      ~proof_runner_script:pure_constant_arithmetic_runner_script
+      ~replay_input_text:pure_constant_arithmetic_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_constant_arithmetic_success"
+      success_proof_script
+  in
+  assert_contains "verified pure constant arithmetic replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure constant arithmetic replay records zero required inputs"
+    {|"requiredReplayInputCount": 0|} pure_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure constant arithmetic replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure constant arithmetic proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure constant arithmetic replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure constant arithmetic replay marks selected backend"
+    {|"backendModeStatus": "selected"|} pure_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure constant arithmetic replay marks official zkir true"
+    {|"officialZkir": true|} pure_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure constant arithmetic replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure constant arithmetic replay validates proof output"
+    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    pure_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure constant arithmetic replay records proof output object"
+    {|"proofRunnerOutputValidation": {|}
+    pure_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure constant arithmetic replay marks proof output valid"
+    {|"status": "proof-output-valid"|} pure_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure constant arithmetic replay requires structured return"
+    {|"structuredReturnOutputRequired": true|}
+    pure_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure constant arithmetic replay expects one return output"
+    {|"expectedReturnOutputCount": 1|} pure_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure constant arithmetic replay observes one return output"
+    {|"observedReturnOutputCount": 1|} pure_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure constant arithmetic replay records proof-output circuit"
+    {|"actualCircuit": "constant_arithmetic"|}
+    pure_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure constant arithmetic replay records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "constant_arithmetic" ]|}
+    pure_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure constant arithmetic replay records promoted text"
+    {|"direct-zkir/official/constant_arithmetic.zkir"|}
+    pure_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure constant arithmetic replay records generated binary"
+    {|"direct-zkir/official/constant_arithmetic.bzkir"|}
+    pure_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure constant arithmetic replay records generated prover key"
+    {|"direct-zkir/official/constant_arithmetic.prover"|}
+    pure_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure constant arithmetic replay records generated verifier key"
+    {|"direct-zkir/official/constant_arithmetic.verifier"|}
+    pure_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure constant arithmetic replay records proof output"
+    {|"direct-zkir/official/constant_arithmetic.proof.json"|}
+    pure_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure constant arithmetic replay records verification output"
+    {|"direct-zkir/official/constant_arithmetic.verification.json"|}
+    pure_constant_arithmetic_manifest;
+  assert_contains
+    "verified pure constant arithmetic proof index marks official zkir true"
+    {|"officialZkir": true|} pure_constant_arithmetic_proof_index;
+  assert_contains
+    "verified pure constant arithmetic proof index records circuit"
+    {|"constant_arithmetic"|} pure_constant_arithmetic_proof_index;
+  let pure_constant_arithmetic_official_text =
+    read_file
+      (Filename.concat pure_constant_arithmetic_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains
+    "pure constant arithmetic official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_constant_arithmetic_official_text;
+  assert_contains
+    "pure constant arithmetic official text records binary opcode"
+    {|"wireOpcode": "wire.expr.binary-op"|}
+    pure_constant_arithmetic_official_text;
+  assert_contains
+    "pure constant arithmetic official text records add operator"
+    {|"operatorKind": "add"|} pure_constant_arithmetic_official_text;
+  assert_contains
+    "pure constant arithmetic irsource records zero proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 0|}
+    pure_constant_arithmetic_official_text;
+  assert_contains
+    "pure constant arithmetic irsource records folded binding"
+    {|"bindingKind": "binary-op-constant-fold-output"|}
+    pure_constant_arithmetic_official_text;
+  assert_contains "pure constant arithmetic irsource records uint64 width"
+    {|"fieldByteWidths": [ 8 ]|} pure_constant_arithmetic_official_text;
+  assert_contains "pure constant arithmetic irsource records folded load"
+    {|"op": "load_imm", "imm": "0000000000000003"|}
+    pure_constant_arithmetic_official_text;
+  assert_not_contains
+    "pure constant arithmetic avoids runtime range-policy blocker"
+    "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned"
+    pure_constant_arithmetic_official_text;
+  let pure_constant_arithmetic_replay_artifact =
+    read_file
+      (Filename.concat pure_constant_arithmetic_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains
+    "verified pure constant arithmetic replay artifact allows official success"
+    {|"officialSuccessAllowed": true|}
+    pure_constant_arithmetic_replay_artifact;
+  assert_contains
+    "verified pure constant arithmetic replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|}
+    pure_constant_arithmetic_replay_artifact;
+  assert_contains
+    "verified pure constant arithmetic replay artifact validates proof output"
+    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    pure_constant_arithmetic_replay_artifact;
+  assert_contains
+    "verified pure constant arithmetic replay artifact marks proof output valid"
+    {|"status": "proof-output-valid"|}
+    pure_constant_arithmetic_replay_artifact;
+  assert_bool "verified pure constant arithmetic replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_constant_arithmetic_dir
+          "direct-zkir/official/constant_arithmetic.bzkir"));
+  assert_bool "verified pure constant arithmetic replay writes prover key"
+    (Sys.file_exists
+       (Filename.concat pure_constant_arithmetic_dir
+          "direct-zkir/official/constant_arithmetic.prover"));
+  assert_bool "verified pure constant arithmetic replay writes verifier key"
+    (Sys.file_exists
+       (Filename.concat pure_constant_arithmetic_dir
+          "direct-zkir/official/constant_arithmetic.verifier"));
+  assert_bool "verified pure constant arithmetic replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_constant_arithmetic_dir
+          "direct-zkir/official/constant_arithmetic.proof.json"));
+  assert_bool "verified pure constant arithmetic replay writes verification output"
+    (Sys.file_exists
+       (Filename.concat pure_constant_arithmetic_dir
+          "direct-zkir/official/constant_arithmetic.verification.json"));
   assert_verified_unit_replay
     ~label:"runner_replay_verified_pure_unit_exit_success"
     ~description:"pure unit EXIT-CIRCUIT"

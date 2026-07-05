@@ -350,8 +350,10 @@ comparison spellings (`<=`, `>=`, `!=`) now have source-level verified
 official-direct replay promotion through `less_than`, `test_eq`, `not`,
 and `cond_select`. Literal-only `Uint<64>` arithmetic now folds to exact
 immediates when both operands are compile-time uint literals and the
-result stays in range; runtime/nonconstant arithmetic remains open until
-unsigned overflow/range semantics are pinned. The backend replay
+result stays in range; the synthetic Midnight IR `(1 + 2)` binary-op
+fixture now also promotes through verified official-direct replay with a
+zero-input folded `load_imm` return. Runtime/nonconstant arithmetic
+remains open until unsigned overflow/range semantics are pinned. The backend replay
 adapter also consumes
 `mapLookupEvidence` for simple
 public selected-key membership checks and, for valid map snapshots,
