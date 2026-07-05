@@ -1820,6 +1820,35 @@ let parse_invalid_rendered_source
     ~filename:(rendered.Renderer.contract_name ^ ".invalid.generated.cabol")
     rendered.Renderer.source
 
+let source_span_of_parse_error error =
+  `Assoc
+    [
+      ("kind", `String "parse-error");
+      ("filename", `String error.Cabol_parser.Parse.filename);
+      ("lineStart", `Int error.line);
+      ("lineEnd", `Int error.line);
+      ("columnStart", `Int error.column);
+      ("columnEnd", `Int (error.column + 1));
+      ( "diagnosticCode",
+        match error.diagnostic_code with
+        | Some code -> `String code
+        | None -> `Null );
+    ]
+
+let source_span_of_midnight_diagnostic
+    (diagnostic : Cabol_midnight.Midnight_ir.diagnostic) =
+  let loc = diagnostic.loc in
+  `Assoc
+    [
+      ("kind", `String "midnight-ir-diagnostic");
+      ("filename", `String loc.filename);
+      ("lineStart", `Int loc.line_start);
+      ("lineEnd", `Int loc.line_end);
+      ("columnStart", `Int loc.col_start);
+      ("columnEnd", `Int loc.col_end);
+      ("diagnosticCode", `String diagnostic.code);
+    ]
+
 let assert_has_diagnostic label code diagnostics =
   if
     not
@@ -1872,6 +1901,209 @@ let assert_parse_diagnostic_code label expected_code error =
       failwith
         (Printf.sprintf "%s expected parser diagnostic %s, got <none>"
            label expected_code)
+
+type source_machine_diagnostic = {
+  diagnostic_phase : string;
+  diagnostic_layer : string;
+  diagnostic_code : string;
+  diagnostic_source_span : Yojson.Safe.t;
+  diagnostic_source_construct : string;
+  diagnostic_source_construct_present : bool;
+}
+
+let collapse_source_whitespace text =
+  let buffer = Buffer.create (String.length text) in
+  let pending_space = ref false in
+  String.iter
+    (fun ch ->
+      match ch with
+      | ' ' | '\t' | '\r' | '\n' ->
+          if Buffer.length buffer > 0 then pending_space := true
+      | _ ->
+          if !pending_space then (
+            Buffer.add_char buffer ' ';
+            pending_space := false);
+          Buffer.add_char buffer (Char.uppercase_ascii ch))
+    text;
+  Buffer.contents buffer |> String.trim
+
+let string_contains haystack needle =
+  let haystack_len = String.length haystack in
+  let needle_len = String.length needle in
+  if needle_len = 0 then true
+  else if needle_len > haystack_len then false
+  else
+    let rec loop index =
+      if index + needle_len > haystack_len then false
+      else if String.sub haystack index needle_len = needle then true
+      else loop (index + 1)
+    in
+    loop 0
+
+let source_construct_present source construct =
+  let normalized_source = collapse_source_whitespace source in
+  let normalized_construct = collapse_source_whitespace construct in
+  normalized_construct <> ""
+  && string_contains normalized_source normalized_construct
+
+let source_construct_should_be_present construct =
+  let normalized = collapse_source_whitespace construct in
+  normalized <> "" && not (string_contains normalized " WITHOUT ")
+
+let source_span_has_location span =
+  match
+    ( json_int_path span [ "lineStart" ],
+      json_int_path span [ "lineEnd" ],
+      json_int_path span [ "columnStart" ],
+      json_int_path span [ "columnEnd" ] )
+  with
+  | Some line_start, Some line_end, Some column_start, Some column_end ->
+      line_start >= 1 && line_end >= line_start && column_start >= 0
+      && column_end >= column_start
+  | _ -> false
+
+let source_machine_diagnostic_json_from_fields ~phase ~layer ~code
+    ~source_span ~source_construct ~source_construct_present =
+  `Assoc
+    [
+      ("phase", `String phase);
+      ("layer", `String layer);
+      ("code", `String code);
+      ("sourceSpan", source_span);
+      ("sourceConstruct", `String source_construct);
+      ("sourceConstructPresent", `Bool source_construct_present);
+    ]
+
+let source_machine_diagnostic_json diagnostic =
+  source_machine_diagnostic_json_from_fields
+    ~phase:diagnostic.diagnostic_phase ~layer:diagnostic.diagnostic_layer
+    ~code:diagnostic.diagnostic_code
+    ~source_span:diagnostic.diagnostic_source_span
+    ~source_construct:diagnostic.diagnostic_source_construct
+    ~source_construct_present:diagnostic.diagnostic_source_construct_present
+
+let source_machine_diagnostic_of_parse_error source failure error =
+  let code =
+    match error.Cabol_parser.Parse.diagnostic_code with
+    | Some code -> code
+    | None -> "<missing-parser-code>"
+  in
+  {
+    diagnostic_phase = Model.failure_phase_name failure.Model.phase;
+    diagnostic_layer = "parser";
+    diagnostic_code = code;
+    diagnostic_source_span = source_span_of_parse_error error;
+    diagnostic_source_construct = failure.source_construct;
+    diagnostic_source_construct_present =
+      source_construct_present source failure.source_construct;
+  }
+
+let source_machine_diagnostic_of_midnight_diagnostic source failure
+    (diagnostic : Cabol_midnight.Midnight_ir.diagnostic) =
+  {
+    diagnostic_phase = Model.failure_phase_name failure.Model.phase;
+    diagnostic_layer = "lowerer";
+    diagnostic_code = diagnostic.code;
+    diagnostic_source_span = source_span_of_midnight_diagnostic diagnostic;
+    diagnostic_source_construct = failure.source_construct;
+    diagnostic_source_construct_present =
+      source_construct_present source failure.source_construct;
+  }
+
+let find_midnight_diagnostic label code diagnostics =
+  match
+    List.find_opt
+      (fun (diagnostic : Cabol_midnight.Midnight_ir.diagnostic) ->
+        String.equal diagnostic.code code)
+      diagnostics
+  with
+  | Some diagnostic -> diagnostic
+  | None ->
+      let actual =
+        diagnostics
+        |> List.map
+             (fun (diagnostic : Cabol_midnight.Midnight_ir.diagnostic) ->
+               diagnostic.code)
+        |> String.concat ", "
+      in
+      failwith
+        (Printf.sprintf "%s expected lowerer diagnostic %s, got [%s]"
+           label code actual)
+
+let invalid_source_machine_diagnostics label
+    (rendered : Renderer.invalid_rendered_source) =
+  let failure = rendered.expected_failure in
+  match parse_invalid_rendered_source rendered with
+  | Cabol_parser.Parse.Error error ->
+      (match rendered.expected_parse_diagnostic_code with
+      | Some expected_code -> assert_parse_diagnostic_code label expected_code error
+      | None ->
+          failwith
+            (label
+           ^ " source failed in parser without a modeled parser diagnostic"));
+      [ source_machine_diagnostic_of_parse_error rendered.source failure error ]
+  | Cabol_parser.Parse.Ok parsed ->
+      (match rendered.expected_parse_diagnostic_code with
+      | Some expected_code ->
+          failwith
+            (Printf.sprintf
+               "%s source parsed but expected parser diagnostic %s" label
+               expected_code)
+      | None -> ());
+      let ir = Cabol_midnight.Midnight_ir.lower_program parsed in
+      let expected_codes =
+        match rendered.expected_lowerer_diagnostic_codes with
+        | [] -> [ failure.diagnostic_code ]
+        | codes -> codes
+      in
+      expected_codes
+      |> List.map (fun code ->
+             find_midnight_diagnostic label code ir.diagnostics
+             |> source_machine_diagnostic_of_midnight_diagnostic
+                  rendered.source failure)
+
+let assert_source_machine_diagnostics label expected_failure expected_codes
+    diagnostics =
+  if diagnostics = [] then
+    failwith (label ^ " expected at least one source machine diagnostic");
+  diagnostics
+  |> List.iter (fun diagnostic ->
+         if
+           not
+             (String.equal diagnostic.diagnostic_phase
+                (Model.failure_phase_name expected_failure.Model.phase))
+         then
+           failwith
+             (Printf.sprintf "%s expected machine phase %s, got %s" label
+                (Model.failure_phase_name expected_failure.phase)
+                diagnostic.diagnostic_phase);
+         if not (List.mem diagnostic.diagnostic_code expected_codes) then
+           failwith
+             (Printf.sprintf "%s unexpected machine diagnostic code %s" label
+                diagnostic.diagnostic_code);
+         if not (source_span_has_location diagnostic.diagnostic_source_span)
+         then
+           failwith (label ^ " machine diagnostic is missing source location");
+         if
+           source_construct_should_be_present
+             expected_failure.source_construct
+           && not diagnostic.diagnostic_source_construct_present
+         then
+           failwith
+             (Printf.sprintf
+                "%s expected source construct to survive render: %s" label
+                expected_failure.source_construct));
+  if
+    not
+      (List.exists
+         (fun diagnostic ->
+           String.equal diagnostic.diagnostic_code
+             expected_failure.diagnostic_code)
+         diagnostics)
+  then
+    failwith
+      (Printf.sprintf "%s missing expected machine diagnostic code %s" label
+         expected_failure.diagnostic_code)
 
 let parsed_target_name program =
   Cabol_common.Ast.string_of_compiler_target
@@ -3180,29 +3412,16 @@ let assert_invalid_rendered_source label program =
     failwith
       (Printf.sprintf "%s expected invalid renderer id %s, got %s" label
          Renderer.invalid_renderer_id rendered.renderer_id);
-  match rendered.expected_parse_message_fragment with
-  | Some fragment -> (
-      match parse_invalid_rendered_source rendered with
-      | Cabol_parser.Parse.Ok _ ->
-          failwith (label ^ " invalid source unexpectedly parsed")
-      | Cabol_parser.Parse.Error error ->
-          (match rendered.expected_parse_diagnostic_code with
-          | Some code -> assert_parse_diagnostic_code label code error
-          | None ->
-              failwith
-                (label ^ " parser failure is missing expected parser code"));
-          assert_contains_text label fragment error.message)
-  | None -> (
-      match parse_invalid_rendered_source rendered with
-      | Cabol_parser.Parse.Error error ->
-          failwith
-            (Printf.sprintf "%s invalid source should parse before lowering: %s"
-               label (Cabol_parser.Parse.format_error error))
-      | Cabol_parser.Parse.Ok parsed ->
-          let ir = Cabol_midnight.Midnight_ir.lower_program parsed in
-          List.iter
-            (fun code -> assert_has_diagnostic label code ir.diagnostics)
-            rendered.expected_lowerer_diagnostic_codes)
+  let diagnostics = invalid_source_machine_diagnostics label rendered in
+  let expected_codes =
+    match rendered.expected_parse_diagnostic_code with
+    | Some code -> [ code ]
+    | None -> (
+        match rendered.expected_lowerer_diagnostic_codes with
+        | [] -> [ failure.diagnostic_code ]
+        | codes -> codes)
+  in
+  assert_source_machine_diagnostics label failure expected_codes diagnostics
 
 let assert_overwide_scenario_payload label expected_bytes expected_private
     scenario =
@@ -4238,6 +4457,7 @@ type invalid_replay_payload_record = {
   replay_declarations : Model.declaration list;
   replay_boundary_payloads : Yojson.Safe.t list;
   replay_source_spans : Yojson.Safe.t list;
+  replay_machine_diagnostics : Yojson.Safe.t list;
   replay_artifact_digests : (string * Yojson.Safe.t) list;
 }
 
@@ -4264,32 +4484,6 @@ let sanitize_filename text =
       | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '-' | '_' as ch -> ch
       | _ -> '-')
     text
-
-let source_span_of_parse_error error =
-  `Assoc
-    [
-      ("kind", `String "parse-error");
-      ("filename", `String error.Cabol_parser.Parse.filename);
-      ("lineStart", `Int error.line);
-      ("lineEnd", `Int error.line);
-      ("columnStart", `Int error.column);
-      ("columnEnd", `Int (error.column + 1));
-      ("diagnosticCode", option_string_json error.diagnostic_code);
-    ]
-
-let source_span_of_midnight_diagnostic
-    (diagnostic : Cabol_midnight.Midnight_ir.diagnostic) =
-  let loc = diagnostic.loc in
-  `Assoc
-    [
-      ("kind", `String "midnight-ir-diagnostic");
-      ("filename", `String loc.filename);
-      ("lineStart", `Int loc.line_start);
-      ("lineEnd", `Int loc.line_end);
-      ("columnStart", `Int loc.col_start);
-      ("columnEnd", `Int loc.col_end);
-      ("diagnosticCode", `String diagnostic.code);
-    ]
 
 let expected_failure_json (failure : Model.expected_failure) =
   `Assoc
@@ -4784,19 +4978,11 @@ let scenario_replay_payload_json scenario =
       ("inputs", `List inputs);
     ]
 
-let program_source_spans rendered =
-  match parse_invalid_rendered_source rendered with
-  | Cabol_parser.Parse.Error error -> [ source_span_of_parse_error error ]
-  | Cabol_parser.Parse.Ok parsed ->
-      let ir = Cabol_midnight.Midnight_ir.lower_program parsed in
-      let expected = rendered.Renderer.expected_lowerer_diagnostic_codes in
-      ir.diagnostics
-      |> List.filter (fun (diagnostic : Cabol_midnight.Midnight_ir.diagnostic) ->
-             expected = [] || List.exists (String.equal diagnostic.code) expected)
-      |> List.map source_span_of_midnight_diagnostic
-
 let program_replay_payload label program =
   let rendered = render_invalid_or_fail label program in
+  let machine_diagnostics =
+    invalid_source_machine_diagnostics label rendered
+  in
   let replay_kind =
     match rendered.expected_parse_diagnostic_code with
     | Some _ -> "parser"
@@ -4828,7 +5014,12 @@ let program_replay_payload label program =
     replay_model_ids = rendered.source_model_ids;
     replay_declarations = Model.program_declarations program;
     replay_boundary_payloads = [];
-    replay_source_spans = program_source_spans rendered;
+    replay_source_spans =
+      List.map
+        (fun diagnostic -> diagnostic.diagnostic_source_span)
+        machine_diagnostics;
+    replay_machine_diagnostics =
+      List.map source_machine_diagnostic_json machine_diagnostics;
     replay_artifact_digests =
       [
         ( "source",
@@ -4859,6 +5050,7 @@ let scenario_replay_payload scenario =
         (boundary_payload_replay_json_from_input_json scenario.Model.scenario_name)
         payload_inputs;
     replay_source_spans = [];
+    replay_machine_diagnostics = [];
     replay_artifact_digests =
       [ ("scenarioPayload", json_sha256_status_json ~name:"scenario" payload_json) ];
   }
@@ -4887,6 +5079,7 @@ let direct_emitter_replay_payload fixture =
     replay_declarations = [];
     replay_boundary_payloads = [];
     replay_source_spans = [];
+    replay_machine_diagnostics = [];
     replay_artifact_digests =
       [
         ( "directEmitterEncoderInput",
@@ -4956,6 +5149,7 @@ let map_abi_contract_replay_payload
     replay_declarations = [ Model.map_balances_declaration ];
     replay_boundary_payloads = [];
     replay_source_spans = [];
+    replay_machine_diagnostics = [];
     replay_artifact_digests =
       [
         ( "validReplayInputTemplate",
@@ -5001,6 +5195,9 @@ let invalid_replay_json cfg ~property ~replay_index result =
     json_sha256_status_json ~name:"invalid-replay-payload"
       payload.replay_payload_json
   in
+  let machine_diagnostic_count =
+    List.length payload.replay_machine_diagnostics
+  in
   `Assoc
     [
       ("format", `String "cabol-generated-invalid-profile-replay");
@@ -5019,6 +5216,19 @@ let invalid_replay_json cfg ~property ~replay_index result =
       ("payloadKind", `String payload.replay_payload_kind);
       ("replayKind", `String payload.replay_kind);
       ("expectedFailure", expected_failure_json minimized.expected_failure);
+      ( "diagnosticRoundtrip",
+        `Assoc
+          [
+            ("schema", `String "stable-machine-diagnostic-v1");
+            ( "status",
+              `String
+                (if machine_diagnostic_count = 0 then
+                   "not-captured-for-payload-kind"
+                 else "captured") );
+            ("assertionSurface", `String "phase-code-location");
+            ("humanMessageAsserted", `Bool false);
+            ("observedDiagnosticCount", `Int machine_diagnostic_count);
+          ] );
       ( "redaction",
         `Assoc
           [
@@ -5031,6 +5241,7 @@ let invalid_replay_json cfg ~property ~replay_index result =
         `List (List.map declaration_replay_json payload.replay_declarations) );
       ("boundaryPayloads", `List payload.replay_boundary_payloads);
       ("sourceSpans", `List payload.replay_source_spans);
+      ("machineDiagnostics", `List payload.replay_machine_diagnostics);
       ("shrinkPath", `List (List.map shrink_step_replay_json result.shrink_path));
       ("payload", payload.replay_payload_json);
       ( "artifactDigests",
@@ -5425,6 +5636,135 @@ let assert_scenario_values_follow_abi label adapter_kind expected_code
       assert_abi_value_failure label
         "duplicate-boundary scenario did not preserve an ABI duplicate"
 
+let source_replay_filename label payload =
+  require_json_string label [ "contractName" ] payload
+  ^ ".invalid.generated.cabol"
+
+let source_machine_diagnostic_json_for_parse_error ~phase ~source
+    ~source_construct error =
+  let code =
+    match error.Cabol_parser.Parse.diagnostic_code with
+    | Some code -> code
+    | None -> "<missing-parser-code>"
+  in
+  source_machine_diagnostic_json_from_fields ~phase ~layer:"parser" ~code
+    ~source_span:(source_span_of_parse_error error)
+    ~source_construct
+    ~source_construct_present:
+      (source_construct_present source source_construct)
+
+let source_machine_diagnostic_json_for_midnight_diagnostic ~phase ~source
+    ~source_construct (diagnostic : Cabol_midnight.Midnight_ir.diagnostic) =
+  source_machine_diagnostic_json_from_fields ~phase ~layer:"lowerer"
+    ~code:diagnostic.code
+    ~source_span:(source_span_of_midnight_diagnostic diagnostic)
+    ~source_construct
+    ~source_construct_present:
+      (source_construct_present source source_construct)
+
+let rerun_source_machine_diagnostics label payload ~expected_phase
+    ~expected_code ~source_construct ~replay_kind source =
+  let filename = source_replay_filename label payload in
+  match Cabol_parser.Parse.parse_string ~filename source with
+  | Cabol_parser.Parse.Error error ->
+      if not (String.equal replay_kind "parser") then
+        failwith (label ^ " source replay failed in parser, expected lowerer");
+      assert_parse_diagnostic_code label expected_code error;
+      [
+        source_machine_diagnostic_json_for_parse_error ~phase:expected_phase
+          ~source ~source_construct error;
+      ]
+  | Cabol_parser.Parse.Ok parsed ->
+      if not (String.equal replay_kind "lowerer") then
+        failwith (label ^ " source replay parsed, expected parser failure");
+      let ir = Cabol_midnight.Midnight_ir.lower_program parsed in
+      let expected_lowerer_codes =
+        match json_string_list_path payload [ "expectedLowererDiagnosticCodes" ] with
+        | Some [] | None -> [ expected_code ]
+        | Some values -> values
+      in
+      expected_lowerer_codes
+      |> List.map (fun code ->
+             find_midnight_diagnostic label code ir.diagnostics
+             |> source_machine_diagnostic_json_for_midnight_diagnostic
+                  ~phase:expected_phase ~source ~source_construct)
+
+let assert_source_machine_diagnostic_json label ~expected_phase
+    ~expected_code ~expected_layer ~source_construct diagnostic =
+  assert_string [ "phase" ] expected_phase diagnostic;
+  assert_string [ "layer" ] expected_layer diagnostic;
+  let code = require_json_string label [ "code" ] diagnostic in
+  if String.trim code = "" then
+    failwith (label ^ " machine diagnostic code must be non-empty");
+  let source_span = require_json_value label [ "sourceSpan" ] diagnostic in
+  if not (source_span_has_location source_span) then
+    failwith (label ^ " machine diagnostic JSON is missing source location");
+  assert_string [ "sourceConstruct" ] source_construct diagnostic;
+  if
+    source_construct_should_be_present source_construct
+    && not
+         (Option.value
+            (json_bool_path diagnostic [ "sourceConstructPresent" ])
+            ~default:false)
+  then
+    failwith
+      (Printf.sprintf "%s machine diagnostic lost source construct %s" label
+         source_construct);
+  if String.equal code expected_code then ()
+  else if String.equal expected_layer "lowerer" then ()
+  else
+    failwith
+      (Printf.sprintf "%s expected parser machine code %s, got %s" label
+         expected_code code)
+
+let assert_source_machine_diagnostic_roundtrip label json payload =
+  let expected_phase =
+    require_json_string label [ "expectedFailure"; "phase" ] json
+  in
+  let expected_code =
+    require_json_string label [ "expectedFailure"; "code" ] json
+  in
+  let source_construct =
+    require_json_string label [ "expectedFailure"; "sourceConstruct" ] json
+  in
+  let replay_kind = require_json_string label [ "replayKind" ] json in
+  let source = require_json_string label [ "source" ] payload in
+  let persisted = require_json_list label [ "machineDiagnostics" ] json in
+  if persisted = [] then
+    failwith (label ^ " source replay must persist machine diagnostics");
+  let expected_layer =
+    match replay_kind with
+    | "parser" -> "parser"
+    | "lowerer" -> "lowerer"
+    | other -> failwith (label ^ " unsupported source replay kind " ^ other)
+  in
+  persisted
+  |> List.iter
+       (assert_source_machine_diagnostic_json label ~expected_phase
+          ~expected_code ~expected_layer ~source_construct);
+  if
+    not
+      (List.exists
+         (fun diagnostic ->
+           String.equal expected_code
+             (require_json_string label [ "code" ] diagnostic))
+         persisted)
+  then
+    failwith
+      (Printf.sprintf "%s persisted diagnostics missing expected code %s"
+         label expected_code);
+  let rerun =
+    rerun_source_machine_diagnostics label payload ~expected_phase
+      ~expected_code ~source_construct ~replay_kind source
+  in
+  if rerun <> persisted then
+    failwith
+      (Printf.sprintf
+         "%s source machine diagnostics changed on replay:\nexpected %s\n\
+          got %s"
+         label (Yojson.Safe.pretty_to_string (`List persisted))
+         (Yojson.Safe.pretty_to_string (`List rerun)))
+
 let assert_source_invalid_replay label (json : Yojson.Safe.t) =
   let payload = require_json_value label [ "payload" ] json in
   let source = require_json_string label [ "source" ] payload in
@@ -5432,6 +5772,7 @@ let assert_source_invalid_replay label (json : Yojson.Safe.t) =
     require_json_string label [ "expectedFailure"; "code" ] json
   in
   let replay_kind = require_json_string label [ "replayKind" ] json in
+  assert_string [ "diagnosticRoundtrip"; "status" ] "captured" json;
   if
     replay_kind = "parser"
     && require_json_list label [ "sourceSpans" ] json = []
@@ -5440,7 +5781,12 @@ let assert_source_invalid_replay label (json : Yojson.Safe.t) =
     replay_kind = "lowerer"
     && require_json_list label [ "sourceSpans" ] json = []
   then failwith (label ^ " lowerer replay must persist diagnostic spans");
-  match Cabol_parser.Parse.parse_string ~filename:(label ^ ".cabol") source with
+  assert_source_machine_diagnostic_roundtrip label json payload;
+  match
+    Cabol_parser.Parse.parse_string
+      ~filename:(source_replay_filename label payload)
+      source
+  with
   | Cabol_parser.Parse.Error error ->
       if not (String.equal replay_kind "parser") then
         failwith (label ^ " source replay failed in parser, expected lowerer");
@@ -5667,6 +6013,11 @@ let assert_invalid_replay_json label (json : Yojson.Safe.t) =
   assert_int [ "version" ] 1 json;
   assert_bool [ "requiresRandomGenerator" ] false json;
   assert_bool [ "redaction"; "privatePayloadsRedacted" ] true json;
+  assert_string [ "diagnosticRoundtrip"; "schema" ]
+    "stable-machine-diagnostic-v1" json;
+  assert_string [ "diagnosticRoundtrip"; "assertionSurface" ]
+    "phase-code-location" json;
+  assert_bool [ "diagnosticRoundtrip"; "humanMessageAsserted" ] false json;
   assert_string [ "artifactDigests"; "replayPayload"; "digestAlgorithm" ]
     "sha256" json;
   assert_non_null [ "artifactDigests"; "replayPayload"; "contentDigest" ] json;
