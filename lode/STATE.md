@@ -150,6 +150,21 @@ layout/map. This records unit completion as a supported no-output
 candidate shape without inventing an IrSource no-op instruction and
 without promoting final official `.bzkir`/key success.
 
+2026-07-05 Midnight MZK-O source-shape blocker follow-up: official
+IrSource candidate readiness now has an additional source-shape blocker
+layer computed from the lowered Midnight IR before the typed official
+text model is serialized. Bounded dynamic `PERFORM VARYING` and
+`PERFORM UNTIL` marker rows, dynamic nested `EXIT PERFORM` control,
+dynamic-loop `STRING` delimiter/pointer handling, dynamic-loop
+`UNSTRING` delimiter/pointer handling, and dynamic-loop `INSPECT`
+tallying/replacing shapes now keep official text/direct handoff artifacts
+intact but force `officialIrSourceJsonCandidateReady: false` with named
+`official-irsource-source-*` blockers until those source semantics are
+explicitly promoted. This does not block the already-promoted
+source-level local materialized `WORKING-STORAGE OCCURS` finite
+conditional return path, which has verified official-direct replay
+evidence and does not rely on dynamic `PERFORM` marker rows.
+
 2026-07-05 Midnight MZK-N contract-reject follow-up: the versioned
 `contractInterface` object now projects declared
 `REJECT-TRANSACTION CODE ...` branches as machine-readable rows in the

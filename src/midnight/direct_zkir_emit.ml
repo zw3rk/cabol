@@ -7781,7 +7781,8 @@ let witness_private_input_lowering_json circuit =
                  ])
          | _ -> None)
 
-let official_ir_source_candidate_json ~contract circuit =
+let official_ir_source_candidate_json ~contract
+    ?(source_shape_blockers = []) circuit =
   let name = circuit_name circuit in
   let initial_blockers =
     circuit.structural_blockers
@@ -7861,7 +7862,7 @@ let official_ir_source_candidate_json ~contract circuit =
     ignore (initialize_proof_inputs ctx circuit : int);
     initialize_constants ctx circuit;
     lower_ir_source_instructions ctx circuit circuit.instructions;
-    let blockers = unique_strings ctx.blockers in
+    let blockers = unique_strings (source_shape_blockers @ ctx.blockers) in
     if blockers <> [] then
       {
         ir_source_ready = false;
@@ -7958,7 +7959,7 @@ let official_ir_source_candidate_validation_json ~circuit result =
     ]
 
 let circuit_official_text_candidate_json ~contract ~source_official_emitter
-    circuit =
+    ?(source_shape_blockers = []) circuit =
   let ast =
     if circuit.structural_blockers = [] then
       Some (official_text_circuit_ast ~contract circuit)
@@ -7979,7 +7980,10 @@ let circuit_official_text_candidate_json ~contract ~source_official_emitter
   let digest, digest_algorithm =
     if ready then digest_json (`String text) else (`Null, `Null)
   in
-  let ir_source_candidate = official_ir_source_candidate_json ~contract circuit in
+  let ir_source_candidate =
+    official_ir_source_candidate_json ~contract ~source_shape_blockers
+      circuit
+  in
   let ir_source_digest, ir_source_digest_algorithm =
     if ir_source_candidate.ir_source_ready then
       digest_json (`String ir_source_candidate.ir_source_text)
@@ -8398,6 +8402,100 @@ let official_serializer_contract_json ?official_serializer_pin rows =
           "CABOL has a deterministic official-text candidate AST and untrusted Midnight IrSource JSON candidates for a closed pure-public subset, but it has not validated or promoted official .zkir artifacts by text emission alone. Candidate files under direct-zkir/official-text/ are staging artifacts only." );
     ]
 
+let source_shape_markers_of_text text =
+  let has needle = string_contains ~needle text in
+  let add condition marker acc = if condition then marker :: acc else acc in
+  []
+  |> add (has "__perform_active") "dynamic-perform-marker"
+  |> add (has "PERFORM-UNROLL-LIMIT" || has "PERFORM-ZERO-STEP")
+       "perform-varying-dynamic"
+  |> add (has "PERFORM-UNTIL-UNROLL-LIMIT") "perform-until-dynamic"
+  |> add (has "__dynamic_" && has "? false") "nested-exit-dynamic"
+  |> add (has "STRING-DELIMITER-RANGE") "string-runtime-delimiter"
+  |> add (has "STRING-POINTER-RANGE") "string-pointer"
+  |> add (has "UNSTRING-DELIMITER-RANGE") "unstring-delimiter"
+  |> add (has "UNSTRING-POINTER-RANGE") "unstring-pointer"
+  |> add (has "INSPECT count") "inspect-tallying"
+  |> add (has "INSPECT REPLACING") "inspect-replacing"
+
+let source_shape_markers_of_expression (expr : Midnight_ir.expression) =
+  source_shape_markers_of_text expr.Midnight_ir.source
+  @ source_shape_markers_of_text expr.Midnight_ir.compact
+
+let source_shape_markers_of_reject code reason =
+  source_shape_markers_of_text code
+  @
+  match reason with
+  | None -> []
+  | Some reason -> source_shape_markers_of_text reason
+
+let rec source_shape_markers_of_statement = function
+  | Midnight_ir.Assign { target; source; _ } ->
+      source_shape_markers_of_expression target
+      @ source_shape_markers_of_expression source
+  | Midnight_ir.MapInsert { key; value; _ } ->
+      source_shape_markers_of_expression key
+      @ source_shape_markers_of_expression value
+  | Midnight_ir.If { condition; then_body; else_body; _ } ->
+      source_shape_markers_of_expression condition
+      @ source_shape_markers_of_statements then_body
+      @ source_shape_markers_of_statements else_body
+  | Midnight_ir.Reject { code; reason; _ } ->
+      source_shape_markers_of_reject code reason
+  | Midnight_ir.HostCall { args; returning; _ } ->
+      List.concat_map source_shape_markers_of_expression args
+      @
+      (match returning with
+      | None -> []
+      | Some returning -> source_shape_markers_of_expression returning)
+  | Midnight_ir.Display { message; _ } ->
+      source_shape_markers_of_expression message
+  | Midnight_ir.Return { value; _ } ->
+      source_shape_markers_of_expression value
+  | Midnight_ir.ExitCircuit _ -> []
+
+and source_shape_markers_of_statements statements =
+  statements |> List.concat_map source_shape_markers_of_statement
+
+let official_ir_source_source_shape_blockers_for_circuit
+    (circuit : Midnight_ir.circuit) =
+  let markers =
+    source_shape_markers_of_statements circuit.Midnight_ir.body
+    |> unique_strings
+  in
+  let has marker = string_list_contains marker markers in
+  let dynamic_loop =
+    has "dynamic-perform-marker" || has "perform-varying-dynamic"
+    || has "perform-until-dynamic"
+  in
+  let add condition blocker acc = if condition then blocker :: acc else acc in
+  []
+  |> add (has "perform-varying-dynamic")
+       "official-irsource-source-perform-varying-dynamic-unroll-not-lowered"
+  |> add (has "perform-until-dynamic")
+       "official-irsource-source-perform-until-dynamic-unroll-not-lowered"
+  |> add (has "nested-exit-dynamic")
+       "official-irsource-source-nested-exit-perform-dynamic-control-not-lowered"
+  |> add (dynamic_loop && has "string-runtime-delimiter")
+       "official-irsource-source-dynamic-string-runtime-delimiter-not-lowered"
+  |> add (dynamic_loop && has "string-pointer")
+       "official-irsource-source-dynamic-string-pointer-not-lowered"
+  |> add (dynamic_loop && has "unstring-delimiter")
+       "official-irsource-source-dynamic-unstring-delimiter-not-lowered"
+  |> add (dynamic_loop && has "unstring-pointer")
+       "official-irsource-source-dynamic-unstring-pointer-not-lowered"
+  |> add (dynamic_loop && has "inspect-tallying")
+       "official-irsource-source-dynamic-inspect-tallying-not-lowered"
+  |> add (dynamic_loop && has "inspect-replacing")
+       "official-irsource-source-dynamic-inspect-replacing-not-lowered"
+  |> unique_strings
+
+let official_ir_source_source_shape_blockers_by_circuit (ir : Midnight_ir.t) =
+  ir.Midnight_ir.circuits
+  |> List.map (fun (circuit : Midnight_ir.circuit) ->
+         ( circuit.Midnight_ir.compact_name,
+           official_ir_source_source_shape_blockers_for_circuit circuit ))
+
 let official_text_json
     ?official_serializer_pin
     ?(source_encoder_input = "contract.direct-zkir-encoder-input.json")
@@ -8407,9 +8505,23 @@ let official_text_json
   let encoder_input = Direct_zkir_encoder_input.to_yojson ir in
   let model = model_of_encoder_input ~source_encoder_input encoder_input in
   let contract = Option.value model.contract ~default:"<unknown-contract>" in
+  let source_shape_blockers_by_circuit =
+    official_ir_source_source_shape_blockers_by_circuit ir
+  in
+  let source_shape_blockers_for_circuit circuit =
+    match circuit.compact_name with
+    | None -> []
+    | Some compact_name ->
+        Option.value
+          (List.assoc_opt compact_name source_shape_blockers_by_circuit)
+          ~default:[]
+  in
   let rows =
     List.map
-      (circuit_official_text_candidate_json ~contract ~source_official_emitter)
+      (fun circuit ->
+        circuit_official_text_candidate_json ~contract ~source_official_emitter
+          ~source_shape_blockers:(source_shape_blockers_for_circuit circuit)
+          circuit)
       model.circuits
   in
   let ast_circuits = official_text_ast_circuits rows in

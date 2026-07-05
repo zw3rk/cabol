@@ -19069,6 +19069,71 @@ let test_midnight_official_irsource_classifies_standalone_reject_row _ =
   assert_not_contains "standalone reject row avoids generic opcode blocker"
     "official-irsource-opcode-unsupported:wire.reject" ir_source_validation
 
+let test_midnight_official_irsource_blocks_source_shape_dynamic_markers _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let reject code reason = M.Reject { code; reason = Some reason; loc } in
+  let ir =
+    { M.contract_name = "OFFICIAL-IRSOURCE-SOURCE-SHAPE-BLOCKERS";
+      compact_name = "official_irsource_source_shape_blockers";
+      synthetic_values = [];
+      declarations = [];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "RUN";
+            compact_name = "run";
+            public_args = [];
+            return_type = "[]";
+            body =
+              [
+                reject "PERFORM-UNROLL-LIMIT"
+                  "PERFORM VARYING runtime guard still has active iterations";
+                reject "PERFORM-UNTIL-UNROLL-LIMIT"
+                  "PERFORM UNTIL runtime guard still has active iterations";
+                reject "STRING-DELIMITER-RANGE"
+                  "STRING runtime delimiter must fit dynamic loop source";
+                reject "STRING-POINTER-RANGE"
+                  "STRING POINTER must fit selected dynamic loop width";
+                reject "UNSTRING-DELIMITER-RANGE"
+                  "UNSTRING delimiter must split the dynamic loop source";
+                reject "UNSTRING-POINTER-RANGE"
+                  "UNSTRING POINTER must stay in dynamic loop range";
+                reject "DYNAMIC-EXIT"
+                  "(__dynamic_if_condition_1 ? false : __perform_active_1)";
+                reject "INSPECT-TALLYING"
+                  "INSPECT count of SEARCH-BYTE in TEXT-DATA";
+                reject "INSPECT-REPLACING"
+                  "INSPECT REPLACING ALL from 0 in TEXT-DATA";
+                M.ExitCircuit loc;
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "source-shape circuit still builds official text"
+    {|"officialTextCandidateReady": true|} official_text;
+  assert_contains "source-shape blockers block irsource"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains_all "source-shape blockers are named"
+    [
+      "official-irsource-source-perform-varying-dynamic-unroll-not-lowered";
+      "official-irsource-source-perform-until-dynamic-unroll-not-lowered";
+      "official-irsource-source-nested-exit-perform-dynamic-control-not-lowered";
+      "official-irsource-source-dynamic-string-runtime-delimiter-not-lowered";
+      "official-irsource-source-dynamic-string-pointer-not-lowered";
+      "official-irsource-source-dynamic-unstring-delimiter-not-lowered";
+      "official-irsource-source-dynamic-unstring-pointer-not-lowered";
+      "official-irsource-source-dynamic-inspect-tallying-not-lowered";
+      "official-irsource-source-dynamic-inspect-replacing-not-lowered";
+    ]
+    official_text;
+  assert_contains "source-shape blockers keep standalone reject blocker"
+    "official-irsource-reject-standalone-not-lowered" official_text;
+  assert_not_contains "source-shape blockers avoid generic opcode fallback"
+    "official-irsource-opcode-unsupported" official_text
+
 let data_constr_call_encoder_input ?(contract = "DATA-CONSTR-CALL")
     ?(circuit = "data_constr_fixture")
     ?(source_name = "DATA-CONSTR-FIXTURE") ?(return_type = "Uint<64>")
@@ -50912,6 +50977,9 @@ let suite =
          "official irsource classifies standalone reject row"
          >::
          test_midnight_official_irsource_classifies_standalone_reject_row;
+         "official irsource blocks source-shape dynamic markers"
+         >::
+         test_midnight_official_irsource_blocks_source_shape_dynamic_markers;
          "official irsource lowers fixed bytes length property"
          >::
          test_midnight_official_irsource_lowers_fixed_bytes_length_property;
