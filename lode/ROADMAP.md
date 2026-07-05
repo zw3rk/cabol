@@ -418,23 +418,24 @@ surface, plus replay-supplied map proof-semantic spoofing of
 `derivedProofInputs`, `mapLookupEvidence`, `membershipProof`, and
 `selectedValueMembershipBinding`; it shrink-locks the field/shape or
 spoof case while persisting only mutation recipes and digests.
-Simple scalar and exact
-fixed-byte `MOVE ... WITH DISCLOSURE` ledger writes now emit v2
-IrSource `output` rows for assigned ledger-write wires, and their
-IrSource map rows label those outputs as `ledger-write` with target
-wire/name/type metadata. The proof-runner path now derives a
-`proofRunnerOutputContract` from `localProofOutputs` and validates
-structured `ledgerWrites` proof-output rows for scalar and exact
-`Bytes<32>` disclosed-write replay. The `DISCLOSE source TO target`
-alias now has focused direct-handoff coverage for scalar and exact
-`Bytes<32>` ledger writes. Configured fake-Compact byte-reference
-comparison fixtures now cover scalar and exact `Bytes<32>` disclosed
-writes and reach `ready-for-byte-comparison` / `byte-match` through the
-same comparison artifact, proving comparison plumbing rather than
-independent real-Compact semantic equivalence. Verified official-direct
-promotion now also covers the canonical scalar and exact `Bytes<32>`
-`MOVE ... WITH DISCLOSURE` fixtures under the full proof-tool,
-proof-runner, replay, verifier, and verified-runner gate. Simple
+Simple scalar, exact fixed-byte, and straight-line scalar Field
+`MOVE ... WITH DISCLOSURE` ledger writes now emit v2 IrSource `output`
+rows for assigned ledger-write wires, and their IrSource map rows label
+those outputs as `ledger-write` with target wire/name/type metadata. The
+proof-runner path now derives a `proofRunnerOutputContract` from
+`localProofOutputs` and validates structured `ledgerWrites` proof-output
+rows for scalar, exact `Bytes<32>`, and scalar Field disclosed-write
+replay. The `DISCLOSE source TO target` alias now has focused
+direct-handoff coverage for scalar and exact `Bytes<32>` ledger writes.
+Configured fake-Compact byte-reference comparison fixtures now cover
+scalar and exact `Bytes<32>` disclosed writes and reach
+`ready-for-byte-comparison` / `byte-match` through the same comparison
+artifact, proving comparison plumbing rather than independent
+real-Compact semantic equivalence. Verified official-direct promotion
+now also covers the canonical scalar, exact `Bytes<32>`, and
+straight-line scalar Field `MOVE ... WITH DISCLOSURE` fixtures under the
+full proof-tool, proof-runner, replay, verifier, and verified-runner
+gate. Simple
 `MOVE CORRESPONDING ... WITH DISCLOSURE` group writes now preserve
 source leaf order through the direct boundary, local proof outputs,
 wire-program / encoder handoff, raw artifact metadata, and IrSource
@@ -466,9 +467,10 @@ target set may contain `Uint`/`Boolean` scalar targets or exact fixed-byte
 targets; the direct emitter lowers each selected target with field-wise
 `cond_select` and also covers matching `MOVE CORRESPONDING ... WITH
 DISCLOSURE` leaves after expansion. Missing targets, repeated targets,
-extra non-ledger arm statements, non-disclosed writes, `Field`, group, and
-map targets still fail closed under `block-path-sensitive-ledger-writes-v1`
-or their more specific write policy before proof-runner invocation.
+extra non-ledger arm statements, non-disclosed writes, branch/path
+`Field`, group, and map targets still fail closed under
+`block-path-sensitive-ledger-writes-v1` or their more specific write
+policy before proof-runner invocation.
 Full MZK-L still needs
 independent real-Compact semantic comparison, branch path/runtime write
 promotion semantics beyond that selected same-target-set `IF` shape,

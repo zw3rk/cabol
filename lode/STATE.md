@@ -127,6 +127,14 @@ promote for the narrow `IF FLAG` shape with one immediate
 `REJECT-TRANSACTION CODE ...` arm; both branch polarities emit an
 authorization `assert` (with `not` for the inverted form), one native
 32-byte return output, and local scalar Field replay range checks.
+Straight-line source-level public scalar Field disclosed ledger writes
+now also use the native one-slot layout for `MOVE PASSING-FIELD TO
+CURRENT-FIELD WITH DISCLOSURE`, emit a v2 IrSource `ledger-write`
+`output` with `fieldByteWidths: [ 32 ]`, promote through verified
+official-direct replay, and reject negative or over-modulus scalar Field
+replay inputs before proof generation. Branch/path-sensitive Field
+ledger writes remain blocked under the path-sensitive ledger-write
+policy until their runtime selection semantics are pinned.
 
 2026-07-04 Midnight packed byte-split follow-up:
 `SLICE-BYTES(1, 1, SOURCE-VALUE)` over a fixed public `Bytes<N>` /
@@ -4485,17 +4493,18 @@ scope. `official-ledger-read-deferred` and
 official-text candidate construction. Read-only ledger fixtures reach
 `official-text-candidate-ready` with ledger-read wires and `wire.return`
 rows preserved. Simple disclosed ledger writes reach the same gate with
-ledger-write wires and `wire.assign` rows. For simple scalar `PIC 9` and
-exact `OCTET-VECTOR LENGTH 32` disclosed writes, the v2 IrSource
-candidate now also emits official `output` instructions for the
-assigned ledger-write memory slots; the IrSource map labels those rows
-as `outputKind: ledger-write` with output wire/name/type metadata, while
-ordinary return outputs are labeled `return-value`. The proof-runner
+ledger-write wires and `wire.assign` rows. For simple scalar `PIC 9`,
+exact `OCTET-VECTOR LENGTH 32`, and straight-line public scalar Field
+disclosed writes, the v2 IrSource candidate now also emits official
+`output` instructions for the assigned ledger-write memory slots; the
+IrSource map labels those rows as `outputKind: ledger-write` with output
+wire/name/type metadata, while ordinary return outputs are labeled
+`return-value`. The proof-runner
 contract now also derives `proofRunnerOutputContract` from
 `proofPlan.circuits[].localProofOutputs`, records required proof-output
 counts, and validates structured `ledgerWrites` proof-output rows for
-simple scalar and exact `Bytes<32>` disclosed-write replay while
-redacting payloads in `proofRunnerOutputValidation`. The
+simple scalar, exact `Bytes<32>`, and scalar Field disclosed-write replay
+while redacting payloads in `proofRunnerOutputValidation`. The
 proof-output validator now also parses pure/read-only proof outputs and
 requires a JSON `circuit` field matching the replay circuit instead of
 accepting arbitrary non-empty opaque payloads. Return-producing circuits
@@ -5804,19 +5813,22 @@ metadata for the ledger-write proof output. The official IrSource
 candidate now emits `output` rows for scalarized ledger-write assignment
 fields and records `ledger-write` output metadata in the candidate map;
 proof-runner output contracts and scoped structured ledger-write output
-validation are also present for scalar and exact fixed-byte disclosed
-write replay. The `DISCLOSE source TO target` alias path now has focused
-direct-handoff coverage for scalar and exact `Bytes<32>` writes.
+validation are also present for scalar, exact fixed-byte, and
+straight-line scalar Field disclosed-write replay. The `DISCLOSE source
+TO target` alias path now has focused direct-handoff coverage for scalar
+and exact `Bytes<32>` writes.
 Configured fake-Compact byte-reference comparison fixtures now also cover
 that subset as comparison-plumbing evidence, and verified
-official-direct promotion now covers canonical scalar and exact
-`Bytes<32>` `MOVE ... WITH DISCLOSURE` fixtures. Independent
+official-direct promotion now covers canonical scalar, exact `Bytes<32>`,
+and straight-line scalar Field `MOVE ... WITH DISCLOSURE` fixtures.
+Independent
 real-Compact semantic comparison, branch/path runtime write semantics,
 and promoted map-output semantics remain MZK-L work, but path-sensitive
 non-map ledger writes now preserve branch-arm path metadata, selected
 same-target-set exhaustive public `IF` writes promote with field-wise
 `cond_select` ledger outputs for scalar/exact fixed-byte target sets, and
-unsupported path-sensitive non-map writes fail closed under
+unsupported path-sensitive non-map writes, including Field branch writes,
+fail closed under
 `block-path-sensitive-ledger-writes-v1` before proof-runner invocation.
 Disclosed
 `MAP-OF` insert events now have a structured

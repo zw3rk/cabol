@@ -3169,6 +3169,23 @@ let field_return_receiver circuit instruction wire_id =
       true
   | _ -> false
 
+let field_ledger_write_receiver circuit instruction wire_id =
+  match assignment_source_and_output instruction with
+  | Some (source_wire_id, output_wire_id)
+    when String.equal source_wire_id wire_id
+         && field_typed_wire circuit source_wire_id
+         && field_typed_wire circuit output_wire_id
+         && not (raw_data_wire_id circuit source_wire_id)
+         && not (raw_data_wire_id circuit output_wire_id)
+         && List.mem output_wire_id circuit.ledger_write_wire_ids
+         && Option.value
+              (Option.bind instruction.encoder_payload
+                 (json_bool_value "disclosure"))
+              ~default:false
+         && not (instruction_is_branch_arm circuit instruction) ->
+      true
+  | _ -> false
+
 let field_scalar_equality_receiver circuit instruction wire_id =
   match (instruction.opcode, instruction.encoder_payload) with
   | Expr_binary_op, Some payload -> (
@@ -3265,6 +3282,7 @@ let rec field_wire_native_receiver_with_seen circuit seen wire_id =
             || field_branch_return_receiver circuit instruction wire_id
             || field_branch_return_reject_receiver circuit instruction wire_id
             || field_return_receiver circuit instruction wire_id
+            || field_ledger_write_receiver circuit instruction wire_id
             || field_scalar_equality_receiver circuit instruction wire_id
             || field_vector_includes_needle_receiver circuit instruction wire_id
             || field_reference_native_only_with_seen circuit seen instruction
@@ -3280,6 +3298,7 @@ let rec field_wire_native_receiver_with_seen circuit seen wire_id =
                || field_branch_return_reject_receiver circuit instruction
                     wire_id
                || field_return_receiver circuit instruction wire_id
+               || field_ledger_write_receiver circuit instruction wire_id
                || field_scalar_equality_receiver circuit instruction wire_id
                || field_vector_includes_needle_receiver circuit instruction
                     wire_id

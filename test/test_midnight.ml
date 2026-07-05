@@ -7222,6 +7222,32 @@ ENTRY-POINT SET-VALUE USING PASSING-VALUE.
 END CONTRACT DISCLOSED-LEDGER-WRITE-OFFICIAL.
 |}
   in
+  let disclosed_ledger_field_program =
+    parse_source ~filename:"disclosed_ledger_field_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DISCLOSED-LEDGER-FIELD-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT VALUE 0.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 PASSING-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-FIELD USING PASSING-FIELD.
+    MOVE PASSING-FIELD TO CURRENT-FIELD WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT DISCLOSED-LEDGER-FIELD-OFFICIAL.
+|}
+  in
   let group_disclosure_write_program =
     parse_source ~filename:"group_disclosure_write_official.cabol"
       {|
@@ -7425,6 +7451,36 @@ END CONTRACT BRANCH-MULTI-TARGET-LEDGER-WRITE-OFFICIAL.
     \  \"circuit\": \"set_value\",\n\
     \  \"entryArguments\": [\n\
     \    { \"compactName\": \"passing_value\", \"value\": { \"integer\": \"7\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let disclosed_ledger_field_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"DISCLOSED-LEDGER-FIELD-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"set_field\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"passing_field\", \"value\": { \"integer\": \"42\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let disclosed_ledger_field_negative_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"DISCLOSED-LEDGER-FIELD-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"set_field\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"passing_field\", \"value\": { \"integer\": \"-1\" } }\n\
     \  ],\n\
     \  \"ledgerSnapshots\": [],\n\
     \  \"witnessReturns\": []\n\
@@ -8341,6 +8397,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"set_value\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_value\",\"value\":{\"integer\":\"7\"}}]}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"set_value\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let disclosed_ledger_field_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_field\",\"value\":{\"integer\":\"42\"}}]}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_field\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -9728,6 +9800,103 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "verified disclosed bytes artifact records ledger output"
     {|"requiredLedgerWriteOutputCount": 1|}
     disclosed_bytes_verified_replay_artifact;
+  let ( disclosed_field_verified_dir,
+        disclosed_field_verified_manifest,
+        disclosed_field_verified_proof_index ) =
+    compile_with_scripts
+      ~program_override:disclosed_ledger_field_program
+      ~proof_runner_script:disclosed_ledger_field_runner_script
+      ~replay_input_text:disclosed_ledger_field_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_disclosed_ledger_field_success"
+      success_proof_script
+  in
+  assert_contains "verified disclosed field replay promotes official success"
+    {|"officialZkir": true|} disclosed_field_verified_manifest;
+  assert_contains "verified disclosed field replay marks raw zkir"
+    {|"rawZkirEmitted": true|} disclosed_field_verified_manifest;
+  assert_contains "verified disclosed field replay records verified runner"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    disclosed_field_verified_manifest;
+  assert_contains "verified disclosed field replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    disclosed_field_verified_manifest;
+  assert_contains "verified disclosed field replay records input"
+    {|"compactName": "passing_field"|} disclosed_field_verified_manifest;
+  assert_contains "verified disclosed field replay records ledger output"
+    {|"compactName": "current_field"|} disclosed_field_verified_manifest;
+  assert_contains "verified disclosed field replay records scalar payload"
+    {|"fieldPayloadKind": "scalar-field"|} disclosed_field_verified_manifest;
+  assert_contains "verified disclosed field replay records field policy"
+    {|"fieldRangePolicy": "compact-v1-scalar-field"|}
+    disclosed_field_verified_manifest;
+  assert_contains "verified disclosed field replay records proof-output contract"
+    {|"requiredLedgerWriteOutputCount": 1|}
+    disclosed_field_verified_manifest;
+  assert_contains "verified disclosed field replay records no return output"
+    {|"requiredReturnOutputCount": 0|} disclosed_field_verified_manifest;
+  assert_contains "verified disclosed field replay validates ledger output"
+    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    disclosed_field_verified_manifest;
+  assert_contains "verified disclosed field replay records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "set_field" ]|}
+    disclosed_field_verified_manifest;
+  assert_contains "verified disclosed field proof index marks official zkir"
+    {|"officialZkir": true|} disclosed_field_verified_proof_index;
+  assert_contains "verified disclosed field proof index marks raw zkir"
+    {|"rawZkirEmitted": true|} disclosed_field_verified_proof_index;
+  let disclosed_field_official_text =
+    read_file
+      (Filename.concat disclosed_field_verified_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "disclosed field official text emits irsource"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    disclosed_field_official_text;
+  assert_contains "disclosed field official text records assign opcode"
+    {|"wireOpcode": "wire.assign"|} disclosed_field_official_text;
+  assert_contains "disclosed field official text records one input"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|}
+    disclosed_field_official_text;
+  assert_contains "disclosed field official text records native width"
+    {|"fieldByteWidths": [ 32 ]|} disclosed_field_official_text;
+  assert_contains "disclosed field official text emits ledger output"
+    {|"outputKind": "ledger-write"|} disclosed_field_official_text;
+  assert_not_contains "disclosed field avoids unsupported scalarizer"
+    "official-irsource-type-unsupported" disclosed_field_official_text;
+  assert_not_contains "disclosed field avoids unbound field wires"
+    "official-irsource-wire-memory-unbound" disclosed_field_official_text;
+  assert_bool "verified disclosed field replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat disclosed_field_verified_dir
+          "direct-zkir/official/set_field.bzkir"));
+  assert_bool "verified disclosed field replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat disclosed_field_verified_dir
+          "direct-zkir/official/set_field.proof.json"));
+  let ( _disclosed_field_negative_dir,
+        disclosed_field_negative_manifest,
+        disclosed_field_negative_proof_index ) =
+    compile_with_scripts
+      ~program_override:disclosed_ledger_field_program
+      ~proof_runner_script:replay_validation_failure_runner_script
+      ~replay_input_text:disclosed_ledger_field_negative_replay_input
+      ~runner_contract_verified:true
+      "runner_replay_disclosed_ledger_field_negative_input"
+      success_proof_script
+  in
+  assert_contains "disclosed field negative input fails validation"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    disclosed_field_negative_manifest;
+  assert_contains "disclosed field negative input names range failure"
+    "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:passing_field"
+    disclosed_field_negative_manifest;
+  assert_contains "disclosed field negative input does not invoke runner"
+    {|"proofGenerationInvoked": false|} disclosed_field_negative_manifest;
+  assert_contains "disclosed field negative input keeps official zkir false"
+    {|"officialZkir": false|} disclosed_field_negative_manifest;
+  assert_contains "disclosed field negative proof index blocks success"
+    {|"officialZkir": false|} disclosed_field_negative_proof_index;
   let ( witness_hash_verified_dir,
         witness_hash_verified_manifest,
         witness_hash_verified_proof_index ) =
@@ -32534,7 +32703,110 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-DIRECT.
   assert_contains "disclosed byte write map records byte scalar widths"
     {|"fieldByteWidths": [ 1, 31 ]|} byte_ir_source_map;
   assert_contains "disclosed byte write map records byte bit widths"
-    {|"fieldBitWidths": [ 8, 248 ]|} byte_ir_source_map
+    {|"fieldBitWidths": [ 8, 248 ]|} byte_ir_source_map;
+  let field_source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DISCLOSED-LEDGER-FIELD-DIRECT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT VALUE 0.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 PASSING-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-FIELD USING PASSING-FIELD.
+    MOVE PASSING-FIELD TO CURRENT-FIELD WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT DISCLOSED-LEDGER-FIELD-DIRECT.
+|}
+  in
+  let field_program =
+    parse_source ~filename:"disclosed_ledger_field_direct.cabol" field_source
+  in
+  let field_dir =
+    make_temp_dir "cabol_midnight_disclosed_ledger_field_direct"
+  in
+  let field_result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~output_dir:field_dir field_program
+  in
+  assert_bool "disclosed field ledger write direct handoff should compile"
+    (not (Cabol_midnight.Backend.has_errors field_result));
+  let field_compact = read_file (Filename.concat field_dir "contract.compact") in
+  assert_contains "disclosed field ledger write lowers through Compact"
+    "current_field = disclose(passing_field);" field_compact;
+  let field_direct_plan =
+    read_file (Filename.concat field_dir "contract.direct-zkir-plan.json")
+  in
+  assert_contains "disclosed field circuit is direct eligible"
+    {|"eligibleCircuits": [ "set_field" ]|} field_direct_plan;
+  assert_contains "disclosed field circuit is emitter ready"
+    {|"emitterReadyCircuits": [ "set_field" ]|} field_direct_plan;
+  assert_contains "disclosed field records ledger value write"
+    {|"valueWrites": [ "current_field" ]|} field_direct_plan;
+  let field_official_text =
+    read_file
+      (Filename.concat field_dir "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "disclosed field write emits irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|} field_official_text;
+  assert_contains "disclosed field write records one irsource input"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|} field_official_text;
+  assert_contains "disclosed field write records assign opcode"
+    {|"wireOpcode": "wire.assign"|} field_official_text;
+  assert_contains "disclosed field write records native field width"
+    {|"fieldByteWidths": [ 32 ]|} field_official_text;
+  assert_contains "disclosed field write records ledger output"
+    {|"outputKind": "ledger-write"|} field_official_text;
+  assert_not_contains "disclosed field write avoids unsupported scalarizer"
+    "official-irsource-type-unsupported" field_official_text;
+  assert_not_contains "disclosed field write avoids unbound field wires"
+    "official-irsource-wire-memory-unbound" field_official_text;
+  assert_bool "disclosed field write irsource candidate sidecar exists"
+    (Sys.file_exists
+       (Filename.concat field_dir
+          "direct-zkir/official-text/set_field.ir-source-v2.zkir"));
+  assert_bool "disclosed field write irsource map sidecar exists"
+    (Sys.file_exists
+       (Filename.concat field_dir
+          "direct-zkir/official-text/set_field.ir-source-v2.zkir.map.json"));
+  let field_ir_source_sidecar =
+    read_file
+      (Filename.concat field_dir
+         "direct-zkir/official-text/set_field.ir-source-v2.zkir")
+  in
+  assert_contains "disclosed field write irsource declares public input"
+    {|"op": "declare_pub_input"|} field_ir_source_sidecar;
+  assert_contains "disclosed field write irsource copies public input"
+    {|"op": "copy"|} field_ir_source_sidecar;
+  assert_contains "disclosed field write irsource emits output"
+    {|"op": "output"|} field_ir_source_sidecar;
+  let field_ir_source_map =
+    read_file
+      (Filename.concat field_dir
+         "direct-zkir/official-text/set_field.ir-source-v2.zkir.map.json")
+  in
+  assert_contains "disclosed field write map records public input binding"
+    {|"bindingKind": "public-input"|} field_ir_source_map;
+  assert_contains "disclosed field write map records assignment binding"
+    {|"bindingKind": "assignment-output"|} field_ir_source_map;
+  assert_contains "disclosed field write map labels ledger output"
+    {|"outputKind": "ledger-write"|} field_ir_source_map;
+  assert_contains "disclosed field write map names ledger output"
+    {|"outputValueName": "current_field"|} field_ir_source_map;
+  assert_contains "disclosed field write map records field type"
+    {|"outputType": "Field"|} field_ir_source_map;
+  assert_contains "disclosed field write map records native width"
+    {|"fieldByteWidths": [ 32 ]|} field_ir_source_map
 
 let test_midnight_group_disclosure_preserves_ordered_ledger_writes _ =
   let source =
