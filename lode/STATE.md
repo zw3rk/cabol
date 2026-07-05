@@ -5640,6 +5640,15 @@ the blocked plan's readiness counts plus blocked draft, wire-program,
 encoder-input, raw-preview, raw-encoder, and raw-text-candidate
 diagnostics plus blocked final direct raw-artifact diagnostics, while remaining
 `comparisonState: skipped-ineligible`.
+The same comparison artifact now emits `machineDiagnostics` at both
+per-circuit and top-level scope, with `machineDiagnosticCount` projected
+through the direct-comparison manifest summary. Those rows use
+`phase: "comparison"`, stable `MIDNIGHT-COMPARISON-*` codes,
+`locationKind: "direct-zkir-comparison-circuit"`, and
+`redactionStatus: "public-artifact-metadata-only"` for missing managed
+references, byte mismatches, direct readiness blockers, sidecar/payload
+digest integrity blockers, source-reference integrity blockers, and
+skipped ineligible circuits.
 
 
 ## Feature Status Legend

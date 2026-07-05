@@ -1384,6 +1384,7 @@ let direct_zkir_comparison_manifest_summary_json comparison =
                   "comparisonState";
                   "comparisonKind";
                   "comparisonResult";
+                  "machineDiagnosticCount";
                   "managedReferenceKind";
                   "requiredForProof";
                   "byteComparisonAvailable";
@@ -1438,6 +1439,9 @@ let direct_zkir_comparison_manifest_summary_json comparison =
         field_or_null "eligibleCircuits" comparison );
       ("proofCircuits", field_or_null "proofCircuits" comparison);
       ("comparisonSummary", field_or_null "comparisonSummary" comparison);
+      ( "machineDiagnosticCount",
+        field_or_null "machineDiagnosticCount" comparison );
+      ("machineDiagnostics", field_or_null "machineDiagnostics" comparison);
       ( "officialDirectComparisonGate",
         official_direct_comparison_gate_json comparison );
       ("circuitResults", `List circuit_results);

@@ -1008,6 +1008,11 @@ let test_midnight_artifacts_are_written _ =
     {|"status": "waiting-for-managed-zkir-reference"|} manifest;
   assert_contains "manifest comparison summary records unavailable byte comparison"
     {|"comparisonResult": "byte-comparison-unavailable"|} manifest;
+  assert_contains "manifest comparison summary records machine diagnostic count"
+    {|"machineDiagnosticCount": 2|} manifest;
+  assert_contains "manifest comparison summary records missing reference code"
+    {|"code": "MIDNIGHT-COMPARISON-MANAGED-ZKIR-REFERENCE-MISSING"|}
+    manifest;
   assert_contains "manifest comparison summary records no skipped circuits"
     {|"skippedCircuitCount": 0|} manifest;
   assert_contains "manifest comparison summary records return boundaries"
@@ -1654,6 +1659,17 @@ let test_midnight_artifacts_are_written _ =
     {|"byteComparisonAvailable": false|} direct_comparison;
   assert_contains "direct comparison records unavailable byte result"
     {|"comparisonResult": "byte-comparison-unavailable"|} direct_comparison;
+  assert_contains "direct comparison records machine diagnostics"
+    {|"machineDiagnostics": [|} direct_comparison;
+  assert_contains "direct comparison records machine diagnostic count"
+    {|"machineDiagnosticCount": 2|} direct_comparison;
+  assert_contains "direct comparison records comparison phase"
+    {|"phase": "comparison"|} direct_comparison;
+  assert_contains "direct comparison records missing reference code"
+    {|"code": "MIDNIGHT-COMPARISON-MANAGED-ZKIR-REFERENCE-MISSING"|}
+    direct_comparison;
+  assert_contains "direct comparison records comparison location kind"
+    {|"locationKind": "direct-zkir-comparison-circuit"|} direct_comparison;
   assert_contains "direct comparison summarizes no skipped circuits"
     {|"skippedCircuitCount": 0|} direct_comparison;
   assert_contains "direct comparison summarizes public input boundaries"
@@ -23002,6 +23018,9 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"status": "waiting-for-managed-runtime-reference"|} manifest;
   assert_contains "manifest direct comparison records unavailable runtime result"
     {|"comparisonResult": "runtime-reference-unavailable"|} manifest;
+  assert_contains "manifest direct comparison records runtime machine code"
+    {|"code": "MIDNIGHT-COMPARISON-MANAGED-RUNTIME-REFERENCE-MISSING"|}
+    manifest;
   assert_contains "manifest direct comparison summarizes no runtime readiness"
     {|"runtimeReferenceReadyCount": 0|} manifest;
   let direct_plan =
@@ -32493,6 +32512,10 @@ let test_midnight_direct_comparison_compares_direct_artifact_to_text_zkir _ =
     {|"directRawArtifactMatchesManagedTextZkir": true|} comparison;
   assert_contains "comparison records byte match result"
     {|"comparisonResult": "byte-match"|} comparison;
+  assert_contains "comparison records no machine diagnostics for match"
+    {|"machineDiagnosticCount": 0|} comparison;
+  assert_not_contains "comparison match has no mismatch code"
+    "MIDNIGHT-COMPARISON-BYTE-MISMATCH" comparison;
   assert_contains "comparison summary counts byte availability"
     {|"byteComparisonAvailableCount": 1|} comparison;
   assert_contains "comparison summary counts byte match"
@@ -32518,6 +32541,12 @@ let test_midnight_direct_comparison_compares_direct_artifact_to_text_zkir _ =
     {|"directRawArtifactMatchesManagedTextZkir": false|} mismatch;
   assert_contains "mismatch comparison records byte mismatch result"
     {|"comparisonResult": "byte-mismatch"|} mismatch;
+  assert_contains "mismatch comparison records machine diagnostic"
+    {|"machineDiagnosticCount": 1|} mismatch;
+  assert_contains "mismatch comparison records stable machine code"
+    {|"code": "MIDNIGHT-COMPARISON-BYTE-MISMATCH"|} mismatch;
+  assert_contains "mismatch comparison records comparison phase"
+    {|"phase": "comparison"|} mismatch;
   assert_contains "mismatch comparison summary counts no byte match"
     {|"byteComparisonMatchCount": 0|} mismatch;
   assert_contains "mismatch comparison summary counts byte mismatch"
@@ -32612,7 +32641,11 @@ let test_midnight_direct_comparison_compares_bulletin_proof_artifacts _ =
   assert_contains "mixed bulletin comparison records a byte mismatch"
     {|"byteComparisonMismatchCount": 1|} mixed;
   assert_contains "mixed bulletin comparison reports mismatch result"
-    {|"comparisonResult": "byte-mismatch"|} mixed
+    {|"comparisonResult": "byte-mismatch"|} mixed;
+  assert_contains "mixed bulletin comparison records machine diagnostic"
+    {|"machineDiagnosticCount": 1|} mixed;
+  assert_contains "mixed bulletin comparison records mismatch machine code"
+    {|"code": "MIDNIGHT-COMPARISON-BYTE-MISMATCH"|} mixed
 
 let test_midnight_direct_comparison_compares_disclosed_write_proof_artifacts _ =
   let fake_compact_script ~circuit ~ledger =

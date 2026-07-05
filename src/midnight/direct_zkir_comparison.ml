@@ -450,6 +450,123 @@ let comparison_result ~required_for_proof ~byte_comparison_available
   else if runtime_comparison_available then "runtime-reference-ready"
   else "runtime-reference-unavailable"
 
+let comparison_machine_code_and_message ~comparison_state ~comparison_result =
+  match (comparison_state, comparison_result) with
+  | _, "byte-mismatch" ->
+      Some
+        ( "MIDNIGHT-COMPARISON-BYTE-MISMATCH",
+          "Compact-managed proof ZKIR reference does not match the direct \
+           raw artifact digest." )
+  | "waiting-for-managed-zkir-reference", _ ->
+      Some
+        ( "MIDNIGHT-COMPARISON-MANAGED-ZKIR-REFERENCE-MISSING",
+          "Managed proof ZKIR reference artifacts are missing for this proof \
+           circuit." )
+  | "waiting-for-managed-runtime-reference", _ ->
+      Some
+        ( "MIDNIGHT-COMPARISON-MANAGED-RUNTIME-REFERENCE-MISSING",
+          "Managed runtime reference artifacts are missing for this runtime \
+           comparison circuit." )
+  | "blocked-by-draft-readiness", _ ->
+      Some
+        ( "MIDNIGHT-COMPARISON-DRAFT-NOT-READY",
+          "Direct ZKIR draft readiness blocked comparison for this circuit." )
+  | "blocked-by-wire-validation", _ ->
+      Some
+        ( "MIDNIGHT-COMPARISON-WIRE-PROGRAM-NOT-READY",
+          "Direct ZKIR wire-program validation blocked comparison for this \
+           circuit." )
+  | "blocked-by-raw-preview-readiness", _ ->
+      Some
+        ( "MIDNIGHT-COMPARISON-RAW-PREVIEW-NOT-READY",
+          "Direct raw-preview readiness blocked comparison for this circuit."
+        )
+  | "blocked-by-raw-encoder-readiness", _ ->
+      Some
+        ( "MIDNIGHT-COMPARISON-RAW-ENCODER-NOT-READY",
+          "Direct raw-encoder readiness blocked comparison for this circuit."
+        )
+  | "blocked-by-raw-text-candidate-readiness", _ ->
+      Some
+        ( "MIDNIGHT-COMPARISON-RAW-TEXT-CANDIDATE-NOT-READY",
+          "Direct raw-text candidate readiness blocked comparison for this \
+           circuit." )
+  | "blocked-by-direct-raw-artifact-readiness", _ ->
+      Some
+        ( "MIDNIGHT-COMPARISON-RAW-ARTIFACT-NOT-READY",
+          "Direct raw-artifact readiness blocked comparison for this circuit."
+        )
+  | "blocked-by-direct-sidecar-integrity", _ ->
+      Some
+        ( "MIDNIGHT-COMPARISON-DIRECT-SIDECAR-INTEGRITY",
+          "Direct sidecar digest integrity blocked comparison for this \
+           circuit." )
+  | "blocked-by-direct-payload-digest-integrity", _ ->
+      Some
+        ( "MIDNIGHT-COMPARISON-DIRECT-PAYLOAD-DIGEST-INTEGRITY",
+          "Direct payload digest integrity blocked comparison for this \
+           circuit." )
+  | "blocked-by-direct-source-instruction-ref-integrity", _ ->
+      Some
+        ( "MIDNIGHT-COMPARISON-DIRECT-SOURCE-REF-INTEGRITY",
+          "Direct source-instruction reference integrity blocked comparison \
+           for this circuit." )
+  | "skipped-ineligible", _ ->
+      Some
+        ( "MIDNIGHT-COMPARISON-SKIPPED-INELIGIBLE",
+          "This circuit is not eligible for direct ZKIR comparison." )
+  | _, "byte-comparison-unavailable" ->
+      Some
+        ( "MIDNIGHT-COMPARISON-BYTE-UNAVAILABLE",
+          "Proof byte comparison is unavailable for this circuit." )
+  | _, "runtime-reference-unavailable" ->
+      Some
+        ( "MIDNIGHT-COMPARISON-RUNTIME-UNAVAILABLE",
+          "Runtime comparison is unavailable for this circuit." )
+  | _ -> None
+
+let comparison_machine_diagnostics ?(extra_location_fields = [])
+    ~compact_name ~source_name ~comparison_state ~comparison_result
+    ~comparison_kind ~direct_artifact_kind ~managed_reference_kind
+    ~required_for_proof ~direct_digest ~managed_digest () =
+  match
+    comparison_machine_code_and_message ~comparison_state ~comparison_result
+  with
+  | None -> []
+  | Some (code, human_message) ->
+      let location =
+        `Assoc
+          ([
+             ("kind", `String "direct-zkir-comparison-circuit");
+             ("artifact", `String "contract.direct-zkir-comparison.json");
+             ("compactName", `String compact_name);
+             ("sourceName", source_name);
+             ("comparisonState", `String comparison_state);
+             ("comparisonResult", `String comparison_result);
+             ("comparisonKind", `String comparison_kind);
+             ("directArtifactKind", `String direct_artifact_kind);
+             ("managedReferenceKind", `String managed_reference_kind);
+             ("requiredForProof", `Bool required_for_proof);
+             ("directRawArtifactDigestForComparison", json_or_null direct_digest);
+             ("managedTextZkirDigestForComparison", json_or_null managed_digest);
+           ]
+          @ extra_location_fields)
+      in
+      [
+        `Assoc
+          [
+            ("target", `String "MIDNIGHT-ZKIR-V1");
+            ("backendMode", `String "official-direct-zkir");
+            ("phase", `String "comparison");
+            ("layer", `String "direct-zkir-comparison");
+            ("code", `String code);
+            ("locationKind", `String "direct-zkir-comparison-circuit");
+            ("location", location);
+            ("redactionStatus", `String "public-artifact-metadata-only");
+            ("humanMessage", `String human_message);
+          ];
+      ]
+
 let sidecar_matches_digest ~digest_field artifact sidecar =
   match
     ( opt_assoc_string digest_field artifact,
@@ -997,24 +1114,40 @@ let eligible_circuit_json ~output_dir ~managed_reference_root ~proof_circuits
         Some (String.equal direct_digest managed_digest)
     | _ -> None
   in
+  let comparison_state =
+    comparison_state ~eligible:true ~draft_ready ~wire_program_ready
+      ~raw_preview_ready ~raw_encoder_ready ~raw_text_candidate_ready
+      ~raw_artifact_ready ~direct_sidecars_match_digests
+      ~direct_payload_digest_integrity ~direct_source_instruction_ref_integrity
+      ~reference_available ~required_for_proof
+  in
   let comparison_result =
     comparison_result ~required_for_proof ~byte_comparison_available
       ~runtime_comparison_available
       ~direct_raw_artifact_matches_managed_text_zkir
   in
+  let comparison_kind =
+    if required_for_proof then "proof-zkir-byte-reference"
+    else "pure-runtime-reference"
+  in
+  let direct_artifact_kind = "experimental-direct-raw-zkir" in
+  let managed_reference_kind = reference_kind managed_reference in
+  let source_name = Option.value (assoc "sourceName" circuit) ~default:`Null in
+  let machine_diagnostics =
+    comparison_machine_diagnostics ~compact_name ~source_name ~comparison_state
+      ~comparison_result ~comparison_kind ~direct_artifact_kind
+      ~managed_reference_kind ~required_for_proof
+      ~direct_digest:raw_artifact_sidecar_digest
+      ~managed_digest:managed_text_zkir_digest ()
+  in
   `Assoc
     ([
-       ( "sourceName",
-         Option.value (assoc "sourceName" circuit) ~default:`Null );
+       ("sourceName", source_name);
        ("compactName", `String compact_name);
        ("eligible", `Bool true);
-       ( "comparisonKind",
-         `String
-           (if required_for_proof then "proof-zkir-byte-reference"
-            else "pure-runtime-reference") );
-       ( "directArtifactKind",
-         `String "experimental-direct-raw-zkir" );
-       ("managedReferenceKind", `String (reference_kind managed_reference));
+       ("comparisonKind", `String comparison_kind);
+       ("directArtifactKind", `String direct_artifact_kind);
+       ("managedReferenceKind", `String managed_reference_kind);
        ("requiredForProof", `Bool required_for_proof);
        ("byteComparisonAvailable", `Bool byte_comparison_available);
        ("runtimeComparisonAvailable", `Bool runtime_comparison_available);
@@ -1025,6 +1158,8 @@ let eligible_circuit_json ~output_dir ~managed_reference_root ~proof_circuits
        ( "directRawArtifactMatchesManagedTextZkir",
          bool_json_or_null direct_raw_artifact_matches_managed_text_zkir );
        ("comparisonResult", `String comparison_result);
+       ("machineDiagnostics", `List machine_diagnostics);
+       ("machineDiagnosticCount", `Int (List.length machine_diagnostics));
        ("draftReady", `Bool draft_ready);
        ("wireProgramReady", `Bool wire_program_ready);
        ("rawPreviewReady", `Bool raw_preview_ready);
@@ -1217,15 +1352,7 @@ let eligible_circuit_json ~output_dir ~managed_reference_root ~proof_circuits
          `Bool direct_source_instruction_refs_match_wire_program );
        ( "directSourceInstructionRefIntegrity",
          `Bool direct_source_instruction_ref_integrity );
-       ( "comparisonState",
-         `String
-           (comparison_state ~eligible:true ~draft_ready ~wire_program_ready
-              ~raw_preview_ready ~raw_encoder_ready ~raw_text_candidate_ready
-              ~raw_artifact_ready ~direct_sidecars_match_digests
-              ~direct_payload_digest_integrity
-              ~direct_source_instruction_ref_integrity
-              ~reference_available ~required_for_proof)
-       );
+       ("comparisonState", `String comparison_state);
        ("directPlan", readiness_json circuit);
        ("managedReference", managed_reference);
      ]
@@ -1351,28 +1478,42 @@ let skipped_circuit_json ~proof_circuits ~boundary_lookup ~draft_skipped_lookup
   let raw_artifact_return_boundary_present =
     raw_artifact_return_boundary_present blocked_raw_artifact
   in
+  let source_name = Option.value (assoc "sourceName" skipped) ~default:`Null in
+  let comparison_state = "skipped-ineligible" in
+  let comparison_result = "skipped-ineligible" in
+  let comparison_kind = "skipped-ineligible" in
+  let direct_artifact_kind = "none" in
+  let managed_reference_kind =
+    if required_for_proof then "proof-zkir" else runtime_reference_kind
+  in
+  let reasons = assoc_list "reasons" skipped in
+  let machine_diagnostics =
+    comparison_machine_diagnostics ~compact_name ~source_name ~comparison_state
+      ~comparison_result ~comparison_kind ~direct_artifact_kind
+      ~managed_reference_kind ~required_for_proof ~direct_digest:None
+      ~managed_digest:None ~extra_location_fields:[ ("reasons", `List reasons) ]
+      ()
+  in
   `Assoc
     ([
-       ( "sourceName",
-         Option.value (assoc "sourceName" skipped) ~default:`Null );
+       ("sourceName", source_name);
        ("compactName", `String compact_name);
        ("eligible", `Bool false);
-       ("comparisonKind", `String "skipped-ineligible");
-       ("directArtifactKind", `String "none");
-       ( "managedReferenceKind",
-         `String
-           (if required_for_proof then "proof-zkir" else runtime_reference_kind)
-       );
+       ("comparisonKind", `String comparison_kind);
+       ("directArtifactKind", `String direct_artifact_kind);
+       ("managedReferenceKind", `String managed_reference_kind);
        ("requiredForProof", `Bool required_for_proof);
        ("byteComparisonAvailable", `Bool false);
        ("runtimeComparisonAvailable", `Bool false);
        ("managedTextZkirDigestForComparison", `Null);
        ("directRawArtifactDigestForComparison", `Null);
        ("directRawArtifactMatchesManagedTextZkir", `Null);
-       ("comparisonResult", `String "skipped-ineligible");
+       ("comparisonResult", `String comparison_result);
+       ("machineDiagnostics", `List machine_diagnostics);
+       ("machineDiagnosticCount", `Int (List.length machine_diagnostics));
        ("draftReady", `Bool false);
-       ("comparisonState", `String "skipped-ineligible");
-       ("reasons", `List (assoc_list "reasons" skipped));
+       ("comparisonState", `String comparison_state);
+       ("reasons", `List reasons);
        ("blockedPlanAvailable", `Bool (blocked_plan <> None));
        ("blockedDraftAvailable", `Bool (blocked_draft <> None));
        ("blockedWireProgramAvailable", `Bool (blocked_wire_program <> None));
@@ -1494,11 +1635,18 @@ let row_int_field name = function
       match List.assoc_opt name fields with Some (`Int value) -> value | _ -> 0)
   | _ -> 0
 
+let row_list_field name = function
+  | `Assoc fields -> (
+      match List.assoc_opt name fields with Some (`List values) -> values | _ -> [])
+  | _ -> []
+
 let count_rows pred rows =
   rows |> List.fold_left (fun count row -> if pred row then count + 1 else count) 0
 
 let sum_row_int name rows =
   List.fold_left (fun sum row -> sum + row_int_field name row) 0 rows
+
+let concat_row_lists name rows = rows |> List.concat_map (row_list_field name)
 
 let comparison_summary_json circuit_rows =
   let result_is expected row =
@@ -1535,6 +1683,7 @@ let comparison_summary_json circuit_rows =
           (count_rows
              (result_is "runtime-reference-ready")
              circuit_rows) );
+      ("machineDiagnosticCount", `Int (sum_row_int "machineDiagnosticCount" circuit_rows));
       ( "directPayloadDigestCompleteCount",
         `Int
           (count_rows
@@ -1746,6 +1895,7 @@ let to_yojson_from_artifacts ?managed_reference_root ~source_plan
            ~raw_text_candidate_skipped_lookup ~raw_artifact_skipped_lookup)
         skipped_circuits
   in
+  let machine_diagnostics = concat_row_lists "machineDiagnostics" circuit_rows in
   `Assoc
     [
       ("format", `String "cabol-direct-zkir-comparison");
@@ -1795,6 +1945,8 @@ let to_yojson_from_artifacts ?managed_reference_root ~source_plan
       ("skippedCircuits", `List skipped_circuits);
       ("proofCircuits", string_list_json proof_circuits);
       ("comparisonSummary", comparison_summary_json circuit_rows);
+      ("machineDiagnostics", `List machine_diagnostics);
+      ("machineDiagnosticCount", `Int (List.length machine_diagnostics));
       ( "referenceArtifactPolicy",
         `String
           "Proof circuits compare against Compact-managed .zkir/.bzkir references. Pure direct-eligible circuits compare against generated Compact runtime artifacts under compiler/ and contract/; they do not require per-circuit .zkir/.bzkir proof artifacts." );

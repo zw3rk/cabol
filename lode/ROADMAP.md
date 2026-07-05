@@ -131,7 +131,13 @@ serializer/proof-tool/proof-runner pins. CABOL now records an explicit
 `officialDirectComparisonGate` from `contract.direct-zkir-comparison.json`
 and the comparison renderer accepts a separate `managedReferenceRoot` for
 Compact-managed proof references; the bulletin comparison fixtures cover
-two proof-circuit byte matches under controlled references. Serializer,
+two proof-circuit byte matches under controlled references. The direct
+comparison artifact and manifest summary also now expose
+machine-classified comparison diagnostics for missing managed references,
+byte mismatches, direct readiness blockers, digest/source-reference
+integrity blockers, and skipped ineligible circuits, with
+`phase: "comparison"` and stable `MIDNIGHT-COMPARISON-*` codes.
+Serializer,
 proof-tool, and proof-runner pin validators now also reject official
 command/library pins that do not declare the same `mock-compile`,
 `compile`, and `prove-and-verify` placeholders, subcommands, trusted
