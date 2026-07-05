@@ -387,6 +387,79 @@ let midnight_preview_compiles _ =
       "midnightPreviewSummary.proofFileDiscovery managed file"
       "path" (Printf.sprintf "zkir/%s.zkir" expected_proof_circuit)
       discovery_managed_file;
+    let official_direct_proof_artifacts =
+      json_member "midnightPreviewSummary" "officialDirectProofArtifacts"
+        midnight_preview_summary_json
+    in
+    assert_json_string
+      "midnightPreviewSummary.officialDirectProofArtifacts" "format"
+      "cabol-lsp-midnight-official-direct-proof-artifacts-preview"
+      official_direct_proof_artifacts;
+    assert_json_string
+      "midnightPreviewSummary.officialDirectProofArtifacts" "manifestField"
+      "officialDirectProofArtifacts" official_direct_proof_artifacts;
+    assert_json_string
+      "midnightPreviewSummary.officialDirectProofArtifacts" "status"
+      "not-written-lsp-preview" official_direct_proof_artifacts;
+    assert_json_bool
+      "midnightPreviewSummary.officialDirectProofArtifacts"
+      "filesystemArtifactsWritten" false official_direct_proof_artifacts;
+    assert_json_bool
+      "midnightPreviewSummary.officialDirectProofArtifacts"
+      "officialToolchainInvoked" false official_direct_proof_artifacts;
+    assert_json_bool
+      "midnightPreviewSummary.officialDirectProofArtifacts"
+      "officialZkir" false official_direct_proof_artifacts;
+    assert_json_bool
+      "midnightPreviewSummary.officialDirectProofArtifacts"
+      "staleArtifactsPresent" false official_direct_proof_artifacts;
+    assert_json_string
+      "midnightPreviewSummary.officialDirectProofArtifacts"
+      "staleArtifactScanStatus" "not-scanned-lsp-preview"
+      official_direct_proof_artifacts;
+    assert_json_string
+      "midnightPreviewSummary.officialDirectProofArtifacts"
+      "officialProofRunnerStatus" "not-run-lsp-preview"
+      official_direct_proof_artifacts;
+    assert_json_int
+      "midnightPreviewSummary.officialDirectProofArtifacts"
+      "machineDiagnosticCount" 0 official_direct_proof_artifacts;
+    assert_json_int
+      "midnightPreviewSummary.officialDirectProofArtifacts"
+      "circuitCount" 1 official_direct_proof_artifacts;
+    let official_direct_circuit =
+      match
+        json_list_member
+          "midnightPreviewSummary.officialDirectProofArtifacts" "circuits"
+          official_direct_proof_artifacts
+      with
+      | first :: _ -> first
+      | [] ->
+          assert_failure
+            "midnightPreviewSummary.officialDirectProofArtifacts circuits empty"
+    in
+    assert_json_string
+      "midnightPreviewSummary.officialDirectProofArtifacts circuit"
+      "circuit" expected_proof_circuit official_direct_circuit;
+    let official_direct_text =
+      json_member
+        "midnightPreviewSummary.officialDirectProofArtifacts circuit"
+        "textZkir" official_direct_circuit
+    in
+    assert_json_string
+      "midnightPreviewSummary.officialDirectProofArtifacts textZkir"
+      "path"
+      (Printf.sprintf "direct-zkir/official/%s.zkir" expected_proof_circuit)
+      official_direct_text;
+    assert_json_string
+      "midnightPreviewSummary.officialDirectProofArtifacts textZkir"
+      "generationStatus" "not-generated-lsp-preview" official_direct_text;
+    assert_json_bool
+      "midnightPreviewSummary.officialDirectProofArtifacts textZkir"
+      "trustedForCurrentCompile" false official_direct_text;
+    assert_json_bool
+      "midnightPreviewSummary.officialDirectProofArtifacts textZkir"
+      "present" false official_direct_text;
     let official_runner_replay =
       json_member "midnightPreviewSummary" "officialProofRunnerReplay"
         midnight_preview_summary_json

@@ -230,6 +230,17 @@ preview-only `proofFileDiscovery` object with the same planned path
 families but explicit no-filesystem/no-toolchain status, so editors can
 show future proof-file locations without writing artifacts.
 
+2026-07-05 Midnight MZK-Q LSP official proof-artifact parity follow-up:
+`midnightPreviewSummary` now also includes an exact-name
+`officialDirectProofArtifacts` preview object. It mirrors the
+manifest/proof-index field name while using a preview-specific format and
+explicit `not-written-lsp-preview`, `not-scanned-lsp-preview`, and
+`not-invoked-lsp-preview` statuses. The object exposes planned
+per-circuit official text/source-map/binary/prover/verifier artifact rows,
+required artifact names, proof-runner status placeholders, and empty
+machine diagnostics without reading the filesystem, invoking an official
+proof tool, or marking any artifact present/trusted.
+
 2026-07-01 bank cheque follow-up: the cheque theorems now carry explicit
 successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK
 patch handles `SerializeData`, `VerifyEd25519Signature`, and
