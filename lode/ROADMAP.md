@@ -328,8 +328,12 @@ that layout for `GOBACK RETURNING SOURCE-FIELD`, with verified replay,
 one native 32-byte public Field input, direct return output emission, and
 local rejection of negative scalar Field replay inputs; source-level
 IrSource coverage also includes the copy-only `MOVE SOURCE-FIELD TO
-OUTPUT-FIELD` then return shape. Branch return/reject Field
-authorization remains a separate unpromoted shape.
+OUTPUT-FIELD` then return shape. Source-level public Field
+return/reject authorization branches now promote for the narrow
+`IF FLAG` shape with one immediate `GOBACK RETURNING SOURCE-FIELD` arm
+and one immediate `REJECT-TRANSACTION CODE ...` arm; both branch
+polarities lower to an authorization `assert` plus the surviving return
+`output`, with local scalar Field replay range validation.
 Working-storage native scalar Field constants and Field-targeted decimal
 literal assignments now join the same native one-slot layout:
 `ZK-FIELD-ELEMENT VALUE 42` emits a zero-input 32-byte constant, while

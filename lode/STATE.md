@@ -120,7 +120,13 @@ zero-input 32-byte `load_imm` constants, and decimal literals assigned
 to Field targets, such as `MOVE 42 TO RESULT-FIELD`, are target-typed as
 native scalar Field `wire.expr.uint-literal` rows. Both paths validate
 against the pinned Compact v1 scalar range and fail closed for negative,
-malformed, or over-modulus values before promotion.
+malformed, or over-modulus values before promotion. Parsed source-level
+public scalar Field return/reject authorization branches now also
+promote for the narrow `IF FLAG` shape with one immediate
+`GOBACK RETURNING SOURCE-FIELD` arm and one immediate
+`REJECT-TRANSACTION CODE ...` arm; both branch polarities emit an
+authorization `assert` (with `not` for the inverted form), one native
+32-byte return output, and local scalar Field replay range checks.
 
 2026-07-04 Midnight packed byte-split follow-up:
 `SLICE-BYTES(1, 1, SOURCE-VALUE)` over a fixed public `Bytes<N>` /
@@ -4227,9 +4233,15 @@ Straight source-level public Field returns now also share the same
 layout for `GOBACK RETURNING SOURCE-FIELD` and the copy-only
 `MOVE SOURCE-FIELD TO OUTPUT-FIELD; GOBACK RETURNING OUTPUT-FIELD`
 shape. The new receiver is deliberately limited to standalone
-`wire.return` consumers outside branch arms, so return/reject
-authorization branches and broader Field control flow still need their
-own explicit promotion.
+`wire.return` consumers outside branch arms. Parsed source-level
+return/reject authorization branches now also share the layout for the
+narrow `IF FLAG` shape whose arms are one immediate
+`GOBACK RETURNING SOURCE-FIELD` and one immediate
+`REJECT-TRANSACTION CODE ...`; the emitter treats that return-arm Field
+reference as a native Field-safe receiver only when the enclosing
+`wire.branch` has exactly one return arm, one reject arm, and a Boolean
+condition. Broader Field control-flow joins still need their own
+explicit promotion.
 Public native scalar Field equality now shares the same layout for
 `Field == Field` and `Field != Field` only when both operands are public
 `COMPUTATIONAL-X` / `ZK-FIELD-ELEMENT` wires. The equality row emits

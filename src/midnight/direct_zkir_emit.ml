@@ -3103,6 +3103,50 @@ let field_branch_return_receiver circuit instruction wire_id =
              | _ -> false)
   | _ -> false
 
+let field_branch_return_reject_receiver circuit instruction wire_id =
+  match branch_return_source_wire instruction with
+  | Some return_wire_id
+    when String.equal return_wire_id wire_id
+         && field_typed_wire circuit wire_id
+         && not (raw_data_wire_id circuit wire_id) ->
+      circuit.instructions
+      |> List.exists (fun (branch_instruction : instruction) ->
+             match
+               ( branch_instruction.opcode,
+                 branch_instruction.encoder_payload )
+             with
+             | Wire_branch, Some payload -> (
+                 match
+                   ( json_string_value "conditionExpressionInputWireId" payload,
+                     assoc_string_list "thenOperationIds" payload,
+                     assoc_string_list "elseOperationIds" payload )
+                 with
+                 | Some condition_wire_id, [ then_id ], [ else_id ] ->
+                     boolean_typed_wire circuit condition_wire_id
+                     && (instruction_matches_id instruction then_id
+                        || instruction_matches_id instruction else_id)
+                     &&
+                     (match
+                        ( instruction_by_id circuit.instructions then_id,
+                          instruction_by_id circuit.instructions else_id )
+                      with
+                     | Some then_instruction, Some { opcode = Wire_reject; _ }
+                       when instruction_matches_id instruction then_id -> (
+                         match branch_return_source_wire then_instruction with
+                         | Some return_wire_id ->
+                             String.equal return_wire_id wire_id
+                         | None -> false)
+                     | Some { opcode = Wire_reject; _ }, Some else_instruction
+                       when instruction_matches_id instruction else_id -> (
+                         match branch_return_source_wire else_instruction with
+                         | Some return_wire_id ->
+                             String.equal return_wire_id wire_id
+                         | None -> false)
+                     | _ -> false)
+                 | _ -> false)
+             | _ -> false)
+  | _ -> false
+
 let instruction_is_branch_arm circuit instruction =
   circuit.instructions
   |> List.exists (fun (branch_instruction : instruction) ->
@@ -3219,6 +3263,7 @@ let rec field_wire_native_receiver_with_seen circuit seen wire_id =
             field_identity_receiver instruction wire_id
             || field_conditional_branch_receiver circuit instruction wire_id
             || field_branch_return_receiver circuit instruction wire_id
+            || field_branch_return_reject_receiver circuit instruction wire_id
             || field_return_receiver circuit instruction wire_id
             || field_scalar_equality_receiver circuit instruction wire_id
             || field_vector_includes_needle_receiver circuit instruction wire_id
@@ -3232,6 +3277,8 @@ let rec field_wire_native_receiver_with_seen circuit seen wire_id =
                field_identity_receiver instruction wire_id
                || field_conditional_branch_receiver circuit instruction wire_id
                || field_branch_return_receiver circuit instruction wire_id
+               || field_branch_return_reject_receiver circuit instruction
+                    wire_id
                || field_return_receiver circuit instruction wire_id
                || field_scalar_equality_receiver circuit instruction wire_id
                || field_vector_includes_needle_receiver circuit instruction

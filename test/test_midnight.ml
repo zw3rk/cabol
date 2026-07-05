@@ -6050,6 +6050,60 @@ END CONTRACT PURE-FIELD-BRANCH-OFFICIAL.
   let pure_field_branch_negative_replay_input =
     pure_field_branch_replay_input ~flag:true ~yes_value:"-1" ~no_value:"7"
   in
+  let pure_field_return_reject_program =
+    parse_source ~filename:"pure_field_return_reject_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-FIELD-RETURN-REJECT-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 INPUTS.
+   05 FLAG         PIC BOOLEAN.
+   05 SOURCE-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING FLAG SOURCE-FIELD.
+    IF FLAG
+        GOBACK RETURNING SOURCE-FIELD
+    ELSE
+        REJECT-TRANSACTION
+            BECAUSE "FIELD NOT AUTHORIZED"
+            CODE "FIELD-001"
+    END-IF.
+
+END CONTRACT PURE-FIELD-RETURN-REJECT-OFFICIAL.
+|}
+  in
+  let pure_field_return_reject_replay_input ~flag ~source_value =
+    Printf.sprintf
+      "{\n\
+      \  \"format\": \"cabol-midnight-replay-input\",\n\
+      \  \"version\": 1,\n\
+      \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+      \  \"contract\": \"PURE-FIELD-RETURN-REJECT-OFFICIAL\",\n\
+      \  \"backendMode\": \"official-direct-zkir\",\n\
+      \  \"circuit\": \"run\",\n\
+      \  \"entryArguments\": [\n\
+      \    { \"compactName\": \"flag\", \"value\": { \"boolean\": %s } },\n\
+      \    { \"compactName\": \"source_field\", \"value\": { \"integer\": \"%s\" } }\n\
+      \  ],\n\
+      \  \"ledgerSnapshots\": [],\n\
+      \  \"witnessReturns\": []\n\
+      }\n"
+      (if flag then "true" else "false")
+      source_value
+  in
+  let pure_field_return_reject_valid_replay_input =
+    pure_field_return_reject_replay_input ~flag:true ~source_value:"42"
+  in
+  let pure_field_return_reject_negative_replay_input =
+    pure_field_return_reject_replay_input ~flag:true ~source_value:"-1"
+  in
   let pure_boolean_binary_program =
     parse_source ~filename:"pure_boolean_binary_official.cabol"
       {|
@@ -15856,6 +15910,129 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"officialZkir": false|} pure_field_branch_negative_manifest;
   assert_contains "pure field branch negative proof index blocks success"
     {|"officialZkir": false|} pure_field_branch_negative_proof_index;
+  let ( pure_field_return_reject_dir,
+        pure_field_return_reject_manifest,
+        pure_field_return_reject_proof_index ) =
+    compile_with_scripts ~program_override:pure_field_return_reject_program
+      ~proof_runner_script:run_circuit_runner_script
+      ~replay_input_text:pure_field_return_reject_valid_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_field_return_reject_success"
+      success_proof_script
+  in
+  assert_contains "verified pure field return/reject replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_field_return_reject_manifest;
+  assert_contains
+    "verified pure field return/reject replay records required inputs"
+    {|"requiredReplayInputCount": 2|} pure_field_return_reject_manifest;
+  assert_contains "verified pure field return/reject replay records flag"
+    {|"compactName": "flag"|} pure_field_return_reject_manifest;
+  assert_contains
+    "verified pure field return/reject replay records source field"
+    {|"compactName": "source_field"|} pure_field_return_reject_manifest;
+  assert_contains
+    "verified pure field return/reject replay records scalar field payload"
+    {|"fieldPayloadKind": "scalar-field"|} pure_field_return_reject_manifest;
+  assert_contains
+    "verified pure field return/reject replay records field range policy"
+    {|"fieldRangePolicy": "compact-v1-scalar-field"|}
+    pure_field_return_reject_manifest;
+  assert_contains
+    "verified pure field return/reject replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_field_return_reject_manifest;
+  assert_contains
+    "verified pure field return/reject proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_field_return_reject_manifest;
+  assert_contains
+    "verified pure field return/reject replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_field_return_reject_manifest;
+  assert_contains
+    "verified pure field return/reject replay marks official zkir true"
+    {|"officialZkir": true|} pure_field_return_reject_manifest;
+  assert_contains
+    "verified pure field return/reject replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_field_return_reject_manifest;
+  assert_contains
+    "verified pure field return/reject replay records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+    pure_field_return_reject_manifest;
+  assert_contains
+    "verified pure field return/reject proof index marks official zkir true"
+    {|"officialZkir": true|} pure_field_return_reject_proof_index;
+  let pure_field_return_reject_official_text =
+    read_file
+      (Filename.concat pure_field_return_reject_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure field return/reject official text has irsource"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_field_return_reject_official_text;
+  assert_contains "pure field return/reject records branch opcode"
+    {|"wireOpcode": "wire.branch"|} pure_field_return_reject_official_text;
+  assert_contains "pure field return/reject records return opcode"
+    {|"wireOpcode": "wire.return"|} pure_field_return_reject_official_text;
+  assert_contains "pure field return/reject records reject opcode"
+    {|"wireOpcode": "wire.reject"|} pure_field_return_reject_official_text;
+  assert_contains "pure field return/reject irsource records inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 2|}
+    pure_field_return_reject_official_text;
+  assert_contains "pure field return/reject irsource records field width"
+    {|"fieldByteWidths": [ 32 ]|} pure_field_return_reject_official_text;
+  assert_contains "pure field return/reject irsource emits assertion"
+    {|"op": "assert"|} pure_field_return_reject_official_text;
+  assert_contains "pure field return/reject irsource emits output"
+    {|"op": "output"|} pure_field_return_reject_official_text;
+  assert_not_contains
+    "pure field return/reject avoids unsupported scalarizer"
+    "official-irsource-type-unsupported"
+    pure_field_return_reject_official_text;
+  assert_not_contains "pure field return/reject avoids unbound field wires"
+    "official-irsource-wire-memory-unbound"
+    pure_field_return_reject_official_text;
+  assert_not_contains
+    "pure field return/reject no longer requires two return arms"
+    "official-irsource-branch-return-arms-required"
+    pure_field_return_reject_official_text;
+  assert_bool "verified pure field return/reject replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_field_return_reject_dir
+          "direct-zkir/official/run.bzkir"));
+  assert_bool "verified pure field return/reject replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_field_return_reject_dir
+          "direct-zkir/official/run.proof.json"));
+  let ( _pure_field_return_reject_negative_dir,
+        pure_field_return_reject_negative_manifest,
+        pure_field_return_reject_negative_proof_index ) =
+    compile_with_scripts ~program_override:pure_field_return_reject_program
+      ~proof_runner_script:replay_validation_failure_runner_script
+      ~replay_input_text:pure_field_return_reject_negative_replay_input
+      ~runner_contract_verified:true
+      "runner_replay_pure_field_return_reject_negative_input"
+      success_proof_script
+  in
+  assert_contains "pure field return/reject negative input fails validation"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    pure_field_return_reject_negative_manifest;
+  assert_contains
+    "pure field return/reject negative input names range failure"
+    "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:source_field"
+    pure_field_return_reject_negative_manifest;
+  assert_contains
+    "pure field return/reject negative input does not invoke runner"
+    {|"proofGenerationInvoked": false|}
+    pure_field_return_reject_negative_manifest;
+  assert_contains
+    "pure field return/reject negative input keeps official zkir false"
+    {|"officialZkir": false|} pure_field_return_reject_negative_manifest;
+  assert_contains
+    "pure field return/reject negative proof index blocks success"
+    {|"officialZkir": false|}
+    pure_field_return_reject_negative_proof_index;
   let pure_concat_dir, pure_concat_manifest, pure_concat_proof_index =
     compile_with_scripts ~program_override:pure_concat_program
       ~proof_runner_script:pure_concat_runner_script
@@ -23449,6 +23626,184 @@ END CONTRACT OFFICIAL-IRSOURCE-SOURCE-FIELD-BRANCH.
     {|"fieldByteWidths": [ 32 ]|} ir_source_map_content;
   assert_contains "source field branch map records branch source opcode"
     {|"wireOpcode": "wire.branch"|} ir_source_map_content
+
+let test_midnight_official_irsource_lowers_source_field_return_reject_branch
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-FIELD-RETURN-REJECT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 INPUTS.
+   05 FLAG         PIC BOOLEAN.
+   05 SOURCE-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING FLAG SOURCE-FIELD.
+    IF FLAG
+        GOBACK RETURNING SOURCE-FIELD
+    ELSE
+        REJECT-TRANSACTION
+            BECAUSE "FIELD NOT AUTHORIZED"
+            CODE "FIELD-001"
+    END-IF.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-FIELD-RETURN-REJECT.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_source_field_return_reject.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source field return/reject renders Compact signature"
+    "export pure circuit run(flag: Boolean, source_field: Field): Field"
+    compact;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains
+    "source field return/reject official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "source field return/reject records branch opcode"
+    {|"wireOpcode": "wire.branch"|} official_text;
+  assert_contains "source field return/reject records return opcode"
+    {|"wireOpcode": "wire.return"|} official_text;
+  assert_contains "source field return/reject records reject opcode"
+    {|"wireOpcode": "wire.reject"|} official_text;
+  assert_contains "source field return/reject irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source field return/reject records candidate circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|} official_text;
+  assert_contains "source field return/reject records proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
+  assert_contains "source field return/reject records native field width"
+    {|"fieldByteWidths": [ 32 ]|} official_text;
+  assert_contains "source field return/reject emits assertion"
+    {|"op": "assert"|} official_text;
+  assert_contains "source field return/reject emits public output"
+    {|"op": "output"|} official_text;
+  assert_not_contains "source field return/reject avoids unsupported scalarizer"
+    "official-irsource-type-unsupported" official_text;
+  assert_not_contains "source field return/reject avoids unbound field wires"
+    "official-irsource-wire-memory-unbound" official_text;
+  assert_not_contains
+    "source field return/reject no longer requires two return arms"
+    "official-irsource-branch-return-arms-required" official_text;
+  let ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  let ir_source_path, ir_source_content =
+    match ir_source_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one field return/reject irsource file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
+    ir_source_path;
+  assert_contains "source field return/reject irsource emits two inputs"
+    {|"num_inputs": 2|} ir_source_content;
+  assert_contains "source field return/reject irsource emits assertion"
+    {|"op": "assert"|} ir_source_content;
+  assert_contains "source field return/reject irsource emits output"
+    {|"op": "output"|} ir_source_content;
+  let ir_source_map_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+  in
+  let ir_source_map_path, ir_source_map_content =
+    match ir_source_map_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one field return/reject map file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
+    ir_source_map_path;
+  assert_contains "source field return/reject map records public input"
+    {|"bindingKind": "public-input"|} ir_source_map_content;
+  assert_contains "source field return/reject map records field width"
+    {|"fieldByteWidths": [ 32 ]|} ir_source_map_content;
+  assert_contains "source field return/reject map records branch"
+    {|"wireOpcode": "wire.branch"|} ir_source_map_content
+
+let test_midnight_official_irsource_lowers_source_field_reject_return_branch
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-FIELD-REJECT-RETURN.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 INPUTS.
+   05 FLAG         PIC BOOLEAN.
+   05 SOURCE-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING FLAG SOURCE-FIELD.
+    IF FLAG
+        REJECT-TRANSACTION
+            BECAUSE "FIELD MUST BE UNAUTHORIZED"
+            CODE "FIELD-002"
+    ELSE
+        GOBACK RETURNING SOURCE-FIELD
+    END-IF.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-FIELD-REJECT-RETURN.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_source_field_reject_return.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains
+    "source field reject/return official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "source field reject/return records branch opcode"
+    {|"wireOpcode": "wire.branch"|} official_text;
+  assert_contains "source field reject/return records return opcode"
+    {|"wireOpcode": "wire.return"|} official_text;
+  assert_contains "source field reject/return records reject opcode"
+    {|"wireOpcode": "wire.reject"|} official_text;
+  assert_contains "source field reject/return irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source field reject/return records proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
+  assert_contains "source field reject/return records native field width"
+    {|"fieldByteWidths": [ 32 ]|} official_text;
+  assert_contains "source field reject/return negates branch condition"
+    {|"op": "not"|} official_text;
+  assert_contains "source field reject/return emits assertion"
+    {|"op": "assert"|} official_text;
+  assert_contains "source field reject/return emits public output"
+    {|"op": "output"|} official_text;
+  assert_not_contains "source field reject/return avoids unsupported scalarizer"
+    "official-irsource-type-unsupported" official_text;
+  assert_not_contains "source field reject/return avoids unbound field wires"
+    "official-irsource-wire-memory-unbound" official_text;
+  assert_not_contains
+    "source field reject/return no longer requires two return arms"
+    "official-irsource-branch-return-arms-required" official_text
 
 let test_midnight_official_irsource_blocks_source_data_identity_function_call
     _ =
@@ -57167,6 +57522,12 @@ let suite =
          >:: test_midnight_official_irsource_lowers_source_field_identity_function_call;
          "official irsource lowers source field branch return"
          >:: test_midnight_official_irsource_lowers_source_field_branch_return;
+         "official irsource lowers source field return reject branch"
+         >::
+         test_midnight_official_irsource_lowers_source_field_return_reject_branch;
+         "official irsource lowers source field reject return branch"
+         >::
+         test_midnight_official_irsource_lowers_source_field_reject_return_branch;
          "official irsource blocks source data identity function call"
          >:: test_midnight_official_irsource_blocks_source_data_identity_function_call;
          "official irsource blocks source data return boundary"
