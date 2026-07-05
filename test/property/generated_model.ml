@@ -2176,6 +2176,34 @@ let midnight_current_field_output_declaration =
     boundary_phase = Phase_artifact_lifecycle;
   }
 
+let midnight_identity_source_field_declaration =
+  {
+    declaration_id = "model:decl:midnight:field-identity:source-field";
+    source_name = "SOURCE-FIELD";
+    compact_name = "source_field";
+    spelling =
+      spelling "05 SOURCE-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.";
+    canonical_pic = Some "PIC 9(78)";
+    canonical_usage = Usage_computational_x;
+    semantic_domain = Domain_field;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_identity_output_field_declaration =
+  {
+    declaration_id = "model:decl:midnight:field-identity:output-field";
+    source_name = "OUTPUT-FIELD";
+    compact_name = "output_field";
+    spelling =
+      spelling "01 OUTPUT-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.";
+    canonical_pic = Some "PIC 9(78)";
+    canonical_usage = Usage_computational_x;
+    semantic_domain = Domain_field;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
 let midnight_result_bytes_declaration =
   {
     declaration_id = "model:decl:midnight:result-bytes";
@@ -2701,6 +2729,132 @@ let midnight_disclosed_ledger_field_program () =
             "model:outcome:midnight:disclosed-ledger-field:program";
           return_value = None;
           ledger_writes = [ "current_field" ];
+        };
+  }
+
+let midnight_field_identity_program () =
+  let source_field =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:field-identity:source-field";
+        compact_name = "source_field";
+      }
+  in
+  let output_field =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:field-identity:output-field";
+        compact_name = "output_field";
+      }
+  in
+  let identity =
+    Expr_intrinsic_call
+      {
+        expression_id = "model:expr:midnight:field-identity:identity";
+        spelling = spelling "FUNCTION IDENTITY(SOURCE-FIELD)";
+        intrinsic_name = "IDENTITY";
+        arguments = [ source_field ];
+        semantic_domain = Domain_field;
+      }
+  in
+  let assign =
+    Stmt_assign
+      {
+        statement_id =
+          "model:stmt:midnight:field-identity:assign-output-field";
+        target = output_field;
+        source = identity;
+        spelling =
+          spelling "MOVE FUNCTION IDENTITY(SOURCE-FIELD) TO OUTPUT-FIELD";
+      }
+  in
+  let return =
+    Stmt_return
+      {
+        statement_id =
+          "model:stmt:midnight:field-identity:return-output-field";
+        value = output_field;
+        spelling = spelling "GOBACK RETURNING OUTPUT-FIELD.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:field-identity:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments = [ midnight_identity_source_field_declaration ];
+      statements = [ assign; return ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:field-identity:run:success";
+            return_value = Some "output_field";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:field-identity";
+    contract_name = "FIELD-IDENTITY-OFFICIAL";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id = "model:division:midnight:field-identity:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:field-identity:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:field-identity:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:field-identity:working-storage";
+                section_kind = Working_storage_section;
+                declarations = [ midnight_identity_output_field_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:field-identity:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id = "model:section:midnight:field-identity:entry";
+                section_kind = Linkage_section;
+                declarations = [ midnight_identity_source_field_declaration ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [
+        midnight_identity_output_field_declaration;
+        midnight_identity_source_field_declaration;
+      ];
+    entry_points = [ entry ];
+    scenarios = [];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:field-identity:program";
+          return_value = Some "output_field";
+          ledger_writes = [];
         };
   }
 

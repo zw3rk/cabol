@@ -771,6 +771,220 @@ let return_variable_declaration program = function
       find_declaration value.compact_name program
   | _ -> None
 
+let render_identity_assignment_statement program = function
+  | Model.Stmt_assign
+      {
+        source =
+          Model.Expr_intrinsic_call
+            {
+              intrinsic_name = "IDENTITY";
+              arguments = [ Model.Expr_variable source ];
+              semantic_domain = Model.Domain_field;
+              _;
+            };
+        target = Model.Expr_variable target;
+        _;
+      } -> (
+      match
+        ( expression_variable_source program source.compact_name,
+          expression_variable_source program target.compact_name )
+      with
+      | Ok source_name, Ok target_name ->
+          Ok
+            [
+              Printf.sprintf "    MOVE FUNCTION IDENTITY(%s)" source_name;
+              Printf.sprintf "        TO %s." target_name;
+            ]
+      | Error error, _ | _, Error error -> Error [ error ])
+  | Model.Stmt_assign { statement_id; _ } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight Field identity renderer expects IDENTITY Field \
+               assignment";
+        ]
+  | Model.Stmt_call { statement_id; _ }
+  | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_reject { statement_id; _ }
+  | Model.Stmt_return { statement_id; _ }
+  | Model.Stmt_exit_circuit { statement_id } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight Field identity renderer expected assignment first";
+        ]
+
+let identity_assignment_declarations program = function
+  | Model.Stmt_assign
+      {
+        source =
+          Model.Expr_intrinsic_call
+            {
+              intrinsic_name = "IDENTITY";
+              arguments = [ Model.Expr_variable source ];
+              semantic_domain = Model.Domain_field;
+              _;
+            };
+        target = Model.Expr_variable target;
+        _;
+      } -> (
+      match
+        ( find_declaration source.compact_name program,
+          find_declaration target.compact_name program )
+      with
+      | Some source_declaration, Some target_declaration ->
+          Ok (source_declaration, target_declaration)
+      | None, _ ->
+          Error
+            [
+              render_error ~model_id:program.program_id
+                ~code:"CABOL-RENDER-UNBOUND-VARIABLE"
+                ~message:
+                  (Printf.sprintf "no declaration found for variable %s"
+                     source.compact_name);
+            ]
+      | _, None ->
+          Error
+            [
+              render_error ~model_id:program.program_id
+                ~code:"CABOL-RENDER-UNBOUND-VARIABLE"
+                ~message:
+                  (Printf.sprintf "no declaration found for variable %s"
+                     target.compact_name);
+            ])
+  | Model.Stmt_assign { statement_id; _ } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight Field identity renderer expects IDENTITY Field \
+               assignment";
+        ]
+  | Model.Stmt_call { statement_id; _ }
+  | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_reject { statement_id; _ }
+  | Model.Stmt_return { statement_id; _ }
+  | Model.Stmt_exit_circuit { statement_id } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight Field identity renderer expected assignment first";
+        ]
+
+let render_midnight_field_identity_program program =
+  match program.Model.entry_points with
+  | [ entry ] -> (
+      match (entry.public_arguments, entry.statements) with
+      | [ argument ], [ assign; return_statement ] -> (
+          match
+            ( render_identity_assignment_statement program assign,
+              render_return_statement program return_statement,
+              identity_assignment_declarations program assign,
+              return_variable_declaration program return_statement )
+          with
+          | Error errors, _, _, _ | _, Error errors, _, _ | _, _, Error errors, _
+            ->
+              Error errors
+          | _, _, _, None ->
+              Error
+                [
+                  render_error ~model_id:entry.entry_id
+                    ~code:"CABOL-RENDER-SHAPE"
+                    ~message:
+                      "Midnight Field identity renderer expects a bound return \
+                       value";
+                ]
+            | ( Ok assign_lines,
+                Ok return_lines,
+                Ok (source_declaration, target_declaration),
+                Some return_declaration )
+              when source_declaration.privacy_role = Model.Public_entry_input
+                   && argument.privacy_role = Model.Public_entry_input
+                   && target_declaration.privacy_role = Model.Local_scratch
+                   && source_declaration.semantic_domain = Model.Domain_field
+                   && argument.semantic_domain = Model.Domain_field
+                   && target_declaration.semantic_domain = Model.Domain_field
+                   && String.equal source_declaration.compact_name
+                        argument.compact_name
+                   && String.equal source_declaration.source_name
+                        argument.source_name
+                   && source_declaration.canonical_pic = argument.canonical_pic
+                   && source_declaration.canonical_usage
+                      = argument.canonical_usage
+                   && String.equal target_declaration.compact_name
+                        return_declaration.compact_name -> (
+              match
+                ( render_declaration target_declaration,
+                  render_declaration ~level:"    05" argument )
+              with
+              | Ok target_line, Ok argument_line ->
+                  let source =
+                    concat_lines
+                      ([
+                         "IDENTIFICATION DIVISION.";
+                         Printf.sprintf "CONTRACT-ID. %s."
+                           program.contract_name;
+                         "";
+                         "ENVIRONMENT DIVISION.";
+                         "CONFIGURATION SECTION.";
+                         "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+                         "";
+                         "DATA DIVISION.";
+                         "WORKING-STORAGE SECTION.";
+                         target_line;
+                         "";
+                         "LINKAGE SECTION.";
+                         Printf.sprintf "01  %s-INPUTS." entry.source_name;
+                         argument_line;
+                         "";
+                         "PROCEDURE DIVISION.";
+                         Printf.sprintf "ENTRY-POINT %s USING %s."
+                           entry.source_name argument.source_name;
+                       ]
+                      @ assign_lines @ return_lines
+                      @ [
+                          "";
+                          Printf.sprintf "END CONTRACT %s."
+                            program.contract_name;
+                        ])
+                  in
+                  Ok
+                    {
+                      renderer_id = positive_renderer_id;
+                      program_id = program.program_id;
+                      contract_name = program.contract_name;
+                      target = program.target;
+                      source;
+                      source_model_ids = all_ids program;
+                    }
+              | Error error, _ | _, Error error -> Error [ error ])
+          | Ok _, Ok _, Ok _, Some _ ->
+              Error
+                [
+                  render_error ~model_id:entry.entry_id
+                    ~code:"CABOL-RENDER-SHAPE"
+                    ~message:
+                      "Midnight Field identity renderer expects one public Field \
+                       input assigned to one local Field return value";
+                ])
+      | _ ->
+          Error
+            [
+              render_error ~model_id:entry.entry_id ~code:"CABOL-RENDER-SHAPE"
+                ~message:
+                  "Midnight Field identity renderer expects one public argument, \
+                   one IDENTITY assignment, and one return";
+            ])
+  | _ ->
+      Error
+        [
+          render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:"Midnight Field identity renderer expects one entry point";
+        ]
+
 let render_midnight_read_only_ledger_program program =
   match program.Model.entry_points with
   | [ entry ] -> (
@@ -978,6 +1192,27 @@ let render_midnight_program program =
    };
   ] ->
       render_midnight_disclosed_ledger_write_program program
+  | [
+   {
+     statements =
+       [
+         Model.Stmt_assign
+           {
+             source =
+               Model.Expr_intrinsic_call
+                 {
+                   intrinsic_name = "IDENTITY";
+                   semantic_domain = Model.Domain_field;
+                   _;
+                 };
+             _;
+           };
+         Model.Stmt_return _;
+       ];
+     _;
+   };
+  ] ->
+      render_midnight_field_identity_program program
   | [ { statements = [ Model.Stmt_disclose _; Model.Stmt_exit_circuit _ ]; _ } ]
     ->
       render_midnight_pure_hash_program program

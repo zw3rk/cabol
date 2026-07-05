@@ -3352,17 +3352,17 @@ model layer in `test/property/generated_model.ml`: targets, backend
 modes, divisions, sections, declarations, expressions, statements, entry
 points, scenarios, and expected outcomes carry stable model IDs, source
 spelling, canonical PIC/USAGE intent, semantic domain, privacy role,
-boundary phase, scenario ABI-boundary descriptors, and expected
-failures. The
-`generated-model-skeleton` property constructs a Cardano scalar model, a
-Midnight pure-hash model, a Midnight scalar disclosed ledger-write
+boundary phase, scenario ABI-boundary descriptors, and expected failures.
+The `generated-model-skeleton` property constructs a Cardano scalar model,
+a Midnight pure-hash model, a Midnight scalar disclosed ledger-write
 model, a Midnight exact byte-vector disclosed ledger-write model,
-Midnight scalar Field disclosed ledger-write model, Midnight scalar and
-byte-vector read-only ledger models, a
-Midnight fixed-byte constant return model, a Midnight Boolean value
-constant return model, a Midnight witness-backed hash-disclosure model,
-a rejected `PLUTUS-UPLC-V3` model, and an overwide `PIC X(64)` boundary
-scenario without rendering CABOL source.
+Midnight scalar Field disclosed ledger-write model, a Midnight scalar
+Field `FUNCTION IDENTITY` assignment-return model, Midnight scalar and
+byte-vector read-only ledger models, a Midnight fixed-byte constant return
+model, a Midnight Boolean value constant return model, a Midnight
+witness-backed hash-disclosure model, a rejected `PLUTUS-UPLC-V3` model,
+and an overwide `PIC X(64)` boundary scenario without rendering CABOL
+source.
 The generated model now also has the first canonical invariant gate:
 `validate_program` and `validate_scenario` reject malformed model
 construction before rendering, including octet-vector-to-field
@@ -3378,27 +3378,27 @@ The first positive renderer layer now exists in
 before rendering, emits complete `.cabol` contracts for the Cardano
 scalar, Midnight pure-hash, Midnight scalar disclosed ledger-write,
 Midnight exact byte-vector disclosed ledger-write, Midnight scalar Field
-disclosed ledger-write, Midnight scalar and byte-vector read-only
-ledger, Midnight fixed-byte constant return, and
-Midnight Boolean value constant return, and Midnight witness-backed
-hash-disclosure models, uses the v1 Midnight
-hash/disclosure,
-`LEDGER-STORAGE`, initialized
+disclosed ledger-write, Midnight scalar Field `FUNCTION IDENTITY`
+assignment-return, Midnight scalar and byte-vector read-only ledger,
+Midnight fixed-byte constant return, Midnight Boolean value constant
+return, and Midnight witness-backed hash-disclosure models, uses the v1
+Midnight hash/identity/disclosure, `LEDGER-STORAGE`, initialized
 `WORKING-STORAGE`, `WITNESS-STORAGE`, explicit witness
-`CALL ... RETURNING`, and read-only/local `GOBACK RETURNING` forms, and the
-`generated-model-positive-renderers` property parses the rendered source
-through the real parser while checking the parsed compiler target and
-lowered Midnight intent. The generated replay-schema property now also
-compiles the scalar disclosed-write success, exact byte-vector
+`CALL ... RETURNING`, and read-only/local `GOBACK RETURNING` forms, and
+the `generated-model-positive-renderers` property parses the rendered
+source through the real parser while checking the parsed compiler target
+and lowered Midnight intent. The generated replay-schema property now
+also compiles the scalar disclosed-write success, exact byte-vector
 disclosed-write success, scalar Field disclosed-write success, and the
 byte-vector read-only ledger success and exact-width failure scenarios,
 plus the witness-backed hash-disclosure success scenario and the
-zero-input Boolean value constant return success scenario, from
-generated models rather than hand-written source strings. This closes
-the first PBT-E renderer slice plus the first PBT-G scalar/exact
-byte/scalar Field disclosed-write, scalar/byte-vector ledger-read,
-fixed-byte constant, Boolean value constant, and witness-backed
-hash-disclosure broadening cases. PBT-G.2 generated invalid replay now
+zero-input Boolean value constant return success scenario, from generated
+models rather than hand-written source strings. This closes the first
+PBT-E renderer slice plus the first PBT-G scalar/exact byte/scalar Field
+disclosed-write, scalar/byte-vector ledger-read, scalar Field identity
+assignment-return, fixed-byte constant, Boolean value constant, and
+witness-backed hash-disclosure broadening cases. PBT-G.2 generated
+invalid replay now
 persists and roundtrips machine diagnostics for both source and current
 non-source invalid locations: parser/Midnight-lowerer source spans,
 ABI-boundary adapter/proof-setup failures, map proof ABI contract
@@ -5240,10 +5240,11 @@ skeleton also exists for PBT-C,
 canonical model invariants exist for PBT-D, and the first PBT-E positive
 renderer/parser-roundtrip slice is in place for the Cardano scalar,
 Midnight pure-hash, Midnight scalar disclosed ledger write, Midnight
-exact byte-vector disclosed ledger write, Midnight scalar Field
-disclosed ledger write, Midnight scalar and byte-vector read-only
-ledger, Midnight fixed-byte constant return, and Midnight Boolean value
-constant return generated models. The first deterministic
+exact byte-vector disclosed ledger write, Midnight scalar Field disclosed
+ledger write, Midnight scalar Field `FUNCTION IDENTITY`
+assignment-return, Midnight scalar and byte-vector read-only ledger,
+Midnight fixed-byte constant return, and Midnight Boolean value constant
+return generated models. The first deterministic
 PBT-F invalid-profile renderer and ABI-boundary scenario slice now exists
 as `generated-model-invalid-renderers`: it covers missing/unknown target,
 rejected `PLUTUS-UPLC-V3`, old hash `CALL`, implicit witness `USING`,
@@ -5269,9 +5270,9 @@ parser diagnostic codes (`CABOL-TARGET-MISSING`,
 `CABOL-TARGET-UNKNOWN`, `CABOL-TARGET-UNSUPPORTED`, and
 `CABOL-DISCLOSURE-DIRECTION`), and LSP parser diagnostics surface those
 codes. MZK-P is still blocked on broader positive renderers beyond the
-current pure-hash, scalar/exact byte/scalar Field disclosed-write,
-scalar/byte-vector ledger-read, fixed-byte constant, and Boolean value
-constant cases,
+current pure-hash, scalar/exact byte/scalar Field disclosed-write, scalar
+Field identity assignment-return, scalar/byte-vector ledger-read,
+fixed-byte constant, and Boolean value constant cases,
 broader randomized scenario/ABI value generation, positive scenario
 families, standalone replay-runner extraction, and full semantic/backend
 property layers; invalid replay artifact determinism is now covered by

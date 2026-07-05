@@ -2545,17 +2545,24 @@ let assert_midnight_assignment_statement_intent label model_program model_statem
               { intrinsic_name; arguments; semantic_domain; _ };
           target;
           _;
-        },
-      Ast.MoveStmt
-        ({ node = Ast.OpFunctionCall (actual_intrinsic, actual_args); _ }, dest)
-    ) ->
-      assert_string_equal (label ^ " assignment intrinsic") intrinsic_name
-        actual_intrinsic;
-      if semantic_domain <> Model.Domain_byte_vector then
-        failwith (label ^ " expected byte-vector assignment result domain");
-      let expected_args =
-        List.map (expected_source_name_of_expr label model_program) arguments
-      in
+          },
+        Ast.MoveStmt
+          ({ node = Ast.OpFunctionCall (actual_intrinsic, actual_args); _ }, dest)
+      ) ->
+        assert_string_equal (label ^ " assignment intrinsic") intrinsic_name
+          actual_intrinsic;
+        (match (intrinsic_name, semantic_domain) with
+        | "PERSISTENT-HASH", Model.Domain_byte_vector
+        | "IDENTITY", Model.Domain_field ->
+            ()
+        | _ ->
+            failwith
+              (Printf.sprintf
+                 "%s unsupported generated assignment intrinsic %s/%s" label
+                 intrinsic_name (Model.semantic_domain_name semantic_domain)));
+        let expected_args =
+          List.map (expected_source_name_of_expr label model_program) arguments
+        in
       let actual_args =
         List.map
           (function
@@ -2732,11 +2739,91 @@ let assert_midnight_witness_hash_ir label _model_program model_entry call_statem
         disclosure_target.compact_name ledger_assign.target.compact;
       if not ledger_assign.disclosure then
         failwith (label ^ " expected disclosed ledger assignment")
+    | _ ->
+        failwith
+          (Printf.sprintf
+             "%s expected HostCall, hash Assign, disclosed Assign, EXIT-CIRCUIT \
+              in lowered witness body"
+             label)
+
+let assert_midnight_field_identity_ir label model_program model_entry
+    assign_statement return_statement parsed =
+  let ir, circuit = assert_midnight_lowering label model_entry parsed in
+  match (assign_statement, return_statement, circuit.body) with
+  | ( Model.Stmt_assign
+        {
+          source =
+            Model.Expr_intrinsic_call
+              {
+                intrinsic_name = "IDENTITY";
+                arguments = [ Model.Expr_variable source_arg ];
+                semantic_domain = Model.Domain_field;
+                _;
+              };
+          target = Model.Expr_variable target;
+          _;
+        },
+      Model.Stmt_return
+        { value = Model.Expr_variable returned_value; _ },
+      [
+        Cabol_midnight.Midnight_ir.Assign assign;
+        Cabol_midnight.Midnight_ir.Return return_;
+      ] ) ->
+      let expected_source =
+        model_source_name_by_compact label model_program source_arg.compact_name
+      in
+      let expected_target =
+        model_source_name_by_compact label model_program target.compact_name
+      in
+      if not (String.equal target.compact_name returned_value.compact_name) then
+        failwith
+          (Printf.sprintf
+             "%s identity assignment target %s must match returned value %s"
+             label target.compact_name returned_value.compact_name);
+      let matching_declarations =
+        ir.Cabol_midnight.Midnight_ir.declarations
+        |> List.filter
+             (fun (declaration : Cabol_midnight.Midnight_ir.declaration) ->
+               String.equal declaration.compact_name target.compact_name)
+      in
+      (match matching_declarations with
+      | [ declaration ] ->
+          if declaration.storage <> Cabol_midnight.Midnight_ir.Working then
+            failwith
+              (Printf.sprintf
+                 "%s expected %s to lower as working storage, got %s" label
+                 target.compact_name
+                 (Cabol_midnight.Midnight_ir.storage_to_string
+                    declaration.storage))
+      | declarations ->
+          failwith
+            (Printf.sprintf "%s expected one lowered declaration for %s, got %d"
+               label target.compact_name (List.length declarations)));
+      if assign.disclosure then
+        failwith (label ^ " expected identity assignment without disclosure");
+      assert_string_equal (label ^ " identity assignment target")
+        expected_target assign.target.source;
+      assert_string_equal (label ^ " identity assignment target compact")
+        target.compact_name assign.target.compact;
+      assert_contains_text (label ^ " identity assignment source")
+        "FUNCTION IDENTITY" assign.source.source;
+      assert_contains_text (label ^ " identity assignment source argument")
+        expected_source assign.source.source;
+      assert_string_equal (label ^ " identity assignment source compact")
+        (Printf.sprintf "identity<Field>(%s)" source_arg.compact_name)
+        assign.source.compact;
+      assert_string_equal (label ^ " identity return type") "Field"
+        circuit.Cabol_midnight.Midnight_ir.return_type;
+      assert_string_equal (label ^ " identity return source") expected_target
+        return_.value.source;
+      assert_string_equal (label ^ " identity return compact") target.compact_name
+        return_.value.compact;
+      assert_string_equal (label ^ " identity return value type") "Field"
+        return_.value_type
   | _ ->
       failwith
         (Printf.sprintf
-           "%s expected HostCall, hash Assign, disclosed Assign, EXIT-CIRCUIT \
-            in lowered witness body"
+           "%s expected non-disclosed identity Assign followed by Field Return"
            label)
 
 let expected_midnight_return_type label (declaration : Model.declaration) =
@@ -2998,50 +3085,57 @@ let assert_midnight_positive_intent label model_program (parsed : Ast.program) =
            model_entry.public_arguments)
         parsed_entry.entry_using;
       let parsed_statements = List.concat parsed_entry.entry_sentences in
-      if
-        List.exists
-          (fun stmt -> statement_has_persistent_hash_call stmt.Ast.node)
-          parsed_statements
-      then failwith (label ^ " parsed old PERSISTENT-HASH CALL");
-	      (match (model_entry.statements, parsed_statements) with
-	      | [ model_call; model_assign; model_disclosure; Model.Stmt_exit_circuit _ ],
-	        [ parsed_call; parsed_assign; parsed_disclosure; parsed_exit ] ->
-	          assert_midnight_call_statement_intent label model_program model_call
-	            parsed_call;
-	          assert_midnight_assignment_statement_intent label model_program
-	            model_assign parsed_assign;
-	          assert_midnight_disclosure_statement_intent label model_program
-	            model_disclosure parsed_disclosure;
-	          (match parsed_exit.Ast.node with
-	          | Ast.ExitCircuitStmt -> ()
-	          | _ ->
-	              failwith
-	                (label ^ " expected EXIT-CIRCUIT after witness disclosure"));
-	          assert_midnight_witness_hash_ir label model_program model_entry
-	            model_call model_assign model_disclosure parsed
-	      | [ model_disclosure; Model.Stmt_exit_circuit _ ],
-	        [ parsed_disclosure; parsed_exit ] ->
-	          assert_midnight_disclosure_statement_intent label model_program
-	            model_disclosure parsed_disclosure;
-          (match parsed_exit.Ast.node with
-          | Ast.ExitCircuitStmt -> ()
-          | _ -> failwith (label ^ " expected EXIT-CIRCUIT after disclosure"));
-          let ir, circuit = assert_midnight_lowering label model_entry parsed in
-          (match model_disclosure with
-          | Model.Stmt_disclose { source = Model.Expr_variable _; _ } ->
-              assert_midnight_disclosed_write_ir label model_program
-                model_disclosure ir circuit
-          | _ -> ())
-      | [ model_return ], [ parsed_return ] ->
-          assert_midnight_return_statement_intent label model_program
-            model_return parsed_return;
-          assert_midnight_return_lowering_intent label model_program model_entry
-            model_return parsed
-      | _ ->
-          failwith
-            (label
-            ^ " expected disclosure followed by EXIT-CIRCUIT or GOBACK \
-               RETURNING"));
+        if
+          List.exists
+            (fun stmt -> statement_has_persistent_hash_call stmt.Ast.node)
+            parsed_statements
+        then failwith (label ^ " parsed old PERSISTENT-HASH CALL");
+        (match (model_entry.statements, parsed_statements) with
+        | [ model_call; model_assign; model_disclosure; Model.Stmt_exit_circuit _ ],
+          [ parsed_call; parsed_assign; parsed_disclosure; parsed_exit ] ->
+            assert_midnight_call_statement_intent label model_program model_call
+              parsed_call;
+            assert_midnight_assignment_statement_intent label model_program
+              model_assign parsed_assign;
+            assert_midnight_disclosure_statement_intent label model_program
+              model_disclosure parsed_disclosure;
+            (match parsed_exit.Ast.node with
+            | Ast.ExitCircuitStmt -> ()
+            | _ ->
+                failwith
+                  (label ^ " expected EXIT-CIRCUIT after witness disclosure"));
+            assert_midnight_witness_hash_ir label model_program model_entry
+              model_call model_assign model_disclosure parsed
+        | [ model_disclosure; Model.Stmt_exit_circuit _ ],
+          [ parsed_disclosure; parsed_exit ] ->
+            assert_midnight_disclosure_statement_intent label model_program
+              model_disclosure parsed_disclosure;
+            (match parsed_exit.Ast.node with
+            | Ast.ExitCircuitStmt -> ()
+            | _ -> failwith (label ^ " expected EXIT-CIRCUIT after disclosure"));
+            let ir, circuit = assert_midnight_lowering label model_entry parsed in
+            (match model_disclosure with
+            | Model.Stmt_disclose { source = Model.Expr_variable _; _ } ->
+                assert_midnight_disclosed_write_ir label model_program
+                  model_disclosure ir circuit
+            | _ -> ())
+        | [ model_assign; model_return ], [ parsed_assign; parsed_return ] ->
+            assert_midnight_assignment_statement_intent label model_program
+              model_assign parsed_assign;
+            assert_midnight_return_statement_intent label model_program
+              model_return parsed_return;
+            assert_midnight_field_identity_ir label model_program model_entry
+              model_assign model_return parsed
+        | [ model_return ], [ parsed_return ] ->
+            assert_midnight_return_statement_intent label model_program
+              model_return parsed_return;
+            assert_midnight_return_lowering_intent label model_program model_entry
+              model_return parsed
+        | _ ->
+            failwith
+              (label
+              ^ " expected disclosure followed by EXIT-CIRCUIT, Field identity \
+                 assignment followed by GOBACK RETURNING, or GOBACK RETURNING"));
   | _ ->
       failwith
         (Printf.sprintf "%s expected one model entry and one parsed entry"
@@ -3285,15 +3379,38 @@ let assert_generated_model_skeleton () =
       if entry_input.semantic_domain <> Model.Domain_field then
         failwith
           "midnight disclosed Field ledger write input must preserve Field domain";
-      if entry_input.privacy_role <> Model.Public_entry_input then
+        if entry_input.privacy_role <> Model.Public_entry_input then
+          failwith
+            "midnight disclosed Field ledger write input must be a public entry input"
+    | _ ->
         failwith
-          "midnight disclosed Field ledger write input must be a public entry input"
-  | _ ->
-      failwith
-        "midnight disclosed Field ledger write model must contain two declarations");
-  let witness_hash = Model.midnight_witness_hash_disclosure_program () in
-  assert_model_ids_nonempty "midnight witness hash disclosure model"
-    witness_hash;
+          "midnight disclosed Field ledger write model must contain two declarations");
+    let field_identity = Model.midnight_field_identity_program () in
+    assert_model_ids_nonempty "midnight Field identity model" field_identity;
+    assert_target "midnight Field identity model" "MIDNIGHT-ZKIR-V1"
+      field_identity;
+    assert_backend "midnight Field identity model" "official-direct-zkir"
+      field_identity;
+    if not (program_contains_intrinsic "IDENTITY" field_identity) then
+      failwith "midnight Field identity model must preserve identity intent";
+    if program_contains_intrinsic "PERSISTENT-HASH" field_identity then
+      failwith "midnight Field identity model must not contain hash intent";
+    (match field_identity.declarations with
+    | [ local_output; entry_input ] ->
+        if local_output.semantic_domain <> Model.Domain_field then
+          failwith "midnight Field identity output must preserve Field domain";
+        if local_output.privacy_role <> Model.Local_scratch then
+          failwith "midnight Field identity output must be local scratch";
+        if entry_input.semantic_domain <> Model.Domain_field then
+          failwith "midnight Field identity input must preserve Field domain";
+        if entry_input.privacy_role <> Model.Public_entry_input then
+          failwith
+            "midnight Field identity input must be a public entry input"
+    | _ ->
+        failwith "midnight Field identity model must contain two declarations");
+    let witness_hash = Model.midnight_witness_hash_disclosure_program () in
+    assert_model_ids_nonempty "midnight witness hash disclosure model"
+      witness_hash;
   assert_target "midnight witness hash disclosure model" "MIDNIGHT-ZKIR-V1"
     witness_hash;
   assert_backend "midnight witness hash disclosure model"
@@ -3442,14 +3559,16 @@ let assert_generated_model_invariants () =
   assert_program_valid "cardano scalar model" (Model.cardano_scalar_program ());
   assert_program_valid "midnight pure-hash model"
     (Model.midnight_pure_hash_program ());
-  assert_program_valid "midnight disclosed ledger write model"
-    (Model.midnight_disclosed_ledger_write_program ());
-  assert_program_valid "midnight disclosed byte ledger write model"
-    (Model.midnight_disclosed_ledger_bytes_program ());
-  assert_program_valid "midnight disclosed Field ledger write model"
-    (Model.midnight_disclosed_ledger_field_program ());
-  assert_program_valid "midnight witness hash disclosure model"
-    (Model.midnight_witness_hash_disclosure_program ());
+    assert_program_valid "midnight disclosed ledger write model"
+      (Model.midnight_disclosed_ledger_write_program ());
+    assert_program_valid "midnight disclosed byte ledger write model"
+      (Model.midnight_disclosed_ledger_bytes_program ());
+    assert_program_valid "midnight disclosed Field ledger write model"
+      (Model.midnight_disclosed_ledger_field_program ());
+    assert_program_valid "midnight Field identity model"
+      (Model.midnight_field_identity_program ());
+    assert_program_valid "midnight witness hash disclosure model"
+      (Model.midnight_witness_hash_disclosure_program ());
   assert_program_valid "midnight read-only ledger model"
     (Model.midnight_read_only_ledger_program ());
   assert_program_valid "midnight byte read-only ledger model"
@@ -3597,18 +3716,47 @@ let assert_generated_model_positive_renderers () =
     disclosed_field.source;
   assert_contains_text "midnight disclosed Field ledger write renderer"
     "ENTRY-POINT SET-FIELD USING PASSING-FIELD." disclosed_field.source;
-  assert_contains_text "midnight disclosed Field ledger write renderer"
-    "MOVE PASSING-FIELD TO CURRENT-FIELD WITH DISCLOSURE."
-    disclosed_field.source;
-  assert_rendered_target "midnight disclosed Field ledger write renderer"
-    "MIDNIGHT-ZKIR-V1" disclosed_field;
-  assert_positive_parser_intent "midnight disclosed Field ledger write renderer"
-    disclosed_field_model disclosed_field;
-  let witness_hash_model = Model.midnight_witness_hash_disclosure_program () in
-  let witness_hash =
-    render_positive_or_fail "midnight witness hash disclosure model"
-      witness_hash_model
-  in
+    assert_contains_text "midnight disclosed Field ledger write renderer"
+      "MOVE PASSING-FIELD TO CURRENT-FIELD WITH DISCLOSURE."
+      disclosed_field.source;
+    assert_rendered_target "midnight disclosed Field ledger write renderer"
+      "MIDNIGHT-ZKIR-V1" disclosed_field;
+    assert_positive_parser_intent "midnight disclosed Field ledger write renderer"
+      disclosed_field_model disclosed_field;
+    let field_identity_model = Model.midnight_field_identity_program () in
+    let field_identity =
+      render_positive_or_fail "midnight Field identity model"
+        field_identity_model
+    in
+    assert_contains_text "midnight Field identity renderer"
+      "COMPILER-TARGET. MIDNIGHT-ZKIR-V1." field_identity.source;
+    assert_contains_text "midnight Field identity renderer"
+      "WORKING-STORAGE SECTION." field_identity.source;
+    assert_contains_text "midnight Field identity renderer"
+      "01  OUTPUT-FIELD PIC 9(78) USAGE IS COMPUTATIONAL-X."
+      field_identity.source;
+    assert_contains_text "midnight Field identity renderer"
+      "05  SOURCE-FIELD PIC 9(78) USAGE IS COMPUTATIONAL-X."
+      field_identity.source;
+    assert_contains_text "midnight Field identity renderer"
+      "ENTRY-POINT RUN USING SOURCE-FIELD." field_identity.source;
+    assert_contains_text "midnight Field identity renderer"
+      "MOVE FUNCTION IDENTITY(SOURCE-FIELD)" field_identity.source;
+    assert_contains_text "midnight Field identity renderer" "TO OUTPUT-FIELD."
+      field_identity.source;
+    assert_contains_text "midnight Field identity renderer"
+      "GOBACK RETURNING OUTPUT-FIELD." field_identity.source;
+    assert_not_contains_text "midnight Field identity renderer"
+      "PERSISTENT-HASH" field_identity.source;
+    assert_rendered_target "midnight Field identity renderer"
+      "MIDNIGHT-ZKIR-V1" field_identity;
+    assert_positive_parser_intent "midnight Field identity renderer"
+      field_identity_model field_identity;
+    let witness_hash_model = Model.midnight_witness_hash_disclosure_program () in
+    let witness_hash =
+      render_positive_or_fail "midnight witness hash disclosure model"
+        witness_hash_model
+    in
   assert_contains_text "midnight witness hash renderer"
     "COMPILER-TARGET. MIDNIGHT-ZKIR-V1." witness_hash.source;
   assert_contains_text "midnight witness hash renderer"

@@ -8669,6 +8669,24 @@ One hundred-fiftieth implementation slice (2026-07-06):
   MZK-P/MZK-K fail-closed replay hardening only; it does not promote map
   lookup to official ZKIR.
 
+One hundred-fifty-first implementation slice (2026-07-06):
+
+- The generated-property positive model/renderer layer now carries the
+  source-level scalar Field checked-copy shape:
+  `FIELD-IDENTITY-OFFICIAL.run` takes public `SOURCE-FIELD PIC 9(78)
+  USAGE IS COMPUTATIONAL-X`, executes `MOVE FUNCTION IDENTITY(SOURCE-FIELD)
+  TO OUTPUT-FIELD`, and returns local `OUTPUT-FIELD`.
+- `generated-model-skeleton`, `generated-model-invariants`, and
+  `generated-model-positive-renderers` validate the typed model, render
+  complete CABOL source, parse it through the real parser, and assert the
+  lowered Midnight IR has a non-disclosed assignment whose compact source is
+  `identity<Field>(source_field)` followed by a `Field` return of
+  `output_field`.
+- This is MZK-P/PBT-C/E/G coverage for an already-promoted MZK-G/H/J
+  source-level Field identity path. It does not change the replay-schema
+  scenario count, broaden Field/Data scalarization, or promote additional
+  direct-ZKIR function-call semantics.
+
 Required work:
 
 - keep hardening the typed internal direct-emitter AST and v2
@@ -8688,7 +8706,8 @@ Required work:
   byte-split-preserving fixed-byte copy-chain concat return, unsigned
   constant-only return, Boolean literal constant-only return,
   source-level Boolean declaration-initializer constant-only return,
-  Boolean identity checked-copy return, source-level native Field direct-return,
+  Boolean identity checked-copy return, source-level native Field
+  direct-return, source-level native Field identity checked-copy return,
   source-level native Field equality/inequality, source-level native
   Field constant-return, source-level Field-targeted decimal literal
   assignment, source-level native Field branch-return, and source-level
