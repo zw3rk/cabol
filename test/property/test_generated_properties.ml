@@ -6575,7 +6575,17 @@ let compile_midnight_replay_scenario scenario iteration =
   let artifact_path =
     Filename.concat dir "contract.midnight-proof-runner-replay.json"
   in
-  (dir, artifact_path, Yojson.Safe.from_file artifact_path)
+  let manifest_path =
+    Filename.concat dir "contract.midnight-artifacts.json"
+  in
+  let proof_index_path =
+    Filename.concat dir "contract.proof-artifacts.json"
+  in
+  ( dir,
+    artifact_path,
+    Yojson.Safe.from_file artifact_path,
+    Yojson.Safe.from_file manifest_path,
+    Yojson.Safe.from_file proof_index_path )
 
 let assert_replay_artifact scenario json =
   let status, phase, code, outcome, proof_outputs_expected =
@@ -6925,6 +6935,63 @@ let assert_replay_artifact scenario json =
     assert_bool [ "machineStatus"; "proofRunnerSucceeded" ] false json;
     assert_string [ "verifierResult"; "status" ] "not-run" json)
 
+let assert_runner_machine_projection scenario replay_json manifest_json
+    proof_index_json =
+  let status, phase, code, outcome, _proof_outputs_expected =
+    scenario_expectation scenario
+  in
+  let diagnostic_count =
+    require_json_int (scenario_name scenario) [ "machineDiagnosticCount" ]
+      replay_json
+  in
+  let assert_projection label json =
+    assert_string [ "officialDirectProofRunnerMachine"; "format" ]
+      "cabol-official-proof-runner-machine-summary" json;
+    assert_int [ "officialDirectProofRunnerMachine"; "version" ] 1 json;
+    assert_string [ "officialDirectProofRunnerMachine"; "target" ]
+      target_name json;
+    assert_string [ "officialDirectProofRunnerMachine"; "backendMode" ]
+      backend_mode_name json;
+    assert_string [ "officialDirectProofRunnerMachine"; "artifact" ]
+      "contract.midnight-proof-runner-replay.json" json;
+    assert_string
+      [ "officialDirectProofRunnerMachine"; "machineStatus"; "phase" ]
+      phase json;
+    assert_string
+      [ "officialDirectProofRunnerMachine"; "machineStatus"; "code" ]
+      code json;
+    assert_string
+      [ "officialDirectProofRunnerMachine"; "machineStatus"; "status" ]
+      status json;
+    assert_string
+      [ "officialDirectProofRunnerMachine"; "machineStatus"; "outcome" ]
+      outcome json;
+    assert_int [ "officialDirectProofRunnerMachine"; "machineDiagnosticCount" ]
+      diagnostic_count json;
+    let projected_rows =
+      require_json_list label
+        [ "officialDirectProofRunnerMachine"; "machineDiagnostics" ]
+        json
+    in
+    if List.length projected_rows <> diagnostic_count then
+      failwith
+        (Printf.sprintf
+           "%s projected %d machine diagnostic rows, expected %d" label
+           (List.length projected_rows) diagnostic_count);
+    if String.equal phase "contract-reject" then
+      match projected_rows with
+      | [ row ] ->
+          assert_string [ "diagnosticKind" ] "observed-contract-reject" row;
+          assert_bool [ "observedFailure" ] true row;
+          assert_string [ "contractRejectCode" ] "COMMIT-REJECT-001" row
+      | _ ->
+          failwith
+            (label
+           ^ " contract-reject projection expected one observed diagnostic row")
+  in
+  assert_projection "manifest proof-runner machine projection" manifest_json;
+  assert_projection "proof-index proof-runner machine projection" proof_index_json
+
 let write_failure_replay cfg ~property ~iteration ~scenario ~phase ~code
     ~artifact_path ~message =
   match cfg.replay_output_dir with
@@ -6993,11 +7060,13 @@ let run_midnight_replay_schema_property cfg =
       let scenario = scenario_for_iteration cfg.seed iteration in
       let artifact_path = ref "<not-written>" in
       try
-        let _dir, path, json =
+        let _dir, path, json, manifest_json, proof_index_json =
           compile_midnight_replay_scenario scenario iteration
         in
         artifact_path := path;
         assert_replay_artifact scenario json;
+        assert_runner_machine_projection scenario json manifest_json
+          proof_index_json;
         Printf.printf
           "generated-property-ok property=%s seed=%d iteration=%d "
           property_midnight_replay_schema cfg.seed iteration;

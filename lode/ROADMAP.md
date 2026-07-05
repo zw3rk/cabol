@@ -151,10 +151,15 @@ shape. Observed contract rejection is reported as
 stable `MIDNIGHT-CONTRACT-REJECT` code, the authored
 `contractRejectCode`, and explicit `observedFailure: true`, keeping it
 separate from verifier rejection and static declared rejection points.
-Path-suffixed
-proof-tool/proof-runner failures are normalized to stable code values,
-with the full failure retained in raw failure lists and diagnostic
-locations.
+The manifest and proof index now also carry an additive
+`officialDirectProofRunnerMachine` summary with the proof-runner replay
+artifact name, `machineStatus`, `machineDiagnostics`, and
+`machineDiagnosticCount`, reusing the replay artifact classification
+without changing the redacted `officialDirectProofRunner` object or the
+stale-artifact-only meaning of `officialDirectProofArtifacts`.
+Path-suffixed proof-tool/proof-runner failures are normalized to stable
+code values, with the full failure retained in raw failure lists and
+diagnostic locations.
 Contract-interface artifacts now machine-classify declared
 `REJECT-TRANSACTION CODE ...` branches in the standalone ABI, manifest,
 and proof index, preserving legacy rejection rows while adding stable

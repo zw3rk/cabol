@@ -13802,14 +13802,72 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       ("proof runner output validation " ^ label
      ^ " proof index keeps official false")
       {|"officialZkir": false|} proof_index;
+    let expected_status_code =
+      Option.value expected_status_code ~default:expected_failure
+    in
+    let assert_machine_projection doc_label json =
+      assert_json_string_path
+        (doc_label ^ " proof runner machine summary format")
+        [ "officialDirectProofRunnerMachine"; "format" ]
+        "cabol-official-proof-runner-machine-summary" json;
+      assert_json_string_path
+        (doc_label ^ " proof runner machine summary artifact")
+        [ "officialDirectProofRunnerMachine"; "artifact" ]
+        "contract.midnight-proof-runner-replay.json" json;
+      assert_json_string_path
+        (doc_label ^ " proof runner machine phase")
+        [ "officialDirectProofRunnerMachine"; "machineStatus"; "phase" ]
+        expected_phase json;
+      assert_json_string_path
+        (doc_label ^ " proof runner machine code")
+        [ "officialDirectProofRunnerMachine"; "machineStatus"; "code" ]
+        expected_status_code json;
+      assert_json_string_path
+        (doc_label ^ " proof runner machine status")
+        [ "officialDirectProofRunnerMachine"; "machineStatus"; "status" ]
+        "proof-runner-output-validation-failed" json;
+      assert_json_string_path
+        (doc_label ^ " proof runner machine outcome")
+        [ "officialDirectProofRunnerMachine"; "machineStatus"; "outcome" ]
+        "runner-failed" json;
+      assert_json_bool_path
+        (doc_label ^ " proof runner machine generation invoked")
+        [
+          "officialDirectProofRunnerMachine";
+          "machineStatus";
+          "proofGenerationInvoked";
+        ]
+        true json;
+      assert_json_int_path
+        (doc_label ^ " proof runner machine diagnostic count")
+        [ "officialDirectProofRunnerMachine"; "machineDiagnosticCount" ]
+        expected_machine_diagnostic_count json;
+      match
+        json_path
+          [ "officialDirectProofRunnerMachine"; "machineDiagnostics" ]
+          json
+      with
+      | `List diagnostics ->
+          assert_equal
+            ~msg:(doc_label ^ " proof runner machine diagnostic row count")
+            expected_machine_diagnostic_count (List.length diagnostics)
+      | value ->
+          assert_failure
+            (Printf.sprintf
+               "%s proof runner machine diagnostics expected list, got %s"
+               doc_label (Yojson.Safe.to_string value))
+    in
+    assert_machine_projection
+      ("proof runner output validation manifest " ^ label)
+      (Yojson.Safe.from_string manifest);
+    assert_machine_projection
+      ("proof runner output validation proof index " ^ label)
+      (Yojson.Safe.from_string proof_index);
     let replay_artifact =
       read_file
         (Filename.concat dir "contract.midnight-proof-runner-replay.json")
     in
     let replay_artifact_json = Yojson.Safe.from_string replay_artifact in
-    let expected_status_code =
-      Option.value expected_status_code ~default:expected_failure
-    in
     assert_json_string_path
       ("proof runner output validation artifact " ^ label
      ^ " records machine status code")
@@ -14277,7 +14335,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      fi\n\
      exit 41\n"
   in
-  let contract_reject_dir, contract_reject_manifest, _ =
+  let contract_reject_dir, contract_reject_manifest, contract_reject_proof_index =
     compile_with_scripts ~proof_runner_script:contract_reject_runner_script
       ~replay_input_text:valid_replay_input "runner_replay_contract_reject"
       success_proof_script
@@ -14297,6 +14355,48 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"failurePhase": "contract-reject"|} contract_reject_manifest;
   assert_contains "proof runner contract reject records contract code"
     {|"contractRejectCode": "COMMIT-REJECT-001"|} contract_reject_manifest;
+  let assert_contract_reject_machine_projection label json =
+    assert_json_string_path (label ^ " machine summary format")
+      [ "officialDirectProofRunnerMachine"; "format" ]
+      "cabol-official-proof-runner-machine-summary" json;
+    assert_json_string_path (label ^ " machine phase")
+      [ "officialDirectProofRunnerMachine"; "machineStatus"; "phase" ]
+      "contract-reject" json;
+    assert_json_string_path (label ^ " machine code")
+      [ "officialDirectProofRunnerMachine"; "machineStatus"; "code" ]
+      "MIDNIGHT-CONTRACT-REJECT" json;
+    assert_json_string_path (label ^ " machine status")
+      [ "officialDirectProofRunnerMachine"; "machineStatus"; "status" ]
+      "proof-runner-contract-rejected" json;
+    assert_json_int_path (label ^ " machine diagnostic count")
+      [ "officialDirectProofRunnerMachine"; "machineDiagnosticCount" ]
+      1 json;
+    match
+      json_path
+        [ "officialDirectProofRunnerMachine"; "machineDiagnostics" ]
+        json
+    with
+    | `List [ diagnostic ] ->
+        assert_json_string_path (label ^ " observed diagnostic kind")
+          [ "diagnosticKind" ] "observed-contract-reject" diagnostic;
+        assert_json_bool_path (label ^ " observed diagnostic flag")
+          [ "observedFailure" ] true diagnostic;
+        assert_json_string_path (label ^ " observed contract code")
+          [ "contractRejectCode" ] "COMMIT-REJECT-001" diagnostic;
+        assert_json_string_path (label ^ " observed location failure")
+          [ "location"; "failure" ] contract_reject_failure diagnostic
+    | value ->
+        assert_failure
+          (Printf.sprintf
+             "%s machine diagnostics expected one observed row, got %s" label
+             (Yojson.Safe.to_string value))
+  in
+  assert_contract_reject_machine_projection
+    "proof runner contract reject manifest projection"
+    (Yojson.Safe.from_string contract_reject_manifest);
+  assert_contract_reject_machine_projection
+    "proof runner contract reject proof-index projection"
+    (Yojson.Safe.from_string contract_reject_proof_index);
   let contract_reject_artifact =
     read_file
       (Filename.concat contract_reject_dir

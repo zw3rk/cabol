@@ -11889,6 +11889,52 @@ let official_proof_runner_machine_diagnostics ~contract_name ~backend_mode
                  `String (official_proof_runner_machine_message phase) );
              ]))
 
+let official_proof_runner_machine_summary_json ~contract_name ~backend_mode
+    official_proof_runner_contract =
+  let status = official_proof_runner_contract.proof_runner_status in
+  let failures = official_proof_runner_contract.proof_runner_failures in
+  let runner_json = official_proof_runner_contract.proof_runner_json in
+  let invoked = official_proof_runner_contract.proof_runner_invoked in
+  let succeeded = official_proof_runner_contract.proof_runner_succeeded in
+  let phase = official_proof_runner_machine_phase ~status ~failures in
+  let code =
+    official_proof_runner_machine_code ~status ~succeeded ~failures
+  in
+  let outcome =
+    official_proof_runner_replay_outcome ~status ~invoked ~succeeded
+  in
+  let machine_diagnostics =
+    official_proof_runner_machine_diagnostics ~contract_name ~backend_mode
+      ~status ~outcome ~runner_json failures
+  in
+  `Assoc
+    [
+      ("format", `String "cabol-official-proof-runner-machine-summary");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("backendMode", `String (backend_mode_name backend_mode));
+      ("artifact", `String official_proof_runner_replay_artifact_name);
+      ( "machineStatus",
+        `Assoc
+          [
+            ("phase", `String phase);
+            ("code", `String code);
+            ("status", `String status);
+            ("outcome", `String outcome);
+            ( "readyForReplay",
+              `Bool
+                official_proof_runner_contract.proof_runner_ready_for_replay );
+            ("proofGenerationInvoked", `Bool invoked);
+            ( "verificationInvoked",
+              field_or_null "verificationInvoked" runner_json );
+            ("proofRunnerSucceeded", `Bool succeeded);
+          ] );
+      ("machineDiagnostics", `List machine_diagnostics);
+      ("machineDiagnosticCount", `Int (List.length machine_diagnostics));
+      ( "redactionStatus",
+        `String "replay-input-payloads-and-runner-stdout-stderr-redacted" );
+    ]
+
 type official_proof_runner_digest_binding = {
   proof_runner_digest_replay_input : string option;
   proof_runner_digest_trusted_artifacts : string list;
@@ -14316,6 +14362,10 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
       ( "officialDirectProofRunner",
         redact_command_output_fields_json
           official_proof_runner_contract.proof_runner_json );
+      ( "officialDirectProofRunnerMachine",
+        official_proof_runner_machine_summary_json
+          ~contract_name:ir.Midnight_ir.contract_name ~backend_mode
+          official_proof_runner_contract );
       ( "officialDirectProofRunnerReplayArtifact",
         `String official_proof_runner_replay_artifact_name );
       ( "officialDirectProofRunnerReplayArtifactStatus",
@@ -14540,6 +14590,10 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
       ( "officialDirectProofRunner",
         redact_command_output_fields_json
           official_proof_runner_contract.proof_runner_json );
+      ( "officialDirectProofRunnerMachine",
+        official_proof_runner_machine_summary_json
+          ~contract_name:ir.Midnight_ir.contract_name ~backend_mode
+          official_proof_runner_contract );
       ( "officialDirectProofRunnerReplayArtifact",
         `String official_proof_runner_replay_artifact_name );
       ( "officialDirectProofRunnerReplayArtifactStatus",

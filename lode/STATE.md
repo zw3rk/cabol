@@ -178,6 +178,18 @@ property replay coverage both assert this path remains separate from
 static declared `contractInterface` rows, which continue to carry
 declared-not-observed markers.
 
+2026-07-05 Midnight MZK-N manifest/proof-index proof-runner projection:
+`contract.midnight-artifacts.json` and `contract.proof-artifacts.json`
+now include an additive `officialDirectProofRunnerMachine` object. It
+names `contract.midnight-proof-runner-replay.json` and projects
+`machineStatus`, `machineDiagnostics`, and `machineDiagnosticCount` from
+the same proof-runner replay classifier used by the standalone replay
+artifact. The redacted `officialDirectProofRunner` object is unchanged,
+and `officialDirectProofArtifacts.machineDiagnostics` remains scoped to
+stale official proof/source-map artifact lifecycle rows. Generated
+replay-schema properties now assert manifest/proof-index projection
+parity across the full deterministic replay scenario set.
+
 2026-07-01 bank cheque follow-up: the cheque theorems now carry explicit
 successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK
 patch handles `SerializeData`, `VerifyEd25519Signature`, and
@@ -5765,6 +5777,14 @@ them distinct from static declared interface rows. The existing
 `machineStatus` shape remains compatible; path-suffixed failure families
 use stable code values there, with the full raw failure string retained
 in the runner failure list and each diagnostic row's `location.failure`.
+The manifest and proof artifact index now also expose
+`officialDirectProofRunnerMachine`, an additive summary object containing
+the replay artifact name plus the same proof-runner `machineStatus`,
+`machineDiagnostics`, and `machineDiagnosticCount`. This lets manifest
+and proof-index consumers classify runner replay failures without opening
+the standalone replay artifact, while preserving the existing redacted
+runner JSON and keeping stale official proof artifact lifecycle
+diagnostics isolated under `officialDirectProofArtifacts`.
 The `contractInterface` object embedded in the standalone ABI, manifest,
 and proof artifact index now also carries contract-reject
 `machineDiagnostics` at both whole-contract and per-circuit scope, and
