@@ -8687,6 +8687,21 @@ One hundred-fifty-first implementation slice (2026-07-06):
   scenario count, broaden Field/Data scalarization, or promote additional
   direct-ZKIR function-call semantics.
 
+One hundred-fifty-second implementation slice (2026-07-06):
+
+- The generated Midnight replay-schema property now compiles the Field
+  identity success, over-modulus, and wrong-domain replay scenarios from
+  `Model.midnight_field_identity_program ()` instead of the former
+  handwritten `PURE-IDENTITY-FIELD-OFFICIAL` source fixture.
+- The Field identity replay input JSON and `scenario_contract` assertion
+  derive their contract from the generated model contract name, so the
+  rendered source, replay manifest, and property assertion stay aligned on
+  `FIELD-IDENTITY-OFFICIAL`.
+- This closes the PBT-B/MZK-P replay-source alignment gap for the
+  source-level Field identity checked-copy path. It does not change the
+  twenty-nine-scenario replay-schema cycle, broaden Field/Data
+  scalarization, or promote additional direct-ZKIR function-call semantics.
+
 Required work:
 
 - keep hardening the typed internal direct-emitter AST and v2

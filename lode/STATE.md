@@ -3391,9 +3391,11 @@ and lowered Midnight intent. The generated replay-schema property now
 also compiles the scalar disclosed-write success, exact byte-vector
 disclosed-write success, scalar Field disclosed-write success, and the
 byte-vector read-only ledger success and exact-width failure scenarios,
-plus the witness-backed hash-disclosure success scenario and the
-zero-input Boolean value constant return success scenario, from generated
-models rather than hand-written source strings. This closes the first
+the scalar Field identity success plus over-modulus and wrong-domain
+replay-validation scenarios, plus the witness-backed hash-disclosure
+success scenario and the zero-input Boolean value constant return success
+scenario, from generated models rather than hand-written source strings.
+This closes the first
 PBT-E renderer slice plus the first PBT-G scalar/exact byte/scalar Field
 disclosed-write, scalar/byte-vector ledger-read, scalar Field identity
 assignment-return, fixed-byte constant, Boolean value constant, and
@@ -5227,15 +5229,20 @@ byte-vector disclosed-write replay, verified scalar Field
 disclosed-write replay, verified scalar read-only ledger replay, verified
 byte-vector read-only ledger replay,
 verified fixed-byte constant replay, verified Boolean value constant
-replay, verified scalar `ZK-FIELD-ELEMENT` identity replay, scalar ledger snapshot
-overflow rejection, byte-vector ledger snapshot exact-width rejection,
+replay, verified scalar Field identity replay generated from
+`FIELD-IDENTITY-OFFICIAL`, scalar ledger snapshot overflow rejection,
+byte-vector ledger snapshot exact-width rejection,
 scalar Field identity over-modulus
 rejection, scalar Field wrong-domain replay rejection, overwide
 public-input rejection, invalid replay JSON, non-object top-level replay
 JSON, missing required `entryArguments`, proof-output circuit mismatch,
 verifier-output circuit mismatch, schema-valid verifier rejection,
 verifier success alias conflict, and non-Boolean verifier success alias
-rejection. The typed generated model
+rejection. The Field identity success, over-modulus, and wrong-domain
+replay cases now compile the generated canonical
+`PIC 9(78) USAGE IS COMPUTATIONAL-X` source and derive replay contract
+assertions from the generated model contract instead of the former
+handwritten `ZK-FIELD-ELEMENT` fixture. The typed generated model
 skeleton also exists for PBT-C,
 canonical model invariants exist for PBT-D, and the first PBT-E positive
 renderer/parser-roundtrip slice is in place for the Cardano scalar,

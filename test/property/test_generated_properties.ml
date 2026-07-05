@@ -83,6 +83,9 @@ let target_name = "MIDNIGHT-ZKIR-V1"
 
 let backend_mode_name = "official-direct-zkir"
 
+let field_identity_contract_name =
+  (Generated_model.midnight_field_identity_program ()).contract_name
+
 let scenario_count = 29
 
 let default_config =
@@ -231,32 +234,6 @@ ENTRY-POINT READ-VALUE.
     GOBACK RETURNING CURRENT-VALUE.
 
 END CONTRACT READ-ONLY-LEDGER-DIRECT.
-|}
-
-let parse_pure_identity_field () =
-  parse_source ~filename:"pure_identity_field.generated.cabol"
-    {|
-IDENTIFICATION DIVISION.
-CONTRACT-ID. PURE-IDENTITY-FIELD-OFFICIAL.
-
-ENVIRONMENT DIVISION.
-CONFIGURATION SECTION.
-       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
-
-DATA DIVISION.
-WORKING-STORAGE SECTION.
-01 OUTPUT-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
-
-LINKAGE SECTION.
-01 RUN-INPUTS.
-   05 SOURCE-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
-
-PROCEDURE DIVISION.
-ENTRY-POINT RUN USING SOURCE-FIELD.
-    MOVE FUNCTION IDENTITY(SOURCE-FIELD) TO OUTPUT-FIELD.
-    GOBACK RETURNING OUTPUT-FIELD.
-
-END CONTRACT PURE-IDENTITY-FIELD-OFFICIAL.
 |}
 
 let parse_privacy_bulletin_board () =
@@ -909,7 +886,7 @@ let field_identity_replay_input integer =
     \  \"format\": \"cabol-midnight-replay-input\",\n\
     \  \"version\": 1,\n\
     \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
-    \  \"contract\": \"PURE-IDENTITY-FIELD-OFFICIAL\",\n\
+    \  \"contract\": \"%s\",\n\
     \  \"backendMode\": \"official-direct-zkir\",\n\
     \  \"circuit\": \"run\",\n\
     \  \"entryArguments\": [\n\
@@ -918,6 +895,7 @@ let field_identity_replay_input integer =
     \  \"ledgerSnapshots\": [],\n\
     \  \"witnessReturns\": []\n\
     }\n"
+    field_identity_contract_name
     integer
 
 let field_identity_valid_replay_input = field_identity_replay_input "42"
@@ -926,11 +904,12 @@ let field_identity_over_modulus_replay_input =
   field_identity_replay_input (Cabol_midnight.Field_policy.modulus ^ "0")
 
 let field_identity_wrong_domain_replay_input =
-  "{\n\
+  Printf.sprintf
+    "{\n\
   \  \"format\": \"cabol-midnight-replay-input\",\n\
   \  \"version\": 1,\n\
   \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
-  \  \"contract\": \"PURE-IDENTITY-FIELD-OFFICIAL\",\n\
+  \  \"contract\": \"%s\",\n\
   \  \"backendMode\": \"official-direct-zkir\",\n\
   \  \"circuit\": \"run\",\n\
   \  \"entryArguments\": [\n\
@@ -939,6 +918,7 @@ let field_identity_wrong_domain_replay_input =
   \  \"ledgerSnapshots\": [],\n\
   \  \"witnessReturns\": []\n\
   }\n"
+    field_identity_contract_name
 
 let invalid_json_replay_input = "{\n"
 
@@ -1200,7 +1180,7 @@ let scenario_contract = function
       "READ-ONLY-LEDGER-BYTES"
   | Verified_field_identity_success | Field_identity_over_modulus
   | Field_identity_wrong_domain ->
-      "PURE-IDENTITY-FIELD-OFFICIAL"
+      field_identity_contract_name
   | Verified_incomplete_replay_coverage -> "PRIVACY-BULLETIN-BOARD"
   | Static_readiness | Successful_replay | Verified_success
   | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
@@ -7852,7 +7832,9 @@ let compile_midnight_replay_scenario scenario iteration =
                (Model.midnight_read_only_ledger_bytes_program ()))
       | Verified_field_identity_success | Field_identity_over_modulus
       | Field_identity_wrong_domain ->
-          parse_pure_identity_field ()
+          parse_rendered_source "verified Field identity model"
+            (render_positive_or_fail "verified Field identity model"
+               (Model.midnight_field_identity_program ()))
       | Verified_byte_constant_success ->
           parse_rendered_source "verified byte constant model"
             (render_positive_or_fail "verified byte constant model"
