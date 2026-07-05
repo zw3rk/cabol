@@ -139,6 +139,16 @@ in the IrSource candidate layer with
 `official-irsource-crypto-helper-semantics-not-pinned:<name>` until the
 official builtin/proof semantics are pinned.
 
+2026-07-05 Midnight MZK-G/O unit-completion follow-up: pure
+`EXIT-CIRCUIT` / bare `GOBACK` circuits with return type `[]` now have
+focused official IrSource candidate coverage. The `wire.return-unit` row
+remains present in the official-text AST and direct handoff artifacts,
+while IrSource lowering emits the closed zero-input, zero-instruction
+program (`num_inputs: 0`, `instructions: []`) plus an empty memory
+layout/map. This records unit completion as a supported no-output
+candidate shape without inventing an IrSource no-op instruction and
+without promoting final official `.bzkir`/key success.
+
 2026-07-01 bank cheque follow-up: the cheque theorems now carry explicit
 successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK
 patch handles `SerializeData`, `VerifyEd25519Signature`, and
@@ -3902,6 +3912,10 @@ return to `load_imm` plus `output`, or `identity<T>` to checked `copy`
 instructions plus `output`, promote through external validation,
 delegated proof artifact generation, verified proof-runner replay, and
 set `officialZkir` / `rawZkirEmitted` true in the final manifest.
+Pure unit completion (`EXIT-CIRCUIT` / bare `GOBACK`) is also in the
+official IrSource candidate subset as a zero-input, zero-instruction
+program, but it is not yet claimed as a verified proof-runner promoted
+success path.
 Mutable state merge across branch arms, branch-local assignments
 followed by a post-branch return, private-tainted conditions,
 non-return branch arms, arithmetic expressions, and non-Boolean unary
@@ -5540,7 +5554,9 @@ remaining circuit no-ops.
 The same direct artifact path covers pure `EXIT-CIRCUIT` / bare
 `GOBACK` unit returns through `return-unit` draft, wire, encoder,
 raw-text, and final experimental raw-artifact rows, including source
-line-map payload summaries.
+line-map payload summaries. The official IrSource candidate for the same
+shape is the empty v2.1 program with zero proof inputs and empty
+instruction/source-map rows.
 CABOL also writes
 `contract.direct-zkir-comparison.json`, a reference-comparison handoff
 that connects each direct-eligible circuit's plan/draft/wire-program /

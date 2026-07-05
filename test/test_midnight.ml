@@ -31430,6 +31430,57 @@ END CONTRACT PURE-UNIT-DIRECT-ARTIFACT.
     {|"status": "encoder-input-ready"|} direct_encoder_input;
   assert_contains "unit direct encoder input validates payloads"
     {|"payloadsComplete": true|} direct_encoder_input;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "unit official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "unit official text records return-unit opcode"
+    {|"wireOpcode": "wire.return-unit"|} official_text;
+  assert_contains "unit irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "unit irsource records candidate circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|} official_text;
+  assert_contains "unit irsource has no proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 0|} official_text;
+  assert_contains "unit irsource emits no instructions"
+    {|"officialIrSourceJsonCandidateInstructionCount": 0|} official_text;
+  assert_not_contains "unit irsource avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.return-unit" official_text;
+  let ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  let ir_source_path, ir_source_content =
+    match ir_source_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one unit irsource sidecar, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
+    ir_source_path;
+  assert_contains "unit irsource uses v2.1 JSON"
+    {|"version": { "major": 2, "minor": 1 }|} ir_source_content;
+  assert_contains "unit irsource declares zero proof inputs"
+    {|"num_inputs": 0|} ir_source_content;
+  assert_contains "unit irsource instruction list is empty"
+    {|"instructions": []|} ir_source_content;
+  let ir_source_map_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+  in
+  let ir_source_map_path, ir_source_map_content =
+    match ir_source_map_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one unit irsource map sidecar, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
+    ir_source_map_path;
+  assert_contains "unit irsource map has empty memory layout"
+    {|"memoryLayout": []|} ir_source_map_content;
+  assert_contains "unit irsource map has no emitted instruction mappings"
+    {|"instructionMappings": []|} ir_source_map_content;
   let direct_raw_preview = Cabol_midnight.Direct_zkir_raw_preview.render ir in
   assert_contains "unit direct raw preview is ready"
     {|"status": "raw-preview-ready"|} direct_raw_preview;
