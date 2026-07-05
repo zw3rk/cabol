@@ -51,12 +51,16 @@ inputs fail before proof-runner invocation. Source-level dynamic
 tables now also have verified official-direct lifecycle promotion: the
 local table is lowered to finite `conditional` expressions, not public
 vector support, and negative `input_idx` replay rows fail before
-proof-runner invocation. Standalone scalarized expression-level
-conditionals over public `Boolean`, exact `Bytes<32>`, and native scalar
-`Field` values now also have synthetic-IR verified official-direct
-lifecycle promotion, with `wire.expr.conditional` lowered to field-wise
-`cond_select` and bad exact-width or out-of-range branch inputs rejected
-before proof-runner invocation.
+proof-runner invocation. A 2026-07-05 follow-up also makes direct
+source-level static public `Vector<Bytes<N>>` returns candidate-ready for
+official IrSource JSON/text/map emission by scalarizing the counted
+public vector and emitting one return output per field; this is not yet
+verified proof-runner replay promotion. Standalone scalarized
+expression-level conditionals over public `Boolean`, exact `Bytes<32>`,
+and native scalar `Field` values now also have synthetic-IR verified
+official-direct lifecycle promotion, with `wire.expr.conditional` lowered
+to field-wise `cond_select` and bad exact-width or out-of-range branch
+inputs rejected before proof-runner invocation.
 
 2026-07-04 Midnight packed byte-split follow-up:
 `SLICE-BYTES(1, 1, SOURCE-VALUE)` over a fixed public `Bytes<N>` /
@@ -5275,9 +5279,13 @@ block with `unsupported-length-receiver-type`,
 The official IrSource subset is narrower than this direct-handoff
 surface: vector length over static public vectors, static
 `Vector<Bytes<N>>.includes(Bytes<N>)`, and static
-`Vector<Bytes<N>>[Uint<64>]` reads are promoted. Packed public-input
-byte-split slices for fixed public bytes are also promoted for the
-one-byte and first multi-byte static cases, including
+`Vector<Bytes<N>>[Uint<64>]` reads are promoted. Direct static public
+`Vector<Bytes<N>>` returns now emit candidate-ready IrSource text/map
+rows by scalarizing the counted public vector into repeated fixed-byte
+chunks and emitting one return output per scalarized field; verified
+proof-runner replay promotion for vector returns remains open. Packed
+public-input byte-split slices for fixed public bytes are also promoted
+for the one-byte and first multi-byte static cases, including
 `SLICE-BYTES(1, 1, SOURCE-VALUE)` and `SLICE-BYTES(2, 2,
 SOURCE-VALUE)`, and runtime public fixed-byte one-byte indexed reads are
 promoted. Public fixed-byte concat is promoted for byte-split-only
@@ -5292,8 +5300,8 @@ Copy-only local chains such as `FUNCTION IDENTITY(PART-A)` followed by
 `MOVE ... TO LEFT-COPY` may also preserve a public byte-split layout into
 concat when every downstream consumer is byte-split safe. Dynamic/private
 slices, true byte packing, non-copy local packed concat requiring runtime
-recombination, non-byte vectors, vector returns, nested vectors, and
-general vector scalarization still fail closed.
+recombination, non-byte vectors, nested vectors, broader vector returns,
+and general vector scalarization still fail closed.
 For `.includes(value)`, the receiver's `Vector<T>` element type is a
 target-typing context for the needle. That lets vector membership guards
 use narrowed byte-field extractions such as

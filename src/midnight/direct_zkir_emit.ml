@@ -2668,6 +2668,102 @@ let assignment_source_and_output instruction =
       | _ -> None)
   | _ -> None
 
+let vector_return_receiver instruction wire_id =
+  match (instruction.opcode, instruction.encoder_payload) with
+  | Wire_return, Some payload -> (
+      match json_string_value "returnExpressionInputWireId" payload with
+      | Some return_wire_id -> String.equal return_wire_id wire_id
+      | None -> List.mem wire_id instruction.input_wire_ids)
+  | Wire_return, None -> List.mem wire_id instruction.input_wire_ids
+  | _ -> false
+
+let vector_wire_same_static_shape circuit source_wire_id output_wire_id =
+  match
+    (wire_by_id circuit.wires source_wire_id, wire_by_id circuit.wires output_wire_id)
+  with
+  | Some source_wire, Some output_wire -> (
+      match
+        ( wire_vector_element_type source_wire,
+          source_wire.occurs_count,
+          wire_vector_element_type output_wire,
+          output_wire.occurs_count )
+      with
+      | Some source_element_type, Some source_count, Some output_element_type,
+        output_count ->
+          String.equal source_element_type output_element_type
+          &&
+          (match output_count with
+          | None -> true
+          | Some count -> count = source_count)
+      | _ -> false)
+  | _ -> false
+
+let rec vector_wire_return_only_with_seen circuit seen wire_id =
+  if List.mem wire_id seen || not (vector_typed_wire circuit wire_id) then false
+  else
+    let seen = wire_id :: seen in
+    match wire_consumers circuit wire_id with
+    | [] -> false
+    | consumers ->
+        List.exists
+          (fun instruction ->
+            vector_return_receiver instruction wire_id
+            || vector_reference_return_only_with_seen circuit seen instruction
+                 wire_id
+            || vector_assignment_return_only_with_seen circuit seen instruction
+                 wire_id)
+          consumers
+        && List.for_all
+             (fun instruction ->
+               vector_return_receiver instruction wire_id
+               || vector_reference_return_only_with_seen circuit seen instruction
+                    wire_id
+               || vector_assignment_return_only_with_seen circuit seen instruction
+                    wire_id
+               || assignment_bookkeeping_dependency instruction wire_id
+               || branch_bookkeeping_dependency instruction wire_id
+               || return_bookkeeping_dependency instruction wire_id)
+             consumers
+
+and vector_reference_return_only_with_seen circuit seen instruction wire_id =
+  match reference_source_and_output instruction with
+  | Some (Some source_wire_id, Some output_wire_id) ->
+      String.equal source_wire_id wire_id
+      && vector_wire_same_static_shape circuit source_wire_id output_wire_id
+      && vector_wire_return_only_with_seen circuit seen output_wire_id
+  | _ -> false
+
+and vector_assignment_return_only_with_seen circuit seen instruction wire_id =
+  match assignment_source_and_output instruction with
+  | Some (source_wire_id, output_wire_id) ->
+      String.equal source_wire_id wire_id
+      && vector_wire_same_static_shape circuit source_wire_id output_wire_id
+      && vector_wire_return_only_with_seen circuit seen output_wire_id
+  | _ -> false
+
+let vector_public_input_return_only circuit wire_id =
+  vector_wire_return_only_with_seen circuit [] wire_id
+
+let wire_vector_return_field_byte_widths (wire : wire) =
+  match wire_vector_element_type wire with
+  | None -> Error "official-irsource-vector-return-element-type-missing"
+  | Some element_type
+    when Option.is_none (bytes_width_of_type (Some element_type)) ->
+      Error "official-irsource-vector-return-element-type-unsupported"
+  | Some element_type -> (
+      match wire.occurs_count with
+      | None -> Error "official-irsource-vector-return-length-missing"
+      | Some count ->
+          vector_field_byte_widths ~element_type ~count)
+
+let vector_public_input_return_blocker circuit wire_id =
+  match wire_by_id circuit.wires wire_id with
+  | Some wire when vector_public_input_return_only circuit wire_id -> (
+      match wire_vector_return_field_byte_widths wire with
+      | Error reason -> Some reason
+      | Ok _ -> None)
+  | _ -> None
+
 let identity_source_and_output instruction =
   match (instruction.opcode, instruction.encoder_payload) with
   | Expr_function_call, Some payload -> (
@@ -3814,6 +3910,17 @@ let initialize_proof_inputs ctx circuit =
               indices widths;
             if public then
               public_input_indices := !public_input_indices @ indices)
+    | Some wire when vector_public_input_return_only circuit wire.wire_id -> (
+        match wire_vector_return_field_byte_widths wire with
+        | Error reason -> add_ir_source_blocker ctx reason
+        | Ok widths ->
+            let indices = allocate_input_indices widths in
+            set_wire_memory ctx ~binding_kind circuit wire_id widths indices;
+            List.iter2
+              (fun index width -> emit_constrain_bits ctx index (width * 8))
+              indices widths;
+            if public then
+              public_input_indices := !public_input_indices @ indices)
     | Some wire when map_shaped_type wire.typ ->
         (* MAP-OF boundaries are non-scalar proof objects. They must be
            handled by map-lookup evidence lowering, not by scalar public-input
@@ -4015,8 +4122,10 @@ let lower_reference_instruction ctx circuit instruction =
               in
               set_wire_memory ctx ~binding_kind:"expression-reference" circuit
                 output_wire_id widths output_indices
-          | Error reason, _ | _, Error reason ->
-              add_ir_source_blocker_or_defer ctx reason)
+          | Error reason, _ | _, Error reason -> (
+              match vector_public_input_return_blocker circuit source_wire_id with
+              | Some blocker -> add_ir_source_blocker ctx blocker
+              | None -> add_ir_source_blocker_or_defer ctx reason))
       | _ -> add_ir_source_blocker ctx "official-irsource-reference-payload-missing")
   | None -> add_ir_source_blocker ctx "official-irsource-reference-payload-missing"
 
@@ -6594,7 +6703,10 @@ let lower_return_instruction ctx circuit instruction =
       | None -> add_ir_source_blocker ctx "official-irsource-return-payload-missing"
       | Some source_wire_id -> (
           match wire_memory ctx source_wire_id with
-          | Error reason -> add_ir_source_blocker_or_defer ctx reason
+          | Error reason ->
+              (match vector_public_input_return_blocker circuit source_wire_id with
+              | Some reason -> add_ir_source_blocker ctx reason
+              | None -> add_ir_source_blocker_or_defer ctx reason)
           | Ok source_indices -> (
               match wire_by_id circuit.wires source_wire_id with
               | None ->
@@ -7937,6 +8049,11 @@ let official_ir_source_candidate_json ~contract
                when vector_public_input_supported_collection_only circuit
                       wire.wire_id -> (
                  match wire_vector_field_byte_widths wire with
+                 | Ok widths -> Some widths
+                 | Error _ -> None)
+             | Some wire
+               when vector_public_input_return_only circuit wire.wire_id -> (
+                 match wire_vector_return_field_byte_widths wire with
                  | Ok widths -> Some widths
                  | Error _ -> None)
              | Some wire when field_public_input_native_only circuit wire.wire_id

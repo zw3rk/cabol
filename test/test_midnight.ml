@@ -19902,6 +19902,136 @@ END CONTRACT OFFICIAL-IRSOURCE-OCCURS-VECTOR-LENGTH.
   assert_contains "vector length map records length source opcode"
     {|"wireOpcode": "wire.expr.length-property"|} ir_source_map_content
 
+let test_midnight_official_irsource_lowers_occurs_vector_return _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-OCCURS-VECTOR-RETURN.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 ALLOWED-KEYS PIC X(32) OCCURS 3 TIMES.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ALLOWED-KEYS.
+    GOBACK RETURNING ALLOWED-KEYS.
+
+END CONTRACT OFFICIAL-IRSOURCE-OCCURS-VECTOR-RETURN.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_occurs_vector_return.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "vector return Compact keeps vector return type"
+    "export pure circuit run(allowed_keys: Vector<Bytes<32>>): Vector<Bytes<32>>"
+    compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "vector return direct plan records ready circuit"
+    {|"emitterReadyCircuits": [ "run" ]|} direct_plan;
+  assert_contains "vector return direct plan records return"
+    {|"op": "return"|} direct_plan;
+  assert_not_contains "vector return direct plan has no return blocker"
+    "unsupported-return-value-type" direct_plan;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "vector return official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "vector return official text records return opcode"
+    {|"wireOpcode": "wire.return"|} official_text;
+  assert_contains "vector return irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "vector return scalarizes vector fields"
+    {|"officialIrSourceJsonCandidateNumInputs": 6|} official_text;
+  assert_not_contains "vector return avoids generic vector type blocker"
+    "official-irsource-type-unsupported" official_text;
+  assert_not_contains "vector return avoids unbound memory blocker"
+    "official-irsource-wire-memory-unbound" official_text;
+  let ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  let ir_source_path, ir_source_content =
+    match ir_source_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one vector return irsource file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
+    ir_source_path;
+  assert_contains "vector return irsource declares public inputs"
+    {|"op": "declare_pub_input"|} ir_source_content;
+  assert_contains "vector return irsource emits return outputs"
+    {|"op": "output"|} ir_source_content;
+  let ir_source_map_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+  in
+  let ir_source_map_path, ir_source_map_content =
+    match ir_source_map_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one vector return map file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
+    ir_source_map_path;
+  assert_contains "vector return map records scalarized vector input"
+    {|"fieldByteWidths": [ 1, 31, 1, 31, 1, 31 ]|}
+    ir_source_map_content;
+  assert_contains "vector return map records return outputs"
+    {|"outputKind": "return-value"|} ir_source_map_content;
+  assert_contains "vector return map records return source opcode"
+    {|"wireOpcode": "wire.return"|} ir_source_map_content;
+  assert_contains "vector return map records scalarized input count"
+    {|"numInputs": 6|} ir_source_map_content
+
+let test_midnight_official_irsource_blocks_non_byte_occurs_vector_return _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-NON-BYTE-OCCURS-VECTOR-RETURN.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 NUMBERS PIC 9 OCCURS 3 TIMES.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING NUMBERS.
+    GOBACK RETURNING NUMBERS.
+
+END CONTRACT OFFICIAL-IRSOURCE-NON-BYTE-OCCURS-VECTOR-RETURN.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_non_byte_occurs_vector_return.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "non-byte vector return irsource candidate remains blocked"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "non-byte vector return uses named blocker"
+    "official-irsource-vector-return-element-type-unsupported" official_text;
+  assert_not_contains "non-byte vector return avoids unbound fallback"
+    "official-irsource-wire-memory-unbound" official_text
+
 let test_midnight_official_irsource_lowers_occurs_vector_includes_call _ =
   let source =
     {|
@@ -51108,6 +51238,11 @@ let suite =
          "official irsource lowers occurs vector length property"
          >::
          test_midnight_official_irsource_lowers_occurs_vector_length_property;
+         "official irsource lowers occurs vector return"
+         >:: test_midnight_official_irsource_lowers_occurs_vector_return;
+         "official irsource blocks non-byte occurs vector return"
+         >::
+         test_midnight_official_irsource_blocks_non_byte_occurs_vector_return;
          "official irsource lowers occurs vector includes call"
          >::
          test_midnight_official_irsource_lowers_occurs_vector_includes_call;
