@@ -56,9 +56,14 @@ source-level static public `Vector<Bytes<N>>` returns through verified
 official-direct lifecycle replay by scalarizing the counted public vector,
 carrying the returned declaration's `OCCURS` count into the return
 boundary / ABI metadata, validating redacted `vectorElements` proof
-outputs, and emitting one return output per field. Non-byte, nested,
-private, dynamically constructed, and general vector return/scalarization
-shapes remain open. Standalone scalarized
+outputs, and emitting one return output per field. Static public
+`Vector<Uint<64>>` returns now follow the same official-direct path with
+one 8-byte scalar proof input/output per occurrence and structured
+integer `vectorElements` replay validation; negative integer vector
+elements fail in the input adapter before proof-runner invocation.
+Field/Data vectors, nested vectors, private vectors, dynamically
+constructed vectors, and general vector return/scalarization shapes
+remain open. Standalone scalarized
 expression-level conditionals over public `Boolean`, exact `Bytes<32>`,
 and native scalar `Field` values now also have synthetic-IR verified
 official-direct lifecycle promotion, with `wire.expr.conditional` lowered
@@ -5319,11 +5324,13 @@ The official IrSource subset is narrower than this direct-handoff
 surface: vector length over static public vectors, static
 `Vector<Bytes<N>>.includes(Bytes<N>)`, and static
 `Vector<Bytes<N>>[Uint<64>]` reads are promoted. Direct static public
-`Vector<Bytes<N>>` returns now emit candidate-ready IrSource text/map
-rows by scalarizing the counted public vector into repeated fixed-byte
-chunks and emitting one return output per scalarized field, and the
-straight `GOBACK RETURNING ALLOWED-KEYS` public byte-vector fixture now
-has verified proof-runner replay promotion with `returnOccursCount` /
+`Vector<Bytes<N>>` and `Vector<Uint<64>>` returns now emit
+candidate-ready IrSource text/map rows by scalarizing the counted public
+vector into repeated fixed-byte or 8-byte integer chunks and emitting one
+return output per scalarized field, and the straight
+`GOBACK RETURNING ALLOWED-KEYS` public byte-vector fixture plus the
+straight `GOBACK RETURNING NUMBERS` integer-vector fixture now have
+verified proof-runner replay promotion with `returnOccursCount` /
 `occursCount` metadata on the return boundary. Packed
 public-input byte-split slices for fixed public bytes are also promoted
 for the one-byte and first multi-byte static cases, including
@@ -5341,8 +5348,8 @@ Copy-only local chains such as `FUNCTION IDENTITY(PART-A)` followed by
 `MOVE ... TO LEFT-COPY` may also preserve a public byte-split layout into
 concat when every downstream consumer is byte-split safe. Dynamic/private
 slices, true byte packing, non-copy local packed concat requiring runtime
-recombination, non-byte vectors, nested vectors, broader vector returns,
-and general vector scalarization still fail closed.
+recombination, Field/Data vectors, nested vectors, broader vector
+returns, and general vector scalarization still fail closed.
 For `.includes(value)`, the receiver's `Vector<T>` element type is a
 target-typing context for the needle. That lets vector membership guards
 use narrowed byte-field extractions such as

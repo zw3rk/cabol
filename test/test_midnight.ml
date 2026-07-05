@@ -4786,6 +4786,66 @@ END CONTRACT PURE-VECTOR-RETURN-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_uint_vector_return_program =
+    parse_source ~filename:"pure_uint_vector_return_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-UINT-VECTOR-RETURN-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 NUMBERS PIC 9 OCCURS 3 TIMES.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING NUMBERS.
+    GOBACK RETURNING NUMBERS.
+
+END CONTRACT PURE-UINT-VECTOR-RETURN-OFFICIAL.
+|}
+  in
+  let pure_uint_vector_return_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-UINT-VECTOR-RETURN-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"numbers\", \"value\": { \"vectorElements\": [\n\
+    \      { \"integer\": \"7\" },\n\
+    \      { \"integer\": \"8\" },\n\
+    \      { \"integer\": \"9\" }\n\
+    \    ] } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_uint_vector_return_negative_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-UINT-VECTOR-RETURN-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"numbers\", \"value\": { \"vectorElements\": [\n\
+    \      { \"integer\": \"-1\" },\n\
+    \      { \"integer\": \"8\" },\n\
+    \      { \"integer\": \"9\" }\n\
+    \    ] } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_vector_index_program =
     parse_source ~filename:"pure_vector_index_official.cabol"
       {|
@@ -6918,6 +6978,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"vectorElements\":[{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"},{\"bytesHex\":\"202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f\"},{\"bytesHex\":\"404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f\"}]}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let run_uint_vector_return_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"vectorElements\":[{\"integer\":\"7\"},{\"integer\":\"8\"},{\"integer\":\"9\"}]}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
@@ -11428,6 +11504,114 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     (Sys.file_exists
        (Filename.concat pure_vector_return_dir
           "direct-zkir/official/run.proof.json"));
+  let ( pure_uint_vector_return_dir,
+        pure_uint_vector_return_manifest,
+        pure_uint_vector_return_proof_index ) =
+    compile_with_scripts ~program_override:pure_uint_vector_return_program
+      ~proof_runner_script:run_uint_vector_return_runner_script
+      ~replay_input_text:pure_uint_vector_return_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_uint_vector_return_success"
+      success_proof_script
+  in
+  assert_contains "verified pure uint vector return replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_uint_vector_return_manifest;
+  assert_contains "verified pure uint vector return records source value"
+    {|"compactName": "numbers"|} pure_uint_vector_return_manifest;
+  assert_contains "verified pure uint vector return records return type"
+    {|"returnType": "Vector<Uint<64>>"|}
+    pure_uint_vector_return_manifest;
+  assert_contains "verified pure uint vector return records return occurs count"
+    {|"returnOccursCount": 3|} pure_uint_vector_return_manifest;
+  assert_contains "verified pure uint vector return records vector boundary"
+    {|"boundaryKind": "vector"|} pure_uint_vector_return_manifest;
+  assert_contains "verified pure uint vector return records element type"
+    {|"vectorElementType": "Uint<64>"|} pure_uint_vector_return_manifest;
+  assert_contains "verified pure uint vector return records element kind"
+    {|"vectorElementKind": "uint"|} pure_uint_vector_return_manifest;
+  assert_contains "verified pure uint vector return requires structured output"
+    {|"structuredReturnOutputRequired": true|}
+    pure_uint_vector_return_manifest;
+  assert_contains "verified pure uint vector return records vector payload shape"
+    {|"payloadShape": "vectorElements"|} pure_uint_vector_return_manifest;
+  assert_contains "verified pure uint vector return replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_uint_vector_return_manifest;
+  assert_contains
+    "verified pure uint vector return proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_uint_vector_return_manifest;
+  assert_contains "verified pure uint vector return replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_uint_vector_return_manifest;
+  assert_contains "verified pure uint vector return replay marks official zkir true"
+    {|"officialZkir": true|} pure_uint_vector_return_manifest;
+  assert_contains "verified pure uint vector return proof index marks official zkir true"
+    {|"officialZkir": true|} pure_uint_vector_return_proof_index;
+  let pure_uint_vector_return_abi =
+    read_file
+      (Filename.concat pure_uint_vector_return_dir
+         "contract.midnight-abi.json")
+  in
+  assert_contains "pure uint vector return ABI records return vector kind"
+    {|"returnBoundaryKind": "vector"|} pure_uint_vector_return_abi;
+  assert_contains "pure uint vector return ABI records return vector element type"
+    {|"returnVectorElementType": "Uint<64>"|}
+    pure_uint_vector_return_abi;
+  assert_contains "pure uint vector return ABI records return vector element kind"
+    {|"returnVectorElementKind": "uint"|} pure_uint_vector_return_abi;
+  let pure_uint_vector_return_official_text =
+    read_file
+      (Filename.concat pure_uint_vector_return_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure uint vector return official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_uint_vector_return_official_text;
+  assert_contains "pure uint vector return official text records scalarized inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 3|}
+    pure_uint_vector_return_official_text;
+  assert_contains "pure uint vector return irsource records uint64 chunks"
+    {|"fieldByteWidths": [ 8, 8, 8 ]|}
+    pure_uint_vector_return_official_text;
+  assert_contains "pure uint vector return irsource records return opcode"
+    {|"wireOpcode": "wire.return"|} pure_uint_vector_return_official_text;
+  assert_bool "verified pure uint vector return replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_uint_vector_return_dir
+          "direct-zkir/official/run.bzkir"));
+  assert_bool "verified pure uint vector return replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_uint_vector_return_dir
+          "direct-zkir/official/run.proof.json"));
+  let ( _uint_vector_return_negative_dir,
+        uint_vector_return_negative_manifest,
+        uint_vector_return_negative_proof_index ) =
+    compile_with_scripts ~program_override:pure_uint_vector_return_program
+      ~proof_runner_script:replay_validation_failure_runner_script
+      ~replay_input_text:pure_uint_vector_return_negative_replay_input
+      ~runner_contract_verified:true
+      "runner_replay_pure_uint_vector_return_negative_input"
+      success_proof_script
+  in
+  assert_contains
+    "pure uint vector return negative element replay input fails validation"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    uint_vector_return_negative_manifest;
+  assert_contains "pure uint vector return negative element names failure"
+    "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:numbers.element1"
+    uint_vector_return_negative_manifest;
+  assert_contains
+    "pure uint vector return negative element does not invoke proof runner"
+    {|"proofGenerationInvoked": false|}
+    uint_vector_return_negative_manifest;
+  assert_contains
+    "pure uint vector return negative element keeps official zkir false"
+    {|"officialZkir": false|} uint_vector_return_negative_manifest;
+  assert_contains
+    "pure uint vector return negative element proof index blocks success"
+    {|"officialZkir": false|} uint_vector_return_negative_proof_index;
   let ( pure_vector_index_dir,
         pure_vector_index_manifest,
         pure_vector_index_proof_index ) =
@@ -20951,11 +21135,11 @@ END CONTRACT OFFICIAL-IRSOURCE-OCCURS-VECTOR-RETURN.
   assert_contains "vector return map records scalarized input count"
     {|"numInputs": 6|} ir_source_map_content
 
-let test_midnight_official_irsource_blocks_non_byte_occurs_vector_return _ =
+let test_midnight_official_irsource_lowers_uint_occurs_vector_return _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. OFFICIAL-IRSOURCE-NON-BYTE-OCCURS-VECTOR-RETURN.
+CONTRACT-ID. OFFICIAL-IRSOURCE-UINT-OCCURS-VECTOR-RETURN.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -20970,22 +21154,112 @@ PROCEDURE DIVISION.
 ENTRY-POINT RUN USING NUMBERS.
     GOBACK RETURNING NUMBERS.
 
-END CONTRACT OFFICIAL-IRSOURCE-NON-BYTE-OCCURS-VECTOR-RETURN.
+END CONTRACT OFFICIAL-IRSOURCE-UINT-OCCURS-VECTOR-RETURN.
 |}
   in
   let program =
     parse_source
-      ~filename:"official_irsource_non_byte_occurs_vector_return.cabol"
+      ~filename:"official_irsource_uint_occurs_vector_return.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "uint vector return Compact keeps vector return type"
+    "export pure circuit run(numbers: Vector<Uint<64>>): Vector<Uint<64>>"
+    compact;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "uint vector return official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "uint vector return official text records return opcode"
+    {|"wireOpcode": "wire.return"|} official_text;
+  assert_contains "uint vector return irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "uint vector return scalarizes vector fields"
+    {|"officialIrSourceJsonCandidateNumInputs": 3|} official_text;
+  assert_not_contains "uint vector return avoids element blocker"
+    "official-irsource-vector-return-element-type-unsupported" official_text;
+  assert_not_contains "uint vector return avoids generic vector type blocker"
+    "official-irsource-type-unsupported" official_text;
+  assert_not_contains "uint vector return avoids unbound memory blocker"
+    "official-irsource-wire-memory-unbound" official_text;
+  let ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  let ir_source_path, ir_source_content =
+    match ir_source_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one uint vector return irsource file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
+    ir_source_path;
+  assert_contains "uint vector return irsource declares public inputs"
+    {|"op": "declare_pub_input"|} ir_source_content;
+  assert_contains "uint vector return irsource emits return outputs"
+    {|"op": "output"|} ir_source_content;
+  let ir_source_map_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+  in
+  let ir_source_map_path, ir_source_map_content =
+    match ir_source_map_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one uint vector return map file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
+    ir_source_map_path;
+  assert_contains "uint vector return map records scalarized vector input"
+    {|"fieldByteWidths": [ 8, 8, 8 ]|} ir_source_map_content;
+  assert_contains "uint vector return map records scalar bit widths"
+    {|"fieldBitWidths": [ 64, 64, 64 ]|} ir_source_map_content;
+  assert_contains "uint vector return map records return outputs"
+    {|"outputKind": "return-value"|} ir_source_map_content;
+  assert_contains "uint vector return map records return source opcode"
+    {|"wireOpcode": "wire.return"|} ir_source_map_content;
+  assert_contains "uint vector return map records scalarized input count"
+    {|"numInputs": 3|} ir_source_map_content
+
+let test_midnight_official_irsource_blocks_data_occurs_vector_return _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-DATA-OCCURS-VECTOR-RETURN.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 DATUMS USAGE DATA OCCURS 3 TIMES.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING DATUMS.
+    GOBACK RETURNING DATUMS.
+
+END CONTRACT OFFICIAL-IRSOURCE-DATA-OCCURS-VECTOR-RETURN.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_data_occurs_vector_return.cabol"
       source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_equal [] ir.diagnostics;
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
-  assert_contains "non-byte vector return irsource candidate remains blocked"
+  assert_contains "data vector return irsource candidate remains blocked"
     {|"officialIrSourceJsonCandidateReady": false|} official_text;
-  assert_contains "non-byte vector return uses named blocker"
+  assert_contains "data vector return uses named blocker"
     "official-irsource-vector-return-element-type-unsupported" official_text;
-  assert_not_contains "non-byte vector return avoids unbound fallback"
+  assert_not_contains "data vector return avoids unbound fallback"
     "official-irsource-wire-memory-unbound" official_text
 
 let test_midnight_official_irsource_lowers_occurs_vector_includes_call _ =
@@ -52291,9 +52565,11 @@ let suite =
          test_midnight_official_irsource_lowers_occurs_vector_length_property;
          "official irsource lowers occurs vector return"
          >:: test_midnight_official_irsource_lowers_occurs_vector_return;
-         "official irsource blocks non-byte occurs vector return"
+         "official irsource lowers uint occurs vector return"
+         >:: test_midnight_official_irsource_lowers_uint_occurs_vector_return;
+         "official irsource blocks data occurs vector return"
          >::
-         test_midnight_official_irsource_blocks_non_byte_occurs_vector_return;
+         test_midnight_official_irsource_blocks_data_occurs_vector_return;
          "official irsource lowers occurs vector includes call"
          >::
          test_midnight_official_irsource_lowers_occurs_vector_includes_call;
