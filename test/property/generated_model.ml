@@ -275,6 +275,7 @@ type map_abi_contract_field =
 type map_abi_contract_shape =
   | Map_abi_contract_missing
   | Map_abi_contract_malformed_non_object
+  | Map_abi_contract_malformed_nested_field
 
 type map_abi_contract_fixture = {
   map_abi_fixture_id : model_id;
@@ -288,8 +289,30 @@ type map_abi_contract_fixture = {
   target : compiler_target;
   backend_mode : backend_mode;
   contract_field : string;
+  nested_field : string option;
   expected_redacted_status_field : string;
   expected_redacted_status : string;
+  expected_failure : expected_failure;
+}
+
+type map_proof_spoof_case =
+  | Map_spoof_derived_proof_inputs
+  | Map_spoof_map_lookup_evidence_section
+  | Map_spoof_membership_proof
+  | Map_spoof_selected_value_membership_binding
+
+type map_proof_spoof_fixture = {
+  map_spoof_fixture_id : model_id;
+  map_spoof_case : map_proof_spoof_case;
+  map_spoof_case_name : string;
+  abi_fixture_name : string;
+  contract_name : string;
+  circuit_name : string;
+  map_name : string;
+  target : compiler_target;
+  backend_mode : backend_mode;
+  expected_section : string;
+  expected_field : string option;
   expected_failure : expected_failure;
 }
 
@@ -313,12 +336,14 @@ type invalid_profile_family =
   | Invalid_family_duplicate_boundary
   | Invalid_family_malformed_map_payload
   | Invalid_family_map_abi_contract
+  | Invalid_family_map_proof_spoof
   | Invalid_family_malformed_direct_emitter
 
 type invalid_profile_payload =
   | Invalid_program_payload of program
   | Invalid_scenario_payload of scenario
   | Invalid_map_abi_contract_payload of map_abi_contract_fixture
+  | Invalid_map_proof_spoof_payload of map_proof_spoof_fixture
   | Invalid_direct_emitter_payload of malformed_direct_emitter_fixture
 
 type invalid_profile_case = {
@@ -399,6 +424,7 @@ let invalid_profile_family_name = function
   | Invalid_family_duplicate_boundary -> "duplicate-boundary"
   | Invalid_family_malformed_map_payload -> "malformed-map-payload"
   | Invalid_family_map_abi_contract -> "map-abi-contract"
+  | Invalid_family_map_proof_spoof -> "map-proof-spoof"
   | Invalid_family_malformed_direct_emitter -> "malformed-direct-emitter"
 
 let scenario_boundary_kind_name = function
@@ -1075,20 +1101,37 @@ let map_abi_contract_field_name = function
 let map_abi_contract_shape_name = function
   | Map_abi_contract_missing -> "missing"
   | Map_abi_contract_malformed_non_object -> "malformed-non-object"
+  | Map_abi_contract_malformed_nested_field -> "malformed-nested-field"
+
+let map_abi_contract_nested_field = function
+  | Map_abi_snapshot_commitment -> "digestAlgorithm"
+  | Map_abi_selected_entry_commitment -> "fieldByteWidths"
+  | Map_abi_membership_proof -> "bindingKind"
+  | Map_abi_selected_value_membership_binding -> "status"
 
 let map_abi_contract_case_name field shape =
   map_abi_contract_shape_name shape ^ "-"
   ^ map_abi_contract_field_name field ^ "-contract"
 
-let map_abi_contract_failure_code = function
-  | Map_abi_snapshot_commitment ->
-      "official-proof-runner-replay-map-lookup-snapshot-commitment-contract-missing"
-  | Map_abi_selected_entry_commitment ->
-      "official-proof-runner-replay-map-lookup-selected-entry-commitment-contract-missing"
-  | Map_abi_membership_proof ->
-      "official-proof-runner-replay-map-lookup-membership-proof-contract-missing"
-  | Map_abi_selected_value_membership_binding ->
-      "official-proof-runner-replay-map-lookup-selected-value-membership-binding-contract-missing"
+let map_abi_contract_failure_code field shape =
+  let suffix =
+    match shape with
+    | Map_abi_contract_malformed_nested_field -> "malformed"
+    | Map_abi_contract_missing | Map_abi_contract_malformed_non_object ->
+        "missing"
+  in
+  let base =
+    match field with
+    | Map_abi_snapshot_commitment ->
+        "official-proof-runner-replay-map-lookup-snapshot-commitment-contract"
+    | Map_abi_selected_entry_commitment ->
+        "official-proof-runner-replay-map-lookup-selected-entry-commitment-contract"
+    | Map_abi_membership_proof ->
+        "official-proof-runner-replay-map-lookup-membership-proof-contract"
+    | Map_abi_selected_value_membership_binding ->
+        "official-proof-runner-replay-map-lookup-selected-value-membership-binding-contract"
+  in
+  base ^ "-" ^ suffix
 
 let map_abi_contract_redacted_status = function
   | Map_abi_snapshot_commitment ->
@@ -1106,6 +1149,17 @@ let map_abi_contract_redacted_status = function
 let map_abi_contract_fixture field shape =
   let case_name = map_abi_contract_case_name field shape in
   let contract_field = map_abi_contract_field field in
+  let nested_field =
+    match shape with
+    | Map_abi_contract_malformed_nested_field ->
+        Some (map_abi_contract_nested_field field)
+    | Map_abi_contract_missing | Map_abi_contract_malformed_non_object -> None
+  in
+  let source_construct =
+    match nested_field with
+    | Some nested -> "mapLookupEvidence." ^ contract_field ^ "." ^ nested
+    | None -> "mapLookupEvidence." ^ contract_field
+  in
   let expected_redacted_status_field, expected_redacted_status =
     map_abi_contract_redacted_status field
   in
@@ -1122,14 +1176,15 @@ let map_abi_contract_fixture field shape =
     target = Midnight_zkir_v1;
     backend_mode = Official_direct_zkir;
     contract_field;
+    nested_field;
     expected_redacted_status_field;
     expected_redacted_status;
     expected_failure =
       {
         failure_id = "model:failure:midnight:map-abi-contract:" ^ case_name;
         phase = Phase_input_adapter;
-        diagnostic_code = map_abi_contract_failure_code field;
-        source_construct = "mapLookupEvidence." ^ contract_field;
+        diagnostic_code = map_abi_contract_failure_code field shape;
+        source_construct;
         private_data_must_be_redacted = true;
       };
   }
@@ -1143,10 +1198,85 @@ let map_abi_contract_fixtures () =
       Map_abi_selected_value_membership_binding;
     ]
   in
-  let shapes = [ Map_abi_contract_missing; Map_abi_contract_malformed_non_object ] in
+  let shapes =
+    [
+      Map_abi_contract_missing;
+      Map_abi_contract_malformed_non_object;
+      Map_abi_contract_malformed_nested_field;
+    ]
+  in
   List.concat_map
     (fun field -> List.map (map_abi_contract_fixture field) shapes)
     fields
+
+let map_proof_spoof_case_name = function
+  | Map_spoof_derived_proof_inputs -> "derived-proof-inputs-section"
+  | Map_spoof_map_lookup_evidence_section -> "map-lookup-evidence-section"
+  | Map_spoof_membership_proof -> "membership-proof-field"
+  | Map_spoof_selected_value_membership_binding ->
+      "selected-value-membership-binding-field"
+
+let map_proof_spoof_expected_section = function
+  | Map_spoof_derived_proof_inputs -> "derivedProofInputs"
+  | Map_spoof_map_lookup_evidence_section -> "mapLookupEvidence"
+  | Map_spoof_membership_proof
+  | Map_spoof_selected_value_membership_binding ->
+      "mapLookupEvidence"
+
+let map_proof_spoof_expected_field = function
+  | Map_spoof_derived_proof_inputs
+  | Map_spoof_map_lookup_evidence_section ->
+      None
+  | Map_spoof_membership_proof -> Some "membershipProof"
+  | Map_spoof_selected_value_membership_binding ->
+      Some "selectedValueMembershipBinding"
+
+let map_proof_spoof_failure_code = function
+  | Map_spoof_derived_proof_inputs
+  | Map_spoof_map_lookup_evidence_section ->
+      "official-proof-runner-replay-map-lookup-proof-semantic-section-not-allowed"
+  | Map_spoof_membership_proof
+  | Map_spoof_selected_value_membership_binding ->
+      "official-proof-runner-replay-map-lookup-proof-semantic-field-not-allowed"
+
+let map_proof_spoof_source_construct case =
+  match map_proof_spoof_expected_field case with
+  | Some field -> "mapLookupEvidence." ^ field
+  | None -> map_proof_spoof_expected_section case
+
+let map_proof_spoof_fixture case =
+  let case_name = map_proof_spoof_case_name case in
+  {
+    map_spoof_fixture_id =
+      "model:artifact:midnight:map-proof-spoof:" ^ case_name;
+    map_spoof_case = case;
+    map_spoof_case_name = case_name;
+    abi_fixture_name = "ledger-map-lookup";
+    contract_name = "LEDGER-MAP-LOOKUP";
+    circuit_name = "lookup_balance";
+    map_name = "balances";
+    target = Midnight_zkir_v1;
+    backend_mode = Official_direct_zkir;
+    expected_section = map_proof_spoof_expected_section case;
+    expected_field = map_proof_spoof_expected_field case;
+    expected_failure =
+      {
+        failure_id = "model:failure:midnight:map-proof-spoof:" ^ case_name;
+        phase = Phase_input_adapter;
+        diagnostic_code = map_proof_spoof_failure_code case;
+        source_construct = map_proof_spoof_source_construct case;
+        private_data_must_be_redacted = true;
+      };
+  }
+
+let map_proof_spoof_fixtures () =
+  [
+    Map_spoof_derived_proof_inputs;
+    Map_spoof_map_lookup_evidence_section;
+    Map_spoof_membership_proof;
+    Map_spoof_selected_value_membership_binding;
+  ]
+  |> List.map map_proof_spoof_fixture
 
 let validate_malformed_direct_emitter_fixture
     (fixture : malformed_direct_emitter_fixture) =
@@ -1272,7 +1402,8 @@ let validate_map_abi_contract_fixture (fixture : map_abi_contract_fixture) =
   let expected_code =
     if
       String.equal failure.diagnostic_code
-        (map_abi_contract_failure_code fixture.map_abi_field)
+        (map_abi_contract_failure_code fixture.map_abi_field
+           fixture.map_abi_shape)
     then []
     else
       [
@@ -1284,9 +1415,13 @@ let validate_map_abi_contract_fixture (fixture : map_abi_contract_fixture) =
       ]
   in
   let source_construct =
+    let expected_source_construct =
+      match fixture.nested_field with
+      | Some nested -> "mapLookupEvidence." ^ fixture.contract_field ^ "." ^ nested
+      | None -> "mapLookupEvidence." ^ fixture.contract_field
+    in
     if
-      String.equal failure.source_construct
-        ("mapLookupEvidence." ^ fixture.contract_field)
+      String.equal failure.source_construct expected_source_construct
     then []
     else
       [
@@ -1337,6 +1472,24 @@ let validate_map_abi_contract_fixture (fixture : map_abi_contract_fixture) =
              malformed shape";
       ]
   in
+  let nested =
+    match (fixture.map_abi_shape, fixture.nested_field) with
+    | Map_abi_contract_malformed_nested_field, Some nested
+      when String.equal nested
+             (map_abi_contract_nested_field fixture.map_abi_field) ->
+        []
+    | Map_abi_contract_missing, None
+    | Map_abi_contract_malformed_non_object, None ->
+        []
+    | _ ->
+        [
+          violation ~owner:fixture.map_abi_fixture_id
+            ~code:"CABOL-MODEL-MAP-ABI-NESTED-FIELD"
+            ~message:
+              "map ABI nested malformed fixtures must identify the expected \
+               nested field, while whole-contract fixtures must not";
+        ]
+  in
   let names =
     if
       String.trim fixture.map_abi_case_name <> ""
@@ -1357,7 +1510,87 @@ let validate_map_abi_contract_fixture (fixture : map_abi_contract_fixture) =
   validate_expected_failure_shape fixture.map_abi_fixture_id
     (Expect_failure failure)
   @ target @ backend @ phase @ field @ expected_code @ source_construct
-  @ redaction @ status @ case_name @ names
+  @ redaction @ status @ case_name @ nested @ names
+
+let validate_map_proof_spoof_fixture (fixture : map_proof_spoof_fixture) =
+  let failure = fixture.expected_failure in
+  let target =
+    if fixture.target = Midnight_zkir_v1 then []
+    else
+      [
+        violation ~owner:fixture.map_spoof_fixture_id
+          ~code:"CABOL-MODEL-MAP-SPOOF-TARGET"
+          ~message:"map proof spoof fixtures must target MIDNIGHT-ZKIR-V1";
+      ]
+  in
+  let backend =
+    if fixture.backend_mode = Official_direct_zkir then []
+    else
+      [
+        violation ~owner:fixture.map_spoof_fixture_id
+          ~code:"CABOL-MODEL-MAP-SPOOF-BACKEND"
+          ~message:"map proof spoof fixtures must use official-direct-zkir";
+      ]
+  in
+  let phase =
+    if failure.phase = Phase_input_adapter then []
+    else
+      [
+        violation ~owner:fixture.map_spoof_fixture_id
+          ~code:"CABOL-MODEL-MAP-SPOOF-PHASE"
+          ~message:"map proof spoof fixtures must fail in input-adapter";
+      ]
+  in
+  let expected =
+    if
+      String.equal fixture.map_spoof_case_name
+        (map_proof_spoof_case_name fixture.map_spoof_case)
+      && String.equal fixture.expected_section
+           (map_proof_spoof_expected_section fixture.map_spoof_case)
+      && fixture.expected_field
+         = map_proof_spoof_expected_field fixture.map_spoof_case
+      && String.equal failure.diagnostic_code
+           (map_proof_spoof_failure_code fixture.map_spoof_case)
+      && String.equal failure.source_construct
+           (map_proof_spoof_source_construct fixture.map_spoof_case)
+    then []
+    else
+      [
+        violation ~owner:fixture.map_spoof_fixture_id
+          ~code:"CABOL-MODEL-MAP-SPOOF-CASE"
+          ~message:
+            "map proof spoof fixture metadata must match its spoof case";
+      ]
+  in
+  let redaction =
+    if failure.private_data_must_be_redacted then []
+    else
+      [
+        violation ~owner:fixture.map_spoof_fixture_id
+          ~code:"CABOL-MODEL-MAP-SPOOF-REDACTION"
+          ~message:"map proof spoof fixtures must require payload redaction";
+      ]
+  in
+  let names =
+    if
+      String.trim fixture.map_spoof_case_name <> ""
+      && String.trim fixture.abi_fixture_name <> ""
+      && String.trim fixture.contract_name <> ""
+      && String.trim fixture.circuit_name <> ""
+      && String.trim fixture.map_name <> ""
+    then []
+    else
+      [
+        violation ~owner:fixture.map_spoof_fixture_id
+          ~code:"CABOL-MODEL-MAP-SPOOF-NAMES"
+          ~message:
+            "map proof spoof fixtures must name their case, ABI, contract, \
+             circuit, and map";
+      ]
+  in
+  validate_expected_failure_shape fixture.map_spoof_fixture_id
+    (Expect_failure failure)
+  @ target @ backend @ phase @ expected @ redaction @ names
 
 let division_declarations (division : division) =
   List.concat_map
@@ -3266,11 +3499,13 @@ let invalid_profile_payload_expected_failure = function
   | Invalid_scenario_payload scenario ->
       expected_failure_opt scenario.expected_outcome
   | Invalid_map_abi_contract_payload fixture -> Some fixture.expected_failure
+  | Invalid_map_proof_spoof_payload fixture -> Some fixture.expected_failure
   | Invalid_direct_emitter_payload fixture -> Some fixture.expected_failure
 
 let invalid_profile_payload_target = function
   | Invalid_program_payload program -> program.target
   | Invalid_map_abi_contract_payload fixture -> fixture.target
+  | Invalid_map_proof_spoof_payload fixture -> fixture.target
   | Invalid_scenario_payload _ | Invalid_direct_emitter_payload _ ->
       Midnight_zkir_v1
 
@@ -3278,6 +3513,7 @@ let invalid_profile_payload_backend_mode = function
   | Invalid_program_payload program ->
       Option.value program.backend_mode ~default:Official_direct_zkir
   | Invalid_map_abi_contract_payload fixture -> fixture.backend_mode
+  | Invalid_map_proof_spoof_payload fixture -> fixture.backend_mode
   | Invalid_scenario_payload _ | Invalid_direct_emitter_payload _ ->
       Official_direct_zkir
 
@@ -3285,6 +3521,7 @@ let invalid_profile_payload_model_id = function
   | Invalid_program_payload program -> program.program_id
   | Invalid_scenario_payload scenario -> scenario.scenario_id
   | Invalid_map_abi_contract_payload fixture -> fixture.map_abi_fixture_id
+  | Invalid_map_proof_spoof_payload fixture -> fixture.map_spoof_fixture_id
   | Invalid_direct_emitter_payload fixture -> fixture.malformed_fixture_id
 
 let invalid_profile_payload_violations = function
@@ -3292,6 +3529,8 @@ let invalid_profile_payload_violations = function
   | Invalid_scenario_payload scenario -> validate_scenario scenario
   | Invalid_map_abi_contract_payload fixture ->
       validate_map_abi_contract_fixture fixture
+  | Invalid_map_proof_spoof_payload fixture ->
+      validate_map_proof_spoof_fixture fixture
   | Invalid_direct_emitter_payload fixture ->
       validate_malformed_direct_emitter_fixture fixture
 
@@ -3356,12 +3595,15 @@ let invalid_profile_payload_for_family seed iteration family =
   | Invalid_family_map_abi_contract ->
       Invalid_map_abi_contract_payload
         (select_index seed iteration (map_abi_contract_fixtures ()))
+  | Invalid_family_map_proof_spoof ->
+      Invalid_map_proof_spoof_payload
+        (select_index seed iteration (map_proof_spoof_fixtures ()))
   | Invalid_family_malformed_direct_emitter ->
       Invalid_direct_emitter_payload
         (select_index seed iteration (malformed_direct_emitter_fixtures ()))
 
 let invalid_profile_family_for_iteration seed iteration =
-  match abs (seed + iteration) mod 8 with
+  match abs (seed + iteration) mod 9 with
   | 0 -> Invalid_family_target
   | 1 -> Invalid_family_old_midnight_syntax
   | 2 -> Invalid_family_byte_scalar_type
@@ -3369,6 +3611,7 @@ let invalid_profile_family_for_iteration seed iteration =
   | 4 -> Invalid_family_duplicate_boundary
   | 5 -> Invalid_family_malformed_map_payload
   | 6 -> Invalid_family_map_abi_contract
+  | 7 -> Invalid_family_map_proof_spoof
   | _ -> Invalid_family_malformed_direct_emitter
 
 let generated_invalid_profile_cases ~seed ~count =
@@ -3529,6 +3772,7 @@ let shrink_invalid_profile_payload = function
       Invalid_scenario_payload (shrink_scenario scenario)
   | Invalid_program_payload _ as payload -> payload
   | Invalid_map_abi_contract_payload _ as payload -> payload
+  | Invalid_map_proof_spoof_payload _ as payload -> payload
   | Invalid_direct_emitter_payload _ as payload -> payload
 
 let invalid_profile_shrink_step case action =
@@ -3638,6 +3882,7 @@ let shrink_result_cause_violations result =
         | Invalid_map_abi_contract_payload original ->
             original.map_abi_field = fixture.map_abi_field
             && original.map_abi_shape = fixture.map_abi_shape
+            && original.nested_field = fixture.nested_field
         | _ -> false
       in
       if preserved then []
@@ -3648,6 +3893,21 @@ let shrink_result_cause_violations result =
             ~message:
               "invalid shrinker must keep the map ABI proof-contract field \
                and missing-vs-malformed shape";
+        ]
+  | Invalid_family_map_proof_spoof, Invalid_map_proof_spoof_payload fixture ->
+      let preserved =
+        match result.original_case.payload with
+        | Invalid_map_proof_spoof_payload original ->
+            original.map_spoof_case = fixture.map_spoof_case
+        | _ -> false
+      in
+      if preserved then []
+      else
+        [
+          violation ~owner:minimized.invalid_case_id
+            ~code:"CABOL-MODEL-SHRINK-REPAIRED-MAP-PROOF-SPOOF"
+            ~message:
+              "invalid shrinker must keep the map proof spoof case";
         ]
   | _ -> []
 

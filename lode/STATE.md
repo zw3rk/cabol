@@ -2906,15 +2906,16 @@ selected-key boundary, and must match a key in the named
 artifact records this as a redacted `mapLookupEvidence` input row and
 does not echo either the selected key or supplied map keys. For valid
 map snapshots, that row now also carries an adapter-side deterministic
-snapshot commitment over sorted normalized `key_fingerprint =>
-value_fingerprint` entries, plus algorithm and entry-count metadata.
-The proof boundary now names the matching redacted
-`mapSnapshotCommitment` contract as a `Bytes<16>` public proof input,
-and the IrSource candidate allocates that derived commitment slot. For a
-matched selected entry, replay validation also records a redacted
-`selectedEntryCommitmentMaterialDigest` over the normalized selected
-`key_fingerprint => value_fingerprint` pair, with algorithm
-`md5-normalized-selected-entry-fingerprints-v1`. Valid replay now also
+SHA-256 snapshot commitment over a domain-separated preimage containing
+the map name and sorted normalized `key_fingerprint => value_fingerprint`
+entries, plus algorithm and entry-count metadata. The proof boundary now
+names the matching redacted `mapSnapshotCommitment` contract as a
+`Bytes<32>` / `[1, 31]` public proof input, and the IrSource candidate
+allocates those derived commitment slots. For a matched selected entry,
+replay validation also records a redacted
+`selectedEntryCommitmentMaterialDigest` over a domain-separated selected
+`key_fingerprint => value_fingerprint` preimage, with algorithm
+`sha256-adapter-selected-entry-material-v1`. Valid replay now also
 materializes that selected-entry commitment as a redacted
 `derivedProofInputs` row with binding kind
 `map-lookup-selected-entry-commitment-proof-input`; missing membership or
@@ -3038,12 +3039,17 @@ hash-disclosure broadening cases. PBT-G.2 generated invalid replay now
 persists and roundtrips machine diagnostics for both source and current
 non-source invalid locations: parser/Midnight-lowerer source spans,
 ABI-boundary adapter/proof-setup failures, map proof ABI contract
-failures, and malformed direct-emitter artifact failures. Replay files
-record stable phase, layer, code, location kind/location, source
-construct, and source-construct-presence fields, regenerate those rows
-during replay, compare them exactly, require at least one observed
-diagnostic, and mark `humanMessageAsserted: false` under the stable
-`diagnosticRoundtrip` schema. Broader positive shapes,
+failures, replay-supplied map proof-semantic spoofing
+(`derivedProofInputs`, `mapLookupEvidence`, `membershipProof`, and
+`selectedValueMembershipBinding`), and malformed direct-emitter artifact
+failures. The generated map ABI matrix now covers missing, non-object,
+and nested-malformed proof-contract shapes for all four required map
+proof contract objects. Replay files record stable phase, layer, code,
+location kind/location, source construct, and source-construct-presence
+fields, regenerate those rows during replay, compare them exactly,
+require at least one observed diagnostic, and mark
+`humanMessageAsserted: false` under the stable `diagnosticRoundtrip`
+schema. Broader positive shapes,
 proof-runner/comparison diagnostic rows, scenario/ABI generation,
 shrinkers, oracles, and source-level `PROPERTY-TESTING SECTION` syntax
 remain open.
@@ -3643,9 +3649,10 @@ selected key expression and required evidence vocabulary. Official
 replay validation enforces simple public selected-key membership against
 the named `ledgerSnapshots` map and redacts the evidence row. For valid
 map snapshots it also records a redacted adapter-side snapshot
-commitment digest, digest algorithm, and entry count computed from
-normalized key/value fingerprints. The ABI/proof boundary exposes the
-same commitment as a redacted `Bytes<16>` public proof-input contract.
+commitment digest, digest algorithm, and entry count computed from a
+domain-separated map-name plus normalized key/value fingerprint preimage.
+The ABI/proof boundary exposes the same commitment as a redacted
+`Bytes<32>` / `[1, 31]` public proof-input contract.
 That adapter check is not an official map lookup promotion. The IrSource
 candidate validator now recognizes `wire.expr.map-lookup` as a
 non-scalar map-boundary shape, records a `mapLookupEvidenceLowering`
@@ -4105,7 +4112,8 @@ The official IrSource candidate path now also emits
 lookups, explicitly marks the map boundary as non-scalar, records the
 declared `Bytes<32>` / `Uint<64>` key/value widths, labels that
 replay-adapter snapshot commitment as the candidate commitment source,
-binds a `Bytes<16>` `map-lookup-snapshot-commitment-proof-input`, keeps
+binds a `Bytes<32>` / `[1, 31]`
+`map-lookup-snapshot-commitment-proof-input`, keeps
 `mapRootProofInputBound: true`, binds the selected value output to a
 `map-lookup-selected-value-proof-input`, binds a `Bytes<32>` `[1, 31]`
 `map-lookup-selected-entry-commitment-proof-input`, records

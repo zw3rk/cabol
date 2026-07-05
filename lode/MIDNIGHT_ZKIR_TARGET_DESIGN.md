@@ -1190,11 +1190,12 @@ phase sections below define the full deliverables and exit criteria.
    validator now enforces the simple public selected-key case against the
    named map snapshot and records the result as a redacted
    `mapLookupEvidence` input row. Valid map snapshots now also produce a
-   redacted adapter-side snapshot commitment digest, digest algorithm,
-   and entry count over normalized key/value fingerprints. Matched
-   selected entries additionally produce a redacted selected-entry
-   material digest over the normalized selected
-   `key_fingerprint => value_fingerprint` pair, and valid replay now
+   redacted SHA-256 adapter-side snapshot commitment digest, digest
+   algorithm, and entry count over a domain-separated map-name plus
+   normalized key/value fingerprint preimage. Matched selected entries
+   additionally produce a redacted SHA-256 selected-entry material digest
+   over a domain-separated normalized selected
+   `key_fingerprint => value_fingerprint` preimage, and valid replay now
    materializes that selected-entry commitment as a redacted
    `derivedProofInputs` row with binding kind
    `map-lookup-selected-entry-commitment-proof-input`. Actual map lookup
@@ -1204,9 +1205,9 @@ phase sections below define the full deliverables and exit criteria.
    candidate path now refuses to scalarize `MAP-OF` boundaries, emits
    `mapLookupEvidenceLowering` rows with map-specific blockers, labels
    the replay-adapter snapshot commitment as the current commitment
-   source, binds the derived `Bytes<16>` snapshot commitment as a public
-   proof input, also treats that snapshot commitment as the bound
-   snapshot-root proof input for this candidate path, binds each selected
+   source, binds the derived `Bytes<32>` / `[1, 31]` snapshot commitment
+   as a public proof input, also treats that snapshot commitment as the
+   bound snapshot-root proof input for this candidate path, binds each selected
    map value to an explicit proof input, binds a `Bytes<32>`
    selected-entry commitment proof input, and emits an official v2
    `assert` over the folded selected key/value hash-equality checks, but
@@ -1814,9 +1815,9 @@ records a narrower verification reason.
    recognizes `wire.expr.map-lookup`, records a
    `mapLookupEvidenceLowering` row, skips whole-map scalarization,
    labels the replay-adapter snapshot commitment as the current source,
-   binds the derived `Bytes<16>` snapshot commitment as a public proof
-   input, marks that snapshot commitment as the bound snapshot-root
-   proof input, binds a `Bytes<32>` selected-entry commitment proof
+   binds the derived `Bytes<32>` / `[1, 31]` snapshot commitment as a
+   public proof input, marks that snapshot commitment as the bound
+   snapshot-root proof input, binds a `Bytes<32>` selected-entry commitment proof
    input, emits an official v2 `assert` over folded selected key/value
    hash-equality checks, and binds the selected value output to a
    selected-value proof input. It still blocks on explicit
@@ -2554,9 +2555,9 @@ IrSource candidate validator now records a `mapLookupEvidenceLowering`
 row for each `wire.expr.map-lookup`, explicitly treats the map boundary
 as non-scalar, records the map/key/output wires and scalar key/value
 field widths, labels the replay-adapter snapshot commitment as the
-current source, binds the derived `Bytes<16>` snapshot commitment as a
-public proof input, reports that snapshot commitment as the bound
-snapshot-root proof input, binds a `Bytes<32>` selected-entry commitment
+current source, binds the derived `Bytes<32>` / `[1, 31]` snapshot
+commitment as a public proof input, reports that snapshot commitment as
+the bound snapshot-root proof input, binds a `Bytes<32>` selected-entry commitment
 proof input, emits an official v2 `assert` over folded selected
 key/value hash-equality checks, binds the selected value output to an
 explicit selected-value proof
@@ -5988,10 +5989,11 @@ Forty-eighth implementation slice (2026-07-03):
   `mapSnapshotCommitmentPresent`, `mapSnapshotCommitmentDigest`,
   `mapSnapshotCommitmentDigestAlgorithm`, `mapSnapshotEntryCount`, and
   `mapSnapshotCommitmentStatus`. The current algorithm label is
-  `md5-normalized-map-entry-fingerprints-v1`, matching the repository's
-  existing lightweight artifact-digest style. It is deliberately named
-  as adapter evidence and must not be treated as the final Midnight map
-  root or a cryptographic membership commitment.
+  `sha256-adapter-map-snapshot-commitment-v1`; it hashes a
+  domain-separated map-name plus sorted normalized entry-fingerprint
+  preimage. It is deliberately named as adapter evidence and must not be
+  treated as the final Midnight map root or an in-circuit membership
+  commitment.
 - `mapLookupEvidenceLowering` rows now record
   `mapSnapshotCommitmentSource` as
   `replay-adapter-map-snapshot-commitment`, `mapRootProofInputBound` as
@@ -6016,26 +6018,28 @@ Forty-ninth implementation slice (2026-07-03):
   `mapSnapshotCommitment` proof-input contract next to the selected-value
   evidence. The contract identifies the replay-adapter snapshot
   commitment source, binding kind
-  `map-lookup-snapshot-commitment-proof-input`, `Bytes<16>` type,
-  `[16]` field-byte width, and
-  `md5-normalized-map-entry-fingerprints-v1` digest algorithm.
+  `map-lookup-snapshot-commitment-proof-input`, `Bytes<32>` type,
+  `[1, 31]` field-byte widths, and
+  `sha256-adapter-map-snapshot-commitment-v1` digest algorithm.
 - The v2 `IrSource` candidate writer now allocates that derived snapshot
   commitment as an additional public proof input for each well-typed map
   lookup expression. The simple `Bytes<32> -> Uint<64>` map fixtures now
-  report four public input fields: two selected-key fields, one selected
-  value field, and one snapshot-commitment field. The commitment input is
-  constrained to 128 bits like any `Bytes<16>` proof input.
+  report five public input fields before selected-entry commitment
+  staging: two selected-key fields, one selected value field, and two
+  snapshot-commitment fields. The commitment input uses the same
+  `[1, 31]` exact `Bytes<32>` layout as other public byte-vector proof
+  inputs.
 - `mapLookupEvidenceLowering` rows now report
   `mapSnapshotCommitmentProofInputBound: true`,
   `mapSnapshotCommitmentProofInputBindingKind:
   map-lookup-snapshot-commitment-proof-input`,
-  `mapSnapshotCommitmentProofInputType: Bytes<16>`,
-  `mapSnapshotCommitmentProofInputFieldByteWidths: [16]`, and the digest
+  `mapSnapshotCommitmentProofInputType: Bytes<32>`,
+  `mapSnapshotCommitmentProofInputFieldByteWidths: [1, 31]`, and the digest
   algorithm. `mapRootProofInputBound` intentionally remains false, with
   status
   `snapshot-commitment-proof-input-bound-root-proof-input-not-lowered`.
 - Focused Midnight tests now assert the boundary commitment contract, the
-  fourth IrSource proof input, and the new commitment proof-input
+  widened IrSource proof inputs, and the new commitment proof-input
   metadata for both ledger and public/linkage map lookup fixtures.
 - This is still not official map lookup promotion. The snapshot
   commitment input is a bridge from replay evidence into the proof-input
@@ -6082,13 +6086,13 @@ Fifty-first implementation slice (2026-07-03):
   `selectedEntryCommitmentMaterialPresent: true`,
   `selectedEntryCommitmentMaterialDigest`,
   `selectedEntryCommitmentMaterialDigestAlgorithm:
-  md5-normalized-selected-entry-fingerprints-v1`, and
+  sha256-adapter-selected-entry-material-v1`, and
   `selectedEntryCommitmentStatus:
   adapter-selected-entry-material-computed-proof-input-commitment-not-materialized`.
 - The selected-entry material digest is computed from the normalized
-  selected `key_fingerprint => value_fingerprint` pair. It does not echo
-  raw selected keys, supplied map keys, or map values, and missing
-  membership leaves the material absent with status
+  domain-separated selected `key_fingerprint => value_fingerprint`
+  preimage. It does not echo raw selected keys, supplied map keys, or map
+  values, and missing membership leaves the material absent with status
   `blocked-selected-entry-membership-not-matched`.
 - The replay row also carries
   `selectedEntryCommitmentProofInputDigestAlgorithm` from the boundary
@@ -6814,8 +6818,8 @@ Seventy-fifth implementation slice (2026-07-03):
 - Map lookup replay validation now also materializes valid map snapshot
   commitments as redacted adapter-derived proof-input rows. The row uses
   `derivationKind: map-lookup-snapshot-commitment`, binding kind
-  `map-lookup-snapshot-commitment-proof-input`, `Bytes<16>` type, `[16]`
-  field widths, the replay-adapter snapshot digest/algorithm/entry
+  `map-lookup-snapshot-commitment-proof-input`, `Bytes<32>` type,
+  `[1, 31]` field widths, the replay-adapter snapshot digest/algorithm/entry
   count, and status
   `adapter-map-snapshot-commitment-bound-as-redacted-proof-input`.
 - The proof-runner input contract now lists both adapter-derived map
@@ -7620,12 +7624,14 @@ One hundred-thirteenth implementation slice (2026-07-05):
   `map-abi-contract` family covering each required
   `mapLookupEvidence` proof-contract field
   (`mapSnapshotCommitment`, `selectedEntryCommitment`,
-  `membershipProof`, and `selectedValueMembershipBinding`) under both
-  missing-field and malformed-non-object shapes.
+  `membershipProof`, and `selectedValueMembershipBinding`) under
+  missing-field, malformed-non-object, and nested-malformed-field
+  shapes. Later replay hardening also adds a separate `map-proof-spoof`
+  family for replay-supplied proof-semantic sections/fields.
 - `generated-model-invalid-families` includes that family in the seeded
   rotation. `generated-model-invalid-shrinkers` rejects minimizations
-  that change either the ABI field or the missing-vs-malformed shape,
-  even when the backend failure code is identical for the same field.
+  that change the ABI field, nested field, or malformed shape, even when
+  the backend failure code is identical for the same field.
 - `generated-model-invalid-replays` persists a new
   `map-abi-contract` replay payload kind. It records the mutation
   recipe, expected phase/code/status, model IDs, and SHA-256 digests,
@@ -7793,6 +7799,31 @@ One hundred-nineteenth implementation slice (2026-07-05):
   not promote map lookup circuits; real map-root/path membership,
   non-membership, and selected-value membership binding still require
   an official IrSource/ZKIR proof schema.
+
+One hundred-twentieth implementation slice (2026-07-05):
+
+- Map lookup adapter snapshot commitments now use a
+  `Bytes<32>` / `[1, 31]` proof-input contract with digest algorithm
+  `sha256-adapter-map-snapshot-commitment-v1`. The digest preimage is
+  domain-separated and includes the map name plus sorted normalized
+  key/value fingerprints. The IrSource map/root evidence mirrors the
+  widened proof-input type and field widths, so the simple lookup
+  candidate input count increases by one.
+- Matched selected-entry material digests now use
+  `sha256-adapter-selected-entry-material-v1` over a domain-separated
+  map-name plus selected `key_fingerprint => value_fingerprint`
+  preimage. This remains redacted adapter metadata; the selected-entry
+  proof input itself still uses the pinned
+  `persistent-hash-selected-key-value-v1` in-circuit assertion path.
+- The generated invalid-profile replay harness now covers nested
+  malformed map proof ABI fields in addition to missing/non-object
+  contract fields, and adds a `map-proof-spoof` family for
+  replay-supplied `derivedProofInputs`, `mapLookupEvidence`,
+  `membershipProof`, and `selectedValueMembershipBinding` payloads.
+- This hardens the MZK-K proof boundary without changing the promotion
+  gate: map lookup remains blocked until official membership,
+  non-membership, and selected-value membership binding semantics are
+  pinned and lowered.
 
 Required work:
 

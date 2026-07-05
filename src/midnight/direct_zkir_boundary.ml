@@ -333,10 +333,10 @@ let map_lookup_evidence_json ir map_name key_compact loc =
             ("inputKind", `String "map-snapshot-commitment");
             ("source", `String "replay-adapter-map-snapshot-commitment");
             ("bindingKind", `String "map-lookup-snapshot-commitment-proof-input");
-            ("compactType", `String "Bytes<16>");
-            ("fieldByteWidths", `List [ `Int 16 ]);
+            ("compactType", `String "Bytes<32>");
+            ("fieldByteWidths", `List [ `Int 1; `Int 31 ]);
             ( "digestAlgorithm",
-              `String "md5-normalized-map-entry-fingerprints-v1" );
+              `String "sha256-adapter-map-snapshot-commitment-v1" );
             ("visibility", `String "public-proof-input");
             ("payloadRedacted", `Bool true);
           ]

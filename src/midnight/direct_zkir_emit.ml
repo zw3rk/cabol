@@ -3367,11 +3367,11 @@ let map_snapshot_commitment_binding_kind =
   "map-lookup-snapshot-commitment-proof-input"
 
 let map_snapshot_commitment_digest_algorithm =
-  "md5-normalized-map-entry-fingerprints-v1"
+  "sha256-adapter-map-snapshot-commitment-v1"
 
-let map_snapshot_commitment_type = "Bytes<16>"
+let map_snapshot_commitment_type = "Bytes<32>"
 
-let map_snapshot_commitment_widths = [ 16 ]
+let map_snapshot_commitment_widths = [ 1; 31 ]
 
 let map_selected_entry_commitment_binding_kind =
   "map-lookup-selected-entry-commitment-proof-input"

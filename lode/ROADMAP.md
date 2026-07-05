@@ -319,10 +319,11 @@ semantics are pinned. The backend replay
 adapter also consumes
 `mapLookupEvidence` for simple
 public selected-key membership checks and, for valid map snapshots,
-computes a redacted adapter-side snapshot commitment digest over
-normalized key/value fingerprints. For matched selected entries it also
-computes a redacted selected-entry material digest over the normalized
-selected `key_fingerprint => value_fingerprint` pair and materializes a
+computes a redacted SHA-256 adapter-side snapshot commitment digest over
+a domain-separated map-name plus normalized key/value fingerprint
+preimage. For matched selected entries it also computes a redacted
+SHA-256 selected-entry material digest over a domain-separated selected
+`key_fingerprint => value_fingerprint` preimage and materializes a
 redacted `derivedProofInputs` row for the selected-entry commitment only
 after selected-key, membership, and selected-value validation succeed.
 Valid map snapshots also materialize a redacted `derivedProofInputs` row
@@ -332,10 +333,10 @@ This is not official map lookup promotion. The IrSource candidate path
 now records `mapLookupEvidenceLowering` rows, refuses whole-map
 scalarization with map-specific blockers, labels the replay-adapter
 snapshot commitment as the current commitment source, binds the derived
-`Bytes<16>` snapshot commitment as an explicit proof input, treats that
-snapshot commitment as the bound snapshot-root proof input for this
-candidate path, binds selected map values as explicit proof inputs, and
-binds a `Bytes<32>` selected-entry commitment proof input with an
+`Bytes<32>` / `[1, 31]` snapshot commitment as an explicit proof input,
+treats that snapshot commitment as the bound snapshot-root proof input
+for this candidate path, binds selected map values as explicit proof
+inputs, and binds a `Bytes<32>` selected-entry commitment proof input with an
 official v2 `assert` over the folded selected key/value hash-equality
 checks. The boundary, replay report, and `mapLookupEvidenceLowering` rows
 now also name the blocked `membershipProof` and
@@ -348,10 +349,14 @@ proof-runner invocation; it is not a membership proof. Replay validation
 also rejects missing or non-object ABI-side map proof contracts
 (`mapSnapshotCommitment`, `selectedEntryCommitment`, `membershipProof`,
 and `selectedValueMembershipBinding`) before proof-runner invocation.
-The generated invalid-profile replay harness now covers the full
-four-field by missing/malformed shape matrix for that ABI contract
-surface and shrink-locks both the field and shape, while persisting only
-mutation recipes and digests.
+It also rejects nested malformed ABI-side map proof contract fields for
+the currently pinned contract schema. The generated invalid-profile
+replay harness now covers the full four-field by
+missing/non-object/nested-malformed shape matrix for that ABI contract
+surface, plus replay-supplied map proof-semantic spoofing of
+`derivedProofInputs`, `mapLookupEvidence`, `membershipProof`, and
+`selectedValueMembershipBinding`; it shrink-locks the field/shape or
+spoof case while persisting only mutation recipes and digests.
 Simple scalar and exact
 fixed-byte `MOVE ... WITH DISCLOSURE` ledger writes now emit v2
 IrSource `output` rows for assigned ledger-write wires, and their

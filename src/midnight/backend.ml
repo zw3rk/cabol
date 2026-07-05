@@ -6988,9 +6988,10 @@ let map_lookup_snapshot_commitment_expected_fields =
     ("inputKind", Expected_string "map-snapshot-commitment");
     ("source", Expected_string "replay-adapter-map-snapshot-commitment");
     ("bindingKind", Expected_string "map-lookup-snapshot-commitment-proof-input");
-    ("compactType", Expected_string "Bytes<16>");
-    ("fieldByteWidths", Expected_int_list [ 16 ]);
-    ("digestAlgorithm", Expected_string "md5-normalized-map-entry-fingerprints-v1");
+    ("compactType", Expected_string "Bytes<32>");
+    ("fieldByteWidths", Expected_int_list [ 1; 31 ]);
+    ( "digestAlgorithm",
+      Expected_string "sha256-adapter-map-snapshot-commitment-v1" );
     ("visibility", Expected_string "public-proof-input");
     ("payloadRedacted", Expected_bool true);
   ]
@@ -8962,6 +8963,23 @@ let map_entries_with_key_fingerprints ~section ~map_name
           |> List.filter_map Fun.id
       | _ -> [])
 
+let map_snapshot_commitment_preimage ~map_name ~canonical_entries =
+  String.concat "\n"
+    [
+      "cabol-midnight-map-snapshot-commitment-v1";
+      "map:" ^ map_name;
+      "entries:";
+      canonical_entries;
+    ]
+
+let selected_entry_commitment_material_preimage ~map_name ~canonical_entry =
+  String.concat "\n"
+    [
+      "cabol-midnight-map-selected-entry-material-v1";
+      "map:" ^ map_name;
+      "entry:" ^ canonical_entry;
+    ]
+
 let map_snapshot_commitment ~section ~map_name (map_boundary : Yojson.Safe.t)
     (map_row : Yojson.Safe.t) =
   match
@@ -9019,8 +9037,10 @@ let map_snapshot_commitment ~section ~map_name (map_boundary : Yojson.Safe.t)
           entry_fingerprints |> List.sort String.compare |> String.concat "\n"
         in
         Some
-          ( Digest.string canonical |> Digest.to_hex,
-            "md5-normalized-map-entry-fingerprints-v1",
+          ( sha256_hex
+              (map_snapshot_commitment_preimage ~map_name
+                 ~canonical_entries:canonical),
+            "sha256-adapter-map-snapshot-commitment-v1",
             List.length entries )
   | _ -> None
 
@@ -9036,8 +9056,10 @@ let selected_entry_commitment_material ~map_name ~selected_key_fingerprint
           replay_value_fingerprint named_value_boundary value_payload
           |> Option.map (fun value_fingerprint ->
                  let canonical = key_fingerprint ^ "=>" ^ value_fingerprint in
-                 ( Digest.string canonical |> Digest.to_hex,
-                   "md5-normalized-selected-entry-fingerprints-v1" ))
+                 ( sha256_hex
+                     (selected_entry_commitment_material_preimage ~map_name
+                        ~canonical_entry:canonical),
+                   "sha256-adapter-selected-entry-material-v1" ))
       | None -> None)
   | _ -> None
 
