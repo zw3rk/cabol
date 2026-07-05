@@ -1501,6 +1501,19 @@ left no `Optimize.olean`, so Bank-01 remains structural optimizer /
 proof-shape scale after preparation, not generated source, preparation,
 or final-SMT-only work.
 
+2026-07-05 Bank-01 indexed spent-input follow-up: Blaster theorem syntax
+now accepts `INPUT N AT SCRIPT-HASH ...` slot predicates for script-hash,
+datum-field equality, and lovelace total quantity. Bank-01 uses concrete
+input-slot witnesses for the account datum fields and bank input lovelace
+instead of aggregate scans; the generated theorem projects those facts,
+destructures `inputData2`, and splits `inputDatum2` fields. Fresh
+`/tmp/cabol-bank01-indexed-input-proof/bank-01-deposit.blaster` builds
+`Spec`, prep-CEK `Prepared`, `Obligations`, and `Diagnostics` for the
+same nonrecursive profile. Direct warmed `CabolBlaster.Optimize` still
+timed out after the full 1200s cap with no `Optimize.olean`, so Bank-01
+remains structural optimizer/proof-shape scale, not missing indexed
+spent-input Blasterization.
+
 2026-07-02 bank-07 follow-up: the token-escape theorem now carries the
 deposit-flow and account-balance runtime guards: bank input/output
 lovelace, non-negative bank delta, updated-account equality, and

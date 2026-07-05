@@ -309,6 +309,25 @@ let show_predicate = function
   | BlasterOutputsAtScriptHashCount (script_hash, expected) ->
       Printf.sprintf "OUTPUTS AT SCRIPT-HASH %s COUNT %s"
         (show_operand script_hash) (show_count_expectation expected)
+  | BlasterInputAtScriptHash (index, script_hash) ->
+      Printf.sprintf "INPUT %d AT SCRIPT-HASH %s"
+        index
+        (show_operand script_hash)
+  | BlasterInputAtScriptHashDatumFieldEquals
+      (input_index, script_hash, field_index, expected) ->
+      Printf.sprintf
+        "INPUT %d AT SCRIPT-HASH %s WITH DATUM-FIELD %d EQUAL TO %s"
+        input_index
+        (show_operand script_hash)
+        field_index
+        (show_operand expected)
+  | BlasterInputAtScriptHashLovelaceTotalQuantity
+      (input_index, script_hash, expected) ->
+      Printf.sprintf
+        "INPUT %d AT SCRIPT-HASH %s WITH LOVELACE TOTAL-QUANTITY %s"
+        input_index
+        (show_operand script_hash)
+        (show_operand expected)
   | BlasterOutputAtScriptHash (index, script_hash) ->
       Printf.sprintf "OUTPUT %d AT SCRIPT-HASH %s"
         index
@@ -1091,6 +1110,9 @@ let predicate_required_purpose = function
   | BlasterInputsAtScriptHashDatumFromCount _
   | BlasterReferenceInputsAtScriptHashDatumFromCount _
   | BlasterOutputsAtScriptHashCount _
+  | BlasterInputAtScriptHash _
+  | BlasterInputAtScriptHashDatumFieldEquals _
+  | BlasterInputAtScriptHashLovelaceTotalQuantity _
   | BlasterOutputAtScriptHash _
   | BlasterOutputAtScriptHashDatumFieldEquals _
   | BlasterOutputAtScriptHashLovelaceTotalQuantity _
@@ -4279,6 +4301,18 @@ let placeholders_for_predicate ~program = function
   | BlasterOutputsAtScriptHashCount (script_hash, expected) ->
       ([], [], [], integer_placeholders_of_count_expectation expected, [],
        script_hash_placeholders_of_operand script_hash, [])
+  | BlasterInputAtScriptHash (_, script_hash) ->
+      ([], [], [], [], [],
+       script_hash_placeholders_of_operand script_hash, [])
+  | BlasterInputAtScriptHashDatumFieldEquals
+      (_, script_hash, _, expected) ->
+      ([], [], [], [], [],
+       script_hash_placeholders_of_operand script_hash,
+       data_placeholders_of_operand expected)
+  | BlasterInputAtScriptHashLovelaceTotalQuantity
+      (_, script_hash, expected) ->
+      ([], [], [], integer_placeholders_of_operand expected, [],
+       script_hash_placeholders_of_operand script_hash, [])
   | BlasterOutputAtScriptHash (_, script_hash) ->
       ([], [], [], [], [],
        script_hash_placeholders_of_operand script_hash, [])
@@ -5429,6 +5463,9 @@ let datum_from_source_fields program = function
   | BlasterInputsAtScriptHashDatumFieldConstrTagCount _
   | BlasterReferenceInputsAtScriptHashDatumFieldConstrTagCount _
   | BlasterOutputsAtScriptHashCount _
+  | BlasterInputAtScriptHash _
+  | BlasterInputAtScriptHashDatumFieldEquals _
+  | BlasterInputAtScriptHashLovelaceTotalQuantity _
   | BlasterOutputAtScriptHash _
   | BlasterOutputAtScriptHashDatumFieldEquals _
   | BlasterOutputAtScriptHashLovelaceTotalQuantity _
@@ -10407,6 +10444,54 @@ let predicate_expr ~program = function
                 "cabolOutputsAtScriptHashCount %s ctx.scriptContextTxInfo.txInfoOutputs"
                 script_hash_expr)
              expected)
+  | BlasterInputAtScriptHash (index, script_hash) ->
+      let script_hash_expr = lean_script_hash_operand program script_hash in
+      Printf.sprintf
+        "(match ctx.scriptContextTxInfo.txInfoInputs[%d]? with\n   | some inputData => %s\n   | none => False)"
+        index
+        (lean_bool_prop
+           (Printf.sprintf
+              "cabolHasScriptAddress %s inputData.txInInfoResolved"
+              script_hash_expr))
+  | BlasterInputAtScriptHashDatumFieldEquals
+      (input_index, script_hash, field_index, expected) ->
+      let script_hash_expr = lean_script_hash_operand program script_hash in
+      let expected_expr = lean_data_operand expected in
+      let has_script =
+        lean_bool_prop
+          (Printf.sprintf
+             "cabolHasScriptAddress %s inputData.txInInfoResolved"
+             script_hash_expr)
+      in
+      let has_datum =
+        lean_bool_prop
+          (Printf.sprintf
+             "cabolOutputInlineDatumFieldEquals %d (%s) inputData.txInInfoResolved"
+             field_index expected_expr)
+      in
+      Printf.sprintf
+        "(match ctx.scriptContextTxInfo.txInfoInputs[%d]? with\n   | some inputData => %s\n   | none => False)"
+        input_index
+        (lean_prop_and has_script has_datum)
+  | BlasterInputAtScriptHashLovelaceTotalQuantity
+      (input_index, script_hash, expected) ->
+      let script_hash_expr = lean_script_hash_operand program script_hash in
+      let expected_expr = lean_integer_operand expected in
+      let has_script =
+        lean_bool_prop
+          (Printf.sprintf
+             "cabolHasScriptAddress %s inputData.txInInfoResolved"
+             script_hash_expr)
+      in
+      let has_lovelace =
+        Printf.sprintf
+          "lovelaceOf inputData.txInInfoResolved.txOutValue = (%s)"
+          expected_expr
+      in
+      Printf.sprintf
+        "(match ctx.scriptContextTxInfo.txInfoInputs[%d]? with\n   | some inputData => %s\n   | none => False)"
+        input_index
+        (lean_prop_and has_script has_lovelace)
   | BlasterOutputAtScriptHash (index, script_hash) ->
       let script_hash_expr = lean_script_hash_operand program script_hash in
       Printf.sprintf
@@ -11698,6 +11783,13 @@ let source_hypotheses_exprs_for ~program theorem ~script_accepts =
   | BlasterPredicatesImplyAccepts predicates ->
       List.map (predicate_expr ~program) predicates
 
+let indexed_input_predicate_index = function
+  | BlasterInputAtScriptHash (index, _)
+  | BlasterInputAtScriptHashDatumFieldEquals (index, _, _, _)
+  | BlasterInputAtScriptHashLovelaceTotalQuantity (index, _, _) ->
+      Some index
+  | _ -> None
+
 let indexed_output_predicate_index = function
   | BlasterOutputAtScriptHash (index, _)
   | BlasterOutputAtScriptHashDatumFieldEquals (index, _, _, _)
@@ -11718,9 +11810,40 @@ let max_indexed_output_index theorem =
   |> List.filter_map indexed_output_predicate_index
   |> List.fold_left max 0
 
+let max_indexed_input_index theorem =
+  let predicates =
+    match theorem.conclusion with
+    | BlasterAcceptsImplies predicates
+    | BlasterPredicatesImplyAccepts predicates ->
+        predicates
+  in
+  predicates
+  |> List.filter_map indexed_input_predicate_index
+  |> List.fold_left max 0
+
+let input_datum_record_name index =
+  if index = 0 then "inputDatum"
+  else Printf.sprintf "inputDatum%d" (index + 1)
+
 let output_datum_record_name index =
   if index = 0 then "outputDatum"
   else Printf.sprintf "outputDatum%d" (index + 1)
+
+let indexed_input_datum_field_source_facts theorem =
+  match theorem.conclusion with
+  | BlasterPredicatesImplyAccepts predicates ->
+      predicates
+      |> List.mapi (fun index predicate ->
+           match predicate with
+           | BlasterInputAtScriptHashDatumFieldEquals
+               (input_index, _, field_index, _) ->
+               Some
+                 ( input_index,
+                   field_index,
+                   Printf.sprintf "hSource%d" (index + 1) )
+           | _ -> None)
+      |> List.filter_map (fun fact -> fact)
+  | BlasterAcceptsImplies _ -> []
 
 let indexed_output_datum_field_source_facts theorem =
   match theorem.conclusion with
@@ -11747,6 +11870,35 @@ let indexed_output_source_fact_projection_blocks theorem =
         |> List.mapi (fun index predicate ->
              let fact_name = Printf.sprintf "hSource%d" (index + 1) in
              match predicate with
+             | BlasterInputAtScriptHash _ ->
+                 Some
+                   ( [ Printf.sprintf
+                         "    try have %sIndexedInput := %s\n"
+                         fact_name
+                         fact_name ],
+                     Printf.sprintf "    try clear %s\n" fact_name )
+             | BlasterInputAtScriptHashDatumFieldEquals _ ->
+                 Some
+                   ( [ Printf.sprintf
+                         "    try have %sIndexedScript := %s.left\n"
+                         fact_name
+                         fact_name;
+                       Printf.sprintf
+                         "    try have %sIndexedDatumField := %s.right\n"
+                         fact_name
+                         fact_name ],
+                     Printf.sprintf "    try clear %s\n" fact_name )
+             | BlasterInputAtScriptHashLovelaceTotalQuantity _ ->
+                 Some
+                   ( [ Printf.sprintf
+                         "    try have %sIndexedScript := %s.left\n"
+                         fact_name
+                         fact_name;
+                       Printf.sprintf
+                         "    try have %sIndexedLovelace := %s.right\n"
+                         fact_name
+                         fact_name ],
+                     Printf.sprintf "    try clear %s\n" fact_name )
              | BlasterOutputAtScriptHash _ ->
                  Some
                    ( [ Printf.sprintf
@@ -12174,9 +12326,10 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         simp_line_with_indent "    " names
       in
       let input_split_count =
+        let indexed_slots = max_indexed_input_index theorem + 1 in
         match inputs_occurs_bound program with
-        | Some limit -> max 1 limit
-        | None -> 1
+        | Some limit -> max indexed_slots limit
+        | None -> indexed_slots
       in
       let output_split_count =
         let indexed_slots = max_indexed_output_index theorem + 1 in
@@ -12293,6 +12446,17 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                   in
                   let projected_names =
                     match theorem.conclusion, predicate with
+                    | BlasterPredicatesImplyAccepts _,
+                      BlasterInputAtScriptHash _ ->
+                        [ fact_name ^ "IndexedInput" ]
+                    | BlasterPredicatesImplyAccepts _,
+                      BlasterInputAtScriptHashDatumFieldEquals _ ->
+                        [ fact_name ^ "IndexedScript";
+                          fact_name ^ "IndexedDatumField" ]
+                    | BlasterPredicatesImplyAccepts _,
+                      BlasterInputAtScriptHashLovelaceTotalQuantity _ ->
+                        [ fact_name ^ "IndexedScript";
+                          fact_name ^ "IndexedLovelace" ]
                     | BlasterPredicatesImplyAccepts _,
                       BlasterOutputAtScriptHash _ ->
                         [ fact_name ^ "IndexedOutput" ]
@@ -12433,7 +12597,16 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         | facts ->
             let input_record_split =
               if has_input_bound_guard && input_facts <> [] then
+                let extra_input_splits =
+                  List.init (max 0 (input_split_count - 1)) (fun i ->
+                      let index = i + 2 in
+                      Printf.sprintf
+                        "    try (rcases inputData%d with ⟨inputOutRef%d, inputResolved%d⟩)\n    try (rcases inputResolved%d with ⟨inputAddress%d, inputValue%d, inputDatum%d, inputRefScript%d⟩)\n"
+                        index index index index index index index index)
+                  |> String.concat ""
+                in
                 "    rcases inputData1 with ⟨inputOutRef, inputResolved⟩\n    rcases inputResolved with ⟨inputAddress, inputValue, inputDatum, inputRefScript⟩\n"
+                ^ extra_input_splits
               else
                 ""
             in
@@ -12480,6 +12653,12 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                 Printf.sprintf
                   "  all_goals\n    rcases inputAddress with ⟨inputCredential, inputStakeCredential⟩\n    cases inputCredential <;>\n      try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at %s ⊢\n"
                   fact_names
+                ^ (List.init (max 0 (input_split_count - 1)) (fun i ->
+                     let index = i + 2 in
+                     Printf.sprintf
+                       "  all_goals\n    try (\n      rcases inputAddress%d with ⟨inputCredential%d, inputStakeCredential%d⟩\n      cases inputCredential%d <;>\n        try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at %s ⊢\n    )\n"
+                       index index index index fact_names)
+                   |> String.concat "")
               else
                 ""
             in
@@ -12681,6 +12860,120 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                      ~rest_prefix)
             |> String.concat ""
       in
+      let input_datum_field_split =
+        let field_facts =
+          indexed_input_datum_field_source_facts theorem
+        in
+        let add_fact grouped (input_index, field_index, fact_name) =
+          let rec loop = function
+            | [] -> [(input_index, field_index, [fact_name])]
+            | (existing_input, max_field, facts) :: rest
+              when existing_input = input_index ->
+                ( existing_input,
+                  max max_field field_index,
+                  fact_name :: facts )
+                :: rest
+            | head :: rest -> head :: loop rest
+          in
+          loop grouped
+        in
+        let split_field_list ~facts ~max_field_index ~fields_name
+            ~field_prefix ~rest_prefix =
+          let rec loop indent index list_name =
+            if index > max_field_index then
+              ""
+            else
+              let field_name =
+                Printf.sprintf "%s%d" field_prefix index
+              in
+              let rest_name =
+                if index = 0 then
+                  rest_prefix
+                else
+                  Printf.sprintf "%s%d" rest_prefix index
+              in
+              let tail_split =
+                if index >= max_field_index then
+                  ""
+                else
+                  Printf.sprintf
+                    "%s  try (\n%s    rename_i %s %s\n%s%s  )\n"
+                    indent
+                    indent
+                    field_name
+                    rest_name
+                    (loop (indent ^ "    ") (index + 1) rest_name)
+                    indent
+              in
+              Printf.sprintf
+                "%sall_goals\n%s  try cases %s <;>\n%s    try simp [cabolOutputInlineDatumFieldEquals] at %s ⊢\n%s  try contradiction\n%s"
+                indent
+                indent
+                list_name
+                indent
+                facts
+                indent
+                tail_split
+          in
+          loop "  " 0 fields_name
+        in
+        match field_facts, record_facts with
+        | [], _ | _, [] -> ""
+        | _ ->
+            field_facts
+            |> List.fold_left add_fact []
+            |> List.sort (fun (left, _, _) (right, _, _) ->
+                 compare left right)
+            |> List.map (fun (input_index, max_field_index, facts) ->
+                 let datum_name = input_datum_record_name input_index in
+                 let suffix =
+                   if input_index = 0 then
+                     ""
+                   else
+                     string_of_int (input_index + 1)
+                 in
+                 let inline_name =
+                   Printf.sprintf "inputInlineDatum%s" suffix
+                 in
+                 let tag_name =
+                   Printf.sprintf "inputDatumTag%s" suffix
+                 in
+                 let fields_name =
+                   Printf.sprintf "inputDatumFields%s" suffix
+                 in
+                 let field_prefix =
+                   Printf.sprintf "inputDatumField%s_" suffix
+                 in
+                 let rest_prefix =
+                   Printf.sprintf "inputDatumFieldRest%s" suffix
+                 in
+                 let fact_names =
+                   record_facts @ facts
+                   |> List.sort_uniq String.compare
+                   |> String.concat " "
+                 in
+                 let datum_cases =
+                   Printf.sprintf
+                     "  all_goals\n    try (\n      cases %s <;>\n        try simp [cabolOutputInlineDatumFieldEquals] at %s ⊢\n      try contradiction\n    )\n"
+                     datum_name
+                     fact_names
+                 in
+                 datum_cases
+                 ^ Printf.sprintf
+                     "  all_goals\n    try rename_i %s\n    try cases %s <;>\n      try simp [cabolOutputInlineDatumFieldEquals] at %s ⊢\n    try contradiction\n  all_goals\n    try rename_i %s %s\n"
+                     inline_name
+                     inline_name
+                     fact_names
+                     tag_name
+                     fields_name
+                 ^ split_field_list
+                     ~facts:fact_names
+                     ~max_field_index
+                     ~fields_name
+                     ~field_prefix
+                     ~rest_prefix)
+            |> String.concat ""
+      in
       let input_datum_split =
         let has_datum_predicate hypothesis =
           string_contains ~needle:"cabolOutputInlineDatumEquals"
@@ -12749,8 +13042,8 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
       in
       let output_slot_fact_projection, output_slot_fact_clear =
         if
-          has_output_bound_guard
-          && output_facts <> []
+          ((has_input_bound_guard && input_facts <> [])
+           || (has_output_bound_guard && output_facts <> []))
           && not (theorem_can_clear_projection_facts ~program theorem)
         then
           indexed_output_source_fact_projection_blocks theorem
@@ -12964,6 +13257,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
       ^ output_datum_field_split
       ^ output_slot_fact_projection
       ^ datum_split
+      ^ input_datum_field_split
       ^ input_datum_split
       ^ transparent_datum_contradiction
       ^ redeemer_split

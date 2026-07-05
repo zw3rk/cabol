@@ -794,6 +794,21 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > with no `Optimize.olean`. Bank-01 remains structural optimizer /
 > proof-shape scale after preparation, not generated source,
 > CEK-preparation, or final-SMT-only work.
+> A later Bank-01 indexed spent-input witness pass added theorem syntax
+> for `INPUT N AT SCRIPT-HASH ...`, including datum-field equality and
+> lovelace total-quantity slot facts, then changed the Bank-01 account
+> input datum witnesses and bank input lovelace witness from aggregate
+> scans to concrete input slots. The generated theorem now projects
+> `hSource5`/`hSource6` account input datum facts and `hSource10` bank
+> input lovelace facts, destructures `inputData2`, and splits
+> `inputDatum2` field lists. Fresh
+> `/tmp/cabol-bank01-indexed-input-proof/bank-01-deposit.blaster` builds
+> `Spec`, prep-CEK `Prepared`, `Obligations`, and `Diagnostics` for the
+> same 83,567-byte / 1,027-line / 151-builtin nonrecursive profile.
+> Direct warmed `CabolBlaster.Optimize` in that preserved workspace still
+> timed out after the full 1200s cap with no `Optimize.olean`, so Bank-01
+> is not missing indexed spent-input Blasterization; the remaining
+> blocker is still structural optimizer/proof-shape scale.
 > A bank-07 guard-aligned
 > theorem witness now carries the deposit-flow/account-balance runtime
 > guards and also still times out in `CabolBlaster.Theorems` after 300s.
