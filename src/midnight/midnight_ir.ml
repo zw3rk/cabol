@@ -1817,7 +1817,9 @@ let validate_declaration_initializers declarations =
   declarations
   |> List.filter_map (fun (decl : declaration) ->
        match decl.value with
-       | Some (OpLiteral lit) -> Some (validate_literal_width decl.loc decl lit)
+       | Some source ->
+           Some
+             (validate_assignment_source declarations decl.loc (Some decl) source)
        | _ -> None)
   |> List.concat
 

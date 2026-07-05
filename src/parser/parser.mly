@@ -562,6 +562,8 @@ value_item:
   | ZERO { OpInteger 0 }
   | ZEROS { OpInteger 0 }
   | ZEROES { OpInteger 0 }
+  | TRUE { OpBool true }
+  | FALSE { OpBool false }
   | SPACES { OpLiteral "" }
   | LOW_VALUES { OpIdentifier "LOW-VALUES" }
 

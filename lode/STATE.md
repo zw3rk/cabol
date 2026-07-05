@@ -89,7 +89,14 @@ promotes through verified official-direct replay for both `true` and
 `false` Boolean inputs, and rejects a
 non-Boolean replay payload with
 `official-proof-runner-replay-missing-boolean` before proof-runner
-invocation. The same `PIC BOOLEAN` storage spelling now also has focused
+invocation. The spelling now also has focused
+declaration-initializer coverage: `VALUE TRUE` / `VALUE FALSE` parse as
+COBOL-85-style Boolean operands, initialize source-level Boolean
+constant wires with one-byte storage plus one-bit IrSource metadata, and
+are type-checked by the same assignment rules, so `PIC 9 VALUE TRUE`
+and `PIC BOOLEAN VALUE 1` fail with `MIDNIGHT-TYPE-002` instead of
+being coerced or truncated.
+The same `PIC BOOLEAN` storage spelling now also has focused
 selected same-target ledger-write replay evidence under MZK-L: exhaustive
 public `IF` disclosure into a Boolean ledger target lowers to
 field-wise `cond_select`, keeps one-bit IrSource constraints, and
@@ -4238,8 +4245,11 @@ such as `OCTET-VECTOR LENGTH 5 VALUE "HELLO"` and native scalar Field
 constants such as `ZK-FIELD-ELEMENT VALUE 42` now also promote through
 verified official-direct replay as zero-input return circuits,
 preserving exact field width and literal `load_imm` bytes in the
-IrSource map. Decimal literals assigned to Field targets are carried as
-Field-typed `wire.expr.uint-literal` rows, emit one 32-byte
+IrSource map. Source-level `PIC BOOLEAN VALUE TRUE/FALSE` declarations
+now follow the same path, preserving one-bit Boolean semantics in the
+IrSource map and emitting `load_imm "01"` or `load_imm "00"` for
+zero-input return circuits. Decimal literals assigned to Field targets
+are carried as Field-typed `wire.expr.uint-literal` rows, emit one 32-byte
 `field-literal-output`, and fail closed with
 `official-irsource-field-literal-*` diagnostics for invalid scalar
 payloads.

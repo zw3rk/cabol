@@ -54,6 +54,8 @@ let () =
     
     (* With following clause *)
     ("PIC 9(10) VALUE ZERO", ["PIC"; "PICTURE(9(10))"; "VALUE"; "ZERO"]);
+    ("PIC BOOLEAN VALUE TRUE", ["PIC"; "PICTURE(BOOLEAN)"; "VALUE"; "TRUE"]);
+    ("PIC BOOLEAN VALUE FALSE", ["PIC"; "PICTURE(BOOLEAN)"; "VALUE"; "FALSE"]);
     ("PIC X(20) USAGE DISPLAY", ["PIC"; "PICTURE(X(20))"; "USAGE"; "DISPLAY"]);
     
     (* Edge cases *)

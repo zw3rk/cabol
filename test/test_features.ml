@@ -2,6 +2,7 @@
 
 open OUnit2
 open Cabol_cps.Cps_ast
+module Ast = Cabol_common.Ast
 
 let rec count_primop target = function
   | Cabol_cps.Cps_ast.TPrimApp (op, args, _) ->
@@ -548,6 +549,46 @@ let test_cps_optimizer_preserves_select_binding _ =
       assert_failure
         "CPS optimizer must not substitute TSelect across branches"
 
+let test_midnight_boolean_value_initializer_parse _ =
+  let source = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BoolValueInit.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 TRUE-FLAG PIC BOOLEAN VALUE TRUE.
+01 FALSE-FLAG PIC BOOLEAN VALUE FALSE.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+END CONTRACT BoolValueInit.
+|} in
+  match Cabol_parser.Parse.parse_string source with
+  | Ok ast ->
+      let find_value name =
+        match
+          ast.Ast.data.node.working_storage
+          |> List.find_opt (fun entry ->
+               match entry.Ast.node with
+               | Ast.DataDescription dd -> String.equal dd.name name
+               | _ -> false)
+        with
+        | Some { Ast.node = Ast.DataDescription dd; _ } -> dd.value
+        | _ -> assert_failure ("missing parsed declaration " ^ name)
+      in
+      assert_equal ~msg:"TRUE initializer should parse as OpBool true"
+        (Some (Ast.OpBool true)) (find_value "TRUE-FLAG");
+      assert_equal ~msg:"FALSE initializer should parse as OpBool false"
+        (Some (Ast.OpBool false)) (find_value "FALSE-FLAG")
+  | Error err ->
+      assert_failure (Cabol_parser.Parse.format_error err)
+
 let suite =
   "CABOL Tests" >::: [
     "basic parse" >:: test_basic_parse;
@@ -561,6 +602,8 @@ let suite =
     "midnight disclose from rejected" >:: test_midnight_disclose_from_rejected;
     "midnight arithmetic disclosure parse"
     >:: test_midnight_arithmetic_disclosure_parse;
+    "midnight boolean value initializer parse"
+    >:: test_midnight_boolean_value_initializer_parse;
     "midnight reject transaction requires code"
     >:: test_midnight_reject_transaction_requires_code;
     "cardano low-values initializer compiles"

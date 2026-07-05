@@ -4462,6 +4462,40 @@ END CONTRACT PURE-BOOLEAN-CONSTANT-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_boolean_value_constant_program =
+    parse_source ~filename:"pure_boolean_value_constant_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-BOOLEAN-VALUE-CONSTANT-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SOURCE-FLAG PIC BOOLEAN VALUE TRUE.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    GOBACK RETURNING SOURCE-FLAG.
+
+END CONTRACT PURE-BOOLEAN-VALUE-CONSTANT-OFFICIAL.
+|}
+  in
+  let pure_boolean_value_constant_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-BOOLEAN-VALUE-CONSTANT-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_boolean_constant_extra_input_replay =
     "{\n\
     \  \"format\": \"cabol-midnight-replay-input\",\n\
@@ -12608,6 +12642,53 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     (Sys.file_exists
        (Filename.concat pure_boolean_constant_dir
           "direct-zkir/official/run.proof.json"));
+  let ( pure_boolean_value_constant_dir,
+        pure_boolean_value_constant_manifest,
+        pure_boolean_value_constant_proof_index ) =
+    compile_with_scripts ~program_override:pure_boolean_value_constant_program
+      ~proof_runner_script:run_boolean_runner_script
+      ~replay_input_text:pure_boolean_value_constant_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_boolean_value_constant_success"
+      success_proof_script
+  in
+  assert_contains "verified pure boolean value constant replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_boolean_value_constant_manifest;
+  assert_contains
+    "verified pure boolean value constant records zero required inputs"
+    {|"requiredReplayInputCount": 0|} pure_boolean_value_constant_manifest;
+  assert_contains "verified pure boolean value constant records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_boolean_value_constant_manifest;
+  assert_contains
+    "verified pure boolean value constant records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_boolean_value_constant_manifest;
+  assert_contains "verified pure boolean value constant marks official zkir true"
+    {|"officialZkir": true|} pure_boolean_value_constant_manifest;
+  assert_contains "verified pure boolean value constant proof index marks official"
+    {|"officialZkir": true|} pure_boolean_value_constant_proof_index;
+  let pure_boolean_value_constant_official_text =
+    read_file
+      (Filename.concat pure_boolean_value_constant_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure boolean value constant official text has irsource"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_boolean_value_constant_official_text;
+  assert_contains "pure boolean value constant records zero proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 0|}
+    pure_boolean_value_constant_official_text;
+  assert_contains "pure boolean value constant records working constant"
+    {|"sourceName": "SOURCE-FLAG"|} pure_boolean_value_constant_official_text;
+  assert_contains "pure boolean value constant records constant binding"
+    {|"bindingKind": "constant"|} pure_boolean_value_constant_official_text;
+  assert_contains "pure boolean value constant records boolean width"
+    {|"fieldByteWidths": [ 1 ]|} pure_boolean_value_constant_official_text;
+  assert_contains "pure boolean value constant records true load"
+    {|"op": "load_imm", "imm": "01"|}
+    pure_boolean_value_constant_official_text;
   let ( _boolean_constant_bad_dir,
         boolean_constant_bad_manifest,
         boolean_constant_bad_proof_index ) =
@@ -28379,6 +28460,57 @@ END CONTRACT OFFICIAL-IRSOURCE-SOURCE-BOOLEAN-SCALAR-IDENTITY.
   assert_contains "source boolean scalar records identity output binding"
     {|"bindingKind": "identity-function-call-output"|} official_text;
   assert_not_contains "source boolean scalar avoids unsupported type blocker"
+    "official-irsource-type-unsupported" official_text
+
+let test_midnight_official_irsource_lowers_source_boolean_value_initializer
+    _ =
+  let program =
+    parse_source
+      ~filename:"official_irsource_source_boolean_value_initializer.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-BOOLEAN-VALUE-INITIALIZER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SOURCE-FLAG PIC BOOLEAN VALUE FALSE.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    GOBACK RETURNING SOURCE-FLAG.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-BOOLEAN-VALUE-INITIALIZER.
+|}
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source boolean value initializer compact signature"
+    "export pure circuit run(): Boolean" compact;
+  assert_contains "source boolean value initializer compact constant"
+    "const source_flag: Boolean = false;" compact;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "source boolean value initializer official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "source boolean value initializer irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source boolean value initializer records zero inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 0|} official_text;
+  assert_contains "source boolean value initializer records source flag"
+    {|"sourceName": "SOURCE-FLAG"|} official_text;
+  assert_contains "source boolean value initializer records constant binding"
+    {|"bindingKind": "constant"|} official_text;
+  assert_contains "source boolean value initializer records boolean byte width"
+    {|"fieldByteWidths": [ 1 ]|} official_text;
+  assert_contains "source boolean value initializer records boolean bit width"
+    {|"fieldBitWidths": [ 1 ]|} official_text;
+  assert_contains "source boolean value initializer emits false load"
+    {|"op": "load_imm", "imm": "00"|} official_text;
+  assert_not_contains "source boolean value initializer avoids unsupported type blocker"
     "official-irsource-type-unsupported" official_text
 
 let test_midnight_official_irsource_lowers_source_boolean_occurs_vectors _ =
@@ -48039,6 +48171,60 @@ END CONTRACT BYTES-TO-INTEGER.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-TYPE-002" ir.diagnostics
 
+let test_midnight_rejects_boolean_initializer_for_integer _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BOOLEAN-INIT-INTEGER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 BAD-VALUE PIC 9 VALUE TRUE.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    GOBACK RETURNING BAD-VALUE.
+
+END CONTRACT BOOLEAN-INIT-INTEGER.
+|}
+  in
+  let program =
+    parse_source ~filename:"boolean_init_integer.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-TYPE-002" ir.diagnostics
+
+let test_midnight_rejects_integer_initializer_for_boolean _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. INTEGER-INIT-BOOLEAN.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 BAD-FLAG PIC BOOLEAN VALUE 1.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    GOBACK RETURNING BAD-FLAG.
+
+END CONTRACT INTEGER-INIT-BOOLEAN.
+|}
+  in
+  let program =
+    parse_source ~filename:"integer_init_boolean.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-TYPE-002" ir.diagnostics
+
 let test_midnight_field_usage_requires_field_pic _ =
   let source =
     {|
@@ -58063,6 +58249,9 @@ let suite =
          "official irsource lowers source boolean scalar identity"
          >::
          test_midnight_official_irsource_lowers_source_boolean_scalar_identity;
+         "official irsource lowers source boolean value initializer"
+         >::
+         test_midnight_official_irsource_lowers_source_boolean_value_initializer;
          "official irsource lowers source boolean occurs vectors"
          >::
          test_midnight_official_irsource_lowers_source_boolean_occurs_vectors;
@@ -58670,6 +58859,10 @@ let suite =
          >:: test_midnight_rejects_integer_to_bytes_move;
          "bytes to integer move is diagnostic"
          >:: test_midnight_rejects_bytes_to_integer_move;
+         "boolean initializer for integer is diagnostic"
+         >:: test_midnight_rejects_boolean_initializer_for_integer;
+         "integer initializer for boolean is diagnostic"
+         >:: test_midnight_rejects_integer_initializer_for_boolean;
          "field usage requires field pic"
          >:: test_midnight_field_usage_requires_field_pic;
          "octet vector usage requires byte pic"
