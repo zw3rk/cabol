@@ -154,6 +154,10 @@ artifact-navigation metadata through `midnightPreviewSummary`, including
 backend readiness, preview sidecar counts, diagnostics and comparison
 machine diagnostic counts, proof-artifact/replay artifact names, and an
 explicit no-filesystem/no-official-toolchain preview status.
+Manifest and proof-index `officialDirectProofArtifacts` summaries now
+also machine-classify stale official proof/source-map artifacts with an
+`artifact-lifecycle` phase, stable stale-artifact codes, public artifact
+locations, and redacted/public-only metadata.
 Serializer,
 proof-tool, and proof-runner pin validators now also reject official
 command/library pins that do not declare the same `mock-compile`,

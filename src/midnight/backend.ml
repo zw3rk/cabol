@@ -6270,6 +6270,84 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
       | None ->
           "Official direct proof artifact generation was not requested for this backend mode."
   in
+  let machine_phase =
+    match failure_phase with
+    | Some "official-proof-artifact-lifecycle" -> "artifact-lifecycle"
+    | Some phase -> phase
+    | None -> "configuration"
+  in
+  let machine_code =
+    if stale_artifacts_block then "stale-official-artifacts-present" else status
+  in
+  let machine_status =
+    `Assoc
+      [
+        ("target", `String "MIDNIGHT-ZKIR-V1");
+        ("backendMode", `String (backend_mode_name backend_mode));
+        ("phase", `String machine_phase);
+        ( "failurePhase",
+          match failure_phase with Some phase -> `String phase | None -> `Null
+        );
+        ("code", `String machine_code);
+        ("status", `String status);
+        ("officialZkir", `Bool official_direct_success);
+        ("rawZkirEmitted", `Bool official_direct_success);
+        ("staleArtifactsPresent", `Bool stale_artifacts_present);
+        ("staleArtifactCount", `Int (List.length stale_artifacts));
+      ]
+  in
+  let stale_artifact_machine_row path =
+    `Assoc
+      [
+        ("target", `String "MIDNIGHT-ZKIR-V1");
+        ("backendMode", `String (backend_mode_name backend_mode));
+        ("phase", `String "artifact-lifecycle");
+        ("failurePhase", `String "official-proof-artifact-lifecycle");
+        ("layer", `String "official-direct-proof-artifacts");
+        ("code", `String "stale-official-proof-artifact");
+        ("locationKind", `String "official-direct-proof-artifact");
+        ( "location",
+          `Assoc
+            [
+              ("kind", `String "official-direct-proof-artifact");
+              ("artifactRoot", `String "direct-zkir/official/");
+              ("artifact", `String path);
+              ("status", `String status);
+            ] );
+        ("redactionStatus", `String "public-artifact-metadata-only");
+        ( "humanMessage",
+          `String
+            "A pre-existing untrusted official proof artifact blocks the current official-direct compile." );
+      ]
+  in
+  let machine_diagnostics =
+    if stale_artifacts_block then
+      `Assoc
+        [
+          ("target", `String "MIDNIGHT-ZKIR-V1");
+          ("backendMode", `String (backend_mode_name backend_mode));
+          ("phase", `String "artifact-lifecycle");
+          ("failurePhase", `String "official-proof-artifact-lifecycle");
+          ("layer", `String "official-direct-proof-artifacts");
+          ("code", `String "stale-official-artifacts-present");
+          ( "locationKind",
+            `String "official-direct-proof-artifact-lifecycle" );
+          ( "location",
+            `Assoc
+              [
+                ( "kind",
+                  `String "official-direct-proof-artifact-lifecycle" );
+                ("artifactRoot", `String "direct-zkir/official/");
+                ("status", `String status);
+                ("staleArtifactCount", `Int (List.length stale_artifacts));
+                ("staleArtifacts", string_list_json stale_artifacts);
+              ] );
+          ("redactionStatus", `String "public-artifact-metadata-only");
+          ("humanMessage", `String message);
+        ]
+      :: List.map stale_artifact_machine_row stale_artifacts
+    else []
+  in
   `Assoc
     [
       ("format", `String "cabol-official-direct-proof-artifacts");
@@ -6279,6 +6357,9 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
       ("status", `String status);
       ( "failurePhase",
         match failure_phase with Some phase -> `String phase | None -> `Null );
+      ("machineStatus", machine_status);
+      ("machineDiagnostics", `List machine_diagnostics);
+      ("machineDiagnosticCount", `Int (List.length machine_diagnostics));
       ("officialZkir", `Bool official_direct_success);
       ("rawZkirEmitted", `Bool official_direct_success);
       ("officialDirectSuccessPromoted", `Bool official_direct_success);

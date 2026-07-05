@@ -2183,6 +2183,22 @@ let test_midnight_official_direct_artifact_lifecycle_flags_stale_outputs _ =
     {|"stale": true|} manifest;
   assert_contains "stale official proof artifacts add blocker"
     {|"stale-official-artifacts-present"|} manifest;
+  assert_contains "stale official proof artifacts expose machine status"
+    {|"machineStatus": {|} manifest;
+  assert_contains "stale official proof artifacts expose machine diagnostics"
+    {|"machineDiagnostics": [|} manifest;
+  assert_contains "stale official proof artifacts expose machine count"
+    {|"machineDiagnosticCount": 3|} manifest;
+  assert_contains "stale official proof artifacts expose lifecycle phase"
+    {|"phase": "artifact-lifecycle"|} manifest;
+  assert_contains "stale official proof artifacts expose stable stale code"
+    {|"code": "stale-official-artifacts-present"|} manifest;
+  assert_contains "stale official proof artifact row exposes stable code"
+    {|"code": "stale-official-proof-artifact"|} manifest;
+  assert_contains "stale official proof artifact row exposes location kind"
+    {|"locationKind": "official-direct-proof-artifact"|} manifest;
+  assert_contains "stale official proof artifact row keeps public redaction"
+    {|"redactionStatus": "public-artifact-metadata-only"|} manifest;
   assert_contains "stale official serializer tool contract is present"
     {|"officialDirectSerializerToolContract": {|} manifest;
   assert_contains "stale official serializer tool contract reports stale"
@@ -2196,6 +2212,14 @@ let test_midnight_official_direct_artifact_lifecycle_flags_stale_outputs _ =
   in
   assert_contains "proof index reports stale official proof artifacts"
     {|"status": "stale-official-artifacts-present"|} proof_index;
+  assert_contains "proof index exposes stale machine diagnostics"
+    {|"machineDiagnostics": [|} proof_index;
+  assert_contains "proof index exposes stale machine count"
+    {|"machineDiagnosticCount": 3|} proof_index;
+  assert_contains "proof index exposes stale lifecycle phase"
+    {|"phase": "artifact-lifecycle"|} proof_index;
+  assert_contains "proof index exposes stable stale artifact code"
+    {|"code": "stale-official-proof-artifact"|} proof_index;
   assert_contains "proof index lists stale official proof artifact"
     {|"direct-zkir/official/commit.zkir"|} proof_index;
   assert_contains "proof index lists stale official source map"

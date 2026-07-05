@@ -5691,6 +5691,16 @@ status, and human message. The existing `machineStatus` shape remains
 compatible; path-suffixed failure families use stable code values there,
 with the full raw failure string retained in the runner failure list and
 each diagnostic row's `location.failure`.
+The `officialDirectProofArtifacts` summary embedded in both
+`contract.midnight-artifacts.json` and `contract.proof-artifacts.json`
+now also carries `machineStatus`, `machineDiagnostics`, and
+`machineDiagnosticCount` for stale official proof/source-map artifacts.
+Those rows use `phase: "artifact-lifecycle"`, stable
+`stale-official-artifacts-present` / `stale-official-proof-artifact`
+codes, public artifact locations under `direct-zkir/official/`, and
+`redactionStatus: "public-artifact-metadata-only"` so CLI, manifest, and
+proof-index consumers do not have to parse stale artifact prose or path
+suffixes.
 
 
 ## Feature Status Legend
