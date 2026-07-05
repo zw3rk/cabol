@@ -1434,6 +1434,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `Diagnostics` still build with the same nonrecursive profile and
 > 16-source-hypothesis / 278-line theorem, while warmed `Theorems` still
 > times out after 300s.
+> A 2026-07-05 indexed-slot pass then rewrote the cheque cluster's
+> bank input, account input datum-field, account continuation datum-field,
+> and attacker-payout witnesses to concrete `INPUT 0`, `INPUT 1`,
+> `OUTPUT 0`, and `OUTPUT 2` predicates while keeping exact account
+> input/output counts aggregate. Fresh
+> `/tmp/cabol-bank11-13-indexed-slot-proof` generated projects build
+> `Prepared`, `Obligations`, and `Diagnostics` for Bank-11, Bank-12, and
+> Bank-13 under `BLASTER_LAKE_PREP_CEK=1`, and the generated theorem
+> modules project indexed input, datum-field, and output/payout facts.
+> This removes the remaining cheque source-witness co-location cleanup;
+> Bank-11/12/13 remain optimizer/proof-shape scale under the prior strict
+> proof evidence, not missing indexed source Blasterization.
 > A later Bank-13 regeneration confirmed the theorem-module ByteString
 > comparison open is now present next to the `equalsByteString`
 > owner-hash hypothesis. A warm 180s theorem rerun built `Spec` and

@@ -358,6 +358,19 @@ hypothesis is now lower-bound. Warmed `CabolBlaster.Theorems` still times
 out after 300s; later optimizer splits supersede this as an
 optimizer/proof-shape classification.
 
+2026-07-05 bank-11/12/13 indexed-slot follow-up: the cheque theorem
+sources now keep exact account input/output counts aggregate, but use
+concrete slot predicates for the bank input (`INPUT 0`), account input
+datum fields (`INPUT 1`), account continuation datum fields (`OUTPUT 0`),
+and attacker payout (`OUTPUT 2`). Fresh
+`/tmp/cabol-bank11-13-indexed-slot-proof` generated projects rebuild
+`Prepared`, `Obligations`, and `Diagnostics` for bank-11, bank-12, and
+bank-13 under `BLASTER_LAKE_PREP_CEK=1`; the generated theorem modules
+project indexed input, datum-field, and output/payout facts. This closes
+the remaining cheque source-witness co-location cleanup, but not strict
+proof closure; keep Bank-11/12/13 on the existing optimizer/proof-shape
+track.
+
 2026-07-03 bank-11 cheque/source simplification probe: the same
 `/tmp/cabol-bank11-bank-input-lower-bound` scratch theorem added a
 post-structural-split `try simp` over the current-redeemer, datum-field,
