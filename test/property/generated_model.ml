@@ -1514,6 +1514,32 @@ let midnight_ledger_key_declaration =
     boundary_phase = Phase_input_adapter;
   }
 
+let midnight_passing_key_declaration =
+  {
+    declaration_id = "model:decl:midnight:passing-key";
+    source_name = "PASSING-KEY";
+    compact_name = "passing_key";
+    spelling = spelling "05 PASSING-KEY OCTET-VECTOR LENGTH 32.";
+    canonical_pic = Some "PIC X(32)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_ledger_key_output_declaration =
+  {
+    declaration_id = "model:decl:midnight:ledger-key-output";
+    source_name = "LEDGER-KEY";
+    compact_name = "ledger_key";
+    spelling = spelling "01 LEDGER-KEY OCTET-VECTOR LENGTH 32.";
+    canonical_pic = Some "PIC X(32)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Public_ledger_output;
+    boundary_phase = Phase_artifact_lifecycle;
+  }
+
 let midnight_result_bytes_declaration =
   {
     declaration_id = "model:decl:midnight:result-bytes";
@@ -1743,6 +1769,120 @@ let midnight_disclosed_ledger_write_program () =
             "model:outcome:midnight:disclosed-ledger-write:program";
           return_value = None;
           ledger_writes = [ "current_value" ];
+        };
+  }
+
+let midnight_disclosed_ledger_bytes_program () =
+  let passing_key =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:passing-key";
+        compact_name = "passing_key";
+      }
+  in
+  let ledger_key =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:ledger-key-output";
+        compact_name = "ledger_key";
+      }
+  in
+  let disclose =
+    Stmt_disclose
+      {
+        statement_id = "model:stmt:midnight:disclose-ledger-key";
+        source = passing_key;
+        target = ledger_key;
+        spelling =
+          spelling "MOVE PASSING-KEY TO LEDGER-KEY WITH DISCLOSURE";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:set-key";
+      source_name = "SET-KEY";
+      compact_name = "set_key";
+      public_arguments = [ midnight_passing_key_declaration ];
+      statements =
+        [
+          disclose;
+          Stmt_exit_circuit
+            { statement_id = "model:stmt:midnight:set-key:exit" };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:set-key:success";
+            return_value = None;
+            ledger_writes = [ "ledger_key" ];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:disclosed-ledger-bytes";
+    contract_name = "DISCLOSED-LEDGER-BYTES-OFFICIAL";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id =
+            "model:division:midnight:disclosed-bytes:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:disclosed-bytes:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:disclosed-bytes:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:disclosed-bytes:ledger-storage";
+                section_kind = Ledger_storage_section;
+                declarations = [ midnight_ledger_key_output_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:disclosed-bytes:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:disclosed-bytes:entry";
+                section_kind = Linkage_section;
+                declarations = [ midnight_passing_key_declaration ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [
+        midnight_ledger_key_output_declaration;
+        midnight_passing_key_declaration;
+      ];
+    entry_points = [ entry ];
+    scenarios = [];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id =
+            "model:outcome:midnight:disclosed-ledger-bytes:program";
+          return_value = None;
+          ledger_writes = [ "ledger_key" ];
         };
   }
 

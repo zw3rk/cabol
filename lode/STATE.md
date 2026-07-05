@@ -2693,8 +2693,9 @@ The generated-property harness has now started as a separate executable:
 fake-runner paths for static readiness, untrusted pure-hash replay,
 verified pure-hash success, verified scalar read-only ledger success,
 verified fixed-byte constant return success, verified scalar disclosed
-ledger-write success, verified byte-vector
-read-only ledger success, scalar ledger snapshot overflow rejection,
+ledger-write success, verified exact `Bytes<32>` disclosed ledger-write
+success, verified byte-vector read-only ledger success, scalar ledger
+snapshot overflow rejection,
 byte-vector ledger snapshot exact-width rejection, and overwide public
 input rejection, then asserts the stable
 `contract.midnight-proof-runner-replay.json` schema, machine
@@ -2702,7 +2703,7 @@ phase/code/outcome fields, digest fields, command summaries, redaction
 policy, top-level selected external contract decision fields for the
 stable ledger-v8 / ZKIR 2.1 proof-tool and proof-runner contracts, the
 redacted `entryArguments` and structured `ledgerWrites` proof-output
-rows for the scalar disclosed-write case, the
+rows for the scalar and exact byte-vector disclosed-write cases, the
 redacted `ledgerSnapshots` replay rows for scalar and byte-vector ledger
 cases, the `input-adapter` range failure for
 `Uint<64>` overflow, and the `input-adapter` exact-width failure for a
@@ -2796,7 +2797,8 @@ spelling, canonical PIC/USAGE intent, semantic domain, privacy role,
 boundary phase, and expected failures. The
 `generated-model-skeleton` property constructs a Cardano scalar model, a
 Midnight pure-hash model, a Midnight scalar disclosed ledger-write
-model, Midnight scalar and byte-vector read-only ledger models, a
+model, a Midnight exact byte-vector disclosed ledger-write model,
+Midnight scalar and byte-vector read-only ledger models, a
 Midnight fixed-byte constant return model, a rejected `PLUTUS-UPLC-V3`
 model, and an overwide `PIC X(64)` boundary scenario without rendering
 CABOL source.
@@ -2814,17 +2816,19 @@ The first positive renderer layer now exists in
 `test/property/generated_renderer.ml`. It validates a positive model
 before rendering, emits complete `.cabol` contracts for the Cardano
 scalar, Midnight pure-hash, Midnight scalar disclosed ledger-write,
-Midnight scalar and byte-vector read-only ledger, and Midnight
-fixed-byte constant return models, uses the v1 Midnight hash/disclosure,
+Midnight exact byte-vector disclosed ledger-write, Midnight scalar and
+byte-vector read-only ledger, and Midnight fixed-byte constant return
+models, uses the v1 Midnight hash/disclosure,
 `LEDGER-STORAGE`, initialized
 `WORKING-STORAGE`, and read-only/local `GOBACK RETURNING` forms, and the
 `generated-model-positive-renderers` property parses the rendered source
 through the real parser while checking the parsed compiler target and
 lowered Midnight intent. The generated replay-schema property now also
-compiles the scalar disclosed-write success plus the byte-vector
-read-only ledger success and exact-width failure scenarios from generated
-models rather than hand-written source strings. This closes the first
-PBT-E renderer slice plus the first PBT-G scalar disclosed-write,
+compiles the scalar disclosed-write success, exact byte-vector
+disclosed-write success, and the byte-vector read-only ledger success
+and exact-width failure scenarios from generated models rather than
+hand-written source strings. This closes the first PBT-E renderer slice
+plus the first PBT-G scalar/exact byte disclosed-write,
 scalar/byte-vector ledger-read, and fixed-byte constant broadening cases:
 invalid-profile renderers, broader positive shapes, scenario/ABI
 generation, shrinkers, replay files, oracles, and source-level
@@ -4492,8 +4496,9 @@ keeps the proof-runner replay artifact contract, including stable
 top-level replay shape status, section-shape status, shape rows, and
 normalized verifier-result fields, under the generated property harness
 across static readiness, untrusted successful replay, verified successful
-replay, verified scalar disclosed-write replay, verified scalar
-read-only ledger replay, verified byte-vector read-only ledger replay,
+replay, verified scalar disclosed-write replay, verified exact
+byte-vector disclosed-write replay, verified scalar read-only ledger
+replay, verified byte-vector read-only ledger replay,
 verified fixed-byte constant replay, verified
 scalar `ZK-FIELD-ELEMENT` identity replay, scalar ledger snapshot
 overflow rejection, byte-vector ledger snapshot exact-width rejection,
@@ -4508,8 +4513,9 @@ skeleton also exists for PBT-C,
 canonical model invariants exist for PBT-D, and the first PBT-E positive
 renderer/parser-roundtrip slice is in place for the Cardano scalar,
 Midnight pure-hash, Midnight scalar disclosed ledger write, Midnight
-scalar and byte-vector read-only ledger, and Midnight fixed-byte constant
-return generated models. The first deterministic
+exact byte-vector disclosed ledger write, Midnight scalar and
+byte-vector read-only ledger, and Midnight fixed-byte constant return
+generated models. The first deterministic
 PBT-F invalid-profile renderer and ABI-boundary scenario slice now exists
 as `generated-model-invalid-renderers`: it covers missing/unknown target,
 rejected `PLUTUS-UPLC-V3`, old hash `CALL`, implicit witness `USING`,
@@ -4520,8 +4526,8 @@ parser diagnostic codes (`CABOL-TARGET-MISSING`,
 `CABOL-TARGET-UNKNOWN`, `CABOL-TARGET-UNSUPPORTED`, and
 `CABOL-DISCLOSURE-DIRECTION`), and LSP parser diagnostics surface those
 codes. MZK-P is still blocked on broader positive renderers beyond the
-current pure-hash, scalar/byte-vector ledger-read, and fixed-byte
-constant cases,
+current pure-hash, scalar/exact byte disclosed-write,
+scalar/byte-vector ledger-read, and fixed-byte constant cases,
 generalized invalid-profile generation, randomized/generalized
 malformed-emitter generation, scenario/ABI generation, shrinkers, and
 versioned replay files.

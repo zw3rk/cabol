@@ -28,6 +28,7 @@ type scenario =
   | Successful_replay
   | Verified_success
   | Verified_disclosed_write_success
+  | Verified_disclosed_bytes_success
   | Verified_byte_constant_success
   | Verified_ledger_success
   | Verified_ledger_bytes_success
@@ -75,7 +76,7 @@ let target_name = "MIDNIGHT-ZKIR-V1"
 
 let backend_mode_name = "official-direct-zkir"
 
-let scenario_count = 24
+let scenario_count = 25
 
 let default_config =
   {
@@ -433,6 +434,22 @@ let disclosed_write_proof_runner_script =
    printf 'proof runner replay should not run\\n' >&2\n\
    exit 41\n"
 
+let disclosed_bytes_proof_runner_script =
+  "#!/bin/sh\n\
+   if [ \"$1\" = \"--fake-version\" ]; then\n\
+   \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+   \  exit 0\n\
+   fi\n\
+   if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+   \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+   \  printf '{\"circuit\":\"set_key\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"ledger_key\",\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}]}\\n' > \"$5\"\n\
+   \  printf '{\"circuit\":\"set_key\",\"verified\":true}\\n' > \"$6\"\n\
+   \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+   \  exit 0\n\
+   fi\n\
+   printf 'proof runner replay should not run\\n' >&2\n\
+   exit 41\n"
+
 let verifier_reject_proof_runner_script =
   "#!/bin/sh\n\
    if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -700,6 +717,23 @@ let disclosed_write_replay_input =
   \  \"witnessReturns\": []\n\
   }\n"
 
+let disclosed_bytes_replay_input =
+  Printf.sprintf
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"DISCLOSED-LEDGER-BYTES-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"set_key\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"passing_key\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+    base_secret_hex
+
 let ledger_replay_input =
   "{\n\
   \  \"format\": \"cabol-midnight-replay-input\",\n\
@@ -831,6 +865,7 @@ let scenario_name = function
   | Successful_replay -> "successful-replay"
   | Verified_success -> "verified-success"
   | Verified_disclosed_write_success -> "verified-disclosed-write-success"
+  | Verified_disclosed_bytes_success -> "verified-disclosed-bytes-success"
   | Verified_byte_constant_success -> "verified-byte-constant-success"
   | Verified_ledger_success -> "verified-ledger-success"
   | Verified_ledger_bytes_success -> "verified-ledger-bytes-success"
@@ -855,6 +890,7 @@ let scenario_name = function
 
 let scenario_trusted_success = function
   | Verified_success | Verified_disclosed_write_success
+  | Verified_disclosed_bytes_success
   | Verified_ledger_success | Verified_ledger_bytes_success
   | Verified_field_identity_success | Verified_byte_constant_success
   | Verified_incomplete_replay_coverage ->
@@ -873,6 +909,7 @@ let scenario_trusted_success = function
 let scenario_gate_status = function
   | Successful_replay -> "blocked-unverified-proof-runner-contract"
   | Verified_success | Verified_disclosed_write_success
+  | Verified_disclosed_bytes_success
   | Verified_ledger_success | Verified_ledger_bytes_success
   | Verified_field_identity_success | Verified_byte_constant_success ->
       "proof-runner-success-trusted"
@@ -889,6 +926,7 @@ let scenario_gate_status = function
 
 let scenario_promotion_status = function
   | Verified_success | Verified_disclosed_write_success
+  | Verified_disclosed_bytes_success
   | Verified_ledger_success | Verified_ledger_bytes_success
   | Verified_field_identity_success | Verified_byte_constant_success ->
       "promoted-official-direct-zkir"
@@ -898,6 +936,7 @@ let scenario_promotion_status = function
 
 let scenario_official_success = function
   | Verified_success | Verified_disclosed_write_success
+  | Verified_disclosed_bytes_success
   | Verified_ledger_success | Verified_ledger_bytes_success
   | Verified_field_identity_success | Verified_byte_constant_success ->
       true
@@ -914,6 +953,7 @@ let scenario_official_success = function
 
 let scenario_proof_runner_succeeded = function
   | Successful_replay | Verified_success | Verified_disclosed_write_success
+  | Verified_disclosed_bytes_success
   | Verified_ledger_success | Verified_ledger_bytes_success
   | Verified_field_identity_success | Verified_byte_constant_success
   | Verified_incomplete_replay_coverage ->
@@ -958,6 +998,7 @@ let scenario_trusted_proof_artifact_count = function
 
 let scenario_replay_input_validation_status = function
   | Successful_replay | Verified_success | Verified_disclosed_write_success
+  | Verified_disclosed_bytes_success
   | Verified_ledger_success | Verified_ledger_bytes_success
   | Verified_field_identity_success | Verified_byte_constant_success
   | Proof_output_circuit_mismatch | Proof_output_not_object
@@ -980,6 +1021,7 @@ let scenario_replay_input_top_level_shape_status = function
   | Replay_invalid_json -> Some "replay-top-level-unparseable"
   | Replay_top_level_array -> Some "replay-top-level-not-object"
   | Successful_replay | Verified_success | Verified_disclosed_write_success
+  | Verified_disclosed_bytes_success
   | Verified_ledger_success | Verified_ledger_bytes_success
   | Verified_field_identity_success | Verified_byte_constant_success
   | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
@@ -993,6 +1035,7 @@ let scenario_replay_input_top_level_shape_status = function
 
 let scenario_replay_input_section_shape_status = function
   | Successful_replay | Verified_success | Verified_disclosed_write_success
+  | Verified_disclosed_bytes_success
   | Verified_ledger_success | Verified_ledger_bytes_success
   | Verified_field_identity_success | Verified_byte_constant_success
   | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
@@ -1010,6 +1053,7 @@ let scenario_replay_input_section_shape_status = function
 let scenario_contract = function
   | Verified_byte_constant_success -> "PURE-BYTE-CONSTANT-OFFICIAL"
   | Verified_disclosed_write_success -> "DISCLOSED-LEDGER-WRITE-OFFICIAL"
+  | Verified_disclosed_bytes_success -> "DISCLOSED-LEDGER-BYTES-OFFICIAL"
   | Verified_ledger_success | Ledger_snapshot_overflow ->
       "READ-ONLY-LEDGER-DIRECT"
   | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
@@ -1040,6 +1084,7 @@ let scenario_expectation = function
         "success-untrusted",
         true )
   | Verified_success | Verified_disclosed_write_success
+  | Verified_disclosed_bytes_success
   | Verified_ledger_success | Verified_ledger_bytes_success
   | Verified_field_identity_success | Verified_byte_constant_success ->
       ( "proof-runner-prove-and-verify-succeeded-verified",
@@ -1155,7 +1200,8 @@ let scenario_missing_digest_fields = function
   | Replay_missing_entry_arguments_section ->
       [ "proofOutputDigest"; "verificationOutputDigest" ]
   | Successful_replay | Verified_success | Verified_disclosed_write_success
-  | Verified_ledger_success | Verified_ledger_bytes_success
+  | Verified_disclosed_bytes_success | Verified_ledger_success
+  | Verified_ledger_bytes_success
   | Verified_field_identity_success | Verified_byte_constant_success
   | Proof_output_circuit_mismatch | Proof_output_not_object
   | Verification_circuit_mismatch | Verification_output_not_object
@@ -1188,6 +1234,7 @@ let scenario_for_iteration seed iteration =
   | 20 -> Verification_success_conflict
   | 21 -> Verification_success_not_boolean
   | 22 -> Verified_disclosed_write_success
+  | 23 -> Verified_disclosed_bytes_success
   | _ -> Verified_incomplete_replay_coverage
 
 module Model = Generated_model
@@ -1353,14 +1400,14 @@ let expected_ledger_replay_row = function
   | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
       Some ("ledger_key", "bytes", "Bytes<32>")
   | Static_readiness | Successful_replay | Verified_success
-  | Verified_disclosed_write_success | Verified_byte_constant_success
-  | Verified_field_identity_success | Field_identity_over_modulus
-  | Field_identity_wrong_domain | Overwide_public_input | Replay_invalid_json
-  | Replay_top_level_array | Replay_missing_entry_arguments_section
-  | Proof_output_circuit_mismatch | Proof_output_not_object
-  | Verification_circuit_mismatch | Verification_output_not_object
-  | Verification_success_conflict | Verification_success_not_boolean
-  | Verifier_reject
+  | Verified_disclosed_write_success | Verified_disclosed_bytes_success
+  | Verified_byte_constant_success | Verified_field_identity_success
+  | Field_identity_over_modulus | Field_identity_wrong_domain
+  | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
+  | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
+  | Proof_output_not_object | Verification_circuit_mismatch
+  | Verification_output_not_object | Verification_success_conflict
+  | Verification_success_not_boolean | Verifier_reject
   | Verified_incomplete_replay_coverage ->
       None
 
@@ -1403,7 +1450,9 @@ let assert_ledger_replay_input_row scenario json =
 
 let expected_entry_argument_replay_row = function
   | Verified_disclosed_write_success ->
-      Some ("passing_value", "uint", "Uint<64>")
+      Some ("passing_value", "uint", "Uint<64>", "integer")
+  | Verified_disclosed_bytes_success ->
+      Some ("passing_key", "bytes", "Bytes<32>", "bytesHex")
   | Static_readiness | Successful_replay | Verified_success
   | Verified_byte_constant_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_field_identity_success
@@ -1418,7 +1467,7 @@ let expected_entry_argument_replay_row = function
       None
 
 let assert_entry_argument_replay_input_row scenario json =
-  let compact_name, boundary_kind, compact_type =
+  let compact_name, boundary_kind, compact_type, payload_shape =
     match expected_entry_argument_replay_row scenario with
     | Some expected -> expected
     | None ->
@@ -1447,7 +1496,7 @@ let assert_entry_argument_replay_input_row scenario json =
     && json_string_path row [ "failurePhase" ] = Some "input-adapter"
     && json_string_path row [ "boundaryKind" ] = Some boundary_kind
     && json_string_path row [ "compactType" ] = Some compact_type
-    && json_string_path row [ "payloadShape" ] = Some "integer"
+    && json_string_path row [ "payloadShape" ] = Some payload_shape
     && json_bool_path row [ "payloadRedacted" ] = Some true
   in
   if not (List.exists matches rows) then
@@ -1458,7 +1507,9 @@ let assert_entry_argument_replay_input_row scenario json =
 
 let expected_ledger_write_output_row = function
   | Verified_disclosed_write_success ->
-      Some ("current_value", "uint", "Uint<64>")
+      Some ("current_value", "uint", "Uint<64>", "integer")
+  | Verified_disclosed_bytes_success ->
+      Some ("ledger_key", "bytes", "Bytes<32>", "bytesHex")
   | Static_readiness | Successful_replay | Verified_success
   | Verified_byte_constant_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_field_identity_success
@@ -1473,7 +1524,7 @@ let expected_ledger_write_output_row = function
       None
 
 let assert_ledger_write_output_row scenario json =
-  let compact_name, boundary_kind, compact_type =
+  let compact_name, boundary_kind, compact_type, payload_shape =
     match expected_ledger_write_output_row scenario with
     | Some expected -> expected
     | None ->
@@ -1512,7 +1563,7 @@ let assert_ledger_write_output_row scenario json =
     && json_string_path row [ "failurePhase" ] = Some "proof-output"
     && json_string_path row [ "boundaryKind" ] = Some boundary_kind
     && json_string_path row [ "compactType" ] = Some compact_type
-    && json_string_path row [ "payloadShape" ] = Some "integer"
+    && json_string_path row [ "payloadShape" ] = Some payload_shape
     && json_bool_path row [ "semanticValueDigestPresent" ] = Some true
     && json_bool_path row [ "semanticValueDigestRedacted" ] = Some true
     && json_bool_path row [ "payloadRedacted" ] = Some true
@@ -2518,6 +2569,33 @@ let assert_generated_model_skeleton () =
   | _ ->
       failwith
         "midnight disclosed ledger write model must contain two declarations");
+  let disclosed_bytes = Model.midnight_disclosed_ledger_bytes_program () in
+  assert_model_ids_nonempty "midnight disclosed byte ledger write model"
+    disclosed_bytes;
+  assert_target "midnight disclosed byte ledger write model" "MIDNIGHT-ZKIR-V1"
+    disclosed_bytes;
+  assert_backend "midnight disclosed byte ledger write model"
+    "official-direct-zkir" disclosed_bytes;
+  if program_contains_intrinsic "PERSISTENT-HASH" disclosed_bytes then
+    failwith
+      "midnight disclosed byte ledger write model must not contain hash intent";
+  (match disclosed_bytes.declarations with
+  | [ ledger_output; entry_input ] ->
+      if ledger_output.semantic_domain <> Model.Domain_byte_vector then
+        failwith
+          "midnight disclosed byte ledger write output must preserve byte-vector domain";
+      if ledger_output.privacy_role <> Model.Public_ledger_output then
+        failwith
+          "midnight disclosed byte ledger write output must be a public ledger output";
+      if entry_input.semantic_domain <> Model.Domain_byte_vector then
+        failwith
+          "midnight disclosed byte ledger write input must preserve byte-vector domain";
+      if entry_input.privacy_role <> Model.Public_entry_input then
+        failwith
+          "midnight disclosed byte ledger write input must be a public entry input"
+  | _ ->
+      failwith
+        "midnight disclosed byte ledger write model must contain two declarations");
   let read_only = Model.midnight_read_only_ledger_program () in
   assert_model_ids_nonempty "midnight read-only ledger model" read_only;
   assert_target "midnight read-only ledger model" "MIDNIGHT-ZKIR-V1"
@@ -2618,6 +2696,8 @@ let assert_generated_model_invariants () =
     (Model.midnight_pure_hash_program ());
   assert_program_valid "midnight disclosed ledger write model"
     (Model.midnight_disclosed_ledger_write_program ());
+  assert_program_valid "midnight disclosed byte ledger write model"
+    (Model.midnight_disclosed_ledger_bytes_program ());
   assert_program_valid "midnight read-only ledger model"
     (Model.midnight_read_only_ledger_program ());
   assert_program_valid "midnight byte read-only ledger model"
@@ -2717,6 +2797,30 @@ let assert_generated_model_positive_renderers () =
     "MIDNIGHT-ZKIR-V1" disclosed_write;
   assert_positive_parser_intent "midnight disclosed ledger write renderer"
     disclosed_write_model disclosed_write;
+  let disclosed_bytes_model =
+    Model.midnight_disclosed_ledger_bytes_program ()
+  in
+  let disclosed_bytes =
+    render_positive_or_fail "midnight disclosed byte ledger write model"
+      disclosed_bytes_model
+  in
+  assert_contains_text "midnight disclosed byte ledger write renderer"
+    "COMPILER-TARGET. MIDNIGHT-ZKIR-V1." disclosed_bytes.source;
+  assert_contains_text "midnight disclosed byte ledger write renderer"
+    "LEDGER-STORAGE SECTION." disclosed_bytes.source;
+  assert_contains_text "midnight disclosed byte ledger write renderer"
+    "01  LEDGER-KEY OCTET-VECTOR LENGTH 32." disclosed_bytes.source;
+  assert_contains_text "midnight disclosed byte ledger write renderer"
+    "05  PASSING-KEY OCTET-VECTOR LENGTH 32." disclosed_bytes.source;
+  assert_contains_text "midnight disclosed byte ledger write renderer"
+    "ENTRY-POINT SET-KEY USING PASSING-KEY." disclosed_bytes.source;
+  assert_contains_text "midnight disclosed byte ledger write renderer"
+    "MOVE PASSING-KEY TO LEDGER-KEY WITH DISCLOSURE."
+    disclosed_bytes.source;
+  assert_rendered_target "midnight disclosed byte ledger write renderer"
+    "MIDNIGHT-ZKIR-V1" disclosed_bytes;
+  assert_positive_parser_intent "midnight disclosed byte ledger write renderer"
+    disclosed_bytes_model disclosed_bytes;
   let read_only_model = Model.midnight_read_only_ledger_program () in
   let read_only =
     render_positive_or_fail "midnight read-only ledger model" read_only_model
@@ -4753,6 +4857,7 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verified_incomplete_replay_coverage ->
         bulletin_post_proof_runner_script
     | Verified_disclosed_write_success -> disclosed_write_proof_runner_script
+    | Verified_disclosed_bytes_success -> disclosed_bytes_proof_runner_script
     | Verified_ledger_success -> ledger_proof_runner_script
     | Verified_ledger_bytes_success -> ledger_bytes_proof_runner_script
     | Verified_field_identity_success -> field_identity_proof_runner_script
@@ -4786,6 +4891,10 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verified_disclosed_write_success ->
         let path = Filename.concat dir "contract.midnight-replay-input.json" in
         write_text_file path disclosed_write_replay_input;
+        Some path
+    | Verified_disclosed_bytes_success ->
+        let path = Filename.concat dir "contract.midnight-replay-input.json" in
+        write_text_file path disclosed_bytes_replay_input;
         Some path
     | Verified_ledger_success ->
         let path = Filename.concat dir "contract.midnight-replay-input.json" in
@@ -4866,6 +4975,10 @@ let compile_midnight_replay_scenario scenario iteration =
           parse_rendered_source "verified disclosed ledger write model"
             (render_positive_or_fail "verified disclosed ledger write model"
                (Model.midnight_disclosed_ledger_write_program ()))
+      | Verified_disclosed_bytes_success ->
+          parse_rendered_source "verified disclosed byte ledger write model"
+            (render_positive_or_fail "verified disclosed byte ledger write model"
+               (Model.midnight_disclosed_ledger_bytes_program ()))
       | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
           parse_rendered_source "verified byte ledger model"
             (render_positive_or_fail "verified byte ledger model"
@@ -5026,7 +5139,7 @@ let assert_replay_artifact scenario json =
   | Verified_ledger_success | Verified_ledger_bytes_success
   | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot ->
       assert_ledger_replay_input_row scenario json
-  | Verified_disclosed_write_success ->
+  | Verified_disclosed_write_success | Verified_disclosed_bytes_success ->
       assert_entry_argument_replay_input_row scenario json;
       assert_ledger_write_output_row scenario json
   | Verified_byte_constant_success -> assert_no_replay_input_rows scenario json
@@ -5097,7 +5210,8 @@ let assert_replay_artifact scenario json =
   | Static_readiness ->
       assert_bool [ "sourceArtifactStatuses"; "preReplayProofArtifactIndex"; "present" ] false json
   | Successful_replay | Verified_success | Verified_disclosed_write_success
-  | Verified_ledger_success | Verified_ledger_bytes_success
+  | Verified_disclosed_bytes_success | Verified_ledger_success
+  | Verified_ledger_bytes_success
   | Verified_field_identity_success | Verified_byte_constant_success
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
