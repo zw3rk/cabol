@@ -49,6 +49,8 @@
       "impureWitnessRuntimeCircuits": [],
       "pureRuntimeCircuits": []
     },
+    "machineDiagnostics": [],
+    "machineDiagnosticCount": 0,
     "circuits": [
       {
         "sourceName": "READ-STATUS",
@@ -156,6 +158,8 @@
             }
           ]
         },
+        "machineDiagnostics": [],
+        "machineDiagnosticCount": 0,
         "rejections": [],
         "sourceMapSpans": [
           {

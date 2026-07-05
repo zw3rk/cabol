@@ -3416,12 +3416,25 @@ Those rows use `phase: "artifact-lifecycle"`, stable
 codes, public artifact locations, redaction status, and human messages,
 so stale-artifact lifecycle reporting no longer requires parsing prose or
 path-suffixed blockers.
+Contract-interface rejection points are now machine-classified in the
+standalone ABI, manifest, and proof index. Whole-contract and
+per-circuit `contractInterface` rows expose `machineDiagnostics` /
+`machineDiagnosticCount`, and each legacy `rejections[]` row carries a
+one-row machine projection while preserving the authored rejection code.
+These rows use `phase: "contract-reject"`, stable
+`MIDNIGHT-CONTRACT-REJECT` machine code, `contractRejectCode`, source
+span, target/backend/contract/circuit/artifact metadata, public
+redaction, and human message. They also state
+`diagnosticKind: "declared-contract-reject-point"`,
+`observationStatus: "declared-not-observed"`, and
+`observedFailure: false` so static interface metadata is not confused
+with an observed replay failure.
 The LSP in-memory direct-comparison preview now preserves the same
 top-level `machineDiagnostics` / `machineDiagnosticCount` fields as the
 filesystem comparison artifact, and `cabol.compileToMidnight` projects
 the current diagnostics and comparison rows through the compact
-`midnightPreviewSummary` response field. Contract-reject,
-remaining stale-artifact lifecycle variants, full external-tool
+`midnightPreviewSummary` response field. Observed contract-reject replay
+events, remaining stale-artifact lifecycle variants, full external-tool
 lifecycle, CLI summaries beyond the manifest/proof-index projection,
 official-workflow LSP projections, and property expectation coverage
 still need the same schema before MZK-N can close.
@@ -3444,7 +3457,10 @@ Next actions:
    source locations and artifact path for compile/lowerer failures.
    Proof-runner replay artifact rows have phase/code/redaction plus
    artifact, contract, status, outcome, replay input, proof-output, and
-   verification-output metadata. Other non-emitter layers remain open.
+   verification-output metadata. Contract-interface declared rejection
+   points have phase/code/redaction, source span, circuit, ABI artifact
+   path, and explicit declared-not-observed markers. Observed
+   contract-reject replay rows and other non-emitter layers remain open.
 3. Ensure boundary failures always outrank executable contract branches:
    an overwide entry argument cannot be reported as
    `REJECT-TRANSACTION`.

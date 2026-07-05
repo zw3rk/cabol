@@ -149,6 +149,12 @@ without changing the existing `machineStatus` shape. Path-suffixed
 proof-tool/proof-runner failures are normalized to stable code values,
 with the full failure retained in raw failure lists and diagnostic
 locations.
+Contract-interface artifacts now machine-classify declared
+`REJECT-TRANSACTION CODE ...` branches in the standalone ABI, manifest,
+and proof index, preserving legacy rejection rows while adding stable
+`MIDNIGHT-CONTRACT-REJECT` code, authored `contractRejectCode`,
+source/artifact/circuit metadata, public redaction status, and explicit
+declared-not-observed markers.
 LSP Midnight previews now project the same current machine rows and
 artifact-navigation metadata through `midnightPreviewSummary`, including
 backend readiness, preview sidecar counts, diagnostics and comparison

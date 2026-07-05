@@ -49,6 +49,135 @@
       "impureWitnessRuntimeCircuits": [],
       "pureRuntimeCircuits": []
     },
+    "machineDiagnostics": [
+      {
+        "target": "MIDNIGHT-ZKIR-V1",
+        "backendMode": "compact-managed-zkir",
+        "phase": "contract-reject",
+        "failurePhase": "contract-reject",
+        "layer": "midnight-contract-interface",
+        "diagnosticKind": "declared-contract-reject-point",
+        "observationStatus": "declared-not-observed",
+        "observedFailure": false,
+        "code": "MIDNIGHT-CONTRACT-REJECT",
+        "contractRejectCode": "BB-POST-001",
+        "contractRejectReason": "BOARD IS OCCUPIED",
+        "contract": "PRIVACY-BULLETIN-BOARD",
+        "circuit": "post_message",
+        "sourceName": "POST-MESSAGE",
+        "compactName": "post_message",
+        "locationKind": "source",
+        "sourceLocation": {
+          "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+          "line_start": 35,
+          "line_end": 37,
+          "col_start": 8,
+          "col_end": 30
+        },
+        "location": {
+          "artifactPath": "contract.midnight-abi.json",
+          "contract": "PRIVACY-BULLETIN-BOARD",
+          "circuit": "post_message",
+          "sourceName": "POST-MESSAGE",
+          "compactName": "post_message",
+          "contractRejectCode": "BB-POST-001",
+          "sourceLocation": {
+            "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+            "line_start": 35,
+            "line_end": 37,
+            "col_start": 8,
+            "col_end": 30
+          }
+        },
+        "redactionStatus": "public-metadata-only",
+        "humanMessage": "BOARD IS OCCUPIED"
+      },
+      {
+        "target": "MIDNIGHT-ZKIR-V1",
+        "backendMode": "compact-managed-zkir",
+        "phase": "contract-reject",
+        "failurePhase": "contract-reject",
+        "layer": "midnight-contract-interface",
+        "diagnosticKind": "declared-contract-reject-point",
+        "observationStatus": "declared-not-observed",
+        "observedFailure": false,
+        "code": "MIDNIGHT-CONTRACT-REJECT",
+        "contractRejectCode": "BB-CLEAR-001",
+        "contractRejectReason": "BOARD IS VACANT",
+        "contract": "PRIVACY-BULLETIN-BOARD",
+        "circuit": "clear_message",
+        "sourceName": "CLEAR-MESSAGE",
+        "compactName": "clear_message",
+        "locationKind": "source",
+        "sourceLocation": {
+          "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+          "line_start": 54,
+          "line_end": 56,
+          "col_start": 8,
+          "col_end": 31
+        },
+        "location": {
+          "artifactPath": "contract.midnight-abi.json",
+          "contract": "PRIVACY-BULLETIN-BOARD",
+          "circuit": "clear_message",
+          "sourceName": "CLEAR-MESSAGE",
+          "compactName": "clear_message",
+          "contractRejectCode": "BB-CLEAR-001",
+          "sourceLocation": {
+            "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+            "line_start": 54,
+            "line_end": 56,
+            "col_start": 8,
+            "col_end": 31
+          }
+        },
+        "redactionStatus": "public-metadata-only",
+        "humanMessage": "BOARD IS VACANT"
+      },
+      {
+        "target": "MIDNIGHT-ZKIR-V1",
+        "backendMode": "compact-managed-zkir",
+        "phase": "contract-reject",
+        "failurePhase": "contract-reject",
+        "layer": "midnight-contract-interface",
+        "diagnosticKind": "declared-contract-reject-point",
+        "observationStatus": "declared-not-observed",
+        "observedFailure": false,
+        "code": "MIDNIGHT-CONTRACT-REJECT",
+        "contractRejectCode": "BB-AUTH-001",
+        "contractRejectReason": "NOT THE AUTHOR",
+        "contract": "PRIVACY-BULLETIN-BOARD",
+        "circuit": "clear_message",
+        "sourceName": "CLEAR-MESSAGE",
+        "compactName": "clear_message",
+        "locationKind": "source",
+        "sourceLocation": {
+          "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+          "line_start": 66,
+          "line_end": 68,
+          "col_start": 8,
+          "col_end": 30
+        },
+        "location": {
+          "artifactPath": "contract.midnight-abi.json",
+          "contract": "PRIVACY-BULLETIN-BOARD",
+          "circuit": "clear_message",
+          "sourceName": "CLEAR-MESSAGE",
+          "compactName": "clear_message",
+          "contractRejectCode": "BB-AUTH-001",
+          "sourceLocation": {
+            "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+            "line_start": 66,
+            "line_end": 68,
+            "col_start": 8,
+            "col_end": 30
+          }
+        },
+        "redactionStatus": "public-metadata-only",
+        "humanMessage": "NOT THE AUTHOR"
+      }
+    ],
+    "machineDiagnosticCount": 3,
     "circuits": [
       {
         "sourceName": "POST-MESSAGE",
@@ -460,6 +589,51 @@
           },
           "returnStatements": []
         },
+        "machineDiagnostics": [
+          {
+            "target": "MIDNIGHT-ZKIR-V1",
+            "backendMode": "compact-managed-zkir",
+            "phase": "contract-reject",
+            "failurePhase": "contract-reject",
+            "layer": "midnight-contract-interface",
+            "diagnosticKind": "declared-contract-reject-point",
+            "observationStatus": "declared-not-observed",
+            "observedFailure": false,
+            "code": "MIDNIGHT-CONTRACT-REJECT",
+            "contractRejectCode": "BB-POST-001",
+            "contractRejectReason": "BOARD IS OCCUPIED",
+            "contract": "PRIVACY-BULLETIN-BOARD",
+            "circuit": "post_message",
+            "sourceName": "POST-MESSAGE",
+            "compactName": "post_message",
+            "locationKind": "source",
+            "sourceLocation": {
+              "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+              "line_start": 35,
+              "line_end": 37,
+              "col_start": 8,
+              "col_end": 30
+            },
+            "location": {
+              "artifactPath": "contract.midnight-abi.json",
+              "contract": "PRIVACY-BULLETIN-BOARD",
+              "circuit": "post_message",
+              "sourceName": "POST-MESSAGE",
+              "compactName": "post_message",
+              "contractRejectCode": "BB-POST-001",
+              "sourceLocation": {
+                "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+                "line_start": 35,
+                "line_end": 37,
+                "col_start": 8,
+                "col_end": 30
+              }
+            },
+            "redactionStatus": "public-metadata-only",
+            "humanMessage": "BOARD IS OCCUPIED"
+          }
+        ],
+        "machineDiagnosticCount": 1,
         "rejections": [
           {
             "code": "BB-POST-001",
@@ -471,7 +645,52 @@
               "line_end": 37,
               "col_start": 8,
               "col_end": 30
-            }
+            },
+            "machineDiagnostics": [
+              {
+                "target": "MIDNIGHT-ZKIR-V1",
+                "backendMode": "compact-managed-zkir",
+                "phase": "contract-reject",
+                "failurePhase": "contract-reject",
+                "layer": "midnight-contract-interface",
+                "diagnosticKind": "declared-contract-reject-point",
+                "observationStatus": "declared-not-observed",
+                "observedFailure": false,
+                "code": "MIDNIGHT-CONTRACT-REJECT",
+                "contractRejectCode": "BB-POST-001",
+                "contractRejectReason": "BOARD IS OCCUPIED",
+                "contract": "PRIVACY-BULLETIN-BOARD",
+                "circuit": "post_message",
+                "sourceName": "POST-MESSAGE",
+                "compactName": "post_message",
+                "locationKind": "source",
+                "sourceLocation": {
+                  "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+                  "line_start": 35,
+                  "line_end": 37,
+                  "col_start": 8,
+                  "col_end": 30
+                },
+                "location": {
+                  "artifactPath": "contract.midnight-abi.json",
+                  "contract": "PRIVACY-BULLETIN-BOARD",
+                  "circuit": "post_message",
+                  "sourceName": "POST-MESSAGE",
+                  "compactName": "post_message",
+                  "contractRejectCode": "BB-POST-001",
+                  "sourceLocation": {
+                    "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+                    "line_start": 35,
+                    "line_end": 37,
+                    "col_start": 8,
+                    "col_end": 30
+                  }
+                },
+                "redactionStatus": "public-metadata-only",
+                "humanMessage": "BOARD IS OCCUPIED"
+              }
+            ],
+            "machineDiagnosticCount": 1
           }
         ],
         "sourceMapSpans": [
@@ -978,6 +1197,93 @@
           },
           "returnStatements": []
         },
+        "machineDiagnostics": [
+          {
+            "target": "MIDNIGHT-ZKIR-V1",
+            "backendMode": "compact-managed-zkir",
+            "phase": "contract-reject",
+            "failurePhase": "contract-reject",
+            "layer": "midnight-contract-interface",
+            "diagnosticKind": "declared-contract-reject-point",
+            "observationStatus": "declared-not-observed",
+            "observedFailure": false,
+            "code": "MIDNIGHT-CONTRACT-REJECT",
+            "contractRejectCode": "BB-CLEAR-001",
+            "contractRejectReason": "BOARD IS VACANT",
+            "contract": "PRIVACY-BULLETIN-BOARD",
+            "circuit": "clear_message",
+            "sourceName": "CLEAR-MESSAGE",
+            "compactName": "clear_message",
+            "locationKind": "source",
+            "sourceLocation": {
+              "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+              "line_start": 54,
+              "line_end": 56,
+              "col_start": 8,
+              "col_end": 31
+            },
+            "location": {
+              "artifactPath": "contract.midnight-abi.json",
+              "contract": "PRIVACY-BULLETIN-BOARD",
+              "circuit": "clear_message",
+              "sourceName": "CLEAR-MESSAGE",
+              "compactName": "clear_message",
+              "contractRejectCode": "BB-CLEAR-001",
+              "sourceLocation": {
+                "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+                "line_start": 54,
+                "line_end": 56,
+                "col_start": 8,
+                "col_end": 31
+              }
+            },
+            "redactionStatus": "public-metadata-only",
+            "humanMessage": "BOARD IS VACANT"
+          },
+          {
+            "target": "MIDNIGHT-ZKIR-V1",
+            "backendMode": "compact-managed-zkir",
+            "phase": "contract-reject",
+            "failurePhase": "contract-reject",
+            "layer": "midnight-contract-interface",
+            "diagnosticKind": "declared-contract-reject-point",
+            "observationStatus": "declared-not-observed",
+            "observedFailure": false,
+            "code": "MIDNIGHT-CONTRACT-REJECT",
+            "contractRejectCode": "BB-AUTH-001",
+            "contractRejectReason": "NOT THE AUTHOR",
+            "contract": "PRIVACY-BULLETIN-BOARD",
+            "circuit": "clear_message",
+            "sourceName": "CLEAR-MESSAGE",
+            "compactName": "clear_message",
+            "locationKind": "source",
+            "sourceLocation": {
+              "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+              "line_start": 66,
+              "line_end": 68,
+              "col_start": 8,
+              "col_end": 30
+            },
+            "location": {
+              "artifactPath": "contract.midnight-abi.json",
+              "contract": "PRIVACY-BULLETIN-BOARD",
+              "circuit": "clear_message",
+              "sourceName": "CLEAR-MESSAGE",
+              "compactName": "clear_message",
+              "contractRejectCode": "BB-AUTH-001",
+              "sourceLocation": {
+                "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+                "line_start": 66,
+                "line_end": 68,
+                "col_start": 8,
+                "col_end": 30
+              }
+            },
+            "redactionStatus": "public-metadata-only",
+            "humanMessage": "NOT THE AUTHOR"
+          }
+        ],
+        "machineDiagnosticCount": 2,
         "rejections": [
           {
             "code": "BB-CLEAR-001",
@@ -989,7 +1295,52 @@
               "line_end": 56,
               "col_start": 8,
               "col_end": 31
-            }
+            },
+            "machineDiagnostics": [
+              {
+                "target": "MIDNIGHT-ZKIR-V1",
+                "backendMode": "compact-managed-zkir",
+                "phase": "contract-reject",
+                "failurePhase": "contract-reject",
+                "layer": "midnight-contract-interface",
+                "diagnosticKind": "declared-contract-reject-point",
+                "observationStatus": "declared-not-observed",
+                "observedFailure": false,
+                "code": "MIDNIGHT-CONTRACT-REJECT",
+                "contractRejectCode": "BB-CLEAR-001",
+                "contractRejectReason": "BOARD IS VACANT",
+                "contract": "PRIVACY-BULLETIN-BOARD",
+                "circuit": "clear_message",
+                "sourceName": "CLEAR-MESSAGE",
+                "compactName": "clear_message",
+                "locationKind": "source",
+                "sourceLocation": {
+                  "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+                  "line_start": 54,
+                  "line_end": 56,
+                  "col_start": 8,
+                  "col_end": 31
+                },
+                "location": {
+                  "artifactPath": "contract.midnight-abi.json",
+                  "contract": "PRIVACY-BULLETIN-BOARD",
+                  "circuit": "clear_message",
+                  "sourceName": "CLEAR-MESSAGE",
+                  "compactName": "clear_message",
+                  "contractRejectCode": "BB-CLEAR-001",
+                  "sourceLocation": {
+                    "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+                    "line_start": 54,
+                    "line_end": 56,
+                    "col_start": 8,
+                    "col_end": 31
+                  }
+                },
+                "redactionStatus": "public-metadata-only",
+                "humanMessage": "BOARD IS VACANT"
+              }
+            ],
+            "machineDiagnosticCount": 1
           },
           {
             "code": "BB-AUTH-001",
@@ -1001,7 +1352,52 @@
               "line_end": 68,
               "col_start": 8,
               "col_end": 30
-            }
+            },
+            "machineDiagnostics": [
+              {
+                "target": "MIDNIGHT-ZKIR-V1",
+                "backendMode": "compact-managed-zkir",
+                "phase": "contract-reject",
+                "failurePhase": "contract-reject",
+                "layer": "midnight-contract-interface",
+                "diagnosticKind": "declared-contract-reject-point",
+                "observationStatus": "declared-not-observed",
+                "observedFailure": false,
+                "code": "MIDNIGHT-CONTRACT-REJECT",
+                "contractRejectCode": "BB-AUTH-001",
+                "contractRejectReason": "NOT THE AUTHOR",
+                "contract": "PRIVACY-BULLETIN-BOARD",
+                "circuit": "clear_message",
+                "sourceName": "CLEAR-MESSAGE",
+                "compactName": "clear_message",
+                "locationKind": "source",
+                "sourceLocation": {
+                  "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+                  "line_start": 66,
+                  "line_end": 68,
+                  "col_start": 8,
+                  "col_end": 30
+                },
+                "location": {
+                  "artifactPath": "contract.midnight-abi.json",
+                  "contract": "PRIVACY-BULLETIN-BOARD",
+                  "circuit": "clear_message",
+                  "sourceName": "CLEAR-MESSAGE",
+                  "compactName": "clear_message",
+                  "contractRejectCode": "BB-AUTH-001",
+                  "sourceLocation": {
+                    "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+                    "line_start": 66,
+                    "line_end": 68,
+                    "col_start": 8,
+                    "col_end": 30
+                  }
+                },
+                "redactionStatus": "public-metadata-only",
+                "humanMessage": "NOT THE AUTHOR"
+              }
+            ],
+            "machineDiagnosticCount": 1
           }
         ],
         "sourceMapSpans": [

@@ -12877,8 +12877,83 @@ let rec statement_source_spans = function
   | Midnight_ir.Return { loc; _ } -> [ source_span_json "return" loc ]
   | Midnight_ir.ExitCircuit loc -> [ source_span_json "exit-circuit" loc ]
 
-let rec rejection_interface_rows = function
+let contract_reject_human_message code = function
+  | Some reason when not (String.equal (String.trim reason) "") -> reason
+  | Some _ | None ->
+      "CABOL contract branch rejects the transaction with code " ^ code ^ "."
+
+let contract_reject_machine_diagnostic ~contract_name ~backend_mode
+    ~(circuit : Midnight_ir.circuit) ~code ~reason ~loc =
+  let human_message = contract_reject_human_message code reason in
+  `Assoc
+    [
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("backendMode", `String (backend_mode_name backend_mode));
+      ("phase", `String "contract-reject");
+      ("failurePhase", `String "contract-reject");
+      ("layer", `String "midnight-contract-interface");
+      ("diagnosticKind", `String "declared-contract-reject-point");
+      ("observationStatus", `String "declared-not-observed");
+      ("observedFailure", `Bool false);
+      ("code", `String "MIDNIGHT-CONTRACT-REJECT");
+      ("contractRejectCode", `String code);
+      ( "contractRejectReason",
+        match reason with None -> `Null | Some reason -> `String reason );
+      ("contract", `String contract_name);
+      ("circuit", `String circuit.compact_name);
+      ("sourceName", `String circuit.source_name);
+      ("compactName", `String circuit.compact_name);
+      ("locationKind", `String "source");
+      ("sourceLocation", Midnight_ir.loc_to_yojson loc);
+      ( "location",
+        `Assoc
+          [
+            ("artifactPath", `String midnight_abi_artifact_name);
+            ("contract", `String contract_name);
+            ("circuit", `String circuit.compact_name);
+            ("sourceName", `String circuit.source_name);
+            ("compactName", `String circuit.compact_name);
+            ("contractRejectCode", `String code);
+            ("sourceLocation", Midnight_ir.loc_to_yojson loc);
+          ] );
+      ("redactionStatus", `String "public-metadata-only");
+      ("humanMessage", `String human_message);
+    ]
+
+let rec contract_reject_machine_diagnostic_rows ~contract_name ~backend_mode
+    ~(circuit : Midnight_ir.circuit) = function
   | Midnight_ir.Reject { code; reason; loc } ->
+      [
+        contract_reject_machine_diagnostic ~contract_name ~backend_mode ~circuit
+          ~code ~reason ~loc;
+      ]
+  | Midnight_ir.If { then_body; else_body; _ } ->
+      List.concat_map
+        (contract_reject_machine_diagnostic_rows ~contract_name ~backend_mode
+           ~circuit)
+        then_body
+      @ List.concat_map
+          (contract_reject_machine_diagnostic_rows ~contract_name ~backend_mode
+             ~circuit)
+          else_body
+  | Midnight_ir.Assign _ | Midnight_ir.MapInsert _ | Midnight_ir.HostCall _
+  | Midnight_ir.Display _ | Midnight_ir.Return _ | Midnight_ir.ExitCircuit _ ->
+      []
+
+let contract_interface_circuit_machine_diagnostics ~contract_name ~backend_mode
+    (circuit : Midnight_ir.circuit) =
+  List.concat_map
+    (contract_reject_machine_diagnostic_rows ~contract_name ~backend_mode
+       ~circuit)
+    circuit.body
+
+let rec rejection_interface_rows ~contract_name ~backend_mode
+    ~(circuit : Midnight_ir.circuit) = function
+  | Midnight_ir.Reject { code; reason; loc } ->
+      let machine_diagnostic =
+        contract_reject_machine_diagnostic ~contract_name ~backend_mode ~circuit
+          ~code ~reason ~loc
+      in
       [
         `Assoc
           [
@@ -12886,11 +12961,17 @@ let rec rejection_interface_rows = function
             ("reason", (match reason with None -> `Null | Some r -> `String r));
             ("failurePhase", `String "contract-reject");
             ("location", Midnight_ir.loc_to_yojson loc);
+            ("machineDiagnostics", `List [ machine_diagnostic ]);
+            ("machineDiagnosticCount", `Int 1);
           ];
       ]
   | Midnight_ir.If { then_body; else_body; _ } ->
-      List.concat_map rejection_interface_rows then_body
-      @ List.concat_map rejection_interface_rows else_body
+      List.concat_map
+        (rejection_interface_rows ~contract_name ~backend_mode ~circuit)
+        then_body
+      @ List.concat_map
+          (rejection_interface_rows ~contract_name ~backend_mode ~circuit)
+          else_body
   | Midnight_ir.Assign _ | Midnight_ir.MapInsert _ | Midnight_ir.HostCall _
   | Midnight_ir.Display _ | Midnight_ir.Return _ | Midnight_ir.ExitCircuit _ ->
       []
@@ -12925,9 +13006,14 @@ let return_interface_json (circuit : Midnight_ir.circuit) plan_row =
         `List (List.concat_map return_statement_interface_rows circuit.body) );
     ]
 
-let contract_interface_circuit_json (circuit : Midnight_ir.circuit) plan_row =
+let contract_interface_circuit_json ~contract_name ~backend_mode
+    (circuit : Midnight_ir.circuit) plan_row =
   let witness_callback_boundaries =
     assoc_list "witnessCallbackBoundaries" plan_row
+  in
+  let machine_diagnostics =
+    contract_interface_circuit_machine_diagnostics ~contract_name ~backend_mode
+      circuit
   in
   `Assoc
     [
@@ -12948,17 +13034,29 @@ let contract_interface_circuit_json (circuit : Midnight_ir.circuit) plan_row =
         `List (List.map local_proof_witness_return_row witness_callback_boundaries)
       );
       ("returns", return_interface_json circuit plan_row);
+      ("machineDiagnostics", `List machine_diagnostics);
+      ("machineDiagnosticCount", `Int (List.length machine_diagnostics));
       ( "rejections",
-        `List (List.concat_map rejection_interface_rows circuit.body) );
+        `List
+          (List.concat_map
+             (rejection_interface_rows ~contract_name ~backend_mode ~circuit)
+             circuit.body) );
       ( "sourceMapSpans",
         `List (List.concat_map statement_source_spans circuit.body) );
     ]
 
 let contract_interface_json ~backend_mode (ir : Midnight_ir.t) circuit_rows =
+  let machine_diagnostics =
+    ir.circuits
+    |> List.concat_map (fun circuit ->
+           contract_interface_circuit_machine_diagnostics
+             ~contract_name:ir.contract_name ~backend_mode circuit)
+  in
   let interface_circuits =
     ir.circuits
     |> List.map (fun (circuit : Midnight_ir.circuit) ->
-           contract_interface_circuit_json circuit
+           contract_interface_circuit_json ~contract_name:ir.contract_name
+             ~backend_mode circuit
              (Option.value
                 (find_compact_row circuit_rows circuit.compact_name)
                 ~default:(`Assoc [])))
@@ -12977,6 +13075,8 @@ let contract_interface_json ~backend_mode (ir : Midnight_ir.t) circuit_rows =
       ("officialZkir", `Bool false);
       ("proofSurface", `String (aggregate_proof_surface circuit_rows));
       ("proofSurfaceSummary", proof_surface_summary_json circuit_rows);
+      ("machineDiagnostics", `List machine_diagnostics);
+      ("machineDiagnosticCount", `Int (List.length machine_diagnostics));
       ("circuits", `List interface_circuits);
     ]
 

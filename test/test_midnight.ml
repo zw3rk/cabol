@@ -486,6 +486,95 @@ let assert_json_location label (expected : Cabol_common.Ast.loc) json =
   assert_equal ~msg:(label ^ " col_end") expected.col_end
     (json_int_field "col_end" json)
 
+let assert_contract_reject_machine_diagnostics label artifact_json =
+  let contract_interface = json_field "contractInterface" artifact_json in
+  assert_json_int_path
+    (label ^ " contract interface machine diagnostic count")
+    [ "machineDiagnosticCount" ] 3 contract_interface;
+  let contract_rows = json_list_field "machineDiagnostics" contract_interface in
+  assert_equal
+    ~msg:(label ^ " contract interface machine diagnostic row count")
+    3 (List.length contract_rows);
+  let auth_row =
+    find_json_with_string_field
+      (label ^ " contract interface auth rejection machine diagnostic")
+      "contractRejectCode" "BB-AUTH-001" contract_rows
+  in
+  assert_json_string_path (label ^ " auth row target") [ "target" ]
+    "MIDNIGHT-ZKIR-V1" auth_row;
+  assert_json_string_path (label ^ " auth row backend mode") [ "backendMode" ]
+    "compact-managed-zkir" auth_row;
+  assert_json_string_path (label ^ " auth row phase") [ "phase" ]
+    "contract-reject" auth_row;
+  assert_json_string_path (label ^ " auth row failure phase")
+    [ "failurePhase" ] "contract-reject" auth_row;
+  assert_json_string_path (label ^ " auth row stable code") [ "code" ]
+    "MIDNIGHT-CONTRACT-REJECT" auth_row;
+  assert_json_string_path (label ^ " auth row diagnostic kind")
+    [ "diagnosticKind" ] "declared-contract-reject-point" auth_row;
+  assert_json_string_path (label ^ " auth row observation status")
+    [ "observationStatus" ] "declared-not-observed" auth_row;
+  assert_json_bool_path (label ^ " auth row is not an observed failure")
+    [ "observedFailure" ] false auth_row;
+  assert_json_string_path (label ^ " auth row contract reject code")
+    [ "contractRejectCode" ] "BB-AUTH-001" auth_row;
+  assert_json_string_path (label ^ " auth row contract")
+    [ "contract" ] "PRIVACY-BULLETIN-BOARD" auth_row;
+  assert_json_string_path (label ^ " auth row circuit")
+    [ "circuit" ] "clear_message" auth_row;
+  assert_json_string_path (label ^ " auth row source name")
+    [ "sourceName" ] "CLEAR-MESSAGE" auth_row;
+  assert_json_string_path (label ^ " auth row compact name")
+    [ "compactName" ] "clear_message" auth_row;
+  assert_json_string_path (label ^ " auth row source location kind")
+    [ "locationKind" ] "source" auth_row;
+  assert_json_string_path (label ^ " auth row source filename")
+    [ "sourceLocation"; "filename" ] "privacy_bulletin_board.cabol" auth_row;
+  assert_json_string_path (label ^ " auth row artifact path")
+    [ "location"; "artifactPath" ] "contract.midnight-abi.json" auth_row;
+  assert_json_string_path (label ^ " auth row location reject code")
+    [ "location"; "contractRejectCode" ] "BB-AUTH-001" auth_row;
+  assert_json_string_path (label ^ " auth row redaction")
+    [ "redactionStatus" ] "public-metadata-only" auth_row;
+  assert_json_string_path (label ^ " auth row human message")
+    [ "humanMessage" ] "NOT THE AUTHOR" auth_row;
+  let circuits = json_list_field "circuits" contract_interface in
+  let post_circuit =
+    find_json_with_string_field (label ^ " post circuit") "compactName"
+      "post_message" circuits
+  in
+  let clear_circuit =
+    find_json_with_string_field (label ^ " clear circuit") "compactName"
+      "clear_message" circuits
+  in
+  assert_json_int_path (label ^ " post circuit reject machine count")
+    [ "machineDiagnosticCount" ] 1 post_circuit;
+  assert_json_int_path (label ^ " clear circuit reject machine count")
+    [ "machineDiagnosticCount" ] 2 clear_circuit;
+  let clear_rows = json_list_field "machineDiagnostics" clear_circuit in
+  ignore
+    (find_json_with_string_field
+       (label ^ " clear circuit auth rejection machine diagnostic")
+       "contractRejectCode" "BB-AUTH-001" clear_rows);
+  let rejections = json_list_field "rejections" clear_circuit in
+  let auth_rejection =
+    find_json_with_string_field
+      (label ^ " clear circuit legacy auth rejection row")
+      "code" "BB-AUTH-001" rejections
+  in
+  assert_json_string_path (label ^ " legacy rejection keeps phase")
+    [ "failurePhase" ] "contract-reject" auth_rejection;
+  assert_json_int_path (label ^ " legacy rejection machine count")
+    [ "machineDiagnosticCount" ] 1 auth_rejection;
+  let rejection_machine_row =
+    auth_rejection |> json_list_field "machineDiagnostics"
+    |> only_json (label ^ " legacy rejection machine row")
+  in
+  assert_json_string_path (label ^ " legacy rejection stable code")
+    [ "code" ] "MIDNIGHT-CONTRACT-REJECT" rejection_machine_row;
+  assert_json_string_path (label ^ " legacy rejection contract code")
+    [ "contractRejectCode" ] "BB-AUTH-001" rejection_machine_row
+
 let replace_json_field name replacement = function
   | `Assoc fields ->
       `Assoc
@@ -617,6 +706,8 @@ let test_midnight_artifacts_are_written _ =
   let manifest_path = Filename.concat dir "contract.midnight-artifacts.json" in
   assert_bool "artifact manifest exists" (Sys.file_exists manifest_path);
   let midnight_abi = read_file (Filename.concat dir "contract.midnight-abi.json") in
+  let midnight_abi_json = Yojson.Safe.from_string midnight_abi in
+  assert_contract_reject_machine_diagnostics "Midnight ABI" midnight_abi_json;
   assert_contains "Midnight ABI artifact format"
     {|"format": "cabol-midnight-abi"|} midnight_abi;
   assert_contains "Midnight ABI artifact pins ABI version"
@@ -676,6 +767,8 @@ let test_midnight_artifacts_are_written _ =
   assert_contains "Midnight ABI artifact records proof output"
     {|"outputKind": "ledger-write"|} midnight_abi;
   let manifest = read_file manifest_path in
+  let manifest_json = Yojson.Safe.from_string manifest in
+  assert_contract_reject_machine_diagnostics "manifest" manifest_json;
   assert_equal result.artifact_manifest manifest;
   assert_contains "manifest target" {|"target": "MIDNIGHT-ZKIR-V1"|} manifest;
   assert_contains "manifest contract"
@@ -1771,6 +1864,9 @@ let test_midnight_artifacts_are_written _ =
   let proof_index =
     read_file (Filename.concat dir "contract.proof-artifacts.json")
   in
+  let proof_index_json = Yojson.Safe.from_string proof_index in
+  assert_contract_reject_machine_diagnostics "proof artifact index"
+    proof_index_json;
   assert_contains "proof artifact index format"
     {|"format": "cabol-midnight-proof-artifacts"|} proof_index;
   assert_contains "proof artifact index records target"

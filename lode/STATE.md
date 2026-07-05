@@ -149,6 +149,21 @@ layout/map. This records unit completion as a supported no-output
 candidate shape without inventing an IrSource no-op instruction and
 without promoting final official `.bzkir`/key success.
 
+2026-07-05 Midnight MZK-N contract-reject follow-up: the versioned
+`contractInterface` object now projects declared
+`REJECT-TRANSACTION CODE ...` branches as machine-readable rows in the
+standalone ABI, manifest, and proof artifact index. These rows preserve
+the legacy rejection entry code/reason/location while also exposing
+`machineDiagnostics` / `machineDiagnosticCount`, stable
+`MIDNIGHT-CONTRACT-REJECT` machine code, `contractRejectCode`,
+target/backend/contract/circuit/source metadata, source location, ABI
+artifact location, public-metadata redaction status, and human message.
+Because this is static interface metadata, not an observed replay
+failure, rows explicitly carry
+`diagnosticKind: "declared-contract-reject-point"`,
+`observationStatus: "declared-not-observed"`, and
+`observedFailure: false`.
+
 2026-07-01 bank cheque follow-up: the cheque theorems now carry explicit
 successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK
 patch handles `SerializeData`, `VerifyEd25519Signature`, and
@@ -5721,6 +5736,17 @@ status, and human message. The existing `machineStatus` shape remains
 compatible; path-suffixed failure families use stable code values there,
 with the full raw failure string retained in the runner failure list and
 each diagnostic row's `location.failure`.
+The `contractInterface` object embedded in the standalone ABI, manifest,
+and proof artifact index now also carries contract-reject
+`machineDiagnostics` at both whole-contract and per-circuit scope, and
+each legacy `rejections[]` entry carries its own one-row machine
+projection. These are declared rejection points, not observed replay
+failures, so the rows explicitly state diagnostic kind
+`declared-contract-reject-point`, observation status
+`declared-not-observed`, and `observedFailure: false` alongside
+`phase: "contract-reject"`, stable `MIDNIGHT-CONTRACT-REJECT` code,
+the user-authored `contractRejectCode`, source span, ABI artifact path,
+public redaction status, and human message.
 The `officialDirectProofArtifacts` summary embedded in both
 `contract.midnight-artifacts.json` and `contract.proof-artifacts.json`
 now also carries `machineStatus`, `machineDiagnostics`, and
