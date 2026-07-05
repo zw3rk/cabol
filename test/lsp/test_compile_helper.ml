@@ -300,8 +300,120 @@ let midnight_preview_compiles _ =
     in
     assert_json_string "midnightPreviewSummary.officialProofRunnerReplay"
       "status" "not-run-lsp-preview" official_runner_replay;
+    assert_json_string "midnightPreviewSummary.officialProofRunnerReplay"
+      "artifact" "contract.midnight-proof-runner-replay.json"
+      official_runner_replay;
     assert_json_bool "midnightPreviewSummary.officialProofRunnerReplay"
       "toolchainInvoked" false official_runner_replay;
+    let official_runner_replay_status =
+      json_member "midnightPreviewSummary.officialProofRunnerReplay"
+        "artifactStatus" official_runner_replay
+    in
+    assert_json_string
+      "midnightPreviewSummary.officialProofRunnerReplay.artifactStatus"
+      "status" "not-written-lsp-preview" official_runner_replay_status;
+    assert_json_bool
+      "midnightPreviewSummary.officialProofRunnerReplay.artifactStatus"
+      "filesystemArtifactsWritten" false official_runner_replay_status;
+    assert_json_bool
+      "midnightPreviewSummary.officialProofRunnerReplay.artifactStatus"
+      "toolchainInvoked" false official_runner_replay_status;
+    assert_json_string "midnightPreviewSummary.officialProofRunnerReplay"
+      "machineSummaryField" "officialDirectProofRunnerMachine"
+      official_runner_replay;
+    assert_json_string "midnightPreviewSummary.officialProofRunnerReplay"
+      "machineStatusPath" "officialDirectProofRunnerMachine.machineStatus"
+      official_runner_replay;
+    assert_json_string "midnightPreviewSummary.officialProofRunnerReplay"
+      "machineDiagnosticsPath"
+      "officialDirectProofRunnerMachine.machineDiagnostics"
+      official_runner_replay;
+    assert_json_string "midnightPreviewSummary.officialProofRunnerReplay"
+      "machineDiagnosticCountPath"
+      "officialDirectProofRunnerMachine.machineDiagnosticCount"
+      official_runner_replay;
+    let machine_summary_artifacts =
+      json_list_member "midnightPreviewSummary.officialProofRunnerReplay"
+        "machineSummaryArtifacts" official_runner_replay
+    in
+    assert_equal
+      ~printer:(fun values -> Yojson.Safe.to_string (`List values))
+      [
+        `String "contract.midnight-artifacts.json";
+        `String "contract.proof-artifacts.json";
+      ]
+      machine_summary_artifacts;
+    let proof_runner_machine =
+      json_member "midnightPreviewSummary" "officialDirectProofRunnerMachine"
+        midnight_preview_summary_json
+    in
+    assert_json_string "midnightPreviewSummary.officialDirectProofRunnerMachine"
+      "format" "cabol-official-proof-runner-machine-summary"
+      proof_runner_machine;
+    assert_json_int "midnightPreviewSummary.officialDirectProofRunnerMachine"
+      "version" 1 proof_runner_machine;
+    assert_json_string "midnightPreviewSummary.officialDirectProofRunnerMachine"
+      "target" "MIDNIGHT-ZKIR-V1" proof_runner_machine;
+    assert_json_string "midnightPreviewSummary.officialDirectProofRunnerMachine"
+      "backendMode" "experimental-direct-handoff" proof_runner_machine;
+    assert_json_string "midnightPreviewSummary.officialDirectProofRunnerMachine"
+      "artifact" "contract.midnight-proof-runner-replay.json"
+      proof_runner_machine;
+    let proof_runner_machine_artifact_status =
+      json_member "midnightPreviewSummary.officialDirectProofRunnerMachine"
+        "artifactStatus" proof_runner_machine
+    in
+    assert_json_string
+      "midnightPreviewSummary.officialDirectProofRunnerMachine.artifactStatus"
+      "status" "not-written-lsp-preview"
+      proof_runner_machine_artifact_status;
+    assert_json_bool
+      "midnightPreviewSummary.officialDirectProofRunnerMachine.artifactStatus"
+      "filesystemArtifactsWritten" false proof_runner_machine_artifact_status;
+    assert_json_bool
+      "midnightPreviewSummary.officialDirectProofRunnerMachine.artifactStatus"
+      "toolchainInvoked" false proof_runner_machine_artifact_status;
+    let proof_runner_machine_status =
+      json_member "midnightPreviewSummary.officialDirectProofRunnerMachine"
+        "machineStatus" proof_runner_machine
+    in
+    assert_json_string
+      "midnightPreviewSummary.officialDirectProofRunnerMachine.machineStatus"
+      "phase" "proof-runner" proof_runner_machine_status;
+    assert_json_string
+      "midnightPreviewSummary.officialDirectProofRunnerMachine.machineStatus"
+      "code" "not-run-lsp-preview" proof_runner_machine_status;
+    assert_json_string
+      "midnightPreviewSummary.officialDirectProofRunnerMachine.machineStatus"
+      "status" "not-run-lsp-preview" proof_runner_machine_status;
+    assert_json_string
+      "midnightPreviewSummary.officialDirectProofRunnerMachine.machineStatus"
+      "outcome" "blocked-before-runner-invocation"
+      proof_runner_machine_status;
+    assert_json_bool
+      "midnightPreviewSummary.officialDirectProofRunnerMachine.machineStatus"
+      "readyForReplay" false proof_runner_machine_status;
+    assert_json_bool
+      "midnightPreviewSummary.officialDirectProofRunnerMachine.machineStatus"
+      "proofGenerationInvoked" false proof_runner_machine_status;
+    assert_json_bool
+      "midnightPreviewSummary.officialDirectProofRunnerMachine.machineStatus"
+      "verificationInvoked" false proof_runner_machine_status;
+    assert_json_bool
+      "midnightPreviewSummary.officialDirectProofRunnerMachine.machineStatus"
+      "proofRunnerSucceeded" false proof_runner_machine_status;
+    let proof_runner_machine_rows =
+      assert_json_machine_diagnostics
+        "midnightPreviewSummary.officialDirectProofRunnerMachine"
+        proof_runner_machine
+    in
+    assert_equal ~printer:string_of_int
+      ~msg:"LSP proof runner preview machine diagnostics are empty" 0
+      (List.length proof_runner_machine_rows);
+    assert_json_string "midnightPreviewSummary.officialDirectProofRunnerMachine"
+      "redactionStatus"
+      "replay-input-payloads-and-runner-stdout-stderr-redacted"
+      proof_runner_machine;
     let preview_sidecar_counts =
       json_member "midnightPreviewSummary" "previewSidecarCounts"
         midnight_preview_summary_json

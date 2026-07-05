@@ -24,7 +24,7 @@ Advertised by `initialize` and verified live:
 | Inlay hints | DONE | PIC clause over MOVE/ADD/SUBTRACT/COMPUTE operands, IF/EVALUATE conditions, PERFORM bounds, INSPECT targets, CALL params, GOBACK RETURNING. Qualified/array operands extracted by base identifier. **Encoding annotation** at each level-01 declaration (`[ChurchEncoded]` for WS, `[PlutusData]` for LINKAGE) |
 | Semantic tokens | DONE | AST-classified: paragraph→function, level-01→parameter, WS→variable, 88-level→enumMember (P5) |
 | `cabol.compileToUplc` executeCommand | DONE | Cardano-only; returns `{uplc, sourcemap, errors}` for an open URI (P2) |
-| `cabol.compileToMidnight` executeCommand | DONE | Midnight-only; returns `{backendMode, backendModePolicy, compact, midnightIr, midnightAbi, midnightPreviewSummary, proofPlan, directZkirPlan, directZkirBoundary, directZkirDraft, directZkirWireProgram, directZkirEncoderInput, directZkirOfficialEmitter, directZkirOfficialEmitterMap, directZkirOfficialText, directZkirRawPreview, directZkirRawPreviewMaps, directZkirRawPreviewPrograms, directZkirRawEncoder, directZkirRawEncoderPrograms, directZkirRawTextCandidate, directZkirRawTextCandidateFiles, directZkirRawTextCandidateMaps, directZkirRawArtifact, directZkirRawArtifactFiles, directZkirRawArtifactMaps, directZkirComparison, diagnostics, diagnosticsJson, errors}` without invoking Compact/ZKIR tooling; `midnightPreviewSummary` gives editors stable artifact names, backend readiness, preview sidecar counts, redaction policy, and machine diagnostics; `backendMode` is `experimental-direct-handoff` for preview-only output |
+| `cabol.compileToMidnight` executeCommand | DONE | Midnight-only; returns `{backendMode, backendModePolicy, compact, midnightIr, midnightAbi, midnightPreviewSummary, proofPlan, directZkirPlan, directZkirBoundary, directZkirDraft, directZkirWireProgram, directZkirEncoderInput, directZkirOfficialEmitter, directZkirOfficialEmitterMap, directZkirOfficialText, directZkirRawPreview, directZkirRawPreviewMaps, directZkirRawPreviewPrograms, directZkirRawEncoder, directZkirRawEncoderPrograms, directZkirRawTextCandidate, directZkirRawTextCandidateFiles, directZkirRawTextCandidateMaps, directZkirRawArtifact, directZkirRawArtifactFiles, directZkirRawArtifactMaps, directZkirComparison, diagnostics, diagnosticsJson, errors}` without invoking Compact/ZKIR tooling; `midnightPreviewSummary` gives editors stable artifact names, backend readiness, preview sidecar counts, redaction policy, machine diagnostics, and a preview-only proof-runner machine summary plus navigation paths for later manifest/proof-index artifacts; `backendMode` is `experimental-direct-handoff` for preview-only output |
 | Code lens "Show generated ..." | DONE | One lens per paragraph, using the target-appropriate preview command (P2) |
 
 ## Modules
@@ -104,7 +104,8 @@ but candidates:
   to side-by-side views. UPLC previews can consume the returned source
   map for click-through navigation; Midnight previews can show Compact,
   Midnight IR diagnostics, the standalone Midnight ABI, and the
-  `midnightPreviewSummary` artifact-navigation surface plus the
+  `midnightPreviewSummary` artifact-navigation surface plus a preview-only
+  proof-runner machine summary and paths for the later manifest/proof-index artifacts and the
   CABOL-owned direct-ZKIR plan/boundary/
   draft/encoder-input/raw-preview/raw-preview-map/raw-preview-program/
   raw-encoder/raw-encoder-program/raw-text-candidate/

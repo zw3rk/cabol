@@ -170,7 +170,13 @@ LSP Midnight previews now project the same current machine rows and
 artifact-navigation metadata through `midnightPreviewSummary`, including
 backend readiness, preview sidecar counts, diagnostics and comparison
 machine diagnostic counts, proof-artifact/replay artifact names, and an
-explicit no-filesystem/no-official-toolchain preview status.
+explicit no-filesystem/no-official-toolchain preview status. The
+proof-runner replay preview block also carries a preview-only
+`officialDirectProofRunnerMachine` object with not-run machine status and
+empty diagnostics, plus pointers to the future filesystem
+`officialDirectProofRunnerMachine` field, the manifest and proof-index
+artifacts that contain it, and the exact machine-status,
+machine-diagnostics, and machine-diagnostic-count JSON paths.
 Manifest and proof-index `officialDirectProofArtifacts` summaries now
 also machine-classify stale official proof/source-map artifacts with an
 `artifact-lifecycle` phase, stable stale-artifact codes, public artifact

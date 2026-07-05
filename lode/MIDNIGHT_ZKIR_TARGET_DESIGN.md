@@ -3450,11 +3450,19 @@ The LSP in-memory direct-comparison preview now preserves the same
 top-level `machineDiagnostics` / `machineDiagnosticCount` fields as the
 filesystem comparison artifact, and `cabol.compileToMidnight` projects
 the current diagnostics and comparison rows through the compact
-`midnightPreviewSummary` response field. Remaining stale-artifact
-lifecycle variants, full external-tool lifecycle, CLI summaries beyond
-the manifest/proof-index machine projections, official-workflow LSP
-projections, and broader property expectation coverage still need the
-same schema before MZK-N can close.
+`midnightPreviewSummary` response field. That preview now also exposes
+proof-runner replay machine-summary metadata: a preview-only
+`officialDirectProofRunnerMachine` object with not-run machine status and
+empty diagnostics, plus navigation metadata for the later
+manifest/proof-index artifacts, including the
+`officialDirectProofRunnerMachine` field name, the two artifact names,
+and the machine status/diagnostics JSON paths. Filesystem writes and
+toolchain invocation remain disabled. Remaining stale-artifact lifecycle
+variants, full
+external-tool lifecycle, CLI summaries beyond the manifest/proof-index
+machine projections, remaining official-workflow LSP projections, and
+broader property expectation coverage still need the same schema before
+MZK-N can close.
 
 Next actions:
 
@@ -3598,13 +3606,15 @@ official proof workflows.
 Current LSP previews return `midnightPreviewSummary` with stable artifact
 names, backend readiness, ABI/proof-plan excerpts, preview sidecar
 counts, diagnostics and direct-comparison machine diagnostic rows,
-proof-artifact/replay artifact names, explicit no-filesystem-write
-status, and redaction policy. This gives editor clients a stable
-navigation surface for the CABOL-owned preview path. The remaining MZK-Q
-work is the finished official workflow: manifest-driven proof-file
-discovery, stale-artifact summaries, CLI parity, and official
-toolchain/version reporting once those contracts are pinned or
-discoverable.
+proof-artifact/replay artifact names, proof-runner machine-summary paths
+for later manifest/proof-index artifacts, a preview-only
+`officialDirectProofRunnerMachine` object with not-run status and empty
+diagnostics, explicit no-filesystem-write status, and redaction policy.
+This gives editor clients a stable navigation surface for the CABOL-owned
+preview path. The remaining MZK-Q work is the finished official
+workflow: manifest-driven proof-file discovery, broader stale-artifact
+summaries, CLI parity, and official toolchain/version reporting once
+those contracts are pinned or discoverable.
 Manifest and proof-index official proof-artifact summaries now expose
 stale official artifact phase/code/location rows, which is the first
 machine-readable stale-artifact navigation surface; CLI parity, LSP

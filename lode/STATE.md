@@ -190,6 +190,18 @@ stale official proof/source-map artifact lifecycle rows. Generated
 replay-schema properties now assert manifest/proof-index projection
 parity across the full deterministic replay scenario set.
 
+2026-07-05 Midnight MZK-Q LSP proof-runner navigation follow-up:
+`cabol.compileToMidnight` in-memory previews keep filesystem writes and
+official toolchain invocation disabled, but `midnightPreviewSummary` now
+contains a preview-only `officialDirectProofRunnerMachine` object with
+not-run machine status and empty diagnostics. The
+`officialProofRunnerReplay` block also names
+`officialDirectProofRunnerMachine`, the manifest and proof-index artifacts
+that contain the filesystem projection, and the exact machine-status,
+machine-diagnostics, and machine-diagnostic-count JSON paths. This is
+navigation/status metadata only; it does not run the proof runner from
+LSP preview mode.
+
 2026-07-01 bank cheque follow-up: the cheque theorems now carry explicit
 successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK
 patch handles `SerializeData`, `VerifyEd25519Signature`, and
@@ -5785,6 +5797,14 @@ and proof-index consumers classify runner replay failures without opening
 the standalone replay artifact, while preserving the existing redacted
 runner JSON and keeping stale official proof artifact lifecycle
 diagnostics isolated under `officialDirectProofArtifacts`.
+LSP `midnightPreviewSummary` now carries a preview-only
+`officialDirectProofRunnerMachine` object with not-run status and empty
+diagnostics, and `midnightPreviewSummary.officialProofRunnerReplay`
+carries the matching navigation contract for editors: the
+`officialDirectProofRunnerMachine` field name, the manifest/proof-index
+artifact names, and the machine status/diagnostics/count JSON paths,
+still with no filesystem writes and no official toolchain invocation in
+preview mode.
 The `contractInterface` object embedded in the standalone ABI, manifest,
 and proof artifact index now also carries contract-reject
 `machineDiagnostics` at both whole-contract and per-circuit scope, and

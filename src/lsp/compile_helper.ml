@@ -217,6 +217,61 @@ let midnight_preview_summary_json ~contract_name ~backend_mode ~backend_mode_pol
             ("status", `String "not-run-lsp-preview");
             ("artifact", `String "contract.midnight-proof-runner-replay.json");
             ("toolchainInvoked", `Bool false);
+            ( "artifactStatus",
+              `Assoc
+                [
+                  ("status", `String "not-written-lsp-preview");
+                  ("filesystemArtifactsWritten", `Bool false);
+                  ("toolchainInvoked", `Bool false);
+                ] );
+            ( "machineSummaryField",
+              `String "officialDirectProofRunnerMachine" );
+            ( "machineSummaryArtifacts",
+              string_list_json
+                [
+                  "contract.midnight-artifacts.json";
+                  "contract.proof-artifacts.json";
+                ] );
+            ( "machineStatusPath",
+              `String "officialDirectProofRunnerMachine.machineStatus" );
+            ( "machineDiagnosticsPath",
+              `String "officialDirectProofRunnerMachine.machineDiagnostics" );
+            ( "machineDiagnosticCountPath",
+              `String
+                "officialDirectProofRunnerMachine.machineDiagnosticCount" );
+          ] );
+      ( "officialDirectProofRunnerMachine",
+        `Assoc
+          [
+            ("format", `String "cabol-official-proof-runner-machine-summary");
+            ("version", `Int 1);
+            ("target", `String "MIDNIGHT-ZKIR-V1");
+            ("backendMode", `String "experimental-direct-handoff");
+            ("artifact", `String "contract.midnight-proof-runner-replay.json");
+            ( "artifactStatus",
+              `Assoc
+                [
+                  ("status", `String "not-written-lsp-preview");
+                  ("filesystemArtifactsWritten", `Bool false);
+                  ("toolchainInvoked", `Bool false);
+                ] );
+            ( "machineStatus",
+              `Assoc
+                [
+                  ("phase", `String "proof-runner");
+                  ("code", `String "not-run-lsp-preview");
+                  ("status", `String "not-run-lsp-preview");
+                  ("outcome", `String "blocked-before-runner-invocation");
+                  ("readyForReplay", `Bool false);
+                  ("proofGenerationInvoked", `Bool false);
+                  ("verificationInvoked", `Bool false);
+                  ("proofRunnerSucceeded", `Bool false);
+                ] );
+            ("machineDiagnostics", `List []);
+            ("machineDiagnosticCount", `Int 0);
+            ( "redactionStatus",
+              `String
+                "replay-input-payloads-and-runner-stdout-stderr-redacted" );
           ] );
       ( "diagnostics",
         `Assoc
