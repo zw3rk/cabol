@@ -3547,6 +3547,39 @@ let parse_uint_literal_digits = function
   | Some _ -> Error "official-irsource-uint-literal-json-unsupported"
   | None -> Error "official-irsource-literal-value-missing"
 
+let parse_field_decimal ?(missing_reason = "official-irsource-constant-missing")
+    ~negative_reason ~malformed_reason ~out_of_range_reason
+    ~json_unsupported_reason = function
+  | Some (`Int value) when value >= 0 -> Ok (string_of_int value)
+  | Some (`Int _) -> Error negative_reason
+  | Some (`Intlit text) | Some (`String text) ->
+      let text = String.trim text in
+      if string_has_prefix ~prefix:"-" text then Error negative_reason
+      else (
+        match Field_policy.normalized_decimal_string text with
+        | None -> Error malformed_reason
+        | Some digits ->
+            if Field_policy.decimal_string_in_scalar_field_range digits then
+              Ok digits
+            else Error out_of_range_reason)
+  | Some _ -> Error json_unsupported_reason
+  | None -> Error missing_reason
+
+let parse_field_constant =
+  parse_field_decimal
+    ~negative_reason:"official-irsource-field-constant-negative"
+    ~malformed_reason:"official-irsource-field-constant-malformed"
+    ~out_of_range_reason:"official-irsource-field-constant-out-of-range"
+    ~json_unsupported_reason:"official-irsource-field-constant-json-unsupported"
+
+let parse_field_literal =
+  parse_field_decimal
+    ~missing_reason:"official-irsource-literal-value-missing"
+    ~negative_reason:"official-irsource-field-literal-negative"
+    ~malformed_reason:"official-irsource-field-literal-malformed"
+    ~out_of_range_reason:"official-irsource-field-literal-out-of-range"
+    ~json_unsupported_reason:"official-irsource-field-literal-json-unsupported"
+
 let decimal_divmod_small digits divisor =
   let quotient = Buffer.create (String.length digits) in
   let remainder = ref 0 in
@@ -3590,6 +3623,15 @@ let decimal_to_fixed_width_bytes ~width digits =
           done;
           List.iter (Buffer.add_char buf) bytes;
           Ok (Buffer.contents buf)
+
+let field_decimal_to_fixed_width_bytes ~context digits =
+  match decimal_to_fixed_width_bytes ~width:32 digits with
+  | Ok bytes -> Ok bytes
+  | Error "official-irsource-uint-literal-malformed" ->
+      Error ("official-irsource-field-" ^ context ^ "-malformed")
+  | Error "official-irsource-uint-literal-overwide" ->
+      Error ("official-irsource-field-" ^ context ^ "-overwide")
+  | Error reason -> Error reason
 
 let split_bytes_by_widths widths bytes =
   let total = List.fold_left ( + ) 0 widths in
@@ -4398,6 +4440,15 @@ let initialize_constant_wire ctx circuit (wire : wire) =
           | Ok value ->
               bind_scalar_bytes 1
                 (String.make 1 (Char.chr (if value then 1 else 0))))
+      | Some "Field" when raw_data_wire wire ->
+          add_ir_source_blocker ctx data_boundary_semantics_blocker
+      | Some "Field" -> (
+          match parse_field_constant wire.constant_value with
+          | Error reason -> add_ir_source_blocker ctx reason
+          | Ok digits -> (
+              match field_decimal_to_fixed_width_bytes ~context:"constant" digits with
+              | Error reason -> add_ir_source_blocker ctx reason
+              | Ok bytes -> bind_scalar_bytes 32 bytes))
       | Some typ -> (
           match uint_bits_of_type (Some typ) with
           | Some bits -> (
@@ -7002,6 +7053,10 @@ let lower_literal_instruction ctx circuit instruction =
           let literal_wire_widths =
             match (instruction.opcode, bytes_width_of_type_allow_empty expression_type) with
             | (Expr_bytes_literal | Expr_pad_bytes_literal), Some 0 -> Ok []
+            | _, _ when expression_type = Some "Field"
+                     && field_typed_wire circuit output_wire_id
+                     && not (raw_data_wire_id circuit output_wire_id) ->
+                Ok native_field_identity_byte_widths
             | _ -> wire_widths ctx circuit output_wire_id
           in
           match literal_wire_widths with
@@ -7028,8 +7083,28 @@ let lower_literal_instruction ctx circuit instruction =
                       add_ir_source_blocker ctx
                         "official-irsource-literal-type-missing")
               | Expr_uint_literal -> (
-                  match (decimal_literal_value (literal_value payload), expression_type) with
-                  | Ok digits, Some typ -> (
+                  match expression_type with
+                  | Some "Field" -> (
+                      if widths <> native_field_identity_byte_widths then
+                        add_ir_source_blocker ctx
+                          "official-irsource-field-literal-width-mismatch"
+                      else
+                        match
+                          match parse_field_literal (literal_value payload) with
+                          | Error reason -> Error reason
+                          | Ok digits ->
+                              field_decimal_to_fixed_width_bytes
+                                ~context:"literal" digits
+                        with
+                        | Error reason -> add_ir_source_blocker ctx reason
+                        | Ok bytes ->
+                            emit_literal_bytes ctx circuit instruction
+                              output_wire_id widths bytes
+                              "field-literal-output")
+                  | Some typ -> (
+                      match decimal_literal_value (literal_value payload) with
+                      | Error reason -> add_ir_source_blocker ctx reason
+                      | Ok digits -> (
                       match uint_bits_of_type (Some typ) with
                       | None ->
                           add_ir_source_blocker ctx
@@ -7045,9 +7120,8 @@ let lower_literal_instruction ctx circuit instruction =
                             | Ok bytes ->
                                 emit_literal_bytes ctx circuit instruction
                                   output_wire_id widths bytes
-                                  "uint-literal-output"))
-                  | Error reason, _ -> add_ir_source_blocker ctx reason
-                  | _, None ->
+                                  "uint-literal-output")))
+                  | None ->
                       add_ir_source_blocker ctx
                         "official-irsource-literal-type-missing")
               | Expr_bytes_literal -> (

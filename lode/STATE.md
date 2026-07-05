@@ -114,7 +114,13 @@ shape. Verified lifecycle replay covers the source-level
 lower to `test_eq`, `not` for inequality, Boolean branch selection, and
 a Boolean return with two 32-byte scalar Field proof inputs and local
 scalar Field range validation. General Field/Data scalarization remains
-open.
+open. Working-storage native scalar Field constants such as
+`PIC 9(78) USAGE IS ZK-FIELD-ELEMENT VALUE 42` now initialize as
+zero-input 32-byte `load_imm` constants, and decimal literals assigned
+to Field targets, such as `MOVE 42 TO RESULT-FIELD`, are target-typed as
+native scalar Field `wire.expr.uint-literal` rows. Both paths validate
+against the pinned Compact v1 scalar range and fail closed for negative,
+malformed, or over-modulus values before promotion.
 
 2026-07-04 Midnight packed byte-split follow-up:
 `SLICE-BYTES(1, 1, SOURCE-VALUE)` over a fixed public `Bytes<N>` /
@@ -3543,9 +3549,10 @@ with a
 field-memory scalarization. The current supported scalarization maps a
 public `Bytes<32>` argument to two v2 field inputs with byte widths
 `[1, 31]`, emits `constrain_bits`, `declare_pub_input`, and `pi_skip`,
-lowers exact byte, Boolean, and `Uint<N>` constant wires plus typed
-literal expressions to `load_imm` (`Boolean`, `Uint<N>`, exact
-`Bytes<N>`, and padded `Bytes<N>`), lowers
+lowers exact byte, Boolean, `Uint<N>`, and native scalar `Field`
+constant wires plus typed literal expressions to `load_imm` (`Boolean`,
+`Uint<N>`, native scalar `Field`, exact `Bytes<N>`, and padded
+`Bytes<N>`), lowers
 references and assignment to `copy`, lowers `PERSISTENT-HASH` to the
 public `persistent_hash` opcode with `Bytes<N>` alignment atoms, lowers
 public scalar equality/comparison to `test_eq` / `less_than`, lowers
@@ -4110,9 +4117,10 @@ equality over scalarized `Bytes<N>` operands, including multi-field
 `Bytes<32>` equality folded from per-field `test_eq` results, boolean
 unary `NOT` over a Boolean expression (`not`), Boolean binary `AND` /
 `OR` over Boolean operands (`cond_select` with `00` / `01` immediates),
-typed literal expressions, Boolean and `Uint<N>` constant wires, and
-`identity<T>` function calls for scalarized public `Boolean`, `Uint<N>`,
-`Bytes<N>`, and the narrow native-field `Field` copy shape. The writer
+typed literal expressions, Boolean, `Uint<N>`, and native scalar
+`Field` constant wires, and `identity<T>` function calls for scalarized
+public `Boolean`, `Uint<N>`, `Bytes<N>`, and the narrow native-field
+`Field` copy shape. The writer
 also lowers expression-level `condition ? then : else` rows for the same
 scalarized value domains plus the narrow native scalar `Field` domain by
 emitting one `cond_select` per output field; the standalone `Bytes<32>`
@@ -4157,15 +4165,22 @@ Fixed `Bytes<N>.length` expression rows now lower to an exact
 `length-property-output` recorded in the IrSource map. Vector length
 remains outside the official IrSource subset even though it is direct
 handoff-ready at the typed row layer.
-Working-storage `Boolean` and `Uint<N>` constants now initialize as
-typed constant wires in the candidate memory layout; malformed,
-negative, or overwide unsigned constants fail closed with
-`official-irsource-uint-constant-*` diagnostics, and malformed Boolean
-constants fail with `official-irsource-boolean-constant-*`. Source-level
-fixed-byte constants such as `OCTET-VECTOR LENGTH 5 VALUE "HELLO"` now
-also promote through verified official-direct replay as zero-input
-`Bytes<N>` return circuits, preserving exact field width and literal
-`load_imm` bytes in the IrSource map.
+Working-storage `Boolean`, `Uint<N>`, and native scalar `Field`
+constants now initialize as typed constant wires in the candidate memory
+layout; malformed, negative, or overwide unsigned constants fail closed
+with `official-irsource-uint-constant-*` diagnostics, malformed Boolean
+constants fail with `official-irsource-boolean-constant-*`, and
+malformed, negative, or over-modulus scalar Field constants fail with
+`official-irsource-field-constant-*`. Source-level fixed-byte constants
+such as `OCTET-VECTOR LENGTH 5 VALUE "HELLO"` and native scalar Field
+constants such as `ZK-FIELD-ELEMENT VALUE 42` now also promote through
+verified official-direct replay as zero-input return circuits,
+preserving exact field width and literal `load_imm` bytes in the
+IrSource map. Decimal literals assigned to Field targets are carried as
+Field-typed `wire.expr.uint-literal` rows, emit one 32-byte
+`field-literal-output`, and fail closed with
+`official-irsource-field-literal-*` diagnostics for invalid scalar
+payloads.
 Source-level padded fixed-byte literals now also promote through
 verified official-direct replay for zero-input circuits, starting with a
 `STRING ... DELIMITED BY` fixture that emits `pad(2, "AB")` as

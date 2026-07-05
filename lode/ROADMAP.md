@@ -330,6 +330,12 @@ local rejection of negative scalar Field replay inputs; source-level
 IrSource coverage also includes the copy-only `MOVE SOURCE-FIELD TO
 OUTPUT-FIELD` then return shape. Branch return/reject Field
 authorization remains a separate unpromoted shape.
+Working-storage native scalar Field constants and Field-targeted decimal
+literal assignments now join the same native one-slot layout:
+`ZK-FIELD-ELEMENT VALUE 42` emits a zero-input 32-byte constant, while
+`MOVE 42 TO RESULT-FIELD` target-types the decimal row as `Field` and
+emits a `field-literal-output`. Negative, malformed, or over-modulus
+Field constants/literals fail closed before promotion.
 Broader raw `USAGE DATA`, private, and disclosed identity flows remain
 outside the promoted subset until their boundary semantics are explicit;
 raw Data identity and return/ledger boundary paths now fail closed with

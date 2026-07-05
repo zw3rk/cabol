@@ -1283,6 +1283,16 @@ let uint_literal_unsupported_reasons literal =
   if decimal_literal_fits_uint64 literal then []
   else [ "unsupported-uint-literal-value" ]
 
+let field_literal_in_scalar_range literal =
+  (not literal.literal_negative)
+  && Field_policy.decimal_string_in_scalar_field_range literal.literal_digits
+
+let decimal_literal_unsupported_reasons ~expression_type literal =
+  if String.equal expression_type "Field" then
+    if field_literal_in_scalar_range literal then []
+    else [ "unsupported-field-literal-value" ]
+  else uint_literal_unsupported_reasons literal
+
 let persistent_hash_unsupported_reasons type_args args arg_types =
   let arity_reasons =
     if type_args = [] || args = [] || List.length type_args <> List.length args
@@ -1608,8 +1618,12 @@ let expression_emitter_kind ctx expr =
                                 | compact -> (
                                     match parse_decimal_integer_literal compact with
                                     | Some literal ->
+                                        let expression_type =
+                                          expression_type_with_hints ctx expr
+                                        in
                                         ( "uint-literal",
-                                          uint_literal_unsupported_reasons literal )
+                                          decimal_literal_unsupported_reasons
+                                            ~expression_type literal )
                                     | None ->
                                         ( "compact-expression",
                                           [ "compact-expression-fallback" ] )))))))))
@@ -1772,6 +1786,11 @@ let expression_type_from_hints ir hints expr =
 
 let rec add_type_hints_for_target_type ir hints expr typ =
   add_expression_internal_type_hints ir hints expr;
+  if
+    String.equal typ "Field"
+    && Option.is_some (parse_decimal_integer_literal expr.compact)
+  then add_type_hint hints expr typ
+  else
   match bytes_width_of_type typ with
   | None -> ()
   | Some target_width ->
@@ -2470,7 +2489,9 @@ let rec expression_node_json ctx expr =
                                                                 uint_literal_json
                                                                   literal );
                                                               ( "type",
-                                                                `String "Uint<64>"
+                                                                `String
+                                                                  (expression_type_with_hints
+                                                                     ctx expr)
                                                               );
                                                             ]
                                                       | None ->

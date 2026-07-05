@@ -4308,6 +4308,40 @@ END CONTRACT PURE-CONSTANT-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_field_constant_program =
+    parse_source ~filename:"pure_field_constant_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-FIELD-CONSTANT-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT VALUE 42.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    GOBACK RETURNING RESULT-FIELD.
+
+END CONTRACT PURE-FIELD-CONSTANT-OFFICIAL.
+|}
+  in
+  let pure_field_constant_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-FIELD-CONSTANT-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_constant_extra_input_replay =
     "{\n\
     \  \"format\": \"cabol-midnight-replay-input\",\n\
@@ -11551,6 +11585,97 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_bool "verified pure constant replay writes proof output"
     (Sys.file_exists
        (Filename.concat pure_constant_dir
+          "direct-zkir/official/run.proof.json"));
+  let ( pure_field_constant_dir,
+        pure_field_constant_manifest,
+        pure_field_constant_proof_index ) =
+    compile_with_scripts ~program_override:pure_field_constant_program
+      ~proof_runner_script:run_circuit_runner_script
+      ~replay_input_text:pure_field_constant_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_field_constant_success"
+      success_proof_script
+  in
+  assert_contains "verified pure field constant replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_field_constant_manifest;
+  assert_contains
+    "verified pure field constant replay records zero required inputs"
+    {|"requiredReplayInputCount": 0|} pure_field_constant_manifest;
+  assert_contains "verified pure field constant replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_field_constant_manifest;
+  assert_contains
+    "verified pure field constant proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_field_constant_manifest;
+  assert_contains
+    "verified pure field constant replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_field_constant_manifest;
+  assert_contains "verified pure field constant replay marks official zkir true"
+    {|"officialZkir": true|} pure_field_constant_manifest;
+  assert_contains "verified pure field constant replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_field_constant_manifest;
+  assert_contains "verified pure field constant replay records AST circuit"
+    {|"officialTextAstCircuits": [ "run" ]|} pure_field_constant_manifest;
+  assert_contains "verified pure field constant replay records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+    pure_field_constant_manifest;
+  assert_contains "verified pure field constant replay records promoted text"
+    {|"direct-zkir/official/run.zkir"|} pure_field_constant_manifest;
+  assert_contains "verified pure field constant replay records generated binary"
+    {|"direct-zkir/official/run.bzkir"|} pure_field_constant_manifest;
+  assert_contains "verified pure field constant replay records proof output"
+    {|"direct-zkir/official/run.proof.json"|}
+    pure_field_constant_manifest;
+  assert_contains
+    "verified pure field constant proof index marks official zkir true"
+    {|"officialZkir": true|} pure_field_constant_proof_index;
+  assert_contains "verified pure field constant proof index records circuit"
+    {|"run"|} pure_field_constant_proof_index;
+  let pure_field_constant_official_text =
+    read_file
+      (Filename.concat pure_field_constant_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure field constant official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_field_constant_official_text;
+  assert_contains "pure field constant irsource records zero proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 0|}
+    pure_field_constant_official_text;
+  assert_contains "pure field constant irsource records constant binding"
+    {|"bindingKind": "constant"|} pure_field_constant_official_text;
+  assert_contains "pure field constant irsource records native field width"
+    {|"fieldByteWidths": [ 32 ]|} pure_field_constant_official_text;
+  assert_contains "pure field constant irsource records literal load"
+    {|"op": "load_imm"|} pure_field_constant_official_text;
+  assert_contains "pure field constant irsource records field immediate"
+    {|"imm": "000000000000000000000000000000000000000000000000000000000000002A"|}
+    pure_field_constant_official_text;
+  assert_not_contains "pure field constant avoids unsupported constant type"
+    "official-irsource-constant-type-unsupported"
+    pure_field_constant_official_text;
+  let pure_field_constant_replay_artifact =
+    read_file
+      (Filename.concat pure_field_constant_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains
+    "verified pure field constant replay artifact allows official success"
+    {|"officialSuccessAllowed": true|} pure_field_constant_replay_artifact;
+  assert_contains
+    "verified pure field constant replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|}
+    pure_field_constant_replay_artifact;
+  assert_bool "verified pure field constant replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_field_constant_dir
+          "direct-zkir/official/run.bzkir"));
+  assert_bool "verified pure field constant replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_field_constant_dir
           "direct-zkir/official/run.proof.json"));
   let ( pure_constant_arithmetic_dir,
         pure_constant_arithmetic_manifest,
@@ -28025,6 +28150,133 @@ END CONTRACT OFFICIAL-IRSOURCE-UINT-CONSTANT.
   assert_contains "uint constant map records uint64 width"
     {|"fieldByteWidths": [ 8 ]|} ir_source_map_content
 
+let test_midnight_official_irsource_lowers_field_constant_wire _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-FIELD-CONSTANT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT VALUE 42.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    GOBACK RETURNING RESULT-FIELD.
+
+END CONTRACT OFFICIAL-IRSOURCE-FIELD-CONSTANT.
+|}
+  in
+  let program =
+    parse_source ~filename:"official_irsource_field_constant.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "field constant official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "field constant irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "field constant irsource records zero proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 0|} official_text;
+  assert_not_contains "field constant no longer blocks constant type"
+    "official-irsource-constant-type-unsupported" official_text;
+  assert_not_contains "field constant avoids generic field scalarizer"
+    "official-irsource-type-unsupported" official_text;
+  let ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  let ir_source_path, ir_source_content =
+    match ir_source_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one field constant irsource file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
+    ir_source_path;
+  assert_contains "field constant irsource emits literal load"
+    {|"op": "load_imm"|} ir_source_content;
+  assert_contains "field constant irsource emits fixed field literal"
+    {|"imm": "000000000000000000000000000000000000000000000000000000000000002A"|}
+    ir_source_content;
+  assert_contains "field constant irsource emits output"
+    {|"op": "output"|} ir_source_content;
+  let ir_source_map_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+  in
+  let _ir_source_map_path, ir_source_map_content =
+    match ir_source_map_files with
+    | [ (_circuit, path, content) ] ->
+        assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
+          path;
+        (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one field constant irsource map file, got %d"
+             (List.length rows))
+  in
+  assert_contains "field constant map records constant binding"
+    {|"bindingKind": "constant"|} ir_source_map_content;
+  assert_contains "field constant map records native field width"
+    {|"fieldByteWidths": [ 32 ]|} ir_source_map_content
+
+let test_midnight_official_irsource_lowers_field_literal_assignment _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-FIELD-LITERAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    MOVE 42 TO RESULT-FIELD.
+    GOBACK RETURNING RESULT-FIELD.
+
+END CONTRACT OFFICIAL-IRSOURCE-FIELD-LITERAL.
+|}
+  in
+  let program =
+    parse_source ~filename:"official_irsource_field_literal.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "field literal official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "field literal records uint-literal decimal opcode"
+    {|"wireOpcode": "wire.expr.uint-literal"|} official_text;
+  assert_contains "field literal records field expression type"
+    {|"expressionType": "Field"|} official_text;
+  assert_contains "field literal irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "field literal records literal binding"
+    {|"bindingKind": "field-literal-output"|} official_text;
+  assert_contains "field literal records native field width"
+    {|"fieldByteWidths": [ 32 ]|} official_text;
+  assert_contains "field literal emits field load"
+    {|"op": "load_imm"|} official_text;
+  assert_contains "field literal emits fixed field immediate"
+    {|"imm": "000000000000000000000000000000000000000000000000000000000000002A"|}
+    official_text;
+  assert_not_contains "field literal avoids assignment type blocker"
+    "unsupported-assignment-type" official_text;
+  assert_not_contains "field literal avoids uint type blocker"
+    "official-irsource-uint-literal-type-unsupported" official_text
+
 let test_midnight_official_irsource_lowers_byte_constant_wire _ =
   let source =
     {|
@@ -28276,6 +28528,93 @@ let constant_wire_encoder_input ?(contract = "CONSTANT-IRSOURCE")
           ] );
     ]
 
+let single_literal_encoder_input ?(contract = "LITERAL-IRSOURCE")
+    ?(circuit = "literal_fixture") ?(source_name = "LITERAL-FIXTURE")
+    ?(return_type = "Uint<64>") ?(wire_type = "Uint<64>")
+    ?(expression_type = "Uint<64>") ?(literal_value = `String "1") () =
+  let source_ref instruction_id =
+    `Assoc
+      [
+        ("sourceArtifact", `String "contract.direct-zkir-wire-program.json");
+        ("circuit", `String circuit);
+        ("instructionId", `String instruction_id);
+        ("sourceFingerprint", `String "synthetic");
+      ]
+  in
+  `Assoc
+    [
+      ("contract", `String contract);
+      ( "circuits",
+        `List
+          [
+            `Assoc
+              [
+                ("sourceName", `String source_name);
+                ("compactName", `String circuit);
+                ("returnType", `String return_type);
+                ( "encoderInputValidation",
+                  `Assoc [ ("readyForRawEncoder", `Bool true) ] );
+                ("publicInputWireIds", `List []);
+                ("ledgerReadWireIds", `List []);
+                ("ledgerWriteWireIds", `List []);
+                ("witnessCallbackArgumentWireIds", `List []);
+                ("witnessCallbackReturnWireIds", `List []);
+                ("witnessStorageWires", `List []);
+                ("returnWireIds", `List [ `String "wire-literal" ]);
+                ( "wires",
+                  `List
+                    [
+                      `Assoc
+                        [
+                          ("wireId", `String "wire-literal");
+                          ("sourceKind", `String "expression");
+                          ("role", `String "working");
+                          ("type", `String wire_type);
+                          ("expressionId", `String "expr-literal");
+                        ];
+                    ] );
+                ( "instructions",
+                  `List
+                    [
+                      `Assoc
+                        [
+                          ("instructionId", `String "instr-literal");
+                          ("phase", `String "expression");
+                          ("wireOpcode", `String "wire.expr.uint-literal");
+                          ("inputWireIds", `List []);
+                          ("outputWireIds", `List [ `String "wire-literal" ]);
+                          ("expressionId", `String "expr-literal");
+                          ( "encoderPayload",
+                            `Assoc
+                              [
+                                ("literalValue", literal_value);
+                                ("expressionType", `String expression_type);
+                                ( "outputExpressionWireId",
+                                  `String "wire-literal" );
+                              ] );
+                          ("sourceInstructionRef", source_ref "instr-literal");
+                        ];
+                      `Assoc
+                        [
+                          ("instructionId", `String "instr-return");
+                          ("phase", `String "operation");
+                          ("wireOpcode", `String "wire.return");
+                          ("inputWireIds", `List [ `String "wire-literal" ]);
+                          ("outputWireIds", `List []);
+                          ( "encoderPayload",
+                            `Assoc
+                              [
+                                ( "returnExpressionInputWireId",
+                                  `String "wire-literal" );
+                                ("returnType", `String return_type);
+                              ] );
+                          ("sourceInstructionRef", source_ref "instr-return");
+                        ];
+                    ] );
+              ];
+          ] );
+    ]
+
 let test_midnight_official_irsource_lowers_boolean_constant_wire _ =
   let encoder_input =
     constant_wire_encoder_input ~contract:"BOOLEAN-CONSTANT-IRSOURCE"
@@ -28351,12 +28690,55 @@ let test_midnight_official_irsource_blocks_overwide_uint_constant_wire _ =
     ~constant_value:(`String "256")
     ~expected_blocker:"official-irsource-uint-constant-overwide"
 
+let test_midnight_official_irsource_blocks_overrange_field_constant_wire _ =
+  assert_constant_wire_blocker ~contract:"FIELD-CONSTANT-OVERRANGE"
+    ~circuit:"field_constant_overrange"
+    ~source_name:"FIELD-CONSTANT-OVERRANGE" ~return_type:"Field"
+    ~wire_type:"Field" ~constant_value:(`String Cabol_midnight.Field_policy.modulus)
+    ~expected_blocker:"official-irsource-field-constant-out-of-range"
+
 let test_midnight_official_irsource_blocks_malformed_boolean_constant_wire _ =
   assert_constant_wire_blocker ~contract:"BOOLEAN-CONSTANT-MALFORMED"
     ~circuit:"boolean_constant_malformed"
     ~source_name:"BOOLEAN-CONSTANT-MALFORMED" ~return_type:"Boolean"
     ~wire_type:"Boolean" ~constant_value:(`String "yes")
     ~expected_blocker:"official-irsource-boolean-constant-malformed"
+
+let assert_field_literal_blocker ~contract ~circuit ~source_name ~literal_value
+    ~expected_blocker =
+  let encoder_input =
+    single_literal_encoder_input ~contract ~circuit ~source_name
+      ~return_type:"Field" ~wire_type:"Field" ~expression_type:"Field"
+      ~literal_value ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "field literal blocker keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "field literal blocker marks irsource blocked"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "field literal blocker names expected reason" expected_blocker
+    ir_source_validation;
+  assert_not_contains "field literal blocker avoids uint type blocker"
+    "official-irsource-uint-literal-type-unsupported" ir_source_validation
+
+let test_midnight_official_irsource_blocks_negative_field_literal _ =
+  assert_field_literal_blocker ~contract:"FIELD-LITERAL-NEGATIVE"
+    ~circuit:"field_literal_negative" ~source_name:"FIELD-LITERAL-NEGATIVE"
+    ~literal_value:(`String "-1")
+    ~expected_blocker:"official-irsource-field-literal-negative"
+
+let test_midnight_official_irsource_blocks_overrange_field_literal _ =
+  assert_field_literal_blocker ~contract:"FIELD-LITERAL-OVERRANGE"
+    ~circuit:"field_literal_overrange"
+    ~source_name:"FIELD-LITERAL-OVERRANGE"
+    ~literal_value:(`String Cabol_midnight.Field_policy.modulus)
+    ~expected_blocker:"official-irsource-field-literal-out-of-range"
 
 let test_midnight_official_irsource_lowers_conditional_expression _ =
   let module M = Cabol_midnight.Midnight_ir in
@@ -56962,6 +57344,10 @@ let suite =
          test_midnight_official_irsource_blocks_index_output_type_mismatch;
          "official irsource lowers uint constant wire"
          >:: test_midnight_official_irsource_lowers_uint_constant_wire;
+         "official irsource lowers field constant wire"
+         >:: test_midnight_official_irsource_lowers_field_constant_wire;
+         "official irsource lowers field literal assignment"
+         >:: test_midnight_official_irsource_lowers_field_literal_assignment;
          "official irsource lowers byte constant wire"
          >:: test_midnight_official_irsource_lowers_byte_constant_wire;
          "official irsource blocks pad bytes literal width mismatch"
@@ -56978,9 +57364,16 @@ let suite =
          "official irsource blocks overwide uint constant wire"
          >::
          test_midnight_official_irsource_blocks_overwide_uint_constant_wire;
+         "official irsource blocks overrange field constant wire"
+         >::
+         test_midnight_official_irsource_blocks_overrange_field_constant_wire;
          "official irsource blocks malformed boolean constant wire"
          >::
          test_midnight_official_irsource_blocks_malformed_boolean_constant_wire;
+         "official irsource blocks negative field literal"
+         >:: test_midnight_official_irsource_blocks_negative_field_literal;
+         "official irsource blocks overrange field literal"
+         >:: test_midnight_official_irsource_blocks_overrange_field_literal;
          "official irsource lowers conditional expression"
          >:: test_midnight_official_irsource_lowers_conditional_expression;
          "official irsource lowers scalar conditional rows"
