@@ -5919,6 +5919,14 @@ input wires, host-call targets/argument expression input wires/returning
 value output wires, map-insert key/value expression IDs plus resolved
 key/value expression input wire IDs and disclosure metadata, and common
 expression/value dependency wire IDs.
+Unknown generic function calls assigned into a typed target now retain the
+contextual result type in the direct plan/encoder path while still
+failing closed under `unsupported-function-call`; the generated-property
+harness has a focused `poseidon_hash(source_value)` fixture that checks
+the structured `wire.expr.function-call` opcode, function name, argument
+expression/input-wire IDs, output wire ID/type, stable
+`MIDNIGHT-DIRECT-UNSUPPORTED-FUNCTION-CALL` diagnostic, absence of
+`compact-expression-fallback`, and `rawZkirEmitted: false`.
 The full `sourceInstruction` debug body remains in the wire-program
 artifact; later handoff layers carry only the compact reference.
 It also records top-level and per-circuit `encoderInputValidation`

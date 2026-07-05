@@ -1772,6 +1772,14 @@ let target_typed_data_constr_bytes expr =
   | Some ("data_constr_field_bytes", _result_type, _args) -> true
   | _ -> false
 
+let target_typed_unknown_function_call expr =
+  match parse_data_constr_call expr.compact with
+  | Some _ -> false
+  | None -> (
+      match parse_function_call expr.compact with
+      | Some (name, _args) -> Option.is_none (function_call_result_type name)
+      | None -> false)
+
 let add_type_hint hints expr typ =
   match Hashtbl.find_opt hints expr.compact with
   | Some existing when not (String.equal existing typ) -> ()
@@ -1787,6 +1795,9 @@ let expression_type_from_hints ir hints expr =
 let rec add_type_hints_for_target_type ir hints expr typ =
   add_expression_internal_type_hints ir hints expr;
   if
+    target_typed_unknown_function_call expr
+  then add_type_hint hints expr typ
+  else if
     String.equal typ "Field"
     && Option.is_some (parse_decimal_integer_literal expr.compact)
   then add_type_hint hints expr typ

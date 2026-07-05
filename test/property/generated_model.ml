@@ -332,6 +332,24 @@ type map_lookup_fail_closed_fixture = {
   expected_failure : expected_failure;
 }
 
+type unsupported_direct_function_call_fixture = {
+  unsupported_function_fixture_id : model_id;
+  contract_name : string;
+  circuit_source_name : string;
+  circuit_name : string;
+  function_name : string;
+  compact_expression : string;
+  argument_expression_ids : string list;
+  argument_input_wire_ids : string list;
+  output_wire_id : string;
+  expression_type : string;
+  target : compiler_target;
+  backend_mode : backend_mode;
+  expected_blocker : string;
+  expected_diagnostic_code : string;
+  expected_failure : expected_failure;
+}
+
 type program = {
   program_id : model_id;
   contract_name : string;
@@ -1334,6 +1352,34 @@ let map_lookup_fail_closed_fixture case =
 let map_lookup_fail_closed_fixtures () =
   [ Map_lookup_missing_selected_key ] |> List.map map_lookup_fail_closed_fixture
 
+let unsupported_direct_function_call_fixture () =
+  {
+    unsupported_function_fixture_id =
+      "model:artifact:midnight:direct-emitter:unsupported-function-call";
+    contract_name = "GENERATED-UNSUPPORTED-FUNCTION-CALL";
+    circuit_source_name = "HASH-ONCE";
+    circuit_name = "hash_once";
+    function_name = "poseidon_hash";
+    compact_expression = "poseidon_hash(source_value)";
+    argument_expression_ids = [ "expr-0003" ];
+    argument_input_wire_ids = [ "wire-0005" ];
+    output_wire_id = "wire-0003";
+    expression_type = "Bytes<32>";
+    target = Midnight_zkir_v1;
+    backend_mode = Experimental_direct_handoff;
+    expected_blocker = "unsupported-function-call";
+    expected_diagnostic_code = "MIDNIGHT-DIRECT-UNSUPPORTED-FUNCTION-CALL";
+    expected_failure =
+      {
+        failure_id =
+          "model:failure:midnight:direct-emitter:unsupported-function-call";
+        phase = Phase_emitter_unsupported;
+        diagnostic_code = "MIDNIGHT-DIRECT-UNSUPPORTED-FUNCTION-CALL";
+        source_construct = "wire.expr.function-call:poseidon_hash";
+        private_data_must_be_redacted = false;
+      };
+  }
+
 let validate_malformed_direct_emitter_fixture
     (fixture : malformed_direct_emitter_fixture) =
   let failure = fixture.expected_failure in
@@ -1412,6 +1458,71 @@ let validate_malformed_direct_emitter_fixture
       ]
   in
   target @ backend @ phase @ status @ issue @ source
+
+let validate_unsupported_direct_function_call_fixture
+    (fixture : unsupported_direct_function_call_fixture) =
+  let failure = fixture.expected_failure in
+  let target =
+    if fixture.target = Midnight_zkir_v1 then []
+    else
+      [
+        violation ~owner:fixture.unsupported_function_fixture_id
+          ~code:"CABOL-MODEL-UNSUPPORTED-FUNCTION-TARGET"
+          ~message:"unsupported function-call fixtures target MIDNIGHT-ZKIR-V1";
+      ]
+  in
+  let backend =
+    if fixture.backend_mode = Experimental_direct_handoff then []
+    else
+      [
+        violation ~owner:fixture.unsupported_function_fixture_id
+          ~code:"CABOL-MODEL-UNSUPPORTED-FUNCTION-BACKEND"
+          ~message:
+            "unsupported function-call fixtures exercise the experimental \
+             direct handoff";
+      ]
+  in
+  let phase =
+    if failure.phase = Phase_emitter_unsupported then []
+    else
+      [
+        violation ~owner:fixture.unsupported_function_fixture_id
+          ~code:"CABOL-MODEL-UNSUPPORTED-FUNCTION-PHASE"
+          ~message:
+            "unsupported function-call fixtures must fail in emitter-unsupported";
+      ]
+  in
+  let code =
+    if String.equal failure.diagnostic_code fixture.expected_diagnostic_code then []
+    else
+      [
+        violation ~owner:fixture.unsupported_function_fixture_id
+          ~code:"CABOL-MODEL-UNSUPPORTED-FUNCTION-DIAGNOSTIC"
+          ~message:
+            "unsupported function-call fixture expected failure must use its \
+             stable diagnostic code";
+      ]
+  in
+  let structure =
+    if
+      String.trim fixture.function_name <> ""
+      && String.trim fixture.compact_expression <> ""
+      && fixture.argument_expression_ids <> []
+      && fixture.argument_input_wire_ids <> []
+      && String.trim fixture.output_wire_id <> ""
+      && String.trim fixture.expression_type <> ""
+      && String.trim fixture.expected_blocker <> ""
+    then []
+    else
+      [
+        violation ~owner:fixture.unsupported_function_fixture_id
+          ~code:"CABOL-MODEL-UNSUPPORTED-FUNCTION-SHAPE"
+          ~message:
+            "unsupported function-call fixtures must preserve name, arguments, \
+             output wire, type, and blocker metadata";
+      ]
+  in
+  target @ backend @ phase @ code @ structure
 
 let validate_map_abi_contract_fixture (fixture : map_abi_contract_fixture) =
   let failure = fixture.expected_failure in
