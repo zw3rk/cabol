@@ -142,6 +142,19 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > 300s. Treat plain address-match inversion as classified; the next
 > non-duplicative pass needs branch-local residual acceptance lemmas or a
 > deeper prepared-residual bridge.
+> A later Bank-02 branch-local residual probe in the same preserved
+> workspace copied the compact theorem to
+> `CabolBlaster.TheoremsBranchLocalTrace` and cleared only the output-1 /
+> output-2 projection facts (`hSource7IndexedScript`,
+> `hSource7IndexedLovelace`, `hSource8AddressMatch`, and
+> `hSource8Lovelace`) immediately before the final residual. The trace
+> still had two goals, but the actual residual contexts retained only the
+> output-0 account-script / datum-field witnesses plus ledger validity
+> facts; output-1/output-2 occurrences were limited to earlier linter
+> notes. The matching proof module
+> `CabolBlaster.TheoremsBranchLocalProof` replayed `Prepared` and then
+> timed out under a 300s shell cap, so irrelevant-branch fact clearing is
+> classified as useful context reduction but not Bank-02 closure.
 > Do not spend the next Bank-02 pass on source count witnesses, generic
 > pre-solver simplification, solver-timeout tuning, or transparent-datum
 > contradiction splitting; target a smaller residual theorem or a deeper
