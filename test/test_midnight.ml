@@ -17415,8 +17415,16 @@ let test_midnight_official_serializer_pin_validation _ =
     ^ (values |> List.map (Printf.sprintf "%S") |> String.concat ", ")
     ^ " ]"
   in
-  let selected_serializer_command_pin_json ?(validation_command =
-    "zkir mock-compile <candidate>")
+  let selected_serializer_command_pin_json
+      ?(source_uri =
+        "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir")
+      ?(content_digest = "git:b3551952593f44e82308ca4802bfb849453ea199")
+      ?(source_repository_ref =
+        "ledger-8:b3551952593f44e82308ca4802bfb849453ea199")
+      ?(crate_name = "midnight-zkir") ?(crate_version = "2.1.0")
+      ?(ir_format = "serde-json-ir-source-v2-generic")
+      ?(instruction_set_version = "ir-source-v2.1")
+      ?(validation_command = "zkir mock-compile <candidate>")
       ?(supported_cli_subcommands = [ "mock-compile" ])
       ?(accepted_input_extensions = [ ".zkir"; ".zkir.map.json"; ".json" ])
       ?(generated_output_extensions = [ ".zkir"; ".zkir.map.json" ])
@@ -17431,9 +17439,13 @@ let test_midnight_official_serializer_pin_validation _ =
   "contractName": "midnight-zkir-ir-json-v2",
   "contractVersion": "midnight-zkir-2.1.0-ledger-8-b355195",
   "authority": "midnight-official",
-  "sourceUri": "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir",
-  "contentDigest": "git:b3551952593f44e82308ca4802bfb849453ea199",
-  "instructionSetVersion": "ir-source-v2.1",
+  "sourceUri": %S,
+  "contentDigest": %S,
+  "sourceRepositoryRef": %S,
+  "crateName": %S,
+  "crateVersion": %S,
+  "irFormat": %S,
+  "instructionSetVersion": %S,
   "binaryToolName": "zkir",
   "validationCommand": %S,
   "supportedCliSubcommands": %s,
@@ -17442,6 +17454,8 @@ let test_midnight_official_serializer_pin_validation _ =
   "verifiedOfficial": true
 }
 |}
+      source_uri content_digest source_repository_ref crate_name crate_version
+      ir_format instruction_set_version
       validation_command
       (json_string_array supported_cli_subcommands)
       (json_string_array accepted_input_extensions)
@@ -17552,6 +17566,32 @@ let test_midnight_official_serializer_pin_validation _ =
     "generated-output-extensions-missing-zkir-map-json"
     (selected_serializer_command_pin_json
        ~generated_output_extensions:[ ".zkir" ] ());
+  assert_pin_validation_failure
+    "verified serializer command pin must match selected source URI"
+    "verified-pin-source-uri-not-selected-external-contract"
+    (selected_serializer_command_pin_json
+       ~source_uri:"https://docs.midnight.network/relnotes/overview" ());
+  assert_pin_validation_failure
+    "verified serializer command pin must match selected content digest"
+    "verified-pin-content-digest-not-selected-external-contract"
+    (selected_serializer_command_pin_json
+       ~content_digest:"git:0000000000000000000000000000000000000000" ());
+  assert_pin_validation_failure
+    "verified serializer command pin must match selected source ref"
+    "verified-pin-source-repository-ref-not-selected-external-contract"
+    (selected_serializer_command_pin_json
+       ~source_repository_ref:
+         "ledger-9:0000000000000000000000000000000000000000"
+       ());
+  assert_pin_validation_failure
+    "verified serializer command pin must match selected crate version"
+    "verified-pin-crate-version-not-selected-zkir-crate"
+    (selected_serializer_command_pin_json ~crate_version:"2.2.0" ());
+  assert_pin_validation_failure
+    "verified serializer command pin must match selected instruction set"
+    "verified-pin-instruction-set-version-not-selected-instruction-set"
+    (selected_serializer_command_pin_json
+       ~instruction_set_version:"ir-source-v2.2" ());
   let invalid_serializer_command_pin =
     Cabol_midnight.Direct_zkir_emit.make_official_serializer_pin
       ~pin_kind:"official-serializer-command-contract"
@@ -18230,8 +18270,14 @@ let test_midnight_official_proof_tool_pin_validation _ =
     ^ (values |> List.map (Printf.sprintf "%S") |> String.concat ", ")
     ^ " ]"
   in
-  let selected_proof_tool_command_pin_json ?(compile_command =
-    "zkir compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>")
+  let selected_proof_tool_command_pin_json
+      ?(source_uri =
+        "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir")
+      ?(content_digest = "git:b3551952593f44e82308ca4802bfb849453ea199")
+      ?(source_repository_ref =
+        "ledger-8:b3551952593f44e82308ca4802bfb849453ea199")
+      ?(compile_command =
+        "zkir compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>")
       ?(supported_cli_subcommands = [ "compile" ])
       ?(accepted_input_extensions = [ ".zkir"; ".zkir.map.json"; ".json" ])
       ?(generated_output_extensions = [ ".bzkir"; ".prover"; ".verifier" ])
@@ -18246,8 +18292,9 @@ let test_midnight_official_proof_tool_pin_validation _ =
   "contractName": "midnight-zkir-proof-artifact-compile-v1",
   "contractVersion": "ledger-v8-8.0.3-zkir-2.1.0",
   "authority": "midnight-official",
-  "sourceUri": "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir",
-  "contentDigest": "git:b3551952593f44e82308ca4802bfb849453ea199",
+  "sourceUri": %S,
+  "contentDigest": %S,
+  "sourceRepositoryRef": %S,
   "binaryToolName": "zkir",
   "versionProbeCommand": "zkir --version",
   "compileCommand": %S,
@@ -18257,6 +18304,7 @@ let test_midnight_official_proof_tool_pin_validation _ =
   "verifiedOfficial": true
 }
 |}
+      source_uri content_digest source_repository_ref
       compile_command
       (json_string_array supported_cli_subcommands)
       (json_string_array accepted_input_extensions)
@@ -18379,6 +18427,24 @@ let test_midnight_official_proof_tool_pin_validation _ =
     "generated-output-extensions-missing-verifier"
     (selected_proof_tool_command_pin_json
        ~generated_output_extensions:[ ".bzkir"; ".prover" ] ());
+  assert_pin_validation_failure
+    "verified proof tool pin must match selected source URI"
+    "verified-pin-source-uri-not-selected-external-contract"
+    (selected_proof_tool_command_pin_json
+       ~source_uri:"https://docs.midnight.network/relnotes/overview" ());
+  assert_pin_validation_failure
+    "verified proof tool pin must match selected content digest"
+    "verified-pin-content-digest-not-selected-external-contract"
+    (selected_proof_tool_command_pin_json
+       ~content_digest:"git:0000000000000000000000000000000000000000"
+       ());
+  assert_pin_validation_failure
+    "verified proof tool pin must match selected source ref"
+    "verified-pin-source-repository-ref-not-selected-external-contract"
+    (selected_proof_tool_command_pin_json
+       ~source_repository_ref:
+         "ledger-9:0000000000000000000000000000000000000000"
+       ());
   assert_pin_validation_failure
     "verified proof tool pin must match selected contract"
     "verified-pin-contract-name-not-selected-proof-tool-contract"
@@ -18559,8 +18625,14 @@ let test_midnight_official_proof_runner_pin_validation _ =
     ^ (values |> List.map (Printf.sprintf "%S") |> String.concat ", ")
     ^ " ]"
   in
-  let selected_runner_command_pin_json ?(prove_and_verify_command =
-    "midnight-proof-runner prove-and-verify <contract.midnight-abi.json> <contract.proof-artifacts.json> <replay-input.json> <proof-output.json> <verification-output.json>")
+  let selected_runner_command_pin_json
+      ?(source_uri =
+        "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir")
+      ?(content_digest = "git:b3551952593f44e82308ca4802bfb849453ea199")
+      ?(source_repository_ref =
+        "ledger-8:b3551952593f44e82308ca4802bfb849453ea199")
+      ?(prove_and_verify_command =
+        "midnight-proof-runner prove-and-verify <contract.midnight-abi.json> <contract.proof-artifacts.json> <replay-input.json> <proof-output.json> <verification-output.json>")
       ?(supported_cli_subcommands = [ "prove-and-verify" ])
       ?(accepted_input_extensions = [ ".json"; ".bzkir"; ".prover"; ".verifier" ])
       ?(generated_output_extensions = [ ".proof.json"; ".verification.json" ])
@@ -18575,8 +18647,9 @@ let test_midnight_official_proof_runner_pin_validation _ =
   "contractName": "midnight-zkir-proof-runner-replay-v1",
   "contractVersion": "ledger-v8-8.0.3-zkir-2.1.0",
   "authority": "midnight-official",
-  "sourceUri": "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir",
-  "contentDigest": "git:b3551952593f44e82308ca4802bfb849453ea199",
+  "sourceUri": %S,
+  "contentDigest": %S,
+  "sourceRepositoryRef": %S,
   "binaryToolName": "midnight-proof-runner",
   "versionProbeCommand": "midnight-proof-runner --version",
   "proveAndVerifyCommand": %S,
@@ -18586,6 +18659,7 @@ let test_midnight_official_proof_runner_pin_validation _ =
   "verifiedOfficial": true
 }
 |}
+      source_uri content_digest source_repository_ref
       prove_and_verify_command
       (json_string_array supported_cli_subcommands)
       (json_string_array accepted_input_extensions)
@@ -18709,6 +18783,24 @@ let test_midnight_official_proof_runner_pin_validation _ =
     "generated-output-extensions-missing-verification-json"
     (selected_runner_command_pin_json
        ~generated_output_extensions:[ ".proof.json" ] ());
+  assert_pin_validation_failure
+    "verified proof runner pin must match selected source URI"
+    "verified-pin-source-uri-not-selected-external-contract"
+    (selected_runner_command_pin_json
+       ~source_uri:"https://docs.midnight.network/relnotes/overview" ());
+  assert_pin_validation_failure
+    "verified proof runner pin must match selected content digest"
+    "verified-pin-content-digest-not-selected-external-contract"
+    (selected_runner_command_pin_json
+       ~content_digest:"git:0000000000000000000000000000000000000000"
+       ());
+  assert_pin_validation_failure
+    "verified proof runner pin must match selected source ref"
+    "verified-pin-source-repository-ref-not-selected-external-contract"
+    (selected_runner_command_pin_json
+       ~source_repository_ref:
+         "ledger-9:0000000000000000000000000000000000000000"
+       ());
   assert_pin_validation_failure
     "verified proof runner pin must match selected contract"
     "verified-pin-contract-name-not-selected-proof-runner-contract"

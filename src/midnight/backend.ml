@@ -2383,6 +2383,14 @@ let official_source_uri value =
   string_has_prefix ~prefix:"https://docs.midnight.network/" value
   || string_has_prefix ~prefix:"https://github.com/midnightntwrk/" value
 
+let require_selected_optional failures ?missing ~mismatch ~expected = function
+  | Some value when String.equal value expected -> ()
+  | Some _ -> failures := mismatch :: !failures
+  | None -> (
+      match missing with
+      | Some failure -> failures := failure :: !failures
+      | None -> ())
+
 let official_proof_tool_pin_failures pin =
   let failures = ref [] in
   let require_nonempty field value =
@@ -2472,6 +2480,19 @@ let official_proof_tool_pin_failures pin =
     if not (String.equal pin.proof_tool_authority "midnight-official") then
       failures :=
         "verified-pin-authority-not-midnight-official" :: !failures;
+    require_selected_optional failures
+      ~mismatch:"verified-pin-source-uri-not-selected-external-contract"
+      ~expected:Official_external_contract.selected_source_uri
+      pin.proof_tool_source_uri;
+    require_selected_optional failures
+      ~mismatch:"verified-pin-content-digest-not-selected-external-contract"
+      ~expected:Official_external_contract.selected_content_digest
+      pin.proof_tool_content_digest;
+    require_selected_optional failures
+      ~missing:"verified-pin-source-repository-ref-required"
+      ~mismatch:"verified-pin-source-repository-ref-not-selected-external-contract"
+      ~expected:Official_external_contract.selected_source_repository_ref
+      pin.proof_tool_source_repository_ref;
     (match pin.proof_tool_content_digest with
     | Some digest when string_is_nonempty digest -> ()
     | _ -> failures := "verified-pin-content-digest-required" :: !failures);
@@ -2637,6 +2658,19 @@ let official_proof_runner_pin_failures pin =
     if not (String.equal pin.proof_runner_authority "midnight-official") then
       failures :=
         "verified-pin-authority-not-midnight-official" :: !failures;
+    require_selected_optional failures
+      ~mismatch:"verified-pin-source-uri-not-selected-external-contract"
+      ~expected:Official_external_contract.selected_source_uri
+      pin.proof_runner_source_uri;
+    require_selected_optional failures
+      ~mismatch:"verified-pin-content-digest-not-selected-external-contract"
+      ~expected:Official_external_contract.selected_content_digest
+      pin.proof_runner_content_digest;
+    require_selected_optional failures
+      ~missing:"verified-pin-source-repository-ref-required"
+      ~mismatch:"verified-pin-source-repository-ref-not-selected-external-contract"
+      ~expected:Official_external_contract.selected_source_repository_ref
+      pin.proof_runner_source_repository_ref;
     (match pin.proof_runner_content_digest with
     | Some digest when string_is_nonempty digest -> ()
     | _ -> failures := "verified-pin-content-digest-required" :: !failures);

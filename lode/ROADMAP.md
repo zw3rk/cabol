@@ -89,8 +89,11 @@ observed-not-selected pre-release evidence, and exposes that decision in
 official text, manifests, proof indexes, proof-tool/proof-runner
 lifecycle reports, backend readiness, and standalone replay artifacts.
 Verified serializer, proof-tool, and proof-runner pins must now match the
-selected stable contract name/version before they can be trusted; pinning
-alone still cannot promote official success. Map-shaped ledger snapshot
+selected stable contract name/version and exact source URI/ref/digest
+before they can be trusted; serializer command/library pins additionally
+match the selected crate name/version, IrSource format, and
+instruction-set version. Pinning alone still cannot promote official
+success. Map-shaped ledger snapshot
 replay validation now
 exists at the ABI boundary through `mapBoundary` and `value.mapEntries`,
 including recursive key/value checks and duplicate-key rejection. The

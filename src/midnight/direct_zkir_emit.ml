@@ -223,6 +223,20 @@ let string_has_prefix ~prefix value =
   let prefix_len = String.length prefix in
   String.length value >= prefix_len && String.sub value 0 prefix_len = prefix
 
+let require_selected_optional failures ?missing ~mismatch ~expected = function
+  | Some value when String.equal value expected -> ()
+  | Some _ -> failures := mismatch :: !failures
+  | None -> (
+      match missing with
+      | Some failure -> failures := failure :: !failures
+      | None -> ())
+
+let is_selected_serializer_contract_pin_kind = function
+  | "official-serializer-command-contract"
+  | "official-serializer-library-interface" ->
+      true
+  | _ -> false
+
 let compact_identifier_char = function
   | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' -> true
   | _ -> false
@@ -443,9 +457,7 @@ let official_serializer_pin_failures pin =
         failures := "validation-command-required" :: !failures
   | _ -> ());
   if pin.verified_official then (
-    (match pin.pin_kind with
-    | "official-serializer-command-contract"
-    | "official-serializer-library-interface" ->
+    if is_selected_serializer_contract_pin_kind pin.pin_kind then (
         if
           not
             (String.equal pin.contract_name
@@ -461,8 +473,42 @@ let official_serializer_pin_failures pin =
         then
           failures :=
             "verified-pin-contract-version-not-selected-serializer-contract"
-            :: !failures
-    | _ -> ());
+            :: !failures;
+        require_selected_optional failures
+          ~mismatch:"verified-pin-source-uri-not-selected-external-contract"
+          ~expected:Official_external_contract.selected_source_uri
+          pin.source_uri;
+        require_selected_optional failures
+          ~mismatch:"verified-pin-content-digest-not-selected-external-contract"
+          ~expected:Official_external_contract.selected_content_digest
+          pin.content_digest;
+        require_selected_optional failures
+          ~missing:"verified-pin-source-repository-ref-required"
+          ~mismatch:
+            "verified-pin-source-repository-ref-not-selected-external-contract"
+          ~expected:Official_external_contract.selected_source_repository_ref
+          pin.source_repository_ref;
+        require_selected_optional failures
+          ~missing:"verified-pin-crate-name-required"
+          ~mismatch:"verified-pin-crate-name-not-selected-zkir-crate"
+          ~expected:Official_external_contract.selected_zkir_crate
+          pin.crate_name;
+        require_selected_optional failures
+          ~missing:"verified-pin-crate-version-required"
+          ~mismatch:"verified-pin-crate-version-not-selected-zkir-crate"
+          ~expected:Official_external_contract.selected_zkir_crate_version
+          pin.crate_version;
+        require_selected_optional failures
+          ~missing:"verified-pin-ir-format-required"
+          ~mismatch:"verified-pin-ir-format-not-selected-ir-source-format"
+          ~expected:Official_external_contract.selected_ir_source_format
+          pin.ir_format;
+        require_selected_optional failures
+          ~missing:"verified-pin-instruction-set-version-required"
+          ~mismatch:
+            "verified-pin-instruction-set-version-not-selected-instruction-set"
+          ~expected:Official_external_contract.selected_instruction_set_version
+          pin.instruction_set_version);
     if not (String.equal pin.authority "midnight-official") then
       failures := "verified-pin-authority-not-midnight-official" :: !failures;
     (match pin.content_digest with

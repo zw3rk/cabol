@@ -3369,7 +3369,11 @@ mirrors this evidence as
 `publicInstructionTag`, `publicJsonVersionRange`,
 `serializerCliSubcommands`, accepted input extensions `.zkir` /
 `.bzkir`, and generated output extensions `.bzkir`, `.prover`, and
-`.verifier`. CABOL now also emits untrusted
+`.verifier`. Verified serializer command/library, proof-tool, and
+proof-runner pins now have to match the selected source URI, source
+repository ref, and content digest before trust; serializer
+command/library pins also have to match the selected crate name/version,
+IrSource format, and instruction-set version. CABOL now also emits untrusted
 `officialIrSourceJsonCandidate` artifacts for the first covered pure
 shapes under `direct-zkir/official-text/<circuit>.ir-source-v2.zkir`,
 with a
@@ -3781,7 +3785,10 @@ false until a verified official grammar/tool contract is pinned and a
 real serializer/output validator exists. A verified-official pin is
 itself fail-closed unless it has `authority: midnight-official`, an
 official Midnight docs or `midnightntwrk` GitHub source URI, and a
-non-empty content digest. A verified linter-validation pin is recorded
+non-empty content digest. Selected serializer command/library pins are
+stricter and must match the selected source URI/ref/digest, crate,
+IrSource format, and instruction-set version exactly. A verified
+linter-validation pin is recorded
 as official validation evidence, but it is not treated as a serializer
 contract: `officialLinterContractPinned` may be true while
 `pinnedOfficialSerializerContract` stays null,
@@ -4607,6 +4614,15 @@ contract name, only a wrong selected contract version, or both wrong all
 fail as `invalid-pin`, record the specific selected-name/version
 mismatch code in manifests and proof indexes, skip version probes, skip
 external invocation, and keep `officialZkir: false`.
+Verified selected pins are also bound to the exact external-contract
+evidence selected for `MIDNIGHT-ZKIR-V1`, not just the contract
+name/version. Serializer command/library pins must match the selected
+source URI, source repository ref, content digest, `midnight-zkir` crate
+name/version, IrSource format, and instruction-set version. Proof-tool
+and proof-runner pins must match the selected source URI, source
+repository ref, and content digest. Wrong selected-looking evidence now
+fails as `invalid-pin` with stable
+`verified-pin-*-not-selected-*` blockers before it can become trusted.
 Remaining Midnight release work is to replace that controlled reference
 fixture with audited real Compact/direct comparison evidence across both
 entry points and compatibility with public runner/tool contracts beyond

@@ -1345,7 +1345,7 @@ semantics.
 | Order | Open item | Depends on | Immediate next action | Done when |
 | --- | --- | --- | --- | --- |
 | 0 | Baseline guard | Current HEAD | Run the Midnight, LSP, property, full build, and `git diff --check` guard before and after every slice. | Existing Cardano, Compact-managed Midnight, experimental direct handoff, official-direct fail-closed behavior, source maps, and generated-property harness all stay green. |
-| 1 | Real official ZKIR/proof contract pin (`MZK-F/I/J`) | Closed MZK-C/D/E metadata and fake-tool lifecycle; stable ledger-v8 / `midnight-zkir` 2.1 is now selected in a machine-readable external contract decision; ledger-v9 / ZKIR 2.2 is recorded as observed-not-selected pre-release evidence; serializer/proof-tool/proof-runner pins now validate shape/authority/source/digest and selected contract identity before trust; serializer/proof-tool/proof-runner command/library pins also reject command-surface mismatches for declared `mock-compile`, `compile`, and `prove-and-verify` placeholders, subcommands, trusted input suffixes, and generated output suffixes | Replace the remaining test-harness execution evidence with audited public runner/tool contract evidence for the selected stable contracts; keep authority, URI/ref, version probe, command/library entry points, suffixes, schemas, digest policy, and proof-runner replay evidence synchronized with the selected external contract decision. | No-pin, invalid-pin, selected-name mismatch, unverified-pin, verified-but-tool-missing, validation-failed, stale-output, untrusted generation, untrusted replay success, and verified-current states are machine-distinct, and pinning alone cannot produce official success. |
+| 1 | Real official ZKIR/proof contract pin (`MZK-F/I/J`) | Closed MZK-C/D/E metadata and fake-tool lifecycle; stable ledger-v8 / `midnight-zkir` 2.1 is now selected in a machine-readable external contract decision; ledger-v9 / ZKIR 2.2 is recorded as observed-not-selected pre-release evidence; serializer/proof-tool/proof-runner pins now validate shape/authority, exact selected source URI/ref/digest evidence, and selected contract identity before trust; serializer command/library pins additionally bind the selected crate name/version, IrSource format, and instruction-set version; serializer/proof-tool/proof-runner command/library pins also reject command-surface mismatches for declared `mock-compile`, `compile`, and `prove-and-verify` placeholders, subcommands, trusted input suffixes, and generated output suffixes | Replace the remaining test-harness execution evidence with audited public runner/tool contract evidence for the selected stable contracts; keep authority, URI/ref, version probe, command/library entry points, suffixes, schemas, digest policy, and proof-runner replay evidence synchronized with the selected external contract decision. | No-pin, invalid-pin, selected-name mismatch, selected-evidence mismatch, unverified-pin, verified-but-tool-missing, validation-failed, stale-output, untrusted generation, untrusted replay success, and verified-current states are machine-distinct, and pinning alone cannot produce official success. |
 | 2 | Broaden pure IrSource by closed semantics only (`MZK-G/O`) | Existing first pure official-success subset | Add one small pure operation at a time to `src/midnight/direct_zkir_emit.ml` only when the IrSource semantics are explicit. The `wire.expr.function-call` / `identity<T>` checked-copy and `wire.expr.conditional` candidate slices are shipped for scalarized public `Boolean`, `Uint<N>`, and `Bytes<N>` values, plus the narrow source-level `identity<Field>` native-scalar copy and native scalar `Field` conditional copy/select path, fixed `Bytes<N>.length` now lowers to an exact `Uint<64>` constant, fixed byte equality now covers both single-field and the first multi-field `Bytes<32>` branch fixture, field-aligned fixed byte concat lowers only when component field widths exactly match output field widths, field-aligned fixed byte slice now lowers only when the requested range selects whole scalarized fields, packed public-input byte-split slice paths now scalarize fixed public `Bytes<N>` into one proof input per byte for the one-byte `SLICE-BYTES(1, 1, SOURCE-VALUE)` fixture and the first multi-byte `SLICE-BYTES(2, 2, SOURCE-VALUE)` fixture, public fixed-byte `Bytes<N>[Uint<64>]` one-byte indexed reads now use the same byte-split receiver layout, source-level fixed byte-length returns over `PIC X(5)` and exact `OCTET-VECTOR LENGTH 32`, source-level `FUNCTION IDENTITY(...)` byte-vector, `Uint<64>`, and scalar `ZK-FIELD-ELEMENT` checked-copy returns, source-level field-aligned `FUNCTION SLICE-BYTES(1, 31, SOURCE-VALUE)` return, source-level packed byte-split `FUNCTION SLICE-BYTES` returns for the one-byte and first multi-byte fixtures, source-level fixed-byte indexed read return, source-level `GOBACK RETURNING TRUE` / `FALSE` Boolean literal returns, static vector length, static `Vector<Bytes<N>>.includes(Bytes<N>)`, vector membership authorization branches, static `Vector<Bytes<N>>[Uint<64>]` indexed reads, direct static public `Vector<Bytes<N>>` returns, and local materialized `WORKING-STORAGE OCCURS` finite-conditional returns have focused official-success coverage; vector length/membership/indexed-read, straight static public vector return, local `OCCURS` return, packed byte-split slice, fixed-byte indexed-read, scalar Field identity, and native scalar Field conditional cases are promoted through verified proof-runner replay; Boolean / `Uint<N>` constant wires now initialize directly. General `Field` / Data scalarization beyond the native scalar copy/select shapes, raw `USAGE DATA` identity, generic function calls beyond the explicitly typed pure intrinsics, crypto helper calls without pinned IrSource builtin semantics, non-byte/nested vector elements, broader vector returns, general vector scalarization, broader dynamic/private packed/intra-field byte slices, true byte packing, packed byte concat, arithmetic, mutable merges, maps, disclosure, and private data stay blocked. The next pure slice must choose another closed-semantics family without relying on unresolved assertion, arithmetic overflow, or proof-output policy. | Each new operation has a positive fixture, malformed-row fixture, source-map and memory-layout assertions, validator evidence, and verified proof-runner replay before joining the official success subset. |
 | 3 | Freeze replay input and verifier output schemas (`MZK-J`) | Current replay artifact contract, fake-runner coverage, and generated replay-schema coverage for public inputs, ledger snapshots, witness returns, structured ledger writes, verifier outputs, and the first witness-backed hash-disclosure success case | Finalize versioned replay JSON fields for public inputs, ledger snapshots, witness returns, proof artifacts, command summaries, proof output, verifier output, runner status, digests, and redaction. | Stale ABI/proof-index digests, wrong circuit, malformed command outputs, missing success flags, schema-valid verifier rejection, untrusted success, malformed witness returns, and malformed ledger-write proof outputs all fail by machine phase/code. |
 | 4 | True read-only map lookup promotion (`MZK-K`) | Shipped `mapLookupEvidence`, map replay validation, snapshot-root derived proof input, selected-value proof-input staging, selected-entry commitment staging, selected-entry hash assertion, adapter-bound duplicate-key policy metadata, and explicit blocked `membershipProof` / `selectedValueMembershipBinding` contracts | Lower membership/non-membership evidence and selected-value membership binding into IrSource/proof semantics once an official map root/path schema is pinned; until then keep duplicate-key rejection fail-closed before proof-runner invocation and keep map lookup promotion blocked. | A verified official-direct map lookup fixture succeeds, bad map replay rows fail before verifier submission, and no whole-map scalarization path exists. |
@@ -4983,6 +4983,9 @@ Fourteenth implementation slice (2026-07-02):
   require a validation command. A verified-official pin must use
   `authority: "midnight-official"`, an official Midnight docs or
   `midnightntwrk` GitHub source URI, and a non-empty content digest.
+  Current selected serializer command/library pins are stricter: their
+  source URI/ref/digest, crate, IrSource format, and instruction-set
+  version must match the selected external contract decision exactly.
 - A verified linter-validation pin is official validation evidence, not
   a serializer contract. It sets `officialLinterContractPinned: true`,
   but keeps `pinnedOfficialSerializerContract: null`,
@@ -6682,7 +6685,9 @@ Sixty-eighth implementation slice (2026-07-03):
   content digest, and command-contract fields appropriate to the pin
   kind. Later selected-contract hardening also requires verified runner
   pins to match `midnight-zkir-proof-runner-replay-v1` /
-  `ledger-v8-8.0.3-zkir-2.1.0`.
+  `ledger-v8-8.0.3-zkir-2.1.0`; current selected-decision hardening also
+  requires the source URI/ref/digest to match the selected external
+  contract decision exactly.
 - Proof-runner success is trusted only when that validation returns
   `valid-official-pin`. Successful replay with no pin or an unverified
   pin remains `proof-runner-prove-and-verify-succeeded-untrusted`; a
@@ -6716,7 +6721,9 @@ Sixty-ninth implementation slice (2026-07-03):
   command-contract fields appropriate to the pin kind. Later
   selected-contract hardening also requires verified proof-tool pins to
   match `midnight-zkir-proof-artifact-compile-v1` /
-  `ledger-v8-8.0.3-zkir-2.1.0`.
+  `ledger-v8-8.0.3-zkir-2.1.0`; current selected-decision hardening also
+  requires the source URI/ref/digest to match the selected external
+  contract decision exactly.
 - Delegated proof-tool outputs are trusted only when validation returns
   `valid-official-pin`. Successful generation with no pin or an
   unverified pin now reports
@@ -7977,6 +7984,27 @@ One hundred-twenty-fifth implementation slice (2026-07-05):
   right_state_account_nonce` with `[64]` field-bit width. This is grouped
   ledger-read hardening only; map membership/non-membership promotion
   remains open.
+
+One hundred-twenty-sixth implementation slice (2026-07-05):
+
+- Verified selected external pins are now bound to the exact selected
+  evidence tuple, not just selected contract name/version. Serializer
+  command/library pins must match the selected source URI, source
+  repository ref, content digest, `midnight-zkir` crate name/version,
+  IrSource format, and instruction-set version. Proof-tool and
+  proof-runner pins must match the selected source URI, source
+  repository ref, and content digest.
+- New focused pin-validation coverage rejects official-looking but stale
+  selected evidence: wrong selected source URI, wrong digest, wrong
+  source repository ref, wrong serializer crate version, and wrong
+  serializer instruction-set version all classify as `invalid-pin` with
+  stable `verified-pin-*-not-selected-*` blockers. Linter-only evidence
+  remains distinct from serializer command/library evidence and still
+  cannot pin the serializer contract by itself.
+- This is MZK-F/I/J selected-decision hardening only. It does not replace
+  the fake verified tool/runner harness with audited public runner/tool
+  execution evidence; that remains the first open row in the
+  `Real official ZKIR/proof contract pin` work packet.
 
 Required work:
 
