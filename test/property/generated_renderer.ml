@@ -107,6 +107,16 @@ let render_declaration ?(level = "01") declaration =
            ~code:"CABOL-RENDER-MISSING-PIC"
            ~message:"declaration has no canonical PIC to render")
 
+let render_declaration_list render declarations =
+  let rec loop acc = function
+    | [] -> Ok (List.rev acc)
+    | declaration :: rest -> (
+        match render declaration with
+        | Ok rendered -> loop (rendered :: acc) rest
+        | Error error -> Error [ error ])
+  in
+  loop [] declarations
+
 let expect_success program =
   match program.Model.expected_outcome with
   | Model.Expect_success _ -> Ok ()
@@ -260,6 +270,7 @@ let render_persistent_hash_statement program = function
               "Midnight pure-hash renderer expects disclosed PERSISTENT-HASH";
         ]
   | Model.Stmt_assign { statement_id; _ }
+  | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id } ->
@@ -381,6 +392,7 @@ let render_variable_disclosure_statement program = function
                and target";
         ]
   | Model.Stmt_assign { statement_id; _ }
+  | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id } ->
@@ -431,6 +443,7 @@ let disclosure_variable_declarations program = function
                and target";
         ]
   | Model.Stmt_assign { statement_id; _ }
+  | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id } ->
@@ -529,6 +542,205 @@ let render_midnight_disclosed_ledger_write_program program =
               "Midnight disclosed-write renderer expects one entry point";
         ]
 
+let render_initialized_constant_declaration declaration =
+  let source_text = String.trim declaration.Model.spelling.source_text in
+  if source_text = "" then render_declaration declaration
+  else Ok source_text
+
+let render_witness_call_statement program = function
+  | Model.Stmt_call
+      {
+        target_name = "GET-LOCAL-WITNESS";
+        arguments = [];
+        returning = Some (Model.Expr_variable returning);
+        _;
+      } -> (
+      match expression_variable_source program returning.compact_name with
+      | Ok returning_name ->
+          Ok
+            [
+              "    CALL \"GET-LOCAL-WITNESS\"";
+              Printf.sprintf "        RETURNING %s." returning_name;
+            ]
+      | Error error -> Error [ error ])
+  | Model.Stmt_call { statement_id; target_name; _ } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              (Printf.sprintf
+                 "Midnight witness-hash renderer only supports no-argument \
+                  GET-LOCAL-WITNESS RETURNING, got %s"
+                 target_name);
+        ]
+  | Model.Stmt_assign { statement_id; _ }
+  | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_reject { statement_id; _ }
+  | Model.Stmt_return { statement_id; _ }
+  | Model.Stmt_exit_circuit { statement_id } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:"Midnight witness-hash renderer expected CALL first";
+        ]
+
+let render_persistent_hash_assignment_statement program = function
+  | Model.Stmt_assign
+      {
+        source =
+          Model.Expr_intrinsic_call
+            {
+              intrinsic_name = "PERSISTENT-HASH";
+              arguments =
+                [
+                  Model.Expr_variable domain;
+                  Model.Expr_variable secret;
+                ];
+              _;
+            };
+        target = Model.Expr_variable target;
+        _;
+      } -> (
+      match
+        ( expression_variable_source program domain.compact_name,
+          expression_variable_source program secret.compact_name,
+          expression_variable_source program target.compact_name )
+      with
+      | Ok domain_name, Ok secret_name, Ok target_name ->
+          Ok
+            [
+              Printf.sprintf
+                "    MOVE FUNCTION PERSISTENT-HASH(%s, %s)" domain_name
+                secret_name;
+              Printf.sprintf "        TO %s." target_name;
+            ]
+      | Error error, _, _ | _, Error error, _ | _, _, Error error ->
+          Error [ error ])
+  | Model.Stmt_assign { statement_id; _ } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight witness-hash renderer expects PERSISTENT-HASH \
+               assignment";
+        ]
+  | Model.Stmt_call { statement_id; _ }
+  | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_reject { statement_id; _ }
+  | Model.Stmt_return { statement_id; _ }
+  | Model.Stmt_exit_circuit { statement_id } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight witness-hash renderer expected hash assignment second";
+        ]
+
+let render_midnight_witness_hash_disclosure_program program =
+  match program.Model.entry_points with
+  | [ entry ] -> (
+      match (entry.public_arguments, entry.statements) with
+      | [], [ call; assign_hash; disclosure; Model.Stmt_exit_circuit _ ] -> (
+          let working_declarations =
+            program.declarations
+            |> List.filter (fun declaration ->
+                   declaration.Model.privacy_role = Model.Source_only
+                   || declaration.privacy_role = Model.Local_scratch)
+          in
+          let ledger_declarations =
+            program.declarations
+            |> List.filter (fun declaration ->
+                   declaration.Model.privacy_role = Model.Public_ledger_output)
+          in
+          let witness_declarations =
+            program.declarations
+            |> List.filter (fun declaration ->
+                   declaration.Model.privacy_role = Model.Private_witness_input)
+          in
+          match
+            ( render_witness_call_statement program call,
+              render_persistent_hash_assignment_statement program assign_hash,
+              render_variable_disclosure_statement program disclosure,
+              render_declaration_list render_initialized_constant_declaration
+                working_declarations,
+              render_declaration_list render_initialized_constant_declaration
+                ledger_declarations,
+              render_declaration_list render_declaration witness_declarations )
+          with
+          | Error errors, _, _, _, _, _
+          | _, Error errors, _, _, _, _
+          | _, _, Error errors, _, _, _
+          | _, _, _, Error errors, _, _
+          | _, _, _, _, Error errors, _
+          | _, _, _, _, _, Error errors ->
+              Error errors
+          | ( Ok call_lines,
+              Ok assign_lines,
+              Ok disclosure_lines,
+              Ok working_lines,
+              Ok ledger_lines,
+              Ok witness_lines ) ->
+              let source =
+                concat_lines
+                  ([
+                     "IDENTIFICATION DIVISION.";
+                     Printf.sprintf "CONTRACT-ID. %s." program.contract_name;
+                     "";
+                     "ENVIRONMENT DIVISION.";
+                     "CONFIGURATION SECTION.";
+                     "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+                     "";
+                     "DATA DIVISION.";
+                     "WORKING-STORAGE SECTION.";
+                   ]
+                  @ working_lines
+                  @ [
+                      "";
+                      "LEDGER-STORAGE SECTION.";
+                    ]
+                  @ ledger_lines
+                  @ [
+                      "";
+                      "WITNESS-STORAGE SECTION.";
+                    ]
+                  @ witness_lines
+                  @ [
+                      "";
+                      "PROCEDURE DIVISION.";
+                      Printf.sprintf "ENTRY-POINT %s." entry.source_name;
+                    ]
+                  @ call_lines @ assign_lines @ disclosure_lines
+                  @ [
+                      "    EXIT-CIRCUIT.";
+                      "";
+                      Printf.sprintf "END CONTRACT %s." program.contract_name;
+                    ])
+              in
+              Ok
+                {
+                  renderer_id = positive_renderer_id;
+                  program_id = program.program_id;
+                  contract_name = program.contract_name;
+                  target = program.target;
+                  source;
+                  source_model_ids = all_ids program;
+                })
+      | _ ->
+          Error
+            [
+              render_error ~model_id:entry.entry_id ~code:"CABOL-RENDER-SHAPE"
+                ~message:
+                  "Midnight witness-hash renderer expects CALL, hash \
+                   assignment, disclosure, and EXIT-CIRCUIT with no public \
+                   arguments";
+            ])
+  | _ ->
+      Error
+        [
+          render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:"Midnight witness-hash renderer expects one entry point";
+        ]
+
 let render_return_statement program = function
   | Model.Stmt_return { value = Model.Expr_variable value; _ } -> (
       match expression_variable_source program value.compact_name with
@@ -543,6 +755,7 @@ let render_return_statement program = function
               "Midnight read-only ledger renderer expects a variable return";
         ]
   | Model.Stmt_assign { statement_id; _ }
+  | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id } ->
@@ -654,11 +867,6 @@ let render_midnight_read_only_ledger_program program =
               "Midnight read-only ledger renderer expects one entry point";
         ]
 
-let render_initialized_constant_declaration declaration =
-  let source_text = String.trim declaration.Model.spelling.source_text in
-  if source_text = "" then render_declaration declaration
-  else Ok source_text
-
 let render_midnight_fixed_byte_constant_program program =
   match program.Model.entry_points with
   | [ entry ] -> (
@@ -745,6 +953,19 @@ let render_midnight_fixed_byte_constant_program program =
 
 let render_midnight_program program =
   match program.Model.entry_points with
+  | [
+   {
+     statements =
+       [
+         Model.Stmt_call _;
+         Model.Stmt_assign _;
+         Model.Stmt_disclose { source = Model.Expr_variable _; _ };
+         Model.Stmt_exit_circuit _;
+       ];
+     _;
+   };
+  ] ->
+      render_midnight_witness_hash_disclosure_program program
   | [
    {
      statements =

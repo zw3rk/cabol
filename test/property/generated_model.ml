@@ -128,6 +128,13 @@ type statement =
       source : expression;
       spelling : source_spelling;
     }
+  | Stmt_call of {
+      statement_id : model_id;
+      target_name : string;
+      arguments : expression list;
+      returning : expression option;
+      spelling : source_spelling;
+    }
   | Stmt_disclose of {
       statement_id : model_id;
       source : expression;
@@ -1286,6 +1293,10 @@ let statement_ids = function
   | Stmt_assign { statement_id; target; source; _ }
   | Stmt_disclose { statement_id; source; target; _ } ->
       statement_id :: expression_ids target @ expression_ids source
+  | Stmt_call { statement_id; arguments; returning; _ } ->
+      statement_id
+      :: List.concat_map expression_ids arguments
+      @ Option.value (Option.map expression_ids returning) ~default:[]
   | Stmt_reject { statement_id; failure; _ } ->
       [ statement_id; failure.failure_id ]
   | Stmt_return { statement_id; value; _ } ->
@@ -1551,6 +1562,60 @@ let midnight_result_bytes_declaration =
     semantic_domain = Domain_byte_vector;
     privacy_role = Local_scratch;
     boundary_phase = Phase_source_only;
+  }
+
+let midnight_domain_separator_declaration =
+  {
+    declaration_id = "model:decl:midnight:witness-hash:domain-separator";
+    source_name = "DOMAIN-SEPARATOR";
+    compact_name = "domain_separator";
+    spelling =
+      spelling "01 DOMAIN-SEPARATOR OCTET-VECTOR LENGTH 10 VALUE \"bboard:pk:\".";
+    canonical_pic = Some "PIC X(10)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Source_only;
+    boundary_phase = Phase_source_only;
+  }
+
+let midnight_witness_secret_key_declaration =
+  {
+    declaration_id = "model:decl:midnight:witness-hash:secret-key";
+    source_name = "SECRET-KEY";
+    compact_name = "secret_key";
+    spelling = spelling "01 SECRET-KEY OCTET-VECTOR LENGTH 32.";
+    canonical_pic = Some "PIC X(32)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Private_witness_input;
+    boundary_phase = Phase_proof_setup;
+  }
+
+let midnight_derived_key_declaration =
+  {
+    declaration_id = "model:decl:midnight:witness-hash:derived-key";
+    source_name = "DERIVED-KEY";
+    compact_name = "derived_key";
+    spelling = spelling "01 DERIVED-KEY OCTET-VECTOR LENGTH 32.";
+    canonical_pic = Some "PIC X(32)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
+let midnight_author_public_key_output_declaration =
+  {
+    declaration_id = "model:decl:midnight:witness-hash:author-public-key";
+    source_name = "AUTHOR-PUBLIC-KEY";
+    compact_name = "author_public_key";
+    spelling =
+      spelling "01 AUTHOR-PUBLIC-KEY OCTET-VECTOR LENGTH 32 VALUE LOW-VALUES.";
+    canonical_pic = Some "PIC X(32)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Public_ledger_output;
+    boundary_phase = Phase_artifact_lifecycle;
   }
 
 let midnight_pure_hash_program () =
@@ -1883,6 +1948,188 @@ let midnight_disclosed_ledger_bytes_program () =
             "model:outcome:midnight:disclosed-ledger-bytes:program";
           return_value = None;
           ledger_writes = [ "ledger_key" ];
+        };
+  }
+
+let midnight_witness_hash_disclosure_program () =
+  let domain =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:witness-hash:domain-separator";
+        compact_name = "domain_separator";
+      }
+  in
+  let secret =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:witness-hash:secret-key";
+        compact_name = "secret_key";
+      }
+  in
+  let derived =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:witness-hash:derived-key";
+        compact_name = "derived_key";
+      }
+  in
+  let author =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:witness-hash:author-public-key";
+        compact_name = "author_public_key";
+      }
+  in
+  let fetch_secret =
+    Stmt_call
+      {
+        statement_id = "model:stmt:midnight:witness-hash:get-local-witness";
+        target_name = "GET-LOCAL-WITNESS";
+        arguments = [];
+        returning = Some secret;
+        spelling = spelling "CALL \"GET-LOCAL-WITNESS\" RETURNING SECRET-KEY";
+      }
+  in
+  let hash =
+    Expr_intrinsic_call
+      {
+        expression_id = "model:expr:midnight:witness-hash:persistent-hash";
+        spelling =
+          spelling "FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)";
+        intrinsic_name = "PERSISTENT-HASH";
+        arguments = [ domain; secret ];
+        semantic_domain = Domain_byte_vector;
+      }
+  in
+  let assign_hash =
+    Stmt_assign
+      {
+        statement_id = "model:stmt:midnight:witness-hash:assign-derived-key";
+        target = derived;
+        source = hash;
+        spelling =
+          spelling
+            "MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY) TO \
+             DERIVED-KEY";
+      }
+  in
+  let disclose =
+    Stmt_disclose
+      {
+        statement_id =
+          "model:stmt:midnight:witness-hash:disclose-author-public-key";
+        source = derived;
+        target = author;
+        spelling =
+          spelling "MOVE DERIVED-KEY TO AUTHOR-PUBLIC-KEY WITH DISCLOSURE";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:witness-hash:post";
+      source_name = "POST";
+      compact_name = "post";
+      public_arguments = [];
+      statements =
+        [
+          fetch_secret;
+          assign_hash;
+          disclose;
+          Stmt_exit_circuit
+            { statement_id = "model:stmt:midnight:witness-hash:exit" };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:witness-hash:post:success";
+            return_value = None;
+            ledger_writes = [ "author_public_key" ];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:witness-hash-disclosure";
+    contract_name = "WITNESS-HASH-DISCLOSE-OFFICIAL";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id = "model:division:midnight:witness-hash:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:witness-hash:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:witness-hash:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:witness-hash:working-storage";
+                section_kind = Working_storage_section;
+                declarations =
+                  [
+                    midnight_domain_separator_declaration;
+                    midnight_derived_key_declaration;
+                  ];
+                entries = [];
+              };
+              {
+                section_id =
+                  "model:section:midnight:witness-hash:ledger-storage";
+                section_kind = Ledger_storage_section;
+                declarations = [ midnight_author_public_key_output_declaration ];
+                entries = [];
+              };
+              {
+                section_id =
+                  "model:section:midnight:witness-hash:witness-storage";
+                section_kind = Witness_storage_section;
+                declarations = [ midnight_witness_secret_key_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:witness-hash:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id = "model:section:midnight:witness-hash:entry";
+                section_kind = Linkage_section;
+                declarations = [];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [
+        midnight_domain_separator_declaration;
+        midnight_derived_key_declaration;
+        midnight_author_public_key_output_declaration;
+        midnight_witness_secret_key_declaration;
+      ];
+    entry_points = [ entry ];
+    scenarios = [];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id =
+            "model:outcome:midnight:witness-hash-disclosure:program";
+          return_value = None;
+          ledger_writes = [ "author_public_key" ];
         };
   }
 

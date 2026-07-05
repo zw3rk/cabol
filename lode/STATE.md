@@ -2703,7 +2703,8 @@ fake-runner paths for static readiness, untrusted pure-hash replay,
 verified pure-hash success, verified scalar read-only ledger success,
 verified fixed-byte constant return success, verified scalar disclosed
 ledger-write success, verified exact `Bytes<32>` disclosed ledger-write
-success, verified byte-vector read-only ledger success, scalar ledger
+success, verified witness-backed hash-disclosure success, verified
+byte-vector read-only ledger success, scalar ledger
 snapshot overflow rejection,
 byte-vector ledger snapshot exact-width rejection, and overwide public
 input rejection, then asserts the stable
@@ -2711,9 +2712,10 @@ input rejection, then asserts the stable
 phase/code/outcome fields, digest fields, command summaries, redaction
 policy, top-level selected external contract decision fields for the
 stable ledger-v8 / ZKIR 2.1 proof-tool and proof-runner contracts, the
-redacted `entryArguments` and structured `ledgerWrites` proof-output
-rows for the scalar and exact byte-vector disclosed-write cases, the
-redacted `ledgerSnapshots` replay rows for scalar and byte-vector ledger
+redacted `entryArguments`, redacted `witnessReturns`, and structured
+`ledgerWrites` proof-output rows for the scalar, exact byte-vector, and
+witness-backed hash-disclosure cases, the redacted `ledgerSnapshots`
+replay rows for scalar and byte-vector ledger
 cases, the `input-adapter` range failure for
 `Uint<64>` overflow, and the `input-adapter` exact-width failure for a
 short `Bytes<32>` ledger snapshot. Map-shaped ledger snapshot replay
@@ -2808,9 +2810,9 @@ boundary phase, and expected failures. The
 Midnight pure-hash model, a Midnight scalar disclosed ledger-write
 model, a Midnight exact byte-vector disclosed ledger-write model,
 Midnight scalar and byte-vector read-only ledger models, a
-Midnight fixed-byte constant return model, a rejected `PLUTUS-UPLC-V3`
-model, and an overwide `PIC X(64)` boundary scenario without rendering
-CABOL source.
+Midnight fixed-byte constant return model, a Midnight witness-backed
+hash-disclosure model, a rejected `PLUTUS-UPLC-V3` model, and an
+overwide `PIC X(64)` boundary scenario without rendering CABOL source.
 The generated model now also has the first canonical invariant gate:
 `validate_program` and `validate_scenario` reject malformed model
 construction before rendering, including octet-vector-to-field
@@ -2826,19 +2828,23 @@ The first positive renderer layer now exists in
 before rendering, emits complete `.cabol` contracts for the Cardano
 scalar, Midnight pure-hash, Midnight scalar disclosed ledger-write,
 Midnight exact byte-vector disclosed ledger-write, Midnight scalar and
-byte-vector read-only ledger, and Midnight fixed-byte constant return
-models, uses the v1 Midnight hash/disclosure,
+byte-vector read-only ledger, Midnight fixed-byte constant return, and
+Midnight witness-backed hash-disclosure models, uses the v1 Midnight
+hash/disclosure,
 `LEDGER-STORAGE`, initialized
-`WORKING-STORAGE`, and read-only/local `GOBACK RETURNING` forms, and the
+`WORKING-STORAGE`, `WITNESS-STORAGE`, explicit witness
+`CALL ... RETURNING`, and read-only/local `GOBACK RETURNING` forms, and the
 `generated-model-positive-renderers` property parses the rendered source
 through the real parser while checking the parsed compiler target and
 lowered Midnight intent. The generated replay-schema property now also
 compiles the scalar disclosed-write success, exact byte-vector
 disclosed-write success, and the byte-vector read-only ledger success
-and exact-width failure scenarios from generated models rather than
+and exact-width failure scenarios, plus the witness-backed
+hash-disclosure success scenario, from generated models rather than
 hand-written source strings. This closes the first PBT-E renderer slice
 plus the first PBT-G scalar/exact byte disclosed-write,
-scalar/byte-vector ledger-read, and fixed-byte constant broadening cases:
+scalar/byte-vector ledger-read, fixed-byte constant, and witness-backed
+hash-disclosure broadening cases:
 invalid-profile renderers, broader positive shapes, scenario/ABI
 generation, shrinkers, replay files, oracles, and source-level
 `PROPERTY-TESTING SECTION` syntax remain open.
@@ -4225,8 +4231,15 @@ compiles `CALL "GET-LOCAL-WITNESS" RETURNING SECRET-KEY` through
 redacted `witnessReturns` replay row in `proof-setup`, emits two private
 IrSource input chunks with no public-input declarations, validates the
 `Bytes<32>` ledger-write proof output, and reaches `officialZkir: true`
-only under verified serializer/proof-tool/proof-runner gates. Full
-bulletin-board official-success promotion remains MZK-M work, but both
+only under verified serializer/proof-tool/proof-runner gates. The
+generated-property harness now covers the same minimal witness path
+from its typed model and positive renderer: `WITNESS-STORAGE`,
+`CALL "GET-LOCAL-WITNESS" RETURNING SECRET-KEY`, non-public
+`FUNCTION PERSISTENT-HASH(...)` assignment, disclosed
+`AUTHOR-PUBLIC-KEY`, a redacted `witnessReturns` replay row, and an
+`author_public_key` ledger-write proof-output row are asserted in the
+twenty-six-scenario replay-schema cycle. Full bulletin-board
+official-success promotion remains MZK-M work, but both
 real bulletin-board circuits now reach the IrSource candidate line:
 `post_message` emits
 `direct-zkir/official-text/post_message.ir-source-v2.zkir` and its

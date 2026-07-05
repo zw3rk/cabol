@@ -29,6 +29,7 @@ type scenario =
   | Verified_success
   | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success
+  | Verified_witness_hash_disclose_success
   | Verified_byte_constant_success
   | Verified_ledger_success
   | Verified_ledger_bytes_success
@@ -76,7 +77,7 @@ let target_name = "MIDNIGHT-ZKIR-V1"
 
 let backend_mode_name = "official-direct-zkir"
 
-let scenario_count = 25
+let scenario_count = 26
 
 let default_config =
   {
@@ -450,6 +451,22 @@ let disclosed_bytes_proof_runner_script =
    printf 'proof runner replay should not run\\n' >&2\n\
    exit 41\n"
 
+let witness_hash_proof_runner_script =
+  "#!/bin/sh\n\
+   if [ \"$1\" = \"--fake-version\" ]; then\n\
+  \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+  \  exit 0\n\
+   fi\n\
+   if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+  \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+  \  printf '{\"circuit\":\"post\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"author_public_key\",\"value\":{\"bytesHex\":\"f00102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}]}\\n' > \"$5\"\n\
+  \  printf '{\"circuit\":\"post\",\"verified\":true}\\n' > \"$6\"\n\
+  \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+  \  exit 0\n\
+   fi\n\
+   printf 'proof runner replay should not run\\n' >&2\n\
+   exit 41\n"
+
 let verifier_reject_proof_runner_script =
   "#!/bin/sh\n\
    if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -734,6 +751,23 @@ let disclosed_bytes_replay_input =
     }\n"
     base_secret_hex
 
+let witness_hash_replay_input =
+  Printf.sprintf
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"WITNESS-HASH-DISCLOSE-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"post\",\n\
+    \  \"entryArguments\": [],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": [\n\
+    \    { \"compactName\": \"get_local_witness\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+    \  ]\n\
+    }\n"
+    base_secret_hex
+
 let ledger_replay_input =
   "{\n\
   \  \"format\": \"cabol-midnight-replay-input\",\n\
@@ -866,6 +900,8 @@ let scenario_name = function
   | Verified_success -> "verified-success"
   | Verified_disclosed_write_success -> "verified-disclosed-write-success"
   | Verified_disclosed_bytes_success -> "verified-disclosed-bytes-success"
+  | Verified_witness_hash_disclose_success ->
+      "verified-witness-hash-disclose-success"
   | Verified_byte_constant_success -> "verified-byte-constant-success"
   | Verified_ledger_success -> "verified-ledger-success"
   | Verified_ledger_bytes_success -> "verified-ledger-bytes-success"
@@ -890,7 +926,7 @@ let scenario_name = function
 
 let scenario_trusted_success = function
   | Verified_success | Verified_disclosed_write_success
-  | Verified_disclosed_bytes_success
+  | Verified_disclosed_bytes_success | Verified_witness_hash_disclose_success
   | Verified_ledger_success | Verified_ledger_bytes_success
   | Verified_field_identity_success | Verified_byte_constant_success
   | Verified_incomplete_replay_coverage ->
@@ -909,7 +945,7 @@ let scenario_trusted_success = function
 let scenario_gate_status = function
   | Successful_replay -> "blocked-unverified-proof-runner-contract"
   | Verified_success | Verified_disclosed_write_success
-  | Verified_disclosed_bytes_success
+  | Verified_disclosed_bytes_success | Verified_witness_hash_disclose_success
   | Verified_ledger_success | Verified_ledger_bytes_success
   | Verified_field_identity_success | Verified_byte_constant_success ->
       "proof-runner-success-trusted"
@@ -926,7 +962,7 @@ let scenario_gate_status = function
 
 let scenario_promotion_status = function
   | Verified_success | Verified_disclosed_write_success
-  | Verified_disclosed_bytes_success
+  | Verified_disclosed_bytes_success | Verified_witness_hash_disclose_success
   | Verified_ledger_success | Verified_ledger_bytes_success
   | Verified_field_identity_success | Verified_byte_constant_success ->
       "promoted-official-direct-zkir"
@@ -936,7 +972,7 @@ let scenario_promotion_status = function
 
 let scenario_official_success = function
   | Verified_success | Verified_disclosed_write_success
-  | Verified_disclosed_bytes_success
+  | Verified_disclosed_bytes_success | Verified_witness_hash_disclose_success
   | Verified_ledger_success | Verified_ledger_bytes_success
   | Verified_field_identity_success | Verified_byte_constant_success ->
       true
@@ -953,7 +989,7 @@ let scenario_official_success = function
 
 let scenario_proof_runner_succeeded = function
   | Successful_replay | Verified_success | Verified_disclosed_write_success
-  | Verified_disclosed_bytes_success
+  | Verified_disclosed_bytes_success | Verified_witness_hash_disclose_success
   | Verified_ledger_success | Verified_ledger_bytes_success
   | Verified_field_identity_success | Verified_byte_constant_success
   | Verified_incomplete_replay_coverage ->
@@ -998,7 +1034,7 @@ let scenario_trusted_proof_artifact_count = function
 
 let scenario_replay_input_validation_status = function
   | Successful_replay | Verified_success | Verified_disclosed_write_success
-  | Verified_disclosed_bytes_success
+  | Verified_disclosed_bytes_success | Verified_witness_hash_disclose_success
   | Verified_ledger_success | Verified_ledger_bytes_success
   | Verified_field_identity_success | Verified_byte_constant_success
   | Proof_output_circuit_mismatch | Proof_output_not_object
@@ -1021,7 +1057,7 @@ let scenario_replay_input_top_level_shape_status = function
   | Replay_invalid_json -> Some "replay-top-level-unparseable"
   | Replay_top_level_array -> Some "replay-top-level-not-object"
   | Successful_replay | Verified_success | Verified_disclosed_write_success
-  | Verified_disclosed_bytes_success
+  | Verified_disclosed_bytes_success | Verified_witness_hash_disclose_success
   | Verified_ledger_success | Verified_ledger_bytes_success
   | Verified_field_identity_success | Verified_byte_constant_success
   | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
@@ -1035,7 +1071,7 @@ let scenario_replay_input_top_level_shape_status = function
 
 let scenario_replay_input_section_shape_status = function
   | Successful_replay | Verified_success | Verified_disclosed_write_success
-  | Verified_disclosed_bytes_success
+  | Verified_disclosed_bytes_success | Verified_witness_hash_disclose_success
   | Verified_ledger_success | Verified_ledger_bytes_success
   | Verified_field_identity_success | Verified_byte_constant_success
   | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
@@ -1054,6 +1090,8 @@ let scenario_contract = function
   | Verified_byte_constant_success -> "PURE-BYTE-CONSTANT-OFFICIAL"
   | Verified_disclosed_write_success -> "DISCLOSED-LEDGER-WRITE-OFFICIAL"
   | Verified_disclosed_bytes_success -> "DISCLOSED-LEDGER-BYTES-OFFICIAL"
+  | Verified_witness_hash_disclose_success ->
+      "WITNESS-HASH-DISCLOSE-OFFICIAL"
   | Verified_ledger_success | Ledger_snapshot_overflow ->
       "READ-ONLY-LEDGER-DIRECT"
   | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
@@ -1084,7 +1122,7 @@ let scenario_expectation = function
         "success-untrusted",
         true )
   | Verified_success | Verified_disclosed_write_success
-  | Verified_disclosed_bytes_success
+  | Verified_disclosed_bytes_success | Verified_witness_hash_disclose_success
   | Verified_ledger_success | Verified_ledger_bytes_success
   | Verified_field_identity_success | Verified_byte_constant_success ->
       ( "proof-runner-prove-and-verify-succeeded-verified",
@@ -1200,8 +1238,8 @@ let scenario_missing_digest_fields = function
   | Replay_missing_entry_arguments_section ->
       [ "proofOutputDigest"; "verificationOutputDigest" ]
   | Successful_replay | Verified_success | Verified_disclosed_write_success
-  | Verified_disclosed_bytes_success | Verified_ledger_success
-  | Verified_ledger_bytes_success
+  | Verified_disclosed_bytes_success | Verified_witness_hash_disclose_success
+  | Verified_ledger_success | Verified_ledger_bytes_success
   | Verified_field_identity_success | Verified_byte_constant_success
   | Proof_output_circuit_mismatch | Proof_output_not_object
   | Verification_circuit_mismatch | Verification_output_not_object
@@ -1235,6 +1273,7 @@ let scenario_for_iteration seed iteration =
   | 21 -> Verification_success_not_boolean
   | 22 -> Verified_disclosed_write_success
   | 23 -> Verified_disclosed_bytes_success
+  | 24 -> Verified_witness_hash_disclose_success
   | _ -> Verified_incomplete_replay_coverage
 
 module Model = Generated_model
@@ -1401,7 +1440,8 @@ let expected_ledger_replay_row = function
       Some ("ledger_key", "bytes", "Bytes<32>")
   | Static_readiness | Successful_replay | Verified_success
   | Verified_disclosed_write_success | Verified_disclosed_bytes_success
-  | Verified_byte_constant_success | Verified_field_identity_success
+  | Verified_witness_hash_disclose_success | Verified_byte_constant_success
+  | Verified_field_identity_success
   | Field_identity_over_modulus | Field_identity_wrong_domain
   | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
   | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
@@ -1448,13 +1488,46 @@ let assert_ledger_replay_input_row scenario json =
          "expected redacted ledgerSnapshots/%s %s %s replay input row in proof-runner artifact"
          compact_name boundary_kind compact_type)
 
+let assert_witness_replay_input_row scenario json =
+  let rows =
+    match
+      json_list_path json
+        [
+          "officialDirectProofRunner";
+          "replayInputValidation";
+          "replayInputPayload";
+          "inputRows";
+        ]
+    with
+    | Some rows -> rows
+    | None ->
+        failwith
+          "officialDirectProofRunner.replayInputValidation.replayInputPayload.inputRows expected list"
+  in
+  let matches row =
+    json_string_path row [ "section" ] = Some "witnessReturns"
+    && json_string_path row [ "compactName" ] = Some "get_local_witness"
+    && json_string_path row [ "failurePhase" ] = Some "proof-setup"
+    && json_string_path row [ "boundaryKind" ] = Some "bytes"
+    && json_string_path row [ "compactType" ] = Some "Bytes<32>"
+    && json_string_path row [ "payloadShape" ] = Some "bytesHex"
+    && json_bool_path row [ "payloadRedacted" ] = Some true
+  in
+  if not (List.exists matches rows) then
+    failwith
+      (Printf.sprintf
+         "scenario %s expected redacted witnessReturns/get_local_witness Bytes<32> replay input row"
+         (scenario_name scenario));
+  assert_int [ "officialDirectProofRunner"; "requiredReplayInputCount" ] 1 json
+
 let expected_entry_argument_replay_row = function
   | Verified_disclosed_write_success ->
       Some ("passing_value", "uint", "Uint<64>", "integer")
   | Verified_disclosed_bytes_success ->
       Some ("passing_key", "bytes", "Bytes<32>", "bytesHex")
   | Static_readiness | Successful_replay | Verified_success
-  | Verified_byte_constant_success | Verified_ledger_success
+  | Verified_witness_hash_disclose_success | Verified_byte_constant_success
+  | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_field_identity_success
   | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
@@ -1510,6 +1583,8 @@ let expected_ledger_write_output_row = function
       Some ("current_value", "uint", "Uint<64>", "integer")
   | Verified_disclosed_bytes_success ->
       Some ("ledger_key", "bytes", "Bytes<32>", "bytesHex")
+  | Verified_witness_hash_disclose_success ->
+      Some ("author_public_key", "bytes", "Bytes<32>", "bytesHex")
   | Static_readiness | Successful_replay | Verified_success
   | Verified_byte_constant_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_field_identity_success
@@ -2062,6 +2137,76 @@ let assert_midnight_return_statement_intent label model_program model_statement
       failwith (label ^ " expected parsed GOBACK RETURNING")
   | _, _ -> failwith (label ^ " expected model return statement")
 
+let assert_midnight_call_statement_intent label model_program model_statement
+    parsed_statement =
+  match (model_statement, parsed_statement.Ast.node) with
+  | ( Model.Stmt_call
+        {
+          target_name = expected_target;
+          arguments = [];
+          returning = Some (Model.Expr_variable returning);
+          _;
+        },
+      Ast.CallStmt
+        {
+          call_target = Ast.CallLiteral actual_target;
+          using_params = [];
+          returning = Some actual_returning;
+        } ) ->
+      assert_string_equal (label ^ " witness call target") expected_target
+        actual_target;
+      assert_string_equal (label ^ " witness call returning")
+        (model_source_name_by_compact label model_program returning.compact_name)
+        actual_returning
+  | Model.Stmt_call _, Ast.CallStmt _ ->
+      failwith (label ^ " expected no-argument CALL literal with RETURNING")
+  | Model.Stmt_call _, _ ->
+      failwith (label ^ " expected parsed CALL")
+  | _, _ -> failwith (label ^ " expected model CALL statement")
+
+let assert_midnight_assignment_statement_intent label model_program model_statement
+    parsed_statement =
+  match (model_statement, parsed_statement.Ast.node) with
+  | ( Model.Stmt_assign
+        {
+          source =
+            Model.Expr_intrinsic_call
+              { intrinsic_name; arguments; semantic_domain; _ };
+          target;
+          _;
+        },
+      Ast.MoveStmt
+        ({ node = Ast.OpFunctionCall (actual_intrinsic, actual_args); _ }, dest)
+    ) ->
+      assert_string_equal (label ^ " assignment intrinsic") intrinsic_name
+        actual_intrinsic;
+      if semantic_domain <> Model.Domain_byte_vector then
+        failwith (label ^ " expected byte-vector assignment result domain");
+      let expected_args =
+        List.map (expected_source_name_of_expr label model_program) arguments
+      in
+      let actual_args =
+        List.map
+          (function
+            | Ast.OpIdentifier name -> name
+            | operand ->
+                failwith
+                  (Printf.sprintf
+                     "%s expected identifier assignment argument, got %s" label
+                     (Cabol_common.Ast_pp.show_operand operand)))
+          actual_args
+      in
+      assert_string_list_equal (label ^ " assignment intrinsic arguments")
+        expected_args actual_args;
+      assert_operand_identifier (label ^ " assignment target")
+        (expected_source_name_of_expr label model_program target)
+        dest
+  | Model.Stmt_assign _, Ast.MoveStmt _ ->
+      failwith (label ^ " expected parsed MOVE FUNCTION assignment")
+  | Model.Stmt_assign _, _ ->
+      failwith (label ^ " expected parsed MOVE assignment")
+  | _, _ -> failwith (label ^ " expected model assignment statement")
+
 let assert_midnight_lowering label model_entry parsed =
   let ir = Cabol_midnight.Midnight_ir.lower_program parsed in
   (match ir.diagnostics with
@@ -2160,6 +2305,68 @@ let assert_midnight_disclosed_write_ir label model_program model_statement ir
   | Model.Stmt_disclose _ ->
       failwith (label ^ " expected variable disclosure model")
   | _ -> failwith (label ^ " expected disclosure model")
+
+let assert_midnight_witness_hash_ir label _model_program model_entry call_statement
+    assign_statement disclose_statement parsed =
+  let _ir, circuit = assert_midnight_lowering label model_entry parsed in
+  match (call_statement, assign_statement, disclose_statement, circuit.body) with
+  | ( Model.Stmt_call
+        {
+          target_name = expected_call_target;
+          returning = Some (Model.Expr_variable returning);
+          _;
+        },
+      Model.Stmt_assign
+        {
+          source = Model.Expr_intrinsic_call { intrinsic_name; _ };
+          target = Model.Expr_variable assign_target;
+          _;
+        },
+      Model.Stmt_disclose
+        {
+          source = Model.Expr_variable disclosure_source;
+          target = Model.Expr_variable disclosure_target;
+          _;
+        },
+      [
+        Cabol_midnight.Midnight_ir.HostCall host_call;
+        Cabol_midnight.Midnight_ir.Assign hash_assign;
+        Cabol_midnight.Midnight_ir.Assign ledger_assign;
+        Cabol_midnight.Midnight_ir.ExitCircuit _;
+      ] ) ->
+      assert_string_equal (label ^ " lowered witness call target")
+        expected_call_target host_call.target;
+      assert_string_equal (label ^ " lowered witness call compact")
+        "get_local_witness" host_call.compact_target;
+      if host_call.args <> [] then
+        failwith (label ^ " expected no witness call arguments");
+      (match host_call.returning with
+      | Some returning_expr ->
+          assert_string_equal (label ^ " lowered witness returning compact")
+            returning.compact_name returning_expr.compact
+      | None -> failwith (label ^ " expected witness call returning value"));
+      assert_string_equal (label ^ " lowered hash assignment target")
+        assign_target.compact_name hash_assign.target.compact;
+      if hash_assign.disclosure then
+        failwith (label ^ " expected private hash assignment without disclosure");
+      if
+        not
+          (String.equal intrinsic_name "PERSISTENT-HASH"
+          && String.contains hash_assign.source.source '(')
+      then
+        failwith (label ^ " expected lowered persistent hash assignment source");
+      assert_string_equal (label ^ " lowered disclosure source")
+        disclosure_source.compact_name ledger_assign.source.compact;
+      assert_string_equal (label ^ " lowered disclosure target")
+        disclosure_target.compact_name ledger_assign.target.compact;
+      if not ledger_assign.disclosure then
+        failwith (label ^ " expected disclosed ledger assignment")
+  | _ ->
+      failwith
+        (Printf.sprintf
+           "%s expected HostCall, hash Assign, disclosed Assign, EXIT-CIRCUIT \
+            in lowered witness body"
+           label)
 
 let expected_midnight_return_type label (declaration : Model.declaration) =
   match declaration.semantic_domain with
@@ -2355,11 +2562,26 @@ let assert_midnight_positive_intent label model_program (parsed : Ast.program) =
           (fun stmt -> statement_has_persistent_hash_call stmt.Ast.node)
           parsed_statements
       then failwith (label ^ " parsed old PERSISTENT-HASH CALL");
-      (match (model_entry.statements, parsed_statements) with
-      | [ model_disclosure; Model.Stmt_exit_circuit _ ],
-        [ parsed_disclosure; parsed_exit ] ->
-          assert_midnight_disclosure_statement_intent label model_program
-            model_disclosure parsed_disclosure;
+	      (match (model_entry.statements, parsed_statements) with
+	      | [ model_call; model_assign; model_disclosure; Model.Stmt_exit_circuit _ ],
+	        [ parsed_call; parsed_assign; parsed_disclosure; parsed_exit ] ->
+	          assert_midnight_call_statement_intent label model_program model_call
+	            parsed_call;
+	          assert_midnight_assignment_statement_intent label model_program
+	            model_assign parsed_assign;
+	          assert_midnight_disclosure_statement_intent label model_program
+	            model_disclosure parsed_disclosure;
+	          (match parsed_exit.Ast.node with
+	          | Ast.ExitCircuitStmt -> ()
+	          | _ ->
+	              failwith
+	                (label ^ " expected EXIT-CIRCUIT after witness disclosure"));
+	          assert_midnight_witness_hash_ir label model_program model_entry
+	            model_call model_assign model_disclosure parsed
+	      | [ model_disclosure; Model.Stmt_exit_circuit _ ],
+	        [ parsed_disclosure; parsed_exit ] ->
+	          assert_midnight_disclosure_statement_intent label model_program
+	            model_disclosure parsed_disclosure;
           (match parsed_exit.Ast.node with
           | Ast.ExitCircuitStmt -> ()
           | _ -> failwith (label ^ " expected EXIT-CIRCUIT after disclosure"));
@@ -2517,6 +2739,11 @@ let statement_contains_intrinsic intrinsic_name = function
   | Model.Stmt_disclose { source; target; _ } ->
       expression_contains_intrinsic intrinsic_name source
       || expression_contains_intrinsic intrinsic_name target
+  | Model.Stmt_call { arguments; returning; _ } ->
+      List.exists (expression_contains_intrinsic intrinsic_name) arguments
+      || Option.value
+           (Option.map (expression_contains_intrinsic intrinsic_name) returning)
+           ~default:false
   | Model.Stmt_return { value; _ } ->
       expression_contains_intrinsic intrinsic_name value
   | Model.Stmt_reject _ | Model.Stmt_exit_circuit _ -> false
@@ -2596,6 +2823,32 @@ let assert_generated_model_skeleton () =
   | _ ->
       failwith
         "midnight disclosed byte ledger write model must contain two declarations");
+  let witness_hash = Model.midnight_witness_hash_disclosure_program () in
+  assert_model_ids_nonempty "midnight witness hash disclosure model"
+    witness_hash;
+  assert_target "midnight witness hash disclosure model" "MIDNIGHT-ZKIR-V1"
+    witness_hash;
+  assert_backend "midnight witness hash disclosure model"
+    "official-direct-zkir" witness_hash;
+  if not (program_contains_intrinsic "PERSISTENT-HASH" witness_hash) then
+    failwith
+      "midnight witness hash disclosure model must preserve intrinsic hash intent";
+  (match witness_hash.declarations with
+  | [ domain; derived; ledger_output; witness_secret ] ->
+      if domain.privacy_role <> Model.Source_only then
+        failwith
+          "midnight witness hash domain separator must be source-only working storage";
+      if derived.privacy_role <> Model.Local_scratch then
+        failwith "midnight witness hash derived key must be local scratch";
+      if ledger_output.privacy_role <> Model.Public_ledger_output then
+        failwith
+          "midnight witness hash author key must be a public ledger output";
+      if witness_secret.privacy_role <> Model.Private_witness_input then
+        failwith
+          "midnight witness hash secret key must be a private witness input"
+  | _ ->
+      failwith
+        "midnight witness hash disclosure model must contain four declarations");
   let read_only = Model.midnight_read_only_ledger_program () in
   assert_model_ids_nonempty "midnight read-only ledger model" read_only;
   assert_target "midnight read-only ledger model" "MIDNIGHT-ZKIR-V1"
@@ -2698,6 +2951,8 @@ let assert_generated_model_invariants () =
     (Model.midnight_disclosed_ledger_write_program ());
   assert_program_valid "midnight disclosed byte ledger write model"
     (Model.midnight_disclosed_ledger_bytes_program ());
+  assert_program_valid "midnight witness hash disclosure model"
+    (Model.midnight_witness_hash_disclosure_program ());
   assert_program_valid "midnight read-only ledger model"
     (Model.midnight_read_only_ledger_program ());
   assert_program_valid "midnight byte read-only ledger model"
@@ -2821,6 +3076,35 @@ let assert_generated_model_positive_renderers () =
     "MIDNIGHT-ZKIR-V1" disclosed_bytes;
   assert_positive_parser_intent "midnight disclosed byte ledger write renderer"
     disclosed_bytes_model disclosed_bytes;
+  let witness_hash_model = Model.midnight_witness_hash_disclosure_program () in
+  let witness_hash =
+    render_positive_or_fail "midnight witness hash disclosure model"
+      witness_hash_model
+  in
+  assert_contains_text "midnight witness hash renderer"
+    "COMPILER-TARGET. MIDNIGHT-ZKIR-V1." witness_hash.source;
+  assert_contains_text "midnight witness hash renderer"
+    "WITNESS-STORAGE SECTION." witness_hash.source;
+  assert_contains_text "midnight witness hash renderer"
+    "CALL \"GET-LOCAL-WITNESS\"" witness_hash.source;
+  assert_contains_text "midnight witness hash renderer"
+    "RETURNING SECRET-KEY." witness_hash.source;
+  assert_contains_text "midnight witness hash renderer"
+    "MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)"
+    witness_hash.source;
+  assert_contains_text "midnight witness hash renderer"
+    "TO DERIVED-KEY." witness_hash.source;
+  assert_contains_text "midnight witness hash renderer"
+    "MOVE DERIVED-KEY TO AUTHOR-PUBLIC-KEY WITH DISCLOSURE."
+    witness_hash.source;
+  assert_not_contains_text "midnight witness hash renderer"
+    "CALL \"PERSISTENT-HASH\"" witness_hash.source;
+  assert_not_contains_text "midnight witness hash renderer"
+    "USING SECRET-KEY" witness_hash.source;
+  assert_rendered_target "midnight witness hash renderer" "MIDNIGHT-ZKIR-V1"
+    witness_hash;
+  assert_positive_parser_intent "midnight witness hash renderer"
+    witness_hash_model witness_hash;
   let read_only_model = Model.midnight_read_only_ledger_program () in
   let read_only =
     render_positive_or_fail "midnight read-only ledger model" read_only_model
@@ -4858,6 +5142,8 @@ let compile_midnight_replay_scenario scenario iteration =
         bulletin_post_proof_runner_script
     | Verified_disclosed_write_success -> disclosed_write_proof_runner_script
     | Verified_disclosed_bytes_success -> disclosed_bytes_proof_runner_script
+    | Verified_witness_hash_disclose_success ->
+        witness_hash_proof_runner_script
     | Verified_ledger_success -> ledger_proof_runner_script
     | Verified_ledger_bytes_success -> ledger_bytes_proof_runner_script
     | Verified_field_identity_success -> field_identity_proof_runner_script
@@ -4895,6 +5181,10 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verified_disclosed_bytes_success ->
         let path = Filename.concat dir "contract.midnight-replay-input.json" in
         write_text_file path disclosed_bytes_replay_input;
+        Some path
+    | Verified_witness_hash_disclose_success ->
+        let path = Filename.concat dir "contract.midnight-replay-input.json" in
+        write_text_file path witness_hash_replay_input;
         Some path
     | Verified_ledger_success ->
         let path = Filename.concat dir "contract.midnight-replay-input.json" in
@@ -4979,6 +5269,10 @@ let compile_midnight_replay_scenario scenario iteration =
           parse_rendered_source "verified disclosed byte ledger write model"
             (render_positive_or_fail "verified disclosed byte ledger write model"
                (Model.midnight_disclosed_ledger_bytes_program ()))
+      | Verified_witness_hash_disclose_success ->
+          parse_rendered_source "verified witness hash disclosure model"
+            (render_positive_or_fail "verified witness hash disclosure model"
+               (Model.midnight_witness_hash_disclosure_program ()))
       | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
           parse_rendered_source "verified byte ledger model"
             (render_positive_or_fail "verified byte ledger model"
@@ -5142,6 +5436,9 @@ let assert_replay_artifact scenario json =
   | Verified_disclosed_write_success | Verified_disclosed_bytes_success ->
       assert_entry_argument_replay_input_row scenario json;
       assert_ledger_write_output_row scenario json
+  | Verified_witness_hash_disclose_success ->
+      assert_witness_replay_input_row scenario json;
+      assert_ledger_write_output_row scenario json
   | Verified_byte_constant_success -> assert_no_replay_input_rows scenario json
   | Verified_field_identity_success | Field_identity_over_modulus
   | Field_identity_wrong_domain ->
@@ -5210,7 +5507,8 @@ let assert_replay_artifact scenario json =
   | Static_readiness ->
       assert_bool [ "sourceArtifactStatuses"; "preReplayProofArtifactIndex"; "present" ] false json
   | Successful_replay | Verified_success | Verified_disclosed_write_success
-  | Verified_disclosed_bytes_success | Verified_ledger_success
+  | Verified_disclosed_bytes_success | Verified_witness_hash_disclose_success
+  | Verified_ledger_success
   | Verified_ledger_bytes_success
   | Verified_field_identity_success | Verified_byte_constant_success
   | Ledger_snapshot_overflow
