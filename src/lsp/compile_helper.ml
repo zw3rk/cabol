@@ -257,7 +257,9 @@ let compile_to_midnight ~filename content : (midnight_ok, error) result =
             ir
         in
         let diagnostics_json =
-          Cabol_midnight.Backend.diagnostics_json ir.diagnostics
+          Cabol_midnight.Backend.diagnostics_json
+            ~contract_name:ir.Cabol_midnight.Midnight_ir.contract_name
+            ~backend_mode ir.diagnostics
         in
         Ok
           {

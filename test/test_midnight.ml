@@ -34532,6 +34532,8 @@ END CONTRACT VECTOR-REPLAY-VALIDATION.
     {|"payloadShapeStatus":"payload-single-value"|} valid_json;
   assert_contains "vector replay validation records payload field"
     {|"payloadValueFields":["vectorElements"]|} valid_json;
+  assert_contains "valid vector replay records no machine diagnostics"
+    {|"machineDiagnosticCount":0|} valid_json;
   let bad_count =
     validate "bad-count" (vector_payload [ hex32 'a'; hex32 'b' ])
   in
@@ -34544,6 +34546,24 @@ END CONTRACT VECTOR-REPLAY-VALIDATION.
   assert_contains "bad vector count names mismatch"
     "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:allowed_keys"
     bad_count_failures;
+  let bad_count_json =
+    Yojson.Safe.to_string bad_count.Cabol_midnight.Backend.replay_input_json
+  in
+  assert_contains "bad vector count records machine diagnostics"
+    {|"machineDiagnostics":[{"target":"MIDNIGHT-ZKIR-V1","backendMode":"official-direct-zkir","phase":"input-adapter"|}
+    bad_count_json;
+  assert_contains "bad vector count records machine diagnostic count"
+    {|"machineDiagnosticCount":1|} bad_count_json;
+  assert_contains "bad vector count records stable machine code"
+    {|"code":"official-proof-runner-replay-vector-count-mismatch"|}
+    bad_count_json;
+  assert_contains "bad vector count records replay validation location"
+    {|"locationKind":"official-proof-runner-replay-input-validation"|}
+    bad_count_json;
+  assert_contains "bad vector count records replay input section and name"
+    {|"section":"entryArguments","name":"allowed_keys"|} bad_count_json;
+  assert_contains "bad vector count records redaction status"
+    {|"redactionStatus":"replay-input-payload-redacted"|} bad_count_json;
   let short_element =
     validate "short-element"
       (vector_payload [ hex32 'a'; hex31 'b'; hex32 'c' ])
@@ -35426,6 +35446,27 @@ let test_midnight_official_replay_validates_witness_returns _ =
       {|"status":"replay-input-validation-failed"|} validation_json;
     assert_contains ("witness replay " ^ label ^ " redacts payload")
       {|"payloadRedacted":true|} validation_json;
+    let expected_code =
+      match String.split_on_char ':' expected_failure with
+      | code :: _ -> code
+      | [] -> expected_failure
+    in
+    assert_contains
+      ("witness replay " ^ label ^ " records machine diagnostics")
+      {|"machineDiagnostics":[{"target":"MIDNIGHT-ZKIR-V1","backendMode":"official-direct-zkir","phase":"proof-setup"|}
+      validation_json;
+    assert_contains
+      ("witness replay " ^ label ^ " records machine diagnostic code")
+      (Printf.sprintf {|"code":"%s"|} expected_code)
+      validation_json;
+    assert_contains
+      ("witness replay " ^ label ^ " records machine diagnostic location")
+      {|"locationKind":"official-proof-runner-replay-input-validation"|}
+      validation_json;
+    assert_contains
+      ("witness replay " ^ label ^ " records machine diagnostic redaction")
+      {|"redactionStatus":"replay-input-payload-redacted"|}
+      validation_json;
     (match redacted_fragment with
     | Some fragment ->
         assert_contains
@@ -38903,7 +38944,36 @@ END CONTRACT PRIVATE-CONDITION-LEDGER-WRITE.
     parse_source ~filename:"private_condition_ledger_write.cabol" source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
-  assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics;
+  let dir = make_temp_dir "cabol_midnight_private_condition_diag" in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      ~output_dir:dir program
+  in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-002" result.diagnostics;
+  let diagnostics_json = read_file (Filename.concat dir "diagnostics.json") in
+  assert_contains "compile diagnostics expose machine diagnostics"
+    {|"machineDiagnostics": [|} diagnostics_json;
+  assert_contains "compile diagnostics expose machine diagnostic count"
+    {|"machineDiagnosticCount": 1|} diagnostics_json;
+  assert_contains "compile diagnostics records target"
+    {|"target": "MIDNIGHT-ZKIR-V1"|} diagnostics_json;
+  assert_contains "compile diagnostics records backend mode"
+    {|"backendMode": "compact-managed-zkir"|} diagnostics_json;
+  assert_contains "compile diagnostics records compile phase"
+    {|"phase": "compile"|} diagnostics_json;
+  assert_contains "compile diagnostics records failure phase alias"
+    {|"failurePhase": "compile"|} diagnostics_json;
+  assert_contains "compile diagnostics records stable code"
+    {|"code": "MIDNIGHT-PRIVACY-002"|} diagnostics_json;
+  assert_contains "compile diagnostics records source location"
+    {|"sourceLocation": {|} diagnostics_json;
+  assert_contains "compile diagnostics records source file"
+    {|"filename": "private_condition_ledger_write.cabol"|} diagnostics_json;
+  assert_contains "compile diagnostics records artifact path"
+    {|"artifactPath": "diagnostics.json"|} diagnostics_json;
+  assert_contains "compile diagnostics records public redaction"
+    {|"redactionStatus": "public-metadata-only"|} diagnostics_json
 
 let test_midnight_private_condition_display_is_diagnostic _ =
   let source =

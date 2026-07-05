@@ -7489,6 +7489,93 @@ let replay_failure ~section ~name code =
   let phase = validation_phase_for_section section in
   Printf.sprintf "%s:%s:%s:%s" code phase section name
 
+let replay_validation_failure_phase = function
+  | "input-adapter" | "proof-setup" | "proof-output" | "verification"
+  | "verifier-reject" | "proof-generation" | "replay-coverage"
+  | "artifact-lifecycle" ->
+      true
+  | _ -> false
+
+let replay_validation_default_phase_for_status = function
+  | "not-requested" -> "configuration"
+  | _ -> "input-adapter"
+
+let replay_validation_failure_parts ~status failure =
+  match String.split_on_char ':' failure with
+  | code :: phase :: rest when replay_validation_failure_phase phase ->
+      let section, name =
+        match rest with
+        | section :: name_parts ->
+            (Some section, Some (String.concat ":" name_parts))
+        | [] -> (None, None)
+      in
+      (code, phase, section, name)
+  | _ -> (failure, replay_validation_default_phase_for_status status, None, None)
+
+let replay_validation_human_message phase =
+  match phase with
+  | "proof-setup" ->
+      "Replay witness-return validation failed before proof generation."
+  | "proof-output" ->
+      "Proof-runner output validation failed before verifier acceptance."
+  | "verification" | "verifier-reject" ->
+      "Proof-runner verification validation failed."
+  | "proof-generation" -> "Proof-runner generation failed."
+  | "configuration" ->
+      "Proof-runner replay validation was not requested."
+  | "artifact-lifecycle" ->
+      "Replay validation was blocked by artifact lifecycle state."
+  | "replay-coverage" ->
+      "Replay validation did not cover every required proof circuit."
+  | _ ->
+      "Replay input-adapter validation failed before proof generation."
+
+let replay_validation_machine_diagnostics ~status ~contract ~circuit
+    ~replay_input_path ~file_status failures =
+  failures
+  |> List.map (fun failure ->
+         let code, phase, section, name =
+           replay_validation_failure_parts ~status failure
+         in
+         let optional_fields =
+           [
+             ("section", option_string_json section);
+             ("name", option_string_json name);
+           ]
+         in
+         let location =
+           `Assoc
+             ([
+                ( "kind",
+                  `String "official-proof-runner-replay-input-validation" );
+                ( "artifact",
+                  `String
+                    (official_proof_runner_replay_artifact_name
+                   ^ "#replayInputValidation") );
+                ("replayInputPath", option_string_json replay_input_path);
+                ("replayInputFile", file_status);
+                ("contract", option_string_json contract);
+                ("circuit", option_string_json circuit);
+                ("status", `String status);
+                ("failure", `String failure);
+              ]
+             @ optional_fields)
+         in
+         `Assoc
+           [
+             ("target", `String "MIDNIGHT-ZKIR-V1");
+             ( "backendMode",
+               `String (backend_mode_name Official_direct_zkir) );
+             ("phase", `String phase);
+             ("layer", `String "official-proof-runner-replay-input-validation");
+             ("code", `String code);
+             ( "locationKind",
+               `String "official-proof-runner-replay-input-validation" );
+             ("location", location);
+             ("redactionStatus", `String "replay-input-payload-redacted");
+             ("humanMessage", `String (replay_validation_human_message phase));
+           ])
+
 let replay_row_name_failures ~section row =
   let fail code =
     replay_failure ~section
@@ -8965,8 +9052,13 @@ let official_replay_input_validation_json ~requested_official ~output_dir
     | None -> `Null
     | Some path -> absolute_file_status_json path
   in
+  let contract = assoc_string "contract" midnight_abi in
   let not_valid ~status ~circuit ~failures ~message
       ?(top_level_shape_status = "not-run") ?(replay_json = `Null) () =
+    let machine_diagnostics =
+      replay_validation_machine_diagnostics ~status ~contract ~circuit
+        ~replay_input_path ~file_status failures
+    in
     {
       replay_input_path;
       replay_input_circuit = circuit;
@@ -8989,6 +9081,8 @@ let official_replay_input_validation_json ~requested_official ~output_dir
             ("replayInputPayload", replay_json);
             ("payloadRedacted", `Bool true);
             ("failures", string_list_json failures);
+            ("machineDiagnostics", `List machine_diagnostics);
+            ("machineDiagnosticCount", `Int (List.length machine_diagnostics));
             ("message", `String message);
           ];
     }
@@ -9193,6 +9287,11 @@ let official_replay_input_validation_json ~requested_official ~output_dir
                   ("payloadRedacted", `Bool true);
                 ]
             in
+            let machine_diagnostics =
+              replay_validation_machine_diagnostics ~status ~contract
+                ~circuit:canonical_circuit ~replay_input_path ~file_status
+                failures
+            in
             {
               replay_input_path;
               replay_input_circuit = canonical_circuit;
@@ -9221,6 +9320,9 @@ let official_replay_input_validation_json ~requested_official ~output_dir
                     ("replayInputPayload", redacted_replay);
                     ("payloadRedacted", `Bool true);
                     ("failures", string_list_json failures);
+                    ("machineDiagnostics", `List machine_diagnostics);
+                    ( "machineDiagnosticCount",
+                      `Int (List.length machine_diagnostics) );
                     ( "message",
                       `String
                         (if failures = [] then
@@ -13191,8 +13293,54 @@ let run_toolchain ~compact_tool ~compactc_tool ~compact_file ~output_dir
             (Midnight_ir.diagnostic Midnight_ir.Warning dummy_loc
                "MIDNIGHT-TOOLCHAIN-MISSING" message)
 
-let diagnostics_json diagnostics =
-  `Assoc [ ("diagnostics", `List (List.map Midnight_ir.diagnostic_to_yojson diagnostics)) ]
+let diagnostic_machine_phase (diagnostic : Midnight_ir.diagnostic) =
+  if string_has_prefix ~prefix:"MIDNIGHT-TOOLCHAIN" diagnostic.code then
+    "external-tool"
+  else if String.equal diagnostic.code "MIDNIGHT-BACKEND-MODE-UNAVAILABLE" then
+    "configuration"
+  else "compile"
+
+let diagnostic_machine_rows ~contract_name ~backend_mode diagnostics =
+  diagnostics
+  |> List.filter (fun (diagnostic : Midnight_ir.diagnostic) ->
+         match diagnostic.severity with
+         | Midnight_ir.Info -> false
+         | Midnight_ir.Warning | Midnight_ir.Error -> true)
+  |> List.map (fun (diagnostic : Midnight_ir.diagnostic) ->
+         let phase = diagnostic_machine_phase diagnostic in
+         `Assoc
+           [
+             ("target", `String "MIDNIGHT-ZKIR-V1");
+             ("backendMode", `String (backend_mode_name backend_mode));
+             ("phase", `String phase);
+             ("failurePhase", `String phase);
+             ("layer", `String "midnight-diagnostics");
+             ("severity", `String (Midnight_ir.severity_to_string diagnostic.severity));
+             ("code", `String diagnostic.code);
+             ("locationKind", `String "source");
+             ("sourceLocation", Midnight_ir.loc_to_yojson diagnostic.loc);
+             ( "location",
+               `Assoc
+                 [
+                   ("artifactPath", `String "diagnostics.json");
+                   ("contract", `String contract_name);
+                   ("sourceLocation", Midnight_ir.loc_to_yojson diagnostic.loc);
+                 ] );
+             ("redactionStatus", `String "public-metadata-only");
+             ("humanMessage", `String diagnostic.message);
+           ])
+
+let diagnostics_json ~contract_name ~backend_mode diagnostics =
+  let machine_diagnostics =
+    diagnostic_machine_rows ~contract_name ~backend_mode diagnostics
+  in
+  `Assoc
+    [
+      ( "diagnostics",
+        `List (List.map Midnight_ir.diagnostic_to_yojson diagnostics) );
+      ("machineDiagnostics", `List machine_diagnostics);
+      ("machineDiagnosticCount", `Int (List.length machine_diagnostics));
+    ]
   |> Midnight_ir.pp_json
 
 let diagnostics_have_errors diagnostics =
@@ -14186,7 +14334,9 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
     | None -> []
     | Some d -> [ d ]
   in
-  write_file diagnostics_file (diagnostics_json initial_diagnostics);
+  write_file diagnostics_file
+    (diagnostics_json ~contract_name:ir.Midnight_ir.contract_name
+       ~backend_mode initial_diagnostics);
   let render_direct_zkir_comparison toolchain =
     Direct_zkir_comparison.to_yojson_from_artifacts
       ~source_plan:"contract.direct-zkir-plan.json"
@@ -14349,7 +14499,9 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
     | Some d -> [ d ]
   in
   write_file ir_file (Midnight_ir.pp_json (Midnight_ir.to_yojson final_ir));
-  write_file diagnostics_file (diagnostics_json diagnostics);
+  write_file diagnostics_file
+    (diagnostics_json ~contract_name:final_ir.Midnight_ir.contract_name
+       ~backend_mode diagnostics);
   let official_proof_runner_replay_artifact_text =
     official_proof_runner_replay_artifact
       ~contract_name:ir.Midnight_ir.contract_name ~backend_mode

@@ -5649,6 +5649,24 @@ through the direct-comparison manifest summary. Those rows use
 references, byte mismatches, direct readiness blockers, sidecar/payload
 digest integrity blockers, source-reference integrity blockers, and
 skipped ineligible circuits.
+The emitted `diagnostics.json` artifact now preserves the legacy
+`diagnostics` array and adds `machineDiagnostics` plus
+`machineDiagnosticCount` for non-info diagnostics. Compiler/lowerer
+diagnostics carry `phase: "compile"` and `failurePhase: "compile"` with
+target, backend mode, source location, `diagnostics.json` artifact path,
+stable code, severity, public redaction status, and human message;
+backend-mode configuration and toolchain-prefixed diagnostics are
+classified as `configuration` and `external-tool` respectively.
+Official proof-runner replay input validation now emits structured
+`machineDiagnostics` and `machineDiagnosticCount` rows alongside the
+legacy `failures` strings. These diagnostics carry
+`target: "MIDNIGHT-ZKIR-V1"`, `backendMode: "official-direct-zkir"`,
+phase/code, a replay-validation location with replay artifact path,
+contract, circuit, section, and row name where available, and
+`redactionStatus: "replay-input-payload-redacted"`. Public entry and
+ledger replay failures remain `input-adapter`; witness-return failures
+remain `proof-setup`, and no replay payload bytes are echoed in the new
+rows.
 
 
 ## Feature Status Legend

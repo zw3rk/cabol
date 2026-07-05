@@ -137,6 +137,11 @@ machine-classified comparison diagnostics for missing managed references,
 byte mismatches, direct readiness blockers, digest/source-reference
 integrity blockers, and skipped ineligible circuits, with
 `phase: "comparison"` and stable `MIDNIGHT-COMPARISON-*` codes.
+The same MZK-N schema now reaches `diagnostics.json` for non-info
+compiler/lowerer diagnostics and proof-runner replay input validation
+for local `input-adapter` / `proof-setup` failures, with phase/code,
+target/backend, location, redaction, and human-message fields kept
+machine-readable while replay payloads remain redacted.
 Serializer,
 proof-tool, and proof-runner pin validators now also reject official
 command/library pins that do not declare the same `mock-compile`,
