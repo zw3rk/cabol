@@ -1011,6 +1011,19 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `structCache.miss=943838`. Do not retry that return-frame hook as the
 > next Bank-10 fix; target repeated traversal of full `ScriptContext` /
 > ledger serialization paths and large CEK stack frames instead.
+> A 2026-07-05 `OptimizeStack` structural-cache bridge probe is also
+> ruled out as the next Bank-10 fix. The strict all-direct-args-cached
+> version compiled in the local Blaster patch stack and preserved
+> `/tmp/cabol-bank10-struct-cache-fastpath`, but direct
+> `CabolBlaster.Optimize` timed out after 900s at `progress@35225000`
+> with only 15 `bulk-hit` events. A recursive constructor-tree variant
+> that accepted cached args plus no-value fvars compiled in
+> `/tmp/cabol-bank10-struct-cache-recursive`, but was stopped after
+> entering `CabolBlaster.Optimize` because it had only 131 `bulk-hit`
+> events by `progress@8864000` and added hot-path miss overhead. The
+> experiment was not promoted to the runner. Keep Bank-10 focused on
+> reducing repeated full `ScriptContext` / ledger serialization and large
+> CEK stack traversal, not a generic constructor-cache bridge.
 > A later bank-11 source-pruning pass removed proof-only config,
 > victim-owner mirror, attacker-key mirror, and bank-continuation-lovelace
 > assumptions plus matching unused metadata. A later source pass kept the
