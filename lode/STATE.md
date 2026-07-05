@@ -693,12 +693,12 @@ left no `Optimize.olean`, so Bank-13 remains optimizer/proof-shape scale
 work after preparation, not generated source, ByteString import, or
 source Blasterization work.
 
-2026-07-02 bank payout lower-bound follow-up: bank-00, bank-02,
-bank-04, bank-05, and bank-11 through bank-13 now state attacker/cheque
-payout witnesses as `COUNT AT LEAST 1` instead of exact `COUNT 1` when
-the exact cardinality is not part of the validator guard. This preserves
-the exploit signal while removing unnecessary non-match obligations from
-the generated theorem hypotheses. A fresh `/tmp/cabol-bank00-lower-bound`
+2026-07-02 bank payout lower-bound follow-up: scratch lower-bound probes
+tested attacker/cheque payout witnesses as `COUNT AT LEAST 1` instead
+of exact `COUNT 1` when the exact cardinality is not part of the
+validator guard. This preserves the exploit signal while removing
+unnecessary non-match obligations from the generated theorem hypotheses.
+A fresh `/tmp/cabol-bank00-lower-bound`
 run rebuilds `Prepared`, `Obligations`, and `Diagnostics` for the same
 nonrecursive 61,848-byte / 763-line / 99-builtin profile; the generated
 Bank-00 theorem still has 6 source hypotheses and 27 valid-context
@@ -850,6 +850,17 @@ all built for the same nonrecursive 61,848-byte / 763-line / 99-builtin
 profile, but strict `CabolBlaster.Theorems` still timed out after the
 full 1200s Lake cap. Bank-00 therefore remains theorem/SMT proof-search
 work, not missing indexed-output Blasterization.
+
+2026-07-06 bank-00 payout count-at-least scratch probe: a fresh
+`/tmp/cabol-bank00-count-atleast-proof/bank-00-core-invariant.blaster`
+generation replaced only the attacker payout theorem premise with
+`OUTPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ... COUNT AT LEAST 1`.
+The generated manifest stayed nonrecursive at the same 61,848-byte /
+763-line / 99-builtin profile. Warmed `Spec`, `Prepared`, and
+`Obligations` built, but strict `CabolBlaster.Theorems` timed out under
+the full 1200s cap and produced no `Theorems.olean`. Keep the tracked
+Bank-00 source on the indexed-output payout shape; do not promote the
+count-at-least rewrite as a Bank-00 closure.
 
 2026-07-05 bank-00 redeemer-split guard follow-up: the generic theorem
 prelude now only performs deep redeemer field splitting when the theorem

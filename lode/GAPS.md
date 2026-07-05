@@ -34,11 +34,10 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > fresh `Prepared`, `Obligations`, and `Diagnostics` still build for the
 > nonrecursive profile, while warmed `Theorems` still times out after
 > 300s.
-> A later payout lower-bound pass changed bank-00, bank-02, bank-04,
-> bank-05, and bank-11 through bank-13 attacker/cheque payout witnesses
-> from exact `COUNT 1` to `COUNT AT LEAST 1`; a fresh Bank-00
-> lower-bound run still builds `Prepared`, `Obligations`, and
-> `Diagnostics`, while warmed `Theorems` still times out after 300s.
+> Earlier payout lower-bound probes tested replacing attacker/cheque payout
+> witnesses with `COUNT AT LEAST 1`; a fresh Bank-00 lower-bound run still
+> builds `Prepared`, `Obligations`, and `Diagnostics`, while warmed
+> `Theorems` still times out after 300s.
 > A scratch generated Bank-00 theorem probe that also cleared the
 > exploit-only negative-balance datum witness before `blaster` still
 > timed out after 300s.
@@ -65,6 +64,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `CabolBlaster.Theorems` still timed out after the full 1200s Lake cap.
 > Treat Bank-00 as theorem/SMT proof-search, not missing indexed-output
 > Blasterization.
+> A fresh 2026-07-06 Bank-00 scratch source probe in
+> `/tmp/cabol-bank00-count-atleast-proof/bank-00-core-invariant.blaster`
+> replaced only the attacker payout witness with
+> `OUTPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ... COUNT AT LEAST 1`.
+> The generated project kept the same nonrecursive 61,848-byte /
+> 763-line / 99-builtin profile; warmed `Spec`, `Prepared`, and
+> `Obligations` built, but strict `CabolBlaster.Theorems` timed out under
+> the full 1200s cap with no `Theorems.olean`. Do not promote the payout
+> count-at-least rewrite as a Bank-00 closure.
 > A later Bank-00 redeemer-split guard keeps deep redeemer field
 > destructuring restricted to source predicates that explicitly mention the
 > current redeemer. Regenerated Bank-00 now keeps the indexed-output theorem

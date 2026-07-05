@@ -3018,9 +3018,9 @@ dependencies.
   through `make test-blaster-ctf-10-nix`, plus
   `make test-blaster-bank-00-nix` through
   `make test-blaster-bank-13-nix`, are focused wrappers over that
-  profile. The CTF wrappers and bank-03/bank-06 currently have strict
-  `Valid` prep-CEK evidence; the other bank wrappers make the remaining
-  strict proof-closure probes directly runnable.
+  profile. The CTF wrappers and bank-02/bank-03/bank-06 currently have
+  strict `Valid` prep-CEK evidence; the other bank wrappers make the
+  remaining strict proof-closure probes directly runnable.
   `make test-blaster-ctf-nix` and
   `make test-blaster-ctf-obligations-nix` are the preferred CTF proof
   gates when using the flake-built Lean dependency closure: they build
@@ -3603,10 +3603,9 @@ dependencies.
   5.7s warm), but `CabolBlaster.Theorems` still timed out under 240s.
   Do not promote that shallow continuation-frame reducer alone; the next
   Bank-00 pass needs a deeper CEK/Data residual proof-shape bridge.
-  A later payout lower-bound pass changed bank-00, bank-02, bank-04,
-  bank-05, and bank-11 through bank-13 attacker/cheque payout witnesses
-  from exact `COUNT 1` to `COUNT AT LEAST 1`, preserving the exploit
-  signal while dropping unnecessary non-match obligations. The fresh
+  Earlier payout lower-bound probes tested attacker/cheque payout
+  witnesses as `COUNT AT LEAST 1`, preserving the exploit signal while
+  dropping unnecessary non-match obligations. The fresh
   `/tmp/cabol-bank00-lower-bound` run still builds `Prepared`,
   `Obligations`, and `Diagnostics` with the same nonrecursive Bank-00
   profile, but warmed `CabolBlaster.Theorems` still times out after
@@ -3701,7 +3700,15 @@ dependencies.
   763-line / 99-builtin nonrecursive profile, but strict
   `CabolBlaster.Theorems` still timed out after the full 1200s Lake cap.
   Treat this as proof-search work, not missing indexed-output
-  Blasterization. A later redeemer-split guard keeps deep redeemer field
+  Blasterization. A fresh 2026-07-06 scratch source probe in
+  `/tmp/cabol-bank00-count-atleast-proof/bank-00-core-invariant.blaster`
+  replaced only the attacker payout witness with
+  `OUTPUTS AT ADDRESS ... WITH LOVELACE AT LEAST ... COUNT AT LEAST 1`.
+  Warmed `Spec`, `Prepared`, and `Obligations` built for the same
+  nonrecursive 61,848-byte / 763-line / 99-builtin profile, but strict
+  `CabolBlaster.Theorems` timed out under the full 1200s cap and left no
+  `Theorems.olean`. Do not promote the payout count-at-least rewrite as
+  Bank-00 closure. A later redeemer-split guard keeps deep redeemer field
   destructuring restricted to theorem source predicates that explicitly
   mention the current redeemer; regenerated Bank-00 keeps the indexed-output
   prelude without `cases redeemer`, and the warmed theorem build returns to
