@@ -7903,9 +7903,11 @@ One hundred-twenty-first implementation slice (2026-07-05):
   fail-closed with the named blocker
   `official-irsource-vector-return-element-type-unsupported`, without
   falling through to `official-irsource-wire-memory-unbound`. Later
-  slices narrow this only for static public `Vector<Uint<64>>` returns;
-  Field/Data vectors, nested vectors, private vectors, dynamic vector
-  construction, and general vector scalarization remain open.
+  slices narrow this for static public `Vector<Uint<64>>` returns and
+  then for static public `Vector<Field>` returns using native 32-byte
+  Field slots. Data vectors, nested vectors, private vectors, dynamic
+  vector construction, broader Field usage, and general vector
+  scalarization remain open.
 
 One hundred-twenty-second implementation slice (2026-07-05):
 
@@ -7945,10 +7947,11 @@ One hundred-twenty-third implementation slice (2026-07-05):
   proof output artifacts under verified fake-tool pins.
 - At this slice boundary, non-byte vector returns still failed closed
   with `official-irsource-vector-return-element-type-unsupported`. Later
-  slices narrow this only for static public `Vector<Uint<64>>` returns;
-  Field/Data vectors, nested vectors, private vectors, dynamic vector
-  construction, branch returns whose static counts do not agree, and
-  general vector scalarization remain open.
+  slices narrow this for static public `Vector<Uint<64>>` returns and
+  then for static public `Vector<Field>` returns using native 32-byte
+  Field slots. Data vectors, nested vectors, private vectors, dynamic
+  vector construction, branch returns whose static counts do not agree,
+  broader Field usage, and general vector scalarization remain open.
 
 One hundred-twenty-fourth implementation slice (2026-07-05):
 
@@ -8060,15 +8063,18 @@ One hundred-twenty-ninth implementation slice (2026-07-05):
   invocation. At this slice boundary, numeric vector
   membership/indexing, `Vector<Field>`, `Vector<Data>`, nested vectors,
   private vectors, dynamically constructed vectors, and general vector
-  scalarization remained out of the promoted subset.
+  scalarization remained out of the promoted subset; later slices add
+  numeric membership/indexing and a narrow native-Field vector subset.
 
 One hundred-thirtieth implementation slice (2026-07-05):
 
 - Static public `Vector<Uint<64>>.includes(Uint<64>)` and
   `Vector<Uint<64>>[Uint<64>]` reads now join the official IrSource
   success subset. They reuse the scalarized public-vector path already
-  used for fixed-byte vectors, but the shared supported-element allowlist
-  is intentionally still only `Bytes<N>` or exactly `Uint<64>`.
+  used for fixed-byte vectors. At this slice boundary, the shared
+  supported-element allowlist is intentionally still only `Bytes<N>` or
+  exactly `Uint<64>`; the next slice extends that list only for native
+  scalar Field vector shapes.
 - The includes path for `PIC 9 OCCURS 3 TIMES` plus a `PIC 9` needle
   emits four 8-byte public inputs, compares elements with `test_eq`,
   combines matches through Boolean OR lowering, and binds the Boolean
@@ -8079,11 +8085,38 @@ One hundred-thirtieth implementation slice (2026-07-05):
   8-byte field as an `index-access-output`.
 - Verified fake-runner replay now covers numeric membership returning the
   matched `Uint<64>` needle and numeric indexing returning the selected
-  `Uint<64>` element. `Vector<Field>`, `Vector<Data>`, nested vectors,
-  private vectors, dynamically constructed vectors, non-`Uint<64>`
-  numeric vector element types, arithmetic over selected numeric
-  elements, map/vector combinations, and general vector scalarization
-  remain blocked.
+  `Uint<64>` element. At this slice boundary, `Vector<Field>`,
+  `Vector<Data>`, nested vectors, private vectors, dynamically
+  constructed vectors, non-`Uint<64>` numeric vector element types,
+  arithmetic over selected numeric elements, map/vector combinations,
+  and general vector scalarization remain blocked.
+
+One hundred-thirty-first implementation slice (2026-07-05):
+
+- Static public `Vector<Field>` returns,
+  `Vector<Field>.includes(Field)`, and `Vector<Field>[Uint<64>]` reads
+  now join the official IrSource success subset. This is native Field
+  vector support only: each Field occurrence or includes needle uses the
+  same one-slot 32-byte native scalar layout already used by the narrow
+  Field identity/conditional paths.
+- The return path scalarizes `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT OCCURS
+  N TIMES` public arguments as repeated `[32]` Field slots, emits one
+  return output per occurrence, preserves `returnOccursCount` /
+  `occursCount` metadata, and validates integer `vectorElements` replay
+  payloads against the Field range before proof-runner invocation.
+- The includes path initializes only scalar public Field inputs that
+  flow through references/assignments into a supported
+  `Vector<Field>.includes(Field)` needle position. It emits field
+  equality checks plus Boolean OR lowering and returns the membership
+  Boolean in the lifecycle fixture; it does not promote arbitrary scalar
+  Field returns.
+- The indexed-read path reuses the static vector mux lowering, keeps
+  CABOL's one-based index range assertions, and binds the selected
+  element as a one-slot 32-byte `index-access-output`.
+- `Vector<Data>`, nested vectors, private vectors, dynamically
+  constructed vectors, broader scalar Field usage, map/vector
+  combinations, arithmetic over selected elements, and general vector
+  scalarization remain blocked.
 
 Required work:
 
@@ -9651,12 +9684,14 @@ are direct-ready only for `Vector<T>[index]` or fixed
 `Bytes<N>[index]` receivers with a `Uint<64>` index; `Vector<T>` reads
 return `T`, while fixed byte reads are represented as `Bytes<1>`.
 The official IrSource subset now covers static
-`Vector<Bytes<N>>[Uint<64>]` and `Vector<Uint<64>>[Uint<64>]` reads plus
-public fixed `Bytes<N>[Uint<64>]` one-byte reads. Fixed-byte receivers
-are byte-split, range-asserted with the one-based source index, and
-selected with finite equality/mux rows; `Uint<64>` vector receivers use
-one 8-byte field per occurrence; broader private, mutable, or multi-byte
-dynamic indexing shapes remain outside the promoted subset.
+`Vector<Bytes<N>>[Uint<64>]`, `Vector<Uint<64>>[Uint<64>]`, and
+`Vector<Field>[Uint<64>]` reads plus public fixed
+`Bytes<N>[Uint<64>]` one-byte reads. Fixed-byte receivers are
+byte-split, range-asserted with the one-based source index, and selected
+with finite equality/mux rows; `Uint<64>` vector receivers use one
+8-byte field per occurrence; `Field` vector receivers use one native
+32-byte Field slot per occurrence; broader private, mutable, or
+multi-byte dynamic indexing shapes remain outside the promoted subset.
 For `.includes(value)`, the receiver's `Vector<T>` element type is a
 target-typing context for the needle. This keeps narrowed Data byte-field
 needles, such as
@@ -9672,16 +9707,16 @@ occurrence values. A condition such as
 `includes-call` handoff when the receiver's element type matches the
 needle. The proof boundary records the vector element type and declared
 `OCCURS` count so adapters can reject malformed public inputs before
-proof construction. For static `Vector<Bytes<N>>` and
-`Vector<Uint<64>>` receivers, the same metadata now reaches the official
-IrSource success subset. Fixed-byte vectors are scalarized into repeated
-fixed-byte proof-input chunks; `Uint<64>` vectors are scalarized as one
-8-byte proof input per occurrence. The needle is scalarized with the
-matching element layout, and the membership result is a Boolean
-`includes-call-output`. When that Boolean guards exactly one return arm
-and exactly one `REJECT-TRANSACTION CODE ...` arm, official IrSource
-emits an `assert` for the successful return path and emits the return
-value as the circuit output.
+proof construction. For static `Vector<Bytes<N>>`,
+`Vector<Uint<64>>`, and `Vector<Field>` receivers, the same metadata now
+reaches the official IrSource success subset. Fixed-byte vectors are
+scalarized into repeated fixed-byte proof-input chunks; `Uint<64>`
+vectors are scalarized as one 8-byte proof input per occurrence; `Field`
+vectors are scalarized as one native 32-byte Field slot per occurrence.
+The needle is scalarized with the matching element layout, and the
+membership result is a Boolean `includes-call-output`. The Field path is
+limited to native vector membership and does not promote arbitrary scalar
+Field returns.
 `LENGTH OF ALLOWED-KEYS` renders as `allowed_keys.length` and can reach
 the same direct `length-property` handoff; its result is a public
 `Uint<64>` count of the declared vector argument length.
@@ -9693,12 +9728,13 @@ renders the Compact read as `allowed_keys[(input_idx - 1)]`. That guard
 is a circuit/contract range rejection for a well-typed integer index; it
 is separate from adapter errors for malformed vector arguments, wrong
 element widths, or wrong occurrence counts.
-For static `Vector<Bytes<N>>` and `Vector<Uint<64>>` receivers with a
-`Uint<64>` index, this indexed read now reaches the official IrSource
-success subset. The vector argument is scalarized into repeated
-fixed-byte chunks or one 8-byte field per numeric occurrence, the index
-remains a scalar proof input, the writer emits range assertions, and each
-output field is selected by finite `test_eq` / `cond_select` muxes. The
+For static `Vector<Bytes<N>>`, `Vector<Uint<64>>`, and `Vector<Field>`
+receivers with a `Uint<64>` index, this indexed read now reaches the
+official IrSource success subset. The vector argument is scalarized into
+repeated fixed-byte chunks, one 8-byte field per numeric occurrence, or
+one native 32-byte Field slot per occurrence. The index remains a scalar
+proof input, the writer emits range assertions, and each output field is
+selected by finite `test_eq` / `cond_select` muxes. The
 compiler-generated `(index - 1)` form is the only accepted subtract shape
 in this path.
 Malformed collection expressions stay structured but block with
@@ -11064,18 +11100,22 @@ Backend tests:
   vectors reaches the experimental direct raw-artifact handoff as a
   typed `includes-call` expression with branch, rejection, and return
   rows. The official IrSource success subset now additionally supports
-  static `Vector<Bytes<N>>.includes(Bytes<N>)` in return/return branches
-  and in one-return/one-reject authorization branches, scalarizing vector
-  and needle chunks, emitting a Boolean `includes-call-output`, and
-  lowering the reject arm to an official assertion;
+  static `Vector<Bytes<N>>.includes(Bytes<N>)`,
+  `Vector<Uint<64>>.includes(Uint<64>)`, and
+  `Vector<Field>.includes(Field)` in return/return branches, scalarizing
+  vector and needle chunks, and emitting a Boolean
+  `includes-call-output`. The Field path uses one native 32-byte scalar
+  slot for the needle and each occurrence and does not promote arbitrary
+  scalar Field returns;
 - source-level `LINKAGE OCCURS` indexed reads such as
   `ALLOWED-KEYS(INPUT-IDX)` reach the same direct handoff as typed
   `Vector<T>[Uint<64>]` `index-access` rows, preserving CABOL's 1-based
   range guard and zero-based Compact read. For static
-  `Vector<Bytes<N>>` receivers with a `Uint<64>` index, those rows also
-  reach the official IrSource success subset with scalarized vector
-  chunks, range assertions, finite `test_eq` / `cond_select` selection,
-  and an `index-access-output` map binding;
+  `Vector<Bytes<N>>`, `Vector<Uint<64>>`, and `Vector<Field>` receivers
+  with a `Uint<64>` index, those rows also reach the official IrSource
+  success subset with scalarized vector chunks, range assertions, finite
+  `test_eq` / `cond_select` selection, and an `index-access-output` map
+  binding;
 - source-level exact-width `STRING ... DELIMITED BY SIZE` reaches the
   experimental direct raw-artifact handoff for pure circuits, preserving
   direct `bytes-concat` rows and padded byte literal rows;

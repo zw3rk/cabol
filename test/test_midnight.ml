@@ -4846,6 +4846,160 @@ END CONTRACT PURE-UINT-VECTOR-RETURN-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_field_vector_return_program =
+    parse_source ~filename:"pure_field_vector_return_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-FIELD-VECTOR-RETURN-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 FIELD-VALUES PIC 9(78) USAGE IS ZK-FIELD-ELEMENT OCCURS 3 TIMES.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING FIELD-VALUES.
+    GOBACK RETURNING FIELD-VALUES.
+
+END CONTRACT PURE-FIELD-VECTOR-RETURN-OFFICIAL.
+|}
+  in
+  let pure_field_vector_return_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-FIELD-VECTOR-RETURN-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"field_values\", \"value\": { \"vectorElements\": [\n\
+    \      { \"integer\": \"7\" },\n\
+    \      { \"integer\": \"8\" },\n\
+    \      { \"integer\": \"9\" }\n\
+    \    ] } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_field_vector_return_negative_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-FIELD-VECTOR-RETURN-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"field_values\", \"value\": { \"vectorElements\": [\n\
+    \      { \"integer\": \"-1\" },\n\
+    \      { \"integer\": \"8\" },\n\
+    \      { \"integer\": \"9\" }\n\
+    \    ] } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_field_vector_includes_program =
+    parse_source ~filename:"pure_field_vector_includes_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-FIELD-VECTOR-INCLUDES-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 FIELD-VALUES PIC 9(78) USAGE IS ZK-FIELD-ELEMENT OCCURS 3 TIMES.
+   05 NEEDLE PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING FIELD-VALUES NEEDLE.
+    IF FIELD-VALUES CONTAINS NEEDLE
+        GOBACK RETURNING TRUE
+    ELSE
+        GOBACK RETURNING FALSE
+    END-IF.
+
+END CONTRACT PURE-FIELD-VECTOR-INCLUDES-OFFICIAL.
+|}
+  in
+  let pure_field_vector_includes_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-FIELD-VECTOR-INCLUDES-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"field_values\", \"value\": { \"vectorElements\": [\n\
+    \      { \"integer\": \"7\" },\n\
+    \      { \"integer\": \"8\" },\n\
+    \      { \"integer\": \"9\" }\n\
+    \    ] } },\n\
+    \    { \"compactName\": \"needle\", \"value\": { \"integer\": \"8\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_field_vector_index_program =
+    parse_source ~filename:"pure_field_vector_index_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-FIELD-VECTOR-INDEX-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SELECTED-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 FIELD-VALUES PIC 9(78) USAGE IS ZK-FIELD-ELEMENT OCCURS 3 TIMES.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING FIELD-VALUES INPUT-IDX.
+    MOVE FIELD-VALUES(INPUT-IDX) TO SELECTED-FIELD.
+    GOBACK RETURNING SELECTED-FIELD.
+
+END CONTRACT PURE-FIELD-VECTOR-INDEX-OFFICIAL.
+|}
+  in
+  let pure_field_vector_index_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-FIELD-VECTOR-INDEX-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"field_values\", \"value\": { \"vectorElements\": [\n\
+    \      { \"integer\": \"7\" },\n\
+    \      { \"integer\": \"8\" },\n\
+    \      { \"integer\": \"9\" }\n\
+    \    ] } },\n\
+    \    { \"compactName\": \"input_idx\", \"value\": { \"integer\": \"2\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_uint_vector_includes_program =
     parse_source ~filename:"pure_uint_vector_includes_official.cabol"
       {|
@@ -11740,6 +11894,242 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains
     "pure uint vector return negative element proof index blocks success"
     {|"officialZkir": false|} uint_vector_return_negative_proof_index;
+  let ( pure_field_vector_return_dir,
+        pure_field_vector_return_manifest,
+        pure_field_vector_return_proof_index ) =
+    compile_with_scripts ~program_override:pure_field_vector_return_program
+      ~proof_runner_script:run_uint_vector_return_runner_script
+      ~replay_input_text:pure_field_vector_return_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_field_vector_return_success"
+      success_proof_script
+  in
+  assert_contains "verified pure field vector return replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_field_vector_return_manifest;
+  assert_contains "verified pure field vector return records source value"
+    {|"compactName": "field_values"|} pure_field_vector_return_manifest;
+  assert_contains "verified pure field vector return records return type"
+    {|"returnType": "Vector<Field>"|} pure_field_vector_return_manifest;
+  assert_contains "verified pure field vector return records return occurs count"
+    {|"returnOccursCount": 3|} pure_field_vector_return_manifest;
+  assert_contains "verified pure field vector return records vector boundary"
+    {|"boundaryKind": "vector"|} pure_field_vector_return_manifest;
+  assert_contains "verified pure field vector return records element type"
+    {|"vectorElementType": "Field"|} pure_field_vector_return_manifest;
+  assert_contains "verified pure field vector return records element kind"
+    {|"vectorElementKind": "field"|} pure_field_vector_return_manifest;
+  assert_contains "verified pure field vector return requires structured output"
+    {|"structuredReturnOutputRequired": true|}
+    pure_field_vector_return_manifest;
+  assert_contains "verified pure field vector return records vector payload"
+    {|"payloadShape": "vectorElements"|} pure_field_vector_return_manifest;
+  assert_contains
+    "verified pure field vector return replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_field_vector_return_manifest;
+  assert_contains
+    "verified pure field vector return proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_field_vector_return_manifest;
+  assert_contains
+    "verified pure field vector return replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_field_vector_return_manifest;
+  assert_contains
+    "verified pure field vector return replay marks official zkir true"
+    {|"officialZkir": true|} pure_field_vector_return_manifest;
+  assert_contains
+    "verified pure field vector return proof index marks official zkir true"
+    {|"officialZkir": true|} pure_field_vector_return_proof_index;
+  let pure_field_vector_return_abi =
+    read_file
+      (Filename.concat pure_field_vector_return_dir
+         "contract.midnight-abi.json")
+  in
+  assert_contains "pure field vector return ABI records return vector kind"
+    {|"returnBoundaryKind": "vector"|} pure_field_vector_return_abi;
+  assert_contains
+    "pure field vector return ABI records return vector element type"
+    {|"returnVectorElementType": "Field"|} pure_field_vector_return_abi;
+  assert_contains
+    "pure field vector return ABI records return vector element kind"
+    {|"returnVectorElementKind": "field"|} pure_field_vector_return_abi;
+  let pure_field_vector_return_official_text =
+    read_file
+      (Filename.concat pure_field_vector_return_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains
+    "pure field vector return official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_field_vector_return_official_text;
+  assert_contains "pure field vector return official text records inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 3|}
+    pure_field_vector_return_official_text;
+  assert_contains "pure field vector return irsource records field chunks"
+    {|"fieldByteWidths": [ 32, 32, 32 ]|}
+    pure_field_vector_return_official_text;
+  assert_contains "pure field vector return irsource records return opcode"
+    {|"wireOpcode": "wire.return"|} pure_field_vector_return_official_text;
+  assert_bool "verified pure field vector return replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_field_vector_return_dir
+          "direct-zkir/official/run.bzkir"));
+  assert_bool "verified pure field vector return replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_field_vector_return_dir
+          "direct-zkir/official/run.proof.json"));
+  let ( _field_vector_return_negative_dir,
+        field_vector_return_negative_manifest,
+        field_vector_return_negative_proof_index ) =
+    compile_with_scripts ~program_override:pure_field_vector_return_program
+      ~proof_runner_script:replay_validation_failure_runner_script
+      ~replay_input_text:pure_field_vector_return_negative_replay_input
+      ~runner_contract_verified:true
+      "runner_replay_pure_field_vector_return_negative_input"
+      success_proof_script
+  in
+  assert_contains
+    "pure field vector return negative element replay input fails validation"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    field_vector_return_negative_manifest;
+  assert_contains "pure field vector return negative element names failure"
+    "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:field_values.element1"
+    field_vector_return_negative_manifest;
+  assert_contains
+    "pure field vector return negative element does not invoke proof runner"
+    {|"proofGenerationInvoked": false|}
+    field_vector_return_negative_manifest;
+  assert_contains
+    "pure field vector return negative element keeps official zkir false"
+    {|"officialZkir": false|} field_vector_return_negative_manifest;
+  assert_contains
+    "pure field vector return negative element proof index blocks success"
+    {|"officialZkir": false|} field_vector_return_negative_proof_index;
+  let ( pure_field_vector_includes_dir,
+        pure_field_vector_includes_manifest,
+        pure_field_vector_includes_proof_index ) =
+    compile_with_scripts ~program_override:pure_field_vector_includes_program
+      ~proof_runner_script:run_boolean_runner_script
+      ~replay_input_text:pure_field_vector_includes_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_field_vector_includes_success"
+      success_proof_script
+  in
+  assert_contains "verified pure field vector includes replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_field_vector_includes_manifest;
+  assert_contains "verified pure field vector includes records vector source"
+    {|"compactName": "field_values"|} pure_field_vector_includes_manifest;
+  assert_contains "verified pure field vector includes records needle source"
+    {|"compactName": "needle"|} pure_field_vector_includes_manifest;
+  assert_contains "verified pure field vector includes records vector boundary"
+    {|"boundaryKind": "vector"|} pure_field_vector_includes_manifest;
+  assert_contains "verified pure field vector includes records element type"
+    {|"vectorElementType": "Field"|} pure_field_vector_includes_manifest;
+  assert_contains "verified pure field vector includes records element kind"
+    {|"vectorElementKind": "field"|} pure_field_vector_includes_manifest;
+  assert_contains "verified pure field vector includes records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_field_vector_includes_manifest;
+  assert_contains
+    "verified pure field vector includes proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_field_vector_includes_manifest;
+  assert_contains "verified pure field vector includes records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_field_vector_includes_manifest;
+  assert_contains "verified pure field vector includes marks official zkir true"
+    {|"officialZkir": true|} pure_field_vector_includes_manifest;
+  assert_contains "verified pure field vector includes proof index marks success"
+    {|"officialZkir": true|} pure_field_vector_includes_proof_index;
+  let pure_field_vector_includes_official_text =
+    read_file
+      (Filename.concat pure_field_vector_includes_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains
+    "pure field vector includes official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_field_vector_includes_official_text;
+  assert_contains "pure field vector includes records includes opcode"
+    {|"wireOpcode": "wire.expr.includes-call"|}
+    pure_field_vector_includes_official_text;
+  assert_contains "pure field vector includes records scalarized inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 4|}
+    pure_field_vector_includes_official_text;
+  assert_contains "pure field vector includes records field vector widths"
+    {|"fieldByteWidths": [ 32, 32, 32 ]|}
+    pure_field_vector_includes_official_text;
+  assert_contains "pure field vector includes records includes binding"
+    {|"bindingKind": "includes-call-output"|}
+    pure_field_vector_includes_official_text;
+  assert_bool "verified pure field vector includes replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_field_vector_includes_dir
+          "direct-zkir/official/run.bzkir"));
+  let ( pure_field_vector_index_dir,
+        pure_field_vector_index_manifest,
+        pure_field_vector_index_proof_index ) =
+    compile_with_scripts ~program_override:pure_field_vector_index_program
+      ~proof_runner_script:run_uint_vector_index_runner_script
+      ~replay_input_text:pure_field_vector_index_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_field_vector_index_success"
+      success_proof_script
+  in
+  assert_contains "verified pure field vector index replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_field_vector_index_manifest;
+  assert_contains "verified pure field vector index records vector source"
+    {|"compactName": "field_values"|} pure_field_vector_index_manifest;
+  assert_contains "verified pure field vector index records index source"
+    {|"compactName": "input_idx"|} pure_field_vector_index_manifest;
+  assert_contains "verified pure field vector index records vector boundary"
+    {|"boundaryKind": "vector"|} pure_field_vector_index_manifest;
+  assert_contains "verified pure field vector index records element type"
+    {|"vectorElementType": "Field"|} pure_field_vector_index_manifest;
+  assert_contains "verified pure field vector index records element kind"
+    {|"vectorElementKind": "field"|} pure_field_vector_index_manifest;
+  assert_contains "verified pure field vector index records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_field_vector_index_manifest;
+  assert_contains
+    "verified pure field vector index proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_field_vector_index_manifest;
+  assert_contains "verified pure field vector index records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_field_vector_index_manifest;
+  assert_contains "verified pure field vector index marks official zkir true"
+    {|"officialZkir": true|} pure_field_vector_index_manifest;
+  assert_contains "verified pure field vector index proof index marks success"
+    {|"officialZkir": true|} pure_field_vector_index_proof_index;
+  let pure_field_vector_index_official_text =
+    read_file
+      (Filename.concat pure_field_vector_index_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure field vector index official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_field_vector_index_official_text;
+  assert_contains "pure field vector index records index opcode"
+    {|"wireOpcode": "wire.expr.index-access"|}
+    pure_field_vector_index_official_text;
+  assert_contains "pure field vector index records scalarized inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 4|}
+    pure_field_vector_index_official_text;
+  assert_contains "pure field vector index records field vector widths"
+    {|"fieldByteWidths": [ 32, 32, 32 ]|}
+    pure_field_vector_index_official_text;
+  assert_contains "pure field vector index records output binding"
+    {|"bindingKind": "index-access-output"|}
+    pure_field_vector_index_official_text;
+  assert_bool "verified pure field vector index replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_field_vector_index_dir
+          "direct-zkir/official/run.bzkir"));
   let ( pure_uint_vector_includes_dir,
         pure_uint_vector_includes_manifest,
         pure_uint_vector_includes_proof_index ) =
@@ -21473,6 +21863,95 @@ END CONTRACT OFFICIAL-IRSOURCE-UINT-OCCURS-VECTOR-RETURN.
   assert_contains "uint vector return map records scalarized input count"
     {|"numInputs": 3|} ir_source_map_content
 
+let test_midnight_official_irsource_lowers_field_occurs_vector_return _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-FIELD-OCCURS-VECTOR-RETURN.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 FIELD-VALUES PIC 9(78) USAGE IS ZK-FIELD-ELEMENT OCCURS 3 TIMES.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING FIELD-VALUES.
+    GOBACK RETURNING FIELD-VALUES.
+
+END CONTRACT OFFICIAL-IRSOURCE-FIELD-OCCURS-VECTOR-RETURN.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_field_occurs_vector_return.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "field vector return Compact keeps vector return type"
+    "export pure circuit run(field_values: Vector<Field>): Vector<Field>"
+    compact;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "field vector return official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "field vector return official text records return opcode"
+    {|"wireOpcode": "wire.return"|} official_text;
+  assert_contains "field vector return irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "field vector return scalarizes vector fields"
+    {|"officialIrSourceJsonCandidateNumInputs": 3|} official_text;
+  assert_not_contains "field vector return avoids element blocker"
+    "official-irsource-vector-return-element-type-unsupported" official_text;
+  assert_not_contains "field vector return avoids generic type blocker"
+    "official-irsource-type-unsupported" official_text;
+  assert_not_contains "field vector return avoids unbound memory blocker"
+    "official-irsource-wire-memory-unbound" official_text;
+  let ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  let ir_source_path, ir_source_content =
+    match ir_source_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one field vector return irsource file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
+    ir_source_path;
+  assert_contains "field vector return irsource declares public inputs"
+    {|"op": "declare_pub_input"|} ir_source_content;
+  assert_contains "field vector return irsource emits return outputs"
+    {|"op": "output"|} ir_source_content;
+  let ir_source_map_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+  in
+  let ir_source_map_path, ir_source_map_content =
+    match ir_source_map_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one field vector return map file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
+    ir_source_map_path;
+  assert_contains "field vector return map records scalarized vector input"
+    {|"fieldByteWidths": [ 32, 32, 32 ]|} ir_source_map_content;
+  assert_contains "field vector return map records return outputs"
+    {|"outputKind": "return-value"|} ir_source_map_content;
+  assert_contains "field vector return map records return source opcode"
+    {|"wireOpcode": "wire.return"|} ir_source_map_content;
+  assert_contains "field vector return map records scalarized input count"
+    {|"numInputs": 3|} ir_source_map_content
+
 let test_midnight_official_irsource_blocks_data_occurs_vector_return _ =
   let source =
     {|
@@ -21711,6 +22190,107 @@ END CONTRACT OFFICIAL-IRSOURCE-UINT-OCCURS-VECTOR-INCLUDES.
   assert_contains "uint vector includes map records source opcode"
     {|"wireOpcode": "wire.expr.includes-call"|} ir_source_map_content
 
+let test_midnight_official_irsource_lowers_field_occurs_vector_includes_call
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-FIELD-OCCURS-VECTOR-INCLUDES.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 FIELD-VALUES PIC 9(78) USAGE IS ZK-FIELD-ELEMENT OCCURS 3 TIMES.
+   05 NEEDLE PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING FIELD-VALUES NEEDLE.
+    IF FIELD-VALUES CONTAINS NEEDLE
+        GOBACK RETURNING TRUE
+    ELSE
+        GOBACK RETURNING FALSE
+    END-IF.
+
+END CONTRACT OFFICIAL-IRSOURCE-FIELD-OCCURS-VECTOR-INCLUDES.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_field_occurs_vector_includes.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "field vector includes Compact keeps vector type"
+    "export pure circuit run(field_values: Vector<Field>, needle: Field): Boolean"
+    compact;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "field vector includes official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "field vector includes official text records includes opcode"
+    {|"wireOpcode": "wire.expr.includes-call"|} official_text;
+  assert_contains "field vector includes official text records receiver type"
+    {|"receiverType": "Vector<Field>"|} official_text;
+  assert_contains "field vector includes official text records element type"
+    {|"receiverVectorElementType": "Field"|} official_text;
+  assert_contains "field vector includes irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "field vector includes scalarizes vector plus needle"
+    {|"officialIrSourceJsonCandidateNumInputs": 4|} official_text;
+  assert_not_contains "field vector includes avoids receiver type blocker"
+    "official-irsource-includes-call-receiver-type-unsupported"
+    official_text;
+  assert_not_contains "field vector includes avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.includes-call"
+    official_text;
+  let ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  let ir_source_path, ir_source_content =
+    match ir_source_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one field vector includes irsource file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
+    ir_source_path;
+  assert_contains "field vector includes irsource emits equality checks"
+    {|"op": "test_eq"|} ir_source_content;
+  assert_contains "field vector includes irsource emits boolean selection"
+    {|"op": "cond_select"|} ir_source_content;
+  assert_contains "field vector includes irsource emits public output"
+    {|"op": "output"|} ir_source_content;
+  let ir_source_map_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+  in
+  let ir_source_map_path, ir_source_map_content =
+    match ir_source_map_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one field vector includes map file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
+    ir_source_map_path;
+  assert_contains "field vector includes map records scalarized vector input"
+    {|"fieldByteWidths": [ 32, 32, 32 ]|} ir_source_map_content;
+  assert_contains "field vector includes map records needle input"
+    {|"fieldByteWidths": [ 32 ]|} ir_source_map_content;
+  assert_contains "field vector includes map records output binding"
+    {|"bindingKind": "includes-call-output"|} ir_source_map_content;
+  assert_contains "field vector includes map records source opcode"
+    {|"wireOpcode": "wire.expr.includes-call"|} ir_source_map_content
+
 let test_midnight_official_irsource_lowers_uint_occurs_vector_index_return
     _ =
   let source =
@@ -21817,6 +22397,114 @@ END CONTRACT OFFICIAL-IRSOURCE-UINT-OCCURS-VECTOR-INDEX.
   assert_contains "uint vector index map records output width"
     {|"fieldByteWidths": [ 8 ]|} ir_source_map_content;
   assert_contains "uint vector index map records source opcode"
+    {|"wireOpcode": "wire.expr.index-access"|} ir_source_map_content
+
+let test_midnight_official_irsource_lowers_field_occurs_vector_index_return
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-FIELD-OCCURS-VECTOR-INDEX.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SELECTED-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 FIELD-VALUES PIC 9(78) USAGE IS ZK-FIELD-ELEMENT OCCURS 3 TIMES.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING FIELD-VALUES INPUT-IDX.
+    MOVE FIELD-VALUES(INPUT-IDX) TO SELECTED-FIELD.
+    GOBACK RETURNING SELECTED-FIELD.
+
+END CONTRACT OFFICIAL-IRSOURCE-FIELD-OCCURS-VECTOR-INDEX.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_field_occurs_vector_index.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "field vector index Compact keeps vector type"
+    "export pure circuit run(field_values: Vector<Field>, input_idx: Uint<64>): Field"
+    compact;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "field vector index official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "field vector index official text records index opcode"
+    {|"wireOpcode": "wire.expr.index-access"|} official_text;
+  assert_contains "field vector index official text records receiver type"
+    {|"receiverType": "Vector<Field>"|} official_text;
+  assert_contains "field vector index official text records element type"
+    {|"receiverVectorElementType": "Field"|} official_text;
+  assert_contains "field vector index irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "field vector index scalarizes vector plus index"
+    {|"officialIrSourceJsonCandidateNumInputs": 4|} official_text;
+  assert_not_contains "field vector index avoids receiver type blocker"
+    "official-irsource-index-access-receiver-type-unsupported"
+    official_text;
+  assert_not_contains "field vector index avoids arithmetic policy blocker"
+    "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:subtract"
+    official_text;
+  assert_not_contains "field vector index avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.index-access"
+    official_text;
+  let ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  let ir_source_path, ir_source_content =
+    match ir_source_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one field vector index irsource file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
+    ir_source_path;
+  assert_contains "field vector index irsource emits range checks"
+    {|"op": "less_than"|} ir_source_content;
+  assert_contains "field vector index irsource emits range assertions"
+    {|"op": "assert"|} ir_source_content;
+  assert_contains "field vector index irsource emits equality checks"
+    {|"op": "test_eq"|} ir_source_content;
+  assert_contains "field vector index irsource emits selection"
+    {|"op": "cond_select"|} ir_source_content;
+  assert_contains "field vector index irsource emits public output"
+    {|"op": "output"|} ir_source_content;
+  let ir_source_map_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+  in
+  let ir_source_map_path, ir_source_map_content =
+    match ir_source_map_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one field vector index map file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
+    ir_source_map_path;
+  assert_contains "field vector index map records scalarized vector input"
+    {|"fieldByteWidths": [ 32, 32, 32 ]|} ir_source_map_content;
+  assert_contains "field vector index map records output binding"
+    {|"bindingKind": "index-access-output"|} ir_source_map_content;
+  assert_contains "field vector index map records output width"
+    {|"fieldByteWidths": [ 32 ]|} ir_source_map_content;
+  assert_contains "field vector index map records source opcode"
     {|"wireOpcode": "wire.expr.index-access"|} ir_source_map_content
 
 let test_midnight_official_irsource_lowers_vector_includes_return_reject_branch
@@ -53024,6 +53712,8 @@ let suite =
          >:: test_midnight_official_irsource_lowers_occurs_vector_return;
          "official irsource lowers uint occurs vector return"
          >:: test_midnight_official_irsource_lowers_uint_occurs_vector_return;
+         "official irsource lowers field occurs vector return"
+         >:: test_midnight_official_irsource_lowers_field_occurs_vector_return;
          "official irsource blocks data occurs vector return"
          >::
          test_midnight_official_irsource_blocks_data_occurs_vector_return;
@@ -53033,9 +53723,15 @@ let suite =
          "official irsource lowers uint occurs vector includes call"
          >::
          test_midnight_official_irsource_lowers_uint_occurs_vector_includes_call;
+         "official irsource lowers field occurs vector includes call"
+         >::
+         test_midnight_official_irsource_lowers_field_occurs_vector_includes_call;
          "official irsource lowers uint occurs vector index return"
          >::
          test_midnight_official_irsource_lowers_uint_occurs_vector_index_return;
+         "official irsource lowers field occurs vector index return"
+         >::
+         test_midnight_official_irsource_lowers_field_occurs_vector_index_return;
          "official irsource lowers vector includes return reject branch"
          >::
          test_midnight_official_irsource_lowers_vector_includes_return_reject_branch;

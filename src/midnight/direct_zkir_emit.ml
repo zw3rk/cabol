@@ -2313,10 +2313,14 @@ let field_byte_widths_for_conditional_type = function
   | Some "Field" -> Ok native_field_identity_byte_widths
   | typ -> field_byte_widths_for_type typ
 
+let scalarized_vector_element_field_byte_widths = function
+  | "Field" -> Ok native_field_identity_byte_widths
+  | element_type -> field_byte_widths_for_type (Some element_type)
+
 let vector_field_byte_widths ~element_type ~count =
   if count <= 0 then Error "official-irsource-vector-length-invalid"
   else
-    match field_byte_widths_for_type (Some element_type) with
+    match scalarized_vector_element_field_byte_widths element_type with
     | Error _ -> Error "official-irsource-vector-element-type-unsupported"
     | Ok element_widths -> Ok (repeat_list count element_widths)
 
@@ -2325,10 +2329,16 @@ let wire_vector_element_type (wire : wire) =
   | Some _ as typ -> typ
   | None -> vector_element_type wire.typ
 
+let native_field_vector_wire (wire : wire) =
+  wire_vector_element_type wire = Some "Field"
+  && wire.usage = Some "COMPUTATIONAL-X"
+
 let wire_vector_field_byte_widths (wire : wire) =
   match (wire_vector_element_type wire, wire.occurs_count) with
   | None, _ -> Error "official-irsource-vector-element-type-missing"
   | _, None -> Error "official-irsource-vector-length-missing"
+  | Some "Field", Some _ when not (native_field_vector_wire wire) ->
+      Error "official-irsource-vector-element-type-unsupported"
   | Some element_type, Some count ->
       vector_field_byte_widths ~element_type ~count
 
@@ -2810,10 +2820,13 @@ let vector_public_input_return_only circuit wire_id =
 let supported_scalarized_vector_element_type element_type =
   Option.is_some (bytes_width_of_type (Some element_type))
   || String.equal element_type "Uint<64>"
+  || String.equal element_type "Field"
 
 let wire_vector_return_field_byte_widths (wire : wire) =
   match wire_vector_element_type wire with
   | None -> Error "official-irsource-vector-return-element-type-missing"
+  | Some "Field" when not (native_field_vector_wire wire) ->
+      Error "official-irsource-vector-return-element-type-unsupported"
   | Some element_type
     when not (supported_scalarized_vector_element_type element_type) ->
       Error "official-irsource-vector-return-element-type-unsupported"
@@ -2956,6 +2969,60 @@ let field_conditional_branch_receiver circuit instruction wire_id =
       | _ -> false)
   | _ -> false
 
+let field_vector_includes_needle_receiver circuit instruction wire_id =
+  match (instruction.opcode, instruction.encoder_payload) with
+  | Expr_includes_call, Some payload -> (
+      match
+        ( json_string_value "receiverInputWireId" payload,
+          json_string_value "needleInputWireId" payload,
+          json_string_value "outputExpressionWireId" payload )
+      with
+      | Some receiver_wire_id, Some needle_wire_id, Some output_wire_id ->
+          let receiver_element_type =
+            match json_string_value "receiverVectorElementType" payload with
+            | Some _ as typ -> typ
+            | None -> (
+                match json_string_value "receiverType" payload with
+                | Some receiver_type -> vector_element_type (Some receiver_type)
+                | None -> (
+                    match wire_by_id circuit.wires receiver_wire_id with
+                    | Some wire -> wire_vector_element_type wire
+                    | None -> None))
+          in
+          let needle_type =
+            match json_string_value "needleType" payload with
+            | Some _ as typ -> typ
+            | None -> (
+                match wire_by_id circuit.wires needle_wire_id with
+                | Some wire -> wire.typ
+                | None -> None)
+          in
+          let vector_length_static =
+            match json_int_value "receiverVectorLength" payload with
+            | Some count -> count > 0
+            | None -> (
+                match wire_by_id circuit.wires receiver_wire_id with
+                | Some wire -> (
+                    match wire.occurs_count with
+                    | Some count -> count > 0
+                    | None -> false)
+                | None -> false)
+          in
+          String.equal needle_wire_id wire_id
+          && instruction.input_wire_ids = [ receiver_wire_id; needle_wire_id ]
+          && instruction.output_wire_ids = [ output_wire_id ]
+          && json_string_value "method" payload = Some "includes"
+          && receiver_element_type = Some "Field"
+          && needle_type = Some "Field"
+          && vector_length_static
+          && field_typed_wire circuit needle_wire_id
+          &&
+          (match wire_by_id circuit.wires output_wire_id with
+          | Some wire -> wire.typ = Some "Boolean"
+          | None -> false)
+      | _ -> false)
+  | _ -> false
+
 let rec field_wire_native_receiver_with_seen circuit seen wire_id =
   if List.mem wire_id seen || not (field_typed_wire circuit wire_id) then false
   else
@@ -2967,6 +3034,7 @@ let rec field_wire_native_receiver_with_seen circuit seen wire_id =
           (fun instruction ->
             field_identity_receiver instruction wire_id
             || field_conditional_branch_receiver circuit instruction wire_id
+            || field_vector_includes_needle_receiver circuit instruction wire_id
             || field_reference_native_only_with_seen circuit seen instruction
                  wire_id
             || field_assignment_native_only_with_seen circuit seen instruction
@@ -2976,6 +3044,8 @@ let rec field_wire_native_receiver_with_seen circuit seen wire_id =
              (fun instruction ->
                field_identity_receiver instruction wire_id
                || field_conditional_branch_receiver circuit instruction wire_id
+               || field_vector_includes_needle_receiver circuit instruction
+                    wire_id
                || field_reference_native_only_with_seen circuit seen instruction
                     wire_id
                || field_assignment_native_only_with_seen circuit seen instruction
@@ -3435,6 +3505,15 @@ let wire_widths ctx circuit wire_id =
       match wire_by_id circuit.wires wire_id with
       | None -> Error "official-irsource-wire-unresolved"
       | Some wire -> field_byte_widths_for_type wire.typ)
+
+let wire_widths_for_scalarized_vector_element_output ctx circuit wire_id
+    element_type =
+  match wire_widths ctx circuit wire_id with
+  | Error "official-irsource-type-unsupported"
+    when String.equal element_type "Field"
+         && field_typed_wire circuit wire_id ->
+      Ok native_field_identity_byte_widths
+  | other -> other
 
 let add_ir_source_instruction ?source_instruction ?output_kind ?output_wire_id
     ?output_value_name ?output_source_name ?output_type ctx instruction =
@@ -4772,7 +4851,9 @@ let lower_includes_call_instruction ctx circuit instruction =
           let receiver_type_unsupported =
             match receiver_element_type with
             | Some element_type ->
-                not (supported_scalarized_vector_element_type element_type)
+                (not (supported_scalarized_vector_element_type element_type))
+                || (String.equal element_type "Field"
+                   && wire_depends_on_raw_data_wire circuit [] receiver_wire_id)
             | None -> true
           in
           if receiver_type_unsupported then
@@ -4822,7 +4903,7 @@ let lower_includes_call_instruction ctx circuit instruction =
                  && (not vector_length_invalid)
                  && not needle_type_mismatch -> (
               match
-                ( field_byte_widths_for_type (Some element_type),
+                ( scalarized_vector_element_field_byte_widths element_type,
                   wire_memory ctx receiver_wire_id,
                   wire_memory ctx needle_wire_id,
                   wire_widths ctx circuit receiver_wire_id,
@@ -5089,7 +5170,9 @@ let lower_index_access_instruction ctx circuit instruction =
             ||
             match receiver_element_type with
             | Some element_type ->
-                not (supported_scalarized_vector_element_type element_type)
+                (not (supported_scalarized_vector_element_type element_type))
+                || (String.equal element_type "Field"
+                   && wire_depends_on_raw_data_wire circuit [] receiver_wire_id)
             | None -> true
           in
           if receiver_type_unsupported then
@@ -5149,12 +5232,13 @@ let lower_index_access_instruction ctx circuit instruction =
                 | None -> (index_wire_id, false)
               in
               match
-                ( field_byte_widths_for_type (Some element_type),
+                ( scalarized_vector_element_field_byte_widths element_type,
                   wire_memory ctx receiver_wire_id,
                   wire_widths ctx circuit receiver_wire_id,
                   scalar_wire_memory ctx effective_index_wire_id,
                   wire_widths ctx circuit effective_index_wire_id,
-                  wire_widths ctx circuit output_wire_id )
+                  wire_widths_for_scalarized_vector_element_output ctx circuit
+                    output_wire_id element_type )
               with
               | Error reason, _, _, _, _, _
               | _, Error reason, _, _, _, _
