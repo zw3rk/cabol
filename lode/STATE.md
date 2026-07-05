@@ -80,6 +80,15 @@ vectors scalarize to one one-byte proof field per occurrence or needle,
 but the IrSource map and proof-input constraints now preserve the
 semantic one-bit width; replay validation accepts only Boolean
 `vectorElements`, and a non-Boolean element fails before proof-runner
+invocation. The same source spelling now also covers scalar
+`PIC BOOLEAN` public inputs in the checked-copy identity path:
+`MOVE FUNCTION IDENTITY(FLAG) TO OUT-FLAG` followed by
+`GOBACK RETURNING OUT-FLAG` lowers as
+`identity<Boolean>`, emits one one-bit-constrained proof input,
+promotes through verified official-direct replay for both `true` and
+`false` Boolean inputs, and rejects a
+non-Boolean replay payload with
+`official-proof-runner-replay-missing-boolean` before proof-runner
 invocation. Malformed typed IR whose wire `type` disagrees with
 `vectorElementType` is rejected during typed model validation before
 IrSource emission. Data vectors, nested vectors, private vectors,
@@ -4475,7 +4484,9 @@ the first multi-field `Bytes<32>` equality branch, the first
 field-aligned fixed byte concat return circuit, the first exact
 byte-vector and `Uint<64>`
 `FUNCTION IDENTITY(...)` checked-copy returns, the first Boolean
-`FUNCTION IDENTITY(TRUE)` checked-copy return circuit, the first scalar
+`FUNCTION IDENTITY(TRUE)` checked-copy return circuit, the first
+source-level scalar `PIC BOOLEAN` public-input
+`FUNCTION IDENTITY(FLAG)` checked-copy return circuit, the first scalar
 read-only ledger return circuit, the first byte-vector read-only ledger
 return circuit, and the first qualified group-leaf ledger return circuit
 after official text/map, delegated proof artifacts, replay validation,

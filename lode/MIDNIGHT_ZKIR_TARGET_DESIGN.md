@@ -8243,6 +8243,39 @@ One hundred-thirty-fifth implementation slice (2026-07-06):
   arithmetic over selected elements, and general vector scalarization
   remain blocked or unspecified.
 
+One hundred-thirty-sixth implementation slice (2026-07-06):
+
+- Source-level scalar `PIC BOOLEAN` public inputs now have a verified
+  official-direct checked-copy identity path. The parsed CABOL fixture
+  declares `FLAG PIC BOOLEAN`, moves
+  `FUNCTION IDENTITY(FLAG)` into a local `OUT-FLAG PIC BOOLEAN`, and
+  returns that local value. Lowering renders the Compact signature as
+  `export pure circuit run(flag: Boolean): Boolean`, preserving the
+  source-level Boolean storage spelling rather than relying on a
+  synthetic typed row.
+- The official IrSource candidate emits the same closed
+  `identity<Boolean>` shape as the synthetic Boolean-input coverage: one
+  public Boolean wire, `wire.expr.function-call`, `wire.return`, one
+  proof input, `copy`, and a `constrain_bits` row with `bits: 1`.
+  The IrSource map records `fieldByteWidths: [ 1 ]`,
+  `fieldBitWidths: [ 1 ]`, and
+  `bindingKind: "identity-function-call-output"`.
+- Verified replay accepts both `{ "boolean": true }` and
+  `{ "boolean": false }` for the scalar `flag` argument, records the
+  Boolean boundary/payload shape, generates official `.zkir`, `.bzkir`,
+  `.prover`, `.verifier`, proof, and verification artifacts, and
+  promotes with
+  `officialSuccessPromotionStatus: promoted-official-direct-zkir`.
+  A non-Boolean replay payload such as `{ "integer": "1" }` fails in
+  the input adapter with
+  `official-proof-runner-replay-missing-boolean:input-adapter:entryArguments:flag`
+  before proof-runner invocation and keeps `officialZkir: false`.
+- This closes the scalar source-level Boolean input gap left by the
+  earlier zero-input Boolean literal identity and source-level
+  `PIC BOOLEAN OCCURS` vector slices. It does not change the fail-closed
+  status for arbitrary Boolean mutation/merge shapes, private Boolean
+  witnesses, map/vector combinations, or non-identity Boolean functions.
+
 Required work:
 
 - keep hardening the typed internal direct-emitter AST and v2

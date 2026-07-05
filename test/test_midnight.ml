@@ -5600,6 +5600,77 @@ END CONTRACT PURE-IDENTITY-BOOLEAN-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_source_boolean_identity_program =
+    parse_source ~filename:"pure_source_boolean_identity_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-SOURCE-BOOLEAN-IDENTITY-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 OUT-FLAG PIC BOOLEAN.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 FLAG PIC BOOLEAN.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING FLAG.
+    MOVE FUNCTION IDENTITY(FLAG) TO OUT-FLAG.
+    GOBACK RETURNING OUT-FLAG.
+
+END CONTRACT PURE-SOURCE-BOOLEAN-IDENTITY-OFFICIAL.
+|}
+  in
+  let pure_source_boolean_identity_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-SOURCE-BOOLEAN-IDENTITY-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"flag\", \"value\": { \"boolean\": true } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_source_boolean_identity_false_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-SOURCE-BOOLEAN-IDENTITY-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"flag\", \"value\": { \"boolean\": false } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_source_boolean_identity_non_boolean_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-SOURCE-BOOLEAN-IDENTITY-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"flag\", \"value\": { \"integer\": \"1\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_identity_uint_program =
     parse_source ~filename:"pure_identity_uint_official.cabol"
       {|
@@ -13401,6 +13472,172 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     (Sys.file_exists
        (Filename.concat pure_identity_boolean_dir
           "direct-zkir/official/run.proof.json"));
+  let ( pure_source_boolean_identity_dir,
+        pure_source_boolean_identity_manifest,
+        pure_source_boolean_identity_proof_index ) =
+    compile_with_scripts ~program_override:pure_source_boolean_identity_program
+      ~proof_runner_script:run_boolean_runner_script
+      ~replay_input_text:pure_source_boolean_identity_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_source_boolean_identity_success"
+      success_proof_script
+  in
+  assert_contains "verified pure source boolean identity replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_source_boolean_identity_manifest;
+  assert_contains
+    "verified pure source boolean identity replay records required input"
+    {|"requiredReplayInputCount": 1|} pure_source_boolean_identity_manifest;
+  assert_contains
+    "verified pure source boolean identity replay records flag argument"
+    {|"compactName": "flag"|} pure_source_boolean_identity_manifest;
+  assert_contains
+    "verified pure source boolean identity replay records boolean boundary"
+    {|"boundaryKind": "boolean"|} pure_source_boolean_identity_manifest;
+  assert_contains
+    "verified pure source boolean identity replay records boolean payload"
+    {|"payloadShape": "boolean"|} pure_source_boolean_identity_manifest;
+  assert_contains
+    "verified pure source boolean identity replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_source_boolean_identity_manifest;
+  assert_contains
+    "verified pure source boolean identity proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_source_boolean_identity_manifest;
+  assert_contains
+    "verified pure source boolean identity replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_source_boolean_identity_manifest;
+  assert_contains
+    "verified pure source boolean identity replay marks official zkir true"
+    {|"officialZkir": true|} pure_source_boolean_identity_manifest;
+  assert_contains
+    "verified pure source boolean identity replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_source_boolean_identity_manifest;
+  assert_contains
+    "verified pure source boolean identity proof index marks official zkir true"
+    {|"officialZkir": true|} pure_source_boolean_identity_proof_index;
+  let pure_source_boolean_identity_official_text =
+    read_file
+      (Filename.concat pure_source_boolean_identity_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains
+    "pure source boolean identity official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_source_boolean_identity_official_text;
+  assert_contains
+    "pure source boolean identity official text records function call opcode"
+    {|"wireOpcode": "wire.expr.function-call"|}
+    pure_source_boolean_identity_official_text;
+  assert_contains
+    "pure source boolean identity official text records return opcode"
+    {|"wireOpcode": "wire.return"|} pure_source_boolean_identity_official_text;
+  assert_contains
+    "pure source boolean identity official text preserves function name"
+    {|"functionName": "identity<Boolean>"|}
+    pure_source_boolean_identity_official_text;
+  assert_contains
+    "pure source boolean identity irsource records one proof input"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|}
+    pure_source_boolean_identity_official_text;
+  assert_contains "pure source boolean identity irsource records checked copy"
+    {|"op": "copy"|} pure_source_boolean_identity_official_text;
+  assert_contains
+    "pure source boolean identity irsource constrains boolean input"
+    {|"op": "constrain_bits", "var": 0, "bits": 1|}
+    pure_source_boolean_identity_official_text;
+  assert_contains
+    "pure source boolean identity irsource records identity output binding"
+    {|"bindingKind": "identity-function-call-output"|}
+    pure_source_boolean_identity_official_text;
+  assert_contains
+    "pure source boolean identity irsource records boolean byte width"
+    {|"fieldByteWidths": [ 1 ]|} pure_source_boolean_identity_official_text;
+  assert_contains
+    "pure source boolean identity irsource records boolean bit width"
+    {|"fieldBitWidths": [ 1 ]|} pure_source_boolean_identity_official_text;
+  assert_bool "verified pure source boolean identity replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_source_boolean_identity_dir
+          "direct-zkir/official/run.bzkir"));
+  assert_bool
+    "verified pure source boolean identity replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_source_boolean_identity_dir
+          "direct-zkir/official/run.proof.json"));
+  let ( pure_source_boolean_identity_false_dir,
+        pure_source_boolean_identity_false_manifest,
+        pure_source_boolean_identity_false_proof_index ) =
+    compile_with_scripts ~program_override:pure_source_boolean_identity_program
+      ~proof_runner_script:run_boolean_false_runner_script
+      ~replay_input_text:pure_source_boolean_identity_false_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_source_boolean_identity_false_success"
+      success_proof_script
+  in
+  assert_contains
+    "verified pure source boolean identity false replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_source_boolean_identity_false_manifest;
+  assert_contains
+    "verified pure source boolean identity false replay records flag argument"
+    {|"compactName": "flag"|} pure_source_boolean_identity_false_manifest;
+  assert_contains
+    "verified pure source boolean identity false replay records boolean payload"
+    {|"payloadShape": "boolean"|} pure_source_boolean_identity_false_manifest;
+  assert_contains
+    "verified pure source boolean identity false replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_source_boolean_identity_false_manifest;
+  assert_contains
+    "verified pure source boolean identity false replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_source_boolean_identity_false_manifest;
+  assert_contains
+    "verified pure source boolean identity false replay marks official zkir true"
+    {|"officialZkir": true|} pure_source_boolean_identity_false_manifest;
+  assert_contains
+    "verified pure source boolean identity false proof index marks official zkir true"
+    {|"officialZkir": true|} pure_source_boolean_identity_false_proof_index;
+  assert_bool
+    "verified pure source boolean identity false replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_source_boolean_identity_false_dir
+          "direct-zkir/official/run.bzkir"));
+  assert_bool
+    "verified pure source boolean identity false replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_source_boolean_identity_false_dir
+          "direct-zkir/official/run.proof.json"));
+  let ( _source_boolean_identity_bad_dir,
+        source_boolean_identity_bad_manifest,
+        source_boolean_identity_bad_proof_index ) =
+    compile_with_scripts ~program_override:pure_source_boolean_identity_program
+      ~proof_runner_script:replay_validation_failure_runner_script
+      ~replay_input_text:pure_source_boolean_identity_non_boolean_replay_input
+      ~runner_contract_verified:true
+      "runner_replay_pure_source_boolean_identity_non_boolean_input"
+      success_proof_script
+  in
+  assert_contains
+    "pure source boolean identity non-boolean replay input fails validation"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    source_boolean_identity_bad_manifest;
+  assert_contains
+    "pure source boolean identity non-boolean replay input names boolean failure"
+    "official-proof-runner-replay-missing-boolean:input-adapter:entryArguments:flag"
+    source_boolean_identity_bad_manifest;
+  assert_contains
+    "pure source boolean identity non-boolean input does not invoke proof runner"
+    {|"proofGenerationInvoked": false|} source_boolean_identity_bad_manifest;
+  assert_contains
+    "pure source boolean identity non-boolean input keeps official zkir false"
+    {|"officialZkir": false|} source_boolean_identity_bad_manifest;
+  assert_contains
+    "pure source boolean identity non-boolean proof index blocks success"
+    {|"officialZkir": false|} source_boolean_identity_bad_proof_index;
   let ( pure_identity_uint_dir,
         pure_identity_uint_manifest,
         pure_identity_uint_proof_index ) =
@@ -25578,6 +25815,65 @@ let test_midnight_official_irsource_lowers_boolean_occurs_vector_index_return
     {|"fieldBitWidths": [ 1 ]|} ir_source_map;
   assert_contains "boolean vector index map records source opcode"
     {|"wireOpcode": "wire.expr.index-access"|} ir_source_map
+
+let test_midnight_official_irsource_lowers_source_boolean_scalar_identity _ =
+  let program =
+    parse_source
+      ~filename:"official_irsource_source_boolean_scalar_identity.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-BOOLEAN-SCALAR-IDENTITY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 OUT-FLAG PIC BOOLEAN.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 FLAG PIC BOOLEAN.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING FLAG.
+    MOVE FUNCTION IDENTITY(FLAG) TO OUT-FLAG.
+    GOBACK RETURNING OUT-FLAG.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-BOOLEAN-SCALAR-IDENTITY.
+|}
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source boolean scalar compact signature"
+    "export pure circuit run(flag: Boolean): Boolean" compact;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "source boolean scalar official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "source boolean scalar irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source boolean scalar records input count"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
+  assert_contains "source boolean scalar records function call opcode"
+    {|"wireOpcode": "wire.expr.function-call"|} official_text;
+  assert_contains "source boolean scalar records return opcode"
+    {|"wireOpcode": "wire.return"|} official_text;
+  assert_contains "source boolean scalar preserves identity function"
+    {|"functionName": "identity<Boolean>"|} official_text;
+  assert_contains "source boolean scalar records boolean byte width"
+    {|"fieldByteWidths": [ 1 ]|} official_text;
+  assert_contains "source boolean scalar records boolean bit width"
+    {|"fieldBitWidths": [ 1 ]|} official_text;
+  assert_contains "source boolean scalar constrains input bit width"
+    {|"op": "constrain_bits", "var": 0, "bits": 1|} official_text;
+  assert_contains "source boolean scalar records checked copy"
+    {|"op": "copy"|} official_text;
+  assert_contains "source boolean scalar records identity output binding"
+    {|"bindingKind": "identity-function-call-output"|} official_text;
+  assert_not_contains "source boolean scalar avoids unsupported type blocker"
+    "official-irsource-type-unsupported" official_text
 
 let test_midnight_official_irsource_lowers_source_boolean_occurs_vectors _ =
   let assert_source label filename source compact_snippet input_count
@@ -54888,6 +55184,9 @@ let suite =
          "official irsource lowers boolean occurs vector index return"
          >::
          test_midnight_official_irsource_lowers_boolean_occurs_vector_index_return;
+         "official irsource lowers source boolean scalar identity"
+         >::
+         test_midnight_official_irsource_lowers_source_boolean_scalar_identity;
          "official irsource lowers source boolean occurs vectors"
          >::
          test_midnight_official_irsource_lowers_source_boolean_occurs_vectors;
