@@ -3153,10 +3153,10 @@ input rejection, then asserts the stable
 phase/code/outcome fields, digest fields, command summaries, redaction
 policy, top-level selected external contract decision fields for the
 stable ledger-v8 / ZKIR 2.1 proof-tool and proof-runner contracts, the
-redacted `entryArguments`, including scalar Field boundary metadata,
-redacted `witnessReturns`, and structured `ledgerWrites` proof-output
-rows for the scalar, exact byte-vector, scalar Field, and witness-backed
-hash-disclosure cases, the redacted `ledgerSnapshots`
+redacted `entryArguments`, artifact-level scalar Field boundary
+metadata, redacted `witnessReturns`, and structured `ledgerWrites`
+proof-output rows for the scalar, exact byte-vector, scalar Field, and
+witness-backed hash-disclosure cases, the redacted `ledgerSnapshots`
 replay rows for scalar and byte-vector ledger
 cases, the `input-adapter` range failure for
 `Uint<64>` overflow, and the `input-adapter` exact-width failure for a
@@ -4809,7 +4809,7 @@ from its typed model and positive renderer: `WITNESS-STORAGE`,
 `FUNCTION PERSISTENT-HASH(...)` assignment, disclosed
 `AUTHOR-PUBLIC-KEY`, a redacted `witnessReturns` replay row, and an
 `author_public_key` ledger-write proof-output row are asserted in the
-twenty-six-scenario replay-schema cycle. Full bulletin-board
+twenty-eight-scenario replay-schema cycle. Full bulletin-board
 official-success promotion remains MZK-M work, but both
 real bulletin-board circuits now reach the IrSource candidate line:
 `post_message` emits
@@ -5116,8 +5116,9 @@ top-level replay shape status, section-shape status, shape rows, and
 normalized verifier-result fields, under the generated property harness
 across static readiness, untrusted successful replay, verified successful
 replay, verified scalar disclosed-write replay, verified exact
-byte-vector disclosed-write replay, verified scalar read-only ledger
-replay, verified byte-vector read-only ledger replay,
+byte-vector disclosed-write replay, verified scalar Field
+disclosed-write replay, verified scalar read-only ledger replay, verified
+byte-vector read-only ledger replay,
 verified fixed-byte constant replay, verified
 scalar `ZK-FIELD-ELEMENT` identity replay, scalar ledger snapshot
 overflow rejection, byte-vector ledger snapshot exact-width rejection,
@@ -5132,9 +5133,9 @@ skeleton also exists for PBT-C,
 canonical model invariants exist for PBT-D, and the first PBT-E positive
 renderer/parser-roundtrip slice is in place for the Cardano scalar,
 Midnight pure-hash, Midnight scalar disclosed ledger write, Midnight
-exact byte-vector disclosed ledger write, Midnight scalar and
-byte-vector read-only ledger, and Midnight fixed-byte constant return
-generated models. The first deterministic
+exact byte-vector disclosed ledger write, Midnight scalar Field
+disclosed ledger write, Midnight scalar and byte-vector read-only
+ledger, and Midnight fixed-byte constant return generated models. The first deterministic
 PBT-F invalid-profile renderer and ABI-boundary scenario slice now exists
 as `generated-model-invalid-renderers`: it covers missing/unknown target,
 rejected `PLUTUS-UPLC-V3`, old hash `CALL`, implicit witness `USING`,
@@ -5160,7 +5161,7 @@ parser diagnostic codes (`CABOL-TARGET-MISSING`,
 `CABOL-TARGET-UNKNOWN`, `CABOL-TARGET-UNSUPPORTED`, and
 `CABOL-DISCLOSURE-DIRECTION`), and LSP parser diagnostics surface those
 codes. MZK-P is still blocked on broader positive renderers beyond the
-current pure-hash, scalar/exact byte disclosed-write,
+current pure-hash, scalar/exact byte/scalar Field disclosed-write,
 scalar/byte-vector ledger-read, and fixed-byte constant cases,
 broader randomized scenario/ABI value generation, positive scenario
 families, standalone replay-runner extraction, and full semantic/backend

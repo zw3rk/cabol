@@ -1900,6 +1900,34 @@ let midnight_ledger_key_output_declaration =
     boundary_phase = Phase_artifact_lifecycle;
   }
 
+let midnight_passing_field_declaration =
+  {
+    declaration_id = "model:decl:midnight:passing-field";
+    source_name = "PASSING-FIELD";
+    compact_name = "passing_field";
+    spelling =
+      spelling "05 PASSING-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.";
+    canonical_pic = Some "PIC 9(78)";
+    canonical_usage = Usage_computational_x;
+    semantic_domain = Domain_field;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_current_field_output_declaration =
+  {
+    declaration_id = "model:decl:midnight:current-field-output";
+    source_name = "CURRENT-FIELD";
+    compact_name = "current_field";
+    spelling =
+      spelling "01 CURRENT-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.";
+    canonical_pic = Some "PIC 9(78)";
+    canonical_usage = Usage_computational_x;
+    semantic_domain = Domain_field;
+    privacy_role = Public_ledger_output;
+    boundary_phase = Phase_artifact_lifecycle;
+  }
+
 let midnight_result_bytes_declaration =
   {
     declaration_id = "model:decl:midnight:result-bytes";
@@ -2297,6 +2325,121 @@ let midnight_disclosed_ledger_bytes_program () =
             "model:outcome:midnight:disclosed-ledger-bytes:program";
           return_value = None;
           ledger_writes = [ "ledger_key" ];
+        };
+  }
+
+let midnight_disclosed_ledger_field_program () =
+  let passing_field =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:passing-field";
+        compact_name = "passing_field";
+      }
+  in
+  let current_field =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:current-field-output";
+        compact_name = "current_field";
+      }
+  in
+  let disclose =
+    Stmt_disclose
+      {
+        statement_id = "model:stmt:midnight:disclose-current-field";
+        source = passing_field;
+        target = current_field;
+        spelling =
+          spelling "MOVE PASSING-FIELD TO CURRENT-FIELD WITH DISCLOSURE";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:set-field";
+      source_name = "SET-FIELD";
+      compact_name = "set_field";
+      public_arguments = [ midnight_passing_field_declaration ];
+      statements =
+        [
+          disclose;
+          Stmt_exit_circuit
+            { statement_id = "model:stmt:midnight:set-field:exit" };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:set-field:success";
+            return_value = None;
+            ledger_writes = [ "current_field" ];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:disclosed-ledger-field";
+    contract_name = "DISCLOSED-LEDGER-FIELD-OFFICIAL";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id =
+            "model:division:midnight:disclosed-field:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:disclosed-field:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:disclosed-field:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:disclosed-field:ledger-storage";
+                section_kind = Ledger_storage_section;
+                declarations = [ midnight_current_field_output_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id =
+            "model:division:midnight:disclosed-field:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:disclosed-field:entry";
+                section_kind = Linkage_section;
+                declarations = [ midnight_passing_field_declaration ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [
+        midnight_current_field_output_declaration;
+        midnight_passing_field_declaration;
+      ];
+    entry_points = [ entry ];
+    scenarios = [];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id =
+            "model:outcome:midnight:disclosed-ledger-field:program";
+          return_value = None;
+          ledger_writes = [ "current_field" ];
         };
   }
 
