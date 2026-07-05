@@ -202,10 +202,25 @@ type scenario_input = {
   declaration : declaration;
 }
 
+type scenario_boundary =
+  | Boundary_entry_arguments of {
+      abi_fixture_name : string;
+      entry_name : string;
+    }
+  | Boundary_ledger_snapshots of {
+      abi_fixture_name : string;
+      entry_name : string;
+    }
+  | Boundary_witness_return of {
+      abi_fixture_name : string;
+      callback_name : string;
+    }
+
 type scenario = {
   scenario_id : model_id;
   scenario_name : string;
   entry_point : string;
+  boundary : scenario_boundary;
   inputs : scenario_input list;
   expected_outcome : expected_outcome;
 }
@@ -385,6 +400,32 @@ let invalid_profile_family_name = function
   | Invalid_family_malformed_map_payload -> "malformed-map-payload"
   | Invalid_family_map_abi_contract -> "map-abi-contract"
   | Invalid_family_malformed_direct_emitter -> "malformed-direct-emitter"
+
+let scenario_boundary_kind_name = function
+  | Boundary_entry_arguments _ -> "entry-arguments"
+  | Boundary_ledger_snapshots _ -> "ledger-snapshots"
+  | Boundary_witness_return _ -> "witness-return"
+
+let scenario_boundary_abi_fixture_name = function
+  | Boundary_entry_arguments { abi_fixture_name; _ }
+  | Boundary_ledger_snapshots { abi_fixture_name; _ }
+  | Boundary_witness_return { abi_fixture_name; _ } ->
+      abi_fixture_name
+
+let scenario_boundary_entry_name = function
+  | Boundary_entry_arguments { entry_name; _ }
+  | Boundary_ledger_snapshots { entry_name; _ } ->
+      Some entry_name
+  | Boundary_witness_return _ -> None
+
+let scenario_boundary_callback_name = function
+  | Boundary_witness_return { callback_name; _ } -> Some callback_name
+  | Boundary_entry_arguments _ | Boundary_ledger_snapshots _ -> None
+
+let scenario_boundary_phase = function
+  | Boundary_entry_arguments _ | Boundary_ledger_snapshots _ ->
+      Phase_input_adapter
+  | Boundary_witness_return _ -> Phase_proof_setup
 
 let canonical_usage_name = function
   | Usage_display -> "DISPLAY"
@@ -713,6 +754,65 @@ let expected_boundary_phase declaration =
   | Invalid_profile_fixture ->
       declaration.boundary_phase
 
+let scenario_boundary_accepts_privacy boundary privacy_role =
+  match (boundary, privacy_role) with
+  | Boundary_entry_arguments _, Public_entry_input -> true
+  | Boundary_ledger_snapshots _, Public_ledger_snapshot -> true
+  | Boundary_witness_return _, Private_witness_input -> true
+  | _ -> false
+
+let validate_scenario_boundary (scenario : scenario) =
+  let owner = scenario.scenario_id in
+  let abi_fixture_name = scenario_boundary_abi_fixture_name scenario.boundary in
+  let names =
+    let abi =
+      if String.trim abi_fixture_name = "" then
+        [
+          violation ~owner ~code:"CABOL-MODEL-SCENARIO-ABI-FIXTURE"
+            ~message:"scenario replay ABI fixture name must be explicit";
+        ]
+      else []
+    in
+    let boundary_name =
+      match scenario.boundary with
+      | Boundary_entry_arguments { entry_name; _ }
+      | Boundary_ledger_snapshots { entry_name; _ } ->
+          if String.trim entry_name = "" then
+            [
+              violation ~owner ~code:"CABOL-MODEL-SCENARIO-ABI-BOUNDARY"
+                ~message:"entry-based scenario boundary must name an entry";
+            ]
+          else []
+      | Boundary_witness_return { callback_name; _ } ->
+          if String.trim callback_name = "" then
+            [
+              violation ~owner ~code:"CABOL-MODEL-SCENARIO-ABI-BOUNDARY"
+                ~message:"witness scenario boundary must name a callback";
+            ]
+          else []
+    in
+    abi @ boundary_name
+  in
+  let phase =
+    match expected_failure_opt scenario.expected_outcome with
+    | Some failure
+      when failure.phase = scenario_boundary_phase scenario.boundary ->
+        []
+    | Some failure ->
+        [
+          violation ~owner ~code:"CABOL-MODEL-SCENARIO-BOUNDARY-PHASE"
+            ~message:
+              (Printf.sprintf
+                 "scenario boundary %s expects failure phase %s, got %s"
+                 (scenario_boundary_kind_name scenario.boundary)
+                 (failure_phase_name
+                    (scenario_boundary_phase scenario.boundary))
+                 (failure_phase_name failure.phase));
+        ]
+    | None -> []
+  in
+  names @ phase
+
 let duplicate_scenario_input_names inputs =
   let seen = Hashtbl.create 16 in
   inputs
@@ -799,6 +899,21 @@ let validate_scenario_input (scenario : scenario) input =
   let declaration = input.declaration in
   let declaration_violations =
     validate_declaration ~target:Midnight_zkir_v1 declaration
+  in
+  let boundary_violations =
+    if
+      scenario_boundary_accepts_privacy scenario.boundary
+        declaration.privacy_role
+    then []
+    else
+      [
+        violation ~owner:input.input_id
+          ~code:"CABOL-MODEL-SCENARIO-BOUNDARY-PRIVACY"
+          ~message:
+            (Printf.sprintf
+               "scenario boundary %s does not accept declaration privacy role"
+               (scenario_boundary_kind_name scenario.boundary));
+      ]
   in
   let domain_violations =
     match input.value with
@@ -902,7 +1017,7 @@ let validate_scenario_input (scenario : scenario) input =
         kind @ duplicate
         @ List.concat_map (validate_map_entry scenario) entries
   in
-  declaration_violations @ domain_violations
+  declaration_violations @ boundary_violations @ domain_violations
 
 let validate_scenario (scenario : scenario) =
   let has_invalid_profile =
@@ -913,6 +1028,7 @@ let validate_scenario (scenario : scenario) =
   validate_invalid_profile_expected_failure scenario.scenario_id
     scenario.expected_outcome has_invalid_profile
   @ validate_expected_failure_shape scenario.scenario_id scenario.expected_outcome
+  @ validate_scenario_boundary scenario
   @ (match duplicate_scenario_input_names scenario.inputs with
     | [] -> []
     | _ :: _ -> (
@@ -2691,6 +2807,12 @@ let overwide_boundary_scenario () =
     scenario_id = "model:scenario:midnight:overwide-message";
     scenario_name = "oversized-post-input-fails-locally";
     entry_point = "post_message";
+    boundary =
+      Boundary_entry_arguments
+        {
+          abi_fixture_name = "privacy-bulletin-board";
+          entry_name = "POST-MESSAGE";
+        };
     inputs =
       [
         {
@@ -2739,6 +2861,12 @@ let overwide_ledger_snapshot_scenario () =
     scenario_id = "model:scenario:midnight:overwide-ledger-snapshot";
     scenario_name = "oversized-ledger-snapshot-fails-locally";
     entry_point = "clear_message";
+    boundary =
+      Boundary_ledger_snapshots
+        {
+          abi_fixture_name = "privacy-bulletin-board";
+          entry_name = "CLEAR-MESSAGE";
+        };
     inputs =
       [
         {
@@ -2787,6 +2915,12 @@ let overwide_witness_return_scenario () =
     scenario_id = "model:scenario:midnight:overwide-witness-return";
     scenario_name = "oversized-witness-return-fails-before-proof";
     entry_point = "get_local_witness";
+    boundary =
+      Boundary_witness_return
+        {
+          abi_fixture_name = "privacy-bulletin-board";
+          callback_name = "GET-LOCAL-WITNESS";
+        };
     inputs =
       [
         {
@@ -2828,6 +2962,12 @@ let duplicate_boundary_entry_scenario () =
     scenario_id = "model:scenario:midnight:duplicate-entry-argument";
     scenario_name = "duplicate-entry-argument-fails-locally";
     entry_point = "post_message";
+    boundary =
+      Boundary_entry_arguments
+        {
+          abi_fixture_name = "privacy-bulletin-board";
+          entry_name = "POST-MESSAGE";
+        };
     inputs =
       [
         {
@@ -2889,6 +3029,12 @@ let duplicate_map_key_scenario () =
     scenario_id = "model:scenario:midnight:duplicate-map-key";
     scenario_name = "duplicate-map-key-fails-locally";
     entry_point = "lookup_balance";
+    boundary =
+      Boundary_ledger_snapshots
+        {
+          abi_fixture_name = "ledger-map-lookup";
+          entry_name = "LOOKUP-BALANCE";
+        };
     inputs =
       [
         {

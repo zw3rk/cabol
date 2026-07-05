@@ -4415,16 +4415,11 @@ let boundary_payload_replay_json (input : Model.scenario_input) =
   | _ -> failwith "scenario value replay JSON must be an object"
 
 let scenario_replay_adapter scenario =
-  match scenario.Model.entry_point with
-  | "post_message" ->
-      ("privacy-bulletin-board", "entry-arguments", Some "POST-MESSAGE", None)
-  | "clear_message" ->
-      ("privacy-bulletin-board", "ledger-snapshots", Some "CLEAR-MESSAGE", None)
-  | "get_local_witness" ->
-      ("privacy-bulletin-board", "witness-return", None, Some "GET-LOCAL-WITNESS")
-  | "lookup_balance" ->
-      ("ledger-map-lookup", "ledger-snapshots", Some "LOOKUP-BALANCE", None)
-  | other -> failwith ("no invalid replay adapter for scenario " ^ other)
+  let boundary = scenario.Model.boundary in
+  ( Model.scenario_boundary_abi_fixture_name boundary,
+    Model.scenario_boundary_kind_name boundary,
+    Model.scenario_boundary_entry_name boundary,
+    Model.scenario_boundary_callback_name boundary )
 
 let scenario_replay_payload_json scenario =
   let abi_fixture, adapter_kind, entry_name, callback_name =
@@ -4794,6 +4789,133 @@ let replay_abi_json label = function
   | "ledger-map-lookup" -> midnight_abi_json (parse_ledger_map_lookup_program ())
   | fixture -> failwith (label ^ " unsupported ABI fixture " ^ fixture)
 
+let replay_normalized_name name =
+  String.uppercase_ascii name |> String.map (function '-' -> '_' | ch -> ch)
+
+let replay_name_matches supplied source compact =
+  let supplied = replay_normalized_name supplied in
+  String.equal supplied (replay_normalized_name source)
+  || String.equal supplied (replay_normalized_name compact)
+
+let missing_abi_contract label message =
+  failwith
+    (label ^ " CABOL-GENERATED-REPLAY-MISSING-ABI-CONTRACT: " ^ message)
+
+let find_input_adapter_circuit label abi entry_name =
+  let circuits =
+    require_json_list label [ "inputAdapterContract"; "circuits" ] abi
+  in
+  let matches row =
+    let source =
+      Option.value (json_string_path row [ "sourceName" ]) ~default:""
+    in
+    let compact =
+      Option.value (json_string_path row [ "compactName" ]) ~default:source
+    in
+    not (String.equal source "" && String.equal compact "")
+    && replay_name_matches entry_name source compact
+  in
+  match List.filter matches circuits with
+  | [ circuit ] -> circuit
+  | [] ->
+      missing_abi_contract label
+        ("inputAdapterContract circuit not found for entry " ^ entry_name)
+  | _ :: _ :: _ ->
+      missing_abi_contract label
+        ("inputAdapterContract circuit is ambiguous for entry " ^ entry_name)
+
+let require_adapter_section_rows label section circuit =
+  match json_list_path circuit [ section ] with
+  | Some rows -> rows
+  | None ->
+      missing_abi_contract label
+        ("inputAdapterContract section not found: " ^ section)
+
+let contract_row_matches_name supplied row =
+  let source =
+    Option.value (json_string_path row [ "sourceName" ]) ~default:""
+  in
+  let compact =
+    Option.value (json_string_path row [ "compactName" ]) ~default:source
+  in
+  replay_name_matches supplied source compact
+
+let find_named_contract_row label section name rows =
+  match List.filter (contract_row_matches_name name) rows with
+  | [ row ] -> row
+  | [] ->
+      missing_abi_contract label
+        (Printf.sprintf "inputAdapterContract.%s row not found for %s" section
+           name)
+  | _ :: _ :: _ ->
+      missing_abi_contract label
+        (Printf.sprintf "inputAdapterContract.%s row is ambiguous for %s"
+           section name)
+
+let find_witness_return_contract_row label abi callback_name =
+  let circuits =
+    require_json_list label [ "inputAdapterContract"; "circuits" ] abi
+  in
+  let rows =
+    circuits
+    |> List.concat_map (fun circuit ->
+           match json_list_path circuit [ "witnessReturns" ] with
+           | Some rows -> rows
+           | None -> [])
+  in
+  let matches row =
+    let source =
+      Option.value (json_string_path row [ "callbackSourceName" ])
+        ~default:""
+    in
+    let compact =
+      Option.value (json_string_path row [ "callbackCompactName" ])
+        ~default:source
+    in
+    replay_name_matches callback_name source compact
+  in
+  match List.filter matches rows with
+  | row :: _ -> row
+  | [] ->
+      missing_abi_contract label
+        ("inputAdapterContract witness return row not found for callback "
+       ^ callback_name)
+
+let assert_input_adapter_contract_present label abi adapter input_rows =
+  let adapter_kind = require_json_string label [ "adapterKind" ] adapter in
+  match adapter_kind with
+  | "entry-arguments" ->
+      let entry_name = require_json_string label [ "entryName" ] adapter in
+      let circuit = find_input_adapter_circuit label abi entry_name in
+      let rows = require_adapter_section_rows label "entryArguments" circuit in
+      input_rows
+      |> List.iter (fun input ->
+             let compact_name =
+               require_json_string label [ "compactName" ] input
+             in
+             ignore
+               (find_named_contract_row label "entryArguments" compact_name
+                  rows))
+  | "ledger-snapshots" ->
+      let entry_name = require_json_string label [ "entryName" ] adapter in
+      let circuit = find_input_adapter_circuit label abi entry_name in
+      let rows = require_adapter_section_rows label "ledgerSnapshots" circuit in
+      input_rows
+      |> List.iter (fun input ->
+             let compact_name =
+               require_json_string label [ "compactName" ] input
+             in
+             ignore
+               (find_named_contract_row label "ledgerSnapshots" compact_name
+                  rows))
+  | "witness-return" ->
+      let callback_name =
+        require_json_string label [ "callbackName" ] adapter
+      in
+      let row = find_witness_return_contract_row label abi callback_name in
+      assert_bool [ "required" ] true row
+  | other -> failwith (label ^ " unsupported scenario adapter " ^ other)
+
 let assert_source_invalid_replay label (json : Yojson.Safe.t) =
   let payload = require_json_value label [ "payload" ] json in
   let source = require_json_string label [ "source" ] payload in
@@ -4841,6 +4963,7 @@ let assert_scenario_invalid_replay label (json : Yojson.Safe.t) =
   in
   let abi = replay_abi_json label abi_fixture in
   let input_rows = require_json_list label [ "inputs" ] payload in
+  assert_input_adapter_contract_present label abi adapter input_rows;
   let supplied =
     input_rows
     |> List.map (fun row ->

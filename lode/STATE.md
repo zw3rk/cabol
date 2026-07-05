@@ -2800,12 +2800,20 @@ map scenario because CABOL cannot honestly emit official map lookup
 proof artifacts until in-circuit membership/non-membership lowering and
 selected-value membership binding exist in the official
 IrSource/proof artifact contract.
+Invalid scenario replay metadata is now ABI-boundary typed: overwide and
+duplicate entry, ledger, witness, and map scenarios store their ABI
+fixture plus the selected entry or callback boundary. The
+`generated-model-invalid-replays` path resolves that descriptor against
+`inputAdapterContract` before validating supplied payloads, so renamed
+or missing adapter rows fail the replay assertion instead of being
+hidden behind hard-coded source-name conventions.
 The generated-property framework now also has its first source-free typed
 model layer in `test/property/generated_model.ml`: targets, backend
 modes, divisions, sections, declarations, expressions, statements, entry
 points, scenarios, and expected outcomes carry stable model IDs, source
 spelling, canonical PIC/USAGE intent, semantic domain, privacy role,
-boundary phase, and expected failures. The
+boundary phase, scenario ABI-boundary descriptors, and expected
+failures. The
 `generated-model-skeleton` property constructs a Cardano scalar model, a
 Midnight pure-hash model, a Midnight scalar disclosed ledger-write
 model, a Midnight exact byte-vector disclosed ledger-write model,
@@ -4543,6 +4551,10 @@ as `generated-model-invalid-renderers`: it covers missing/unknown target,
 rejected `PLUTUS-UPLC-V3`, old hash `CALL`, implicit witness `USING`,
 reversed disclosure, mixed byte/scalar storage sugar, overwide public
 entry arguments, overwide ledger snapshots, and overwide witness returns.
+The invalid replay-file guard now persists typed ABI-boundary descriptors
+for entry arguments, ledger snapshots, witness returns, and map
+snapshots, and verifies those descriptors against
+`inputAdapterContract` before adapter/proof-setup validation.
 Parser-owned target/disclosure failures now carry machine-readable
 parser diagnostic codes (`CABOL-TARGET-MISSING`,
 `CABOL-TARGET-UNKNOWN`, `CABOL-TARGET-UNSUPPORTED`, and
@@ -4550,9 +4562,9 @@ parser diagnostic codes (`CABOL-TARGET-MISSING`,
 codes. MZK-P is still blocked on broader positive renderers beyond the
 current pure-hash, scalar/exact byte disclosed-write,
 scalar/byte-vector ledger-read, and fixed-byte constant cases,
-generalized invalid-profile generation, randomized/generalized
-malformed-emitter generation, scenario/ABI generation, shrinkers, and
-versioned replay files.
+broader randomized scenario/ABI value generation, positive scenario
+families, standalone replay-runner extraction, and full semantic/backend
+property layers.
 The LSP compile preview path is now target-aware: `cabol.compileToUplc`
 rejects `MIDNIGHT-ZKIR-V1` documents with a target diagnostic, while
 `cabol.compileToMidnight` returns `backendMode:

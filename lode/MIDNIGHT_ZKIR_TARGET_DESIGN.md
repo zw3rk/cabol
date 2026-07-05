@@ -3464,10 +3464,13 @@ ABI-boundary scenario fixtures are checked by
 `generated-model-invalid-renderers`, including machine-readable parser
 codes for target/disclosure fixtures and deterministic malformed
 direct-emitter artifact-shape fixtures through the real official-direct
-emitter validator. Full property replay remains blocked on the remaining
-PBT-F generalized invalid-generation/shrinker/replay work plus PBT-G
-through PBT-J roundtrip, scenario generation, shrinkers, and replay
-files.
+emitter validator. Invalid replay files now persist typed ABI-boundary
+descriptors for entry arguments, ledger snapshots, witness returns, and
+map snapshots, and prove the selected entry/callback row exists in
+`inputAdapterContract` before replaying adapter/proof-setup failures.
+Full property replay remains blocked on broader generated scenario
+families, PBT-G through PBT-J roundtrip and shrinker breadth, standalone
+replay-runner extraction, and later semantic/backend property layers.
 
 Next actions:
 
@@ -7510,6 +7513,28 @@ One hundred-fifteenth implementation slice (2026-07-05):
   that already had focused verified promotion. It does not close full
   bulletin-board promotion or replace the remaining Compact/direct
   comparison work.
+
+One hundred-sixteenth implementation slice (2026-07-05):
+
+- Generated invalid scenario models now carry typed ABI-boundary
+  descriptors instead of relying on `entry_point` string conventions.
+  The descriptor records the ABI fixture plus the entry-argument,
+  ledger-snapshot, or witness-return boundary identity that should own
+  the failure.
+- `generated-model-invalid-replays` derives replay adapter metadata from
+  that descriptor and asserts the selected entry, ledger, or witness
+  callback exists in `inputAdapterContract` before replaying adapter or
+  proof-setup diagnostics.
+- The shipped invalid cases cover the overwide `POST-MESSAGE` entry
+  argument, overwide `CLEAR-MESSAGE` ledger snapshot, overwide
+  `GET-LOCAL-WITNESS` witness return, duplicate `PASSING-MESSAGE` entry
+  inputs, and duplicate `BALANCES` map keys. Missing or renamed ABI
+  boundaries fail with stable
+  `CABOL-GENERATED-REPLAY-MISSING-ABI-CONTRACT` replay assertions
+  instead of falling back to hard-coded source names.
+- This is PBT-F/PBT-H replay hardening only. Full ABI-driven value
+  generation, positive scenario families, and map lookup proof semantics
+  remain open.
 
 Required work:
 

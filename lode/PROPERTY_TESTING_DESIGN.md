@@ -457,12 +457,16 @@ framework work. The phase sections below remain the full specification.
    without the random generator. The persisted shape includes source,
    model IDs, seed, shrink path, target, backend mode, expected
    phase/code, source spans where source exists, canonical declaration
-   PIC/USAGE/domain records, boundary payload lengths, SHA-256 artifact
-   digests, and redaction status. Its manual coverage cases guarantee
-   parser, lowerer/type, input-adapter, proof-setup, and malformed
-   direct-emitter replay paths even for small `--count` values. This is
-   a generated-property harness replay path, not yet the standalone
-   PBT-J replay command.
+   PIC/USAGE/domain records, typed ABI-boundary descriptors, boundary
+   payload lengths, SHA-256 artifact digests, and redaction status. Its
+   scenario replay path now consumes explicit model metadata for
+   `entryArguments`, `ledgerSnapshots`, and `witnessReturns`, then
+   asserts that the named circuit, boundary row, or witness callback
+   exists in the trusted `inputAdapterContract` before replaying the
+   diagnostic. Its manual coverage cases guarantee parser, lowerer/type,
+   input-adapter, proof-setup, and malformed direct-emitter replay paths
+   even for small `--count` values. This is a generated-property harness
+   replay path, not yet the standalone PBT-J replay command.
 7. Continue PBT-F:
    keep the seeded family, shrinker, and replay-file properties as
    guards, and add broader duplicate declaration/ABI-name variants only
@@ -592,12 +596,16 @@ Status-shipped entries in this section are retained as guardrails. At
 HEAD, PBT-F replay-file emission and the first PBT-G positive
 parser/lowerer intent guard are shipped as generated-property guards,
 now broadened through the first witness-backed hash-disclosure source
-and replay shape. New implementation work should either broaden
+and replay shape. The first PBT-H-adjacent guard is also shipped inside
+PBT-F replay: invalid scenario replays carry typed ABI-boundary metadata
+and prove that metadata against `inputAdapterContract` instead of
+inferring adapter kind from strings such as `post_message` or
+`get_local_witness`. New implementation work should either broaden
 positive renderer families beyond scalar/exact byte disclosed writes
 and the minimal witness-hash path, add PBT-G invalid diagnostic
-roundtrip, or add narrow invalid-family breadth with stable phase/code
-expectations. PBT-H
-through PBT-N remain blocked in order after the broader PBT-G work.
+roundtrip, add narrow invalid-family breadth with stable phase/code
+expectations, or continue PBT-H by generating more scenario values from
+ABI sidecars. Full PBT-H through PBT-N remain open in dependency order.
 
 #### Authoritative Open TODO At HEAD
 
@@ -610,10 +618,10 @@ expensive backend execution or source-level property declarations.
 | 0 | Preserve corpus guard (`PBT-A`) | Current HEAD | Keep `test/property/test_compiler_properties.ml` independent from generated replay and external tools. The existing O1/O2/O3 checks are optimized-compilation determinism checks, not true optimizer fixpoint checks; do not call them idempotence unless a real optimized-term reoptimization property is added. | Determinism, O1/O2/O3 optimized-compilation determinism, and corpus-totality properties pass before and after each generated-property slice. |
 | 1 | Invalid-family breadth follow-up (`PBT-F-01 follow-up`) | Seeded invalid-family layer | Keep `generated-model-invalid-families` as the seeded target/old-syntax/type/overwide/duplicate-boundary/duplicate-map/map-ABI-contract/direct-emitter family property. Add missing duplicate declaration/ABI-name variants only when they have stable phase/code expectations. | Every generated invalid model continues to carry target, backend mode, stable model IDs, expected phase/code, redaction policy, and enough typed intent before any source, scenario, ABI mutation, or artifact fixture is rendered. |
 | 2 | Preserve invalid shrinker locks (`PBT-F-02` shipped guard) | Seeded PBT-F-01 layer | Keep `generated-model-invalid-shrinkers` as the seeded shrinker-lock property. It minimizes invalid-profile payloads, records shrink paths, and validates `Generated_model.validate_invalid_profile_shrink_result`, including source-construct preservation and deliberately repaired bad candidates. | Tests prove shrinking cannot accept `PLUTUS-UPLC-V3`, rewrite hash `CALL` to `FUNCTION`, swap disclosure operands, reinterpret `OCTET-VECTOR` as a scalar, reinterpret `ZK-FIELD-ELEMENT` as bytes, remove the duplicate boundary causing failure, remove the duplicate map key, change a map proof ABI contract field or missing-vs-malformed shape, or shrink a 65-byte `PIC X(64)` input to success. |
-| 3 | Preserve invalid replay files (`PBT-F-03` shipped guard) | PBT-F-02 | Keep `generated-model-invalid-replays` writing and reloading minimized invalid replay JSON. Extend the schema only compatibly until the standalone PBT-J runner is ready. | The harness replay path continues to reproduce parser, target/lowerer/type, adapter, proof-setup, malformed-artifact, and map ABI proof-contract failures without `pluc`, Compact, official Midnight tools, or the random generator, while persisting source, model IDs, seed, shrink path, target, backend mode, expected phase/code, source spans, canonical PIC/USAGE/domain records, boundary payload lengths, ABI mutation recipes, SHA-256 digests, and redaction status. |
+| 3 | Preserve invalid replay files (`PBT-F-03` shipped guard) | PBT-F-02 | Keep `generated-model-invalid-replays` writing and reloading minimized invalid replay JSON. Extend the schema only compatibly until the standalone PBT-J runner is ready. | The harness replay path continues to reproduce parser, target/lowerer/type, adapter, proof-setup, malformed-artifact, and map ABI proof-contract failures without `pluc`, Compact, official Midnight tools, or the random generator, while persisting source, model IDs, seed, shrink path, target, backend mode, expected phase/code, source spans, canonical PIC/USAGE/domain records, typed ABI-boundary descriptors, boundary payload lengths, ABI mutation recipes, SHA-256 digests, and redaction status. Invalid scenario replays prove their adapter kind and entry/callback identifier against `inputAdapterContract`, not source-name heuristics. |
 | 4 | Preserve positive parser-intent roundtrip (`PBT-G-01` initial guard shipped) | PBT-F replay protection | Keep `generated-model-positive-renderers` comparing current positive rendered sources to parsed and lowered intent. Broaden positive renderers beyond the current Cardano scalar, Midnight pure-hash, Midnight scalar disclosed ledger write, Midnight exact byte-vector disclosed ledger write, Midnight scalar and byte-vector read-only ledger, Midnight fixed-byte constant return, and minimal witness-backed hash-disclosure models to map-boundary and full bulletin-board shapes, gated by the matching MZK support state. | Current guard checks target directive, contract names, storage declarations, canonical PIC/USAGE metadata, Midnight `ENTRY-POINT`, `FUNCTION PERSISTENT-HASH`, disclosure direction, public boundary names, scalar and exact byte-vector disclosed ledger-write assignment lowering, scalar and byte-vector read-only ledger `GOBACK RETURNING` over `LEDGER-STORAGE`, local fixed-byte constant `GOBACK RETURNING` over initialized `WORKING-STORAGE`, host `CALL "GET-LOCAL-WITNESS" RETURNING target`, private `WITNESS-STORAGE`, witness-hash local assignment, disclosed `author_public_key` ledger-write lowering, and no-diagnostic Midnight lowering. Done when broadened families also preserve divisions, storage sections, entry boundaries, canonical type/domain metadata, richer host-call rows, disclosure direction, privacy roles, model IDs, and source spans. |
 | 5 | Invalid diagnostic roundtrip (`PBT-G-02`) | PBT-F replay protection and representative diagnostics | Extend invalid checks to assert machine phase/code/source location instead of human message text. | Parser, target, type, privacy, adapter, proof-setup, direct-emitter, artifact-lifecycle, proof-runner, and comparison failures are checked by machine fields. |
-| 6 | ABI-driven scenario generators (`PBT-H-01`) | PBT-G and stable ABI sidecars | Generate entry arguments, ledger snapshots, map snapshots, witness returns, expected returns, expected ledger writes, and expected failure phases from `contract.midnight-abi.json` and `inputAdapterContract`. | Pure, scalar ledger, byte ledger, group-leaf ledger, map-boundary-negative, witness, and bulletin-board scenario models replay from ABI metadata alone; map lookup success remains blocked until MZK-K has proof semantics. |
+| 6 | ABI-driven scenario generators (`PBT-H-01`) | PBT-G and stable ABI sidecars | Continue from the shipped invalid-replay ABI-boundary guard: generate entry arguments, ledger snapshots, map snapshots, witness returns, expected returns, expected ledger writes, and expected failure phases from `contract.midnight-abi.json` and `inputAdapterContract`. | Pure, scalar ledger, byte ledger, group-leaf ledger, map-boundary-negative, witness, and bulletin-board scenario models replay from ABI metadata alone; map lookup success remains blocked until MZK-K has proof semantics. |
 | 7 | Full intent-preserving shrinkers (`PBT-I-01`) | PBT-H | Shrink program shape, declarations, expressions, statements, scenarios, and expected outcomes while holding target, spelling class, canonical type record, semantic domain, privacy role, disclosure order, boundary phase, and diagnostic code fixed. | Shrink traces are stored in replay files, and every minimized case still passes `Generated_model.validate_program` and `validate_scenario`. |
 | 8 | Versioned replay runner (`PBT-J-01`) | PBT-H and PBT-I | Implement a replay command that reloads generated source, normalized model intent, scenario values, expected result, artifact digests, tool versions, and redaction metadata, then reruns only the relevant phase. | Parser, validation, lowering, ABI adapter, proof-setup, direct-emitter, proof-runner, and comparison failures reproduce from disk without random generation. |
 | 9 | Independent pure oracle (`PBT-K-01`) | PBT-J and positive parser-intent roundtrip | Add an evaluator for integers, booleans, fixed bytes, byte vectors, scalar fields, simple maps/vectors, conditionals, bounded loops, deterministic intrinsics, rejection codes, and local boundary checks. | Generated pure Cardano and Midnight cases can be checked before invoking `pluc`, Compact, or Midnight tools, and oracle disagreements name model IDs/source spans. |
@@ -678,11 +686,15 @@ direction, privacy role, boundary phase, and expected diagnostic code.
    guard. It persists minimized invalid cases with source, model IDs,
    seed, shrink path, target, backend mode, expected phase/code, source
    spans, canonical PIC/USAGE/domain records, boundary payload lengths,
-   artifact digests, and redaction status, then reloads the JSON and
-   reproduces parser, target/lowerer/type, adapter, proof-setup, and
-   malformed-artifact failures without `pluc`, Compact, official
-   Midnight tools, or the random generator. This remains a harness-level
-   replay path; the standalone command belongs to PBT-J.
+   typed ABI-boundary descriptors, artifact digests, and redaction
+   status, then reloads the JSON and reproduces parser,
+   target/lowerer/type, adapter, proof-setup, and malformed-artifact
+   failures without `pluc`, Compact, official Midnight tools, or the
+   random generator. Invalid scenario replay now checks the declared
+   entry argument, ledger snapshot, or witness callback against the
+   trusted `inputAdapterContract` before validating the supplied value.
+   This remains a harness-level replay path; the standalone command
+   belongs to PBT-J.
 4. **PBT-G-01: positive parser-intent roundtrip, initial guard shipped.**
    Keep the current guard parsing rendered positive sources through the
    real parser and comparing parsed/lowered intent back to the model for
@@ -709,7 +721,10 @@ direction, privacy role, boundary phase, and expected diagnostic code.
    `inputAdapterContract`. Map scenarios must consume `mapBoundary` and
    emit `value.mapEntries`. Generated map lookup success remains blocked
    until MZK-K has honest map proof semantics; map-boundary negative
-   cases are still valid generated adapter tests.
+   cases are still valid generated adapter tests. The invalid replay
+   path already proves scenario boundary metadata against
+   `inputAdapterContract`; the remaining work is value generation and
+   positive/negative scenario family breadth from those ABI rows.
 7. **PBT-I-01: full intent-preserving shrinkers.**
    Shrink program shape, declarations, expressions, statements,
    scenarios, and expected outcomes while holding the semantic contract
@@ -786,7 +801,10 @@ no truncating an overwide boundary value into success.
    records, boundary payload lengths, artifact digests, and redaction
    status, and reproduces parser, target/lowerer/type, adapter,
    proof-setup, and artifact-lifecycle failures without rerunning the
-   generator.
+   generator. Invalid scenario replays must keep typed ABI-boundary
+   descriptors and prove the selected entry, ledger, or witness callback
+   row exists in `inputAdapterContract` before validating supplied
+   values.
 4. **PBT-G.1: parser and intent roundtrip for positive renderers.**
    Compare real parser output and lowered intent back to the model:
    target directive, divisions, storage section, entry boundary, storage
@@ -804,9 +822,13 @@ no truncating an overwide boundary value into success.
    `contract.midnight-abi.json` / `inputAdapterContract`, not from source
    names. For maps, consume `mapBoundary` and emit `value.mapEntries`,
    but keep map lookup official-direct success blocked until MZK-K has
-   real map proof semantics. Acceptance: pure, scalar ledger, byte
-   ledger, group-leaf ledger, map-boundary-negative, witness, and
-   bulletin-board scenario models can replay from ABI metadata alone.
+   real map proof semantics. The initial invalid-replay guard already
+   binds scenario boundary metadata to `inputAdapterContract` instead of
+   strings such as `post_message` or `get_local_witness`; this slice
+   finishes value generation and family breadth from ABI rows.
+   Acceptance: pure, scalar ledger, byte ledger, group-leaf ledger,
+   map-boundary-negative, witness, and bulletin-board scenario models
+   can replay from ABI metadata alone.
 7. **PBT-I.1: full intent-preserving shrinkers.**
    Shrink model nodes, declarations, expressions, statements, scenarios,
    and outcomes while holding target, spelling class, canonical type
@@ -1476,7 +1498,7 @@ spikes that do not claim implementation status.
 | PBT-C | Shipped | typed model skeleton | Keep `test/property/generated_model.ml` as the source-free typed model layer for targets, backend modes, programs, divisions, sections, declarations, expressions, statements, entry points, scenarios, and expected outcomes. Every generated node carries a stable model ID. | `dune exec test/property/test_generated_properties.exe -- --property generated-model-skeleton` constructs one Cardano scalar program, one Midnight pure-hash program, one Midnight scalar disclosed ledger-write program, one Midnight exact byte-vector disclosed ledger-write program, one Midnight scalar read-only ledger program, one Midnight byte-vector read-only ledger program, one Midnight fixed-byte constant return program, one Midnight witness-backed hash-disclosure program, one invalid target case, and one overwide-boundary scenario without rendering strings. |
 | PBT-D | Shipped | canonical declaration intent | Keep `Generated_model.validate_program` and `validate_scenario` as the source-free invariant gate for `(source spelling, canonical PIC, canonical USAGE, semantic domain, privacy role, boundary phase, expected diagnostic)`. Encode the `OCTET-VECTOR` byte-domain and `ZK-FIELD-ELEMENT` scalar-domain decisions here, not in renderers. | `dune exec test/property/test_generated_properties.exe -- --property generated-model-invariants` rejects `PLUTUS-UPLC-V3` modeled as success, byte/scalar mixed declarations, width-based reinterpretation of 32-byte values as field scalars, field sugar reinterpreted as bytes, missing invalid-profile diagnostics, and overwide boundary values modeled as success. |
 | PBT-E | Shipped for first positive slice plus scalar/exact byte disclosed-write, scalar/byte-vector ledger-read, fixed-byte constant, and witness-backed hash-disclosure broadening | positive renderers | Keep `test/property/generated_renderer.ml` as the first positive renderer layer. It renders complete `CARDANO-UPLC-V3` and `MIDNIGHT-ZKIR-V1` CABOL for the Cardano scalar, Midnight pure-hash, Midnight scalar disclosed ledger write, Midnight exact byte-vector disclosed ledger write, Midnight scalar read-only ledger, Midnight byte-vector read-only ledger, Midnight fixed-byte constant return, and Midnight witness-backed hash-disclosure models, validates models before rendering, and uses only v1 Midnight forms: intrinsic `FUNCTION PERSISTENT-HASH`, byte-vector declarations, initialized `WORKING-STORAGE`, `WITNESS-STORAGE`, explicit `CALL "GET-LOCAL-WITNESS" RETURNING target`, source-to-target disclosure, `LEDGER-STORAGE`, and `GOBACK RETURNING` for read-only ledger or local constant returns. | `dune exec test/property/test_generated_properties.exe -- --property generated-model-positive-renderers` renders all current positive models, parses them through the real parser, checks parsed targets and parsed/lowered intent, and rejects invalid-target/invariant-broken models before source output. |
-| PBT-F | Shipped through seeded invalid families, shrinker locks, and replay files | invalid-profile renderers | Keep `Generated_renderer.render_invalid_profile_program` separate from the positive renderer and continue rendering negative sources/scenarios/artifacts only when the model carries a matching expected diagnostic. Current coverage: missing/unknown target, `PLUTUS-UPLC-V3`, old hash `CALL`, implicit-output witness `USING`, reversed disclosure, byte/scalar mix, overwide public input, overwide ledger snapshot, overwide witness return, duplicate boundary inputs, duplicate map keys, eight map ABI proof-contract field/shape fixtures, parser diagnostic codes for target/disclosure fixtures, 20 malformed direct-emitter artifact-shape fixtures, seeded invalid-profile shrinker locks, and minimized invalid replay files. `generated-model-invalid-families` selects the target/old-syntax/type/overwide/duplicate-boundary/duplicate-map/map-ABI-contract/direct-emitter families by seed/count and validates target, backend, model IDs, expected phase/code, source construct, and redaction policy before source, scenario, ABI mutation, or artifact checks. `generated-model-invalid-shrinkers` minimizes those cases, records shrink paths, checks `Generated_model.validate_invalid_profile_shrink_result`, and rejects deliberately repaired bad candidates, including map ABI mutations that change either the contract field or missing-vs-malformed shape. `generated-model-invalid-replays` writes and reloads replay JSON for parser, target/lowerer/type, input-adapter, proof-setup, map ABI proof-contract, and malformed-artifact failures. Remaining coverage: narrow duplicate declaration/ABI-name variants not represented by boundary-input diagnostics. | `dune exec test/property/test_generated_properties.exe -- --property generated-model-invalid-renderers`, `dune exec test/property/test_generated_properties.exe -- --property generated-model-invalid-families --count 8`, `dune exec test/property/test_generated_properties.exe -- --property generated-model-invalid-shrinkers --count 8`, and `dune exec test/property/test_generated_properties.exe -- --property generated-model-invalid-replays --count 8` pass; every current invalid fixture is rejected by the positive renderer where source rendering applies, then fails at the expected parser/lowerer/adapter/proof-setup/artifact-lifecycle phase/code, every minimized invalid case preserves its failure class, and replay files reproduce failures without the generator. |
+| PBT-F | Shipped through seeded invalid families, shrinker locks, and replay files | invalid-profile renderers | Keep `Generated_renderer.render_invalid_profile_program` separate from the positive renderer and continue rendering negative sources/scenarios/artifacts only when the model carries a matching expected diagnostic. Current coverage: missing/unknown target, `PLUTUS-UPLC-V3`, old hash `CALL`, implicit-output witness `USING`, reversed disclosure, byte/scalar mix, overwide public input, overwide ledger snapshot, overwide witness return, duplicate boundary inputs, duplicate map keys, eight map ABI proof-contract field/shape fixtures, parser diagnostic codes for target/disclosure fixtures, 20 malformed direct-emitter artifact-shape fixtures, seeded invalid-profile shrinker locks, and minimized invalid replay files. `generated-model-invalid-families` selects the target/old-syntax/type/overwide/duplicate-boundary/duplicate-map/map-ABI-contract/direct-emitter families by seed/count and validates target, backend, model IDs, expected phase/code, source construct, and redaction policy before source, scenario, ABI mutation, or artifact checks. `generated-model-invalid-shrinkers` minimizes those cases, records shrink paths, checks `Generated_model.validate_invalid_profile_shrink_result`, and rejects deliberately repaired bad candidates, including map ABI mutations that change either the contract field or missing-vs-malformed shape. `generated-model-invalid-replays` writes and reloads replay JSON for parser, target/lowerer/type, input-adapter, proof-setup, map ABI proof-contract, and malformed-artifact failures; invalid scenario replay records typed ABI-boundary descriptors and verifies the selected entry, ledger, or witness callback row against `inputAdapterContract` before validating payloads. Remaining coverage: narrow duplicate declaration/ABI-name variants not represented by boundary-input diagnostics. | `dune exec test/property/test_generated_properties.exe -- --property generated-model-invalid-renderers`, `dune exec test/property/test_generated_properties.exe -- --property generated-model-invalid-families --count 8`, `dune exec test/property/test_generated_properties.exe -- --property generated-model-invalid-shrinkers --count 8`, and `dune exec test/property/test_generated_properties.exe -- --property generated-model-invalid-replays --count 8` pass; every current invalid fixture is rejected by the positive renderer where source rendering applies, then fails at the expected parser/lowerer/adapter/proof-setup/artifact-lifecycle phase/code, every minimized invalid case preserves its failure class, and replay files reproduce failures without the generator. |
 | PBT-G | Initial positive parser/lowerer guard shipped and broadened six times | parser and intent roundtrip | Keep the current positive AST/lowered-intent comparison for target, storage domain, canonical type metadata, intrinsic function expression nodes, disclosure direction, scalar and exact byte-vector disclosed ledger-write assignment nodes, scalar/byte-vector read-only ledger return nodes, local fixed-byte constant return nodes, witness host-call nodes, private witness scratch flow, entry boundaries, and property-facing names. Extend it to broader positive families, richer source spans, fuller host-call rows, privacy roles, and invalid-renderer phase/code/source-span diffs using the replay-file schema as context. | Current renderer mistakes in the positive Cardano scalar, Midnight pure-hash, Midnight scalar disclosed ledger write, Midnight exact byte-vector disclosed ledger write, Midnight scalar read-only ledger, Midnight byte-vector read-only ledger, Midnight fixed-byte constant return, and Midnight witness-backed hash-disclosure slices fail before backend compilation. Done when broader positive families roundtrip by model ID/source span and invalid-profile failures compare stable diagnostic phase/code instead of human message strings. |
 | PBT-H | Blocked on PBT-G and ABI sidecar stability | scenario and ABI generators | Generate entry arguments, ledger snapshots, maps, witness returns, expected returns, expected ledger writes, and local failure phases from the ABI sidecar rather than from source-name heuristics. For maps, consume `mapBoundary` and emit `value.mapEntries`; do not promote generated map scenarios to official-direct success until MZK-K supplies honest map lookup proof artifacts. | Pure, ledger-read, ledger-write, map, witness, and bulletin-board scenarios replay without rerunning the generator. Public boundary failures are `input-adapter`; witness failures are `proof-setup`; private values are redacted or digested. |
 | PBT-I | Blocked on PBT-H | intent-preserving shrinkers | Shrink model nodes, declarations, expressions, statements, scenarios, and expected outcomes while holding target, spelling class, PIC/USAGE/domain, privacy role, disclosure order, boundary phase, source construct, and diagnostic code fixed. | Shrinker tests prove it cannot fix old hash `CALL` into `FUNCTION`, reinterpret `OCTET-VECTOR` as a field scalar, reinterpret `ZK-FIELD-ELEMENT` as bytes, swap disclosure operands, or truncate an overwide boundary value into success. |
