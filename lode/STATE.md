@@ -416,6 +416,19 @@ CLI summary now forwards `officialDirectTextArtifact` /
 previews expose the same summary in-memory without filesystem writes or
 official toolchain invocation.
 
+2026-07-06 Midnight MZK-Q LSP artifact-navigation parity follow-up:
+`midnightPreviewSummary` now includes additive `artifactNavigation` and
+`artifactStatus` objects matching the CLI summary's artifact names. The
+navigation object names the manifest, proof index, ABI, official text
+candidate, direct comparison, diagnostics, proof-runner replay, machine
+summary paths, and official/direct raw artifact directories. The status
+object keeps the same top-level artifact keys but marks every row
+`not-written-lsp-preview`, `present: false`, and
+`filesystemArtifactsWritten: false`, with no content digest, because LSP
+preview mode still does not write artifacts or invoke the official
+toolchain. The older `officialArtifacts` preview field remains for
+compatibility.
+
 2026-07-01 bank cheque follow-up: the cheque theorems now carry explicit
 successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK
 patch handles `SerializeData`, `VerifyEd25519Signature`, and
@@ -6405,7 +6418,10 @@ The same preview summary now also carries
 `officialDirectText.mapLookupEvidenceLoweringSummary` when map lookup
 candidate evidence exists, matching the manifest/proof-index and CLI
 summary projection while keeping replay payloads and map entries
-redacted.
+redacted. It also now carries CLI-parity `artifactNavigation` plus
+preview-only `artifactStatus` rows, so editor clients can use the same
+top-level artifact keys as the CLI summary while still seeing explicit
+no-write/no-tool status.
 The `contractInterface` object embedded in the standalone ABI, manifest,
 and proof artifact index now also carries contract-reject
 `machineDiagnostics` at both whole-contract and per-circuit scope, and

@@ -197,7 +197,11 @@ target/backend gating for the final official path. Manifest/proof-index
 `officialDirectText` summaries, the opt-in CLI summary, and LSP previews
 now also expose `mapLookupEvidenceLoweringSummary`, so tooling can see
 map lookup candidate blockers and bound/unbound proof flags without
-opening full official-text sidecars or raw replay payloads.
+opening full official-text sidecars or raw replay payloads. LSP previews
+now also expose CLI-parity `artifactNavigation` and preview-only
+`artifactStatus` rows for the same top-level artifact keys, preserving
+explicit no-filesystem/no-toolchain status while giving editor clients
+the same path vocabulary as `--midnight-summary-json`.
 Path-suffixed proof-tool/proof-runner failures are normalized to stable
 code values, with the full failure retained in raw failure lists and
 diagnostic locations.

@@ -301,6 +301,66 @@ let midnight_preview_compiles _ =
       midnight_preview_summary_json;
     assert_json_bool "midnightPreviewSummary" "rawZkirEmitted" false
       midnight_preview_summary_json;
+    let artifact_navigation =
+      json_member "midnightPreviewSummary" "artifactNavigation"
+        midnight_preview_summary_json
+    in
+    assert_json_string "midnightPreviewSummary.artifactNavigation" "manifest"
+      "contract.midnight-artifacts.json" artifact_navigation;
+    assert_json_string "midnightPreviewSummary.artifactNavigation"
+      "proofArtifactIndex" "contract.proof-artifacts.json"
+      artifact_navigation;
+    assert_json_string "midnightPreviewSummary.artifactNavigation"
+      "officialDirectText" "contract.direct-zkir-official-text.json"
+      artifact_navigation;
+    assert_json_string "midnightPreviewSummary.artifactNavigation"
+      "officialProofRunnerReplay"
+      "contract.midnight-proof-runner-replay.json" artifact_navigation;
+    assert_json_string "midnightPreviewSummary.artifactNavigation"
+      "officialProofArtifactDirectory" "direct-zkir/official/"
+      artifact_navigation;
+    assert_json_string "midnightPreviewSummary.artifactNavigation"
+      "machineStatusPath" "officialDirectProofRunnerMachine.machineStatus"
+      artifact_navigation;
+    let artifact_status =
+      json_member "midnightPreviewSummary" "artifactStatus"
+        midnight_preview_summary_json
+    in
+    let manifest_status =
+      json_member "midnightPreviewSummary.artifactStatus" "manifest"
+        artifact_status
+    in
+    assert_json_string "midnightPreviewSummary.artifactStatus.manifest" "path"
+      "contract.midnight-artifacts.json" manifest_status;
+    assert_json_string "midnightPreviewSummary.artifactStatus.manifest"
+      "status" "not-written-lsp-preview" manifest_status;
+    assert_json_bool "midnightPreviewSummary.artifactStatus.manifest"
+      "present" false manifest_status;
+    assert_json_bool "midnightPreviewSummary.artifactStatus.manifest"
+      "filesystemArtifactsWritten" false manifest_status;
+    let official_text_status =
+      json_member "midnightPreviewSummary.artifactStatus" "officialDirectText"
+        artifact_status
+    in
+    assert_json_string
+      "midnightPreviewSummary.artifactStatus.officialDirectText" "path"
+      "contract.direct-zkir-official-text.json" official_text_status;
+    assert_json_string
+      "midnightPreviewSummary.artifactStatus.officialDirectText" "status"
+      "not-written-lsp-preview" official_text_status;
+    assert_json_bool
+      "midnightPreviewSummary.artifactStatus.officialDirectText" "present"
+      false official_text_status;
+    let replay_status =
+      json_member "midnightPreviewSummary.artifactStatus"
+        "officialProofRunnerReplay" artifact_status
+    in
+    assert_json_string
+      "midnightPreviewSummary.artifactStatus.officialProofRunnerReplay" "path"
+      "contract.midnight-proof-runner-replay.json" replay_status;
+    assert_json_string
+      "midnightPreviewSummary.artifactStatus.officialProofRunnerReplay"
+      "status" "not-written-lsp-preview" replay_status;
     let official_artifacts =
       json_member "midnightPreviewSummary" "officialArtifacts"
         midnight_preview_summary_json

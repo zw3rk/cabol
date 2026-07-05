@@ -100,6 +100,45 @@ let json_string_list_field name json =
 let path_list_json files =
   files |> List.map fst |> string_list_json
 
+let midnight_preview_artifact_status_json path =
+  `Assoc
+    [
+      ("path", `String path);
+      ("present", `Bool false);
+      ("byteLength", `Null);
+      ("nonEmpty", `Bool false);
+      ("contentDigest", `Null);
+      ("digestAlgorithm", `Null);
+      ("status", `String "not-written-lsp-preview");
+      ("filesystemArtifactsWritten", `Bool false);
+      ("toolchainInvoked", `Bool false);
+    ]
+
+let midnight_preview_artifact_statuses_json =
+  `Assoc
+    [
+      ( "manifest",
+        midnight_preview_artifact_status_json
+          "contract.midnight-artifacts.json" );
+      ( "proofArtifactIndex",
+        midnight_preview_artifact_status_json
+          "contract.proof-artifacts.json" );
+      ( "midnightAbi",
+        midnight_preview_artifact_status_json
+          Cabol_midnight.Backend.midnight_abi_artifact_name );
+      ( "officialProofRunnerReplay",
+        midnight_preview_artifact_status_json
+          Cabol_midnight.Backend.official_proof_runner_replay_artifact_name );
+      ( "directZkirComparison",
+        midnight_preview_artifact_status_json
+          "contract.direct-zkir-comparison.json" );
+      ( "diagnostics",
+        midnight_preview_artifact_status_json "diagnostics.json" );
+      ( "officialDirectText",
+        midnight_preview_artifact_status_json
+          "contract.direct-zkir-official-text.json" );
+    ]
+
 let midnight_preview_proof_file_discovery_json ~backend_mode ~proof_circuits =
   let managed_path circuit suffix =
     Printf.sprintf "%s/%s.%s"
@@ -520,6 +559,8 @@ let midnight_preview_summary_json ~contract_name ~backend_mode ~backend_mode_pol
       ( "officialDirectText",
         Cabol_midnight.Direct_zkir_emit.official_text_summary_json
           direct_zkir_official_text_json );
+      ("artifactNavigation", Cabol_midnight.Cli_summary.artifact_navigation);
+      ("artifactStatus", midnight_preview_artifact_statuses_json);
       ( "officialArtifacts",
         `Assoc
           [
