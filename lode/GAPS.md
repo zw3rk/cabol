@@ -155,6 +155,20 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > shallow wrapper as ruled out; the remaining Bank-00 work is still a
 > branch-local proof of the prepared `isSuccessful` residual or a deeper
 > CEK/Data residual bridge.
+> A later scratch pass in that same module named the opaque third output
+> and payout tail during the generated output-list split, then used
+> `hValidContext9` to case the tail before the final solver. The direct
+> trace rebuilt and changed the single residual branch to the exact
+> three-output shape
+> (`mk.mk.SpendingScript.cons.cons.cons.ScriptCredential.ScriptCredential.OutputDatum.Constr.cons.nil`);
+> `hSource6` now points directly at the named `outputData3` payout and
+> the trace is 621 lines. The matching strict `blaster` attempt still
+> timed out under a 300s direct Lean cap, so exact payout-tail splitting
+> is useful residual evidence but not Bank-00 closure. A separate attempt
+> to simplify `cabolOutputsAtAddressLovelaceAtLeastCountBounded` before
+> opening the prepared residual failed immediately with `simp made no
+> progress`, confirming the count helper is not syntactically visible at
+> that point.
 > A fresh 2026-07-05 Bank-02 indexed-projection recheck in
 > `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
 > used the current singular indexed-output theorem prelude, including
