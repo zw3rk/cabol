@@ -83,6 +83,22 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > smaller branch-local acceptance bridge or deeper prepared-residual
 > bridge; do not spend the next pass on count-source clearing,
 > exploit-datum projection clearing, or broad count-branch splitting.
+> A fresh 2026-07-05 Bank-00 current-next run in
+> `/tmp/cabol-bank00-current-next/bank-00-core-invariant.blaster` rebuilt
+> the current profile with warmed local Blaster patches: `Prepared` and
+> `Obligations` pass, and `CabolBlaster.Optimize` reports
+> `Undetermined` in 4.3s. Baseline `CabolBlaster.Theorems` still times
+> out under a 60s shell cap after replaying `Prepared`. A trace-only
+> copy builds in 7.6s and leaves two residual `isSuccessful` spending
+> goals in 1,374 log lines. Removing the diagnostic goal's unused
+> `let _ := ctx` trims the trace to 1,316 lines but keeps the same two
+> residual goals, times out as a real theorem under 120s, and introduces
+> an unused-parameter warning; adding theorem-local `dsimp` before the
+> final solver also times out under 180s, and `try simp_all` before the
+> final solver times out under 300s. Do not promote no-let, `dsimp`, or
+> generic `simp_all` as the Bank-00 fix; the next useful work remains a
+> branch-local residual acceptance bridge for those two compact branches
+> or a deeper CEK/Data residual bridge.
 > A follow-up Bank-00 generated-theorem pass taught the generic
 > output-datum splitter to ignore indexed-output datum predicates that are
 > already handled by the indexed output-datum-field splitter. A fresh
