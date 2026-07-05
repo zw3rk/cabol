@@ -15559,6 +15559,8 @@ let test_generated_bank00_theorem_projects_indexed_output_slots _ =
     "try clear hSource5";
   assert_contains lean
     "try clear hSource6";
+  assert_not_contains lean
+    "cases redeemer\n  all_goals";
   assert_occurs_before lean
     "try have hSource3IndexedScript := hSource3.left"
     "blaster (timeout: 10)"

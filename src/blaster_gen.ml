@@ -12207,8 +12207,18 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                  referenced_redeemer_lean_names)
           (valid_context @ source_hypotheses)
       in
+      let theorem_source_mentions_current_redeemer =
+        List.exists
+          (fun hypothesis ->
+            string_contains ~needle:"ctx.scriptContextRedeemer" hypothesis
+            || string_contains ~needle:"cabolCurrentRedeemer" hypothesis)
+          source_hypotheses
+      in
       let referenced_redeemer_fields =
-        if theorem_text_mentions_redeemer then
+        if
+          theorem_source_mentions_current_redeemer
+          && theorem_text_mentions_redeemer
+        then
           declared_redeemer_fields
         else
           []

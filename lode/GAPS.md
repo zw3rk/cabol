@@ -65,6 +65,13 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `CabolBlaster.Theorems` still timed out after the full 1200s Lake cap.
 > Treat Bank-00 as theorem/SMT proof-search, not missing indexed-output
 > Blasterization.
+> A later Bank-00 redeemer-split guard keeps deep redeemer field
+> destructuring restricted to source predicates that explicitly mention the
+> current redeemer. Regenerated Bank-00 now keeps the indexed-output theorem
+> prelude without `cases redeemer`; the warmed theorem build times out under
+> a 180s shell cap instead of failing early with a deterministic `whnf`
+> heartbeat and stack overflow. Do not re-enable broad redeemer splitting
+> for Bank-00's valid-context field guards.
 > A fresh 2026-07-05 Bank-02 indexed-projection recheck in
 > `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
 > used the current singular indexed-output theorem prelude, including

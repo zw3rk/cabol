@@ -3576,7 +3576,12 @@ dependencies.
   763-line / 99-builtin nonrecursive profile, but strict
   `CabolBlaster.Theorems` still timed out after the full 1200s Lake cap.
   Treat this as proof-search work, not missing indexed-output
-  Blasterization. A fresh 2026-07-05 Bank-02 indexed-projection recheck
+  Blasterization. A later redeemer-split guard keeps deep redeemer field
+  destructuring restricted to theorem source predicates that explicitly
+  mention the current redeemer; regenerated Bank-00 keeps the indexed-output
+  prelude without `cases redeemer`, and the warmed theorem build returns to
+  a 180s theorem-search timeout instead of a deterministic `whnf` heartbeat
+  and stack overflow. A fresh 2026-07-05 Bank-02 indexed-projection recheck
   in
   `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
   used the same current indexed-output prelude, including projections for

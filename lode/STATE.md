@@ -592,6 +592,18 @@ profile, but strict `CabolBlaster.Theorems` still timed out after the
 full 1200s Lake cap. Bank-00 therefore remains theorem/SMT proof-search
 work, not missing indexed-output Blasterization.
 
+2026-07-05 bank-00 redeemer-split guard follow-up: the generic theorem
+prelude now only performs deep redeemer field splitting when the theorem
+source predicates explicitly mention the current redeemer. This keeps the
+Bank-02 current-redeemer-tag split below, but prevents Bank-00's
+redeemer-field valid-context guards from triggering the broad split. A
+regenerated Bank-00 theorem in `/tmp/cabol-bank00-after-redeemer-guard`
+has the indexed output projections without `cases redeemer`; replaying it
+in the warmed `/tmp/cabol-bank00-theorem-scratch` workspace entered
+`CabolBlaster.Theorems` and timed out under a 180s shell cap, instead of
+the deterministic `whnf` heartbeat and stack overflow seen with the broad
+redeemer split. Bank-00 is back to final theorem/SMT search.
+
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
 run used the current singular indexed-output theorem prelude, including
