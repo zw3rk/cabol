@@ -2854,6 +2854,12 @@ let json_bool_equals name expected json =
 let json_is_present name json =
   match field_or_null name json with `Null -> false | _ -> true
 
+let json_list_present name json =
+  match field_or_null name json with `List _ -> true | _ -> false
+
+let json_empty_list name json =
+  match field_or_null name json with `List [] -> true | _ -> false
+
 let failure_list_from_checks checks =
   checks
   |> List.fold_left
@@ -3071,6 +3077,7 @@ let official_serializer_candidate_input_report_json ~requested_official
                let ir_source_version =
                  field_or_null "version" ir_source_candidate
                in
+               let ast_instructions = assoc_list "instructions" ast in
                let ir_source_instructions =
                  assoc_list "instructions" ir_source_candidate
                in
@@ -3120,6 +3127,62 @@ let official_serializer_candidate_input_report_json ~requested_official
                      consecutive_line_numbers map_count
                        source_reference_map_line_numbers
                  | None -> false
+               in
+               let ast_is_unit_return =
+                 json_string_equals "returnType" "[]" ast
+                 && json_int_opt "instructionCount" ast = Some 1
+                 &&
+                 match ast_instructions with
+                 | [ instruction ] ->
+                     json_string_equals "wireOpcode" "wire.return-unit"
+                       instruction
+                     && json_empty_list "inputWireIds" instruction
+                     && json_empty_list "outputWireIds" instruction
+                 | _ -> false
+               in
+               let ir_source_json_shape_valid =
+                 (match
+                    ( field_or_null "major" ir_source_version,
+                      field_or_null "minor" ir_source_version )
+                  with
+                 | `Int 2, `Int 1 -> true
+                 | _ -> false)
+                 && json_int_opt "num_inputs" ir_source_candidate <> None
+                 && json_bool_equals "do_communications_commitment" true
+                      ir_source_candidate
+                 &&
+                 (ir_source_instructions <> []
+                 || (ast_is_unit_return
+                    && json_int_opt "num_inputs" ir_source_candidate = Some 0))
+               in
+               let ir_source_map_shape_valid =
+                 json_string_equals "format"
+                   "cabol-official-irsource-json-v2-candidate-map"
+                   ir_source_candidate_map
+                 && json_string_equals "target" "MIDNIGHT-ZKIR-V1"
+                      ir_source_candidate_map
+                 && json_string_equals "circuit" circuit
+                      ir_source_candidate_map
+                 && json_string_equals "sourceOfficialTextAstFormat"
+                      "cabol-official-direct-zkir-text-ast"
+                      ir_source_candidate_map
+                 && json_string_equals "irSourceCandidatePath"
+                      (official_ir_source_candidate_path circuit)
+                      ir_source_candidate_map
+                 && json_string_equals "irSourceCandidateMapPath"
+                      (official_ir_source_candidate_map_path circuit)
+                      ir_source_candidate_map
+                 && ir_source_map_digest = ir_source_candidate_digest
+                 &&
+                 ((ir_source_map_memory_layout <> []
+                  && ir_source_map_instruction_mappings <> [])
+                 || (ast_is_unit_return
+                    && json_list_present "memoryLayout"
+                         ir_source_candidate_map
+                    && json_list_present "instructionMappings"
+                         ir_source_candidate_map
+                    && ir_source_map_memory_layout = []
+                    && ir_source_map_instruction_mappings = []))
                in
                let failures =
                  failure_list_from_checks
@@ -3245,36 +3308,10 @@ let official_serializer_candidate_input_report_json ~requested_official
                             ir_source_validation,
                        "candidate-input-irsource-validation-not-ready:"
                        ^ circuit );
-                     ( (match field_or_null "major" ir_source_version,
-                              field_or_null "minor" ir_source_version with
-                       | `Int 2, `Int 1 -> true
-                       | _ -> false)
-                       && json_int_opt "num_inputs" ir_source_candidate
-                          <> None
-                       && json_bool_equals "do_communications_commitment" true
-                            ir_source_candidate
-                       && ir_source_instructions <> [],
+                     ( ir_source_json_shape_valid,
                        "candidate-input-irsource-json-shape-invalid:"
                        ^ circuit );
-                     ( json_string_equals "format"
-                         "cabol-official-irsource-json-v2-candidate-map"
-                         ir_source_candidate_map
-                       && json_string_equals "target" "MIDNIGHT-ZKIR-V1"
-                            ir_source_candidate_map
-                       && json_string_equals "circuit" circuit
-                            ir_source_candidate_map
-                       && json_string_equals "sourceOfficialTextAstFormat"
-                            "cabol-official-direct-zkir-text-ast"
-                            ir_source_candidate_map
-                       && json_string_equals "irSourceCandidatePath"
-                            (official_ir_source_candidate_path circuit)
-                            ir_source_candidate_map
-                       && json_string_equals "irSourceCandidateMapPath"
-                            (official_ir_source_candidate_map_path circuit)
-                            ir_source_candidate_map
-                       && ir_source_map_digest = ir_source_candidate_digest
-                       && ir_source_map_memory_layout <> []
-                       && ir_source_map_instruction_mappings <> [],
+                     ( ir_source_map_shape_valid,
                        "candidate-input-irsource-map-invalid:" ^ circuit );
                    ]
                in

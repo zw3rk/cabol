@@ -4452,6 +4452,70 @@ END CONTRACT PURE-BOOLEAN-FALSE-CONSTANT-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_unit_exit_program =
+    parse_source ~filename:"pure_unit_exit_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-UNIT-EXIT-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EXIT-CIRCUIT.
+
+END CONTRACT PURE-UNIT-EXIT-OFFICIAL.
+|}
+  in
+  let pure_unit_exit_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-UNIT-EXIT-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_unit_goback_program =
+    parse_source ~filename:"pure_unit_goback_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-UNIT-GOBACK-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    GOBACK.
+
+END CONTRACT PURE-UNIT-GOBACK-OFFICIAL.
+|}
+  in
+  let pure_unit_goback_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-UNIT-GOBACK-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_length_program =
     parse_source ~filename:"pure_length_official.cabol"
       {|
@@ -6721,6 +6785,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      printf 'proof runner replay should not run during compile\\n' >&2\n\
      exit 41\n"
   in
+  let run_unit_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
   let run_byte_constant_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -7467,6 +7547,164 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     ( dir,
       read_file (Filename.concat dir "contract.midnight-artifacts.json"),
       read_file (Filename.concat dir "contract.proof-artifacts.json") )
+  in
+  let assert_verified_unit_replay ~label ~description ~program
+      ~replay_input =
+    let unit_dir, unit_manifest, unit_proof_index =
+      compile_with_scripts ~program_override:program
+        ~proof_runner_script:run_unit_runner_script
+        ~replay_input_text:replay_input ~runner_contract_verified:true
+        ~expect_official_success:true label success_proof_script
+    in
+    assert_contains
+      ("verified " ^ description ^ " replay validates input")
+      {|"replayInputValidationStatus": "replay-input-valid"|} unit_manifest;
+    assert_contains
+      ("verified " ^ description ^ " replay records zero required inputs")
+      {|"requiredReplayInputCount": 0|} unit_manifest;
+    assert_contains
+      ("verified " ^ description ^ " replay records zero proof outputs")
+      {|"requiredProofOutputCount": 0|} unit_manifest;
+    assert_contains
+      ("verified " ^ description ^ " replay records zero return outputs")
+      {|"requiredReturnOutputCount": 0|} unit_manifest;
+    assert_contains
+      ("verified " ^ description ^ " replay records unit return type")
+      {|"returnType": "[]"|} unit_manifest;
+    assert_contains
+      ("verified " ^ description ^ " replay avoids structured return output")
+      {|"structuredReturnOutputRequired": false|} unit_manifest;
+    assert_contains
+      ("verified " ^ description ^ " replay expects zero return outputs")
+      {|"expectedReturnOutputCount": 0|} unit_manifest;
+    assert_contains
+      ("verified " ^ description ^ " replay observes zero return outputs")
+      {|"observedReturnOutputCount": 0|} unit_manifest;
+    assert_contains
+      ("verified " ^ description ^ " replay validates proof output envelope")
+      {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+      unit_manifest;
+    assert_contains
+      ("verified " ^ description ^ " replay records verified success")
+      {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+      unit_manifest;
+    assert_contains
+      ("verified " ^ description ^ " proof artifacts record runner success")
+      {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+      unit_manifest;
+    assert_contains
+      ("verified " ^ description ^ " replay records promotion status")
+      {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+      unit_manifest;
+    assert_contains
+      ("verified " ^ description ^ " replay marks selected backend")
+      {|"backendModeStatus": "selected"|} unit_manifest;
+    assert_contains
+      ("verified " ^ description ^ " replay marks official zkir true")
+      {|"officialZkir": true|} unit_manifest;
+    assert_contains
+      ("verified " ^ description ^ " replay marks raw zkir true")
+      {|"rawZkirEmitted": true|} unit_manifest;
+    assert_contains
+      ("verified " ^ description ^ " replay records irsource circuit")
+      {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+      unit_manifest;
+    assert_contains
+      ("verified " ^ description ^ " replay records promoted text")
+      {|"direct-zkir/official/run.zkir"|} unit_manifest;
+    assert_contains
+      ("verified " ^ description ^ " replay records generated binary")
+      {|"direct-zkir/official/run.bzkir"|} unit_manifest;
+    assert_contains
+      ("verified " ^ description ^ " replay records proof output")
+      {|"direct-zkir/official/run.proof.json"|} unit_manifest;
+    assert_contains
+      ("verified " ^ description ^ " proof index marks official zkir true")
+      {|"officialZkir": true|} unit_proof_index;
+    assert_contains
+      ("verified " ^ description ^ " proof index records circuit")
+      {|"run"|} unit_proof_index;
+    let unit_official_text =
+      read_file
+        (Filename.concat unit_dir
+           "contract.direct-zkir-official-text.json")
+    in
+    assert_contains
+      (description ^ " official text has irsource candidate")
+      {|"officialIrSourceJsonCandidateReady": true|} unit_official_text;
+    assert_contains
+      (description ^ " official text records return-unit opcode")
+      {|"wireOpcode": "wire.return-unit"|} unit_official_text;
+    assert_contains
+      (description ^ " irsource records zero proof inputs")
+      {|"officialIrSourceJsonCandidateNumInputs": 0|} unit_official_text;
+    assert_contains
+      (description ^ " irsource records zero instructions")
+      {|"officialIrSourceJsonCandidateInstructionCount": 0|}
+      unit_official_text;
+    assert_contains
+      (description ^ " irsource records zero memory slots")
+      {|"memorySlotCount": 0|} unit_official_text;
+    assert_not_contains
+      (description ^ " avoids generic return-unit opcode blocker")
+      "official-irsource-opcode-unsupported:wire.return-unit"
+      unit_official_text;
+    let unit_ir_source =
+      read_file
+        (Filename.concat unit_dir
+           "direct-zkir/official-text/run.ir-source-v2.zkir")
+    in
+    assert_contains
+      (description ^ " irsource sidecar declares zero inputs")
+      {|"num_inputs": 0|} unit_ir_source;
+    assert_contains
+      (description ^ " irsource sidecar has empty instructions")
+      {|"instructions": []|} unit_ir_source;
+    let unit_ir_source_map =
+      read_file
+        (Filename.concat unit_dir
+           "direct-zkir/official-text/run.ir-source-v2.zkir.map.json")
+    in
+    assert_contains
+      (description ^ " irsource map sidecar records zero memory slots")
+      {|"memorySlotCount": 0|} unit_ir_source_map;
+    assert_contains
+      (description ^ " irsource map sidecar has empty memory layout")
+      {|"memoryLayout": []|} unit_ir_source_map;
+    assert_contains
+      (description ^ " irsource map sidecar has no instruction mappings")
+      {|"instructionMappings": []|} unit_ir_source_map;
+    let unit_replay_artifact =
+      read_file
+        (Filename.concat unit_dir
+           "contract.midnight-proof-runner-replay.json")
+    in
+    assert_contains
+      ("verified " ^ description ^ " replay artifact allows official success")
+      {|"officialSuccessAllowed": true|} unit_replay_artifact;
+    assert_contains
+      ("verified " ^ description ^ " replay artifact records trusted success")
+      {|"proofRunnerSuccessTrusted": true|} unit_replay_artifact;
+    assert_contains
+      ("verified " ^ description ^ " replay artifact records zero proof outputs")
+      {|"requiredProofOutputCount": 0|} unit_replay_artifact;
+    assert_contains
+      ("verified " ^ description ^ " replay artifact records zero return outputs")
+      {|"requiredReturnOutputCount": 0|} unit_replay_artifact;
+    assert_contains
+      ("verified " ^ description ^ " replay artifact records phase")
+      {|"phase": "verification"|} unit_replay_artifact;
+    assert_contains
+      ("verified " ^ description ^ " replay artifact records outcome")
+      {|"outcome": "success-verified"|} unit_replay_artifact;
+    assert_bool
+      ("verified " ^ description ^ " replay writes binary zkir")
+      (Sys.file_exists
+         (Filename.concat unit_dir "direct-zkir/official/run.bzkir"));
+    assert_bool
+      ("verified " ^ description ^ " replay writes proof output")
+      (Sys.file_exists
+         (Filename.concat unit_dir "direct-zkir/official/run.proof.json"))
   in
   let success_dir, success_manifest, success_proof_index =
     compile_with_scripts ~proof_runner_script:runner_script "success"
@@ -10288,6 +10526,16 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     (Sys.file_exists
        (Filename.concat pure_constant_dir
           "direct-zkir/official/run.proof.json"));
+  assert_verified_unit_replay
+    ~label:"runner_replay_verified_pure_unit_exit_success"
+    ~description:"pure unit EXIT-CIRCUIT"
+    ~program:pure_unit_exit_program
+    ~replay_input:pure_unit_exit_replay_input;
+  assert_verified_unit_replay
+    ~label:"runner_replay_verified_pure_unit_goback_success"
+    ~description:"pure unit GOBACK"
+    ~program:pure_unit_goback_program
+    ~replay_input:pure_unit_goback_replay_input;
   let ( pure_byte_constant_dir,
         pure_byte_constant_manifest,
         pure_byte_constant_proof_index ) =
@@ -15930,6 +16178,12 @@ let test_midnight_official_serializer_candidate_input_abi_preflight _ =
         replace_json_field "circuits" (`List (f row :: rest)) json
     | _ -> assert_failure "official text has no circuit row"
   in
+  let map_first_ast_instruction_row f ast =
+    match json_field "instructions" ast with
+    | `List (instruction :: rest) ->
+        replace_json_field "instructions" (`List (f instruction :: rest)) ast
+    | _ -> assert_failure "official text AST has no instruction row"
+  in
   let report = candidate_report official_text in
   assert_bool "valid ABI sidecar keeps serializer candidate inputs ready"
     report.Cabol_midnight.Backend.candidate_inputs_ready;
@@ -16099,6 +16353,76 @@ let test_midnight_official_serializer_candidate_input_abi_preflight _ =
   in
   assert_contains "irsource map mismatch has stable failure"
     "candidate-input-irsource-map-invalid:commit" rendered;
+  let unit_program =
+    parse_source ~filename:"pure_unit_candidate_preflight.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-UNIT-CANDIDATE-PREFLIGHT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EXIT-CIRCUIT.
+
+END CONTRACT PURE-UNIT-CANDIDATE-PREFLIGHT.
+|}
+  in
+  let unit_ir = Cabol_midnight.Midnight_ir.lower_program unit_program in
+  assert_equal [] unit_ir.diagnostics;
+  let unit_official_text =
+    Cabol_midnight.Direct_zkir_emit.official_text_json
+      ~official_serializer_pin:pin unit_ir
+  in
+  let unit_midnight_abi =
+    Cabol_midnight.Backend.midnight_abi_json ~backend_mode unit_ir
+  in
+  let unit_report =
+    Cabol_midnight.Backend.official_serializer_candidate_input_report_json
+      ~requested_official:true ~backend_mode
+      ~expected_contract:"PURE-UNIT-CANDIDATE-PREFLIGHT"
+      ~serializer_pin_verified:true ~serializer_contract_pinned:true
+      ~planned_circuits:[ "run" ] ~midnight_abi:unit_midnight_abi
+      unit_official_text
+  in
+  assert_bool "valid unit candidate keeps serializer inputs ready"
+    unit_report.Cabol_midnight.Backend.candidate_inputs_ready;
+  let bad_unit_official_text =
+    map_first_circuit_row
+      (fun row ->
+        let ast =
+          json_field "officialTextAst" row
+          |> map_first_ast_instruction_row
+               (replace_json_field "inputWireIds"
+                  (`String "not-an-empty-list"))
+        in
+        replace_json_field "officialTextAst" ast row)
+      unit_official_text
+  in
+  let bad_unit_report =
+    Cabol_midnight.Backend.official_serializer_candidate_input_report_json
+      ~requested_official:true ~backend_mode
+      ~expected_contract:"PURE-UNIT-CANDIDATE-PREFLIGHT"
+      ~serializer_pin_verified:true ~serializer_contract_pinned:true
+      ~planned_circuits:[ "run" ] ~midnight_abi:unit_midnight_abi
+      bad_unit_official_text
+  in
+  assert_bool "malformed unit AST list fails serializer inputs"
+    (not bad_unit_report.Cabol_midnight.Backend.candidate_inputs_ready);
+  assert_equal "candidate-inputs-invalid"
+    bad_unit_report.Cabol_midnight.Backend.candidate_input_status;
+  let rendered =
+    Cabol_midnight.Midnight_ir.pp_json
+      bad_unit_report.candidate_input_json
+  in
+  assert_contains "malformed unit AST keeps empty irsource rejected"
+    "candidate-input-irsource-json-shape-invalid:run" rendered;
+  assert_contains "malformed unit AST keeps empty irsource map rejected"
+    "candidate-input-irsource-map-invalid:run" rendered;
   let bad_contract_interface =
     json_field "contractInterface" midnight_abi
     |> replace_json_field "circuits" (`List [])

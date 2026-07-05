@@ -157,14 +157,19 @@ return/ledger boundary flows report
 `official-irsource-data-constr-*` blockers and proof-input staging rows.
 
 2026-07-05 Midnight MZK-G/O unit-completion follow-up: pure
-`EXIT-CIRCUIT` / bare `GOBACK` circuits with return type `[]` now have
-focused official IrSource candidate coverage. The `wire.return-unit` row
-remains present in the official-text AST and direct handoff artifacts,
-while IrSource lowering emits the closed zero-input, zero-instruction
-program (`num_inputs: 0`, `instructions: []`) plus an empty memory
-layout/map. This records unit completion as a supported no-output
-candidate shape without inventing an IrSource no-op instruction and
-without promoting final official `.bzkir`/key success.
+`EXIT-CIRCUIT` / bare `GOBACK` circuits with return type `[]` now
+promote through verified official-direct replay. The `wire.return-unit`
+row remains present in the official-text AST and direct handoff
+artifacts, while IrSource lowering emits the closed zero-input,
+zero-instruction program (`num_inputs: 0`, `instructions: []`) plus an
+explicitly empty memory layout/map. The serializer candidate-input gate
+now admits that empty IrSource shape only when the typed official-text
+AST is a one-instruction `wire.return-unit` circuit with return type
+`[]`; other empty IrSource candidates remain invalid. Focused lifecycle
+fixtures cover both `EXIT-CIRCUIT` and bare `GOBACK`, validate zero
+replay inputs and zero proof/return outputs, and promote to
+`officialZkir: true` / `rawZkirEmitted: true` under verified fake-tool
+pins without inventing an IrSource no-op instruction.
 
 2026-07-05 Midnight MZK-O source-shape blocker follow-up: official
 IrSource candidate readiness now has an additional source-shape blocker
@@ -4118,10 +4123,9 @@ return to `load_imm` plus `output`, or `identity<T>` to checked `copy`
 instructions plus `output`, promote through external validation,
 delegated proof artifact generation, verified proof-runner replay, and
 set `officialZkir` / `rawZkirEmitted` true in the final manifest.
-Pure unit completion (`EXIT-CIRCUIT` / bare `GOBACK`) is also in the
-official IrSource candidate subset as a zero-input, zero-instruction
-program, but it is not yet claimed as a verified proof-runner promoted
-success path.
+Pure unit completion (`EXIT-CIRCUIT` / bare `GOBACK`) is now in the
+verified proof-runner promoted subset as a zero-input,
+zero-instruction program with zero proof/return outputs.
 Mutable state merge across branch arms, branch-local assignments
 followed by a post-branch return, private-tainted conditions,
 non-return branch arms, arithmetic expressions, and non-Boolean unary
@@ -4391,7 +4395,8 @@ concat return; fixed
 `LENGTH OF`; exact byte-vector and `Uint<64>`
 `FUNCTION IDENTITY(...)`; scalar read-only ledger return; byte-vector
 read-only ledger return; simple scalar and exact `Bytes<32>` disclosed
-ledger writes; and qualified group-leaf ledger return. The CLI
+ledger writes; qualified group-leaf ledger return; and pure
+`EXIT-CIRCUIT` / bare `GOBACK` unit completion. The CLI
 exposes this policy through
 `--midnight-backend MODE` on `compile`, `batch`, and `watch`; valid
 modes are `compact-managed-zkir`, `experimental-direct-handoff`, and
@@ -5778,7 +5783,9 @@ The same direct artifact path covers pure `EXIT-CIRCUIT` / bare
 raw-text, and final experimental raw-artifact rows, including source
 line-map payload summaries. The official IrSource candidate for the same
 shape is the empty v2.1 program with zero proof inputs and empty
-instruction/source-map rows.
+instruction/source-map rows, and the official-direct lifecycle now
+promotes both source spellings through verified replay with zero proof
+outputs.
 CABOL also writes
 `contract.direct-zkir-comparison.json`, a reference-comparison handoff
 that connects each direct-eligible circuit's plan/draft/wire-program /
