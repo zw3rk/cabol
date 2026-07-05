@@ -11810,6 +11810,40 @@ let max_indexed_output_index theorem =
   |> List.filter_map indexed_output_predicate_index
   |> List.fold_left max 0
 
+let theorem_prefers_opaque_output_tail theorem =
+  match theorem.conclusion with
+  | BlasterAcceptsImplies _ -> false
+  | BlasterPredicatesImplyAccepts predicates ->
+      let has_first_output_datum_witness =
+        List.exists
+          (function
+            | BlasterOutputAtScriptHashDatumFieldEquals (0, _, _, _) ->
+                true
+            | _ -> false)
+          predicates
+      in
+      let has_later_script_value_witness =
+        List.exists
+          (function
+            | BlasterOutputAtScriptHashLovelaceTotalQuantity
+                (index, _, _) ->
+                index > 0
+            | _ -> false)
+          predicates
+      in
+      let has_later_address_witness =
+        List.exists
+          (function
+            | BlasterOutputAtAddress (index, _)
+            | BlasterOutputAtAddressLovelaceAtLeast (index, _, _) ->
+                index > 0
+            | _ -> false)
+          predicates
+      in
+      has_first_output_datum_witness
+      && has_later_script_value_witness
+      && has_later_address_witness
+
 let max_indexed_input_index theorem =
   let predicates =
     match theorem.conclusion with
@@ -11861,10 +11895,18 @@ let indexed_output_datum_field_source_facts theorem =
       |> List.filter_map (fun fact -> fact)
   | BlasterAcceptsImplies _ -> []
 
-let indexed_output_source_fact_projection_blocks theorem =
+let indexed_output_source_fact_projection_blocks
+    ?(max_output_projection_index = max_int) theorem =
   match theorem.conclusion with
   | BlasterAcceptsImplies _ -> ("", "")
   | BlasterPredicatesImplyAccepts predicates ->
+      let output_projection_lines predicate lines =
+        match indexed_output_predicate_index predicate with
+        | Some output_index
+          when output_index >= max_output_projection_index ->
+            []
+        | _ -> lines
+      in
       let projection_lines, clear_lines =
         predicates
         |> List.mapi (fun index predicate ->
@@ -11901,40 +11943,44 @@ let indexed_output_source_fact_projection_blocks theorem =
                      Printf.sprintf "    try clear %s\n" fact_name )
              | BlasterOutputAtScriptHash _ ->
                  Some
-                   ( [ Printf.sprintf
-                         "    try have %sIndexedOutput := %s\n"
-                         fact_name
-                         fact_name ],
+                   ( output_projection_lines predicate
+                       [ Printf.sprintf
+                           "    try have %sIndexedOutput := %s\n"
+                           fact_name
+                           fact_name ],
                      Printf.sprintf "    try clear %s\n" fact_name )
              | BlasterOutputAtScriptHashDatumFieldEquals _ ->
                  Some
-                   ( [ Printf.sprintf
-                         "    try have %sIndexedScript := %s.left\n"
-                         fact_name
-                         fact_name;
-                       Printf.sprintf
-                         "    try have %sIndexedDatumField := %s.right\n"
-                         fact_name
-                         fact_name ],
+                   ( output_projection_lines predicate
+                       [ Printf.sprintf
+                           "    try have %sIndexedScript := %s.left\n"
+                           fact_name
+                           fact_name;
+                         Printf.sprintf
+                           "    try have %sIndexedDatumField := %s.right\n"
+                           fact_name
+                           fact_name ],
                      Printf.sprintf "    try clear %s\n" fact_name )
              | BlasterOutputAtScriptHashLovelaceTotalQuantity _ ->
                  Some
-                   ( [ Printf.sprintf
-                         "    try have %sIndexedScript := %s.left\n"
-                         fact_name
-                         fact_name;
-                       Printf.sprintf
-                         "    try have %sIndexedLovelace := %s.right\n"
-                         fact_name
-                         fact_name ],
+                   ( output_projection_lines predicate
+                       [ Printf.sprintf
+                           "    try have %sIndexedScript := %s.left\n"
+                           fact_name
+                           fact_name;
+                         Printf.sprintf
+                           "    try have %sIndexedLovelace := %s.right\n"
+                           fact_name
+                           fact_name ],
                      Printf.sprintf "    try clear %s\n" fact_name )
              | BlasterOutputAtAddress _
              | BlasterOutputAtAddressLovelaceAtLeast _ ->
                  Some
-                   ( [ Printf.sprintf
-                         "    try have %sIndexedOutput := %s\n"
-                         fact_name
-                         fact_name ],
+                   ( output_projection_lines predicate
+                       [ Printf.sprintf
+                           "    try have %sIndexedOutput := %s\n"
+                           fact_name
+                           fact_name ],
                      Printf.sprintf "    try clear %s\n" fact_name )
              | _ -> None)
         |> List.filter_map (fun projection -> projection)
@@ -12337,6 +12383,12 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         | Some limit -> max indexed_slots limit
         | None -> indexed_slots
       in
+      let output_split_count =
+        if theorem_prefers_opaque_output_tail theorem then
+          1
+        else
+          output_split_count
+      in
       let has_indexed_output_predicate =
         let predicates =
           match theorem.conclusion with
@@ -12459,19 +12511,37 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                           fact_name ^ "IndexedLovelace" ]
                     | BlasterPredicatesImplyAccepts _,
                       BlasterOutputAtScriptHash _ ->
-                        [ fact_name ^ "IndexedOutput" ]
+                        (match indexed_output_predicate_index predicate with
+                         | Some output_index
+                           when output_index >= output_split_count ->
+                             []
+                         | _ -> [ fact_name ^ "IndexedOutput" ])
                     | BlasterPredicatesImplyAccepts _,
                       BlasterOutputAtScriptHashDatumFieldEquals _ ->
-                        [ fact_name ^ "IndexedScript";
-                          fact_name ^ "IndexedDatumField" ]
+                        (match indexed_output_predicate_index predicate with
+                         | Some output_index
+                           when output_index >= output_split_count ->
+                             []
+                         | _ ->
+                             [ fact_name ^ "IndexedScript";
+                               fact_name ^ "IndexedDatumField" ])
                     | BlasterPredicatesImplyAccepts _,
                       BlasterOutputAtScriptHashLovelaceTotalQuantity _ ->
-                        [ fact_name ^ "IndexedScript";
-                          fact_name ^ "IndexedLovelace" ]
+                        (match indexed_output_predicate_index predicate with
+                         | Some output_index
+                           when output_index >= output_split_count ->
+                             []
+                         | _ ->
+                             [ fact_name ^ "IndexedScript";
+                               fact_name ^ "IndexedLovelace" ])
                     | BlasterPredicatesImplyAccepts _,
                       (BlasterOutputAtAddress _
                       | BlasterOutputAtAddressLovelaceAtLeast _) ->
-                        [ fact_name ^ "IndexedOutput" ]
+                        (match indexed_output_predicate_index predicate with
+                         | Some output_index
+                           when output_index >= output_split_count ->
+                             []
+                         | _ -> [ fact_name ^ "IndexedOutput" ])
                     | _ -> []
                   in
                   fact_name :: projected_names
@@ -12576,10 +12646,16 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                   indent
             in
             let split_simp = simp_line_with_indent "      " facts in
+            let tail_split =
+              if output_split_count <= 1 then
+                ""
+              else
+                tail_splits "  " 1 "outputRest"
+            in
             Printf.sprintf
               "  all_goals\n    cases txInfoOutputs <;>\n%s    try contradiction\n    rename_i outputData1 outputRest\n%s"
               split_simp
-              (tail_splits "  " 1 "outputRest")
+              tail_split
       in
       let record_facts =
         script_info_facts @ input_facts @ output_facts
@@ -13031,6 +13107,19 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         else
           ""
       in
+      let projected_data_equality_simp =
+        let projected_names =
+          source_fact_names_with_projections (fun _ -> true)
+          |> List.filter (fun name ->
+               string_contains ~needle:"Indexed" name)
+        in
+        match projected_names with
+        | [] -> ""
+        | names ->
+            Printf.sprintf
+              "  all_goals\n    try simp [PlutusCore.Data.equalsData] at %s\n"
+              (String.concat " " names)
+      in
       let datum_split =
         if transparent_datum_facts = [] then
           ""
@@ -13046,7 +13135,8 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
            || (has_output_bound_guard && output_facts <> []))
           && not (theorem_can_clear_projection_facts ~program theorem)
         then
-          indexed_output_source_fact_projection_blocks theorem
+          indexed_output_source_fact_projection_blocks
+            ~max_output_projection_index:output_split_count theorem
         else
           ("", "")
       in
@@ -13262,6 +13352,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
       ^ transparent_datum_contradiction
       ^ redeemer_split
       ^ output_slot_fact_clear
+      ^ projected_data_equality_simp
   | Certifying | Rewarding | Voting | Proposing -> ""
 
 let diagnostic_theorem_defs ~program theorem =
@@ -13613,6 +13704,7 @@ let lean_source_with_prep_fuel ~prep_fuel:_ ~solver_timeout ~program ~artifact_h
   Printf.sprintf
     {|import Blaster
 import PlutusCore.Data
+import PlutusCore.Data.Lemmas
 import PlutusCore.UPLC.Utils
 import CardanoLedgerApi.V3
 import CabolBlaster.Prepared

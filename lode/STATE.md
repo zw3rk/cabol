@@ -8,11 +8,11 @@
 > evidence for `Valid`; CTF-06, CTF-07, and CTF-09 use the local
 > `BLASTER_LAKE_PREP_CEK=1` generated-project patch profile. The
 > extended bank corpus is fully in-source Blasterized and now
-> nonrecursive at manifest level; bank-03 and bank-06 have strict
-> focused/Nix Blaster evidence for `Valid` and focused Make gates,
-> while bank-00..02, bank-04..05, and bank-07..13 still need strict
-> proof closure. No mapped CTF or bank item is missing source-level
-> Blasterization. Current 2026-07-05 splits: Bank-00 and Bank-02 are
+> nonrecursive at manifest level; bank-02, bank-03, and bank-06 have
+> strict focused/Nix Blaster evidence for `Valid` and focused Make
+> gates, while bank-00..01, bank-04..05, and bank-07..13 still need
+> strict proof closure. No mapped CTF or bank item is missing
+> source-level Blasterization. Current 2026-07-06 splits: Bank-00 is
 > theorem/SMT proof-search after fast warmed `CabolBlaster.Optimize`;
 > Bank-10, Bank-12, and Bank-13 are optimizer/proof-shape scale after
 > preparation/obligations, with the Bank-10 return-frame fast path ruled
@@ -866,8 +866,9 @@ output 0 account continuation, output 1 bank lovelace, and output 2
 attacker payout source facts. `Spec`, `Prepared`, and `Obligations` all
 built for the same nonrecursive 83,895-byte / 1,030-line / 159-builtin
 profile, but strict `CabolBlaster.Theorems` still timed out after the
-full 1200s Lake cap. Bank-02 remains theorem/SMT proof-search after fast
-optimization, not missing indexed-output source-fact projection.
+full 1200s Lake cap. At that checkpoint, Bank-02 remained theorem/SMT
+proof-search after fast optimization, not missing indexed-output
+source-fact projection.
 Scratch theorem modules in the preserved workspace then showed the
 generated prelude leaves exactly four residual spending goals before the
 final solver. Adding `try simp_all; try omega` before the final solver
@@ -892,8 +893,8 @@ predicate. A fresh
 generated the expected finite `outputRest3` tail contradiction split and
 rebuilt `Spec`, `Prepared`, and `Obligations`, but strict
 `CabolBlaster.Theorems` still timed out after the full 1200s Lake cap.
-Treat the symbolic output-tail issue as closed; Bank-02 is still final
-theorem/SMT proof-search work.
+Treat the symbolic output-tail issue as closed; at that checkpoint,
+Bank-02 was still final theorem/SMT proof-search work.
 A later redeemer/tag theorem generator pass splits the current redeemer
 payload after the structural context split, unfolds the
 `cabolCurrentRedeemerConstrTagIs` source fact once, and then splits the
@@ -901,10 +902,22 @@ declared top-level redeemer fields used by Bank-02. A fresh
 `/tmp/cabol-bank02-redeemer-tag-proof/bank-02-mutual-exclusion.blaster`
 run rebuilt `Spec`, `Prepared`, and `Obligations`, but strict
 `CabolBlaster.Theorems` still timed out after the full 1200s Lake cap.
-Keep Bank-02 open as theorem/SMT proof-search work. A scratch spending
-datum payload split is explicitly ruled out as a standalone fix: the
-fresh generated theorem failed earlier with a deterministic `whnf`
-heartbeat and stack overflow at `CabolBlaster/Theorems.lean:14`.
+At that checkpoint, Bank-02 stayed open as theorem/SMT proof-search
+work. A scratch spending datum payload split is explicitly ruled out as
+a standalone fix: the fresh generated theorem failed earlier with a
+deterministic `whnf` heartbeat and stack overflow at
+`CabolBlaster/Theorems.lean:14`.
+
+2026-07-06 bank-02 opaque-output-tail closure: the theorem generator now
+keeps later outputs opaque for the Bank-02 indexed-output shape, omits
+source-fact projections for those opaque tail outputs, skips redundant
+tail spine splitting when only output 0 is exposed, imports
+`PlutusCore.Data.Lemmas`, and simplifies projected `equalsData` facts
+before the final solver. A fresh non-reused prep-CEK proof gate at
+`/tmp/cabol-bank02-final-proof/bank-02-mutual-exclusion.blaster` built
+`Spec`, `Prepared`, `Obligations`, and `CabolBlaster.Theorems`; the
+theorem target built in 270s and reported `Valid`. Bank-02 is now strict
+focused/Nix Blaster `Valid`, not remaining theorem/SMT proof-search.
 
 2026-07-02 bank-09/bank-10/cheque witness follow-up: the remaining
 unclosed source theorems now mirror more of their validator runtime
@@ -1791,8 +1804,9 @@ around the constructor/datum splits, the theorem still failed before
 Blaster closed: selected-field hypotheses expanded into large residual
 selector branches, and two branch simplifications hit Lean's max
 recursion depth. Do not promote the selected-output bridge as a
-standalone generator fix; Bank-02 remains theorem/proof-shape work over a
-nonrecursive profile whose `Optimize` target completes.
+standalone generator fix; at that checkpoint, Bank-02 remained
+theorem/proof-shape work over a nonrecursive profile whose `Optimize`
+target completes.
 
 2026-07-03 bank-02 clean long-baseline proof recheck: after regenerating
 the preserved `/tmp/cabol-bank02-clean-head` project back to a clean
@@ -1956,8 +1970,9 @@ timeout rebuilt the current nonrecursive 83,895-byte / 1,030-line /
 159-builtin profile. `Spec`, `Prepared`, and `Obligations` all built, and
 the direct warmed `CabolBlaster.Optimize` target completed in 6.1s with
 `Undetermined`. The strict `CabolBlaster.Theorems` target still timed out
-after 1200s, so Bank-02 remains theorem/SMT proof-search work after
-optimization, not generated source, CEK preparation, or optimizer scale.
+after 1200s, so at that checkpoint Bank-02 remained theorem/SMT
+proof-search work after optimization, not generated source, CEK
+preparation, or optimizer scale.
 A later `/tmp/cabol-bank02-natmatch` rerun with the productized
 Nat-literal direct matcher kept `Spec`/`Obligations` green and warmed
 `CabolBlaster.Optimize` fast (`Undetermined` in 3.9s), but warmed
@@ -1992,6 +2007,12 @@ Lake timeout built `Spec`, `Prepared`, and `Obligations`, but strict
 `CabolBlaster.Theorems` still timed out after the full 1200s cap. Bank-02
 therefore remains theorem/SMT proof-search work, not missing source
 Blasterization or missing indexed output syntax.
+
+2026-07-06 bank-02 strict closure follow-up: the stale timeout
+classification above is superseded by the opaque-output-tail theorem
+shape. A fresh `/tmp/cabol-bank02-final-proof` run with
+`BLASTER_LAKE_REUSE=0`, `BLASTER_LAKE_PREP_CEK=1`, and a 1200s Lake cap
+built `CabolBlaster.Theorems` in 270s and reported `Valid`.
 
 2026-07-02 theorem-function operand follow-up: bounded
 `FUNCTION COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,

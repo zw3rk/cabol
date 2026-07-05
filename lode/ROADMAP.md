@@ -2953,12 +2953,13 @@ dependencies.
   repository currently lists the original challenge folders
   `00_hello_world` through `10_king_of_cardano` plus the bank-series
   folders `bank_00_core_invariant` through `bank_13_almost_there`.
-  Status as of 2026-07-05: local CTF-01 through CTF-10 and bank-00
+  Status as of 2026-07-06: local CTF-01 through CTF-10 and bank-00
   through bank-13 transcriptions carry in-file Blaster defect theorems.
   CTF-01 through CTF-10 have strict focused/Nix `Valid` proof evidence.
-  Bank manifests are fully in-source Blasterized and nonrecursive; only
-  bank-00, bank-01, bank-02, bank-04, bank-05, and bank-07 through
-  bank-13 remain open for strict proof closure. Keep `00_hello_world`
+  Bank manifests are fully in-source Blasterized and nonrecursive;
+  bank-02, bank-03, and bank-06 are strict `Valid`, while only bank-00,
+  bank-01, bank-04, bank-05, and bank-07 through bank-13 remain open for
+  strict proof closure. Keep `00_hello_world`
   skipped as the non-defect warmup, and keep the upstream folder audit as the
   guard for regressions and future upstream additions. Any newly-added
   upstream challenge folder still requires either a local CABOL
@@ -3423,9 +3424,9 @@ dependencies.
   generated-theorem edits that unfold script-address helpers and split
   output datum-field cases prune simple impossible branches, but the
   patched theorem still times out, and a naive deeper output-tail split
-  hits Lean tactic naming errors. Do not promote those edits alone;
-  Bank-02 remains theorem/proof-shape work, not optimizer-build scale or
-  missing source Blasterization.
+  hits Lean tactic naming errors. Do not promote those edits alone; at
+  that checkpoint, Bank-02 remained theorem/proof-shape work, not
+  optimizer-build scale or missing source Blasterization.
   A later fresh `/tmp/cabol-bank02-clean-head` HEAD regeneration rebuilt
   `Spec`, `Prepared`, `Obligations`, and `Optimize`; `Optimize` completed
   in 3.9s with `Undetermined`. A scratch theorem edit that only split the
@@ -3735,7 +3736,8 @@ dependencies.
   generated the expected finite `outputRest3` tail contradiction split and
   rebuilt `Spec`, `Prepared`, and `Obligations`, but strict
   `CabolBlaster.Theorems` still timed out after the full 1200s Lake cap.
-  Treat the symbolic output-tail issue as closed; Bank-02 is still final
+  Treat the symbolic output-tail issue as closed; at that checkpoint,
+  Bank-02 was still final
   theorem/SMT proof-search work.
   A later redeemer/tag theorem generator pass now splits the current
   redeemer payload, unfolds `cabolCurrentRedeemerConstrTagIs` once, and
@@ -3746,6 +3748,17 @@ dependencies.
   A scratch spending-datum payload split is ruled out as a standalone
   fix: that generated theorem failed earlier with a deterministic `whnf`
   heartbeat and stack overflow at `CabolBlaster/Theorems.lean:14`.
+  A 2026-07-06 opaque-output-tail theorem-shape pass supersedes that
+  Bank-02 open classification. The generator now keeps later outputs
+  opaque for the Bank-02 indexed-output shape, omits projections for
+  opaque tail outputs, skips redundant tail splitting when only output 0
+  is exposed, imports `PlutusCore.Data.Lemmas`, and simplifies projected
+  `equalsData` facts before the final solver. A fresh non-reused
+  prep-CEK gate in
+  `/tmp/cabol-bank02-final-proof/bank-02-mutual-exclusion.blaster` built
+  `Spec`, `Prepared`, `Obligations`, and `CabolBlaster.Theorems`; the
+  theorem target built in 270s and reported `Valid`. Bank-02 is now
+  strict focused/Nix Blaster `Valid`.
   Later cheque probes added
   explicit source hypotheses for successful `VERIFY-ED25519-SIGNATURE`
   and extended the local prep-CEK patch with compact residual handling
@@ -4162,10 +4175,10 @@ dependencies.
   output-list splitting, leaves the attacker-payout premise intact, and
   replays `Prepared`, but `CabolBlaster.TheoremsOutputCoLocate` still
   times out under a 600s wall cap (`exit=124`). Do not promote output
-  witness co-location alone as Bank-13 closure. Treat
-  bank-00..02, bank-04..05, and
-  bank-07..13 as strict proof-closure work over nonrecursive generated
-  profiles, not missing in-source Blaster sections.
+  witness co-location alone as Bank-13 closure. Treat bank-00..01,
+  bank-04..05, and bank-07..13 as strict proof-closure work over
+  nonrecursive generated profiles, not missing in-source Blaster
+  sections.
   A 2026-06-19 follow-up closed the earlier `ctf-01-sell-nft`
   preparation timeout by adding bounded
   `FIELD-INDEX OUTPUTS OCCURS 1 TIMES` context metadata and a
@@ -5284,9 +5297,9 @@ dependencies.
   CTF-10 and bank-00 through bank-13 are represented as CABOL contracts
   with in-source Blaster defect theorems. CTF-01 through CTF-10 have
   strict focused/Nix `Valid` proof evidence. Bank-00 through bank-13 are
-  fully in-source Blasterized and nonrecursive at manifest level; bank-03
-  and bank-06 are strict `Valid`, while bank-00, bank-01, bank-02,
-  bank-04, bank-05, and bank-07 through bank-13 remain open for
+  fully in-source Blasterized and nonrecursive at manifest level;
+  bank-02, bank-03, and bank-06 are strict `Valid`, while bank-00,
+  bank-01, bank-04, bank-05, and bank-07 through bank-13 remain open for
   optimizer/proof-shape/theorem scale. Keep the corpus organized so each
   translated challenge can be
   regenerated and checked independently. `make audit-cardano-ctf` is the

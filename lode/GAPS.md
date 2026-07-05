@@ -6,15 +6,15 @@ experimental Midnight/ZKIR target or the generated property-testing
 framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 `lode/PROPERTY_TESTING_DESIGN.md` for those remaining-work checklists.
 
-> Last updated: 2026-07-05. No open CRITICAL/HIGH/MEDIUM compiler
+> Last updated: 2026-07-06. No open CRITICAL/HIGH/MEDIUM compiler
 > correctness gaps are known. CTF-06, CTF-07, and CTF-09 now have
 > focused Nix-backed Blaster proof gates reporting `Valid` under the
 > local `BLASTER_LAKE_PREP_CEK=1` generated-project patch profile. The
 > extended bank corpus is fully in-source Blasterized and now
-> nonrecursive at manifest level; bank-03 and bank-06 are strict
-> `Valid`, while bank-00..02, bank-04..05, and bank-07..13 still need
-> strict proof closure. The remaining hard fixtures are now classified
-> past source Blasterization. Bank-00 and Bank-02 are theorem/SMT
+> nonrecursive at manifest level; bank-02, bank-03, and bank-06 are
+> strict `Valid`, while bank-00..01, bank-04..05, and bank-07..13 still
+> need strict proof closure. The remaining hard fixtures are now
+> classified past source Blasterization. Bank-00 is theorem/SMT
 > proof-search after fast warmed `CabolBlaster.Optimize`; Bank-10,
 > Bank-12, and Bank-13 are optimizer/proof-shape scale after
 > preparation/obligations; the other open bank fixtures remain strict
@@ -151,7 +151,8 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > generated the expected finite `outputRest3` tail contradiction split and
 > rebuilt `Spec`, `Prepared`, and `Obligations`, but strict
 > `CabolBlaster.Theorems` still timed out after the full 1200s Lake cap.
-> Treat the symbolic output-tail issue as closed; Bank-02 is still final
+> Treat the symbolic output-tail issue as closed; at that checkpoint,
+> Bank-02 was still final
 > theorem/SMT proof-search work.
 > A later redeemer/tag theorem generator pass now splits the current
 > redeemer payload, unfolds `cabolCurrentRedeemerConstrTagIs` once, and
@@ -242,6 +243,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > pre-solver simplification, solver-timeout tuning, or transparent-datum
 > contradiction splitting; target a smaller residual theorem or a deeper
 > prepared-residual bridge.
+> A 2026-07-06 Bank-02 opaque-output-tail theorem-shape pass supersedes
+> that open classification. The generator now keeps later outputs opaque
+> for the Bank-02 indexed-output theorem shape, omits projections for
+> opaque tail outputs, skips redundant tail splitting when only output 0
+> is exposed, imports `PlutusCore.Data.Lemmas`, and simplifies projected
+> `equalsData` facts before the final solver. A fresh non-reused prep-CEK
+> gate in
+> `/tmp/cabol-bank02-final-proof/bank-02-mutual-exclusion.blaster` built
+> `Spec`, `Prepared`, `Obligations`, and `CabolBlaster.Theorems`; the
+> theorem target built in 270s and reported `Valid`. Bank-02 is now
+> strict focused/Nix Blaster `Valid`.
 > A later current-HEAD Bank-00 probe rebuilt `Prepared`, `Obligations`,
 > and `Diagnostics`, then confirmed that scratch output-only output/address
 > splitting, reduced-hypothesis clearing, and `CabolBlaster.Optimize` all
@@ -583,8 +595,9 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > 83,895-byte / 1,030-line / 159-builtin profile; direct warmed
 > `CabolBlaster.Optimize` completed in 6.1s with `Undetermined`, while
 > strict `CabolBlaster.Theorems` timed out after the full 1200s Lake cap.
-> Bank-02 is still theorem/SMT proof-search work after optimization, not
-> generated source, CEK preparation, or optimizer scale. A later
+> At that checkpoint, Bank-02 was still theorem/SMT proof-search work
+> after optimization, not generated source, CEK preparation, or optimizer
+> scale. A later
 > `/tmp/cabol-bank02-natmatch` rerun with the productized Nat-literal
 > direct matcher kept `Spec`/`Obligations` green and warmed
 > `CabolBlaster.Optimize` fast (`Undetermined` in 3.9s), but warmed
@@ -616,6 +629,10 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > timeout. A Bank-02 exact datum-field/whole-datum `COUNT 1` source
 > probe also still timed out after 300s; datum-field witnesses remain
 > lower-bound, while the whole-datum witness is now removed as redundant.
+> A 2026-07-06 follow-up closes Bank-02 with the opaque-output-tail
+> theorem layout described above. Keep the older timeout probes as
+> historical negative evidence, but no remaining Bank-02 item is
+> classified as missing Blasterization or strict proof closure.
 > A bank-01 guard-aligned source theorem probe now carries
 > the validator's balance-transition witnesses. A later pass kept its
 > exact account input/output counts but lowered the four account
