@@ -294,6 +294,99 @@ let midnight_preview_compiles _ =
       "filesystemArtifactsWritten" false official_proof_artifacts;
     assert_json_bool "midnightPreviewSummary.officialProofArtifacts"
       "toolchainInvoked" false official_proof_artifacts;
+    let proof_file_discovery =
+      json_member "midnightPreviewSummary" "proofFileDiscovery"
+        midnight_preview_summary_json
+    in
+    assert_json_string "midnightPreviewSummary.proofFileDiscovery" "format"
+      "cabol-lsp-midnight-proof-file-discovery-preview"
+      proof_file_discovery;
+    assert_json_bool "midnightPreviewSummary.proofFileDiscovery"
+      "filesystemArtifactsWritten" false proof_file_discovery;
+    assert_json_bool "midnightPreviewSummary.proofFileDiscovery"
+      "officialToolchainInvoked" false proof_file_discovery;
+    assert_json_int "midnightPreviewSummary.proofFileDiscovery"
+      "proofCircuitCount" 1 proof_file_discovery;
+    let expected_proof_circuit =
+      match
+        json_list_member "midnightPreviewSummary.proofFileDiscovery"
+          "proofCircuits" proof_file_discovery
+      with
+      | `String circuit :: _ -> circuit
+      | _ ->
+          assert_failure
+            "midnightPreviewSummary.proofFileDiscovery proofCircuits empty"
+    in
+    let discovery_official =
+      json_member "midnightPreviewSummary.proofFileDiscovery"
+        "officialDirectArtifacts" proof_file_discovery
+    in
+    assert_json_string
+      "midnightPreviewSummary.proofFileDiscovery.officialDirectArtifacts"
+      "lifecycleStatus" "not-written-lsp-preview" discovery_official;
+    let discovery_official_circuit =
+      match
+        json_list_member
+          "midnightPreviewSummary.proofFileDiscovery.officialDirectArtifacts"
+          "circuits" discovery_official
+      with
+      | first :: _ -> first
+      | [] ->
+          assert_failure
+            "midnightPreviewSummary.proofFileDiscovery official circuits empty"
+    in
+    assert_json_string
+      "midnightPreviewSummary.proofFileDiscovery official circuit"
+      "circuit" expected_proof_circuit discovery_official_circuit;
+    let discovery_official_file =
+      match
+        json_list_member
+          "midnightPreviewSummary.proofFileDiscovery official circuit"
+          "files" discovery_official_circuit
+      with
+      | first :: _ -> first
+      | [] ->
+          assert_failure
+            "midnightPreviewSummary.proofFileDiscovery official files empty"
+    in
+    assert_json_string
+      "midnightPreviewSummary.proofFileDiscovery official file"
+      "role" "official-text-zkir" discovery_official_file;
+    assert_json_string
+      "midnightPreviewSummary.proofFileDiscovery official file"
+      "path"
+      (Printf.sprintf "direct-zkir/official/%s.zkir" expected_proof_circuit)
+      discovery_official_file;
+    let discovery_managed =
+      json_member "midnightPreviewSummary.proofFileDiscovery"
+        "managedCompactArtifacts" proof_file_discovery
+    in
+    let discovery_managed_circuit =
+      match
+        json_list_member
+          "midnightPreviewSummary.proofFileDiscovery.managedCompactArtifacts"
+          "circuits" discovery_managed
+      with
+      | first :: _ -> first
+      | [] ->
+          assert_failure
+            "midnightPreviewSummary.proofFileDiscovery managed circuits empty"
+    in
+    let discovery_managed_file =
+      match
+        json_list_member
+          "midnightPreviewSummary.proofFileDiscovery managed circuit"
+          "files" discovery_managed_circuit
+      with
+      | first :: _ -> first
+      | [] ->
+          assert_failure
+            "midnightPreviewSummary.proofFileDiscovery managed files empty"
+    in
+    assert_json_string
+      "midnightPreviewSummary.proofFileDiscovery managed file"
+      "path" (Printf.sprintf "zkir/%s.zkir" expected_proof_circuit)
+      discovery_managed_file;
     let official_runner_replay =
       json_member "midnightPreviewSummary" "officialProofRunnerReplay"
         midnight_preview_summary_json

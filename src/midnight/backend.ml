@@ -6442,6 +6442,202 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
       ("message", `String message);
     ]
 
+let proof_file_discovery_json ~output_dir ~backend_mode ~proof_circuits
+    ~official_direct_proof_artifacts =
+  let managed_artifact_path circuit suffix =
+    Printf.sprintf "%s/%s.%s"
+      (if suffix = "prover" || suffix = "verifier" then "keys" else "zkir")
+      circuit suffix
+  in
+  let managed_file_row circuit_index circuit role status_field suffix =
+    let path = managed_artifact_path circuit suffix in
+    `Assoc
+      [
+        ("role", `String role);
+        ("path", `String path);
+        ( "statusPath",
+          `String
+            (Printf.sprintf "proofArtifactStatus[%d].%s" circuit_index
+               status_field) );
+        ("artifactStatus", artifact_status_json ~output_dir path);
+      ]
+  in
+  let managed_circuit_row circuit_index circuit =
+    `Assoc
+      [
+        ("circuit", `String circuit);
+        ("artifactRoot", `String "zkir/");
+        ("keyRoot", `String "keys/");
+        ( "files",
+          `List
+            [
+              managed_file_row circuit_index circuit "managed-text-zkir" "zkir"
+                "zkir";
+              managed_file_row circuit_index circuit "managed-binary-zkir"
+                "bzkir" "bzkir";
+              managed_file_row circuit_index circuit "managed-prover-key"
+                "proverKey" "prover";
+              managed_file_row circuit_index circuit "managed-verifier-key"
+                "verifierKey" "verifier";
+            ] );
+      ]
+  in
+  let official_file_specs =
+    [
+      ("official-text-zkir", "textZkir", "zkir");
+      ("official-binary-zkir", "binaryZkir", "bzkir");
+      ("official-prover-key", "proverKey", "prover");
+      ("official-verifier-key", "verifierKey", "verifier");
+      ("official-zkir-source-map", "sourceMap", "zkir.map.json");
+    ]
+  in
+  let official_file_row circuit_index circuit (role, status_field, suffix) =
+    let status = field_or_null status_field circuit in
+    let circuit_name =
+      Option.value (assoc_string "circuit" circuit) ~default:"<unknown>"
+    in
+    let path =
+      Option.value (assoc_string "path" status)
+        ~default:(official_direct_artifact_path circuit_name suffix)
+    in
+    `Assoc
+      [
+        ("role", `String role);
+        ("path", `String path);
+        ( "statusPath",
+          `String
+            (Printf.sprintf "officialDirectProofArtifacts.circuits[%d].%s"
+               circuit_index status_field) );
+        ("artifactStatus", status);
+        ("present", field_or_null "present" status);
+        ("generationStatus", field_or_null "generationStatus" status);
+        ( "trustedForCurrentCompile",
+          field_or_null "trustedForCurrentCompile" status );
+        ("stale", field_or_null "stale" status);
+        ("failurePhase", field_or_null "failurePhase" status);
+      ]
+  in
+  let official_circuit_row circuit_index circuit =
+    `Assoc
+      [
+        ( "circuit",
+          `String
+            (Option.value (assoc_string "circuit" circuit)
+               ~default:"<unknown>") );
+        ("artifactRoot", `String "direct-zkir/official/");
+        ( "files",
+          `List
+            (List.map
+               (official_file_row circuit_index circuit)
+               official_file_specs) );
+      ]
+  in
+  let official_circuits =
+    assoc_list "circuits" official_direct_proof_artifacts
+  in
+  let external_lifecycle =
+    field_or_null "externalProofToolLifecycle" official_direct_proof_artifacts
+  in
+  `Assoc
+    [
+      ("format", `String "cabol-midnight-proof-file-discovery");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("backendMode", `String (backend_mode_name backend_mode));
+      ("manifest", `String "contract.midnight-artifacts.json");
+      ("proofArtifactIndex", `String "contract.proof-artifacts.json");
+      ("midnightAbi", `String midnight_abi_artifact_name);
+      ("proofRunnerReplay", `String official_proof_runner_replay_artifact_name);
+      ("proofArtifactsRequired", `Bool (proof_circuits <> []));
+      ("proofCircuitCount", `Int (List.length proof_circuits));
+      ("proofCircuits", string_list_json proof_circuits);
+      ( "statusSources",
+        `Assoc
+          [
+            ("managedCompactArtifacts", `String "proofArtifactStatus");
+            ("officialDirectArtifacts", `String "officialDirectProofArtifacts");
+            ( "officialDirectProofRunnerMachine",
+              `String "officialDirectProofRunnerMachine" );
+          ] );
+      ( "managedCompactArtifacts",
+        `Assoc
+          [
+            ("artifactRoot", `String "zkir/");
+            ("keyRoot", `String "keys/");
+            ("statusPath", `String "proofArtifactStatus");
+            ( "requiredRoles",
+              string_list_json
+                [
+                  "managed-text-zkir";
+                  "managed-binary-zkir";
+                  "managed-prover-key";
+                  "managed-verifier-key";
+                ] );
+            ( "circuits",
+              `List (List.mapi managed_circuit_row proof_circuits) );
+          ] );
+      ( "officialDirectArtifacts",
+        `Assoc
+          [
+            ("artifactRoot", `String "direct-zkir/official/");
+            ("statusPath", `String "officialDirectProofArtifacts");
+            ( "lifecycleStatus",
+              field_or_null "status" official_direct_proof_artifacts );
+            ( "machineStatusPath",
+              `String "officialDirectProofArtifacts.machineStatus" );
+            ( "machineDiagnosticsPath",
+              `String "officialDirectProofArtifacts.machineDiagnostics" );
+            ( "machineDiagnosticCountPath",
+              `String "officialDirectProofArtifacts.machineDiagnosticCount" );
+            ( "staleArtifactsPresent",
+              field_or_null "staleArtifactsPresent"
+                official_direct_proof_artifacts );
+            ( "staleArtifactCount",
+              field_or_null "staleArtifactCount" official_direct_proof_artifacts
+            );
+            ( "staleArtifacts",
+              field_or_null "staleArtifacts" official_direct_proof_artifacts );
+            ( "generatedOfficialProofArtifacts",
+              field_or_null "generatedOfficialProofArtifacts"
+                official_direct_proof_artifacts );
+            ( "promotedOfficialArtifacts",
+              field_or_null "promotedOfficialArtifacts"
+                official_direct_proof_artifacts );
+            ( "trustedOfficialProofArtifacts",
+              field_or_null "trustedOfficialProofArtifacts" external_lifecycle );
+            ( "requiredRoles",
+              string_list_json
+                [
+                  "official-text-zkir";
+                  "official-binary-zkir";
+                  "official-prover-key";
+                  "official-verifier-key";
+                  "official-zkir-source-map";
+                ] );
+            ( "circuits",
+              `List (List.mapi official_circuit_row official_circuits) );
+          ] );
+      ( "officialDirectProofRunner",
+        `Assoc
+          [
+            ( "replayArtifact",
+              `String official_proof_runner_replay_artifact_name );
+            ( "replayArtifactStatusPath",
+              `String "officialDirectProofRunnerReplayArtifactStatus" );
+            ( "machineSummaryPath",
+              `String "officialDirectProofRunnerMachine" );
+            ( "machineStatusPath",
+              `String "officialDirectProofRunnerMachine.machineStatus" );
+            ( "machineDiagnosticsPath",
+              `String "officialDirectProofRunnerMachine.machineDiagnostics" );
+            ( "machineDiagnosticCountPath",
+              `String
+                "officialDirectProofRunnerMachine.machineDiagnosticCount" );
+          ] );
+      ( "redactionPolicy",
+        `String "public-artifact-metadata-only-no-private-payloads" );
+    ]
+
 let required_json_count values =
   values |> List.filter (fun row -> assoc_bool "required" row) |> List.length
 
@@ -14256,6 +14452,22 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
     || bool_field_or_default "rawZkirEmitted" ~default:false
          direct_zkir_comparison
   in
+  let official_direct_proof_artifacts =
+    official_direct_proof_artifacts_json ~output_dir ~backend_mode
+      ~official_proof_tool_config ~official_direct_success
+      ~official_proof_runner_status:
+        official_proof_runner_contract.proof_runner_status
+      ~official_proof_runner_ready_for_replay:
+        official_proof_runner_contract.proof_runner_ready_for_replay
+      ~official_proof_runner_failures:
+        official_proof_runner_contract.proof_runner_failures
+      ~official_serializer_promotion ?official_proof_tool_lifecycle
+      ~proof_circuits:proof_circuit_names direct_zkir_official_text
+  in
+  let proof_file_discovery =
+    proof_file_discovery_json ~output_dir ~backend_mode
+      ~proof_circuits:proof_circuit_names ~official_direct_proof_artifacts
+  in
   `Assoc
     [
       ("target", `String "MIDNIGHT-ZKIR-V1");
@@ -14346,19 +14558,8 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
           ~external_validation:official_serializer_external_validation
           ~promotion:official_serializer_promotion
           direct_zkir_official_text );
-      ( "officialDirectProofArtifacts",
-        official_direct_proof_artifacts_json ~output_dir ~backend_mode
-          ~official_proof_tool_config
-          ~official_direct_success
-          ~official_proof_runner_status:
-            official_proof_runner_contract.proof_runner_status
-          ~official_proof_runner_ready_for_replay:
-            official_proof_runner_contract.proof_runner_ready_for_replay
-          ~official_proof_runner_failures:
-            official_proof_runner_contract.proof_runner_failures
-          ~official_serializer_promotion
-          ?official_proof_tool_lifecycle
-          ~proof_circuits:proof_circuit_names direct_zkir_official_text );
+      ("officialDirectProofArtifacts", official_direct_proof_artifacts);
+      ("proofFileDiscovery", proof_file_discovery);
       ( "officialDirectProofRunner",
         redact_command_output_fields_json
           official_proof_runner_contract.proof_runner_json );
@@ -14503,6 +14704,22 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
     Direct_zkir_emit.official_text_json ?official_serializer_pin ir
   in
   let midnight_abi_sidecar = midnight_abi_json ~backend_mode ir in
+  let official_direct_proof_artifacts =
+    official_direct_proof_artifacts_json ~output_dir ~backend_mode
+      ~official_proof_tool_config ~official_direct_success
+      ~official_proof_runner_status:
+        official_proof_runner_contract.proof_runner_status
+      ~official_proof_runner_ready_for_replay:
+        official_proof_runner_contract.proof_runner_ready_for_replay
+      ~official_proof_runner_failures:
+        official_proof_runner_contract.proof_runner_failures
+      ~official_serializer_promotion ?official_proof_tool_lifecycle
+      ~proof_circuits:proof_circuit_names official_text
+  in
+  let proof_file_discovery =
+    proof_file_discovery_json ~output_dir ~backend_mode
+      ~proof_circuits:proof_circuit_names ~official_direct_proof_artifacts
+  in
   `Assoc
     [
       ("format", `String "cabol-midnight-proof-artifacts");
@@ -14574,19 +14791,8 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
           ~external_validation:official_serializer_external_validation
           ~promotion:official_serializer_promotion
           official_text );
-      ( "officialDirectProofArtifacts",
-        official_direct_proof_artifacts_json ~output_dir ~backend_mode
-          ~official_proof_tool_config
-          ~official_direct_success
-          ~official_proof_runner_status:
-            official_proof_runner_contract.proof_runner_status
-          ~official_proof_runner_ready_for_replay:
-            official_proof_runner_contract.proof_runner_ready_for_replay
-          ~official_proof_runner_failures:
-            official_proof_runner_contract.proof_runner_failures
-          ~official_serializer_promotion
-          ?official_proof_tool_lifecycle
-          ~proof_circuits:proof_circuit_names official_text );
+      ("officialDirectProofArtifacts", official_direct_proof_artifacts);
+      ("proofFileDiscovery", proof_file_discovery);
       ( "officialDirectProofRunner",
         redact_command_output_fields_json
           official_proof_runner_contract.proof_runner_json );

@@ -768,6 +768,88 @@ let test_midnight_artifacts_are_written _ =
     {|"outputKind": "ledger-write"|} midnight_abi;
   let manifest = read_file manifest_path in
   let manifest_json = Yojson.Safe.from_string manifest in
+  let assert_proof_file_discovery label json =
+    let discovery = json_field "proofFileDiscovery" json in
+    assert_json_string_path (label ^ " proof file discovery format")
+      [ "proofFileDiscovery"; "format" ]
+      "cabol-midnight-proof-file-discovery" json;
+    assert_json_string_path (label ^ " proof file discovery target")
+      [ "proofFileDiscovery"; "target" ] "MIDNIGHT-ZKIR-V1" json;
+    assert_json_int_path (label ^ " proof file discovery circuit count")
+      [ "proofFileDiscovery"; "proofCircuitCount" ] 2 json;
+    assert_json_bool_path
+      (label ^ " proof file discovery requires proof artifacts")
+      [ "proofFileDiscovery"; "proofArtifactsRequired" ] true json;
+    assert_json_string_path (label ^ " proof file discovery manifest")
+      [ "proofFileDiscovery"; "manifest" ]
+      "contract.midnight-artifacts.json" json;
+    assert_json_string_path (label ^ " proof file discovery proof index")
+      [ "proofFileDiscovery"; "proofArtifactIndex" ]
+      "contract.proof-artifacts.json" json;
+    let managed =
+      json_field "managedCompactArtifacts" discovery
+    in
+    let managed_circuit =
+      match json_list_field "circuits" managed with
+      | first :: _ -> first
+      | [] -> assert_failure (label ^ " managed discovery has no circuits")
+    in
+    assert_json_string_path (label ^ " managed discovery circuit")
+      [ "circuit" ] "post_message" managed_circuit;
+    let managed_file =
+      match json_list_field "files" managed_circuit with
+      | first :: _ -> first
+      | [] -> assert_failure (label ^ " managed discovery has no files")
+    in
+    assert_json_string_path (label ^ " managed discovery role") [ "role" ]
+      "managed-text-zkir" managed_file;
+    assert_json_string_path (label ^ " managed discovery path") [ "path" ]
+      "zkir/post_message.zkir" managed_file;
+    assert_json_string_path (label ^ " managed discovery status path")
+      [ "statusPath" ] "proofArtifactStatus[0].zkir" managed_file;
+    let official =
+      json_field "officialDirectArtifacts" discovery
+    in
+    assert_json_string_path (label ^ " official discovery lifecycle status")
+      [ "lifecycleStatus" ] "not-requested" official;
+    assert_json_bool_path (label ^ " official discovery stale flag")
+      [ "staleArtifactsPresent" ] false official;
+    let official_circuit =
+      match json_list_field "circuits" official with
+      | first :: _ -> first
+      | [] -> assert_failure (label ^ " official discovery has no circuits")
+    in
+    assert_json_string_path (label ^ " official discovery circuit")
+      [ "circuit" ] "post_message" official_circuit;
+    let official_files = json_list_field "files" official_circuit in
+    let official_text =
+      match official_files with
+      | first :: _ -> first
+      | [] -> assert_failure (label ^ " official discovery has no files")
+    in
+    assert_json_string_path (label ^ " official text discovery role")
+      [ "role" ] "official-text-zkir" official_text;
+    assert_json_string_path (label ^ " official text discovery path")
+      [ "path" ] "direct-zkir/official/post_message.zkir" official_text;
+    assert_json_string_path (label ^ " official text status path")
+      [ "statusPath" ] "officialDirectProofArtifacts.circuits[0].textZkir"
+      official_text;
+    let official_source_map = List.nth official_files 4 in
+    assert_json_string_path (label ^ " official source map discovery role")
+      [ "role" ] "official-zkir-source-map" official_source_map;
+    assert_json_string_path (label ^ " official source map path")
+      [ "path" ] "direct-zkir/official/post_message.zkir.map.json"
+      official_source_map;
+    assert_json_string_path
+      (label ^ " proof runner machine discovery path")
+      [
+        "proofFileDiscovery";
+        "officialDirectProofRunner";
+        "machineStatusPath";
+      ]
+      "officialDirectProofRunnerMachine.machineStatus" json
+  in
+  assert_proof_file_discovery "manifest" manifest_json;
   assert_contract_reject_machine_diagnostics "manifest" manifest_json;
   assert_equal result.artifact_manifest manifest;
   assert_contains "manifest target" {|"target": "MIDNIGHT-ZKIR-V1"|} manifest;
@@ -1865,6 +1947,7 @@ let test_midnight_artifacts_are_written _ =
     read_file (Filename.concat dir "contract.proof-artifacts.json")
   in
   let proof_index_json = Yojson.Safe.from_string proof_index in
+  assert_proof_file_discovery "proof artifact index" proof_index_json;
   assert_contract_reject_machine_diagnostics "proof artifact index"
     proof_index_json;
   assert_contains "proof artifact index format"
@@ -2015,6 +2098,19 @@ let test_midnight_cli_summary_projects_artifact_navigation _ =
     [ "artifactStatus"; "midnightAbi"; "present" ] true summary;
   assert_json_string_path "CLI summary proof artifact lifecycle status"
     [ "officialDirectProofArtifacts"; "status" ] "not-requested" summary;
+  assert_json_string_path "CLI summary proof file discovery format"
+    [ "proofFileDiscovery"; "format" ]
+    "cabol-midnight-proof-file-discovery" summary;
+  assert_json_string_path "CLI summary proof file discovery manifest"
+    [ "proofFileDiscovery"; "manifest" ]
+    "contract.midnight-artifacts.json" summary;
+  assert_json_string_path "CLI summary proof file discovery machine path"
+    [
+      "proofFileDiscovery";
+      "officialDirectProofRunner";
+      "machineStatusPath";
+    ]
+    "officialDirectProofRunnerMachine.machineStatus" summary;
   assert_json_string_path "CLI summary replay machine format"
     [ "officialDirectProofRunnerMachine"; "format" ]
     "cabol-official-proof-runner-machine-summary" summary;

@@ -109,6 +109,7 @@ let summary_json (result : Backend.compile_result) =
             field "officialDirectBackendReadiness" manifest );
           ( "officialDirectProofArtifacts",
             field "officialDirectProofArtifacts" manifest );
+          ("proofFileDiscovery", field "proofFileDiscovery" manifest);
           ( "officialDirectProofRunnerReplay",
             `Assoc
               [

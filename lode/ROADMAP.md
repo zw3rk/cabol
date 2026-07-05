@@ -165,11 +165,14 @@ names the manifest/proof-index/ABI/replay artifacts plus the
 `officialDirectProofRunnerMachine` machine-status/diagnostics/count JSON
 paths. Cardano targets reject the flag with a target-specific diagnostic,
 so the Midnight-only summary cannot be accidentally confused with UPLC
-output. Remaining workflow work is now narrower: manifest-driven
-proof-file discovery beyond the recorded artifact names, broader stale
-artifact reporting, official-workflow LSP projections, human-readable
-CLI summaries if needed, and strict target/backend gating for the final
-official path.
+output. Manifest and proof-index outputs now also include
+`proofFileDiscovery`, a role-indexed path map for Compact-managed proof
+files, official-direct proof files, stale-artifact metadata, and
+proof-runner replay/machine-summary paths; the CLI summary forwards it,
+and LSP previews expose a no-write planned-path version. Remaining
+workflow work is now narrower: broader stale-artifact reporting,
+finished official-workflow LSP projections, human-readable CLI summaries
+if needed, and strict target/backend gating for the final official path.
 Path-suffixed proof-tool/proof-runner failures are normalized to stable
 code values, with the full failure retained in raw failure lists and
 diagnostic locations.

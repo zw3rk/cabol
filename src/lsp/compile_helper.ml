@@ -90,8 +90,144 @@ let json_field name = function
 let string_list_json values =
   `List (List.map (fun value -> `String value) values)
 
+let json_string_list_field name json =
+  match json_field name json with
+  | `List values ->
+      values
+      |> List.filter_map (function `String value -> Some value | _ -> None)
+  | _ -> []
+
 let path_list_json files =
   files |> List.map fst |> string_list_json
+
+let midnight_preview_proof_file_discovery_json ~backend_mode ~proof_circuits =
+  let managed_path circuit suffix =
+    Printf.sprintf "%s/%s.%s"
+      (if suffix = "prover" || suffix = "verifier" then "keys" else "zkir")
+      circuit suffix
+  in
+  let preview_status =
+    `Assoc
+      [
+        ("status", `String "not-written-lsp-preview");
+        ("filesystemArtifactsWritten", `Bool false);
+        ("toolchainInvoked", `Bool false);
+      ]
+  in
+  let managed_file circuit role status_field suffix =
+    let path = managed_path circuit suffix in
+    `Assoc
+      [
+        ("role", `String role);
+        ("path", `String path);
+        ("statusPath", `String ("proofArtifactStatus.*." ^ status_field));
+        ("artifactStatus", preview_status);
+      ]
+  in
+  let official_file circuit role status_field suffix =
+    let path =
+      Cabol_midnight.Backend.official_direct_artifact_path circuit suffix
+    in
+    `Assoc
+      [
+        ("role", `String role);
+        ("path", `String path);
+        ( "statusPath",
+          `String ("officialDirectProofArtifacts.circuits.*." ^ status_field)
+        );
+        ("artifactStatus", preview_status);
+      ]
+  in
+  let managed_circuit circuit =
+    `Assoc
+      [
+        ("circuit", `String circuit);
+        ("artifactRoot", `String "zkir/");
+        ("keyRoot", `String "keys/");
+        ( "files",
+          `List
+            [
+              managed_file circuit "managed-text-zkir" "zkir" "zkir";
+              managed_file circuit "managed-binary-zkir" "bzkir" "bzkir";
+              managed_file circuit "managed-prover-key" "proverKey" "prover";
+              managed_file circuit "managed-verifier-key" "verifierKey"
+                "verifier";
+            ] );
+      ]
+  in
+  let official_circuit circuit =
+    `Assoc
+      [
+        ("circuit", `String circuit);
+        ("artifactRoot", `String "direct-zkir/official/");
+        ( "files",
+          `List
+            [
+              official_file circuit "official-text-zkir" "textZkir" "zkir";
+              official_file circuit "official-binary-zkir" "binaryZkir" "bzkir";
+              official_file circuit "official-prover-key" "proverKey" "prover";
+              official_file circuit "official-verifier-key" "verifierKey"
+                "verifier";
+              official_file circuit "official-zkir-source-map" "sourceMap"
+                "zkir.map.json";
+            ] );
+      ]
+  in
+  `Assoc
+    [
+      ("format", `String "cabol-lsp-midnight-proof-file-discovery-preview");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ( "backendMode",
+        `String (Cabol_midnight.Backend.backend_mode_name backend_mode) );
+      ("previewMode", `String "lsp-in-memory");
+      ("filesystemArtifactsWritten", `Bool false);
+      ("officialToolchainInvoked", `Bool false);
+      ("manifest", `String "contract.midnight-artifacts.json");
+      ("proofArtifactIndex", `String "contract.proof-artifacts.json");
+      ("midnightAbi", `String Cabol_midnight.Backend.midnight_abi_artifact_name);
+      ( "proofRunnerReplay",
+        `String Cabol_midnight.Backend.official_proof_runner_replay_artifact_name
+      );
+      ("proofArtifactsRequired", `Bool (proof_circuits <> []));
+      ("proofCircuitCount", `Int (List.length proof_circuits));
+      ("proofCircuits", string_list_json proof_circuits);
+      ( "managedCompactArtifacts",
+        `Assoc
+          [
+            ("artifactRoot", `String "zkir/");
+            ("keyRoot", `String "keys/");
+            ("statusPath", `String "proofArtifactStatus");
+            ( "circuits",
+              `List (List.map managed_circuit proof_circuits) );
+          ] );
+      ( "officialDirectArtifacts",
+        `Assoc
+          [
+            ("artifactRoot", `String "direct-zkir/official/");
+            ("statusPath", `String "officialDirectProofArtifacts");
+            ("lifecycleStatus", `String "not-written-lsp-preview");
+            ( "circuits",
+              `List (List.map official_circuit proof_circuits) );
+          ] );
+      ( "officialDirectProofRunner",
+        `Assoc
+          [
+            ( "replayArtifact",
+              `String
+                Cabol_midnight.Backend.official_proof_runner_replay_artifact_name
+            );
+            ( "machineSummaryPath",
+              `String "officialDirectProofRunnerMachine" );
+            ( "machineStatusPath",
+              `String "officialDirectProofRunnerMachine.machineStatus" );
+            ( "machineDiagnosticsPath",
+              `String "officialDirectProofRunnerMachine.machineDiagnostics" );
+            ( "machineDiagnosticCountPath",
+              `String
+                "officialDirectProofRunnerMachine.machineDiagnosticCount" );
+          ] );
+    ]
 
 let midnight_preview_summary_json ~contract_name ~backend_mode ~backend_mode_policy
     ~midnight_abi ~direct_zkir_plan ~direct_zkir_official_text
@@ -105,6 +241,10 @@ let midnight_preview_summary_json ~contract_name ~backend_mode ~backend_mode_pol
   let direct_zkir_official_text_json = json_or_null direct_zkir_official_text in
   let direct_zkir_comparison_json = json_or_null direct_zkir_comparison in
   let diagnostics = json_or_null diagnostics_json in
+  let proof_circuits =
+    json_field "proofPlan" midnight_abi_json
+    |> json_string_list_field "proofCircuits"
+  in
   `Assoc
     [
       ("format", `String "cabol-lsp-midnight-preview-summary");
@@ -211,6 +351,9 @@ let midnight_preview_summary_json ~contract_name ~backend_mode ~backend_mode_pol
             ( "requiredArtifacts",
               string_list_json [ ".bzkir"; ".prover"; ".verifier" ] );
           ] );
+      ( "proofFileDiscovery",
+        midnight_preview_proof_file_discovery_json ~backend_mode
+          ~proof_circuits );
       ( "officialProofRunnerReplay",
         `Assoc
           [

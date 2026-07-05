@@ -217,6 +217,19 @@ diagnostics artifacts, and names the manifest/proof-index locations of
 compiles reject the flag with `MIDNIGHT-SUMMARY-001` instead of mixing a
 Midnight-only summary with UPLC output.
 
+2026-07-05 Midnight MZK-Q proof-file discovery follow-up:
+`contract.midnight-artifacts.json` and `contract.proof-artifacts.json`
+now include a `proofFileDiscovery` object. It records Compact-managed
+`zkir/` and `keys/` proof-file paths, official-direct
+`direct-zkir/official/` text/source-map/binary/prover/verifier paths,
+per-file status JSON paths back into `proofArtifactStatus` and
+`officialDirectProofArtifacts`, stale-artifact metadata, and the
+proof-runner replay/machine-summary JSON paths. The opt-in CLI summary
+forwards this field from the manifest. LSP Midnight previews now expose a
+preview-only `proofFileDiscovery` object with the same planned path
+families but explicit no-filesystem/no-toolchain status, so editors can
+show future proof-file locations without writing artifacts.
+
 2026-07-01 bank cheque follow-up: the cheque theorems now carry explicit
 successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK
 patch handles `SerializeData`, `VerifyEd25519Signature`, and
