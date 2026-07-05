@@ -88,13 +88,18 @@ for `MIDNIGHT-ZKIR-V1`, records ledger-v9 / ZKIR 2.2.0 as
 observed-not-selected pre-release evidence, and exposes that decision in
 official text, manifests, proof indexes, proof-tool/proof-runner
 lifecycle reports, backend readiness, and standalone replay artifacts.
+That decision now also records the selected serializer/proof-tool binary
+name (`zkir`) and selected proof-runner binary name
+(`midnight-proof-runner`).
 Verified serializer, proof-tool, and proof-runner pins must now match the
 selected stable contract name/version and exact source URI/ref/digest
-before they can be trusted; serializer command/library pins additionally
-match the selected crate name/version, IrSource format, and
-instruction-set version. The three library-interface pin kinds now have
-direct focused validation coverage. Pinning alone still cannot promote
-official success. Map-shaped ledger snapshot
+before they can be trusted; they also must match the selected binary name
+and bind validation/proof/replay command templates to the declared
+binary. Serializer command/library pins additionally match the selected
+crate name/version, IrSource format, and instruction-set version. The
+three library-interface pin kinds now have direct focused validation
+coverage. Pinning alone still cannot promote official success. Map-shaped
+ledger snapshot
 replay validation now
 exists at the ABI boundary through `mapBoundary` and `value.mapEntries`,
 including recursive key/value checks and duplicate-key rejection. The
@@ -215,11 +220,13 @@ also machine-classify stale official proof/source-map artifacts with an
 locations, and redacted/public-only metadata.
 Serializer,
 proof-tool, and proof-runner pin validators now also reject official
-command/library pins that do not declare the same `mock-compile`,
-`compile`, and `prove-and-verify` placeholders, subcommands, trusted
-input suffixes, and generated output suffixes that CABOL's external
-invocation contracts use; runtime fixtures now assert those invalid pins
-do not reach version probes or external invocation. Selected
+command/library pins that do not declare the selected binary names or the
+same `mock-compile`, `compile`, and `prove-and-verify` placeholders,
+subcommands, trusted input suffixes, and generated output suffixes that
+CABOL's external invocation contracts use; proof-tool/proof-runner
+version probes must name the declared binary and use `--version`.
+Runtime fixtures now assert those invalid pins do not reach version
+probes or external invocation. Selected
 contract-name and contract-version mismatches now have the same
 fail-closed runtime coverage independently for serializer, proof-tool,
 and proof-runner pins. Witness-controlled source `IF`, `EVALUATE`, and

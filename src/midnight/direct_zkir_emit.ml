@@ -216,6 +216,17 @@ let string_contains ~needle value =
   in
   needle_len = 0 || loop 0
 
+let command_first_token value =
+  value |> String.trim |> String.split_on_char ' '
+  |> List.find_opt string_is_nonempty
+
+let command_names_binary ~binary_tool_name command =
+  match command_first_token command with
+  | Some token ->
+      String.equal (Filename.basename token) binary_tool_name
+      || String.equal token binary_tool_name
+  | None -> false
+
 let string_list_contains expected values =
   List.exists (String.equal expected) values
 
@@ -415,6 +426,13 @@ let official_serializer_pin_failures pin =
     if not (string_contains ~needle:token command) then
       failures := failure :: !failures
   in
+  let require_command_binary command failure binary_tool_name =
+    match binary_tool_name with
+    | Some binary when string_is_nonempty binary ->
+        if not (command_names_binary ~binary_tool_name:binary command) then
+          failures := failure :: !failures
+    | _ -> ()
+  in
   require_nonempty "pin-kind" pin.pin_kind;
   require_nonempty "contract-name" pin.contract_name;
   require_nonempty "contract-version" pin.contract_version;
@@ -436,6 +454,9 @@ let official_serializer_pin_failures pin =
       (match pin.validation_command with
       | None -> failures := "validation-command-required" :: !failures
       | Some command ->
+          require_command_binary command
+            "validation-command-binary-mismatch"
+            pin.binary_tool_name;
           require_command_token command
             "validation-command-must-name-mock-compile-subcommand"
             " mock-compile ";
@@ -508,7 +529,13 @@ let official_serializer_pin_failures pin =
           ~mismatch:
             "verified-pin-instruction-set-version-not-selected-instruction-set"
           ~expected:Official_external_contract.selected_instruction_set_version
-          pin.instruction_set_version);
+          pin.instruction_set_version;
+        require_selected_optional failures
+          ~missing:"verified-pin-binary-tool-name-required"
+          ~mismatch:"verified-pin-binary-tool-not-selected-serializer"
+          ~expected:
+            Official_external_contract.selected_serializer_binary_tool_name
+          pin.binary_tool_name);
     if not (String.equal pin.authority "midnight-official") then
       failures := "verified-pin-authority-not-midnight-official" :: !failures;
     (match pin.content_digest with

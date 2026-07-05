@@ -2357,11 +2357,18 @@ let test_midnight_backend_mode_selection_is_explicit _ =
   assert_contains "official readiness records selected serializer contract"
     {|"selectedSerializerContract": "midnight-zkir-ir-json-v2"|}
     official_manifest;
+  assert_contains "official readiness records selected serializer binary"
+    {|"selectedSerializerBinaryToolName": "zkir"|} official_manifest;
   assert_contains "official readiness records selected proof tool contract"
     {|"selectedProofToolContract": "midnight-zkir-proof-artifact-compile-v1"|}
     official_manifest;
+  assert_contains "official readiness records selected proof tool binary"
+    {|"selectedProofToolBinaryToolName": "zkir"|} official_manifest;
   assert_contains "official readiness records selected proof runner contract"
     {|"selectedProofRunnerContract": "midnight-zkir-proof-runner-replay-v1"|}
+    official_manifest;
+  assert_contains "official readiness records selected proof runner binary"
+    {|"selectedProofRunnerBinaryToolName": "midnight-proof-runner"|}
     official_manifest;
   assert_contains "official readiness records prerelease ledger-v9"
     {|"ledger": "ledger-v9"|} official_manifest;
@@ -2476,11 +2483,18 @@ let test_midnight_backend_mode_selection_is_explicit _ =
     {|"decisionStatus": "stable-ledger-v8-selected"|} official_proof_index;
   assert_contains "official proof index records selected zkir version"
     {|"selectedZkirCrateVersion": "2.1.0"|} official_proof_index;
+  assert_contains "official proof index records selected serializer binary"
+    {|"selectedSerializerBinaryToolName": "zkir"|} official_proof_index;
   assert_contains "official proof index records selected proof tool contract"
     {|"selectedProofToolContract": "midnight-zkir-proof-artifact-compile-v1"|}
     official_proof_index;
+  assert_contains "official proof index records selected proof tool binary"
+    {|"selectedProofToolBinaryToolName": "zkir"|} official_proof_index;
   assert_contains "official proof index records selected proof runner contract"
     {|"selectedProofRunnerContract": "midnight-zkir-proof-runner-replay-v1"|}
+    official_proof_index;
+  assert_contains "official proof index records selected proof runner binary"
+    {|"selectedProofRunnerBinaryToolName": "midnight-proof-runner"|}
     official_proof_index;
   assert_contains "official proof index records backend consistency"
     {|"backendModeConsistency": {|} official_proof_index;
@@ -18266,6 +18280,7 @@ let test_midnight_official_serializer_pin_validation _ =
       ?(crate_name = "midnight-zkir") ?(crate_version = "2.1.0")
       ?(ir_format = "serde-json-ir-source-v2-generic")
       ?(instruction_set_version = "ir-source-v2.1")
+      ?(binary_tool_name = "zkir")
       ?(validation_command = "zkir mock-compile <candidate>")
       ?(supported_cli_subcommands = [ "mock-compile" ])
       ?(accepted_input_extensions = [ ".zkir"; ".zkir.map.json"; ".json" ])
@@ -18288,7 +18303,7 @@ let test_midnight_official_serializer_pin_validation _ =
   "crateVersion": %S,
   "irFormat": %S,
   "instructionSetVersion": %S,
-  "binaryToolName": "zkir",
+  "binaryToolName": %S,
   "validationCommand": %S,
   "supportedCliSubcommands": %s,
   "acceptedInputExtensions": %s,
@@ -18298,7 +18313,7 @@ let test_midnight_official_serializer_pin_validation _ =
 |}
       pin_kind source_uri content_digest source_repository_ref crate_name
       crate_version ir_format instruction_set_version
-      validation_command
+      binary_tool_name validation_command
       (json_string_array supported_cli_subcommands)
       (json_string_array accepted_input_extensions)
       (json_string_array generated_output_extensions)
@@ -18389,6 +18404,19 @@ let test_midnight_official_serializer_pin_validation _ =
     "validation-command-must-name-mock-compile-subcommand"
     (selected_serializer_command_pin_json
        ~validation_command:"zkir validate <candidate>" ());
+  assert_pin_validation_failure
+    "serializer command pin validation command must name binary tool"
+    "validation-command-binary-mismatch"
+    (selected_serializer_command_pin_json
+       ~validation_command:"midnight-zkir-serializer mock-compile <candidate>"
+       ());
+  assert_pin_validation_failure
+    "verified serializer command pin must use selected binary tool"
+    "verified-pin-binary-tool-not-selected-serializer"
+    (selected_serializer_command_pin_json
+       ~binary_tool_name:"midnight-zkir-serializer"
+       ~validation_command:"midnight-zkir-serializer mock-compile <candidate>"
+       ());
   assert_pin_validation_failure
     "serializer command pin requires candidate placeholder"
     "validation-command-missing-candidate-placeholder"
@@ -19149,6 +19177,8 @@ let test_midnight_official_proof_tool_pin_validation _ =
       ?(content_digest = "git:b3551952593f44e82308ca4802bfb849453ea199")
       ?(source_repository_ref =
         "ledger-8:b3551952593f44e82308ca4802bfb849453ea199")
+      ?(binary_tool_name = "zkir")
+      ?(version_probe_command = "zkir --version")
       ?(compile_command =
         "zkir compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>")
       ?(supported_cli_subcommands = [ "compile" ])
@@ -19168,8 +19198,8 @@ let test_midnight_official_proof_tool_pin_validation _ =
   "sourceUri": %S,
   "contentDigest": %S,
   "sourceRepositoryRef": %S,
-  "binaryToolName": "zkir",
-  "versionProbeCommand": "zkir --version",
+  "binaryToolName": %S,
+  "versionProbeCommand": %S,
   "compileCommand": %S,
   "supportedCliSubcommands": %s,
   "acceptedInputExtensions": %s,
@@ -19178,7 +19208,7 @@ let test_midnight_official_proof_tool_pin_validation _ =
 }
 |}
       pin_kind source_uri content_digest source_repository_ref
-      compile_command
+      binary_tool_name version_probe_command compile_command
       (json_string_array supported_cli_subcommands)
       (json_string_array accepted_input_extensions)
       (json_string_array generated_output_extensions)
@@ -19273,11 +19303,37 @@ let test_midnight_official_proof_tool_pin_validation _ =
 }
 |};
   assert_pin_validation_failure
+    "proof tool command pin version probe must name binary tool"
+    "version-probe-command-binary-mismatch"
+    (selected_proof_tool_command_pin_json
+       ~version_probe_command:"midnight-proof-tool --version" ());
+  assert_pin_validation_failure
+    "proof tool command pin version probe must use version flag"
+    "version-probe-command-missing-version-flag"
+    (selected_proof_tool_command_pin_json
+       ~version_probe_command:"zkir probe-version" ());
+  assert_pin_validation_failure
+    "verified proof tool command pin must use selected binary tool"
+    "verified-pin-binary-tool-not-selected-proof-tool"
+    (selected_proof_tool_command_pin_json
+       ~binary_tool_name:"midnight-proof-tool"
+       ~version_probe_command:"midnight-proof-tool --version"
+       ~compile_command:
+         "midnight-proof-tool compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+       ());
+  assert_pin_validation_failure
     "proof tool command pin requires compile subcommand"
     "compile-command-must-name-subcommand"
     (selected_proof_tool_command_pin_json
        ~compile_command:
          "zkir build <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+       ());
+  assert_pin_validation_failure
+    "proof tool command pin compile command must name binary tool"
+    "compile-command-binary-mismatch"
+    (selected_proof_tool_command_pin_json
+       ~compile_command:
+         "midnight-proof-tool compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
        ());
   assert_pin_validation_failure
     "proof tool command pin requires source map placeholder"
@@ -19536,6 +19592,8 @@ let test_midnight_official_proof_runner_pin_validation _ =
       ?(content_digest = "git:b3551952593f44e82308ca4802bfb849453ea199")
       ?(source_repository_ref =
         "ledger-8:b3551952593f44e82308ca4802bfb849453ea199")
+      ?(binary_tool_name = "midnight-proof-runner")
+      ?(version_probe_command = "midnight-proof-runner --version")
       ?(prove_and_verify_command =
         "midnight-proof-runner prove-and-verify <contract.midnight-abi.json> <contract.proof-artifacts.json> <replay-input.json> <proof-output.json> <verification-output.json>")
       ?(supported_cli_subcommands = [ "prove-and-verify" ])
@@ -19555,8 +19613,8 @@ let test_midnight_official_proof_runner_pin_validation _ =
   "sourceUri": %S,
   "contentDigest": %S,
   "sourceRepositoryRef": %S,
-  "binaryToolName": "midnight-proof-runner",
-  "versionProbeCommand": "midnight-proof-runner --version",
+  "binaryToolName": %S,
+  "versionProbeCommand": %S,
   "proveAndVerifyCommand": %S,
   "supportedCliSubcommands": %s,
   "acceptedInputExtensions": %s,
@@ -19565,7 +19623,7 @@ let test_midnight_official_proof_runner_pin_validation _ =
 }
 |}
       pin_kind source_uri content_digest source_repository_ref
-      prove_and_verify_command
+      binary_tool_name version_probe_command prove_and_verify_command
       (json_string_array supported_cli_subcommands)
       (json_string_array accepted_input_extensions)
       (json_string_array generated_output_extensions)
@@ -19661,11 +19719,37 @@ let test_midnight_official_proof_runner_pin_validation _ =
 }
 |};
   assert_pin_validation_failure
+    "proof runner command pin version probe must name binary tool"
+    "version-probe-command-binary-mismatch"
+    (selected_runner_command_pin_json
+       ~version_probe_command:"other-runner --version" ());
+  assert_pin_validation_failure
+    "proof runner command pin version probe must use version flag"
+    "version-probe-command-missing-version-flag"
+    (selected_runner_command_pin_json
+       ~version_probe_command:"midnight-proof-runner probe-version" ());
+  assert_pin_validation_failure
+    "verified proof runner command pin must use selected binary tool"
+    "verified-pin-binary-tool-not-selected-proof-runner"
+    (selected_runner_command_pin_json
+       ~binary_tool_name:"other-runner"
+       ~version_probe_command:"other-runner --version"
+       ~prove_and_verify_command:
+         "other-runner prove-and-verify <contract.midnight-abi.json> <contract.proof-artifacts.json> <replay-input.json> <proof-output.json> <verification-output.json>"
+       ());
+  assert_pin_validation_failure
     "proof runner command pin requires prove-and-verify subcommand"
     "prove-and-verify-command-must-name-subcommand"
     (selected_runner_command_pin_json
        ~prove_and_verify_command:
          "midnight-proof-runner run <contract.midnight-abi.json> <contract.proof-artifacts.json> <replay-input.json> <proof-output.json> <verification-output.json>"
+       ());
+  assert_pin_validation_failure
+    "proof runner command pin prove and verify command must name binary tool"
+    "prove-and-verify-command-binary-mismatch"
+    (selected_runner_command_pin_json
+       ~prove_and_verify_command:
+         "other-runner prove-and-verify <contract.midnight-abi.json> <contract.proof-artifacts.json> <replay-input.json> <proof-output.json> <verification-output.json>"
        ());
   assert_pin_validation_failure
     "proof runner command pin requires ABI placeholder"

@@ -2376,12 +2376,35 @@ let string_contains ~needle value =
   in
   needle_len = 0 || loop 0
 
+let command_first_token value =
+  value |> String.trim |> String.split_on_char ' '
+  |> List.find_opt string_is_nonempty
+
+let command_names_binary ~binary_tool_name command =
+  match command_first_token command with
+  | Some token ->
+      String.equal (Filename.basename token) binary_tool_name
+      || String.equal token binary_tool_name
+  | None -> false
+
 let string_list_contains expected values =
   List.exists (String.equal expected) values
 
 let official_source_uri value =
   string_has_prefix ~prefix:"https://docs.midnight.network/" value
   || string_has_prefix ~prefix:"https://github.com/midnightntwrk/" value
+
+let is_proof_tool_command_or_library_pin_kind = function
+  | "official-proof-tool-command-contract"
+  | "official-proof-tool-library-interface" ->
+      true
+  | _ -> false
+
+let is_proof_runner_command_or_library_pin_kind = function
+  | "official-proof-runner-command-contract"
+  | "official-proof-runner-library-interface" ->
+      true
+  | _ -> false
 
 let require_selected_optional failures ?missing ~mismatch ~expected = function
   | Some value when String.equal value expected -> ()
@@ -2405,6 +2428,13 @@ let official_proof_tool_pin_failures pin =
     if not (string_contains ~needle:token command) then
       failures := failure :: !failures
   in
+  let require_command_binary command failure binary_tool_name =
+    match binary_tool_name with
+    | Some binary when string_is_nonempty binary ->
+        if not (command_names_binary ~binary_tool_name:binary command) then
+          failures := failure :: !failures
+    | _ -> ()
+  in
   require_nonempty "pin-kind" pin.proof_tool_pin_kind;
   require_nonempty "contract-name" pin.proof_tool_contract_name;
   require_nonempty "contract-version" pin.proof_tool_contract_version;
@@ -2418,11 +2448,20 @@ let official_proof_tool_pin_failures pin =
   | "official-proof-tool-library-interface" ->
       if Option.is_none pin.proof_tool_binary_tool_name then
         failures := "binary-tool-name-required" :: !failures;
-      if Option.is_none pin.proof_tool_version_probe_command then
-        failures := "version-probe-command-required" :: !failures;
+      (match pin.proof_tool_version_probe_command with
+      | None -> failures := "version-probe-command-required" :: !failures
+      | Some command ->
+          require_command_binary command
+            "version-probe-command-binary-mismatch"
+            pin.proof_tool_binary_tool_name;
+          require_command_token command
+            "version-probe-command-missing-version-flag" "--version");
       (match pin.proof_tool_compile_command with
       | None -> failures := "compile-command-required" :: !failures
       | Some command ->
+          require_command_binary command
+            "compile-command-binary-mismatch"
+            pin.proof_tool_binary_tool_name;
           require_command_token command
             "compile-command-must-name-subcommand" " compile ";
           require_command_token command
@@ -2493,6 +2532,12 @@ let official_proof_tool_pin_failures pin =
       ~mismatch:"verified-pin-source-repository-ref-not-selected-external-contract"
       ~expected:Official_external_contract.selected_source_repository_ref
       pin.proof_tool_source_repository_ref;
+    if is_proof_tool_command_or_library_pin_kind pin.proof_tool_pin_kind then
+      require_selected_optional failures
+        ~missing:"verified-pin-binary-tool-name-required"
+        ~mismatch:"verified-pin-binary-tool-not-selected-proof-tool"
+        ~expected:Official_external_contract.selected_proof_tool_binary_tool_name
+        pin.proof_tool_binary_tool_name;
     (match pin.proof_tool_content_digest with
     | Some digest when string_is_nonempty digest -> ()
     | _ -> failures := "verified-pin-content-digest-required" :: !failures);
@@ -2582,6 +2627,13 @@ let official_proof_runner_pin_failures pin =
     if not (string_contains ~needle:token command) then
       failures := failure :: !failures
   in
+  let require_command_binary command failure binary_tool_name =
+    match binary_tool_name with
+    | Some binary when string_is_nonempty binary ->
+        if not (command_names_binary ~binary_tool_name:binary command) then
+          failures := failure :: !failures
+    | _ -> ()
+  in
   require_nonempty "pin-kind" pin.proof_runner_pin_kind;
   require_nonempty "contract-name" pin.proof_runner_contract_name;
   require_nonempty "contract-version" pin.proof_runner_contract_version;
@@ -2596,11 +2648,20 @@ let official_proof_runner_pin_failures pin =
   | "official-proof-runner-library-interface" ->
       if Option.is_none pin.proof_runner_binary_tool_name then
         failures := "binary-tool-name-required" :: !failures;
-      if Option.is_none pin.proof_runner_version_probe_command then
-        failures := "version-probe-command-required" :: !failures;
+      (match pin.proof_runner_version_probe_command with
+      | None -> failures := "version-probe-command-required" :: !failures
+      | Some command ->
+          require_command_binary command
+            "version-probe-command-binary-mismatch"
+            pin.proof_runner_binary_tool_name;
+          require_command_token command
+            "version-probe-command-missing-version-flag" "--version");
       (match pin.proof_runner_prove_and_verify_command with
       | None -> failures := "prove-and-verify-command-required" :: !failures
       | Some command ->
+          require_command_binary command
+            "prove-and-verify-command-binary-mismatch"
+            pin.proof_runner_binary_tool_name;
           require_command_token command
             "prove-and-verify-command-must-name-subcommand"
             " prove-and-verify ";
@@ -2671,6 +2732,16 @@ let official_proof_runner_pin_failures pin =
       ~mismatch:"verified-pin-source-repository-ref-not-selected-external-contract"
       ~expected:Official_external_contract.selected_source_repository_ref
       pin.proof_runner_source_repository_ref;
+    if
+      is_proof_runner_command_or_library_pin_kind
+        pin.proof_runner_pin_kind
+    then
+      require_selected_optional failures
+        ~missing:"verified-pin-binary-tool-name-required"
+        ~mismatch:"verified-pin-binary-tool-not-selected-proof-runner"
+        ~expected:
+          Official_external_contract.selected_proof_runner_binary_tool_name
+        pin.proof_runner_binary_tool_name;
     (match pin.proof_runner_content_digest with
     | Some digest when string_is_nonempty digest -> ()
     | _ -> failures := "verified-pin-content-digest-required" :: !failures);

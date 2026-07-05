@@ -26,6 +26,9 @@ let selected_serializer_contract_version = "midnight-zkir-2.1.0-ledger-8-b355195
 let selected_proof_tool_contract = "midnight-zkir-proof-artifact-compile-v1"
 let selected_proof_runner_contract = "midnight-zkir-proof-runner-replay-v1"
 let selected_proof_contract_version = "ledger-v8-8.0.3-zkir-2.1.0"
+let selected_serializer_binary_tool_name = "zkir"
+let selected_proof_tool_binary_tool_name = "zkir"
+let selected_proof_runner_binary_tool_name = "midnight-proof-runner"
 let pre_release_channel = "pre-release"
 let pre_release_ledger = "ledger-v9"
 let pre_release_zkir_crate_version = "2.2.0"
@@ -63,12 +66,18 @@ let decision_json =
       ("selectedSerializerContract", `String selected_serializer_contract);
       ( "selectedSerializerContractVersion",
         `String selected_serializer_contract_version );
+      ( "selectedSerializerBinaryToolName",
+        `String selected_serializer_binary_tool_name );
       ("selectedProofToolContract", `String selected_proof_tool_contract);
       ( "selectedProofToolContractVersion",
         `String selected_proof_contract_version );
+      ( "selectedProofToolBinaryToolName",
+        `String selected_proof_tool_binary_tool_name );
       ("selectedProofRunnerContract", `String selected_proof_runner_contract);
       ( "selectedProofRunnerContractVersion",
         `String selected_proof_contract_version );
+      ( "selectedProofRunnerBinaryToolName",
+        `String selected_proof_runner_binary_tool_name );
       ( "preReleaseCandidate",
         `Assoc
           [

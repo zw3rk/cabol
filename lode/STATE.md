@@ -3424,7 +3424,9 @@ index, manifest, and standalone replay artifact. The decision selects
 stable `ledger-v8`, `@midnight-ntwrk/ledger-v8` 8.0.3, `midnight-zkir`
 2.1.0, `midnight-zkir-ir-json-v2`,
 `midnight-zkir-proof-artifact-compile-v1`, and
-`midnight-zkir-proof-runner-replay-v1`; `ledger-v9` / ZKIR 2.2.0 is
+`midnight-zkir-proof-runner-replay-v1`; it also selects `zkir` as the
+serializer/proof-tool binary and `midnight-proof-runner` as the replay
+binary. `ledger-v9` / ZKIR 2.2.0 is
 recorded only as `observed-not-selected` pre-release evidence. CABOL
 mirrors this evidence as
 `publicZkirCrate`, `publicZkirCrateVersion`, `publicIrSourceTag`,
@@ -3435,7 +3437,8 @@ mirrors this evidence as
 proof-runner pins now have to match the selected source URI, source
 repository ref, and content digest before trust; serializer
 command/library pins also have to match the selected crate name/version,
-IrSource format, and instruction-set version. CABOL now also emits untrusted
+IrSource format, instruction-set version, selected binary name, and
+command-template binary binding. CABOL now also emits untrusted
 `officialIrSourceJsonCandidate` artifacts for the first covered pure
 shapes under `direct-zkir/official-text/<circuit>.ir-source-v2.zkir`,
 with a
@@ -4655,12 +4658,15 @@ separate managed root, while the bundled official replay seeds controlled
 byte-reference evidence and reports two byte matches with no mismatches.
 Serializer, proof-tool, and proof-runner pin validation is also stricter
 for public command/library compatibility. Official serializer pins must
-declare the `mock-compile <candidate>` validation surface, the
+declare the selected `zkir` binary, the `mock-compile <candidate>`
+validation surface, the
 `mock-compile` subcommand, accepted `.zkir` / `.zkir.map.json` / `.json`
 inputs, and generated `.zkir` / `.zkir.map.json` outputs. Official
-proof-tool pins must declare the `compile` surface CABOL invokes,
-including official text/source-map/ABI inputs and `.bzkir` / prover /
-verifier outputs. Official proof-runner pins must declare the
+proof-tool pins must declare the selected `zkir` binary, a matching
+`--version` probe, and the `compile` surface CABOL invokes, including
+official text/source-map/ABI inputs and `.bzkir` / prover / verifier
+outputs. Official proof-runner pins must declare the selected
+`midnight-proof-runner` binary, a matching `--version` probe, and the
 `prove-and-verify` surface, including ABI, proof-index, replay-input,
 proof-output, and verification-output placeholders plus trusted proof
 artifact input suffixes. Malformed command-surface pins now fail as
@@ -4669,7 +4675,13 @@ runtime fixtures now prove the selected-looking bad command cases too:
 serializer `mock-compile`, proof-tool `compile`, and proof-runner
 `prove-and-verify` mismatches all stop before tool version probes and
 before validator/proof/prover invocation, while manifests and replay
-artifacts record the exact command-surface mismatch blocker. The
+artifacts record the exact command-surface mismatch blocker. Focused
+pin-validation coverage also distinguishes
+`validation-command-binary-mismatch`,
+`version-probe-command-binary-mismatch`,
+`compile-command-binary-mismatch`,
+`prove-and-verify-command-binary-mismatch`, and the selected-binary
+mismatch blockers for serializer, proof-tool, and proof-runner pins. The
 selected external contract gate now also has runtime matrix coverage:
 serializer, proof-tool, and proof-runner pins with only a wrong selected
 contract name, only a wrong selected contract version, or both wrong all
@@ -4680,10 +4692,11 @@ Verified selected pins are also bound to the exact external-contract
 evidence selected for `MIDNIGHT-ZKIR-V1`, not just the contract
 name/version. Serializer command/library pins must match the selected
 source URI, source repository ref, content digest, `midnight-zkir` crate
-name/version, IrSource format, and instruction-set version. Proof-tool
+name/version, IrSource format, instruction-set version, and selected
+binary name. Proof-tool
 and proof-runner pins must match the selected source URI, source
-repository ref, and content digest. Wrong selected-looking evidence now
-fails as `invalid-pin` with stable
+repository ref, content digest, and selected binary name. Wrong
+selected-looking evidence now fails as `invalid-pin` with stable
 `verified-pin-*-not-selected-*` blockers before it can become trusted.
 Focused pin-validation tests now exercise the selected
 `official-serializer-library-interface`,
