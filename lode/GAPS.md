@@ -169,6 +169,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > opening the prepared residual failed immediately with `simp made no
 > progress`, confirming the count helper is not syntactically visible at
 > that point.
+> A follow-up branch-local facts probe derived explicit
+> `hOutput3NotBank` and `hOutput3NotAccount` facts from the exact
+> bank/account output-count disjunctions after the exact-tail split, then
+> cleared those broad source count scans before the final residual. The
+> trace rebuilt cleanly, kept the same exact three-output residual,
+> included the two output-3 not-role facts, and shrank to 593 lines. The
+> matching strict theorem still timed out under a 300s direct Lean cap, so
+> output-role fact extraction and count-hypothesis clearing are ruled out
+> as standalone Bank-00 closure. The next Bank-00 pass should target the
+> prepared `isSuccessful` residual itself or a deeper CEK/Data bridge.
 > A fresh 2026-07-05 Bank-02 indexed-projection recheck in
 > `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
 > used the current singular indexed-output theorem prelude, including
