@@ -201,6 +201,22 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > normalization as useful residual evidence, not closure; the remaining
 > Bank-00 blocker is now the prepared CEK/Data residual over already
 > concrete owner/signatory/output facts.
+> A follow-up Bank-00 constructor-tag/datum-shape scratch in the same
+> workspace split the current redeemer `Data.Constr` tag and simplified
+> the spending datum shape before tracing the final residual. The
+> tag-only trace still kept one residual
+> (`/tmp/cabol-bank00-tag-datum-trace.log`, 768 lines). Splitting the
+> tag's `Int.ofNat` spine widened the proof surface to two residual
+> `isSuccessful` goals, one for tag zero and one for `↑n + 1`
+> (`/tmp/cabol-bank00-tag-datum-nat-trace.log`, 955 lines). A local
+> `Data.Constr (↑n + 1)` pattern lemma compiles in the generated project
+> (`/tmp/cabol-bank00-data-constr-pattern-probe-clean.log`), but adding
+> it to the scratch theorem did not reduce the actual branch trace:
+> `/tmp/cabol-bank00-tag-datum-simp-lemma-trace.log` still has the same
+> two residuals. Do not promote broad redeemer tag/datum splitting or
+> constructor-pattern simp lemmas as Bank-00 closure; the useful next
+> move remains a branch-local proof of the already-concrete tag-zero CEK
+> residual or a deeper `isSuccessful` reducer.
 > A fresh 2026-07-05 Bank-02 indexed-projection recheck in
 > `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
 > used the current singular indexed-output theorem prelude, including
