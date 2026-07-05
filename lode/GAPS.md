@@ -99,6 +99,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > generic `simp_all` as the Bank-00 fix; the next useful work remains a
 > branch-local residual acceptance bridge for those two compact branches
 > or a deeper CEK/Data residual bridge.
+> A follow-up scratch bridge in the same preserved Bank-00 workspace
+> captured concrete redeemer accessor witnesses for owner, attacker
+> address, negative balance, remaining lovelace, and withdrawn lovelace
+> before the generated context split. The trace-only variant normalized
+> those facts but still left the same two `isSuccessful` spending goals;
+> the real theorem variant timed out under a 300s shell cap. Attempts to
+> derive output-2 not-bank/not-account facts from the exact count
+> disjunctions did not produce persistent local facts in the generated
+> tactic shape. Do not promote redeemer-accessor normalization or the
+> current output-count bridge as standalone Bank-00 closure.
 > A follow-up Bank-00 generated-theorem pass taught the generic
 > output-datum splitter to ignore indexed-output datum predicates that are
 > already handled by the indexed output-datum-field splitter. A fresh
