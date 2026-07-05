@@ -12802,11 +12802,81 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                   @ referenced_redeemer_lean_names
                   |> List.sort_uniq String.compare
                 in
-                let simp_line =
-                  Printf.sprintf
-                    "      try simp [%s] at %s ⊢\n"
-                    (String.concat ", " simp_defs)
-                    fact_names
+                let fields_for_top_index index =
+                  fields
+                  |> List.filter (fun field ->
+                       match field.theorem_field_path with
+                       | top :: _ -> top = index
+                       | [] -> false)
+                in
+                let field_mentions_top_index index text =
+                  let indexed_fields = fields_for_top_index index in
+                  let field_lean_names =
+                    indexed_fields
+                    |> List.concat_map theorem_field_qualified_lean_names
+                    |> List.sort_uniq String.compare
+                  in
+                  let path_needles =
+                    (lean_nat_list [index]
+                     :: List.map
+                          (fun field ->
+                            lean_nat_list field.theorem_field_path)
+                          indexed_fields)
+                    |> List.sort_uniq String.compare
+                  in
+                  let path_accessor_needles =
+                    path_needles
+                    |> List.concat_map (fun path ->
+                         [ "cabolRedeemerPathField " ^ path;
+                           "cabolRedeemerIntegerPathField " ^ path;
+                           "cabolRedeemerBytesPathField " ^ path;
+                           "cabolRedeemerTxOutRefPathField " ^ path ])
+                  in
+                  let data_field_needles =
+                    let index = string_of_int index in
+                    [ "cabolCurrentRedeemerDataFieldEquals " ^ index ^ " ";
+                      "cabolCurrentRedeemerDataFieldIntegerCompare " ^ index
+                      ^ " ";
+                      "cabolCurrentRedeemerDataFieldConstrTagIs " ^ index
+                      ^ " " ]
+                  in
+                  List.exists
+                    (fun lean_name ->
+                      string_contains_lean_identifier ~needle:lean_name
+                        text)
+                    field_lean_names
+                  || List.exists
+                       (fun needle -> string_contains ~needle text)
+                       (path_accessor_needles @ data_field_needles)
+                in
+                let simp_defs_for_top_index index =
+                  let field_lean_names =
+                    fields_for_top_index index
+                    |> List.concat_map theorem_field_qualified_lean_names
+                  in
+                  [ "cabolRedeemerPathField";
+                    "cabolDataPathField";
+                    "cabolRedeemerIntegerPathField";
+                    "cabolRedeemerBytesPathField";
+                    "cabolRedeemerTxOutRefPathField" ]
+                  @ field_lean_names
+                  |> List.sort_uniq String.compare
+                in
+                let facts_for_top_index index =
+                  valid_fact_names (field_mentions_top_index index)
+                  @ source_fact_names_with_projections
+                      (field_mentions_top_index index)
+                  |> List.sort_uniq String.compare
+                in
+                let simp_line_for_top_index index =
+                  match facts_for_top_index index with
+                  | [] -> ""
+                  | facts ->
+                      Printf.sprintf
+                        "      try simp [%s] at %s ⊢\n"
+                        (String.concat ", "
+                           (simp_defs_for_top_index index))
+                        (String.concat " " facts)
                 in
                 let initial_simp_line =
                   Printf.sprintf
@@ -12830,7 +12900,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                     Printf.sprintf
                       "  all_goals\n    try cases %s <;>\n%s    try contradiction\n    try rename_i %s %s\n%s"
                       list_name
-                      simp_line
+                      (simp_line_for_top_index index)
                       field_name
                       rest_name
                       (field_list_split (index + 1) rest_name)
@@ -12849,7 +12919,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                        Printf.sprintf
                          "  all_goals\n    try cases redeemerField_%d <;>\n%s    try contradiction\n"
                          index
-                         simp_line)
+                         (simp_line_for_top_index index))
                   |> String.concat ""
                 in
                 "  all_goals\n    cases redeemer\n  all_goals\n"

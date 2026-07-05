@@ -1207,6 +1207,19 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > strict scratch theorem timed out under a 300s shell cap, so Bank-11
 > still needs a residual proof bridge or smaller final theorem, not just
 > heartbeat headroom.
+> A later redeemer split narrowing pass makes the repeated
+> `redeemerField_n` destructuring simplify only field-index-relevant
+> source/valid-context facts and projection definitions, while preserving
+> the broad initial top-level redeemer simplification. The regenerated
+> `/tmp/cabol-bank11-redeemer-narrow/bank-11-cheques.blaster` project
+> rebuilds `Prepared` and `Obligations`; default strict
+> `CabolBlaster.Theorems` still hits the 200k-heartbeat `whnf` limit at
+> theorem line 14. The high-heartbeat `trace_state; admit` scratch build
+> succeeds with six residual `have x` goals, but drops from 6,161 to
+> 4,818 log lines and from 119 to 36 unused-simp warnings versus the
+> prior split-fact trace. A high-heartbeat real theorem still timed out
+> under a 300s shell cap, so Bank-11 remains residual-bridge/final-theorem
+> work rather than missing source Blasterization.
 > A later bank-12 source-pruning pass removed proof-only config, owner
 > mirror, and bank-continuation-lovelace assumptions plus matching unused
 > metadata. A later source pass kept the exact account input/output
