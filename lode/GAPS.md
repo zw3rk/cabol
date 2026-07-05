@@ -114,6 +114,20 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > A scratch spending-datum payload split is ruled out as a standalone
 > fix: that generated theorem failed earlier with a deterministic `whnf`
 > heartbeat and stack overflow at `CabolBlaster/Theorems.lean:14`.
+> A 2026-07-05 delayed indexed-output clearing probe in
+> `/tmp/cabol-bank02-next-session/bank-02-mutual-exclusion.blaster`
+> found that the generated projection block was clearing
+> `hSource4`..`hSource8` before later datum/redeemer structural split
+> tactics that still referenced those names. The original scratch trace
+> was 119,003 lines because those guarded `simp` steps no-oped and left
+> the redeemer integer-field constructor grid alive; delaying the clear
+> until after structural splitting reduced the trace to 2,167 lines with
+> two residual goals over integer redeemer fields. The representative
+> delayed-clear-plus-final-clear scratch theorem still timed out under a
+> 600s shell cap after replaying `Prepared`, so Bank-02 remains final
+> theorem/proof-search work. The next non-duplicative Bank-02 pass should
+> target attacker-address-match inversion or branch-local residual
+> acceptance lemmas, not another broad split/clear ordering pass.
 > Do not spend the next Bank-02 pass on source count witnesses, generic
 > pre-solver simplification, solver-timeout tuning, or transparent-datum
 > contradiction splitting; target a smaller residual theorem or a deeper

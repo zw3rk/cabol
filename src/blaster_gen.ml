@@ -11738,9 +11738,9 @@ let indexed_output_datum_field_source_facts theorem =
       |> List.filter_map (fun fact -> fact)
   | BlasterAcceptsImplies _ -> []
 
-let indexed_output_source_fact_projection_lines theorem =
+let indexed_output_source_fact_projection_blocks theorem =
   match theorem.conclusion with
-  | BlasterAcceptsImplies _ -> ""
+  | BlasterAcceptsImplies _ -> ("", "")
   | BlasterPredicatesImplyAccepts predicates ->
       let projection_lines, clear_lines =
         predicates
@@ -11790,11 +11790,10 @@ let indexed_output_source_fact_projection_lines theorem =
       in
       let projection_lines = List.concat projection_lines in
       if projection_lines = [] then
-        ""
+        ("", "")
       else
-        "  all_goals\n"
-        ^ String.concat "" projection_lines
-        ^ String.concat "" clear_lines
+        ( "  all_goals\n" ^ String.concat "" projection_lines,
+          "  all_goals\n" ^ String.concat "" clear_lines )
 
 let indexed_projection_lemma ~name ~params ~source ~unfold_name ~target
     ~projection =
@@ -12644,15 +12643,15 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
             (String.concat " " record_facts)
           ^ "    try contradiction\n"
       in
-      let output_slot_fact_projection =
+      let output_slot_fact_projection, output_slot_fact_clear =
         if
           has_output_bound_guard
           && output_facts <> []
           && not (theorem_can_clear_projection_facts ~program theorem)
         then
-          indexed_output_source_fact_projection_lines theorem
+          indexed_output_source_fact_projection_blocks theorem
         else
-          ""
+          ("", "")
       in
       let redeemer_split =
         match referenced_redeemer_fields with
@@ -12785,6 +12784,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
       ^ input_datum_split
       ^ transparent_datum_contradiction
       ^ redeemer_split
+      ^ output_slot_fact_clear
   | Certifying | Rewarding | Voting | Proposing -> ""
 
 let diagnostic_theorem_defs ~program theorem =
