@@ -11535,6 +11535,54 @@ let verifier_output_failure_phase failure =
         Some "verification"
     | _ -> None
 
+let proof_runner_prefixed_failure_kinds =
+  [
+    ( "official-proof-runner-missing-proof-output",
+      "proof-output",
+      "proofOutput" );
+    ("official-proof-runner-empty-proof-output", "proof-output", "proofOutput");
+    ( "official-proof-runner-missing-verification-output",
+      "verification",
+      "verificationOutput" );
+    ( "official-proof-runner-empty-verification-output",
+      "verification",
+      "verificationOutput" );
+    ("official-proof-runner-stale-output", "artifact", "artifact");
+    ( "official-proof-runner-replay-duplicate-covered-circuit",
+      "replay-coverage",
+      "coveredCircuit" );
+    ("official-proof-tool-missing-input", "artifact", "proofArtifactInput");
+    ("official-proof-tool-empty-input", "artifact", "proofArtifactInput");
+    ( "official-proof-tool-missing-or-empty-input",
+      "artifact",
+      "proofArtifactInput" );
+    ("official-proof-tool-missing-output", "artifact", "proofArtifactOutput");
+    ("official-proof-tool-empty-output", "artifact", "proofArtifactOutput");
+    ( "fake-official-proof-tool-missing-output",
+      "artifact",
+      "proofArtifactOutput" );
+    ("fake-official-proof-tool-empty-output", "artifact", "proofArtifactOutput");
+    ("fake-official-proof-tool-stale-output", "artifact", "proofArtifactOutput");
+  ]
+
+let proof_runner_prefixed_failure_parts failure =
+  proof_runner_prefixed_failure_kinds
+  |> List.find_map (fun (code, phase, section) ->
+         let prefix = code ^ ":" in
+         if string_has_prefix ~prefix failure then
+           let prefix_len = String.length prefix in
+           let name =
+             String.sub failure prefix_len
+               (String.length failure - prefix_len)
+           in
+           Some (code, phase, Some section, Some name)
+         else None)
+
+let proof_runner_stable_failure_code failure =
+  match proof_runner_prefixed_failure_parts failure with
+  | Some (code, _, _, _) -> code
+  | None -> failure
+
 let official_proof_runner_machine_phase ~status ~failures =
   match failures |> List.find_map proof_runner_phase_from_failure with
   | Some phase -> phase
@@ -11568,7 +11616,10 @@ let official_proof_runner_machine_phase ~status ~failures =
 
 let official_proof_runner_machine_code ~status ~succeeded ~failures =
   if succeeded then status
-  else match failures with first :: _ -> first | [] -> status
+  else
+    match failures with
+    | first :: _ -> proof_runner_stable_failure_code first
+    | [] -> status
 
 let official_proof_runner_replay_outcome ~status ~invoked ~succeeded =
   if String.equal status "not-requested" then "not-requested"
@@ -11581,6 +11632,96 @@ let official_proof_runner_replay_outcome ~status ~invoked ~succeeded =
   else if succeeded then "success-untrusted"
   else if invoked then "runner-failed"
   else "blocked-before-runner-invocation"
+
+let proof_runner_failure_parts ~status failure =
+  match String.split_on_char ':' failure with
+  | code :: ("input-adapter" as phase) :: section :: name_parts
+  | code :: ("proof-setup" as phase) :: section :: name_parts
+  | code :: ("proof-output" as phase) :: section :: name_parts
+  | code :: ("verification" as phase) :: section :: name_parts ->
+      let name =
+        match name_parts with [] -> None | _ -> Some (String.concat ":" name_parts)
+      in
+      (code, phase, Some section, name)
+  | code :: ("input-adapter" as phase) :: []
+  | code :: ("proof-setup" as phase) :: []
+  | code :: ("proof-output" as phase) :: []
+  | code :: ("verification" as phase) :: [] ->
+      (code, phase, None, None)
+  | _ ->
+      (match proof_runner_prefixed_failure_parts failure with
+      | Some parts -> parts
+      | None ->
+          let phase =
+            official_proof_runner_machine_phase ~status ~failures:[ failure ]
+          in
+          (failure, phase, None, None))
+
+let official_proof_runner_machine_message phase =
+  match phase with
+  | "input-adapter" ->
+      "Proof-runner replay input validation failed before proof generation."
+  | "proof-setup" ->
+      "Proof-runner witness replay validation failed before proof generation."
+  | "proof-generation" ->
+      "The proof runner was invoked, but proof generation failed."
+  | "proof-output" ->
+      "The proof runner produced output that failed local proof-output validation."
+  | "verification" ->
+      "The verifier output failed local schema or consistency validation."
+  | "verifier-reject" ->
+      "The verifier rejected the generated proof or public inputs."
+  | "replay-coverage" ->
+      "Trusted replay did not cover every proof-required circuit."
+  | "artifact" ->
+      "Proof-runner artifact lifecycle state blocked proof generation."
+  | "tool-discovery" ->
+      "Proof-runner tool discovery failed before proof generation."
+  | "tool-version" ->
+      "Proof-runner version probing failed before proof generation."
+  | "configuration" ->
+      "Proof-runner replay was not requested for this compile."
+  | _ -> "Proof-runner replay failed before official-direct promotion."
+
+let official_proof_runner_machine_diagnostics ~contract_name ~backend_mode
+    ~status ~outcome ~runner_json failures =
+  let replay_input_path = json_string_opt "replayInputPath" runner_json in
+  let proof_output = field_or_null "proofOutput" runner_json in
+  let verification_output = field_or_null "verificationOutput" runner_json in
+  failures
+  |> List.map (fun failure ->
+         let code, phase, section, name =
+           proof_runner_failure_parts ~status failure
+         in
+         `Assoc
+           [
+             ("target", `String "MIDNIGHT-ZKIR-V1");
+             ("backendMode", `String (backend_mode_name backend_mode));
+             ("phase", `String phase);
+             ("layer", `String "official-proof-runner-replay");
+             ("code", `String code);
+             ("locationKind", `String "official-proof-runner-replay-artifact");
+             ( "location",
+               `Assoc
+                 [
+                   ( "kind",
+                     `String "official-proof-runner-replay-artifact" );
+                   ("artifact", `String official_proof_runner_replay_artifact_name);
+                   ("contract", `String contract_name);
+                   ("status", `String status);
+                   ("outcome", `String outcome);
+                   ("failure", `String failure);
+                   ("section", option_string_json section);
+                   ("name", option_string_json name);
+                   ("replayInputPath", option_string_json replay_input_path);
+                   ("proofOutput", proof_output);
+                   ("verificationOutput", verification_output);
+                 ] );
+             ( "redactionStatus",
+               `String
+                 "replay-input-payloads-and-runner-stdout-stderr-redacted" );
+             ("humanMessage", `String (official_proof_runner_machine_message phase));
+           ])
 
 type official_proof_runner_digest_binding = {
   proof_runner_digest_replay_input : string option;
@@ -11795,6 +11936,13 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
     else if proof_runner_success_trusted then official_success_gate_status
     else official_success_gate_status
   in
+  let outcome =
+    official_proof_runner_replay_outcome ~status ~invoked ~succeeded
+  in
+  let machine_diagnostics =
+    official_proof_runner_machine_diagnostics ~contract_name ~backend_mode
+      ~status ~outcome ~runner_json failures
+  in
   `Assoc
     [
       ("format", `String "cabol-official-proof-runner-replay-artifact");
@@ -11817,6 +11965,8 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
                   "contract";
                   "backendMode";
                   "machineStatus";
+                  "machineDiagnostics";
+                  "machineDiagnosticCount";
                   "replayInputTopLevelShapeStatus";
                   "replayInputSectionShapeStatus";
                   "verifierResult";
@@ -11859,10 +12009,7 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
             ("phase", `String phase);
             ("code", `String code);
             ("status", `String status);
-            ( "outcome",
-              `String
-                (official_proof_runner_replay_outcome ~status ~invoked
-                   ~succeeded) );
+            ("outcome", `String outcome);
             ( "readyForReplay",
               `Bool
                 official_proof_runner_contract.proof_runner_ready_for_replay );
@@ -11876,6 +12023,8 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
               `String official_success_promotion_status );
             ("officialSuccessAllowed", `Bool official_direct_success);
           ] );
+      ("machineDiagnostics", `List machine_diagnostics);
+      ("machineDiagnosticCount", `Int (List.length machine_diagnostics));
       ( "versionProbeStatus",
         `String
           official_proof_runner_contract.proof_runner_version_probe_status );
@@ -11997,10 +12146,7 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
             ("assertPhase", `String phase);
             ("assertCode", `String code);
             ("assertStatus", `String status);
-            ( "assertOutcome",
-              `String
-                (official_proof_runner_replay_outcome ~status ~invoked
-                   ~succeeded) );
+            ("assertOutcome", `String outcome);
             ("privatePayloadsRedacted", `Bool true);
             ( "stableFields",
               string_list_json
@@ -12017,6 +12163,10 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
                   "machineStatus.phase";
                   "machineStatus.code";
                   "machineStatus.outcome";
+                  "machineDiagnosticCount";
+                  "machineDiagnostics.phase";
+                  "machineDiagnostics.code";
+                  "machineDiagnostics.redactionStatus";
                   "artifactDigests.midnightAbi";
                   "artifactDigests.preReplayProofArtifactIndex";
                   "artifactDigests.replayInput";

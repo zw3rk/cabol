@@ -13530,6 +13530,74 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "standalone replay artifact records overwide property code"
     {|"assertCode": "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:passing_secret"|}
     overwide_replay_artifact;
+  let expected_machine_code failure =
+    match String.split_on_char ':' failure with
+    | code :: _ -> code
+    | [] -> failure
+  in
+  let expected_failure_section_and_name failure =
+    match String.split_on_char ':' failure with
+    | _code
+      :: ("input-adapter" | "proof-setup" | "proof-output" | "verification")
+      :: section :: name_parts ->
+        Some (section, name_parts)
+    | _ -> None
+  in
+  let assert_replay_machine_diagnostic ?(expected_count = 1)
+      ?(expected_outcome = "runner-failed") label ~phase ~failure
+      replay_artifact =
+    let artifact_json = Yojson.Safe.from_string replay_artifact in
+    assert_json_int_path (label ^ " top-level machine diagnostic count")
+      [ "machineDiagnosticCount" ] expected_count artifact_json;
+    let diagnostics = json_list_field "machineDiagnostics" artifact_json in
+    assert_equal ~msg:(label ^ " machine diagnostic row count")
+      expected_count (List.length diagnostics);
+    let diagnostic =
+      match
+        List.find_opt
+          (fun row ->
+            match json_path [ "location"; "failure" ] row with
+            | `String actual -> String.equal actual failure
+            | _ -> false)
+          diagnostics
+      with
+      | Some row -> row
+      | None ->
+          assert_failure
+            (Printf.sprintf
+               "%s missing machine diagnostic for failure %S in %s" label
+               failure
+               (Yojson.Safe.to_string (`List diagnostics)))
+    in
+    assert_json_string_path (label ^ " machine phase") [ "phase" ] phase
+      diagnostic;
+    assert_json_string_path (label ^ " machine layer") [ "layer" ]
+      "official-proof-runner-replay" diagnostic;
+    assert_json_string_path (label ^ " machine code") [ "code" ]
+      (expected_machine_code failure) diagnostic;
+    assert_json_string_path (label ^ " machine location kind")
+      [ "locationKind" ] "official-proof-runner-replay-artifact"
+      diagnostic;
+    assert_json_string_path (label ^ " location failure")
+      [ "location"; "failure" ] failure diagnostic;
+    assert_json_string_path (label ^ " location outcome")
+      [ "location"; "outcome" ] expected_outcome diagnostic;
+    assert_json_string_path (label ^ " redaction status")
+      [ "redactionStatus" ]
+      "replay-input-payloads-and-runner-stdout-stderr-redacted" diagnostic;
+    (match expected_failure_section_and_name failure with
+    | Some (section, []) ->
+        assert_json_string_path (label ^ " location section")
+          [ "location"; "section" ] section diagnostic;
+        assert_json_null_path (label ^ " location row name")
+          [ "location"; "name" ] diagnostic
+    | Some (section, name_parts) ->
+        assert_json_string_path (label ^ " location section")
+          [ "location"; "section" ] section diagnostic;
+        assert_json_string_path (label ^ " location row name")
+          [ "location"; "name" ] (String.concat ":" name_parts) diagnostic
+    | None -> ())
+  in
   let invocation_failure_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -13542,7 +13610,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      fi\n\
      exit 41\n"
   in
-  let _invocation_failure_dir, invocation_failure_manifest, _ =
+  let invocation_failure_dir, invocation_failure_manifest, _ =
     compile_with_scripts
       ~proof_runner_script:invocation_failure_runner_script
       ~replay_input_text:valid_replay_input
@@ -13557,9 +13625,20 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"proofGenerationInvoked": true|} invocation_failure_manifest;
   assert_contains "proof runner invocation failure skips verification"
     {|"verificationInvoked": false|} invocation_failure_manifest;
+  let invocation_failure_artifact =
+    read_file
+      (Filename.concat invocation_failure_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_replay_machine_diagnostic
+    "proof runner invocation artifact records machine diagnostic"
+    ~phase:"proof-generation"
+    ~failure:"official-proof-runner-invocation-failed"
+    invocation_failure_artifact;
   let assert_runner_output_validation_failure ?(expected_phase = "proof-output")
-      ?verifier_result_fragment ?(replay_artifact_fragments = []) label
-      runner_script expected_failure =
+      ?(expected_machine_diagnostic_count = 1) ?verifier_result_fragment
+      ?expected_status_code ?(replay_artifact_fragments = []) label runner_script
+      expected_failure =
     let dir, manifest, proof_index =
       compile_with_scripts ~proof_runner_script:runner_script
         ~replay_input_text:valid_replay_input
@@ -13606,6 +13685,19 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       read_file
         (Filename.concat dir "contract.midnight-proof-runner-replay.json")
     in
+    let replay_artifact_json = Yojson.Safe.from_string replay_artifact in
+    let expected_status_code =
+      Option.value expected_status_code ~default:expected_failure
+    in
+    assert_json_string_path
+      ("proof runner output validation artifact " ^ label
+     ^ " records machine status code")
+      [ "machineStatus"; "code" ] expected_status_code replay_artifact_json;
+    assert_json_string_path
+      ("proof runner output validation artifact " ^ label
+     ^ " records property replay code")
+      [ "propertyReplay"; "assertCode" ] expected_status_code
+      replay_artifact_json;
     assert_contains
       ("proof runner output validation artifact " ^ label ^ " records phase")
       ("\"phase\": \"" ^ expected_phase ^ "\"")
@@ -13613,6 +13705,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     assert_contains
       ("proof runner output validation artifact " ^ label ^ " records code")
       expected_failure replay_artifact;
+    assert_replay_machine_diagnostic
+      ("proof runner output validation artifact " ^ label
+     ^ " records machine diagnostic")
+      ~expected_count:expected_machine_diagnostic_count
+      ~phase:expected_phase ~failure:expected_failure replay_artifact;
     (match verifier_result_fragment with
     | Some fragment ->
         assert_contains
@@ -13689,6 +13786,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   in
   assert_runner_output_validation_failure
     ~verifier_result_fragment:{|"verified": true|}
+    ~expected_machine_diagnostic_count:2
     "missing_proof_output_circuit"
     missing_proof_output_circuit_runner_script
     "official-proof-runner-output-circuit-missing:proof-output:circuit";
@@ -13708,6 +13806,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   in
   assert_runner_output_validation_failure
     ~verifier_result_fragment:{|"verified": true|}
+    ~expected_machine_diagnostic_count:2
     "proof_output_circuit_mismatch"
     proof_output_circuit_mismatch_runner_script
     "official-proof-runner-output-circuit-mismatch:proof-output:circuit";
@@ -13827,6 +13926,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      exit 41\n"
   in
   assert_runner_output_validation_failure "missing_proof_output"
+    ~expected_status_code:"official-proof-runner-missing-proof-output"
     missing_proof_output_runner_script
     "official-proof-runner-missing-proof-output:direct-zkir/official/commit.proof.json";
   let missing_verification_output_runner_script =
@@ -13844,6 +13944,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   in
   assert_runner_output_validation_failure
     ~expected_phase:"verification"
+    ~expected_status_code:"official-proof-runner-missing-verification-output"
     ~verifier_result_fragment:
       {|"failureCode": "official-proof-runner-missing-verification-output:direct-zkir/official/commit.verification.json"|}
     "missing_verification_output" missing_verification_output_runner_script
@@ -13864,6 +13965,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   in
   assert_runner_output_validation_failure
     ~expected_phase:"verification"
+    ~expected_status_code:"official-proof-runner-empty-verification-output"
     ~verifier_result_fragment:
       {|"failureCode": "official-proof-runner-empty-verification-output:direct-zkir/official/commit.verification.json"|}
     "empty_verification_output"
@@ -14080,6 +14182,11 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   in
   assert_contains "proof runner verifier reject artifact records phase"
     {|"phase": "verifier-reject"|} verifier_reject_artifact;
+  assert_replay_machine_diagnostic
+    "proof runner verifier reject artifact records machine diagnostic"
+    ~phase:"verifier-reject"
+    ~failure:"official-proof-runner-verifier-rejected"
+    verifier_reject_artifact;
   assert_contains "proof runner verifier reject artifact records normalized result"
     {|"verifierResult": {|} verifier_reject_artifact;
   assert_contains "proof runner verifier reject artifact records rejected status"

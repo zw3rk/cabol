@@ -5667,6 +5667,18 @@ contract, circuit, section, and row name where available, and
 ledger replay failures remain `input-adapter`; witness-return failures
 remain `proof-setup`, and no replay payload bytes are echoed in the new
 rows.
+The standalone `contract.midnight-proof-runner-replay.json` artifact now
+also carries top-level `machineDiagnostics` and `machineDiagnosticCount`
+derived from the same failure list as `machineStatus`. The rows classify
+proof-generation invocation failures, proof-output validation failures,
+verification-output schema failures, true `verifier-reject`, replay
+coverage, and blocked tool/artifact states with target, backend mode,
+phase, code, artifact location, contract, status, outcome, replay input
+path, proof-output metadata, verification-output metadata, redaction
+status, and human message. The existing `machineStatus` shape remains
+compatible; path-suffixed failure families use stable code values there,
+with the full raw failure string retained in the runner failure list and
+each diagnostic row's `location.failure`.
 
 
 ## Feature Status Legend

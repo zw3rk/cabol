@@ -141,7 +141,14 @@ The same MZK-N schema now reaches `diagnostics.json` for non-info
 compiler/lowerer diagnostics and proof-runner replay input validation
 for local `input-adapter` / `proof-setup` failures, with phase/code,
 target/backend, location, redaction, and human-message fields kept
-machine-readable while replay payloads remain redacted.
+machine-readable while replay payloads remain redacted. Standalone
+proof-runner replay artifacts now also expose row-shaped
+`machineDiagnostics` for proof-generation, proof-output, verification,
+verifier-reject, replay-coverage, and blocked tool/artifact states,
+without changing the existing `machineStatus` shape. Path-suffixed
+proof-tool/proof-runner failures are normalized to stable code values,
+with the full failure retained in raw failure lists and diagnostic
+locations.
 Serializer,
 proof-tool, and proof-runner pin validators now also reject official
 command/library pins that do not declare the same `mock-compile`,
