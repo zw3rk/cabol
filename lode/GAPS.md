@@ -11,13 +11,12 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > focused Nix-backed Blaster proof gates reporting `Valid` under the
 > local `BLASTER_LAKE_PREP_CEK=1` generated-project patch profile. The
 > extended bank corpus is fully in-source Blasterized and now
-> nonrecursive at manifest level; bank-02, bank-03, bank-06, and bank-11
-> are strict `Valid`, while bank-00..01, bank-04..05, bank-07..10, and
-> bank-12..13 still need strict proof closure. The remaining hard fixtures
-> are now
-> classified past source Blasterization. Bank-00 is theorem/SMT
-> proof-search after fast warmed `CabolBlaster.Optimize`; Bank-10,
-> Bank-12, and Bank-13 are optimizer/proof-shape scale after
+> nonrecursive at manifest level; bank-02, bank-03, bank-06, bank-11,
+> bank-12, and bank-13 are strict `Valid`, while bank-00..01,
+> bank-04..05, and bank-07..10 still need strict proof closure. The
+> remaining hard fixtures are now classified past source Blasterization.
+> Bank-00 is theorem/SMT proof-search after fast warmed
+> `CabolBlaster.Optimize`; Bank-10 is optimizer/proof-shape scale after
 > preparation/obligations; the other open bank fixtures remain strict
 > proof-closure work over generated nonrecursive profiles.
 > A fresh 2026-07-04 Bank-00 run with the productized known-case
@@ -1518,6 +1517,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `Prepared`, `Obligations`, `Theorems` (46s), and `Diagnostics`; the
 > strict driver reported all targets complete. Bank-11 is now strict
 > focused/Nix Blaster `Valid`.
+> The same redeemer-tag bridge also closes Bank-12 and Bank-13 after fresh
+> non-reused prep-CEK regeneration. Bank-12 built `Prepared`,
+> `Obligations`, `Theorems` (54s), and `Diagnostics` in
+> `/tmp/cabol-bank12-post-bank11-proof/bank-12-free-pass.blaster`; Bank-13
+> built the same strict targets with `Theorems` in 284s in
+> `/tmp/cabol-bank13-post-bank11-proof/bank-13-almost-there.blaster`.
+> Both strict drivers reported all targets complete, so Bank-12 and
+> Bank-13 are now strict focused/Nix Blaster `Valid`.
 > A later bank-12 source-pruning pass removed proof-only config, owner
 > mirror, and bank-continuation-lovelace assumptions plus matching unused
 > metadata. A later source pass kept the exact account input/output
@@ -1537,8 +1544,8 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > opening `PlutusCore.ByteString`. The generator now emits the ByteString
 > comparison open in `Theorems.lean`; regenerated Bank-12 theorem text
 > confirms the open, and scratch theorem replay gets past name resolution
-> but still times out under a 180s cap. Treat the remaining Bank-12 work
-> as proof-search/optimizer shape, not theorem-module well-formedness.
+> but still times out under a 180s cap. At that checkpoint, Bank-12 stayed
+> on proof-search/optimizer shape, not theorem-module well-formedness.
 > A later current-HEAD Bank-12 recheck in
 > `/tmp/cabol-bank12-next-proof` rebuilds `Spec`, `Prepared`, and
 > `Obligations` for the same nonrecursive profile, but warmed
@@ -1551,24 +1558,26 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `cabolOutputInlineDatumFieldEquals`; a fresh
 > `/tmp/cabol-bank12-datum-split-proof` regeneration confirms both
 > `cases outputDatum` and `cases inputDatum`, but warmed
-> `CabolBlaster.Theorems` still times out under 180s. Keep Bank-12 as
-> optimizer/proof-shape scale work; do not reopen it as a missing
-> ByteString open, missing datum split, or source Blasterization issue.
+> `CabolBlaster.Theorems` still timed out under 180s. At that checkpoint,
+> Bank-12 stayed optimizer/proof-shape scale work; do not reopen it as a
+> missing ByteString open, missing datum split, or source Blasterization
+> issue.
 > A fresh 2026-07-04 strict recheck in
 > `/tmp/cabol-bank12-current-proof/bank-12-free-pass.blaster` rebuilt
 > `Spec`, `Prepared`, and `Obligations` for the same nonrecursive
 > 95,551-byte / 1,167-line / 185-builtin profile. Strict
 > `CabolBlaster.Theorems` still timed out after the full 1200s Lake cap,
 > and direct warmed `CabolBlaster.Optimize` also timed out under a 900s
-> shell cap with no `Optimize.olean`. Bank-12 remains optimizer/proof-shape
-> scale after preparation, unlike Bank-00/02 where only-Optimize finishes
-> quickly.
+> shell cap with no `Optimize.olean`. At that checkpoint, Bank-12 stayed
+> optimizer/proof-shape scale after preparation, unlike Bank-00/02 where
+> only-Optimize finishes quickly.
 > A later script-hash disjointness scratch in the same preserved
 > workspace proved standalone bank/account script-hash non-overlap
 > lemmas, but generated-theorem variants exposing the first input, then
 > first plus second input disjointness facts still timed out under 300s
-> and 120s respectively. Do not promote that disjointness bridge alone;
-> Bank-12 needs a broader theorem-shape or residual-proof bridge.
+> and 120s respectively. Do not promote that disjointness bridge alone; at
+> that checkpoint Bank-12 still needed a broader theorem-shape or
+> residual-proof bridge.
 > A later branch-local contradiction scratch copied `Theorems.lean` to
 > `TheoremsInputContradiction.lean`, closed the one-input branch where
 > `hSource5` and `hSource6` force the same input to be both bank and
@@ -1586,8 +1595,8 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > address. It replayed `Prepared` and entered
 > `CabolBlaster.TheoremsInputContradictionClearPayout`, but still timed
 > out under a 600s wall cap (`exit=124`). Do not promote payout
-> relevance clearing alone; Bank-12 still needs a broader output/final
-> theorem-shape or residual-proof bridge.
+> relevance clearing alone; at that checkpoint Bank-12 still needed a
+> broader output/final theorem-shape or residual-proof bridge.
 > A later output-witness co-location scratch kept the input contradiction
 > split, copied/destructured the exact account-output count witness
 > (`hSource8`) plus account-output balance/owner datum witnesses
@@ -1619,14 +1628,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `Prepared`, `Obligations`, and `Diagnostics` for Bank-11, Bank-12, and
 > Bank-13 under `BLASTER_LAKE_PREP_CEK=1`, and the generated theorem
 > modules project indexed input, datum-field, and output/payout facts.
-> This removes the remaining cheque source-witness co-location cleanup;
-> Bank-11/12/13 remain optimizer/proof-shape scale under the prior strict
-> proof evidence, not missing indexed source Blasterization.
+> This removes the remaining cheque source-witness co-location cleanup. At
+> that 2026-07-05 checkpoint, Bank-11/12/13 still stayed on
+> optimizer/proof-shape scale under the prior strict proof evidence, not
+> missing indexed source Blasterization.
 > A later Bank-13 regeneration confirmed the theorem-module ByteString
 > comparison open is now present next to the `equalsByteString`
 > owner-hash hypothesis. A warm 180s theorem rerun built `Spec` and
-> `Obligations`, then timed out in `Theorems`; the remaining Bank-13
-> blocker is proof-search/optimizer shape, not theorem-module
+> `Obligations`, then timed out in `Theorems`; at that checkpoint the
+> Bank-13 blocker was proof-search/optimizer shape, not theorem-module
 > well-formedness.
 > A follow-up Bank-13 scratch theorem added post-address-split `try simp`
 > over the current-redeemer, signature, balance-equation, owner-hash
@@ -1637,17 +1647,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `/tmp/cabol-bank13-next-proof` rebuilds `Spec`, `Prepared`, and
 > `Obligations` for the same nonrecursive 136,161-byte / 1,654-line /
 > 245-builtin profile, but warmed `CabolBlaster.Optimize` times out under
-> 180s. Keep Bank-13 grouped with cheque optimizer/proof-shape scale
-> work, not ByteString import cleanup or missing source Blasterization.
+> 180s. At that checkpoint, Bank-13 stayed grouped with cheque
+> optimizer/proof-shape scale work, not ByteString import cleanup or
+> missing source Blasterization.
 > A fresh 2026-07-04 strict/prep-CEK Bank-13 recheck in
 > `/tmp/cabol-bank13-current-proof/bank-13-almost-there.blaster` rebuilt
 > the same profile through `Spec`, `Prepared`, and `Obligations`; strict
 > `CabolBlaster.Theorems` failed with a deterministic `whnf` heartbeat
 > timeout at `CabolBlaster/Theorems.lean:14`, and direct warmed
 > `CabolBlaster.Optimize` timed out under a 900s shell cap with no
-> `Optimize.olean`. Bank-13 therefore stays on optimizer/proof-shape
-> scale after preparation, not generated source or theorem-module import
-> cleanup.
+> `Optimize.olean`. At that checkpoint, Bank-13 stayed on
+> optimizer/proof-shape scale after preparation, not generated source or
+> theorem-module import cleanup.
 > A later input-disjointness theorem probe in the same workspace closes
 > the one-input and same-position two-input bank/account script-hash
 > contradiction branches; a trace checkpoint exits with `exit=0`, but
@@ -1658,8 +1669,8 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > before output splitting; it replayed `Prepared` and entered
 > `CabolBlaster.TheoremsInputContradictionPruneUnused`, but still timed
 > out under a 600s wall cap (`exit=124`). Do not promote relevance
-> pruning alone; Bank-13 still needs a broader output/final theorem-shape
-> or optimizer residual bridge.
+> pruning alone; at that checkpoint Bank-13 still needed a broader
+> output/final theorem-shape or optimizer residual bridge.
 > A later output-witness co-location scratch kept the input split, copied
 > and destructured the exact account-output count witness (`hSource10`)
 > plus account-output balance, owner, and valid-cheque-id-after datum
