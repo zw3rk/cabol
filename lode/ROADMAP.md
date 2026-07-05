@@ -72,10 +72,12 @@ backend selection is explicit: `--midnight-backend` accepts
 `official-direct-zkir`. Official-direct remains fail-closed by default,
 but the first verified pure-hash path, first verified scalar read-only
 ledger return path, first verified byte-vector read-only ledger return
-path, and first verified qualified group-leaf ledger return path can now
-promote after official text/map validation, delegated proof artifact
-generation, replay input validation, verifier success, and verified
-proof-runner contract metadata all succeed. The selected Midnight
+path, first verified simple scalar and exact `Bytes<32>` disclosed
+ledger-write paths, and first verified qualified group-leaf ledger
+return path can now promote after official text/map validation,
+delegated proof artifact generation, replay input validation, verifier
+success, and verified proof-runner contract metadata all succeed. The
+selected Midnight
 external contract line is now machine-readable: CABOL keeps stable
 `ledger-v8` / `@midnight-ntwrk/ledger-v8` 8.0.3 / `midnight-zkir` 2.1.0
 for `MIDNIGHT-ZKIR-V1`, records ledger-v9 / ZKIR 2.2.0 as

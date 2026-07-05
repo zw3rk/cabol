@@ -354,6 +354,181 @@ let render_midnight_pure_hash_program program =
             ~message:"Midnight pure-hash renderer expects one entry point";
         ]
 
+let render_variable_disclosure_statement program = function
+  | Model.Stmt_disclose
+      {
+        source = Model.Expr_variable source;
+        target = Model.Expr_variable target;
+        _;
+      } -> (
+      match
+        ( expression_variable_source program source.compact_name,
+          expression_variable_source program target.compact_name )
+      with
+      | Ok source_name, Ok target_name ->
+          Ok
+            [
+              Printf.sprintf "    MOVE %s TO %s WITH DISCLOSURE." source_name
+                target_name;
+            ]
+      | Error error, _ | _, Error error -> Error [ error ])
+  | Model.Stmt_disclose { statement_id; _ } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight disclosed-write renderer expects a variable source \
+               and target";
+        ]
+  | Model.Stmt_assign { statement_id; _ }
+  | Model.Stmt_reject { statement_id; _ }
+  | Model.Stmt_return { statement_id; _ }
+  | Model.Stmt_exit_circuit { statement_id } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight disclosed-write renderer expected disclosure first";
+        ]
+
+let disclosure_variable_declarations program = function
+  | Model.Stmt_disclose
+      {
+        source = Model.Expr_variable source;
+        target = Model.Expr_variable target;
+        _;
+      } -> (
+      match
+        ( find_declaration source.compact_name program,
+          find_declaration target.compact_name program )
+      with
+      | Some source_declaration, Some target_declaration ->
+          Ok (source_declaration, target_declaration)
+      | None, _ ->
+          Error
+            [
+              render_error ~model_id:program.program_id
+                ~code:"CABOL-RENDER-UNBOUND-VARIABLE"
+                ~message:
+                  (Printf.sprintf "no declaration found for variable %s"
+                     source.compact_name);
+            ]
+      | _, None ->
+          Error
+            [
+              render_error ~model_id:program.program_id
+                ~code:"CABOL-RENDER-UNBOUND-VARIABLE"
+                ~message:
+                  (Printf.sprintf "no declaration found for variable %s"
+                     target.compact_name);
+            ])
+  | Model.Stmt_disclose { statement_id; _ } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight disclosed-write renderer expects a variable source \
+               and target";
+        ]
+  | Model.Stmt_assign { statement_id; _ }
+  | Model.Stmt_reject { statement_id; _ }
+  | Model.Stmt_return { statement_id; _ }
+  | Model.Stmt_exit_circuit { statement_id } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight disclosed-write renderer expected disclosure first";
+        ]
+
+let render_midnight_disclosed_ledger_write_program program =
+  match program.Model.entry_points with
+  | [ entry ] -> (
+      match entry.statements with
+      | [ disclosure; Model.Stmt_exit_circuit _ ] -> (
+          match
+            ( render_variable_disclosure_statement program disclosure,
+              disclosure_variable_declarations program disclosure,
+              entry.public_arguments )
+          with
+          | Error errors, _, _ -> Error errors
+          | _, Error errors, _ -> Error errors
+          | Ok statements, Ok (source_declaration, target_declaration), [ argument ]
+            when source_declaration.privacy_role = Model.Public_entry_input
+                 && target_declaration.privacy_role = Model.Public_ledger_output
+                 && String.equal source_declaration.compact_name
+                      argument.compact_name -> (
+              match
+                ( render_declaration target_declaration,
+                  render_declaration ~level:"    05" argument )
+              with
+              | Ok ledger_line, Ok argument_line ->
+                  let source =
+                    concat_lines
+                      ([
+                         "IDENTIFICATION DIVISION.";
+                         Printf.sprintf "CONTRACT-ID. %s."
+                           program.contract_name;
+                         "";
+                         "ENVIRONMENT DIVISION.";
+                         "CONFIGURATION SECTION.";
+                         "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+                         "";
+                         "DATA DIVISION.";
+                         "LEDGER-STORAGE SECTION.";
+                         ledger_line;
+                         "";
+                         "LINKAGE SECTION.";
+                         Printf.sprintf "01  %s-INPUTS." entry.source_name;
+                         argument_line;
+                         "";
+                         "PROCEDURE DIVISION.";
+                         Printf.sprintf "ENTRY-POINT %s USING %s."
+                           entry.source_name argument.source_name;
+                       ]
+                      @ statements
+                      @ [
+                          "    EXIT-CIRCUIT.";
+                          "";
+                          Printf.sprintf "END CONTRACT %s."
+                            program.contract_name;
+                        ])
+                  in
+                  Ok
+                    {
+                      renderer_id = positive_renderer_id;
+                      program_id = program.program_id;
+                      contract_name = program.contract_name;
+                      target = program.target;
+                      source;
+                      source_model_ids = all_ids program;
+                    }
+              | Error error, _ | _, Error error -> Error [ error ])
+          | Ok _, Ok _, _ ->
+              Error
+                [
+                  render_error ~model_id:entry.entry_id
+                    ~code:"CABOL-RENDER-SHAPE"
+                    ~message:
+                      "Midnight disclosed-write renderer expects one public \
+                       input argument and one public ledger output target";
+                ])
+      | _ ->
+          Error
+            [
+              render_error ~model_id:entry.entry_id ~code:"CABOL-RENDER-SHAPE"
+                ~message:
+                  "Midnight disclosed-write renderer expects disclosure \
+                   followed by EXIT-CIRCUIT";
+            ])
+  | _ ->
+      Error
+        [
+          render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight disclosed-write renderer expects one entry point";
+        ]
+
 let render_return_statement program = function
   | Model.Stmt_return { value = Model.Expr_variable value; _ } -> (
       match expression_variable_source program value.compact_name with
@@ -570,6 +745,17 @@ let render_midnight_fixed_byte_constant_program program =
 
 let render_midnight_program program =
   match program.Model.entry_points with
+  | [
+   {
+     statements =
+       [
+         Model.Stmt_disclose { source = Model.Expr_variable _; _ };
+         Model.Stmt_exit_circuit _;
+       ];
+     _;
+   };
+  ] ->
+      render_midnight_disclosed_ledger_write_program program
   | [ { statements = [ Model.Stmt_disclose _; Model.Stmt_exit_circuit _ ]; _ } ]
     ->
       render_midnight_pure_hash_program program

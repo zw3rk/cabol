@@ -1462,6 +1462,19 @@ let midnight_commitment_declaration =
     boundary_phase = Phase_artifact_lifecycle;
   }
 
+let midnight_passing_value_declaration =
+  {
+    declaration_id = "model:decl:midnight:passing-value";
+    source_name = "PASSING-VALUE";
+    compact_name = "passing_value";
+    spelling = spelling "05 PASSING-VALUE PIC 9.";
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
 let midnight_current_value_declaration =
   {
     declaration_id = "model:decl:midnight:current-value";
@@ -1473,6 +1486,19 @@ let midnight_current_value_declaration =
     semantic_domain = Domain_integer;
     privacy_role = Public_ledger_snapshot;
     boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_current_value_output_declaration =
+  {
+    declaration_id = "model:decl:midnight:current-value-output";
+    source_name = "CURRENT-VALUE";
+    compact_name = "current_value";
+    spelling = spelling "01 CURRENT-VALUE PIC 9.";
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
+    privacy_role = Public_ledger_output;
+    boundary_phase = Phase_artifact_lifecycle;
   }
 
 let midnight_ledger_key_declaration =
@@ -1604,6 +1630,120 @@ let midnight_pure_hash_program () =
     entry_points = [ entry ];
     scenarios = [];
     expected_outcome = success "model:outcome:midnight:program";
+  }
+
+let midnight_disclosed_ledger_write_program () =
+  let passing_value =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:passing-value";
+        compact_name = "passing_value";
+      }
+  in
+  let current_value =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:current-value-output";
+        compact_name = "current_value";
+      }
+  in
+  let disclose =
+    Stmt_disclose
+      {
+        statement_id = "model:stmt:midnight:disclose-current-value";
+        source = passing_value;
+        target = current_value;
+        spelling =
+          spelling "MOVE PASSING-VALUE TO CURRENT-VALUE WITH DISCLOSURE";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:set-value";
+      source_name = "SET-VALUE";
+      compact_name = "set_value";
+      public_arguments = [ midnight_passing_value_declaration ];
+      statements =
+        [
+          disclose;
+          Stmt_exit_circuit
+            { statement_id = "model:stmt:midnight:set-value:exit" };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:set-value:success";
+            return_value = None;
+            ledger_writes = [ "current_value" ];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:disclosed-ledger-write";
+    contract_name = "DISCLOSED-LEDGER-WRITE-OFFICIAL";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id =
+            "model:division:midnight:disclosed-write:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:disclosed-write:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:disclosed-write:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:disclosed-write:ledger-storage";
+                section_kind = Ledger_storage_section;
+                declarations = [ midnight_current_value_output_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:disclosed-write:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:disclosed-write:entry";
+                section_kind = Linkage_section;
+                declarations = [ midnight_passing_value_declaration ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [
+        midnight_current_value_output_declaration;
+        midnight_passing_value_declaration;
+      ];
+    entry_points = [ entry ];
+    scenarios = [];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id =
+            "model:outcome:midnight:disclosed-ledger-write:program";
+          return_value = None;
+          ledger_writes = [ "current_value" ];
+        };
   }
 
 let midnight_read_only_ledger_program () =
