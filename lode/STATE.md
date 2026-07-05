@@ -202,6 +202,21 @@ machine-diagnostics, and machine-diagnostic-count JSON paths. This is
 navigation/status metadata only; it does not run the proof runner from
 LSP preview mode.
 
+2026-07-05 Midnight MZK-Q CLI summary follow-up:
+`cabol compile --midnight-summary-json` now emits a compact
+`cabol-midnight-cli-summary` JSON object to stdout after Midnight
+artifact generation, while diagnostics and ordinary "Wrote Midnight
+artifacts" messages remain on stderr. The same opt-in flag is carried
+through `cabol batch` and watch-triggered batch commands. The summary is
+derived from `contract.midnight-artifacts.json`, records sha256 status
+rows for the manifest, proof index, ABI, replay, comparison, and
+diagnostics artifacts, and names the manifest/proof-index locations of
+`officialDirectProofRunnerMachine.machineStatus`,
+`officialDirectProofRunnerMachine.machineDiagnostics`, and
+`officialDirectProofRunnerMachine.machineDiagnosticCount`. Cardano UPLC
+compiles reject the flag with `MIDNIGHT-SUMMARY-001` instead of mixing a
+Midnight-only summary with UPLC output.
+
 2026-07-01 bank cheque follow-up: the cheque theorems now carry explicit
 successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK
 patch handles `SerializeData`, `VerifyEd25519Signature`, and

@@ -196,6 +196,8 @@ let compile_midnight_command (opts : Cli_args.compile_options) program =
       in
       List.iter print_midnight_diagnostic result.diagnostics;
       Printf.eprintf "Wrote Midnight artifacts %s\n" output_dir;
+      if opts.midnight_summary_json then
+        Printf.printf "%s\n%!" (Cabol_midnight.Cli_summary.to_string result);
       if Cabol_midnight.Backend.has_errors result then exit 1 else exit 0
 
 (** Reset all global counters to ensure deterministic output.
@@ -237,6 +239,12 @@ let compile_command (opts : Cli_args.compile_options) =
       if program.Cabol_common.Ast.environment.node.compiler_target
          = Cabol_common.Ast.MidnightZkirV1
       then compile_midnight_command opts program;
+
+      if opts.midnight_summary_json then begin
+        Printf.eprintf
+          "error: [MIDNIGHT-SUMMARY-001] --midnight-summary-json requires COMPILER-TARGET. MIDNIGHT-ZKIR-V1.\n";
+        exit 1
+      end;
 
       (* Generate UPLC using regular pipeline *)
       let cps_prog =
@@ -479,6 +487,8 @@ let watch_command (opts : Cli_args.watch_options) =
   if opts.source_map then Buffer.add_string batch_args " --source-map";
   if opts.validate then Buffer.add_string batch_args " --validate";
   if opts.verbose then Buffer.add_string batch_args " --verbose";
+  if opts.midnight_summary_json then
+    Buffer.add_string batch_args " --midnight-summary-json";
   Buffer.add_string batch_args " --midnight-backend ";
   Buffer.add_string batch_args
     (Filename.quote

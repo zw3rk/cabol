@@ -161,6 +161,8 @@ let compile_midnight_file (opts : compile_options) output_file program =
   in
   List.iter print_midnight_diagnostic result.diagnostics;
   if opts.verbose then Printf.eprintf "Wrote Midnight artifacts %s\n" output_dir;
+  if opts.midnight_summary_json then
+    Printf.printf "%s\n%!" (Cabol_midnight.Cli_summary.to_string result);
   if Cabol_midnight.Backend.has_errors result then
     Error "Midnight artifact generation failed"
   else Ok ()
@@ -182,7 +184,10 @@ let compile_file_to (compile_opts : compile_options) file output_file =
             | Cabol_common.Ast.MidnightZkirV1 ->
                 compile_midnight_file opts output_file program
             | Cabol_common.Ast.CardanoUplcV3 ->
-                compile_cardano_file opts file output_file program))
+                if opts.midnight_summary_json then
+                  Error
+                    "MIDNIGHT-SUMMARY-001: --midnight-summary-json requires COMPILER-TARGET. MIDNIGHT-ZKIR-V1"
+                else compile_cardano_file opts file output_file program))
     | Error err ->
         Cabol_parser.Parse.print_error err;
         Error (Printf.sprintf "Parse error in %s" file)
@@ -246,6 +251,7 @@ let run_batch opts =
     verbose = opts.verbose;
     midnight_backend = opts.midnight_backend;
     midnight_official_serializer_pin = opts.midnight_official_serializer_pin;
+    midnight_summary_json = opts.midnight_summary_json;
     blaster_dir = None;
     blaster_prep_fuel = 10000;
     blaster_solver_timeout = 10;

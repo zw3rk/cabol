@@ -19,4 +19,5 @@
   direct_zkir_raw_artifact
   direct_zkir_comparison
   backend
-  input_adapter))
+  input_adapter
+  cli_summary))

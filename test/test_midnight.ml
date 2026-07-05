@@ -1964,6 +1964,70 @@ let test_midnight_artifacts_are_written _ =
   assert_contains "proof artifact index records not-requested toolchain"
     {|"status": "not-requested"|} proof_index
 
+let test_midnight_cli_summary_projects_artifact_navigation _ =
+  let program = parse_bulletin_board () in
+  let dir = make_temp_dir "cabol_midnight_cli_summary_test" in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~output_dir:dir program
+  in
+  assert_bool "backend result should not have errors"
+    (not (Cabol_midnight.Backend.has_errors result));
+  let summary = Cabol_midnight.Cli_summary.summary_json result in
+  assert_json_string_path "CLI summary format" [ "format" ]
+    "cabol-midnight-cli-summary" summary;
+  assert_json_int_path "CLI summary version" [ "version" ] 1 summary;
+  assert_json_string_path "CLI summary target" [ "target" ]
+    "MIDNIGHT-ZKIR-V1" summary;
+  assert_json_string_path "CLI summary contract" [ "contract" ]
+    "PRIVACY-BULLETIN-BOARD" summary;
+  assert_json_string_path "CLI summary output dir" [ "outputDir" ] dir
+    summary;
+  assert_json_string_path "CLI summary backend" [ "backendMode" ]
+    "compact-managed-zkir" summary;
+  assert_json_bool_path "CLI summary official ZKIR" [ "officialZkir" ]
+    false summary;
+  assert_json_bool_path "CLI summary raw ZKIR emitted" [ "rawZkirEmitted" ]
+    false summary;
+  assert_json_string_path "CLI summary manifest navigation"
+    [ "artifactNavigation"; "manifest" ] "contract.midnight-artifacts.json"
+    summary;
+  assert_json_string_path "CLI summary proof index navigation"
+    [ "artifactNavigation"; "proofArtifactIndex" ]
+    "contract.proof-artifacts.json" summary;
+  assert_json_string_path "CLI summary replay navigation"
+    [ "artifactNavigation"; "officialProofRunnerReplay" ]
+    "contract.midnight-proof-runner-replay.json" summary;
+  assert_json_string_path "CLI summary machine field navigation"
+    [ "artifactNavigation"; "machineSummaryField" ]
+    "officialDirectProofRunnerMachine" summary;
+  assert_json_string_path "CLI summary machine status navigation"
+    [ "artifactNavigation"; "machineStatusPath" ]
+    "officialDirectProofRunnerMachine.machineStatus" summary;
+  assert_json_bool_path "CLI summary manifest artifact is present"
+    [ "artifactStatus"; "manifest"; "present" ] true summary;
+  assert_json_string_path "CLI summary manifest artifact uses sha256"
+    [ "artifactStatus"; "manifest"; "digestAlgorithm" ] "sha256"
+    summary;
+  assert_json_bool_path "CLI summary proof index artifact is present"
+    [ "artifactStatus"; "proofArtifactIndex"; "present" ] true summary;
+  assert_json_bool_path "CLI summary ABI artifact is present"
+    [ "artifactStatus"; "midnightAbi"; "present" ] true summary;
+  assert_json_string_path "CLI summary proof artifact lifecycle status"
+    [ "officialDirectProofArtifacts"; "status" ] "not-requested" summary;
+  assert_json_string_path "CLI summary replay machine format"
+    [ "officialDirectProofRunnerMachine"; "format" ]
+    "cabol-official-proof-runner-machine-summary" summary;
+  assert_json_string_path "CLI summary replay machine artifact"
+    [ "officialDirectProofRunnerMachine"; "artifact" ]
+    "contract.midnight-proof-runner-replay.json" summary;
+  assert_json_string_path "CLI summary replay block machine field"
+    [ "officialDirectProofRunnerReplay"; "machineSummaryField" ]
+    "officialDirectProofRunnerMachine" summary;
+  assert_json_string_path "CLI summary redaction policy"
+    [ "redactionPolicy"; "summaryPayload" ]
+    "public-artifact-metadata-only" summary
+
 let test_midnight_backend_mode_selection_is_explicit _ =
   let program = parse_pure_hash_commitment () in
   let empty_proof_tool_config =
@@ -50294,6 +50358,8 @@ let suite =
   >::: [
          "bulletin board lowers" >:: test_midnight_bulletin_board_lowers;
          "artifacts are written" >:: test_midnight_artifacts_are_written;
+         "CLI summary projects artifact navigation"
+         >:: test_midnight_cli_summary_projects_artifact_navigation;
          "backend mode selection is explicit"
          >:: test_midnight_backend_mode_selection_is_explicit;
          "official direct artifact lifecycle flags stale outputs"

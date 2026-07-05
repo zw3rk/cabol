@@ -17,6 +17,7 @@ type compile_options = {
   verbose : bool;
   midnight_backend : Cabol_midnight.Backend.backend_mode;
   midnight_official_serializer_pin : string option;
+  midnight_summary_json : bool;
   blaster_dir : string option;
   blaster_prep_fuel : int;
   blaster_solver_timeout : int;
@@ -33,6 +34,7 @@ type batch_options = {
   parallel : bool;         (* Run compilations in parallel *)
   midnight_backend : Cabol_midnight.Backend.backend_mode;
   midnight_official_serializer_pin : string option;
+  midnight_summary_json : bool;
 }
 
 type watch_options = {
@@ -45,6 +47,7 @@ type watch_options = {
   verbose : bool;
   midnight_backend : Cabol_midnight.Backend.backend_mode;
   midnight_official_serializer_pin : string option;
+  midnight_summary_json : bool;
 }
 
 type run_options = {
@@ -114,6 +117,7 @@ let parse_args () =
   let blaster_prep_fuel = ref 10000 in
   let blaster_solver_timeout = ref 10 in
   let midnight_backend = ref Cabol_midnight.Backend.default_backend_mode in
+  let midnight_summary_json = ref false in
   let midnight_official_serializer_pin =
     ref
       (Cabol_midnight.Direct_zkir_emit.official_serializer_pin_path_from_env
@@ -200,6 +204,8 @@ let parse_args () =
     ("--midnight-backend", Arg.String (fun s ->
        midnight_backend := midnight_backend_of_string s),
      "MODE Midnight backend mode: compact-managed-zkir, experimental-direct-handoff, or official-direct-zkir");
+    ("--midnight-summary-json", Arg.Set midnight_summary_json,
+     " Print a machine-readable Midnight artifact summary JSON object to stdout");
     ( "--midnight-official-serializer-pin",
       Arg.String
         (fun s ->
@@ -321,6 +327,7 @@ let parse_args () =
         verbose = !verbose;
         midnight_backend = !midnight_backend;
         midnight_official_serializer_pin = !midnight_official_serializer_pin;
+        midnight_summary_json = !midnight_summary_json;
         blaster_dir = !blaster_dir;
         blaster_prep_fuel = !blaster_prep_fuel;
         blaster_solver_timeout = !blaster_solver_timeout;
@@ -346,6 +353,7 @@ let parse_args () =
         parallel = !parallel;
         midnight_backend = !midnight_backend;
         midnight_official_serializer_pin = !midnight_official_serializer_pin;
+        midnight_summary_json = !midnight_summary_json;
       } in
       Batch opts
   | "watch" ->
@@ -367,6 +375,7 @@ let parse_args () =
         verbose = !verbose;
         midnight_backend = !midnight_backend;
         midnight_official_serializer_pin = !midnight_official_serializer_pin;
+        midnight_summary_json = !midnight_summary_json;
       } in
       Watch opts
   | "run" ->
