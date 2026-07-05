@@ -626,6 +626,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > constructor traversal or memoization at that level, not a single custom
 > CABOL theorem helper. A later scratch theorem module that inserted
 > `try simp_all` before final `blaster` still timed out after 300s.
+> A 2026-07-05 Bank-01 indexed-output witness pass changed the account
+> continuation datum facts and bank continuation lovelace fact from
+> aggregate output scans to concrete `OUTPUT 1` / `OUTPUT 0` witnesses.
+> Fresh `/tmp/cabol-bank01-indexed-output-probe/bank-01-deposit.blaster`
+> still builds `Prepared` and `Obligations` for the same 83,567-byte /
+> 1,027-line / 151-builtin profile. Strict `CabolBlaster.Theorems` still
+> timed out under a 300s shell cap after replaying `Prepared`, but a
+> trace-only theorem copy reduced the residual pre-solver shape from
+> 12 goals / 12,705 lines to 3 goals / 3,314 lines. Keep the source
+> tightening, but treat Bank-01 as still open and likely input-side
+> aggregate proof-search / structural CEK-data traversal work.
 > Inspecting the prepared constant showed the proof starts as
 > `cabolRunDataListOpResidual ... 2` over the V3
 > `txInfoInputsToListData` worker, with full `ctx` / `txInfo` data
