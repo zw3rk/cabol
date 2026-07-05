@@ -12278,41 +12278,63 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         match has_input_bound_guard, input_facts with
         | false, _ | _, [] -> ""
         | true, facts ->
-            let rec tail_splits index rest_name =
+            let rec tail_splits indent index rest_name =
+              let child_indent = indent ^ "  " in
+              let body_indent = indent ^ "      " in
+              let split_simp =
+                simp_line_with_indent child_indent facts
+              in
               if index >= input_split_count then
                 Printf.sprintf
-                  "  all_goals\n    cases %s <;>\n%s    try contradiction\n"
+                  "%sall_goals\n%s  cases %s <;>\n%s%s  try contradiction\n"
+                  indent
+                  indent
                   rest_name
-                  (simp_line facts)
+                  split_simp
+                  indent
               else
                 let data_name = Printf.sprintf "inputData%d" (index + 1) in
                 let next_rest_name =
                   Printf.sprintf "inputRest%d" (index + 1)
                 in
                 Printf.sprintf
-                  "  all_goals\n    cases %s <;>\n%s    try contradiction\n    rename_i %s %s\n%s"
+                  "%sall_goals\n%s  cases %s <;>\n%s%s  try contradiction\n%s  all_goals\n%s    try (\n%s      rename_i %s %s\n%s%s    )\n"
+                  indent
+                  indent
                   rest_name
-                  (simp_line facts)
+                  split_simp
+                  indent
+                  indent
+                  indent
+                  indent
                   data_name
                   next_rest_name
-                  (tail_splits (index + 1) next_rest_name)
+                  (tail_splits body_indent (index + 1) next_rest_name)
+                  indent
             in
             Printf.sprintf
               "  cases txInfoInputs <;>\n%s  try contradiction\n  rename_i inputData1 inputRest\n%s"
               (simp_line facts)
-              (tail_splits 1 "inputRest")
+              (tail_splits "  " 1 "inputRest")
       in
       let output_split =
         match has_output_bound_guard, output_facts with
         | false, _ | _, [] -> ""
         | true, facts ->
-            let split_simp = simp_line_with_indent "      " facts in
-            let rec tail_splits index rest_name =
+            let rec tail_splits indent index rest_name =
+              let child_indent = indent ^ "  " in
+              let body_indent = indent ^ "      " in
+              let split_simp =
+                simp_line_with_indent child_indent facts
+              in
               if index >= output_split_count then
                 Printf.sprintf
-                  "  all_goals\n    cases %s <;>\n%s    try contradiction\n"
+                  "%sall_goals\n%s  cases %s <;>\n%s%s  try contradiction\n"
+                  indent
+                  indent
                   rest_name
                   split_simp
+                  indent
               else
                 let data_name =
                   Printf.sprintf "outputData%d" (index + 1)
@@ -12321,17 +12343,25 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                   Printf.sprintf "outputRest%d" (index + 1)
                 in
                 Printf.sprintf
-                  "  all_goals\n    cases %s <;>\n%s    try contradiction\n    rename_i %s %s\n%s"
+                  "%sall_goals\n%s  cases %s <;>\n%s%s  try contradiction\n%s  all_goals\n%s    try (\n%s      rename_i %s %s\n%s%s    )\n"
+                  indent
+                  indent
                   rest_name
                   split_simp
+                  indent
+                  indent
+                  indent
+                  indent
                   data_name
                   next_rest_name
-                  (tail_splits (index + 1) next_rest_name)
+                  (tail_splits body_indent (index + 1) next_rest_name)
+                  indent
             in
+            let split_simp = simp_line_with_indent "      " facts in
             Printf.sprintf
               "  all_goals\n    cases txInfoOutputs <;>\n%s    try contradiction\n    rename_i outputData1 outputRest\n%s"
               split_simp
-              (tail_splits 1 "outputRest")
+              (tail_splits "  " 1 "outputRest")
       in
       let record_facts =
         script_info_facts @ input_facts @ output_facts
@@ -12359,7 +12389,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                   List.init (max 0 (output_split_count - 1)) (fun i ->
                       let index = i + 2 in
                       Printf.sprintf
-                        "    rcases outputData%d with ⟨outputAddress%d, outputValue%d, outputDatum%d, outputRefScript%d⟩\n"
+                        "    try (rcases outputData%d with ⟨outputAddress%d, outputValue%d, outputDatum%d, outputRefScript%d⟩)\n"
                         index index index index index)
                   |> String.concat ""
                 in
@@ -12404,7 +12434,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                   List.init (max 0 (output_split_count - 1)) (fun i ->
                       let index = i + 2 in
                       Printf.sprintf
-                        "  all_goals\n    rcases outputAddress%d with ⟨outputCredential%d, outputStakeCredential%d⟩\n    cases outputCredential%d <;>\n      try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at %s ⊢\n"
+                        "  all_goals\n    try (\n      rcases outputAddress%d with ⟨outputCredential%d, outputStakeCredential%d⟩\n      cases outputCredential%d <;>\n        try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at %s ⊢\n    )\n"
                         index index index index fact_names)
                   |> String.concat ""
                 in
@@ -12557,7 +12587,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                      ""
                    else
                      Printf.sprintf
-                       "  all_goals\n    cases %s <;>\n      try simp [cabolOutputInlineDatumFieldEquals] at %s ⊢\n    try contradiction\n"
+                       "  all_goals\n    try (\n      cases %s <;>\n        try simp [cabolOutputInlineDatumFieldEquals] at %s ⊢\n      try contradiction\n    )\n"
                        datum_name
                        fact_names
                  in

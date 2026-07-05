@@ -249,6 +249,18 @@ profile. `Spec`, prep-CEK `Prepared`, and `Obligations` built; strict
 successful preparation and obligations, not missing source Blasterization
 or final-SMT-only work.
 
+2026-07-05 bank-11 guarded bounded-tail theorem follow-up: a fresh
+`/tmp/cabol-bank11-current-head-proof/bank-11-cheques.blaster` run first
+exposed malformed generated theorem splitting (`too many variable names
+provided`, then unknown optional `outputData2`/`outputData3` locals).
+The theorem generator now guards bounded tail renames and extra output
+record/address/datum destructuring. Replaying the patched workdir at
+`/tmp/cabol-bank11-guarded-tail-proof/bank-11-cheques.blaster` builds
+`Prepared` and `Obligations`; `CabolBlaster.Theorems` gets past the bad
+local-name errors and now stops at a deterministic `whnf` heartbeat at
+the theorem proof state after 21s. Bank-11 remains proof-shape work, not
+a malformed generated-theorem failure.
+
 2026-07-02 bank-12 pruning follow-up: the free-pass cheque theorem now
 drops proof-only config-reference, owner mirror, and
 bank-continuation-lovelace assumptions plus matching unused metadata. It

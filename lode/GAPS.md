@@ -1132,6 +1132,19 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > with no `Optimize.olean`. Bank-11 remains optimizer/proof-shape scale
 > after preparation and obligations, not missing source Blasterization or
 > final-SMT-only work.
+> A 2026-07-05 current-head Bank-11 rerun in
+> `/tmp/cabol-bank11-current-head-proof/bank-11-cheques.blaster` exposed
+> a generated-theorem bug before proof search: bounded tail splitting used
+> unconditional `rename_i` / record destructuring for optional second and
+> third input/output branches, producing `too many variable names
+> provided` and `Unknown identifier` errors. The generator now guards
+> bounded tail renames plus extra output record/address/datum
+> destructuring. Replaying the patched theorem in
+> `/tmp/cabol-bank11-guarded-tail-proof/bank-11-cheques.blaster` builds
+> `Prepared` and `Obligations`; `CabolBlaster.Theorems` no longer reports
+> bad local names and instead reaches a deterministic `whnf` heartbeat at
+> the theorem proof state after 21s. Bank-11 remains proof-shape work,
+> but the malformed generated theorem shape is closed.
 > A later bank-12 source-pruning pass removed proof-only config, owner
 > mirror, and bank-continuation-lovelace assumptions plus matching unused
 > metadata. A later source pass kept the exact account input/output

@@ -15438,7 +15438,7 @@ let test_generated_ctf06_theorem_has_singleton_context_splits _ =
   assert_contains lean
     "cases txInfoInputs <;>\n    simp at hValidContext9 hValidContext11 hValidContext12 hValidContext13 hSource1 hSource3Eq hSource7Eq ⊢\n  try contradiction\n  rename_i inputData1 inputRest\n  all_goals\n    cases inputRest <;>\n    simp at hValidContext9 hValidContext11 hValidContext12 hValidContext13 hSource1 hSource3Eq hSource7Eq ⊢\n    try contradiction";
   assert_contains lean
-    "all_goals\n    cases txInfoOutputs <;>\n      simp at hValidContext14 hValidContext15 hSource2 hSource4 hSource5Eq hSource6Eq ⊢\n    try contradiction\n    rename_i outputData1 outputRest\n  all_goals\n    cases outputRest <;>\n      simp at hValidContext14 hValidContext15 hSource2 hSource4 hSource5Eq hSource6Eq ⊢\n    try contradiction";
+    "all_goals\n    cases txInfoOutputs <;>\n      simp at hValidContext14 hValidContext15 hSource2 hSource4 hSource5Eq hSource6Eq ⊢\n    try contradiction\n    rename_i outputData1 outputRest\n  all_goals\n    cases outputRest <;>\n    simp at hValidContext14 hValidContext15 hSource2 hSource4 hSource5Eq hSource6Eq ⊢\n    try contradiction";
   assert_contains lean
     "all_goals\n    rcases inputData1 with ⟨inputOutRef, inputResolved⟩\n    rcases inputResolved with ⟨inputAddress, inputValue, inputDatum, inputRefScript⟩\n    rcases outputData1 with ⟨outputAddress, outputValue, outputDatum, outputRefScript⟩";
   assert_contains lean
@@ -15481,7 +15481,9 @@ let test_generated_ctf07_theorem_destructures_records_in_all_goals _ =
   assert_contains lean
     "cases txInfoInputs <;>\n    simp at hValidContext8 hSource2 hSource3Eq hSource4";
   assert_contains lean
-    "all_goals\n    cases txInfoOutputs <;>\n      simp at hValidContext9 hValidContext10 hSource5 hSource6Eq ⊢\n    try contradiction\n    rename_i outputData1 outputRest\n  all_goals\n    cases outputRest <;>\n      simp at hValidContext9 hValidContext10 hSource5 hSource6Eq ⊢\n    try contradiction";
+    "all_goals\n    cases inputRest <;>\n    simp at hValidContext8 hSource2 hSource3Eq hSource4 ⊢\n    try contradiction\n    all_goals\n      try (\n        rename_i inputData2 inputRest2\n        all_goals\n          cases inputRest2 <;>\n          simp at hValidContext8 hSource2 hSource3Eq hSource4 ⊢\n          try contradiction\n      )";
+  assert_contains lean
+    "all_goals\n    cases txInfoOutputs <;>\n      simp at hValidContext9 hValidContext10 hSource5 hSource6Eq ⊢\n    try contradiction\n    rename_i outputData1 outputRest\n  all_goals\n    cases outputRest <;>\n    simp at hValidContext9 hValidContext10 hSource5 hSource6Eq ⊢\n    try contradiction";
   assert_contains lean
     "all_goals\n    rcases inputData1 with ⟨inputOutRef, inputResolved⟩\n    rcases inputResolved with ⟨inputAddress, inputValue, inputDatum, inputRefScript⟩\n    rcases outputData1 with ⟨outputAddress, outputValue, outputDatum, outputRefScript⟩";
   assert_not_contains lean
@@ -15616,7 +15618,7 @@ let test_generated_bank02_theorem_splits_indexed_output_datum_fields
   assert_contains lean
     "try clear hSource8";
   assert_contains lean
-    "rename_i outputData3 outputRest3\n  all_goals\n    cases outputRest3 <;>\n      simp at hValidContext13 hSource4 hSource5 hSource6 hSource7 hSource8 ⊢\n    try contradiction";
+    "rename_i outputData3 outputRest3\n              all_goals\n                cases outputRest3 <;>\n                simp at hValidContext13 hSource4 hSource5 hSource6 hSource7 hSource8 ⊢\n                try contradiction";
   assert_contains lean
     "cases redeemer\n  all_goals\n    try simp [cabolCurrentRedeemerConstrTagIs, cabolDataConstrTagIs] at hSource1\n    try simp [cabolDataPathField, cabolData_account_balance_after_of_account_redeemer, cabolData_attacker_address_of_account_redeemer, cabolInteger_bank_lovelace_after_of_account_redeemer, cabolInteger_withdrawn_lovelace_of_account_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField]";
   assert_contains lean
@@ -15640,6 +15642,24 @@ let test_generated_bank02_theorem_splits_indexed_output_datum_fields
   assert_occurs_before lean
     "try rename_i outputInlineDatum"
     "blaster (timeout: 10)"
+
+let test_generated_bank11_theorem_guards_bounded_tail_renames _ =
+  let source_path =
+    "contracts/bank_11_cheques_unbound_key_defect.cabol"
+  in
+  let program = parse (read_file source_path) in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/bank_11_cheques_unbound_key_defect.single-cbor.hex"
+  in
+  assert_contains lean
+    "cases inputRest <;>\n    simp at hValidContext11 hSource5 hSource6 hSource7 ⊢\n    try contradiction\n    all_goals\n      try (\n        rename_i inputData2 inputRest2\n        all_goals\n          cases inputRest2 <;>\n          simp at hValidContext11 hSource5 hSource6 hSource7 ⊢\n          try contradiction\n      )";
+  assert_contains lean
+    "cases outputRest <;>\n    simp at hValidContext12 hSource8 hSource9 hSource10 hSource11 ⊢\n    try contradiction\n    all_goals\n      try (\n        rename_i outputData2 outputRest2";
+  assert_not_contains lean
+    "try contradiction\n    rename_i inputData2 inputRest2\n  all_goals\n    cases inputRest2"
 
 let test_generator_lowers_integer_function_theorem_operand _ =
   let program = parse integer_function_theorem_operand_contract in
@@ -22517,6 +22537,8 @@ let suite =
       test_generated_bank00_theorem_projects_indexed_output_slots;
     "generated_bank02_theorem_splits_indexed_output_datum_fields" >::
       test_generated_bank02_theorem_splits_indexed_output_datum_fields;
+    "generated_bank11_theorem_guards_bounded_tail_renames" >::
+      test_generated_bank11_theorem_guards_bounded_tail_renames;
     "generator_lowers_integer_function_theorem_operand" >::
       test_generator_lowers_integer_function_theorem_operand;
     "generator_lowers_integer_arithmetic_function_theorem_operands" >::
