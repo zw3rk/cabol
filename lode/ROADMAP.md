@@ -355,9 +355,9 @@ divergence, mismatched scalar equality operands, non-Boolean comparison
 results, and non-single-field Boolean outputs; the remaining scalar
 comparison spellings (`<=`, `>=`, `!=`) now have source-level verified
 official-direct replay promotion through `less_than`, `test_eq`, `not`,
-and `cond_select`, and native scalar Field equality now has a verified
+and `cond_select`, and native scalar Field equality/inequality now has verified
 public-Field promotion for the narrow source-level
-`IF LEFT-FIELD IS EQUAL TO RIGHT-FIELD` Boolean-return shape.
+`IF LEFT-FIELD IS [NOT] EQUAL TO RIGHT-FIELD` Boolean-return shapes.
 Literal-only `Uint<64>` arithmetic now folds to exact immediates when
 both operands are compile-time uint literals and the result stays in
 range; the synthetic Midnight IR `(1 + 2)` binary-op fixture promotes

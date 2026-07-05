@@ -5838,6 +5838,57 @@ END CONTRACT PURE-FIELD-EQUALITY-OFFICIAL.
   let pure_field_equality_negative_replay_input =
     pure_field_equality_replay_input ~left:"-1" ~right:"42"
   in
+  let pure_field_inequality_program =
+    parse_source ~filename:"pure_field_inequality_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-FIELD-INEQUALITY-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 LEFT-FIELD  PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+   05 RIGHT-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LEFT-FIELD RIGHT-FIELD.
+    IF LEFT-FIELD IS NOT EQUAL TO RIGHT-FIELD
+        GOBACK RETURNING TRUE
+    ELSE
+        GOBACK RETURNING FALSE
+    END-IF.
+
+END CONTRACT PURE-FIELD-INEQUALITY-OFFICIAL.
+|}
+  in
+  let pure_field_inequality_replay_input ~left ~right =
+    Printf.sprintf
+      "{\n\
+      \  \"format\": \"cabol-midnight-replay-input\",\n\
+      \  \"version\": 1,\n\
+      \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+      \  \"contract\": \"PURE-FIELD-INEQUALITY-OFFICIAL\",\n\
+      \  \"backendMode\": \"official-direct-zkir\",\n\
+      \  \"circuit\": \"run\",\n\
+      \  \"entryArguments\": [\n\
+      \    { \"compactName\": \"left_field\", \"value\": { \"integer\": \"%s\" } },\n\
+      \    { \"compactName\": \"right_field\", \"value\": { \"integer\": \"%s\" } }\n\
+      \  ],\n\
+      \  \"ledgerSnapshots\": [],\n\
+      \  \"witnessReturns\": []\n\
+      }\n"
+      left right
+  in
+  let pure_field_inequality_valid_replay_input =
+    pure_field_inequality_replay_input ~left:"42" ~right:"43"
+  in
+  let pure_field_inequality_negative_replay_input =
+    pure_field_inequality_replay_input ~left:"42" ~right:"-1"
+  in
   let pure_identity_field_program =
     parse_source ~filename:"pure_identity_field_official.cabol"
       {|
@@ -14552,6 +14603,124 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"officialZkir": false|} field_equality_negative_manifest;
   assert_contains "pure field equality negative proof index blocks success"
     {|"officialZkir": false|} field_equality_negative_proof_index;
+  let ( pure_field_inequality_dir,
+        pure_field_inequality_manifest,
+        pure_field_inequality_proof_index ) =
+    compile_with_scripts ~program_override:pure_field_inequality_program
+      ~proof_runner_script:run_boolean_runner_script
+      ~replay_input_text:pure_field_inequality_valid_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_field_inequality_success"
+      success_proof_script
+  in
+  assert_contains "verified pure field inequality replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_field_inequality_manifest;
+  assert_contains "verified pure field inequality replay records required inputs"
+    {|"requiredReplayInputCount": 2|} pure_field_inequality_manifest;
+  assert_contains "verified pure field inequality replay records left field"
+    {|"compactName": "left_field"|} pure_field_inequality_manifest;
+  assert_contains "verified pure field inequality replay records right field"
+    {|"compactName": "right_field"|} pure_field_inequality_manifest;
+  assert_contains
+    "verified pure field inequality replay records scalar field payload kind"
+    {|"fieldPayloadKind": "scalar-field"|} pure_field_inequality_manifest;
+  assert_contains
+    "verified pure field inequality replay records field range policy"
+    {|"fieldRangePolicy": "compact-v1-scalar-field"|}
+    pure_field_inequality_manifest;
+  assert_contains "verified pure field inequality replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_field_inequality_manifest;
+  assert_contains
+    "verified pure field inequality proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_field_inequality_manifest;
+  assert_contains
+    "verified pure field inequality replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_field_inequality_manifest;
+  assert_contains "verified pure field inequality replay marks official zkir true"
+    {|"officialZkir": true|} pure_field_inequality_manifest;
+  assert_contains "verified pure field inequality replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_field_inequality_manifest;
+  assert_contains
+    "verified pure field inequality proof index marks official zkir true"
+    {|"officialZkir": true|} pure_field_inequality_proof_index;
+  let pure_field_inequality_official_text =
+    read_file
+      (Filename.concat pure_field_inequality_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure field inequality official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_field_inequality_official_text;
+  assert_contains "pure field inequality official text records binary opcode"
+    {|"wireOpcode": "wire.expr.binary-op"|}
+    pure_field_inequality_official_text;
+  assert_contains "pure field inequality official text records not-equal operator"
+    {|"operatorKind": "not-equal"|} pure_field_inequality_official_text;
+  assert_contains "pure field inequality irsource records two proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 2|}
+    pure_field_inequality_official_text;
+  assert_contains "pure field inequality irsource records native field width"
+    {|"fieldByteWidths": [ 32 ]|} pure_field_inequality_official_text;
+  assert_contains "pure field inequality irsource emits equality test"
+    {|"op": "test_eq"|} pure_field_inequality_official_text;
+  assert_contains "pure field inequality irsource emits negation"
+    {|"op": "not"|} pure_field_inequality_official_text;
+  assert_contains "pure field inequality irsource emits branch select"
+    {|"op": "cond_select"|} pure_field_inequality_official_text;
+  assert_not_contains "pure field inequality avoids scalar equality blocker"
+    "official-irsource-binary-op-scalar-equality-type-unsupported"
+    pure_field_inequality_official_text;
+  assert_not_contains "pure field inequality avoids unsupported scalarizer"
+    "official-irsource-type-unsupported" pure_field_inequality_official_text;
+  assert_not_contains "pure field inequality avoids unbound field wires"
+    "official-irsource-wire-memory-unbound" pure_field_inequality_official_text;
+  let pure_field_inequality_replay_artifact =
+    read_file
+      (Filename.concat pure_field_inequality_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains
+    "verified pure field inequality replay artifact allows official success"
+    {|"officialSuccessAllowed": true|}
+    pure_field_inequality_replay_artifact;
+  assert_contains
+    "verified pure field inequality replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|}
+    pure_field_inequality_replay_artifact;
+  assert_bool "verified pure field inequality replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_field_inequality_dir
+          "direct-zkir/official/run.bzkir"));
+  assert_bool "verified pure field inequality replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_field_inequality_dir
+          "direct-zkir/official/run.proof.json"));
+  let _field_inequality_negative_dir, field_inequality_negative_manifest,
+      field_inequality_negative_proof_index =
+    compile_with_scripts ~program_override:pure_field_inequality_program
+      ~proof_runner_script:replay_validation_failure_runner_script
+      ~replay_input_text:pure_field_inequality_negative_replay_input
+      ~runner_contract_verified:true
+      "runner_replay_pure_field_inequality_negative_input"
+      success_proof_script
+  in
+  assert_contains "pure field inequality negative replay input fails validation"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    field_inequality_negative_manifest;
+  assert_contains "pure field inequality negative input names range failure"
+    "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:right_field"
+    field_inequality_negative_manifest;
+  assert_contains
+    "pure field inequality negative input does not invoke proof runner"
+    {|"proofGenerationInvoked": false|} field_inequality_negative_manifest;
+  assert_contains "pure field inequality negative input keeps official zkir false"
+    {|"officialZkir": false|} field_inequality_negative_manifest;
+  assert_contains "pure field inequality negative proof index blocks success"
+    {|"officialZkir": false|} field_inequality_negative_proof_index;
   let ( pure_identity_field_dir,
         pure_identity_field_manifest,
         pure_identity_field_proof_index ) =
@@ -26187,6 +26356,72 @@ END CONTRACT OFFICIAL-IRSOURCE-SOURCE-FIELD-EQUALITY.
   assert_not_contains "source field equality avoids type fallback"
     "official-irsource-type-unsupported" official_text;
   assert_not_contains "source field equality avoids unbound wires"
+    "official-irsource-wire-memory-unbound" official_text
+
+let test_midnight_official_irsource_lowers_source_field_scalar_inequality _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-FIELD-INEQUALITY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 LEFT-FIELD  PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+   05 RIGHT-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LEFT-FIELD RIGHT-FIELD.
+    IF LEFT-FIELD IS NOT EQUAL TO RIGHT-FIELD
+        GOBACK RETURNING TRUE
+    ELSE
+        GOBACK RETURNING FALSE
+    END-IF.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-FIELD-INEQUALITY.
+|}
+  in
+  let program =
+    parse_source ~filename:"official_irsource_source_field_inequality.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source field inequality Compact keeps field signature"
+    "export pure circuit run(left_field: Field, right_field: Field): Boolean"
+    compact;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "source field inequality official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "source field inequality official text records binary opcode"
+    {|"wireOpcode": "wire.expr.binary-op"|} official_text;
+  assert_contains "source field inequality official text records not-equal operator"
+    {|"operatorKind": "not-equal"|} official_text;
+  assert_contains "source field inequality irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source field inequality records two proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
+  assert_contains "source field inequality records native field width"
+    {|"fieldByteWidths": [ 32 ]|} official_text;
+  assert_contains "source field inequality emits equality test"
+    {|"op": "test_eq"|} official_text;
+  assert_contains "source field inequality emits negation"
+    {|"op": "not"|} official_text;
+  assert_contains "source field inequality emits branch select"
+    {|"op": "cond_select"|} official_text;
+  assert_contains "source field inequality emits Boolean output"
+    {|"op": "output"|} official_text;
+  assert_not_contains "source field inequality avoids scalar equality blocker"
+    "official-irsource-binary-op-scalar-equality-type-unsupported"
+    official_text;
+  assert_not_contains "source field inequality avoids type fallback"
+    "official-irsource-type-unsupported" official_text;
+  assert_not_contains "source field inequality avoids unbound wires"
     "official-irsource-wire-memory-unbound" official_text
 
 let test_midnight_official_irsource_blocks_scalar_equality_type_mismatch _ =
@@ -56672,6 +56907,9 @@ let suite =
          "official irsource lowers source field scalar equality"
          >::
          test_midnight_official_irsource_lowers_source_field_scalar_equality;
+         "official irsource lowers source field scalar inequality"
+         >::
+         test_midnight_official_irsource_lowers_source_field_scalar_inequality;
          "official irsource blocks scalar equality type mismatch"
          >::
          test_midnight_official_irsource_blocks_scalar_equality_type_mismatch;

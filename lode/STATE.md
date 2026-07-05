@@ -108,11 +108,13 @@ verified official-direct replay for both the true and false branches,
 and rejects out-of-range scalar Field branch-arm replay inputs before
 proof-runner invocation. Public native scalar Field equality now also
 lowers for the narrow `Field == Field` / `Field != Field` IrSource
-shape. Verified lifecycle replay currently covers the source-level
-`IF LEFT-FIELD IS EQUAL TO RIGHT-FIELD` Boolean-return shape, which
-lowers to `test_eq`, Boolean branch selection, and a Boolean return with
-two 32-byte scalar Field proof inputs and local scalar Field range
-validation. General Field/Data scalarization remains open.
+shape. Verified lifecycle replay covers the source-level
+`IF LEFT-FIELD IS EQUAL TO RIGHT-FIELD` and
+`IF LEFT-FIELD IS NOT EQUAL TO RIGHT-FIELD` Boolean-return shapes, which
+lower to `test_eq`, `not` for inequality, Boolean branch selection, and
+a Boolean return with two 32-byte scalar Field proof inputs and local
+scalar Field range validation. General Field/Data scalarization remains
+open.
 
 2026-07-04 Midnight packed byte-split follow-up:
 `SLICE-BYTES(1, 1, SOURCE-VALUE)` over a fixed public `Bytes<N>` /
@@ -4327,12 +4329,12 @@ record one native 32-byte public Field proof input, emit the return
 output directly, and reject a negative `source_field` replay payload in
 the local input adapter before proof-runner invocation. The source-level
 IrSource fixture also covers the copy-only working-storage variant.
-Source-level public scalar Field equality now promotes through verified
-official-direct replay for the narrow `IF LEFT-FIELD IS EQUAL TO
-RIGHT-FIELD` Boolean-return shape, records two native 32-byte scalar
-Field proof inputs, validates the Boolean proof output, and rejects a
-negative `left_field` replay payload in the input adapter before
-proof-runner invocation.
+Source-level public scalar Field equality and inequality now promote
+through verified official-direct replay for the narrow
+`IF LEFT-FIELD IS [NOT] EQUAL TO RIGHT-FIELD` Boolean-return shapes,
+record two native 32-byte scalar Field proof inputs, validate the
+Boolean proof output, and reject negative scalar Field replay payloads
+for either side in the input adapter before proof-runner invocation.
 Pure unit completion (`EXIT-CIRCUIT` / bare `GOBACK`) is now in the
 verified proof-runner promoted subset as a zero-input,
 zero-instruction program with zero proof/return outputs.
