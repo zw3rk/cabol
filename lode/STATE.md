@@ -139,6 +139,15 @@ opcode fallback. Known cryptographic helper function-call rows such as
 in the IrSource candidate layer with
 `official-irsource-crypto-helper-semantics-not-pinned:<name>` until the
 official builtin/proof semantics are pinned.
+Raw `USAGE DATA` values that reach the official IrSource boundary no
+longer fall through generic `official-irsource-type-unsupported` or
+`official-irsource-wire-memory-unbound` failures: raw Data identity
+flows now report
+`official-irsource-data-identity-semantics-not-lowered`, and raw Data
+return/ledger boundary flows report
+`official-irsource-data-boundary-semantics-not-lowered`. Staged
+`CALL "data-constr-*"` extraction remains governed by the existing
+`official-irsource-data-constr-*` blockers and proof-input staging rows.
 
 2026-07-05 Midnight MZK-G/O unit-completion follow-up: pure
 `EXIT-CIRCUIT` / bare `GOBACK` circuits with return type `[]` now have
@@ -3995,7 +4004,10 @@ official-direct proof-runner replay. Native `Field` conditional branches
 now share that one-slot public Field layout and promote through verified
 official-direct proof-runner replay for the narrow synthetic-IR shape.
 Raw `USAGE DATA` identity and broader Field/Data scalarization remain
-blocked until explicit semantics are implemented. `Uint<N>` literals are
+blocked until explicit semantics are implemented; they now fail closed
+with `official-irsource-data-identity-semantics-not-lowered` or
+`official-irsource-data-boundary-semantics-not-lowered` instead of the
+generic type/temporary-wire fallbacks. `Uint<N>` literals are
 encoded as fixed-width
 big-endian immediates and fail closed if malformed, negative, or
 overwide; Boolean literals use `00` / `01`; byte literals preserve exact

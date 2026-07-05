@@ -2253,6 +2253,12 @@ let field_byte_widths_for_type typ =
    candidate path; it is not general Field/Data scalarization. *)
 let native_field_identity_byte_widths = [ 32 ]
 
+let data_identity_semantics_blocker =
+  "official-irsource-data-identity-semantics-not-lowered"
+
+let data_boundary_semantics_blocker =
+  "official-irsource-data-boundary-semantics-not-lowered"
+
 let field_byte_widths_for_identity_type = function
   | Some "Field" -> Ok native_field_identity_byte_widths
   | typ -> field_byte_widths_for_type typ
@@ -2690,6 +2696,14 @@ let field_typed_wire circuit wire_id =
   | Some wire -> wire.typ = Some "Field"
   | None -> false
 
+let raw_data_wire (wire : wire) =
+  wire.typ = Some "Field" && wire.usage = Some "DATA"
+
+let raw_data_wire_id circuit wire_id =
+  match wire_by_id circuit.wires wire_id with
+  | Some wire -> raw_data_wire wire
+  | None -> false
+
 let native_field_identity_source_wire circuit wire_id =
   match wire_by_id circuit.wires wire_id with
   | Some wire ->
@@ -2701,6 +2715,66 @@ let field_identity_receiver instruction wire_id =
   | Some (identity_type, source_wire_id, _output_wire_id) ->
       String.equal identity_type "Field" && String.equal source_wire_id wire_id
   | _ -> false
+
+let wire_producers circuit wire_id =
+  circuit.instructions
+  |> List.filter (fun (instruction : instruction) ->
+         List.mem wire_id instruction.output_wire_ids)
+
+let rec wire_depends_on_raw_data_wire circuit seen wire_id =
+  if List.mem wire_id seen then false
+  else if raw_data_wire_id circuit wire_id then true
+  else
+    let seen = wire_id :: seen in
+    wire_producers circuit wire_id
+    |> List.exists (fun instruction ->
+           List.exists
+             (wire_depends_on_raw_data_wire circuit seen)
+             instruction.input_wire_ids)
+
+let raw_data_identity_instruction circuit instruction =
+  match identity_source_and_output instruction with
+  | Some (identity_type, source_wire_id, output_wire_id) ->
+      String.equal identity_type "Field"
+      && (wire_depends_on_raw_data_wire circuit [] source_wire_id
+         || raw_data_wire_id circuit output_wire_id)
+  | None -> false
+
+let rec wire_depends_on_raw_data_identity circuit seen wire_id =
+  if List.mem wire_id seen then false
+  else
+    let seen = wire_id :: seen in
+    wire_producers circuit wire_id
+    |> List.exists (fun instruction ->
+           raw_data_identity_instruction circuit instruction
+           || List.exists
+                (wire_depends_on_raw_data_identity circuit seen)
+                instruction.input_wire_ids)
+
+let instruction_depends_on_raw_data_identity circuit instruction =
+  raw_data_identity_instruction circuit instruction
+  || List.exists
+       (wire_depends_on_raw_data_identity circuit [])
+       instruction.input_wire_ids
+
+let raw_data_boundary_instruction circuit instruction =
+  match instruction.opcode with
+  | Wire_return ->
+      instruction.input_wire_ids
+      |> List.exists (wire_depends_on_raw_data_wire circuit [])
+  | Wire_assign ->
+      let writes_raw_ledger =
+        instruction.output_wire_ids
+        |> List.exists (fun wire_id ->
+               List.mem wire_id circuit.ledger_write_wire_ids
+               && raw_data_wire_id circuit wire_id)
+      in
+      writes_raw_ledger
+      || (instruction.input_wire_ids
+         |> List.exists (wire_depends_on_raw_data_wire circuit []))
+  | _ ->
+      instruction.input_wire_ids
+      |> List.exists (wire_depends_on_raw_data_wire circuit [])
 
 let field_conditional_branch_receiver circuit instruction wire_id =
   match (instruction.opcode, instruction.encoder_payload) with
@@ -3467,6 +3541,17 @@ let data_constr_argument_types_match circuit argument_wire_ids
       argument_wire_ids expected_argument_types
   with Invalid_argument _ -> false
 
+let raw_data_wire_is_data_constr_extraction_input circuit wire_id =
+  raw_data_wire_id circuit wire_id
+  &&
+  (circuit.instructions
+  |> List.exists (fun (instruction : instruction) ->
+         match (instruction.opcode, instruction.encoder_payload) with
+         | Expr_data_constr_call, Some payload ->
+             data_constr_payload_argument_wire_ids payload
+             |> List.exists (String.equal wire_id)
+         | _ -> false))
+
 let data_constr_extraction_inputs circuit =
   circuit.instructions
   |> List.filter_map (fun (instruction : instruction) ->
@@ -3743,6 +3828,10 @@ let initialize_proof_inputs ctx circuit =
           (fun index width -> emit_constrain_bits ctx index (width * 8))
           indices widths;
         public_input_indices := !public_input_indices @ indices)
+    | Some wire when raw_data_wire wire ->
+        if raw_data_wire_is_data_constr_extraction_input circuit wire_id then
+          ()
+        else add_ir_source_blocker ctx data_boundary_semantics_blocker
     | Some wire -> (
         match field_byte_widths_for_type wire.typ with
         | Error reason -> add_ir_source_blocker ctx reason
@@ -7144,7 +7233,11 @@ let lower_ir_source_instructions ctx circuit instructions =
         else
           List.iter
             (fun (instruction : instruction) ->
-              if return_depends_on_map_lookup circuit instruction then
+              if instruction_depends_on_raw_data_identity circuit instruction then
+                add_ir_source_blocker ctx data_identity_semantics_blocker
+              else if raw_data_boundary_instruction circuit instruction then
+                add_ir_source_blocker ctx data_boundary_semantics_blocker
+              else if return_depends_on_map_lookup circuit instruction then
                 add_ir_source_blocker ctx
                   "official-irsource-map-lookup-output-unbound"
               else

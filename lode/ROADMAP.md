@@ -294,7 +294,11 @@ branch through `cond_select`, promoting under verified replay, and
 rejecting out-of-range scalar Field branch inputs locally before proof
 generation.
 Broader raw `USAGE DATA`, private, and disclosed identity flows remain
-outside the promoted subset until their boundary semantics are explicit.
+outside the promoted subset until their boundary semantics are explicit;
+raw Data identity and return/ledger boundary paths now fail closed with
+`official-irsource-data-identity-semantics-not-lowered` and
+`official-irsource-data-boundary-semantics-not-lowered` rather than the
+generic IrSource type or unbound-wire fallbacks.
 Mixed constant/public fixed-byte concat now also promotes when public
 runtime components are already byte-split and the remaining components
 are compile-time fixed bytes, such as `"AB" || PART-B`.

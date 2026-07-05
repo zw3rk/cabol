@@ -3391,6 +3391,11 @@ For generated properties:
   local input errors;
 - raw `USAGE DATA` boundary values remain non-empty data payloads;
   wrong-kind or empty payloads are invalid-profile local input errors;
+- valid raw `USAGE DATA` payloads that cross unsupported official
+  IrSource identity/return/ledger boundaries should assert
+  `official-irsource-data-identity-semantics-not-lowered` or
+  `official-irsource-data-boundary-semantics-not-lowered`, not generic
+  type or temporary-wire blockers;
 - generated ledger snapshots are complete when they model local proof
   setup; `MAP-OF` snapshots generate key/value entries from the declared
   map domains, and invalid-profile snapshots preserve malformed keys or

@@ -19388,6 +19388,46 @@ let test_midnight_official_irsource_lowers_field_identity_function_call _ =
   assert_not_contains "field identity avoids generic function blocker"
     "official-irsource-function-call-unsupported" ir_source_validation
 
+let test_midnight_official_irsource_blocks_raw_data_identity_function_call_row
+    _ =
+  let encoder_input =
+    identity_function_call_encoder_input
+      ~contract:"IDENTITY-RAW-DATA-IRSOURCE"
+      ~circuit:"identity_raw_data"
+      ~source_name:"IDENTITY-RAW-DATA" ~return_type:"Field"
+      ~public_wires:[ ("wire-data", "Field") ]
+      ~public_wire_usages:[ ("wire-data", "DATA") ]
+      ~instruction_input_wire_ids:[ "wire-data" ]
+      ~output_wire_type:"Field" ~expression_type:"Field" ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "raw data identity row keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  assert_contains "raw data identity row preserves function name"
+    {|"functionName": "identity<Field>"|} emitter;
+  assert_contains "raw data identity row records data usage"
+    {|"usage": "DATA"|} emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "raw data identity row blocks irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "raw data identity row names data identity blocker"
+    "official-irsource-data-identity-semantics-not-lowered"
+    ir_source_validation;
+  assert_contains "raw data identity row names data boundary blocker"
+    "official-irsource-data-boundary-semantics-not-lowered"
+    ir_source_validation;
+  assert_not_contains "raw data identity avoids unsupported scalarizer"
+    "official-irsource-type-unsupported" ir_source_validation;
+  assert_not_contains "raw data identity avoids unbound-wire fallback"
+    "official-irsource-wire-memory-unbound" ir_source_validation;
+  assert_not_contains "raw data identity avoids generic function blocker"
+    "official-irsource-function-call-unsupported" ir_source_validation
+
 let test_midnight_official_irsource_lowers_source_field_identity_function_call
     _ =
   let source =
@@ -19521,10 +19561,53 @@ END CONTRACT OFFICIAL-IRSOURCE-SOURCE-DATA-IDENTITY.
     {|"functionName": "identity<Field>"|} official_text;
   assert_contains "source data identity blocks irsource candidate"
     {|"officialIrSourceJsonCandidateReady": false|} official_text;
-  assert_contains "source data identity records unsupported field scalarizer"
+  assert_contains "source data identity records data identity blocker"
+    "official-irsource-data-identity-semantics-not-lowered" official_text;
+  assert_contains "source data identity records data boundary blocker"
+    "official-irsource-data-boundary-semantics-not-lowered" official_text;
+  assert_not_contains "source data identity avoids unsupported scalarizer"
     "official-irsource-type-unsupported" official_text;
+  assert_not_contains "source data identity avoids unbound-wire fallback"
+    "official-irsource-wire-memory-unbound" official_text;
   assert_not_contains "source data identity does not use generic function blocker"
     "official-irsource-function-call-unsupported" official_text
+
+let test_midnight_official_irsource_blocks_source_data_return_boundary _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-DATA-RETURN.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 RAW-DATUM USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING RAW-DATUM.
+    GOBACK RETURNING RAW-DATUM.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-DATA-RETURN.
+|}
+  in
+  let program =
+    parse_source ~filename:"official_irsource_source_data_return.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "source data return blocks irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source data return records data boundary blocker"
+    "official-irsource-data-boundary-semantics-not-lowered" official_text;
+  assert_not_contains "source data return avoids unsupported scalarizer"
+    "official-irsource-type-unsupported" official_text;
+  assert_not_contains "source data return avoids unbound-wire fallback"
+    "official-irsource-wire-memory-unbound" official_text
 
 let test_midnight_official_irsource_stages_data_constr_call _ =
   let source =
@@ -50999,10 +51082,15 @@ let suite =
          >:: test_midnight_official_irsource_blocks_identity_wire_divergence;
          "official irsource lowers field identity function call"
          >:: test_midnight_official_irsource_lowers_field_identity_function_call;
+         "official irsource blocks raw data identity function call row"
+         >::
+         test_midnight_official_irsource_blocks_raw_data_identity_function_call_row;
          "official irsource lowers source field identity function call"
          >:: test_midnight_official_irsource_lowers_source_field_identity_function_call;
          "official irsource blocks source data identity function call"
          >:: test_midnight_official_irsource_blocks_source_data_identity_function_call;
+         "official irsource blocks source data return boundary"
+         >:: test_midnight_official_irsource_blocks_source_data_return_boundary;
          "official irsource stages data-constr call"
          >:: test_midnight_official_irsource_stages_data_constr_call;
          "official irsource blocks malformed data-constr call row"
