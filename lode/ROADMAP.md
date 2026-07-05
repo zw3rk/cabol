@@ -2993,11 +2993,13 @@ dependencies.
   `make test-blaster-ctf-prep-cek-nix` is the named local Blaster
   CEK/proof fast-path profile; it keeps the default CTF runner unchanged
   while setting `BLASTER_LAKE_REUSE=0`, `BLASTER_LAKE_PREP_CEK=1`, and a
-  default 1200-second Lake timeout. `make test-blaster-ctf-06-nix`,
-  `make test-blaster-ctf-07-nix`, `make test-blaster-ctf-09-nix`,
-  `make test-blaster-bank-03-nix`, and
-  `make test-blaster-bank-06-nix` are focused wrappers over that profile
-  for the strict `Valid` prep-CEK cases.
+  default 1200-second Lake timeout. `make test-blaster-ctf-01-nix`
+  through `make test-blaster-ctf-10-nix`, plus
+  `make test-blaster-bank-00-nix` through
+  `make test-blaster-bank-13-nix`, are focused wrappers over that
+  profile. The CTF wrappers and bank-03/bank-06 currently have strict
+  `Valid` prep-CEK evidence; the other bank wrappers make the remaining
+  strict proof-closure probes directly runnable.
   `make test-blaster-ctf-nix` and
   `make test-blaster-ctf-obligations-nix` are the preferred CTF proof
   gates when using the flake-built Lean dependency closure: they build
