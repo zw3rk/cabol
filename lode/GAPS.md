@@ -120,6 +120,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `CabolBlaster.TheoremsIndexedDatumShrink` build still timed out under a
 > 300s shell cap after replaying `Prepared`, so this is proof-shape
 > progress, not Bank-00 strict closure.
+> A later Bank-00 opaque-payout-tail scratch in
+> `/tmp/cabol-bank00-opaque-payout-tail-proof/bank-00-core-invariant.blaster`
+> exposed only output 0 bank-lovelace and output 1 account-datum indexed
+> projections, omitted the output 2 attacker-payout projection, and left
+> the payout tail opaque. Fresh `Spec`, `Prepared`, and `Obligations`
+> built, but strict `CabolBlaster.Theorems` still timed out after the
+> full 1200s Lake cap. Replacing only the final solver with
+> `trace_state; admit` built in 2.0s and left one residual
+> `isSuccessful` spending goal, improving on the earlier two-goal trace
+> but still not closing the theorem. Do not promote payout-tail opacity
+> alone; the next Bank-00 step should target a branch-local helper for
+> that one residual goal over the projected output 0/output 1 facts.
 > A fresh 2026-07-05 Bank-02 indexed-projection recheck in
 > `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
 > used the current singular indexed-output theorem prelude, including
@@ -1359,6 +1371,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > prior split-fact trace. A high-heartbeat real theorem still timed out
 > under a 300s shell cap, so Bank-11 remains residual-bridge/final-theorem
 > work rather than missing source Blasterization.
+> A later Bank-11 opaque-tail scratch broadened the Bank-02-style
+> output-tail opacity to the cheque shape in
+> `/tmp/cabol-bank11-opaque-tail-proof/bank-11-cheques.blaster`, omitting
+> the output 2 attacker-payout projection and avoiding the earlier quick
+> `whnf` heartbeat. Fresh `Spec`, `Prepared`, and `Obligations` built,
+> but strict `CabolBlaster.Theorems` still timed out after the full 1200s
+> Lake cap. Do not promote the broad cheque opaque-tail heuristic alone;
+> Bank-11 still needs a materially smaller residual helper or theorem
+> layout.
 > A later bank-12 source-pruning pass removed proof-only config, owner
 > mirror, and bank-continuation-lovelace assumptions plus matching unused
 > metadata. A later source pass kept the exact account input/output
