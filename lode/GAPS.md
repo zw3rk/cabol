@@ -136,6 +136,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > A scratch spending-datum payload split is ruled out as a standalone
 > fix: that generated theorem failed earlier with a deterministic `whnf`
 > heartbeat and stack overflow at `CabolBlaster/Theorems.lean:14`.
+> A fresh post-redeemer-narrowing Bank-02 recheck in
+> `/tmp/cabol-bank02-redeemer-narrow-proof/bank-02-mutual-exclusion.blaster`
+> rebuilt `Prepared` and `Obligations`; strict `CabolBlaster.Theorems`
+> still timed out under a 300s shell cap after replaying `Prepared`. A
+> matching high-heartbeat `trace_state; admit` scratch build also timed
+> out under a 300s shell cap after replaying `Prepared`, so the narrowed
+> redeemer split does not change Bank-02's classification. Do not retry
+> the same trace/admit probe without a smaller residual theorem.
 > A 2026-07-05 delayed indexed-output clearing probe in
 > `/tmp/cabol-bank02-next-session/bank-02-mutual-exclusion.blaster`
 > found that the generated projection block was clearing
