@@ -12204,6 +12204,37 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
              (string_contains ~needle:"cabolOutputAddressMatches")
              source_hypotheses
       in
+      let suppress_output_address_list_split_simp =
+        suppress_broad_address_split
+        && List.exists
+             (string_contains ~needle:"cabolHasScriptAddress")
+             source_hypotheses
+      in
+      let suppress_split_time_source_hypothesis hypothesis =
+        suppress_output_address_list_split_simp
+        && string_contains ~needle:"cabolOutputAddressMatches" hypothesis
+      in
+      let script_info_split_facts =
+        valid_fact_names (fun guard ->
+            string_contains ~needle:"ctx.scriptContextScriptInfo" guard
+            || string_contains ~needle:"cabolCurrentRedeemerPresent" guard
+            || string_contains ~needle:"cabolSpendingDatum" guard
+            || string_contains ~needle:"cabolSpendingInputDatumValid" guard
+            || string_contains ~needle:"cabolSpendingOwnInputPresent" guard)
+        @ source_fact_names (fun hypothesis ->
+              (string_contains ~needle:"ctx.scriptContextTxInfo" hypothesis
+               || string_contains ~needle:"cabolCurrentDatum" hypothesis)
+              && not (suppress_split_time_source_hypothesis hypothesis))
+      in
+      let output_list_split_facts =
+        valid_fact_names (fun guard ->
+            string_contains ~needle:"ctx.scriptContextTxInfo.txInfoOutputs"
+              guard)
+        @ source_fact_names (fun hypothesis ->
+              string_contains ~needle:"ctx.scriptContextTxInfo.txInfoOutputs"
+                hypothesis
+              && not (suppress_split_time_source_hypothesis hypothesis))
+      in
       let declared_redeemer_fields = redeemer_record_fields program in
       let referenced_redeemer_lean_names =
         declared_redeemer_fields
@@ -12287,7 +12318,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         |> List.sort_uniq String.compare
       in
       let script_info_split =
-        match script_info_facts with
+        match script_info_split_facts with
         | [] -> ""
         | facts ->
             Printf.sprintf
@@ -12338,7 +12369,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
               (tail_splits "  " 1 "inputRest")
       in
       let output_split =
-        match has_output_bound_guard, output_facts with
+        match has_output_bound_guard, output_list_split_facts with
         | false, _ | _, [] -> ""
         | true, facts ->
             let rec tail_splits indent index rest_name =

@@ -15692,7 +15692,15 @@ let test_generated_bank11_theorem_guards_bounded_tail_renames _ =
   assert_contains lean
     "cases inputRest <;>\n    simp at hValidContext11 hSource5 hSource6 hSource7 ⊢\n    try contradiction\n    all_goals\n      try (\n        rename_i inputData2 inputRest2\n        all_goals\n          cases inputRest2 <;>\n          simp at hValidContext11 hSource5 hSource6 hSource7 ⊢\n          try contradiction\n      )";
   assert_contains lean
-    "cases outputRest <;>\n    simp at hValidContext12 hSource8 hSource9 hSource10 hSource11 ⊢\n    try contradiction\n    all_goals\n      try (\n        rename_i outputData2 outputRest2";
+    "cases scriptInfo <;>\n    simp at hValidContext8 hValidContext10 hValidContext13 hValidContext16 hValidContext17 hSource5 hSource6 hSource7 hSource8 hSource9 hSource10 ⊢";
+  assert_not_contains lean
+    "cases scriptInfo <;>\n    simp at hValidContext8 hValidContext10 hValidContext13 hValidContext16 hValidContext17 hSource5 hSource6 hSource7 hSource8 hSource9 hSource10 hSource11 ⊢";
+  assert_contains lean
+    "cases outputRest <;>\n    simp at hValidContext12 hSource8 hSource9 hSource10 ⊢\n    try contradiction\n    all_goals\n      try (\n        rename_i outputData2 outputRest2";
+  assert_not_contains lean
+    "cases outputRest <;>\n    simp at hValidContext12 hSource8 hSource9 hSource10 hSource11 ⊢";
+  assert_contains lean
+    "simp at hSource10 hSource11 hSource5 hSource6 hSource7 hSource8 hSource9 hValidContext10";
   assert_not_contains lean
     "try contradiction\n    rename_i inputData2 inputRest2\n  all_goals\n    cases inputRest2"
 

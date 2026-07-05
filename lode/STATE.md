@@ -354,6 +354,19 @@ local-name errors and now stops at a deterministic `whnf` heartbeat at
 the theorem proof state after 21s. Bank-11 remains proof-shape work, not
 a malformed generated-theorem failure.
 
+2026-07-05 bank-11 split-fact narrowing follow-up: the theorem generator
+now keeps the attacker-payout `cabolOutputAddressMatches` fact out of the
+early script-info and bounded output-list split-time `simp` calls for the
+non-indexed multi-input / three-output address-payout shape, while still
+using that fact in later record/datum/redeemer simplification. The
+patched `/tmp/cabol-bank11-list-split-patched/bank-11-cheques.blaster`
+workspace rebuilds `Prepared` and `Obligations`; default
+`CabolBlaster.Theorems` still hits the 200k-heartbeat `whnf` limit at
+the theorem declaration. A scratch high-heartbeat trace module builds in
+63s with six residual `have x` goals and 6,161 log lines; a matching
+high-heartbeat strict theorem still times out under a 300s cap. Bank-11
+therefore remains open, but the split-time theorem layout is smaller.
+
 2026-07-02 bank-12 pruning follow-up: the free-pass cheque theorem now
 drops proof-only config-reference, owner mirror, and
 bank-continuation-lovelace assumptions plus matching unused metadata. It
