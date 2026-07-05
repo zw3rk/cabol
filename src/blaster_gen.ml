@@ -12196,6 +12196,9 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
             Option.is_some (indexed_output_predicate_index predicate))
           predicates
       in
+      let has_indexed_output_datum_field_predicate =
+        indexed_output_datum_field_source_facts theorem <> []
+      in
       let suppress_broad_address_split =
         (not has_indexed_output_predicate)
         && input_split_count > 1
@@ -12657,13 +12660,10 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                    |> String.concat " "
                  in
                  let datum_cases =
-                   if output_index = 0 then
-                     ""
-                   else
-                     Printf.sprintf
-                       "  all_goals\n    try (\n      cases %s <;>\n        try simp [cabolOutputInlineDatumFieldEquals] at %s ⊢\n      try contradiction\n    )\n"
-                       datum_name
-                       fact_names
+                   Printf.sprintf
+                     "  all_goals\n    try (\n      cases %s <;>\n        try simp [cabolOutputInlineDatumFieldEquals] at %s ⊢\n      try contradiction\n    )\n"
+                     datum_name
+                     fact_names
                  in
                  datum_cases
                  ^ Printf.sprintf
@@ -12864,24 +12864,33 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                        (fun needle -> string_contains ~needle text)
                        (path_accessor_needles @ data_field_needles)
                 in
+                let broad_redeemer_field_simp =
+                  has_indexed_output_datum_field_predicate
+                in
                 let simp_defs_for_top_index index =
-                  let field_lean_names =
-                    fields_for_top_index index
-                    |> List.concat_map theorem_field_qualified_lean_names
-                  in
-                  [ "cabolRedeemerPathField";
-                    "cabolDataPathField";
-                    "cabolRedeemerIntegerPathField";
-                    "cabolRedeemerBytesPathField";
-                    "cabolRedeemerTxOutRefPathField" ]
-                  @ field_lean_names
-                  |> List.sort_uniq String.compare
+                  if broad_redeemer_field_simp then
+                    simp_defs
+                  else
+                    let field_lean_names =
+                      fields_for_top_index index
+                      |> List.concat_map theorem_field_qualified_lean_names
+                    in
+                    [ "cabolRedeemerPathField";
+                      "cabolDataPathField";
+                      "cabolRedeemerIntegerPathField";
+                      "cabolRedeemerBytesPathField";
+                      "cabolRedeemerTxOutRefPathField" ]
+                    @ field_lean_names
+                    |> List.sort_uniq String.compare
                 in
                 let facts_for_top_index index =
-                  valid_fact_names (field_mentions_top_index index)
-                  @ source_fact_names_with_projections
-                      (field_mentions_top_index index)
-                  |> List.sort_uniq String.compare
+                  if broad_redeemer_field_simp then
+                    facts
+                  else
+                    valid_fact_names (field_mentions_top_index index)
+                    @ source_fact_names_with_projections
+                        (field_mentions_top_index index)
+                    |> List.sort_uniq String.compare
                 in
                 let simp_line_for_top_index index =
                   match facts_for_top_index index with

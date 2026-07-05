@@ -15567,6 +15567,7 @@ let test_generated_bank00_theorem_projects_indexed_output_slots _ =
     "cases outputDatum2 <;>\n        try simp [cabolOutputInlineDatumFieldEquals]";
   assert_not_contains lean
     "cases redeemer\n  all_goals";
+  assert_not_contains lean "try cases redeemerField";
   assert_occurs_before lean
     "try have hSource3IndexedScript := hSource3.left"
     "blaster (timeout: 10)"
@@ -15593,6 +15594,11 @@ let test_generated_bank02_theorem_splits_indexed_output_datum_fields
     "try cases outputInlineDatum <;>";
   assert_not_contains lean
     "cases outputDatum <;>\n      try simp [cabolOutputInlineDatumFieldEquals]";
+  assert_contains lean
+    "try (\n      cases outputDatum <;>\n        try simp [cabolOutputInlineDatumFieldEquals]";
+  assert_occurs_before lean
+    "try (\n      cases outputDatum <;>\n        try simp [cabolOutputInlineDatumFieldEquals]"
+    "try rename_i outputInlineDatum";
   assert_contains lean
     "try rename_i outputDatumTag outputDatumFields";
   assert_contains lean
@@ -15630,9 +15636,11 @@ let test_generated_bank02_theorem_splits_indexed_output_datum_fields
   assert_contains lean
     "try rename_i redeemerField_0 redeemerFieldRest";
   assert_contains lean
-    "try cases redeemerField_1 <;>\n      try simp [cabolDataPathField, cabolData_bank_lovelace_after_of_account_redeemer, cabolInteger_bank_lovelace_after_of_account_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField] at hSource7 hSource7IndexedLovelace hSource7IndexedScript hValidContext2 ⊢";
-  assert_not_contains lean
     "try cases redeemerField_1 <;>\n      try simp [cabolDataPathField, cabolData_account_balance_after_of_account_redeemer, cabolData_attacker_address_of_account_redeemer, cabolInteger_bank_lovelace_after_of_account_redeemer, cabolInteger_withdrawn_lovelace_of_account_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField]";
+  assert_contains lean
+    "try cases redeemerField_3 <;>\n      try simp [cabolDataPathField, cabolData_account_balance_after_of_account_redeemer, cabolData_attacker_address_of_account_redeemer, cabolInteger_bank_lovelace_after_of_account_redeemer, cabolInteger_withdrawn_lovelace_of_account_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField]";
+  assert_not_contains lean
+    "try cases redeemerField_1 <;>\n      try simp [cabolDataPathField, cabolData_bank_lovelace_after_of_account_redeemer, cabolInteger_bank_lovelace_after_of_account_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField] at hSource7 hSource7IndexedLovelace hSource7IndexedScript hValidContext2 ⊢";
   assert_contains lean
     "try cases hValidContext8";
   assert_occurs_before lean

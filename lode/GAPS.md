@@ -186,6 +186,19 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > 256 goals while growing slightly. Treat this as theorem-shape hygiene and
 > traceability progress, not Bank-02 closure; do not promote address-match
 > compaction as a standalone fix.
+> A follow-up targeted split reintroduced the parent `outputDatum` case split
+> for indexed output-datum-field theorems, which reduced the current trace to
+> 128 residual goals (73,438 lines). Unguarding only indexed output tail splits
+> did not reduce it further. A narrower redeemer-split change now repeats the
+> broad redeemer field simplification only when the theorem has indexed output
+> datum-field predicates; the preserved broad-redeemer scratch copy built at
+> two residual goals (~2,055 lines), matching the older compact scratch shape.
+> The regenerated `TheoremsGeneratedBroadTrace` emits the same split profile,
+> but a warmed Lake trace run still timed out under a 600s shell cap after
+> `Obligations` and before trace output. Treat this as proof-shape recovery for
+> Bank-02, not strict proof closure; the next pass remains branch-local
+> residual theorem work or a deeper prepared-residual bridge, not global
+> redeemer broadening.
 > A later Bank-02 branch-local residual probe in the same preserved
 > workspace copied the compact theorem to
 > `CabolBlaster.TheoremsBranchLocalTrace` and cleared only the output-1 /
