@@ -466,7 +466,10 @@ target set, with each target written exactly once per arm, promote under
 target set may contain `Uint`/`Boolean` scalar targets or exact fixed-byte
 targets; the direct emitter lowers each selected target with field-wise
 `cond_select` and also covers matching `MOVE CORRESPONDING ... WITH
-DISCLOSURE` leaves after expansion. Missing targets, repeated targets,
+DISCLOSURE` leaves after expansion. Focused lifecycle replay now covers
+`PIC 9`, `PIC BOOLEAN`, and exact `OCTET-VECTOR LENGTH 32` selected
+branch writes, including structured Boolean proof-output validation and
+one-bit Boolean IrSource constraints. Missing targets, repeated targets,
 extra non-ledger arm statements, non-disclosed writes, branch/path
 `Field`, group, and map targets still fail closed under
 `block-path-sensitive-ledger-writes-v1` or their more specific write

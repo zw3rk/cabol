@@ -89,7 +89,12 @@ promotes through verified official-direct replay for both `true` and
 `false` Boolean inputs, and rejects a
 non-Boolean replay payload with
 `official-proof-runner-replay-missing-boolean` before proof-runner
-invocation. Malformed typed IR whose wire `type` disagrees with
+invocation. The same `PIC BOOLEAN` storage spelling now also has focused
+selected same-target ledger-write replay evidence under MZK-L: exhaustive
+public `IF` disclosure into a Boolean ledger target lowers to
+field-wise `cond_select`, keeps one-bit IrSource constraints, and
+validates structured Boolean `ledgerWrites` proof-output payloads.
+Malformed typed IR whose wire `type` disagrees with
 `vectorElementType` is rejected during typed model validation before
 IrSource emission. Data vectors, nested vectors, private vectors,
 dynamically constructed vectors, broader Field usage, and general vector
@@ -4586,7 +4591,11 @@ per arm, now promotes under
 `select-exhaustive-same-target-set-if-else-ledger-write-v1`. The direct
 emitter lowers each selected target with field-wise `cond_select`, and the
 same policy covers `MOVE CORRESPONDING ... WITH DISCLOSURE` after expansion
-to matching leaf writes. Missing targets, repeated targets, extra
+to matching leaf writes. Focused parsed-CABOL lifecycle replay now covers
+the `PIC 9`, `PIC BOOLEAN`, and exact `OCTET-VECTOR LENGTH 32` variants:
+Boolean selected writes keep `compactType: "Boolean"`, one-byte storage
+width, and one-bit IrSource proof constraints while validating structured
+Boolean proof-output payloads. Missing targets, repeated targets, extra
 non-ledger arm statements, non-disclosed writes, `Field`, group, and map
 targets still fail closed before proof-runner invocation under
 `block-path-sensitive-ledger-writes-v1` or a more specific write policy.
@@ -5844,7 +5853,8 @@ real-Compact semantic comparison, branch/path runtime write semantics,
 and promoted map-output semantics remain MZK-L work, but path-sensitive
 non-map ledger writes now preserve branch-arm path metadata, selected
 same-target-set exhaustive public `IF` writes promote with field-wise
-`cond_select` ledger outputs for scalar/exact fixed-byte target sets, and
+`cond_select` ledger outputs for `Uint`/`Boolean` scalar and exact
+fixed-byte target sets, and
 unsupported path-sensitive non-map writes, including Field branch writes,
 fail closed under
 `block-path-sensitive-ledger-writes-v1` before proof-runner invocation.

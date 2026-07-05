@@ -7372,6 +7372,38 @@ ENTRY-POINT SET-SELECTED USING SELECTOR THEN-VALUE ELSE-VALUE.
 END CONTRACT BRANCH-SAME-TARGET-LEDGER-WRITE-OFFICIAL.
 |}
   in
+  let branch_same_target_ledger_boolean_program =
+    parse_source ~filename:"branch_same_target_ledger_boolean_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BRANCH-SAME-TARGET-LEDGER-BOOLEAN-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-FLAG PIC BOOLEAN.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 SELECTOR  PIC 9.
+   05 THEN-FLAG PIC BOOLEAN.
+   05 ELSE-FLAG PIC BOOLEAN.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-FLAG-SELECTED USING SELECTOR THEN-FLAG ELSE-FLAG.
+    IF SELECTOR EQUAL 1
+        MOVE THEN-FLAG TO CURRENT-FLAG WITH DISCLOSURE
+    ELSE
+        MOVE ELSE-FLAG TO CURRENT-FLAG WITH DISCLOSURE
+    END-IF.
+    EXIT-CIRCUIT.
+
+END CONTRACT BRANCH-SAME-TARGET-LEDGER-BOOLEAN-OFFICIAL.
+|}
+  in
   let branch_same_target_ledger_bytes_program =
     parse_source ~filename:"branch_same_target_ledger_bytes_official.cabol"
       {|
@@ -7561,6 +7593,40 @@ END CONTRACT BRANCH-MULTI-TARGET-LEDGER-WRITE-OFFICIAL.
     \    { \"compactName\": \"selector\", \"value\": { \"integer\": \"0\" } },\n\
     \    { \"compactName\": \"then_value\", \"value\": { \"integer\": \"7\" } },\n\
     \    { \"compactName\": \"else_value\", \"value\": { \"integer\": \"9\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let branch_same_target_ledger_boolean_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"BRANCH-SAME-TARGET-LEDGER-BOOLEAN-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"set_flag_selected\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"selector\", \"value\": { \"integer\": \"1\" } },\n\
+    \    { \"compactName\": \"then_flag\", \"value\": { \"boolean\": true } },\n\
+    \    { \"compactName\": \"else_flag\", \"value\": { \"boolean\": false } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let branch_same_target_else_ledger_boolean_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"BRANCH-SAME-TARGET-LEDGER-BOOLEAN-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"set_flag_selected\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"selector\", \"value\": { \"integer\": \"0\" } },\n\
+    \    { \"compactName\": \"then_flag\", \"value\": { \"boolean\": true } },\n\
+    \    { \"compactName\": \"else_flag\", \"value\": { \"boolean\": false } }\n\
     \  ],\n\
     \  \"ledgerSnapshots\": [],\n\
     \  \"witnessReturns\": []\n\
@@ -8461,6 +8527,38 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"set_selected\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_value\",\"value\":{\"integer\":\"9\"}}]}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"set_selected\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let branch_same_target_ledger_boolean_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"set_flag_selected\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_flag\",\"value\":{\"boolean\":true}}]}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_flag_selected\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let branch_same_target_else_ledger_boolean_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"set_flag_selected\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_flag\",\"value\":{\"boolean\":false}}]}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_flag_selected\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -10709,6 +10807,111 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   in
   assert_contains "same-target branch else proof output records else value"
     {|"integer":"9"|} branch_same_target_else_proof_output;
+  let ( branch_same_target_boolean_dir,
+        branch_same_target_boolean_manifest,
+        branch_same_target_boolean_proof_index ) =
+    compile_with_scripts
+      ~program_override:branch_same_target_ledger_boolean_program
+      ~proof_runner_script:branch_same_target_ledger_boolean_runner_script
+      ~replay_input_text:branch_same_target_ledger_boolean_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_branch_same_target_ledger_boolean_success"
+      success_proof_script
+  in
+  assert_contains "same-target branch boolean write promotes official success"
+    {|"officialZkir": true|} branch_same_target_boolean_manifest;
+  assert_contains "same-target branch boolean write marks raw zkir"
+    {|"rawZkirEmitted": true|} branch_same_target_boolean_manifest;
+  assert_contains "same-target branch boolean write records verified runner"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    branch_same_target_boolean_manifest;
+  assert_contains "same-target branch boolean write output contract is valid"
+    {|"proofRunnerOutputContractStatus": "valid-for-proof-runner-output-validation"|}
+    branch_same_target_boolean_manifest;
+  assert_contains "same-target branch boolean write validates proof output"
+    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    branch_same_target_boolean_manifest;
+  assert_contains "same-target branch boolean write requires one ledger output"
+    {|"requiredLedgerWriteOutputCount": 1|}
+    branch_same_target_boolean_manifest;
+  assert_contains "same-target branch boolean write observes one ledger output"
+    {|"observedLedgerWriteOutputCount": 1|}
+    branch_same_target_boolean_manifest;
+  assert_contains "same-target branch boolean write records selection policy"
+    {|"ledgerWritePathSelectionPolicy": "select-exhaustive-same-target-set-if-else-ledger-write-v1"|}
+    branch_same_target_boolean_manifest;
+  assert_contains "same-target branch boolean write records selected target"
+    {|"selectedBranchLedgerWriteTargets": [ "current_flag" ]|}
+    branch_same_target_boolean_manifest;
+  assert_contains "same-target branch boolean write has no blocked path targets"
+    {|"pathSensitiveLedgerWriteTargets": []|}
+    branch_same_target_boolean_manifest;
+  assert_contains "same-target branch boolean write records output type"
+    {|"compactType": "Boolean"|} branch_same_target_boolean_manifest;
+  assert_contains "same-target branch boolean proof index marks official zkir"
+    {|"officialZkir": true|} branch_same_target_boolean_proof_index;
+  assert_contains "same-target branch boolean proof index records selected target"
+    {|"selectedBranchLedgerWriteTargets": [ "current_flag" ]|}
+    branch_same_target_boolean_proof_index;
+  let branch_same_target_boolean_official_text =
+    read_file
+      (Filename.concat branch_same_target_boolean_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "same-target branch boolean official text records branch opcode"
+    {|"wireOpcode": "wire.branch"|} branch_same_target_boolean_official_text;
+  assert_contains "same-target branch boolean irsource emits selection"
+    {|"op": "cond_select"|} branch_same_target_boolean_official_text;
+  assert_contains "same-target branch boolean irsource emits ledger output"
+    {|"outputKind": "ledger-write"|} branch_same_target_boolean_official_text;
+  assert_contains "same-target branch boolean irsource records selected binding"
+    {|"bindingKind": "branch-selected-ledger-write-output"|}
+    branch_same_target_boolean_official_text;
+  assert_contains "same-target branch boolean irsource records byte width"
+    {|"fieldByteWidths": [ 1 ]|} branch_same_target_boolean_official_text;
+  assert_contains "same-target branch boolean irsource records bit width"
+    {|"fieldBitWidths": [ 1 ]|} branch_same_target_boolean_official_text;
+  let branch_same_target_boolean_replay_artifact =
+    read_file
+      (Filename.concat branch_same_target_boolean_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "same-target branch boolean artifact allows official success"
+    {|"officialSuccessAllowed": true|}
+    branch_same_target_boolean_replay_artifact;
+  assert_contains "same-target branch boolean artifact validates output"
+    {|"status": "proof-output-valid"|}
+    branch_same_target_boolean_replay_artifact;
+  assert_contains "same-target branch boolean artifact records selected target"
+    {|"selectedBranchLedgerWriteTargets": [ "current_flag" ]|}
+    branch_same_target_boolean_replay_artifact;
+  let branch_same_target_else_boolean_dir,
+      branch_same_target_else_boolean_manifest,
+      _ =
+    compile_with_scripts
+      ~program_override:branch_same_target_ledger_boolean_program
+      ~proof_runner_script:branch_same_target_else_ledger_boolean_runner_script
+      ~replay_input_text:branch_same_target_else_ledger_boolean_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_branch_same_target_ledger_boolean_else_success"
+      success_proof_script
+  in
+  assert_contains "same-target branch boolean else write records verified runner"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    branch_same_target_else_boolean_manifest;
+  assert_contains "same-target branch boolean else write records selection policy"
+    {|"ledgerWritePathSelectionPolicy": "select-exhaustive-same-target-set-if-else-ledger-write-v1"|}
+    branch_same_target_else_boolean_manifest;
+  assert_contains "same-target branch boolean else write validates proof output"
+    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    branch_same_target_else_boolean_manifest;
+  let branch_same_target_else_boolean_proof_output =
+    read_file
+      (Filename.concat branch_same_target_else_boolean_dir
+         "direct-zkir/official/set_flag_selected.proof.json")
+  in
+  assert_contains "same-target branch boolean else proof output records else value"
+    {|"boolean":false|} branch_same_target_else_boolean_proof_output;
   let ( branch_same_target_bytes_dir,
         branch_same_target_bytes_manifest,
         branch_same_target_bytes_proof_index ) =
