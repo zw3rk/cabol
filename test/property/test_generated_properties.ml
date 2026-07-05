@@ -76,6 +76,9 @@ let property_generated_model_invalid_shrinkers =
 let property_generated_model_invalid_replays =
   "generated-model-invalid-replays"
 
+let property_generated_model_invalid_replay_determinism =
+  "generated-model-invalid-replay-determinism"
+
 let target_name = "MIDNIGHT-ZKIR-V1"
 
 let backend_mode_name = "official-direct-zkir"
@@ -106,7 +109,8 @@ let usage () =
     ^ property_generated_model_invalid_renderers ^ "\n  "
     ^ property_generated_model_invalid_families ^ "\n  "
     ^ property_generated_model_invalid_shrinkers ^ "\n  "
-    ^ property_generated_model_invalid_replays ^ "\n"
+    ^ property_generated_model_invalid_replays ^ "\n  "
+    ^ property_generated_model_invalid_replay_determinism ^ "\n"
   in
   Printf.eprintf "%s" text
 
@@ -6946,6 +6950,53 @@ let assert_generated_model_invalid_replays cfg =
   assert_replay_coverage replay_files;
   output_dir
 
+let replay_directory_snapshot dir =
+  Sys.readdir dir |> Array.to_list |> List.sort String.compare
+  |> List.map (fun name -> (name, read_file (Filename.concat dir name)))
+
+let rec assert_replay_directory_snapshots_equal left right =
+  match (left, right) with
+  | [], [] -> ()
+  | (left_name, left_content) :: left_rest,
+    (right_name, right_content) :: right_rest ->
+      if not (String.equal left_name right_name) then
+        failwith
+          (Printf.sprintf
+             "generated invalid replay determinism changed filename: %S vs %S"
+             left_name right_name);
+      if not (String.equal left_content right_content) then
+        failwith
+          (Printf.sprintf
+             "generated invalid replay determinism changed content for %s"
+             left_name);
+      assert_replay_directory_snapshots_equal left_rest right_rest
+  | [], (right_name, _) :: _ ->
+      failwith
+        (Printf.sprintf
+           "generated invalid replay determinism produced extra right file %s"
+           right_name)
+  | (left_name, _) :: _, [] ->
+      failwith
+        (Printf.sprintf
+           "generated invalid replay determinism dropped left file %s"
+           left_name)
+
+let assert_generated_model_invalid_replay_determinism cfg =
+  let left_dir = make_temp_dir "cabol_generated_invalid_replay_determinism_left" in
+  let right_dir =
+    make_temp_dir "cabol_generated_invalid_replay_determinism_right"
+  in
+  let left_cfg = { cfg with replay_output_dir = Some left_dir } in
+  let right_cfg = { cfg with replay_output_dir = Some right_dir } in
+  let left_output = assert_generated_model_invalid_replays left_cfg in
+  let right_output = assert_generated_model_invalid_replays right_cfg in
+  let left_snapshot = replay_directory_snapshot left_output in
+  let right_snapshot = replay_directory_snapshot right_output in
+  if left_snapshot = [] then
+    failwith "generated invalid replay determinism produced no replay files";
+  assert_replay_directory_snapshots_equal left_snapshot right_snapshot;
+  (left_output, right_output, List.length left_snapshot)
+
 let compile_midnight_replay_scenario scenario iteration =
   let dir =
     make_temp_dir
@@ -7817,6 +7868,25 @@ let run_generated_model_invalid_replays_property cfg =
       ~message:(Printexc.to_string exn);
     exit 1
 
+let run_generated_model_invalid_replay_determinism_property cfg =
+  try
+    let left_output, right_output, replay_count =
+      assert_generated_model_invalid_replay_determinism cfg
+    in
+    Printf.printf "generated-property-ok property=%s seed=%d iteration=0 "
+      property_generated_model_invalid_replay_determinism cfg.seed;
+    Printf.printf "scenario=typed-model-invalid-replay-determinism ";
+    Printf.printf "target=mixed backend=mixed shrinkLimit=%d count=%d "
+      cfg.shrink_limit cfg.count;
+    Printf.printf "replayCount=%d leftReplayOutput=%s rightReplayOutput=%s\n%!"
+      replay_count left_output right_output
+  with exn ->
+    report_model_failure cfg
+      ~property:property_generated_model_invalid_replay_determinism
+      ~code:"generated-model-invalid-replay-nondeterministic"
+      ~message:(Printexc.to_string exn);
+    exit 1
+
 let selected_properties cfg =
   match cfg.property_filter with
   | None | Some "all" ->
@@ -7828,6 +7898,7 @@ let selected_properties cfg =
         property_generated_model_invalid_families;
         property_generated_model_invalid_shrinkers;
         property_generated_model_invalid_replays;
+        property_generated_model_invalid_replay_determinism;
         property_midnight_replay_schema;
       ]
   | Some name when String.equal name property_midnight_replay_schema ->
@@ -7851,6 +7922,10 @@ let selected_properties cfg =
   | Some name
     when String.equal name property_generated_model_invalid_replays ->
       [ property_generated_model_invalid_replays ]
+  | Some name
+    when String.equal name property_generated_model_invalid_replay_determinism
+    ->
+      [ property_generated_model_invalid_replay_determinism ]
   | Some name ->
       failwith ("unknown generated property: " ^ name)
 
@@ -7884,4 +7959,8 @@ let () =
          when String.equal property property_generated_model_invalid_replays
          ->
            run_generated_model_invalid_replays_property cfg
+       | property
+         when String.equal property
+                property_generated_model_invalid_replay_determinism ->
+           run_generated_model_invalid_replay_determinism_property cfg
        | property -> failwith ("unhandled generated property: " ^ property))

@@ -3355,7 +3355,11 @@ location kind/location, source construct, and source-construct-presence
 fields, regenerate those rows during replay, compare them exactly,
 require at least one observed diagnostic, and mark
 `humanMessageAsserted: false` under the stable `diagnosticRoundtrip`
-schema. Broader positive shapes,
+schema. The new `generated-model-invalid-replay-determinism` property
+now runs that invalid replay generation twice for the same seed/count
+and compares the generated replay filenames and JSON bytes exactly,
+covering deterministic artifact output for source, ABI-boundary,
+map-proof, and direct-emitter invalid replay files. Broader positive shapes,
 proof-runner/comparison diagnostic rows, scenario/ABI generation,
 shrinkers, oracles, and source-level `PROPERTY-TESTING SECTION` syntax
 remain open.
@@ -5204,7 +5208,8 @@ scalar/byte-vector ledger-read, fixed-byte constant, and Boolean value
 constant cases,
 broader randomized scenario/ABI value generation, positive scenario
 families, standalone replay-runner extraction, and full semantic/backend
-property layers.
+property layers; invalid replay artifact determinism is now covered by
+the generated-property harness.
 The LSP compile preview path is now target-aware: `cabol.compileToUplc`
 rejects `MIDNIGHT-ZKIR-V1` documents with a target diagnostic, while
 `cabol.compileToMidnight` returns `backendMode:
