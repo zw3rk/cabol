@@ -1179,11 +1179,16 @@ run rebuilds `Prepared`, `Obligations`, and `Diagnostics` for a
 nonrecursive 116,159-byte / 1,417-line / 208-builtin profile; the
 generated theorem has 10 source hypotheses and 28 valid-context
 hypotheses. A later source pass kept the exact account input/output
-counts but lowered both account datum-field witnesses to
-`COUNT AT LEAST 1`; `/tmp/cabol-bank04-lower-bound-fields` rebuilds the
-same nonrecursive profile with 10 source hypotheses and a 236-line
-theorem. Warmed `CabolBlaster.Theorems` still times out after 300s, so
-Bank-04 remains theorem-side proof-search work, not missing
+counts, then a 2026-07-05 indexed-slot pass replaced the lower-bound
+datum/payout witnesses with concrete slot predicates: `INPUT 1` account
+datum, `OUTPUT 0`/`INPUT 0` bank lovelace, `OUTPUT 1` zero account
+continuation, and `OUTPUT 2` attacker payout. Fresh
+`/tmp/cabol-bank04-05-indexed-slot-proof/bank-04-lifecycle.blaster`
+rebuilt `Prepared`, `Obligations`, and `Diagnostics`; the generated
+theorem projects indexed script, datum-field, lovelace, and output
+facts. Warmed direct `CabolBlaster.Optimize` from the same workdir timed
+out after the full 1200s cap (`exit=124`) with no `Optimize.olean`, so
+Bank-04 remains optimizer/proof-shape work, not missing source
 Blasterization.
 
 2026-07-03 bank-04 optimizer check: a fresh
@@ -1282,12 +1287,16 @@ define the exploit shape. A fresh `/tmp/cabol-bank05-pruned` run rebuilds
 `Prepared`, `Obligations`, and `Diagnostics` for a nonrecursive
 131,429-byte / 1,596-line / 234-builtin profile; the generated theorem
 has 12 source hypotheses and 29 valid-context hypotheses. A later source
-pass kept the exact fake-account input/output counts but lowered both
-fake-account datum-field witnesses to `COUNT AT LEAST 1`;
-`/tmp/cabol-bank05-lower-bound-fields` rebuilds the same nonrecursive
-profile with 12 source hypotheses and a 254-line theorem. Warmed
-`CabolBlaster.Theorems` still times out after 300s, so Bank-05 remains
-theorem-side proof-search work, not missing Blasterization.
+pass kept the exact fake-account input/output counts, then a 2026-07-05
+indexed-slot pass replaced the fake-account datum, bank lovelace, and
+attacker-payout witnesses with concrete `INPUT 1`, `OUTPUT 0`,
+`INPUT 0`, `OUTPUT 1`, and `OUTPUT 2` predicates while leaving the
+non-ADA fake-account token total aggregate intact. Fresh
+`/tmp/cabol-bank04-05-indexed-slot-proof/bank-05-misconfiguration.blaster`
+rebuilt `Prepared`, `Obligations`, and `Diagnostics`; the generated
+theorem projects indexed script, datum-field, lovelace, and output
+facts. Bank-05 remains optimizer/proof-shape work under the prior strict
+proof evidence, not missing source Blasterization.
 
 2026-07-03 bank-05 optimizer RCA: a fresh
 `/tmp/cabol-bank05-proof-scratch` run rebuilt Bank-05 `Spec`,

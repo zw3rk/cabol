@@ -848,11 +848,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > after 300s. A later bank-04 source-pruning pass removed proof-only
 > config-reference, attacker-signature, and owner-datum assumptions plus
 > matching unused metadata while keeping the forged-account exploit
-> shape. A later source pass kept the exact account input/output counts
-> but lowered both account datum-field witnesses to `COUNT AT LEAST 1`;
-> fresh `Prepared`, `Obligations`, and `Diagnostics` still build for the
-> nonrecursive profile, while warmed `Theorems` still times out after
-> 300s.
+> shape. A later source pass kept the exact account input/output counts;
+> a 2026-07-05 indexed-slot pass then replaced the lower-bound datum and
+> payout witnesses with concrete Bank-04 `INPUT 1`, `OUTPUT 0`,
+> `INPUT 0`, `OUTPUT 1`, and `OUTPUT 2` predicates. Fresh
+> `/tmp/cabol-bank04-05-indexed-slot-proof/bank-04-lifecycle.blaster`
+> builds `Prepared`, `Obligations`, and `Diagnostics`, and the generated
+> theorem projects indexed script, datum-field, lovelace, and output
+> facts. Warmed direct `CabolBlaster.Optimize` from that workdir timed
+> out after the full 1200s cap (`exit=124`) with no `Optimize.olean`, so
+> Bank-04 remains optimizer/proof-shape scale, not missing source
+> Blasterization.
 > A 2026-07-03 Bank-04 optimizer check rebuilt fresh non-theorem targets
 > in `/tmp/cabol-bank04-proof-scratch`; warmed `Prepared` replay
 > completed in 1.1s, but warmed raw `CabolBlaster.Optimize` timed out
@@ -922,11 +928,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > A later bank-05 source-pruning pass removed proof-only
 > attacker-signature and owner-datum assumptions plus matching unused
 > signatory/owner metadata while keeping the fake-config exploit shape.
-> A later source pass kept the exact fake-account input/output counts but
-> lowered both fake-account datum-field witnesses to `COUNT AT LEAST 1`;
-> fresh `Prepared`, `Obligations`, and `Diagnostics` still build for the
-> nonrecursive profile, while warmed `Theorems` still times out after
-> 300s.
+> A later source pass kept the exact fake-account input/output counts; a
+> 2026-07-05 indexed-slot pass then replaced the fake-account datum, bank
+> lovelace, and attacker-payout witnesses with concrete Bank-05
+> `INPUT 1`, `OUTPUT 0`, `INPUT 0`, `OUTPUT 1`, and `OUTPUT 2`
+> predicates while leaving the fake-account token total aggregate intact.
+> Fresh
+> `/tmp/cabol-bank04-05-indexed-slot-proof/bank-05-misconfiguration.blaster`
+> builds `Prepared`, `Obligations`, and `Diagnostics`, and the generated
+> theorem projects indexed script, datum-field, lovelace, and output
+> facts. Bank-05 remains optimizer/proof-shape scale under the prior
+> strict proof evidence, not missing source Blasterization.
 > A 2026-07-03 Bank-05 optimizer RCA rebuilt fresh non-theorem targets in
 > `/tmp/cabol-bank05-proof-scratch`; warmed `Prepared` replay completed
 > in 990ms, but warmed raw `CabolBlaster.Optimize` timed out under 120s.
