@@ -1133,6 +1133,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > a 420s cap with no `Theorems.olean`. The trace-only module built in
 > 6.9s but kept six residual `isSuccessful` goals and grew to 6,924 log
 > lines, so do not promote indexed role witnesses as the Bank-09 fix.
+> A later 2026-07-06 rerun of the preserved current-recheck workspace
+> confirmed the baseline trace still has six residual branches
+> (5,825 lines), all ending in the shallow `have x := ctx; isSuccessful`
+> wrapper. A scratch `CabolBlaster.TheoremsDsimpTrace` added only final
+> `dsimp`; it rebuilt and kept the same six branches as direct
+> `isSuccessful` goals in 5,669 lines. The matching strict
+> `dsimp; blaster` theorem timed out under a 300s direct Lean cap, so
+> wrapper removal is useful trace hygiene but not Bank-09 closure.
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
 > scratch bounded-list splitting plus broad simplification also timed out.
