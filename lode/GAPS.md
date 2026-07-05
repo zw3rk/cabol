@@ -128,6 +128,20 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > theorem/proof-search work. The next non-duplicative Bank-02 pass should
 > target attacker-address-match inversion or branch-local residual
 > acceptance lemmas, not another broad split/clear ordering pass.
+> A follow-up Bank-02 attacker-address probe proved the local helper
+> `cabolOutputAddressMatches expected output = true ->
+> IsData.fromData expected = some output.txOutAddress` in
+> `/tmp/cabol-bank02-next-session/bank-02-mutual-exclusion.blaster`.
+> Wiring that helper into the delayed-clear theorem preserved the compact
+> two-goal trace, but `CabolBlaster.TheoremsAddressBridge` still timed
+> out under a 300s shell cap. A stricter compact-context variant also
+> derived the lovelace lower-bound fact, cleared the original boolean
+> `hSource8IndexedOutput` predicate, and kept only decoded-address plus
+> lovelace facts in the residual context; that trace stayed at two goals,
+> but `CabolBlaster.TheoremsAddressCompactProof` also timed out under
+> 300s. Treat plain address-match inversion as classified; the next
+> non-duplicative pass needs branch-local residual acceptance lemmas or a
+> deeper prepared-residual bridge.
 > Do not spend the next Bank-02 pass on source count witnesses, generic
 > pre-solver simplification, solver-timeout tuning, or transparent-datum
 > contradiction splitting; target a smaller residual theorem or a deeper
