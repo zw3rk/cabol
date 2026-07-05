@@ -2430,8 +2430,9 @@ Next actions:
 4. Split and normalize failure phases across every runner branch:
    `contract.midnight-proof-runner-replay.json` now exposes a stable v1
    `machineStatus` object with phase/code/status/outcome, but the final
-   MZK-N vocabulary still needs matching objects on all non-emitter
-   diagnostic layers and CLI/LSP projections.
+   MZK-N vocabulary still needs matching objects on remaining
+   non-emitter diagnostic layers, CLI projections, and broader
+   official-workflow LSP surfaces.
 5. Persist replay metadata sufficient for deterministic reruns:
    command argv, runner version, ABI digest, proof-artifact digest,
    replay-input digest, trusted official `.bzkir` / prover-key /
@@ -3403,9 +3404,15 @@ location, stable code, phase, redaction, and human-message fields.
 Path-suffixed proof-tool/proof-runner failures normalize their code
 fields while retaining the full raw failure in failure lists and
 diagnostic locations.
-Contract-reject, stale-artifact lifecycle coverage outside the replay
-artifact, full external-tool lifecycle, CLI/LSP projections, and property
-expectation coverage still need the same schema before MZK-N can close.
+The LSP in-memory direct-comparison preview now preserves the same
+top-level `machineDiagnostics` / `machineDiagnosticCount` fields as the
+filesystem comparison artifact, and `cabol.compileToMidnight` projects
+the current diagnostics and comparison rows through the compact
+`midnightPreviewSummary` response field. Contract-reject,
+stale-artifact lifecycle coverage outside the replay artifact, full
+external-tool lifecycle, CLI summaries, official-workflow LSP
+projections, and property expectation coverage still need the same
+schema before MZK-N can close.
 
 Next actions:
 
@@ -3430,8 +3437,9 @@ Next actions:
    an overwide entry argument cannot be reported as
    `REJECT-TRANSACTION`.
 4. Add property expectation forms for each failure phase.
-5. Update CLI/LSP summaries to present the same machine fields, not
-   message-string parsing.
+5. Finish CLI summaries and the remaining official-workflow LSP
+   projections so every user-facing workflow presents the same machine
+   fields, not message-string parsing.
 
 Done when:
 
@@ -3533,14 +3541,27 @@ Done when:
 Status: partially implemented for current previews, not complete for
 official proof workflows.
 
+Current LSP previews return `midnightPreviewSummary` with stable artifact
+names, backend readiness, ABI/proof-plan excerpts, preview sidecar
+counts, diagnostics and direct-comparison machine diagnostic rows,
+proof-artifact/replay artifact names, explicit no-filesystem-write
+status, and redaction policy. This gives editor clients a stable
+navigation surface for the CABOL-owned preview path. The remaining MZK-Q
+work is the finished official workflow: manifest-driven proof-file
+discovery, stale-artifact summaries, CLI parity, and official
+toolchain/version reporting once those contracts are pinned or
+discoverable.
+
 Next actions:
 
 1. Keep target/backend gating strict across compile, batch, watch, LSP,
    blueprint, CIP-171, Blaster, and stdout paths.
-2. Add artifact summaries that name official text, binary, keys, source
-   map, ABI, manifest, proof index, and replay files.
-3. Expose stable LSP preview fields for ABI, backend readiness,
-   serializer contract, proof artifacts, diagnostics, and source spans.
+2. Finish CLI and manifest artifact summaries that name official text,
+   binary, keys, source map, ABI, manifest, proof index, replay files,
+   stale-artifact state, and diagnostic phases.
+3. Keep extending the stable LSP preview summary additively for the
+   official workflow: serializer contract, proof artifacts, stale
+   artifacts, diagnostics, source spans, and toolchain evidence.
 4. Document required external Midnight tool versions only after they are
    pinned or discoverable by a stable command/library contract.
 5. Add stale-artifact summaries that distinguish Compact-managed
@@ -3684,7 +3705,7 @@ promotion.
 | MZK-N | Partially shipped for direct-emitter unsupported rows, direct-comparison artifact rows, `diagnostics.json` compile/lowerer rows, proof-runner replay input validation rows, and proof-runner replay artifact rows | machine failure semantics | Finish the stable failure vocabulary across contract reject, stale-artifact lifecycle outside replay artifacts, full external-tool lifecycle, CLI/LSP, and property expectation surfaces. Direct-emitter unsupported diagnostics already carry phase/code/redaction/source-location/context metadata. Direct comparison artifacts and manifest summaries now carry phase/code/redaction/location rows for missing references, byte mismatches, direct readiness blockers, digest/source-reference integrity blockers, and skipped ineligible circuits. `diagnostics.json` now carries machine rows for non-info compile/lowerer diagnostics. Replay input validation now carries machine rows for local `input-adapter` and `proof-setup` failures without exposing replay payloads. Proof-runner replay artifacts now carry machine rows for proof-generation, proof-output, verification, verifier-reject, replay-coverage, and blocked tool/artifact states. Other layers still need the same schema. | Property replay and local proof tooling can classify every failure by machine fields. Adapter/proof-setup failures produce no proof or transaction artifacts. |
 | MZK-O | In progress; structured data-constr helper rows now stage fixed-width outputs as private proof inputs and fail closed with `official-irsource-data-constr-semantics-not-lowered`; disclosed and non-disclosed `wire.map-insert` rows now fail closed with `official-irsource-map-insert-semantics-not-lowered`; public `wire.display` diagnostics and unskipped standalone `wire.reject` rows now fail closed with named IrSource blockers instead of the generic opcode fallback; unknown serialized wire opcodes now keep `official-wire-opcode-unknown` typed-model classification and no longer emit the legacy `unsupported-wire-opcode:*` scope blocker or generic IrSource opcode fallback; broader lowerer gap closure remains blocked on supported-subset decisions | remaining lowerer gap closure | Classify maps, data-constr unpacking semantics, bounded dynamic loops, dynamic string/table/search forms, branch/state merge semantics, and nested exits as implemented, v1-rejected, or deferred behind named diagnostics. | No generic unsupported fallback remains for source shapes that can be diagnosed more precisely before official emission. |
 | MZK-P | Partially unblocked by PBT-B/PBT-C/PBT-D/PBT-E and the first deterministic PBT-F slices; generated harness, first Midnight replay-schema property with static/untrusted/verified/fixed-byte-constant/scalar-and-exact-byte-disclosed-write/witness-hash-disclosure/ledger/scalar-Field/malformed replay scenarios, typed model skeleton, invariant validator, positive renderer/parser roundtrip for Cardano scalar plus Midnight pure-hash, scalar disclosed ledger write, exact byte-vector disclosed ledger write, scalar read-only ledger, byte-vector read-only ledger, fixed-byte constant return, and witness-backed hash-disclosure shapes, first invalid-profile renderer/ABI-boundary checks, parser diagnostic codes for target/disclosure fixtures, and malformed direct-emitter artifact-shape fixtures exist, but broader generated scenario families and standalone replay-runner support are still open | property replay integration | Feed the ABI sidecar, proof-plan rows, direct artifacts, source-reference maps, and failure phases into the property framework once PBT replay exists. | Minimized Midnight failures replay from disk with target, backend mode, phase, diagnostic code, source span, ABI artifact, and direct artifact digest. |
-| MZK-Q | Blocked on official artifact lifecycle | CLI/LSP workflow completion | Add user-facing artifact summaries, official proof-file discovery from manifests, stale-artifact reporting, stable LSP preview fields, and strict target/backend gating for the finished official path. | A user can locate every required proof artifact from the manifest alone, and editor clients can preview the same ABI/boundary/diagnostic data without writing official proof artifacts. |
+| MZK-Q | Partially implemented for current LSP previews; finished workflow blocked on official artifact lifecycle | CLI/LSP workflow completion | Finish CLI and manifest artifact summaries, official proof-file discovery from manifests, stale-artifact reporting, additive official-workflow LSP preview fields, and strict target/backend gating for the finished official path. Current LSP previews already expose `midnightPreviewSummary` with ABI/proof/diagnostic/comparison navigation metadata and no-filesystem/no-toolchain status. | A user can locate every required proof artifact from the manifest alone, and editor clients can preview the same ABI/boundary/diagnostic data without writing official proof artifacts. |
 | MZK-R | Final release gate | full-support acceptance gate | Close the release gate only after official `.zkir`, `.bzkir`, keys, source maps, manifest/proof index, ABI validation, proof input validation, private redaction, Compact comparison, property replay, and focused fixtures are all passing. | `STATE.md` records supported source subset, command names, artifact names, known gaps, and verification commands; this checklist is either complete or replaced by a maintenance checklist. |
 
 2026-07-04 MZK-G/H/I/J addendum: the first remaining scalar
@@ -8393,6 +8414,11 @@ Current shipped slice:
   `watch`.
 - LSP Midnight preview exposes `backendMode` and `backendModePolicy`
   while staying preview-only and non-official.
+- LSP Midnight preview also exposes `midnightPreviewSummary`, a compact
+  editor-facing JSON summary with canonical artifact slots, backend
+  readiness, preview sidecar counts, diagnostics and comparison machine
+  rows, proof/replay non-run status, and explicit no-filesystem /
+  no-official-toolchain semantics.
 
 Step-by-step execution order:
 
@@ -10224,7 +10250,8 @@ ordinary bytes, field scalar, map, witness return, or public argument.
 Editor tooling uses a lighter in-memory path. The LSP command
 `cabol.compileToMidnight` parses and lowers a `MIDNIGHT-ZKIR-V1`
 document, then returns rendered Compact, Midnight IR JSON, the
-standalone Midnight ABI JSON, proof plan JSON, direct plan,
+standalone Midnight ABI JSON, `midnightPreviewSummary`, proof plan JSON,
+direct plan,
 proof-boundary JSON, draft instruction JSON, wire-program JSON,
 encoder-input JSON, typed official-direct emitter model JSON, typed
 official-direct emitter map JSON,
@@ -10236,10 +10263,22 @@ direct-ZKIR comparison JSON, and diagnostics without invoking Compact
 and without writing
 `zkir/` or `keys/` artifacts. The success and error response objects
 both include the same ABI and direct-ZKIR keys, including `midnightAbi`,
-`proofPlan`, `directZkirBoundary`, `directZkirOfficialEmitter`, and
-`directZkirOfficialEmitterMap`, so editor clients can preserve a stable
-schema while reporting parse or target errors. The ABI returned by the
-LSP carries the same `contractInterface`, `inputAdapterContract`,
+`midnightPreviewSummary`, `proofPlan`, `directZkirBoundary`,
+`directZkirOfficialEmitter`, and `directZkirOfficialEmitterMap`, so
+editor clients can preserve a stable schema while reporting parse or
+target errors. The preview summary is a compact
+`cabol-lsp-midnight-preview-summary` JSON string. It records backend
+readiness, ABI/proof-plan excerpts, direct-ZKIR eligibility, diagnostics
+and direct-comparison machine diagnostic counts/rows, preview sidecar
+paths/counts, redaction policy, and explicit
+`filesystemArtifactsWritten: false`, `officialToolchainInvoked: false`,
+`officialZkir: false`, and `rawZkirEmitted: false` status. Its
+`officialArtifacts` object names the canonical artifact slots and paths
+an editor should display, including ABI, manifest, diagnostics, proof
+index, proof-runner replay, raw sidecar directories, and the future
+official proof artifact directory; it is not evidence that those
+artifacts were written in LSP preview mode. The ABI returned by the LSP
+carries the same `contractInterface`, `inputAdapterContract`,
 `declarationAbi`, and `proofPlan` payload as
 `contract.midnight-abi.json`; the proof plan returned by the LSP carries
 the same `localProofInputs` / `localProofOutputs` templates as the
@@ -10271,7 +10310,11 @@ for encoder-ready direct circuits. In the LSP path, direct sidecar
 statuses are marked as `source: "in-memory"` and their digests are
 checked against the generated sidecar contents instead of probing the
 filesystem. The comparison payload therefore advances past direct
-sidecar integrity and uses `waiting-for-managed-runtime-reference` for
+sidecar integrity. The in-memory comparison payload now carries
+top-level `machineDiagnostics` / `machineDiagnosticCount` parity with
+filesystem-written `contract.direct-zkir-comparison.json`, and
+`midnightPreviewSummary.comparisonDiagnostics` projects those rows for
+editor clients. It then uses `waiting-for-managed-runtime-reference` for
 pure direct-eligible circuits, or `waiting-for-managed-zkir-reference`
 for proof-required circuits, until a filesystem/toolchain compile
 produces the Compact-managed references. The existing

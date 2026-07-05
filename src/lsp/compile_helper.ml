@@ -29,6 +29,7 @@ type midnight_ok = {
   compact : string;
   midnight_ir : string;
   midnight_abi : string;
+  midnight_preview_summary : string;
   proof_plan : string;
   direct_zkir_plan : string;
   direct_zkir_boundary : string;
@@ -78,6 +79,171 @@ let midnight_preview_toolchain_manifest =
 let midnight_preview_output_dir =
   Filename.concat (Filename.get_temp_dir_name ())
     "__cabol_lsp_midnight_preview_no_artifacts__"
+
+let json_or_null text =
+  try Yojson.Safe.from_string text with _ -> `Null
+
+let json_field name = function
+  | `Assoc fields -> Option.value (List.assoc_opt name fields) ~default:`Null
+  | _ -> `Null
+
+let string_list_json values =
+  `List (List.map (fun value -> `String value) values)
+
+let path_list_json files =
+  files |> List.map fst |> string_list_json
+
+let midnight_preview_summary_json ~contract_name ~backend_mode ~backend_mode_policy
+    ~midnight_abi ~direct_zkir_plan ~direct_zkir_official_text
+    ~direct_zkir_raw_preview_maps ~direct_zkir_raw_preview_programs
+    ~direct_zkir_raw_encoder_programs ~direct_zkir_raw_text_candidate_files
+    ~direct_zkir_raw_text_candidate_maps ~direct_zkir_raw_artifact_files
+    ~direct_zkir_raw_artifact_maps ~direct_zkir_comparison ~diagnostics_json =
+  let backend_mode_policy_json = json_or_null backend_mode_policy in
+  let midnight_abi_json = json_or_null midnight_abi in
+  let direct_zkir_plan_json = json_or_null direct_zkir_plan in
+  let direct_zkir_official_text_json = json_or_null direct_zkir_official_text in
+  let direct_zkir_comparison_json = json_or_null direct_zkir_comparison in
+  let diagnostics = json_or_null diagnostics_json in
+  `Assoc
+    [
+      ("format", `String "cabol-lsp-midnight-preview-summary");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("contract", `String contract_name);
+      ("backendMode", `String (Cabol_midnight.Backend.backend_mode_name backend_mode));
+      ("backendModePolicy", backend_mode_policy_json);
+      ( "backendReadiness",
+        Cabol_midnight.Backend.official_direct_backend_readiness_json
+          ~backend_mode direct_zkir_official_text_json );
+      ("previewMode", `String "lsp-in-memory");
+      ("filesystemArtifactsWritten", `Bool false);
+      ("officialToolchainInvoked", `Bool false);
+      ("officialZkir", `Bool false);
+      ("rawZkirEmitted", `Bool false);
+      ( "contractInterface",
+        json_field "contractInterface" midnight_abi_json );
+      ( "inputAdapterContract",
+        json_field "inputAdapterContract" midnight_abi_json );
+      ("proofPlan", json_field "proofPlan" midnight_abi_json);
+      ( "directZkirEligibility",
+        json_field "directZkirEligibility" direct_zkir_plan_json );
+      ( "officialDirectText",
+        Cabol_midnight.Direct_zkir_emit.official_text_summary_json
+          direct_zkir_official_text_json );
+      ( "officialArtifacts",
+        `Assoc
+          [
+            ("midnightAbi", `String "contract.midnight-abi.json");
+            ("proofPlan", `String "contract.midnight-abi.json#proofPlan");
+            ("directZkirPlan", `String "contract.direct-zkir-plan.json");
+            ( "directZkirBoundary",
+              `String "contract.direct-zkir-boundary.json" );
+            ("directZkirDraft", `String "contract.direct-zkir-draft.json");
+            ( "directZkirWireProgram",
+              `String "contract.direct-zkir-wire-program.json" );
+            ( "directZkirEncoderInput",
+              `String "contract.direct-zkir-encoder-input.json" );
+            ( "officialDirectEmitter",
+              `String "contract.direct-zkir-official-emitter.json" );
+            ( "officialDirectEmitterMap",
+              `String "contract.direct-zkir-official-emitter.map.json" );
+            ( "officialDirectText",
+              `String "contract.direct-zkir-official-text.json" );
+            ( "directZkirRawPreview",
+              `String "contract.direct-zkir-raw-preview.json" );
+            ("directZkirRawEncoder", `String "contract.direct-zkir-raw-encoder.json");
+            ( "directZkirRawTextCandidate",
+              `String "contract.direct-zkir-raw-text.json" );
+            ("directZkirRawArtifact", `String "contract.direct-zkir-raw-artifact.json");
+            ("directZkirComparison", `String "contract.direct-zkir-comparison.json");
+            ("proofArtifactIndex", `String "contract.proof-artifacts.json");
+            ( "officialProofRunnerReplay",
+              `String "contract.midnight-proof-runner-replay.json" );
+            ("diagnostics", `String "diagnostics.json");
+            ("manifest", `String "contract.midnight-artifacts.json");
+            ( "officialProofArtifactDirectory",
+              `String "direct-zkir/official/" );
+            ("rawPreviewDirectory", `String "direct-zkir/raw-preview/");
+            ("rawEncoderDirectory", `String "direct-zkir/raw-encoder/");
+            ("rawTextCandidateDirectory", `String "direct-zkir/raw-text/");
+            ("rawArtifactDirectory", `String "direct-zkir/raw-artifact/");
+          ] );
+      ( "previewSidecars",
+        `Assoc
+          [
+            ("rawPreviewMaps", path_list_json direct_zkir_raw_preview_maps);
+            ( "rawPreviewPrograms",
+              path_list_json direct_zkir_raw_preview_programs );
+            ("rawEncoderPrograms", path_list_json direct_zkir_raw_encoder_programs);
+            ( "rawTextCandidateFiles",
+              path_list_json direct_zkir_raw_text_candidate_files );
+            ( "rawTextCandidateMaps",
+              path_list_json direct_zkir_raw_text_candidate_maps );
+            ("rawArtifactFiles", path_list_json direct_zkir_raw_artifact_files);
+            ("rawArtifactMaps", path_list_json direct_zkir_raw_artifact_maps);
+          ] );
+      ( "previewSidecarCounts",
+        `Assoc
+          [
+            ( "rawPreviewMapCount",
+              `Int (List.length direct_zkir_raw_preview_maps) );
+            ( "rawPreviewProgramCount",
+              `Int (List.length direct_zkir_raw_preview_programs) );
+            ( "rawEncoderProgramCount",
+              `Int (List.length direct_zkir_raw_encoder_programs) );
+            ( "rawTextCandidateFileCount",
+              `Int (List.length direct_zkir_raw_text_candidate_files) );
+            ( "rawTextCandidateMapCount",
+              `Int (List.length direct_zkir_raw_text_candidate_maps) );
+            ( "rawArtifactFileCount",
+              `Int (List.length direct_zkir_raw_artifact_files) );
+            ( "rawArtifactMapCount",
+              `Int (List.length direct_zkir_raw_artifact_maps) );
+          ] );
+      ( "officialProofArtifacts",
+        `Assoc
+          [
+            ("status", `String "not-written-lsp-preview");
+            ("filesystemArtifactsWritten", `Bool false);
+            ("toolchainInvoked", `Bool false);
+            ("artifactDirectory", `String "direct-zkir/official/");
+            ( "requiredArtifacts",
+              string_list_json [ ".bzkir"; ".prover"; ".verifier" ] );
+          ] );
+      ( "officialProofRunnerReplay",
+        `Assoc
+          [
+            ("status", `String "not-run-lsp-preview");
+            ("artifact", `String "contract.midnight-proof-runner-replay.json");
+            ("toolchainInvoked", `Bool false);
+          ] );
+      ( "diagnostics",
+        `Assoc
+          [
+            ("artifact", `String "diagnostics.json");
+            ( "machineDiagnosticCount",
+              json_field "machineDiagnosticCount" diagnostics );
+            ("machineDiagnostics", json_field "machineDiagnostics" diagnostics);
+          ] );
+      ( "comparisonDiagnostics",
+        `Assoc
+          [
+            ("artifact", `String "contract.direct-zkir-comparison.json");
+            ( "machineDiagnosticCount",
+              json_field "machineDiagnosticCount" direct_zkir_comparison_json );
+            ( "machineDiagnostics",
+              json_field "machineDiagnostics" direct_zkir_comparison_json );
+          ] );
+      ( "redactionPolicy",
+        `Assoc
+          [
+            ("privateValues", `String "not-returned");
+            ("rawRunnerLogs", `String "not-produced-by-lsp-preview");
+            ("summary", `String "public-metadata-and-in-memory-preview-only");
+          ] );
+    ]
+  |> Cabol_midnight.Midnight_ir.pp_json
 
 let compile_to_uplc ~filename content : (ok, error) result =
   match Cabol_parser.Parse.parse_string ~filename content with
@@ -261,6 +427,17 @@ let compile_to_midnight ~filename content : (midnight_ok, error) result =
             ~contract_name:ir.Cabol_midnight.Midnight_ir.contract_name
             ~backend_mode ir.diagnostics
         in
+        let midnight_preview_summary =
+          midnight_preview_summary_json
+            ~contract_name:ir.Cabol_midnight.Midnight_ir.contract_name
+            ~backend_mode ~backend_mode_policy ~midnight_abi ~direct_zkir_plan
+            ~direct_zkir_official_text ~direct_zkir_raw_preview_maps
+            ~direct_zkir_raw_preview_programs ~direct_zkir_raw_encoder_programs
+            ~direct_zkir_raw_text_candidate_files
+            ~direct_zkir_raw_text_candidate_maps ~direct_zkir_raw_artifact_files
+            ~direct_zkir_raw_artifact_maps ~direct_zkir_comparison
+            ~diagnostics_json
+        in
         Ok
           {
             backend_mode = Cabol_midnight.Backend.backend_mode_name backend_mode;
@@ -268,6 +445,7 @@ let compile_to_midnight ~filename content : (midnight_ok, error) result =
             compact;
             midnight_ir;
             midnight_abi;
+            midnight_preview_summary;
             proof_plan;
             direct_zkir_plan;
             direct_zkir_boundary;

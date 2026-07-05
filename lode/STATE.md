@@ -4642,17 +4642,28 @@ the same `localProofInputs` / `localProofOutputs` templates as the
 filesystem manifest. The ABI preview contains the same
 `cabol-midnight-abi-v1` / schema-version-3 `contractInterface`,
 `inputAdapterContract`, `declarationAbi`, and `proofPlan` payload that
-filesystem compiles write to `contract.midnight-abi.json`. The success
-and error response objects both include the same direct-ZKIR and ABI
-keys, including `midnightAbi`, `proofPlan`, `directZkirBoundary`,
+filesystem compiles write to `contract.midnight-abi.json`. The LSP
+response now also carries `midnightPreviewSummary`, a compact
+`cabol-lsp-midnight-preview-summary` JSON payload that names the ABI,
+proof plan, manifest, diagnostics, direct-ZKIR, proof-artifact index,
+proof-runner replay, raw sidecar directories, and official proof
+artifact directory; projects backend readiness; records that filesystem
+artifacts and official toolchain invocations did not run in preview
+mode; exposes preview sidecar counts; and surfaces both diagnostics and
+direct-comparison machine diagnostic rows without returning private
+values. The success and error response objects both include the same
+direct-ZKIR and ABI keys, including `midnightAbi`,
+`midnightPreviewSummary`, `proofPlan`, `directZkirBoundary`,
 `directZkirOfficialEmitter`, `directZkirOfficialEmitterMap`, and
 `directZkirOfficialText`, so editor clients can keep a stable preview
 schema while surfacing parse or target errors. The direct-ZKIR
 comparison preview now treats generated
 sidecars as in-memory artifacts, records `source: "in-memory"` sidecar
 status rows, verifies their digests without touching the filesystem, and
-then waits for managed Compact runtime/ZKIR references when those
-references have not been generated. Code lenses choose the preview
+now emits top-level `machineDiagnostics` / `machineDiagnosticCount`
+parity with the filesystem comparison artifact before waiting for
+managed Compact runtime/ZKIR references when those references have not
+been generated. Code lenses choose the preview
 command from `COMPILER-TARGET`. Direct-emitter unsupported rows now
 carry machine-readable `failurePhase: "emitter-unsupported"`,
 deterministic `MIDNIGHT-DIRECT-*` diagnostic codes, public redaction
@@ -5642,7 +5653,8 @@ diagnostics plus blocked final direct raw-artifact diagnostics, while remaining
 `comparisonState: skipped-ineligible`.
 The same comparison artifact now emits `machineDiagnostics` at both
 per-circuit and top-level scope, with `machineDiagnosticCount` projected
-through the direct-comparison manifest summary. Those rows use
+through the direct-comparison manifest summary; the LSP in-memory
+comparison preview uses the same top-level machine fields. Those rows use
 `phase: "comparison"`, stable `MIDNIGHT-COMPARISON-*` codes,
 `locationKind: "direct-zkir-comparison-circuit"`, and
 `redactionStatus: "public-artifact-metadata-only"` for missing managed

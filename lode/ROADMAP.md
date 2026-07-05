@@ -149,6 +149,11 @@ without changing the existing `machineStatus` shape. Path-suffixed
 proof-tool/proof-runner failures are normalized to stable code values,
 with the full failure retained in raw failure lists and diagnostic
 locations.
+LSP Midnight previews now project the same current machine rows and
+artifact-navigation metadata through `midnightPreviewSummary`, including
+backend readiness, preview sidecar counts, diagnostics and comparison
+machine diagnostic counts, proof-artifact/replay artifact names, and an
+explicit no-filesystem/no-official-toolchain preview status.
 Serializer,
 proof-tool, and proof-runner pin validators now also reject official
 command/library pins that do not declare the same `mock-compile`,

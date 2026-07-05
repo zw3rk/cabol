@@ -18,6 +18,71 @@ let contains haystack needle =
     true
   with Not_found -> false
 
+let parse_json label text =
+  try Yojson.Safe.from_string text
+  with Yojson.Json_error msg ->
+    assert_failure (Printf.sprintf "%s should parse as JSON: %s" label msg)
+
+let json_member label name = function
+  | `Assoc fields -> (
+    match List.assoc_opt name fields with
+    | Some value -> value
+    | None ->
+      assert_failure (Printf.sprintf "%s missing JSON field %s" label name) )
+  | value ->
+    assert_failure
+      (Printf.sprintf "%s expected object for field %s, got %s" label name
+         (Yojson.Safe.to_string value))
+
+let json_string_member label name json =
+  match json_member label name json with
+  | `String value -> value
+  | value ->
+    assert_failure
+      (Printf.sprintf "%s.%s expected string, got %s" label name
+         (Yojson.Safe.to_string value))
+
+let json_bool_member label name json =
+  match json_member label name json with
+  | `Bool value -> value
+  | value ->
+    assert_failure
+      (Printf.sprintf "%s.%s expected bool, got %s" label name
+         (Yojson.Safe.to_string value))
+
+let json_int_member label name json =
+  match json_member label name json with
+  | `Int value -> value
+  | value ->
+    assert_failure
+      (Printf.sprintf "%s.%s expected int, got %s" label name
+         (Yojson.Safe.to_string value))
+
+let json_list_member label name json =
+  match json_member label name json with
+  | `List values -> values
+  | value ->
+    assert_failure
+      (Printf.sprintf "%s.%s expected list, got %s" label name
+         (Yojson.Safe.to_string value))
+
+let assert_json_string label name expected json =
+  assert_equal ~printer:(fun value -> value) expected
+    (json_string_member label name json)
+
+let assert_json_bool label name expected json =
+  assert_equal ~printer:string_of_bool expected (json_bool_member label name json)
+
+let assert_json_int label name expected json =
+  assert_equal ~printer:string_of_int expected (json_int_member label name json)
+
+let assert_json_machine_diagnostics label json =
+  let rows = json_list_member label "machineDiagnostics" json in
+  let count = json_int_member label "machineDiagnosticCount" json in
+  assert_equal ~printer:string_of_int ~msg:(label ^ " count matches list length")
+    (List.length rows) count;
+  rows
+
 let well_formed_compiles _ =
   match compile "test/contracts/arithmetic_proper.cabol" with
   | Ok { uplc; sourcemap } ->
@@ -98,6 +163,7 @@ let midnight_preview_compiles _ =
         compact;
         midnight_ir;
         midnight_abi;
+        midnight_preview_summary;
         proof_plan;
         direct_zkir_plan;
         direct_zkir_boundary;
@@ -138,6 +204,8 @@ let midnight_preview_compiles _ =
     assert_bool "compact non-empty" (String.length compact > 0);
     assert_bool "midnight IR non-empty" (String.length midnight_ir > 0);
     assert_bool "midnight ABI non-empty" (String.length midnight_abi > 0);
+    assert_bool "midnight preview summary non-empty"
+      (String.length midnight_preview_summary > 0);
     assert_bool "proof plan non-empty" (String.length proof_plan > 0);
     assert_bool "direct ZKIR plan non-empty"
       (String.length direct_zkir_plan > 0);
@@ -180,6 +248,136 @@ let midnight_preview_compiles _ =
     assert_bool "direct ZKIR comparison non-empty"
       (String.length direct_zkir_comparison > 0);
     assert_bool "diagnostics JSON non-empty" (String.length diagnostics_json > 0);
+    let midnight_preview_summary_json =
+      parse_json "midnightPreviewSummary" midnight_preview_summary
+    in
+    let direct_zkir_comparison_json =
+      parse_json "directZkirComparison" direct_zkir_comparison
+    in
+    let diagnostics_artifact_json = parse_json "diagnosticsJson" diagnostics_json in
+    assert_json_string "midnightPreviewSummary" "format"
+      "cabol-lsp-midnight-preview-summary" midnight_preview_summary_json;
+    assert_json_int "midnightPreviewSummary" "version" 1
+      midnight_preview_summary_json;
+    assert_json_string "midnightPreviewSummary" "target" "MIDNIGHT-ZKIR-V1"
+      midnight_preview_summary_json;
+    assert_json_string "midnightPreviewSummary" "backendMode"
+      "experimental-direct-handoff" midnight_preview_summary_json;
+    assert_json_string "midnightPreviewSummary" "previewMode" "lsp-in-memory"
+      midnight_preview_summary_json;
+    assert_json_bool "midnightPreviewSummary" "filesystemArtifactsWritten" false
+      midnight_preview_summary_json;
+    assert_json_bool "midnightPreviewSummary" "officialToolchainInvoked" false
+      midnight_preview_summary_json;
+    assert_json_bool "midnightPreviewSummary" "officialZkir" false
+      midnight_preview_summary_json;
+    assert_json_bool "midnightPreviewSummary" "rawZkirEmitted" false
+      midnight_preview_summary_json;
+    let official_artifacts =
+      json_member "midnightPreviewSummary" "officialArtifacts"
+        midnight_preview_summary_json
+    in
+    assert_json_string "midnightPreviewSummary.officialArtifacts"
+      "midnightAbi" "contract.midnight-abi.json" official_artifacts;
+    assert_json_string "midnightPreviewSummary.officialArtifacts"
+      "proofArtifactIndex" "contract.proof-artifacts.json" official_artifacts;
+    assert_json_string "midnightPreviewSummary.officialArtifacts"
+      "officialProofRunnerReplay"
+      "contract.midnight-proof-runner-replay.json" official_artifacts;
+    let official_proof_artifacts =
+      json_member "midnightPreviewSummary" "officialProofArtifacts"
+        midnight_preview_summary_json
+    in
+    assert_json_string "midnightPreviewSummary.officialProofArtifacts" "status"
+      "not-written-lsp-preview" official_proof_artifacts;
+    assert_json_bool "midnightPreviewSummary.officialProofArtifacts"
+      "filesystemArtifactsWritten" false official_proof_artifacts;
+    assert_json_bool "midnightPreviewSummary.officialProofArtifacts"
+      "toolchainInvoked" false official_proof_artifacts;
+    let official_runner_replay =
+      json_member "midnightPreviewSummary" "officialProofRunnerReplay"
+        midnight_preview_summary_json
+    in
+    assert_json_string "midnightPreviewSummary.officialProofRunnerReplay"
+      "status" "not-run-lsp-preview" official_runner_replay;
+    assert_json_bool "midnightPreviewSummary.officialProofRunnerReplay"
+      "toolchainInvoked" false official_runner_replay;
+    let preview_sidecar_counts =
+      json_member "midnightPreviewSummary" "previewSidecarCounts"
+        midnight_preview_summary_json
+    in
+    assert_json_int "midnightPreviewSummary.previewSidecarCounts"
+      "rawPreviewMapCount" (List.length direct_zkir_raw_preview_maps)
+      preview_sidecar_counts;
+    assert_json_int "midnightPreviewSummary.previewSidecarCounts"
+      "rawPreviewProgramCount" (List.length direct_zkir_raw_preview_programs)
+      preview_sidecar_counts;
+    assert_json_int "midnightPreviewSummary.previewSidecarCounts"
+      "rawEncoderProgramCount" (List.length direct_zkir_raw_encoder_programs)
+      preview_sidecar_counts;
+    assert_json_int "midnightPreviewSummary.previewSidecarCounts"
+      "rawTextCandidateFileCount"
+      (List.length direct_zkir_raw_text_candidate_files)
+      preview_sidecar_counts;
+    assert_json_int "midnightPreviewSummary.previewSidecarCounts"
+      "rawTextCandidateMapCount"
+      (List.length direct_zkir_raw_text_candidate_maps)
+      preview_sidecar_counts;
+    assert_json_int "midnightPreviewSummary.previewSidecarCounts"
+      "rawArtifactFileCount" (List.length direct_zkir_raw_artifact_files)
+      preview_sidecar_counts;
+    assert_json_int "midnightPreviewSummary.previewSidecarCounts"
+      "rawArtifactMapCount" (List.length direct_zkir_raw_artifact_maps)
+      preview_sidecar_counts;
+    let summary_diagnostics =
+      json_member "midnightPreviewSummary" "diagnostics"
+        midnight_preview_summary_json
+    in
+    let diagnostics_rows =
+      assert_json_machine_diagnostics "diagnosticsJson"
+        diagnostics_artifact_json
+    in
+    let summary_diagnostic_rows =
+      assert_json_machine_diagnostics "midnightPreviewSummary.diagnostics"
+        summary_diagnostics
+    in
+    assert_equal
+      ~printer:(fun rows -> Yojson.Safe.to_string (`List rows))
+      ~msg:"midnightPreviewSummary projects diagnostics machine rows"
+      diagnostics_rows summary_diagnostic_rows;
+    assert_equal ~printer:string_of_int ~msg:"happy preview has no diagnostics"
+      0 (List.length diagnostics_rows);
+    let direct_comparison_rows =
+      assert_json_machine_diagnostics "directZkirComparison"
+        direct_zkir_comparison_json
+    in
+    assert_bool "direct comparison has top-level machine diagnostics"
+      (direct_comparison_rows <> []);
+    assert_bool "direct comparison machine rows expose comparison phase"
+      (List.exists
+         (function
+           | `Assoc fields ->
+             List.assoc_opt "phase" fields = Some (`String "comparison")
+           | _ -> false)
+         direct_comparison_rows);
+    let summary_comparison =
+      json_member "midnightPreviewSummary" "comparisonDiagnostics"
+        midnight_preview_summary_json
+    in
+    let summary_comparison_rows =
+      assert_json_machine_diagnostics
+        "midnightPreviewSummary.comparisonDiagnostics" summary_comparison
+    in
+    assert_equal
+      ~printer:(fun rows -> Yojson.Safe.to_string (`List rows))
+      ~msg:"midnightPreviewSummary projects comparison machine rows"
+      direct_comparison_rows summary_comparison_rows;
+    let redaction_policy =
+      json_member "midnightPreviewSummary" "redactionPolicy"
+        midnight_preview_summary_json
+    in
+    assert_json_string "midnightPreviewSummary.redactionPolicy"
+      "privateValues" "not-returned" redaction_policy;
     assert_bool "compact contains disclosed ledger write"
       (contains compact "counter = disclose(1);");
     assert_bool "IR names contract"
@@ -207,6 +405,47 @@ let midnight_preview_compiles _ =
       (contains midnight_abi {|"size": "MIDNIGHT-SIZE-001"|});
     assert_bool "midnight ABI records proof-setup witness phase"
       (contains midnight_abi {|"witnessReturns": "proof-setup"|});
+    assert_bool "midnight preview summary has expected format"
+      (contains midnight_preview_summary
+         {|"format": "cabol-lsp-midnight-preview-summary"|});
+    assert_bool "midnight preview summary records preview mode"
+      (contains midnight_preview_summary {|"previewMode": "lsp-in-memory"|});
+    assert_bool "midnight preview summary records backend mode"
+      (contains midnight_preview_summary
+         {|"backendMode": "experimental-direct-handoff"|});
+    assert_bool "midnight preview summary does not write filesystem artifacts"
+      (contains midnight_preview_summary {|"filesystemArtifactsWritten": false|});
+    assert_bool "midnight preview summary names ABI artifact"
+      (contains midnight_preview_summary
+         {|"midnightAbi": "contract.midnight-abi.json"|});
+    assert_bool "midnight preview summary names proof index"
+      (contains midnight_preview_summary
+         {|"proofArtifactIndex": "contract.proof-artifacts.json"|});
+    assert_bool "midnight preview summary names replay artifact"
+      (contains midnight_preview_summary
+         {|"officialProofRunnerReplay": "contract.midnight-proof-runner-replay.json"|});
+    assert_bool "midnight preview summary marks official proof unwritten"
+      (contains midnight_preview_summary
+         {|"status": "not-written-lsp-preview"|});
+    assert_bool "midnight preview summary marks runner replay not run"
+      (contains midnight_preview_summary {|"status": "not-run-lsp-preview"|});
+    assert_bool "midnight preview summary exposes diagnostics artifact"
+      (contains midnight_preview_summary {|"artifact": "diagnostics.json"|});
+    assert_bool "midnight preview summary exposes zero diagnostics count"
+      (contains midnight_preview_summary {|"machineDiagnosticCount": 0|});
+    assert_bool "midnight preview summary exposes comparison diagnostics"
+      (contains midnight_preview_summary {|"comparisonDiagnostics": {|});
+    assert_bool "midnight preview summary exposes comparison phase"
+      (contains midnight_preview_summary {|"phase": "comparison"|});
+    assert_bool "midnight preview summary exposes preview sidecar counts"
+      (contains midnight_preview_summary {|"previewSidecarCounts": {|});
+    assert_bool "midnight preview summary counts raw preview map"
+      (contains midnight_preview_summary {|"rawPreviewMapCount": 1|});
+    assert_bool "midnight preview summary lists raw preview directory"
+      (contains midnight_preview_summary
+         {|"rawPreviewDirectory": "direct-zkir/raw-preview/"|});
+    assert_bool "midnight preview summary redaction policy is explicit"
+      (contains midnight_preview_summary {|"privateValues": "not-returned"|});
     assert_bool "proof plan contains local input template"
       (contains proof_plan {|"localProofInputs": {|});
     assert_bool "proof plan contains local output template"

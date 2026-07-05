@@ -2131,6 +2131,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
            ~raw_text_candidate_skipped_lookup ~raw_artifact_skipped_lookup)
         skipped_circuits
   in
+  let machine_diagnostics = concat_row_lists "machineDiagnostics" circuit_rows in
   `Assoc
     [
       ("format", `String "cabol-direct-zkir-comparison");
@@ -2180,6 +2181,8 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ("skippedCircuits", `List skipped_circuits);
       ("proofCircuits", string_list_json proof_circuits);
       ("comparisonSummary", comparison_summary_json circuit_rows);
+      ("machineDiagnostics", `List machine_diagnostics);
+      ("machineDiagnosticCount", `Int (List.length machine_diagnostics));
       ( "referenceArtifactPolicy",
         `String
           "Proof circuits compare against Compact-managed .zkir/.bzkir references. Pure direct-eligible circuits compare against generated Compact runtime artifacts under compiler/ and contract/; they do not require per-circuit .zkir/.bzkir proof artifacts." );
