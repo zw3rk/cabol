@@ -88,6 +88,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `/tmp/cabol-bank02-transparent-proof/bank-02-mutual-exclusion.blaster`
 > still built `Spec`, `Prepared`, and `Obligations` before
 > `CabolBlaster.Theorems` timed out after the full 1200s Lake cap.
+> A later bounded-context-tail theorem generator pass now splits
+> input/output list spines through the declared `FIELD-INDEX ... OCCURS`
+> bounds instead of stopping at the highest indexed source predicate. A
+> fresh Bank-02 run in
+> `/tmp/cabol-bank02-bound-tail/bank-02-mutual-exclusion.blaster`
+> generated the expected finite `outputRest3` tail contradiction split and
+> rebuilt `Spec`, `Prepared`, and `Obligations`, but strict
+> `CabolBlaster.Theorems` still timed out after the full 1200s Lake cap.
+> Treat the symbolic output-tail issue as closed; Bank-02 is still final
+> theorem/SMT proof-search work.
 > Do not spend the next Bank-02 pass on source count witnesses, generic
 > pre-solver simplification, solver-timeout tuning, or transparent-datum
 > contradiction splitting; target a smaller residual theorem or a deeper

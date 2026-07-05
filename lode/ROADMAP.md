@@ -3603,7 +3603,16 @@ dependencies.
   next Bank-02 pass should be a smaller residual theorem or a deeper
   prepared residual bridge, not source count witnesses, generic
   pre-solver simplification, solver-timeout tuning, or transparent-datum
-  contradiction splitting.
+  contradiction splitting. A later bounded-context-tail theorem
+  generator pass now splits input/output list spines through the declared
+  `FIELD-INDEX ... OCCURS` bounds instead of stopping at the highest
+  indexed source predicate. A fresh
+  `/tmp/cabol-bank02-bound-tail/bank-02-mutual-exclusion.blaster` run
+  generated the expected finite `outputRest3` tail contradiction split and
+  rebuilt `Spec`, `Prepared`, and `Obligations`, but strict
+  `CabolBlaster.Theorems` still timed out after the full 1200s Lake cap.
+  Treat the symbolic output-tail issue as closed; Bank-02 is still final
+  theorem/SMT proof-search work.
   Later cheque probes added
   explicit source hypotheses for successful `VERIFY-ED25519-SIGNATURE`
   and extended the local prep-CEK patch with compact residual handling

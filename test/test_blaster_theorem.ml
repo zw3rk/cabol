@@ -15436,9 +15436,9 @@ let test_generated_ctf06_theorem_has_singleton_context_splits _ =
   assert_contains lean
     "cases scriptInfo <;>\n    simp at hValidContext7 hValidContext9 hValidContext10 hValidContext11 hValidContext16 hValidContext19 hValidContext20 hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq ⊢\n  rename_i ownTxOutRef ownDatum";
   assert_contains lean
-    "cases txInfoInputs <;>\n    simp at hValidContext9 hValidContext11 hValidContext12 hValidContext13 hSource1 hSource3Eq hSource7Eq ⊢\n  rename_i inputData1 inputRest\n  cases inputRest <;>\n    simp at hValidContext9 hValidContext11 hValidContext12 hValidContext13 hSource1 hSource3Eq hSource7Eq ⊢";
+    "cases txInfoInputs <;>\n    simp at hValidContext9 hValidContext11 hValidContext12 hValidContext13 hSource1 hSource3Eq hSource7Eq ⊢\n  try contradiction\n  rename_i inputData1 inputRest\n  all_goals\n    cases inputRest <;>\n    simp at hValidContext9 hValidContext11 hValidContext12 hValidContext13 hSource1 hSource3Eq hSource7Eq ⊢\n    try contradiction";
   assert_contains lean
-    "all_goals\n    cases txInfoOutputs <;>\n      simp at hValidContext14 hValidContext15 hSource2 hSource4 hSource5Eq hSource6Eq ⊢\n    rename_i outputData1 outputRest\n    cases outputRest <;>\n      simp at hValidContext14 hValidContext15 hSource2 hSource4 hSource5Eq hSource6Eq ⊢";
+    "all_goals\n    cases txInfoOutputs <;>\n      simp at hValidContext14 hValidContext15 hSource2 hSource4 hSource5Eq hSource6Eq ⊢\n    try contradiction\n    rename_i outputData1 outputRest\n  all_goals\n    cases outputRest <;>\n      simp at hValidContext14 hValidContext15 hSource2 hSource4 hSource5Eq hSource6Eq ⊢\n    try contradiction";
   assert_contains lean
     "all_goals\n    rcases inputData1 with ⟨inputOutRef, inputResolved⟩\n    rcases inputResolved with ⟨inputAddress, inputValue, inputDatum, inputRefScript⟩\n    rcases outputData1 with ⟨outputAddress, outputValue, outputDatum, outputRefScript⟩";
   assert_contains lean
@@ -15481,7 +15481,7 @@ let test_generated_ctf07_theorem_destructures_records_in_all_goals _ =
   assert_contains lean
     "cases txInfoInputs <;>\n    simp at hValidContext8 hSource2 hSource3Eq hSource4";
   assert_contains lean
-    "all_goals\n    cases txInfoOutputs <;>\n      simp at hValidContext9 hValidContext10 hSource5 hSource6Eq ⊢\n    rename_i outputData1 outputRest\n    cases outputRest <;>\n      simp at hValidContext9 hValidContext10 hSource5 hSource6Eq ⊢";
+    "all_goals\n    cases txInfoOutputs <;>\n      simp at hValidContext9 hValidContext10 hSource5 hSource6Eq ⊢\n    try contradiction\n    rename_i outputData1 outputRest\n  all_goals\n    cases outputRest <;>\n      simp at hValidContext9 hValidContext10 hSource5 hSource6Eq ⊢\n    try contradiction";
   assert_contains lean
     "all_goals\n    rcases inputData1 with ⟨inputOutRef, inputResolved⟩\n    rcases inputResolved with ⟨inputAddress, inputValue, inputDatum, inputRefScript⟩\n    rcases outputData1 with ⟨outputAddress, outputValue, outputDatum, outputRefScript⟩";
   assert_not_contains lean
@@ -15613,6 +15613,8 @@ let test_generated_bank02_theorem_splits_indexed_output_datum_fields
     "try clear hSource4";
   assert_contains lean
     "try clear hSource8";
+  assert_contains lean
+    "rename_i outputData3 outputRest3\n  all_goals\n    cases outputRest3 <;>\n      simp at hValidContext13 hSource4 hSource5 hSource6 hSource7 hSource8 ⊢\n    try contradiction";
   assert_contains lean
     "try cases hValidContext8";
   assert_occurs_before lean

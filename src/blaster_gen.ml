@@ -12135,6 +12135,17 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
       let simp_line names =
         simp_line_with_indent "    " names
       in
+      let input_split_count =
+        match inputs_occurs_bound program with
+        | Some limit -> max 1 limit
+        | None -> 1
+      in
+      let output_split_count =
+        let indexed_slots = max_indexed_output_index theorem + 1 in
+        match outputs_occurs_bound program with
+        | Some limit -> max indexed_slots limit
+        | None -> indexed_slots
+      in
       let script_info_split =
         match script_info_facts with
         | [] -> ""
@@ -12147,46 +12158,60 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         match has_input_bound_guard, input_facts with
         | false, _ | _, [] -> ""
         | true, facts ->
+            let rec tail_splits index rest_name =
+              if index >= input_split_count then
+                Printf.sprintf
+                  "  all_goals\n    cases %s <;>\n%s    try contradiction\n"
+                  rest_name
+                  (simp_line facts)
+              else
+                let data_name = Printf.sprintf "inputData%d" (index + 1) in
+                let next_rest_name =
+                  Printf.sprintf "inputRest%d" (index + 1)
+                in
+                Printf.sprintf
+                  "  all_goals\n    cases %s <;>\n%s    try contradiction\n    rename_i %s %s\n%s"
+                  rest_name
+                  (simp_line facts)
+                  data_name
+                  next_rest_name
+                  (tail_splits (index + 1) next_rest_name)
+            in
             Printf.sprintf
-              "  cases txInfoInputs <;>\n%s  rename_i inputData1 inputRest\n  cases inputRest <;>\n%s"
+              "  cases txInfoInputs <;>\n%s  try contradiction\n  rename_i inputData1 inputRest\n%s"
               (simp_line facts)
-              (simp_line facts)
+              (tail_splits 1 "inputRest")
       in
       let output_split =
         match has_output_bound_guard, output_facts with
         | false, _ | _, [] -> ""
         | true, facts ->
             let split_simp = simp_line_with_indent "      " facts in
-            let max_index = max_indexed_output_index theorem in
-            if max_index < 1 then
-              Printf.sprintf
-                "  all_goals\n    cases txInfoOutputs <;>\n%s    rename_i outputData1 outputRest\n    cases outputRest <;>\n%s"
-                split_simp
-                split_simp
-            else
-              let rec tail_splits index =
-                if index > max_index then
-                  ""
-                else
-                  let rest_name =
-                    if index = 1 then "outputRest" else
-                      Printf.sprintf "outputRest%d" index
-                  in
-                  let next_rest_name =
-                    Printf.sprintf "outputRest%d" (index + 1)
-                  in
-                  Printf.sprintf
-                    "    cases %s <;>\n%s    try contradiction\n    rename_i outputData%d %s\n%s"
-                    rest_name
-                    split_simp
-                    (index + 1)
-                    next_rest_name
-                    (tail_splits (index + 1))
-              in
-              Printf.sprintf
-                "  all_goals\n    cases txInfoOutputs <;>\n%s    try contradiction\n    rename_i outputData1 outputRest\n%s"
-                split_simp
-                (tail_splits 1)
+            let rec tail_splits index rest_name =
+              if index >= output_split_count then
+                Printf.sprintf
+                  "  all_goals\n    cases %s <;>\n%s    try contradiction\n"
+                  rest_name
+                  split_simp
+              else
+                let data_name =
+                  Printf.sprintf "outputData%d" (index + 1)
+                in
+                let next_rest_name =
+                  Printf.sprintf "outputRest%d" (index + 1)
+                in
+                Printf.sprintf
+                  "  all_goals\n    cases %s <;>\n%s    try contradiction\n    rename_i %s %s\n%s"
+                  rest_name
+                  split_simp
+                  data_name
+                  next_rest_name
+                  (tail_splits (index + 1) next_rest_name)
+            in
+            Printf.sprintf
+              "  all_goals\n    cases txInfoOutputs <;>\n%s    try contradiction\n    rename_i outputData1 outputRest\n%s"
+              split_simp
+              (tail_splits 1 "outputRest")
       in
       let record_facts =
         script_info_facts @ input_facts @ output_facts
@@ -12202,7 +12227,6 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         match record_facts with
         | [] -> ""
         | facts ->
-            let max_index = max_indexed_output_index theorem in
             let input_record_split =
               if has_input_bound_guard && input_facts <> [] then
                 "    rcases inputData1 with ⟨inputOutRef, inputResolved⟩\n    rcases inputResolved with ⟨inputAddress, inputValue, inputDatum, inputRefScript⟩\n"
@@ -12212,7 +12236,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
             let output_record_split =
               if has_output_bound_guard && output_facts <> [] then
                 let extra_output_splits =
-                  List.init max_index (fun i ->
+                  List.init (max 0 (output_split_count - 1)) (fun i ->
                       let index = i + 2 in
                       Printf.sprintf
                         "    rcases outputData%d with ⟨outputAddress%d, outputValue%d, outputDatum%d, outputRefScript%d⟩\n"
@@ -12246,7 +12270,6 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         | [] -> ""
         | facts when source_uses_script_address ->
             let fact_names = String.concat " " facts in
-            let max_index = max_indexed_output_index theorem in
             let input_address_split =
               if has_input_bound_guard && input_facts <> [] then
                 Printf.sprintf
@@ -12258,7 +12281,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
             let output_address_split =
               if has_output_bound_guard && output_facts <> [] then
                 let extra_output_address_splits =
-                  List.init max_index (fun i ->
+                  List.init (max 0 (output_split_count - 1)) (fun i ->
                       let index = i + 2 in
                       Printf.sprintf
                         "  all_goals\n    rcases outputAddress%d with ⟨outputCredential%d, outputStakeCredential%d⟩\n    cases outputCredential%d <;>\n      try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at %s ⊢\n"
