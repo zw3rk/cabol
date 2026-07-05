@@ -1017,6 +1017,19 @@ The module replayed `Prepared` and entered
 wall cap (`exit=124`). Do not promote role dispatch alone; Bank-09 still
 needs a deeper optimizer/proof-shape or residual theorem bridge.
 
+2026-07-06 bank-09 indexed-role source scratch: a fresh
+`/tmp/cabol-bank09-indexed-role-proof/bank-09-twin-bank.blaster`
+generation added indexed witnesses for bank inputs 0/1, account input 2,
+bank output 0, account output 1, and attacker payout output 2 while
+keeping the exact bank/account count witnesses required by the validator.
+The generated manifest stayed nonrecursive at 176,912 bytes / 2,134
+lines / 305 builtins. Warmed `Spec`, `Prepared`, and `Obligations` built,
+but strict `CabolBlaster.Theorems` timed out under a 420s cap and left
+no `Theorems.olean`. A trace-only module built in 6.9s but still had six
+residual `isSuccessful` goals and 6,924 log lines, larger than the
+current six-goal trace. Do not promote indexed role witnesses as Bank-09
+closure.
+
 2026-07-02 bank-10 focused follow-up: a fresh generated-project run
 after the bank-input lovelace witness rebuilds `CabolBlaster.Prepared`,
 `Obligations`, and `Diagnostics` for the nonrecursive 116,917-byte /

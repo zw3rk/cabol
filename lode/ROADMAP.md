@@ -3849,8 +3849,17 @@ dependencies.
   bank/account input/output count witnesses before final simplification.
   It replayed `Prepared` and entered
   `CabolBlaster.TheoremsRoleDispatch`, but still timed out under a 600s
-  wall cap (`exit=124`). Do not promote role dispatch alone; Bank-09
-  needs a deeper optimizer/proof-shape or residual theorem bridge.
+  wall cap (`exit=124`). Do not promote role dispatch alone. A fresh
+  2026-07-06 indexed-role source scratch in
+  `/tmp/cabol-bank09-indexed-role-proof/bank-09-twin-bank.blaster`
+  added concrete bank/account input/output slot witnesses while keeping
+  the exact count witnesses. Warmed `Spec`, `Prepared`, and
+  `Obligations` built for the same 176,912-byte / 2,134-line /
+  305-builtin nonrecursive profile, but strict `CabolBlaster.Theorems`
+  timed out under a 420s cap with no `Theorems.olean`; the trace-only
+  module still had six residual `isSuccessful` goals and grew to 6,924
+  log lines. Do not promote indexed role witnesses alone; Bank-09 needs
+  a deeper optimizer/proof-shape or residual theorem bridge.
   A fresh post-witness bank-10
   generated-project run builds `Prepared`, `Obligations`, and
   `Diagnostics`, but warmed `CabolBlaster.Theorems` still times out after

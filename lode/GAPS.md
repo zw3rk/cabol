@@ -1094,6 +1094,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > real theorem hits the deterministic 200k-heartbeat `whnf` limit at the
 > theorem declaration. Treat it as residual-layout evidence only; do not
 > promote broad redeemer splitting for Bank-09.
+> A fresh 2026-07-06 Bank-09 indexed-role source scratch in
+> `/tmp/cabol-bank09-indexed-role-proof/bank-09-twin-bank.blaster` added
+> concrete input/output slot witnesses for the two bank inputs, account
+> input, bank/account outputs, and attacker payout while keeping the exact
+> validator count witnesses. Warmed `Spec`, `Prepared`, and `Obligations`
+> built for the same 176,912-byte / 2,134-line / 305-builtin
+> nonrecursive profile, but strict `CabolBlaster.Theorems` timed out under
+> a 420s cap with no `Theorems.olean`. The trace-only module built in
+> 6.9s but kept six residual `isSuccessful` goals and grew to 6,924 log
+> lines, so do not promote indexed role witnesses as the Bank-09 fix.
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
 > scratch bounded-list splitting plus broad simplification also timed out.
