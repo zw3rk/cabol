@@ -1237,6 +1237,33 @@ let string_contains ~needle s =
     in
     loop 0
 
+let lean_identifier_char = function
+  | 'A' .. 'Z' | 'a' .. 'z' | '0' .. '9' | '_' | '\'' -> true
+  | _ -> false
+
+let string_contains_lean_identifier ~needle s =
+  let needle_len = String.length needle in
+  let len = String.length s in
+  if needle_len = 0 then true
+  else if needle_len > len then false
+  else
+    let rec loop i =
+      if i + needle_len > len then
+        false
+      else if String.sub s i needle_len = needle then
+        let before_ok =
+          i = 0 || not (lean_identifier_char s.[i - 1])
+        in
+        let after_index = i + needle_len in
+        let after_ok =
+          after_index = len || not (lean_identifier_char s.[after_index])
+        in
+        (before_ok && after_ok) || loop (i + 1)
+      else
+        loop (i + 1)
+    in
+    loop 0
+
 let count_substring ~needle s =
   let needle_len = String.length needle in
   let len = String.length s in
@@ -7363,8 +7390,13 @@ let selected_binding_for_lean_name program lean_name =
        else
          None)
 
-let theorem_field_lean_names field =
-  let operand = OpIdentifier field.theorem_field_name in
+let theorem_field_operand field =
+  match field.theorem_field_qualifiers with
+  | [] -> OpIdentifier field.theorem_field_name
+  | [ qualifier ] -> OpQualified (field.theorem_field_name, qualifier)
+  | qualifiers -> OpQualifiedMulti (field.theorem_field_name, qualifiers)
+
+let theorem_field_lean_names_for_operand field operand =
   let data_name = placeholder_data_operand_name operand in
   match field.theorem_field_kind with
   | Some LeanBytes ->
@@ -7377,6 +7409,13 @@ let theorem_field_lean_names field =
   | Some LeanInteger -> [ placeholder_integer_operand_name operand; data_name ]
   | Some LeanTxOutRef -> [ placeholder_utxo_operand_name operand; data_name ]
   | None -> [ data_name ]
+
+let theorem_field_lean_names field =
+  theorem_field_lean_names_for_operand field
+    (OpIdentifier field.theorem_field_name)
+
+let theorem_field_qualified_lean_names field =
+  theorem_field_lean_names_for_operand field (theorem_field_operand field)
 
 let theorem_field_for_lean_name program lean_name =
   theorem_fields program
@@ -12146,6 +12185,78 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         | Some limit -> max indexed_slots limit
         | None -> indexed_slots
       in
+      let declared_redeemer_fields = redeemer_record_fields program in
+      let referenced_redeemer_lean_names =
+        declared_redeemer_fields
+        |> List.concat_map theorem_field_qualified_lean_names
+        |> List.filter (fun lean_name ->
+             List.exists
+               (string_contains_lean_identifier ~needle:lean_name)
+               (valid_context @ source_hypotheses))
+        |> List.sort_uniq String.compare
+      in
+      let theorem_text_mentions_redeemer =
+        List.exists
+          (fun text ->
+            string_contains ~needle:"ctx.scriptContextRedeemer" text
+            || string_contains ~needle:"cabolCurrentRedeemer" text
+            || string_contains ~needle:"cabolRedeemer" text
+            || List.exists
+                 (fun lean_name ->
+                   string_contains_lean_identifier ~needle:lean_name text)
+                 referenced_redeemer_lean_names)
+          (valid_context @ source_hypotheses)
+      in
+      let referenced_redeemer_fields =
+        if theorem_text_mentions_redeemer then
+          declared_redeemer_fields
+        else
+          []
+      in
+      let source_fact_names_with_projections pred =
+        let predicates =
+          match theorem.conclusion with
+          | BlasterAcceptsImplies predicates
+          | BlasterPredicatesImplyAccepts predicates ->
+              predicates
+        in
+        let rec loop index hypotheses predicates =
+          match hypotheses, predicates with
+          | hypothesis :: rest_hypotheses, predicate :: rest_predicates ->
+              let names =
+                if pred hypothesis then
+                  let fact_name =
+                    theorem_source_fact_name index hypothesis
+                  in
+                  let projected_names =
+                    match theorem.conclusion, predicate with
+                    | BlasterPredicatesImplyAccepts _,
+                      BlasterOutputAtScriptHash _ ->
+                        [ fact_name ^ "IndexedOutput" ]
+                    | BlasterPredicatesImplyAccepts _,
+                      BlasterOutputAtScriptHashDatumFieldEquals _ ->
+                        [ fact_name ^ "IndexedScript";
+                          fact_name ^ "IndexedDatumField" ]
+                    | BlasterPredicatesImplyAccepts _,
+                      BlasterOutputAtScriptHashLovelaceTotalQuantity _ ->
+                        [ fact_name ^ "IndexedScript";
+                          fact_name ^ "IndexedLovelace" ]
+                    | BlasterPredicatesImplyAccepts _,
+                      (BlasterOutputAtAddress _
+                      | BlasterOutputAtAddressLovelaceAtLeast _) ->
+                        [ fact_name ^ "IndexedOutput" ]
+                    | _ -> []
+                  in
+                  fact_name :: projected_names
+                else
+                  []
+              in
+              names @ loop (index + 1) rest_hypotheses rest_predicates
+          | _ -> []
+        in
+        loop 0 source_hypotheses predicates
+        |> List.sort_uniq String.compare
+      in
       let script_info_split =
         match script_info_facts with
         | [] -> ""
@@ -12533,6 +12644,123 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         else
           ""
       in
+      let redeemer_split =
+        match referenced_redeemer_fields with
+        | [] -> ""
+        | fields ->
+            let max_top_index =
+              fields
+              |> List.filter_map (fun field ->
+                   match field.theorem_field_path with
+                   | index :: _ -> Some index
+                   | [] -> None)
+              |> List.fold_left max (-1)
+            in
+            if max_top_index < 0 then
+              ""
+            else
+              let fact_mentions_redeemer text =
+                string_contains ~needle:"ctx.scriptContextRedeemer" text
+                || string_contains ~needle:"cabolCurrentRedeemer" text
+                || string_contains ~needle:"cabolRedeemer" text
+                || List.exists
+                     (fun lean_name ->
+                       string_contains_lean_identifier ~needle:lean_name text)
+                     referenced_redeemer_lean_names
+              in
+              let facts =
+                valid_fact_names fact_mentions_redeemer
+                @ source_fact_names_with_projections fact_mentions_redeemer
+                |> List.sort_uniq String.compare
+              in
+              if facts = [] then
+                ""
+              else
+                let fact_names = String.concat " " facts in
+                let tag_facts =
+                  let mentions_redeemer_tag text =
+                    string_contains
+                      ~needle:"cabolCurrentRedeemerConstrTagIs" text
+                    || string_contains ~needle:"cabolDataConstrTagIs" text
+                  in
+                  valid_fact_names mentions_redeemer_tag
+                  @ source_fact_names_with_projections mentions_redeemer_tag
+                  |> List.sort_uniq String.compare
+                in
+                let tag_simp_line =
+                  match tag_facts with
+                  | [] -> ""
+                  | facts ->
+                      Printf.sprintf
+                        "    try simp [cabolCurrentRedeemerConstrTagIs, cabolDataConstrTagIs] at %s\n"
+                        (String.concat " " facts)
+                in
+                let simp_defs =
+                  [ "cabolRedeemerPathField";
+                    "cabolDataPathField";
+                    "cabolRedeemerIntegerPathField";
+                    "cabolRedeemerBytesPathField";
+                    "cabolRedeemerTxOutRefPathField" ]
+                  @ referenced_redeemer_lean_names
+                  |> List.sort_uniq String.compare
+                in
+                let simp_line =
+                  Printf.sprintf
+                    "      try simp [%s] at %s ⊢\n"
+                    (String.concat ", " simp_defs)
+                    fact_names
+                in
+                let initial_simp_line =
+                  Printf.sprintf
+                    "    try simp [%s] at %s ⊢\n"
+                    (String.concat ", " simp_defs)
+                    fact_names
+                in
+                let rec field_list_split index list_name =
+                  if index > max_top_index then
+                    ""
+                  else
+                    let field_name =
+                      Printf.sprintf "redeemerField_%d" index
+                    in
+                    let rest_name =
+                      if index = 0 then
+                        "redeemerFieldRest"
+                      else
+                        Printf.sprintf "redeemerFieldRest%d" index
+                    in
+                    Printf.sprintf
+                      "  all_goals\n    try cases %s <;>\n%s    try contradiction\n    try rename_i %s %s\n%s"
+                      list_name
+                      simp_line
+                      field_name
+                      rest_name
+                      (field_list_split (index + 1) rest_name)
+                in
+                let top_level_type_splits =
+                  fields
+                  |> List.filter_map (fun field ->
+                       match
+                         field.theorem_field_path, field.theorem_field_kind
+                       with
+                       | [ index ], Some (LeanInteger | LeanBytes) ->
+                           Some index
+                       | _ -> None)
+                  |> List.sort_uniq compare
+                  |> List.map (fun index ->
+                       Printf.sprintf
+                         "  all_goals\n    try cases redeemerField_%d <;>\n%s    try contradiction\n"
+                         index
+                         simp_line)
+                  |> String.concat ""
+                in
+                "  all_goals\n    cases redeemer\n  all_goals\n"
+                ^ tag_simp_line
+                ^ initial_simp_line
+                ^ "    try contradiction\n    try rename_i redeemerTag redeemerFields\n"
+                ^ field_list_split 0 "redeemerFields"
+                ^ top_level_type_splits
+      in
       Printf.sprintf
         "  cases ctx\n  rename_i txInfo redeemer scriptInfo\n  cases txInfo\n  rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation\n%s%s%s"
         script_info_split
@@ -12546,6 +12774,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
       ^ datum_split
       ^ input_datum_split
       ^ transparent_datum_contradiction
+      ^ redeemer_split
   | Certifying | Rewarding | Voting | Proposing -> ""
 
 let diagnostic_theorem_defs ~program theorem =

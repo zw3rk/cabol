@@ -98,6 +98,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `CabolBlaster.Theorems` still timed out after the full 1200s Lake cap.
 > Treat the symbolic output-tail issue as closed; Bank-02 is still final
 > theorem/SMT proof-search work.
+> A later redeemer/tag theorem generator pass now splits the current
+> redeemer payload, unfolds `cabolCurrentRedeemerConstrTagIs` once, and
+> splits the top-level declared redeemer fields used by Bank-02. A fresh
+> `/tmp/cabol-bank02-redeemer-tag-proof/bank-02-mutual-exclusion.blaster`
+> run rebuilt `Spec`, `Prepared`, and `Obligations`, but strict
+> `CabolBlaster.Theorems` still timed out after the full 1200s Lake cap.
+> A scratch spending-datum payload split is ruled out as a standalone
+> fix: that generated theorem failed earlier with a deterministic `whnf`
+> heartbeat and stack overflow at `CabolBlaster/Theorems.lean:14`.
 > Do not spend the next Bank-02 pass on source count witnesses, generic
 > pre-solver simplification, solver-timeout tuning, or transparent-datum
 > contradiction splitting; target a smaller residual theorem or a deeper

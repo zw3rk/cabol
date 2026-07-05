@@ -15616,6 +15616,12 @@ let test_generated_bank02_theorem_splits_indexed_output_datum_fields
   assert_contains lean
     "rename_i outputData3 outputRest3\n  all_goals\n    cases outputRest3 <;>\n      simp at hValidContext13 hSource4 hSource5 hSource6 hSource7 hSource8 ⊢\n    try contradiction";
   assert_contains lean
+    "cases redeemer\n  all_goals\n    try simp [cabolCurrentRedeemerConstrTagIs, cabolDataConstrTagIs] at hSource1\n    try simp [cabolDataPathField, cabolData_account_balance_after_of_account_redeemer, cabolData_attacker_address_of_account_redeemer, cabolInteger_bank_lovelace_after_of_account_redeemer, cabolInteger_withdrawn_lovelace_of_account_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField]";
+  assert_contains lean
+    "try rename_i redeemerField_0 redeemerFieldRest";
+  assert_contains lean
+    "try cases redeemerField_1 <;>\n      try simp [cabolDataPathField, cabolData_account_balance_after_of_account_redeemer, cabolData_attacker_address_of_account_redeemer, cabolInteger_bank_lovelace_after_of_account_redeemer, cabolInteger_withdrawn_lovelace_of_account_redeemer, cabolRedeemerBytesPathField, cabolRedeemerIntegerPathField, cabolRedeemerPathField, cabolRedeemerTxOutRefPathField]";
+  assert_contains lean
     "try cases hValidContext8";
   assert_occurs_before lean
     "try cases hValidContext8"

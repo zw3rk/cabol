@@ -628,6 +628,17 @@ rebuilt `Spec`, `Prepared`, and `Obligations`, but strict
 `CabolBlaster.Theorems` still timed out after the full 1200s Lake cap.
 Treat the symbolic output-tail issue as closed; Bank-02 is still final
 theorem/SMT proof-search work.
+A later redeemer/tag theorem generator pass splits the current redeemer
+payload after the structural context split, unfolds the
+`cabolCurrentRedeemerConstrTagIs` source fact once, and then splits the
+declared top-level redeemer fields used by Bank-02. A fresh
+`/tmp/cabol-bank02-redeemer-tag-proof/bank-02-mutual-exclusion.blaster`
+run rebuilt `Spec`, `Prepared`, and `Obligations`, but strict
+`CabolBlaster.Theorems` still timed out after the full 1200s Lake cap.
+Keep Bank-02 open as theorem/SMT proof-search work. A scratch spending
+datum payload split is explicitly ruled out as a standalone fix: the
+fresh generated theorem failed earlier with a deterministic `whnf`
+heartbeat and stack overflow at `CabolBlaster/Theorems.lean:14`.
 
 2026-07-02 bank-09/bank-10/cheque witness follow-up: the remaining
 unclosed source theorems now mirror more of their validator runtime
