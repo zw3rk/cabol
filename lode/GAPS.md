@@ -83,6 +83,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > smaller branch-local acceptance bridge or deeper prepared-residual
 > bridge; do not spend the next pass on count-source clearing,
 > exploit-datum projection clearing, or broad count-branch splitting.
+> A follow-up Bank-00 generated-theorem pass taught the generic
+> output-datum splitter to ignore indexed-output datum predicates that are
+> already handled by the indexed output-datum-field splitter. A fresh
+> `/tmp/cabol-bank00-indexed-datum-shrink` generation removed the
+> unnecessary `outputDatum` split while keeping the needed `outputDatum2`
+> split; the warmed trace-only module
+> `CabolBlaster.TheoremsIndexedDatumShrinkTrace` built and reduced the
+> residual spending goals from six to two (1,426 trace lines). The real
+> `CabolBlaster.TheoremsIndexedDatumShrink` build still timed out under a
+> 300s shell cap after replaying `Prepared`, so this is proof-shape
+> progress, not Bank-00 strict closure.
 > A fresh 2026-07-05 Bank-02 indexed-projection recheck in
 > `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
 > used the current singular indexed-output theorem prelude, including

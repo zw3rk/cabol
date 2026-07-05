@@ -15562,6 +15562,10 @@ let test_generated_bank00_theorem_projects_indexed_output_slots _ =
   assert_contains lean
     "try clear hSource6";
   assert_not_contains lean
+    "cases outputDatum <;>\n      try simp [cabolOutputInlineDatumFieldEquals]";
+  assert_contains lean
+    "cases outputDatum2 <;>\n        try simp [cabolOutputInlineDatumFieldEquals]";
+  assert_not_contains lean
     "cases redeemer\n  all_goals";
   assert_occurs_before lean
     "try have hSource3IndexedScript := hSource3.left"
@@ -15587,6 +15591,8 @@ let test_generated_bank02_theorem_splits_indexed_output_datum_fields
     "try rename_i outputInlineDatum";
   assert_contains lean
     "try cases outputInlineDatum <;>";
+  assert_not_contains lean
+    "cases outputDatum <;>\n      try simp [cabolOutputInlineDatumFieldEquals]";
   assert_contains lean
     "try rename_i outputDatumTag outputDatumFields";
   assert_contains lean

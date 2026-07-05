@@ -12480,12 +12480,18 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                ~needle:"cabolOutputInlineDatumFieldEquals"
                hypothesis
         in
+        let is_indexed_output_predicate hypothesis =
+          string_contains
+            ~needle:"ctx.scriptContextTxInfo.txInfoOutputs["
+            hypothesis
+        in
         let has_output_datum_fact =
           List.exists
             (fun hypothesis ->
               string_contains ~needle:"ctx.scriptContextTxInfo.txInfoOutputs"
                 hypothesis
-              && has_datum_predicate hypothesis)
+              && has_datum_predicate hypothesis
+              && not (is_indexed_output_predicate hypothesis))
             source_hypotheses
         in
         if not (has_output_bound_guard && has_output_datum_fact) then
@@ -12496,7 +12502,8 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
               (fun hypothesis ->
                 string_contains ~needle:"ctx.scriptContextTxInfo.txInfoOutputs"
                   hypothesis
-                && has_datum_predicate hypothesis)
+                && has_datum_predicate hypothesis
+                && not (is_indexed_output_predicate hypothesis))
               source_hypotheses
           in
           Printf.sprintf
