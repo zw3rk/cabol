@@ -2458,6 +2458,20 @@ let identity_type_argument name =
     if typ = "" then None else Some typ
   else None
 
+let crypto_helper_function_name = function
+  | "sha256" | "sha_256" | "sha2_256" | "sha3_256" | "blake2b_256"
+  | "keccak_256" | "blake2b_224" | "verify_ed25519"
+  | "verify_ed25519_signature" | "verify_ecdsa_secp256k1"
+  | "verify_ecdsa_secp256k1_signature" | "verify_schnorr_secp256k1"
+  | "verify_schnorr_secp256k1_signature" ->
+      true
+  | _ -> false
+
+let ir_source_function_call_blocker function_name =
+  if crypto_helper_function_name function_name then
+    "official-irsource-crypto-helper-semantics-not-pinned:" ^ function_name
+  else "official-irsource-function-call-unsupported:" ^ function_name
+
 let slice_range_cuts_field ~offset ~width widths =
   if offset < 0 || width <= 0 then false
   else
@@ -3956,7 +3970,7 @@ let lower_function_call_instruction ctx circuit instruction =
           match identity_type_argument function_name with
           | None ->
               add_ir_source_blocker ctx
-                ("official-irsource-function-call-unsupported:" ^ function_name)
+                (ir_source_function_call_blocker function_name)
           | Some identity_type -> (
               let input_wire_mismatch =
                 argument_wire_ids <> instruction.input_wire_ids

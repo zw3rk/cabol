@@ -17920,7 +17920,10 @@ let test_midnight_official_irsource_blocks_non_identity_function_call _ =
     {|"functionName": "sha_256"|} official_text;
   assert_contains "non-identity irsource remains blocked"
     {|"officialIrSourceJsonCandidateReady": false|} official_text;
-  assert_contains "non-identity irsource names function blocker"
+  assert_contains "non-identity irsource names crypto semantics blocker"
+    "official-irsource-crypto-helper-semantics-not-pinned:sha_256"
+    official_text;
+  assert_not_contains "non-identity irsource avoids generic function blocker"
     "official-irsource-function-call-unsupported:sha_256" official_text;
   assert_equal []
     (Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir);
@@ -28416,6 +28419,20 @@ END CONTRACT SOURCE-CRYPTO-FUNCTION-HANDOFF.
     {|"argumentTypes": [ "Bytes<32>" ]|} direct_plan;
   assert_not_contains "source crypto function direct plan has no function blocker"
     "unsupported-function-call" direct_plan;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "source crypto function official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "source crypto function official text records function call"
+    {|"wireOpcode": "wire.expr.function-call"|} official_text;
+  assert_contains "source crypto function official text preserves function name"
+    {|"functionName": "sha_256"|} official_text;
+  assert_contains "source crypto function irsource remains blocked"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source crypto function irsource names crypto blocker"
+    "official-irsource-crypto-helper-semantics-not-pinned:sha_256"
+    official_text;
+  assert_not_contains "source crypto function irsource avoids generic blocker"
+    "official-irsource-function-call-unsupported:sha_256" official_text;
   let direct_raw_artifact =
     Cabol_midnight.Direct_zkir_raw_artifact.render ir
   in

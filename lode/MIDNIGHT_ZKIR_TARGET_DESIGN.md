@@ -1472,8 +1472,11 @@ official support before its prerequisites are complete.
    the official IrSource writer. Boolean and `Uint<N>` constant wires
    now initialize directly in the candidate memory layout; malformed
    scalar constants fail closed with constant-specific blockers. Keep
-   non-identity function calls and known crypto helper calls blocked
-   until their official IrSource builtin semantics are pinned. Keep
+   non-identity function calls blocked until their official IrSource
+   builtin semantics are pinned. Known crypto helper calls use
+   `official-irsource-crypto-helper-semantics-not-pinned:<name>` so they
+   are deferred as a named helper-semantics gap rather than an arbitrary
+   unsupported function call. Keep
    arithmetic, state merge, map lookup, vector membership/indexing,
    witness callbacks, and disclosure writes blocked until their own
    packets define semantics.
@@ -1730,9 +1733,10 @@ records a narrower verification reason.
    initialize as direct `load_imm` values in the candidate memory layout;
    byte constants keep the existing exact-width path. Native scalar
    `ZK-FIELD-ELEMENT` identity has verified replay coverage; raw
-   `USAGE DATA` identity and other function-call names, including crypto
-   helpers without pinned official IrSource builtin semantics, remain
-   unsupported.
+   `USAGE DATA` identity and other function-call names remain
+   unsupported. Crypto helpers without pinned official IrSource builtin
+   semantics are deferred with
+   `official-irsource-crypto-helper-semantics-not-pinned:<name>`.
    The source-level numeric identity slice is now shipped: valid integer
    replay promotes through the full official-direct gate, while negative
    and overflow replay inputs fail locally in the adapter before proof
@@ -3463,7 +3467,11 @@ Structured data-constr helper rows, map-insert operation rows, public
 display diagnostics, unskipped standalone reject rows, and unknown
 serialized wire opcodes now have named blockers instead of legacy
 unsupported/generic opcode fallbacks. The remaining source-shape inventory
-and fixture matrix are still open.
+and fixture matrix are still open. Known cryptographic helper
+function-call rows now use
+`official-irsource-crypto-helper-semantics-not-pinned:<name>` at the
+official IrSource layer while arbitrary unknown calls keep the generic
+function-call blocker.
 
 Next actions:
 
@@ -3715,7 +3723,7 @@ promotion.
 | MZK-L | Partially implemented for simple scalar and exact fixed-byte `MOVE ... WITH DISCLOSURE` and `DISCLOSE source TO target` IrSource output emission/source-map labeling, proof-runner output contracts, scoped structured ledger-write proof-output validation, verified official-direct promotion for canonical scalar and exact `Bytes<32>` disclosed writes, configured fake-Compact byte-reference comparison-plumbing fixtures, direct-handoff source-order leaf ordering plus verified official-direct promotion for straight-line distinct-leaf group `MOVE CORRESPONDING ... WITH DISCLOSURE`, ordered `ledgerWriteEvents` metadata for repeated disclosed writes, fail-closed repeated scalar same-ledger-field rejection under `reject-repeated-targets-v1`, branch-arm path metadata with arm statement counts, selected same-target-set `Uint`/`Boolean` scalar and exact fixed-byte `IF` ledger-write promotion under `select-exhaustive-same-target-set-if-else-ledger-write-v1`, including reversed arm order and `MOVE CORRESPONDING` leaf expansion, fail-closed unsupported path-sensitive non-map writes under `block-path-sensitive-ledger-writes-v1`, and structured `map-ledger-write` event contracts plus proof-output validation for disclosed `MAP-OF` inserts via stable `writeEventId`, compact `mapWrite`, `localProofOutputs.mapLedgerWrites`, `proofRunnerOutputContract.mapLedgerWrites`, separate map/scalar output counts, key/value payload-shape validation, operation metadata for plain assignment plus disclosed `ADD`/`SUBTRACT` read-modify-write map updates, and fail-closed duplicate normalized map-output-key proof-output validation; independent real-Compact semantic comparison, broader branch/path runtime write promotion semantics, promoted map insert/update semantics, and map read-modify-write output semantics remain open, with map-output promotion still blocked on MZK-K map semantics | disclosed ledger writes and map outputs | Promote disclosed scalar/byte writes, group disclosure expansion, broader branch/path selected-output semantics, map insert/update semantics beyond the structured event contract, and integer map read-modify-write outputs to verified official proof output metadata. | Manifest proof outputs distinguish ledger writes from returns, repeated scalar same-field writes, selected branch writes, unsupported path-sensitive non-map writes, and duplicate map output keys deterministically, and simple write/map fixtures have independent semantic comparison or verified official-direct evidence. |
 | MZK-M | Partially implemented; runtime-only witness private-input metadata, host-call official-text candidate support, proof-setup witness replay validation, unconnected proof-boundary witness blocking, the first verified witness-backed proof-boundary promotion, generated typed model/renderer/replay coverage for the same minimal witness path, IF/EVALUATE/EVALUATE MATCHING local-assignment taint propagation from witness-controlled branches, bulletin-board `post_message` / `clear_message` IrSource candidate readiness, separate verified bulletin replay runs that fail closed on incomplete proof-circuit coverage, a complete two-circuit replay bundle that promotes under verified pins, and controlled comparison-gate evidence are shipped; audited real Compact/direct comparison evidence remains open | witness/private inputs | Promote `CALL "GET-LOCAL-WITNESS" RETURNING target` and future callback rows to private proof input wires with proof-setup validation and redacted diagnostics/replay. The shipped path binds witness callback returns as private proof inputs without declaring them public; runtime-only witness circuits remain `impure-witness-runtime`, proof-boundary circuits whose witness value does not reach a supported ledger-output, return-output, or guard-assertion boundary remain blocked with `witness-private-input-not-connected-to-supported-proof-boundary`, and the first provable shape (`GET-LOCAL-WITNESS` -> `FUNCTION PERSISTENT-HASH` -> disclosed `AUTHOR-PUBLIC-KEY`) reaches verified official-direct success with `private-input-bound-proof-semantics-promoted` plus generated model/renderer/replay coverage. `post_message` emits a ready IrSource candidate with private witness chunks, guard `assert`, `persistent_hash`, and typed ledger outputs; `clear_message` emits a ready IrSource candidate with private witness chunks, `persistent_hash`, vacancy and author-authorization guard assertions, and typed reset outputs. Single-circuit bulletin replays validate the selected circuit's replay input, redacted witness return, guard/ledger-output boundary, proof output, and verifier success under verified pins but still keep `officialZkir: false` when coverage is incomplete; the replay bundle validates both proof circuits, records complete coverage, digest-binds proof/verifier output arrays, and promotes `officialZkir: true` under verified pins; `officialDirectComparisonGate` records controlled two-circuit byte-match evidence with an advisory promotion mode. | Bad witness shape is `proof-setup`; witness-tainted public display/return/control-flow cases are rejected, including local values assigned under witness-controlled IF/EVALUATE/EVALUATE MATCHING branches; unrelated witness callbacks in proof-boundary circuits are not promoted; the first witness-derived disclosed ledger write promotes; the bulletin-board entry points are staged at IrSource candidate readiness, bundled replay validation, and controlled comparison-gate evidence; audited Compact/direct comparison, comparison-gate enforcement, and public runner/tool compatibility are the next MZK-M privacy-flow fixtures. |
 | MZK-N | Partially shipped for direct-emitter unsupported rows, direct-comparison artifact rows, `diagnostics.json` compile/lowerer rows, proof-runner replay input validation rows, proof-runner replay artifact rows, and stale official proof-artifact lifecycle rows | machine failure semantics | Finish the stable failure vocabulary across contract reject, remaining stale-artifact lifecycle variants, full external-tool lifecycle, CLI/LSP, and property expectation surfaces. Direct-emitter unsupported diagnostics already carry phase/code/redaction/source-location/context metadata. Direct comparison artifacts and manifest summaries now carry phase/code/redaction/location rows for missing references, byte mismatches, direct readiness blockers, digest/source-reference integrity blockers, and skipped ineligible circuits. `diagnostics.json` now carries machine rows for non-info compile/lowerer diagnostics. Replay input validation now carries machine rows for local `input-adapter` and `proof-setup` failures without exposing replay payloads. Proof-runner replay artifacts now carry machine rows for proof-generation, proof-output, verification, verifier-reject, replay-coverage, and blocked tool/artifact states. Manifest/proof-index official proof-artifact summaries now carry artifact-lifecycle rows for stale official artifacts. Other layers still need the same schema. | Property replay and local proof tooling can classify every failure by machine fields. Adapter/proof-setup failures produce no proof or transaction artifacts. |
-| MZK-O | In progress; structured data-constr helper rows now stage fixed-width outputs as private proof inputs and fail closed with `official-irsource-data-constr-semantics-not-lowered`; disclosed and non-disclosed `wire.map-insert` rows now fail closed with `official-irsource-map-insert-semantics-not-lowered`; public `wire.display` diagnostics and unskipped standalone `wire.reject` rows now fail closed with named IrSource blockers instead of the generic opcode fallback; unknown serialized wire opcodes now keep `official-wire-opcode-unknown` typed-model classification and no longer emit the legacy `unsupported-wire-opcode:*` scope blocker or generic IrSource opcode fallback; broader lowerer gap closure remains blocked on supported-subset decisions | remaining lowerer gap closure | Classify maps, data-constr unpacking semantics, bounded dynamic loops, dynamic string/table/search forms, branch/state merge semantics, and nested exits as implemented, v1-rejected, or deferred behind named diagnostics. | No generic unsupported fallback remains for source shapes that can be diagnosed more precisely before official emission. |
+| MZK-O | In progress; structured data-constr helper rows now stage fixed-width outputs as private proof inputs and fail closed with `official-irsource-data-constr-semantics-not-lowered`; disclosed and non-disclosed `wire.map-insert` rows now fail closed with `official-irsource-map-insert-semantics-not-lowered`; public `wire.display` diagnostics and unskipped standalone `wire.reject` rows now fail closed with named IrSource blockers instead of the generic opcode fallback; unknown serialized wire opcodes now keep `official-wire-opcode-unknown` typed-model classification and no longer emit the legacy `unsupported-wire-opcode:*` scope blocker or generic IrSource opcode fallback; known crypto helper function-call rows now fail closed with `official-irsource-crypto-helper-semantics-not-pinned:<name>` while arbitrary unknown calls keep the generic function-call blocker; broader lowerer gap closure remains blocked on supported-subset decisions | remaining lowerer gap closure | Classify maps, data-constr unpacking semantics, bounded dynamic loops, dynamic string/table/search forms, branch/state merge semantics, and nested exits as implemented, v1-rejected, or deferred behind named diagnostics. | No generic unsupported fallback remains for source shapes that can be diagnosed more precisely before official emission. |
 | MZK-P | Partially unblocked by PBT-B/PBT-C/PBT-D/PBT-E and the first deterministic PBT-F slices; generated harness, first Midnight replay-schema property with static/untrusted/verified/fixed-byte-constant/scalar-and-exact-byte-disclosed-write/witness-hash-disclosure/ledger/scalar-Field/malformed replay scenarios, typed model skeleton, invariant validator, positive renderer/parser roundtrip for Cardano scalar plus Midnight pure-hash, scalar disclosed ledger write, exact byte-vector disclosed ledger write, scalar read-only ledger, byte-vector read-only ledger, fixed-byte constant return, and witness-backed hash-disclosure shapes, first invalid-profile renderer/ABI-boundary checks, parser diagnostic codes for target/disclosure fixtures, and malformed direct-emitter artifact-shape fixtures exist, but broader generated scenario families and standalone replay-runner support are still open | property replay integration | Feed the ABI sidecar, proof-plan rows, direct artifacts, source-reference maps, and failure phases into the property framework once PBT replay exists. | Minimized Midnight failures replay from disk with target, backend mode, phase, diagnostic code, source span, ABI artifact, and direct artifact digest. |
 | MZK-Q | Partially implemented for current LSP previews; finished workflow blocked on official artifact lifecycle | CLI/LSP workflow completion | Finish CLI and manifest artifact summaries, official proof-file discovery from manifests, stale-artifact reporting, additive official-workflow LSP preview fields, and strict target/backend gating for the finished official path. Current LSP previews already expose `midnightPreviewSummary` with ABI/proof/diagnostic/comparison navigation metadata and no-filesystem/no-toolchain status. | A user can locate every required proof artifact from the manifest alone, and editor clients can preview the same ABI/boundary/diagnostic data without writing official proof artifacts. |
 | MZK-R | Final release gate | full-support acceptance gate | Close the release gate only after official `.zkir`, `.bzkir`, keys, source maps, manifest/proof index, ABI validation, proof input validation, private redaction, Compact comparison, property replay, and focused fixtures are all passing. | `STATE.md` records supported source subset, command names, artifact names, known gaps, and verification commands; this checklist is either complete or replaced by a maintenance checklist. |
@@ -6180,8 +6188,11 @@ Fifty-fifth implementation slice (2026-07-03):
   the no-op function-call result from assignment copies.
 - Non-identity `wire.expr.function-call` rows, including known crypto
   helper names such as `sha_256`, remain blocked at the IrSource layer
-  with function-call-specific blockers until their official IrSource
-  builtin semantics are pinned. They can still appear in the typed
+  until their official IrSource builtin semantics are pinned. Known
+  crypto helpers now use
+  `official-irsource-crypto-helper-semantics-not-pinned:<name>`; unknown
+  non-identity calls keep `official-irsource-function-call-unsupported:<name>`.
+  They can still appear in the typed
   official-text AST and experimental direct handoff artifacts, but they
   do not produce an IrSource JSON candidate.
 - Focused Midnight coverage now asserts the ready identity IrSource
@@ -6346,10 +6357,11 @@ Sixty-first implementation slice (2026-07-03):
   `official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:source_value`.
 - This promotes the first closed source-level identity checked-copy shape
   only. Expression-level conditional, broader identity domains,
-  non-identity function calls, crypto helper calls without pinned official
-  IrSource builtin semantics, arithmetic, maps, disclosure writes, and
-  private witness semantics still need their own promotion evidence
-  before joining the verified official success set. The later
+  non-identity function calls, crypto helper calls deferred under
+  `official-irsource-crypto-helper-semantics-not-pinned:<name>`,
+  arithmetic, maps, disclosure writes, and private witness semantics
+  still need their own promotion evidence before joining the verified
+  official success set. The later
   Sixty-second slice adds `Uint<64>` identity evidence, the later one
   hundredth slice adds Boolean identity evidence, and a later candidate
   slice adds native `ZK-FIELD-ELEMENT` `identity<Field>` lowering without
@@ -6370,10 +6382,11 @@ Sixty-second implementation slice (2026-07-03):
   `official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:source_value`.
 - This promotes the first numeric source-level identity checked-copy
   shape. Expression-level conditional, other identity domains,
-  non-identity function calls, crypto helper calls without pinned
-  official IrSource builtin semantics, arithmetic, maps, disclosure
-  writes, and private witness semantics still need their own promotion
-  evidence before joining the verified official success set. The later
+  non-identity function calls, crypto helper calls deferred under
+  `official-irsource-crypto-helper-semantics-not-pinned:<name>`,
+  arithmetic, maps, disclosure writes, and private witness semantics
+  still need their own promotion evidence before joining the verified
+  official success set. The later
   one hundredth slice adds Boolean identity evidence, and a later
   candidate slice adds native `ZK-FIELD-ELEMENT` `identity<Field>`
   lowering without verified Field identity promotion.
@@ -7235,10 +7248,11 @@ One hundredth implementation slice (2026-07-04):
   that already had explicit IrSource semantics. A later slice promoted
   `identity<Field>` lowering for public/source-level `ZK-FIELD-ELEMENT`
   checked-copy rows using the native one-slot Field layout. Non-identity
-  function calls, crypto helper calls without pinned official IrSource
-  builtin semantics, broader private/disclosed identity flows, and
-  general Field/Data scalarization remain blocked or out of the promoted
-  subset.
+  function calls, broader private/disclosed identity flows, and general
+  Field/Data scalarization remain blocked or out of the promoted subset.
+  Crypto helper calls without pinned official IrSource builtin semantics
+  are blocked with
+  `official-irsource-crypto-helper-semantics-not-pinned:<name>`.
 
 One hundred-first implementation slice (2026-07-04):
 
@@ -9395,7 +9409,12 @@ such as `sha_256(count : Uint<64>)`, blocks with
 `unsupported-function-call-argument-type`; arbitrary Compact-style calls
 still remain raw-emitter blockers with `unsupported-function-call`. This
 is targeted promotion of named, typed functions, not permission to treat
-arbitrary Compact calls as supported direct ZKIR.
+arbitrary Compact calls as supported direct ZKIR. At the official
+IrSource layer, well-typed crypto helper calls are still deferred until
+their builtin/proof semantics are pinned; those rows report
+`official-irsource-crypto-helper-semantics-not-pinned:<name>`, while
+truly unknown non-identity calls keep
+`official-irsource-function-call-unsupported:<name>`.
 
 At the CABOL source level, these known cryptographic operations are
 ordinary COBOL-85-style `FUNCTION` expressions, for example:

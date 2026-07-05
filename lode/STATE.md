@@ -133,7 +133,11 @@ promotion remains the supported IrSource assertion path. Unknown serialized
 wire opcodes now keep the typed-model `official-wire-opcode-unknown`
 classification, preserve the observed opcode in the scope blocker, and no
 longer report the legacy `unsupported-wire-opcode:*` or generic IrSource
-opcode fallback.
+opcode fallback. Known cryptographic helper function-call rows such as
+`sha_256(...)` now keep the typed official-text handoff but fail closed
+in the IrSource candidate layer with
+`official-irsource-crypto-helper-semantics-not-pinned:<name>` until the
+official builtin/proof semantics are pinned.
 
 2026-07-01 bank cheque follow-up: the cheque theorems now carry explicit
 successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK
@@ -3808,10 +3812,15 @@ lowers to checked `copy` instructions recorded under
 expressions validate a Boolean condition, matching then/else/output
 types, typed-row input/output wire consistency, and identical field
 widths before recording a `conditional-output` binding. Non-identity
-function-call rows, including known crypto helper names, and collection
-operations outside the promoted vector length/includes/index subset
-remain blocked at the IrSource layer until their official builtin/proof
-semantics are pinned. Packed/intra-field byte slices remain open beyond
+function-call rows remain blocked at the IrSource layer until their
+official builtin/proof semantics are pinned. Known crypto helper names
+such as `sha_256` use
+`official-irsource-crypto-helper-semantics-not-pinned:<name>` rather than
+the generic unsupported-function-call blocker; arbitrary function calls
+still use the generic function-call blocker. Collection operations
+outside the promoted vector length/includes/index subset remain blocked
+until their official builtin/proof semantics are pinned.
+Packed/intra-field byte slices remain open beyond
 the static public byte-split fixtures, because true byte packing and
 dynamic/private slice semantics are not yet lowered. The
 expression-conditional slice remains an
@@ -4843,7 +4852,12 @@ with `unsupported-function-call-arity`; known calls with non-byte
 arguments, or mismatched identity arguments such as
 `identity<Bytes<28>>(x : Bytes<32>)`, block with
 `unsupported-function-call-argument-type`, while arbitrary function
-calls remain blocked with `unsupported-function-call`.
+calls remain blocked with `unsupported-function-call`. The official
+IrSource candidate layer is stricter than the typed handoff: known
+cryptographic helper rows such as `sha_256(...)` remain deferred with
+`official-irsource-crypto-helper-semantics-not-pinned:<name>` until the
+official helper semantics are pinned, while arbitrary non-identity calls
+keep `official-irsource-function-call-unsupported:<name>`.
 At source level, COBOL-85-style `FUNCTION SHA-256(...)`, `SHA2-256`,
 `SHA3-256`, `BLAKE2B-256`, `BLAKE2B-224`, `KECCAK-256`, and the
 ed25519/ECDSA/Schnorr verifier families now lower with exact result
