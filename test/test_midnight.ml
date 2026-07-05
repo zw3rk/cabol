@@ -19898,6 +19898,61 @@ let ir_source_validation_for_encoder_input encoder_input =
     ~circuit ir_source_result
   |> Cabol_midnight.Midnight_ir.pp_json
 
+let test_midnight_official_irsource_blocks_bls_function_calls_as_crypto_helpers
+    _ =
+  let cases =
+    [
+      "bls12_381_g1_equal";
+      "bls12_381_g2_hashToGroup";
+      "bls12_381_mulMlResult";
+      "BLS12-381-FINALVERIFY";
+    ]
+  in
+  List.iter
+    (fun function_name ->
+      let encoder_input =
+        identity_function_call_encoder_input
+          ~contract:"BLS-CRYPTO-HELPER-IRSOURCE"
+          ~circuit:"bls_crypto_helper"
+          ~source_name:"BLS-CRYPTO-HELPER"
+          ~return_type:"Boolean"
+          ~public_wires:[ ("wire-left", "Field"); ("wire-right", "Field") ]
+          ~public_wire_usages:
+            [
+              ("wire-left", "COMPUTATIONAL-X");
+              ("wire-right", "COMPUTATIONAL-X");
+            ]
+          ~instruction_input_wire_ids:[ "wire-left"; "wire-right" ]
+          ~output_wire_type:"Boolean" ~expression_type:"Boolean"
+          ~function_name ()
+      in
+      let emitter =
+        Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input
+          encoder_input
+        |> Cabol_midnight.Midnight_ir.pp_json
+      in
+      assert_contains (function_name ^ " row keeps typed model valid")
+        {|"typedModelValid": true|} emitter;
+      assert_contains (function_name ^ " row preserves function name")
+        (Printf.sprintf {|"functionName": "%s"|} function_name)
+        emitter;
+      let ir_source_validation =
+        ir_source_validation_for_encoder_input encoder_input
+      in
+      assert_contains (function_name ^ " blocks official irsource")
+        {|"internalShapeReady": false|} ir_source_validation;
+      assert_contains (function_name ^ " names crypto helper blocker")
+        ( "official-irsource-crypto-helper-semantics-not-pinned:"
+        ^ function_name )
+        ir_source_validation;
+      assert_not_contains (function_name ^ " avoids generic function blocker")
+        ("official-irsource-function-call-unsupported:" ^ function_name)
+        ir_source_validation;
+      assert_not_contains (function_name ^ " avoids generic opcode blocker")
+        "official-irsource-opcode-unsupported:wire.expr.function-call"
+        ir_source_validation)
+    cases
+
 let standalone_reject_encoder_input () =
   let source_ref =
     `Assoc
@@ -52198,6 +52253,9 @@ let suite =
          test_midnight_official_irsource_lowers_boolean_identity_function_call;
          "official irsource blocks non-identity function call"
          >:: test_midnight_official_irsource_blocks_non_identity_function_call;
+         "official irsource blocks bls function calls as crypto helpers"
+         >::
+         test_midnight_official_irsource_blocks_bls_function_calls_as_crypto_helpers;
          "official irsource blocks malformed identity function call row"
          >::
          test_midnight_official_irsource_blocks_malformed_identity_function_call_row;

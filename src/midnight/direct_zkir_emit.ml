@@ -2536,12 +2536,29 @@ let identity_type_argument name =
     if typ = "" then None else Some typ
   else None
 
-let crypto_helper_function_name = function
+let normalized_helper_function_name name =
+  String.lowercase_ascii name
+  |> String.map (function '-' -> '_' | ch -> ch)
+
+let crypto_helper_function_name function_name =
+  match normalized_helper_function_name function_name with
   | "sha256" | "sha_256" | "sha2_256" | "sha3_256" | "blake2b_256"
   | "keccak_256" | "blake2b_224" | "verify_ed25519"
   | "verify_ed25519_signature" | "verify_ecdsa_secp256k1"
   | "verify_ecdsa_secp256k1_signature" | "verify_schnorr_secp256k1"
-  | "verify_schnorr_secp256k1_signature" ->
+  | "verify_schnorr_secp256k1_signature" | "bls12_381_g1_add"
+  | "bls12_381_g1_neg" | "bls12_381_g1_scalarmul"
+  | "bls12_381_g1_scalar_mul" | "bls12_381_g1_equal"
+  | "bls12_381_g1_hashtogroup" | "bls12_381_g1_hash_to_group"
+  | "bls12_381_g1_compress" | "bls12_381_g1_uncompress"
+  | "bls12_381_g2_add" | "bls12_381_g2_neg"
+  | "bls12_381_g2_scalarmul" | "bls12_381_g2_scalar_mul"
+  | "bls12_381_g2_equal" | "bls12_381_g2_hashtogroup"
+  | "bls12_381_g2_hash_to_group" | "bls12_381_g2_compress"
+  | "bls12_381_g2_uncompress" | "bls12_381_millerloop"
+  | "bls12_381_miller_loop" | "bls12_381_mulmlresult"
+  | "bls12_381_mul_ml_result" | "bls12_381_finalverify"
+  | "bls12_381_final_verify" ->
       true
   | _ -> false
 

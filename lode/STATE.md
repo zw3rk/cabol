@@ -142,8 +142,10 @@ wire opcodes now keep the typed-model `official-wire-opcode-unknown`
 classification, preserve the observed opcode in the scope blocker, and no
 longer report the legacy `unsupported-wire-opcode:*` or generic IrSource
 opcode fallback. Known cryptographic helper function-call rows such as
-`sha_256(...)` now keep the typed official-text handoff but fail closed
-in the IrSource candidate layer with
+`sha_256(...)` and BLS12-381 helper rows such as
+`bls12_381_g1_equal(...)`, `bls12_381_mulMlResult(...)`, and
+`BLS12-381-FINALVERIFY(...)` now keep the typed official-text handoff
+but fail closed in the IrSource candidate layer with
 `official-irsource-crypto-helper-semantics-not-pinned:<name>` until the
 official builtin/proof semantics are pinned.
 Raw `USAGE DATA` values that reach the official IrSource boundary no
@@ -4045,8 +4047,8 @@ expressions validate a Boolean condition, matching then/else/output
 types, typed-row input/output wire consistency, and identical field
 widths before recording a `conditional-output` binding. Non-identity
 function-call rows remain blocked at the IrSource layer until their
-official builtin/proof semantics are pinned. Known crypto helper names
-such as `sha_256` use
+official builtin/proof semantics are pinned. Known crypto helper names,
+including hash/signature helpers and BLS12-381 helper spellings, use
 `official-irsource-crypto-helper-semantics-not-pinned:<name>` rather than
 the generic unsupported-function-call blocker; arbitrary function calls
 still use the generic function-call blocker. Collection operations
@@ -5110,7 +5112,8 @@ arguments, or mismatched identity arguments such as
 `unsupported-function-call-argument-type`, while arbitrary function
 calls remain blocked with `unsupported-function-call`. The official
 IrSource candidate layer is stricter than the typed handoff: known
-cryptographic helper rows such as `sha_256(...)` remain deferred with
+cryptographic helper rows such as `sha_256(...)` and BLS12-381 helper
+rows remain deferred with
 `official-irsource-crypto-helper-semantics-not-pinned:<name>` until the
 official helper semantics are pinned, while arbitrary non-identity calls
 keep `official-irsource-function-call-unsupported:<name>`.
