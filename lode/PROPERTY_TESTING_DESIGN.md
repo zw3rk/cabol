@@ -373,9 +373,10 @@ framework work. The phase sections below remain the full specification.
    semantic domain, privacy role, boundary phase, and expected failures
    as data. The `generated-model-skeleton` property constructs one
    Cardano scalar program, one Midnight pure-hash program, one Midnight
-   fixed-byte constant return program, one invalid `PLUTUS-UPLC-V3`
-   target case, and one overwide-boundary scenario without rendering
-   source.
+   scalar read-only ledger program, one Midnight byte-vector read-only
+   ledger program, one Midnight fixed-byte constant return program, one
+   invalid `PLUTUS-UPLC-V3` target case, and one overwide-boundary
+   scenario without rendering source.
 4. PBT-D is now implemented:
    `Generated_model.validate_program` and `validate_scenario` enforce
    canonical declaration invariants before rendering. The model, not the
@@ -390,10 +391,11 @@ framework work. The phase sections below remain the full specification.
 5. PBT-E is now implemented for the first positive renderer slices:
    `test/property/generated_renderer.ml` emits complete CABOL source
    for the Cardano scalar model, Midnight pure-hash model, Midnight
-   scalar read-only ledger model, and Midnight fixed-byte constant return
-   model. It validates the model first, uses the v1 Midnight forms
-   `FUNCTION PERSISTENT-HASH(...)`, `OCTET-VECTOR LENGTH N`, initialized
-   `WORKING-STORAGE`, `GOBACK RETURNING`, and
+   scalar read-only ledger model, Midnight byte-vector read-only ledger
+   model, and Midnight fixed-byte constant return model. It validates the
+   model first, uses the v1 Midnight forms
+   `FUNCTION PERSISTENT-HASH(...)`, `OCTET-VECTOR LENGTH N`,
+   `LEDGER-STORAGE`, initialized `WORKING-STORAGE`, `GOBACK RETURNING`, and
    `MOVE source TO ledger-target WITH DISCLOSURE`, and parses the
    rendered source through the real parser in
    `generated-model-positive-renderers`.
@@ -517,17 +519,17 @@ Current status:
   `generated-model-invariants` property.
 - Implemented: first positive generated renderer property for one
   Cardano scalar source plus Midnight pure-hash, scalar read-only ledger,
-  and fixed-byte constant return sources, including real parser roundtrip
-  and parsed-target checks.
+  byte-vector read-only ledger, and fixed-byte constant return sources,
+  including real parser roundtrip and parsed-target checks.
 - Implemented: first positive parser/lowerer intent guard for those
   generated positive sources. The property now compares rendered source
   back to parsed contract names, targets, storage declarations,
   canonical PIC/USAGE intent, Cardano paragraph shape, Midnight
   `ENTRY-POINT` boundaries, `FUNCTION PERSISTENT-HASH(...)` operand
   operand shape, disclosure direction, public boundary names, scalar
-  `LEDGER-STORAGE` read-only return shape, local fixed-byte constant
-  return shape, and no-diagnostic Midnight lowering for the generated
-  Midnight models.
+  and byte-vector `LEDGER-STORAGE` read-only return shapes, local
+  fixed-byte constant return shape, and no-diagnostic Midnight lowering
+  for the generated Midnight models.
 - Implemented: first deterministic invalid-profile renderer, ABI-boundary
   scenario, parser-code, malformed direct-emitter artifact-shape, and
   seeded invalid-family slice through `generated-model-invalid-renderers`
@@ -582,7 +584,7 @@ expensive backend execution or source-level property declarations.
 | 1 | Invalid-family breadth follow-up (`PBT-F-01 follow-up`) | Seeded invalid-family layer | Keep `generated-model-invalid-families` as the seeded target/old-syntax/type/overwide/duplicate-boundary/duplicate-map/map-ABI-contract/direct-emitter family property. Add missing duplicate declaration/ABI-name variants only when they have stable phase/code expectations. | Every generated invalid model continues to carry target, backend mode, stable model IDs, expected phase/code, redaction policy, and enough typed intent before any source, scenario, ABI mutation, or artifact fixture is rendered. |
 | 2 | Preserve invalid shrinker locks (`PBT-F-02` shipped guard) | Seeded PBT-F-01 layer | Keep `generated-model-invalid-shrinkers` as the seeded shrinker-lock property. It minimizes invalid-profile payloads, records shrink paths, and validates `Generated_model.validate_invalid_profile_shrink_result`, including source-construct preservation and deliberately repaired bad candidates. | Tests prove shrinking cannot accept `PLUTUS-UPLC-V3`, rewrite hash `CALL` to `FUNCTION`, swap disclosure operands, reinterpret `OCTET-VECTOR` as a scalar, reinterpret `ZK-FIELD-ELEMENT` as bytes, remove the duplicate boundary causing failure, remove the duplicate map key, change a map proof ABI contract field or missing-vs-malformed shape, or shrink a 65-byte `PIC X(64)` input to success. |
 | 3 | Preserve invalid replay files (`PBT-F-03` shipped guard) | PBT-F-02 | Keep `generated-model-invalid-replays` writing and reloading minimized invalid replay JSON. Extend the schema only compatibly until the standalone PBT-J runner is ready. | The harness replay path continues to reproduce parser, target/lowerer/type, adapter, proof-setup, malformed-artifact, and map ABI proof-contract failures without `pluc`, Compact, official Midnight tools, or the random generator, while persisting source, model IDs, seed, shrink path, target, backend mode, expected phase/code, source spans, canonical PIC/USAGE/domain records, boundary payload lengths, ABI mutation recipes, SHA-256 digests, and redaction status. |
-| 4 | Preserve positive parser-intent roundtrip (`PBT-G-01` initial guard shipped) | PBT-F replay protection | Keep `generated-model-positive-renderers` comparing current positive rendered sources to parsed and lowered intent. Broaden positive renderers beyond the current Cardano scalar, Midnight pure-hash, Midnight scalar read-only ledger, and Midnight fixed-byte constant return models to byte/vector ledger-read, disclosed-write, map-boundary, witness/bulletin-board shapes, gated by the matching MZK support state. | Current guard checks target directive, contract names, storage declarations, canonical PIC/USAGE metadata, Midnight `ENTRY-POINT`, `FUNCTION PERSISTENT-HASH`, disclosure direction, public boundary names, scalar read-only ledger `GOBACK RETURNING` over `LEDGER-STORAGE`, local fixed-byte constant `GOBACK RETURNING` over initialized `WORKING-STORAGE`, and no-diagnostic Midnight lowering. Done when broadened families also preserve divisions, storage sections, entry boundaries, canonical type/domain metadata, host `CALL`, disclosure direction, privacy roles, model IDs, and source spans. |
+| 4 | Preserve positive parser-intent roundtrip (`PBT-G-01` initial guard shipped) | PBT-F replay protection | Keep `generated-model-positive-renderers` comparing current positive rendered sources to parsed and lowered intent. Broaden positive renderers beyond the current Cardano scalar, Midnight pure-hash, Midnight scalar and byte-vector read-only ledger, and Midnight fixed-byte constant return models to disclosed-write, map-boundary, witness/bulletin-board shapes, gated by the matching MZK support state. | Current guard checks target directive, contract names, storage declarations, canonical PIC/USAGE metadata, Midnight `ENTRY-POINT`, `FUNCTION PERSISTENT-HASH`, disclosure direction, public boundary names, scalar and byte-vector read-only ledger `GOBACK RETURNING` over `LEDGER-STORAGE`, local fixed-byte constant `GOBACK RETURNING` over initialized `WORKING-STORAGE`, and no-diagnostic Midnight lowering. Done when broadened families also preserve divisions, storage sections, entry boundaries, canonical type/domain metadata, host `CALL`, disclosure direction, privacy roles, model IDs, and source spans. |
 | 5 | Invalid diagnostic roundtrip (`PBT-G-02`) | PBT-F replay protection and representative diagnostics | Extend invalid checks to assert machine phase/code/source location instead of human message text. | Parser, target, type, privacy, adapter, proof-setup, direct-emitter, artifact-lifecycle, proof-runner, and comparison failures are checked by machine fields. |
 | 6 | ABI-driven scenario generators (`PBT-H-01`) | PBT-G and stable ABI sidecars | Generate entry arguments, ledger snapshots, map snapshots, witness returns, expected returns, expected ledger writes, and expected failure phases from `contract.midnight-abi.json` and `inputAdapterContract`. | Pure, scalar ledger, byte ledger, group-leaf ledger, map-boundary-negative, witness, and bulletin-board scenario models replay from ABI metadata alone; map lookup success remains blocked until MZK-K has proof semantics. |
 | 7 | Full intent-preserving shrinkers (`PBT-I-01`) | PBT-H | Shrink program shape, declarations, expressions, statements, scenarios, and expected outcomes while holding target, spelling class, canonical type record, semantic domain, privacy role, disclosure order, boundary phase, and diagnostic code fixed. | Shrink traces are stored in replay files, and every minimized case still passes `Generated_model.validate_program` and `validate_scenario`. |
@@ -1055,8 +1057,8 @@ Done when:
 #### PBT-E: Render Positive CABOL Source
 
 Status: shipped for the first positive Cardano/Midnight renderer slice,
-the first scalar read-only ledger broadening slice, and the first
-fixed-byte constant return broadening slice.
+the first scalar and byte-vector read-only ledger broadening slices, and
+the first fixed-byte constant return broadening slice.
 
 Next actions:
 
@@ -1070,9 +1072,9 @@ Next actions:
 3. Keep rendered programs as complete `.cabol` contracts with
    IDENTIFICATION, ENVIRONMENT, DATA, PROCEDURE, and END CONTRACT forms.
 4. Extend renderer coverage beyond the shipped Cardano scalar,
-   Midnight pure-hash, scalar read-only ledger, and fixed-byte constant
-   return shapes to byte/vector ledger-read, disclosed write, and later
-   scenario-backed shapes in follow-up slices.
+   Midnight pure-hash, scalar/byte-vector read-only ledger, and
+   fixed-byte constant return shapes to disclosed write, map-boundary,
+   witness, and later scenario-backed shapes in follow-up slices.
 5. Keep every positive rendering parsed through the real parser as part
    of renderer tests.
 
@@ -1080,8 +1082,9 @@ Done when:
 
 - `dune exec test/property/test_generated_properties.exe -- --property generated-model-positive-renderers` passes;
 - rendered Cardano scalar, Midnight pure-hash, Midnight scalar
-  read-only ledger, and Midnight fixed-byte constant return programs use
-  no generator-only dialect and parse through the real parser;
+  read-only ledger, Midnight byte-vector read-only ledger, and Midnight
+  fixed-byte constant return programs use no generator-only dialect and
+  parse through the real parser;
 - parser roundtrip checks the parsed compiler target against the model;
 - renderer failures preserve model IDs and machine-readable render codes.
 
@@ -1160,9 +1163,9 @@ current rendered positives to parsed contract names, targets, storage
 declarations, canonical PIC/USAGE metadata, Cardano paragraph shape,
 Midnight `ENTRY-POINT` boundaries, `FUNCTION PERSISTENT-HASH(...)`
 operand shape, disclosure direction, public boundary names, scalar
-read-only ledger `GOBACK RETURNING` over `LEDGER-STORAGE`, local
-fixed-byte constant `GOBACK RETURNING` over initialized
-`WORKING-STORAGE`, and no-diagnostic Midnight lowering. Broader
+and byte-vector read-only ledger `GOBACK RETURNING` over
+`LEDGER-STORAGE`, local fixed-byte constant `GOBACK RETURNING` over
+initialized `WORKING-STORAGE`, and no-diagnostic Midnight lowering. Broader
 positive families and
 invalid-profile diagnostic roundtrip remain open; additional
 invalid-profile diagnostic breadth can proceed in parallel only when new
@@ -1171,8 +1174,8 @@ variants have stable phase/code expectations.
 Next actions:
 
 1. Broaden positive rendered sources beyond the current Cardano scalar,
-   Midnight pure-hash, Midnight scalar read-only ledger, and Midnight
-   fixed-byte constant return models.
+   Midnight pure-hash, Midnight scalar/byte-vector read-only ledger, and
+   Midnight fixed-byte constant return models.
 2. Extend parsed/lowered intent comparison to host-call nodes,
    privacy roles, richer source spans, ABI-backed ledger-read,
    witness/bulletin-board boundaries, and any MZK-gated map-boundary
@@ -1416,14 +1419,14 @@ official map lookup proof artifacts. PBT-C is implemented as the typed
 generated model skeleton plus construction property. PBT-D is
 implemented as the generated-model invariant validator plus property.
 PBT-E is implemented for the first positive renderer/parser-roundtrip
-slice plus fixed-byte constant broadening. PBT-F is shipped through the
+slice plus byte-vector ledger and fixed-byte constant broadening. PBT-F is shipped through the
 first deterministic invalid-profile
 renderer/source, ABI-boundary scenario, direct-emitter artifact fixture,
 seeded invalid-family slice, seeded shrinker-lock guard, and minimized
 invalid replay files; only narrow duplicate diagnostic breadth remains.
 PBT-G has its first positive parser/lowerer intent guard and the first
-scalar read-only ledger and fixed-byte constant broadening cases, while
-broader positive families and invalid diagnostic roundtrip remain open.
+scalar/byte-vector read-only ledger and fixed-byte constant broadening
+cases, while broader positive families and invalid diagnostic roundtrip remain open.
 PBT-H through PBT-N should
 remain blocked on their listed predecessors, except for small design
 spikes that do not claim implementation status.
@@ -1432,11 +1435,11 @@ spikes that do not claim implementation status.
 | --- | --- | --- | --- | --- |
 | PBT-A | Ongoing guard, implemented | preserve corpus smoke | Keep the existing corpus property executable untouched except for harness plumbing needed to coexist with generated tests. | `dune exec test/property/test_compiler_properties.exe` passes before and after every property-framework slice. |
 | PBT-B | Shipped | generated harness executable | Keep `test/property/test_generated_properties.ml` as the generated-property executable with deterministic seed/count/shrink-limit/target/backend/property/replay-output flags, generated-specific output, and the `midnight-proof-runner-replay-schema` property. The default count covers static readiness, untrusted pure replay, verified pure replay, verified fixed-byte constant replay, verified scalar ledger replay, verified byte-vector ledger replay, scalar ledger overflow rejection, byte-vector exact-width rejection, overwide public input, invalid replay JSON, non-object top-level replay JSON, a missing required `entryArguments` replay section, proof-output circuit mismatch, verifier-output circuit mismatch, proof-output non-object artifact rejection, verification-output non-object artifact rejection, verifier rejection, verifier success alias conflict, non-Boolean verifier success alias rejection, and verified incomplete proof-circuit replay coverage. The replay property now also asserts top-level replay shape status and top-level selected external contract decision fields for stable ledger-v8 / ZKIR 2.1 proof-tool and proof-runner contracts. Keep map-shaped replay validation as focused backend coverage until official map lookup proof artifacts exist. | `dune exec test/property/test_generated_properties.exe` and the explicit seed/filter command above pass independently from the corpus executable. |
-| PBT-C | Shipped | typed model skeleton | Keep `test/property/generated_model.ml` as the source-free typed model layer for targets, backend modes, programs, divisions, declarations, sections, expressions, statements, entry points, scenarios, and expected outcomes. Every generated node carries a stable model ID. | `dune exec test/property/test_generated_properties.exe -- --property generated-model-skeleton` constructs one Cardano scalar program, one Midnight pure-hash program, one Midnight fixed-byte constant return program, one invalid target case, and one overwide-boundary scenario without rendering strings. |
+| PBT-C | Shipped | typed model skeleton | Keep `test/property/generated_model.ml` as the source-free typed model layer for targets, backend modes, programs, divisions, declarations, sections, expressions, statements, entry points, scenarios, and expected outcomes. Every generated node carries a stable model ID. | `dune exec test/property/test_generated_properties.exe -- --property generated-model-skeleton` constructs one Cardano scalar program, one Midnight pure-hash program, one Midnight scalar read-only ledger program, one Midnight byte-vector read-only ledger program, one Midnight fixed-byte constant return program, one invalid target case, and one overwide-boundary scenario without rendering strings. |
 | PBT-D | Shipped | canonical declaration intent | Keep `Generated_model.validate_program` and `validate_scenario` as the source-free invariant gate for `(source spelling, canonical PIC, canonical USAGE, semantic domain, privacy role, boundary phase, expected diagnostic)`. Encode the `OCTET-VECTOR` byte-domain and `ZK-FIELD-ELEMENT` scalar-domain decisions here, not in renderers. | `dune exec test/property/test_generated_properties.exe -- --property generated-model-invariants` rejects `PLUTUS-UPLC-V3` modeled as success, byte/scalar mixed declarations, width-based reinterpretation of 32-byte values as field scalars, field sugar reinterpreted as bytes, missing invalid-profile diagnostics, and overwide boundary values modeled as success. |
-| PBT-E | Shipped for first positive slice plus scalar ledger-read and fixed-byte constant broadening | positive renderers | Keep `test/property/generated_renderer.ml` as the first positive renderer layer. It renders complete `CARDANO-UPLC-V3` and `MIDNIGHT-ZKIR-V1` CABOL for the Cardano scalar, Midnight pure-hash, Midnight scalar read-only ledger, and Midnight fixed-byte constant return models, validates models before rendering, and uses only v1 Midnight forms: intrinsic `FUNCTION PERSISTENT-HASH`, byte-vector declarations, initialized `WORKING-STORAGE`, source-to-target disclosure, `LEDGER-STORAGE`, and `GOBACK RETURNING` for read-only ledger or local constant returns. | `dune exec test/property/test_generated_properties.exe -- --property generated-model-positive-renderers` renders all current positive models, parses them through the real parser, checks parsed targets and parsed/lowered intent, and rejects invalid-target/invariant-broken models before source output. |
+| PBT-E | Shipped for first positive slice plus scalar/byte-vector ledger-read and fixed-byte constant broadening | positive renderers | Keep `test/property/generated_renderer.ml` as the first positive renderer layer. It renders complete `CARDANO-UPLC-V3` and `MIDNIGHT-ZKIR-V1` CABOL for the Cardano scalar, Midnight pure-hash, Midnight scalar read-only ledger, Midnight byte-vector read-only ledger, and Midnight fixed-byte constant return models, validates models before rendering, and uses only v1 Midnight forms: intrinsic `FUNCTION PERSISTENT-HASH`, byte-vector declarations, initialized `WORKING-STORAGE`, source-to-target disclosure, `LEDGER-STORAGE`, and `GOBACK RETURNING` for read-only ledger or local constant returns. | `dune exec test/property/test_generated_properties.exe -- --property generated-model-positive-renderers` renders all current positive models, parses them through the real parser, checks parsed targets and parsed/lowered intent, and rejects invalid-target/invariant-broken models before source output. |
 | PBT-F | Shipped through seeded invalid families, shrinker locks, and replay files | invalid-profile renderers | Keep `Generated_renderer.render_invalid_profile_program` separate from the positive renderer and continue rendering negative sources/scenarios/artifacts only when the model carries a matching expected diagnostic. Current coverage: missing/unknown target, `PLUTUS-UPLC-V3`, old hash `CALL`, implicit-output witness `USING`, reversed disclosure, byte/scalar mix, overwide public input, overwide ledger snapshot, overwide witness return, duplicate boundary inputs, duplicate map keys, eight map ABI proof-contract field/shape fixtures, parser diagnostic codes for target/disclosure fixtures, 20 malformed direct-emitter artifact-shape fixtures, seeded invalid-profile shrinker locks, and minimized invalid replay files. `generated-model-invalid-families` selects the target/old-syntax/type/overwide/duplicate-boundary/duplicate-map/map-ABI-contract/direct-emitter families by seed/count and validates target, backend, model IDs, expected phase/code, source construct, and redaction policy before source, scenario, ABI mutation, or artifact checks. `generated-model-invalid-shrinkers` minimizes those cases, records shrink paths, checks `Generated_model.validate_invalid_profile_shrink_result`, and rejects deliberately repaired bad candidates, including map ABI mutations that change either the contract field or missing-vs-malformed shape. `generated-model-invalid-replays` writes and reloads replay JSON for parser, target/lowerer/type, input-adapter, proof-setup, map ABI proof-contract, and malformed-artifact failures. Remaining coverage: narrow duplicate declaration/ABI-name variants not represented by boundary-input diagnostics. | `dune exec test/property/test_generated_properties.exe -- --property generated-model-invalid-renderers`, `dune exec test/property/test_generated_properties.exe -- --property generated-model-invalid-families --count 8`, `dune exec test/property/test_generated_properties.exe -- --property generated-model-invalid-shrinkers --count 8`, and `dune exec test/property/test_generated_properties.exe -- --property generated-model-invalid-replays --count 8` pass; every current invalid fixture is rejected by the positive renderer where source rendering applies, then fails at the expected parser/lowerer/adapter/proof-setup/artifact-lifecycle phase/code, every minimized invalid case preserves its failure class, and replay files reproduce failures without the generator. |
-| PBT-G | Initial positive parser/lowerer guard shipped and broadened twice | parser and intent roundtrip | Keep the current positive AST/lowered-intent comparison for target, storage domain, canonical type metadata, intrinsic function expression nodes, disclosure direction, read-only ledger return nodes, local fixed-byte constant return nodes, entry boundaries, and property-facing names. Extend it to broader positive families, richer source spans, host-call nodes, privacy roles, and invalid-renderer phase/code/source-span diffs using the replay-file schema as context. | Current renderer mistakes in the positive Cardano scalar, Midnight pure-hash, Midnight scalar read-only ledger, and Midnight fixed-byte constant return slices fail before backend compilation. Done when broader positive families roundtrip by model ID/source span and invalid-profile failures compare stable diagnostic phase/code instead of human message strings. |
+| PBT-G | Initial positive parser/lowerer guard shipped and broadened three times | parser and intent roundtrip | Keep the current positive AST/lowered-intent comparison for target, storage domain, canonical type metadata, intrinsic function expression nodes, disclosure direction, scalar/byte-vector read-only ledger return nodes, local fixed-byte constant return nodes, entry boundaries, and property-facing names. Extend it to broader positive families, richer source spans, host-call nodes, privacy roles, and invalid-renderer phase/code/source-span diffs using the replay-file schema as context. | Current renderer mistakes in the positive Cardano scalar, Midnight pure-hash, Midnight scalar read-only ledger, Midnight byte-vector read-only ledger, and Midnight fixed-byte constant return slices fail before backend compilation. Done when broader positive families roundtrip by model ID/source span and invalid-profile failures compare stable diagnostic phase/code instead of human message strings. |
 | PBT-H | Blocked on PBT-G and ABI sidecar stability | scenario and ABI generators | Generate entry arguments, ledger snapshots, maps, witness returns, expected returns, expected ledger writes, and local failure phases from the ABI sidecar rather than from source-name heuristics. For maps, consume `mapBoundary` and emit `value.mapEntries`; do not promote generated map scenarios to official-direct success until MZK-K supplies honest map lookup proof artifacts. | Pure, ledger-read, ledger-write, map, witness, and bulletin-board scenarios replay without rerunning the generator. Public boundary failures are `input-adapter`; witness failures are `proof-setup`; private values are redacted or digested. |
 | PBT-I | Blocked on PBT-H | intent-preserving shrinkers | Shrink model nodes, declarations, expressions, statements, scenarios, and expected outcomes while holding target, spelling class, PIC/USAGE/domain, privacy role, disclosure order, boundary phase, source construct, and diagnostic code fixed. | Shrinker tests prove it cannot fix old hash `CALL` into `FUNCTION`, reinterpret `OCTET-VECTOR` as a field scalar, reinterpret `ZK-FIELD-ELEMENT` as bytes, swap disclosure operands, or truncate an overwide boundary value into success. |
 | PBT-J | Blocked on PBT-H/PBT-I; seeded invalid replay files and Midnight proof-runner artifacts now expose stable v1 replay evidence for this layer | standalone versioned replay runner | Extend the current generated replay files into a command that persists and reloads source, typed model IDs, seed, shrink path, target, backend mode, scenario data, expected outcome, normalized type/domain metadata, diagnostic phase/code, source spans, selected external contract decision, artifact digests, and tool versions where relevant. Consume `contract.midnight-proof-runner-replay.json` for Midnight proof-runner phase/code/outcome, selected stable contract line, digests, command summaries, and redaction policy. | A replay runner reproduces parser, validation, lowering, adapter, proof-setup, artifact, and execution failures without invoking the random generator or guessing which Midnight contract line was selected. |

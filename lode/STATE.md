@@ -2792,9 +2792,10 @@ points, scenarios, and expected outcomes carry stable model IDs, source
 spelling, canonical PIC/USAGE intent, semantic domain, privacy role,
 boundary phase, and expected failures. The
 `generated-model-skeleton` property constructs a Cardano scalar model, a
-Midnight pure-hash model, a Midnight fixed-byte constant return model, a
-rejected `PLUTUS-UPLC-V3` model, and an overwide `PIC X(64)` boundary
-scenario without rendering CABOL source.
+Midnight pure-hash model, Midnight scalar and byte-vector read-only
+ledger models, a Midnight fixed-byte constant return model, a rejected
+`PLUTUS-UPLC-V3` model, and an overwide `PIC X(64)` boundary scenario
+without rendering CABOL source.
 The generated model now also has the first canonical invariant gate:
 `validate_program` and `validate_scenario` reject malformed model
 construction before rendering, including octet-vector-to-field
@@ -2808,14 +2809,18 @@ open.
 The first positive renderer layer now exists in
 `test/property/generated_renderer.ml`. It validates a positive model
 before rendering, emits complete `.cabol` contracts for the Cardano
-scalar, Midnight pure-hash, Midnight scalar read-only ledger, and
-Midnight fixed-byte constant return models, uses the v1 Midnight
-hash/disclosure, initialized `WORKING-STORAGE`, and read-only/local
-`GOBACK RETURNING` forms, and the `generated-model-positive-renderers`
-property parses the rendered source through the real parser while
-checking the parsed compiler target and lowered Midnight intent. This
-closes the first PBT-E renderer slice plus the first PBT-G scalar
-ledger-read and fixed-byte constant broadening cases:
+scalar, Midnight pure-hash, Midnight scalar and byte-vector read-only
+ledger, and Midnight fixed-byte constant return models, uses the v1
+Midnight hash/disclosure, `LEDGER-STORAGE`, initialized
+`WORKING-STORAGE`, and read-only/local `GOBACK RETURNING` forms, and the
+`generated-model-positive-renderers` property parses the rendered source
+through the real parser while checking the parsed compiler target and
+lowered Midnight intent. The generated replay-schema property now also
+compiles the byte-vector read-only ledger success and exact-width
+failure scenarios from the generated model rather than a hand-written
+source string. This closes the first PBT-E renderer slice plus the first
+PBT-G scalar/byte-vector ledger-read and fixed-byte constant broadening
+cases:
 invalid-profile renderers, broader positive shapes, scenario/ABI
 generation, shrinkers, replay files, oracles, and source-level
 `PROPERTY-TESTING SECTION` syntax remain open.
@@ -4482,9 +4487,10 @@ top-level replay shape status, section-shape status, shape rows, and
 normalized verifier-result fields, under the generated property harness
 across static readiness, untrusted successful replay, verified successful
 replay, verified scalar read-only ledger replay, verified byte-vector
-read-only ledger replay, verified scalar `ZK-FIELD-ELEMENT` identity
-replay, scalar ledger snapshot overflow rejection, byte-vector ledger
-snapshot exact-width rejection, scalar Field identity over-modulus
+read-only ledger replay, verified fixed-byte constant replay, verified
+scalar `ZK-FIELD-ELEMENT` identity replay, scalar ledger snapshot
+overflow rejection, byte-vector ledger snapshot exact-width rejection,
+scalar Field identity over-modulus
 rejection, scalar Field wrong-domain replay rejection, overwide
 public-input rejection, invalid replay JSON, non-object top-level replay
 JSON, missing required `entryArguments`, proof-output circuit mismatch,
@@ -4494,8 +4500,8 @@ rejection. The typed generated model
 skeleton also exists for PBT-C,
 canonical model invariants exist for PBT-D, and the first PBT-E positive
 renderer/parser-roundtrip slice is in place for the Cardano scalar,
-Midnight pure-hash, and Midnight scalar read-only ledger generated
-models. The first deterministic
+Midnight pure-hash, Midnight scalar and byte-vector read-only ledger,
+and Midnight fixed-byte constant return generated models. The first deterministic
 PBT-F invalid-profile renderer and ABI-boundary scenario slice now exists
 as `generated-model-invalid-renderers`: it covers missing/unknown target,
 rejected `PLUTUS-UPLC-V3`, old hash `CALL`, implicit witness `USING`,
@@ -4506,7 +4512,8 @@ parser diagnostic codes (`CABOL-TARGET-MISSING`,
 `CABOL-TARGET-UNKNOWN`, `CABOL-TARGET-UNSUPPORTED`, and
 `CABOL-DISCLOSURE-DIRECTION`), and LSP parser diagnostics surface those
 codes. MZK-P is still blocked on broader positive renderers beyond the
-scalar ledger-read case,
+current pure-hash, scalar/byte-vector ledger-read, and fixed-byte
+constant cases,
 generalized invalid-profile generation, randomized/generalized
 malformed-emitter generation, scenario/ABI generation, shrinkers, and
 versioned replay files.

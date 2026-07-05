@@ -223,27 +223,6 @@ ENTRY-POINT READ-VALUE.
 END CONTRACT READ-ONLY-LEDGER-DIRECT.
 |}
 
-let parse_read_only_ledger_bytes () =
-  parse_source ~filename:"read_only_ledger_bytes.generated.cabol"
-    {|
-IDENTIFICATION DIVISION.
-CONTRACT-ID. READ-ONLY-LEDGER-BYTES.
-
-ENVIRONMENT DIVISION.
-CONFIGURATION SECTION.
-       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
-
-DATA DIVISION.
-LEDGER-STORAGE SECTION.
-01 LEDGER-KEY OCTET-VECTOR LENGTH 32 VALUE LOW-VALUES.
-
-PROCEDURE DIVISION.
-ENTRY-POINT READ-KEY.
-    GOBACK RETURNING LEDGER-KEY.
-
-END CONTRACT READ-ONLY-LEDGER-BYTES.
-|}
-
 let parse_pure_identity_field () =
   parse_source ~filename:"pure_identity_field.generated.cabol"
     {|
@@ -1713,6 +1692,19 @@ let model_source_name_by_compact label program compact_name =
         (Printf.sprintf "%s model has no declaration for compact name %s"
            label compact_name)
 
+let model_declaration_by_compact label program compact_name =
+  match
+    List.find_opt
+      (fun (declaration : Model.declaration) ->
+        String.equal declaration.compact_name compact_name)
+      (Model.program_declarations program)
+  with
+  | Some declaration -> declaration
+  | None ->
+      failwith
+        (Printf.sprintf "%s model has no declaration for compact name %s"
+           label compact_name)
+
 let expected_source_name_of_expr label program = function
   | Model.Expr_variable { compact_name; _ } ->
       model_source_name_by_compact label program compact_name
@@ -1875,6 +1867,25 @@ let assert_midnight_lowering label model_entry parsed =
         (Printf.sprintf "%s expected one lowered circuit, got %d" label
            (List.length circuits))
 
+let expected_midnight_return_type label (declaration : Model.declaration) =
+  match declaration.semantic_domain with
+  | Model.Domain_integer -> "Uint<64>"
+  | Model.Domain_boolean -> "Boolean"
+  | Model.Domain_field -> "Field"
+  | Model.Domain_byte_vector | Model.Domain_bytes -> (
+      match Model.parse_pic_x_width declaration.canonical_pic with
+      | Some width -> Printf.sprintf "Bytes<%d>" width
+      | None ->
+          failwith
+            (Printf.sprintf
+               "%s expected byte-vector declaration %s to carry PIC X(N)"
+               label declaration.compact_name))
+  | Model.Domain_data -> "Data"
+  | Model.Domain_map | Model.Domain_invalid_profile ->
+      failwith
+        (Printf.sprintf "%s unsupported return declaration domain %s" label
+           (Model.semantic_domain_name declaration.semantic_domain))
+
 let assert_midnight_read_only_ledger_ir label model_program model_statement ir
     circuit =
   match model_statement with
@@ -1883,6 +1894,12 @@ let assert_midnight_read_only_ledger_ir label model_program model_statement ir
     ->
       let expected_source =
         model_source_name_by_compact label model_program expected_compact
+      in
+      let model_declaration =
+        model_declaration_by_compact label model_program expected_compact
+      in
+      let expected_return_type =
+        expected_midnight_return_type label model_declaration
       in
       let matching_declarations =
         ir.Cabol_midnight.Midnight_ir.declarations
@@ -1905,16 +1922,16 @@ let assert_midnight_read_only_ledger_ir label model_program model_statement ir
           failwith
             (Printf.sprintf "%s expected one lowered declaration for %s, got %d"
                label expected_compact (List.length declarations)));
-      assert_string_equal (label ^ " read-only return type") "Uint<64>"
-        circuit.Cabol_midnight.Midnight_ir.return_type;
+      assert_string_equal (label ^ " read-only return type")
+        expected_return_type circuit.Cabol_midnight.Midnight_ir.return_type;
       (match circuit.body with
       | [ Cabol_midnight.Midnight_ir.Return { value; value_type; _ } ] ->
           assert_string_equal (label ^ " return source") expected_source
             value.source;
           assert_string_equal (label ^ " return compact") expected_compact
             value.compact;
-          assert_string_equal (label ^ " return value type") "Uint<64>"
-            value_type
+          assert_string_equal (label ^ " return value type")
+            expected_return_type value_type
       | body ->
           failwith
             (Printf.sprintf
@@ -2246,6 +2263,28 @@ let assert_generated_model_skeleton () =
         failwith
           "midnight read-only ledger declaration must be a ledger snapshot"
   | _ -> failwith "midnight read-only ledger model must contain one declaration");
+  let read_only_bytes = Model.midnight_read_only_ledger_bytes_program () in
+  assert_model_ids_nonempty "midnight byte read-only ledger model"
+    read_only_bytes;
+  assert_target "midnight byte read-only ledger model" "MIDNIGHT-ZKIR-V1"
+    read_only_bytes;
+  assert_backend "midnight byte read-only ledger model" "official-direct-zkir"
+    read_only_bytes;
+  if program_contains_intrinsic "PERSISTENT-HASH" read_only_bytes then
+    failwith "midnight byte read-only ledger model must not contain hash intent";
+  (match read_only_bytes.declarations with
+  | [ declaration ] ->
+      if declaration.semantic_domain <> Model.Domain_byte_vector then
+        failwith
+          "midnight byte read-only ledger declaration must preserve \
+           byte-vector domain";
+      if declaration.privacy_role <> Model.Public_ledger_snapshot then
+        failwith
+          "midnight byte read-only ledger declaration must be a ledger \
+           snapshot"
+  | _ ->
+      failwith
+        "midnight byte read-only ledger model must contain one declaration");
   let byte_constant = Model.midnight_fixed_byte_constant_program () in
   assert_model_ids_nonempty "midnight fixed-byte constant model" byte_constant;
   assert_target "midnight fixed-byte constant model" "MIDNIGHT-ZKIR-V1"
@@ -2307,6 +2346,8 @@ let assert_generated_model_invariants () =
     (Model.midnight_pure_hash_program ());
   assert_program_valid "midnight read-only ledger model"
     (Model.midnight_read_only_ledger_program ());
+  assert_program_valid "midnight byte read-only ledger model"
+    (Model.midnight_read_only_ledger_bytes_program ());
   assert_program_valid "midnight fixed-byte constant model"
     (Model.midnight_fixed_byte_constant_program ());
   assert_program_valid "invalid target fixture"
@@ -2398,6 +2439,25 @@ let assert_generated_model_positive_renderers () =
     read_only;
   assert_positive_parser_intent "midnight read-only ledger renderer"
     read_only_model read_only;
+  let read_only_bytes_model = Model.midnight_read_only_ledger_bytes_program () in
+  let read_only_bytes =
+    render_positive_or_fail "midnight byte read-only ledger model"
+      read_only_bytes_model
+  in
+  assert_contains_text "midnight byte read-only ledger renderer"
+    "COMPILER-TARGET. MIDNIGHT-ZKIR-V1." read_only_bytes.source;
+  assert_contains_text "midnight byte read-only ledger renderer"
+    "LEDGER-STORAGE SECTION." read_only_bytes.source;
+  assert_contains_text "midnight byte read-only ledger renderer"
+    "01  LEDGER-KEY OCTET-VECTOR LENGTH 32." read_only_bytes.source;
+  assert_contains_text "midnight byte read-only ledger renderer"
+    "ENTRY-POINT READ-KEY." read_only_bytes.source;
+  assert_contains_text "midnight byte read-only ledger renderer"
+    "GOBACK RETURNING LEDGER-KEY." read_only_bytes.source;
+  assert_rendered_target "midnight byte read-only ledger renderer"
+    "MIDNIGHT-ZKIR-V1" read_only_bytes;
+  assert_positive_parser_intent "midnight byte read-only ledger renderer"
+    read_only_bytes_model read_only_bytes;
   let byte_constant_model = Model.midnight_fixed_byte_constant_program () in
   let byte_constant =
     render_positive_or_fail "midnight fixed-byte constant model"
@@ -4502,7 +4562,9 @@ let compile_midnight_replay_scenario scenario iteration =
       | Verified_ledger_success | Ledger_snapshot_overflow ->
           parse_read_only_ledger ()
       | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
-          parse_read_only_ledger_bytes ()
+          parse_rendered_source "verified byte ledger model"
+            (render_positive_or_fail "verified byte ledger model"
+               (Model.midnight_read_only_ledger_bytes_program ()))
       | Verified_field_identity_success | Field_identity_over_modulus
       | Field_identity_wrong_domain ->
           parse_pure_identity_field ()
