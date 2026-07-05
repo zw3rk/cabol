@@ -5456,6 +5456,91 @@ END CONTRACT PURE-BYTE32-BRANCH-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_field_conditional_ir =
+    let module M = Cabol_midnight.Midnight_ir in
+    let loc = Cabol_common.Ast.dummy_loc in
+    let value_type ?picture ?usage compact_type =
+      { M.picture; usage; compact_type }
+    in
+    let decl storage source_name compact_name value_type =
+      { M.source_name;
+        compact_name;
+        group_path = [];
+        storage;
+        value_type;
+        map_of = None;
+        occurs = None;
+        value = None;
+        loc }
+    in
+    let expr compact = { M.source = compact; compact } in
+    let bool_type = value_type "Boolean" in
+    let field_type =
+      value_type ~picture:"9(78)" ~usage:Cabol_common.Ast.ComputationalX
+        "Field"
+    in
+    let flag = decl M.Linkage "FLAG" "flag" bool_type in
+    let yes_field = decl M.Linkage "YES-FIELD" "yes_field" field_type in
+    let no_field = decl M.Linkage "NO-FIELD" "no_field" field_type in
+    let choice = decl M.Working "CHOICE" "choice" field_type in
+    { M.contract_name = "PURE-FIELD-CONDITIONAL-OFFICIAL";
+      compact_name = "pure_field_conditional_official";
+      synthetic_values = [];
+      declarations = [ flag; yes_field; no_field; choice ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "CHOOSE-FIELD";
+            compact_name = "choose_field";
+            public_args = [ flag; yes_field; no_field ];
+            return_type = "Field";
+            body =
+              [
+                M.Assign
+                  { target = expr "choice";
+                    source = expr "(flag ? yes_field : no_field)";
+                    disclosure = false;
+                    loc };
+                M.Return { value = expr "choice"; value_type = "Field"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let pure_field_conditional_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-FIELD-CONDITIONAL-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"choose_field\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"flag\", \"value\": { \"boolean\": true } },\n\
+    \    { \"compactName\": \"yes_field\", \"value\": { \"integer\": \"42\" } },\n\
+    \    { \"compactName\": \"no_field\", \"value\": { \"integer\": \"7\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_field_conditional_negative_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-FIELD-CONDITIONAL-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"choose_field\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"flag\", \"value\": { \"boolean\": true } },\n\
+    \    { \"compactName\": \"yes_field\", \"value\": { \"integer\": \"-1\" } },\n\
+    \    { \"compactName\": \"no_field\", \"value\": { \"integer\": \"7\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_concat_program =
     parse_source ~filename:"pure_concat_official.cabol"
       {|
@@ -6797,6 +6882,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"choose_bytes\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"choose_bytes\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let pure_field_conditional_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"choose_field\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"42\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"choose_field\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -12458,6 +12559,123 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"officialZkir": false|} conditional_short_manifest;
   assert_contains "pure conditional short proof index blocks success"
     {|"officialZkir": false|} conditional_short_proof_index;
+  let ( pure_field_conditional_dir,
+        pure_field_conditional_manifest,
+        pure_field_conditional_proof_index ) =
+    compile_with_scripts ~ir_override:pure_field_conditional_ir
+      ~proof_runner_script:pure_field_conditional_runner_script
+      ~replay_input_text:pure_field_conditional_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_field_conditional_success"
+      success_proof_script
+  in
+  assert_contains "verified pure field conditional replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_field_conditional_manifest;
+  assert_contains
+    "verified pure field conditional replay records required inputs"
+    {|"requiredReplayInputCount": 3|} pure_field_conditional_manifest;
+  assert_contains "verified pure field conditional replay records flag argument"
+    {|"compactName": "flag"|} pure_field_conditional_manifest;
+  assert_contains
+    "verified pure field conditional replay records then field argument"
+    {|"compactName": "yes_field"|} pure_field_conditional_manifest;
+  assert_contains
+    "verified pure field conditional replay records else field argument"
+    {|"compactName": "no_field"|} pure_field_conditional_manifest;
+  assert_contains
+    "verified pure field conditional replay records scalar field payload kind"
+    {|"fieldPayloadKind": "scalar-field"|} pure_field_conditional_manifest;
+  assert_contains
+    "verified pure field conditional replay records field range policy"
+    {|"fieldRangePolicy": "compact-v1-scalar-field"|}
+    pure_field_conditional_manifest;
+  assert_contains "verified pure field conditional replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_field_conditional_manifest;
+  assert_contains
+    "verified pure field conditional proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_field_conditional_manifest;
+  assert_contains
+    "verified pure field conditional replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_field_conditional_manifest;
+  assert_contains "verified pure field conditional replay marks official zkir true"
+    {|"officialZkir": true|} pure_field_conditional_manifest;
+  assert_contains "verified pure field conditional replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_field_conditional_manifest;
+  assert_contains
+    "verified pure field conditional proof index marks official zkir true"
+    {|"officialZkir": true|} pure_field_conditional_proof_index;
+  let pure_field_conditional_official_text =
+    read_file
+      (Filename.concat pure_field_conditional_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure field conditional official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_field_conditional_official_text;
+  assert_contains "pure field conditional official text records conditional"
+    {|"wireOpcode": "wire.expr.conditional"|}
+    pure_field_conditional_official_text;
+  assert_contains "pure field conditional irsource records scalarized inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 3|}
+    pure_field_conditional_official_text;
+  assert_contains "pure field conditional irsource records native field width"
+    {|"fieldByteWidths": [ 32 ]|} pure_field_conditional_official_text;
+  assert_contains "pure field conditional irsource records conditional output"
+    {|"bindingKind": "conditional-output"|}
+    pure_field_conditional_official_text;
+  assert_contains "pure field conditional irsource records conditional select"
+    {|"op": "cond_select"|} pure_field_conditional_official_text;
+  let pure_field_conditional_replay_artifact =
+    read_file
+      (Filename.concat pure_field_conditional_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains
+    "verified pure field conditional replay artifact allows official success"
+    {|"officialSuccessAllowed": true|} pure_field_conditional_replay_artifact;
+  assert_contains
+    "verified pure field conditional replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|}
+    pure_field_conditional_replay_artifact;
+  assert_bool "verified pure field conditional replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_field_conditional_dir
+          "direct-zkir/official/choose_field.bzkir"));
+  assert_bool "verified pure field conditional replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_field_conditional_dir
+          "direct-zkir/official/choose_field.proof.json"));
+  let ( _field_conditional_negative_dir,
+        field_conditional_negative_manifest,
+        field_conditional_negative_proof_index ) =
+    compile_with_scripts ~ir_override:pure_field_conditional_ir
+      ~proof_runner_script:replay_validation_failure_runner_script
+      ~replay_input_text:pure_field_conditional_negative_replay_input
+      ~runner_contract_verified:true
+      "runner_replay_pure_field_conditional_negative_input"
+      success_proof_script
+  in
+  assert_contains
+    "pure field conditional negative replay input fails validation"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    field_conditional_negative_manifest;
+  assert_contains
+    "pure field conditional negative replay input names range failure"
+    "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:yes_field"
+    field_conditional_negative_manifest;
+  assert_contains
+    "pure field conditional negative input does not invoke proof runner"
+    {|"proofGenerationInvoked": false|} field_conditional_negative_manifest;
+  assert_contains
+    "pure field conditional negative input keeps official zkir false"
+    {|"officialZkir": false|} field_conditional_negative_manifest;
+  assert_contains
+    "pure field conditional negative proof index blocks success"
+    {|"officialZkir": false|} field_conditional_negative_proof_index;
   let pure_concat_dir, pure_concat_manifest, pure_concat_proof_index =
     compile_with_scripts ~program_override:pure_concat_program
       ~proof_runner_script:pure_concat_runner_script
@@ -22446,7 +22664,8 @@ let conditional_encoder_input ?(contract = "CONDITIONAL-EXPRESSION")
     ?(circuit = "conditional_fixture")
     ?(source_name = "CONDITIONAL-FIXTURE") ?(condition_type = "Boolean")
     ?(then_type = "Bytes<32>") ?(else_type = "Bytes<32>")
-    ?(expression_type = "Bytes<32>") ?(output_wire_type = "Bytes<32>") () =
+    ?(expression_type = "Bytes<32>") ?(output_wire_type = "Bytes<32>")
+    ?(public_wire_usages = []) () =
   let source_ref instruction_id =
     `Assoc
       [
@@ -22457,13 +22676,23 @@ let conditional_encoder_input ?(contract = "CONDITIONAL-EXPRESSION")
       ]
   in
   let public_wire wire_id typ =
+    let usage =
+      public_wire_usages
+      |> List.find_opt (fun (candidate_wire_id, _usage) ->
+             String.equal candidate_wire_id wire_id)
+      |> Option.map snd
+    in
     `Assoc
-      [
-        ("wireId", `String wire_id);
-        ("sourceKind", `String "value");
-        ("role", `String "public-input");
-        ("type", `String typ);
-      ]
+      ([
+         ("wireId", `String wire_id);
+         ("sourceKind", `String "value");
+         ("role", `String "public-input");
+         ("type", `String typ);
+       ]
+      @
+      match usage with
+      | None -> []
+      | Some usage -> [ ("usage", `String usage) ])
   in
   `Assoc
     [
@@ -22590,7 +22819,35 @@ let test_midnight_official_irsource_lowers_scalar_conditional_rows _ =
       ~then_type:"Uint<64>" ~else_type:"Uint<64>"
       ~expression_type:"Uint<64>" ~output_wire_type:"Uint<64>" ()
   in
-  assert_conditional_candidate_ready "uint" uint_encoder_input 3
+  assert_conditional_candidate_ready "uint" uint_encoder_input 3;
+  let field_encoder_input =
+    conditional_encoder_input ~contract:"CONDITIONAL-FIELD-IRSOURCE"
+      ~circuit:"conditional_field" ~source_name:"CONDITIONAL-FIELD"
+      ~then_type:"Field" ~else_type:"Field" ~expression_type:"Field"
+      ~output_wire_type:"Field"
+      ~public_wire_usages:
+        [
+          ("wire-then", "COMPUTATIONAL-X");
+          ("wire-else", "COMPUTATIONAL-X");
+        ]
+      ()
+  in
+  assert_conditional_candidate_ready "field" field_encoder_input 3;
+  let circuit, ir_source_result =
+    ir_source_candidate_for_encoder_input field_encoder_input
+  in
+  let ir_source_validation =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_validation_json
+      ~circuit ir_source_result
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_not_contains "field conditional avoids unsupported scalarizer"
+    "official-irsource-type-unsupported" ir_source_validation;
+  assert_contains "field conditional irsource records native field width"
+    {|"fieldByteWidths": [ 32 ]|}
+    (match ir_source_result.ir_source_map with
+    | Some map -> Cabol_midnight.Midnight_ir.pp_json map
+    | None -> assert_failure "expected field conditional irsource map")
 
 let test_midnight_official_irsource_blocks_malformed_conditional_row _ =
   let encoder_input =

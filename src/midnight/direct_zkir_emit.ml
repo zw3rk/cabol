@@ -2235,6 +2235,10 @@ let field_byte_widths_for_identity_type = function
   | Some "Field" -> Ok native_field_identity_byte_widths
   | typ -> field_byte_widths_for_type typ
 
+let field_byte_widths_for_conditional_type = function
+  | Some "Field" -> Ok native_field_identity_byte_widths
+  | typ -> field_byte_widths_for_type typ
+
 let vector_field_byte_widths ~element_type ~count =
   if count <= 0 then Error "official-irsource-vector-length-invalid"
   else
@@ -2676,7 +2680,24 @@ let field_identity_receiver instruction wire_id =
       String.equal identity_type "Field" && String.equal source_wire_id wire_id
   | _ -> false
 
-let rec field_wire_identity_receiver_with_seen circuit seen wire_id =
+let field_conditional_branch_receiver circuit instruction wire_id =
+  match (instruction.opcode, instruction.encoder_payload) with
+  | Expr_conditional, Some payload -> (
+      match
+        ( json_string_value "thenInputWireId" payload,
+          json_string_value "elseInputWireId" payload,
+          json_string_value "expressionType" payload,
+          json_string_value "outputExpressionWireId" payload )
+      with
+      | Some then_wire_id, Some else_wire_id, Some "Field",
+        Some output_wire_id ->
+          (String.equal then_wire_id wire_id
+          || String.equal else_wire_id wire_id)
+          && field_typed_wire circuit output_wire_id
+      | _ -> false)
+  | _ -> false
+
+let rec field_wire_native_receiver_with_seen circuit seen wire_id =
   if List.mem wire_id seen || not (field_typed_wire circuit wire_id) then false
   else
     let seen = wire_id :: seen in
@@ -2686,42 +2707,44 @@ let rec field_wire_identity_receiver_with_seen circuit seen wire_id =
         List.exists
           (fun instruction ->
             field_identity_receiver instruction wire_id
-            || field_reference_identity_only_with_seen circuit seen instruction
+            || field_conditional_branch_receiver circuit instruction wire_id
+            || field_reference_native_only_with_seen circuit seen instruction
                  wire_id
-            || field_assignment_identity_only_with_seen circuit seen
-                 instruction wire_id)
+            || field_assignment_native_only_with_seen circuit seen instruction
+                 wire_id)
           consumers
         && List.for_all
              (fun instruction ->
                field_identity_receiver instruction wire_id
-               || field_reference_identity_only_with_seen circuit seen
-                    instruction wire_id
-               || field_assignment_identity_only_with_seen circuit seen
-                    instruction wire_id
+               || field_conditional_branch_receiver circuit instruction wire_id
+               || field_reference_native_only_with_seen circuit seen instruction
+                    wire_id
+               || field_assignment_native_only_with_seen circuit seen instruction
+                    wire_id
                || assignment_bookkeeping_dependency instruction wire_id
                || branch_bookkeeping_dependency instruction wire_id
                || return_bookkeeping_dependency instruction wire_id)
              consumers
 
-and field_reference_identity_only_with_seen circuit seen instruction wire_id =
+and field_reference_native_only_with_seen circuit seen instruction wire_id =
   match reference_source_and_output instruction with
   | Some (Some source_wire_id, Some output_wire_id) ->
       String.equal source_wire_id wire_id
       && field_typed_wire circuit output_wire_id
-      && field_wire_identity_receiver_with_seen circuit seen output_wire_id
+      && field_wire_native_receiver_with_seen circuit seen output_wire_id
   | _ -> false
 
-and field_assignment_identity_only_with_seen circuit seen instruction wire_id =
+and field_assignment_native_only_with_seen circuit seen instruction wire_id =
   match assignment_source_and_output instruction with
   | Some (source_wire_id, output_wire_id) ->
       String.equal source_wire_id wire_id
       && field_typed_wire circuit output_wire_id
-      && field_wire_identity_receiver_with_seen circuit seen output_wire_id
+      && field_wire_native_receiver_with_seen circuit seen output_wire_id
   | _ -> false
 
-let field_public_input_identity_only circuit wire_id =
+let field_public_input_native_only circuit wire_id =
   native_field_identity_source_wire circuit wire_id
-  && field_wire_identity_receiver_with_seen circuit [] wire_id
+  && field_wire_native_receiver_with_seen circuit [] wire_id
 
 let rec fixed_bytes_wire_supported_byte_split_receiver_with_seen circuit seen
     wire_id =
@@ -3690,7 +3713,7 @@ let initialize_proof_inputs ctx circuit =
            slots. *)
         ()
     | Some wire
-      when public && field_public_input_identity_only circuit wire.wire_id -> (
+      when public && field_public_input_native_only circuit wire.wire_id -> (
         let widths = native_field_identity_byte_widths in
         let indices = allocate_input_indices widths in
         set_wire_memory ctx ~binding_kind circuit wire_id widths indices;
@@ -4165,10 +4188,14 @@ let lower_conditional_instruction ctx circuit instruction =
             ( scalar_wire_memory ctx condition_wire_id,
               wire_memory ctx then_wire_id,
               wire_memory ctx else_wire_id,
-              field_byte_widths_for_type result_type,
+              field_byte_widths_for_conditional_type result_type,
               wire_widths ctx circuit then_wire_id,
               wire_widths ctx circuit else_wire_id,
-              wire_widths ctx circuit output_wire_id )
+              (match wire_widths ctx circuit output_wire_id with
+              | Error "official-irsource-type-unsupported"
+                when result_type = Some "Field" ->
+                  Ok native_field_identity_byte_widths
+              | other -> other) )
           with
           | Error reason, _, _, _, _, _, _
           | _, Error reason, _, _, _, _, _
@@ -7795,7 +7822,7 @@ let official_ir_source_candidate_json ~contract circuit =
                  match wire_vector_field_byte_widths wire with
                  | Ok widths -> Some widths
                  | Error _ -> None)
-             | Some wire when field_public_input_identity_only circuit wire.wire_id
+             | Some wire when field_public_input_native_only circuit wire.wire_id
                ->
                  Some native_field_identity_byte_widths
              | Some wire -> (

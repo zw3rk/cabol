@@ -288,6 +288,11 @@ identity lowers to `identity<Field>`, emits a one-slot native Field
 copy, validates decimal scalar Field replay under the pinned Compact v1
 range, and promotes through verified replay. Synthetic public-Boolean
 row coverage proves the same `[1]` copy shape for public Boolean inputs.
+The same native one-slot Field layout now also supports the narrow
+synthetic expression-level `Field` conditional shape, lowering each
+branch through `cond_select`, promoting under verified replay, and
+rejecting out-of-range scalar Field branch inputs locally before proof
+generation.
 Broader raw `USAGE DATA`, private, and disclosed identity flows remain
 outside the promoted subset until their boundary semantics are explicit.
 Mixed constant/public fixed-byte concat now also promotes when public

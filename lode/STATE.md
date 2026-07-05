@@ -52,10 +52,11 @@ tables now also have verified official-direct lifecycle promotion: the
 local table is lowered to finite `conditional` expressions, not public
 vector support, and negative `input_idx` replay rows fail before
 proof-runner invocation. Standalone scalarized expression-level
-conditionals over public `Boolean` and exact `Bytes<32>` values now also
-have synthetic-IR verified official-direct lifecycle promotion, with
-`wire.expr.conditional` lowered to field-wise `cond_select` and bad
-exact-width branch inputs rejected before proof-runner invocation.
+conditionals over public `Boolean`, exact `Bytes<32>`, and native scalar
+`Field` values now also have synthetic-IR verified official-direct
+lifecycle promotion, with `wire.expr.conditional` lowered to field-wise
+`cond_select` and bad exact-width or out-of-range branch inputs rejected
+before proof-runner invocation.
 
 2026-07-04 Midnight packed byte-split follow-up:
 `SLICE-BYTES(1, 1, SOURCE-VALUE)` over a fixed public `Bytes<N>` /
@@ -3865,10 +3866,10 @@ typed literal expressions, Boolean and `Uint<N>` constant wires, and
 `identity<T>` function calls for scalarized public `Boolean`, `Uint<N>`,
 `Bytes<N>`, and the narrow native-field `Field` copy shape. The writer
 also lowers expression-level `condition ? then : else` rows for the same
-scalarized value domains by emitting one `cond_select` per output field;
-the standalone
-`Bytes<32>` conditional fixture now has verified official-direct replay
-promotion evidence, while `Field` conditionals and arithmetic-dependent
+scalarized value domains plus the narrow native scalar `Field` domain by
+emitting one `cond_select` per output field; the standalone `Bytes<32>`
+and native `Field` conditional fixtures now have verified
+official-direct replay promotion evidence, while arithmetic-dependent
 conditions remain blocked.
 Fixed `Bytes[...]` concat rows now lower when the component field layout
 already matches the result field layout, such as
@@ -3937,10 +3938,12 @@ copy for public scalar arguments declared with `COMPUTATIONAL-X` /
 scalar Field replay schema/range validation is pinned to Compact v1
 decimal payloads with `0 <= n < fieldModulus`, and the narrow
 source-level scalar `identity<Field>` shape now promotes through verified
-official-direct proof-runner replay. Raw `USAGE DATA` identity and
-`Field` conditional branches remain blocked in the official IrSource
-writer until broader Field/Data scalarization policy is implemented
-there. `Uint<N>` literals are encoded as fixed-width
+official-direct proof-runner replay. Native `Field` conditional branches
+now share that one-slot public Field layout and promote through verified
+official-direct proof-runner replay for the narrow synthetic-IR shape.
+Raw `USAGE DATA` identity and broader Field/Data scalarization remain
+blocked until explicit semantics are implemented. `Uint<N>` literals are
+encoded as fixed-width
 big-endian immediates and fail closed if malformed, negative, or
 overwide; Boolean literals use `00` / `01`; byte literals preserve exact
 payload bytes; padded byte literals append zero bytes to the declared
@@ -3963,9 +3966,10 @@ until their official builtin/proof semantics are pinned.
 Packed/intra-field byte slices remain open beyond
 the static public byte-split fixtures, because true byte packing and
 dynamic/private slice semantics are not yet lowered. The
-expression-conditional slice remains an
-IrSource candidate-only broadening at this point; it has not yet joined
-the verified proof-runner promoted official success set. The broader
+expression-conditional slice has joined the verified proof-runner
+promoted official success set for `Bytes<32>` and native `Field`
+fixtures, but broader source syntax and arithmetic-dependent
+conditionals remain open. The broader
 identity candidate surface is also not fully promoted, but the first
 source-level `FUNCTION IDENTITY(SOURCE-VALUE)` shapes over an exact
 `OCTET-VECTOR LENGTH 32` public input and over a public `PIC 9` /
