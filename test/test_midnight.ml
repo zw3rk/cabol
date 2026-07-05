@@ -17410,12 +17410,32 @@ let test_midnight_official_serializer_pin_validation _ =
         assert_equal ~msg:(label ^ " status") "invalid-pin" status;
         assert_bool label (List.mem expected failures)
   in
+  let assert_pin_validation_success label expected_kind text =
+    match
+      Cabol_midnight.Direct_zkir_emit.official_serializer_pin_of_string text
+    with
+    | Error msg -> assert_failure (label ^ " parse failed: " ^ msg)
+    | Ok pin ->
+        let valid_shape, verified_official, status, failures, validation =
+          Cabol_midnight.Direct_zkir_emit.official_serializer_pin_validation_json
+            (Some pin)
+        in
+        assert_bool (label ^ " valid shape") valid_shape;
+        assert_bool (label ^ " verified official") verified_official;
+        assert_equal ~msg:(label ^ " status") "valid-official-pin" status;
+        assert_equal ~msg:(label ^ " failures") [] failures;
+        assert_equal ~msg:(label ^ " pin kind") expected_kind pin.pin_kind;
+        assert_contains (label ^ " validation records kind")
+          (Printf.sprintf {|"pinKind":"%s"|} expected_kind)
+          (Yojson.Safe.to_string validation)
+  in
   let json_string_array values =
     "[ "
     ^ (values |> List.map (Printf.sprintf "%S") |> String.concat ", ")
     ^ " ]"
   in
   let selected_serializer_command_pin_json
+      ?(pin_kind = "official-serializer-command-contract")
       ?(source_uri =
         "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir")
       ?(content_digest = "git:b3551952593f44e82308ca4802bfb849453ea199")
@@ -17435,7 +17455,7 @@ let test_midnight_official_serializer_pin_validation _ =
   "format": "cabol-official-zkir-serializer-pin",
   "version": 1,
   "target": "MIDNIGHT-ZKIR-V1",
-  "pinKind": "official-serializer-command-contract",
+  "pinKind": %S,
   "contractName": "midnight-zkir-ir-json-v2",
   "contractVersion": "midnight-zkir-2.1.0-ledger-8-b355195",
   "authority": "midnight-official",
@@ -17454,8 +17474,8 @@ let test_midnight_official_serializer_pin_validation _ =
   "verifiedOfficial": true
 }
 |}
-      source_uri content_digest source_repository_ref crate_name crate_version
-      ir_format instruction_set_version
+      pin_kind source_uri content_digest source_repository_ref crate_name
+      crate_version ir_format instruction_set_version
       validation_command
       (json_string_array supported_cli_subcommands)
       (json_string_array accepted_input_extensions)
@@ -17592,6 +17612,18 @@ let test_midnight_official_serializer_pin_validation _ =
     "verified-pin-instruction-set-version-not-selected-instruction-set"
     (selected_serializer_command_pin_json
        ~instruction_set_version:"ir-source-v2.2" ());
+  assert_pin_validation_success
+    "verified serializer library pin validates on selected evidence"
+    "official-serializer-library-interface"
+    (selected_serializer_command_pin_json
+       ~pin_kind:"official-serializer-library-interface" ());
+  assert_pin_validation_failure
+    "verified serializer library pin must match selected content digest"
+    "verified-pin-content-digest-not-selected-external-contract"
+    (selected_serializer_command_pin_json
+       ~pin_kind:"official-serializer-library-interface"
+       ~content_digest:"git:0000000000000000000000000000000000000000"
+       ());
   let invalid_serializer_command_pin =
     Cabol_midnight.Direct_zkir_emit.make_official_serializer_pin
       ~pin_kind:"official-serializer-command-contract"
@@ -18265,12 +18297,31 @@ let test_midnight_official_proof_tool_pin_validation _ =
         assert_equal ~msg:(label ^ " status") "invalid-pin" status;
         assert_bool label (List.mem expected failures)
   in
+  let assert_pin_validation_success label expected_kind text =
+    match Cabol_midnight.Backend.official_proof_tool_pin_of_string text with
+    | Error msg -> assert_failure (label ^ " parse failed: " ^ msg)
+    | Ok pin ->
+        let valid_shape, verified_official, status, failures, validation =
+          Cabol_midnight.Backend.official_proof_tool_pin_validation_json
+            (Some pin)
+        in
+        assert_bool (label ^ " valid shape") valid_shape;
+        assert_bool (label ^ " verified official") verified_official;
+        assert_equal ~msg:(label ^ " status") "valid-official-pin" status;
+        assert_equal ~msg:(label ^ " failures") [] failures;
+        assert_equal ~msg:(label ^ " pin kind") expected_kind
+          pin.proof_tool_pin_kind;
+        assert_contains (label ^ " validation records kind")
+          (Printf.sprintf {|"pinKind":"%s"|} expected_kind)
+          (Yojson.Safe.to_string validation)
+  in
   let json_string_array values =
     "[ "
     ^ (values |> List.map (Printf.sprintf "%S") |> String.concat ", ")
     ^ " ]"
   in
   let selected_proof_tool_command_pin_json
+      ?(pin_kind = "official-proof-tool-command-contract")
       ?(source_uri =
         "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir")
       ?(content_digest = "git:b3551952593f44e82308ca4802bfb849453ea199")
@@ -18288,7 +18339,7 @@ let test_midnight_official_proof_tool_pin_validation _ =
   "format": "cabol-official-proof-tool-pin",
   "version": 1,
   "target": "MIDNIGHT-ZKIR-V1",
-  "pinKind": "official-proof-tool-command-contract",
+  "pinKind": %S,
   "contractName": "midnight-zkir-proof-artifact-compile-v1",
   "contractVersion": "ledger-v8-8.0.3-zkir-2.1.0",
   "authority": "midnight-official",
@@ -18304,7 +18355,7 @@ let test_midnight_official_proof_tool_pin_validation _ =
   "verifiedOfficial": true
 }
 |}
-      source_uri content_digest source_repository_ref
+      pin_kind source_uri content_digest source_repository_ref
       compile_command
       (json_string_array supported_cli_subcommands)
       (json_string_array accepted_input_extensions)
@@ -18442,6 +18493,19 @@ let test_midnight_official_proof_tool_pin_validation _ =
     "verified proof tool pin must match selected source ref"
     "verified-pin-source-repository-ref-not-selected-external-contract"
     (selected_proof_tool_command_pin_json
+       ~source_repository_ref:
+         "ledger-9:0000000000000000000000000000000000000000"
+       ());
+  assert_pin_validation_success
+    "verified proof tool library pin validates on selected evidence"
+    "official-proof-tool-library-interface"
+    (selected_proof_tool_command_pin_json
+       ~pin_kind:"official-proof-tool-library-interface" ());
+  assert_pin_validation_failure
+    "verified proof tool library pin must match selected source ref"
+    "verified-pin-source-repository-ref-not-selected-external-contract"
+    (selected_proof_tool_command_pin_json
+       ~pin_kind:"official-proof-tool-library-interface"
        ~source_repository_ref:
          "ledger-9:0000000000000000000000000000000000000000"
        ());
@@ -18620,12 +18684,31 @@ let test_midnight_official_proof_runner_pin_validation _ =
         assert_equal ~msg:(label ^ " status") "invalid-pin" status;
         assert_bool label (List.mem expected failures)
   in
+  let assert_pin_validation_success label expected_kind text =
+    match Cabol_midnight.Backend.official_proof_runner_pin_of_string text with
+    | Error msg -> assert_failure (label ^ " parse failed: " ^ msg)
+    | Ok pin ->
+        let valid_shape, verified_official, status, failures, validation =
+          Cabol_midnight.Backend.official_proof_runner_pin_validation_json
+            (Some pin)
+        in
+        assert_bool (label ^ " valid shape") valid_shape;
+        assert_bool (label ^ " verified official") verified_official;
+        assert_equal ~msg:(label ^ " status") "valid-official-pin" status;
+        assert_equal ~msg:(label ^ " failures") [] failures;
+        assert_equal ~msg:(label ^ " pin kind") expected_kind
+          pin.proof_runner_pin_kind;
+        assert_contains (label ^ " validation records kind")
+          (Printf.sprintf {|"pinKind":"%s"|} expected_kind)
+          (Yojson.Safe.to_string validation)
+  in
   let json_string_array values =
     "[ "
     ^ (values |> List.map (Printf.sprintf "%S") |> String.concat ", ")
     ^ " ]"
   in
   let selected_runner_command_pin_json
+      ?(pin_kind = "official-proof-runner-command-contract")
       ?(source_uri =
         "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir")
       ?(content_digest = "git:b3551952593f44e82308ca4802bfb849453ea199")
@@ -18643,7 +18726,7 @@ let test_midnight_official_proof_runner_pin_validation _ =
   "format": "cabol-official-proof-runner-pin",
   "version": 1,
   "target": "MIDNIGHT-ZKIR-V1",
-  "pinKind": "official-proof-runner-command-contract",
+  "pinKind": %S,
   "contractName": "midnight-zkir-proof-runner-replay-v1",
   "contractVersion": "ledger-v8-8.0.3-zkir-2.1.0",
   "authority": "midnight-official",
@@ -18659,7 +18742,7 @@ let test_midnight_official_proof_runner_pin_validation _ =
   "verifiedOfficial": true
 }
 |}
-      source_uri content_digest source_repository_ref
+      pin_kind source_uri content_digest source_repository_ref
       prove_and_verify_command
       (json_string_array supported_cli_subcommands)
       (json_string_array accepted_input_extensions)
@@ -18800,6 +18883,18 @@ let test_midnight_official_proof_runner_pin_validation _ =
     (selected_runner_command_pin_json
        ~source_repository_ref:
          "ledger-9:0000000000000000000000000000000000000000"
+       ());
+  assert_pin_validation_success
+    "verified proof runner library pin validates on selected evidence"
+    "official-proof-runner-library-interface"
+    (selected_runner_command_pin_json
+       ~pin_kind:"official-proof-runner-library-interface" ());
+  assert_pin_validation_failure
+    "verified proof runner library pin must match selected content digest"
+    "verified-pin-content-digest-not-selected-external-contract"
+    (selected_runner_command_pin_json
+       ~pin_kind:"official-proof-runner-library-interface"
+       ~content_digest:"git:0000000000000000000000000000000000000000"
        ());
   assert_pin_validation_failure
     "verified proof runner pin must match selected contract"

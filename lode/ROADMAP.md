@@ -92,8 +92,9 @@ Verified serializer, proof-tool, and proof-runner pins must now match the
 selected stable contract name/version and exact source URI/ref/digest
 before they can be trusted; serializer command/library pins additionally
 match the selected crate name/version, IrSource format, and
-instruction-set version. Pinning alone still cannot promote official
-success. Map-shaped ledger snapshot
+instruction-set version. The three library-interface pin kinds now have
+direct focused validation coverage. Pinning alone still cannot promote
+official success. Map-shaped ledger snapshot
 replay validation now
 exists at the ABI boundary through `mapBoundary` and `value.mapEntries`,
 including recursive key/value checks and duplicate-key rejection. The

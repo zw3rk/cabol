@@ -4623,6 +4623,13 @@ and proof-runner pins must match the selected source URI, source
 repository ref, and content digest. Wrong selected-looking evidence now
 fails as `invalid-pin` with stable
 `verified-pin-*-not-selected-*` blockers before it can become trusted.
+Focused pin-validation tests now exercise the selected
+`official-serializer-library-interface`,
+`official-proof-tool-library-interface`, and
+`official-proof-runner-library-interface` branches directly. Those
+library-interface pins validate as official only with the same selected
+evidence and command-surface declarations as their command-contract
+siblings, and wrong selected digest/ref evidence remains `invalid-pin`.
 Remaining Midnight release work is to replace that controlled reference
 fixture with audited real Compact/direct comparison evidence across both
 entry points and compatibility with public runner/tool contracts beyond
