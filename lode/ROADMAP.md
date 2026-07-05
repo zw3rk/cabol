@@ -1,6 +1,6 @@
 # CABOL Implementation Roadmap
 
-> Last updated: 2026-07-05
+> Last updated: 2026-07-06
 
 ## Status
 
@@ -282,13 +282,17 @@ stable input-adapter range code and never invoke the proof runner. Fixed
 reads by byte-splitting the fixed bytes receiver, range-asserting the
 one-based source index, selecting with finite `test_eq` / `cond_select`,
 and binding a `[1]` `index-access-output`. Straight static public
-`Vector<Bytes<N>>` returns are now also promoted for the direct
-`GOBACK RETURNING ALLOWED-KEYS` shape by carrying the returned
-declaration's `OCCURS` count through the ABI/proof-output return
-boundary and validating redacted `vectorElements` proof output rows;
-non-byte vector elements, nested vectors, dynamic vector construction,
-branch returns whose static counts do not agree, and general
-scalarization remain open. A
+`Vector<Bytes<N>>`, `Vector<Uint<64>>`, `Vector<Field>`, and typed-IR
+`Vector<Boolean>` returns are now also promoted for direct return shapes
+by carrying the returned declaration's `OCCURS` count through the
+ABI/proof-output return boundary and validating redacted
+`vectorElements` proof output rows. Static public
+`Vector<Uint<64>>`, `Vector<Field>`, and typed-IR `Vector<Boolean>`
+membership and indexed reads also promote using their respective 8-byte
+integer, 32-byte Field, or one-bit Boolean scalarized layouts. Data
+vectors, nested vectors, private/dynamic vector construction,
+source-level Boolean vector declarations, branch returns whose static
+counts do not agree, and general scalarization remain open. A
 packed public-input byte-split path for static fixed-byte slices is also
 promoted for the one-byte and first multi-byte cases:
 `SLICE-BYTES(1, 1, SOURCE-VALUE)` emits `[1]`, and

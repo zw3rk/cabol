@@ -1,6 +1,6 @@
 # CABOL Implementation State
 
-> Last updated: 2026-07-05. CABOL is a mature Cardano UPLC compiler with
+> Last updated: 2026-07-06. CABOL is a mature Cardano UPLC compiler with
 > parser, CPS/desugaring, UPLC/source-map, LSP, Blaster proof-generation,
 > and experimental Midnight/ZKIR paths. All six Cardano V3 script purposes
 > are wired end-to-end. The active high-leverage proof status is now:
@@ -67,9 +67,22 @@ occurrence as one 8-byte field, while keeping the existing indexed-read
 range assertions. Static public `Vector<Field>` returns,
 `Vector<Field>.includes(Field)`, and `Vector<Field>[Uint<64>]` reads now
 join that official-direct subset using the native one-field 32-byte
-scalar slot layout per occurrence or needle. Data vectors, nested
-vectors, private vectors, dynamically constructed vectors, broader Field
-usage, and general vector return/scalarization shapes remain open.
+scalar slot layout per occurrence or needle. A 2026-07-06 follow-up
+promotes typed static public `Vector<Boolean>` returns,
+`Vector<Boolean>.includes(Boolean)`, and
+`Vector<Boolean>[Uint<64>]` reads through synthetic Midnight-IR
+official-direct lifecycle replay. Boolean vectors scalarize to one
+one-byte proof field per occurrence or needle, but the IrSource map and
+proof-input constraints now preserve the semantic one-bit width; replay
+validation accepts only Boolean `vectorElements`, and a non-Boolean
+element fails before proof-runner invocation. Malformed typed IR whose
+wire `type` disagrees with `vectorElementType` is rejected during typed
+model validation before IrSource emission. Source-level Boolean storage /
+`OCCURS` declaration syntax is still not part of the parsed CABOL
+surface, so these Boolean-vector fixtures remain typed-IR coverage until
+that source spelling is designed. Data vectors, nested vectors,
+private vectors, dynamically constructed vectors, broader Field usage,
+and general vector return/scalarization shapes remain open.
 Standalone scalarized
 expression-level conditionals over public `Boolean`, exact `Bytes<32>`,
 and native scalar `Field` values now also have synthetic-IR verified
@@ -5394,17 +5407,21 @@ The official IrSource subset is narrower than this direct-handoff
 surface: vector length over static public vectors, static
 `Vector<Bytes<N>>.includes(Bytes<N>)` /
 `Vector<Uint<64>>.includes(Uint<64>)` /
-`Vector<Field>.includes(Field)`, and static
+`Vector<Field>.includes(Field)` /
+typed-IR `Vector<Boolean>.includes(Boolean)`, and static
 `Vector<Bytes<N>>[Uint<64>]` /
 `Vector<Uint<64>>[Uint<64>]` /
-`Vector<Field>[Uint<64>]` reads are promoted. Direct static public
-`Vector<Bytes<N>>`, `Vector<Uint<64>>`, and `Vector<Field>` returns now emit
-candidate-ready IrSource text/map rows by scalarizing the counted public
-vector into repeated fixed-byte, 8-byte integer, or native 32-byte Field
-chunks and emitting one return output per scalarized field, and the straight
+`Vector<Field>[Uint<64>]` /
+typed-IR `Vector<Boolean>[Uint<64>]` reads are promoted. Direct static public
+`Vector<Bytes<N>>`, `Vector<Uint<64>>`, `Vector<Field>`, and
+typed-IR `Vector<Boolean>` returns now emit candidate-ready IrSource
+text/map rows by scalarizing the counted public vector into repeated
+fixed-byte, 8-byte integer, native 32-byte Field, or one-bit Boolean
+fields and emitting one return output per scalarized field, and the straight
 `GOBACK RETURNING ALLOWED-KEYS` public byte-vector fixture plus the
 straight `GOBACK RETURNING NUMBERS` integer-vector fixture plus the
-straight `GOBACK RETURNING FIELD-VALUES` Field-vector fixture now have
+straight `GOBACK RETURNING FIELD-VALUES` Field-vector fixture plus the
+typed-IR `Vector<Boolean>` return fixture now have
 verified proof-runner replay promotion with `returnOccursCount` /
 `occursCount` metadata on the return boundary. Packed
 public-input byte-split slices for fixed public bytes are also promoted
@@ -5425,7 +5442,9 @@ concat when every downstream consumer is byte-split safe. Dynamic/private
 slices, true byte packing, non-copy local packed concat requiring runtime
 recombination, Data vectors, nested/private/dynamic vectors, broader
 Field scalarization, broader vector returns, and general vector
-scalarization still fail closed.
+scalarization still fail closed. Source-level Boolean vector declarations
+also remain open; the promoted Boolean vector return/membership/index
+coverage currently enters through typed Midnight IR.
 For `.includes(value)`, the receiver's `Vector<T>` element type is a
 target-typing context for the needle. That lets vector membership guards
 use narrowed byte-field extractions such as

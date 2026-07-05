@@ -1182,6 +1182,39 @@ let private_return_wire_issues wires ids =
                   "official-private-return-wire")
          | _ -> None)
 
+let vector_element_type_from_type_text = function
+  | Some typ when string_has_prefix ~prefix:"Vector<" typ ->
+      let prefix_len = String.length "Vector<" in
+      let typ_len = String.length typ in
+      if typ_len > prefix_len && typ.[typ_len - 1] = '>' then
+        let inner =
+          String.sub typ prefix_len (typ_len - prefix_len - 1)
+          |> String.trim
+        in
+        if inner = "" then None else Some inner
+      else None
+  | _ -> None
+
+let vector_metadata_consistency_issues wires =
+  wires
+  |> List.filter_map (fun (wire : wire) ->
+         match (vector_element_type_from_type_text wire.typ, wire.vector_element_type) with
+         | Some type_element, Some metadata_element
+           when not (String.equal type_element metadata_element) ->
+             Some
+               (issue ~wire_id:wire.wire_id ~field:"vectorElementType"
+                  ~expected:type_element ~observed:metadata_element
+                  ~category:"malformed-typed-model"
+                  "official-vector-element-type-mismatch")
+         | None, Some metadata_element when Option.is_some wire.typ ->
+             Some
+               (issue ~wire_id:wire.wire_id ~field:"vectorElementType"
+                  ~expected:("Vector<" ^ metadata_element ^ ">")
+                  ~observed:(Option.value wire.typ ~default:"<missing-type>")
+                  ~category:"malformed-typed-model"
+                  "official-vector-element-type-with-non-vector-type")
+         | _ -> None)
+
 let typed_payload_validation_issues (circuit : circuit) =
   circuit.instructions
   |> List.concat_map (fun (instruction : instruction) ->
@@ -1298,6 +1331,7 @@ let typed_model_validation_issues (circuit : circuit) =
   @ missing_payload_issues
   @ unknown_source_kind_issues @ unknown_role_issues @ unknown_opcode_issues
   @ missing_source_ref_issues
+  @ vector_metadata_consistency_issues circuit.wires
   @ boundary_wire_reference_issues ~field:"publicInputWireIds"
       ~reason:"official-public-input-wire-unresolved" circuit.wires
       circuit.public_input_wire_ids
@@ -2282,16 +2316,7 @@ let uint_bits_of_type = function
       | _ -> None)
   | _ -> None
 
-let vector_element_type = function
-  | Some typ when string_has_prefix ~prefix:"Vector<" typ
-                  && string_has_suffix ~suffix:">" typ ->
-      let prefix_len = String.length "Vector<" in
-      let inner =
-        String.sub typ prefix_len (String.length typ - prefix_len - 1)
-        |> String.trim
-      in
-      if inner = "" then None else Some inner
-  | _ -> None
+let vector_element_type = vector_element_type_from_type_text
 
 let rec repeat_value count value =
   if count <= 0 then [] else value :: repeat_value (count - 1) value
@@ -2369,11 +2394,40 @@ let wire_vector_field_byte_widths (wire : wire) =
   | Some element_type, Some count ->
       vector_field_byte_widths ~element_type ~count
 
-let field_bit_widths_for_wire_type typ widths =
-  match uint_bits_of_type typ with
-  | Some bits -> [ bits ]
+let rec field_bit_widths_for_wire_type typ widths =
+  match vector_element_type typ with
+  | Some element_type -> (
+      match scalarized_vector_element_field_byte_widths element_type with
+      | Ok element_widths when element_widths <> [] ->
+          let element_field_count = List.length element_widths in
+          if List.length widths mod element_field_count = 0 then
+            let count = List.length widths / element_field_count in
+            let expected_widths = repeat_list count element_widths in
+            if widths = expected_widths then
+              repeat_list count
+                (field_bit_widths_for_wire_type (Some element_type)
+                   element_widths)
+            else List.map (( * ) 8) widths
+          else List.map (( * ) 8) widths
+      | _ -> List.map (( * ) 8) widths)
   | None -> (
-      match typ with Some "Boolean" -> [ 1 ] | _ -> List.map (( * ) 8) widths)
+      match uint_bits_of_type typ with
+      | Some bits -> [ bits ]
+      | None -> (
+          match typ with Some "Boolean" -> [ 1 ] | _ -> List.map (( * ) 8) widths))
+
+let field_bit_widths_for_wire (wire : wire) widths =
+  match (wire_vector_element_type wire, wire.occurs_count) with
+  | Some element_type, Some count -> (
+      match scalarized_vector_element_field_byte_widths element_type with
+      | Ok element_widths when element_widths <> [] ->
+          let expected_widths = repeat_list count element_widths in
+          if widths = expected_widths then
+            repeat_list count
+              (field_bit_widths_for_wire_type (Some element_type) element_widths)
+          else field_bit_widths_for_wire_type wire.typ widths
+      | _ -> field_bit_widths_for_wire_type wire.typ widths)
+  | _ -> field_bit_widths_for_wire_type wire.typ widths
 
 let json_int_list values = `List (List.map (fun value -> `Int value) values)
 
@@ -2846,6 +2900,7 @@ let vector_public_input_return_only circuit wire_id =
 
 let supported_scalarized_vector_element_type element_type =
   Option.is_some (bytes_width_of_type (Some element_type))
+  || String.equal element_type "Boolean"
   || String.equal element_type "Uint<64>"
   || String.equal element_type "Field"
 
@@ -3518,8 +3573,7 @@ let wire_layout_json ~binding_kind (wire : wire) widths indices =
       ("expressionId", opt_string_json wire.expression_id);
       ("fieldIndices", json_int_list indices);
       ("fieldByteWidths", json_int_list widths);
-      ( "fieldBitWidths",
-        json_int_list (field_bit_widths_for_wire_type wire.typ widths) );
+      ("fieldBitWidths", json_int_list (field_bit_widths_for_wire wire widths));
     ]
 
 let set_wire_memory ctx ~binding_kind circuit wire_id widths indices =
@@ -3666,6 +3720,16 @@ let emit_constrain_bits ctx var bits =
   add_ir_source_instruction ctx
     (`Assoc
       [ ("op", `String "constrain_bits"); ("var", `Int var); ("bits", `Int bits) ])
+
+let emit_wire_constrain_bits ctx (wire : wire) widths indices =
+  let bit_widths = field_bit_widths_for_wire wire widths in
+  if List.length indices <> List.length bit_widths then
+    add_ir_source_blocker ctx
+      "official-irsource-wire-bit-width-cardinality-mismatch"
+  else
+    List.iter2
+      (fun index bits -> emit_constrain_bits ctx index bits)
+      indices bit_widths
 
 let emit_assert ?source_instruction ctx cond =
   add_ir_source_instruction ?source_instruction ctx
@@ -4078,9 +4142,7 @@ let initialize_proof_inputs ctx circuit =
             let indices = allocate_input_indices widths in
             set_wire_memory ctx ~binding_kind:"public-input-byte-split" circuit
               wire_id widths indices;
-            List.iter2
-              (fun index width -> emit_constrain_bits ctx index (width * 8))
-              indices widths;
+            emit_wire_constrain_bits ctx wire widths indices;
             if public then
               public_input_indices := !public_input_indices @ indices)
     | Some wire
@@ -4090,9 +4152,7 @@ let initialize_proof_inputs ctx circuit =
         | Ok widths ->
             let indices = allocate_input_indices widths in
             set_wire_memory ctx ~binding_kind circuit wire_id widths indices;
-            List.iter2
-              (fun index width -> emit_constrain_bits ctx index (width * 8))
-              indices widths;
+            emit_wire_constrain_bits ctx wire widths indices;
             if public then
               public_input_indices := !public_input_indices @ indices)
     | Some wire when vector_public_input_return_only circuit wire.wire_id -> (
@@ -4101,9 +4161,7 @@ let initialize_proof_inputs ctx circuit =
         | Ok widths ->
             let indices = allocate_input_indices widths in
             set_wire_memory ctx ~binding_kind circuit wire_id widths indices;
-            List.iter2
-              (fun index width -> emit_constrain_bits ctx index (width * 8))
-              indices widths;
+            emit_wire_constrain_bits ctx wire widths indices;
             if public then
               public_input_indices := !public_input_indices @ indices)
     | Some wire when map_shaped_type wire.typ ->
@@ -4116,9 +4174,7 @@ let initialize_proof_inputs ctx circuit =
         let widths = native_field_identity_byte_widths in
         let indices = allocate_input_indices widths in
         set_wire_memory ctx ~binding_kind circuit wire_id widths indices;
-        List.iter2
-          (fun index width -> emit_constrain_bits ctx index (width * 8))
-          indices widths;
+        emit_wire_constrain_bits ctx wire widths indices;
         public_input_indices := !public_input_indices @ indices)
     | Some wire when raw_data_wire wire ->
         if raw_data_wire_is_data_constr_extraction_input circuit wire_id then
@@ -4126,15 +4182,13 @@ let initialize_proof_inputs ctx circuit =
         else add_ir_source_blocker ctx data_boundary_semantics_blocker
     | Some wire -> (
         match field_byte_widths_for_type wire.typ with
-        | Error reason -> add_ir_source_blocker ctx reason
-        | Ok widths ->
-            let indices = allocate_input_indices widths in
-            set_wire_memory ctx ~binding_kind circuit wire_id widths indices;
-            List.iter2
-              (fun index width -> emit_constrain_bits ctx index (width * 8))
-              indices widths;
-            if public then
-              public_input_indices := !public_input_indices @ indices)
+          | Error reason -> add_ir_source_blocker ctx reason
+          | Ok widths ->
+              let indices = allocate_input_indices widths in
+              set_wire_memory ctx ~binding_kind circuit wire_id widths indices;
+              emit_wire_constrain_bits ctx wire widths indices;
+              if public then
+                public_input_indices := !public_input_indices @ indices)
   in
   let initialize_witness_callback_return
       (_instruction_id, _callback_name, output_wire_id, _return_type, _widths) =

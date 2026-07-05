@@ -4920,6 +4920,264 @@ END CONTRACT PURE-FIELD-VECTOR-RETURN-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_boolean_vector_return_ir =
+    let module M = Cabol_midnight.Midnight_ir in
+    let loc = Cabol_common.Ast.dummy_loc in
+    let bool_vector_type =
+      { M.picture = None; usage = None; compact_type = "Vector<Boolean>" }
+    in
+    let flags =
+      { M.source_name = "FLAGS";
+        compact_name = "flags";
+        group_path = [];
+        storage = M.Linkage;
+        value_type = bool_vector_type;
+        map_of = None;
+        occurs = Some (3, None);
+        value = None;
+        loc }
+    in
+    let expr compact = { M.source = compact; compact } in
+    { M.contract_name = "PURE-BOOLEAN-VECTOR-RETURN-OFFICIAL";
+      compact_name = "pure_boolean_vector_return_official";
+      synthetic_values = [];
+      declarations = [ flags ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "RUN";
+            compact_name = "run";
+            public_args = [ flags ];
+            return_type = "Vector<Boolean>";
+            body =
+              [
+                M.Return
+                  { value = expr "flags";
+                    value_type = "Vector<Boolean>";
+                    loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let pure_boolean_vector_return_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-BOOLEAN-VECTOR-RETURN-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"flags\", \"value\": { \"vectorElements\": [\n\
+    \      { \"boolean\": true },\n\
+    \      { \"boolean\": false },\n\
+    \      { \"boolean\": true }\n\
+    \    ] } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_boolean_vector_return_non_boolean_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-BOOLEAN-VECTOR-RETURN-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"flags\", \"value\": { \"vectorElements\": [\n\
+    \      { \"integer\": \"1\" },\n\
+    \      { \"boolean\": false },\n\
+    \      { \"boolean\": true }\n\
+    \    ] } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_boolean_vector_includes_ir =
+    let module M = Cabol_midnight.Midnight_ir in
+    let loc = Cabol_common.Ast.dummy_loc in
+    let bool_type =
+      { M.picture = None; usage = None; compact_type = "Boolean" }
+    in
+    let bool_vector_type =
+      { M.picture = None; usage = None; compact_type = "Vector<Boolean>" }
+    in
+    let flags =
+      { M.source_name = "FLAGS";
+        compact_name = "flags";
+        group_path = [];
+        storage = M.Linkage;
+        value_type = bool_vector_type;
+        map_of = None;
+        occurs = Some (3, None);
+        value = None;
+        loc }
+    in
+    let needle =
+      { M.source_name = "NEEDLE";
+        compact_name = "needle";
+        group_path = [];
+        storage = M.Linkage;
+        value_type = bool_type;
+        map_of = None;
+        occurs = None;
+        value = None;
+        loc }
+    in
+    let present =
+      { M.source_name = "PRESENT";
+        compact_name = "present";
+        group_path = [];
+        storage = M.Working;
+        value_type = bool_type;
+        map_of = None;
+        occurs = None;
+        value = None;
+        loc }
+    in
+    let expr compact = { M.source = compact; compact } in
+    { M.contract_name = "PURE-BOOLEAN-VECTOR-INCLUDES-OFFICIAL";
+      compact_name = "pure_boolean_vector_includes_official";
+      synthetic_values = [];
+      declarations = [ flags; needle; present ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "RUN";
+            compact_name = "run";
+            public_args = [ flags; needle ];
+            return_type = "Boolean";
+            body =
+              [
+                M.Assign
+                  { target = expr "present";
+                    source = expr "flags.includes(needle)";
+                    disclosure = false;
+                    loc };
+                M.Return { value = expr "present"; value_type = "Boolean"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let pure_boolean_vector_includes_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-BOOLEAN-VECTOR-INCLUDES-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"flags\", \"value\": { \"vectorElements\": [\n\
+    \      { \"boolean\": true },\n\
+    \      { \"boolean\": false },\n\
+    \      { \"boolean\": true }\n\
+    \    ] } },\n\
+    \    { \"compactName\": \"needle\", \"value\": { \"boolean\": true } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_boolean_vector_index_ir =
+    let module M = Cabol_midnight.Midnight_ir in
+    let loc = Cabol_common.Ast.dummy_loc in
+    let bool_type =
+      { M.picture = None; usage = None; compact_type = "Boolean" }
+    in
+    let bool_vector_type =
+      { M.picture = None; usage = None; compact_type = "Vector<Boolean>" }
+    in
+    let uint_type =
+      { M.picture = Some "9(18)"; usage = None; compact_type = "Uint<64>" }
+    in
+    let flags =
+      { M.source_name = "FLAGS";
+        compact_name = "flags";
+        group_path = [];
+        storage = M.Linkage;
+        value_type = bool_vector_type;
+        map_of = None;
+        occurs = Some (3, None);
+        value = None;
+        loc }
+    in
+    let input_idx =
+      { M.source_name = "INPUT-IDX";
+        compact_name = "input_idx";
+        group_path = [];
+        storage = M.Linkage;
+        value_type = uint_type;
+        map_of = None;
+        occurs = None;
+        value = None;
+        loc }
+    in
+    let selected_flag =
+      { M.source_name = "SELECTED-FLAG";
+        compact_name = "selected_flag";
+        group_path = [];
+        storage = M.Working;
+        value_type = bool_type;
+        map_of = None;
+        occurs = None;
+        value = None;
+        loc }
+    in
+    let expr compact = { M.source = compact; compact } in
+    { M.contract_name = "PURE-BOOLEAN-VECTOR-INDEX-OFFICIAL";
+      compact_name = "pure_boolean_vector_index_official";
+      synthetic_values = [];
+      declarations = [ flags; input_idx; selected_flag ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "RUN";
+            compact_name = "run";
+            public_args = [ flags; input_idx ];
+            return_type = "Boolean";
+            body =
+              [
+                M.Assign
+                  { target = expr "selected_flag";
+                    source = expr "flags[input_idx]";
+                    disclosure = false;
+                    loc };
+                M.Return
+                  { value = expr "selected_flag";
+                    value_type = "Boolean";
+                    loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let pure_boolean_vector_index_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-BOOLEAN-VECTOR-INDEX-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"flags\", \"value\": { \"vectorElements\": [\n\
+    \      { \"boolean\": true },\n\
+    \      { \"boolean\": false },\n\
+    \      { \"boolean\": true }\n\
+    \    ] } },\n\
+    \    { \"compactName\": \"input_idx\", \"value\": { \"integer\": \"1\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_field_vector_includes_program =
     parse_source ~filename:"pure_field_vector_includes_official.cabol"
       {|
@@ -7258,6 +7516,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"vectorElements\":[{\"integer\":\"7\"},{\"integer\":\"8\"},{\"integer\":\"9\"}]}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let run_boolean_vector_return_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"vectorElements\":[{\"boolean\":true},{\"boolean\":false},{\"boolean\":true}]}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
@@ -12021,6 +12295,225 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains
     "pure field vector return negative element proof index blocks success"
     {|"officialZkir": false|} field_vector_return_negative_proof_index;
+  let ( pure_boolean_vector_return_dir,
+        pure_boolean_vector_return_manifest,
+        pure_boolean_vector_return_proof_index ) =
+    compile_with_scripts ~ir_override:pure_boolean_vector_return_ir
+      ~proof_runner_script:run_boolean_vector_return_runner_script
+      ~replay_input_text:pure_boolean_vector_return_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_boolean_vector_return_success"
+      success_proof_script
+  in
+  assert_contains "verified pure boolean vector return replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_boolean_vector_return_manifest;
+  assert_contains "verified pure boolean vector return records vector source"
+    {|"compactName": "flags"|} pure_boolean_vector_return_manifest;
+  assert_contains "verified pure boolean vector return records return type"
+    {|"returnType": "Vector<Boolean>"|}
+    pure_boolean_vector_return_manifest;
+  assert_contains "verified pure boolean vector return records return count"
+    {|"returnOccursCount": 3|} pure_boolean_vector_return_manifest;
+  assert_contains "verified pure boolean vector return records vector boundary"
+    {|"boundaryKind": "vector"|} pure_boolean_vector_return_manifest;
+  assert_contains "verified pure boolean vector return records element type"
+    {|"vectorElementType": "Boolean"|}
+    pure_boolean_vector_return_manifest;
+  assert_contains "verified pure boolean vector return records element kind"
+    {|"vectorElementKind": "boolean"|}
+    pure_boolean_vector_return_manifest;
+  assert_contains "verified pure boolean vector return records vector payload"
+    {|"payloadShape": "vectorElements"|}
+    pure_boolean_vector_return_manifest;
+  assert_contains "verified pure boolean vector return records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_boolean_vector_return_manifest;
+  assert_contains
+    "verified pure boolean vector return proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_boolean_vector_return_manifest;
+  assert_contains "verified pure boolean vector return records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_boolean_vector_return_manifest;
+  assert_contains "verified pure boolean vector return marks official zkir true"
+    {|"officialZkir": true|} pure_boolean_vector_return_manifest;
+  assert_contains "verified pure boolean vector return proof index marks success"
+    {|"officialZkir": true|} pure_boolean_vector_return_proof_index;
+  let pure_boolean_vector_return_abi =
+    read_file
+      (Filename.concat pure_boolean_vector_return_dir
+         "contract.midnight-abi.json")
+  in
+  assert_contains "pure boolean vector return ABI records return boundary"
+    {|"returnBoundaryKind": "vector"|} pure_boolean_vector_return_abi;
+  assert_contains "pure boolean vector return ABI records element type"
+    {|"returnVectorElementType": "Boolean"|}
+    pure_boolean_vector_return_abi;
+  assert_contains "pure boolean vector return ABI records element kind"
+    {|"returnVectorElementKind": "boolean"|}
+    pure_boolean_vector_return_abi;
+  let pure_boolean_vector_return_official_text =
+    read_file
+      (Filename.concat pure_boolean_vector_return_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure boolean vector return official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_boolean_vector_return_official_text;
+  assert_contains "pure boolean vector return official text records return"
+    {|"wireOpcode": "wire.return"|} pure_boolean_vector_return_official_text;
+  assert_contains "pure boolean vector return records scalarized inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 3|}
+    pure_boolean_vector_return_official_text;
+  assert_contains "pure boolean vector return records boolean vector widths"
+    {|"fieldByteWidths": [ 1, 1, 1 ]|}
+    pure_boolean_vector_return_official_text;
+  assert_contains "pure boolean vector return records boolean vector bits"
+    {|"fieldBitWidths": [ 1, 1, 1 ]|}
+    pure_boolean_vector_return_official_text;
+  assert_bool "verified pure boolean vector return replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_boolean_vector_return_dir
+          "direct-zkir/official/run.bzkir"));
+  let ( _boolean_vector_return_non_boolean_dir,
+        boolean_vector_return_non_boolean_manifest,
+        boolean_vector_return_non_boolean_proof_index ) =
+    compile_with_scripts ~ir_override:pure_boolean_vector_return_ir
+      ~proof_runner_script:replay_validation_failure_runner_script
+      ~replay_input_text:pure_boolean_vector_return_non_boolean_replay_input
+      ~runner_contract_verified:true
+      "runner_replay_pure_boolean_vector_return_non_boolean_input"
+      success_proof_script
+  in
+  assert_contains
+    "pure boolean vector return non-boolean replay input fails validation"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    boolean_vector_return_non_boolean_manifest;
+  assert_contains "pure boolean vector return non-boolean names failure"
+    "official-proof-runner-replay-missing-boolean:input-adapter:entryArguments:flags.element1"
+    boolean_vector_return_non_boolean_manifest;
+  assert_contains
+    "pure boolean vector return non-boolean does not invoke proof runner"
+    {|"proofGenerationInvoked": false|}
+    boolean_vector_return_non_boolean_manifest;
+  assert_contains
+    "pure boolean vector return non-boolean keeps official zkir false"
+    {|"officialZkir": false|} boolean_vector_return_non_boolean_manifest;
+  assert_contains
+    "pure boolean vector return non-boolean proof index blocks success"
+    {|"officialZkir": false|}
+    boolean_vector_return_non_boolean_proof_index;
+  let ( pure_boolean_vector_includes_dir,
+        pure_boolean_vector_includes_manifest,
+        pure_boolean_vector_includes_proof_index ) =
+    compile_with_scripts ~ir_override:pure_boolean_vector_includes_ir
+      ~proof_runner_script:run_boolean_runner_script
+      ~replay_input_text:pure_boolean_vector_includes_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_boolean_vector_includes_success"
+      success_proof_script
+  in
+  assert_contains "verified pure boolean vector includes replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_boolean_vector_includes_manifest;
+  assert_contains "verified pure boolean vector includes records vector source"
+    {|"compactName": "flags"|} pure_boolean_vector_includes_manifest;
+  assert_contains "verified pure boolean vector includes records needle source"
+    {|"compactName": "needle"|} pure_boolean_vector_includes_manifest;
+  assert_contains "verified pure boolean vector includes records vector boundary"
+    {|"boundaryKind": "vector"|} pure_boolean_vector_includes_manifest;
+  assert_contains "verified pure boolean vector includes records element type"
+    {|"vectorElementType": "Boolean"|}
+    pure_boolean_vector_includes_manifest;
+  assert_contains "verified pure boolean vector includes records element kind"
+    {|"vectorElementKind": "boolean"|}
+    pure_boolean_vector_includes_manifest;
+  assert_contains "verified pure boolean vector includes records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_boolean_vector_includes_manifest;
+  assert_contains
+    "verified pure boolean vector includes proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_boolean_vector_includes_manifest;
+  assert_contains "verified pure boolean vector includes marks official zkir true"
+    {|"officialZkir": true|} pure_boolean_vector_includes_manifest;
+  assert_contains "verified pure boolean vector includes proof index marks success"
+    {|"officialZkir": true|} pure_boolean_vector_includes_proof_index;
+  let pure_boolean_vector_includes_official_text =
+    read_file
+      (Filename.concat pure_boolean_vector_includes_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure boolean vector includes official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_boolean_vector_includes_official_text;
+  assert_contains "pure boolean vector includes records includes opcode"
+    {|"wireOpcode": "wire.expr.includes-call"|}
+    pure_boolean_vector_includes_official_text;
+  assert_contains "pure boolean vector includes records scalarized inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 4|}
+    pure_boolean_vector_includes_official_text;
+  assert_contains "pure boolean vector includes records boolean vector bits"
+    {|"fieldBitWidths": [ 1, 1, 1 ]|}
+    pure_boolean_vector_includes_official_text;
+  assert_contains "pure boolean vector includes records includes binding"
+    {|"bindingKind": "includes-call-output"|}
+    pure_boolean_vector_includes_official_text;
+  let ( pure_boolean_vector_index_dir,
+        pure_boolean_vector_index_manifest,
+        pure_boolean_vector_index_proof_index ) =
+    compile_with_scripts ~ir_override:pure_boolean_vector_index_ir
+      ~proof_runner_script:run_boolean_runner_script
+      ~replay_input_text:pure_boolean_vector_index_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_boolean_vector_index_success"
+      success_proof_script
+  in
+  assert_contains "verified pure boolean vector index replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_boolean_vector_index_manifest;
+  assert_contains "verified pure boolean vector index records vector source"
+    {|"compactName": "flags"|} pure_boolean_vector_index_manifest;
+  assert_contains "verified pure boolean vector index records index source"
+    {|"compactName": "input_idx"|} pure_boolean_vector_index_manifest;
+  assert_contains "verified pure boolean vector index records vector boundary"
+    {|"boundaryKind": "vector"|} pure_boolean_vector_index_manifest;
+  assert_contains "verified pure boolean vector index records element type"
+    {|"vectorElementType": "Boolean"|} pure_boolean_vector_index_manifest;
+  assert_contains "verified pure boolean vector index records element kind"
+    {|"vectorElementKind": "boolean"|} pure_boolean_vector_index_manifest;
+  assert_contains "verified pure boolean vector index records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_boolean_vector_index_manifest;
+  assert_contains
+    "verified pure boolean vector index proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_boolean_vector_index_manifest;
+  assert_contains "verified pure boolean vector index marks official zkir true"
+    {|"officialZkir": true|} pure_boolean_vector_index_manifest;
+  assert_contains "verified pure boolean vector index proof index marks success"
+    {|"officialZkir": true|} pure_boolean_vector_index_proof_index;
+  let pure_boolean_vector_index_official_text =
+    read_file
+      (Filename.concat pure_boolean_vector_index_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure boolean vector index official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_boolean_vector_index_official_text;
+  assert_contains "pure boolean vector index records index opcode"
+    {|"wireOpcode": "wire.expr.index-access"|}
+    pure_boolean_vector_index_official_text;
+  assert_contains "pure boolean vector index records scalarized inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 4|}
+    pure_boolean_vector_index_official_text;
+  assert_contains "pure boolean vector index records boolean vector bits"
+    {|"fieldBitWidths": [ 1, 1, 1 ]|}
+    pure_boolean_vector_index_official_text;
+  assert_contains "pure boolean vector index records output binding"
+    {|"bindingKind": "index-access-output"|}
+    pure_boolean_vector_index_official_text;
   let ( pure_field_vector_includes_dir,
         pure_field_vector_includes_manifest,
         pure_field_vector_includes_proof_index ) =
@@ -24634,6 +25127,95 @@ let length_property_encoder_input
           ] );
     ]
 
+let vector_return_encoder_input
+    ?(contract = "VECTOR-RETURN-IRSOURCE")
+    ?(circuit = "vector_return_fixture")
+    ?(source_name = "VECTOR-RETURN-FIXTURE")
+    ?(return_type = "Vector<Bytes<32>>")
+    ?(receiver_type = "Vector<Bytes<32>>")
+    ?receiver_vector_element_type ?receiver_occurs_count
+    ?receiver_wire_vector_element_type () =
+  let receiver_wire_vector_element_type =
+    match receiver_wire_vector_element_type with
+    | Some _ as typ -> typ
+    | None -> receiver_vector_element_type
+  in
+  let source_ref instruction_id =
+    `Assoc
+      [
+        ("sourceArtifact", `String "contract.direct-zkir-wire-program.json");
+        ("circuit", `String circuit);
+        ("instructionId", `String instruction_id);
+        ("sourceFingerprint", `String "synthetic");
+      ]
+  in
+  let string_list values =
+    `List (List.map (fun value -> `String value) values)
+  in
+  let opt_string_field name = function
+    | None -> []
+    | Some value -> [ (name, `String value) ]
+  in
+  let opt_int_field name = function
+    | None -> []
+    | Some value -> [ (name, `Int value) ]
+  in
+  let receiver_wire_fields =
+    [
+      ("wireId", `String "wire-receiver");
+      ("sourceKind", `String "value");
+      ("role", `String "public-input");
+      ("type", `String receiver_type);
+      ("expressionId", `String "expr-receiver");
+    ]
+    @ opt_int_field "occursCount" receiver_occurs_count
+    @ opt_string_field "vectorElementType" receiver_wire_vector_element_type
+  in
+  `Assoc
+    [
+      ("contract", `String contract);
+      ( "circuits",
+        `List
+          [
+            `Assoc
+              [
+                ("sourceName", `String source_name);
+                ("compactName", `String circuit);
+                ("returnType", `String return_type);
+                ( "encoderInputValidation",
+                  `Assoc [ ("readyForRawEncoder", `Bool true) ] );
+                ("publicInputWireIds", string_list [ "wire-receiver" ]);
+                ("ledgerReadWireIds", `List []);
+                ("ledgerWriteWireIds", `List []);
+                ("witnessCallbackArgumentWireIds", `List []);
+                ("witnessCallbackReturnWireIds", `List []);
+                ("witnessStorageWires", `List []);
+                ("returnWireIds", string_list [ "wire-receiver" ]);
+                ("wires", `List [ `Assoc receiver_wire_fields ]);
+                ( "instructions",
+                  `List
+                    [
+                      `Assoc
+                        [
+                          ("instructionId", `String "instr-return");
+                          ("phase", `String "operation");
+                          ("wireOpcode", `String "wire.return");
+                          ("inputWireIds", string_list [ "wire-receiver" ]);
+                          ("outputWireIds", `List []);
+                          ( "encoderPayload",
+                            `Assoc
+                              [
+                                ( "returnExpressionInputWireId",
+                                  `String "wire-receiver" );
+                                ("returnType", `String return_type);
+                              ] );
+                          ("sourceInstructionRef", source_ref "instr-return");
+                        ];
+                    ] );
+              ];
+          ] );
+    ]
+
 let includes_call_encoder_input
     ?(contract = "INCLUDES-CALL-IRSOURCE")
     ?(circuit = "includes_fixture") ?(source_name = "INCLUDES-FIXTURE")
@@ -24910,6 +25492,196 @@ let index_access_encoder_input
               ];
           ] );
     ]
+
+let ready_ir_source_text_and_map_for_encoder_input label expected_num_inputs
+    encoder_input =
+  let circuit, ir_source_result =
+    ir_source_candidate_for_encoder_input encoder_input
+  in
+  let ir_source_validation =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_validation_json
+      ~circuit ir_source_result
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains (label ^ " irsource candidate is ready")
+    {|"internalShapeReady": true|} ir_source_validation;
+  assert_contains (label ^ " irsource records expected input count")
+    (Printf.sprintf {|"numInputs": %d|} expected_num_inputs)
+    ir_source_validation;
+  assert_not_contains (label ^ " avoids unsupported element blocker")
+    "official-irsource-vector-return-element-type-unsupported"
+    ir_source_validation;
+  assert_not_contains (label ^ " avoids includes receiver blocker")
+    "official-irsource-includes-call-receiver-type-unsupported"
+    ir_source_validation;
+  assert_not_contains (label ^ " avoids index receiver blocker")
+    "official-irsource-index-access-receiver-type-unsupported"
+    ir_source_validation;
+  let ir_source_map =
+    match ir_source_result.ir_source_map with
+    | Some map -> Cabol_midnight.Midnight_ir.pp_json map
+    | None -> assert_failure (label ^ " expected irsource map")
+  in
+  (ir_source_result.ir_source_text, ir_source_map)
+
+let test_midnight_official_irsource_lowers_boolean_occurs_vector_return _ =
+  let encoder_input =
+    vector_return_encoder_input
+      ~contract:"BOOLEAN-VECTOR-RETURN-IRSOURCE"
+      ~circuit:"boolean_vector_return"
+      ~source_name:"BOOLEAN-VECTOR-RETURN"
+      ~return_type:"Vector<Boolean>"
+      ~receiver_type:"Vector<Boolean>"
+      ~receiver_vector_element_type:"Boolean"
+      ~receiver_occurs_count:3 ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "boolean vector return row keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_text, ir_source_map =
+    ready_ir_source_text_and_map_for_encoder_input "boolean vector return" 3
+      encoder_input
+  in
+  assert_contains "boolean vector return declares public inputs"
+    {|"op": "declare_pub_input"|} ir_source_text;
+  assert_contains "boolean vector return constrains one-bit inputs"
+    {|"op": "constrain_bits", "var": 0, "bits": 1|}
+    ir_source_text;
+  assert_contains "boolean vector return emits outputs"
+    {|"op": "output"|} ir_source_text;
+  assert_contains "boolean vector return map records scalarized input width"
+    {|"fieldByteWidths": [ 1, 1, 1 ]|} ir_source_map;
+  assert_contains "boolean vector return map records scalarized input bits"
+    {|"fieldBitWidths": [ 1, 1, 1 ]|} ir_source_map;
+  assert_contains "boolean vector return map records return outputs"
+    {|"outputKind": "return-value"|} ir_source_map;
+  assert_contains "boolean vector return map records source opcode"
+    {|"wireOpcode": "wire.return"|} ir_source_map
+
+let test_midnight_official_irsource_blocks_vector_metadata_type_mismatch _ =
+  let encoder_input =
+    vector_return_encoder_input
+      ~contract:"BOOLEAN-VECTOR-BAD-METADATA-IRSOURCE"
+      ~circuit:"boolean_vector_bad_metadata"
+      ~source_name:"BOOLEAN-VECTOR-BAD-METADATA"
+      ~return_type:"Vector<Boolean>" ~receiver_type:"Uint<64>"
+      ~receiver_wire_vector_element_type:"Boolean" ~receiver_occurs_count:3 ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "vector metadata mismatch invalidates typed model"
+    {|"typedModelValid": false|} emitter;
+  assert_contains "vector metadata mismatch reports non-vector type"
+    "official-vector-element-type-with-non-vector-type" emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "vector metadata mismatch blocks irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "vector metadata mismatch propagates blocker"
+    "official-vector-element-type-with-non-vector-type" ir_source_validation
+
+let test_midnight_official_irsource_lowers_boolean_occurs_vector_includes_call
+    _ =
+  let encoder_input =
+    includes_call_encoder_input
+      ~contract:"BOOLEAN-VECTOR-INCLUDES-IRSOURCE"
+      ~circuit:"boolean_vector_includes"
+      ~source_name:"BOOLEAN-VECTOR-INCLUDES"
+      ~receiver_type:"Vector<Boolean>"
+      ~receiver_vector_element_type:"Boolean"
+      ~receiver_vector_length:3 ~receiver_occurs_count:3
+      ~needle_type:"Boolean" ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "boolean vector includes row keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_text, ir_source_map =
+    ready_ir_source_text_and_map_for_encoder_input "boolean vector includes" 4
+      encoder_input
+  in
+  assert_contains "boolean vector includes emits equality checks"
+    {|"op": "test_eq"|} ir_source_text;
+  assert_contains "boolean vector includes emits boolean selection"
+    {|"op": "cond_select"|} ir_source_text;
+  assert_contains "boolean vector includes emits output"
+    {|"op": "output"|} ir_source_text;
+  assert_contains "boolean vector includes constrains vector booleans"
+    {|"op": "constrain_bits", "var": 0, "bits": 1|}
+    ir_source_text;
+  assert_contains "boolean vector includes constrains needle boolean"
+    {|"op": "constrain_bits", "var": 3, "bits": 1|}
+    ir_source_text;
+  assert_contains "boolean vector includes map records vector widths"
+    {|"fieldByteWidths": [ 1, 1, 1 ]|} ir_source_map;
+  assert_contains "boolean vector includes map records vector bits"
+    {|"fieldBitWidths": [ 1, 1, 1 ]|} ir_source_map;
+  assert_contains "boolean vector includes map records needle width"
+    {|"fieldByteWidths": [ 1 ]|} ir_source_map;
+  assert_contains "boolean vector includes map records output binding"
+    {|"bindingKind": "includes-call-output"|} ir_source_map;
+  assert_contains "boolean vector includes map records source opcode"
+    {|"wireOpcode": "wire.expr.includes-call"|} ir_source_map
+
+let test_midnight_official_irsource_lowers_boolean_occurs_vector_index_return
+    _ =
+  let encoder_input =
+    index_access_encoder_input
+      ~contract:"BOOLEAN-VECTOR-INDEX-IRSOURCE"
+      ~circuit:"boolean_vector_index"
+      ~source_name:"BOOLEAN-VECTOR-INDEX"
+      ~return_type:"Boolean"
+      ~receiver_type:"Vector<Boolean>"
+      ~receiver_vector_element_type:"Boolean"
+      ~receiver_vector_length:3 ~receiver_occurs_count:3
+      ~expression_type:"Boolean" ~output_wire_type:"Boolean" ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "boolean vector index row keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_text, ir_source_map =
+    ready_ir_source_text_and_map_for_encoder_input "boolean vector index" 4
+      encoder_input
+  in
+  assert_contains "boolean vector index emits range checks"
+    {|"op": "less_than"|} ir_source_text;
+  assert_contains "boolean vector index emits range assertions"
+    {|"op": "assert"|} ir_source_text;
+  assert_contains "boolean vector index emits equality checks"
+    {|"op": "test_eq"|} ir_source_text;
+  assert_contains "boolean vector index emits selection"
+    {|"op": "cond_select"|} ir_source_text;
+  assert_contains "boolean vector index emits output"
+    {|"op": "output"|} ir_source_text;
+  assert_contains "boolean vector index constrains vector booleans"
+    {|"op": "constrain_bits", "var": 0, "bits": 1|}
+    ir_source_text;
+  assert_contains "boolean vector index keeps uint index width"
+    {|"op": "constrain_bits", "var": 3, "bits": 64|}
+    ir_source_text;
+  assert_contains "boolean vector index map records vector widths"
+    {|"fieldByteWidths": [ 1, 1, 1 ]|} ir_source_map;
+  assert_contains "boolean vector index map records vector bits"
+    {|"fieldBitWidths": [ 1, 1, 1 ]|} ir_source_map;
+  assert_contains "boolean vector index map records output binding"
+    {|"bindingKind": "index-access-output"|} ir_source_map;
+  assert_contains "boolean vector index map records output width"
+    {|"fieldByteWidths": [ 1 ]|} ir_source_map;
+  assert_contains "boolean vector index map records output bits"
+    {|"fieldBitWidths": [ 1 ]|} ir_source_map;
+  assert_contains "boolean vector index map records source opcode"
+    {|"wireOpcode": "wire.expr.index-access"|} ir_source_map
 
 let test_midnight_official_irsource_blocks_length_unsupported_receiver _ =
   let encoder_input =
@@ -54052,6 +54824,12 @@ let suite =
          >:: test_midnight_official_irsource_lowers_uint_occurs_vector_return;
          "official irsource lowers field occurs vector return"
          >:: test_midnight_official_irsource_lowers_field_occurs_vector_return;
+         "official irsource lowers boolean occurs vector return"
+         >::
+         test_midnight_official_irsource_lowers_boolean_occurs_vector_return;
+         "official irsource blocks vector metadata type mismatch"
+         >::
+         test_midnight_official_irsource_blocks_vector_metadata_type_mismatch;
          "official irsource blocks data occurs vector return"
          >::
          test_midnight_official_irsource_blocks_data_occurs_vector_return;
@@ -54064,12 +54842,18 @@ let suite =
          "official irsource lowers field occurs vector includes call"
          >::
          test_midnight_official_irsource_lowers_field_occurs_vector_includes_call;
+         "official irsource lowers boolean occurs vector includes call"
+         >::
+         test_midnight_official_irsource_lowers_boolean_occurs_vector_includes_call;
          "official irsource lowers uint occurs vector index return"
          >::
          test_midnight_official_irsource_lowers_uint_occurs_vector_index_return;
          "official irsource lowers field occurs vector index return"
          >::
          test_midnight_official_irsource_lowers_field_occurs_vector_index_return;
+         "official irsource lowers boolean occurs vector index return"
+         >::
+         test_midnight_official_irsource_lowers_boolean_occurs_vector_index_return;
          "official irsource lowers vector includes return reject branch"
          >::
          test_midnight_official_irsource_lowers_vector_includes_return_reject_branch;
