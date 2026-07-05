@@ -4920,45 +4920,27 @@ END CONTRACT PURE-FIELD-VECTOR-RETURN-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
-  let pure_boolean_vector_return_ir =
-    let module M = Cabol_midnight.Midnight_ir in
-    let loc = Cabol_common.Ast.dummy_loc in
-    let bool_vector_type =
-      { M.picture = None; usage = None; compact_type = "Vector<Boolean>" }
-    in
-    let flags =
-      { M.source_name = "FLAGS";
-        compact_name = "flags";
-        group_path = [];
-        storage = M.Linkage;
-        value_type = bool_vector_type;
-        map_of = None;
-        occurs = Some (3, None);
-        value = None;
-        loc }
-    in
-    let expr compact = { M.source = compact; compact } in
-    { M.contract_name = "PURE-BOOLEAN-VECTOR-RETURN-OFFICIAL";
-      compact_name = "pure_boolean_vector_return_official";
-      synthetic_values = [];
-      declarations = [ flags ];
-      conditions = [];
-      circuits =
-        [
-          { M.source_name = "RUN";
-            compact_name = "run";
-            public_args = [ flags ];
-            return_type = "Vector<Boolean>";
-            body =
-              [
-                M.Return
-                  { value = expr "flags";
-                    value_type = "Vector<Boolean>";
-                    loc };
-              ];
-            loc };
-        ];
-      diagnostics = [] }
+  let pure_boolean_vector_return_program =
+    parse_source ~filename:"pure_boolean_vector_return_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-BOOLEAN-VECTOR-RETURN-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 FLAGS PIC BOOLEAN OCCURS 3 TIMES.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING FLAGS.
+    GOBACK RETURNING FLAGS.
+
+END CONTRACT PURE-BOOLEAN-VECTOR-RETURN-OFFICIAL.
+|}
   in
   let pure_boolean_vector_return_replay_input =
     "{\n\
@@ -4998,72 +4980,32 @@ END CONTRACT PURE-FIELD-VECTOR-RETURN-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
-  let pure_boolean_vector_includes_ir =
-    let module M = Cabol_midnight.Midnight_ir in
-    let loc = Cabol_common.Ast.dummy_loc in
-    let bool_type =
-      { M.picture = None; usage = None; compact_type = "Boolean" }
-    in
-    let bool_vector_type =
-      { M.picture = None; usage = None; compact_type = "Vector<Boolean>" }
-    in
-    let flags =
-      { M.source_name = "FLAGS";
-        compact_name = "flags";
-        group_path = [];
-        storage = M.Linkage;
-        value_type = bool_vector_type;
-        map_of = None;
-        occurs = Some (3, None);
-        value = None;
-        loc }
-    in
-    let needle =
-      { M.source_name = "NEEDLE";
-        compact_name = "needle";
-        group_path = [];
-        storage = M.Linkage;
-        value_type = bool_type;
-        map_of = None;
-        occurs = None;
-        value = None;
-        loc }
-    in
-    let present =
-      { M.source_name = "PRESENT";
-        compact_name = "present";
-        group_path = [];
-        storage = M.Working;
-        value_type = bool_type;
-        map_of = None;
-        occurs = None;
-        value = None;
-        loc }
-    in
-    let expr compact = { M.source = compact; compact } in
-    { M.contract_name = "PURE-BOOLEAN-VECTOR-INCLUDES-OFFICIAL";
-      compact_name = "pure_boolean_vector_includes_official";
-      synthetic_values = [];
-      declarations = [ flags; needle; present ];
-      conditions = [];
-      circuits =
-        [
-          { M.source_name = "RUN";
-            compact_name = "run";
-            public_args = [ flags; needle ];
-            return_type = "Boolean";
-            body =
-              [
-                M.Assign
-                  { target = expr "present";
-                    source = expr "flags.includes(needle)";
-                    disclosure = false;
-                    loc };
-                M.Return { value = expr "present"; value_type = "Boolean"; loc };
-              ];
-            loc };
-        ];
-      diagnostics = [] }
+  let pure_boolean_vector_includes_program =
+    parse_source ~filename:"pure_boolean_vector_includes_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-BOOLEAN-VECTOR-INCLUDES-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 FLAGS  PIC BOOLEAN OCCURS 3 TIMES.
+   05 NEEDLE PIC BOOLEAN.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING FLAGS NEEDLE.
+    IF FLAGS CONTAINS NEEDLE
+        GOBACK RETURNING TRUE
+    ELSE
+        GOBACK RETURNING FALSE
+    END-IF.
+
+END CONTRACT PURE-BOOLEAN-VECTOR-INCLUDES-OFFICIAL.
+|}
   in
   let pure_boolean_vector_includes_replay_input =
     "{\n\
@@ -5085,78 +5027,32 @@ END CONTRACT PURE-FIELD-VECTOR-RETURN-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
-  let pure_boolean_vector_index_ir =
-    let module M = Cabol_midnight.Midnight_ir in
-    let loc = Cabol_common.Ast.dummy_loc in
-    let bool_type =
-      { M.picture = None; usage = None; compact_type = "Boolean" }
-    in
-    let bool_vector_type =
-      { M.picture = None; usage = None; compact_type = "Vector<Boolean>" }
-    in
-    let uint_type =
-      { M.picture = Some "9(18)"; usage = None; compact_type = "Uint<64>" }
-    in
-    let flags =
-      { M.source_name = "FLAGS";
-        compact_name = "flags";
-        group_path = [];
-        storage = M.Linkage;
-        value_type = bool_vector_type;
-        map_of = None;
-        occurs = Some (3, None);
-        value = None;
-        loc }
-    in
-    let input_idx =
-      { M.source_name = "INPUT-IDX";
-        compact_name = "input_idx";
-        group_path = [];
-        storage = M.Linkage;
-        value_type = uint_type;
-        map_of = None;
-        occurs = None;
-        value = None;
-        loc }
-    in
-    let selected_flag =
-      { M.source_name = "SELECTED-FLAG";
-        compact_name = "selected_flag";
-        group_path = [];
-        storage = M.Working;
-        value_type = bool_type;
-        map_of = None;
-        occurs = None;
-        value = None;
-        loc }
-    in
-    let expr compact = { M.source = compact; compact } in
-    { M.contract_name = "PURE-BOOLEAN-VECTOR-INDEX-OFFICIAL";
-      compact_name = "pure_boolean_vector_index_official";
-      synthetic_values = [];
-      declarations = [ flags; input_idx; selected_flag ];
-      conditions = [];
-      circuits =
-        [
-          { M.source_name = "RUN";
-            compact_name = "run";
-            public_args = [ flags; input_idx ];
-            return_type = "Boolean";
-            body =
-              [
-                M.Assign
-                  { target = expr "selected_flag";
-                    source = expr "flags[input_idx]";
-                    disclosure = false;
-                    loc };
-                M.Return
-                  { value = expr "selected_flag";
-                    value_type = "Boolean";
-                    loc };
-              ];
-            loc };
-        ];
-      diagnostics = [] }
+  let pure_boolean_vector_index_program =
+    parse_source ~filename:"pure_boolean_vector_index_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-BOOLEAN-VECTOR-INDEX-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SELECTED-FLAG PIC BOOLEAN.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 FLAGS     PIC BOOLEAN OCCURS 3 TIMES.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING FLAGS INPUT-IDX.
+    MOVE FLAGS(INPUT-IDX) TO SELECTED-FLAG.
+    GOBACK RETURNING SELECTED-FLAG.
+
+END CONTRACT PURE-BOOLEAN-VECTOR-INDEX-OFFICIAL.
+|}
   in
   let pure_boolean_vector_index_replay_input =
     "{\n\
@@ -12298,7 +12194,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   let ( pure_boolean_vector_return_dir,
         pure_boolean_vector_return_manifest,
         pure_boolean_vector_return_proof_index ) =
-    compile_with_scripts ~ir_override:pure_boolean_vector_return_ir
+    compile_with_scripts ~program_override:pure_boolean_vector_return_program
       ~proof_runner_script:run_boolean_vector_return_runner_script
       ~replay_input_text:pure_boolean_vector_return_replay_input
       ~runner_contract_verified:true ~expect_official_success:true
@@ -12379,7 +12275,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   let ( _boolean_vector_return_non_boolean_dir,
         boolean_vector_return_non_boolean_manifest,
         boolean_vector_return_non_boolean_proof_index ) =
-    compile_with_scripts ~ir_override:pure_boolean_vector_return_ir
+    compile_with_scripts ~program_override:pure_boolean_vector_return_program
       ~proof_runner_script:replay_validation_failure_runner_script
       ~replay_input_text:pure_boolean_vector_return_non_boolean_replay_input
       ~runner_contract_verified:true
@@ -12407,7 +12303,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   let ( pure_boolean_vector_includes_dir,
         pure_boolean_vector_includes_manifest,
         pure_boolean_vector_includes_proof_index ) =
-    compile_with_scripts ~ir_override:pure_boolean_vector_includes_ir
+    compile_with_scripts ~program_override:pure_boolean_vector_includes_program
       ~proof_runner_script:run_boolean_runner_script
       ~replay_input_text:pure_boolean_vector_includes_replay_input
       ~runner_contract_verified:true ~expect_official_success:true
@@ -12463,7 +12359,7 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   let ( pure_boolean_vector_index_dir,
         pure_boolean_vector_index_manifest,
         pure_boolean_vector_index_proof_index ) =
-    compile_with_scripts ~ir_override:pure_boolean_vector_index_ir
+    compile_with_scripts ~program_override:pure_boolean_vector_index_program
       ~proof_runner_script:run_boolean_runner_script
       ~replay_input_text:pure_boolean_vector_index_replay_input
       ~runner_contract_verified:true ~expect_official_success:true
@@ -25682,6 +25578,144 @@ let test_midnight_official_irsource_lowers_boolean_occurs_vector_index_return
     {|"fieldBitWidths": [ 1 ]|} ir_source_map;
   assert_contains "boolean vector index map records source opcode"
     {|"wireOpcode": "wire.expr.index-access"|} ir_source_map
+
+let test_midnight_official_irsource_lowers_source_boolean_occurs_vectors _ =
+  let assert_source label filename source compact_snippet input_count
+      expected_opcode =
+    let program = parse_source ~filename source in
+    let ir = Cabol_midnight.Midnight_ir.lower_program program in
+    assert_equal [] ir.diagnostics;
+    let compact = Cabol_midnight.Compact_gen.render ir in
+    assert_contains (label ^ " compact signature") compact_snippet compact;
+    let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+    assert_contains (label ^ " official text candidate is ready")
+      {|"status": "official-text-candidate-ready"|} official_text;
+    assert_contains (label ^ " irsource candidate is ready")
+      {|"officialIrSourceJsonCandidateReady": true|} official_text;
+    assert_contains (label ^ " records expected input count")
+      (Printf.sprintf {|"officialIrSourceJsonCandidateNumInputs": %d|}
+         input_count)
+      official_text;
+    assert_contains (label ^ " records boolean vector bits")
+      {|"fieldBitWidths": [ 1, 1, 1 ]|} official_text;
+    assert_contains (label ^ " records source opcode") expected_opcode
+      official_text;
+    assert_not_contains (label ^ " avoids source-level boolean blocker")
+      "source-level Boolean vector declarations" official_text;
+    assert_not_contains (label ^ " avoids unsupported type blocker")
+      "official-irsource-vector-return-element-type-unsupported"
+      official_text
+  in
+  assert_source "source boolean vector return"
+    "official_irsource_source_boolean_occurs_vector_return.cabol"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-BOOLEAN-VECTOR-RETURN.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 FLAGS PIC BOOLEAN OCCURS 3 TIMES.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING FLAGS.
+    GOBACK RETURNING FLAGS.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-BOOLEAN-VECTOR-RETURN.
+|}
+    "export pure circuit run(flags: Vector<Boolean>): Vector<Boolean>"
+    3 {|"wireOpcode": "wire.return"|};
+  assert_source "source boolean vector includes"
+    "official_irsource_source_boolean_occurs_vector_includes.cabol"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-BOOLEAN-VECTOR-INCLUDES.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 FLAGS  PIC BOOLEAN OCCURS 3 TIMES.
+   05 NEEDLE PIC BOOLEAN.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING FLAGS NEEDLE.
+    IF FLAGS CONTAINS NEEDLE
+        GOBACK RETURNING TRUE
+    ELSE
+        GOBACK RETURNING FALSE
+    END-IF.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-BOOLEAN-VECTOR-INCLUDES.
+|}
+    "export pure circuit run(flags: Vector<Boolean>, needle: Boolean): Boolean"
+    4 {|"wireOpcode": "wire.expr.includes-call"|};
+  assert_source "source boolean vector index"
+    "official_irsource_source_boolean_occurs_vector_index.cabol"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-BOOLEAN-VECTOR-INDEX.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SELECTED-FLAG PIC BOOLEAN.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 FLAGS     PIC BOOLEAN OCCURS 3 TIMES.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING FLAGS INPUT-IDX.
+    MOVE FLAGS(INPUT-IDX) TO SELECTED-FLAG.
+    GOBACK RETURNING SELECTED-FLAG.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-BOOLEAN-VECTOR-INDEX.
+|}
+    "export pure circuit run(flags: Vector<Boolean>, input_idx: Uint<64>): Boolean"
+    4 {|"wireOpcode": "wire.expr.index-access"|};
+  let bad_usage_program =
+    parse_source
+      ~filename:"official_irsource_source_boolean_explicit_usage.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-BOOLEAN-EXPLICIT-USAGE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 FLAG PIC BOOLEAN USAGE IS COMP-5.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    GOBACK RETURNING TRUE.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-BOOLEAN-EXPLICIT-USAGE.
+|}
+  in
+  let bad_usage_ir =
+    Cabol_midnight.Midnight_ir.lower_program bad_usage_program
+  in
+  assert_has_diagnostic "MIDNIGHT-TYPE-006" bad_usage_ir.diagnostics;
+  assert_equal ~msg:"explicit Boolean USAGE emits one precise diagnostic" 1
+    (diagnostic_count "MIDNIGHT-TYPE-006" bad_usage_ir.diagnostics);
+  assert_contains "explicit Boolean USAGE diagnostic names COMP-5"
+    "PIC BOOLEAN for FLAG is a Midnight Boolean source type and does not accept explicit USAGE IS COMP-5"
+    (diagnostic_messages bad_usage_ir.diagnostics)
 
 let test_midnight_official_irsource_blocks_length_unsupported_receiver _ =
   let encoder_input =
@@ -54854,6 +54888,9 @@ let suite =
          "official irsource lowers boolean occurs vector index return"
          >::
          test_midnight_official_irsource_lowers_boolean_occurs_vector_index_return;
+         "official irsource lowers source boolean occurs vectors"
+         >::
+         test_midnight_official_irsource_lowers_source_boolean_occurs_vectors;
          "official irsource lowers vector includes return reject branch"
          >::
          test_midnight_official_irsource_lowers_vector_includes_return_reject_branch;

@@ -447,6 +447,10 @@ let compact_type_of_map_decl (map_decl : map_decl) =
     (compact_type_of_map_type map_decl.key_type)
     (compact_type_of_map_type map_decl.value_type)
 
+let boolean_picture = function
+  | Some pic -> String.equal (String.uppercase_ascii (String.trim pic)) "BOOLEAN"
+  | None -> false
+
 let compact_type_of_description (desc : data_description) =
   match desc.map_of with
   | Some map_decl ->
@@ -457,6 +461,8 @@ let compact_type_of_description (desc : data_description) =
       }
   | None -> (
   match (desc.picture, desc.usage) with
+  | Some _, _ when boolean_picture desc.picture ->
+      { picture = desc.picture; usage = desc.usage; compact_type = "Boolean" }
   | Some pic, Some OctetVector ->
       let n = Option.value (pic_width pic) ~default:32 in
       { picture = desc.picture; usage = desc.usage; compact_type = Printf.sprintf "Bytes<%d>" n }
@@ -1847,10 +1853,19 @@ let field_scalar_usage_diagnostic loc (decl : declaration) =
        "COMPUTATIONAL-X / ZK-FIELD-ELEMENT usage for %s requires PIC 9(78) under MIDNIGHT-ZKIR-V1. Use ZK-FIELD-ELEMENT sugar, PIC 9(78) USAGE IS COMPUTATIONAL-X, or PIC 9(78) USAGE IS ZK-FIELD-ELEMENT."
        decl.source_name)
 
+let boolean_usage_diagnostic loc (decl : declaration) usage =
+  diagnostic Error loc "MIDNIGHT-TYPE-006"
+    (Printf.sprintf
+       "PIC BOOLEAN for %s is a Midnight Boolean source type and does not accept explicit USAGE IS %s under MIDNIGHT-ZKIR-V1. Remove the USAGE clause."
+       decl.source_name
+       (string_of_usage usage))
+
 let validate_declaration_types declarations =
   declarations
   |> List.filter_map (fun (decl : declaration) ->
        match (decl.value_type.picture, decl.value_type.usage) with
+       | Some pic, Some usage when boolean_picture (Some pic) ->
+           Some (boolean_usage_diagnostic decl.loc decl usage)
        | Some pic, Some OctetVector when byte_vector_picture pic -> None
        | _, Some OctetVector -> Some (byte_vector_usage_diagnostic decl.loc decl)
        | Some pic, Some ComputationalX when field_scalar_picture pic -> None

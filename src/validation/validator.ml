@@ -30,6 +30,9 @@ module ErrorCollector = struct
   let get_errors collector = List.rev !collector
 end
 
+let is_midnight_boolean_picture pic =
+  String.equal (String.uppercase_ascii (String.trim pic)) "BOOLEAN"
+
 (** Check if an identifier follows naming conventions *)
 let check_identifier_naming id loc collector =
   (* COBOL-style identifiers should use hyphens, not underscores *)
@@ -75,6 +78,8 @@ let validate_data_entry collector entry =
            if String.length pic = 0 then
              ErrorCollector.add_error collector entry.loc "DATA003"
                "Empty PICTURE clause"
+           else if is_midnight_boolean_picture pic then
+             ()
            else if not (Str.string_match (Str.regexp "[9XSV()0-9]+") pic 0) then
              ErrorCollector.add_warning collector entry.loc "DATA004"
                (Printf.sprintf "Unusual PICTURE clause: %s" pic)
@@ -364,6 +369,10 @@ let validate_target_compatibility collector program =
         | DataDescription { usage = Some ComputationalX; _ } ->
             ErrorCollector.add_error collector entry.loc "TARGET008"
               "COMPUTATIONAL-X / ZK-FIELD-ELEMENT usage requires COMPILER-TARGET. MIDNIGHT-ZKIR-V1."
+        | DataDescription { picture = Some pic; _ }
+          when is_midnight_boolean_picture pic ->
+            ErrorCollector.add_error collector entry.loc "TARGET018"
+              "PIC BOOLEAN requires COMPILER-TARGET. MIDNIGHT-ZKIR-V1."
         | _ -> ());
       if data.ledger_storage <> [] then
         ErrorCollector.add_error collector program.data.loc "TARGET001"

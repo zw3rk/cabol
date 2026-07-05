@@ -252,6 +252,9 @@ let validation_error_codes code =
 let assert_has_error code errors =
   assert_bool ("Expected validation error " ^ code) (List.mem code errors)
 
+let assert_lacks_error code errors =
+  assert_bool ("Did not expect validation error " ^ code) (not (List.mem code errors))
+
 let test_cardano_rejects_midnight_usages _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -275,6 +278,29 @@ END CONTRACT cardano-midnight-usages.
   let errors = validation_error_codes code in
   assert_has_error "TARGET007" errors;
   assert_has_error "TARGET008" errors
+
+let test_cardano_rejects_boolean_picture _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. cardano-boolean-picture.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 FLAG PIC BOOLEAN.
+
+PROCEDURE DIVISION.
+    MAIN.
+        ACCEPT.
+
+END CONTRACT cardano-boolean-picture.
+|} in
+  let errors = validation_error_codes code in
+  assert_has_error "TARGET018" errors;
+  assert_lacks_error "DATA004" errors
 
 let test_cardano_rejects_arithmetic_disclosure _ =
   let code = {|
@@ -503,6 +529,8 @@ let suite =
     "test_move_to_literal" >:: test_move_to_literal;
     "test_self_redefines" >:: test_self_redefines;
     "cardano rejects midnight usages" >:: test_cardano_rejects_midnight_usages;
+    "cardano rejects boolean picture"
+    >:: test_cardano_rejects_boolean_picture;
     "cardano rejects arithmetic disclosure"
     >:: test_cardano_rejects_arithmetic_disclosure;
     "midnight rejects script purpose and select"

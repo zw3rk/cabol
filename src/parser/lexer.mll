@@ -110,6 +110,7 @@ let integer = digit ('_'? digit)*
 (* Picture string pattern - matches complete picture strings after PIC/PICTURE *)
 (* This includes all valid COBOL picture characters and repetition counts *)
 let pic_string = ['S' 's' '9' 'X' 'x' 'A' 'a' 'V' 'v' 'Z' 'z' 'P' 'p' '+' '-' ',' '.' '$' 'B' 'b' '0' 'C' 'c' 'D' 'd' 'R' 'r' '*' '(' ')' '/' '1'-'9' '0']+
+let boolean_pic = ['B' 'b'] ['O' 'o'] ['O' 'o'] ['L' 'l'] ['E' 'e'] ['A' 'a'] ['N' 'n']
 
 (* Main lexing rules *)
 rule token = parse
@@ -438,6 +439,7 @@ rule token = parse
 (* Special rule for after PIC/PICTURE keyword *)
 and pic_clause = parse
   | whitespace    { pic_clause lexbuf }  (* Skip whitespace *)
+  | boolean_pic   { PICTURE_STRING "BOOLEAN" }
   | pic_string as ps { 
       (* Check if the picture string ends with a period that should be a separate token *)
       let len = String.length ps in
