@@ -172,6 +172,20 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > 300s. Treat plain address-match inversion as classified; the next
 > non-duplicative pass needs branch-local residual acceptance lemmas or a
 > deeper prepared-residual bridge.
+> A fresh 2026-07-05 current recheck in
+> `/tmp/cabol-bank02-address-bridge-current/bank-02-mutual-exclusion.blaster`
+> rebuilt `Prepared` and `Obligations`; strict `CabolBlaster.Theorems`
+> still timed out under a 180s shell cap after replaying `Prepared`.
+> Replacing only the final solver with `trace_state; admit` exposed an
+> unused final indexed-output datum-field tail `rename_i` that could report
+> `too many variable names provided` in scratch traces. The generator now
+> emits the tail rename only when another field split follows; regenerated
+> `CabolBlaster.TheoremsGuardedDatumTrace` builds without generated-name
+> errors. The guarded trace still has 256 residual `have x` goals
+> (146,956 lines), and a same-project address-match compact trace also has
+> 256 goals while growing slightly. Treat this as theorem-shape hygiene and
+> traceability progress, not Bank-02 closure; do not promote address-match
+> compaction as a standalone fix.
 > A later Bank-02 branch-local residual probe in the same preserved
 > workspace copied the compact theorem to
 > `CabolBlaster.TheoremsBranchLocalTrace` and cleared only the output-1 /

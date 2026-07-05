@@ -15598,10 +15598,10 @@ let test_generated_bank02_theorem_splits_indexed_output_datum_fields
   assert_contains lean
     "try cases outputDatumFields <;>";
   assert_contains lean
-    "try rename_i outputDatumField_0 outputDatumFieldRest";
+    "rename_i outputDatumField_0 outputDatumFieldRest";
   assert_contains lean
     "try cases outputDatumFieldRest <;>";
-  assert_contains lean
+  assert_not_contains lean
     "try rename_i outputDatumField_1 outputDatumFieldRest1";
   assert_contains lean
     "try have hSource4IndexedOutput := hSource4";

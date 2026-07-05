@@ -12583,7 +12583,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         in
         let split_field_list ~facts ~max_field_index ~fields_name
             ~field_prefix ~rest_prefix =
-          let rec loop index list_name =
+          let rec loop indent index list_name =
             if index > max_field_index then
               ""
             else
@@ -12596,15 +12596,30 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                 else
                   Printf.sprintf "%s%d" rest_prefix index
               in
+              let tail_split =
+                if index >= max_field_index then
+                  ""
+                else
+                  Printf.sprintf
+                    "%s  try (\n%s    rename_i %s %s\n%s%s  )\n"
+                    indent
+                    indent
+                    field_name
+                    rest_name
+                    (loop (indent ^ "    ") (index + 1) rest_name)
+                    indent
+              in
               Printf.sprintf
-                "  all_goals\n    try cases %s <;>\n      try simp [cabolOutputInlineDatumFieldEquals] at %s ⊢\n    try contradiction\n    try rename_i %s %s\n%s"
+                "%sall_goals\n%s  try cases %s <;>\n%s    try simp [cabolOutputInlineDatumFieldEquals] at %s ⊢\n%s  try contradiction\n%s"
+                indent
+                indent
                 list_name
+                indent
                 facts
-                field_name
-                rest_name
-                (loop (index + 1) rest_name)
+                indent
+                tail_split
           in
-          loop 0 fields_name
+          loop "  " 0 fields_name
         in
         match field_facts, record_facts with
         | [], _ | _, [] -> ""
