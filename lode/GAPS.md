@@ -179,6 +179,28 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > output-role fact extraction and count-hypothesis clearing are ruled out
 > as standalone Bank-00 closure. The next Bank-00 pass should target the
 > prepared `isSuccessful` residual itself or a deeper CEK/Data bridge.
+> A later Bank-00 signer/redeemer-shape scratch in the same preserved
+> opaque-tail workspace split the bounded one-signatory witness and the
+> `BANK-REDEEMER` field spine after the exact three-output branch facts.
+> The signer-only trace kept one residual goal and normalized `hSource1`
+> to the first signatory equality
+> (`/tmp/cabol-bank00-signer-trace.log`, 568 lines). The combined
+> signer/redeemer trace also kept one residual and made the owner,
+> negative balance, remaining lovelace, withdrawn lovelace, and attacker
+> address facts concrete:
+> `hSource1 : owner = first signer`,
+> `hSource5IndexedDatumField : account datum head = Data.I negative`,
+> `hSource3IndexedLovelace : lovelaceOf output0 = remaining`, and
+> `hSource6 : cabolOutputAddressMatches attacker output3 = true ∧
+> withdrawn ≤ lovelaceOf output3`
+> (`/tmp/cabol-bank00-signer-redeemer-trace.log`, 797 lines). The
+> matching strict `CabolBlaster.TheoremsSignerRedeemer` run still timed
+> out under a 300s direct Lean cap and left no
+> `TheoremsSignerRedeemer.olean`
+> (`/tmp/cabol-bank00-signer-redeemer-strict.log`). Treat accessor
+> normalization as useful residual evidence, not closure; the remaining
+> Bank-00 blocker is now the prepared CEK/Data residual over already
+> concrete owner/signatory/output facts.
 > A fresh 2026-07-05 Bank-02 indexed-projection recheck in
 > `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
 > used the current singular indexed-output theorem prelude, including
