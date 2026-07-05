@@ -27,6 +27,7 @@ type scenario =
   | Static_readiness
   | Successful_replay
   | Verified_success
+  | Verified_byte_constant_success
   | Verified_ledger_success
   | Verified_ledger_bytes_success
   | Verified_field_identity_success
@@ -73,7 +74,7 @@ let target_name = "MIDNIGHT-ZKIR-V1"
 
 let backend_mode_name = "official-direct-zkir"
 
-let scenario_count = 22
+let scenario_count = 23
 
 let default_config =
   {
@@ -596,6 +597,22 @@ let field_identity_proof_runner_script =
    printf 'proof runner replay should not run\\n' >&2\n\
    exit 41\n"
 
+let byte_constant_proof_runner_script =
+  "#!/bin/sh\n\
+   if [ \"$1\" = \"--fake-version\" ]; then\n\
+   \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+   \  exit 0\n\
+   fi\n\
+   if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+   \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+   \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"48454C4C4F\"}}}\\n' > \"$5\"\n\
+   \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
+   \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+   \  exit 0\n\
+   fi\n\
+   printf 'proof runner replay should not run\\n' >&2\n\
+   exit 41\n"
+
 let validation_failure_runner_script =
   "#!/bin/sh\n\
    if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -658,6 +675,19 @@ let replay_input ~overwide =
     \  \"witnessReturns\": []\n\
     }\n"
     base_secret_hex suffix
+
+let byte_constant_replay_input =
+  "{\n\
+  \  \"format\": \"cabol-midnight-replay-input\",\n\
+  \  \"version\": 1,\n\
+  \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+  \  \"contract\": \"PURE-BYTE-CONSTANT-OFFICIAL\",\n\
+  \  \"backendMode\": \"official-direct-zkir\",\n\
+  \  \"circuit\": \"run\",\n\
+  \  \"entryArguments\": [],\n\
+  \  \"ledgerSnapshots\": [],\n\
+  \  \"witnessReturns\": []\n\
+  }\n"
 
 let ledger_replay_input =
   "{\n\
@@ -789,6 +819,7 @@ let scenario_name = function
   | Static_readiness -> "static-readiness"
   | Successful_replay -> "successful-replay"
   | Verified_success -> "verified-success"
+  | Verified_byte_constant_success -> "verified-byte-constant-success"
   | Verified_ledger_success -> "verified-ledger-success"
   | Verified_ledger_bytes_success -> "verified-ledger-bytes-success"
   | Verified_field_identity_success -> "verified-field-identity-success"
@@ -812,8 +843,8 @@ let scenario_name = function
 
 let scenario_trusted_success = function
   | Verified_success | Verified_ledger_success | Verified_ledger_bytes_success
-  | Verified_field_identity_success | Verified_incomplete_replay_coverage
-    ->
+  | Verified_field_identity_success | Verified_byte_constant_success
+  | Verified_incomplete_replay_coverage ->
       true
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot | Field_identity_over_modulus
@@ -829,7 +860,7 @@ let scenario_trusted_success = function
 let scenario_gate_status = function
   | Successful_replay -> "blocked-unverified-proof-runner-contract"
   | Verified_success | Verified_ledger_success | Verified_ledger_bytes_success
-  | Verified_field_identity_success ->
+  | Verified_field_identity_success | Verified_byte_constant_success ->
       "proof-runner-success-trusted"
   | Verified_incomplete_replay_coverage ->
       "blocked-incomplete-proof-circuit-replay-coverage"
@@ -844,7 +875,7 @@ let scenario_gate_status = function
 
 let scenario_promotion_status = function
   | Verified_success | Verified_ledger_success | Verified_ledger_bytes_success
-  | Verified_field_identity_success ->
+  | Verified_field_identity_success | Verified_byte_constant_success ->
       "promoted-official-direct-zkir"
   | Verified_incomplete_replay_coverage ->
       "blocked-incomplete-proof-circuit-replay-coverage"
@@ -852,7 +883,7 @@ let scenario_promotion_status = function
 
 let scenario_official_success = function
   | Verified_success | Verified_ledger_success | Verified_ledger_bytes_success
-  | Verified_field_identity_success ->
+  | Verified_field_identity_success | Verified_byte_constant_success ->
       true
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot | Field_identity_over_modulus
@@ -868,7 +899,7 @@ let scenario_official_success = function
 let scenario_proof_runner_succeeded = function
   | Successful_replay | Verified_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_field_identity_success
-  | Verified_incomplete_replay_coverage ->
+  | Verified_byte_constant_success | Verified_incomplete_replay_coverage ->
       true
   | Static_readiness | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
@@ -911,6 +942,7 @@ let scenario_trusted_proof_artifact_count = function
 let scenario_replay_input_validation_status = function
   | Successful_replay | Verified_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_field_identity_success
+  | Verified_byte_constant_success
   | Proof_output_circuit_mismatch | Proof_output_not_object
   | Verification_circuit_mismatch | Verification_output_not_object
   | Verification_success_conflict | Verification_success_not_boolean
@@ -932,6 +964,7 @@ let scenario_replay_input_top_level_shape_status = function
   | Replay_top_level_array -> Some "replay-top-level-not-object"
   | Successful_replay | Verified_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_field_identity_success
+  | Verified_byte_constant_success
   | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
   | Overwide_public_input | Replay_missing_entry_arguments_section
@@ -944,6 +977,7 @@ let scenario_replay_input_top_level_shape_status = function
 let scenario_replay_input_section_shape_status = function
   | Successful_replay | Verified_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_field_identity_success
+  | Verified_byte_constant_success
   | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
   | Overwide_public_input | Proof_output_circuit_mismatch
@@ -957,6 +991,7 @@ let scenario_replay_input_section_shape_status = function
   | Static_readiness | Replay_invalid_json | Replay_top_level_array -> None
 
 let scenario_contract = function
+  | Verified_byte_constant_success -> "PURE-BYTE-CONSTANT-OFFICIAL"
   | Verified_ledger_success | Ledger_snapshot_overflow ->
       "READ-ONLY-LEDGER-DIRECT"
   | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
@@ -987,7 +1022,7 @@ let scenario_expectation = function
         "success-untrusted",
         true )
   | Verified_success | Verified_ledger_success | Verified_ledger_bytes_success
-  | Verified_field_identity_success ->
+  | Verified_field_identity_success | Verified_byte_constant_success ->
       ( "proof-runner-prove-and-verify-succeeded-verified",
         "verification",
         "proof-runner-prove-and-verify-succeeded-verified",
@@ -1102,6 +1137,7 @@ let scenario_missing_digest_fields = function
       [ "proofOutputDigest"; "verificationOutputDigest" ]
   | Successful_replay | Verified_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_field_identity_success
+  | Verified_byte_constant_success
   | Proof_output_circuit_mismatch | Proof_output_not_object
   | Verification_circuit_mismatch | Verification_output_not_object
   | Verification_success_conflict | Verification_success_not_boolean
@@ -1113,24 +1149,25 @@ let scenario_for_iteration seed iteration =
   | 0 -> Static_readiness
   | 1 -> Successful_replay
   | 2 -> Verified_success
-  | 3 -> Verified_ledger_success
-  | 4 -> Verified_ledger_bytes_success
-  | 5 -> Verified_field_identity_success
-  | 6 -> Ledger_snapshot_overflow
-  | 7 -> Ledger_bytes_short_snapshot
-  | 8 -> Field_identity_over_modulus
-  | 9 -> Field_identity_wrong_domain
-  | 10 -> Overwide_public_input
-  | 11 -> Replay_invalid_json
-  | 12 -> Replay_top_level_array
-  | 13 -> Replay_missing_entry_arguments_section
-  | 14 -> Verifier_reject
-  | 15 -> Proof_output_circuit_mismatch
-  | 16 -> Proof_output_not_object
-  | 17 -> Verification_circuit_mismatch
-  | 18 -> Verification_output_not_object
-  | 19 -> Verification_success_conflict
-  | 20 -> Verification_success_not_boolean
+  | 3 -> Verified_byte_constant_success
+  | 4 -> Verified_ledger_success
+  | 5 -> Verified_ledger_bytes_success
+  | 6 -> Verified_field_identity_success
+  | 7 -> Ledger_snapshot_overflow
+  | 8 -> Ledger_bytes_short_snapshot
+  | 9 -> Field_identity_over_modulus
+  | 10 -> Field_identity_wrong_domain
+  | 11 -> Overwide_public_input
+  | 12 -> Replay_invalid_json
+  | 13 -> Replay_top_level_array
+  | 14 -> Replay_missing_entry_arguments_section
+  | 15 -> Verifier_reject
+  | 16 -> Proof_output_circuit_mismatch
+  | 17 -> Proof_output_not_object
+  | 18 -> Verification_circuit_mismatch
+  | 19 -> Verification_output_not_object
+  | 20 -> Verification_success_conflict
+  | 21 -> Verification_success_not_boolean
   | _ -> Verified_incomplete_replay_coverage
 
 module Model = Generated_model
@@ -1296,8 +1333,8 @@ let expected_ledger_replay_row = function
   | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
       Some ("ledger_key", "bytes", "Bytes<32>")
   | Static_readiness | Successful_replay | Verified_success
-  | Verified_field_identity_success | Field_identity_over_modulus
-  | Field_identity_wrong_domain
+  | Verified_byte_constant_success | Verified_field_identity_success
+  | Field_identity_over_modulus | Field_identity_wrong_domain
   | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
   | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
   | Proof_output_not_object | Verification_circuit_mismatch
@@ -1342,6 +1379,26 @@ let assert_ledger_replay_input_row scenario json =
       (Printf.sprintf
          "expected redacted ledgerSnapshots/%s %s %s replay input row in proof-runner artifact"
          compact_name boundary_kind compact_type)
+
+let assert_no_replay_input_rows scenario json =
+  match
+    json_list_path json
+      [
+        "officialDirectProofRunner";
+        "replayInputValidation";
+        "replayInputPayload";
+        "inputRows";
+      ]
+  with
+  | Some [] -> ()
+  | Some rows ->
+      failwith
+        (Printf.sprintf "scenario %s expected no replay input rows, got %d"
+           (scenario_name scenario) (List.length rows))
+  | None ->
+      failwith
+        ("scenario " ^ scenario_name scenario
+       ^ " expected replay input row list")
 
 let assert_field_identity_replay_input_row scenario json =
   let contains_substring needle haystack =
@@ -1867,6 +1924,107 @@ let assert_midnight_read_only_ledger_ir label model_program model_statement ir
       failwith (label ^ " expected variable return model")
   | _ -> failwith (label ^ " expected return model")
 
+let assert_midnight_fixed_byte_constant_ir label model_program model_statement ir
+    circuit =
+  match model_statement with
+  | Model.Stmt_return
+      { value = Model.Expr_variable { compact_name = expected_compact; _ }; _ }
+    ->
+      let expected_source =
+        model_source_name_by_compact label model_program expected_compact
+      in
+      let matching_declarations =
+        ir.Cabol_midnight.Midnight_ir.declarations
+        |> List.filter
+             (fun (declaration : Cabol_midnight.Midnight_ir.declaration) ->
+               String.equal declaration.compact_name expected_compact)
+      in
+      (match matching_declarations with
+      | [ declaration ] ->
+          if declaration.storage <> Cabol_midnight.Midnight_ir.Working then
+            failwith
+              (Printf.sprintf
+                 "%s expected %s to lower as working storage, got %s" label
+                 expected_compact
+                 (Cabol_midnight.Midnight_ir.storage_to_string
+                    declaration.storage));
+          (match declaration.value with
+          | Some (Ast.OpLiteral "HELLO") -> ()
+          | Some operand ->
+              failwith
+                (Printf.sprintf
+                   "%s expected HELLO literal initializer, got %s" label
+                   (Cabol_common.Ast_pp.show_operand operand))
+          | None ->
+              failwith (label ^ " expected fixed byte initializer"))
+      | declarations ->
+          failwith
+            (Printf.sprintf "%s expected one lowered declaration for %s, got %d"
+               label expected_compact (List.length declarations)));
+      assert_string_equal (label ^ " byte constant return type") "Bytes<5>"
+        circuit.Cabol_midnight.Midnight_ir.return_type;
+      (match circuit.body with
+      | [ Cabol_midnight.Midnight_ir.Return { value; value_type; _ } ] ->
+          assert_string_equal (label ^ " return source") expected_source
+            value.source;
+          assert_string_equal (label ^ " return compact") expected_compact
+            value.compact;
+          assert_string_equal (label ^ " return value type") "Bytes<5>"
+            value_type
+      | body ->
+          failwith
+            (Printf.sprintf
+               "%s expected one lowered byte return statement, got %d \
+                statements"
+               label (List.length body)))
+  | Model.Stmt_return _ ->
+      failwith (label ^ " expected variable return model")
+  | _ -> failwith (label ^ " expected return model")
+
+let declaration_for_return_statement label model_program = function
+  | Model.Stmt_return
+      { value = Model.Expr_variable { compact_name = expected_compact; _ }; _ }
+    -> (
+      match
+        List.find_opt
+          (fun (declaration : Model.declaration) ->
+            String.equal declaration.compact_name expected_compact)
+          (Model.program_declarations model_program)
+      with
+      | Some declaration -> declaration
+      | None ->
+          failwith
+            (Printf.sprintf "%s model has no declaration for returned %s"
+               label expected_compact))
+  | Model.Stmt_return _ ->
+      failwith (label ^ " expected variable return model")
+  | _ -> failwith (label ^ " expected return model")
+
+let assert_midnight_return_lowering_intent label model_program model_entry
+    model_return parsed =
+  let ir, circuit = assert_midnight_lowering label model_entry parsed in
+  match
+    (declaration_for_return_statement label model_program model_return)
+      .privacy_role
+  with
+  | Model.Public_ledger_snapshot ->
+      assert_midnight_read_only_ledger_ir label model_program model_return ir
+        circuit
+  | Model.Local_scratch ->
+      assert_midnight_fixed_byte_constant_ir label model_program model_return ir
+        circuit
+  | role ->
+      failwith
+        (Printf.sprintf "%s unsupported generated return privacy role %s" label
+           (match role with
+           | Model.Source_only -> "source-only"
+           | Model.Public_entry_input -> "public-entry-input"
+           | Model.Public_ledger_snapshot -> "public-ledger-snapshot"
+           | Model.Public_ledger_output -> "public-ledger-output"
+           | Model.Private_witness_input -> "private-witness-input"
+           | Model.Local_scratch -> "local-scratch"
+           | Model.Invalid_profile_fixture -> "invalid-profile"))
+
 let assert_midnight_positive_intent label model_program (parsed : Ast.program) =
   if parsed.procedure.node.paragraphs <> [] then
     failwith (label ^ " Midnight positive source should not parse paragraphs");
@@ -1898,11 +2056,8 @@ let assert_midnight_positive_intent label model_program (parsed : Ast.program) =
       | [ model_return ], [ parsed_return ] ->
           assert_midnight_return_statement_intent label model_program
             model_return parsed_return;
-          let ir, circuit =
-            assert_midnight_lowering label model_entry parsed
-          in
-          assert_midnight_read_only_ledger_ir label model_program model_return
-            ir circuit
+          assert_midnight_return_lowering_intent label model_program model_entry
+            model_return parsed
       | _ ->
           failwith
             (label
@@ -2091,6 +2246,25 @@ let assert_generated_model_skeleton () =
         failwith
           "midnight read-only ledger declaration must be a ledger snapshot"
   | _ -> failwith "midnight read-only ledger model must contain one declaration");
+  let byte_constant = Model.midnight_fixed_byte_constant_program () in
+  assert_model_ids_nonempty "midnight fixed-byte constant model" byte_constant;
+  assert_target "midnight fixed-byte constant model" "MIDNIGHT-ZKIR-V1"
+    byte_constant;
+  assert_backend "midnight fixed-byte constant model" "official-direct-zkir"
+    byte_constant;
+  if program_contains_intrinsic "PERSISTENT-HASH" byte_constant then
+    failwith "midnight fixed-byte constant model must not contain hash intent";
+  (match byte_constant.declarations with
+  | [ declaration ] ->
+      if declaration.semantic_domain <> Model.Domain_byte_vector then
+        failwith
+          "midnight fixed-byte constant declaration must preserve byte-vector \
+           domain";
+      if declaration.privacy_role <> Model.Local_scratch then
+        failwith
+          "midnight fixed-byte constant declaration must be local scratch"
+  | _ ->
+      failwith "midnight fixed-byte constant model must contain one declaration");
   let invalid = Model.invalid_target_program () in
   assert_model_ids_nonempty "invalid target model" invalid;
   assert_target "invalid target model" "PLUTUS-UPLC-V3" invalid;
@@ -2133,6 +2307,8 @@ let assert_generated_model_invariants () =
     (Model.midnight_pure_hash_program ());
   assert_program_valid "midnight read-only ledger model"
     (Model.midnight_read_only_ledger_program ());
+  assert_program_valid "midnight fixed-byte constant model"
+    (Model.midnight_fixed_byte_constant_program ());
   assert_program_valid "invalid target fixture"
     (Model.invalid_target_program ());
   assert_program_valid "missing target fixture"
@@ -2222,6 +2398,26 @@ let assert_generated_model_positive_renderers () =
     read_only;
   assert_positive_parser_intent "midnight read-only ledger renderer"
     read_only_model read_only;
+  let byte_constant_model = Model.midnight_fixed_byte_constant_program () in
+  let byte_constant =
+    render_positive_or_fail "midnight fixed-byte constant model"
+      byte_constant_model
+  in
+  assert_contains_text "midnight fixed-byte constant renderer"
+    "COMPILER-TARGET. MIDNIGHT-ZKIR-V1." byte_constant.source;
+  assert_contains_text "midnight fixed-byte constant renderer"
+    "WORKING-STORAGE SECTION." byte_constant.source;
+  assert_contains_text "midnight fixed-byte constant renderer"
+    "01 RESULT-BYTES OCTET-VECTOR LENGTH 5 VALUE \"HELLO\"."
+    byte_constant.source;
+  assert_contains_text "midnight fixed-byte constant renderer"
+    "ENTRY-POINT RUN." byte_constant.source;
+  assert_contains_text "midnight fixed-byte constant renderer"
+    "GOBACK RETURNING RESULT-BYTES." byte_constant.source;
+  assert_rendered_target "midnight fixed-byte constant renderer"
+    "MIDNIGHT-ZKIR-V1" byte_constant;
+  assert_positive_parser_intent "midnight fixed-byte constant renderer"
+    byte_constant_model byte_constant;
   assert_render_error "invalid target renderer" "CABOL-RENDER-NOT-POSITIVE"
     (Model.invalid_target_program ());
   assert_render_error "invalid octet-vector-as-field renderer"
@@ -4203,6 +4399,7 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verified_ledger_success -> ledger_proof_runner_script
     | Verified_ledger_bytes_success -> ledger_bytes_proof_runner_script
     | Verified_field_identity_success -> field_identity_proof_runner_script
+    | Verified_byte_constant_success -> byte_constant_proof_runner_script
     | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
     | Field_identity_over_modulus | Field_identity_wrong_domain
     | Replay_invalid_json | Replay_top_level_array
@@ -4240,6 +4437,10 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verified_field_identity_success ->
         let path = Filename.concat dir "contract.midnight-replay-input.json" in
         write_text_file path field_identity_valid_replay_input;
+        Some path
+    | Verified_byte_constant_success ->
+        let path = Filename.concat dir "contract.midnight-replay-input.json" in
+        write_text_file path byte_constant_replay_input;
         Some path
     | Ledger_snapshot_overflow ->
         let path = Filename.concat dir "contract.midnight-replay-input.json" in
@@ -4305,6 +4506,10 @@ let compile_midnight_replay_scenario scenario iteration =
       | Verified_field_identity_success | Field_identity_over_modulus
       | Field_identity_wrong_domain ->
           parse_pure_identity_field ()
+      | Verified_byte_constant_success ->
+          parse_rendered_source "verified byte constant model"
+            (render_positive_or_fail "verified byte constant model"
+               (Model.midnight_fixed_byte_constant_program ()))
       | Verified_incomplete_replay_coverage -> parse_privacy_bulletin_board ()
       | Static_readiness | Successful_replay | Verified_success
       | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
@@ -4454,6 +4659,7 @@ let assert_replay_artifact scenario json =
   | Verified_ledger_success | Verified_ledger_bytes_success
   | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot ->
       assert_ledger_replay_input_row scenario json
+  | Verified_byte_constant_success -> assert_no_replay_input_rows scenario json
   | Verified_field_identity_success | Field_identity_over_modulus
   | Field_identity_wrong_domain ->
       assert_field_identity_replay_input_row scenario json
@@ -4522,7 +4728,8 @@ let assert_replay_artifact scenario json =
       assert_bool [ "sourceArtifactStatuses"; "preReplayProofArtifactIndex"; "present" ] false json
   | Successful_replay | Verified_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_field_identity_success
-  | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
+  | Verified_byte_constant_success | Ledger_snapshot_overflow
+  | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
   | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
   | Replay_missing_entry_arguments_section

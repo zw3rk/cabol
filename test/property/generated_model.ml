@@ -1475,6 +1475,19 @@ let midnight_current_value_declaration =
     boundary_phase = Phase_input_adapter;
   }
 
+let midnight_result_bytes_declaration =
+  {
+    declaration_id = "model:decl:midnight:result-bytes";
+    source_name = "RESULT-BYTES";
+    compact_name = "result_bytes";
+    spelling = spelling "01 RESULT-BYTES OCTET-VECTOR LENGTH 5 VALUE \"HELLO\".";
+    canonical_pic = Some "PIC X(5)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
 let midnight_pure_hash_program () =
   let secret =
     Expr_variable
@@ -1669,6 +1682,99 @@ let midnight_read_only_ledger_program () =
         {
           outcome_id = "model:outcome:midnight:read-only-ledger:program";
           return_value = Some "current_value";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_fixed_byte_constant_program () =
+  let result_bytes =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:result-bytes";
+        compact_name = "result_bytes";
+      }
+  in
+  let return_value =
+    Stmt_return
+      {
+        statement_id = "model:stmt:midnight:return-result-bytes";
+        value = result_bytes;
+        spelling = spelling "GOBACK RETURNING RESULT-BYTES.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:run-byte-constant";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments = [];
+      statements = [ return_value ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:byte-constant:success";
+            return_value = Some "48454C4C4F";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:fixed-byte-constant";
+    contract_name = "PURE-BYTE-CONSTANT-OFFICIAL";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id = "model:division:midnight:byte-constant:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:byte-constant:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:byte-constant:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:byte-constant:working-storage";
+                section_kind = Working_storage_section;
+                declarations = [ midnight_result_bytes_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:byte-constant:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id = "model:section:midnight:byte-constant:entry";
+                section_kind = Linkage_section;
+                declarations = [];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations = [ midnight_result_bytes_declaration ];
+    entry_points = [ entry ];
+    scenarios = [];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:fixed-byte-constant:program";
+          return_value = Some "48454C4C4F";
           ledger_writes = [];
         };
   }

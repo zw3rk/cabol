@@ -2692,9 +2692,10 @@ The generated-property harness has now started as a separate executable:
 `midnight-proof-runner-replay-schema`, compiles official-direct
 fake-runner paths for static readiness, untrusted pure-hash replay,
 verified pure-hash success, verified scalar read-only ledger success,
-verified byte-vector read-only ledger success, scalar ledger snapshot
-overflow rejection, byte-vector ledger snapshot exact-width rejection,
-and overwide public input rejection, then asserts the stable
+verified fixed-byte constant return success, verified byte-vector
+read-only ledger success, scalar ledger snapshot overflow rejection,
+byte-vector ledger snapshot exact-width rejection, and overwide public
+input rejection, then asserts the stable
 `contract.midnight-proof-runner-replay.json` schema, machine
 phase/code/outcome fields, digest fields, command summaries, redaction
 policy, top-level selected external contract decision fields for the
@@ -2791,8 +2792,9 @@ points, scenarios, and expected outcomes carry stable model IDs, source
 spelling, canonical PIC/USAGE intent, semantic domain, privacy role,
 boundary phase, and expected failures. The
 `generated-model-skeleton` property constructs a Cardano scalar model, a
-Midnight pure-hash model, a rejected `PLUTUS-UPLC-V3` model, and an
-overwide `PIC X(64)` boundary scenario without rendering CABOL source.
+Midnight pure-hash model, a Midnight fixed-byte constant return model, a
+rejected `PLUTUS-UPLC-V3` model, and an overwide `PIC X(64)` boundary
+scenario without rendering CABOL source.
 The generated model now also has the first canonical invariant gate:
 `validate_program` and `validate_scenario` reject malformed model
 construction before rendering, including octet-vector-to-field
@@ -2806,12 +2808,14 @@ open.
 The first positive renderer layer now exists in
 `test/property/generated_renderer.ml`. It validates a positive model
 before rendering, emits complete `.cabol` contracts for the Cardano
-scalar, Midnight pure-hash, and Midnight scalar read-only ledger models,
-uses the v1 Midnight hash/disclosure and read-only `GOBACK RETURNING`
-forms, and the `generated-model-positive-renderers` property parses the
-rendered source through the real parser while checking the parsed
-compiler target and lowered Midnight intent. This closes the first PBT-E
-renderer slice plus the first PBT-G scalar ledger-read broadening case:
+scalar, Midnight pure-hash, Midnight scalar read-only ledger, and
+Midnight fixed-byte constant return models, uses the v1 Midnight
+hash/disclosure, initialized `WORKING-STORAGE`, and read-only/local
+`GOBACK RETURNING` forms, and the `generated-model-positive-renderers`
+property parses the rendered source through the real parser while
+checking the parsed compiler target and lowered Midnight intent. This
+closes the first PBT-E renderer slice plus the first PBT-G scalar
+ledger-read and fixed-byte constant broadening cases:
 invalid-profile renderers, broader positive shapes, scenario/ABI
 generation, shrinkers, replay files, oracles, and source-level
 `PROPERTY-TESTING SECTION` syntax remain open.
