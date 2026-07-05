@@ -5330,6 +5330,13 @@ operands and a Boolean result, and all Boolean results must occupy a
 single IrSource field. Malformed rows block with explicit
 `official-irsource-binary-op-*` reasons instead of emitting a
 best-effort `test_eq` / `less_than` over merely same-width fields.
+Ordinary `Uint<64>` arithmetic operators (`add` / `+`, `subtract` / `-`,
+`multiply` / `*`, and `divide` / `/`) now fail closed with
+`official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:<op>`
+instead of the generic binary-op fallback until CABOL pins bounded
+unsigned overflow/range semantics. The compiler-generated
+`(index - 1)` shape for source `OCCURS` reads remains the only promoted
+subtraction path.
 Internal target-typing hints now recurse through already-supported
 operator nodes before readiness is checked. A fixed-width byte equality
 such as `data_constr_field_bytes(raw, 0) != expected` therefore keeps

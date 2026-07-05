@@ -5974,6 +5974,37 @@ let lower_subtract_one_index_adapter_instruction ctx circuit instruction payload
     true)
   else false
 
+let uint_arithmetic_operator_canonical = function
+  | "add" | "+" -> Some "add"
+  | "subtract" | "-" -> Some "subtract"
+  | "multiply" | "*" -> Some "multiply"
+  | "divide" | "/" -> Some "divide"
+  | _ -> None
+
+let uint_arithmetic_policy_blocker payload circuit ~op ~left_wire_id
+    ~right_wire_id ~output_wire_id =
+  match uint_arithmetic_operator_canonical op with
+  | None -> None
+  | Some canonical ->
+      let left_type =
+        payload_type_or_wire_type payload "leftType" circuit left_wire_id
+      in
+      let right_type =
+        payload_type_or_wire_type payload "rightType" circuit right_wire_id
+      in
+      let output_type =
+        payload_type_or_wire_type payload "expressionType" circuit output_wire_id
+      in
+      if
+        Option.is_some (uint_bits_of_type left_type)
+        && Option.is_some (uint_bits_of_type right_type)
+        && Option.is_some (uint_bits_of_type output_type)
+      then
+        Some
+          ( "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:"
+          ^ canonical )
+      else None
+
 let lower_binary_op_instruction ctx circuit instruction =
   match instruction.encoder_payload with
   | Some payload -> (
@@ -6106,8 +6137,16 @@ let lower_binary_op_instruction ctx circuit instruction =
                           (emit_not ~source_instruction:instruction ctx
                              ~a:less_index))
                 | unsupported ->
-                    add_ir_source_blocker ctx
-                      ("official-irsource-binary-op-unsupported:" ^ unsupported);
+                    (match
+                       uint_arithmetic_policy_blocker payload circuit
+                         ~op:unsupported ~left_wire_id ~right_wire_id
+                         ~output_wire_id
+                     with
+                    | Some blocker -> add_ir_source_blocker ctx blocker
+                    | None ->
+                        add_ir_source_blocker ctx
+                          ( "official-irsource-binary-op-unsupported:"
+                          ^ unsupported ));
                     None
               in
               match output_index with
@@ -7266,6 +7305,56 @@ let map_lookup_output_wire_ids instructions =
   |> List.concat_map (fun instruction -> instruction.output_wire_ids)
   |> unique_strings
 
+let uint_arithmetic_policy_instruction_blocker circuit instruction =
+  match (instruction.opcode, instruction.encoder_payload) with
+  | Expr_binary_op, Some payload -> (
+      match
+        ( json_string_value "operatorKind" payload,
+          json_string_value "operator" payload,
+          json_string_value "leftInputWireId" payload,
+          json_string_value "rightInputWireId" payload,
+          json_string_value "outputExpressionWireId" payload )
+      with
+      | operator_kind, operator, Some left_wire_id, Some right_wire_id,
+        Some output_wire_id ->
+          let op =
+            match operator_kind with
+            | Some value -> value
+            | None -> Option.value operator ~default:""
+          in
+          uint_arithmetic_policy_blocker payload circuit ~op ~left_wire_id
+            ~right_wire_id ~output_wire_id
+      | _ -> None)
+  | _ -> None
+
+let rec wire_uint_arithmetic_policy_blockers circuit seen wire_id =
+  if List.mem wire_id seen then []
+  else
+    let seen = wire_id :: seen in
+    wire_producers circuit wire_id
+    |> List.concat_map (fun instruction ->
+           let own =
+             match uint_arithmetic_policy_instruction_blocker circuit instruction with
+             | Some blocker -> [ blocker ]
+             | None -> []
+           in
+           own
+           @ (instruction.input_wire_ids
+             |> List.concat_map
+                  (wire_uint_arithmetic_policy_blockers circuit seen)))
+    |> unique_strings
+
+let instruction_uint_arithmetic_policy_blockers circuit instruction =
+  let own =
+    match uint_arithmetic_policy_instruction_blocker circuit instruction with
+    | Some blocker -> [ blocker ]
+    | None -> []
+  in
+  own
+  @ (instruction.input_wire_ids
+    |> List.concat_map (wire_uint_arithmetic_policy_blockers circuit []))
+  |> unique_strings
+
 let return_depends_on_map_lookup circuit instruction =
   match (instruction.opcode, instruction.encoder_payload) with
   | Wire_return, Some payload -> (
@@ -7349,12 +7438,19 @@ let lower_ir_source_instructions ctx circuit instructions =
                 add_ir_source_blocker ctx data_identity_semantics_blocker
               else if raw_data_boundary_instruction circuit instruction then
                 add_ir_source_blocker ctx data_boundary_semantics_blocker
-              else if return_depends_on_map_lookup circuit instruction then
-                add_ir_source_blocker ctx
-                  "official-irsource-map-lookup-output-unbound"
               else
-                add_ir_source_blocker ctx
-                  "official-irsource-wire-memory-unbound")
+                match
+                  instruction_uint_arithmetic_policy_blockers circuit instruction
+                with
+                | blocker :: rest ->
+                    List.iter (add_ir_source_blocker ctx) (blocker :: rest)
+                | [] ->
+                    if return_depends_on_map_lookup circuit instruction then
+                      add_ir_source_blocker ctx
+                        "official-irsource-map-lookup-output-unbound"
+                    else
+                      add_ir_source_blocker ctx
+                        "official-irsource-wire-memory-unbound")
             deferred
   in
   loop instructions

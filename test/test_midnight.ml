@@ -21376,6 +21376,61 @@ let test_midnight_official_irsource_lowers_remaining_comparison_spellings _ =
     "official-irsource-opcode-unsupported:wire.expr.binary-op"
     official_text
 
+let test_midnight_official_irsource_blocks_uint_arithmetic_policy _ =
+  let cases =
+    [
+      ("add", "add", "add");
+      ("plus", "+", "add");
+      ("subtract", "subtract", "subtract");
+      ("minus", "-", "subtract");
+      ("multiply", "multiply", "multiply");
+      ("times", "*", "multiply");
+      ("divide", "divide", "divide");
+      ("slash", "/", "divide");
+    ]
+  in
+  List.iter
+    (fun (case_id, operator_kind, canonical) ->
+      let encoder_input =
+        binary_op_encoder_input
+          ~contract:("BINARY-UINT-ARITHMETIC-" ^ String.uppercase_ascii case_id)
+          ~circuit:("binary_uint_arithmetic_" ^ case_id)
+          ~source_name:
+            ("BINARY-UINT-ARITHMETIC-" ^ String.uppercase_ascii case_id)
+          ~return_type:"Uint<64>" ~operator:operator_kind
+          ~operator_kind ~expression_type:"Uint<64>"
+          ~output_wire_type:"Uint<64>" ()
+      in
+      let emitter =
+        Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input
+          encoder_input
+        |> Cabol_midnight.Midnight_ir.pp_json
+      in
+      assert_contains (case_id ^ " arithmetic row keeps typed model valid")
+        {|"typedModelValid": true|} emitter;
+      let ir_source_validation =
+        ir_source_validation_for_encoder_input encoder_input
+      in
+      assert_contains
+        (case_id ^ " arithmetic blocks official irsource")
+        {|"internalShapeReady": false|} ir_source_validation;
+      assert_contains
+        (case_id ^ " arithmetic names range policy blocker")
+        ( "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:"
+        ^ canonical )
+        ir_source_validation;
+      assert_not_contains
+        (case_id ^ " arithmetic avoids generic binary blocker")
+        ("official-irsource-binary-op-unsupported:" ^ operator_kind)
+        ir_source_validation;
+      assert_not_contains
+        (case_id ^ " arithmetic avoids type fallback")
+        "official-irsource-type-unsupported" ir_source_validation;
+      assert_not_contains
+        (case_id ^ " arithmetic avoids unbound fallback")
+        "official-irsource-wire-memory-unbound" ir_source_validation)
+    cases
+
 let test_midnight_official_irsource_blocks_scalar_equality_type_mismatch _ =
   let encoder_input =
     binary_op_encoder_input ~contract:"BINARY-SCALAR-EQUALITY-MISMATCH"
@@ -30309,6 +30364,10 @@ END CONTRACT SOURCE-LINKAGE-OCCURS-INDEX-HANDOFF.
     "official-irsource-type-unsupported" official_text;
   assert_not_contains "source linkage OCCURS index avoids subtract blocker"
     "official-irsource-binary-op-unsupported:subtract" official_text;
+  assert_not_contains
+    "source linkage OCCURS index avoids arithmetic policy blocker"
+    "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:subtract"
+    official_text;
   assert_not_contains "source linkage OCCURS index avoids generic index blocker"
     "official-irsource-opcode-unsupported:wire.expr.index-access"
     official_text;
@@ -51281,6 +51340,9 @@ let suite =
          "official irsource lowers remaining comparison spellings"
          >::
          test_midnight_official_irsource_lowers_remaining_comparison_spellings;
+         "official irsource blocks uint arithmetic policy"
+         >::
+         test_midnight_official_irsource_blocks_uint_arithmetic_policy;
          "official irsource blocks scalar equality type mismatch"
          >::
          test_midnight_official_irsource_blocks_scalar_equality_type_mismatch;
