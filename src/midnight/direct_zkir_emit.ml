@@ -223,6 +223,28 @@ let string_has_prefix ~prefix value =
   let prefix_len = String.length prefix in
   String.length value >= prefix_len && String.sub value 0 prefix_len = prefix
 
+let compact_identifier_char = function
+  | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' -> true
+  | _ -> false
+
+let string_references_compact_identifier ~identifier value =
+  let identifier_len = String.length identifier in
+  let value_len = String.length value in
+  let boundary_before index =
+    index = 0 || not (compact_identifier_char value.[index - 1])
+  in
+  let boundary_after index =
+    index + identifier_len >= value_len
+    || not (compact_identifier_char value.[index + identifier_len])
+  in
+  let rec loop index =
+    index + identifier_len <= value_len
+    && ((String.sub value index identifier_len = identifier
+         && boundary_before index && boundary_after index)
+       || loop (index + 1))
+  in
+  identifier_len > 0 && loop 0
+
 let official_serializer_pin_to_json pin =
   `Assoc
     [
@@ -7793,7 +7815,8 @@ let official_ir_source_candidate_json ~contract
   if initial_blockers <> [] then
     {
       ir_source_ready = false;
-      ir_source_blockers = unique_strings initial_blockers;
+      ir_source_blockers =
+        unique_strings (source_shape_blockers @ initial_blockers);
       ir_source_json = None;
       ir_source_text = "";
       ir_source_map = None;
@@ -8402,8 +8425,13 @@ let official_serializer_contract_json ?official_serializer_pin rows =
           "CABOL has a deterministic official-text candidate AST and untrusted Midnight IrSource JSON candidates for a closed pure-public subset, but it has not validated or promoted official .zkir artifacts by text emission alone. Candidate files under direct-zkir/official-text/ are staging artifacts only." );
     ]
 
-let source_shape_markers_of_text text =
+let source_shape_markers_of_text ?(search_index_compacts = []) text =
   let has needle = string_contains ~needle text in
+  let references_search_index =
+    List.exists
+      (fun identifier -> string_references_compact_identifier ~identifier text)
+      search_index_compacts
+  in
   let add condition marker acc = if condition then marker :: acc else acc in
   []
   |> add (has "__perform_active") "dynamic-perform-marker"
@@ -8417,50 +8445,59 @@ let source_shape_markers_of_text text =
   |> add (has "UNSTRING-POINTER-RANGE") "unstring-pointer"
   |> add (has "INSPECT count") "inspect-tallying"
   |> add (has "INSPECT REPLACING") "inspect-replacing"
+  |> add references_search_index "search-unrolled"
+  |> add (has "?") "finite-conditional-expression"
 
-let source_shape_markers_of_expression (expr : Midnight_ir.expression) =
-  source_shape_markers_of_text expr.Midnight_ir.source
-  @ source_shape_markers_of_text expr.Midnight_ir.compact
+let source_shape_markers_of_expression ?(search_index_compacts = [])
+    (expr : Midnight_ir.expression) =
+  source_shape_markers_of_text ~search_index_compacts expr.Midnight_ir.source
+  @ source_shape_markers_of_text ~search_index_compacts expr.Midnight_ir.compact
 
-let source_shape_markers_of_reject code reason =
-  source_shape_markers_of_text code
+let source_shape_markers_of_reject ?(search_index_compacts = []) code reason =
+  source_shape_markers_of_text ~search_index_compacts code
   @
   match reason with
   | None -> []
-  | Some reason -> source_shape_markers_of_text reason
+  | Some reason -> source_shape_markers_of_text ~search_index_compacts reason
 
-let rec source_shape_markers_of_statement = function
+let rec source_shape_markers_of_statement ~search_index_compacts = function
   | Midnight_ir.Assign { target; source; _ } ->
-      source_shape_markers_of_expression target
-      @ source_shape_markers_of_expression source
+      source_shape_markers_of_expression ~search_index_compacts target
+      @ source_shape_markers_of_expression ~search_index_compacts source
   | Midnight_ir.MapInsert { key; value; _ } ->
-      source_shape_markers_of_expression key
-      @ source_shape_markers_of_expression value
+      source_shape_markers_of_expression ~search_index_compacts key
+      @ source_shape_markers_of_expression ~search_index_compacts value
   | Midnight_ir.If { condition; then_body; else_body; _ } ->
-      source_shape_markers_of_expression condition
-      @ source_shape_markers_of_statements then_body
-      @ source_shape_markers_of_statements else_body
+      source_shape_markers_of_expression ~search_index_compacts condition
+      @ source_shape_markers_of_statements ~search_index_compacts then_body
+      @ source_shape_markers_of_statements ~search_index_compacts else_body
   | Midnight_ir.Reject { code; reason; _ } ->
-      source_shape_markers_of_reject code reason
+      source_shape_markers_of_reject ~search_index_compacts code reason
   | Midnight_ir.HostCall { args; returning; _ } ->
-      List.concat_map source_shape_markers_of_expression args
+      List.concat_map
+        (source_shape_markers_of_expression ~search_index_compacts)
+        args
       @
       (match returning with
       | None -> []
-      | Some returning -> source_shape_markers_of_expression returning)
+      | Some returning ->
+          source_shape_markers_of_expression ~search_index_compacts returning)
   | Midnight_ir.Display { message; _ } ->
-      source_shape_markers_of_expression message
+      source_shape_markers_of_expression ~search_index_compacts message
   | Midnight_ir.Return { value; _ } ->
-      source_shape_markers_of_expression value
+      source_shape_markers_of_expression ~search_index_compacts value
   | Midnight_ir.ExitCircuit _ -> []
 
-and source_shape_markers_of_statements statements =
-  statements |> List.concat_map source_shape_markers_of_statement
+and source_shape_markers_of_statements ~search_index_compacts statements =
+  statements
+  |> List.concat_map
+       (source_shape_markers_of_statement ~search_index_compacts)
 
 let official_ir_source_source_shape_blockers_for_circuit
-    (circuit : Midnight_ir.circuit) =
+    ~search_index_compacts (circuit : Midnight_ir.circuit) =
   let markers =
-    source_shape_markers_of_statements circuit.Midnight_ir.body
+    source_shape_markers_of_statements ~search_index_compacts
+      circuit.Midnight_ir.body
     |> unique_strings
   in
   let has marker = string_list_contains marker markers in
@@ -8476,6 +8513,10 @@ let official_ir_source_source_shape_blockers_for_circuit
        "official-irsource-source-perform-until-dynamic-unroll-not-lowered"
   |> add (has "nested-exit-dynamic")
        "official-irsource-source-nested-exit-perform-dynamic-control-not-lowered"
+  |> add (has "search-unrolled")
+       "official-irsource-source-search-unrolled-control-not-lowered"
+  |> add (has "search-unrolled" && has "finite-conditional-expression")
+       "official-irsource-source-search-dynamic-table-materialization-not-lowered"
   |> add (dynamic_loop && has "string-runtime-delimiter")
        "official-irsource-source-dynamic-string-runtime-delimiter-not-lowered"
   |> add (dynamic_loop && has "string-pointer")
@@ -8491,10 +8532,17 @@ let official_ir_source_source_shape_blockers_for_circuit
   |> unique_strings
 
 let official_ir_source_source_shape_blockers_by_circuit (ir : Midnight_ir.t) =
+  let search_index_compacts =
+    ir.Midnight_ir.synthetic_values
+    |> List.filter_map (fun value ->
+           match value.Midnight_ir.synthetic_kind with
+           | Midnight_ir.OccursIndex -> Some value.Midnight_ir.synthetic_compact_name)
+  in
   ir.Midnight_ir.circuits
   |> List.map (fun (circuit : Midnight_ir.circuit) ->
          ( circuit.Midnight_ir.compact_name,
-           official_ir_source_source_shape_blockers_for_circuit circuit ))
+           official_ir_source_source_shape_blockers_for_circuit
+             ~search_index_compacts circuit ))
 
 let official_text_json
     ?official_serializer_pin

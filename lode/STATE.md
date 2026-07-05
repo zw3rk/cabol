@@ -164,6 +164,15 @@ explicitly promoted. This does not block the already-promoted
 source-level local materialized `WORKING-STORAGE OCCURS` finite
 conditional return path, which has verified official-direct replay
 evidence and does not rely on dynamic `PERFORM` marker rows.
+Lowered source `SEARCH` now gets the same IrSource-only fail-closed
+treatment: circuits that reference SEARCH-generated synthetic
+`OCCURS` indexes keep direct/raw handoff readiness while reporting
+`official-irsource-source-search-unrolled-control-not-lowered`, and
+SEARCH table reads that were materialized through finite dynamic
+conditionals additionally report
+`official-irsource-source-search-dynamic-table-materialization-not-lowered`.
+No official success is claimed for SEARCH until its unrolled control and
+table-materialization semantics are explicitly promoted.
 
 2026-07-05 Midnight MZK-N contract-reject follow-up: the versioned
 `contractInterface` object now projects declared

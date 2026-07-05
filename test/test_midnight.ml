@@ -44348,7 +44348,16 @@ END CONTRACT SEARCH-DIRECT-HANDOFF.
   assert_contains "source SEARCH raw artifact keeps assignment opcode"
     "encode.assign" direct_raw_artifact;
   assert_contains "source SEARCH raw artifact keeps binary opcode"
-    "encode.expr.binary-op" direct_raw_artifact
+    "encode.expr.binary-op" direct_raw_artifact;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "source SEARCH blocks irsource promotion"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source SEARCH names unrolled control blocker"
+    "official-irsource-source-search-unrolled-control-not-lowered"
+    official_text;
+  assert_not_contains "source SEARCH does not claim dynamic table materialization"
+    "official-irsource-source-search-dynamic-table-materialization-not-lowered"
+    official_text
 
 let test_midnight_source_search_explicit_varying_lowers_to_direct_handoff _ =
   let source =
@@ -45643,7 +45652,16 @@ END CONTRACT SEARCH-DYNAMIC-TABLE-VALUE-MATERIALIZED.
     "out_value = disclose((input_idx == 1 ? 5 : (input_idx == 2 ? 8 : 13)));"
     compact;
   assert_not_contains "dynamic SEARCH table value avoids array access" "nums["
-    compact
+    compact;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "dynamic SEARCH table blocks irsource promotion"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "dynamic SEARCH table names unrolled control blocker"
+    "official-irsource-source-search-unrolled-control-not-lowered"
+    official_text;
+  assert_contains "dynamic SEARCH table names materialization blocker"
+    "official-irsource-source-search-dynamic-table-materialization-not-lowered"
+    official_text
 
 let test_midnight_search_dynamic_field_table_materialization_lowers _ =
   let source =
