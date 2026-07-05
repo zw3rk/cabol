@@ -1941,6 +1941,19 @@ let midnight_result_bytes_declaration =
     boundary_phase = Phase_source_only;
   }
 
+let midnight_source_flag_declaration =
+  {
+    declaration_id = "model:decl:midnight:boolean-value-constant:source-flag";
+    source_name = "SOURCE-FLAG";
+    compact_name = "source_flag";
+    spelling = spelling "01 SOURCE-FLAG PIC BOOLEAN VALUE TRUE.";
+    canonical_pic = Some "PIC BOOLEAN";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_boolean;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
 let midnight_domain_separator_declaration =
   {
     declaration_id = "model:decl:midnight:witness-hash:domain-separator";
@@ -2900,6 +2913,105 @@ let midnight_fixed_byte_constant_program () =
         {
           outcome_id = "model:outcome:midnight:fixed-byte-constant:program";
           return_value = Some "48454C4C4F";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_boolean_value_constant_program () =
+  let source_flag =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:boolean-value-constant:source-flag";
+        compact_name = "source_flag";
+      }
+  in
+  let return_value =
+    Stmt_return
+      {
+        statement_id =
+          "model:stmt:midnight:boolean-value-constant:return-source-flag";
+        value = source_flag;
+        spelling = spelling "GOBACK RETURNING SOURCE-FLAG.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:boolean-value-constant:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments = [];
+      statements = [ return_value ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:boolean-value-constant:success";
+            return_value = Some "true";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:boolean-value-constant";
+    contract_name = "PURE-BOOLEAN-VALUE-CONSTANT-OFFICIAL";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id =
+            "model:division:midnight:boolean-value-constant:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:boolean-value-constant:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:boolean-value-constant:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:boolean-value-constant:working-storage";
+                section_kind = Working_storage_section;
+                declarations = [ midnight_source_flag_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id =
+            "model:division:midnight:boolean-value-constant:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:boolean-value-constant:entry";
+                section_kind = Linkage_section;
+                declarations = [];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations = [ midnight_source_flag_declaration ];
+    entry_points = [ entry ];
+    scenarios = [];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id =
+            "model:outcome:midnight:boolean-value-constant:program";
+          return_value = Some "true";
           ledger_writes = [];
         };
   }

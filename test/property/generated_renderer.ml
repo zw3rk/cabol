@@ -888,7 +888,8 @@ let render_midnight_fixed_byte_constant_program program =
                 ]
           | Ok statements, Some declaration
             when declaration.privacy_role = Model.Local_scratch
-                 && declaration.semantic_domain = Model.Domain_byte_vector -> (
+                 && (declaration.semantic_domain = Model.Domain_byte_vector
+                    || declaration.semantic_domain = Model.Domain_boolean) -> (
               match render_initialized_constant_declaration declaration with
               | Ok declaration_line ->
                   let source =
@@ -932,8 +933,8 @@ let render_midnight_fixed_byte_constant_program program =
                   render_error ~model_id:entry.entry_id
                     ~code:"CABOL-RENDER-SHAPE"
                     ~message:
-                      "Midnight fixed-byte constant renderer expects a local \
-                       byte-vector return";
+                      "Midnight constant renderer expects a local byte-vector \
+                       or Boolean return";
                 ])
       | _ ->
           Error
@@ -948,7 +949,7 @@ let render_midnight_fixed_byte_constant_program program =
         [
           render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
             ~message:
-              "Midnight fixed-byte constant renderer expects one entry point";
+              "Midnight constant renderer expects one entry point";
         ]
 
 let render_midnight_program program =

@@ -344,7 +344,10 @@ Source-level `PIC BOOLEAN VALUE TRUE/FALSE` declaration initializers now
 parse as Boolean operands, lower to zero-input one-bit Boolean constants
 with `load_imm "01"` / `"00"`, and reject mismatched target types such
 as `PIC 9 VALUE TRUE` or `PIC BOOLEAN VALUE 1` with
-`MIDNIGHT-TYPE-002`.
+`MIDNIGHT-TYPE-002`. The generated-property harness now also carries the
+source-level `PIC BOOLEAN VALUE TRUE` zero-input return as a typed
+model, positive renderer/parser roundtrip, and verified replay-schema
+scenario.
 Broader raw `USAGE DATA`, private, and disclosed identity flows remain
 outside the promoted subset until their boundary semantics are explicit;
 raw Data identity and return/ledger boundary paths now fail closed with

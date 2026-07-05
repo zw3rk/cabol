@@ -32,6 +32,7 @@ type scenario =
   | Verified_disclosed_field_success
   | Verified_witness_hash_disclose_success
   | Verified_byte_constant_success
+  | Verified_boolean_value_constant_success
   | Verified_ledger_success
   | Verified_ledger_bytes_success
   | Verified_field_identity_success
@@ -79,7 +80,7 @@ let target_name = "MIDNIGHT-ZKIR-V1"
 
 let backend_mode_name = "official-direct-zkir"
 
-let scenario_count = 28
+let scenario_count = 29
 
 let default_config =
   {
@@ -677,6 +678,22 @@ let byte_constant_proof_runner_script =
    printf 'proof runner replay should not run\\n' >&2\n\
    exit 41\n"
 
+let boolean_value_constant_proof_runner_script =
+  "#!/bin/sh\n\
+   if [ \"$1\" = \"--fake-version\" ]; then\n\
+   \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+   \  exit 0\n\
+   fi\n\
+   if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+   \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+   \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"boolean\":true}}}\\n' > \"$5\"\n\
+   \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
+   \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+   \  exit 0\n\
+   fi\n\
+   printf 'proof runner replay should not run\\n' >&2\n\
+   exit 41\n"
+
 let validation_failure_runner_script =
   "#!/bin/sh\n\
    if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -746,6 +763,19 @@ let byte_constant_replay_input =
   \  \"version\": 1,\n\
   \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
   \  \"contract\": \"PURE-BYTE-CONSTANT-OFFICIAL\",\n\
+  \  \"backendMode\": \"official-direct-zkir\",\n\
+  \  \"circuit\": \"run\",\n\
+  \  \"entryArguments\": [],\n\
+  \  \"ledgerSnapshots\": [],\n\
+  \  \"witnessReturns\": []\n\
+  }\n"
+
+let boolean_value_constant_replay_input =
+  "{\n\
+  \  \"format\": \"cabol-midnight-replay-input\",\n\
+  \  \"version\": 1,\n\
+  \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+  \  \"contract\": \"PURE-BOOLEAN-VALUE-CONSTANT-OFFICIAL\",\n\
   \  \"backendMode\": \"official-direct-zkir\",\n\
   \  \"circuit\": \"run\",\n\
   \  \"entryArguments\": [],\n\
@@ -953,6 +983,8 @@ let scenario_name = function
   | Verified_witness_hash_disclose_success ->
       "verified-witness-hash-disclose-success"
   | Verified_byte_constant_success -> "verified-byte-constant-success"
+  | Verified_boolean_value_constant_success ->
+      "verified-boolean-value-constant-success"
   | Verified_ledger_success -> "verified-ledger-success"
   | Verified_ledger_bytes_success -> "verified-ledger-bytes-success"
   | Verified_field_identity_success -> "verified-field-identity-success"
@@ -980,7 +1012,8 @@ let scenario_trusted_success = function
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_field_identity_success
-  | Verified_byte_constant_success | Verified_incomplete_replay_coverage ->
+  | Verified_byte_constant_success | Verified_boolean_value_constant_success
+  | Verified_incomplete_replay_coverage ->
       true
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot | Field_identity_over_modulus
@@ -999,7 +1032,7 @@ let scenario_gate_status = function
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_field_identity_success
-  | Verified_byte_constant_success ->
+  | Verified_byte_constant_success | Verified_boolean_value_constant_success ->
       "proof-runner-success-trusted"
   | Verified_incomplete_replay_coverage ->
       "blocked-incomplete-proof-circuit-replay-coverage"
@@ -1017,7 +1050,7 @@ let scenario_promotion_status = function
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_field_identity_success
-  | Verified_byte_constant_success ->
+  | Verified_byte_constant_success | Verified_boolean_value_constant_success ->
       "promoted-official-direct-zkir"
   | Verified_incomplete_replay_coverage ->
       "blocked-incomplete-proof-circuit-replay-coverage"
@@ -1028,7 +1061,7 @@ let scenario_official_success = function
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_field_identity_success
-  | Verified_byte_constant_success ->
+  | Verified_byte_constant_success | Verified_boolean_value_constant_success ->
       true
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot | Field_identity_over_modulus
@@ -1046,7 +1079,8 @@ let scenario_proof_runner_succeeded = function
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_field_identity_success
-  | Verified_byte_constant_success | Verified_incomplete_replay_coverage ->
+  | Verified_byte_constant_success | Verified_boolean_value_constant_success
+  | Verified_incomplete_replay_coverage ->
       true
   | Static_readiness | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
@@ -1092,7 +1126,8 @@ let scenario_replay_input_validation_status = function
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_field_identity_success
-  | Verified_byte_constant_success | Proof_output_circuit_mismatch
+  | Verified_byte_constant_success | Verified_boolean_value_constant_success
+  | Proof_output_circuit_mismatch
   | Proof_output_not_object
   | Verification_circuit_mismatch | Verification_output_not_object
   | Verification_success_conflict | Verification_success_not_boolean
@@ -1116,7 +1151,8 @@ let scenario_replay_input_top_level_shape_status = function
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_field_identity_success
-  | Verified_byte_constant_success | Ledger_snapshot_overflow
+  | Verified_byte_constant_success | Verified_boolean_value_constant_success
+  | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
   | Overwide_public_input | Replay_missing_entry_arguments_section
@@ -1131,7 +1167,8 @@ let scenario_replay_input_section_shape_status = function
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_field_identity_success
-  | Verified_byte_constant_success | Ledger_snapshot_overflow
+  | Verified_byte_constant_success | Verified_boolean_value_constant_success
+  | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
   | Overwide_public_input | Proof_output_circuit_mismatch
@@ -1146,6 +1183,8 @@ let scenario_replay_input_section_shape_status = function
 
 let scenario_contract = function
   | Verified_byte_constant_success -> "PURE-BYTE-CONSTANT-OFFICIAL"
+  | Verified_boolean_value_constant_success ->
+      "PURE-BOOLEAN-VALUE-CONSTANT-OFFICIAL"
   | Verified_disclosed_write_success -> "DISCLOSED-LEDGER-WRITE-OFFICIAL"
   | Verified_disclosed_bytes_success -> "DISCLOSED-LEDGER-BYTES-OFFICIAL"
   | Verified_disclosed_field_success -> "DISCLOSED-LEDGER-FIELD-OFFICIAL"
@@ -1184,7 +1223,7 @@ let scenario_expectation = function
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_field_identity_success
-  | Verified_byte_constant_success ->
+  | Verified_byte_constant_success | Verified_boolean_value_constant_success ->
       ( "proof-runner-prove-and-verify-succeeded-verified",
         "verification",
         "proof-runner-prove-and-verify-succeeded-verified",
@@ -1307,7 +1346,8 @@ let scenario_missing_digest_fields = function
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_field_identity_success
-  | Verified_byte_constant_success | Proof_output_circuit_mismatch
+  | Verified_byte_constant_success | Verified_boolean_value_constant_success
+  | Proof_output_circuit_mismatch
   | Proof_output_not_object
   | Verification_circuit_mismatch | Verification_output_not_object
   | Verification_success_conflict | Verification_success_not_boolean
@@ -1343,7 +1383,8 @@ let scenario_for_iteration seed iteration =
   | 24 -> Verified_disclosed_bytes_success
   | 25 -> Verified_disclosed_field_success
   | 26 -> Verified_witness_hash_disclose_success
-  | _ -> Verified_incomplete_replay_coverage
+  | 27 -> Verified_incomplete_replay_coverage
+  | _ -> Verified_boolean_value_constant_success
 
 module Model = Generated_model
 
@@ -1534,8 +1575,9 @@ let expected_ledger_replay_row = function
   | Static_readiness | Successful_replay | Verified_success
   | Verified_disclosed_write_success | Verified_disclosed_bytes_success
   | Verified_disclosed_field_success | Verified_witness_hash_disclose_success
-  | Verified_byte_constant_success | Verified_field_identity_success
-  | Field_identity_over_modulus | Field_identity_wrong_domain
+  | Verified_byte_constant_success | Verified_boolean_value_constant_success
+  | Verified_field_identity_success | Field_identity_over_modulus
+  | Field_identity_wrong_domain
   | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
   | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
   | Proof_output_not_object | Verification_circuit_mismatch
@@ -1622,7 +1664,7 @@ let expected_entry_argument_replay_row = function
       Some ("passing_field", "field", "Field", "integer")
   | Static_readiness | Successful_replay | Verified_success
   | Verified_witness_hash_disclose_success | Verified_byte_constant_success
-  | Verified_ledger_success
+  | Verified_boolean_value_constant_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_field_identity_success
   | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
@@ -1687,7 +1729,8 @@ let expected_ledger_write_output_row = function
   | Verified_witness_hash_disclose_success ->
       Some ("author_public_key", "bytes", "Bytes<32>", "bytesHex")
   | Static_readiness | Successful_replay | Verified_success
-  | Verified_byte_constant_success | Verified_ledger_success
+  | Verified_byte_constant_success | Verified_boolean_value_constant_success
+  | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_field_identity_success
   | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
@@ -2819,6 +2862,63 @@ let assert_midnight_fixed_byte_constant_ir label model_program model_statement i
       failwith (label ^ " expected variable return model")
   | _ -> failwith (label ^ " expected return model")
 
+let assert_midnight_boolean_value_constant_ir label model_program model_statement ir
+    circuit =
+  match model_statement with
+  | Model.Stmt_return
+      { value = Model.Expr_variable { compact_name = expected_compact; _ }; _ }
+    ->
+      let expected_source =
+        model_source_name_by_compact label model_program expected_compact
+      in
+      let matching_declarations =
+        ir.Cabol_midnight.Midnight_ir.declarations
+        |> List.filter
+             (fun (declaration : Cabol_midnight.Midnight_ir.declaration) ->
+               String.equal declaration.compact_name expected_compact)
+      in
+      (match matching_declarations with
+      | [ declaration ] ->
+          if declaration.storage <> Cabol_midnight.Midnight_ir.Working then
+            failwith
+              (Printf.sprintf
+                 "%s expected %s to lower as working storage, got %s" label
+                 expected_compact
+                 (Cabol_midnight.Midnight_ir.storage_to_string
+                    declaration.storage));
+          (match declaration.value with
+          | Some (Ast.OpBool true) -> ()
+          | Some operand ->
+              failwith
+                (Printf.sprintf
+                   "%s expected TRUE Boolean initializer, got %s" label
+                   (Cabol_common.Ast_pp.show_operand operand))
+          | None ->
+              failwith (label ^ " expected Boolean initializer"))
+      | declarations ->
+          failwith
+            (Printf.sprintf "%s expected one lowered declaration for %s, got %d"
+               label expected_compact (List.length declarations)));
+      assert_string_equal (label ^ " Boolean constant return type") "Boolean"
+        circuit.Cabol_midnight.Midnight_ir.return_type;
+      (match circuit.body with
+      | [ Cabol_midnight.Midnight_ir.Return { value; value_type; _ } ] ->
+          assert_string_equal (label ^ " return source") expected_source
+            value.source;
+          assert_string_equal (label ^ " return compact") expected_compact
+            value.compact;
+          assert_string_equal (label ^ " return value type") "Boolean"
+            value_type
+      | body ->
+          failwith
+            (Printf.sprintf
+               "%s expected one lowered Boolean return statement, got %d \
+                statements"
+               label (List.length body)))
+  | Model.Stmt_return _ ->
+      failwith (label ^ " expected variable return model")
+  | _ -> failwith (label ^ " expected return model")
+
 let declaration_for_return_statement label model_program = function
   | Model.Stmt_return
       { value = Model.Expr_variable { compact_name = expected_compact; _ }; _ }
@@ -2848,9 +2948,22 @@ let assert_midnight_return_lowering_intent label model_program model_entry
   | Model.Public_ledger_snapshot ->
       assert_midnight_read_only_ledger_ir label model_program model_return ir
         circuit
-  | Model.Local_scratch ->
-      assert_midnight_fixed_byte_constant_ir label model_program model_return ir
-        circuit
+  | Model.Local_scratch -> (
+      match
+        (declaration_for_return_statement label model_program model_return)
+          .semantic_domain
+      with
+      | Model.Domain_byte_vector ->
+          assert_midnight_fixed_byte_constant_ir label model_program model_return
+            ir circuit
+      | Model.Domain_boolean ->
+          assert_midnight_boolean_value_constant_ir label model_program
+            model_return ir circuit
+      | domain ->
+          failwith
+            (Printf.sprintf
+               "%s unsupported generated local-scratch return domain %s" label
+               (Model.semantic_domain_name domain)))
   | role ->
       failwith
         (Printf.sprintf "%s unsupported generated return privacy role %s" label
@@ -3254,6 +3367,30 @@ let assert_generated_model_skeleton () =
           "midnight fixed-byte constant declaration must be local scratch"
   | _ ->
       failwith "midnight fixed-byte constant model must contain one declaration");
+  let boolean_value_constant =
+    Model.midnight_boolean_value_constant_program ()
+  in
+  assert_model_ids_nonempty "midnight Boolean value constant model"
+    boolean_value_constant;
+  assert_target "midnight Boolean value constant model" "MIDNIGHT-ZKIR-V1"
+    boolean_value_constant;
+  assert_backend "midnight Boolean value constant model" "official-direct-zkir"
+    boolean_value_constant;
+  if program_contains_intrinsic "PERSISTENT-HASH" boolean_value_constant then
+    failwith
+      "midnight Boolean value constant model must not contain hash intent";
+  (match boolean_value_constant.declarations with
+  | [ declaration ] ->
+      if declaration.semantic_domain <> Model.Domain_boolean then
+        failwith
+          "midnight Boolean value constant declaration must preserve Boolean \
+           domain";
+      if declaration.privacy_role <> Model.Local_scratch then
+        failwith
+          "midnight Boolean value constant declaration must be local scratch"
+  | _ ->
+      failwith
+        "midnight Boolean value constant model must contain one declaration");
   let invalid = Model.invalid_target_program () in
   assert_model_ids_nonempty "invalid target model" invalid;
   assert_target "invalid target model" "PLUTUS-UPLC-V3" invalid;
@@ -3308,6 +3445,8 @@ let assert_generated_model_invariants () =
     (Model.midnight_read_only_ledger_bytes_program ());
   assert_program_valid "midnight fixed-byte constant model"
     (Model.midnight_fixed_byte_constant_program ());
+  assert_program_valid "midnight Boolean value constant model"
+    (Model.midnight_boolean_value_constant_program ());
   assert_program_valid "invalid target fixture"
     (Model.invalid_target_program ());
   assert_program_valid "missing target fixture"
@@ -3537,6 +3676,27 @@ let assert_generated_model_positive_renderers () =
     "MIDNIGHT-ZKIR-V1" byte_constant;
   assert_positive_parser_intent "midnight fixed-byte constant renderer"
     byte_constant_model byte_constant;
+  let boolean_value_constant_model =
+    Model.midnight_boolean_value_constant_program ()
+  in
+  let boolean_value_constant =
+    render_positive_or_fail "midnight Boolean value constant model"
+      boolean_value_constant_model
+  in
+  assert_contains_text "midnight Boolean value constant renderer"
+    "COMPILER-TARGET. MIDNIGHT-ZKIR-V1." boolean_value_constant.source;
+  assert_contains_text "midnight Boolean value constant renderer"
+    "WORKING-STORAGE SECTION." boolean_value_constant.source;
+  assert_contains_text "midnight Boolean value constant renderer"
+    "01 SOURCE-FLAG PIC BOOLEAN VALUE TRUE." boolean_value_constant.source;
+  assert_contains_text "midnight Boolean value constant renderer"
+    "ENTRY-POINT RUN." boolean_value_constant.source;
+  assert_contains_text "midnight Boolean value constant renderer"
+    "GOBACK RETURNING SOURCE-FLAG." boolean_value_constant.source;
+  assert_rendered_target "midnight Boolean value constant renderer"
+    "MIDNIGHT-ZKIR-V1" boolean_value_constant;
+  assert_positive_parser_intent "midnight Boolean value constant renderer"
+    boolean_value_constant_model boolean_value_constant;
   assert_render_error "invalid target renderer" "CABOL-RENDER-NOT-POSITIVE"
     (Model.invalid_target_program ());
   assert_render_error "invalid octet-vector-as-field renderer"
@@ -6823,6 +6983,8 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verified_ledger_bytes_success -> ledger_bytes_proof_runner_script
     | Verified_field_identity_success -> field_identity_proof_runner_script
     | Verified_byte_constant_success -> byte_constant_proof_runner_script
+    | Verified_boolean_value_constant_success ->
+        boolean_value_constant_proof_runner_script
     | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
     | Field_identity_over_modulus | Field_identity_wrong_domain
     | Replay_invalid_json | Replay_top_level_array
@@ -6880,6 +7042,10 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verified_byte_constant_success ->
         let path = Filename.concat dir "contract.midnight-replay-input.json" in
         write_text_file path byte_constant_replay_input;
+        Some path
+    | Verified_boolean_value_constant_success ->
+        let path = Filename.concat dir "contract.midnight-replay-input.json" in
+        write_text_file path boolean_value_constant_replay_input;
         Some path
     | Ledger_snapshot_overflow ->
         let path = Filename.concat dir "contract.midnight-replay-input.json" in
@@ -6968,6 +7134,10 @@ let compile_midnight_replay_scenario scenario iteration =
           parse_rendered_source "verified byte constant model"
             (render_positive_or_fail "verified byte constant model"
                (Model.midnight_fixed_byte_constant_program ()))
+      | Verified_boolean_value_constant_success ->
+          parse_rendered_source "verified Boolean value constant model"
+            (render_positive_or_fail "verified Boolean value constant model"
+               (Model.midnight_boolean_value_constant_program ()))
       | Verified_incomplete_replay_coverage -> parse_privacy_bulletin_board ()
       | Static_readiness | Successful_replay | Verified_success
       | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
@@ -7134,7 +7304,8 @@ let assert_replay_artifact scenario json =
   | Verified_witness_hash_disclose_success ->
       assert_witness_replay_input_row scenario json;
       assert_ledger_write_output_row scenario json
-  | Verified_byte_constant_success -> assert_no_replay_input_rows scenario json
+  | Verified_byte_constant_success | Verified_boolean_value_constant_success ->
+      assert_no_replay_input_rows scenario json
   | Verified_field_identity_success | Field_identity_over_modulus
   | Field_identity_wrong_domain ->
       assert_field_identity_replay_input_row scenario json
@@ -7206,6 +7377,7 @@ let assert_replay_artifact scenario json =
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success
   | Verified_field_identity_success | Verified_byte_constant_success
+  | Verified_boolean_value_constant_success
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain

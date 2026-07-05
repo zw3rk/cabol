@@ -3170,7 +3170,8 @@ verified pure-hash success, verified scalar read-only ledger success,
 verified fixed-byte constant return success, verified scalar disclosed
 ledger-write success, verified exact `Bytes<32>` disclosed ledger-write
 success, verified scalar Field disclosed ledger-write success, verified
-witness-backed hash-disclosure success, verified byte-vector read-only ledger success, scalar ledger
+witness-backed hash-disclosure success, verified Boolean value constant
+return success, verified byte-vector read-only ledger success, scalar ledger
 snapshot overflow rejection,
 byte-vector ledger snapshot exact-width rejection, and overwide public
 input rejection, then asserts the stable
@@ -3301,9 +3302,10 @@ Midnight pure-hash model, a Midnight scalar disclosed ledger-write
 model, a Midnight exact byte-vector disclosed ledger-write model,
 Midnight scalar Field disclosed ledger-write model, Midnight scalar and
 byte-vector read-only ledger models, a
-Midnight fixed-byte constant return model, a Midnight witness-backed
-hash-disclosure model, a rejected `PLUTUS-UPLC-V3` model, and an
-overwide `PIC X(64)` boundary scenario without rendering CABOL source.
+Midnight fixed-byte constant return model, a Midnight Boolean value
+constant return model, a Midnight witness-backed hash-disclosure model,
+a rejected `PLUTUS-UPLC-V3` model, and an overwide `PIC X(64)` boundary
+scenario without rendering CABOL source.
 The generated model now also has the first canonical invariant gate:
 `validate_program` and `validate_scenario` reject malformed model
 construction before rendering, including octet-vector-to-field
@@ -3321,7 +3323,8 @@ scalar, Midnight pure-hash, Midnight scalar disclosed ledger-write,
 Midnight exact byte-vector disclosed ledger-write, Midnight scalar Field
 disclosed ledger-write, Midnight scalar and byte-vector read-only
 ledger, Midnight fixed-byte constant return, and
-Midnight witness-backed hash-disclosure models, uses the v1 Midnight
+Midnight Boolean value constant return, and Midnight witness-backed
+hash-disclosure models, uses the v1 Midnight
 hash/disclosure,
 `LEDGER-STORAGE`, initialized
 `WORKING-STORAGE`, `WITNESS-STORAGE`, explicit witness
@@ -3331,11 +3334,13 @@ through the real parser while checking the parsed compiler target and
 lowered Midnight intent. The generated replay-schema property now also
 compiles the scalar disclosed-write success, exact byte-vector
 disclosed-write success, scalar Field disclosed-write success, and the
-byte-vector read-only ledger success and exact-width failure scenarios, plus the witness-backed
-hash-disclosure success scenario, from generated models rather than
-hand-written source strings. This closes the first PBT-E renderer slice
-plus the first PBT-G scalar/exact byte/scalar Field disclosed-write,
-scalar/byte-vector ledger-read, fixed-byte constant, and witness-backed
+byte-vector read-only ledger success and exact-width failure scenarios,
+plus the witness-backed hash-disclosure success scenario and the
+zero-input Boolean value constant return success scenario, from
+generated models rather than hand-written source strings. This closes
+the first PBT-E renderer slice plus the first PBT-G scalar/exact
+byte/scalar Field disclosed-write, scalar/byte-vector ledger-read,
+fixed-byte constant, Boolean value constant, and witness-backed
 hash-disclosure broadening cases. PBT-G.2 generated invalid replay now
 persists and roundtrips machine diagnostics for both source and current
 non-source invalid locations: parser/Midnight-lowerer source spans,
@@ -4841,7 +4846,7 @@ from its typed model and positive renderer: `WITNESS-STORAGE`,
 `FUNCTION PERSISTENT-HASH(...)` assignment, disclosed
 `AUTHOR-PUBLIC-KEY`, a redacted `witnessReturns` replay row, and an
 `author_public_key` ledger-write proof-output row are asserted in the
-twenty-eight-scenario replay-schema cycle. Full bulletin-board
+twenty-nine-scenario replay-schema cycle. Full bulletin-board
 official-success promotion remains MZK-M work, but both
 real bulletin-board circuits now reach the IrSource candidate line:
 `post_message` emits
@@ -5151,8 +5156,8 @@ replay, verified scalar disclosed-write replay, verified exact
 byte-vector disclosed-write replay, verified scalar Field
 disclosed-write replay, verified scalar read-only ledger replay, verified
 byte-vector read-only ledger replay,
-verified fixed-byte constant replay, verified
-scalar `ZK-FIELD-ELEMENT` identity replay, scalar ledger snapshot
+verified fixed-byte constant replay, verified Boolean value constant
+replay, verified scalar `ZK-FIELD-ELEMENT` identity replay, scalar ledger snapshot
 overflow rejection, byte-vector ledger snapshot exact-width rejection,
 scalar Field identity over-modulus
 rejection, scalar Field wrong-domain replay rejection, overwide
@@ -5167,7 +5172,8 @@ renderer/parser-roundtrip slice is in place for the Cardano scalar,
 Midnight pure-hash, Midnight scalar disclosed ledger write, Midnight
 exact byte-vector disclosed ledger write, Midnight scalar Field
 disclosed ledger write, Midnight scalar and byte-vector read-only
-ledger, and Midnight fixed-byte constant return generated models. The first deterministic
+ledger, Midnight fixed-byte constant return, and Midnight Boolean value
+constant return generated models. The first deterministic
 PBT-F invalid-profile renderer and ABI-boundary scenario slice now exists
 as `generated-model-invalid-renderers`: it covers missing/unknown target,
 rejected `PLUTUS-UPLC-V3`, old hash `CALL`, implicit witness `USING`,
@@ -5194,7 +5200,8 @@ parser diagnostic codes (`CABOL-TARGET-MISSING`,
 `CABOL-DISCLOSURE-DIRECTION`), and LSP parser diagnostics surface those
 codes. MZK-P is still blocked on broader positive renderers beyond the
 current pure-hash, scalar/exact byte/scalar Field disclosed-write,
-scalar/byte-vector ledger-read, and fixed-byte constant cases,
+scalar/byte-vector ledger-read, fixed-byte constant, and Boolean value
+constant cases,
 broader randomized scenario/ABI value generation, positive scenario
 families, standalone replay-runner extraction, and full semantic/backend
 property layers.
