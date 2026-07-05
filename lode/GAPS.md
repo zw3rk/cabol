@@ -1067,6 +1067,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > negative-balance output datum witness to `COUNT AT LEAST 1`; fresh
 > `Prepared`, `Obligations`, and `Diagnostics` still build, while warmed
 > `Theorems` still times out after 300s.
+> A 2026-07-05 indexed-slot pass replaced the bank output lovelace,
+> bank input lovelace, and negative second account output datum witnesses
+> with concrete Bank-10 `OUTPUT 0`, `INPUT 0`, and `OUTPUT 2` predicates,
+> while leaving the non-ADA account token totals aggregate. Fresh
+> `/tmp/cabol-bank10-indexed-slot-proof/bank-10-transfer.blaster` builds
+> `Prepared`, `Obligations`, and `Diagnostics`, and the generated theorem
+> projects indexed lovelace and datum-field facts. Warmed direct
+> `CabolBlaster.Optimize` from that workdir timed out after the full
+> 1200s cap (`exit=124`) with no `Optimize.olean`, so Bank-10 remains
+> generic optimizer/proof-shape scale, not missing indexed-slot source
+> Blasterization.
 > A later current-HEAD Bank-10 optimizer check rebuilt `Spec`,
 > `Prepared`, and `Obligations`; the warm rerun replayed `Prepared`
 > quickly but `CabolBlaster.Optimize` timed out under 180s, so treat

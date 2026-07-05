@@ -960,6 +960,19 @@ probe with `simp_all` before a forced failure timed out after 60s. Keep
 bank-10 classified as theorem/simplification scale over the finite
 profile, not missing source Blasterization.
 
+2026-07-05 bank-10 indexed-slot follow-up: the theorem now uses concrete
+slot witnesses for the bank output lovelace (`OUTPUT 0`), bank input
+lovelace (`INPUT 0`), and negative second account output datum
+(`OUTPUT 2`), while keeping the non-ADA account token totals aggregate.
+Fresh
+`/tmp/cabol-bank10-indexed-slot-proof/bank-10-transfer.blaster` rebuilt
+`Prepared`, `Obligations`, and `Diagnostics`; the generated theorem
+projects indexed lovelace and datum-field source facts. Warmed direct
+`CabolBlaster.Optimize` from the same workdir timed out after the full
+1200s cap (`exit=124`) with no `Optimize.olean`, so Bank-10 remains
+generic optimizer/proof-shape scale, not missing indexed-slot source
+Blasterization.
+
 2026-07-03 bank-10 optimizer check: a fresh current-HEAD
 `/tmp/cabol-bank10-next-proof` regeneration records the same
 nonrecursive 116,917-byte / 1,424-line / 197-builtin profile and a
@@ -5415,13 +5428,17 @@ operands and a Boolean result, and all Boolean results must occupy a
 single IrSource field. Malformed rows block with explicit
 `official-irsource-binary-op-*` reasons instead of emitting a
 best-effort `test_eq` / `less_than` over merely same-width fields.
-Ordinary `Uint<64>` arithmetic operators (`add` / `+`, `subtract` / `-`,
-`multiply` / `*`, and `divide` / `/`) now fail closed with
+Literal-only `Uint<64>` arithmetic operators (`add` / `+`, `subtract` /
+`-`, `multiply` / `*`, and `divide` / `/`) now fold to exact immediate
+rows when both operands are compile-time uint literals and the result
+fits the unsigned 64-bit range. Underflow, overflow, and divide-by-zero
+fail with dedicated constant-arithmetic blockers. Runtime/nonconstant
+`Uint<64>` arithmetic still fails closed with
 `official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:<op>`
 instead of the generic binary-op fallback until CABOL pins bounded
 unsigned overflow/range semantics. The compiler-generated
 `(index - 1)` shape for source `OCCURS` reads remains the only promoted
-subtraction path.
+runtime subtraction path.
 Internal target-typing hints now recurse through already-supported
 operator nodes before readiness is checked. A fixed-width byte equality
 such as `data_constr_field_bytes(raw, 0) != expected` therefore keeps
