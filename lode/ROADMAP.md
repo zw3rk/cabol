@@ -4098,7 +4098,14 @@ dependencies.
   the generated `have x := ctx` wrapper but left the same six residual
   `isSuccessful` goals, and the matching high-heartbeat strict theorem
   still timed out under a 360s shell cap with no `TheoremsHighHB.olean`;
-  do not promote `dsimp` alone. A later bank-12
+  do not promote `dsimp` alone. A later Bank-11 script-hash disjointness
+  scratch added a helper proving one `TxOut` cannot match both fixed bank
+  and account script hashes; splicing it before first-input destructuring
+  reduced the trace to three two-input residual `isSuccessful` goals
+  (2,662 lines, down from six goals / 4,646 lines), but the matching
+  strict `CabolBlaster.TheoremsDisjoint` run still timed out under a
+  300s shell cap with no `.olean`, so treat it as branch-reduction
+  evidence, not closure. A later bank-12
   source-pruning pass removed proof-only config-reference, owner mirror,
   and bank-continuation-lovelace assumptions plus matching unused
   metadata, while keeping the runtime cheque amount/key/signature,

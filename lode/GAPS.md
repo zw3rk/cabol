@@ -1454,6 +1454,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > only startup warnings under a 360s cap and left no
 > `TheoremsHighHB.olean`. Do not promote final-goal `dsimp`; Bank-11
 > still needs a prepared-residual/final theorem bridge.
+> A later Bank-11 script-hash disjointness scratch in the same preserved
+> workspace added `CabolBlaster.ScriptHashDisjointProbe`, proving that
+> one `TxOut` cannot simultaneously match the fixed bank and account
+> script hashes. Splicing that helper before first-input destructuring in
+> `CabolBlaster.TheoremsDisjointTrace` closed the one-input contradiction
+> branches and reduced the trace to three two-input `isSuccessful`
+> residual goals over 2,662 lines (`/tmp/cabol-bank11-disjoint-trace.log`,
+> down from six goals / 4,646 lines). The matching strict
+> `CabolBlaster.TheoremsDisjoint` run still timed out under a 300s shell
+> cap and left no `TheoremsDisjoint.olean`
+> (`/tmp/cabol-bank11-disjoint-strict.log`). Treat this as a useful
+> branch-reduction bridge, not Bank-11 closure.
 > A later bank-12 source-pruning pass removed proof-only config, owner
 > mirror, and bank-continuation-lovelace assumptions plus matching unused
 > metadata. A later source pass kept the exact account input/output

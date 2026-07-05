@@ -506,6 +506,19 @@ produced only startup warnings under a 360s shell cap and no
 Bank-11 fix; the remaining work is still a prepared-residual/final
 theorem bridge.
 
+2026-07-06 bank-11 script-hash disjointness scratch: a scratch helper in
+`/tmp/cabol-bank11-redeemer-narrow/bank-11-cheques.blaster` proves that
+one resolved `TxOut` cannot simultaneously match the fixed bank and
+account script hashes. Splicing that helper before first-input
+destructuring in `CabolBlaster.TheoremsDisjointTrace` closed the
+one-input contradiction branches and reduced the trace from six residual
+`isSuccessful` goals / 4,646 lines to three two-input residual goals /
+2,662 lines (`/tmp/cabol-bank11-disjoint-trace.log`). The matching
+strict `CabolBlaster.TheoremsDisjoint` run still timed out under a 300s
+shell cap and left no `TheoremsDisjoint.olean`
+(`/tmp/cabol-bank11-disjoint-strict.log`), so this is a useful
+branch-reduction bridge but not Bank-11 closure.
+
 2026-07-02 bank-12 pruning follow-up: the free-pass cheque theorem now
 drops proof-only config-reference, owner mirror, and
 bank-continuation-lovelace assumptions plus matching unused metadata. It
