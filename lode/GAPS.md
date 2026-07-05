@@ -140,6 +140,21 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > but still not closing the theorem. Do not promote payout-tail opacity
 > alone; the next Bank-00 step should target a branch-local helper for
 > that one residual goal over the projected output 0/output 1 facts.
+> A 2026-07-06 follow-up in the same preserved opaque-tail workspace
+> added scratch `CabolBlaster.TheoremsOneResidualBridge`. A broad final
+> `simp` bridge timed out before tracing under a 300s manifest-runner cap,
+> so it is not a useful generated prelude. Direct `lake env lean` tracing
+> of the minimal final `trace_state; admit` form rebuilt quickly and
+> confirmed exactly one residual spending branch
+> (`mk.mk.SpendingScript.cons.cons.cons.ScriptCredential.ScriptCredential.OutputDatum.Constr.cons`)
+> with the output 0 bank/output 1 account indexed facts present. Adding
+> only final `dsimp` rebuilt in under 30s and removed the shallow
+> `have x := ctx` wrapper, but the goal remained the same prepared
+> `isSuccessful` application. Replacing the trace with `dsimp; blaster`
+> then timed out under a 300s direct Lean cap with no proof. Treat the
+> shallow wrapper as ruled out; the remaining Bank-00 work is still a
+> branch-local proof of the prepared `isSuccessful` residual or a deeper
+> CEK/Data residual bridge.
 > A fresh 2026-07-05 Bank-02 indexed-projection recheck in
 > `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
 > used the current singular indexed-output theorem prelude, including
