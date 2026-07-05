@@ -2807,7 +2807,7 @@ and vector_assignment_return_only_with_seen circuit seen instruction wire_id =
 let vector_public_input_return_only circuit wire_id =
   vector_wire_return_only_with_seen circuit [] wire_id
 
-let supported_vector_return_element_type element_type =
+let supported_scalarized_vector_element_type element_type =
   Option.is_some (bytes_width_of_type (Some element_type))
   || String.equal element_type "Uint<64>"
 
@@ -2815,7 +2815,7 @@ let wire_vector_return_field_byte_widths (wire : wire) =
   match wire_vector_element_type wire with
   | None -> Error "official-irsource-vector-return-element-type-missing"
   | Some element_type
-    when not (supported_vector_return_element_type element_type) ->
+    when not (supported_scalarized_vector_element_type element_type) ->
       Error "official-irsource-vector-return-element-type-unsupported"
   | Some element_type -> (
       match wire.occurs_count with
@@ -4772,7 +4772,7 @@ let lower_includes_call_instruction ctx circuit instruction =
           let receiver_type_unsupported =
             match receiver_element_type with
             | Some element_type ->
-                Option.is_none (bytes_width_of_type (Some element_type))
+                not (supported_scalarized_vector_element_type element_type)
             | None -> true
           in
           if receiver_type_unsupported then
@@ -5089,7 +5089,7 @@ let lower_index_access_instruction ctx circuit instruction =
             ||
             match receiver_element_type with
             | Some element_type ->
-                Option.is_none (bytes_width_of_type (Some element_type))
+                not (supported_scalarized_vector_element_type element_type)
             | None -> true
           in
           if receiver_type_unsupported then

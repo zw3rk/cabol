@@ -61,6 +61,10 @@ outputs, and emitting one return output per field. Static public
 one 8-byte scalar proof input/output per occurrence and structured
 integer `vectorElements` replay validation; negative integer vector
 elements fail in the input adapter before proof-runner invocation.
+Static public `Vector<Uint<64>>.includes(Uint<64>)` and
+`Vector<Uint<64>>[Uint<64>]` reads now also promote by scalarizing each
+occurrence as one 8-byte field, while keeping the existing indexed-read
+range assertions.
 Field/Data vectors, nested vectors, private vectors, dynamically
 constructed vectors, and general vector return/scalarization shapes
 remain open. Standalone scalarized
@@ -5181,13 +5185,14 @@ such as `ALLOWED-KEYS CONTAINS ACCOUNT-KEY` lower to
 `allowed_keys.includes(account_key)` with a direct `includes-call`
 expression row, typed `Vector<Bytes<N>>` receiver metadata, matching
 needle type checks, and raw-artifact-ready branch/reject/return rows.
-For static `Vector<Bytes<N>>` receivers and matching `Bytes<N>` needles,
-that row now also reaches the official IrSource success subset in
-return/return and one-return/one-reject authorization branch shapes:
-vector elements and the needle are scalarized into fixed-byte chunks,
-each element comparison is field-wise, the result is bound as a Boolean
-`includes-call-output`, and the reject authorization arm lowers to an
-official assertion.
+For static `Vector<Bytes<N>>` receivers with matching `Bytes<N>` needles
+and static `Vector<Uint<64>>` receivers with matching `Uint<64>`
+needles, that row now also reaches the official IrSource success subset
+in return/return and one-return/one-reject authorization branch shapes:
+vector elements and the needle are scalarized into fixed-byte or 8-byte
+integer chunks, each element comparison is field-wise, the result is
+bound as a Boolean `includes-call-output`, and the reject authorization
+arm lowers to an official assertion.
 Source arithmetic such as `LENGTH OF ALLOWED-KEYS` renders as
 `allowed_keys.length` and reaches the same direct handoff as a typed
 `length-property` row over `Vector<Bytes<N>>`.
@@ -5196,12 +5201,13 @@ public vector path: CABOL's 1-based index is guarded with
 `OCCURS-INDEX-RANGE`, Compact receives a zero-based `Vector<T>[index]`
 read, and the direct handoff preserves typed `index-access`,
 assignment, branch, rejection, and return rows without falling back to
-opaque Compact text. For static `Vector<Bytes<N>>` receivers with a
-`Uint<64>` index, that row now also reaches the official IrSource
-success subset: the public vector is scalarized into repeated fixed-byte
-chunks, the index is range-asserted, element selection is emitted as
-field-wise `test_eq` / `cond_select` muxes, and the selected value is
-bound as an `index-access-output`. Source-generated
+opaque Compact text. For static `Vector<Bytes<N>>` and
+`Vector<Uint<64>>` receivers with a `Uint<64>` index, that row now also
+reaches the official IrSource success subset: the public vector is
+scalarized into repeated fixed-byte or 8-byte integer chunks, the index
+is range-asserted, element selection is emitted as field-wise `test_eq`
+/ `cond_select` muxes, and the selected value is bound as an
+`index-access-output`. Source-generated
 `(input_idx - 1)` is recognized only as CABOL's one-based index adapter;
 general unsigned subtraction remains outside this promotion. Verified
 official-direct lifecycle promotion now covers the source-level vector
@@ -5335,8 +5341,10 @@ block with `unsupported-length-receiver-type`,
 `unsupported-index-access-index-type`.
 The official IrSource subset is narrower than this direct-handoff
 surface: vector length over static public vectors, static
-`Vector<Bytes<N>>.includes(Bytes<N>)`, and static
-`Vector<Bytes<N>>[Uint<64>]` reads are promoted. Direct static public
+`Vector<Bytes<N>>.includes(Bytes<N>)` /
+`Vector<Uint<64>>.includes(Uint<64>)`, and static
+`Vector<Bytes<N>>[Uint<64>]` /
+`Vector<Uint<64>>[Uint<64>]` reads are promoted. Direct static public
 `Vector<Bytes<N>>` and `Vector<Uint<64>>` returns now emit
 candidate-ready IrSource text/map rows by scalarizing the counted public
 vector into repeated fixed-byte or 8-byte integer chunks and emitting one

@@ -4846,6 +4846,102 @@ END CONTRACT PURE-UINT-VECTOR-RETURN-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_uint_vector_includes_program =
+    parse_source ~filename:"pure_uint_vector_includes_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-UINT-VECTOR-INCLUDES-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 NUMBERS PIC 9 OCCURS 3 TIMES.
+   05 NEEDLE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING NUMBERS NEEDLE.
+    IF NUMBERS CONTAINS NEEDLE
+        GOBACK RETURNING NEEDLE
+    ELSE
+        REJECT-TRANSACTION
+            BECAUSE "MISSING NUMBER"
+            CODE "NUM-001"
+    END-IF.
+
+END CONTRACT PURE-UINT-VECTOR-INCLUDES-OFFICIAL.
+|}
+  in
+  let pure_uint_vector_includes_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-UINT-VECTOR-INCLUDES-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"numbers\", \"value\": { \"vectorElements\": [\n\
+    \      { \"integer\": \"7\" },\n\
+    \      { \"integer\": \"8\" },\n\
+    \      { \"integer\": \"9\" }\n\
+    \    ] } },\n\
+    \    { \"compactName\": \"needle\", \"value\": { \"integer\": \"8\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_uint_vector_index_program =
+    parse_source ~filename:"pure_uint_vector_index_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-UINT-VECTOR-INDEX-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SELECTED-NUMBER PIC 9.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 NUMBERS PIC 9 OCCURS 3 TIMES.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING NUMBERS INPUT-IDX.
+    MOVE NUMBERS(INPUT-IDX) TO SELECTED-NUMBER.
+    GOBACK RETURNING SELECTED-NUMBER.
+
+END CONTRACT PURE-UINT-VECTOR-INDEX-OFFICIAL.
+|}
+  in
+  let pure_uint_vector_index_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-UINT-VECTOR-INDEX-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"numbers\", \"value\": { \"vectorElements\": [\n\
+    \      { \"integer\": \"7\" },\n\
+    \      { \"integer\": \"8\" },\n\
+    \      { \"integer\": \"9\" }\n\
+    \    ] } },\n\
+    \    { \"compactName\": \"input_idx\", \"value\": { \"integer\": \"2\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_vector_index_program =
     parse_source ~filename:"pure_vector_index_official.cabol"
       {|
@@ -6994,6 +7090,38 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"vectorElements\":[{\"integer\":\"7\"},{\"integer\":\"8\"},{\"integer\":\"9\"}]}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let run_uint_vector_includes_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"8\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let run_uint_vector_index_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"8\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
@@ -11612,6 +11740,126 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains
     "pure uint vector return negative element proof index blocks success"
     {|"officialZkir": false|} uint_vector_return_negative_proof_index;
+  let ( pure_uint_vector_includes_dir,
+        pure_uint_vector_includes_manifest,
+        pure_uint_vector_includes_proof_index ) =
+    compile_with_scripts ~program_override:pure_uint_vector_includes_program
+      ~proof_runner_script:run_uint_vector_includes_runner_script
+      ~replay_input_text:pure_uint_vector_includes_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_uint_vector_includes_success"
+      success_proof_script
+  in
+  assert_contains "verified pure uint vector includes replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_uint_vector_includes_manifest;
+  assert_contains "verified pure uint vector includes records vector source"
+    {|"compactName": "numbers"|} pure_uint_vector_includes_manifest;
+  assert_contains "verified pure uint vector includes records needle source"
+    {|"compactName": "needle"|} pure_uint_vector_includes_manifest;
+  assert_contains "verified pure uint vector includes records vector boundary"
+    {|"boundaryKind": "vector"|} pure_uint_vector_includes_manifest;
+  assert_contains "verified pure uint vector includes records element type"
+    {|"vectorElementType": "Uint<64>"|}
+    pure_uint_vector_includes_manifest;
+  assert_contains "verified pure uint vector includes records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_uint_vector_includes_manifest;
+  assert_contains
+    "verified pure uint vector includes proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_uint_vector_includes_manifest;
+  assert_contains "verified pure uint vector includes records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_uint_vector_includes_manifest;
+  assert_contains "verified pure uint vector includes marks official zkir true"
+    {|"officialZkir": true|} pure_uint_vector_includes_manifest;
+  assert_contains "verified pure uint vector includes proof index marks success"
+    {|"officialZkir": true|} pure_uint_vector_includes_proof_index;
+  let pure_uint_vector_includes_official_text =
+    read_file
+      (Filename.concat pure_uint_vector_includes_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains
+    "pure uint vector includes official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_uint_vector_includes_official_text;
+  assert_contains "pure uint vector includes records includes opcode"
+    {|"wireOpcode": "wire.expr.includes-call"|}
+    pure_uint_vector_includes_official_text;
+  assert_contains "pure uint vector includes records scalarized inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 4|}
+    pure_uint_vector_includes_official_text;
+  assert_contains "pure uint vector includes records uint64 vector widths"
+    {|"fieldByteWidths": [ 8, 8, 8 ]|}
+    pure_uint_vector_includes_official_text;
+  assert_contains "pure uint vector includes records includes binding"
+    {|"bindingKind": "includes-call-output"|}
+    pure_uint_vector_includes_official_text;
+  assert_bool "verified pure uint vector includes replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_uint_vector_includes_dir
+          "direct-zkir/official/run.bzkir"));
+  let ( pure_uint_vector_index_dir,
+        pure_uint_vector_index_manifest,
+        pure_uint_vector_index_proof_index ) =
+    compile_with_scripts ~program_override:pure_uint_vector_index_program
+      ~proof_runner_script:run_uint_vector_index_runner_script
+      ~replay_input_text:pure_uint_vector_index_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_uint_vector_index_success"
+      success_proof_script
+  in
+  assert_contains "verified pure uint vector index replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_uint_vector_index_manifest;
+  assert_contains "verified pure uint vector index records vector source"
+    {|"compactName": "numbers"|} pure_uint_vector_index_manifest;
+  assert_contains "verified pure uint vector index records index source"
+    {|"compactName": "input_idx"|} pure_uint_vector_index_manifest;
+  assert_contains "verified pure uint vector index records vector boundary"
+    {|"boundaryKind": "vector"|} pure_uint_vector_index_manifest;
+  assert_contains "verified pure uint vector index records element type"
+    {|"vectorElementType": "Uint<64>"|} pure_uint_vector_index_manifest;
+  assert_contains "verified pure uint vector index records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_uint_vector_index_manifest;
+  assert_contains
+    "verified pure uint vector index proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_uint_vector_index_manifest;
+  assert_contains "verified pure uint vector index records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_uint_vector_index_manifest;
+  assert_contains "verified pure uint vector index marks official zkir true"
+    {|"officialZkir": true|} pure_uint_vector_index_manifest;
+  assert_contains "verified pure uint vector index proof index marks success"
+    {|"officialZkir": true|} pure_uint_vector_index_proof_index;
+  let pure_uint_vector_index_official_text =
+    read_file
+      (Filename.concat pure_uint_vector_index_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure uint vector index official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_uint_vector_index_official_text;
+  assert_contains "pure uint vector index records index opcode"
+    {|"wireOpcode": "wire.expr.index-access"|}
+    pure_uint_vector_index_official_text;
+  assert_contains "pure uint vector index records scalarized inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 4|}
+    pure_uint_vector_index_official_text;
+  assert_contains "pure uint vector index records uint64 vector widths"
+    {|"fieldByteWidths": [ 8, 8, 8 ]|}
+    pure_uint_vector_index_official_text;
+  assert_contains "pure uint vector index records output binding"
+    {|"bindingKind": "index-access-output"|}
+    pure_uint_vector_index_official_text;
+  assert_bool "verified pure uint vector index replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_uint_vector_index_dir
+          "direct-zkir/official/run.bzkir"));
   let ( pure_vector_index_dir,
         pure_vector_index_manifest,
         pure_vector_index_proof_index ) =
@@ -21361,6 +21609,215 @@ END CONTRACT OFFICIAL-IRSOURCE-OCCURS-VECTOR-INCLUDES.
     {|"bindingKind": "includes-call-output"|} ir_source_map_content;
   assert_contains "vector includes map records source opcode"
     {|"wireOpcode": "wire.expr.includes-call"|} ir_source_map_content
+
+let test_midnight_official_irsource_lowers_uint_occurs_vector_includes_call
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-UINT-OCCURS-VECTOR-INCLUDES.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 NUMBERS PIC 9 OCCURS 3 TIMES.
+   05 NEEDLE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING NUMBERS NEEDLE.
+    IF NUMBERS CONTAINS NEEDLE
+        GOBACK RETURNING TRUE
+    ELSE
+        GOBACK RETURNING FALSE
+    END-IF.
+
+END CONTRACT OFFICIAL-IRSOURCE-UINT-OCCURS-VECTOR-INCLUDES.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_uint_occurs_vector_includes.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "uint vector includes Compact keeps vector type"
+    "export pure circuit run(numbers: Vector<Uint<64>>, needle: Uint<64>): Boolean"
+    compact;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "uint vector includes official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "uint vector includes official text records includes opcode"
+    {|"wireOpcode": "wire.expr.includes-call"|} official_text;
+  assert_contains "uint vector includes official text records receiver type"
+    {|"receiverType": "Vector<Uint<64>>"|} official_text;
+  assert_contains "uint vector includes official text records element type"
+    {|"receiverVectorElementType": "Uint<64>"|} official_text;
+  assert_contains "uint vector includes irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "uint vector includes scalarizes vector plus needle"
+    {|"officialIrSourceJsonCandidateNumInputs": 4|} official_text;
+  assert_not_contains "uint vector includes avoids receiver type blocker"
+    "official-irsource-includes-call-receiver-type-unsupported"
+    official_text;
+  assert_not_contains "uint vector includes avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.includes-call"
+    official_text;
+  let ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  let ir_source_path, ir_source_content =
+    match ir_source_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one uint vector includes irsource file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
+    ir_source_path;
+  assert_contains "uint vector includes irsource emits equality checks"
+    {|"op": "test_eq"|} ir_source_content;
+  assert_contains "uint vector includes irsource emits boolean selection"
+    {|"op": "cond_select"|} ir_source_content;
+  assert_contains "uint vector includes irsource emits public output"
+    {|"op": "output"|} ir_source_content;
+  let ir_source_map_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+  in
+  let ir_source_map_path, ir_source_map_content =
+    match ir_source_map_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one uint vector includes map file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
+    ir_source_map_path;
+  assert_contains "uint vector includes map records scalarized vector input"
+    {|"fieldByteWidths": [ 8, 8, 8 ]|} ir_source_map_content;
+  assert_contains "uint vector includes map records needle input"
+    {|"fieldByteWidths": [ 8 ]|} ir_source_map_content;
+  assert_contains "uint vector includes map records output binding"
+    {|"bindingKind": "includes-call-output"|} ir_source_map_content;
+  assert_contains "uint vector includes map records source opcode"
+    {|"wireOpcode": "wire.expr.includes-call"|} ir_source_map_content
+
+let test_midnight_official_irsource_lowers_uint_occurs_vector_index_return
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-UINT-OCCURS-VECTOR-INDEX.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SELECTED-NUMBER PIC 9.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 NUMBERS PIC 9 OCCURS 3 TIMES.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING NUMBERS INPUT-IDX.
+    MOVE NUMBERS(INPUT-IDX) TO SELECTED-NUMBER.
+    GOBACK RETURNING SELECTED-NUMBER.
+
+END CONTRACT OFFICIAL-IRSOURCE-UINT-OCCURS-VECTOR-INDEX.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_uint_occurs_vector_index.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "uint vector index Compact keeps vector type"
+    "export pure circuit run(numbers: Vector<Uint<64>>, input_idx: Uint<64>): Uint<64>"
+    compact;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "uint vector index official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "uint vector index official text records index opcode"
+    {|"wireOpcode": "wire.expr.index-access"|} official_text;
+  assert_contains "uint vector index official text records receiver type"
+    {|"receiverType": "Vector<Uint<64>>"|} official_text;
+  assert_contains "uint vector index official text records element type"
+    {|"receiverVectorElementType": "Uint<64>"|} official_text;
+  assert_contains "uint vector index irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "uint vector index scalarizes vector plus index"
+    {|"officialIrSourceJsonCandidateNumInputs": 4|} official_text;
+  assert_not_contains "uint vector index avoids receiver type blocker"
+    "official-irsource-index-access-receiver-type-unsupported"
+    official_text;
+  assert_not_contains "uint vector index avoids arithmetic policy blocker"
+    "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:subtract"
+    official_text;
+  assert_not_contains "uint vector index avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.index-access"
+    official_text;
+  let ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  let ir_source_path, ir_source_content =
+    match ir_source_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one uint vector index irsource file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
+    ir_source_path;
+  assert_contains "uint vector index irsource emits range checks"
+    {|"op": "less_than"|} ir_source_content;
+  assert_contains "uint vector index irsource emits range assertions"
+    {|"op": "assert"|} ir_source_content;
+  assert_contains "uint vector index irsource emits equality checks"
+    {|"op": "test_eq"|} ir_source_content;
+  assert_contains "uint vector index irsource emits selection"
+    {|"op": "cond_select"|} ir_source_content;
+  assert_contains "uint vector index irsource emits public output"
+    {|"op": "output"|} ir_source_content;
+  let ir_source_map_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+  in
+  let ir_source_map_path, ir_source_map_content =
+    match ir_source_map_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one uint vector index map file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
+    ir_source_map_path;
+  assert_contains "uint vector index map records scalarized vector input"
+    {|"fieldByteWidths": [ 8, 8, 8 ]|} ir_source_map_content;
+  assert_contains "uint vector index map records output binding"
+    {|"bindingKind": "index-access-output"|} ir_source_map_content;
+  assert_contains "uint vector index map records output width"
+    {|"fieldByteWidths": [ 8 ]|} ir_source_map_content;
+  assert_contains "uint vector index map records source opcode"
+    {|"wireOpcode": "wire.expr.index-access"|} ir_source_map_content
 
 let test_midnight_official_irsource_lowers_vector_includes_return_reject_branch
     _ =
@@ -52573,6 +53030,12 @@ let suite =
          "official irsource lowers occurs vector includes call"
          >::
          test_midnight_official_irsource_lowers_occurs_vector_includes_call;
+         "official irsource lowers uint occurs vector includes call"
+         >::
+         test_midnight_official_irsource_lowers_uint_occurs_vector_includes_call;
+         "official irsource lowers uint occurs vector index return"
+         >::
+         test_midnight_official_irsource_lowers_uint_occurs_vector_index_return;
          "official irsource lowers vector includes return reject branch"
          >::
          test_midnight_official_irsource_lowers_vector_includes_return_reject_branch;
