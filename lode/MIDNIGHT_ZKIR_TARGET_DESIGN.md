@@ -8276,6 +8276,38 @@ One hundred-thirty-sixth implementation slice (2026-07-06):
   status for arbitrary Boolean mutation/merge shapes, private Boolean
   witnesses, map/vector combinations, or non-identity Boolean functions.
 
+One hundred-thirty-seventh implementation slice (2026-07-06):
+
+- Source-level public scalar `ZK-FIELD-ELEMENT` branch returns now join
+  the promoted official-direct subset for the narrow immediate-return
+  source shape:
+  `IF FLAG GOBACK RETURNING YES-FIELD ELSE GOBACK RETURNING NO-FIELD`.
+  The fixture is parsed from CABOL, renders
+  `choose_field_branch(flag: Boolean, yes_field: Field, no_field: Field): Field`,
+  and keeps `YES-FIELD` / `NO-FIELD` as `PIC 9(78) USAGE IS
+  ZK-FIELD-ELEMENT` public arguments.
+- The direct IrSource emitter now recognizes Field wires flowing through
+  a `wire.expr.reference` into a branch arm `wire.return` as native
+  Field-safe only when the enclosing `wire.branch` has exactly one then
+  operation, exactly one else operation, both operations resolve to
+  Field returns, neither returned wire is raw `USAGE DATA`, and the
+  condition is Boolean. This deliberately avoids changing
+  `field_byte_widths_for_type`, `wire_widths`, or generic Field return
+  handling, so arbitrary Field/Data scalarization remains blocked.
+- The candidate uses three public proof inputs, one one-bit Boolean
+  condition slot and two native 32-byte Field slots, lowers the branch
+  return to `cond_select` plus `output`, records the public Field inputs
+  and expression-reference copies in the IrSource map, and no longer
+  reports `official-irsource-type-unsupported` or
+  `official-irsource-wire-memory-unbound` for this source shape.
+- Verified replay now promotes both true-branch and false-branch
+  executions under the fake official proof-runner contract, checks the
+  returned scalar Field proof output against the selected branch value,
+  and rejects a negative `yes_field` replay payload in the local input
+  adapter with
+  `official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:yes_field`
+  before proof-runner invocation.
+
 Required work:
 
 - keep hardening the typed internal direct-emitter AST and v2
@@ -8291,9 +8323,9 @@ Required work:
   fixed-byte constant-only return, constant-folded fixed byte concat
   return, source-level padded fixed-byte literal return,
   byte-split-preserving fixed-byte copy-chain concat return, unsigned
-  constant-only return, Boolean literal constant-only return, and Boolean
-  identity checked-copy
-  return candidates:
+  constant-only return, Boolean literal constant-only return, Boolean
+  identity checked-copy return, and source-level native Field
+  branch-return candidates:
   references, booleans, unsigned integers, fixed bytes,
   broader dynamic/non-public packed byte concat beyond copy chains, broader
   dynamic/private packed/intra-field byte slices and true byte packing,

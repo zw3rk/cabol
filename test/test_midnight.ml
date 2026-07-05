@@ -5812,6 +5812,63 @@ END CONTRACT PURE-IDENTITY-FIELD-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_field_branch_program =
+    parse_source ~filename:"pure_field_branch_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-FIELD-BRANCH-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 INPUTS.
+   05 FLAG      PIC BOOLEAN.
+   05 YES-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+   05 NO-FIELD  PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+PROCEDURE DIVISION.
+ENTRY-POINT CHOOSE-FIELD-BRANCH USING FLAG YES-FIELD NO-FIELD.
+    IF FLAG
+        GOBACK RETURNING YES-FIELD
+    ELSE
+        GOBACK RETURNING NO-FIELD
+    END-IF.
+
+END CONTRACT PURE-FIELD-BRANCH-OFFICIAL.
+|}
+  in
+  let pure_field_branch_replay_input ~flag ~yes_value ~no_value =
+    Printf.sprintf
+      "{\n\
+      \  \"format\": \"cabol-midnight-replay-input\",\n\
+      \  \"version\": 1,\n\
+      \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+      \  \"contract\": \"PURE-FIELD-BRANCH-OFFICIAL\",\n\
+      \  \"backendMode\": \"official-direct-zkir\",\n\
+      \  \"circuit\": \"choose_field_branch\",\n\
+      \  \"entryArguments\": [\n\
+      \    { \"compactName\": \"flag\", \"value\": { \"boolean\": %s } },\n\
+      \    { \"compactName\": \"yes_field\", \"value\": { \"integer\": \"%s\" } },\n\
+      \    { \"compactName\": \"no_field\", \"value\": { \"integer\": \"%s\" } }\n\
+      \  ],\n\
+      \  \"ledgerSnapshots\": [],\n\
+      \  \"witnessReturns\": []\n\
+      }\n"
+      (if flag then "true" else "false")
+      yes_value no_value
+  in
+  let pure_field_branch_true_replay_input =
+    pure_field_branch_replay_input ~flag:true ~yes_value:"42" ~no_value:"7"
+  in
+  let pure_field_branch_false_replay_input =
+    pure_field_branch_replay_input ~flag:false ~yes_value:"42" ~no_value:"7"
+  in
+  let pure_field_branch_negative_replay_input =
+    pure_field_branch_replay_input ~flag:true ~yes_value:"-1" ~no_value:"7"
+  in
   let pure_boolean_binary_program =
     parse_source ~filename:"pure_boolean_binary_official.cabol"
       {|
@@ -7713,6 +7770,30 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      fi\n\
      printf 'proof runner replay should not run during compile\\n' >&2\n\
      exit 41\n"
+  in
+  let pure_field_branch_runner_script return_integer =
+    Printf.sprintf
+      "#!/bin/sh\n\
+       if [ \"$1\" = \"--fake-version\" ]; then\n\
+       \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+       \  exit 0\n\
+       fi\n\
+       if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+       \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+       \  printf '{\"circuit\":\"choose_field_branch\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"%s\"}}}\\n' > \"$5\"\n\
+       \  printf '{\"circuit\":\"choose_field_branch\",\"verified\":true}\\n' > \"$6\"\n\
+       \  printf 'proved %%s verified %%s\\n' \"$5\" \"$6\"\n\
+       \  exit 0\n\
+       fi\n\
+       printf 'proof runner replay should not run during compile\\n' >&2\n\
+       exit 41\n"
+      return_integer
+  in
+  let pure_field_branch_true_runner_script =
+    pure_field_branch_runner_script "42"
+  in
+  let pure_field_branch_false_runner_script =
+    pure_field_branch_runner_script "7"
   in
   let pure_concat_runner_script =
     "#!/bin/sh\n\
@@ -14642,6 +14723,144 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains
     "pure field conditional negative proof index blocks success"
     {|"officialZkir": false|} field_conditional_negative_proof_index;
+  let pure_field_branch_dir, pure_field_branch_manifest,
+      pure_field_branch_proof_index =
+    compile_with_scripts ~program_override:pure_field_branch_program
+      ~proof_runner_script:pure_field_branch_true_runner_script
+      ~replay_input_text:pure_field_branch_true_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_field_branch_true_success"
+      success_proof_script
+  in
+  assert_contains "verified pure field branch replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_field_branch_manifest;
+  assert_contains "verified pure field branch replay records required inputs"
+    {|"requiredReplayInputCount": 3|} pure_field_branch_manifest;
+  assert_contains "verified pure field branch replay records flag argument"
+    {|"compactName": "flag"|} pure_field_branch_manifest;
+  assert_contains
+    "verified pure field branch replay records then field argument"
+    {|"compactName": "yes_field"|} pure_field_branch_manifest;
+  assert_contains
+    "verified pure field branch replay records else field argument"
+    {|"compactName": "no_field"|} pure_field_branch_manifest;
+  assert_contains
+    "verified pure field branch replay records scalar field payload kind"
+    {|"fieldPayloadKind": "scalar-field"|} pure_field_branch_manifest;
+  assert_contains "verified pure field branch replay records field range policy"
+    {|"fieldRangePolicy": "compact-v1-scalar-field"|}
+    pure_field_branch_manifest;
+  assert_contains "verified pure field branch replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_field_branch_manifest;
+  assert_contains
+    "verified pure field branch proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_field_branch_manifest;
+  assert_contains
+    "verified pure field branch replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_field_branch_manifest;
+  assert_contains "verified pure field branch replay marks selected backend"
+    {|"backendModeStatus": "selected"|} pure_field_branch_manifest;
+  assert_contains "verified pure field branch replay marks official zkir true"
+    {|"officialZkir": true|} pure_field_branch_manifest;
+  assert_contains "verified pure field branch replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_field_branch_manifest;
+  assert_contains "verified pure field branch replay records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "choose_field_branch" ]|}
+    pure_field_branch_manifest;
+  assert_contains "verified pure field branch replay records promoted text"
+    {|"direct-zkir/official/choose_field_branch.zkir"|}
+    pure_field_branch_manifest;
+  assert_contains "verified pure field branch replay records generated binary"
+    {|"direct-zkir/official/choose_field_branch.bzkir"|}
+    pure_field_branch_manifest;
+  assert_contains "verified pure field branch replay records proof output"
+    {|"direct-zkir/official/choose_field_branch.proof.json"|}
+    pure_field_branch_manifest;
+  assert_contains
+    "verified pure field branch proof index marks official zkir true"
+    {|"officialZkir": true|} pure_field_branch_proof_index;
+  assert_contains "verified pure field branch proof index records circuit"
+    {|"choose_field_branch"|} pure_field_branch_proof_index;
+  let pure_field_branch_official_text =
+    read_file
+      (Filename.concat pure_field_branch_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure field branch official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_field_branch_official_text;
+  assert_contains "pure field branch official text records branch opcode"
+    {|"wireOpcode": "wire.branch"|} pure_field_branch_official_text;
+  assert_contains "pure field branch official text records return opcode"
+    {|"wireOpcode": "wire.return"|} pure_field_branch_official_text;
+  assert_contains "pure field branch irsource records scalarized inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 3|}
+    pure_field_branch_official_text;
+  assert_contains "pure field branch irsource records native field width"
+    {|"fieldByteWidths": [ 32 ]|} pure_field_branch_official_text;
+  assert_contains "pure field branch irsource records reference copies"
+    {|"bindingKind": "expression-reference"|}
+    pure_field_branch_official_text;
+  assert_contains "pure field branch irsource records conditional select"
+    {|"op": "cond_select"|} pure_field_branch_official_text;
+  assert_contains "pure field branch irsource records output op"
+    {|"op": "output"|} pure_field_branch_official_text;
+  assert_not_contains "pure field branch avoids unsupported scalarizer"
+    "official-irsource-type-unsupported" pure_field_branch_official_text;
+  assert_not_contains "pure field branch avoids unbound field wires"
+    "official-irsource-wire-memory-unbound" pure_field_branch_official_text;
+  let _pure_field_branch_false_dir, pure_field_branch_false_manifest,
+      pure_field_branch_false_proof_index =
+    compile_with_scripts ~program_override:pure_field_branch_program
+      ~proof_runner_script:pure_field_branch_false_runner_script
+      ~replay_input_text:pure_field_branch_false_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_field_branch_false_success"
+      success_proof_script
+  in
+  assert_contains "verified pure field branch false replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_field_branch_false_manifest;
+  assert_contains
+    "verified pure field branch false replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_field_branch_false_manifest;
+  assert_contains
+    "verified pure field branch false replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_field_branch_false_manifest;
+  assert_contains
+    "verified pure field branch false replay marks official zkir true"
+    {|"officialZkir": true|} pure_field_branch_false_manifest;
+  assert_contains
+    "verified pure field branch false proof index marks official zkir true"
+    {|"officialZkir": true|} pure_field_branch_false_proof_index;
+  let ( _pure_field_branch_negative_dir,
+        pure_field_branch_negative_manifest,
+        pure_field_branch_negative_proof_index ) =
+    compile_with_scripts ~program_override:pure_field_branch_program
+      ~proof_runner_script:replay_validation_failure_runner_script
+      ~replay_input_text:pure_field_branch_negative_replay_input
+      ~runner_contract_verified:true
+      "runner_replay_pure_field_branch_negative_input" success_proof_script
+  in
+  assert_contains "pure field branch negative replay input fails validation"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    pure_field_branch_negative_manifest;
+  assert_contains
+    "pure field branch negative replay input names range failure"
+    "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:yes_field"
+    pure_field_branch_negative_manifest;
+  assert_contains "pure field branch negative input does not invoke proof runner"
+    {|"proofGenerationInvoked": false|} pure_field_branch_negative_manifest;
+  assert_contains "pure field branch negative input keeps official zkir false"
+    {|"officialZkir": false|} pure_field_branch_negative_manifest;
+  assert_contains "pure field branch negative proof index blocks success"
+    {|"officialZkir": false|} pure_field_branch_negative_proof_index;
   let pure_concat_dir, pure_concat_manifest, pure_concat_proof_index =
     compile_with_scripts ~program_override:pure_concat_program
       ~proof_runner_script:pure_concat_runner_script
@@ -22011,6 +22230,104 @@ END CONTRACT OFFICIAL-IRSOURCE-SOURCE-FIELD-IDENTITY.
     {|"fieldByteWidths": [ 32 ]|} ir_source_map_content;
   assert_contains "source field identity map records function-call source opcode"
     {|"wireOpcode": "wire.expr.function-call"|} ir_source_map_content
+
+let test_midnight_official_irsource_lowers_source_field_branch_return _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-FIELD-BRANCH.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 INPUTS.
+   05 FLAG      PIC BOOLEAN.
+   05 YES-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+   05 NO-FIELD  PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+PROCEDURE DIVISION.
+ENTRY-POINT CHOOSE-FIELD-BRANCH USING FLAG YES-FIELD NO-FIELD.
+    IF FLAG
+        GOBACK RETURNING YES-FIELD
+    ELSE
+        GOBACK RETURNING NO-FIELD
+    END-IF.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-FIELD-BRANCH.
+|}
+  in
+  let program =
+    parse_source ~filename:"official_irsource_source_field_branch.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source field branch renders Compact signature"
+    "export pure circuit choose_field_branch(flag: Boolean, yes_field: Field, no_field: Field): Field"
+    compact;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "source field branch official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "source field branch official text records branch opcode"
+    {|"wireOpcode": "wire.branch"|} official_text;
+  assert_contains "source field branch official text records return opcode"
+    {|"wireOpcode": "wire.return"|} official_text;
+  assert_contains "source field branch irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source field branch records candidate circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "choose_field_branch" ]|}
+    official_text;
+  assert_contains "source field branch records proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 3|} official_text;
+  assert_not_contains "source field branch avoids unsupported scalarizer"
+    "official-irsource-type-unsupported" official_text;
+  assert_not_contains "source field branch avoids unbound field wires"
+    "official-irsource-wire-memory-unbound" official_text;
+  let ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  let ir_source_path, ir_source_content =
+    match ir_source_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one field branch irsource file, got %d"
+             (List.length rows))
+  in
+  assert_equal
+    "direct-zkir/official-text/choose_field_branch.ir-source-v2.zkir"
+    ir_source_path;
+  assert_contains "source field branch irsource emits three inputs"
+    {|"num_inputs": 3|} ir_source_content;
+  assert_contains "source field branch irsource selects branch value"
+    {|"op": "cond_select"|} ir_source_content;
+  assert_contains "source field branch irsource emits public output"
+    {|"op": "output"|} ir_source_content;
+  let ir_source_map_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+  in
+  let ir_source_map_path, ir_source_map_content =
+    match ir_source_map_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one field branch irsource map file, got %d"
+             (List.length rows))
+  in
+  assert_equal
+    "direct-zkir/official-text/choose_field_branch.ir-source-v2.zkir.map.json"
+    ir_source_map_path;
+  assert_contains "source field branch map records public field inputs"
+    {|"bindingKind": "public-input"|} ir_source_map_content;
+  assert_contains "source field branch map records reference copies"
+    {|"bindingKind": "expression-reference"|} ir_source_map_content;
+  assert_contains "source field branch map records native field width"
+    {|"fieldByteWidths": [ 32 ]|} ir_source_map_content;
+  assert_contains "source field branch map records branch source opcode"
+    {|"wireOpcode": "wire.branch"|} ir_source_map_content
 
 let test_midnight_official_irsource_blocks_source_data_identity_function_call
     _ =
@@ -55127,6 +55444,8 @@ let suite =
          test_midnight_official_irsource_blocks_raw_data_identity_function_call_row;
          "official irsource lowers source field identity function call"
          >:: test_midnight_official_irsource_lowers_source_field_identity_function_call;
+         "official irsource lowers source field branch return"
+         >:: test_midnight_official_irsource_lowers_source_field_branch_return;
          "official irsource blocks source data identity function call"
          >:: test_midnight_official_irsource_blocks_source_data_identity_function_call;
          "official irsource blocks source data return boundary"

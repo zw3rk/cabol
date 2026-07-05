@@ -99,7 +99,14 @@ expression-level conditionals over public `Boolean`, exact `Bytes<32>`,
 and native scalar `Field` values now also have synthetic-IR verified
 official-direct lifecycle promotion, with `wire.expr.conditional` lowered
 to field-wise `cond_select` and bad exact-width or out-of-range branch
-inputs rejected before proof-runner invocation.
+inputs rejected before proof-runner invocation. Parsed source-level
+`IF FLAG ... GOBACK RETURNING YES-FIELD ELSE ... NO-FIELD` over public
+`ZK-FIELD-ELEMENT` / `COMPUTATIONAL-X` branch arms now uses the same
+native one-slot Field layout for the two return arms, lowers the
+`wire.branch` row to `cond_select` plus `output`, promotes through
+verified official-direct replay for both the true and false branches,
+and rejects out-of-range scalar Field branch-arm replay inputs before
+proof-runner invocation. General Field/Data scalarization remains open.
 
 2026-07-04 Midnight packed byte-split follow-up:
 `SLICE-BYTES(1, 1, SOURCE-VALUE)` over a fixed public `Bytes<N>` /
@@ -4137,6 +4144,12 @@ source-level scalar `identity<Field>` shape now promotes through verified
 official-direct proof-runner replay. Native `Field` conditional branches
 now share that one-slot public Field layout and promote through verified
 official-direct proof-runner replay for the narrow synthetic-IR shape.
+Source-level public Field branch returns now also share the layout for
+the narrow parsed CABOL `IF FLAG` shape whose two arms immediately
+`GOBACK RETURNING` public `ZK-FIELD-ELEMENT` values; the emitter treats
+those return-arm Field references as a native Field-safe receiver only
+when the enclosing `wire.branch` has exactly one return operation in
+each arm and a Boolean condition.
 Raw `USAGE DATA` identity and broader Field/Data scalarization remain
 blocked until explicit semantics are implemented; they now fail closed
 with `official-irsource-data-identity-semantics-not-lowered` or
@@ -4245,6 +4258,12 @@ return to `load_imm` plus `output`, or `identity<T>` to checked `copy`
 instructions plus `output`, promote through external validation,
 delegated proof artifact generation, verified proof-runner replay, and
 set `officialZkir` / `rawZkirEmitted` true in the final manifest.
+The source-level public Field branch-return fixture also now belongs to
+that promoted branch subset: it requires `flag`, `yes_field`, and
+`no_field` replay arguments, records scalar Field replay policy for the
+two arms, validates true- and false-branch proof outputs, and rejects a
+negative `yes_field` locally with
+`official-proof-runner-replay-integer-out-of-range`.
 Pure unit completion (`EXIT-CIRCUIT` / bare `GOBACK`) is now in the
 verified proof-runner promoted subset as a zero-input,
 zero-instruction program with zero proof/return outputs.

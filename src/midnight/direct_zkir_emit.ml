@@ -2612,6 +2612,11 @@ let return_bookkeeping_dependency instruction wire_id =
       | None -> false)
   | _ -> false
 
+let branch_return_source_wire = function
+  | { opcode = Wire_return; encoder_payload = Some payload; _ } ->
+      json_string_value "returnExpressionInputWireId" payload
+  | _ -> None
+
 let identity_type_argument name =
   let prefix = "identity<" in
   let prefix_len = String.length prefix in
@@ -2954,6 +2959,11 @@ let field_typed_wire circuit wire_id =
   | Some wire -> wire.typ = Some "Field"
   | None -> false
 
+let boolean_typed_wire circuit wire_id =
+  match wire_by_id circuit.wires wire_id with
+  | Some wire -> wire.typ = Some "Boolean"
+  | None -> false
+
 let raw_data_wire (wire : wire) =
   wire.typ = Some "Field" && wire.usage = Some "DATA"
 
@@ -3051,6 +3061,48 @@ let field_conditional_branch_receiver circuit instruction wire_id =
       | _ -> false)
   | _ -> false
 
+let field_branch_return_arm_wire circuit operation_id =
+  match instruction_by_id circuit.instructions operation_id with
+  | Some instruction -> branch_return_source_wire instruction
+  | None -> None
+
+let field_branch_return_receiver circuit instruction wire_id =
+  match branch_return_source_wire instruction with
+  | Some return_wire_id
+    when String.equal return_wire_id wire_id
+         && field_typed_wire circuit wire_id
+         && not (raw_data_wire_id circuit wire_id) ->
+      circuit.instructions
+      |> List.exists (fun (branch_instruction : instruction) ->
+             match
+               ( branch_instruction.opcode,
+                 branch_instruction.encoder_payload )
+             with
+             | Wire_branch, Some payload -> (
+                 match
+                   ( json_string_value "conditionExpressionInputWireId" payload,
+                     assoc_string_list "thenOperationIds" payload,
+                     assoc_string_list "elseOperationIds" payload )
+                 with
+                 | Some condition_wire_id, [ then_id ], [ else_id ] ->
+                     boolean_typed_wire circuit condition_wire_id
+                     && (instruction_matches_id instruction then_id
+                        || instruction_matches_id instruction else_id)
+                     &&
+                     (match
+                        ( field_branch_return_arm_wire circuit then_id,
+                          field_branch_return_arm_wire circuit else_id )
+                      with
+                     | Some then_wire_id, Some else_wire_id ->
+                         field_typed_wire circuit then_wire_id
+                         && field_typed_wire circuit else_wire_id
+                         && not (raw_data_wire_id circuit then_wire_id)
+                         && not (raw_data_wire_id circuit else_wire_id)
+                     | _ -> false)
+                 | _ -> false)
+             | _ -> false)
+  | _ -> false
+
 let field_vector_includes_needle_receiver circuit instruction wire_id =
   match (instruction.opcode, instruction.encoder_payload) with
   | Expr_includes_call, Some payload -> (
@@ -3116,6 +3168,7 @@ let rec field_wire_native_receiver_with_seen circuit seen wire_id =
           (fun instruction ->
             field_identity_receiver instruction wire_id
             || field_conditional_branch_receiver circuit instruction wire_id
+            || field_branch_return_receiver circuit instruction wire_id
             || field_vector_includes_needle_receiver circuit instruction wire_id
             || field_reference_native_only_with_seen circuit seen instruction
                  wire_id
@@ -3126,6 +3179,7 @@ let rec field_wire_native_receiver_with_seen circuit seen wire_id =
              (fun instruction ->
                field_identity_receiver instruction wire_id
                || field_conditional_branch_receiver circuit instruction wire_id
+               || field_branch_return_receiver circuit instruction wire_id
                || field_vector_includes_needle_receiver circuit instruction
                     wire_id
                || field_reference_native_only_with_seen circuit seen instruction
@@ -7463,11 +7517,6 @@ let lower_host_call_instruction ctx circuit instruction =
           in
           List.iter (add_ir_source_blocker ctx)
             (unique_strings (argument_blockers @ return_memory_blockers))))
-
-let branch_return_source_wire = function
-  | { opcode = Wire_return; encoder_payload = Some payload; _ } ->
-      json_string_value "returnExpressionInputWireId" payload
-  | _ -> None
 
 type branch_return_reject_arm = {
   branch_return_reject_return_operation_id : string;
