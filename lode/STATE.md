@@ -164,6 +164,20 @@ failure, rows explicitly carry
 `observationStatus: "declared-not-observed"`, and
 `observedFailure: false`.
 
+2026-07-05 Midnight MZK-N observed contract-reject follow-up:
+proof-runner replay now distinguishes verifier rejection from an
+observed contract branch. A verifier output with
+`failurePhase: "contract-reject"` and a non-empty `contractRejectCode`
+now yields `verifierResult.status: "contract-rejected"`,
+`proof-runner-contract-rejected` runner status, replay artifact machine
+rows with `phase: "contract-reject"`, stable
+`MIDNIGHT-CONTRACT-REJECT` code,
+`diagnosticKind: "observed-contract-reject"`, `observedFailure: true`,
+and the authored reject code. Focused unit coverage and generated
+property replay coverage both assert this path remains separate from
+static declared `contractInterface` rows, which continue to carry
+declared-not-observed markers.
+
 2026-07-01 bank cheque follow-up: the cheque theorems now carry explicit
 successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK
 patch handles `SerializeData`, `VerifyEd25519Signature`, and
@@ -5740,14 +5754,17 @@ The standalone `contract.midnight-proof-runner-replay.json` artifact now
 also carries top-level `machineDiagnostics` and `machineDiagnosticCount`
 derived from the same failure list as `machineStatus`. The rows classify
 proof-generation invocation failures, proof-output validation failures,
-verification-output schema failures, true `verifier-reject`, replay
-coverage, and blocked tool/artifact states with target, backend mode,
-phase, code, artifact location, contract, status, outcome, replay input
-path, proof-output metadata, verification-output metadata, redaction
-status, and human message. The existing `machineStatus` shape remains
-compatible; path-suffixed failure families use stable code values there,
-with the full raw failure string retained in the runner failure list and
-each diagnostic row's `location.failure`.
+verification-output schema failures, observed `contract-reject`, true
+`verifier-reject`, replay coverage, and blocked tool/artifact states with
+target, backend mode, phase, code, artifact location, contract, status,
+outcome, replay input path, proof-output metadata, verification-output
+metadata, redaction status, and human message. Observed
+contract-reject rows carry `diagnosticKind: "observed-contract-reject"`,
+`observedFailure: true`, and the authored `contractRejectCode`, keeping
+them distinct from static declared interface rows. The existing
+`machineStatus` shape remains compatible; path-suffixed failure families
+use stable code values there, with the full raw failure string retained
+in the runner failure list and each diagnostic row's `location.failure`.
 The `contractInterface` object embedded in the standalone ABI, manifest,
 and proof artifact index now also carries contract-reject
 `machineDiagnostics` at both whole-contract and per-circuit scope, and

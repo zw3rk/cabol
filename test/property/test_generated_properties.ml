@@ -49,6 +49,7 @@ type scenario =
   | Verification_success_conflict
   | Verification_success_not_boolean
   | Verifier_reject
+  | Contract_reject
   | Verified_incomplete_replay_coverage
 
 let property_midnight_replay_schema =
@@ -77,7 +78,7 @@ let target_name = "MIDNIGHT-ZKIR-V1"
 
 let backend_mode_name = "official-direct-zkir"
 
-let scenario_count = 26
+let scenario_count = 27
 
 let default_config =
   {
@@ -478,6 +479,22 @@ let verifier_reject_proof_runner_script =
    \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
    \  printf '{\"circuit\":\"commit\",\"verified\":false}\\n' > \"$6\"\n\
    \  printf 'proved %s rejected %s\\n' \"$5\" \"$6\"\n\
+   \  exit 0\n\
+   fi\n\
+   printf 'proof runner replay should not run\\n' >&2\n\
+   exit 41\n"
+
+let contract_reject_proof_runner_script =
+  "#!/bin/sh\n\
+   if [ \"$1\" = \"--fake-version\" ]; then\n\
+   \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+   \  exit 0\n\
+   fi\n\
+   if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+   \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+   \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
+   \  printf '{\"circuit\":\"commit\",\"verified\":false,\"failurePhase\":\"contract-reject\",\"contractRejectCode\":\"COMMIT-REJECT-001\",\"contractRejectReason\":\"COMMIT REJECTED\"}\\n' > \"$6\"\n\
+   \  printf 'proved %s contract-rejected %s\\n' \"$5\" \"$6\"\n\
    \  exit 0\n\
    fi\n\
    printf 'proof runner replay should not run\\n' >&2\n\
@@ -922,6 +939,7 @@ let scenario_name = function
   | Verification_success_conflict -> "verification-success-conflict"
   | Verification_success_not_boolean -> "verification-success-not-boolean"
   | Verifier_reject -> "verifier-reject"
+  | Contract_reject -> "contract-reject"
   | Verified_incomplete_replay_coverage -> "verified-incomplete-replay-coverage"
 
 let scenario_trusted_success = function
@@ -939,7 +957,7 @@ let scenario_trusted_success = function
   | Proof_output_circuit_mismatch | Proof_output_not_object
   | Verification_circuit_mismatch | Verification_output_not_object
   | Verification_success_conflict | Verification_success_not_boolean
-  | Verifier_reject ->
+  | Verifier_reject | Contract_reject ->
       false
 
 let scenario_gate_status = function
@@ -957,7 +975,7 @@ let scenario_gate_status = function
   | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
   | Proof_output_not_object | Verification_circuit_mismatch
   | Verification_output_not_object | Verification_success_conflict
-  | Verification_success_not_boolean | Verifier_reject ->
+  | Verification_success_not_boolean | Verifier_reject | Contract_reject ->
       "proof-runner-not-successful"
 
 let scenario_promotion_status = function
@@ -984,7 +1002,7 @@ let scenario_official_success = function
   | Proof_output_circuit_mismatch | Proof_output_not_object
   | Verification_circuit_mismatch | Verification_output_not_object
   | Verification_success_conflict | Verification_success_not_boolean
-  | Verifier_reject | Verified_incomplete_replay_coverage ->
+  | Verifier_reject | Contract_reject | Verified_incomplete_replay_coverage ->
       false
 
 let scenario_proof_runner_succeeded = function
@@ -1000,13 +1018,14 @@ let scenario_proof_runner_succeeded = function
   | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
   | Proof_output_not_object | Verification_circuit_mismatch
   | Verification_output_not_object | Verification_success_conflict
-  | Verification_success_not_boolean | Verifier_reject ->
+  | Verification_success_not_boolean | Verifier_reject | Contract_reject ->
       false
 
 let scenario_verifier_status = function
   | Verification_circuit_mismatch | Verification_success_conflict
   | Verification_success_not_boolean | Verification_output_not_object ->
       "schema-invalid"
+  | Contract_reject -> "contract-rejected"
   | Verifier_reject -> "rejected"
   | _ -> "accepted"
 
@@ -1014,7 +1033,7 @@ let scenario_verifier_success = function
   | Verification_success_conflict | Verification_success_not_boolean
   | Verification_output_not_object ->
       None
-  | Verifier_reject -> Some false
+  | Verifier_reject | Contract_reject -> Some false
   | _ -> Some true
 
 let scenario_verifier_success_field = function
@@ -1040,7 +1059,7 @@ let scenario_replay_input_validation_status = function
   | Proof_output_circuit_mismatch | Proof_output_not_object
   | Verification_circuit_mismatch | Verification_output_not_object
   | Verification_success_conflict | Verification_success_not_boolean
-  | Verifier_reject | Verified_incomplete_replay_coverage ->
+  | Verifier_reject | Contract_reject | Verified_incomplete_replay_coverage ->
       Some "replay-input-valid"
   | Replay_invalid_json -> Some "invalid-json"
   | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot ->
@@ -1066,7 +1085,7 @@ let scenario_replay_input_top_level_shape_status = function
   | Proof_output_circuit_mismatch | Proof_output_not_object
   | Verification_circuit_mismatch | Verification_output_not_object
   | Verification_success_conflict | Verification_success_not_boolean
-  | Verifier_reject | Verified_incomplete_replay_coverage ->
+  | Verifier_reject | Contract_reject | Verified_incomplete_replay_coverage ->
       Some "replay-top-level-valid"
 
 let scenario_replay_input_section_shape_status = function
@@ -1079,7 +1098,7 @@ let scenario_replay_input_section_shape_status = function
   | Overwide_public_input | Proof_output_circuit_mismatch
   | Proof_output_not_object | Verification_circuit_mismatch
   | Verification_output_not_object | Verification_success_conflict
-  | Verification_success_not_boolean | Verifier_reject
+  | Verification_success_not_boolean | Verifier_reject | Contract_reject
   | Verified_incomplete_replay_coverage ->
       Some "replay-sections-valid"
   | Replay_missing_entry_arguments_section ->
@@ -1105,7 +1124,7 @@ let scenario_contract = function
   | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
   | Proof_output_not_object | Verification_circuit_mismatch
   | Verification_output_not_object | Verification_success_conflict
-  | Verification_success_not_boolean | Verifier_reject ->
+  | Verification_success_not_boolean | Verifier_reject | Contract_reject ->
       "PURE-HASH-COMMITMENT"
 
 let scenario_expectation = function
@@ -1220,6 +1239,12 @@ let scenario_expectation = function
         "official-proof-runner-verifier-rejected",
         "runner-failed",
         true )
+  | Contract_reject ->
+      ( "proof-runner-contract-rejected",
+        "contract-reject",
+        "MIDNIGHT-CONTRACT-REJECT",
+        "runner-failed",
+        true )
   | Verified_incomplete_replay_coverage ->
       (* Successful runner paths keep machineStatus.code equal to status; the
          replay-coverage blocker is asserted on the runner failure fields. *)
@@ -1244,7 +1269,7 @@ let scenario_missing_digest_fields = function
   | Proof_output_circuit_mismatch | Proof_output_not_object
   | Verification_circuit_mismatch | Verification_output_not_object
   | Verification_success_conflict | Verification_success_not_boolean
-  | Verifier_reject | Verified_incomplete_replay_coverage ->
+  | Verifier_reject | Contract_reject | Verified_incomplete_replay_coverage ->
       []
 
 let scenario_for_iteration seed iteration =
@@ -1265,15 +1290,16 @@ let scenario_for_iteration seed iteration =
   | 13 -> Replay_top_level_array
   | 14 -> Replay_missing_entry_arguments_section
   | 15 -> Verifier_reject
-  | 16 -> Proof_output_circuit_mismatch
-  | 17 -> Proof_output_not_object
-  | 18 -> Verification_circuit_mismatch
-  | 19 -> Verification_output_not_object
-  | 20 -> Verification_success_conflict
-  | 21 -> Verification_success_not_boolean
-  | 22 -> Verified_disclosed_write_success
-  | 23 -> Verified_disclosed_bytes_success
-  | 24 -> Verified_witness_hash_disclose_success
+  | 16 -> Contract_reject
+  | 17 -> Proof_output_circuit_mismatch
+  | 18 -> Proof_output_not_object
+  | 19 -> Verification_circuit_mismatch
+  | 20 -> Verification_output_not_object
+  | 21 -> Verification_success_conflict
+  | 22 -> Verification_success_not_boolean
+  | 23 -> Verified_disclosed_write_success
+  | 24 -> Verified_disclosed_bytes_success
+  | 25 -> Verified_witness_hash_disclose_success
   | _ -> Verified_incomplete_replay_coverage
 
 module Model = Generated_model
@@ -1447,7 +1473,7 @@ let expected_ledger_replay_row = function
   | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
   | Proof_output_not_object | Verification_circuit_mismatch
   | Verification_output_not_object | Verification_success_conflict
-  | Verification_success_not_boolean | Verifier_reject
+  | Verification_success_not_boolean | Verifier_reject | Contract_reject
   | Verified_incomplete_replay_coverage ->
       None
 
@@ -1535,7 +1561,7 @@ let expected_entry_argument_replay_row = function
   | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
   | Proof_output_not_object | Verification_circuit_mismatch
   | Verification_output_not_object | Verification_success_conflict
-  | Verification_success_not_boolean | Verifier_reject
+  | Verification_success_not_boolean | Verifier_reject | Contract_reject
   | Verified_incomplete_replay_coverage ->
       None
 
@@ -1594,7 +1620,7 @@ let expected_ledger_write_output_row = function
   | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
   | Proof_output_not_object | Verification_circuit_mismatch
   | Verification_output_not_object | Verification_success_conflict
-  | Verification_success_not_boolean | Verifier_reject
+  | Verification_success_not_boolean | Verifier_reject | Contract_reject
   | Verified_incomplete_replay_coverage ->
       None
 
@@ -6364,6 +6390,7 @@ let compile_midnight_replay_scenario scenario iteration =
   write_executable proof_runner
     (match scenario with
     | Verifier_reject -> verifier_reject_proof_runner_script
+    | Contract_reject -> contract_reject_proof_runner_script
     | Proof_output_circuit_mismatch ->
         proof_output_circuit_mismatch_proof_runner_script
     | Proof_output_not_object -> proof_output_not_object_proof_runner_script
@@ -6400,7 +6427,7 @@ let compile_midnight_replay_scenario scenario iteration =
     | Proof_output_circuit_mismatch | Proof_output_not_object
     | Verification_circuit_mismatch | Verification_output_not_object
     | Verification_success_conflict | Verification_success_not_boolean
-    | Verifier_reject ->
+    | Verifier_reject | Contract_reject ->
         let path = Filename.concat dir "contract.midnight-replay-input.json" in
         write_text_file path
           (replay_input
@@ -6527,7 +6554,7 @@ let compile_midnight_replay_scenario scenario iteration =
       | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
       | Proof_output_not_object | Verification_circuit_mismatch
       | Verification_output_not_object | Verification_success_conflict
-      | Verification_success_not_boolean | Verifier_reject ->
+      | Verification_success_not_boolean | Verifier_reject | Contract_reject ->
           parse_pure_hash_commitment ()
     in
     Cabol_midnight.Backend.compile_to_directory
@@ -6756,7 +6783,7 @@ let assert_replay_artifact scenario json =
   | Proof_output_circuit_mismatch | Proof_output_not_object
   | Verification_circuit_mismatch | Verification_output_not_object
   | Verification_success_conflict | Verification_success_not_boolean
-  | Verifier_reject | Verified_incomplete_replay_coverage ->
+  | Verifier_reject | Contract_reject | Verified_incomplete_replay_coverage ->
       assert_non_null [ "artifactDigests"; "preReplayProofArtifactIndex" ] json;
       assert_non_null [ "artifactDigests"; "replayInput" ] json;
       assert_string [ "replayInputFile"; "digestAlgorithm" ] "sha256" json;
@@ -6841,6 +6868,14 @@ let assert_replay_artifact scenario json =
     | Verifier_reject ->
         assert_string [ "verifierResult"; "failureCode" ]
           "official-proof-runner-verifier-rejected" json
+    | Contract_reject ->
+        assert_string [ "verifierResult"; "failureCode" ]
+          "MIDNIGHT-CONTRACT-REJECT:contract-reject:rejections:COMMIT-REJECT-001"
+          json;
+        assert_string [ "verifierResult"; "failurePhase" ]
+          "contract-reject" json;
+        assert_string [ "verifierResult"; "contractRejectCode" ]
+          "COMMIT-REJECT-001" json
     | _ -> ());
     assert_non_null [ "artifactDigests"; "proofOutput" ] json;
     assert_non_null [ "artifactDigests"; "verificationOutput" ] json;

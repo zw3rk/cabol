@@ -13658,7 +13658,8 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   let expected_failure_section_and_name failure =
     match String.split_on_char ':' failure with
     | _code
-      :: ("input-adapter" | "proof-setup" | "proof-output" | "verification")
+      :: ( "input-adapter" | "proof-setup" | "contract-reject"
+           | "proof-output" | "verification" )
       :: section :: name_parts ->
         Some (section, name_parts)
     | _ -> None
@@ -14259,6 +14260,66 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     "verification_circuit_mismatch"
     verification_circuit_mismatch_runner_script
     "official-proof-runner-verification-circuit-mismatch";
+  let contract_reject_failure =
+    "MIDNIGHT-CONTRACT-REJECT:contract-reject:rejections:COMMIT-REJECT-001"
+  in
+  let contract_reject_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"verified\":false,\"failurePhase\":\"contract-reject\",\"contractRejectCode\":\"COMMIT-REJECT-001\",\"contractRejectReason\":\"COMMIT REJECTED\"}\\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  let contract_reject_dir, contract_reject_manifest, _ =
+    compile_with_scripts ~proof_runner_script:contract_reject_runner_script
+      ~replay_input_text:valid_replay_input "runner_replay_contract_reject"
+      success_proof_script
+  in
+  assert_contains "proof runner contract reject records status"
+    {|"status": "proof-runner-contract-rejected"|}
+    contract_reject_manifest;
+  assert_contains "proof runner contract reject records failure"
+    contract_reject_failure contract_reject_manifest;
+  assert_contains "proof runner contract reject invokes verification"
+    {|"verificationInvoked": true|} contract_reject_manifest;
+  assert_contains "proof runner contract reject records verifier result"
+    {|"status": "contract-rejected"|} contract_reject_manifest;
+  assert_contains "proof runner contract reject records verifier false"
+    {|"verified": false|} contract_reject_manifest;
+  assert_contains "proof runner contract reject records failure phase"
+    {|"failurePhase": "contract-reject"|} contract_reject_manifest;
+  assert_contains "proof runner contract reject records contract code"
+    {|"contractRejectCode": "COMMIT-REJECT-001"|} contract_reject_manifest;
+  let contract_reject_artifact =
+    read_file
+      (Filename.concat contract_reject_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "proof runner contract reject artifact records status"
+    {|"status": "proof-runner-contract-rejected"|} contract_reject_artifact;
+  assert_contains "proof runner contract reject artifact records phase"
+    {|"phase": "contract-reject"|} contract_reject_artifact;
+  assert_contains "proof runner contract reject artifact records stable code"
+    {|"code": "MIDNIGHT-CONTRACT-REJECT"|} contract_reject_artifact;
+  assert_contains "proof runner contract reject artifact records observed kind"
+    {|"diagnosticKind": "observed-contract-reject"|}
+    contract_reject_artifact;
+  assert_contains "proof runner contract reject artifact records observed flag"
+    {|"observedFailure": true|} contract_reject_artifact;
+  assert_contains "proof runner contract reject artifact records contract code"
+    {|"contractRejectCode": "COMMIT-REJECT-001"|}
+    contract_reject_artifact;
+  assert_replay_machine_diagnostic
+    "proof runner contract reject artifact records machine diagnostic"
+    ~phase:"contract-reject" ~failure:contract_reject_failure
+    contract_reject_artifact;
   let verifier_reject_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\

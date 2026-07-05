@@ -474,6 +474,7 @@ let official_direct_generation_decision_json =
             ( "proofArtifactLifecycle",
               `String "official-proof-artifact-lifecycle" );
             ("proofGeneration", `String "proof-generation");
+            ("contractReject", `String "contract-reject");
             ("verification", `String "verifier-reject");
           ] );
       ( "publicDocsEvidence",
@@ -6092,6 +6093,8 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
         "proof-runner-invocation-failed"
     | Some "proof-runner-output-validation-failed" ->
         "proof-runner-output-validation-failed"
+    | Some "proof-runner-contract-rejected" ->
+        "proof-runner-contract-rejected"
     | Some "proof-runner-verifier-rejected" ->
         "proof-runner-verifier-rejected"
     | Some "proof-runner-prove-and-verify-succeeded-verified" ->
@@ -7571,9 +7574,9 @@ let replay_failure ~section ~name code =
   Printf.sprintf "%s:%s:%s:%s" code phase section name
 
 let replay_validation_failure_phase = function
-  | "input-adapter" | "proof-setup" | "proof-output" | "verification"
-  | "verifier-reject" | "proof-generation" | "replay-coverage"
-  | "artifact-lifecycle" ->
+  | "input-adapter" | "proof-setup" | "contract-reject" | "proof-output"
+  | "verification" | "verifier-reject" | "proof-generation"
+  | "replay-coverage" | "artifact-lifecycle" ->
       true
   | _ -> false
 
@@ -7602,6 +7605,8 @@ let replay_validation_human_message phase =
   | "verification" | "verifier-reject" ->
       "Proof-runner verification validation failed."
   | "proof-generation" -> "Proof-runner generation failed."
+  | "contract-reject" ->
+      "The proof runner observed a contract-level rejection."
   | "configuration" ->
       "Proof-runner replay validation was not requested."
   | "artifact-lifecycle" ->
@@ -9452,7 +9457,8 @@ let official_proof_runner_command ~runner_command ~midnight_abi
     (Filename.quote proof_output) (Filename.quote verification_output)
 
 let verifier_result_json ~status ?expected_circuit ?actual_circuit
-    ?circuit_matches_replay ?success_field ?success ?(failure_codes = []) () =
+    ?circuit_matches_replay ?success_field ?success ?contract_reject_code
+    ?contract_reject_reason ?(failure_codes = []) () =
   let normalized_expected_circuit =
     Option.map normalized_replay_name expected_circuit
   in
@@ -9473,6 +9479,12 @@ let verifier_result_json ~status ?expected_circuit ?actual_circuit
       ("successField", option_string_json success_field);
       ("success", option_bool_json success);
       ("verified", option_bool_json success);
+      ( "failurePhase",
+        match contract_reject_code with
+        | Some _ -> `String "contract-reject"
+        | None -> `Null );
+      ("contractRejectCode", option_string_json contract_reject_code);
+      ("contractRejectReason", option_string_json contract_reject_reason);
       ( "failureCode",
         match failure_codes with first :: _ -> `String first | [] -> `Null );
       ("failureCodes", string_list_json failure_codes);
@@ -9512,6 +9524,38 @@ let verifier_success_alias_result verification_json =
         None,
         [ "official-proof-runner-verification-success-flag-missing" ] )
 
+let verification_contract_reject_metadata verification_json =
+  let failure_phase =
+    match assoc_string "failurePhase" verification_json with
+    | Some phase -> Some phase
+    | None -> assoc_string "phase" verification_json
+  in
+  match failure_phase with
+  | Some phase when String.equal phase "contract-reject" -> (
+      let code =
+        match assoc_string "contractRejectCode" verification_json with
+        | Some code when String.trim code <> "" -> Some code
+        | _ -> None
+      in
+      match code with
+      | None -> None
+      | Some code ->
+          let reason =
+            match assoc_string "contractRejectReason" verification_json with
+            | Some reason -> Some reason
+            | None -> assoc_string "reason" verification_json
+          in
+          Some (code, reason))
+  | _ -> None
+
+let contract_reject_failure code =
+  Printf.sprintf "MIDNIGHT-CONTRACT-REJECT:contract-reject:rejections:%s" code
+
+let is_contract_reject_failure failure =
+  match String.split_on_char ':' failure with
+  | "MIDNIGHT-CONTRACT-REJECT" :: "contract-reject" :: _ -> true
+  | _ -> false
+
 let verifier_result_from_output ~expected_circuit ~verification_output
     ~verification_output_file_failures =
   if verification_output_file_failures <> [] then
@@ -9527,6 +9571,9 @@ let verifier_result_from_output ~expected_circuit ~verification_output
             verifier_success_alias_result verification_json
           in
           let actual_circuit = json_string_opt "circuit" verification_json in
+          let contract_reject_metadata =
+            verification_contract_reject_metadata verification_json
+          in
           let circuit_matches_replay =
             Option.map
               (fun actual ->
@@ -9546,7 +9593,10 @@ let verifier_result_from_output ~expected_circuit ~verification_output
             | [] -> (
                 match success with
                 | Some true -> []
-                | Some false -> [ "official-proof-runner-verifier-rejected" ]
+                | Some false -> (
+                    match (circuit_failures, contract_reject_metadata) with
+                    | [], Some (code, _reason) -> [ contract_reject_failure code ]
+                    | _ -> [ "official-proof-runner-verifier-rejected" ])
                 | None ->
                     [
                       "official-proof-runner-verification-success-flag-missing";
@@ -9557,11 +9607,19 @@ let verifier_result_from_output ~expected_circuit ~verification_output
           let status =
             match failure_codes with
             | [] -> "accepted"
+            | [ failure ] when is_contract_reject_failure failure ->
+                "contract-rejected"
             | [ "official-proof-runner-verifier-rejected" ] -> "rejected"
             | _ -> "schema-invalid"
           in
+          let contract_reject_code, contract_reject_reason =
+            match (status, contract_reject_metadata) with
+            | "contract-rejected", Some (code, reason) -> (Some code, reason)
+            | _ -> (None, None)
+          in
           ( verifier_result_json ~status ~expected_circuit ?actual_circuit
-              ?circuit_matches_replay ?success_field ?success ~failure_codes (),
+              ?circuit_matches_replay ?success_field ?success
+              ?contract_reject_code ?contract_reject_reason ~failure_codes (),
             failure_codes )
       | _ ->
           let failure_codes =
@@ -10893,6 +10951,7 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
                 ("publicInputs", `String "input-adapter");
                 ("ledgerSnapshots", `String "input-adapter");
                 ("witnessReturns", `String "proof-setup");
+                ("contractReject", `String "contract-reject");
                 ("proofGeneration", `String "proof-generation");
                 ("verification", `String "verifier-reject");
               ] );
@@ -11226,6 +11285,8 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
 	                                  "official-proof-runner-verifier-rejected";
 	                                ]
 	                            then "proof-runner-verifier-rejected"
+	                            else if List.for_all is_contract_reject_failure failures
+	                            then "proof-runner-contract-rejected"
 	                            else "proof-runner-output-validation-failed"
 	                          in
 	                          Error
@@ -11587,6 +11648,7 @@ let proof_runner_phase_from_failure failure =
   match String.split_on_char ':' failure with
   | _code :: ("input-adapter" as phase) :: _ -> Some phase
   | _code :: ("proof-setup" as phase) :: _ -> Some phase
+  | _code :: ("contract-reject" as phase) :: _ -> Some phase
   | _code :: ("proof-output" as phase) :: _ -> Some phase
   | _code :: ("verification" as phase) :: _ -> Some phase
   | _ ->
@@ -11660,9 +11722,12 @@ let proof_runner_prefixed_failure_parts failure =
          else None)
 
 let proof_runner_stable_failure_code failure =
-  match proof_runner_prefixed_failure_parts failure with
-  | Some (code, _, _, _) -> code
-  | None -> failure
+  match String.split_on_char ':' failure with
+  | code :: "contract-reject" :: _ -> code
+  | _ -> (
+      match proof_runner_prefixed_failure_parts failure with
+      | Some (code, _, _, _) -> code
+      | None -> failure)
 
 let official_proof_runner_machine_phase ~status ~failures =
   match failures |> List.find_map proof_runner_phase_from_failure with
@@ -11683,6 +11748,7 @@ let official_proof_runner_machine_phase ~status ~failures =
           | "proof-runner-contract-ready-runtime-inputs-required"
           | "proof-runner-replay-input-validation-failed" ->
               "input-adapter"
+          | "proof-runner-contract-rejected" -> "contract-reject"
           | "proof-runner-invocation-failed" -> "proof-generation"
           | "proof-runner-output-contract-invalid" -> "proof-output"
           | "proof-runner-output-validation-failed" -> "proof-output"
@@ -11718,6 +11784,7 @@ let proof_runner_failure_parts ~status failure =
   match String.split_on_char ':' failure with
   | code :: ("input-adapter" as phase) :: section :: name_parts
   | code :: ("proof-setup" as phase) :: section :: name_parts
+  | code :: ("contract-reject" as phase) :: section :: name_parts
   | code :: ("proof-output" as phase) :: section :: name_parts
   | code :: ("verification" as phase) :: section :: name_parts ->
       let name =
@@ -11726,6 +11793,7 @@ let proof_runner_failure_parts ~status failure =
       (code, phase, Some section, name)
   | code :: ("input-adapter" as phase) :: []
   | code :: ("proof-setup" as phase) :: []
+  | code :: ("contract-reject" as phase) :: []
   | code :: ("proof-output" as phase) :: []
   | code :: ("verification" as phase) :: [] ->
       (code, phase, None, None)
@@ -11746,6 +11814,8 @@ let official_proof_runner_machine_message phase =
       "Proof-runner witness replay validation failed before proof generation."
   | "proof-generation" ->
       "The proof runner was invoked, but proof generation failed."
+  | "contract-reject" ->
+      "The proof runner observed a contract-level rejection."
   | "proof-output" ->
       "The proof runner produced output that failed local proof-output validation."
   | "verification" ->
@@ -11774,35 +11844,50 @@ let official_proof_runner_machine_diagnostics ~contract_name ~backend_mode
          let code, phase, section, name =
            proof_runner_failure_parts ~status failure
          in
+         let contract_reject_fields =
+           if String.equal phase "contract-reject" then
+             [
+               ("failurePhase", `String "contract-reject");
+               ("diagnosticKind", `String "observed-contract-reject");
+               ("observedFailure", `Bool true);
+               ("contractRejectCode", option_string_json name);
+             ]
+           else []
+         in
          `Assoc
-           [
-             ("target", `String "MIDNIGHT-ZKIR-V1");
-             ("backendMode", `String (backend_mode_name backend_mode));
-             ("phase", `String phase);
-             ("layer", `String "official-proof-runner-replay");
-             ("code", `String code);
-             ("locationKind", `String "official-proof-runner-replay-artifact");
-             ( "location",
-               `Assoc
-                 [
-                   ( "kind",
-                     `String "official-proof-runner-replay-artifact" );
-                   ("artifact", `String official_proof_runner_replay_artifact_name);
-                   ("contract", `String contract_name);
-                   ("status", `String status);
-                   ("outcome", `String outcome);
-                   ("failure", `String failure);
-                   ("section", option_string_json section);
-                   ("name", option_string_json name);
-                   ("replayInputPath", option_string_json replay_input_path);
-                   ("proofOutput", proof_output);
-                   ("verificationOutput", verification_output);
-                 ] );
-             ( "redactionStatus",
-               `String
-                 "replay-input-payloads-and-runner-stdout-stderr-redacted" );
-             ("humanMessage", `String (official_proof_runner_machine_message phase));
-           ])
+           ([
+              ("target", `String "MIDNIGHT-ZKIR-V1");
+              ("backendMode", `String (backend_mode_name backend_mode));
+              ("phase", `String phase);
+              ("layer", `String "official-proof-runner-replay");
+              ("code", `String code);
+            ]
+           @ contract_reject_fields
+           @ [
+               ("locationKind", `String "official-proof-runner-replay-artifact");
+               ( "location",
+                 `Assoc
+                   [
+                     ( "kind",
+                       `String "official-proof-runner-replay-artifact" );
+                     ( "artifact",
+                       `String official_proof_runner_replay_artifact_name );
+                     ("contract", `String contract_name);
+                     ("status", `String status);
+                     ("outcome", `String outcome);
+                     ("failure", `String failure);
+                     ("section", option_string_json section);
+                     ("name", option_string_json name);
+                     ("replayInputPath", option_string_json replay_input_path);
+                     ("proofOutput", proof_output);
+                     ("verificationOutput", verification_output);
+                   ] );
+               ( "redactionStatus",
+                 `String
+                   "replay-input-payloads-and-runner-stdout-stderr-redacted" );
+               ( "humanMessage",
+                 `String (official_proof_runner_machine_message phase) );
+             ]))
 
 type official_proof_runner_digest_binding = {
   proof_runner_digest_replay_input : string option;
@@ -13965,6 +14050,8 @@ let official_direct_backend_readiness_json ?official_proof_tool_lifecycle
           "blocked-before-proof-output-contract"
       | Some "proof-runner-output-validation-failed" ->
           "blocked-before-proof-output-validation"
+      | Some "proof-runner-contract-rejected" ->
+          "blocked-by-contract-reject"
       | Some "proof-runner-verifier-rejected" ->
           "blocked-before-verifier-acceptance"
       | Some "proof-runner-prove-and-verify-succeeded-verified" ->

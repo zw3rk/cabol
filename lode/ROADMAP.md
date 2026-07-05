@@ -144,8 +144,14 @@ target/backend, location, redaction, and human-message fields kept
 machine-readable while replay payloads remain redacted. Standalone
 proof-runner replay artifacts now also expose row-shaped
 `machineDiagnostics` for proof-generation, proof-output, verification,
-verifier-reject, replay-coverage, and blocked tool/artifact states,
-without changing the existing `machineStatus` shape. Path-suffixed
+observed contract-reject, verifier-reject, replay-coverage, and blocked
+tool/artifact states, without changing the existing `machineStatus`
+shape. Observed contract rejection is reported as
+`proof-runner-contract-rejected` with `phase: "contract-reject"`,
+stable `MIDNIGHT-CONTRACT-REJECT` code, the authored
+`contractRejectCode`, and explicit `observedFailure: true`, keeping it
+separate from verifier rejection and static declared rejection points.
+Path-suffixed
 proof-tool/proof-runner failures are normalized to stable code values,
 with the full failure retained in raw failure lists and diagnostic
 locations.
