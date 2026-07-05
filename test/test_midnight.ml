@@ -461,10 +461,27 @@ let assert_json_bool_path label path expected json =
 
 let assert_json_int_path label path expected json =
   match json_path path json with
-  | `Int actual -> assert_equal ~msg:label expected actual
+  | `Int actual -> assert_equal ~msg:label ~printer:string_of_int expected actual
   | actual ->
       assert_failure
         (Printf.sprintf "%s expected int %d at %s, got %s" label expected
+           (json_path_label path)
+           (Yojson.Safe.to_string actual))
+
+let assert_json_string_list_contains_path label path expected json =
+  match json_path path json with
+  | `List values ->
+      let strings =
+        values
+        |> List.filter_map (function `String value -> Some value | _ -> None)
+      in
+      if not (List.mem expected strings) then
+        assert_failure
+          (Printf.sprintf "%s expected %s to contain %S, got [%s]" label
+             (json_path_label path) expected (String.concat ", " strings))
+  | actual ->
+      assert_failure
+        (Printf.sprintf "%s expected string list at %s, got %s" label
            (json_path_label path)
            (Yojson.Safe.to_string actual))
 
@@ -2229,6 +2246,132 @@ let test_midnight_cli_summary_projects_artifact_navigation _ =
   assert_json_string_path "CLI summary redaction policy"
     [ "redactionPolicy"; "summaryPayload" ]
     "public-artifact-metadata-only" summary
+
+let test_midnight_cli_summary_projects_map_lookup_evidence _ =
+  let program = parse_ledger_map_lookup_program () in
+  let dir = make_temp_dir "cabol_midnight_cli_map_lookup_summary_test" in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~output_dir:dir program
+  in
+  assert_bool "map lookup backend result should not have errors"
+    (not (Cabol_midnight.Backend.has_errors result));
+  let summary = Cabol_midnight.Cli_summary.summary_json result in
+  assert_json_string_path "CLI summary official text navigation"
+    [ "artifactNavigation"; "officialDirectText" ]
+    "contract.direct-zkir-official-text.json" summary;
+  assert_json_string_path "CLI summary official text artifact"
+    [ "officialDirectTextArtifact" ]
+    "contract.direct-zkir-official-text.json" summary;
+  assert_json_string_path "CLI summary official text artifact status path"
+    [ "artifactStatus"; "officialDirectText"; "path" ]
+    "contract.direct-zkir-official-text.json" summary;
+  assert_json_bool_path "CLI summary official text artifact is present"
+    [ "artifactStatus"; "officialDirectText"; "present" ]
+    true summary;
+  assert_json_string_path "CLI summary map evidence summary format"
+    [ "officialDirectText"; "mapLookupEvidenceLoweringSummary"; "format" ]
+    "cabol-map-lookup-evidence-lowering-summary" summary;
+  assert_json_string_path "CLI summary map evidence status"
+    [ "officialDirectText"; "mapLookupEvidenceLoweringSummary"; "status" ]
+    "present" summary;
+  assert_json_bool_path "CLI summary map evidence is not promoted"
+    [
+      "officialDirectText";
+      "mapLookupEvidenceLoweringSummary";
+      "officialZkirPromoted";
+    ]
+    false summary;
+  assert_json_int_path "CLI summary map evidence row count"
+    [ "officialDirectText"; "mapLookupEvidenceLoweringSummary"; "rowCount" ]
+    1 summary;
+  assert_json_int_path "CLI summary map evidence blocked row count"
+    [
+      "officialDirectText";
+      "mapLookupEvidenceLoweringSummary";
+      "blockedRowCount";
+    ]
+    1 summary;
+  assert_json_int_path "CLI summary map evidence blocker count"
+    [
+      "officialDirectText";
+      "mapLookupEvidenceLoweringSummary";
+      "candidateBlockerCount";
+    ]
+    3 summary;
+  assert_json_string_path "CLI summary map evidence promotion policy"
+    [
+      "officialDirectText";
+      "mapLookupEvidenceLoweringSummary";
+      "promotionPolicy";
+    ]
+    "fail-closed-until-official-map-membership-semantics" summary;
+  assert_json_string_list_contains_path
+    "CLI summary map evidence circuit"
+    [ "officialDirectText"; "mapLookupEvidenceLoweringSummary"; "circuits" ]
+    "lookup_balance" summary;
+  assert_json_string_list_contains_path
+    "CLI summary map evidence blockers"
+    [
+      "officialDirectText";
+      "mapLookupEvidenceLoweringSummary";
+      "candidateBlockers";
+    ]
+    "official-irsource-map-lookup-membership-proof-missing" summary;
+  assert_json_string_list_contains_path
+    "CLI summary map evidence map-role blockers"
+    [
+      "officialDirectText";
+      "mapLookupEvidenceLoweringSummary";
+      "candidateBlockers";
+    ]
+    "official-irsource-map-lookup-map-wire-role-unsupported" summary;
+  assert_json_string_list_contains_path
+    "CLI summary map evidence selected-value blockers"
+    [
+      "officialDirectText";
+      "mapLookupEvidenceLoweringSummary";
+      "candidateBlockers";
+    ]
+    "official-irsource-map-lookup-selected-value-membership-binding-missing"
+    summary;
+  let map_evidence_row =
+    json_path
+      [ "officialDirectText"; "mapLookupEvidenceLoweringSummary"; "rows" ]
+      summary
+    |> (function
+         | `List rows -> only_json "CLI summary map evidence rows" rows
+         | value ->
+             assert_failure
+               ("CLI summary map evidence rows expected list, got "
+              ^ Yojson.Safe.to_string value))
+  in
+  assert_json_string_path "CLI summary map evidence row status"
+    [ "loweringStatus" ] "blocked-map-proof-semantics-not-lowered"
+    map_evidence_row;
+  assert_json_string_path "CLI summary map evidence membership status"
+    [ "membershipProofStatus" ]
+    "blocked-official-map-membership-proof-not-lowered" map_evidence_row;
+  assert_json_string_path "CLI summary map evidence selected-value status"
+    [ "selectedValueMembershipBindingStatus" ]
+    "blocked-map-membership-proof-not-lowered" map_evidence_row;
+  assert_json_string_path
+    "CLI summary map evidence selected-value failure code"
+    [ "selectedValueMembershipBindingFailureCode" ]
+    "official-irsource-map-lookup-selected-value-membership-binding-missing"
+    map_evidence_row;
+  assert_json_bool_path "CLI summary map evidence selected value bound"
+    [ "selectedValueProofInputBound" ] true map_evidence_row;
+  assert_json_bool_path "CLI summary map evidence snapshot root bound"
+    [ "mapRootProofInputBound" ] true map_evidence_row;
+  assert_json_bool_path "CLI summary map evidence selected entry bound"
+    [ "selectedEntryCommitmentProofInputBound" ] true map_evidence_row;
+  assert_json_bool_path "CLI summary map evidence selected entry asserted"
+    [ "selectedEntryCommitmentAssertionBound" ] true map_evidence_row;
+  assert_json_bool_path "CLI summary map evidence duplicate policy bound"
+    [ "duplicateKeyPolicyBound" ] true map_evidence_row;
+  assert_json_bool_path "CLI summary map evidence membership remains unbound"
+    [ "membershipProofBound" ] false map_evidence_row
 
 let test_midnight_backend_mode_selection_is_explicit _ =
   let program = parse_pure_hash_commitment () in
@@ -58122,6 +58265,8 @@ let suite =
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "CLI summary projects artifact navigation"
          >:: test_midnight_cli_summary_projects_artifact_navigation;
+         "CLI summary projects map lookup evidence"
+         >:: test_midnight_cli_summary_projects_map_lookup_evidence;
          "backend mode selection is explicit"
          >:: test_midnight_backend_mode_selection_is_explicit;
          "official direct artifact lifecycle flags stale outputs"

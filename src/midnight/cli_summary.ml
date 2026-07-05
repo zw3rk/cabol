@@ -32,6 +32,9 @@ let artifact_statuses ~output_dir =
           "contract.direct-zkir-comparison.json" );
       ( "diagnostics",
         Backend.artifact_sha256_status_json ~output_dir "diagnostics.json" );
+      ( "officialDirectText",
+        Backend.artifact_sha256_status_json ~output_dir
+          "contract.direct-zkir-official-text.json" );
     ]
 
 let artifact_navigation =
@@ -44,6 +47,7 @@ let artifact_navigation =
         `String Backend.official_proof_runner_replay_artifact_name );
       ("directZkirComparison", `String "contract.direct-zkir-comparison.json");
       ("diagnostics", `String "diagnostics.json");
+      ("officialDirectText", `String "contract.direct-zkir-official-text.json");
       ("officialProofArtifactDirectory", `String "direct-zkir/official/");
       ("rawPreviewDirectory", `String "direct-zkir/raw-preview/");
       ("rawEncoderDirectory", `String "direct-zkir/raw-encoder/");
@@ -107,6 +111,9 @@ let summary_json (result : Backend.compile_result) =
           ("artifactStatus", artifact_statuses ~output_dir);
           ( "officialDirectBackendReadiness",
             field "officialDirectBackendReadiness" manifest );
+          ( "officialDirectTextArtifact",
+            field "officialDirectTextArtifact" manifest );
+          ("officialDirectText", field "officialDirectText" manifest);
           ( "officialDirectProofArtifacts",
             field "officialDirectProofArtifacts" manifest );
           ("proofFileDiscovery", field "proofFileDiscovery" manifest);

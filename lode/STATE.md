@@ -396,6 +396,26 @@ Midnight previews expose the same family taxonomy as
 `artifactStalenessSummary` with explicit `not-scanned-lsp-preview`
 status and no filesystem reads.
 
+2026-07-06 Midnight MZK-Q map lookup evidence summary follow-up:
+`officialDirectText` summaries now include
+`mapLookupEvidenceLoweringSummary`, a public, redacted projection of the
+candidate IrSource `mapLookupEvidenceLowering` rows. The summary records
+format/version, `MIDNIGHT-ZKIR-V1`, absent/present status,
+`officialZkirPromoted: false`, row and blocked-row counts, affected
+circuits, candidate blocker codes, a fixed
+`fail-closed-until-official-map-membership-semantics` promotion policy,
+and per-row proof-boundary flags such as selected-value proof input,
+snapshot-root proof input, selected-entry commitment assertion,
+duplicate-key adapter policy, and still-unbound membership proof status.
+It deliberately does not echo replay payloads, map entries, selected key
+bytes, selected values, witness data, or generated proof artifacts. The
+CLI summary now forwards `officialDirectTextArtifact` /
+`officialDirectText` from the manifest and names
+`artifactNavigation.officialDirectText` plus the matching
+`artifactStatus.officialDirectText` SHA-256 status row; LSP Midnight
+previews expose the same summary in-memory without filesystem writes or
+official toolchain invocation.
+
 2026-07-01 bank cheque follow-up: the cheque theorems now carry explicit
 successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK
 patch handles `SerializeData`, `VerifyEd25519Signature`, and
@@ -4011,6 +4031,13 @@ selected-entry commitment equality is now asserted inside the v2
 IrSource candidate, but that assertion does not prove membership under a
 committed map root. Duplicate-key rejection is now adapter-bound as a
 normalized-key fail-closed policy before proof-runner invocation.
+The manifest/proof-index `officialDirectText` summary, opt-in CLI
+summary, and LSP preview now project those candidate
+`mapLookupEvidenceLowering` rows through a redacted
+`mapLookupEvidenceLoweringSummary`, including row counts, blocked-row
+counts, circuit names, blocker codes, bound/unbound proof flags, and the
+fail-closed promotion policy. This projection is navigation and review
+metadata only; it does not make map lookup official ZKIR.
 Unverified runner success, verifier rejection, other bad
 replay inputs, stale artifacts, disclosed writes, whole-group ledger
 returns, actual map lookup ledger reads, witnesses, and the
@@ -6374,6 +6401,11 @@ carries the matching navigation contract for editors: the
 artifact names, and the machine status/diagnostics/count JSON paths,
 still with no filesystem writes and no official toolchain invocation in
 preview mode.
+The same preview summary now also carries
+`officialDirectText.mapLookupEvidenceLoweringSummary` when map lookup
+candidate evidence exists, matching the manifest/proof-index and CLI
+summary projection while keeping replay payloads and map entries
+redacted.
 The `contractInterface` object embedded in the standalone ABI, manifest,
 and proof artifact index now also carries contract-reject
 `machineDiagnostics` at both whole-contract and per-circuit scope, and

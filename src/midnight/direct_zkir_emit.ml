@@ -9740,6 +9740,93 @@ let official_text_json
           "CABOL emitted validator-gated official-direct text candidates for pure-public circuits. These candidates are not official Midnight ZKIR and do not replace Compact-generated .zkir/.bzkir artifacts." );
     ]
 
+let map_lookup_evidence_lowering_summary_json text =
+  let evidence_rows =
+    assoc_list "circuits" text
+    |> List.concat_map (fun circuit ->
+           let circuit_name =
+             Option.value (assoc_string "compactName" circuit)
+               ~default:"<unknown-circuit>"
+           in
+           let validation =
+             field_or_null "officialIrSourceJsonCandidateValidation" circuit
+           in
+           assoc_list "mapLookupEvidenceLowering" validation
+           |> List.map (fun row -> (circuit_name, row)))
+  in
+  let blockers =
+    evidence_rows
+    |> List.concat_map (fun (_circuit, row) ->
+           assoc_string_list "candidateBlockers" row)
+    |> List.sort_uniq String.compare
+  in
+  let circuits =
+    evidence_rows
+    |> List.map fst |> List.sort_uniq String.compare
+  in
+  let blocked_count =
+    evidence_rows
+    |> List.filter (fun (_circuit, row) ->
+           match assoc_string "loweringStatus" row with
+           | Some status -> String.starts_with ~prefix:"blocked-" status
+           | None -> false)
+    |> List.length
+  in
+  let preview_row (circuit, row) =
+    `Assoc
+      [
+        ("circuit", `String circuit);
+        ("instructionId", field_or_null "instructionId" row);
+        ("wireOpcode", field_or_null "wireOpcode" row);
+        ("loweringKind", field_or_null "loweringKind" row);
+        ("loweringStatus", field_or_null "loweringStatus" row);
+        ("proofInputPolicy", field_or_null "proofInputPolicy" row);
+        ("mapType", field_or_null "mapType" row);
+        ("declaredKeyType", field_or_null "declaredKeyType" row);
+        ("declaredValueType", field_or_null "declaredValueType" row);
+        ("scalarMapInput", field_or_null "scalarMapInput" row);
+        ( "selectedValueProofInputBound",
+          field_or_null "selectedValueProofInputBound" row );
+        ( "mapSnapshotCommitmentProofInputBound",
+          field_or_null "mapSnapshotCommitmentProofInputBound" row );
+        ( "selectedEntryCommitmentProofInputBound",
+          field_or_null "selectedEntryCommitmentProofInputBound" row );
+        ( "selectedEntryCommitmentAssertionBound",
+          field_or_null "selectedEntryCommitmentAssertionBound" row );
+        ("mapRootProofInputBound", field_or_null "mapRootProofInputBound" row);
+        ("membershipProofBound", field_or_null "membershipProofBound" row);
+        ("membershipProofStatus", field_or_null "membershipProofStatus" row);
+        ( "membershipProofFailureCode",
+          field_or_null "membershipProofFailureCode" row );
+        ( "selectedValueMembershipBindingStatus",
+          field_or_null "selectedValueMembershipBindingStatus" row );
+        ( "selectedValueMembershipBindingFailureCode",
+          field_or_null "selectedValueMembershipBindingFailureCode" row );
+        ("duplicateKeyPolicyBound", field_or_null "duplicateKeyPolicyBound" row);
+        ( "duplicateKeyPolicyStatus",
+          field_or_null "duplicateKeyPolicyStatus" row );
+        ("adapterBoundEvidence", field_or_null "adapterBoundEvidence" row);
+        ("requiredEvidence", field_or_null "requiredEvidence" row);
+        ("candidateBlockers", field_or_null "candidateBlockers" row);
+      ]
+  in
+  `Assoc
+    [
+      ("format", `String "cabol-map-lookup-evidence-lowering-summary");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("status", `String (if evidence_rows = [] then "absent" else "present"));
+      ("officialZkirPromoted", `Bool false);
+      ("rowCount", `Int (List.length evidence_rows));
+      ("blockedRowCount", `Int blocked_count);
+      ("circuits", string_list_json circuits);
+      ("candidateBlockerCount", `Int (List.length blockers));
+      ("candidateBlockers", string_list_json blockers);
+      ("rows", `List (List.map preview_row evidence_rows));
+      ( "promotionPolicy",
+        `String "fail-closed-until-official-map-membership-semantics" );
+    ]
+
 let official_text_summary_json
     ?(artifact = "contract.direct-zkir-official-text.json") text =
   `Assoc
@@ -9836,6 +9923,8 @@ let official_text_summary_json
         field_or_null "officialIrSourceJsonCandidateFiles" text );
       ( "officialIrSourceJsonCandidateMapFiles",
         field_or_null "officialIrSourceJsonCandidateMapFiles" text );
+      ( "mapLookupEvidenceLoweringSummary",
+        map_lookup_evidence_lowering_summary_json text );
     ]
 
 let official_text_candidate_files ir =

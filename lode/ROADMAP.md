@@ -193,7 +193,11 @@ official-direct lifecycle stale artifacts. Remaining workflow work is now
 narrower: remaining stale-artifact lifecycle variants, additional
 official-workflow LSP projections as external contracts become pinned or
 discoverable, human-readable CLI summaries if needed, and strict
-target/backend gating for the final official path.
+target/backend gating for the final official path. Manifest/proof-index
+`officialDirectText` summaries, the opt-in CLI summary, and LSP previews
+now also expose `mapLookupEvidenceLoweringSummary`, so tooling can see
+map lookup candidate blockers and bound/unbound proof flags without
+opening full official-text sidecars or raw replay payloads.
 Path-suffixed proof-tool/proof-runner failures are normalized to stable
 code values, with the full failure retained in raw failure lists and
 diagnostic locations.
@@ -420,6 +424,10 @@ proof-runner invocation; it is not a membership proof. Replay validation
 also rejects missing or non-object ABI-side map proof contracts
 (`mapSnapshotCommitment`, `selectedEntryCommitment`, `membershipProof`,
 and `selectedValueMembershipBinding`) before proof-runner invocation.
+The `officialDirectText.mapLookupEvidenceLoweringSummary` projection now
+exposes only public row counts, blocker codes, circuit names, and
+bound/unbound proof flags for this candidate path; it does not echo map
+entries, selected keys, selected values, or replay payloads.
 It also rejects nested malformed ABI-side map proof contract fields for
 the currently pinned contract schema. The generated invalid-profile
 replay harness now covers the full four-field by

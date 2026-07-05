@@ -136,6 +136,34 @@ ENTRY-POINT RUN.
 END CONTRACT LSP-MIDNIGHT-PREVIEW.
 |}
 
+let midnight_map_lookup_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. LSP-MAP-LOOKUP-PREVIEW.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT PIC 9.
+
+LEDGER-STORAGE SECTION.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+LINKAGE SECTION.
+01 LOOKUP-INPUTS.
+   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT LOOKUP-BALANCE USING ACCOUNT-KEY.
+    MOVE BALANCES(ACCOUNT-KEY) TO RESULT.
+    GOBACK RETURNING RESULT.
+
+END CONTRACT LSP-MAP-LOOKUP-PREVIEW.
+|}
+
 let midnight_rejected_by_uplc_preview _ =
   match
     Cabol_lsp.Compile_helper.compile_to_uplc
@@ -899,6 +927,97 @@ let midnight_preview_compiles _ =
       (contains direct_zkir_comparison
          {|"comparisonState": "waiting-for-managed-zkir-reference"|})
   | Error _ -> assert_failure "expected Midnight preview Ok"
+
+let midnight_preview_projects_map_lookup_evidence _ =
+  match
+    compile_midnight_source ~filename:"lsp_map_lookup_preview.cabol"
+      midnight_map_lookup_source
+  with
+  | Ok { midnight_preview_summary; diagnostics; _ } ->
+    assert_equal [] diagnostics;
+    let summary =
+      parse_json "midnightPreviewSummary" midnight_preview_summary
+    in
+    let official_text =
+      json_member "midnightPreviewSummary" "officialDirectText" summary
+    in
+    let map_summary =
+      json_member "midnightPreviewSummary.officialDirectText"
+        "mapLookupEvidenceLoweringSummary" official_text
+    in
+    assert_json_string
+      "midnightPreviewSummary.officialDirectText.mapLookupEvidenceLoweringSummary"
+      "format" "cabol-map-lookup-evidence-lowering-summary" map_summary;
+    assert_json_string
+      "midnightPreviewSummary.officialDirectText.mapLookupEvidenceLoweringSummary"
+      "status" "present" map_summary;
+    assert_json_bool
+      "midnightPreviewSummary.officialDirectText.mapLookupEvidenceLoweringSummary"
+      "officialZkirPromoted" false map_summary;
+    assert_json_int
+      "midnightPreviewSummary.officialDirectText.mapLookupEvidenceLoweringSummary"
+      "rowCount" 1 map_summary;
+    assert_json_int
+      "midnightPreviewSummary.officialDirectText.mapLookupEvidenceLoweringSummary"
+      "blockedRowCount" 1 map_summary;
+    assert_json_int
+      "midnightPreviewSummary.officialDirectText.mapLookupEvidenceLoweringSummary"
+      "candidateBlockerCount" 3 map_summary;
+    assert_json_string
+      "midnightPreviewSummary.officialDirectText.mapLookupEvidenceLoweringSummary"
+      "promotionPolicy"
+      "fail-closed-until-official-map-membership-semantics" map_summary;
+    let circuits = json_list_member "map lookup summary" "circuits" map_summary in
+    assert_bool "map lookup summary names circuit"
+      (List.exists (( = ) (`String "lookup_balance")) circuits);
+    let blockers =
+      json_list_member "map lookup summary" "candidateBlockers" map_summary
+    in
+    assert_bool "map lookup summary names membership proof blocker"
+      (List.exists
+         (( = )
+            (`String "official-irsource-map-lookup-membership-proof-missing"))
+         blockers);
+    assert_bool "map lookup summary names map-role blocker"
+      (List.exists
+         (( = )
+            (`String "official-irsource-map-lookup-map-wire-role-unsupported"))
+         blockers);
+    assert_bool "map lookup summary names selected-value membership blocker"
+      (List.exists
+         (( = )
+            (`String
+              "official-irsource-map-lookup-selected-value-membership-binding-missing"))
+         blockers);
+    let row =
+      match json_list_member "map lookup summary" "rows" map_summary with
+      | [ row ] -> row
+      | rows ->
+        assert_failure
+          (Printf.sprintf "expected one map lookup summary row, got %d"
+             (List.length rows))
+    in
+    assert_json_string "map lookup summary row" "loweringStatus"
+      "blocked-map-proof-semantics-not-lowered" row;
+    assert_json_string "map lookup summary row" "membershipProofStatus"
+      "blocked-official-map-membership-proof-not-lowered" row;
+    assert_json_string "map lookup summary row"
+      "selectedValueMembershipBindingStatus"
+      "blocked-map-membership-proof-not-lowered" row;
+    assert_json_string "map lookup summary row"
+      "selectedValueMembershipBindingFailureCode"
+      "official-irsource-map-lookup-selected-value-membership-binding-missing"
+      row;
+    assert_json_bool "map lookup summary row" "selectedValueProofInputBound"
+      true row;
+    assert_json_bool "map lookup summary row" "mapRootProofInputBound" true row;
+    assert_json_bool "map lookup summary row"
+      "selectedEntryCommitmentProofInputBound" true row;
+    assert_json_bool "map lookup summary row"
+      "selectedEntryCommitmentAssertionBound" true row;
+    assert_json_bool "map lookup summary row" "duplicateKeyPolicyBound" true row;
+    assert_json_bool "map lookup summary row" "membershipProofBound" false row
+  | Error _ -> assert_failure "expected Midnight map lookup preview Ok"
 
 let pure_hash_midnight_source =
   {|
@@ -1805,6 +1924,8 @@ let suite =
     >:: midnight_rejected_by_uplc_preview;
     "Midnight preview returns Compact and IR"
     >:: midnight_preview_compiles;
+    "Midnight preview projects map lookup evidence"
+    >:: midnight_preview_projects_map_lookup_evidence;
     "Midnight preview returns direct-ZKIR plan"
     >:: midnight_preview_includes_direct_zkir_plan;
     "Cardano target is rejected by Midnight preview"
