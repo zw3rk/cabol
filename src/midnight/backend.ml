@@ -13142,10 +13142,48 @@ let find_compact_row rows compact_name =
 let boundary_list_field boundary name =
   match boundary with Some row -> assoc_list name row | None -> []
 
-let proof_return_boundary_json compact_type =
+let return_values_of_circuit (circuit : Midnight_ir.circuit) =
+  let rec values_of_statement = function
+    | Midnight_ir.Return { value; _ } -> [ value ]
+    | Midnight_ir.If { then_body; else_body; _ } ->
+        List.concat_map values_of_statement then_body
+        @ List.concat_map values_of_statement else_body
+    | Midnight_ir.Assign _ | Midnight_ir.MapInsert _ | Midnight_ir.Reject _
+    | Midnight_ir.HostCall _ | Midnight_ir.Display _ | Midnight_ir.ExitCircuit _ ->
+        []
+  in
+  List.concat_map values_of_statement circuit.body
+
+let consistent_static_return_occurs_count (ir : Midnight_ir.t)
+    (circuit : Midnight_ir.circuit) =
+  if Option.is_none (vector_element_type circuit.return_type) then None
+  else
+    let count_for_expr expr =
+      match
+        ir.declarations
+        |> List.find_opt (fun (decl : Midnight_ir.declaration) ->
+               String.equal decl.compact_name expr.Midnight_ir.compact)
+      with
+      | Some { occurs = Some (count, _); _ } when count > 0 -> Some count
+      | _ -> None
+    in
+    match return_values_of_circuit circuit with
+    | [] -> None
+    | first :: rest -> (
+        match count_for_expr first with
+        | None -> None
+        | Some count ->
+            if List.for_all (fun expr -> count_for_expr expr = Some count) rest
+            then Some count
+            else None)
+
+let proof_return_boundary_json ?occurs_count compact_type =
   `Assoc
     ([ ("compactType", `String compact_type);
        ("exactByteLength", exact_byte_length_json compact_type) ]
+    @ (match occurs_count with
+      | None -> []
+      | Some count -> [ ("occursCount", `Int count) ])
     @ abi_boundary_fields compact_type)
 
 let optional_boundary_fields names row =
@@ -13299,7 +13337,7 @@ let local_proof_outputs_json ?(ledger_write_events = []) return_type
       ("returnValue", local_proof_return_output_json return_type return_boundary);
     ]
 
-let proof_plan_circuit_json ledger_names proof_circuit_names
+let proof_plan_circuit_json ir ledger_names proof_circuit_names
     boundary (circuit : Midnight_ir.circuit) =
   let io = proof_io_of_body ledger_names circuit.body in
   let proof_required =
@@ -13348,7 +13386,11 @@ let proof_plan_circuit_json ledger_names proof_circuit_names
     if map_lookup_evidence = [] then []
     else [ ("mapLookupEvidence", `List map_lookup_evidence) ]
   in
-  let return_boundary = proof_return_boundary_json circuit.return_type in
+  let return_boundary =
+    proof_return_boundary_json
+      ?occurs_count:(consistent_static_return_occurs_count ir circuit)
+      circuit.return_type
+  in
   let local_proof_inputs =
     match boundary with
     | Some row -> (
@@ -13412,7 +13454,7 @@ let proof_plan_circuit_rows (ir : Midnight_ir.t) =
   in
   List.map
     (fun (circuit : Midnight_ir.circuit) ->
-      proof_plan_circuit_json ledger_names proof_circuit_names
+      proof_plan_circuit_json ir ledger_names proof_circuit_names
         (find_compact_row boundary_rows circuit.compact_name)
         circuit)
     ir.circuits
@@ -13822,7 +13864,12 @@ let expression_abi_jsons ir args arg_types =
   in
   loop [] args arg_types
 
-let entry_abi_json (circuit : Midnight_ir.circuit) =
+let return_occurs_count_abi_fields ir circuit =
+  match consistent_static_return_occurs_count ir circuit with
+  | None -> []
+  | Some count -> [ ("returnOccursCount", `Int count) ]
+
+let entry_abi_json ir (circuit : Midnight_ir.circuit) =
   `Assoc
     ([
        ("sourceName", `String circuit.source_name);
@@ -13830,6 +13877,7 @@ let entry_abi_json (circuit : Midnight_ir.circuit) =
        ("returnType", `String circuit.return_type);
        ("returnExactByteLength", exact_byte_length_json circuit.return_type);
      ]
+    @ return_occurs_count_abi_fields ir circuit
     @ (abi_boundary_fields circuit.return_type
       |> List.map (fun (name, value) -> ("return" ^ String.capitalize_ascii name, value)))
     @ [
@@ -13883,7 +13931,7 @@ let abi_manifest_json (ir : Midnight_ir.t) =
     [
       ("version", `Int midnight_abi_schema_version);
       ("abiVersion", `String midnight_abi_version);
-      ("entries", `List (List.map entry_abi_json ir.circuits));
+      ("entries", `List (List.map (entry_abi_json ir) ir.circuits));
       ( "witnessCallbacks",
         `List (List.map (witness_callback_abi_json ir) witness_calls) );
       ( "storage",

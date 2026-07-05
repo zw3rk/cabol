@@ -266,8 +266,14 @@ stable input-adapter range code and never invoke the proof runner. Fixed
 `Bytes<N>[Uint<64>]` indexed reads now also promote for public one-byte
 reads by byte-splitting the fixed bytes receiver, range-asserting the
 one-based source index, selecting with finite `test_eq` / `cond_select`,
-and binding a `[1]` `index-access-output`; vector returns, non-byte vector
-elements, nested vectors, and general scalarization remain open. A
+and binding a `[1]` `index-access-output`. Straight static public
+`Vector<Bytes<N>>` returns are now also promoted for the direct
+`GOBACK RETURNING ALLOWED-KEYS` shape by carrying the returned
+declaration's `OCCURS` count through the ABI/proof-output return
+boundary and validating redacted `vectorElements` proof output rows;
+non-byte vector elements, nested vectors, dynamic vector construction,
+branch returns whose static counts do not agree, and general
+scalarization remain open. A
 packed public-input byte-split path for static fixed-byte slices is also
 promoted for the one-byte and first multi-byte cases:
 `SLICE-BYTES(1, 1, SOURCE-VALUE)` emits `[1]`, and

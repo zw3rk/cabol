@@ -781,10 +781,43 @@ let unique_json_by_string field rows =
 
 let declaration_for_name_json = declaration_boundary_or_name_json
 
-let proof_return_boundary_json compact_type =
+let return_values_of_circuit circuit =
+  let rec values_of_statement = function
+    | Return { value; _ } -> [ value ]
+    | If { then_body; else_body; _ } ->
+        List.concat_map values_of_statement then_body
+        @ List.concat_map values_of_statement else_body
+    | Assign _ | MapInsert _ | Reject _ | HostCall _ | Display _
+    | ExitCircuit _ ->
+        []
+  in
+  List.concat_map values_of_statement circuit.body
+
+let consistent_static_return_occurs_count ir circuit =
+  if Option.is_none (vector_element_type circuit.return_type) then None
+  else
+    let count_for_expr expr =
+      match find_decl_by_compact ir expr.compact with
+      | Some { occurs = Some (count, _); _ } when count > 0 -> Some count
+      | _ -> None
+    in
+    match return_values_of_circuit circuit with
+    | [] -> None
+    | first :: rest -> (
+        match count_for_expr first with
+        | None -> None
+        | Some count ->
+            if List.for_all (fun expr -> count_for_expr expr = Some count) rest
+            then Some count
+            else None)
+
+let proof_return_boundary_json ?occurs_count compact_type =
   `Assoc
     ([ ("compactType", `String compact_type);
        ("exactByteLength", exact_byte_length_json compact_type) ]
+    @ (match occurs_count with
+      | None -> []
+      | Some count -> [ ("occursCount", `Int count) ])
     @ boundary_fields compact_type)
 
 let optional_boundary_fields names row =
@@ -992,7 +1025,11 @@ let circuit_boundary_json ir ledger_names witness_names circuit =
   let proof_surface =
     proof_surface ~proof_required ~witness_callbacks:witness_callback_boundaries
   in
-  let return_boundary = proof_return_boundary_json circuit.return_type in
+  let return_boundary =
+    proof_return_boundary_json
+      ?occurs_count:(consistent_static_return_occurs_count ir circuit)
+      circuit.return_type
+  in
   let map_lookup_fields =
     if boundary.map_lookup_evidence = [] then []
     else [ ("mapLookupEvidence", `List boundary.map_lookup_evidence) ]

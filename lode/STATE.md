@@ -51,11 +51,14 @@ inputs fail before proof-runner invocation. Source-level dynamic
 tables now also have verified official-direct lifecycle promotion: the
 local table is lowered to finite `conditional` expressions, not public
 vector support, and negative `input_idx` replay rows fail before
-proof-runner invocation. A 2026-07-05 follow-up also makes direct
-source-level static public `Vector<Bytes<N>>` returns candidate-ready for
-official IrSource JSON/text/map emission by scalarizing the counted
-public vector and emitting one return output per field; this is not yet
-verified proof-runner replay promotion. Standalone scalarized
+proof-runner invocation. A 2026-07-05 follow-up also promotes straight
+source-level static public `Vector<Bytes<N>>` returns through verified
+official-direct lifecycle replay by scalarizing the counted public vector,
+carrying the returned declaration's `OCCURS` count into the return
+boundary / ABI metadata, validating redacted `vectorElements` proof
+outputs, and emitting one return output per field. Non-byte, nested,
+private, dynamically constructed, and general vector return/scalarization
+shapes remain open. Standalone scalarized
 expression-level conditionals over public `Boolean`, exact `Bytes<32>`,
 and native scalar `Field` values now also have synthetic-IR verified
 official-direct lifecycle promotion, with `wire.expr.conditional` lowered
@@ -5282,8 +5285,10 @@ surface: vector length over static public vectors, static
 `Vector<Bytes<N>>[Uint<64>]` reads are promoted. Direct static public
 `Vector<Bytes<N>>` returns now emit candidate-ready IrSource text/map
 rows by scalarizing the counted public vector into repeated fixed-byte
-chunks and emitting one return output per scalarized field; verified
-proof-runner replay promotion for vector returns remains open. Packed
+chunks and emitting one return output per scalarized field, and the
+straight `GOBACK RETURNING ALLOWED-KEYS` public byte-vector fixture now
+has verified proof-runner replay promotion with `returnOccursCount` /
+`occursCount` metadata on the return boundary. Packed
 public-input byte-split slices for fixed public bytes are also promoted
 for the one-byte and first multi-byte static cases, including
 `SLICE-BYTES(1, 1, SOURCE-VALUE)` and `SLICE-BYTES(2, 2,

@@ -4657,6 +4657,47 @@ END CONTRACT PURE-VECTOR-LENGTH-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_vector_return_program =
+    parse_source ~filename:"pure_vector_return_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-VECTOR-RETURN-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 ALLOWED-KEYS PIC X(32) USAGE IS OCTET-VECTOR OCCURS 3 TIMES.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ALLOWED-KEYS.
+    GOBACK RETURNING ALLOWED-KEYS.
+
+END CONTRACT PURE-VECTOR-RETURN-OFFICIAL.
+|}
+  in
+  let pure_vector_return_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-VECTOR-RETURN-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"allowed_keys\", \"value\": { \"vectorElements\": [\n\
+    \      { \"bytesHex\": \"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\" },\n\
+    \      { \"bytesHex\": \"202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f\" },\n\
+    \      { \"bytesHex\": \"404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f\" }\n\
+    \    ] } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_vector_index_program =
     parse_source ~filename:"pure_vector_index_official.cabol"
       {|
@@ -6721,6 +6762,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"3\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let run_vector_return_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"vectorElements\":[{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"},{\"bytesHex\":\"202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f\"},{\"bytesHex\":\"404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f\"}]}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
@@ -10924,6 +10981,129 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"officialZkir": false|} vector_length_bad_count_manifest;
   assert_contains "pure vector length bad count proof index blocks success"
     {|"officialZkir": false|} vector_length_bad_count_proof_index;
+  let ( pure_vector_return_dir,
+        pure_vector_return_manifest,
+        pure_vector_return_proof_index ) =
+    compile_with_scripts ~program_override:pure_vector_return_program
+      ~proof_runner_script:run_vector_return_runner_script
+      ~replay_input_text:pure_vector_return_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_vector_return_success" success_proof_script
+  in
+  assert_contains "verified pure vector return replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_vector_return_manifest;
+  assert_contains "verified pure vector return replay records required input"
+    {|"requiredReplayInputCount": 1|} pure_vector_return_manifest;
+  assert_contains "verified pure vector return replay records source value"
+    {|"compactName": "allowed_keys"|} pure_vector_return_manifest;
+  assert_contains "verified pure vector return records return type"
+    {|"returnType": "Vector<Bytes<32>>"|} pure_vector_return_manifest;
+  assert_contains "verified pure vector return records return occurs count"
+    {|"returnOccursCount": 3|} pure_vector_return_manifest;
+  assert_contains "verified pure vector return records vector boundary"
+    {|"boundaryKind": "vector"|} pure_vector_return_manifest;
+  assert_contains "verified pure vector return records boundary count"
+    {|"occursCount": 3|} pure_vector_return_manifest;
+  assert_contains "verified pure vector return records element type"
+    {|"vectorElementType": "Bytes<32>"|} pure_vector_return_manifest;
+  assert_contains "verified pure vector return requires structured output"
+    {|"structuredReturnOutputRequired": true|}
+    pure_vector_return_manifest;
+  assert_contains "verified pure vector return expects one return output"
+    {|"expectedReturnOutputCount": 1|} pure_vector_return_manifest;
+  assert_contains "verified pure vector return observes one return output"
+    {|"observedReturnOutputCount": 1|} pure_vector_return_manifest;
+  assert_contains "verified pure vector return records vector payload shape"
+    {|"payloadShape": "vectorElements"|} pure_vector_return_manifest;
+  assert_contains "verified pure vector return records single payload status"
+    {|"payloadShapeStatus": "payload-single-value"|}
+    pure_vector_return_manifest;
+  assert_contains "verified pure vector return keeps payload redacted"
+    {|"payloadRedacted": true|} pure_vector_return_manifest;
+  assert_not_contains "verified pure vector return redacts first payload bytes"
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+    pure_vector_return_manifest;
+  assert_contains "verified pure vector return replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_vector_return_manifest;
+  assert_contains
+    "verified pure vector return proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_vector_return_manifest;
+  assert_contains "verified pure vector return replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_vector_return_manifest;
+  assert_contains "verified pure vector return replay marks selected backend"
+    {|"backendModeStatus": "selected"|} pure_vector_return_manifest;
+  assert_contains "verified pure vector return replay marks official zkir true"
+    {|"officialZkir": true|} pure_vector_return_manifest;
+  assert_contains "verified pure vector return replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_vector_return_manifest;
+  assert_contains "verified pure vector return replay records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+    pure_vector_return_manifest;
+  assert_contains "verified pure vector return replay records promoted text"
+    {|"direct-zkir/official/run.zkir"|} pure_vector_return_manifest;
+  assert_contains "verified pure vector return replay records generated binary"
+    {|"direct-zkir/official/run.bzkir"|} pure_vector_return_manifest;
+  assert_contains "verified pure vector return replay records proof output"
+    {|"direct-zkir/official/run.proof.json"|} pure_vector_return_manifest;
+  assert_contains "verified pure vector return proof index marks official zkir true"
+    {|"officialZkir": true|} pure_vector_return_proof_index;
+  assert_contains "verified pure vector return proof index records circuit"
+    {|"run"|} pure_vector_return_proof_index;
+  let pure_vector_return_abi =
+    read_file
+      (Filename.concat pure_vector_return_dir "contract.midnight-abi.json")
+  in
+  assert_contains "pure vector return ABI records return occurs count"
+    {|"returnOccursCount": 3|} pure_vector_return_abi;
+  assert_contains "pure vector return ABI records return vector kind"
+    {|"returnBoundaryKind": "vector"|} pure_vector_return_abi;
+  assert_contains "pure vector return ABI records return vector element type"
+    {|"returnVectorElementType": "Bytes<32>"|} pure_vector_return_abi;
+  let pure_vector_return_official_text =
+    read_file
+      (Filename.concat pure_vector_return_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure vector return official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_vector_return_official_text;
+  assert_contains "pure vector return official text records return opcode"
+    {|"wireOpcode": "wire.return"|} pure_vector_return_official_text;
+  assert_contains "pure vector return official text records scalarized inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 6|}
+    pure_vector_return_official_text;
+  assert_contains "pure vector return irsource records vector chunks"
+    {|"fieldByteWidths": [ 1, 31, 1, 31, 1, 31 ]|}
+    pure_vector_return_official_text;
+  assert_contains "pure vector return irsource emits public output"
+    {|"op": "output"|} pure_vector_return_official_text;
+  let pure_vector_return_replay_artifact =
+    read_file
+      (Filename.concat pure_vector_return_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains
+    "verified pure vector return replay artifact allows official success"
+    {|"officialSuccessAllowed": true|} pure_vector_return_replay_artifact;
+  assert_contains
+    "verified pure vector return replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|} pure_vector_return_replay_artifact;
+  assert_contains "verified pure vector return replay artifact records phase"
+    {|"phase": "verification"|} pure_vector_return_replay_artifact;
+  assert_contains "verified pure vector return replay artifact records outcome"
+    {|"outcome": "success-verified"|} pure_vector_return_replay_artifact;
+  assert_bool "verified pure vector return replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_vector_return_dir
+          "direct-zkir/official/run.bzkir"));
+  assert_bool "verified pure vector return replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_vector_return_dir
+          "direct-zkir/official/run.proof.json"));
   let ( pure_vector_index_dir,
         pure_vector_index_manifest,
         pure_vector_index_proof_index ) =
