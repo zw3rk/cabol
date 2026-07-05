@@ -3264,14 +3264,27 @@ without echoing selected keys, map keys, map values, or malformed ABI
 payloads.
 The generated invalid-profile harness now covers the same ABI contract
 surface as a first-class `map-abi-contract` family. It generates the
-full four-field by two-shape matrix (missing field and malformed
-non-object field), preserves both the selected field and shape through
+full four-field by three-shape matrix (missing field, malformed
+non-object field, and malformed nested field), preserves both the
+selected field and shape through
 shrinking, and writes replay JSON containing only the mutation recipe,
 model IDs, expected phase/code/status, and SHA-256 replay-input digests.
 Replay execution rebuilds the valid map snapshot locally, mutates the
 trusted ABI contract, and re-runs
 `official_replay_input_validation_json` to prove the failure reproduces
 without exposing raw map keys, values, or malformed ABI payload strings.
+The generated invalid-profile harness now also carries a
+`map-lookup-fail-closed` replay payload for the missing-selected-key
+case. It reconstructs a full `LEDGER-MAP-LOOKUP.lookup_balance` replay
+with distinct selected and ledger map keys, expects
+`official-proof-runner-replay-map-lookup-key-not-found` in
+`input-adapter`, and asserts the replay report keeps
+`membershipMatched: false`, computed snapshot commitment metadata,
+absent selected-entry material, blocked membership/selected-value
+membership statuses, redacted key material, and no proof-runner
+invocation. Generated map ABI, proof-spoof, and fail-closed replay files
+now also digest-bind the `ledger-map-lookup` Midnight ABI plus the
+official-direct `mapLookupEvidenceLowering` evidence text.
 These digests are still replay-derived or selected-entry evidence, not
 the final Midnight map root. This is not yet a generated official-direct
 map scenario because CABOL cannot honestly emit official map lookup
@@ -3347,8 +3360,9 @@ non-source invalid locations: parser/Midnight-lowerer source spans,
 ABI-boundary adapter/proof-setup failures, map proof ABI contract
 failures, replay-supplied map proof-semantic spoofing
 (`derivedProofInputs`, `mapLookupEvidence`, `membershipProof`, and
-`selectedValueMembershipBinding`), and malformed direct-emitter artifact
-failures. The generated map ABI matrix now covers missing, non-object,
+`selectedValueMembershipBinding`), missing-selected-key map lookup
+fail-closed evidence, and malformed direct-emitter artifact failures.
+The generated map ABI matrix now covers missing, non-object,
 and nested-malformed proof-contract shapes for all four required map
 proof contract objects. Replay files record stable phase, layer, code,
 location kind/location, source construct, and source-construct-presence
@@ -3359,7 +3373,8 @@ schema. The new `generated-model-invalid-replay-determinism` property
 now runs that invalid replay generation twice for the same seed/count
 and compares the generated replay filenames and JSON bytes exactly,
 covering deterministic artifact output for source, ABI-boundary,
-map-proof, and direct-emitter invalid replay files. Broader positive shapes,
+map-proof, map-lookup fail-closed, and direct-emitter invalid replay
+files. Broader positive shapes,
 proof-runner/comparison diagnostic rows, scenario/ABI generation,
 shrinkers, oracles, and source-level `PROPERTY-TESTING SECTION` syntax
 remain open.

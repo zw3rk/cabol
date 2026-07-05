@@ -316,6 +316,22 @@ type map_proof_spoof_fixture = {
   expected_failure : expected_failure;
 }
 
+type map_lookup_fail_closed_case = Map_lookup_missing_selected_key
+
+type map_lookup_fail_closed_fixture = {
+  map_lookup_fixture_id : model_id;
+  map_lookup_case : map_lookup_fail_closed_case;
+  map_lookup_case_name : string;
+  abi_fixture_name : string;
+  contract_name : string;
+  circuit_name : string;
+  map_name : string;
+  selected_key_compact_name : string;
+  target : compiler_target;
+  backend_mode : backend_mode;
+  expected_failure : expected_failure;
+}
+
 type program = {
   program_id : model_id;
   contract_name : string;
@@ -337,6 +353,7 @@ type invalid_profile_family =
   | Invalid_family_malformed_map_payload
   | Invalid_family_map_abi_contract
   | Invalid_family_map_proof_spoof
+  | Invalid_family_map_lookup_fail_closed
   | Invalid_family_malformed_direct_emitter
 
 type invalid_profile_payload =
@@ -344,6 +361,7 @@ type invalid_profile_payload =
   | Invalid_scenario_payload of scenario
   | Invalid_map_abi_contract_payload of map_abi_contract_fixture
   | Invalid_map_proof_spoof_payload of map_proof_spoof_fixture
+  | Invalid_map_lookup_fail_closed_payload of map_lookup_fail_closed_fixture
   | Invalid_direct_emitter_payload of malformed_direct_emitter_fixture
 
 type invalid_profile_case = {
@@ -425,6 +443,7 @@ let invalid_profile_family_name = function
   | Invalid_family_malformed_map_payload -> "malformed-map-payload"
   | Invalid_family_map_abi_contract -> "map-abi-contract"
   | Invalid_family_map_proof_spoof -> "map-proof-spoof"
+  | Invalid_family_map_lookup_fail_closed -> "map-lookup-fail-closed"
   | Invalid_family_malformed_direct_emitter -> "malformed-direct-emitter"
 
 let scenario_boundary_kind_name = function
@@ -1278,6 +1297,43 @@ let map_proof_spoof_fixtures () =
   ]
   |> List.map map_proof_spoof_fixture
 
+let map_lookup_fail_closed_case_name = function
+  | Map_lookup_missing_selected_key -> "missing-selected-key"
+
+let map_lookup_fail_closed_failure_code = function
+  | Map_lookup_missing_selected_key ->
+      "official-proof-runner-replay-map-lookup-key-not-found"
+
+let map_lookup_fail_closed_source_construct = function
+  | Map_lookup_missing_selected_key -> "mapLookupEvidence.balances"
+
+let map_lookup_fail_closed_fixture case =
+  let case_name = map_lookup_fail_closed_case_name case in
+  {
+    map_lookup_fixture_id =
+      "model:artifact:midnight:map-lookup-fail-closed:" ^ case_name;
+    map_lookup_case = case;
+    map_lookup_case_name = case_name;
+    abi_fixture_name = "ledger-map-lookup";
+    contract_name = "LEDGER-MAP-LOOKUP";
+    circuit_name = "lookup_balance";
+    map_name = "balances";
+    selected_key_compact_name = "account_key";
+    target = Midnight_zkir_v1;
+    backend_mode = Official_direct_zkir;
+    expected_failure =
+      {
+        failure_id = "model:failure:midnight:map-lookup-fail-closed:" ^ case_name;
+        phase = Phase_input_adapter;
+        diagnostic_code = map_lookup_fail_closed_failure_code case;
+        source_construct = map_lookup_fail_closed_source_construct case;
+        private_data_must_be_redacted = true;
+      };
+  }
+
+let map_lookup_fail_closed_fixtures () =
+  [ Map_lookup_missing_selected_key ] |> List.map map_lookup_fail_closed_fixture
+
 let validate_malformed_direct_emitter_fixture
     (fixture : malformed_direct_emitter_fixture) =
   let failure = fixture.expected_failure in
@@ -1589,6 +1645,87 @@ let validate_map_proof_spoof_fixture (fixture : map_proof_spoof_fixture) =
       ]
   in
   validate_expected_failure_shape fixture.map_spoof_fixture_id
+    (Expect_failure failure)
+  @ target @ backend @ phase @ expected @ redaction @ names
+
+let validate_map_lookup_fail_closed_fixture
+    (fixture : map_lookup_fail_closed_fixture) =
+  let failure = fixture.expected_failure in
+  let target =
+    if fixture.target = Midnight_zkir_v1 then []
+    else
+      [
+        violation ~owner:fixture.map_lookup_fixture_id
+          ~code:"CABOL-MODEL-MAP-LOOKUP-FAIL-CLOSED-TARGET"
+          ~message:
+            "map lookup fail-closed fixtures must target MIDNIGHT-ZKIR-V1";
+      ]
+  in
+  let backend =
+    if fixture.backend_mode = Official_direct_zkir then []
+    else
+      [
+        violation ~owner:fixture.map_lookup_fixture_id
+          ~code:"CABOL-MODEL-MAP-LOOKUP-FAIL-CLOSED-BACKEND"
+          ~message:
+            "map lookup fail-closed fixtures must use official-direct-zkir";
+      ]
+  in
+  let phase =
+    if failure.phase = Phase_input_adapter then []
+    else
+      [
+        violation ~owner:fixture.map_lookup_fixture_id
+          ~code:"CABOL-MODEL-MAP-LOOKUP-FAIL-CLOSED-PHASE"
+          ~message:"map lookup fail-closed fixtures must fail in input-adapter";
+      ]
+  in
+  let expected =
+    if
+      String.equal fixture.map_lookup_case_name
+        (map_lookup_fail_closed_case_name fixture.map_lookup_case)
+      && String.equal failure.diagnostic_code
+           (map_lookup_fail_closed_failure_code fixture.map_lookup_case)
+      && String.equal failure.source_construct
+           (map_lookup_fail_closed_source_construct fixture.map_lookup_case)
+    then []
+    else
+      [
+        violation ~owner:fixture.map_lookup_fixture_id
+          ~code:"CABOL-MODEL-MAP-LOOKUP-FAIL-CLOSED-CASE"
+          ~message:
+            "map lookup fail-closed fixture metadata must match its case";
+      ]
+  in
+  let redaction =
+    if failure.private_data_must_be_redacted then []
+    else
+      [
+        violation ~owner:fixture.map_lookup_fixture_id
+          ~code:"CABOL-MODEL-MAP-LOOKUP-FAIL-CLOSED-REDACTION"
+          ~message:
+            "map lookup fail-closed fixtures must require payload redaction";
+      ]
+  in
+  let names =
+    if
+      String.trim fixture.map_lookup_case_name <> ""
+      && String.trim fixture.abi_fixture_name <> ""
+      && String.trim fixture.contract_name <> ""
+      && String.trim fixture.circuit_name <> ""
+      && String.trim fixture.map_name <> ""
+      && String.trim fixture.selected_key_compact_name <> ""
+    then []
+    else
+      [
+        violation ~owner:fixture.map_lookup_fixture_id
+          ~code:"CABOL-MODEL-MAP-LOOKUP-FAIL-CLOSED-NAMES"
+          ~message:
+            "map lookup fail-closed fixtures must name their case, ABI, \
+             contract, circuit, map, and selected key";
+      ]
+  in
+  validate_expected_failure_shape fixture.map_lookup_fixture_id
     (Expect_failure failure)
   @ target @ backend @ phase @ expected @ redaction @ names
 
@@ -3755,12 +3892,15 @@ let invalid_profile_payload_expected_failure = function
       expected_failure_opt scenario.expected_outcome
   | Invalid_map_abi_contract_payload fixture -> Some fixture.expected_failure
   | Invalid_map_proof_spoof_payload fixture -> Some fixture.expected_failure
+  | Invalid_map_lookup_fail_closed_payload fixture ->
+      Some fixture.expected_failure
   | Invalid_direct_emitter_payload fixture -> Some fixture.expected_failure
 
 let invalid_profile_payload_target = function
   | Invalid_program_payload program -> program.target
   | Invalid_map_abi_contract_payload fixture -> fixture.target
   | Invalid_map_proof_spoof_payload fixture -> fixture.target
+  | Invalid_map_lookup_fail_closed_payload fixture -> fixture.target
   | Invalid_scenario_payload _ | Invalid_direct_emitter_payload _ ->
       Midnight_zkir_v1
 
@@ -3769,6 +3909,7 @@ let invalid_profile_payload_backend_mode = function
       Option.value program.backend_mode ~default:Official_direct_zkir
   | Invalid_map_abi_contract_payload fixture -> fixture.backend_mode
   | Invalid_map_proof_spoof_payload fixture -> fixture.backend_mode
+  | Invalid_map_lookup_fail_closed_payload fixture -> fixture.backend_mode
   | Invalid_scenario_payload _ | Invalid_direct_emitter_payload _ ->
       Official_direct_zkir
 
@@ -3777,6 +3918,8 @@ let invalid_profile_payload_model_id = function
   | Invalid_scenario_payload scenario -> scenario.scenario_id
   | Invalid_map_abi_contract_payload fixture -> fixture.map_abi_fixture_id
   | Invalid_map_proof_spoof_payload fixture -> fixture.map_spoof_fixture_id
+  | Invalid_map_lookup_fail_closed_payload fixture ->
+      fixture.map_lookup_fixture_id
   | Invalid_direct_emitter_payload fixture -> fixture.malformed_fixture_id
 
 let invalid_profile_payload_violations = function
@@ -3786,6 +3929,8 @@ let invalid_profile_payload_violations = function
       validate_map_abi_contract_fixture fixture
   | Invalid_map_proof_spoof_payload fixture ->
       validate_map_proof_spoof_fixture fixture
+  | Invalid_map_lookup_fail_closed_payload fixture ->
+      validate_map_lookup_fail_closed_fixture fixture
   | Invalid_direct_emitter_payload fixture ->
       validate_malformed_direct_emitter_fixture fixture
 
@@ -3853,12 +3998,15 @@ let invalid_profile_payload_for_family seed iteration family =
   | Invalid_family_map_proof_spoof ->
       Invalid_map_proof_spoof_payload
         (select_index seed iteration (map_proof_spoof_fixtures ()))
+  | Invalid_family_map_lookup_fail_closed ->
+      Invalid_map_lookup_fail_closed_payload
+        (select_index seed iteration (map_lookup_fail_closed_fixtures ()))
   | Invalid_family_malformed_direct_emitter ->
       Invalid_direct_emitter_payload
         (select_index seed iteration (malformed_direct_emitter_fixtures ()))
 
 let invalid_profile_family_for_iteration seed iteration =
-  match abs (seed + iteration) mod 9 with
+  match abs (seed + iteration) mod 10 with
   | 0 -> Invalid_family_target
   | 1 -> Invalid_family_old_midnight_syntax
   | 2 -> Invalid_family_byte_scalar_type
@@ -3867,6 +4015,7 @@ let invalid_profile_family_for_iteration seed iteration =
   | 5 -> Invalid_family_malformed_map_payload
   | 6 -> Invalid_family_map_abi_contract
   | 7 -> Invalid_family_map_proof_spoof
+  | 8 -> Invalid_family_map_lookup_fail_closed
   | _ -> Invalid_family_malformed_direct_emitter
 
 let generated_invalid_profile_cases ~seed ~count =
@@ -4028,6 +4177,7 @@ let shrink_invalid_profile_payload = function
   | Invalid_program_payload _ as payload -> payload
   | Invalid_map_abi_contract_payload _ as payload -> payload
   | Invalid_map_proof_spoof_payload _ as payload -> payload
+  | Invalid_map_lookup_fail_closed_payload _ as payload -> payload
   | Invalid_direct_emitter_payload _ as payload -> payload
 
 let invalid_profile_shrink_step case action =
@@ -4163,6 +4313,22 @@ let shrink_result_cause_violations result =
             ~code:"CABOL-MODEL-SHRINK-REPAIRED-MAP-PROOF-SPOOF"
             ~message:
               "invalid shrinker must keep the map proof spoof case";
+        ]
+  | ( Invalid_family_map_lookup_fail_closed,
+      Invalid_map_lookup_fail_closed_payload fixture ) ->
+      let preserved =
+        match result.original_case.payload with
+        | Invalid_map_lookup_fail_closed_payload original ->
+            original.map_lookup_case = fixture.map_lookup_case
+        | _ -> false
+      in
+      if preserved then []
+      else
+        [
+          violation ~owner:minimized.invalid_case_id
+            ~code:"CABOL-MODEL-SHRINK-REPAIRED-MAP-LOOKUP-FAIL-CLOSED"
+            ~message:
+              "invalid shrinker must keep the map lookup fail-closed case";
         ]
   | _ -> []
 

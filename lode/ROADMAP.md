@@ -426,8 +426,12 @@ replay harness now covers the full four-field by
 missing/non-object/nested-malformed shape matrix for that ABI contract
 surface, plus replay-supplied map proof-semantic spoofing of
 `derivedProofInputs`, `mapLookupEvidence`, `membershipProof`, and
-`selectedValueMembershipBinding`; it shrink-locks the field/shape or
-spoof case while persisting only mutation recipes and digests.
+`selectedValueMembershipBinding`, plus the missing-selected-key
+map-lookup fail-closed path; it shrink-locks the field/shape, spoof
+case, or fail-closed case while persisting only mutation recipes,
+redaction flags, and digests. Generated map replay files now also
+digest-bind the `ledger-map-lookup` Midnight ABI and official-direct
+`mapLookupEvidenceLowering` evidence text.
 Simple scalar, exact fixed-byte, and straight-line scalar Field
 `MOVE ... WITH DISCLOSURE` ledger writes now emit v2 IrSource `output`
 rows for assigned ledger-write wires, and their IrSource map rows label

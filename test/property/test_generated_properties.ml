@@ -4215,6 +4215,17 @@ let assert_generated_map_proof_spoof_fixtures () =
            ^ fixture.Model.map_spoof_fixture_id)
            (Model.validate_map_proof_spoof_fixture fixture))
 
+let assert_generated_map_lookup_fail_closed_fixtures () =
+  let fixtures = Model.map_lookup_fail_closed_fixtures () in
+  if List.length fixtures <> 1 then
+    failwith "generated map lookup fail-closed fixture matrix must have 1 case";
+  fixtures
+  |> List.iter (fun fixture ->
+         assert_no_model_violations
+           ("generated map lookup fail-closed fixture "
+           ^ fixture.Model.map_lookup_fixture_id)
+           (Model.validate_map_lookup_fail_closed_fixture fixture))
+
 let assert_generated_model_invalid_renderers () =
   [
     ("missing target fixture", Model.invalid_missing_target_program ());
@@ -4231,6 +4242,7 @@ let assert_generated_model_invalid_renderers () =
   assert_generated_invalid_boundary_scenarios ();
   assert_generated_map_abi_contract_fixtures ();
   assert_generated_map_proof_spoof_fixtures ();
+  assert_generated_map_lookup_fail_closed_fixtures ();
   assert_generated_malformed_direct_emitter_fixtures ()
 
 let assert_invalid_profile_family_case case =
@@ -4259,6 +4271,11 @@ let assert_invalid_profile_family_case case =
       assert_no_model_violations
         ("generated map proof spoof fixture " ^ fixture.map_spoof_fixture_id)
         (Model.validate_map_proof_spoof_fixture fixture)
+  | Model.Invalid_map_lookup_fail_closed_payload fixture ->
+      assert_no_model_violations
+        ("generated map lookup fail-closed fixture "
+        ^ fixture.map_lookup_fixture_id)
+        (Model.validate_map_lookup_fail_closed_fixture fixture)
   | Model.Invalid_direct_emitter_payload fixture ->
       assert_generated_malformed_direct_emitter_fixture fixture
 
@@ -4276,6 +4293,7 @@ let assert_invalid_profile_family_coverage cases =
       Model.Invalid_family_malformed_map_payload;
       Model.Invalid_family_map_abi_contract;
       Model.Invalid_family_map_proof_spoof;
+      Model.Invalid_family_map_lookup_fail_closed;
       Model.Invalid_family_malformed_direct_emitter;
     ]
   in
@@ -4293,12 +4311,13 @@ let assert_generated_model_invalid_families cfg =
   in
   if cases = [] then failwith "generated invalid-profile family is empty";
   cases |> List.iter assert_invalid_profile_family_case;
-  if cfg.count >= 9 then assert_invalid_profile_family_coverage cases;
+  if cfg.count >= 10 then assert_invalid_profile_family_coverage cases;
   assert_generated_invalid_boundary_scenarios ();
   assert_duplicate_boundary_scenario ();
   assert_duplicate_map_key_scenario ();
   assert_generated_map_abi_contract_fixtures ();
-  assert_generated_map_proof_spoof_fixtures ()
+  assert_generated_map_proof_spoof_fixtures ();
+  assert_generated_map_lookup_fail_closed_fixtures ()
 
 let invalid_case ~family ?(seed = 0xCAB0) ?(iteration = 0) payload =
   Model.invalid_profile_case ~seed ~iteration ~family payload
@@ -4921,6 +4940,44 @@ let replay_abi_json label = function
   | "ledger-map-lookup" -> midnight_abi_json (parse_ledger_map_lookup_program ())
   | fixture -> failwith (label ^ " unsupported ABI fixture " ^ fixture)
 
+let ledger_map_lookup_ir label =
+  let ir =
+    parse_ledger_map_lookup_program ()
+    |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  if ir.diagnostics <> [] then
+    failwith
+      (Printf.sprintf "%s ledger map lookup lowered with diagnostics: %s" label
+         (ir.diagnostics
+         |> List.map
+              (fun (diagnostic : Cabol_midnight.Midnight_ir.diagnostic) ->
+                diagnostic.code)
+         |> String.concat ", "));
+  ir
+
+let ledger_map_lookup_official_text label =
+  ledger_map_lookup_ir label
+  |> Cabol_midnight.Direct_zkir_emit.render_official_text
+
+let ledger_map_lookup_artifact_digests label =
+  let ir = ledger_map_lookup_ir label in
+  let midnight_abi =
+    Cabol_midnight.Backend.midnight_abi_json
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir ir
+  in
+  let official_text =
+    Cabol_midnight.Direct_zkir_emit.render_official_text ir
+  in
+  [
+    ( "midnightAbi",
+      json_sha256_status_json ~name:"ledger-map-lookup.midnight-abi.json"
+        midnight_abi );
+    ( "officialDirectMapLookupEvidence",
+      sha256_status_json
+        ~name:"ledger-map-lookup.official-direct-map-evidence.json"
+        official_text );
+  ]
+
 let scenario_replay_adapter scenario =
   let boundary = scenario.Model.boundary in
   ( Model.scenario_boundary_abi_fixture_name boundary,
@@ -5497,11 +5554,17 @@ let direct_emitter_replay_payload fixture =
       ];
   }
 
+let map_lookup_selected_key_hex =
+  "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+
+let map_lookup_missing_selected_key_hex =
+  String.concat "" (List.init 32 (fun _index -> "ff"))
+
 let map_abi_contract_replay_input_for ?(extra_top_level_fields = "")
+    ?(selected_key_hex = map_lookup_selected_key_hex) ?map_key_hex
     ~contract_name ~circuit_name ~map_name () =
-  let key_hex =
-    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
-  in
+  let map_key_hex = Option.value map_key_hex ~default:selected_key_hex in
+  let key_hex = selected_key_hex in
   Printf.sprintf
     "{\n\
     \  \"format\": \"cabol-midnight-replay-input\",\n\
@@ -5520,7 +5583,7 @@ let map_abi_contract_replay_input_for ?(extra_top_level_fields = "")
     \  ],\n\
     \  \"witnessReturns\": []%s\n\
     }\n"
-    contract_name circuit_name key_hex map_name key_hex extra_top_level_fields
+    contract_name circuit_name key_hex map_name map_key_hex extra_top_level_fields
 
 let map_abi_contract_replay_input
     (fixture : Model.map_abi_contract_fixture) =
@@ -5592,7 +5655,8 @@ let map_abi_contract_replay_payload
     replay_source_spans = [];
     replay_machine_diagnostics = machine_diagnostics;
     replay_artifact_digests =
-      [
+      ledger_map_lookup_artifact_digests fixture.map_abi_case_name
+      @ [
         ( "validReplayInputTemplate",
           sha256_status_json
             ~name:"map-proof-abi-valid-replay-input-template"
@@ -5661,12 +5725,90 @@ let map_proof_spoof_replay_payload
     replay_source_spans = [];
     replay_machine_diagnostics = machine_diagnostics;
     replay_artifact_digests =
-      [
+      ledger_map_lookup_artifact_digests fixture.map_spoof_case_name
+      @ [
         ( "validReplayInputTemplate",
           sha256_status_json
             ~name:"map-proof-spoof-valid-replay-input-template"
             replay_input );
       ];
+  }
+
+let map_lookup_fail_closed_replay_input
+    (fixture : Model.map_lookup_fail_closed_fixture) =
+  match fixture.map_lookup_case with
+  | Model.Map_lookup_missing_selected_key ->
+      map_abi_contract_replay_input_for ~contract_name:fixture.contract_name
+        ~circuit_name:fixture.circuit_name ~map_name:fixture.map_name
+        ~map_key_hex:map_lookup_missing_selected_key_hex ()
+
+let map_lookup_fail_closed_replay_payload
+    (fixture : Model.map_lookup_fail_closed_fixture) =
+  let replay_input = map_lookup_fail_closed_replay_input fixture in
+  let payload_json =
+    `Assoc
+      [
+        ("fixtureId", `String fixture.Model.map_lookup_fixture_id);
+        ("caseName", `String fixture.map_lookup_case_name);
+        ("abiFixture", `String fixture.abi_fixture_name);
+        ("contractName", `String fixture.contract_name);
+        ("circuitName", `String fixture.circuit_name);
+        ("mapName", `String fixture.map_name);
+        ("selectedKeyCompactName", `String fixture.selected_key_compact_name);
+        ("selectedKeyRedacted", `Bool true);
+        ("suppliedMapKeyRedacted", `Bool true);
+        ( "selectedKeyDigest",
+          `String
+            (Cabol_midnight.Backend.sha256_hex map_lookup_selected_key_hex) );
+        ( "suppliedMapKeyDigest",
+          `String
+            (Cabol_midnight.Backend.sha256_hex
+               map_lookup_missing_selected_key_hex) );
+        ( "missingSelectedKeyReplayInputArtifact",
+          sha256_status_json
+            ~name:"map-lookup-missing-selected-key-replay-input"
+            replay_input );
+      ]
+  in
+  let machine_diagnostics =
+    [
+      non_source_machine_diagnostic_json
+        ~phase:(Model.failure_phase_name fixture.expected_failure.phase)
+        ~layer:"input-adapter"
+        ~code:fixture.expected_failure.diagnostic_code
+        ~location_kind:"map-lookup-fail-closed"
+        ~location:
+          (`Assoc
+            [
+              ("kind", `String "map-lookup-fail-closed");
+              ("abiFixture", `String fixture.abi_fixture_name);
+              ("contractName", `String fixture.contract_name);
+              ("circuitName", `String fixture.circuit_name);
+              ("mapName", `String fixture.map_name);
+              ( "selectedKeyCompactName",
+                `String fixture.selected_key_compact_name );
+              ("caseName", `String fixture.map_lookup_case_name);
+            ])
+        ~source_construct:fixture.expected_failure.source_construct;
+    ]
+  in
+  {
+    replay_payload_kind = "map-lookup-fail-closed";
+    replay_kind = "input-adapter";
+    replay_payload_json = payload_json;
+    replay_model_ids = [ fixture.map_lookup_fixture_id ];
+    replay_declarations = [ Model.map_balances_declaration ];
+    replay_boundary_payloads = [];
+    replay_source_spans = [];
+    replay_machine_diagnostics = machine_diagnostics;
+    replay_artifact_digests =
+      ledger_map_lookup_artifact_digests fixture.map_lookup_case_name
+      @ [
+          ( "missingSelectedKeyReplayInput",
+            sha256_status_json
+              ~name:"map-lookup-missing-selected-key-replay-input"
+              replay_input );
+        ];
   }
 
 let invalid_replay_payload label case =
@@ -5677,6 +5819,8 @@ let invalid_replay_payload label case =
       map_abi_contract_replay_payload fixture
   | Model.Invalid_map_proof_spoof_payload fixture ->
       map_proof_spoof_replay_payload fixture
+  | Model.Invalid_map_lookup_fail_closed_payload fixture ->
+      map_lookup_fail_closed_replay_payload fixture
   | Model.Invalid_direct_emitter_payload fixture ->
       direct_emitter_replay_payload fixture
 
@@ -6303,6 +6447,38 @@ let map_proof_spoof_machine_diagnostics_from_replay_json label json payload =
       ~source_construct;
   ]
 
+let map_lookup_fail_closed_machine_diagnostics_from_replay_json label json
+    payload =
+  let phase = require_json_string label [ "expectedFailure"; "phase" ] json in
+  let code = require_json_string label [ "expectedFailure"; "code" ] json in
+  let source_construct =
+    require_json_string label [ "expectedFailure"; "sourceConstruct" ] json
+  in
+  [
+    non_source_machine_diagnostic_json ~phase ~layer:"input-adapter" ~code
+      ~location_kind:"map-lookup-fail-closed"
+      ~location:
+        (`Assoc
+          [
+            ("kind", `String "map-lookup-fail-closed");
+            ( "abiFixture",
+              `String (require_json_string label [ "abiFixture" ] payload) );
+            ( "contractName",
+              `String (require_json_string label [ "contractName" ] payload) );
+            ( "circuitName",
+              `String (require_json_string label [ "circuitName" ] payload) );
+            ( "mapName",
+              `String (require_json_string label [ "mapName" ] payload) );
+            ( "selectedKeyCompactName",
+              `String
+                (require_json_string label [ "selectedKeyCompactName" ] payload)
+            );
+            ( "caseName",
+              `String (require_json_string label [ "caseName" ] payload) );
+          ])
+      ~source_construct;
+  ]
+
 let source_replay_filename label payload =
   require_json_string label [ "contractName" ] payload
   ^ ".invalid.generated.cabol"
@@ -6553,6 +6729,97 @@ let assert_direct_emitter_invalid_replay label (json : Yojson.Safe.t) =
   assert_machine_diagnostic_roundtrip label json
     (direct_emitter_machine_diagnostics_from_replay_json label json payload)
 
+let assert_map_lookup_evidence_artifacts label json =
+  ignore label;
+  assert_string [ "artifactDigests"; "midnightAbi"; "digestAlgorithm" ]
+    "sha256" json;
+  assert_non_null [ "artifactDigests"; "midnightAbi"; "contentDigest" ] json;
+  assert_string
+    [ "artifactDigests"; "officialDirectMapLookupEvidence"; "digestAlgorithm" ]
+    "sha256" json;
+  assert_non_null
+    [ "artifactDigests"; "officialDirectMapLookupEvidence"; "contentDigest" ]
+    json
+
+let assert_ledger_map_lookup_evidence_replay label ~contract_name ~circuit_name
+    ~map_name =
+  let abi = replay_abi_json label "ledger-map-lookup" in
+  let replay_input =
+    map_abi_contract_replay_input_for ~contract_name ~circuit_name ~map_name ()
+  in
+  let dir = make_temp_dir "cabol_generated_map_lookup_evidence_replay" in
+  let proof_artifacts_file = Filename.concat dir "contract.proof-artifacts.json" in
+  let replay_input_path =
+    Filename.concat dir "contract.midnight-map-lookup-evidence-replay-input.json"
+  in
+  write_text_file proof_artifacts_file "{}\n";
+  write_text_file replay_input_path replay_input;
+  let validation =
+    Cabol_midnight.Backend.official_replay_input_validation_json
+      ~requested_official:true ~output_dir:dir ~midnight_abi:abi
+      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path)
+  in
+  if not validation.Cabol_midnight.Backend.replay_input_valid then
+    failwith
+      (Printf.sprintf "%s expected valid map lookup evidence replay: %s" label
+         (String.concat "\n"
+            validation.Cabol_midnight.Backend.replay_input_failures));
+  let validation_json =
+    Yojson.Safe.to_string validation.Cabol_midnight.Backend.replay_input_json
+  in
+  assert_contains_text label {|"section":"mapLookupEvidence"|} validation_json;
+  assert_contains_text label
+    (Printf.sprintf {|"mapName":"%s"|} map_name)
+    validation_json;
+  assert_contains_text label
+    {|"mapSnapshotCommitmentStatus":"adapter-snapshot-commitment-computed"|}
+    validation_json;
+  assert_contains_text label
+    {|"derivedProofInputStatus":"adapter-map-snapshot-commitment-bound-as-redacted-proof-input"|}
+    validation_json;
+  assert_contains_text label
+    {|"selectedEntryCommitmentStatus":"adapter-selected-entry-material-bound-as-redacted-proof-input"|}
+    validation_json;
+  assert_contains_text label
+    {|"membershipProofStatus":"blocked-official-map-membership-proof-not-lowered"|}
+    validation_json;
+  assert_contains_text label
+    {|"selectedValueMembershipBindingStatus":"blocked-map-membership-proof-not-lowered"|}
+    validation_json;
+  assert_contains_text label {|"adapterDerived":true|} validation_json;
+  assert_contains_text label {|"replaySupplied":false|} validation_json;
+  assert_not_contains_text label
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+    validation_json;
+  let official_text = ledger_map_lookup_official_text label in
+  assert_contains_text label {|"mapLookupEvidenceLowering": [|} official_text;
+  assert_contains_text label {|"scalarMapInput": false|} official_text;
+  assert_contains_text label {|"mapType": "Map<Bytes<32>, Uint<64>>"|}
+    official_text;
+  assert_contains_text label {|"selectedValueProofInputBound": true|}
+    official_text;
+  assert_contains_text label {|"mapSnapshotCommitmentProofInputBound": true|}
+    official_text;
+  assert_contains_text label {|"selectedEntryCommitmentProofInputBound": true|}
+    official_text;
+  assert_contains_text label {|"selectedEntryCommitmentAssertionBound": true|}
+    official_text;
+  assert_contains_text label {|"duplicateKeyPolicyBound": true|} official_text;
+  assert_contains_text label {|"membershipProofBound": false|} official_text;
+  assert_contains_text label
+    {|"membershipProofStatus": "blocked-official-map-membership-proof-not-lowered"|}
+    official_text;
+  assert_contains_text label
+    {|"selectedValueMembershipBindingStatus": "blocked-map-membership-proof-not-lowered"|}
+    official_text;
+  assert_contains_text label "official-irsource-map-lookup-membership-proof-missing"
+    official_text;
+  assert_contains_text label
+    "official-irsource-map-lookup-selected-value-membership-binding-missing"
+    official_text;
+  assert_not_contains_text label "official-irsource-map-lookup-output-unbound"
+    official_text
+
 let map_abi_nested_replacement label field nested_field =
   match (field, nested_field) with
   | "mapSnapshotCommitment", "digestAlgorithm" ->
@@ -6683,6 +6950,9 @@ let assert_map_abi_contract_invalid_replay label (json : Yojson.Safe.t) =
   in
   if not (String.equal expected_phase "input-adapter") then
     failwith (label ^ " expected map ABI replay to fail in input-adapter");
+  assert_map_lookup_evidence_artifacts label json;
+  assert_ledger_map_lookup_evidence_replay label ~contract_name ~circuit_name
+    ~map_name;
   assert_non_null [ "payload"; "validReplayInputArtifact"; "contentDigest" ]
     json;
   assert_private_values_redacted label payload;
@@ -6787,6 +7057,9 @@ let assert_map_proof_spoof_invalid_replay label (json : Yojson.Safe.t) =
   in
   if not (String.equal expected_phase "input-adapter") then
     failwith (label ^ " expected map proof spoof replay to fail in input-adapter");
+  assert_map_lookup_evidence_artifacts label json;
+  assert_ledger_map_lookup_evidence_replay label ~contract_name ~circuit_name
+    ~map_name;
   assert_non_null [ "payload"; "validReplayInputArtifact"; "contentDigest" ]
     json;
   assert_private_values_redacted label payload;
@@ -6837,6 +7110,102 @@ let assert_map_proof_spoof_invalid_replay label (json : Yojson.Safe.t) =
   assert_machine_diagnostic_roundtrip label json
     (map_proof_spoof_machine_diagnostics_from_replay_json label json payload)
 
+let assert_map_lookup_fail_closed_invalid_replay label (json : Yojson.Safe.t) =
+  let payload = require_json_value label [ "payload" ] json in
+  let _fixture_id = require_json_string label [ "fixtureId" ] payload in
+  let case_name = require_json_string label [ "caseName" ] payload in
+  let abi_fixture = require_json_string label [ "abiFixture" ] payload in
+  let contract_name = require_json_string label [ "contractName" ] payload in
+  let circuit_name = require_json_string label [ "circuitName" ] payload in
+  let map_name = require_json_string label [ "mapName" ] payload in
+  let selected_key_name =
+    require_json_string label [ "selectedKeyCompactName" ] payload
+  in
+  let expected_phase =
+    require_json_string label [ "expectedFailure"; "phase" ] json
+  in
+  let expected_code =
+    require_json_string label [ "expectedFailure"; "code" ] json
+  in
+  if not (String.equal case_name "missing-selected-key") then
+    failwith (label ^ " unsupported map lookup fail-closed case " ^ case_name);
+  if not (String.equal selected_key_name "account_key") then
+    failwith
+      (label ^ " map lookup fail-closed selected key changed: "
+     ^ selected_key_name);
+  if not (String.equal expected_phase "input-adapter") then
+    failwith
+      (label ^ " expected map lookup fail-closed replay to fail in input-adapter");
+  assert_map_lookup_evidence_artifacts label json;
+  assert_non_null
+    [ "payload"; "missingSelectedKeyReplayInputArtifact"; "contentDigest" ]
+    json;
+  assert_bool [ "payload"; "selectedKeyRedacted" ] true json;
+  assert_bool [ "payload"; "suppliedMapKeyRedacted" ] true json;
+  assert_private_values_redacted label payload;
+  let replay_input =
+    map_abi_contract_replay_input_for ~contract_name ~circuit_name ~map_name
+      ~map_key_hex:map_lookup_missing_selected_key_hex ()
+  in
+  let abi = replay_abi_json label abi_fixture in
+  let dir = make_temp_dir "cabol_generated_map_lookup_fail_closed_replay" in
+  let proof_artifacts_file = Filename.concat dir "contract.proof-artifacts.json" in
+  let replay_input_path =
+    Filename.concat dir "contract.midnight-map-lookup-fail-closed-input.json"
+  in
+  write_text_file proof_artifacts_file "{}\n";
+  write_text_file replay_input_path replay_input;
+  let validation =
+    Cabol_midnight.Backend.official_replay_input_validation_json
+      ~requested_official:true ~output_dir:dir ~midnight_abi:abi
+      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path)
+  in
+  if validation.Cabol_midnight.Backend.replay_input_valid then
+    failwith
+      (label ^ " map lookup fail-closed replay unexpectedly validated");
+  let failures =
+    String.concat "\n"
+      validation.Cabol_midnight.Backend.replay_input_failures
+  in
+  assert_contains_text label
+    (expected_code ^ ":input-adapter:mapLookupEvidence:" ^ map_name)
+    failures;
+  let validation_json =
+    Yojson.Safe.to_string validation.Cabol_midnight.Backend.replay_input_json
+  in
+  assert_contains_text label {|"section":"mapLookupEvidence"|} validation_json;
+  assert_contains_text label {|"membershipMatched":false|} validation_json;
+  assert_contains_text label {|"mapSnapshotCommitmentPresent":true|}
+    validation_json;
+  assert_contains_text label
+    {|"mapSnapshotCommitmentStatus":"adapter-snapshot-commitment-computed"|}
+    validation_json;
+  assert_contains_text label
+    {|"selectedEntryCommitmentMaterialPresent":false|}
+    validation_json;
+  assert_contains_text label
+    {|"selectedEntryCommitmentStatus":"blocked-selected-entry-membership-not-matched"|}
+    validation_json;
+  assert_contains_text label {|"membershipProofRequired":true|}
+    validation_json;
+  assert_contains_text label
+    {|"membershipProofStatus":"blocked-official-map-membership-proof-not-lowered"|}
+    validation_json;
+  assert_contains_text label
+    {|"selectedValueMembershipBindingStatus":"blocked-map-membership-proof-not-lowered"|}
+    validation_json;
+  assert_contains_text label {|"derivationKind":"map-lookup-snapshot-commitment"|}
+    validation_json;
+  assert_not_contains_text label
+    {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+    validation_json;
+  assert_contains_text label {|"payloadRedacted":true|} validation_json;
+  assert_not_contains_text label map_lookup_selected_key_hex validation_json;
+  assert_not_contains_text label map_lookup_missing_selected_key_hex validation_json;
+  assert_machine_diagnostic_roundtrip label json
+    (map_lookup_fail_closed_machine_diagnostics_from_replay_json label json
+       payload)
+
 let assert_invalid_replay_json label (json : Yojson.Safe.t) =
   assert_string [ "format" ] "cabol-generated-invalid-profile-replay" json;
   assert_int [ "version" ] 1 json;
@@ -6871,6 +7240,8 @@ let assert_invalid_replay_json label (json : Yojson.Safe.t) =
   | "scenario" -> assert_scenario_invalid_replay label json
   | "map-abi-contract" -> assert_map_abi_contract_invalid_replay label json
   | "map-proof-spoof" -> assert_map_proof_spoof_invalid_replay label json
+  | "map-lookup-fail-closed" ->
+      assert_map_lookup_fail_closed_invalid_replay label json
   | "direct-emitter" -> assert_direct_emitter_invalid_replay label json
   | kind -> failwith (label ^ " unsupported invalid replay payload " ^ kind))
 
@@ -6909,7 +7280,15 @@ let invalid_replay_coverage_cases cfg =
            case ~iteration:(-300 - index) Model.Invalid_family_map_proof_spoof
              (Model.Invalid_map_proof_spoof_payload fixture))
   in
+  let map_lookup_fail_closed_cases =
+    Model.map_lookup_fail_closed_fixtures ()
+    |> List.mapi (fun index fixture ->
+           case ~iteration:(-400 - index)
+             Model.Invalid_family_map_lookup_fail_closed
+             (Model.Invalid_map_lookup_fail_closed_payload fixture))
+  in
   base_cases @ map_abi_cases @ map_spoof_cases
+  @ map_lookup_fail_closed_cases
 
 let assert_replay_coverage labels =
   let has replay_kind =
