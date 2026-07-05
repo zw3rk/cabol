@@ -323,6 +323,13 @@ generation. Parsed source-level public `ZK-FIELD-ELEMENT` branch
 returns now share that layout for the narrow `IF FLAG` / immediate
 `GOBACK RETURNING` shape, with true-branch and false-branch replay
 promotion and out-of-range arm inputs rejected locally.
+Straight source-level public `ZK-FIELD-ELEMENT` returns now also use
+that layout for `GOBACK RETURNING SOURCE-FIELD`, with verified replay,
+one native 32-byte public Field input, direct return output emission, and
+local rejection of negative scalar Field replay inputs; source-level
+IrSource coverage also includes the copy-only `MOVE SOURCE-FIELD TO
+OUTPUT-FIELD` then return shape. Branch return/reject Field
+authorization remains a separate unpromoted shape.
 Broader raw `USAGE DATA`, private, and disclosed identity flows remain
 outside the promoted subset until their boundary semantics are explicit;
 raw Data identity and return/ledger boundary paths now fail closed with

@@ -5742,6 +5742,51 @@ END CONTRACT PURE-IDENTITY-UINT-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_return_field_program =
+    parse_source ~filename:"pure_return_field_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-RETURN-FIELD-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 SOURCE-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING SOURCE-FIELD.
+    GOBACK RETURNING SOURCE-FIELD.
+
+END CONTRACT PURE-RETURN-FIELD-OFFICIAL.
+|}
+  in
+  let pure_return_field_replay_input integer =
+    Printf.sprintf
+      "{\n\
+      \  \"format\": \"cabol-midnight-replay-input\",\n\
+      \  \"version\": 1,\n\
+      \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+      \  \"contract\": \"PURE-RETURN-FIELD-OFFICIAL\",\n\
+      \  \"backendMode\": \"official-direct-zkir\",\n\
+      \  \"circuit\": \"run\",\n\
+      \  \"entryArguments\": [\n\
+      \    { \"compactName\": \"source_field\", \"value\": { \"integer\": \"%s\" } }\n\
+      \  ],\n\
+      \  \"ledgerSnapshots\": [],\n\
+      \  \"witnessReturns\": []\n\
+      }\n"
+      integer
+  in
+  let pure_return_field_valid_replay_input =
+    pure_return_field_replay_input "42"
+  in
+  let pure_return_field_negative_replay_input =
+    pure_return_field_replay_input "-1"
+  in
   let pure_identity_field_program =
     parse_source ~filename:"pure_identity_field_official.cabol"
       {|
@@ -14095,6 +14140,120 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"officialZkir": false|} identity_uint_overflow_proof_index;
   assert_not_contains "pure identity uint overflow manifest redacts raw value"
     "18446744073709551616" identity_uint_overflow_manifest;
+  let pure_return_field_dir, pure_return_field_manifest,
+      pure_return_field_proof_index =
+    compile_with_scripts ~program_override:pure_return_field_program
+      ~proof_runner_script:run_circuit_runner_script
+      ~replay_input_text:pure_return_field_valid_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_return_field_success"
+      success_proof_script
+  in
+  assert_contains "verified pure return field replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_return_field_manifest;
+  assert_contains "verified pure return field replay records required input"
+    {|"requiredReplayInputCount": 1|} pure_return_field_manifest;
+  assert_contains "verified pure return field replay records source field"
+    {|"compactName": "source_field"|} pure_return_field_manifest;
+  assert_contains
+    "verified pure return field replay records scalar field payload kind"
+    {|"fieldPayloadKind": "scalar-field"|} pure_return_field_manifest;
+  assert_contains "verified pure return field replay records field range policy"
+    {|"fieldRangePolicy": "compact-v1-scalar-field"|}
+    pure_return_field_manifest;
+  assert_contains "verified pure return field replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_return_field_manifest;
+  assert_contains
+    "verified pure return field proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_return_field_manifest;
+  assert_contains "verified pure return field replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_return_field_manifest;
+  assert_contains "verified pure return field replay marks selected backend"
+    {|"backendModeStatus": "selected"|} pure_return_field_manifest;
+  assert_contains "verified pure return field replay marks official zkir true"
+    {|"officialZkir": true|} pure_return_field_manifest;
+  assert_contains "verified pure return field replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_return_field_manifest;
+  assert_contains "verified pure return field replay records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+    pure_return_field_manifest;
+  assert_contains "verified pure return field replay records promoted text"
+    {|"direct-zkir/official/run.zkir"|} pure_return_field_manifest;
+  assert_contains "verified pure return field replay records generated binary"
+    {|"direct-zkir/official/run.bzkir"|} pure_return_field_manifest;
+  assert_contains "verified pure return field replay records proof output"
+    {|"direct-zkir/official/run.proof.json"|} pure_return_field_manifest;
+  assert_contains
+    "verified pure return field proof index marks official zkir true"
+    {|"officialZkir": true|} pure_return_field_proof_index;
+  let pure_return_field_official_text =
+    read_file
+      (Filename.concat pure_return_field_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure return field official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_return_field_official_text;
+  assert_contains "pure return field official text records return opcode"
+    {|"wireOpcode": "wire.return"|} pure_return_field_official_text;
+  assert_contains "pure return field irsource records one proof input"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|}
+    pure_return_field_official_text;
+  assert_contains "pure return field irsource records public field input"
+    {|"bindingKind": "public-input"|} pure_return_field_official_text;
+  assert_contains "pure return field irsource records native field width"
+    {|"fieldByteWidths": [ 32 ]|} pure_return_field_official_text;
+  assert_contains "pure return field irsource emits public output"
+    {|"op": "output"|} pure_return_field_official_text;
+  assert_not_contains "pure return field avoids unsupported scalarizer"
+    "official-irsource-type-unsupported" pure_return_field_official_text;
+  assert_not_contains "pure return field avoids unbound field wires"
+    "official-irsource-wire-memory-unbound" pure_return_field_official_text;
+  let pure_return_field_replay_artifact =
+    read_file
+      (Filename.concat pure_return_field_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains
+    "verified pure return field replay artifact allows official success"
+    {|"officialSuccessAllowed": true|} pure_return_field_replay_artifact;
+  assert_contains
+    "verified pure return field replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|}
+    pure_return_field_replay_artifact;
+  assert_bool "verified pure return field replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_return_field_dir
+          "direct-zkir/official/run.bzkir"));
+  assert_bool "verified pure return field replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_return_field_dir
+          "direct-zkir/official/run.proof.json"));
+  let _return_field_negative_dir, return_field_negative_manifest,
+      return_field_negative_proof_index =
+    compile_with_scripts ~program_override:pure_return_field_program
+      ~proof_runner_script:replay_validation_failure_runner_script
+      ~replay_input_text:pure_return_field_negative_replay_input
+      ~runner_contract_verified:true
+      "runner_replay_pure_return_field_negative_input"
+      success_proof_script
+  in
+  assert_contains "pure return field negative replay input fails validation"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    return_field_negative_manifest;
+  assert_contains "pure return field negative replay input names range failure"
+    "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:source_field"
+    return_field_negative_manifest;
+  assert_contains "pure return field negative input does not invoke proof runner"
+    {|"proofGenerationInvoked": false|} return_field_negative_manifest;
+  assert_contains "pure return field negative input keeps official zkir false"
+    {|"officialZkir": false|} return_field_negative_manifest;
+  assert_contains "pure return field negative proof index blocks success"
+    {|"officialZkir": false|} return_field_negative_proof_index;
   let ( pure_identity_field_dir,
         pure_identity_field_manifest,
         pure_identity_field_proof_index ) =
@@ -22378,6 +22537,132 @@ let test_midnight_official_irsource_blocks_raw_data_identity_function_call_row
     "official-irsource-wire-memory-unbound" ir_source_validation;
   assert_not_contains "raw data identity avoids generic function blocker"
     "official-irsource-function-call-unsupported" ir_source_validation
+
+let test_midnight_official_irsource_lowers_source_field_return _ =
+  let assert_source_field_return ~label ~filename ~source
+      ~expect_assignment_copy =
+    let program = parse_source ~filename source in
+    let ir = Cabol_midnight.Midnight_ir.lower_program program in
+    assert_equal [] ir.diagnostics;
+    let compact = Cabol_midnight.Compact_gen.render ir in
+    assert_contains (label ^ " renders Compact signature")
+      "export pure circuit run(source_field: Field): Field" compact;
+    let official_text =
+      Cabol_midnight.Direct_zkir_emit.render_official_text ir
+    in
+    assert_contains (label ^ " official text candidate is ready")
+      {|"status": "official-text-candidate-ready"|} official_text;
+    assert_contains (label ^ " official text records return opcode")
+      {|"wireOpcode": "wire.return"|} official_text;
+    assert_contains (label ^ " irsource candidate is ready")
+      {|"officialIrSourceJsonCandidateReady": true|} official_text;
+    assert_contains (label ^ " records candidate circuit")
+      {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+      official_text;
+    assert_contains (label ^ " records one proof input")
+      {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
+    assert_not_contains (label ^ " avoids unsupported scalarizer")
+      "official-irsource-type-unsupported" official_text;
+    assert_not_contains (label ^ " avoids unbound field wires")
+      "official-irsource-wire-memory-unbound" official_text;
+    let ir_source_files =
+      Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+    in
+    let ir_source_path, ir_source_content =
+      match ir_source_files with
+      | [ (_circuit, path, content) ] -> (path, content)
+      | rows ->
+          assert_failure
+            (Printf.sprintf "expected one field return irsource file, got %d"
+               (List.length rows))
+    in
+    assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
+      ir_source_path;
+    assert_contains (label ^ " irsource emits one input")
+      {|"num_inputs": 1|} ir_source_content;
+    assert_contains (label ^ " irsource declares public input")
+      {|"op": "declare_pub_input"|} ir_source_content;
+    assert_contains (label ^ " irsource emits public output")
+      {|"op": "output"|} ir_source_content;
+    if expect_assignment_copy then
+      assert_contains (label ^ " irsource copies assigned field")
+        {|"op": "copy", "var": 0|} ir_source_content;
+    let ir_source_map_files =
+      Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+    in
+    let ir_source_map_path, ir_source_map_content =
+      match ir_source_map_files with
+      | [ (_circuit, path, content) ] -> (path, content)
+      | rows ->
+          assert_failure
+            (Printf.sprintf
+               "expected one field return irsource map file, got %d"
+               (List.length rows))
+    in
+    assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
+      ir_source_map_path;
+    assert_contains (label ^ " map records public field input")
+      {|"bindingKind": "public-input"|} ir_source_map_content;
+    assert_contains (label ^ " map records native field width")
+      {|"fieldByteWidths": [ 32 ]|} ir_source_map_content;
+    assert_contains (label ^ " map records return output")
+      {|"outputKind": "return-value"|} ir_source_map_content;
+    assert_contains (label ^ " map records return source opcode")
+      {|"wireOpcode": "wire.return"|} ir_source_map_content;
+    if expect_assignment_copy then
+      assert_contains (label ^ " map records assignment output binding")
+        {|"bindingKind": "assignment-output"|} ir_source_map_content
+  in
+  assert_source_field_return ~label:"source field direct return"
+    ~filename:"official_irsource_source_field_return.cabol"
+    ~expect_assignment_copy:false
+    ~source:
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-FIELD-RETURN.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 SOURCE-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING SOURCE-FIELD.
+    GOBACK RETURNING SOURCE-FIELD.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-FIELD-RETURN.
+|};
+  assert_source_field_return ~label:"source field assigned return"
+    ~filename:"official_irsource_source_field_assigned_return.cabol"
+    ~expect_assignment_copy:true
+    ~source:
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-SOURCE-FIELD-ASSIGNED-RETURN.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 OUTPUT-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 SOURCE-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING SOURCE-FIELD.
+    MOVE SOURCE-FIELD TO OUTPUT-FIELD.
+    GOBACK RETURNING OUTPUT-FIELD.
+
+END CONTRACT OFFICIAL-IRSOURCE-SOURCE-FIELD-ASSIGNED-RETURN.
+|}
 
 let test_midnight_official_irsource_lowers_source_field_identity_function_call
     _ =
@@ -55686,6 +55971,8 @@ let suite =
          "official irsource blocks raw data identity function call row"
          >::
          test_midnight_official_irsource_blocks_raw_data_identity_function_call_row;
+         "official irsource lowers source field return"
+         >:: test_midnight_official_irsource_lowers_source_field_return;
          "official irsource lowers source field identity function call"
          >:: test_midnight_official_irsource_lowers_source_field_identity_function_call;
          "official irsource lowers source field branch return"

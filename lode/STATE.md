@@ -4161,6 +4161,13 @@ the narrow parsed CABOL `IF FLAG` shape whose two arms immediately
 those return-arm Field references as a native Field-safe receiver only
 when the enclosing `wire.branch` has exactly one return operation in
 each arm and a Boolean condition.
+Straight source-level public Field returns now also share the same
+layout for `GOBACK RETURNING SOURCE-FIELD` and the copy-only
+`MOVE SOURCE-FIELD TO OUTPUT-FIELD; GOBACK RETURNING OUTPUT-FIELD`
+shape. The new receiver is deliberately limited to standalone
+`wire.return` consumers outside branch arms, so return/reject
+authorization branches and broader Field control flow still need their
+own explicit promotion.
 Raw `USAGE DATA` identity and broader Field/Data scalarization remain
 blocked until explicit semantics are implemented; they now fail closed
 with `official-irsource-data-identity-semantics-not-lowered` or
@@ -4275,6 +4282,12 @@ that promoted branch subset: it requires `flag`, `yes_field`, and
 two arms, validates true- and false-branch proof outputs, and rejects a
 negative `yes_field` locally with
 `official-proof-runner-replay-integer-out-of-range`.
+Straight source-level public scalar Field returns now promote through
+verified official-direct replay for `GOBACK RETURNING SOURCE-FIELD`,
+record one native 32-byte public Field proof input, emit the return
+output directly, and reject a negative `source_field` replay payload in
+the local input adapter before proof-runner invocation. The source-level
+IrSource fixture also covers the copy-only working-storage variant.
 Pure unit completion (`EXIT-CIRCUIT` / bare `GOBACK`) is now in the
 verified proof-runner promoted subset as a zero-input,
 zero-instruction program with zero proof/return outputs.

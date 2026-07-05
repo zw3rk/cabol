@@ -3103,6 +3103,28 @@ let field_branch_return_receiver circuit instruction wire_id =
              | _ -> false)
   | _ -> false
 
+let instruction_is_branch_arm circuit instruction =
+  circuit.instructions
+  |> List.exists (fun (branch_instruction : instruction) ->
+         match (branch_instruction.opcode, branch_instruction.encoder_payload) with
+         | Wire_branch, Some payload ->
+             let branch_ids =
+               assoc_string_list "thenOperationIds" payload
+               @ assoc_string_list "elseOperationIds" payload
+             in
+             List.exists (instruction_matches_id instruction) branch_ids
+         | _ -> false)
+
+let field_return_receiver circuit instruction wire_id =
+  match branch_return_source_wire instruction with
+  | Some return_wire_id
+    when String.equal return_wire_id wire_id
+         && field_typed_wire circuit wire_id
+         && not (raw_data_wire_id circuit wire_id)
+         && not (instruction_is_branch_arm circuit instruction) ->
+      true
+  | _ -> false
+
 let field_vector_includes_needle_receiver circuit instruction wire_id =
   match (instruction.opcode, instruction.encoder_payload) with
   | Expr_includes_call, Some payload -> (
@@ -3169,6 +3191,7 @@ let rec field_wire_native_receiver_with_seen circuit seen wire_id =
             field_identity_receiver instruction wire_id
             || field_conditional_branch_receiver circuit instruction wire_id
             || field_branch_return_receiver circuit instruction wire_id
+            || field_return_receiver circuit instruction wire_id
             || field_vector_includes_needle_receiver circuit instruction wire_id
             || field_reference_native_only_with_seen circuit seen instruction
                  wire_id
@@ -3180,6 +3203,7 @@ let rec field_wire_native_receiver_with_seen circuit seen wire_id =
                field_identity_receiver instruction wire_id
                || field_conditional_branch_receiver circuit instruction wire_id
                || field_branch_return_receiver circuit instruction wire_id
+               || field_return_receiver circuit instruction wire_id
                || field_vector_includes_needle_receiver circuit instruction
                     wire_id
                || field_reference_native_only_with_seen circuit seen instruction
