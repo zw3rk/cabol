@@ -332,8 +332,10 @@ divergence, mismatched scalar equality operands, non-Boolean comparison
 results, and non-single-field Boolean outputs; the remaining scalar
 comparison spellings (`<=`, `>=`, `!=`) now have source-level verified
 official-direct replay promotion through `less_than`, `test_eq`, `not`,
-and `cond_select`. Arithmetic remains open until unsigned overflow/range
-semantics are pinned. The backend replay
+and `cond_select`. Literal-only `Uint<64>` arithmetic now folds to exact
+immediates when both operands are compile-time uint literals and the
+result stays in range; runtime/nonconstant arithmetic remains open until
+unsigned overflow/range semantics are pinned. The backend replay
 adapter also consumes
 `mapLookupEvidence` for simple
 public selected-key membership checks and, for valid map snapshots,

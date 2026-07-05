@@ -3345,6 +3345,18 @@ let parse_uint_constant = function
   | Some _ -> Error "official-irsource-uint-constant-json-unsupported"
   | None -> Error "official-irsource-constant-missing"
 
+let parse_uint_literal_digits = function
+  | Some (`Int value) when value >= 0 -> Ok (string_of_int value)
+  | Some (`Int _) -> Error "official-irsource-uint-literal-negative"
+  | Some (`Intlit text) | Some (`String text) ->
+      let text = String.trim text in
+      if string_has_prefix ~prefix:"-" text then
+        Error "official-irsource-uint-literal-negative"
+      else if all_decimal_digits text then Ok (normalize_decimal_digits text)
+      else Error "official-irsource-uint-literal-malformed"
+  | Some _ -> Error "official-irsource-uint-literal-json-unsupported"
+  | None -> Error "official-irsource-literal-value-missing"
+
 let decimal_divmod_small digits divisor =
   let quotient = Buffer.create (String.length digits) in
   let remainder = ref 0 in
@@ -5002,6 +5014,14 @@ let uint_literal_wire_value circuit wire_id =
              | _ -> None)
          | _ -> None)
 
+let uint_literal_wire_digits circuit wire_id =
+  instruction_outputs_wire circuit.instructions wire_id
+  |> List.find_map (fun instruction ->
+         match (instruction.opcode, instruction.encoder_payload) with
+         | Expr_uint_literal, Some payload ->
+             Some (parse_uint_literal_digits (assoc "literalValue" payload))
+         | _ -> None)
+
 let binary_subtract_one_index_adapter circuit instruction payload
     ~left_wire_id ~right_wire_id ~output_wire_id =
   let op =
@@ -6132,6 +6152,107 @@ let uint_arithmetic_operator_canonical = function
   | "divide" | "/" -> Some "divide"
   | _ -> None
 
+type uint_arithmetic_constant_fold =
+  | Uint_arithmetic_not_constant
+  | Uint_arithmetic_folded of string
+  | Uint_arithmetic_blocked of string
+
+let uint64_type = "Uint<64>"
+
+let uint64_upper_bound = Z.shift_left Z.one 64
+
+let z_of_uint_digits digits =
+  try Ok (Z.of_string digits)
+  with Invalid_argument _ -> Error "official-irsource-uint-literal-malformed"
+
+let uint_arithmetic_constant_fold_decision payload circuit ~op ~left_wire_id
+    ~right_wire_id ~output_wire_id =
+  match uint_arithmetic_operator_canonical op with
+  | None -> Uint_arithmetic_not_constant
+  | Some canonical ->
+      let left_type =
+        payload_type_or_wire_type payload "leftType" circuit left_wire_id
+      in
+      let right_type =
+        payload_type_or_wire_type payload "rightType" circuit right_wire_id
+      in
+      let output_type =
+        payload_type_or_wire_type payload "expressionType" circuit output_wire_id
+      in
+      if
+        left_type <> Some uint64_type
+        || right_type <> Some uint64_type
+        || output_type <> Some uint64_type
+      then Uint_arithmetic_not_constant
+      else
+        match
+          ( uint_literal_wire_digits circuit left_wire_id,
+            uint_literal_wire_digits circuit right_wire_id )
+        with
+        | Some (Error reason), _ | _, Some (Error reason) ->
+            Uint_arithmetic_blocked reason
+        | Some (Ok left_digits), Some (Ok right_digits) -> (
+            match (z_of_uint_digits left_digits, z_of_uint_digits right_digits) with
+            | Error reason, _ | _, Error reason ->
+                Uint_arithmetic_blocked reason
+            | Ok left, Ok right ->
+                let encode result =
+                  if Z.geq result uint64_upper_bound then
+                    Uint_arithmetic_blocked
+                      "official-irsource-binary-op-uint-arithmetic-constant-overflow"
+                  else Uint_arithmetic_folded (Z.to_string result)
+                in
+                (match canonical with
+                | "add" -> encode (Z.add left right)
+                | "subtract" ->
+                    if Z.lt left right then
+                      Uint_arithmetic_blocked
+                        "official-irsource-binary-op-uint-arithmetic-constant-underflow"
+                    else encode (Z.sub left right)
+                | "multiply" -> encode (Z.mul left right)
+                | "divide" ->
+                    if Z.equal right Z.zero then
+                      Uint_arithmetic_blocked
+                        "official-irsource-binary-op-uint-arithmetic-constant-divide-by-zero"
+                    else encode (Z.div left right)
+                | _ -> Uint_arithmetic_not_constant))
+        | _ -> Uint_arithmetic_not_constant
+
+let lower_constant_uint_arithmetic_instruction ctx circuit instruction payload
+    ~op ~left_wire_id ~right_wire_id ~output_wire_id =
+  match
+    uint_arithmetic_constant_fold_decision payload circuit ~op ~left_wire_id
+      ~right_wire_id ~output_wire_id
+  with
+  | Uint_arithmetic_not_constant -> false
+  | Uint_arithmetic_blocked reason ->
+      add_ir_source_blocker ctx reason;
+      true
+  | Uint_arithmetic_folded digits -> (
+      match wire_widths ctx circuit output_wire_id with
+      | Error reason ->
+          add_ir_source_blocker_or_defer ctx reason;
+          true
+      | Ok output_widths ->
+          if output_widths <> [ 8 ] then
+            add_ir_source_blocker ctx
+              "official-irsource-binary-op-uint-arithmetic-constant-output-width-mismatch"
+          else
+            (match decimal_to_fixed_width_bytes ~width:8 digits with
+            | Error "official-irsource-uint-literal-overwide" ->
+                add_ir_source_blocker ctx
+                  "official-irsource-binary-op-uint-arithmetic-constant-overflow"
+            | Error reason -> add_ir_source_blocker ctx reason
+            | Ok bytes ->
+                let output_index =
+                  emit_load_imm ~source_instruction:instruction ctx
+                    (hex_of_bytes bytes)
+                in
+                set_wire_memory ctx
+                  ~binding_kind:"binary-op-constant-fold-output" circuit
+                  output_wire_id output_widths [ output_index ]);
+          true)
+
 let uint_arithmetic_policy_blocker payload circuit ~op ~left_wire_id
     ~right_wire_id ~output_wire_id =
   match uint_arithmetic_operator_canonical op with
@@ -6183,6 +6304,10 @@ let lower_binary_op_instruction ctx circuit instruction =
           then ()
           else if
             lower_fixed_bytes_equality_instruction ctx circuit instruction
+              payload ~op ~left_wire_id ~right_wire_id ~output_wire_id
+          then ()
+          else if
+            lower_constant_uint_arithmetic_instruction ctx circuit instruction
               payload ~op ~left_wire_id ~right_wire_id ~output_wire_id
           then ()
           else
@@ -6624,17 +6749,7 @@ let lower_map_lookup_instruction ctx circuit instruction =
 
 let literal_value payload = assoc "literalValue" payload
 
-let decimal_literal_value = function
-  | Some (`Int value) when value >= 0 -> Ok (string_of_int value)
-  | Some (`Int _) -> Error "official-irsource-uint-literal-negative"
-  | Some (`Intlit text) | Some (`String text) ->
-      let text = String.trim text in
-      if string_has_prefix ~prefix:"-" text then
-        Error "official-irsource-uint-literal-negative"
-      else if all_decimal_digits text then Ok (normalize_decimal_digits text)
-      else Error "official-irsource-uint-literal-malformed"
-  | Some _ -> Error "official-irsource-uint-literal-json-unsupported"
-  | None -> Error "official-irsource-literal-value-missing"
+let decimal_literal_value = parse_uint_literal_digits
 
 let bool_literal_value = function
   | Some (`Bool value) -> Ok value
@@ -7473,8 +7588,15 @@ let uint_arithmetic_policy_instruction_blocker circuit instruction =
             | Some value -> value
             | None -> Option.value operator ~default:""
           in
-          uint_arithmetic_policy_blocker payload circuit ~op ~left_wire_id
-            ~right_wire_id ~output_wire_id
+          (match
+             uint_arithmetic_constant_fold_decision payload circuit ~op
+               ~left_wire_id ~right_wire_id ~output_wire_id
+           with
+          | Uint_arithmetic_folded _ -> None
+          | Uint_arithmetic_blocked reason -> Some reason
+          | Uint_arithmetic_not_constant ->
+              uint_arithmetic_policy_blocker payload circuit ~op ~left_wire_id
+                ~right_wire_id ~output_wire_id)
       | _ -> None)
   | _ -> None
 

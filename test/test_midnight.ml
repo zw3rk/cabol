@@ -23667,6 +23667,144 @@ let binary_op_encoder_input ?(contract = "BINARY-OP-IRSOURCE")
           ] );
     ]
 
+let literal_uint_binary_op_encoder_input
+    ?(contract = "BINARY-UINT-LITERAL-ARITHMETIC")
+    ?(circuit = "binary_uint_literal_arithmetic")
+    ?(source_name = "BINARY-UINT-LITERAL-ARITHMETIC")
+    ?(return_type = "Uint<64>") ?(operator = "add")
+    ?(operator_kind = "add") ?(left_type = "Uint<64>")
+    ?(right_type = "Uint<64>") ?(expression_type = "Uint<64>")
+    ?(output_wire_type = "Uint<64>") ~left_literal ~right_literal () =
+  let source_ref instruction_id =
+    `Assoc
+      [
+        ("sourceArtifact", `String "contract.direct-zkir-wire-program.json");
+        ("circuit", `String circuit);
+        ("instructionId", `String instruction_id);
+        ("sourceFingerprint", `String "synthetic");
+      ]
+  in
+  let string_list values = `List (List.map (fun value -> `String value) values) in
+  let literal_instruction instruction_id expression_id wire_id typ literal =
+    `Assoc
+      [
+        ("instructionId", `String instruction_id);
+        ("phase", `String "expression");
+        ("wireOpcode", `String "wire.expr.uint-literal");
+        ("inputWireIds", `List []);
+        ("outputWireIds", string_list [ wire_id ]);
+        ("expressionId", `String expression_id);
+        ( "encoderPayload",
+          `Assoc
+            [
+              ("literalValue", `Intlit literal);
+              ("expressionType", `String typ);
+              ("outputExpressionWireId", `String wire_id);
+            ] );
+        ("sourceInstructionRef", source_ref instruction_id);
+      ]
+  in
+  `Assoc
+    [
+      ("contract", `String contract);
+      ( "circuits",
+        `List
+          [
+            `Assoc
+              [
+                ("sourceName", `String source_name);
+                ("compactName", `String circuit);
+                ("returnType", `String return_type);
+                ( "encoderInputValidation",
+                  `Assoc [ ("readyForRawEncoder", `Bool true) ] );
+                ("publicInputWireIds", `List []);
+                ("ledgerReadWireIds", `List []);
+                ("ledgerWriteWireIds", `List []);
+                ("witnessCallbackArgumentWireIds", `List []);
+                ("witnessCallbackReturnWireIds", `List []);
+                ("witnessStorageWires", `List []);
+                ("returnWireIds", string_list [ "wire-out" ]);
+                ( "wires",
+                  `List
+                    [
+                      `Assoc
+                        [
+                          ("wireId", `String "wire-left");
+                          ("sourceKind", `String "expression");
+                          ("type", `String left_type);
+                          ("expressionId", `String "expr-left");
+                        ];
+                      `Assoc
+                        [
+                          ("wireId", `String "wire-right");
+                          ("sourceKind", `String "expression");
+                          ("type", `String right_type);
+                          ("expressionId", `String "expr-right");
+                        ];
+                      `Assoc
+                        [
+                          ("wireId", `String "wire-out");
+                          ("sourceKind", `String "expression");
+                          ("type", `String output_wire_type);
+                          ("expressionId", `String "expr-out");
+                        ];
+                    ] );
+                ( "instructions",
+                  `List
+                    [
+                      literal_instruction "instr-left-literal" "expr-left"
+                        "wire-left" left_type left_literal;
+                      literal_instruction "instr-right-literal" "expr-right"
+                        "wire-right" right_type right_literal;
+                      `Assoc
+                        [
+                          ("instructionId", `String "instr-binary");
+                          ("phase", `String "expression");
+                          ("wireOpcode", `String "wire.expr.binary-op");
+                          ( "inputWireIds",
+                            string_list [ "wire-left"; "wire-right" ] );
+                          ("outputWireIds", string_list [ "wire-out" ]);
+                          ("expressionId", `String "expr-out");
+                          ( "encoderPayload",
+                            `Assoc
+                              [
+                                ("operator", `String operator);
+                                ("operatorKind", `String operator_kind);
+                                ("leftExpressionId", `String "expr-left");
+                                ("leftType", `String left_type);
+                                ("leftInputWireId", `String "wire-left");
+                                ("rightExpressionId", `String "expr-right");
+                                ("rightType", `String right_type);
+                                ("rightInputWireId", `String "wire-right");
+                                ("expressionType", `String expression_type);
+                                ( "valueDependencyWireIds",
+                                  string_list [ "wire-left"; "wire-right" ] );
+                                ( "outputExpressionWireId",
+                                  `String "wire-out" );
+                              ] );
+                          ("sourceInstructionRef", source_ref "instr-binary");
+                        ];
+                      `Assoc
+                        [
+                          ("instructionId", `String "instr-return");
+                          ("phase", `String "operation");
+                          ("wireOpcode", `String "wire.return");
+                          ("inputWireIds", string_list [ "wire-out" ]);
+                          ("outputWireIds", `List []);
+                          ( "encoderPayload",
+                            `Assoc
+                              [
+                                ( "returnExpressionInputWireId",
+                                  `String "wire-out" );
+                                ("returnType", `String return_type);
+                              ] );
+                          ("sourceInstructionRef", source_ref "instr-return");
+                        ];
+                    ] );
+              ];
+          ] );
+    ]
+
 let test_midnight_official_irsource_lowers_remaining_comparison_spellings _ =
   let module M = Cabol_midnight.Midnight_ir in
   let loc = Cabol_common.Ast.dummy_loc in
@@ -23750,6 +23888,122 @@ let test_midnight_official_irsource_lowers_remaining_comparison_spellings _ =
   assert_not_contains "remaining comparisons avoids generic binary blocker"
     "official-irsource-opcode-unsupported:wire.expr.binary-op"
     official_text
+
+let test_midnight_official_irsource_lowers_constant_uint_arithmetic _ =
+  let cases =
+    [
+      ("add", "add", "add", "1", "2", "0000000000000003");
+      ("plus", "+", "+", "10", "5", "000000000000000F");
+      ("subtract", "subtract", "subtract", "7", "2", "0000000000000005");
+      ("minus", "-", "-", "9", "4", "0000000000000005");
+      ("multiply", "multiply", "multiply", "3", "4", "000000000000000C");
+      ("times", "*", "*", "6", "7", "000000000000002A");
+      ("divide", "divide", "divide", "8", "2", "0000000000000004");
+      ("slash", "/", "/", "9", "3", "0000000000000003");
+    ]
+  in
+  List.iter
+    (fun (case_id, operator, operator_kind, left_literal, right_literal, expected_hex) ->
+      let encoder_input =
+        literal_uint_binary_op_encoder_input
+          ~contract:("BINARY-UINT-LITERAL-ARITHMETIC-" ^ String.uppercase_ascii case_id)
+          ~circuit:("binary_uint_literal_arithmetic_" ^ case_id)
+          ~source_name:
+            ("BINARY-UINT-LITERAL-ARITHMETIC-" ^ String.uppercase_ascii case_id)
+          ~operator ~operator_kind ~left_literal ~right_literal ()
+      in
+      let emitter =
+        Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input
+          encoder_input
+        |> Cabol_midnight.Midnight_ir.pp_json
+      in
+      assert_contains (case_id ^ " constant arithmetic row keeps typed model valid")
+        {|"typedModelValid": true|} emitter;
+      let circuit, ir_source_result =
+        ir_source_candidate_for_encoder_input encoder_input
+      in
+      let ir_source_validation =
+        Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_validation_json
+          ~circuit ir_source_result
+        |> Cabol_midnight.Midnight_ir.pp_json
+      in
+      assert_contains (case_id ^ " constant arithmetic irsource is ready")
+        {|"internalShapeReady": true|} ir_source_validation;
+      assert_contains (case_id ^ " constant arithmetic has no proof inputs")
+        {|"numInputs": 0|} ir_source_validation;
+      assert_contains (case_id ^ " constant arithmetic emits folded immediate")
+        (Printf.sprintf {|"op": "load_imm", "imm": "%s"|} expected_hex)
+        ir_source_result.ir_source_text;
+      assert_contains (case_id ^ " constant arithmetic emits return output")
+        {|"op": "output"|} ir_source_result.ir_source_text;
+      let ir_source_map_content =
+        match ir_source_result.ir_source_map with
+        | Some map -> Cabol_midnight.Midnight_ir.pp_json map
+        | None -> assert_failure "expected constant arithmetic irsource map"
+      in
+      assert_contains (case_id ^ " constant arithmetic records folded binding")
+        {|"bindingKind": "binary-op-constant-fold-output"|}
+        ir_source_map_content;
+      assert_not_contains (case_id ^ " constant arithmetic avoids range policy")
+        "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned"
+        ir_source_validation)
+    cases
+
+let test_midnight_official_irsource_blocks_constant_uint_arithmetic_bounds _ =
+  let cases =
+    [
+      ( "underflow",
+        "-",
+        "-",
+        "0",
+        "1",
+        "official-irsource-binary-op-uint-arithmetic-constant-underflow" );
+      ( "overflow",
+        "+",
+        "+",
+        "18446744073709551615",
+        "1",
+        "official-irsource-binary-op-uint-arithmetic-constant-overflow" );
+      ( "divide_by_zero",
+        "/",
+        "/",
+        "1",
+        "0",
+        "official-irsource-binary-op-uint-arithmetic-constant-divide-by-zero"
+      );
+    ]
+  in
+  List.iter
+    (fun (case_id, operator, operator_kind, left_literal, right_literal, expected_blocker) ->
+      let encoder_input =
+        literal_uint_binary_op_encoder_input
+          ~contract:("BINARY-UINT-LITERAL-ARITHMETIC-" ^ String.uppercase_ascii case_id)
+          ~circuit:("binary_uint_literal_arithmetic_" ^ case_id)
+          ~source_name:
+            ("BINARY-UINT-LITERAL-ARITHMETIC-" ^ String.uppercase_ascii case_id)
+          ~operator ~operator_kind ~left_literal ~right_literal ()
+      in
+      let emitter =
+        Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input
+          encoder_input
+        |> Cabol_midnight.Midnight_ir.pp_json
+      in
+      assert_contains (case_id ^ " constant arithmetic row keeps typed model valid")
+        {|"typedModelValid": true|} emitter;
+      let ir_source_validation =
+        ir_source_validation_for_encoder_input encoder_input
+      in
+      assert_contains (case_id ^ " constant arithmetic blocks official irsource")
+        {|"internalShapeReady": false|} ir_source_validation;
+      assert_contains (case_id ^ " constant arithmetic reports named blocker")
+        expected_blocker ir_source_validation;
+      assert_not_contains (case_id ^ " constant arithmetic avoids runtime range policy")
+        "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned"
+        ir_source_validation;
+      assert_not_contains (case_id ^ " constant arithmetic avoids generic binary blocker")
+        ("official-irsource-binary-op-unsupported:" ^ operator_kind)
+        ir_source_validation)
+    cases
 
 let test_midnight_official_irsource_blocks_uint_arithmetic_policy _ =
   let cases =
@@ -53767,6 +54021,12 @@ let suite =
          "official irsource lowers remaining comparison spellings"
          >::
          test_midnight_official_irsource_lowers_remaining_comparison_spellings;
+         "official irsource lowers constant uint arithmetic"
+         >::
+         test_midnight_official_irsource_lowers_constant_uint_arithmetic;
+         "official irsource blocks constant uint arithmetic bounds"
+         >::
+         test_midnight_official_irsource_blocks_constant_uint_arithmetic_bounds;
          "official irsource blocks uint arithmetic policy"
          >::
          test_midnight_official_irsource_blocks_uint_arithmetic_policy;
