@@ -934,6 +934,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `CabolBlaster.TheoremsRoleDispatch`, but still timed out under a 600s
 > wall cap (`exit=124`). Do not promote role dispatch alone; Bank-09
 > needs a deeper optimizer/proof-shape or residual theorem bridge.
+> A follow-up Bank-09 generated-theorem pass suppresses broad
+> address-credential splitting for non-indexed multi-input / three-output
+> spending theorems with output-address scans. This keeps the useful
+> `outputData2`/`outputData3` record destructuring, leaves CTF-08's
+> two-output shape on the existing address split, and avoids the
+> deterministic `whnf` heartbeat seen when the expanded Bank-09 records
+> feed the broad address split. The patched warmed trace module
+> `CabolBlaster.TheoremsPatchedTrace` builds in 16s and reduces the
+> residual goals from the role-dispatch trace's eight to six
+> (5,848 trace lines). The real `CabolBlaster.TheoremsPatched` build
+> still times out under a 300s shell cap after replaying `Prepared`, with
+> no Lean tactic error, so Bank-09 still needs strict theorem closure.
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
 > scratch bounded-list splitting plus broad simplification also timed out.

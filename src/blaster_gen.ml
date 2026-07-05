@@ -12184,6 +12184,26 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         | Some limit -> max indexed_slots limit
         | None -> indexed_slots
       in
+      let has_indexed_output_predicate =
+        let predicates =
+          match theorem.conclusion with
+          | BlasterAcceptsImplies predicates
+          | BlasterPredicatesImplyAccepts predicates ->
+              predicates
+        in
+        List.exists
+          (fun predicate ->
+            Option.is_some (indexed_output_predicate_index predicate))
+          predicates
+      in
+      let suppress_broad_address_split =
+        (not has_indexed_output_predicate)
+        && input_split_count > 1
+        && output_split_count >= 3
+        && List.exists
+             (string_contains ~needle:"cabolOutputAddressMatches")
+             source_hypotheses
+      in
       let declared_redeemer_fields = redeemer_record_fields program in
       let referenced_redeemer_lean_names =
         declared_redeemer_fields
@@ -12418,6 +12438,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         in
         match record_facts with
         | [] -> ""
+        | _ when suppress_broad_address_split -> ""
         | facts when source_uses_script_address ->
             let fact_names = String.concat " " facts in
             let input_address_split =
