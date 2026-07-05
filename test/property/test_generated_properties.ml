@@ -4790,39 +4790,23 @@ let replay_abi_json label = function
   | fixture -> failwith (label ^ " unsupported ABI fixture " ^ fixture)
 
 let replay_normalized_name name =
-  String.uppercase_ascii name |> String.map (function '-' -> '_' | ch -> ch)
+  Cabol_midnight.Input_adapter.normalized_name name
 
 let replay_name_matches supplied source compact =
-  let supplied = replay_normalized_name supplied in
-  String.equal supplied (replay_normalized_name source)
-  || String.equal supplied (replay_normalized_name compact)
+  Cabol_midnight.Input_adapter.name_matches supplied source compact
 
 let missing_abi_contract label message =
   failwith
     (label ^ " CABOL-GENERATED-REPLAY-MISSING-ABI-CONTRACT: " ^ message)
 
 let find_input_adapter_circuit label abi entry_name =
-  let circuits =
-    require_json_list label [ "inputAdapterContract"; "circuits" ] abi
-  in
-  let matches row =
-    let source =
-      Option.value (json_string_path row [ "sourceName" ]) ~default:""
-    in
-    let compact =
-      Option.value (json_string_path row [ "compactName" ]) ~default:source
-    in
-    not (String.equal source "" && String.equal compact "")
-    && replay_name_matches entry_name source compact
-  in
-  match List.filter matches circuits with
-  | [ circuit ] -> circuit
-  | [] ->
+  match
+    Cabol_midnight.Input_adapter.find_adapter_circuit_row abi ~entry_name
+  with
+  | Some circuit -> circuit
+  | None ->
       missing_abi_contract label
         ("inputAdapterContract circuit not found for entry " ^ entry_name)
-  | _ :: _ :: _ ->
-      missing_abi_contract label
-        ("inputAdapterContract circuit is ambiguous for entry " ^ entry_name)
 
 let require_adapter_section_rows label section circuit =
   match json_list_path circuit [ section ] with
@@ -4853,35 +4837,40 @@ let find_named_contract_row label section name rows =
            section name)
 
 let find_witness_return_contract_row label abi callback_name =
-  let circuits =
-    require_json_list label [ "inputAdapterContract"; "circuits" ] abi
-  in
-  let rows =
-    circuits
-    |> List.concat_map (fun circuit ->
-           match json_list_path circuit [ "witnessReturns" ] with
-           | Some rows -> rows
-           | None -> [])
-  in
-  let matches row =
-    let source =
-      Option.value (json_string_path row [ "callbackSourceName" ])
-        ~default:""
-    in
-    let compact =
-      Option.value (json_string_path row [ "callbackCompactName" ])
-        ~default:source
-    in
-    replay_name_matches callback_name source compact
-  in
-  match List.filter matches rows with
-  | row :: _ -> row
-  | [] ->
+  match
+    Cabol_midnight.Input_adapter.witness_return_boundary_row abi
+      ~callback_name
+  with
+  | Some row -> row
+  | None ->
       missing_abi_contract label
         ("inputAdapterContract witness return row not found for callback "
        ^ callback_name)
 
-let assert_input_adapter_contract_present label abi adapter input_rows =
+type abi_boundary_fields = {
+  boundary_kind_field : string;
+  exact_byte_length_field : string;
+  byte_length_policy_field : string;
+  minimum_integer_field : string;
+}
+
+let ordinary_boundary_fields =
+  {
+    boundary_kind_field = "boundaryKind";
+    exact_byte_length_field = "exactByteLength";
+    byte_length_policy_field = "byteLengthPolicy";
+    minimum_integer_field = "minimumInteger";
+  }
+
+let witness_return_boundary_fields =
+  {
+    boundary_kind_field = "returnBoundaryKind";
+    exact_byte_length_field = "returnExactByteLength";
+    byte_length_policy_field = "returnByteLengthPolicy";
+    minimum_integer_field = "returnMinimumInteger";
+  }
+
+let scenario_input_contract_rows label abi adapter input_rows =
   let adapter_kind = require_json_string label [ "adapterKind" ] adapter in
   match adapter_kind with
   | "entry-arguments" ->
@@ -4889,32 +4878,210 @@ let assert_input_adapter_contract_present label abi adapter input_rows =
       let circuit = find_input_adapter_circuit label abi entry_name in
       let rows = require_adapter_section_rows label "entryArguments" circuit in
       input_rows
-      |> List.iter (fun input ->
+      |> List.map (fun input ->
              let compact_name =
                require_json_string label [ "compactName" ] input
              in
-             ignore
-               (find_named_contract_row label "entryArguments" compact_name
-                  rows))
+             ( input,
+               find_named_contract_row label "entryArguments" compact_name
+                 rows ))
   | "ledger-snapshots" ->
       let entry_name = require_json_string label [ "entryName" ] adapter in
       let circuit = find_input_adapter_circuit label abi entry_name in
       let rows = require_adapter_section_rows label "ledgerSnapshots" circuit in
       input_rows
-      |> List.iter (fun input ->
+      |> List.map (fun input ->
              let compact_name =
                require_json_string label [ "compactName" ] input
              in
-             ignore
-               (find_named_contract_row label "ledgerSnapshots" compact_name
-                  rows))
+             ( input,
+               find_named_contract_row label "ledgerSnapshots" compact_name
+                 rows ))
   | "witness-return" ->
       let callback_name =
         require_json_string label [ "callbackName" ] adapter
       in
       let row = find_witness_return_contract_row label abi callback_name in
-      assert_bool [ "required" ] true row
+      assert_bool [ "required" ] true row;
+      List.map (fun input -> (input, row)) input_rows
   | other -> failwith (label ^ " unsupported scenario adapter " ^ other)
+
+let assert_abi_value_failure label message =
+  failwith
+    (label ^ " CABOL-GENERATED-REPLAY-ABI-VALUE-CONTRACT: " ^ message)
+
+let require_boundary_kind label fields row =
+  require_json_string label [ fields.boundary_kind_field ] row
+
+let require_exact_byte_length label fields row =
+  require_json_int label [ fields.exact_byte_length_field ] row
+
+let optional_byte_length_policy fields row =
+  json_string_path row [ fields.byte_length_policy_field ]
+
+let optional_minimum_integer fields row =
+  json_int_path row [ fields.minimum_integer_field ]
+
+let assert_bytes_semantic_domain label boundary_kind value =
+  let semantic_domain =
+    require_json_string label [ "semanticDomain" ] value
+  in
+  match (boundary_kind, semantic_domain) with
+  | "bytes", ("bytes" | "byte-vector") -> ()
+  | "field", "field" -> ()
+  | _ ->
+      assert_abi_value_failure label
+        (Printf.sprintf "value domain %s does not match ABI boundary kind %s"
+           semantic_domain boundary_kind)
+
+let assert_bytes_length_matches_abi label fields row value expected_code =
+  let boundary_kind = require_boundary_kind label fields row in
+  assert_bytes_semantic_domain label boundary_kind value;
+  let byte_length = require_json_int label [ "byteLength" ] value in
+  let exact = require_exact_byte_length label fields row in
+  let policy =
+    Option.value (optional_byte_length_policy fields row) ~default:"exact"
+  in
+  if String.equal expected_code "MIDNIGHT-SIZE-001" then (
+    if byte_length <> exact + 1 then
+      assert_abi_value_failure label
+        (Printf.sprintf
+           "overwide byte payload should be ABI exact length + 1 (%d), got %d"
+           (exact + 1) byte_length))
+  else
+    match policy with
+    | "exact" ->
+        if byte_length <> exact then
+          assert_abi_value_failure label
+            (Printf.sprintf
+               "exact byte payload should use ABI length %d, got %d" exact
+               byte_length)
+    | "max" ->
+        if byte_length > exact then
+          assert_abi_value_failure label
+            (Printf.sprintf "max byte payload should be <= %d, got %d" exact
+               byte_length)
+    | other ->
+        assert_abi_value_failure label
+          ("unsupported ABI byte length policy " ^ other)
+
+let assert_integer_value_matches_abi label fields row value =
+  let boundary_kind = require_boundary_kind label fields row in
+  if not (String.equal boundary_kind "uint") then
+    assert_abi_value_failure label
+      ("integer value does not match ABI boundary kind " ^ boundary_kind);
+  let value = require_json_int label [ "value" ] value in
+  match optional_minimum_integer fields row with
+  | Some minimum when value < minimum ->
+      assert_abi_value_failure label
+        (Printf.sprintf "integer payload %d below ABI minimum %d" value minimum)
+  | Some _ | None -> ()
+
+let rec replay_value_fingerprint label value =
+  match require_json_string label [ "kind" ] value with
+  | "integer" -> "integer:" ^ string_of_int (require_json_int label [ "value" ] value)
+  | "bytesHex" -> (
+      match json_string_path value [ "bytesHex" ] with
+      | Some bytes_hex -> "bytes:" ^ String.lowercase_ascii bytes_hex
+      | None ->
+          "bytes-digest:"
+          ^ require_json_string label [ "payloadDigest" ] value)
+  | "mapEntries" ->
+      let entries =
+        require_json_list label [ "entries" ] value
+        |> List.map (fun entry ->
+               replay_value_fingerprint label
+                 (require_json_value label [ "key" ] entry)
+               ^ "=>"
+               ^ replay_value_fingerprint label
+                   (require_json_value label [ "value" ] entry))
+      in
+      "map:" ^ String.concat "," entries
+  | kind -> assert_abi_value_failure label ("unsupported value kind " ^ kind)
+
+let has_duplicate_fingerprints values =
+  let seen = Hashtbl.create 16 in
+  values
+  |> List.exists (fun value ->
+         if Hashtbl.mem seen value then true
+         else (
+           Hashtbl.add seen value ();
+           false))
+
+let rec assert_value_matches_abi_boundary label fields row value expected_code =
+  match require_json_string label [ "kind" ] value with
+  | "bytesHex" ->
+      assert_bytes_length_matches_abi label fields row value expected_code
+  | "integer" -> assert_integer_value_matches_abi label fields row value
+  | "mapEntries" ->
+      let boundary_kind = require_boundary_kind label fields row in
+      if not (String.equal boundary_kind "map") then
+        assert_abi_value_failure label
+          ("map value does not match ABI boundary kind " ^ boundary_kind);
+      let map_boundary = require_json_value label [ "mapBoundary" ] row in
+      let key_boundary = require_json_value label [ "key" ] map_boundary in
+      let value_boundary = require_json_value label [ "value" ] map_boundary in
+      let entries = require_json_list label [ "entries" ] value in
+      let key_fingerprints =
+        entries
+        |> List.map (fun entry ->
+               let key = require_json_value label [ "key" ] entry in
+               let value = require_json_value label [ "value" ] entry in
+               assert_value_matches_abi_boundary label ordinary_boundary_fields
+                 key_boundary key expected_code;
+               assert_value_matches_abi_boundary label ordinary_boundary_fields
+                 value_boundary value expected_code;
+               replay_value_fingerprint label key)
+      in
+      if
+        String.equal expected_code "MIDNIGHT-INPUT-004"
+        && not (has_duplicate_fingerprints key_fingerprints)
+      then
+        assert_abi_value_failure label
+          "duplicate-map-key scenario did not preserve duplicate ABI keys"
+  | kind -> assert_abi_value_failure label ("unsupported value kind " ^ kind)
+
+let assert_scenario_values_follow_abi label adapter_kind expected_code
+    contract_rows =
+  contract_rows
+  |> List.iter (fun (input, row) ->
+         let value = require_json_value label [ "value" ] input in
+         let fields =
+           if String.equal adapter_kind "witness-return" then (
+             assert_bool [ "privatePayload" ] true value;
+             assert_bool [ "bytesHexRedacted" ] true value;
+             witness_return_boundary_fields)
+           else ordinary_boundary_fields
+         in
+         assert_value_matches_abi_boundary label fields row value expected_code);
+  if
+    String.equal expected_code "MIDNIGHT-INPUT-004"
+    && not (String.equal adapter_kind "witness-return")
+  then
+    let normalized_names =
+      contract_rows
+      |> List.map (fun (input, _row) ->
+             require_json_string label [ "compactName" ] input
+             |> replay_normalized_name)
+    in
+    let duplicate_names = has_duplicate_fingerprints normalized_names in
+    let duplicate_maps =
+      contract_rows
+      |> List.exists (fun (input, _row) ->
+             let value = require_json_value label [ "value" ] input in
+             match json_string_path value [ "kind" ] with
+             | Some "mapEntries" ->
+                 let entries = require_json_list label [ "entries" ] value in
+                 entries
+                 |> List.map (fun entry ->
+                        replay_value_fingerprint label
+                          (require_json_value label [ "key" ] entry))
+                 |> has_duplicate_fingerprints
+             | _ -> false)
+    in
+    if not (duplicate_names || duplicate_maps) then
+      assert_abi_value_failure label
+        "duplicate-boundary scenario did not preserve an ABI duplicate"
 
 let assert_source_invalid_replay label (json : Yojson.Safe.t) =
   let payload = require_json_value label [ "payload" ] json in
@@ -4963,7 +5130,9 @@ let assert_scenario_invalid_replay label (json : Yojson.Safe.t) =
   in
   let abi = replay_abi_json label abi_fixture in
   let input_rows = require_json_list label [ "inputs" ] payload in
-  assert_input_adapter_contract_present label abi adapter input_rows;
+  let contract_rows = scenario_input_contract_rows label abi adapter input_rows in
+  assert_scenario_values_follow_abi label adapter_kind expected_code
+    contract_rows;
   let supplied =
     input_rows
     |> List.map (fun row ->

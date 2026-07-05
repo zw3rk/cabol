@@ -2806,7 +2806,12 @@ fixture plus the selected entry or callback boundary. The
 `generated-model-invalid-replays` path resolves that descriptor against
 `inputAdapterContract` before validating supplied payloads, so renamed
 or missing adapter rows fail the replay assertion instead of being
-hidden behind hard-coded source-name conventions.
+hidden behind hard-coded source-name conventions. The replay guard now
+uses production `Input_adapter` row projection helpers and checks the
+payloads themselves against those ABI rows for byte/scalar domain,
+exact/max byte length, witness redaction, unsigned minima,
+`mapBoundary` key/value shape, duplicate boundary names, and duplicate
+map keys.
 The generated-property framework now also has its first source-free typed
 model layer in `test/property/generated_model.ml`: targets, backend
 modes, divisions, sections, declarations, expressions, statements, entry
@@ -4554,7 +4559,11 @@ entry arguments, overwide ledger snapshots, and overwide witness returns.
 The invalid replay-file guard now persists typed ABI-boundary descriptors
 for entry arguments, ledger snapshots, witness returns, and map
 snapshots, and verifies those descriptors against
-`inputAdapterContract` before adapter/proof-setup validation.
+`inputAdapterContract` before adapter/proof-setup validation. It also
+checks current replay payloads against the selected ABI row contracts
+before invoking the adapter validator, turning no-truncation,
+byte/scalar preservation, witness redaction, unsigned minimum, and map
+duplicate-key expectations into generated replay evidence.
 Parser-owned target/disclosure failures now carry machine-readable
 parser diagnostic codes (`CABOL-TARGET-MISSING`,
 `CABOL-TARGET-UNKNOWN`, `CABOL-TARGET-UNSUPPORTED`, and

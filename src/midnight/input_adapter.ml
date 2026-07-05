@@ -487,13 +487,24 @@ let validate_abi_boundary_rows_with_phase ~phase ~role ~entry_name rows supplied
   in
   with_phase phase (missing_or_invalid @ duplicates @ unexpected)
 
-let find_adapter_circuit abi_json entry_name =
+let adapter_circuit_matches_name entry_name row =
+  let source = Option.value (assoc_string "sourceName" row) ~default:"" in
+  let compact = Option.value (assoc_string "compactName" row) ~default:source in
+  not (String.equal source "" && String.equal compact "")
+  && name_matches entry_name source compact
+
+let find_adapter_circuit_row abi_json ~entry_name =
   let contract = adapter_contract_json abi_json in
   assoc_list "circuits" contract
-  |> List.find_opt (fun row ->
-         match assoc_string "compactName" row with
-         | None -> false
-         | Some compact_name -> name_matches entry_name compact_name compact_name)
+  |> List.find_opt (adapter_circuit_matches_name entry_name)
+
+let find_adapter_circuit abi_json entry_name =
+  find_adapter_circuit_row abi_json ~entry_name
+
+let adapter_boundary_rows abi_json ~entry_name ~section =
+  match find_adapter_circuit_row abi_json ~entry_name with
+  | None -> []
+  | Some circuit -> assoc_list section circuit
 
 let validate_entry_arguments_from_abi_with_phase abi_json ~entry_name supplied =
   match find_adapter_circuit abi_json entry_name with
@@ -710,7 +721,7 @@ let missing_witness_error callback_name =
     (Printf.sprintf
        "Witness callback %s was not found in the Midnight ABI." callback_name)
 
-let find_witness_return_abi_row abi_json callback_name =
+let witness_return_boundary_row abi_json ~callback_name =
   let contract = adapter_contract_json abi_json in
   assoc_list "circuits" contract
   |> List.concat_map (assoc_list "witnessReturns")
@@ -722,6 +733,9 @@ let find_witness_return_abi_row abi_json callback_name =
            Option.value (assoc_string "callbackCompactName" row) ~default:source
          in
          name_matches callback_name source compact)
+
+let find_witness_return_abi_row abi_json callback_name =
+  witness_return_boundary_row abi_json ~callback_name
 
 let witness_return_required row =
   let return_type = Option.value (assoc_string "returnType" row) ~default:"[]" in
