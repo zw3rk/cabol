@@ -954,6 +954,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (5,848 trace lines). The real `CabolBlaster.TheoremsPatched` build
 > still times out under a 300s shell cap after replaying `Prepared`, with
 > no Lean tactic error, so Bank-09 still needs strict theorem closure.
+> A fresh 2026-07-05 current recheck in
+> `/tmp/cabol-bank09-current-recheck/bank-09-twin-bank.blaster`
+> rebuilds `Prepared` and `Obligations`, but strict
+> `CabolBlaster.Theorems` still times out under 300s after replaying
+> `Prepared`. The current trace/admit checkpoint builds with the same six
+> residual goals in 5,832 trace lines. Splitting all candidate
+> `outputDatum` records regresses the trace to 28,876 lines and 26
+> residual goals, so do not promote that split. A narrow redeemer-field
+> split shrinks the trace to 3,235 lines with six residual goals, but the
+> real theorem hits the deterministic 200k-heartbeat `whnf` limit at the
+> theorem declaration. Treat it as residual-layout evidence only; do not
+> promote broad redeemer splitting for Bank-09.
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
 > scratch bounded-list splitting plus broad simplification also timed out.
