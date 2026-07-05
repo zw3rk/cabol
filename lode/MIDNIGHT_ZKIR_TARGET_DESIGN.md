@@ -7591,6 +7591,31 @@ One hundred-eighteenth implementation slice (2026-07-05):
   Positive scenario family breadth, expected ledger writes/returns, and
   honest map lookup proof semantics remain open.
 
+One hundred-nineteenth implementation slice (2026-07-05):
+
+- Map lookup replay validation now content-validates the ABI-side
+  `mapLookupEvidence` proof-contract objects instead of accepting any
+  object-shaped field. The checked contract schema covers snapshot-root,
+  selected-entry, membership-proof, and selected-value-membership
+  contracts, including binding kinds, sources, Compact types, field
+  widths, digest algorithms, visibility, redaction, and blocked-status
+  fields.
+- The backend now uses those same schema checks when reading proof
+  contract metadata for redacted replay summaries and derived
+  proof-input rows. A malformed object is treated as unavailable, emits
+  a stable `official-proof-runner-replay-map-lookup-*-contract-malformed`
+  `input-adapter` failure, and is not reused to materialize snapshot or
+  selected-entry proof inputs.
+- Focused Midnight replay tests now mutate nested ABI contract fields
+  such as the snapshot digest algorithm, selected-entry field widths,
+  membership-proof binding kind, and selected-value-membership blocked
+  status. The failures remain redacted and do not echo selected keys,
+  map keys, map values, or malformed ABI payload strings.
+- This is MZK-K fail-closed schema hardening only. It deliberately does
+  not promote map lookup circuits; real map-root/path membership,
+  non-membership, and selected-value membership binding still require
+  an official IrSource/ZKIR proof schema.
+
 Required work:
 
 - keep hardening the typed internal direct-emitter AST and v2

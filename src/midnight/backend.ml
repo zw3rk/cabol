@@ -6362,26 +6362,115 @@ let map_lookup_evidence_selected_key_compact evidence =
   | `Assoc _ as selected_key -> assoc_string "compact" selected_key
   | _ -> None
 
-let map_lookup_selected_entry_commitment_contract evidence =
-  match field_or_null "selectedEntryCommitment" evidence with
-  | `Assoc _ as selected_entry_commitment -> Some selected_entry_commitment
+type map_lookup_contract_expected_value =
+  | Expected_string of string
+  | Expected_bool of bool
+  | Expected_int_list of int list
+
+let map_lookup_contract_value_matches expected actual =
+  match (expected, actual) with
+  | Expected_string expected, `String actual -> String.equal actual expected
+  | Expected_bool expected, `Bool actual -> Bool.equal actual expected
+  | Expected_int_list expected, `List actual ->
+      let actual_ints =
+        actual
+        |> List.filter_map (function `Int value -> Some value | _ -> None)
+      in
+      List.length actual_ints = List.length actual && actual_ints = expected
+  | _ -> false
+
+let map_lookup_contract_fields_match expected_fields contract =
+  expected_fields
+  |> List.for_all (fun (field, expected) ->
+         match assoc field contract with
+         | Some actual -> map_lookup_contract_value_matches expected actual
+         | None -> false)
+
+let map_lookup_contract_object field expected_fields evidence =
+  match field_or_null field evidence with
+  | `Assoc _ as contract
+    when map_lookup_contract_fields_match expected_fields contract ->
+      Some contract
   | _ -> None
+
+let map_lookup_contract_validation_failures ~fail ~field ~expected_fields
+    ~missing_code ~malformed_code evidence =
+  match field_or_null field evidence with
+  | `Assoc _ as contract ->
+      if map_lookup_contract_fields_match expected_fields contract then []
+      else [ fail malformed_code ]
+  | _ -> [ fail missing_code ]
+
+let map_lookup_snapshot_commitment_expected_fields =
+  [
+    ("inputKind", Expected_string "map-snapshot-commitment");
+    ("source", Expected_string "replay-adapter-map-snapshot-commitment");
+    ("bindingKind", Expected_string "map-lookup-snapshot-commitment-proof-input");
+    ("compactType", Expected_string "Bytes<16>");
+    ("fieldByteWidths", Expected_int_list [ 16 ]);
+    ("digestAlgorithm", Expected_string "md5-normalized-map-entry-fingerprints-v1");
+    ("visibility", Expected_string "public-proof-input");
+    ("payloadRedacted", Expected_bool true);
+  ]
+
+let map_lookup_selected_entry_commitment_expected_fields =
+  [
+    ("inputKind", Expected_string "map-selected-entry-commitment");
+    ("source", Expected_string "selected-key-value-proof-inputs");
+    ( "bindingKind",
+      Expected_string "map-lookup-selected-entry-commitment-proof-input" );
+    ("compactType", Expected_string "Bytes<32>");
+    ("fieldByteWidths", Expected_int_list [ 1; 31 ]);
+    ("digestAlgorithm", Expected_string "persistent-hash-selected-key-value-v1");
+    ("visibility", Expected_string "public-proof-input");
+    ("payloadRedacted", Expected_bool true);
+  ]
+
+let map_lookup_membership_proof_expected_fields =
+  [
+    ("inputKind", Expected_string "map-membership-proof");
+    ("source", Expected_string "official-zkir-map-membership-proof");
+    ("bindingKind", Expected_string "map-lookup-membership-proof");
+    ( "rootBindingKind",
+      Expected_string "map-lookup-snapshot-commitment-proof-input" );
+    ( "selectedEntryBindingKind",
+      Expected_string "map-lookup-selected-entry-commitment-proof-input" );
+    ("visibility", Expected_string "proof-witness");
+    ("payloadRedacted", Expected_bool true);
+    ( "materializationStatus",
+      Expected_string "blocked-official-map-membership-proof-not-lowered" );
+  ]
+
+let map_lookup_selected_value_membership_expected_fields =
+  [
+    ("bindingKind", Expected_string "map-lookup-selected-value-membership-binding");
+    ( "selectedValueBindingKind",
+      Expected_string "map-lookup-selected-value-proof-input" );
+    ( "selectedEntryBindingKind",
+      Expected_string "map-lookup-selected-entry-commitment-proof-input" );
+    ( "membershipProofBindingKind",
+      Expected_string "map-lookup-membership-proof" );
+    ("status", Expected_string "blocked-map-membership-proof-not-lowered");
+    ( "failureCode",
+      Expected_string
+        "official-irsource-map-lookup-selected-value-membership-binding-missing" );
+  ]
+
+let map_lookup_selected_entry_commitment_contract evidence =
+  map_lookup_contract_object "selectedEntryCommitment"
+    map_lookup_selected_entry_commitment_expected_fields evidence
 
 let map_lookup_membership_proof_contract evidence =
-  match field_or_null "membershipProof" evidence with
-  | `Assoc _ as membership_proof -> Some membership_proof
-  | _ -> None
+  map_lookup_contract_object "membershipProof"
+    map_lookup_membership_proof_expected_fields evidence
 
 let map_lookup_selected_value_membership_binding_contract evidence =
-  match field_or_null "selectedValueMembershipBinding" evidence with
-  | `Assoc _ as selected_value_membership_binding ->
-      Some selected_value_membership_binding
-  | _ -> None
+  map_lookup_contract_object "selectedValueMembershipBinding"
+    map_lookup_selected_value_membership_expected_fields evidence
 
 let map_lookup_snapshot_commitment_contract evidence =
-  match field_or_null "mapSnapshotCommitment" evidence with
-  | `Assoc _ as snapshot_commitment -> Some snapshot_commitment
-  | _ -> None
+  map_lookup_contract_object "mapSnapshotCommitment"
+    map_lookup_snapshot_commitment_expected_fields evidence
 
 let derived_map_lookup_snapshot_proof_input_row ~snapshot_commitment
     ~map_name ~commitment_digest ~commitment_algorithm ~entry_count
@@ -8284,19 +8373,37 @@ let selected_entry_commitment_material ~map_name ~selected_key_fingerprint
 let map_lookup_evidence_contract_failures ~map_name evidence =
   let section = "mapLookupEvidence" in
   let fail code = replay_failure ~section ~name:map_name code in
-  let require_object field code =
-    match assoc field evidence with
-    | Some (`Assoc _) -> []
-    | _ -> [ fail code ]
-  in
-  require_object "mapSnapshotCommitment"
-    "official-proof-runner-replay-map-lookup-snapshot-commitment-contract-missing"
-  @ require_object "selectedEntryCommitment"
-      "official-proof-runner-replay-map-lookup-selected-entry-commitment-contract-missing"
-  @ require_object "membershipProof"
-      "official-proof-runner-replay-map-lookup-membership-proof-contract-missing"
-  @ require_object "selectedValueMembershipBinding"
-      "official-proof-runner-replay-map-lookup-selected-value-membership-binding-contract-missing"
+  map_lookup_contract_validation_failures ~fail
+    ~field:"mapSnapshotCommitment"
+    ~expected_fields:map_lookup_snapshot_commitment_expected_fields
+    ~missing_code:
+      "official-proof-runner-replay-map-lookup-snapshot-commitment-contract-missing"
+    ~malformed_code:
+      "official-proof-runner-replay-map-lookup-snapshot-commitment-contract-malformed"
+    evidence
+  @ map_lookup_contract_validation_failures ~fail
+      ~field:"selectedEntryCommitment"
+      ~expected_fields:map_lookup_selected_entry_commitment_expected_fields
+      ~missing_code:
+        "official-proof-runner-replay-map-lookup-selected-entry-commitment-contract-missing"
+      ~malformed_code:
+        "official-proof-runner-replay-map-lookup-selected-entry-commitment-contract-malformed"
+      evidence
+  @ map_lookup_contract_validation_failures ~fail ~field:"membershipProof"
+      ~expected_fields:map_lookup_membership_proof_expected_fields
+      ~missing_code:
+        "official-proof-runner-replay-map-lookup-membership-proof-contract-missing"
+      ~malformed_code:
+        "official-proof-runner-replay-map-lookup-membership-proof-contract-malformed"
+      evidence
+  @ map_lookup_contract_validation_failures ~fail
+      ~field:"selectedValueMembershipBinding"
+      ~expected_fields:map_lookup_selected_value_membership_expected_fields
+      ~missing_code:
+        "official-proof-runner-replay-map-lookup-selected-value-membership-binding-contract-missing"
+      ~malformed_code:
+        "official-proof-runner-replay-map-lookup-selected-value-membership-binding-contract-malformed"
+      evidence
 
 let redacted_map_lookup_evidence_row_json (evidence : Yojson.Safe.t) ~map_name
     ~selected_key_compact ~map_snapshot_present ~selected_key_present

@@ -34645,6 +34645,92 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
         ("mapLookupEvidence contract field not found in ABI: " ^ field);
     rewritten
   in
+  let mutate_map_lookup_evidence_contract_nested_field contract_field
+      nested_field replacement abi =
+    let mutated = ref false in
+    let rewrite_evidence_row = function
+      | `Assoc fields ->
+          let fields =
+            fields
+            |> List.map (fun (name, value) ->
+                   if String.equal name contract_field then
+                     match value with
+                     | `Assoc contract_fields ->
+                         let nested_seen = ref false in
+                         let contract_fields =
+                           contract_fields
+                           |> List.filter_map
+                                (fun (nested_name, nested_value) ->
+                                  if String.equal nested_name nested_field
+                                  then (
+                                    nested_seen := true;
+                                    mutated := true;
+                                    match replacement with
+                                    | None -> None
+                                    | Some replacement ->
+                                        Some (nested_name, replacement))
+                                  else Some (nested_name, nested_value))
+                         in
+                         if not !nested_seen then
+                           assert_failure
+                             (Printf.sprintf
+                                "mapLookupEvidence nested contract field not \
+                                 found in ABI: %s.%s"
+                                contract_field nested_field);
+                         (name, `Assoc contract_fields)
+                     | _ ->
+                         assert_failure
+                           ("mapLookupEvidence contract field is not an \
+                             object in ABI: "
+                           ^ contract_field)
+                   else (name, value))
+          in
+          `Assoc fields
+      | row -> row
+    in
+    let rewrite_circuit = function
+      | `Assoc fields ->
+          `Assoc
+            (fields
+            |> List.map (fun (name, value) ->
+                   if String.equal name "mapLookupEvidence" then
+                     match value with
+                     | `List rows ->
+                         (name, `List (List.map rewrite_evidence_row rows))
+                     | _ -> (name, value)
+                   else (name, value)))
+      | row -> row
+    in
+    let rewrite_input_adapter = function
+      | `Assoc fields ->
+          `Assoc
+            (fields
+            |> List.map (fun (name, value) ->
+                   if String.equal name "circuits" then
+                     match value with
+                     | `List rows -> (name, `List (List.map rewrite_circuit rows))
+                     | _ -> (name, value)
+                   else (name, value)))
+      | row -> row
+    in
+    let rewritten =
+      match abi with
+      | `Assoc fields ->
+          `Assoc
+            (fields
+            |> List.map (fun (name, value) ->
+                   if String.equal name "inputAdapterContract" then
+                     (name, rewrite_input_adapter value)
+                   else (name, value)))
+      | _ -> assert_failure "Midnight ABI JSON is not an object"
+    in
+    if not !mutated then
+      assert_failure
+        (Printf.sprintf
+           "mapLookupEvidence nested contract field not found in ABI: %s.%s"
+           contract_field nested_field);
+    rewritten
+  in
   let valid = validate "valid" valid_ledger_snapshots in
   let valid_failures =
     String.concat "\n"
@@ -34842,6 +34928,65 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
     "abi_malformed_membership_proof_contract" "membershipProof"
     "official-proof-runner-replay-map-lookup-membership-proof-contract-missing:input-adapter:mapLookupEvidence:balances"
     {|"membershipProofStatus":"blocked-map-membership-proof-contract-missing"|};
+  let assert_tampered_abi_nested_contract ?raw_fragment label
+      contract_field nested_field replacement expected_failure
+      expected_redacted_fragment =
+    let tampered_abi =
+      mutate_map_lookup_evidence_contract_nested_field contract_field
+        nested_field (Some replacement) midnight_abi
+    in
+    let validation =
+      validate ~midnight_abi_json:tampered_abi label valid_ledger_snapshots
+    in
+    assert_bool ("map replay " ^ label ^ " should fail validation")
+      (not validation.Cabol_midnight.Backend.replay_input_valid);
+    let failures =
+      String.concat "\n"
+        validation.Cabol_midnight.Backend.replay_input_failures
+    in
+    assert_contains
+      ("map replay " ^ label ^ " rejects malformed ABI proof contract")
+      expected_failure failures;
+    let validation_json =
+      Yojson.Safe.to_string
+        validation.Cabol_midnight.Backend.replay_input_json
+    in
+    assert_contains ("map replay " ^ label ^ " redacts payload")
+      {|"payloadRedacted":true|} validation_json;
+    assert_contains
+      ("map replay " ^ label ^ " records redacted contract status")
+      expected_redacted_fragment validation_json;
+    assert_not_contains ("map replay " ^ label ^ " does not echo map key")
+      key_hex validation_json;
+    match raw_fragment with
+    | Some fragment ->
+        assert_not_contains
+          ("map replay " ^ label ^ " does not echo malformed ABI payload")
+          fragment validation_json
+    | None -> ()
+  in
+  assert_tampered_abi_nested_contract
+    ~raw_fragment:"wrong-map-digest" "abi_wrong_snapshot_digest_contract"
+    "mapSnapshotCommitment" "digestAlgorithm" (`String "wrong-map-digest")
+    "official-proof-runner-replay-map-lookup-snapshot-commitment-contract-malformed:input-adapter:mapLookupEvidence:balances"
+    {|"mapSnapshotCommitmentStatus":"blocked-map-snapshot-commitment-contract-missing"|};
+  assert_tampered_abi_nested_contract
+    "abi_wrong_selected_entry_width_contract"
+    "selectedEntryCommitment" "fieldByteWidths" (`List [ `Int 32 ])
+    "official-proof-runner-replay-map-lookup-selected-entry-commitment-contract-malformed:input-adapter:mapLookupEvidence:balances"
+    {|"selectedEntryCommitmentStatus":"blocked-selected-entry-commitment-contract-missing"|};
+  assert_tampered_abi_nested_contract
+    ~raw_fragment:"wrong-membership-binding-kind"
+    "abi_wrong_membership_binding_contract" "membershipProof"
+    "bindingKind" (`String "wrong-membership-binding-kind")
+    "official-proof-runner-replay-map-lookup-membership-proof-contract-malformed:input-adapter:mapLookupEvidence:balances"
+    {|"membershipProofStatus":"blocked-map-membership-proof-contract-missing"|};
+  assert_tampered_abi_nested_contract
+    ~raw_fragment:"pretend-promoted"
+    "abi_wrong_selected_value_membership_status_contract"
+    "selectedValueMembershipBinding" "status" (`String "pretend-promoted")
+    "official-proof-runner-replay-map-lookup-selected-value-membership-binding-contract-malformed:input-adapter:mapLookupEvidence:balances"
+    {|"selectedValueMembershipBindingStatus":"blocked-map-selected-value-membership-contract-missing"|};
   let assert_spoofed_proof_semantic_field ?expected_field ?raw_fragment
       ?additional_failure label extra_top_level_fields expected_section
       expected_failure =

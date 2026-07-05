@@ -2781,9 +2781,18 @@ objects as required adapter contracts: missing or non-object
 or `selectedValueMembershipBinding` fields fail closed in
 `input-adapter` with stable
 `official-proof-runner-replay-map-lookup-*-contract-missing` codes.
-The redacted replay row records the missing snapshot/selected-entry
-contract status without echoing selected keys, map keys, map values, or
-malformed ABI payloads.
+Those proof contracts are now content-checked as well: snapshot-root,
+selected-entry, membership-proof, and selected-value-membership objects
+must carry the expected binding kinds, sources, Compact types, field
+widths, digest algorithms, visibility, redaction flags, and blocked
+statuses. Malformed contract content fails closed with stable
+`official-proof-runner-replay-map-lookup-*-contract-malformed` codes,
+is treated as unavailable when redacted replay summaries and derived
+proof-input rows are built, and is not trusted just because it is
+object-shaped.
+The redacted replay row records missing or malformed contract status
+without echoing selected keys, map keys, map values, or malformed ABI
+payloads.
 The generated invalid-profile harness now covers the same ABI contract
 surface as a first-class `map-abi-contract` family. It generates the
 full four-field by two-shape matrix (missing field and malformed
