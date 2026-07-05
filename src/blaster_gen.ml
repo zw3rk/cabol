@@ -13179,17 +13179,53 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                       ~needle:"cabolCurrentRedeemerConstrTagIs" text
                     || string_contains ~needle:"cabolDataConstrTagIs" text
                   in
-                  valid_fact_names mentions_redeemer_tag
-                  @ source_fact_names_with_projections mentions_redeemer_tag
-                  |> List.sort_uniq String.compare
+                  let valid_redeemer_tag_guard text =
+                    mentions_redeemer_tag text
+                    || (string_contains
+                          ~needle:"ctx.scriptContextRedeemer" text
+                        && string_contains ~needle:"Data.Constr" text)
+                  in
+                  let helper_tag_facts =
+                    valid_fact_names mentions_redeemer_tag
+                    @ source_fact_names_with_projections
+                        mentions_redeemer_tag
+                    |> List.sort_uniq String.compare
+                  in
+                  let valid_tag_facts =
+                    valid_fact_names valid_redeemer_tag_guard
+                    |> List.sort_uniq String.compare
+                  in
+                  let source_tag_facts =
+                    source_fact_names_with_projections mentions_redeemer_tag
+                    |> List.sort_uniq String.compare
+                  in
+                  (helper_tag_facts, valid_tag_facts, source_tag_facts)
                 in
                 let tag_simp_line =
                   match tag_facts with
-                  | [] -> ""
-                  | facts ->
+                  | [], _, _ -> ""
+                  | facts, _, _ ->
                       Printf.sprintf
                         "    try simp [cabolCurrentRedeemerConstrTagIs, cabolDataConstrTagIs] at %s\n"
                         (String.concat " " facts)
+                in
+                let tag_conflict_lines =
+                  match tag_facts with
+                  | _, [], _ | _, _, [] -> ""
+                  | _, valid_tag_facts, source_tag_facts ->
+                      let rewrites =
+                        valid_tag_facts
+                        |> List.concat_map (fun valid_fact ->
+                             source_tag_facts
+                             |> List.map (fun source_fact ->
+                                  Printf.sprintf
+                                    "    try (\n      rw [%s] at %s\n      simp at %s\n    )\n"
+                                    source_fact
+                                    valid_fact
+                                    valid_fact))
+                        |> String.concat ""
+                      in
+                      "  all_goals\n" ^ rewrites
                 in
                 let simp_defs =
                   [ "cabolRedeemerPathField";
@@ -13335,6 +13371,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                 ^ "    try contradiction\n    try rename_i redeemerTag redeemerFields\n"
                 ^ field_list_split 0 "redeemerFields"
                 ^ top_level_type_splits
+                ^ tag_conflict_lines
       in
       Printf.sprintf
         "  cases ctx\n  rename_i txInfo redeemer scriptInfo\n  cases txInfo\n  rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation\n%s%s%s"
@@ -13709,6 +13746,8 @@ import PlutusCore.UPLC.Utils
 import CardanoLedgerApi.V3
 import CabolBlaster.Prepared
 import CabolBlaster.Obligations
+
+set_option maxHeartbeats 2000000
 
 open CardanoLedgerApi.V3
 open PlutusCore.Data (Data)

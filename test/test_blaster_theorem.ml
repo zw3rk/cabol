@@ -13842,6 +13842,7 @@ let test_generated_spending_theorem_uses_v3_context _ =
     "| some start => cabolBoolHolds (PlutusCore.Integer.lessThanInteger deadline start)";
   assert_contains lean "import CabolBlaster.Obligations";
   assert_contains lean "import PlutusCore.Data";
+  assert_contains lean "set_option maxHeartbeats 2000000";
   assert_contains lean "open PlutusCore.Data (Data)";
   assert_contains lean "forall (ctx : ScriptContext),";
   assert_contains lean
@@ -15771,6 +15772,11 @@ let test_generated_bank11_theorem_guards_bounded_tail_renames _ =
     "cases outputRest <;>\n    simp at hValidContext12 hSource8 hSource9 hSource10 hSource11 ⊢\n    try contradiction\n    all_goals\n      try (\n        rename_i outputData2 outputRest2";
   assert_contains lean
     "simp at hSource10 hSource11 hSource5 hSource6 hSource7 hSource8 hSource9 hValidContext10";
+  assert_contains lean
+    "all_goals\n    try (\n      rw [hSource1] at hValidContext9\n      simp at hValidContext9\n    )";
+  assert_occurs_before lean
+    "rw [hSource1] at hValidContext9"
+    "blaster (timeout: 10)";
   assert_not_contains lean
     "try contradiction\n    rename_i inputData2 inputRest2\n  all_goals\n    cases inputRest2"
 

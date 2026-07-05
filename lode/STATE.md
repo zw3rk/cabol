@@ -8,10 +8,10 @@
 > evidence for `Valid`; CTF-06, CTF-07, and CTF-09 use the local
 > `BLASTER_LAKE_PREP_CEK=1` generated-project patch profile. The
 > extended bank corpus is fully in-source Blasterized and now
-> nonrecursive at manifest level; bank-02, bank-03, and bank-06 have
+> nonrecursive at manifest level; bank-02, bank-03, bank-06, and bank-11 have
 > strict focused/Nix Blaster evidence for `Valid` and focused Make
-> gates, while bank-00..01, bank-04..05, and bank-07..13 still need
-> strict proof closure. No mapped CTF or bank item is missing
+> gates, while bank-00..01, bank-04..05, bank-07..10, and bank-12..13
+> still need strict proof closure. No mapped CTF or bank item is missing
 > source-level Blasterization. Current 2026-07-06 splits: Bank-00 is
 > theorem/SMT proof-search after fast warmed `CabolBlaster.Optimize`;
 > Bank-10, Bank-12, and Bank-13 are optimizer/proof-shape scale after
@@ -387,15 +387,16 @@ status and no filesystem reads.
 2026-07-01 bank cheque follow-up: the cheque theorems now carry explicit
 successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK
 patch handles `SerializeData`, `VerifyEd25519Signature`, and
-`Blake2b_224` as compact residuals. Bank-11 builds `Prepared`,
-`Obligations`, and `Diagnostics`, while `CabolBlaster.Theorems` times
+`Blake2b_224` as compact residuals. Bank-11 built `Prepared`,
+`Obligations`, and `Diagnostics`, while `CabolBlaster.Theorems` timed
 out after 1200s. A prior bank-12 run built `Prepared` in 288s plus
-`Obligations` and `Diagnostics`, while `CabolBlaster.Theorems` times
+`Obligations` and `Diagnostics`, while `CabolBlaster.Theorems` timed
 out after 1200s. After the symbolic list residualization follow-up,
-bank-13 also builds `Prepared`, `Obligations`, and `Diagnostics`, while
-`CabolBlaster.Theorems` times out after 1200s. These cheque fixtures
-therefore remain open at theorem-side proof-search scale, not at source
-Blasterization.
+bank-13 also built `Prepared`, `Obligations`, and `Diagnostics`, while
+`CabolBlaster.Theorems` timed out after 1200s. At that checkpoint, these
+cheque fixtures were open at theorem-side proof-search scale, not at
+source Blasterization; the Bank-11 closure note below supersedes its part
+of this status.
 
 2026-07-02 bank-11 pruning follow-up: the unbound-key cheque theorem now
 drops proof-only config-reference, victim-owner mirror, attacker-key
@@ -425,10 +426,10 @@ and attacker payout (`OUTPUT 2`). Fresh
 `/tmp/cabol-bank11-13-indexed-slot-proof` generated projects rebuild
 `Prepared`, `Obligations`, and `Diagnostics` for bank-11, bank-12, and
 bank-13 under `BLASTER_LAKE_PREP_CEK=1`; the generated theorem modules
-project indexed input, datum-field, and output/payout facts. This closes
-the remaining cheque source-witness co-location cleanup, but not strict
-proof closure; keep Bank-11/12/13 on the existing optimizer/proof-shape
-track.
+project indexed input, datum-field, and output/payout facts. This closed
+the remaining cheque source-witness co-location cleanup, but at that
+checkpoint it did not close strict proofs; Bank-12/13 remain on the
+existing optimizer/proof-shape track after the Bank-11 closure below.
 
 2026-07-03 bank-11 cheque/source simplification probe: the same
 `/tmp/cabol-bank11-bank-input-lower-bound` scratch theorem added a
@@ -478,9 +479,9 @@ rebuilt the current nonrecursive 94,262-byte / 1,152-line / 181-builtin
 profile. `Spec`, prep-CEK `Prepared`, and `Obligations` built; strict
 `CabolBlaster.Theorems` timed out after the full 1200s cap. Direct warmed
 `CabolBlaster.Optimize` then timed out under a 900s shell cap and left no
-`Optimize.olean`. Bank-11 is therefore optimizer/proof-shape scale after
-successful preparation and obligations, not missing source Blasterization
-or final-SMT-only work.
+`Optimize.olean`. At that checkpoint Bank-11 was optimizer/proof-shape
+scale after successful preparation and obligations, not missing source
+Blasterization or final-SMT-only work.
 
 2026-07-05 bank-11 guarded bounded-tail theorem follow-up: a fresh
 `/tmp/cabol-bank11-current-head-proof/bank-11-cheques.blaster` run first
@@ -489,10 +490,10 @@ provided`, then unknown optional `outputData2`/`outputData3` locals).
 The theorem generator now guards bounded tail renames and extra output
 record/address/datum destructuring. Replaying the patched workdir at
 `/tmp/cabol-bank11-guarded-tail-proof/bank-11-cheques.blaster` builds
-`Prepared` and `Obligations`; `CabolBlaster.Theorems` gets past the bad
-local-name errors and now stops at a deterministic `whnf` heartbeat at
-the theorem proof state after 21s. Bank-11 remains proof-shape work, not
-a malformed generated-theorem failure.
+`Prepared` and `Obligations`; `CabolBlaster.Theorems` got past the bad
+local-name errors and stopped at a deterministic `whnf` heartbeat at
+the theorem proof state after 21s. At that checkpoint Bank-11 was
+proof-shape work, not a malformed generated-theorem failure.
 
 2026-07-05 bank-11 split-fact narrowing follow-up: the theorem generator
 now keeps the attacker-payout `cabolOutputAddressMatches` fact out of the
@@ -532,6 +533,19 @@ strict `CabolBlaster.TheoremsDisjoint` run still timed out under a 300s
 shell cap and left no `TheoremsDisjoint.olean`
 (`/tmp/cabol-bank11-disjoint-strict.log`), so this is a useful
 branch-reduction bridge but not Bank-11 closure.
+
+2026-07-06 bank-11 redeemer-tag closure: the theorem generator now pairs
+source-level current-redeemer tag facts with direct
+`ctx.scriptContextRedeemer` / `Data.Constr` valid-context guards and emits
+a post-split rewrite/simp bridge before the final SMT call. Generated
+`CabolBlaster.Theorems` modules also set `maxHeartbeats` to 2,000,000,
+matching the bounded headroom needed by the successful scratch proof. A
+fresh non-reused prep-CEK run in
+`/tmp/cabol-bank11-tag-conflict-proof2/bank-11-cheques.blaster` built
+`Prepared`, `Obligations`, `Theorems` (46s), and `Diagnostics`, and the
+strict driver reported all targets complete. Bank-11 is now strict
+focused/Nix Blaster `Valid`; the existing `make test-blaster-bank-11-nix`
+wrapper runs the same prep-CEK profile.
 
 2026-07-02 bank-12 pruning follow-up: the free-pass cheque theorem now
 drops proof-only config-reference, owner mirror, and
@@ -3130,8 +3144,8 @@ fake-runner paths for static readiness, untrusted pure-hash replay,
 verified pure-hash success, verified scalar read-only ledger success,
 verified fixed-byte constant return success, verified scalar disclosed
 ledger-write success, verified exact `Bytes<32>` disclosed ledger-write
-success, verified witness-backed hash-disclosure success, verified
-byte-vector read-only ledger success, scalar ledger
+success, verified scalar Field disclosed ledger-write success, verified
+witness-backed hash-disclosure success, verified byte-vector read-only ledger success, scalar ledger
 snapshot overflow rejection,
 byte-vector ledger snapshot exact-width rejection, and overwide public
 input rejection, then asserts the stable
@@ -3139,9 +3153,10 @@ input rejection, then asserts the stable
 phase/code/outcome fields, digest fields, command summaries, redaction
 policy, top-level selected external contract decision fields for the
 stable ledger-v8 / ZKIR 2.1 proof-tool and proof-runner contracts, the
-redacted `entryArguments`, redacted `witnessReturns`, and structured
-`ledgerWrites` proof-output rows for the scalar, exact byte-vector, and
-witness-backed hash-disclosure cases, the redacted `ledgerSnapshots`
+redacted `entryArguments`, including scalar Field boundary metadata,
+redacted `witnessReturns`, and structured `ledgerWrites` proof-output
+rows for the scalar, exact byte-vector, scalar Field, and witness-backed
+hash-disclosure cases, the redacted `ledgerSnapshots`
 replay rows for scalar and byte-vector ledger
 cases, the `input-adapter` range failure for
 `Uint<64>` overflow, and the `input-adapter` exact-width failure for a
@@ -3259,7 +3274,8 @@ failures. The
 `generated-model-skeleton` property constructs a Cardano scalar model, a
 Midnight pure-hash model, a Midnight scalar disclosed ledger-write
 model, a Midnight exact byte-vector disclosed ledger-write model,
-Midnight scalar and byte-vector read-only ledger models, a
+Midnight scalar Field disclosed ledger-write model, Midnight scalar and
+byte-vector read-only ledger models, a
 Midnight fixed-byte constant return model, a Midnight witness-backed
 hash-disclosure model, a rejected `PLUTUS-UPLC-V3` model, and an
 overwide `PIC X(64)` boundary scenario without rendering CABOL source.
@@ -3277,8 +3293,9 @@ The first positive renderer layer now exists in
 `test/property/generated_renderer.ml`. It validates a positive model
 before rendering, emits complete `.cabol` contracts for the Cardano
 scalar, Midnight pure-hash, Midnight scalar disclosed ledger-write,
-Midnight exact byte-vector disclosed ledger-write, Midnight scalar and
-byte-vector read-only ledger, Midnight fixed-byte constant return, and
+Midnight exact byte-vector disclosed ledger-write, Midnight scalar Field
+disclosed ledger-write, Midnight scalar and byte-vector read-only
+ledger, Midnight fixed-byte constant return, and
 Midnight witness-backed hash-disclosure models, uses the v1 Midnight
 hash/disclosure,
 `LEDGER-STORAGE`, initialized
@@ -3288,11 +3305,11 @@ hash/disclosure,
 through the real parser while checking the parsed compiler target and
 lowered Midnight intent. The generated replay-schema property now also
 compiles the scalar disclosed-write success, exact byte-vector
-disclosed-write success, and the byte-vector read-only ledger success
-and exact-width failure scenarios, plus the witness-backed
+disclosed-write success, scalar Field disclosed-write success, and the
+byte-vector read-only ledger success and exact-width failure scenarios, plus the witness-backed
 hash-disclosure success scenario, from generated models rather than
 hand-written source strings. This closes the first PBT-E renderer slice
-plus the first PBT-G scalar/exact byte disclosed-write,
+plus the first PBT-G scalar/exact byte/scalar Field disclosed-write,
 scalar/byte-vector ledger-read, fixed-byte constant, and witness-backed
 hash-disclosure broadening cases. PBT-G.2 generated invalid replay now
 persists and roundtrips machine diagnostics for both source and current

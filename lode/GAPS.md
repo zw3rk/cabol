@@ -11,9 +11,10 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > focused Nix-backed Blaster proof gates reporting `Valid` under the
 > local `BLASTER_LAKE_PREP_CEK=1` generated-project patch profile. The
 > extended bank corpus is fully in-source Blasterized and now
-> nonrecursive at manifest level; bank-02, bank-03, and bank-06 are
-> strict `Valid`, while bank-00..01, bank-04..05, and bank-07..13 still
-> need strict proof closure. The remaining hard fixtures are now
+> nonrecursive at manifest level; bank-02, bank-03, bank-06, and bank-11
+> are strict `Valid`, while bank-00..01, bank-04..05, bank-07..10, and
+> bank-12..13 still need strict proof closure. The remaining hard fixtures
+> are now
 > classified past source Blasterization. Bank-00 is theorem/SMT
 > proof-search after fast warmed `CabolBlaster.Optimize`; Bank-10,
 > Bank-12, and Bank-13 are optimizer/proof-shape scale after
@@ -1383,9 +1384,10 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > reached `progress@3886000`, with `opaqueFallback=316510`,
 > `funProp.calls=649715`, and app traversal dominated by generic
 > `List.cons`, `Nat.sub`, `Nat.add`, `Fin.mk`, `List.take/drop`, and
-> `List.reverseAux`/`String` construction. Keep Bank-11 grouped with the
-> cheque optimizer-scale cluster; the fresh evidence points at generic
-> Lean app traversal/opaque fallback, not missing source facts.
+> `List.reverseAux`/`String` construction. At that checkpoint Bank-11 was
+> grouped with the cheque optimizer-scale cluster; the fresh evidence
+> pointed at generic Lean app traversal/opaque fallback, not missing
+> source facts.
 > A later `/private/tmp/cabol-bank11-witness-join` probe regenerated
 > Bank-11 from scratch with `PREP_CEK=1`; `Spec`, `Prepared`,
 > `Obligations`, and `Diagnostics` all built. A trace-only theorem copy
@@ -1417,9 +1419,9 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `Spec`, prep-CEK `Prepared`, and `Obligations`; strict
 > `CabolBlaster.Theorems` timed out after the full 1200s Lake cap, and
 > direct warmed `CabolBlaster.Optimize` timed out under a 900s shell cap
-> with no `Optimize.olean`. Bank-11 remains optimizer/proof-shape scale
-> after preparation and obligations, not missing source Blasterization or
-> final-SMT-only work.
+> with no `Optimize.olean`. At that checkpoint Bank-11 was
+> optimizer/proof-shape scale after preparation and obligations, not
+> missing source Blasterization or final-SMT-only work.
 > A 2026-07-05 current-head Bank-11 rerun in
 > `/tmp/cabol-bank11-current-head-proof/bank-11-cheques.blaster` exposed
 > a generated-theorem bug before proof search: bounded tail splitting used
@@ -1428,11 +1430,12 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > provided` and `Unknown identifier` errors. The generator now guards
 > bounded tail renames plus extra output record/address/datum
 > destructuring. Replaying the patched theorem in
-> `/tmp/cabol-bank11-guarded-tail-proof/bank-11-cheques.blaster` builds
-> `Prepared` and `Obligations`; `CabolBlaster.Theorems` no longer reports
-> bad local names and instead reaches a deterministic `whnf` heartbeat at
-> the theorem proof state after 21s. Bank-11 remains proof-shape work,
-> but the malformed generated theorem shape is closed.
+> `/tmp/cabol-bank11-guarded-tail-proof/bank-11-cheques.blaster` built
+> `Prepared` and `Obligations`; `CabolBlaster.Theorems` no longer
+> reported bad local names and instead reached a deterministic `whnf`
+> heartbeat at the theorem proof state after 21s. At that checkpoint
+> Bank-11 was proof-shape work, but the malformed generated theorem shape
+> was closed.
 > Follow-up scratch probes in the same preserved workspace confirm the
 > Bank-11 blocker is structural branch scale before the final SMT tail.
 > Replacing only the final `blaster` with `trace_state; admit` still hits
@@ -1472,8 +1475,9 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > succeeds with six residual `have x` goals, but drops from 6,161 to
 > 4,818 log lines and from 119 to 36 unused-simp warnings versus the
 > prior split-fact trace. A high-heartbeat real theorem still timed out
-> under a 300s shell cap, so Bank-11 remains residual-bridge/final-theorem
-> work rather than missing source Blasterization.
+> under a 300s shell cap, so at that checkpoint Bank-11 was
+> residual-bridge/final-theorem work rather than missing source
+> Blasterization.
 > A later Bank-11 opaque-tail scratch broadened the Bank-02-style
 > output-tail opacity to the cheque shape in
 > `/tmp/cabol-bank11-opaque-tail-proof/bank-11-cheques.blaster`, omitting
@@ -1504,6 +1508,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > cap and left no `TheoremsDisjoint.olean`
 > (`/tmp/cabol-bank11-disjoint-strict.log`). Treat this as a useful
 > branch-reduction bridge, not Bank-11 closure.
+> A later Bank-11 redeemer-tag bridge supersedes that open status. The
+> theorem generator now pairs source-level current-redeemer tag facts with
+> direct `ctx.scriptContextRedeemer` / `Data.Constr` valid-context guards,
+> rewrites the source tag into those guards after the structural split, and
+> gives generated theorem modules a 2,000,000-heartbeat budget. A fresh
+> non-reused prep-CEK run in
+> `/tmp/cabol-bank11-tag-conflict-proof2/bank-11-cheques.blaster` built
+> `Prepared`, `Obligations`, `Theorems` (46s), and `Diagnostics`; the
+> strict driver reported all targets complete. Bank-11 is now strict
+> focused/Nix Blaster `Valid`.
 > A later bank-12 source-pruning pass removed proof-only config, owner
 > mirror, and bank-continuation-lovelace assumptions plus matching unused
 > metadata. A later source pass kept the exact account input/output

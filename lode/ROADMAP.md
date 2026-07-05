@@ -2987,9 +2987,10 @@ dependencies.
   through bank-13 transcriptions carry in-file Blaster defect theorems.
   CTF-01 through CTF-10 have strict focused/Nix `Valid` proof evidence.
   Bank manifests are fully in-source Blasterized and nonrecursive;
-  bank-02, bank-03, and bank-06 are strict `Valid`, while only bank-00,
-  bank-01, bank-04, bank-05, and bank-07 through bank-13 remain open for
-  strict proof closure. Keep `00_hello_world`
+  bank-02, bank-03, bank-06, and bank-11 are strict `Valid`, while only
+  bank-00, bank-01, bank-04, bank-05, bank-07 through bank-10, and
+  bank-12 through bank-13 remain open for strict proof closure. Keep
+  `00_hello_world`
   skipped as the non-defect warmup, and keep the upstream folder audit as the
   guard for regressions and future upstream additions. Any newly-added
   upstream challenge folder still requires either a local CABOL
@@ -3043,9 +3044,9 @@ dependencies.
   through `make test-blaster-ctf-10-nix`, plus
   `make test-blaster-bank-00-nix` through
   `make test-blaster-bank-13-nix`, are focused wrappers over that
-  profile. The CTF wrappers and bank-02/bank-03/bank-06 currently have
-  strict `Valid` prep-CEK evidence; the other bank wrappers make the
-  remaining strict proof-closure probes directly runnable.
+  profile. The CTF wrappers and bank-02/bank-03/bank-06/bank-11
+  currently have strict `Valid` prep-CEK evidence; the other bank wrappers
+  make the remaining strict proof-closure probes directly runnable.
   `make test-blaster-ctf-nix` and
   `make test-blaster-ctf-obligations-nix` are the preferred CTF proof
   gates when using the flake-built Lean dependency closure: they build
@@ -3802,16 +3803,20 @@ dependencies.
   for `SerializeData`, `VerifyEd25519Signature`, and `Blake2b_224`, then
   residualized symbolic `DataList` and `PairDataList` list operations to
   avoid specialized CEK constructor-case recursion during preparation.
-  Bank-11 builds `Prepared`, `Obligations`, and `Diagnostics`, but
-  `CabolBlaster.Theorems` times out after 1200s. A fresh 2026-07-04
-  Bank-11 strict recheck in
+  At the 2026-07-04 checkpoint, Bank-11 built `Prepared`, `Obligations`,
+  and `Diagnostics`, but `CabolBlaster.Theorems` timed out after 1200s.
+  That strict recheck in
   `/tmp/cabol-bank11-current-proof/bank-11-cheques.blaster` rebuilt
   `Spec`, prep-CEK `Prepared`, and `Obligations` for the same
   nonrecursive 94,262-byte / 1,152-line / 181-builtin profile; strict
   `Theorems` timed out after 1200s, and direct warmed
   `CabolBlaster.Optimize` timed out under 900s with no `Optimize.olean`.
-  Keep Bank-11 on optimizer/proof-shape scale after preparation, not
-  final-SMT-only work. A prior bank-12 run built `Prepared` in 288s plus
+  A 2026-07-06 redeemer-tag bridge plus generated-theorem heartbeat
+  budget superseded that open status: a fresh
+  `/tmp/cabol-bank11-tag-conflict-proof2/bank-11-cheques.blaster`
+  prep-CEK run built `Prepared`, `Obligations`, `Theorems` (46s), and
+  `Diagnostics`, so Bank-11 is now strict focused/Nix `Valid`. A prior
+  bank-12 run built `Prepared` in 288s plus
   `Obligations` and `Diagnostics`, but
   `CabolBlaster.Theorems` times out after 1200s. A fresh 2026-07-04
   Bank-12 strict recheck in
@@ -4097,9 +4102,9 @@ dependencies.
   current nonrecursive 94,262-byte / 1,152-line / 181-builtin profile
   through `Spec`, `Prepared`, and `Obligations`; strict `Theorems` timed
   out after 1200s, and direct warmed `Optimize` timed out under 900s
-  with no `Optimize.olean`. Keep Bank-11 grouped with the cheque
-  optimizer/proof-shape scale work rather than source theorem tweaks or
-  final-SMT-only work. A later 2026-07-06 final-goal `dsimp` scratch in
+  with no `Optimize.olean`. At that checkpoint Bank-11 was grouped with
+  the cheque optimizer/proof-shape scale work rather than source theorem
+  tweaks or final-SMT-only work. A later 2026-07-06 final-goal `dsimp` scratch in
   `/tmp/cabol-bank11-redeemer-narrow/bank-11-cheques.blaster` removed
   the generated `have x := ctx` wrapper but left the same six residual
   `isSuccessful` goals, and the matching high-heartbeat strict theorem
@@ -4111,7 +4116,13 @@ dependencies.
   (2,662 lines, down from six goals / 4,646 lines), but the matching
   strict `CabolBlaster.TheoremsDisjoint` run still timed out under a
   300s shell cap with no `.olean`, so treat it as branch-reduction
-  evidence, not closure. A later bank-12
+  evidence from that checkpoint, not closure. A later Bank-11
+  redeemer-tag bridge plus generated-theorem heartbeat budget superseded
+  the open status: the fresh
+  `/tmp/cabol-bank11-tag-conflict-proof2/bank-11-cheques.blaster`
+  prep-CEK run built `Prepared`, `Obligations`, `Theorems` (46s), and
+  `Diagnostics`, so Bank-11 is now strict focused/Nix `Valid`. A later
+  bank-12
   source-pruning pass removed proof-only config-reference, owner mirror,
   and bank-continuation-lovelace assumptions plus matching unused
   metadata, while keeping the runtime cheque amount/key/signature,
@@ -4234,7 +4245,7 @@ dependencies.
   replays `Prepared`, but `CabolBlaster.TheoremsOutputCoLocate` still
   times out under a 600s wall cap (`exit=124`). Do not promote output
   witness co-location alone as Bank-13 closure. Treat bank-00..01,
-  bank-04..05, and bank-07..13 as strict proof-closure work over
+  bank-04..05, bank-07..10, and bank-12..13 as strict proof-closure work over
   nonrecursive generated profiles, not missing in-source Blaster
   sections.
   A 2026-06-19 follow-up closed the earlier `ctf-01-sell-nft`
@@ -5356,9 +5367,10 @@ dependencies.
   with in-source Blaster defect theorems. CTF-01 through CTF-10 have
   strict focused/Nix `Valid` proof evidence. Bank-00 through bank-13 are
   fully in-source Blasterized and nonrecursive at manifest level;
-  bank-02, bank-03, and bank-06 are strict `Valid`, while bank-00,
-  bank-01, bank-04, bank-05, and bank-07 through bank-13 remain open for
-  optimizer/proof-shape/theorem scale. Keep the corpus organized so each
+  bank-02, bank-03, bank-06, and bank-11 are strict `Valid`, while
+  bank-00, bank-01, bank-04, bank-05, bank-07 through bank-10, and
+  bank-12 through bank-13 remain open for optimizer/proof-shape/theorem
+  scale. Keep the corpus organized so each
   translated challenge can be
   regenerated and checked independently. `make audit-cardano-ctf` is the
   local guard for the current corpus, and
