@@ -271,6 +271,7 @@ let render_persistent_hash_statement program = function
         ]
   | Model.Stmt_assign { statement_id; _ }
   | Model.Stmt_call { statement_id; _ }
+  | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id } ->
@@ -393,6 +394,7 @@ let render_variable_disclosure_statement program = function
         ]
   | Model.Stmt_assign { statement_id; _ }
   | Model.Stmt_call { statement_id; _ }
+  | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id } ->
@@ -444,6 +446,7 @@ let disclosure_variable_declarations program = function
         ]
   | Model.Stmt_assign { statement_id; _ }
   | Model.Stmt_call { statement_id; _ }
+  | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id } ->
@@ -575,6 +578,7 @@ let render_witness_call_statement program = function
         ]
   | Model.Stmt_assign { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id } ->
@@ -626,6 +630,7 @@ let render_persistent_hash_assignment_statement program = function
         ]
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id } ->
@@ -864,6 +869,7 @@ let render_return_statement program = function
   | Model.Stmt_assign { statement_id; _ }
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id } ->
       Error
@@ -877,6 +883,50 @@ let return_variable_declaration program = function
   | Model.Stmt_return { value = Model.Expr_variable value; _ } ->
       find_declaration value.compact_name program
   | _ -> None
+
+let render_string_delimited_by_size_statement program = function
+  | Model.Stmt_string_delimited_by_size
+      {
+        target = Model.Expr_variable target;
+        sources = [ Model.Expr_variable left; Model.Expr_variable right ];
+        _;
+      } -> (
+      match
+        ( expression_variable_source program left.compact_name,
+          expression_variable_source program right.compact_name,
+          expression_variable_source program target.compact_name )
+      with
+      | Ok left_name, Ok right_name, Ok target_name ->
+          Ok
+            [
+              Printf.sprintf "    STRING %s DELIMITED BY SIZE" left_name;
+              Printf.sprintf "           %s DELIMITED BY SIZE" right_name;
+              Printf.sprintf "        INTO %s" target_name;
+              "    END-STRING.";
+            ]
+      | Error error, _, _ | _, Error error, _ | _, _, Error error ->
+          Error [ error ])
+  | Model.Stmt_string_delimited_by_size { statement_id; _ } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight STRING renderer expects two variable sources and one \
+               variable target";
+        ]
+  | Model.Stmt_assign { statement_id; _ }
+  | Model.Stmt_call { statement_id; _ }
+  | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_reject { statement_id; _ }
+  | Model.Stmt_return { statement_id; _ }
+  | Model.Stmt_exit_circuit { statement_id } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight STRING renderer expected STRING DELIMITED BY SIZE \
+               statement first";
+        ]
 
 let render_constant_arithmetic_operand = function
   | Model.Expr_integer { value; _ } -> Ok (string_of_int value)
@@ -939,6 +989,7 @@ let render_constant_arithmetic_assignment_statement program = function
         ]
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id } ->
@@ -991,6 +1042,7 @@ let render_identity_assignment_statement program = function
         ]
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id } ->
@@ -1049,6 +1101,7 @@ let identity_assignment_declarations program = function
         ]
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id } ->
@@ -1432,8 +1485,109 @@ let render_midnight_fixed_byte_constant_program program =
       Error
         [
           render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
-            ~message:
-              "Midnight constant renderer expects one entry point";
+            ~message:"Midnight constant renderer expects one entry point";
+        ]
+
+let render_midnight_string_fixed_byte_concat_program program =
+  match program.Model.entry_points with
+  | [ entry ] -> (
+      match (entry.public_arguments, entry.statements) with
+      | [ left_argument; right_argument ], [ concat_statement; return_statement ]
+        -> (
+          match
+            ( render_string_delimited_by_size_statement program concat_statement,
+              render_return_statement program return_statement,
+              return_variable_declaration program return_statement )
+          with
+          | Error errors, _, _ | _, Error errors, _ -> Error errors
+          | _, _, None ->
+              Error
+                [
+                  render_error ~model_id:entry.entry_id
+                    ~code:"CABOL-RENDER-SHAPE"
+                    ~message:
+                      "Midnight STRING concat renderer expects a bound return \
+                       value";
+                ]
+          | Ok string_lines, Ok return_lines, Some target_declaration
+            when left_argument.privacy_role = Model.Public_entry_input
+                 && right_argument.privacy_role = Model.Public_entry_input
+                 && target_declaration.privacy_role = Model.Local_scratch
+                 && left_argument.semantic_domain = Model.Domain_byte_vector
+                 && right_argument.semantic_domain = Model.Domain_byte_vector
+                 && target_declaration.semantic_domain = Model.Domain_byte_vector
+            -> (
+              match
+                ( render_declaration target_declaration,
+                  render_declaration ~level:"    05" left_argument,
+                  render_declaration ~level:"    05" right_argument )
+              with
+              | Ok target_line, Ok left_line, Ok right_line ->
+                  let source =
+                    concat_lines
+                      ([
+                         "IDENTIFICATION DIVISION.";
+                         Printf.sprintf "CONTRACT-ID. %s."
+                           program.contract_name;
+                         "";
+                         "ENVIRONMENT DIVISION.";
+                         "CONFIGURATION SECTION.";
+                         "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+                         "";
+                         "DATA DIVISION.";
+                         "WORKING-STORAGE SECTION.";
+                         target_line;
+                         "";
+                         "LINKAGE SECTION.";
+                         Printf.sprintf "01  %s-INPUTS." entry.source_name;
+                         left_line;
+                         right_line;
+                         "";
+                         "PROCEDURE DIVISION.";
+                         Printf.sprintf "ENTRY-POINT %s USING %s %s."
+                           entry.source_name left_argument.source_name
+                           right_argument.source_name;
+                       ]
+                      @ string_lines @ return_lines
+                      @ [
+                          "";
+                          Printf.sprintf "END CONTRACT %s."
+                            program.contract_name;
+                        ])
+                  in
+                  Ok
+                    {
+                      renderer_id = positive_renderer_id;
+                      program_id = program.program_id;
+                      contract_name = program.contract_name;
+                      target = program.target;
+                      source;
+                      source_model_ids = all_ids program;
+                    }
+              | Error error, _, _ | _, Error error, _ | _, _, Error error ->
+                  Error [ error ])
+          | Ok _, Ok _, Some _ ->
+              Error
+                [
+                  render_error ~model_id:entry.entry_id
+                    ~code:"CABOL-RENDER-SHAPE"
+                    ~message:
+                      "Midnight STRING concat renderer expects two public \
+                       byte-vector inputs and one local byte-vector return";
+                ])
+      | _ ->
+          Error
+            [
+              render_error ~model_id:entry.entry_id ~code:"CABOL-RENDER-SHAPE"
+                ~message:
+                  "Midnight STRING concat renderer expects two public \
+                   arguments, one STRING statement, and one return";
+            ])
+  | _ ->
+      Error
+        [
+          render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:"Midnight STRING concat renderer expects one entry point";
         ]
 
 let render_midnight_uint64_constant_arithmetic_program program =
@@ -1532,6 +1686,10 @@ let render_midnight_program program =
     String.equal program.Model.program_id
       "model:program:midnight:read-only-ledger-group-leaf"
   then render_midnight_read_only_ledger_group_leaf_program program
+  else if
+    String.equal program.Model.program_id
+      "model:program:midnight:string-fixed-byte-concat"
+  then render_midnight_string_fixed_byte_concat_program program
   else
     match program.Model.entry_points with
   | [

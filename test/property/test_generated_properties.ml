@@ -34,6 +34,7 @@ type scenario =
   | Verified_witness_hash_disclose_success
   | Witness_hash_short_return
   | Verified_byte_constant_success
+  | Verified_string_fixed_byte_concat_success
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
@@ -130,7 +131,7 @@ let field_constant_contract_name =
 let ledger_group_leaf_contract_name =
   (Generated_model.midnight_read_only_ledger_group_leaf_program ()).contract_name
 
-let scenario_count = 42
+let scenario_count = 43
 
 let default_config =
   {
@@ -995,6 +996,8 @@ let scenario_name = function
       "verified-witness-hash-disclose-success"
   | Witness_hash_short_return -> "witness-hash-short-return"
   | Verified_byte_constant_success -> "verified-byte-constant-success"
+  | Verified_string_fixed_byte_concat_success ->
+      "verified-string-fixed-byte-concat-success"
   | Verified_boolean_value_constant_success ->
       "verified-boolean-value-constant-success"
   | Verified_field_constant_success -> "verified-field-constant-success"
@@ -1041,6 +1044,7 @@ let scenario_trusted_success = function
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
+  | Verified_string_fixed_byte_concat_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1070,6 +1074,7 @@ let scenario_gate_status = function
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
+  | Verified_string_fixed_byte_concat_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1097,6 +1102,7 @@ let scenario_promotion_status = function
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
+  | Verified_string_fixed_byte_concat_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1113,6 +1119,7 @@ let scenario_official_success = function
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
+  | Verified_string_fixed_byte_concat_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1140,6 +1147,7 @@ let scenario_proof_runner_succeeded = function
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
+  | Verified_string_fixed_byte_concat_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1197,6 +1205,7 @@ let scenario_replay_input_validation_status = function
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
+  | Verified_string_fixed_byte_concat_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1229,6 +1238,7 @@ let scenario_replay_input_top_level_shape_status = function
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
+  | Verified_string_fixed_byte_concat_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1255,6 +1265,7 @@ let scenario_replay_input_section_shape_status = function
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
+  | Verified_string_fixed_byte_concat_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1279,6 +1290,8 @@ let scenario_replay_input_section_shape_status = function
 
 let scenario_contract = function
   | Verified_byte_constant_success -> "PURE-BYTE-CONSTANT-OFFICIAL"
+  | Verified_string_fixed_byte_concat_success ->
+      "STRING-FIXED-BYTE-CONCAT-OFFICIAL"
   | Verified_boolean_value_constant_success ->
       "PURE-BOOLEAN-VALUE-CONSTANT-OFFICIAL"
   | Verified_field_constant_success ->
@@ -1336,6 +1349,7 @@ let scenario_expectation = function
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
+  | Verified_string_fixed_byte_concat_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1492,6 +1506,7 @@ let scenario_missing_digest_fields = function
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
+  | Verified_string_fixed_byte_concat_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1544,6 +1559,7 @@ let scenario_expected_machine_diagnostics scenario =
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
+  | Verified_string_fixed_byte_concat_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1624,6 +1640,7 @@ let scenario_for_iteration seed iteration =
   | 38 -> Byte_identity_short_input
   | 39 -> Uint64_identity_negative
   | 40 -> Uint64_identity_overflow
+  | 41 -> Verified_string_fixed_byte_concat_success
   | _ -> Verified_field_constant_success
 
 let all_scenarios =
@@ -1669,6 +1686,7 @@ let all_scenarios =
     Byte_identity_short_input;
     Uint64_identity_negative;
     Uint64_identity_overflow;
+    Verified_string_fixed_byte_concat_success;
     Verified_field_constant_success;
   ]
 
@@ -1901,7 +1919,8 @@ let expected_ledger_replay_row = function
   | Verified_disclosed_write_success | Verified_disclosed_bytes_success
   | Verified_disclosed_field_success | Verified_witness_hash_disclose_success
   | Witness_hash_short_return
-  | Verified_byte_constant_success | Verified_boolean_value_constant_success
+  | Verified_byte_constant_success | Verified_string_fixed_byte_concat_success
+  | Verified_boolean_value_constant_success
   | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -2040,7 +2059,7 @@ let expected_entry_argument_replay_row = function
       Some ("source_value", "uint", "Uint<64>", "integer")
   | Static_readiness | Successful_replay | Verified_success
   | Verified_witness_hash_disclose_success | Witness_hash_short_return
-  | Verified_byte_constant_success
+  | Verified_byte_constant_success | Verified_string_fixed_byte_concat_success
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
@@ -2101,6 +2120,41 @@ let assert_entry_argument_replay_input_row scenario json =
     assert_scalar_field_boundary_metadata
       ("entryArguments/" ^ compact_name ^ " replay artifact")
       json
+
+let assert_string_concat_replay_input_rows scenario json =
+  let rows =
+    match
+      json_list_path json
+        [
+          "officialDirectProofRunner";
+          "replayInputValidation";
+          "replayInputPayload";
+          "inputRows";
+        ]
+    with
+    | Some rows -> rows
+    | None ->
+        failwith
+          "officialDirectProofRunner.replayInputValidation.replayInputPayload.inputRows expected list"
+  in
+  let assert_row compact_name compact_type row =
+    json_string_path row [ "section" ] = Some "entryArguments"
+    && json_string_path row [ "compactName" ] = Some compact_name
+    && json_string_path row [ "failurePhase" ] = Some "input-adapter"
+    && json_string_path row [ "boundaryKind" ] = Some "bytes"
+    && json_string_path row [ "compactType" ] = Some compact_type
+    && json_string_path row [ "payloadShape" ] = Some "bytesHex"
+    && json_bool_path row [ "payloadRedacted" ] = Some true
+  in
+  List.iter
+    (fun (compact_name, compact_type) ->
+      if not (List.exists (assert_row compact_name compact_type) rows) then
+        failwith
+          (Printf.sprintf
+             "scenario %s expected redacted entryArguments/%s %s replay input row"
+             (scenario_name scenario) compact_name compact_type))
+    [ ("part_a", "Bytes<2>"); ("part_b", "Bytes<3>") ];
+  assert_int [ "officialDirectProofRunner"; "requiredReplayInputCount" ] 2 json
 
 let assert_no_replay_input_rows scenario json =
   match
@@ -2950,6 +3004,42 @@ let assert_midnight_assignment_statement_intent label model_program model_statem
       failwith (label ^ " expected parsed MOVE assignment")
   | _, _ -> failwith (label ^ " expected model assignment statement")
 
+let assert_midnight_string_statement_intent label model_program model_statement
+    parsed_statement =
+  match (model_statement, parsed_statement.Ast.node) with
+  | ( Model.Stmt_string_delimited_by_size
+        {
+          target = Model.Expr_variable target;
+          sources = [ Model.Expr_variable left; Model.Expr_variable right ];
+          _;
+        },
+      Ast.StringStmt
+        {
+          sources =
+            [
+              (Ast.OpIdentifier actual_left, Some Ast.DelimitedSize);
+              (Ast.OpIdentifier actual_right, Some Ast.DelimitedSize);
+            ];
+          target = actual_target;
+          string_pointer = None;
+        } ) ->
+      assert_string_equal (label ^ " STRING left source")
+        (model_source_name_by_compact label model_program left.compact_name)
+        actual_left;
+      assert_string_equal (label ^ " STRING right source")
+        (model_source_name_by_compact label model_program right.compact_name)
+        actual_right;
+      assert_string_equal (label ^ " STRING target")
+        (model_source_name_by_compact label model_program target.compact_name)
+        actual_target
+  | Model.Stmt_string_delimited_by_size _, Ast.StringStmt _ ->
+      failwith
+        (label
+       ^ " expected two identifier sources DELIMITED BY SIZE and no POINTER")
+  | Model.Stmt_string_delimited_by_size _, _ ->
+      failwith (label ^ " expected parsed STRING DELIMITED BY SIZE statement")
+  | _, _ -> failwith (label ^ " expected model STRING statement")
+
 let ast_operator_of_model = function
   | Model.Binary_add -> Ast.Add
   | Model.Binary_subtract -> Ast.Subtract
@@ -3618,6 +3708,69 @@ let assert_midnight_uint64_constant_arithmetic_ir label model_program
           value")
   | _ -> failwith (label ^ " expected assignment and return model")
 
+let assert_midnight_string_concat_ir label model_program model_entry model_string
+    model_return parsed =
+  let ir, circuit = assert_midnight_lowering label model_entry parsed in
+  match (model_string, model_return) with
+  | ( Model.Stmt_string_delimited_by_size
+        {
+          target = Model.Expr_variable target;
+          sources = [ Model.Expr_variable left; Model.Expr_variable right ];
+          _;
+        },
+      Model.Stmt_return
+        { value = Model.Expr_variable { compact_name = returned; _ }; _ } )
+    when String.equal target.compact_name returned ->
+      let expected_target =
+        model_source_name_by_compact label model_program target.compact_name
+      in
+      let expected_type = "Bytes<5>" in
+      (match circuit.Cabol_midnight.Midnight_ir.body with
+      | [
+       Cabol_midnight.Midnight_ir.Assign assign;
+       Cabol_midnight.Midnight_ir.Return return_;
+      ] ->
+          if assign.disclosure then
+            failwith (label ^ " expected STRING concat without disclosure");
+          assert_string_equal (label ^ " STRING assignment target")
+            expected_target assign.target.source;
+          assert_string_equal (label ^ " STRING assignment target compact")
+            target.compact_name assign.target.compact;
+          assert_contains_text (label ^ " STRING assignment source left")
+            (model_source_name_by_compact label model_program left.compact_name)
+            assign.source.source;
+          assert_contains_text (label ^ " STRING assignment source right")
+            (model_source_name_by_compact label model_program right.compact_name)
+            assign.source.source;
+          assert_string_equal (label ^ " STRING return type") expected_type
+            circuit.Cabol_midnight.Midnight_ir.return_type;
+          assert_string_equal (label ^ " STRING return source")
+            expected_target return_.value.source;
+          assert_string_equal (label ^ " STRING return compact")
+            target.compact_name return_.value.compact;
+          assert_string_equal (label ^ " STRING return value type")
+            expected_type return_.value_type
+      | body ->
+          failwith
+            (Printf.sprintf
+               "%s expected STRING Assign followed by Return, got %d statements"
+               label (List.length body)));
+      let official_text =
+        Cabol_midnight.Direct_zkir_emit.render_official_text ir
+      in
+      assert_contains_text (label ^ " STRING official concat opcode")
+        {|"wireOpcode": "wire.expr.bytes-concat"|} official_text;
+      assert_contains_text (label ^ " STRING official candidate ready")
+        {|"officialIrSourceJsonCandidateReady": true|} official_text;
+      assert_contains_text (label ^ " STRING official scalarized input count")
+        {|"officialIrSourceJsonCandidateNumInputs": 5|} official_text;
+      assert_contains_text (label ^ " STRING official concat output binding")
+        {|"bindingKind": "bytes-concat-output"|} official_text
+  | Model.Stmt_string_delimited_by_size _, Model.Stmt_return _ ->
+      failwith
+        (label ^ " expected STRING target to match returned variable")
+  | _ -> failwith (label ^ " expected STRING statement and return model")
+
 let declaration_for_return_statement label model_program = function
   | Model.Stmt_return
       { value = Model.Expr_variable { compact_name = expected_compact; _ }; _ }
@@ -3726,6 +3879,15 @@ let assert_midnight_positive_intent label model_program (parsed : Ast.program) =
                 assert_midnight_disclosed_write_ir label model_program
                   model_disclosure ir circuit
             | _ -> ())
+        | ( (Model.Stmt_string_delimited_by_size _ as model_string)
+            :: [ model_return ],
+            [ parsed_string; parsed_return ] ) ->
+            assert_midnight_string_statement_intent label model_program
+              model_string parsed_string;
+            assert_midnight_return_statement_intent label model_program
+              model_return parsed_return;
+            assert_midnight_string_concat_ir label model_program model_entry
+              model_string model_return parsed
         | [ model_assign; model_return ], [ parsed_assign; parsed_return ] ->
             (match model_assign with
             | Model.Stmt_assign
@@ -3752,7 +3914,8 @@ let assert_midnight_positive_intent label model_program (parsed : Ast.program) =
             failwith
               (label
               ^ " expected disclosure followed by EXIT-CIRCUIT, identity \
-                 assignment followed by GOBACK RETURNING, or GOBACK RETURNING"));
+                 assignment followed by GOBACK RETURNING, STRING followed by \
+                 GOBACK RETURNING, or GOBACK RETURNING"));
   | _ ->
       failwith
         (Printf.sprintf "%s expected one model entry and one parsed entry"
@@ -4080,6 +4243,9 @@ let statement_contains_intrinsic intrinsic_name = function
   | Model.Stmt_disclose { source; target; _ } ->
       expression_contains_intrinsic intrinsic_name source
       || expression_contains_intrinsic intrinsic_name target
+  | Model.Stmt_string_delimited_by_size { target; sources; _ } ->
+      expression_contains_intrinsic intrinsic_name target
+      || List.exists (expression_contains_intrinsic intrinsic_name) sources
   | Model.Stmt_call { arguments; returning; _ } ->
       List.exists (expression_contains_intrinsic intrinsic_name) arguments
       || Option.value
@@ -4479,6 +4645,33 @@ let assert_generated_model_skeleton () =
           "midnight fixed-byte constant declaration must be local scratch"
   | _ ->
       failwith "midnight fixed-byte constant model must contain one declaration");
+  let string_concat = Model.midnight_string_fixed_byte_concat_program () in
+  assert_model_ids_nonempty "midnight STRING fixed-byte concat model"
+    string_concat;
+  assert_target "midnight STRING fixed-byte concat model" "MIDNIGHT-ZKIR-V1"
+    string_concat;
+  assert_backend "midnight STRING fixed-byte concat model"
+    "official-direct-zkir" string_concat;
+  if program_contains_intrinsic "PERSISTENT-HASH" string_concat then
+    failwith
+      "midnight STRING fixed-byte concat model must not contain hash intent";
+  (match string_concat.declarations with
+  | [ joined; part_a; part_b ] ->
+      if joined.semantic_domain <> Model.Domain_byte_vector then
+        failwith "midnight STRING concat result must preserve byte-vector domain";
+      if joined.privacy_role <> Model.Local_scratch then
+        failwith "midnight STRING concat result must be local scratch";
+      if part_a.privacy_role <> Model.Public_entry_input then
+        failwith "midnight STRING concat part A must be a public entry input";
+      if part_b.privacy_role <> Model.Public_entry_input then
+        failwith "midnight STRING concat part B must be a public entry input";
+      if part_a.canonical_pic <> Some "PIC X(2)" then
+        failwith "midnight STRING concat part A must preserve Bytes<2>";
+      if part_b.canonical_pic <> Some "PIC X(3)" then
+        failwith "midnight STRING concat part B must preserve Bytes<3>"
+  | _ ->
+      failwith
+        "midnight STRING fixed-byte concat model must contain three declarations");
   let boolean_value_constant =
     Model.midnight_boolean_value_constant_program ()
   in
@@ -4645,6 +4838,8 @@ let assert_generated_model_invariants () =
     (Model.midnight_read_only_ledger_group_leaf_program ());
   assert_program_valid "midnight fixed-byte constant model"
     (Model.midnight_fixed_byte_constant_program ());
+  assert_program_valid "midnight STRING fixed-byte concat model"
+    (Model.midnight_string_fixed_byte_concat_program ());
   assert_program_valid "midnight Boolean value constant model"
     (Model.midnight_boolean_value_constant_program ());
   assert_program_valid "midnight Field constant model"
@@ -5070,6 +5265,35 @@ let assert_generated_model_positive_renderers () =
     "MIDNIGHT-ZKIR-V1" byte_constant;
   assert_positive_parser_intent "midnight fixed-byte constant renderer"
     byte_constant_model byte_constant;
+  let string_concat_model = Model.midnight_string_fixed_byte_concat_program () in
+  let string_concat =
+    render_positive_or_fail "midnight STRING fixed-byte concat model"
+      string_concat_model
+  in
+  assert_contains_text "midnight STRING fixed-byte concat renderer"
+    "COMPILER-TARGET. MIDNIGHT-ZKIR-V1." string_concat.source;
+  assert_contains_text "midnight STRING fixed-byte concat renderer"
+    "WORKING-STORAGE SECTION." string_concat.source;
+  assert_contains_text "midnight STRING fixed-byte concat renderer"
+    "01  JOINED OCTET-VECTOR LENGTH 5." string_concat.source;
+  assert_contains_text "midnight STRING fixed-byte concat renderer"
+    "05  PART-A OCTET-VECTOR LENGTH 2." string_concat.source;
+  assert_contains_text "midnight STRING fixed-byte concat renderer"
+    "05  PART-B OCTET-VECTOR LENGTH 3." string_concat.source;
+  assert_contains_text "midnight STRING fixed-byte concat renderer"
+    "ENTRY-POINT JOIN-BYTES USING PART-A PART-B." string_concat.source;
+  assert_contains_text "midnight STRING fixed-byte concat renderer"
+    "STRING PART-A DELIMITED BY SIZE" string_concat.source;
+  assert_contains_text "midnight STRING fixed-byte concat renderer"
+    "PART-B DELIMITED BY SIZE" string_concat.source;
+  assert_contains_text "midnight STRING fixed-byte concat renderer"
+    "INTO JOINED" string_concat.source;
+  assert_contains_text "midnight STRING fixed-byte concat renderer"
+    "GOBACK RETURNING JOINED." string_concat.source;
+  assert_rendered_target "midnight STRING fixed-byte concat renderer"
+    "MIDNIGHT-ZKIR-V1" string_concat;
+  assert_positive_parser_intent "midnight STRING fixed-byte concat renderer"
+    string_concat_model string_concat;
   let boolean_value_constant_model =
     Model.midnight_boolean_value_constant_program ()
   in
@@ -8001,6 +8225,7 @@ let generated_proof_output_value label scenario ~section ~circuit ~index row =
   | "returnValue", "read_key", "bytes" -> replay_value_bytes_hex base_secret_hex
   | "returnValue", "read_nonce", "uint" -> replay_value_integer "42"
   | "returnValue", "constant_arithmetic", "uint" -> replay_value_integer "3"
+  | "returnValue", "join_bytes", "bytes" -> replay_value_bytes_hex "4142434445"
   | "returnValue", "run", ("field" | "uint") -> replay_value_integer "42"
   | "returnValue", "run", "bytes" ->
       replay_value_bytes_hex (bytes_by_length ~default:base_secret_hex)
@@ -8157,6 +8382,7 @@ let generated_proof_runner_circuits_for_scenario = function
   | Verified_ledger_bytes_success -> [ "read_key" ]
   | Verified_ledger_group_leaf_success -> [ "read_nonce" ]
   | Verified_uint64_constant_arithmetic_success -> [ "constant_arithmetic" ]
+  | Verified_string_fixed_byte_concat_success -> [ "join_bytes" ]
   | Verified_field_identity_success | Verified_byte_identity_success
   | Verified_uint64_identity_success | Verified_byte_constant_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
@@ -10617,6 +10843,10 @@ let replay_program_for_scenario = function
       parse_rendered_source "verified byte constant model"
         (render_positive_or_fail "verified byte constant model"
            (Model.midnight_fixed_byte_constant_program ()))
+  | Verified_string_fixed_byte_concat_success ->
+      parse_rendered_source "verified STRING fixed-byte concat model"
+        (render_positive_or_fail "verified STRING fixed-byte concat model"
+           (Model.midnight_string_fixed_byte_concat_program ()))
   | Verified_boolean_value_constant_success ->
       parse_rendered_source "verified Boolean value constant model"
         (render_positive_or_fail "verified Boolean value constant model"
@@ -10818,6 +11048,18 @@ let abi_generated_single_replay_input scenario abi =
         ~entry_arguments:[ source_value ] ~ledger_snapshots:[]
         ~witness_returns:[]
   | Verified_byte_constant_success -> empty "run"
+  | Verified_string_fixed_byte_concat_success ->
+      let part_a =
+        abi_entry_argument label abi ~entry_name:"join_bytes" ~name:"part_a"
+          ~value:(replay_value_bytes_hex "4142")
+      in
+      let part_b =
+        abi_entry_argument label abi ~entry_name:"join_bytes" ~name:"part_b"
+          ~value:(replay_value_bytes_hex "434445")
+      in
+      generated_replay_input_json ~contract ~circuit:"join_bytes"
+        ~entry_arguments:[ part_a; part_b ] ~ledger_snapshots:[]
+        ~witness_returns:[]
   | Verified_boolean_value_constant_success -> empty "run"
   | Verified_field_constant_success -> empty "run"
   | Verified_uint64_constant_arithmetic_success -> empty "constant_arithmetic"
@@ -10955,6 +11197,8 @@ let compile_midnight_replay_scenario scenario iteration =
         generated_proof_runner_script scenario abi
     | Verified_byte_constant_success ->
         generated_proof_runner_script scenario abi
+    | Verified_string_fixed_byte_concat_success ->
+        generated_proof_runner_script scenario abi
     | Verified_boolean_value_constant_success ->
         generated_proof_runner_script scenario abi
     | Verified_field_constant_success ->
@@ -11004,6 +11248,7 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
     | Verified_field_identity_success | Verified_boolean_identity_success
     | Verified_boolean_identity_false_success | Verified_byte_constant_success
+    | Verified_string_fixed_byte_concat_success
     | Verified_boolean_value_constant_success
     | Verified_field_constant_success
     | Verified_uint64_constant_arithmetic_success
@@ -11406,6 +11651,8 @@ let assert_replay_artifact scenario json =
   | Verified_uint64_identity_success | Byte_identity_short_input
   | Uint64_identity_negative | Uint64_identity_overflow ->
       assert_entry_argument_replay_input_row scenario json
+  | Verified_string_fixed_byte_concat_success ->
+      assert_string_concat_replay_input_rows scenario json
   | Verified_witness_hash_disclose_success | Witness_hash_short_return ->
       assert_witness_replay_input_row scenario json
   | Verified_byte_constant_success | Verified_boolean_value_constant_success
@@ -11426,6 +11673,7 @@ let assert_replay_artifact scenario json =
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
+  | Verified_string_fixed_byte_concat_success
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
@@ -11511,6 +11759,7 @@ let assert_replay_artifact scenario json =
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_byte_constant_success
+  | Verified_string_fixed_byte_concat_success
   | Verified_boolean_identity_success | Verified_boolean_identity_false_success
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success

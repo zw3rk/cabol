@@ -805,6 +805,7 @@ let proof_runner_raw_expectations =
     proof_runner_verified "PURE-CONSTANT-ARITHMETIC-OFFICIAL";
     proof_runner_verified "PURE-IDENTITY-OFFICIAL";
     proof_runner_verified "PURE-IDENTITY-UINT-OFFICIAL";
+    proof_runner_verified "STRING-FIXED-BYTE-CONCAT-OFFICIAL";
     proof_runner_input_failure "PURE-IDENTITY-OFFICIAL" "input-adapter"
       "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:source_value"
       "replay-input-validation-failed";

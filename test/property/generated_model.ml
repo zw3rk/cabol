@@ -141,6 +141,12 @@ type statement =
       source : expression;
       spelling : source_spelling;
     }
+  | Stmt_string_delimited_by_size of {
+      statement_id : model_id;
+      target : expression;
+      sources : expression list;
+      spelling : source_spelling;
+    }
   | Stmt_call of {
       statement_id : model_id;
       target_name : string;
@@ -1922,6 +1928,8 @@ let statement_ids = function
   | Stmt_assign { statement_id; target; source; _ }
   | Stmt_disclose { statement_id; source; target; _ } ->
       statement_id :: expression_ids target @ expression_ids source
+  | Stmt_string_delimited_by_size { statement_id; target; sources; _ } ->
+      statement_id :: expression_ids target @ List.concat_map expression_ids sources
   | Stmt_call { statement_id; arguments; returning; _ } ->
       statement_id
       :: List.concat_map expression_ids arguments
@@ -2338,6 +2346,45 @@ let midnight_result_value_declaration =
     canonical_pic = Some "PIC 9";
     canonical_usage = Usage_display;
     semantic_domain = Domain_integer;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
+let midnight_concat_part_a_declaration =
+  {
+    declaration_id = "model:decl:midnight:string-concat:part-a";
+    source_name = "PART-A";
+    compact_name = "part_a";
+    spelling = spelling "05 PART-A OCTET-VECTOR LENGTH 2.";
+    canonical_pic = Some "PIC X(2)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_concat_part_b_declaration =
+  {
+    declaration_id = "model:decl:midnight:string-concat:part-b";
+    source_name = "PART-B";
+    compact_name = "part_b";
+    spelling = spelling "05 PART-B OCTET-VECTOR LENGTH 3.";
+    canonical_pic = Some "PIC X(3)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_concat_joined_declaration =
+  {
+    declaration_id = "model:decl:midnight:string-concat:joined";
+    source_name = "JOINED";
+    compact_name = "joined";
+    spelling = spelling "01 JOINED OCTET-VECTOR LENGTH 5.";
+    canonical_pic = Some "PIC X(5)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
     privacy_role = Local_scratch;
     boundary_phase = Phase_source_only;
   }
@@ -4448,6 +4495,138 @@ let midnight_fixed_byte_constant_program () =
         {
           outcome_id = "model:outcome:midnight:fixed-byte-constant:program";
           return_value = Some "48454C4C4F";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_string_fixed_byte_concat_program () =
+  let part_a =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:string-concat:part-a";
+        compact_name = "part_a";
+      }
+  in
+  let part_b =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:string-concat:part-b";
+        compact_name = "part_b";
+      }
+  in
+  let joined =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:string-concat:joined";
+        compact_name = "joined";
+      }
+  in
+  let concat =
+    Stmt_string_delimited_by_size
+      {
+        statement_id = "model:stmt:midnight:string-concat:join";
+        target = joined;
+        sources = [ part_a; part_b ];
+        spelling =
+          spelling
+            "STRING PART-A DELIMITED BY SIZE PART-B DELIMITED BY SIZE INTO \
+             JOINED";
+      }
+  in
+  let return_value =
+    Stmt_return
+      {
+        statement_id = "model:stmt:midnight:string-concat:return-joined";
+        value = joined;
+        spelling = spelling "GOBACK RETURNING JOINED.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:string-concat:join-bytes";
+      source_name = "JOIN-BYTES";
+      compact_name = "join_bytes";
+      public_arguments =
+        [
+          midnight_concat_part_a_declaration;
+          midnight_concat_part_b_declaration;
+        ];
+      statements = [ concat; return_value ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:string-concat:success";
+            return_value = Some "4142434445";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:string-fixed-byte-concat";
+    contract_name = "STRING-FIXED-BYTE-CONCAT-OFFICIAL";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id = "model:division:midnight:string-concat:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:string-concat:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:string-concat:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:string-concat:working-storage";
+                section_kind = Working_storage_section;
+                declarations = [ midnight_concat_joined_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:string-concat:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id = "model:section:midnight:string-concat:entry";
+                section_kind = Linkage_section;
+                declarations =
+                  [
+                    midnight_concat_part_a_declaration;
+                    midnight_concat_part_b_declaration;
+                  ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [
+        midnight_concat_joined_declaration;
+        midnight_concat_part_a_declaration;
+        midnight_concat_part_b_declaration;
+      ];
+    entry_points = [ entry ];
+    scenarios = [];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:string-concat:program";
+          return_value = Some "4142434445";
           ledger_writes = [];
         };
   }
