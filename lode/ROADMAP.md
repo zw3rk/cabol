@@ -156,8 +156,11 @@ lowered `contract.midnight-abi.json` / `inputAdapterContract` rows for
 the current matrix, including entry arguments, ledger snapshots, witness
 returns, grouped ledger leaves, and bulletin-board bundle members; only
 malformed replay-shape fixtures remain hand-authored. The remaining
-PBT-H work is richer ABI/proof-plan value and expected-output generation,
-map-family breadth, standalone replay, and shrink integration.
+PBT-H work is richer ABI/proof-plan value generation, map proof-output
+family breadth, standalone replay, and shrink integration; current
+positive proof-runner outputs already derive return/ledger-write rows
+from `proofPlan.localProofOutputs` and assert against
+`proofRunnerOutputContract`.
 A versioned `cabol-midnight-replay-input-bundle` wrapper now provides the
 supported multi-circuit evidence model for this contract: CABOL expands
 the bundle to per-circuit v1 replay inputs, invokes the proof runner for

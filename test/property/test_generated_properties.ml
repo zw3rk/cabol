@@ -418,70 +418,6 @@ let proof_runner_script =
    printf 'proof runner replay should not run\\n' >&2\n\
    exit 41\n"
 
-let disclosed_write_proof_runner_script =
-  "#!/bin/sh\n\
-   if [ \"$1\" = \"--fake-version\" ]; then\n\
-   \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
-   \  exit 0\n\
-   fi\n\
-   if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
-   \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-   \  printf '{\"circuit\":\"set_value\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_value\",\"value\":{\"integer\":\"7\"}}]}\\n' > \"$5\"\n\
-   \  printf '{\"circuit\":\"set_value\",\"verified\":true}\\n' > \"$6\"\n\
-   \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
-   \  exit 0\n\
-   fi\n\
-   printf 'proof runner replay should not run\\n' >&2\n\
-   exit 41\n"
-
-let disclosed_bytes_proof_runner_script =
-  "#!/bin/sh\n\
-   if [ \"$1\" = \"--fake-version\" ]; then\n\
-   \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
-   \  exit 0\n\
-   fi\n\
-   if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
-   \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-   \  printf '{\"circuit\":\"set_key\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"ledger_key\",\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}]}\\n' > \"$5\"\n\
-   \  printf '{\"circuit\":\"set_key\",\"verified\":true}\\n' > \"$6\"\n\
-   \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
-   \  exit 0\n\
-   fi\n\
-   printf 'proof runner replay should not run\\n' >&2\n\
-   exit 41\n"
-
-let disclosed_field_proof_runner_script =
-  "#!/bin/sh\n\
-   if [ \"$1\" = \"--fake-version\" ]; then\n\
-   \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
-   \  exit 0\n\
-   fi\n\
-   if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
-   \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-   \  printf '{\"circuit\":\"set_field\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_field\",\"value\":{\"integer\":\"42\"}}]}\\n' > \"$5\"\n\
-   \  printf '{\"circuit\":\"set_field\",\"verified\":true}\\n' > \"$6\"\n\
-   \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
-   \  exit 0\n\
-   fi\n\
-   printf 'proof runner replay should not run\\n' >&2\n\
-   exit 41\n"
-
-let witness_hash_proof_runner_script =
-  "#!/bin/sh\n\
-   if [ \"$1\" = \"--fake-version\" ]; then\n\
-  \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
-  \  exit 0\n\
-   fi\n\
-   if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
-  \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-  \  printf '{\"circuit\":\"post\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"author_public_key\",\"value\":{\"bytesHex\":\"f00102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}]}\\n' > \"$5\"\n\
-  \  printf '{\"circuit\":\"post\",\"verified\":true}\\n' > \"$6\"\n\
-  \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
-  \  exit 0\n\
-   fi\n\
-   printf 'proof runner replay should not run\\n' >&2\n\
-   exit 41\n"
-
 let verifier_reject_proof_runner_script =
   "#!/bin/sh\n\
    if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -610,126 +546,6 @@ let verification_success_not_boolean_proof_runner_script =
    printf 'proof runner replay should not run\\n' >&2\n\
    exit 41\n"
 
-let ledger_proof_runner_script =
-  "#!/bin/sh\n\
-   if [ \"$1\" = \"--fake-version\" ]; then\n\
-   \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
-   \  exit 0\n\
-   fi\n\
-   if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
-   \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-   \  printf '{\"circuit\":\"read_value\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"7\"}}}\\n' > \"$5\"\n\
-   \  printf '{\"circuit\":\"read_value\",\"verified\":true}\\n' > \"$6\"\n\
-   \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
-   \  exit 0\n\
-   fi\n\
-   printf 'proof runner replay should not run\\n' >&2\n\
-   exit 41\n"
-
-let ledger_bytes_proof_runner_script =
-  "#!/bin/sh\n\
-   if [ \"$1\" = \"--fake-version\" ]; then\n\
-   \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
-   \  exit 0\n\
-   fi\n\
-   if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
-   \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-   \  printf '{\"circuit\":\"read_key\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
-   \  printf '{\"circuit\":\"read_key\",\"verified\":true}\\n' > \"$6\"\n\
-   \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
-   \  exit 0\n\
-   fi\n\
-   printf 'proof runner replay should not run\\n' >&2\n\
-   exit 41\n"
-
-let ledger_group_leaf_proof_runner_script =
-  "#!/bin/sh\n\
-   if [ \"$1\" = \"--fake-version\" ]; then\n\
-   \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
-   \  exit 0\n\
-   fi\n\
-   if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
-   \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-   \  printf '{\"circuit\":\"read_nonce\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"42\"}}}\\n' > \"$5\"\n\
-   \  printf '{\"circuit\":\"read_nonce\",\"verified\":true}\\n' > \"$6\"\n\
-   \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
-   \  exit 0\n\
-   fi\n\
-   printf 'proof runner replay should not run\\n' >&2\n\
-   exit 41\n"
-
-let field_identity_proof_runner_script =
-  "#!/bin/sh\n\
-   if [ \"$1\" = \"--fake-version\" ]; then\n\
-   \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
-   \  exit 0\n\
-   fi\n\
-   if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
-   \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-   \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"42\"}}}\\n' > \"$5\"\n\
-   \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
-   \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
-   \  exit 0\n\
-   fi\n\
-   printf 'proof runner replay should not run\\n' >&2\n\
-   exit 41\n"
-
-let byte_constant_proof_runner_script =
-  "#!/bin/sh\n\
-   if [ \"$1\" = \"--fake-version\" ]; then\n\
-   \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
-   \  exit 0\n\
-   fi\n\
-   if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
-   \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-   \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"48454C4C4F\"}}}\\n' > \"$5\"\n\
-   \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
-   \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
-   \  exit 0\n\
-   fi\n\
-   printf 'proof runner replay should not run\\n' >&2\n\
-   exit 41\n"
-
-let boolean_value_constant_proof_runner_script =
-  "#!/bin/sh\n\
-   if [ \"$1\" = \"--fake-version\" ]; then\n\
-   \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
-   \  exit 0\n\
-   fi\n\
-   if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
-   \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-   \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"boolean\":true}}}\\n' > \"$5\"\n\
-   \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
-   \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
-   \  exit 0\n\
-   fi\n\
-   printf 'proof runner replay should not run\\n' >&2\n\
-   exit 41\n"
-
-let boolean_identity_proof_runner_script value =
-  Printf.sprintf
-    "#!/bin/sh\n\
-     if [ \"$1\" = \"--fake-version\" ]; then\n\
-     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
-     \  exit 0\n\
-     fi\n\
-     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
-     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"boolean\":%s}}}\\n' > \"$5\"\n\
-     \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
-     \  printf 'proved %%s verified %%s\\n' \"$5\" \"$6\"\n\
-     \  exit 0\n\
-     fi\n\
-     printf 'proof runner replay should not run\\n' >&2\n\
-     exit 41\n"
-    value
-
-let boolean_identity_true_proof_runner_script =
-  boolean_identity_proof_runner_script "true"
-
-let boolean_identity_false_proof_runner_script =
-  boolean_identity_proof_runner_script "false"
-
 let validation_failure_runner_script =
   "#!/bin/sh\n\
    if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -756,51 +572,6 @@ let bulletin_author_hex =
 let bulletin_zero_message_hex = repeated_hex "00" 64
 
 let bulletin_zero_author_hex = repeated_hex "00" 32
-
-let bulletin_post_proof_runner_script =
-  Printf.sprintf
-    "#!/bin/sh\n\
-     if [ \"$1\" = \"--fake-version\" ]; then\n\
-     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
-     \  exit 0\n\
-     fi\n\
-     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
-     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"post_message\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"board_status\",\"value\":{\"integer\":\"1\"}},{\"compactName\":\"current_message\",\"value\":{\"bytesHex\":\"%s\"}},{\"compactName\":\"author_public_key\",\"value\":{\"bytesHex\":\"%s\"}}]}\\n' > \"$5\"\n\
-     \  printf '{\"circuit\":\"post_message\",\"verified\":true}\\n' > \"$6\"\n\
-     \  printf 'proved %%s verified %%s\\n' \"$5\" \"$6\"\n\
-     \  exit 0\n\
-     fi\n\
-     printf 'proof runner replay should not run\\n' >&2\n\
-     exit 41\n"
-    bulletin_message_hex bulletin_author_hex
-
-let bulletin_bundle_proof_runner_script =
-  Printf.sprintf
-    "#!/bin/sh\n\
-     if [ \"$1\" = \"--fake-version\" ]; then\n\
-     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
-     \  exit 0\n\
-     fi\n\
-     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
-     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  if grep -q '\"post_message\"' \"$4\"; then\n\
-     \    printf '{\"circuit\":\"post_message\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"board_status\",\"value\":{\"integer\":\"1\"}},{\"compactName\":\"current_message\",\"value\":{\"bytesHex\":\"%s\"}},{\"compactName\":\"author_public_key\",\"value\":{\"bytesHex\":\"%s\"}}]}\\n' > \"$5\"\n\
-     \    printf '{\"circuit\":\"post_message\",\"verified\":true}\\n' > \"$6\"\n\
-     \    printf 'proved %%s verified %%s\\n' \"$5\" \"$6\"\n\
-     \    exit 0\n\
-     \  fi\n\
-     \  if grep -q '\"CLEAR-MESSAGE\"' \"$4\" || grep -q '\"clear_message\"' \"$4\"; then\n\
-     \    printf '{\"circuit\":\"clear_message\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"board_status\",\"value\":{\"integer\":\"0\"}},{\"compactName\":\"current_message\",\"value\":{\"bytesHex\":\"%s\"}},{\"compactName\":\"author_public_key\",\"value\":{\"bytesHex\":\"%s\"}}]}\\n' > \"$5\"\n\
-     \    printf '{\"circuit\":\"clear_message\",\"verified\":true}\\n' > \"$6\"\n\
-     \    printf 'proved %%s verified %%s\\n' \"$5\" \"$6\"\n\
-     \    exit 0\n\
-     \  fi\n\
-     fi\n\
-     printf 'proof runner replay should not run\\n' >&2\n\
-     exit 41\n"
-    bulletin_message_hex bulletin_author_hex bulletin_zero_message_hex
-    bulletin_zero_author_hex
 
 let overwide_public_input_code =
   "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:"
@@ -1769,87 +1540,6 @@ let assert_entry_argument_replay_input_row scenario json =
   if String.equal boundary_kind "field" then
     assert_scalar_field_boundary_metadata
       ("entryArguments/" ^ compact_name ^ " replay artifact")
-      json
-
-let expected_ledger_write_output_row = function
-  | Verified_disclosed_write_success ->
-      Some ("current_value", "uint", "Uint<64>", "integer")
-  | Verified_disclosed_bytes_success ->
-      Some ("ledger_key", "bytes", "Bytes<32>", "bytesHex")
-  | Verified_disclosed_field_success ->
-      Some ("current_field", "field", "Field", "integer")
-  | Verified_witness_hash_disclose_success ->
-      Some ("author_public_key", "bytes", "Bytes<32>", "bytesHex")
-  | Static_readiness | Successful_replay | Verified_success
-  | Verified_byte_constant_success | Verified_boolean_value_constant_success
-  | Verified_ledger_success
-  | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
-  | Verified_field_identity_success | Verified_boolean_identity_success
-  | Verified_boolean_identity_false_success | Ledger_snapshot_overflow
-  | Ledger_bytes_short_snapshot
-  | Field_identity_over_modulus | Field_identity_wrong_domain
-  | Boolean_identity_wrong_domain
-  | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
-  | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
-  | Proof_output_not_object | Verification_circuit_mismatch
-  | Verification_output_not_object | Verification_success_conflict
-  | Verification_success_not_boolean | Verifier_reject | Contract_reject
-  | Verified_incomplete_replay_coverage | Verified_bulletin_bundle_success ->
-      None
-
-let assert_ledger_write_output_row scenario json =
-  let compact_name, boundary_kind, compact_type, payload_shape =
-    match expected_ledger_write_output_row scenario with
-    | Some expected -> expected
-    | None ->
-        failwith
-          ("scenario " ^ scenario_name scenario
-         ^ " does not have a ledger write output row")
-  in
-  assert_string [ "proofRunnerOutputValidation"; "status" ]
-    "proof-output-valid" json;
-  assert_bool
-    [ "proofRunnerOutputValidation"; "structuredLedgerWriteOutputsRequired" ]
-    true json;
-  assert_int [ "proofRunnerOutputValidation"; "expectedLedgerWriteOutputCount" ]
-    1 json;
-  assert_int [ "proofRunnerOutputValidation"; "observedLedgerWriteOutputCount" ]
-    1 json;
-  assert_bool
-    [ "proofRunnerOutputValidation"; "structuredReturnOutputRequired" ]
-    false json;
-  assert_int [ "proofRunnerOutputValidation"; "expectedReturnOutputCount" ] 0
-    json;
-  assert_int [ "proofRunnerOutputValidation"; "observedReturnOutputCount" ] 0
-    json;
-  let rows =
-    match
-      json_list_path json [ "proofRunnerOutputValidation"; "ledgerWrites" ]
-    with
-    | Some rows -> rows
-    | None ->
-        failwith
-          "proofRunnerOutputValidation.ledgerWrites expected ledger write row list"
-  in
-  let matches row =
-    json_string_path row [ "section" ] = Some "ledgerWrites"
-    && json_string_path row [ "compactName" ] = Some compact_name
-    && json_string_path row [ "failurePhase" ] = Some "proof-output"
-    && json_string_path row [ "boundaryKind" ] = Some boundary_kind
-    && json_string_path row [ "compactType" ] = Some compact_type
-    && json_string_path row [ "payloadShape" ] = Some payload_shape
-    && json_bool_path row [ "semanticValueDigestPresent" ] = Some true
-    && json_bool_path row [ "semanticValueDigestRedacted" ] = Some true
-    && json_bool_path row [ "payloadRedacted" ] = Some true
-  in
-  if not (List.exists matches rows) then
-    failwith
-      (Printf.sprintf
-         "expected redacted ledgerWrites/%s %s %s proof output row in proof-runner artifact"
-         compact_name boundary_kind compact_type);
-  if String.equal boundary_kind "field" then
-    assert_scalar_field_boundary_metadata
-      ("ledgerWrites/" ^ compact_name ^ " proof output artifact")
       json
 
 let assert_no_replay_input_rows scenario json =
@@ -6964,6 +6654,433 @@ let generated_replay_input_json ~contract ~circuit ~entry_arguments
 let generated_replay_input_string json =
   Cabol_midnight.Midnight_ir.pp_json json ^ "\n"
 
+let missing_proof_output_contract label message =
+  failwith
+    (label ^ " CABOL-GENERATED-PROOF-OUTPUT-MISSING-CONTRACT: " ^ message)
+
+let proof_plan_circuit_rows label abi =
+  match json_list_path abi [ "proofPlan"; "circuits" ] with
+  | Some rows -> rows
+  | None -> missing_proof_output_contract label "proofPlan.circuits missing"
+
+let find_proof_plan_circuit label abi circuit =
+  let normalized_circuit = replay_normalized_name circuit in
+  match
+    proof_plan_circuit_rows label abi
+    |> List.filter (fun row ->
+           match json_string_path row [ "compactName" ] with
+           | Some name ->
+               String.equal (replay_normalized_name name) normalized_circuit
+           | None -> false)
+  with
+  | [ row ] -> row
+  | [] ->
+      missing_proof_output_contract label
+        ("proofPlan circuit not found for " ^ circuit)
+  | _ :: _ :: _ ->
+      missing_proof_output_contract label
+        ("proofPlan circuit is ambiguous for " ^ circuit)
+
+let proof_output_local_outputs label circuit_row =
+  match json_path circuit_row [ "localProofOutputs" ] with
+  | Some (`Assoc _ as outputs) -> outputs
+  | Some _ | None ->
+      missing_proof_output_contract label "localProofOutputs missing"
+
+let proof_output_boundary_value label row =
+  match json_path row [ "boundary" ] with
+  | Some (`Assoc _ as boundary) -> boundary
+  | Some _ ->
+      missing_proof_output_contract label "boundary field is not an object"
+  | None -> row
+
+let proof_output_boundary_kind label row =
+  match json_string_path row [ "boundaryKind" ] with
+  | Some value -> value
+  | None -> (
+      match json_string_path row [ "returnBoundaryKind" ] with
+      | Some value -> value
+      | None ->
+          let boundary = proof_output_boundary_value label row in
+          match json_string_path boundary [ "boundaryKind" ] with
+          | Some value -> value
+          | None -> (
+              match json_string_path boundary [ "returnBoundaryKind" ] with
+              | Some value -> value
+              | None ->
+                  missing_proof_output_contract label
+                    "proof output boundary kind missing"))
+
+let proof_output_exact_byte_length row =
+  match json_int_path row [ "exactByteLength" ] with
+  | Some value -> Some value
+  | None -> (
+      match json_int_path row [ "returnExactByteLength" ] with
+      | Some value -> Some value
+      | None -> (
+          match json_path row [ "boundary" ] with
+          | Some boundary -> (
+              match json_int_path boundary [ "exactByteLength" ] with
+              | Some value -> Some value
+              | None -> json_int_path boundary [ "returnExactByteLength" ])
+          | None -> None))
+
+let generated_proof_output_circuit_key circuit =
+  circuit |> String.lowercase_ascii
+  |> String.map (function '-' -> '_' | ch -> ch)
+
+let generated_proof_output_value label scenario ~section ~circuit ~index row =
+  let boundary_kind = proof_output_boundary_kind label row in
+  let exact_byte_length = proof_output_exact_byte_length row in
+  let bytes_by_length ~default =
+    match exact_byte_length with
+    | Some 64 -> bulletin_message_hex
+    | Some 32 -> default
+    | Some 5 -> "48454C4C4F"
+    | Some _ | None -> default
+  in
+  match (section, generated_proof_output_circuit_key circuit, boundary_kind) with
+  | "returnValue", "commit", "bytes" -> replay_value_bytes_hex base_secret_hex
+  | "returnValue", "read_value", "uint" -> replay_value_integer "7"
+  | "returnValue", "read_key", "bytes" -> replay_value_bytes_hex base_secret_hex
+  | "returnValue", "read_nonce", "uint" -> replay_value_integer "42"
+  | "returnValue", "run", ("field" | "uint") -> replay_value_integer "42"
+  | "returnValue", "run", "bytes" ->
+      replay_value_bytes_hex (bytes_by_length ~default:base_secret_hex)
+  | "returnValue", "run", "boolean" ->
+      replay_value_boolean
+        (match scenario with
+        | Verified_boolean_identity_false_success -> false
+        | _ -> true)
+  | "ledgerWrites", "set_value", "uint" -> replay_value_integer "7"
+  | "ledgerWrites", "set_key", "bytes" ->
+      replay_value_bytes_hex base_secret_hex
+  | "ledgerWrites", "set_field", "field" -> replay_value_integer "42"
+  | "ledgerWrites", "post", "bytes" ->
+      replay_value_bytes_hex bulletin_author_hex
+  | "ledgerWrites", "post_message", "uint" -> replay_value_integer "1"
+  | "ledgerWrites", "post_message", "bytes" ->
+      replay_value_bytes_hex (bytes_by_length ~default:bulletin_author_hex)
+  | "ledgerWrites", "clear_message", "uint" -> replay_value_integer "0"
+  | "ledgerWrites", "clear_message", "bytes" ->
+      let bytes_hex =
+        match exact_byte_length with
+        | Some 64 -> bulletin_zero_message_hex
+        | Some 32 -> bulletin_zero_author_hex
+        | Some n -> repeated_hex "00" n
+        | None -> bulletin_zero_author_hex
+      in
+      replay_value_bytes_hex bytes_hex
+  | _ ->
+      missing_proof_output_contract label
+        (Printf.sprintf
+           "no generated proof-output value for circuit %s section %s row %d kind %s"
+           circuit section index boundary_kind)
+
+let generated_ledger_write_output_row label scenario circuit index row =
+  let compact_name = require_json_string label [ "compactName" ] row in
+  `Assoc
+    [
+      ("compactName", `String compact_name);
+      ( "value",
+        generated_proof_output_value label scenario ~section:"ledgerWrites"
+          ~circuit ~index row );
+    ]
+
+let generated_return_value_output label scenario circuit return_value =
+  match json_bool_path return_value [ "present" ] with
+  | Some true ->
+      Some
+        (`Assoc
+          [
+            ( "value",
+              generated_proof_output_value label scenario
+                ~section:"returnValue" ~circuit ~index:0 return_value );
+          ])
+  | Some false | None -> None
+
+let generated_proof_output_json_from_abi label scenario abi circuit =
+  let circuit_row = find_proof_plan_circuit label abi circuit in
+  let local_outputs = proof_output_local_outputs label circuit_row in
+  let ledger_writes =
+    match json_list_path local_outputs [ "ledgerWrites" ] with
+    | Some rows -> rows
+    | None -> []
+  in
+  let map_ledger_writes =
+    match json_list_path local_outputs [ "mapLedgerWrites" ] with
+    | Some rows -> rows
+    | None -> []
+  in
+  if map_ledger_writes <> [] then
+    missing_proof_output_contract label
+      "mapLedgerWrites are intentionally left for the MZK-K proof-output slice";
+  let return_value =
+    match json_path local_outputs [ "returnValue" ] with
+    | Some (`Assoc _ as row) -> row
+    | Some _ | None ->
+        missing_proof_output_contract label "returnValue contract missing"
+  in
+  let ledger_output_rows =
+    ledger_writes
+    |> List.mapi
+         (fun index row ->
+           generated_ledger_write_output_row label scenario circuit index row)
+  in
+  let return_output =
+    generated_return_value_output label scenario circuit return_value
+  in
+  let optional_ledger_writes =
+    if ledger_output_rows = [] then []
+    else [ ("ledgerWrites", `List ledger_output_rows) ]
+  in
+  let optional_return =
+    match return_output with
+    | Some output -> [ ("returnValue", output) ]
+    | None -> []
+  in
+  `Assoc
+    ([
+       ("circuit", `String circuit);
+       ("proof", `String "fake-proof");
+     ]
+    @ optional_ledger_writes @ optional_return)
+
+let generated_proof_runner_circuits_for_scenario = function
+  | Successful_replay | Verified_success -> [ "commit" ]
+  | Verified_disclosed_write_success -> [ "set_value" ]
+  | Verified_disclosed_bytes_success -> [ "set_key" ]
+  | Verified_disclosed_field_success -> [ "set_field" ]
+  | Verified_witness_hash_disclose_success -> [ "post" ]
+  | Verified_ledger_success -> [ "read_value" ]
+  | Verified_ledger_bytes_success -> [ "read_key" ]
+  | Verified_ledger_group_leaf_success -> [ "read_nonce" ]
+  | Verified_field_identity_success | Verified_byte_constant_success
+  | Verified_boolean_value_constant_success | Verified_boolean_identity_success
+  | Verified_boolean_identity_false_success ->
+      [ "run" ]
+  | Verified_incomplete_replay_coverage -> [ "post_message" ]
+  | Verified_bulletin_bundle_success -> [ "post_message"; "clear_message" ]
+  | scenario ->
+      failwith
+        ("scenario " ^ scenario_name scenario
+       ^ " does not use generated proof-output rows")
+
+let proof_runner_emit_json_lines ~proof_output ~verification_output =
+  Printf.sprintf
+    "  printf '%%s\\n' %s > \"$5\"\n\
+     \  printf '%%s\\n' %s > \"$6\"\n\
+     \  printf 'proved %%s verified %%s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n"
+    (Filename.quote (Yojson.Safe.to_string proof_output))
+    (Filename.quote (Yojson.Safe.to_string verification_output))
+
+let proof_runner_case_lines circuit proof_output verification_output =
+  Printf.sprintf
+    "  if grep -q '\"circuit\"[[:space:]]*:[[:space:]]*\"%s\"' \"$4\"; then\n%s  fi\n"
+    circuit
+    (proof_runner_emit_json_lines ~proof_output ~verification_output)
+
+let generated_proof_runner_script scenario abi =
+  let label = "ABI-derived proof output " ^ scenario_name scenario in
+  let outputs =
+    generated_proof_runner_circuits_for_scenario scenario
+    |> List.map (fun circuit ->
+           let proof_output =
+             generated_proof_output_json_from_abi label scenario abi circuit
+           in
+           let verification_output =
+             `Assoc [ ("circuit", `String circuit); ("verified", `Bool true) ]
+           in
+           (circuit, proof_output, verification_output))
+  in
+  let body =
+    match outputs with
+    | [ (_circuit, proof_output, verification_output) ] ->
+        proof_runner_emit_json_lines ~proof_output ~verification_output
+    | _ ->
+        outputs
+        |> List.map (fun (circuit, proof_output, verification_output) ->
+               proof_runner_case_lines circuit proof_output verification_output)
+        |> String.concat ""
+  in
+  "#!/bin/sh\n\
+   if [ \"$1\" = \"--fake-version\" ]; then\n\
+   \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+   \  exit 0\n\
+   fi\n\
+   if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+   \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n"
+  ^ body
+  ^ "fi\n\
+     printf 'proof runner replay should not run\\n' >&2\n\
+     exit 41\n"
+
+let proof_output_contract_circuit_row label circuit artifact =
+  let rows =
+    require_json_list label
+      [ "officialDirectProofRunner"; "proofRunnerOutputContract"; "circuits" ]
+      artifact
+  in
+  let normalized_circuit = replay_normalized_name circuit in
+  match
+    rows
+    |> List.filter (fun row ->
+           match json_string_path row [ "compactName" ] with
+           | Some name ->
+               String.equal (replay_normalized_name name) normalized_circuit
+           | None -> false)
+  with
+  | [ row ] -> row
+  | [] ->
+      failwith
+        (Printf.sprintf
+           "%s expected proofRunnerOutputContract circuit row for %s" label
+           circuit)
+  | _ :: _ :: _ ->
+      failwith
+        (Printf.sprintf "%s ambiguous proofRunnerOutputContract rows for %s"
+           label circuit)
+
+let proof_output_contract_compact_type label row =
+  match json_string_path row [ "compactType" ] with
+  | Some value -> value
+  | None -> (
+      match json_string_path row [ "returnType" ] with
+      | Some value -> value
+      | None ->
+          let boundary = proof_output_boundary_value label row in
+          match json_string_path boundary [ "compactType" ] with
+          | Some value -> value
+          | None -> (
+              match json_string_path boundary [ "returnType" ] with
+              | Some value -> value
+              | None ->
+                  failwith
+                    (label ^ " proof output contract row missing compact type")))
+
+let proof_output_payload_shape_for_boundary_kind = function
+  | "bytes" -> "bytesHex"
+  | "uint" | "field" -> "integer"
+  | "boolean" -> "boolean"
+  | kind -> failwith ("unsupported proof output boundary kind " ^ kind)
+
+let find_redacted_proof_output_row label ~section ~compact_name rows =
+  let normalized_name = replay_normalized_name compact_name in
+  match
+    rows
+    |> List.filter (fun row ->
+           json_string_path row [ "section" ] = Some section
+           &&
+           match json_string_path row [ "compactName" ] with
+           | Some actual ->
+               String.equal (replay_normalized_name actual) normalized_name
+           | None -> false)
+  with
+  | [ row ] -> row
+  | [] ->
+      failwith
+        (Printf.sprintf "%s missing redacted proof-output row %s/%s" label
+           section compact_name)
+  | _ :: _ :: _ ->
+      failwith
+        (Printf.sprintf "%s duplicate redacted proof-output row %s/%s" label
+           section compact_name)
+
+let assert_redacted_proof_output_row_matches_contract label artifact ~section
+    ~compact_name contract_row row =
+  let boundary_kind = proof_output_boundary_kind label contract_row in
+  let compact_type = proof_output_contract_compact_type label contract_row in
+  let payload_shape =
+    proof_output_payload_shape_for_boundary_kind boundary_kind
+  in
+  assert_string [ "section" ] section row;
+  assert_string [ "compactName" ] compact_name row;
+  assert_string [ "failurePhase" ] "proof-output" row;
+  assert_string [ "boundaryKind" ] boundary_kind row;
+  assert_string [ "compactType" ] compact_type row;
+  assert_string [ "payloadShape" ] payload_shape row;
+  assert_bool [ "semanticValueDigestPresent" ] true row;
+  assert_bool [ "semanticValueDigestRedacted" ] true row;
+  assert_bool [ "payloadRedacted" ] true row;
+  if String.equal boundary_kind "field" then
+    assert_scalar_field_boundary_metadata
+      (section ^ "/" ^ compact_name ^ " proof output artifact")
+      artifact
+
+let assert_proof_output_validation_matches_contract
+    ?(path = [ "proofRunnerOutputValidation" ]) label artifact circuit
+    validation_owner =
+  let contract_row = proof_output_contract_circuit_row label circuit artifact in
+  let _validation = require_json_value label path validation_owner in
+  let ledger_writes =
+    require_json_list label [ "ledgerWrites" ] contract_row
+  in
+  let expected_ledger_count =
+    require_json_int label [ "ledgerWriteOutputCount" ] contract_row
+  in
+  let expected_map_count =
+    require_json_int label [ "mapLedgerWriteOutputCount" ] contract_row
+  in
+  let expected_return_count =
+    require_json_int label [ "returnOutputCount" ] contract_row
+  in
+  assert_string (path @ [ "status" ]) "proof-output-valid" validation_owner;
+  assert_bool (path @ [ "structuredLedgerWriteOutputsRequired" ])
+    (expected_ledger_count > 0) validation_owner;
+  assert_bool (path @ [ "structuredMapLedgerWriteOutputsRequired" ])
+    (expected_map_count > 0) validation_owner;
+  assert_bool (path @ [ "structuredReturnOutputRequired" ])
+    (expected_return_count > 0) validation_owner;
+  assert_int (path @ [ "expectedLedgerWriteOutputCount" ])
+    expected_ledger_count validation_owner;
+  assert_int (path @ [ "observedLedgerWriteOutputCount" ])
+    expected_ledger_count validation_owner;
+  assert_int (path @ [ "expectedMapLedgerWriteOutputCount" ])
+    expected_map_count validation_owner;
+  assert_int (path @ [ "observedMapLedgerWriteOutputCount" ])
+    expected_map_count validation_owner;
+  assert_int (path @ [ "expectedReturnOutputCount" ])
+    expected_return_count validation_owner;
+  assert_int (path @ [ "observedReturnOutputCount" ])
+    expected_return_count validation_owner;
+  if expected_map_count <> 0 then
+    failwith
+      (label
+     ^ " map proof-output rows should stay out of the generated positive replay matrix");
+  let redacted_ledger_rows =
+    require_json_list label (path @ [ "ledgerWrites" ]) validation_owner
+  in
+  if List.length ledger_writes <> expected_ledger_count then
+    failwith
+      (Printf.sprintf
+         "%s proof output contract ledgerWrites length %d did not match count %d"
+         label (List.length ledger_writes) expected_ledger_count);
+  List.iter
+    (fun contract_row ->
+      let compact_name =
+        require_json_string label [ "compactName" ] contract_row
+      in
+      let row =
+        find_redacted_proof_output_row label ~section:"ledgerWrites"
+          ~compact_name redacted_ledger_rows
+      in
+      assert_redacted_proof_output_row_matches_contract label artifact
+        ~section:"ledgerWrites" ~compact_name contract_row row)
+    ledger_writes;
+  let return_contract =
+    require_json_value label [ "returnValue" ] contract_row
+  in
+  if expected_return_count = 0 then
+    assert_null (path @ [ "returnValue" ]) validation_owner
+  else
+    let return_row =
+      require_json_value label (path @ [ "returnValue" ]) validation_owner
+    in
+    assert_redacted_proof_output_row_matches_contract label artifact
+      ~section:"returnValue" ~compact_name:"returnValue" return_contract
+      return_row
+
 type abi_boundary_fields = {
   boundary_kind_field : string;
   exact_byte_length_field : string;
@@ -8579,6 +8696,8 @@ let compile_midnight_replay_scenario scenario iteration =
   let proof_runner = Filename.concat dir "fake-midnight-proof-runner" in
   write_executable serializer serializer_script;
   write_executable proof_tool proof_tool_script;
+  let program = replay_program_for_scenario scenario in
+  let abi = midnight_abi_json program in
   write_executable proof_runner
     (match scenario with
     | Verifier_reject -> verifier_reject_proof_runner_script
@@ -8595,36 +8714,41 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verification_success_not_boolean ->
         verification_success_not_boolean_proof_runner_script
     | Verified_incomplete_replay_coverage ->
-        bulletin_post_proof_runner_script
-    | Verified_bulletin_bundle_success -> bulletin_bundle_proof_runner_script
-    | Verified_disclosed_write_success -> disclosed_write_proof_runner_script
-    | Verified_disclosed_bytes_success -> disclosed_bytes_proof_runner_script
-    | Verified_disclosed_field_success -> disclosed_field_proof_runner_script
+        generated_proof_runner_script scenario abi
+    | Verified_bulletin_bundle_success ->
+        generated_proof_runner_script scenario abi
+    | Verified_disclosed_write_success ->
+        generated_proof_runner_script scenario abi
+    | Verified_disclosed_bytes_success ->
+        generated_proof_runner_script scenario abi
+    | Verified_disclosed_field_success ->
+        generated_proof_runner_script scenario abi
     | Verified_witness_hash_disclose_success ->
-        witness_hash_proof_runner_script
-    | Verified_ledger_success -> ledger_proof_runner_script
-    | Verified_ledger_bytes_success -> ledger_bytes_proof_runner_script
+        generated_proof_runner_script scenario abi
+    | Verified_ledger_success -> generated_proof_runner_script scenario abi
+    | Verified_ledger_bytes_success -> generated_proof_runner_script scenario abi
     | Verified_ledger_group_leaf_success ->
-        ledger_group_leaf_proof_runner_script
-    | Verified_field_identity_success -> field_identity_proof_runner_script
+        generated_proof_runner_script scenario abi
+    | Verified_field_identity_success ->
+        generated_proof_runner_script scenario abi
     | Verified_boolean_identity_success ->
-        boolean_identity_true_proof_runner_script
+        generated_proof_runner_script scenario abi
     | Verified_boolean_identity_false_success ->
-        boolean_identity_false_proof_runner_script
-    | Verified_byte_constant_success -> byte_constant_proof_runner_script
+        generated_proof_runner_script scenario abi
+    | Verified_byte_constant_success ->
+        generated_proof_runner_script scenario abi
     | Verified_boolean_value_constant_success ->
-        boolean_value_constant_proof_runner_script
+        generated_proof_runner_script scenario abi
+    | Successful_replay | Verified_success ->
+        generated_proof_runner_script scenario abi
     | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
     | Field_identity_over_modulus | Field_identity_wrong_domain
     | Boolean_identity_wrong_domain
     | Replay_invalid_json | Replay_top_level_array
     | Replay_missing_entry_arguments_section ->
         validation_failure_runner_script
-    | Static_readiness | Successful_replay | Verified_success
-    | Overwide_public_input ->
+    | Static_readiness | Overwide_public_input ->
         proof_runner_script);
-  let program = replay_program_for_scenario scenario in
-  let abi = midnight_abi_json program in
   let replay_input_path =
     match scenario with
     | Static_readiness -> None
@@ -8776,7 +8900,7 @@ let assert_replay_machine_diagnostics scenario json =
     (assert_replay_machine_diagnostic_row scenario ~status ~outcome)
     expected rows
 
-let assert_bulletin_bundle_replay_run expected_circuit row =
+let assert_bulletin_bundle_replay_run artifact expected_circuit row =
   assert_string [ "circuit" ] expected_circuit row;
   assert_string [ "replayInputValidation"; "status" ] "replay-input-valid"
     row;
@@ -8807,15 +8931,9 @@ let assert_bulletin_bundle_replay_run expected_circuit row =
   assert_bool [ "verifierResult"; "circuitMatches" ] true row;
   assert_bool [ "verifierResult"; "verified" ] true row;
   assert_string [ "verifierResult"; "successField" ] "verified" row;
-  assert_string [ "proofRunnerOutputValidation"; "status" ]
-    "proof-output-valid" row;
-  assert_int
-    [ "proofRunnerOutputValidation"; "expectedLedgerWriteOutputCount" ]
-    3 row;
-  assert_int
-    [ "proofRunnerOutputValidation"; "observedLedgerWriteOutputCount" ]
-    3 row;
-  assert_list_length [ "proofRunnerOutputValidation"; "ledgerWrites" ] 3 row
+  assert_proof_output_validation_matches_contract
+    ("bulletin bundle " ^ expected_circuit)
+    artifact expected_circuit row
 
 let assert_bulletin_bundle_replay_artifact json =
   assert_null [ "replayInputTopLevelShapeStatus" ] json;
@@ -8890,8 +9008,8 @@ let assert_bulletin_bundle_replay_artifact json =
   in
   (match replay_runs with
   | [ post_run; clear_run ] ->
-      assert_bulletin_bundle_replay_run "post_message" post_run;
-      assert_bulletin_bundle_replay_run "clear_message" clear_run
+      assert_bulletin_bundle_replay_run json "post_message" post_run;
+      assert_bulletin_bundle_replay_run json "clear_message" clear_run
   | runs ->
       failwith
         (Printf.sprintf
@@ -9050,11 +9168,9 @@ let assert_replay_artifact scenario json =
       assert_ledger_replay_input_row scenario json
   | Verified_disclosed_write_success | Verified_disclosed_bytes_success
   | Verified_disclosed_field_success ->
-      assert_entry_argument_replay_input_row scenario json;
-      assert_ledger_write_output_row scenario json
+      assert_entry_argument_replay_input_row scenario json
   | Verified_witness_hash_disclose_success ->
-      assert_witness_replay_input_row scenario json;
-      assert_ledger_write_output_row scenario json
+      assert_witness_replay_input_row scenario json
   | Verified_byte_constant_success | Verified_boolean_value_constant_success ->
       assert_no_replay_input_rows scenario json
   | Verified_field_identity_success | Field_identity_over_modulus
@@ -9063,6 +9179,25 @@ let assert_replay_artifact scenario json =
   | Verified_boolean_identity_success | Verified_boolean_identity_false_success
   | Boolean_identity_wrong_domain ->
       assert_boolean_identity_replay_input_row scenario json
+  | _ -> ());
+  (match scenario with
+  | Successful_replay | Verified_success | Verified_disclosed_write_success
+  | Verified_disclosed_bytes_success | Verified_disclosed_field_success
+  | Verified_witness_hash_disclose_success | Verified_ledger_success
+  | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
+  | Verified_field_identity_success | Verified_boolean_identity_success
+  | Verified_boolean_identity_false_success | Verified_byte_constant_success
+  | Verified_boolean_value_constant_success | Verified_incomplete_replay_coverage ->
+      let circuit =
+        match generated_proof_runner_circuits_for_scenario scenario with
+        | [ circuit ] -> circuit
+        | _ ->
+            failwith
+              ("scenario " ^ scenario_name scenario
+             ^ " expected one generated proof-output circuit")
+      in
+      assert_proof_output_validation_matches_contract
+        ("scenario " ^ scenario_name scenario) json circuit json
   | _ -> ());
   assert_non_null [ "artifactDigests"; "midnightAbi" ] json;
   assert_string [ "sourceArtifactStatuses"; "midnightAbi"; "digestAlgorithm" ]

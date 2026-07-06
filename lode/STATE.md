@@ -5395,7 +5395,13 @@ evidence. The same ABI-row selection discipline now applies to normal
 generated proof-runner replay-schema inputs for pure, ledger-read,
 ledger-write, group-leaf, witness, Field/Boolean identity, and
 bulletin-board bundle scenarios; richer value generation and expected
-proof-output generation remain PBT-H work.
+proof-output family breadth remain PBT-H work. Positive proof-runner
+outputs for the current replay-schema matrix now derive required return
+and ledger-write rows from `proofPlan.localProofOutputs`, and replay
+assertions compare `proofRunnerOutputValidation` against
+`proofRunnerOutputContract` instead of scenario-name tables; deterministic
+model fixtures still provide scalar/byte/Boolean payload profiles, and
+map proof-output generation remains blocked on MZK-K/MZK-L semantics.
 Parser-owned target/disclosure failures now carry machine-readable
 parser diagnostic codes (`CABOL-TARGET-MISSING`,
 `CABOL-TARGET-UNKNOWN`, `CABOL-TARGET-UNSUPPORTED`, and
