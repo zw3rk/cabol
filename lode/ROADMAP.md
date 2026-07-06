@@ -134,6 +134,11 @@ matching, one covered and one missing proof circuit,
 `officialSuccessGateStatus:
 blocked-incomplete-proof-circuit-replay-coverage`, and machine outcome
 `success-trusted-incomplete-replay-coverage` with `officialZkir: false`.
+The generated-property harness now owns that incomplete-coverage source
+shape: its typed model and positive renderer emit the full two-entry
+`PRIVACY-BULLETIN-BOARD`, and the replay-schema property compiles the
+rendered generated source while still supplying only the single
+`post_message` replay input.
 A versioned `cabol-midnight-replay-input-bundle` wrapper now provides the
 supported multi-circuit evidence model for this contract: CABOL expands
 the bundle to per-circuit v1 replay inputs, invokes the proof runner for

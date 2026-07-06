@@ -3347,6 +3347,189 @@ let assert_midnight_positive_intent label model_program (parsed : Ast.program) =
         (Printf.sprintf "%s expected one model entry and one parsed entry"
            label)
 
+let is_privacy_bulletin_board_model model_program =
+  String.equal model_program.Model.program_id
+    "model:program:midnight:privacy-bulletin-board"
+
+let parsed_entry_by_name label name (parsed : Ast.program) =
+  match
+    List.find_opt
+      (fun (entry : Ast.entry_point Ast.node) ->
+        String.equal entry.Ast.node.entry_name name)
+      parsed.procedure.node.entry_points
+  with
+  | Some entry -> entry.Ast.node
+  | None ->
+      failwith
+        (Printf.sprintf "%s missing parsed ENTRY-POINT %s" label name)
+
+let assert_reject_transaction_code label expected_code statement =
+  match statement.Ast.node with
+  | Ast.RejectTransactionStmt { reject_code; _ } ->
+      assert_string_equal (label ^ " reject code") expected_code reject_code
+  | _ -> failwith (label ^ " expected REJECT-TRANSACTION")
+
+let assert_guard_reject label expected_condition expected_code statement =
+  match statement.Ast.node with
+  | Ast.IfStmt { condition; then_stmts; else_stmts } ->
+      assert_string_equal (label ^ " condition") expected_condition
+        (Cabol_common.Ast_pp.show_condition condition.Ast.node);
+      (match else_stmts with
+      | None -> ()
+      | Some _ -> failwith (label ^ " guard should not have ELSE branch"));
+      (match then_stmts with
+      | [ reject ] -> assert_reject_transaction_code label expected_code reject
+      | statements ->
+          failwith
+            (Printf.sprintf "%s expected one reject statement, got %d" label
+               (List.length statements)))
+  | _ -> failwith (label ^ " expected IF guard")
+
+let assert_disclosure_source_integer label expected = function
+  | Ast.OpInteger actual when actual = expected -> ()
+  | actual ->
+      failwith
+        (Printf.sprintf "%s disclosure source expected integer %d, got %s"
+           label expected (Cabol_common.Ast_pp.show_operand actual))
+
+let assert_disclosure_source_identifier label expected = function
+  | Ast.OpIdentifier actual -> assert_string_equal label expected actual
+  | actual ->
+      failwith
+        (Printf.sprintf "%s disclosure source expected identifier %s, got %s"
+           label expected (Cabol_common.Ast_pp.show_operand actual))
+
+let assert_disclosure_source_spaces label = function
+  | Ast.OpLiteral "" -> ()
+  | actual ->
+      failwith
+        (Printf.sprintf "%s disclosure source expected SPACES, got %s" label
+           (Cabol_common.Ast_pp.show_operand actual))
+
+let assert_disclosure_source_low_values label = function
+  | Ast.OpIdentifier "LOW-VALUES" -> ()
+  | actual ->
+      failwith
+        (Printf.sprintf "%s disclosure source expected LOW-VALUES, got %s"
+           label (Cabol_common.Ast_pp.show_operand actual))
+
+let assert_bulletin_disclosure label assert_source expected_target statement =
+  match statement.Ast.node with
+  | Ast.MoveDisclosureStmt (source, dest) ->
+      assert_source source.Ast.node;
+      assert_operand_identifier (label ^ " disclosure target") expected_target
+        dest
+  | _ -> failwith (label ^ " expected MOVE ... WITH DISCLOSURE")
+
+let assert_privacy_bulletin_board_intent label model_program
+    (parsed : Ast.program) =
+  if parsed.procedure.node.paragraphs <> [] then
+    failwith (label ^ " bulletin source should not parse paragraphs");
+  (match model_program.Model.entry_points with
+  | [ post_model; clear_model ] ->
+      assert_string_equal (label ^ " post model entry") "POST-MESSAGE"
+        post_model.source_name;
+      assert_string_equal (label ^ " clear model entry") "CLEAR-MESSAGE"
+        clear_model.source_name
+  | entries ->
+      failwith
+        (Printf.sprintf "%s expected two bulletin model entries, got %d"
+           label (List.length entries)));
+  if List.length parsed.procedure.node.entry_points <> 2 then
+    failwith
+      (Printf.sprintf "%s expected two parsed entry points, got %d" label
+         (List.length parsed.procedure.node.entry_points));
+  let post = parsed_entry_by_name label "POST-MESSAGE" parsed in
+  let clear = parsed_entry_by_name label "CLEAR-MESSAGE" parsed in
+  assert_string_list_equal (label ^ " post USING") [ "PASSING-MESSAGE" ]
+    post.entry_using;
+  assert_string_list_equal (label ^ " clear USING") [] clear.entry_using;
+  let post_statements = List.concat post.entry_sentences in
+  let clear_statements = List.concat clear.entry_sentences in
+  if
+    List.exists
+      (fun stmt -> statement_has_persistent_hash_call stmt.Ast.node)
+      (post_statements @ clear_statements)
+  then failwith (label ^ " parsed old PERSISTENT-HASH CALL");
+  (match post_statements with
+  | [
+   post_guard;
+   post_call;
+   post_assign;
+   post_status;
+   post_message;
+   post_author;
+   post_exit;
+  ] ->
+      assert_guard_reject (label ^ " post guard") "NOT STATUS-VACANT"
+        "BB-POST-001" post_guard;
+      assert_midnight_call_statement_intent (label ^ " post")
+        model_program
+        (List.nth (List.hd model_program.Model.entry_points).statements 1)
+        post_call;
+      assert_midnight_assignment_statement_intent (label ^ " post")
+        model_program
+        (List.nth (List.hd model_program.Model.entry_points).statements 2)
+        post_assign;
+      assert_bulletin_disclosure (label ^ " post status")
+        (assert_disclosure_source_integer (label ^ " post status") 1)
+        "BOARD-STATUS" post_status;
+      assert_bulletin_disclosure (label ^ " post message")
+        (assert_disclosure_source_identifier (label ^ " post message")
+           "PASSING-MESSAGE")
+        "CURRENT-MESSAGE" post_message;
+      assert_bulletin_disclosure (label ^ " post author")
+        (assert_disclosure_source_identifier (label ^ " post author")
+           "DERIVED-KEY")
+        "AUTHOR-PUBLIC-KEY" post_author;
+      (match post_exit.Ast.node with
+      | Ast.ExitCircuitStmt -> ()
+      | _ -> failwith (label ^ " post expected EXIT-CIRCUIT"))
+  | statements ->
+      failwith
+        (Printf.sprintf "%s expected seven post statements, got %d" label
+           (List.length statements)));
+  (match clear_statements with
+  | [
+   clear_vacant_guard;
+   clear_call;
+   clear_assign;
+   clear_auth_guard;
+   clear_status;
+   clear_message;
+   clear_author;
+   clear_exit;
+  ] ->
+      assert_guard_reject (label ^ " clear vacant guard")
+        "NOT STATUS-OCCUPIED" "BB-CLEAR-001" clear_vacant_guard;
+      let clear_model = List.nth model_program.Model.entry_points 1 in
+      assert_midnight_call_statement_intent (label ^ " clear") model_program
+        (List.nth clear_model.statements 1)
+        clear_call;
+      assert_midnight_assignment_statement_intent (label ^ " clear")
+        model_program
+        (List.nth clear_model.statements 2)
+        clear_assign;
+      assert_guard_reject (label ^ " clear auth guard")
+        "DERIVED-KEY IS NOT EQUAL TO AUTHOR-PUBLIC-KEY" "BB-AUTH-001"
+        clear_auth_guard;
+      assert_bulletin_disclosure (label ^ " clear status")
+        (assert_disclosure_source_integer (label ^ " clear status") 0)
+        "BOARD-STATUS" clear_status;
+      assert_bulletin_disclosure (label ^ " clear message")
+        (assert_disclosure_source_spaces (label ^ " clear message"))
+        "CURRENT-MESSAGE" clear_message;
+      assert_bulletin_disclosure (label ^ " clear author")
+        (assert_disclosure_source_low_values (label ^ " clear author"))
+        "AUTHOR-PUBLIC-KEY" clear_author;
+      (match clear_exit.Ast.node with
+      | Ast.ExitCircuitStmt -> ()
+      | _ -> failwith (label ^ " clear expected EXIT-CIRCUIT"))
+  | statements ->
+      failwith
+        (Printf.sprintf "%s expected eight clear statements, got %d" label
+           (List.length statements)))
+
 let expected_cardano_paragraph_name label (model_entry : Model.entry_point) =
   match model_entry.source_name with
   | "VALIDATE" -> "MAIN-LOGIC"
@@ -3400,6 +3583,9 @@ let assert_positive_parser_intent label model_program
   match model_program.target with
   | Model.Cardano_uplc_v3 ->
       assert_cardano_positive_intent label model_program parsed
+  | Model.Midnight_zkir_v1 when is_privacy_bulletin_board_model model_program
+    ->
+      assert_privacy_bulletin_board_intent label model_program parsed
   | Model.Midnight_zkir_v1 ->
       assert_midnight_positive_intent label model_program parsed
   | Model.Unsupported_target _ ->
@@ -3665,6 +3851,85 @@ let assert_generated_model_skeleton () =
   | _ ->
       failwith
         "midnight witness hash disclosure model must contain four declarations");
+  let bulletin = Model.midnight_privacy_bulletin_board_program () in
+  assert_model_ids_nonempty "midnight privacy bulletin board model" bulletin;
+  assert_target "midnight privacy bulletin board model" "MIDNIGHT-ZKIR-V1"
+    bulletin;
+  assert_backend "midnight privacy bulletin board model" "official-direct-zkir"
+    bulletin;
+  if not (program_contains_intrinsic "PERSISTENT-HASH" bulletin) then
+    failwith
+      "midnight privacy bulletin board model must preserve intrinsic hash intent";
+  (match bulletin.entry_points with
+  | [ post; clear ] ->
+      assert_string_equal "midnight privacy bulletin board post compact"
+        "post_message" post.compact_name;
+      assert_string_equal "midnight privacy bulletin board clear compact"
+        "clear_message" clear.compact_name;
+      (match post.expected_outcome with
+      | Model.Expect_success { ledger_writes; _ } ->
+          assert_string_list_equal
+            "midnight privacy bulletin board post ledger writes"
+            [ "board_status"; "current_message"; "author_public_key" ]
+            ledger_writes
+      | Model.Expect_failure _ ->
+          failwith "midnight privacy bulletin board post must be successful");
+      (match clear.expected_outcome with
+      | Model.Expect_success { ledger_writes; _ } ->
+          assert_string_list_equal
+            "midnight privacy bulletin board clear ledger writes"
+            [ "board_status"; "current_message"; "author_public_key" ]
+            ledger_writes
+      | Model.Expect_failure _ ->
+          failwith "midnight privacy bulletin board clear must be successful")
+  | entries ->
+      failwith
+        (Printf.sprintf
+           "midnight privacy bulletin board model must contain two entries, got %d"
+           (List.length entries)));
+  (match bulletin.declarations with
+  | [
+   domain;
+   derived;
+   board_status;
+   current_message;
+   author_public_key;
+   witness_secret;
+   passing_message;
+  ] ->
+      if domain.privacy_role <> Model.Source_only then
+        failwith
+          "midnight privacy bulletin board domain separator must be source-only";
+      if derived.privacy_role <> Model.Local_scratch then
+        failwith
+          "midnight privacy bulletin board derived key must be local scratch";
+      if board_status.semantic_domain <> Model.Domain_integer then
+        failwith
+          "midnight privacy bulletin board status must preserve integer domain";
+      if board_status.privacy_role <> Model.Public_ledger_output then
+        failwith
+          "midnight privacy bulletin board status must be a public ledger output";
+      if current_message.semantic_domain <> Model.Domain_bytes then
+        failwith
+          "midnight privacy bulletin board message must preserve PIC X bytes domain";
+      if current_message.privacy_role <> Model.Public_ledger_output then
+        failwith
+          "midnight privacy bulletin board message must be a public ledger output";
+      if author_public_key.semantic_domain <> Model.Domain_byte_vector then
+        failwith
+          "midnight privacy bulletin board author key must preserve byte-vector domain";
+      if author_public_key.privacy_role <> Model.Public_ledger_output then
+        failwith
+          "midnight privacy bulletin board author key must be a public ledger output";
+      if witness_secret.privacy_role <> Model.Private_witness_input then
+        failwith
+          "midnight privacy bulletin board secret must be a private witness input";
+      if passing_message.privacy_role <> Model.Public_entry_input then
+        failwith
+          "midnight privacy bulletin board message argument must be a public entry input"
+  | _ ->
+      failwith
+        "midnight privacy bulletin board model must contain seven declarations");
   let read_only = Model.midnight_read_only_ledger_program () in
   assert_model_ids_nonempty "midnight read-only ledger model" read_only;
   assert_target "midnight read-only ledger model" "MIDNIGHT-ZKIR-V1"
@@ -3802,6 +4067,8 @@ let assert_generated_model_invariants () =
       (Model.midnight_boolean_identity_program ());
     assert_program_valid "midnight witness hash disclosure model"
       (Model.midnight_witness_hash_disclosure_program ());
+    assert_program_valid "midnight privacy bulletin board model"
+      (Model.midnight_privacy_bulletin_board_program ());
   assert_program_valid "midnight read-only ledger model"
     (Model.midnight_read_only_ledger_program ());
   assert_program_valid "midnight byte read-only ledger model"
@@ -4041,6 +4308,55 @@ let assert_generated_model_positive_renderers () =
     witness_hash;
   assert_positive_parser_intent "midnight witness hash renderer"
     witness_hash_model witness_hash;
+  let bulletin_model = Model.midnight_privacy_bulletin_board_program () in
+  let bulletin =
+    render_positive_or_fail "midnight privacy bulletin board model"
+      bulletin_model
+  in
+  assert_contains_text "midnight privacy bulletin board renderer"
+    "COMPILER-TARGET. MIDNIGHT-ZKIR-V1." bulletin.source;
+  assert_contains_text "midnight privacy bulletin board renderer"
+    "ENTRY-POINT POST-MESSAGE USING PASSING-MESSAGE." bulletin.source;
+  assert_contains_text "midnight privacy bulletin board renderer"
+    "ENTRY-POINT CLEAR-MESSAGE." bulletin.source;
+  assert_contains_text "midnight privacy bulletin board renderer"
+    "IF NOT STATUS-VACANT" bulletin.source;
+  assert_contains_text "midnight privacy bulletin board renderer"
+    "IF NOT STATUS-OCCUPIED" bulletin.source;
+  assert_contains_text "midnight privacy bulletin board renderer"
+    "IF DERIVED-KEY NOT EQUAL AUTHOR-PUBLIC-KEY" bulletin.source;
+  assert_contains_text "midnight privacy bulletin board renderer"
+    "CALL \"GET-LOCAL-WITNESS\"" bulletin.source;
+  assert_contains_text "midnight privacy bulletin board renderer"
+    "RETURNING SECRET-KEY." bulletin.source;
+  assert_contains_text "midnight privacy bulletin board renderer"
+    "MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)"
+    bulletin.source;
+  assert_contains_text "midnight privacy bulletin board renderer"
+    "MOVE 1 TO BOARD-STATUS WITH DISCLOSURE." bulletin.source;
+  assert_contains_text "midnight privacy bulletin board renderer"
+    "MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE."
+    bulletin.source;
+  assert_contains_text "midnight privacy bulletin board renderer"
+    "MOVE DERIVED-KEY TO AUTHOR-PUBLIC-KEY WITH DISCLOSURE."
+    bulletin.source;
+  assert_contains_text "midnight privacy bulletin board renderer"
+    "MOVE 0 TO BOARD-STATUS WITH DISCLOSURE." bulletin.source;
+  assert_contains_text "midnight privacy bulletin board renderer"
+    "MOVE SPACES TO CURRENT-MESSAGE WITH DISCLOSURE." bulletin.source;
+  assert_contains_text "midnight privacy bulletin board renderer"
+    "MOVE LOW-VALUES TO AUTHOR-PUBLIC-KEY WITH DISCLOSURE."
+    bulletin.source;
+  assert_not_contains_text "midnight privacy bulletin board renderer"
+    "CALL \"PERSISTENT-HASH\"" bulletin.source;
+  assert_not_contains_text "midnight privacy bulletin board renderer"
+    "USING SECRET-KEY" bulletin.source;
+  assert_not_contains_text "midnight privacy bulletin board renderer"
+    "DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE" bulletin.source;
+  assert_rendered_target "midnight privacy bulletin board renderer"
+    "MIDNIGHT-ZKIR-V1" bulletin;
+  assert_positive_parser_intent "midnight privacy bulletin board renderer"
+    bulletin_model bulletin;
   let read_only_model = Model.midnight_read_only_ledger_program () in
   let read_only =
     render_positive_or_fail "midnight read-only ledger model" read_only_model
@@ -8145,7 +8461,10 @@ let compile_midnight_replay_scenario scenario iteration =
           parse_rendered_source "verified Boolean value constant model"
             (render_positive_or_fail "verified Boolean value constant model"
                (Model.midnight_boolean_value_constant_program ()))
-      | Verified_incomplete_replay_coverage -> parse_privacy_bulletin_board ()
+      | Verified_incomplete_replay_coverage ->
+          parse_rendered_source "verified privacy bulletin board model"
+            (render_positive_or_fail "verified privacy bulletin board model"
+               (Model.midnight_privacy_bulletin_board_program ()))
       | Static_readiness | Successful_replay | Verified_success
       | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
       | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch

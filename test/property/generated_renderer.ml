@@ -741,6 +741,113 @@ let render_midnight_witness_hash_disclosure_program program =
             ~message:"Midnight witness-hash renderer expects one entry point";
         ]
 
+let render_midnight_privacy_bulletin_board_program program =
+  match program.Model.entry_points with
+  | [ post_entry; clear_entry ]
+    when String.equal program.Model.program_id
+           "model:program:midnight:privacy-bulletin-board"
+         && String.equal post_entry.Model.source_name "POST-MESSAGE"
+         && String.equal clear_entry.Model.source_name "CLEAR-MESSAGE" ->
+      let source =
+        concat_lines
+          [
+            "IDENTIFICATION DIVISION.";
+            "CONTRACT-ID. PRIVACY-BULLETIN-BOARD.";
+            "";
+            "ENVIRONMENT DIVISION.";
+            "CONFIGURATION SECTION.";
+            "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+            "";
+            "DATA DIVISION.";
+            "";
+            "WORKING-STORAGE SECTION.";
+            "01  DOMAIN-SEPARATOR      OCTET-VECTOR LENGTH 10";
+            "                           VALUE \"bboard:pk:\".";
+            "01  DERIVED-KEY           OCTET-VECTOR LENGTH 32.";
+            "";
+            "LEDGER-STORAGE SECTION.";
+            "01  BOARD-PUBLIC-STATE.";
+            "    05  BOARD-STATUS        PIC 9 VALUE 0.";
+            "        88  STATUS-VACANT   VALUE 0.";
+            "        88  STATUS-OCCUPIED VALUE 1.";
+            "    05  CURRENT-MESSAGE     PIC X(64) VALUE SPACES.";
+            "    05  AUTHOR-PUBLIC-KEY   OCTET-VECTOR LENGTH 32 VALUE LOW-VALUES.";
+            "";
+            "WITNESS-STORAGE SECTION.";
+            "01  LOCAL-USER-SECRETS.";
+            "    05  SECRET-KEY          OCTET-VECTOR LENGTH 32.";
+            "";
+            "LINKAGE SECTION.";
+            "01  POST-INPUTS.";
+            "    05  PASSING-MESSAGE     PIC X(64).";
+            "";
+            "PROCEDURE DIVISION.";
+            "";
+            "ENTRY-POINT POST-MESSAGE USING PASSING-MESSAGE.";
+            "    IF NOT STATUS-VACANT";
+            "        REJECT-TRANSACTION";
+            "            BECAUSE \"BOARD IS OCCUPIED\"";
+            "            CODE \"BB-POST-001\"";
+            "    END-IF.";
+            "";
+            "    CALL \"GET-LOCAL-WITNESS\"";
+            "        RETURNING SECRET-KEY.";
+            "";
+            "    MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)";
+            "        TO DERIVED-KEY.";
+            "";
+            "    MOVE 1 TO BOARD-STATUS WITH DISCLOSURE.";
+            "    MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE.";
+            "    MOVE DERIVED-KEY TO AUTHOR-PUBLIC-KEY WITH DISCLOSURE.";
+            "";
+            "    EXIT-CIRCUIT.";
+            "";
+            "ENTRY-POINT CLEAR-MESSAGE.";
+            "    IF NOT STATUS-OCCUPIED";
+            "        REJECT-TRANSACTION";
+            "            BECAUSE \"BOARD IS VACANT\"";
+            "            CODE \"BB-CLEAR-001\"";
+            "    END-IF.";
+            "";
+            "    CALL \"GET-LOCAL-WITNESS\"";
+            "        RETURNING SECRET-KEY.";
+            "";
+            "    MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)";
+            "        TO DERIVED-KEY.";
+            "";
+            "    IF DERIVED-KEY NOT EQUAL AUTHOR-PUBLIC-KEY";
+            "        REJECT-TRANSACTION";
+            "            BECAUSE \"NOT THE AUTHOR\"";
+            "            CODE \"BB-AUTH-001\"";
+            "    END-IF.";
+            "";
+            "    MOVE 0 TO BOARD-STATUS WITH DISCLOSURE.";
+            "    MOVE SPACES TO CURRENT-MESSAGE WITH DISCLOSURE.";
+            "    MOVE LOW-VALUES TO AUTHOR-PUBLIC-KEY WITH DISCLOSURE.";
+            "";
+            "    EXIT-CIRCUIT.";
+            "";
+            "END CONTRACT PRIVACY-BULLETIN-BOARD.";
+          ]
+      in
+      Ok
+        {
+          renderer_id = positive_renderer_id;
+          program_id = program.program_id;
+          contract_name = program.contract_name;
+          target = program.target;
+          source;
+          source_model_ids = all_ids program;
+        }
+  | _ ->
+      Error
+        [
+          render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight privacy bulletin-board renderer expects POST-MESSAGE \
+               and CLEAR-MESSAGE entry points";
+        ]
+
 let render_return_statement program = function
   | Model.Stmt_return { value = Model.Expr_variable value; _ } -> (
       match expression_variable_source program value.compact_name with
@@ -1174,7 +1281,12 @@ let render_midnight_fixed_byte_constant_program program =
         ]
 
 let render_midnight_program program =
-  match program.Model.entry_points with
+  if
+    String.equal program.Model.program_id
+      "model:program:midnight:privacy-bulletin-board"
+  then render_midnight_privacy_bulletin_board_program program
+  else
+    match program.Model.entry_points with
   | [
    {
      statements =

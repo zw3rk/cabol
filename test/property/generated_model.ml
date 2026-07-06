@@ -2310,6 +2310,103 @@ let midnight_author_public_key_output_declaration =
     boundary_phase = Phase_artifact_lifecycle;
   }
 
+let midnight_bulletin_domain_separator_declaration =
+  {
+    declaration_id =
+      "model:decl:midnight:privacy-bulletin-board:domain-separator";
+    source_name = "DOMAIN-SEPARATOR";
+    compact_name = "domain_separator";
+    spelling =
+      spelling "01 DOMAIN-SEPARATOR OCTET-VECTOR LENGTH 10 VALUE \"bboard:pk:\".";
+    canonical_pic = Some "PIC X(10)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Source_only;
+    boundary_phase = Phase_source_only;
+  }
+
+let midnight_bulletin_derived_key_declaration =
+  {
+    declaration_id = "model:decl:midnight:privacy-bulletin-board:derived-key";
+    source_name = "DERIVED-KEY";
+    compact_name = "derived_key";
+    spelling = spelling "01 DERIVED-KEY OCTET-VECTOR LENGTH 32.";
+    canonical_pic = Some "PIC X(32)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
+let midnight_bulletin_board_status_declaration =
+  {
+    declaration_id = "model:decl:midnight:privacy-bulletin-board:board-status";
+    source_name = "BOARD-STATUS";
+    compact_name = "board_status";
+    spelling = spelling "05 BOARD-STATUS PIC 9 VALUE 0.";
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
+    privacy_role = Public_ledger_output;
+    boundary_phase = Phase_artifact_lifecycle;
+  }
+
+let midnight_bulletin_current_message_declaration =
+  {
+    declaration_id =
+      "model:decl:midnight:privacy-bulletin-board:current-message";
+    source_name = "CURRENT-MESSAGE";
+    compact_name = "current_message";
+    spelling = spelling "05 CURRENT-MESSAGE PIC X(64) VALUE SPACES.";
+    canonical_pic = Some "PIC X(64)";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_bytes;
+    privacy_role = Public_ledger_output;
+    boundary_phase = Phase_artifact_lifecycle;
+  }
+
+let midnight_bulletin_author_public_key_declaration =
+  {
+    declaration_id =
+      "model:decl:midnight:privacy-bulletin-board:author-public-key";
+    source_name = "AUTHOR-PUBLIC-KEY";
+    compact_name = "author_public_key";
+    spelling =
+      spelling "05 AUTHOR-PUBLIC-KEY OCTET-VECTOR LENGTH 32 VALUE LOW-VALUES.";
+    canonical_pic = Some "PIC X(32)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Public_ledger_output;
+    boundary_phase = Phase_artifact_lifecycle;
+  }
+
+let midnight_bulletin_secret_key_declaration =
+  {
+    declaration_id = "model:decl:midnight:privacy-bulletin-board:secret-key";
+    source_name = "SECRET-KEY";
+    compact_name = "secret_key";
+    spelling = spelling "01 SECRET-KEY OCTET-VECTOR LENGTH 32.";
+    canonical_pic = Some "PIC X(32)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Private_witness_input;
+    boundary_phase = Phase_proof_setup;
+  }
+
+let midnight_bulletin_passing_message_declaration =
+  {
+    declaration_id =
+      "model:decl:midnight:privacy-bulletin-board:passing-message";
+    source_name = "PASSING-MESSAGE";
+    compact_name = "passing_message";
+    spelling = spelling "05 PASSING-MESSAGE PIC X(64).";
+    canonical_pic = Some "PIC X(64)";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_bytes;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
 let midnight_pure_hash_program () =
   let secret =
     Expr_variable
@@ -3192,6 +3289,391 @@ let midnight_witness_hash_disclosure_program () =
             "model:outcome:midnight:witness-hash-disclosure:program";
           return_value = None;
           ledger_writes = [ "author_public_key" ];
+        };
+  }
+
+let midnight_privacy_bulletin_board_program () =
+  let variable suffix compact_name =
+    Expr_variable
+      {
+        expression_id =
+          "model:expr:midnight:privacy-bulletin-board:" ^ suffix;
+        compact_name;
+      }
+  in
+  let post_guard_failure =
+    {
+      failure_id = "model:failure:midnight:privacy-bulletin-board:post-occupied";
+      phase = Phase_contract_reject;
+      diagnostic_code = "BB-POST-001";
+      source_construct =
+        "IF NOT STATUS-VACANT REJECT-TRANSACTION CODE \"BB-POST-001\"";
+      private_data_must_be_redacted = false;
+    }
+  in
+  let clear_vacant_failure =
+    {
+      failure_id = "model:failure:midnight:privacy-bulletin-board:clear-vacant";
+      phase = Phase_contract_reject;
+      diagnostic_code = "BB-CLEAR-001";
+      source_construct =
+        "IF NOT STATUS-OCCUPIED REJECT-TRANSACTION CODE \"BB-CLEAR-001\"";
+      private_data_must_be_redacted = false;
+    }
+  in
+  let clear_auth_failure =
+    {
+      failure_id = "model:failure:midnight:privacy-bulletin-board:clear-auth";
+      phase = Phase_contract_reject;
+      diagnostic_code = "BB-AUTH-001";
+      source_construct =
+        "IF DERIVED-KEY NOT EQUAL AUTHOR-PUBLIC-KEY REJECT-TRANSACTION CODE \
+         \"BB-AUTH-001\"";
+      private_data_must_be_redacted = true;
+    }
+  in
+  let post_secret = variable "post:secret-key" "secret_key" in
+  let post_domain = variable "post:domain-separator" "domain_separator" in
+  let post_derived = variable "post:derived-key" "derived_key" in
+  let post_message = variable "post:passing-message" "passing_message" in
+  let post_status = variable "post:board-status" "board_status" in
+  let post_current_message =
+    variable "post:current-message" "current_message"
+  in
+  let post_author =
+    variable "post:author-public-key" "author_public_key"
+  in
+  let post_hash =
+    Expr_intrinsic_call
+      {
+        expression_id =
+          "model:expr:midnight:privacy-bulletin-board:post:persistent-hash";
+        spelling =
+          spelling "FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)";
+        intrinsic_name = "PERSISTENT-HASH";
+        arguments = [ post_domain; post_secret ];
+        semantic_domain = Domain_byte_vector;
+      }
+  in
+  let post_entry =
+    {
+      entry_id = "model:entry:midnight:privacy-bulletin-board:post-message";
+      source_name = "POST-MESSAGE";
+      compact_name = "post_message";
+      public_arguments = [ midnight_bulletin_passing_message_declaration ];
+      statements =
+        [
+          Stmt_reject
+            {
+              statement_id =
+                "model:stmt:midnight:privacy-bulletin-board:post:guard";
+              failure = post_guard_failure;
+              spelling =
+                spelling
+                  "IF NOT STATUS-VACANT REJECT-TRANSACTION CODE \
+                   \"BB-POST-001\"";
+            };
+          Stmt_call
+            {
+              statement_id =
+                "model:stmt:midnight:privacy-bulletin-board:post:get-local-witness";
+              target_name = "GET-LOCAL-WITNESS";
+              arguments = [];
+              returning = Some post_secret;
+              spelling =
+                spelling "CALL \"GET-LOCAL-WITNESS\" RETURNING SECRET-KEY";
+            };
+          Stmt_assign
+            {
+              statement_id =
+                "model:stmt:midnight:privacy-bulletin-board:post:assign-derived-key";
+              target = post_derived;
+              source = post_hash;
+              spelling =
+                spelling
+                  "MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, \
+                   SECRET-KEY) TO DERIVED-KEY";
+            };
+          Stmt_disclose
+            {
+              statement_id =
+                "model:stmt:midnight:privacy-bulletin-board:post:disclose-status";
+              source =
+                Expr_integer
+                  {
+                    expression_id =
+                      "model:expr:midnight:privacy-bulletin-board:post:occupied-status";
+                    value = 1;
+                  };
+              target = post_status;
+              spelling = spelling "MOVE 1 TO BOARD-STATUS WITH DISCLOSURE";
+            };
+          Stmt_disclose
+            {
+              statement_id =
+                "model:stmt:midnight:privacy-bulletin-board:post:disclose-message";
+              source = post_message;
+              target = post_current_message;
+              spelling =
+                spelling
+                  "MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE";
+            };
+          Stmt_disclose
+            {
+              statement_id =
+                "model:stmt:midnight:privacy-bulletin-board:post:disclose-author";
+              source = post_derived;
+              target = post_author;
+              spelling =
+                spelling
+                  "MOVE DERIVED-KEY TO AUTHOR-PUBLIC-KEY WITH DISCLOSURE";
+            };
+          Stmt_exit_circuit
+            {
+              statement_id =
+                "model:stmt:midnight:privacy-bulletin-board:post:exit";
+            };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:privacy-bulletin-board:post:success";
+            return_value = None;
+            ledger_writes =
+              [ "board_status"; "current_message"; "author_public_key" ];
+          };
+    }
+  in
+  let clear_secret = variable "clear:secret-key" "secret_key" in
+  let clear_domain = variable "clear:domain-separator" "domain_separator" in
+  let clear_derived = variable "clear:derived-key" "derived_key" in
+  let clear_status = variable "clear:board-status" "board_status" in
+  let clear_current_message =
+    variable "clear:current-message" "current_message"
+  in
+  let clear_author =
+    variable "clear:author-public-key" "author_public_key"
+  in
+  let clear_hash =
+    Expr_intrinsic_call
+      {
+        expression_id =
+          "model:expr:midnight:privacy-bulletin-board:clear:persistent-hash";
+        spelling =
+          spelling "FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)";
+        intrinsic_name = "PERSISTENT-HASH";
+        arguments = [ clear_domain; clear_secret ];
+        semantic_domain = Domain_byte_vector;
+      }
+  in
+  let clear_entry =
+    {
+      entry_id = "model:entry:midnight:privacy-bulletin-board:clear-message";
+      source_name = "CLEAR-MESSAGE";
+      compact_name = "clear_message";
+      public_arguments = [];
+      statements =
+        [
+          Stmt_reject
+            {
+              statement_id =
+                "model:stmt:midnight:privacy-bulletin-board:clear:vacant-guard";
+              failure = clear_vacant_failure;
+              spelling =
+                spelling
+                  "IF NOT STATUS-OCCUPIED REJECT-TRANSACTION CODE \
+                   \"BB-CLEAR-001\"";
+            };
+          Stmt_call
+            {
+              statement_id =
+                "model:stmt:midnight:privacy-bulletin-board:clear:get-local-witness";
+              target_name = "GET-LOCAL-WITNESS";
+              arguments = [];
+              returning = Some clear_secret;
+              spelling =
+                spelling "CALL \"GET-LOCAL-WITNESS\" RETURNING SECRET-KEY";
+            };
+          Stmt_assign
+            {
+              statement_id =
+                "model:stmt:midnight:privacy-bulletin-board:clear:assign-derived-key";
+              target = clear_derived;
+              source = clear_hash;
+              spelling =
+                spelling
+                  "MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, \
+                   SECRET-KEY) TO DERIVED-KEY";
+            };
+          Stmt_reject
+            {
+              statement_id =
+                "model:stmt:midnight:privacy-bulletin-board:clear:auth-guard";
+              failure = clear_auth_failure;
+              spelling =
+                spelling
+                  "IF DERIVED-KEY NOT EQUAL AUTHOR-PUBLIC-KEY \
+                   REJECT-TRANSACTION CODE \"BB-AUTH-001\"";
+            };
+          Stmt_disclose
+            {
+              statement_id =
+                "model:stmt:midnight:privacy-bulletin-board:clear:disclose-status";
+              source =
+                Expr_integer
+                  {
+                    expression_id =
+                      "model:expr:midnight:privacy-bulletin-board:clear:vacant-status";
+                    value = 0;
+                  };
+              target = clear_status;
+              spelling = spelling "MOVE 0 TO BOARD-STATUS WITH DISCLOSURE";
+            };
+          Stmt_disclose
+            {
+              statement_id =
+                "model:stmt:midnight:privacy-bulletin-board:clear:disclose-message";
+              source =
+                Expr_bytes_hex
+                  {
+                    expression_id =
+                      "model:expr:midnight:privacy-bulletin-board:clear:spaces-message";
+                    bytes_hex = "";
+                    semantic_domain = Domain_bytes;
+                  };
+              target = clear_current_message;
+              spelling =
+                spelling "MOVE SPACES TO CURRENT-MESSAGE WITH DISCLOSURE";
+            };
+          Stmt_disclose
+            {
+              statement_id =
+                "model:stmt:midnight:privacy-bulletin-board:clear:disclose-author";
+              source =
+                Expr_bytes_hex
+                  {
+                    expression_id =
+                      "model:expr:midnight:privacy-bulletin-board:clear:low-values-author";
+                    bytes_hex = "";
+                    semantic_domain = Domain_byte_vector;
+                  };
+              target = clear_author;
+              spelling =
+                spelling "MOVE LOW-VALUES TO AUTHOR-PUBLIC-KEY WITH DISCLOSURE";
+            };
+          Stmt_exit_circuit
+            {
+              statement_id =
+                "model:stmt:midnight:privacy-bulletin-board:clear:exit";
+            };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:privacy-bulletin-board:clear:success";
+            return_value = None;
+            ledger_writes =
+              [ "board_status"; "current_message"; "author_public_key" ];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:privacy-bulletin-board";
+    contract_name = "PRIVACY-BULLETIN-BOARD";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id =
+            "model:division:midnight:privacy-bulletin-board:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:privacy-bulletin-board:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:privacy-bulletin-board:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:privacy-bulletin-board:working-storage";
+                section_kind = Working_storage_section;
+                declarations =
+                  [
+                    midnight_bulletin_domain_separator_declaration;
+                    midnight_bulletin_derived_key_declaration;
+                  ];
+                entries = [];
+              };
+              {
+                section_id =
+                  "model:section:midnight:privacy-bulletin-board:ledger-storage";
+                section_kind = Ledger_storage_section;
+                declarations =
+                  [
+                    midnight_bulletin_board_status_declaration;
+                    midnight_bulletin_current_message_declaration;
+                    midnight_bulletin_author_public_key_declaration;
+                  ];
+                entries = [];
+              };
+              {
+                section_id =
+                  "model:section:midnight:privacy-bulletin-board:witness-storage";
+                section_kind = Witness_storage_section;
+                declarations = [ midnight_bulletin_secret_key_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id =
+            "model:division:midnight:privacy-bulletin-board:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:privacy-bulletin-board:entry";
+                section_kind = Linkage_section;
+                declarations = [ midnight_bulletin_passing_message_declaration ];
+                entries = [ post_entry; clear_entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [
+        midnight_bulletin_domain_separator_declaration;
+        midnight_bulletin_derived_key_declaration;
+        midnight_bulletin_board_status_declaration;
+        midnight_bulletin_current_message_declaration;
+        midnight_bulletin_author_public_key_declaration;
+        midnight_bulletin_secret_key_declaration;
+        midnight_bulletin_passing_message_declaration;
+      ];
+    entry_points = [ post_entry; clear_entry ];
+    scenarios = [];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id =
+            "model:outcome:midnight:privacy-bulletin-board:program";
+          return_value = None;
+          ledger_writes =
+            [ "board_status"; "current_message"; "author_public_key" ];
         };
   }
 

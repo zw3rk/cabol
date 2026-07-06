@@ -3406,9 +3406,9 @@ Field `FUNCTION IDENTITY` assignment-return model, a Midnight scalar
 Boolean `FUNCTION IDENTITY` assignment-return model, Midnight scalar and
 byte-vector read-only ledger models, a Midnight fixed-byte constant
 return model, a Midnight Boolean value constant return model, a Midnight
-witness-backed hash-disclosure model, a rejected `PLUTUS-UPLC-V3` model,
-and an overwide `PIC X(64)` boundary scenario without rendering CABOL
-source.
+witness-backed hash-disclosure model, a Midnight two-entry privacy
+bulletin-board model, a rejected `PLUTUS-UPLC-V3` model, and an overwide
+`PIC X(64)` boundary scenario without rendering CABOL source.
 The generated model now also has the first canonical invariant gate:
 `validate_program` and `validate_scenario` reject malformed model
 construction before rendering, including octet-vector-to-field
@@ -3428,13 +3428,15 @@ disclosed ledger-write, Midnight scalar Field `FUNCTION IDENTITY`
 assignment-return, Midnight scalar Boolean `FUNCTION IDENTITY`
 assignment-return, Midnight scalar and byte-vector read-only ledger,
 Midnight fixed-byte constant return, Midnight Boolean value constant
-return, and Midnight witness-backed hash-disclosure models, uses the v1
-Midnight hash/identity/disclosure, `LEDGER-STORAGE`, initialized
-`WORKING-STORAGE`, `WITNESS-STORAGE`, explicit witness
-`CALL ... RETURNING`, and read-only/local `GOBACK RETURNING` forms, and
-the `generated-model-positive-renderers` property parses the rendered
-source through the real parser while checking the parsed compiler target
-and lowered Midnight intent. The generated replay-schema property now
+return, Midnight witness-backed hash-disclosure, and Midnight two-entry
+privacy bulletin-board models, uses the v1 Midnight
+hash/identity/disclosure, condition-name guard/reject branches,
+`LEDGER-STORAGE`, initialized `WORKING-STORAGE`, `WITNESS-STORAGE`,
+explicit witness `CALL ... RETURNING`, and read-only/local
+`GOBACK RETURNING` forms, and the `generated-model-positive-renderers`
+property parses the rendered source through the real parser while
+checking the parsed compiler target and lowered Midnight intent. The
+generated replay-schema property now
 also compiles the scalar disclosed-write success, exact byte-vector
 disclosed-write success, scalar Field disclosed-write success, and the
 byte-vector read-only ledger success and exact-width failure scenarios,
@@ -3443,7 +3445,10 @@ replay-validation scenarios, the scalar Boolean identity true/false
 success and wrong-domain replay-validation scenarios, plus the
 witness-backed hash-disclosure success scenario and the zero-input
 Boolean value constant return success scenario, from generated models
-rather than hand-written source strings.
+rather than hand-written source strings. The incomplete replay-coverage
+bulletin-board scenario now also compiles the generated two-entry
+`PRIVACY-BULLETIN-BOARD` source while keeping the deliberate
+single-`post_message` replay input.
 This closes the first
 PBT-E renderer slice plus the first PBT-G scalar/exact byte/scalar Field
 disclosed-write, scalar/byte-vector ledger-read, scalar Field and Boolean
@@ -4983,9 +4988,15 @@ from its typed model and positive renderer: `WITNESS-STORAGE`,
 `FUNCTION PERSISTENT-HASH(...)` assignment, disclosed
 `AUTHOR-PUBLIC-KEY`, a redacted `witnessReturns` replay row, and an
 `author_public_key` ledger-write proof-output row are asserted in the
-thirty-two-scenario replay-schema cycle. Full bulletin-board
-official-success promotion remains MZK-M work, but both
-real bulletin-board circuits now reach the IrSource candidate line:
+thirty-two-scenario replay-schema cycle. The generated model/renderer
+layer now also owns the full two-entry `PRIVACY-BULLETIN-BOARD` source
+shape, including `POST-MESSAGE`, `CLEAR-MESSAGE`, condition-name guards,
+authored rejection codes, witness fetch, `FUNCTION PERSISTENT-HASH`, and
+six disclosure writes; the incomplete replay-coverage generated scenario
+now compiles that rendered source instead of the hand-written golden
+while preserving the single-circuit replay input. Full bulletin-board
+official-success promotion remains MZK-M work, but both real
+bulletin-board circuits now reach the IrSource candidate line:
 `post_message` emits
 `direct-zkir/official-text/post_message.ir-source-v2.zkir` and its
 source map with `officialIrSourceJsonCandidateReady: true`, six proof
