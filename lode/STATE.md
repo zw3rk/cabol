@@ -3368,9 +3368,10 @@ The `generated-model-skeleton` property constructs a Cardano scalar model,
 a Midnight pure-hash model, a Midnight scalar disclosed ledger-write
 model, a Midnight exact byte-vector disclosed ledger-write model,
 Midnight scalar Field disclosed ledger-write model, a Midnight scalar
-Field `FUNCTION IDENTITY` assignment-return model, Midnight scalar and
-byte-vector read-only ledger models, a Midnight fixed-byte constant return
-model, a Midnight Boolean value constant return model, a Midnight
+Field `FUNCTION IDENTITY` assignment-return model, a Midnight scalar
+Boolean `FUNCTION IDENTITY` assignment-return model, Midnight scalar and
+byte-vector read-only ledger models, a Midnight fixed-byte constant
+return model, a Midnight Boolean value constant return model, a Midnight
 witness-backed hash-disclosure model, a rejected `PLUTUS-UPLC-V3` model,
 and an overwide `PIC X(64)` boundary scenario without rendering CABOL
 source.
@@ -3390,6 +3391,7 @@ before rendering, emits complete `.cabol` contracts for the Cardano
 scalar, Midnight pure-hash, Midnight scalar disclosed ledger-write,
 Midnight exact byte-vector disclosed ledger-write, Midnight scalar Field
 disclosed ledger-write, Midnight scalar Field `FUNCTION IDENTITY`
+assignment-return, Midnight scalar Boolean `FUNCTION IDENTITY`
 assignment-return, Midnight scalar and byte-vector read-only ledger,
 Midnight fixed-byte constant return, Midnight Boolean value constant
 return, and Midnight witness-backed hash-disclosure models, uses the v1
@@ -3403,14 +3405,16 @@ also compiles the scalar disclosed-write success, exact byte-vector
 disclosed-write success, scalar Field disclosed-write success, and the
 byte-vector read-only ledger success and exact-width failure scenarios,
 the scalar Field identity success plus over-modulus and wrong-domain
-replay-validation scenarios, plus the witness-backed hash-disclosure
-success scenario and the zero-input Boolean value constant return success
-scenario, from generated models rather than hand-written source strings.
+replay-validation scenarios, the scalar Boolean identity true/false
+success and wrong-domain replay-validation scenarios, plus the
+witness-backed hash-disclosure success scenario and the zero-input
+Boolean value constant return success scenario, from generated models
+rather than hand-written source strings.
 This closes the first
 PBT-E renderer slice plus the first PBT-G scalar/exact byte/scalar Field
-disclosed-write, scalar/byte-vector ledger-read, scalar Field identity
-assignment-return, fixed-byte constant, Boolean value constant, and
-witness-backed hash-disclosure broadening cases. PBT-G.2 generated
+disclosed-write, scalar/byte-vector ledger-read, scalar Field and Boolean
+identity assignment-return, fixed-byte constant, Boolean value constant,
+and witness-backed hash-disclosure broadening cases. PBT-G.2 generated
 invalid replay now
 persists and roundtrips machine diagnostics for both source and current
 non-source invalid locations: parser/Midnight-lowerer source spans,
@@ -4929,7 +4933,7 @@ from its typed model and positive renderer: `WITNESS-STORAGE`,
 `FUNCTION PERSISTENT-HASH(...)` assignment, disclosed
 `AUTHOR-PUBLIC-KEY`, a redacted `witnessReturns` replay row, and an
 `author_public_key` ledger-write proof-output row are asserted in the
-twenty-nine-scenario replay-schema cycle. Full bulletin-board
+thirty-two-scenario replay-schema cycle. Full bulletin-board
 official-success promotion remains MZK-M work, but both
 real bulletin-board circuits now reach the IrSource candidate line:
 `post_message` emits
@@ -5241,25 +5245,29 @@ disclosed-write replay, verified scalar read-only ledger replay, verified
 byte-vector read-only ledger replay,
 verified fixed-byte constant replay, verified Boolean value constant
 replay, verified scalar Field identity replay generated from
-`FIELD-IDENTITY-OFFICIAL`, scalar ledger snapshot overflow rejection,
-byte-vector ledger snapshot exact-width rejection,
+`FIELD-IDENTITY-OFFICIAL`, verified scalar Boolean identity true/false
+replay generated from `BOOLEAN-IDENTITY-OFFICIAL`, scalar ledger snapshot
+overflow rejection, byte-vector ledger snapshot exact-width rejection,
 scalar Field identity over-modulus
-rejection, scalar Field wrong-domain replay rejection, overwide
-public-input rejection, invalid replay JSON, non-object top-level replay
-JSON, missing required `entryArguments`, proof-output circuit mismatch,
-verifier-output circuit mismatch, schema-valid verifier rejection,
-verifier success alias conflict, and non-Boolean verifier success alias
-rejection. The Field identity success, over-modulus, and wrong-domain
-replay cases now compile the generated canonical
-`PIC 9(78) USAGE IS COMPUTATIONAL-X` source and derive replay contract
-assertions from the generated model contract instead of the former
-handwritten `ZK-FIELD-ELEMENT` fixture. The typed generated model
+rejection, scalar Field wrong-domain replay rejection, scalar Boolean
+identity wrong-domain replay rejection, overwide public-input rejection,
+invalid replay JSON, non-object top-level replay JSON, missing required
+`entryArguments`, proof-output circuit mismatch, verifier-output circuit
+mismatch, schema-valid verifier rejection, verifier success alias
+conflict, and non-Boolean verifier success alias rejection. The Field
+identity success, over-modulus, and wrong-domain replay cases now compile
+the generated canonical `PIC 9(78) USAGE IS COMPUTATIONAL-X` source and
+derive replay contract assertions from the generated model contract
+instead of the former handwritten `ZK-FIELD-ELEMENT` fixture. The Boolean
+identity true/false and wrong-domain replay cases do the same for
+canonical `PIC BOOLEAN` source and the generated
+`BOOLEAN-IDENTITY-OFFICIAL` contract. The typed generated model
 skeleton also exists for PBT-C,
 canonical model invariants exist for PBT-D, and the first PBT-E positive
 renderer/parser-roundtrip slice is in place for the Cardano scalar,
 Midnight pure-hash, Midnight scalar disclosed ledger write, Midnight
 exact byte-vector disclosed ledger write, Midnight scalar Field disclosed
-ledger write, Midnight scalar Field `FUNCTION IDENTITY`
+ledger write, Midnight scalar Field and Boolean `FUNCTION IDENTITY`
 assignment-return, Midnight scalar and byte-vector read-only ledger,
 Midnight fixed-byte constant return, and Midnight Boolean value constant
 return generated models. The first deterministic
@@ -5289,7 +5297,7 @@ parser diagnostic codes (`CABOL-TARGET-MISSING`,
 `CABOL-DISCLOSURE-DIRECTION`), and LSP parser diagnostics surface those
 codes. MZK-P is still blocked on broader positive renderers beyond the
 current pure-hash, scalar/exact byte/scalar Field disclosed-write, scalar
-Field identity assignment-return, scalar/byte-vector ledger-read,
+Field/Boolean identity assignment-return, scalar/byte-vector ledger-read,
 fixed-byte constant, and Boolean value constant cases,
 broader randomized scenario/ABI value generation, positive scenario
 families, standalone replay-runner extraction, and full semantic/backend

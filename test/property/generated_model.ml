@@ -2204,6 +2204,32 @@ let midnight_identity_output_field_declaration =
     boundary_phase = Phase_source_only;
   }
 
+let midnight_identity_source_boolean_declaration =
+  {
+    declaration_id = "model:decl:midnight:boolean-identity:flag";
+    source_name = "FLAG";
+    compact_name = "flag";
+    spelling = spelling "05 FLAG PIC BOOLEAN.";
+    canonical_pic = Some "PIC BOOLEAN";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_boolean;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_identity_output_boolean_declaration =
+  {
+    declaration_id = "model:decl:midnight:boolean-identity:out-flag";
+    source_name = "OUT-FLAG";
+    compact_name = "out_flag";
+    spelling = spelling "01 OUT-FLAG PIC BOOLEAN.";
+    canonical_pic = Some "PIC BOOLEAN";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_boolean;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
 let midnight_result_bytes_declaration =
   {
     declaration_id = "model:decl:midnight:result-bytes";
@@ -2854,6 +2880,135 @@ let midnight_field_identity_program () =
         {
           outcome_id = "model:outcome:midnight:field-identity:program";
           return_value = Some "output_field";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_boolean_identity_program () =
+  let flag =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:boolean-identity:flag";
+        compact_name = "flag";
+      }
+  in
+  let out_flag =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:boolean-identity:out-flag";
+        compact_name = "out_flag";
+      }
+  in
+  let identity =
+    Expr_intrinsic_call
+      {
+        expression_id = "model:expr:midnight:boolean-identity:identity";
+        spelling = spelling "FUNCTION IDENTITY(FLAG)";
+        intrinsic_name = "IDENTITY";
+        arguments = [ flag ];
+        semantic_domain = Domain_boolean;
+      }
+  in
+  let assign =
+    Stmt_assign
+      {
+        statement_id =
+          "model:stmt:midnight:boolean-identity:assign-out-flag";
+        target = out_flag;
+        source = identity;
+        spelling = spelling "MOVE FUNCTION IDENTITY(FLAG) TO OUT-FLAG";
+      }
+  in
+  let return =
+    Stmt_return
+      {
+        statement_id =
+          "model:stmt:midnight:boolean-identity:return-out-flag";
+        value = out_flag;
+        spelling = spelling "GOBACK RETURNING OUT-FLAG.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:boolean-identity:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments = [ midnight_identity_source_boolean_declaration ];
+      statements = [ assign; return ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:boolean-identity:run:success";
+            return_value = Some "out_flag";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:boolean-identity";
+    contract_name = "BOOLEAN-IDENTITY-OFFICIAL";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id =
+            "model:division:midnight:boolean-identity:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:boolean-identity:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:boolean-identity:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:boolean-identity:working-storage";
+                section_kind = Working_storage_section;
+                declarations = [ midnight_identity_output_boolean_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id =
+            "model:division:midnight:boolean-identity:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:boolean-identity:entry";
+                section_kind = Linkage_section;
+                declarations = [ midnight_identity_source_boolean_declaration ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [
+        midnight_identity_output_boolean_declaration;
+        midnight_identity_source_boolean_declaration;
+      ];
+    entry_points = [ entry ];
+    scenarios = [];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:boolean-identity:program";
+          return_value = Some "out_flag";
           ledger_writes = [];
         };
   }

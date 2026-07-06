@@ -771,6 +771,10 @@ let return_variable_declaration program = function
       find_declaration value.compact_name program
   | _ -> None
 
+let supported_identity_domain = function
+  | Model.Domain_boolean | Model.Domain_field -> true
+  | _ -> false
+
 let render_identity_assignment_statement program = function
   | Model.Stmt_assign
       {
@@ -779,12 +783,13 @@ let render_identity_assignment_statement program = function
             {
               intrinsic_name = "IDENTITY";
               arguments = [ Model.Expr_variable source ];
-              semantic_domain = Model.Domain_field;
+              semantic_domain;
               _;
             };
         target = Model.Expr_variable target;
         _;
-      } -> (
+      }
+    when supported_identity_domain semantic_domain -> (
       match
         ( expression_variable_source program source.compact_name,
           expression_variable_source program target.compact_name )
@@ -801,7 +806,7 @@ let render_identity_assignment_statement program = function
         [
           render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
             ~message:
-              "Midnight Field identity renderer expects IDENTITY Field \
+              "Midnight identity renderer expects supported IDENTITY \
                assignment";
         ]
   | Model.Stmt_call { statement_id; _ }
@@ -812,8 +817,7 @@ let render_identity_assignment_statement program = function
       Error
         [
           render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
-            ~message:
-              "Midnight Field identity renderer expected assignment first";
+            ~message:"Midnight identity renderer expected assignment first";
         ]
 
 let identity_assignment_declarations program = function
@@ -824,12 +828,13 @@ let identity_assignment_declarations program = function
             {
               intrinsic_name = "IDENTITY";
               arguments = [ Model.Expr_variable source ];
-              semantic_domain = Model.Domain_field;
+              semantic_domain;
               _;
             };
         target = Model.Expr_variable target;
         _;
-      } -> (
+      }
+    when supported_identity_domain semantic_domain -> (
       match
         ( find_declaration source.compact_name program,
           find_declaration target.compact_name program )
@@ -859,7 +864,7 @@ let identity_assignment_declarations program = function
         [
           render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
             ~message:
-              "Midnight Field identity renderer expects IDENTITY Field \
+              "Midnight identity renderer expects supported IDENTITY \
                assignment";
         ]
   | Model.Stmt_call { statement_id; _ }
@@ -870,11 +875,10 @@ let identity_assignment_declarations program = function
       Error
         [
           render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
-            ~message:
-              "Midnight Field identity renderer expected assignment first";
+            ~message:"Midnight identity renderer expected assignment first";
         ]
 
-let render_midnight_field_identity_program program =
+let render_midnight_identity_program program =
   match program.Model.entry_points with
   | [ entry ] -> (
       match (entry.public_arguments, entry.statements) with
@@ -894,7 +898,7 @@ let render_midnight_field_identity_program program =
                   render_error ~model_id:entry.entry_id
                     ~code:"CABOL-RENDER-SHAPE"
                     ~message:
-                      "Midnight Field identity renderer expects a bound return \
+                      "Midnight identity renderer expects a bound return \
                        value";
                 ]
             | ( Ok assign_lines,
@@ -904,9 +908,12 @@ let render_midnight_field_identity_program program =
               when source_declaration.privacy_role = Model.Public_entry_input
                    && argument.privacy_role = Model.Public_entry_input
                    && target_declaration.privacy_role = Model.Local_scratch
-                   && source_declaration.semantic_domain = Model.Domain_field
-                   && argument.semantic_domain = Model.Domain_field
-                   && target_declaration.semantic_domain = Model.Domain_field
+                   && supported_identity_domain
+                        source_declaration.semantic_domain
+                   && source_declaration.semantic_domain
+                      = argument.semantic_domain
+                   && target_declaration.semantic_domain
+                      = source_declaration.semantic_domain
                    && String.equal source_declaration.compact_name
                         argument.compact_name
                    && String.equal source_declaration.source_name
@@ -967,22 +974,22 @@ let render_midnight_field_identity_program program =
                   render_error ~model_id:entry.entry_id
                     ~code:"CABOL-RENDER-SHAPE"
                     ~message:
-                      "Midnight Field identity renderer expects one public Field \
-                       input assigned to one local Field return value";
+                      "Midnight identity renderer expects one supported public \
+                       input assigned to one same-domain local return value";
                 ])
       | _ ->
           Error
             [
               render_error ~model_id:entry.entry_id ~code:"CABOL-RENDER-SHAPE"
                 ~message:
-                  "Midnight Field identity renderer expects one public argument, \
-                   one IDENTITY assignment, and one return";
+                  "Midnight identity renderer expects one public argument, one \
+                   IDENTITY assignment, and one return";
             ])
   | _ ->
       Error
         [
           render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
-            ~message:"Midnight Field identity renderer expects one entry point";
+            ~message:"Midnight identity renderer expects one entry point";
         ]
 
 let render_midnight_read_only_ledger_program program =
@@ -1202,7 +1209,7 @@ let render_midnight_program program =
                Model.Expr_intrinsic_call
                  {
                    intrinsic_name = "IDENTITY";
-                   semantic_domain = Model.Domain_field;
+                   semantic_domain;
                    _;
                  };
              _;
@@ -1211,8 +1218,9 @@ let render_midnight_program program =
        ];
      _;
    };
-  ] ->
-      render_midnight_field_identity_program program
+  ]
+    when supported_identity_domain semantic_domain ->
+      render_midnight_identity_program program
   | [ { statements = [ Model.Stmt_disclose _; Model.Stmt_exit_circuit _ ]; _ } ]
     ->
       render_midnight_pure_hash_program program
