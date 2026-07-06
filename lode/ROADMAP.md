@@ -4174,7 +4174,15 @@ dependencies.
   in 2,292 lines, and the `.prop`/attacker-count trace ends at the
   private `txInfoInputsToListData.go✝` CEK state in 5,657 lines with the
   attacker-count and balance booleans already simplified. Target that
-  private mapped-input continuation next.
+  private mapped-input continuation next. A current indexed-slot replay
+  made the theorem concrete over bank inputs 0/2, account input/output 1,
+  bank output 0, and attacker output 2; fresh non-theorem prep-CEK
+  targets built in `/tmp/cabol-bank09-indexed-turn/bank-09-twin-bank.blaster`,
+  but direct `CabolBlaster.Theorems` still timed out under 600s and a
+  trace-only `trace_state; admit` copy timed out before reaching the trace
+  under 300s. The scratch source rewrite was reverted, so do not spend the
+  next Bank-09 pass on the current indexed-slot rewrite unless paired with
+  a materially different private-continuation bridge.
   A fresh post-witness bank-10
   generated-project run builds `Prepared`, `Obligations`, and
   `Diagnostics`, but warmed `CabolBlaster.Theorems` still times out after

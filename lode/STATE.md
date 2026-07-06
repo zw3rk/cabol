@@ -1408,6 +1408,23 @@ state, with attacker-count and non-negative balance booleans already
 simplified to `True`. Keep Bank-09 on the private mapped-input CEK
 continuation / theorem-source alignment path.
 
+2026-07-07 bank-09 indexed-slot replay: a current scratch rewrite made
+the source theorem concrete over `INPUT 0`/`INPUT 2` bank witnesses,
+`INPUT 1` account asset/datum witnesses, `OUTPUT 0` bank, `OUTPUT 1`
+account asset/datum, and `OUTPUT 2` attacker-lovelace witnesses while
+retaining the exact bank/account count guards. A fresh non-reused
+prep-CEK run in `/tmp/cabol-bank09-indexed-turn/bank-09-twin-bank.blaster`
+built `Spec`, `Prepared`, and `Obligations` for the same nonrecursive
+187,522-byte / 2,263-line / 317-builtin UPLC profile; the generated
+theorem became byte-smaller but line-larger (36,145 bytes / 407 lines
+versus 38,916 bytes / 277 lines for the aggregate baseline). Direct
+`CabolBlaster.Theorems` still timed out under a 600s cap, and a
+trace-only copy with the final solver replaced by `trace_state; admit`
+also timed out before reaching the trace under a 300s cap
+(`/tmp/cabol-bank09-indexed-trace.log`). The source rewrite was reverted.
+Do not promote the current indexed-slot rewrite as Bank-09 closure; it
+does not yet attack the private mapped-input CEK continuation.
+
 2026-07-02 bank-10 focused follow-up: a fresh generated-project run
 after the bank-input lovelace witness rebuilds `CabolBlaster.Prepared`,
 `Obligations`, and `Diagnostics` for the nonrecursive 116,917-byte /

@@ -1542,6 +1542,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `True`. Treat this as current confirmation that the next Bank-09 pass
 > must target the private mapped-input CEK continuation, not another source
 > witness or shallow list/null bridge.
+> A current indexed-slot source replay made the theorem concrete over
+> bank inputs 0/2, account input/output 1, bank output 0, and attacker
+> output 2 while retaining the exact count guards. Fresh non-theorem
+> prep-CEK targets built in
+> `/tmp/cabol-bank09-indexed-turn/bank-09-twin-bank.blaster`, but direct
+> `CabolBlaster.Theorems` still timed out under 600s and a trace-only
+> `trace_state; admit` copy timed out before reaching the trace under
+> 300s (`/tmp/cabol-bank09-indexed-trace.log`). The scratch source rewrite
+> was reverted; do not retry or promote the current indexed-slot rewrite
+> as Bank-09 closure without a different residual/continuation bridge.
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
 > scratch bounded-list splitting plus broad simplification also timed out.
