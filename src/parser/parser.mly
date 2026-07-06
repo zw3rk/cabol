@@ -761,6 +761,14 @@ blaster_predicate:
         (n, script_hash, expected)
     }
   | input_kw = IDENTIFIER n = INTEGER_LITERAL AT SCRIPT_HASH script_hash = operand
+    contain_kw ASSET policy_id = operand asset_name = operand
+    TOTAL_QUANTITY expected = blaster_int_expr
+    {
+      expect_keyword "INPUT" input_kw;
+      BlasterInputAtScriptHashAssetTotalQuantity
+        (n, script_hash, policy_id, asset_name, expected)
+    }
+  | input_kw = IDENTIFIER n = INTEGER_LITERAL AT SCRIPT_HASH script_hash = operand
     {
       expect_keyword "INPUT" input_kw;
       BlasterInputAtScriptHash (n, script_hash)
@@ -777,6 +785,11 @@ blaster_predicate:
         (n, script_hash, expected)
     }
   | OUTPUT n = INTEGER_LITERAL AT SCRIPT_HASH script_hash = operand
+    contain_kw ASSET policy_id = operand asset_name = operand
+    TOTAL_QUANTITY expected = blaster_int_expr
+    { BlasterOutputAtScriptHashAssetTotalQuantity
+        (n, script_hash, policy_id, asset_name, expected) }
+  | OUTPUT n = INTEGER_LITERAL AT SCRIPT_HASH script_hash = operand
     { BlasterOutputAtScriptHash (n, script_hash) }
   | OUTPUT n = INTEGER_LITERAL AT address_kw = IDENTIFIER address = operand
     WITH_KW lovelace_kw = IDENTIFIER AT LEAST minimum = operand
@@ -784,6 +797,14 @@ blaster_predicate:
       expect_keyword "ADDRESS" address_kw;
       expect_keyword "LOVELACE" lovelace_kw;
       BlasterOutputAtAddressLovelaceAtLeast (n, address, minimum)
+    }
+  | OUTPUT n = INTEGER_LITERAL AT address_kw = IDENTIFIER address = operand
+    contain_kw ASSET policy_id = operand asset_name = operand
+    TOTAL_QUANTITY expected = blaster_int_expr
+    {
+      expect_keyword "ADDRESS" address_kw;
+      BlasterOutputAtAddressAssetTotalQuantity
+        (n, address, policy_id, asset_name, expected)
     }
   | OUTPUT n = INTEGER_LITERAL AT address_kw = IDENTIFIER address = operand
     {

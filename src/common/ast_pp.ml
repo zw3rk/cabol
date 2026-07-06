@@ -850,6 +850,15 @@ let show_blaster_predicate = function
         input_index
         (show_operand script_hash)
         (show_operand expected)
+  | BlasterInputAtScriptHashAssetTotalQuantity
+      (input_index, script_hash, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "INPUT %d AT SCRIPT-HASH %s CONTAINING ASSET %s %s TOTAL-QUANTITY %s"
+        input_index
+        (show_operand script_hash)
+        (show_operand policy_id)
+        (show_operand asset_name)
+        (show_operand expected)
   | BlasterOutputAtScriptHash (index, script_hash) ->
       Printf.sprintf "OUTPUT %d AT SCRIPT-HASH %s"
         index
@@ -869,6 +878,15 @@ let show_blaster_predicate = function
         output_index
         (show_operand script_hash)
         (show_operand expected)
+  | BlasterOutputAtScriptHashAssetTotalQuantity
+      (output_index, script_hash, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "OUTPUT %d AT SCRIPT-HASH %s CONTAINING ASSET %s %s TOTAL-QUANTITY %s"
+        output_index
+        (show_operand script_hash)
+        (show_operand policy_id)
+        (show_operand asset_name)
+        (show_operand expected)
   | BlasterOutputAtAddress (index, address) ->
       Printf.sprintf "OUTPUT %d AT ADDRESS %s"
         index
@@ -880,6 +898,15 @@ let show_blaster_predicate = function
         output_index
         (show_operand address)
         (show_operand minimum)
+  | BlasterOutputAtAddressAssetTotalQuantity
+      (output_index, address, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "OUTPUT %d AT ADDRESS %s CONTAINING ASSET %s %s TOTAL-QUANTITY %s"
+        output_index
+        (show_operand address)
+        (show_operand policy_id)
+        (show_operand asset_name)
+        (show_operand expected)
   | BlasterInputsAtScriptHashAssetCount
       (script_hash, policy_id, asset_name, expected) ->
       Printf.sprintf

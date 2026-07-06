@@ -328,6 +328,15 @@ let show_predicate = function
         input_index
         (show_operand script_hash)
         (show_operand expected)
+  | BlasterInputAtScriptHashAssetTotalQuantity
+      (input_index, script_hash, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "INPUT %d AT SCRIPT-HASH %s CONTAINING ASSET %s %s TOTAL-QUANTITY %s"
+        input_index
+        (show_operand script_hash)
+        (show_operand policy_id)
+        (show_operand asset_name)
+        (show_operand expected)
   | BlasterOutputAtScriptHash (index, script_hash) ->
       Printf.sprintf "OUTPUT %d AT SCRIPT-HASH %s"
         index
@@ -347,6 +356,15 @@ let show_predicate = function
         output_index
         (show_operand script_hash)
         (show_operand expected)
+  | BlasterOutputAtScriptHashAssetTotalQuantity
+      (output_index, script_hash, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "OUTPUT %d AT SCRIPT-HASH %s CONTAINING ASSET %s %s TOTAL-QUANTITY %s"
+        output_index
+        (show_operand script_hash)
+        (show_operand policy_id)
+        (show_operand asset_name)
+        (show_operand expected)
   | BlasterOutputAtAddress (index, address) ->
       Printf.sprintf "OUTPUT %d AT ADDRESS %s"
         index
@@ -358,6 +376,15 @@ let show_predicate = function
         output_index
         (show_operand address)
         (show_operand minimum)
+  | BlasterOutputAtAddressAssetTotalQuantity
+      (output_index, address, policy_id, asset_name, expected) ->
+      Printf.sprintf
+        "OUTPUT %d AT ADDRESS %s CONTAINING ASSET %s %s TOTAL-QUANTITY %s"
+        output_index
+        (show_operand address)
+        (show_operand policy_id)
+        (show_operand asset_name)
+        (show_operand expected)
   | BlasterInputsAtScriptHashAssetCount
       (script_hash, policy_id, asset_name, expected) ->
       Printf.sprintf
@@ -1113,11 +1140,14 @@ let predicate_required_purpose = function
   | BlasterInputAtScriptHash _
   | BlasterInputAtScriptHashDatumFieldEquals _
   | BlasterInputAtScriptHashLovelaceTotalQuantity _
+  | BlasterInputAtScriptHashAssetTotalQuantity _
   | BlasterOutputAtScriptHash _
   | BlasterOutputAtScriptHashDatumFieldEquals _
   | BlasterOutputAtScriptHashLovelaceTotalQuantity _
+  | BlasterOutputAtScriptHashAssetTotalQuantity _
   | BlasterOutputAtAddress _
   | BlasterOutputAtAddressLovelaceAtLeast _
+  | BlasterOutputAtAddressAssetTotalQuantity _
   | BlasterInputsAtScriptHashAssetCount _
   | BlasterReferenceInputsAtScriptHashAssetCount _
   | BlasterOutputsAtScriptHashAssetCount _
@@ -1158,6 +1188,7 @@ let predicate_required_purpose = function
   | BlasterInputsAtAddressAssetTotalQuantity _
   | BlasterReferenceInputsAtAddressAssetTotalQuantity _
   | BlasterOutputsAtAddressAssetCount _
+  | BlasterOutputsAtAddressAssetTotalQuantity _
   | BlasterInputsAtAddressDatumFieldEqualsCount _
   | BlasterReferenceInputsAtAddressDatumFieldEqualsCount _
   | BlasterInputsAtAddressDatumFieldCompareCount _
@@ -1166,7 +1197,6 @@ let predicate_required_purpose = function
   | BlasterReferenceInputsAtAddressDatumFieldConstrTagCount _
   | BlasterInputsAtAddressDatumFromCount _
   | BlasterReferenceInputsAtAddressDatumFromCount _
-  | BlasterOutputsAtAddressAssetTotalQuantity _
   | BlasterOutputsAtAddressDatumFieldEqualsCount _
   | BlasterOutputsAtAddressDatumFieldCompareCount _
   | BlasterOutputsAtAddressDatumFieldConstrTagCount _
@@ -4313,6 +4343,12 @@ let placeholders_for_predicate ~program = function
       (_, script_hash, expected) ->
       ([], [], [], integer_placeholders_of_operand expected, [],
        script_hash_placeholders_of_operand script_hash, [])
+  | BlasterInputAtScriptHashAssetTotalQuantity
+      (_, script_hash, policy_id, asset_name, expected) ->
+      ([], bytes_placeholders_of_operand policy_id,
+       token_name_placeholders_of_operand asset_name,
+       integer_placeholders_of_operand expected, [],
+       script_hash_placeholders_of_operand script_hash, [])
   | BlasterOutputAtScriptHash (_, script_hash) ->
       ([], [], [], [], [],
        script_hash_placeholders_of_operand script_hash, [])
@@ -4325,11 +4361,24 @@ let placeholders_for_predicate ~program = function
       (_, script_hash, expected) ->
       ([], [], [], integer_placeholders_of_operand expected, [],
        script_hash_placeholders_of_operand script_hash, [])
+  | BlasterOutputAtScriptHashAssetTotalQuantity
+      (_, script_hash, policy_id, asset_name, expected) ->
+      ([], bytes_placeholders_of_operand policy_id,
+       token_name_placeholders_of_operand asset_name,
+       integer_placeholders_of_operand expected, [],
+       script_hash_placeholders_of_operand script_hash, [])
   | BlasterOutputAtAddress (_, address) ->
       ([], [], [], [], [], [], data_placeholders_of_operand address)
   | BlasterOutputAtAddressLovelaceAtLeast
       (_, address, minimum) ->
       ([], [], [], integer_placeholders_of_operand minimum, [], [],
+       data_placeholders_of_operand address)
+  | BlasterOutputAtAddressAssetTotalQuantity
+      (_, address, policy_id, asset_name, expected) ->
+      ([], bytes_placeholders_of_operand policy_id,
+       token_name_placeholders_of_operand asset_name,
+       integer_placeholders_of_operand expected, [],
+       [],
        data_placeholders_of_operand address)
   | BlasterInputsAtScriptHashAssetCount
       (script_hash, policy_id, asset_name, expected)
@@ -5379,6 +5428,7 @@ let address_operands_for_predicate = function
   | BlasterOutputsAtAddressCount (address, _)
   | BlasterOutputAtAddress (_, address)
   | BlasterOutputAtAddressLovelaceAtLeast (_, address, _)
+  | BlasterOutputAtAddressAssetTotalQuantity (_, address, _, _, _)
   | BlasterInputsAtAddressLovelaceAtLeastCount (address, _, _)
   | BlasterReferenceInputsAtAddressLovelaceAtLeastCount
       (address, _, _)
@@ -5466,11 +5516,14 @@ let datum_from_source_fields program = function
   | BlasterInputAtScriptHash _
   | BlasterInputAtScriptHashDatumFieldEquals _
   | BlasterInputAtScriptHashLovelaceTotalQuantity _
+  | BlasterInputAtScriptHashAssetTotalQuantity _
   | BlasterOutputAtScriptHash _
   | BlasterOutputAtScriptHashDatumFieldEquals _
   | BlasterOutputAtScriptHashLovelaceTotalQuantity _
+  | BlasterOutputAtScriptHashAssetTotalQuantity _
   | BlasterOutputAtAddress _
   | BlasterOutputAtAddressLovelaceAtLeast _
+  | BlasterOutputAtAddressAssetTotalQuantity _
   | BlasterInputsAtScriptHashAssetCount _
   | BlasterReferenceInputsAtScriptHashAssetCount _
   | BlasterOutputsAtScriptHashAssetCount _
@@ -10492,6 +10545,27 @@ let predicate_expr ~program = function
         "(match ctx.scriptContextTxInfo.txInfoInputs[%d]? with\n   | some inputData => %s\n   | none => False)"
         input_index
         (lean_prop_and has_script has_lovelace)
+  | BlasterInputAtScriptHashAssetTotalQuantity
+      (input_index, script_hash, policy_id, asset_name, expected) ->
+      let script_hash_expr = lean_script_hash_operand program script_hash in
+      let policy_expr = lean_bytes_operand policy_id in
+      let token_expr = lean_token_name_operand asset_name in
+      let expected_expr = lean_integer_operand expected in
+      let has_script =
+        lean_bool_prop
+          (Printf.sprintf
+             "cabolHasScriptAddress %s inputData.txInInfoResolved"
+             script_hash_expr)
+      in
+      let has_quantity =
+        Printf.sprintf
+          "cabolAssetQuantityInValue (%s) (%s) inputData.txInInfoResolved.txOutValue = (%s)"
+          policy_expr token_expr expected_expr
+      in
+      Printf.sprintf
+        "(match ctx.scriptContextTxInfo.txInfoInputs[%d]? with\n   | some inputData => %s\n   | none => False)"
+        input_index
+        (lean_prop_and has_script has_quantity)
   | BlasterOutputAtScriptHash (index, script_hash) ->
       let script_hash_expr = lean_script_hash_operand program script_hash in
       Printf.sprintf
@@ -10536,6 +10610,26 @@ let predicate_expr ~program = function
         "(match ctx.scriptContextTxInfo.txInfoOutputs[%d]? with\n   | some outputData => %s\n   | none => False)"
         output_index
         (lean_prop_and has_script has_lovelace)
+  | BlasterOutputAtScriptHashAssetTotalQuantity
+      (output_index, script_hash, policy_id, asset_name, expected) ->
+      let script_hash_expr = lean_script_hash_operand program script_hash in
+      let policy_expr = lean_bytes_operand policy_id in
+      let token_expr = lean_token_name_operand asset_name in
+      let expected_expr = lean_integer_operand expected in
+      let has_script =
+        lean_bool_prop
+          (Printf.sprintf "cabolHasScriptAddress %s outputData"
+             script_hash_expr)
+      in
+      let has_quantity =
+        Printf.sprintf
+          "cabolAssetQuantityInValue (%s) (%s) outputData.txOutValue = (%s)"
+          policy_expr token_expr expected_expr
+      in
+      Printf.sprintf
+        "(match ctx.scriptContextTxInfo.txInfoOutputs[%d]? with\n   | some outputData => %s\n   | none => False)"
+        output_index
+        (lean_prop_and has_script has_quantity)
   | BlasterInputsAtScriptHashAssetCount
       (script_hash, policy_id, asset_name, expected) ->
       lean_count_expectation
@@ -10926,6 +11020,26 @@ let predicate_expr ~program = function
            (Printf.sprintf
               "cabolOutputAddressMatches (%s) outputData && lovelaceOf outputData.txOutValue >= (%s)"
               address_expr minimum_expr))
+  | BlasterOutputAtAddressAssetTotalQuantity
+      (output_index, address, policy_id, asset_name, expected) ->
+      let address_expr = lean_data_operand address in
+      let policy_expr = lean_bytes_operand policy_id in
+      let token_expr = lean_token_name_operand asset_name in
+      let expected_expr = lean_integer_operand expected in
+      let has_address =
+        lean_bool_prop
+          (Printf.sprintf "cabolOutputAddressMatches (%s) outputData"
+             address_expr)
+      in
+      let has_quantity =
+        Printf.sprintf
+          "cabolAssetQuantityInValue (%s) (%s) outputData.txOutValue = (%s)"
+          policy_expr token_expr expected_expr
+      in
+      Printf.sprintf
+        "(match ctx.scriptContextTxInfo.txInfoOutputs[%d]? with\n   | some outputData => %s\n   | none => False)"
+        output_index
+        (lean_prop_and has_address has_quantity)
   | BlasterInputsAtAddressCount (address, expected) ->
       lean_count_expectation
         (Printf.sprintf
@@ -11786,7 +11900,8 @@ let source_hypotheses_exprs_for ~program theorem ~script_accepts =
 let indexed_input_predicate_index = function
   | BlasterInputAtScriptHash (index, _)
   | BlasterInputAtScriptHashDatumFieldEquals (index, _, _, _)
-  | BlasterInputAtScriptHashLovelaceTotalQuantity (index, _, _) ->
+  | BlasterInputAtScriptHashLovelaceTotalQuantity (index, _, _)
+  | BlasterInputAtScriptHashAssetTotalQuantity (index, _, _, _, _) ->
       Some index
   | _ -> None
 
@@ -11794,8 +11909,10 @@ let indexed_output_predicate_index = function
   | BlasterOutputAtScriptHash (index, _)
   | BlasterOutputAtScriptHashDatumFieldEquals (index, _, _, _)
   | BlasterOutputAtScriptHashLovelaceTotalQuantity (index, _, _)
+  | BlasterOutputAtScriptHashAssetTotalQuantity (index, _, _, _, _)
   | BlasterOutputAtAddress (index, _)
-  | BlasterOutputAtAddressLovelaceAtLeast (index, _, _) ->
+  | BlasterOutputAtAddressLovelaceAtLeast (index, _, _)
+  | BlasterOutputAtAddressAssetTotalQuantity (index, _, _, _, _) ->
       Some index
   | _ -> None
 
@@ -11941,6 +12058,17 @@ let indexed_output_source_fact_projection_blocks
                          fact_name
                          fact_name ],
                      Printf.sprintf "    try clear %s\n" fact_name )
+             | BlasterInputAtScriptHashAssetTotalQuantity _ ->
+                 Some
+                   ( [ Printf.sprintf
+                         "    try have %sIndexedScript := %s.left\n"
+                         fact_name
+                         fact_name;
+                       Printf.sprintf
+                         "    try have %sIndexedAsset := %s.right\n"
+                         fact_name
+                         fact_name ],
+                     Printf.sprintf "    try clear %s\n" fact_name )
              | BlasterOutputAtScriptHash _ ->
                  Some
                    ( output_projection_lines predicate
@@ -11973,12 +12101,36 @@ let indexed_output_source_fact_projection_blocks
                            fact_name
                            fact_name ],
                      Printf.sprintf "    try clear %s\n" fact_name )
+             | BlasterOutputAtScriptHashAssetTotalQuantity _ ->
+                 Some
+                   ( output_projection_lines predicate
+                       [ Printf.sprintf
+                           "    try have %sIndexedScript := %s.left\n"
+                           fact_name
+                           fact_name;
+                         Printf.sprintf
+                           "    try have %sIndexedAsset := %s.right\n"
+                           fact_name
+                           fact_name ],
+                     Printf.sprintf "    try clear %s\n" fact_name )
              | BlasterOutputAtAddress _
              | BlasterOutputAtAddressLovelaceAtLeast _ ->
                  Some
                    ( output_projection_lines predicate
                        [ Printf.sprintf
                            "    try have %sIndexedOutput := %s\n"
+                           fact_name
+                           fact_name ],
+                     Printf.sprintf "    try clear %s\n" fact_name )
+             | BlasterOutputAtAddressAssetTotalQuantity _ ->
+                 Some
+                   ( output_projection_lines predicate
+                       [ Printf.sprintf
+                           "    try have %sIndexedAddress := %s.left\n"
+                           fact_name
+                           fact_name;
+                         Printf.sprintf
+                           "    try have %sIndexedAsset := %s.right\n"
                            fact_name
                            fact_name ],
                      Printf.sprintf "    try clear %s\n" fact_name )
@@ -12510,6 +12662,10 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                         [ fact_name ^ "IndexedScript";
                           fact_name ^ "IndexedLovelace" ]
                     | BlasterPredicatesImplyAccepts _,
+                      BlasterInputAtScriptHashAssetTotalQuantity _ ->
+                        [ fact_name ^ "IndexedScript";
+                          fact_name ^ "IndexedAsset" ]
+                    | BlasterPredicatesImplyAccepts _,
                       BlasterOutputAtScriptHash _ ->
                         (match indexed_output_predicate_index predicate with
                          | Some output_index
@@ -12535,6 +12691,15 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                              [ fact_name ^ "IndexedScript";
                                fact_name ^ "IndexedLovelace" ])
                     | BlasterPredicatesImplyAccepts _,
+                      BlasterOutputAtScriptHashAssetTotalQuantity _ ->
+                        (match indexed_output_predicate_index predicate with
+                         | Some output_index
+                           when output_index >= output_split_count ->
+                             []
+                         | _ ->
+                             [ fact_name ^ "IndexedScript";
+                               fact_name ^ "IndexedAsset" ])
+                    | BlasterPredicatesImplyAccepts _,
                       (BlasterOutputAtAddress _
                       | BlasterOutputAtAddressLovelaceAtLeast _) ->
                         (match indexed_output_predicate_index predicate with
@@ -12542,6 +12707,15 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                            when output_index >= output_split_count ->
                              []
                          | _ -> [ fact_name ^ "IndexedOutput" ])
+                    | BlasterPredicatesImplyAccepts _,
+                      BlasterOutputAtAddressAssetTotalQuantity _ ->
+                        (match indexed_output_predicate_index predicate with
+                         | Some output_index
+                           when output_index >= output_split_count ->
+                             []
+                         | _ ->
+                             [ fact_name ^ "IndexedAddress";
+                               fact_name ^ "IndexedAsset" ])
                     | _ -> []
                   in
                   fact_name :: projected_names

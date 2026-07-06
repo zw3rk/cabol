@@ -465,7 +465,11 @@ mutable value versioning; dynamic/private byte merges and runtime
 `INSPECT TALLYING` official promotion remain open. Straight-line
 source-level fixed-byte tallying now blocks official IrSource with
 `official-irsource-source-inspect-tallying-arithmetic-not-lowered`,
-while dynamic-loop tallying keeps its dynamic source-shape blocker. The
+while dynamic-loop tallying keeps its dynamic source-shape blocker.
+Straight-line fixed-width runtime `STRING`/`UNSTRING` delimiter and
+pointer forms also keep direct/raw handoff but block official IrSource
+with source-specific runtime string/unstring blockers until their
+assertion/reject semantics are pinned. The
 source-level dynamic `WORKING-STORAGE OCCURS` return shape is promoted
 separately as a local materialized-table lowering: literal table slots
 feed finite `conditional` selection, range assertions, and a scalar
@@ -3111,7 +3115,10 @@ dependencies.
   Bank manifests are fully in-source Blasterized and nonrecursive;
   bank-02, bank-03, bank-06, bank-11, bank-12, and bank-13 are strict
   `Valid`, while only bank-00, bank-01, bank-04, bank-05, and bank-07
-  through bank-10 remain open for strict proof closure. Keep
+  through bank-10 remain open for strict proof closure. A 2026-07-06
+  fully indexed Bank-07 run builds `Spec`, prep-CEK `Prepared`, and
+  `Obligations`, then times out only in `CabolBlaster.Theorems`, so keep
+  Bank-07 classified as proof-search after source Blasterization. Keep
   `00_hello_world`
   skipped as the non-defect warmup, and keep the upstream folder audit as the
   guard for regressions and future upstream additions. Any newly-added
@@ -3506,6 +3513,14 @@ dependencies.
   misses, and 1.38M opaque fallbacks; app samples are led by `List.cons`,
   CEK `NonEmptyEnvironment`, and `Data.Constr`. Keep Bank 07 on
   structural CEK/data-constructor optimizer scale.
+  A 2026-07-06 fully indexed Bank-07 run in
+  `/tmp/cabol-bank07-fully-indexed-20260706` removed the aggregate
+  script-count, asset-total, and datum-count source witnesses from the
+  exploit theorem. It built `Spec`, prep-CEK `Prepared`, and
+  `Obligations` for the same nonrecursive 132,205-byte / 1,606-line /
+  235-builtin profile, then timed out in `CabolBlaster.Theorems` after
+  the full 1200s Lake cap. Treat Bank 07 as final theorem/proof-search
+  work after indexed source Blasterization.
   Bank 08 now carries bank input lovelace, updated-account equality, and
   non-negative account balance in its theorem witness. Its fresh
   non-theorem targets build with a nonrecursive profile, but warmed
@@ -3537,6 +3552,11 @@ dependencies.
   unused attacker-address token equality still timed out in warmed
   `CabolBlaster.Theorems` under 600s. Keep Bank-08 on structural
   optimizer/proof-shape work.
+  A 2026-07-06 source pass rewrote Bank 08 to the same indexed
+  asset-total predicate family as Bank 07, removing the remaining
+  aggregate asset-total and datum-count theorem witnesses. No fresh full
+  strict Bank-08 proof run has been promoted from that rewrite yet, so
+  keep it on strict proof closure rather than source Blasterization.
   Bank 02 now keeps exact account input and account output counts while
   using lower-bound account datum-field hypotheses (`COUNT AT LEAST 1`).
   The exact account-output count is intentional because
@@ -5588,7 +5608,9 @@ dependencies.
   fully in-source Blasterized and nonrecursive at manifest level;
   bank-02, bank-03, bank-06, bank-11, bank-12, and bank-13 are strict
   `Valid`, while bank-00, bank-01, bank-04, bank-05, and bank-07 through
-  bank-10 remain open for optimizer/proof-shape/theorem scale. Keep the
+  bank-10 remain open for optimizer/proof-shape/theorem scale. The
+  2026-07-06 Bank-07 fully indexed theorem timeout is strict
+  proof-search, not missing Blasterization. Keep the
   corpus organized so each
   translated challenge can be
   regenerated and checked independently. `make audit-cardano-ctf` is the

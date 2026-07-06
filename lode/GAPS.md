@@ -21,8 +21,10 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `State.Error`, so it needs theorem/source/compiled-branch alignment
 > before more strict proof work; Bank-10 is optimizer/proof-shape scale
 > after preparation/obligations, with the current pair-data mapper fast
-> path ruled out as closure; the other open bank fixtures remain strict
-> proof-closure work over generated nonrecursive profiles.
+> path ruled out as closure; Bank-07 now uses fully indexed source
+> witnesses and still times out only in `CabolBlaster.Theorems`; the
+> other open bank fixtures remain strict proof-closure work over
+> generated nonrecursive profiles.
 > A fresh 2026-07-04 Bank-00 run with the productized known-case
 > proof-fastpath kept the generated workdir at
 > `/tmp/cabol-bank00-current-strict`; warm `CabolBlaster.Prepared`
@@ -1070,6 +1072,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > App samples are led by `List.cons`, CEK `NonEmptyEnvironment`, and
 > `Data.Constr`, so keep Bank-07 on structural CEK/data-constructor
 > optimizer scale.
+> A fresh 2026-07-06 fully indexed Bank-07 run in
+> `/tmp/cabol-bank07-fully-indexed-20260706` removed the remaining
+> aggregate script-count, asset-total, and datum-count source witnesses
+> from the exploit theorem. `Spec`, prep-CEK `Prepared`, and
+> `Obligations` built for the nonrecursive 132,205-byte / 1,606-line /
+> 235-builtin profile, but `CabolBlaster.Theorems` still timed out after
+> the full 1200s Lake cap. Bank-07 is now classified as final
+> theorem/proof-search work after indexed source Blasterization.
 > Bank-04 and bank-05 now carry their account-balance transition
 > equation witnesses and also still time out in `CabolBlaster.Theorems`
 > after 300s. A later bank-04 source-pruning pass removed proof-only
@@ -1223,6 +1233,12 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > timed out in warmed `CabolBlaster.Theorems` under 600s. Keep Bank-08 on
 > structural optimizer/proof-shape scale, not missing source
 > Blasterization or unused-fact cleanup.
+> A 2026-07-06 source follow-up rewrote Bank-08 to the same indexed
+> asset-total predicate family as Bank-07, eliminating its remaining
+> aggregate asset-total and datum-count theorem witnesses. No fresh full
+> strict Bank-08 proof run has been promoted from that rewrite yet, so
+> it remains open for strict proof closure rather than source
+> Blasterization.
 > Bank-09, bank-10, and the bank-11..13 cheque fixtures now carry their
 > remaining obvious runtime-guard witnesses in source; bank-12
 > `Spec`/`Obligations` verifies the new owner-hash witness, but a

@@ -891,7 +891,8 @@ LINKAGE SECTION.
 01 POOL-REDEEMER.
    05 FILLER PIC X(1).
 01 POOL-CONTEXT.
-   05 FILLER PIC X(1).
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 3 TIMES.
 
 PROCEDURE DIVISION.
 MAIN.
@@ -6467,6 +6468,58 @@ THEOREM SPEND-SUCCESS-PRESERVES-FIRST-POOL-OUTPUT.
 END-THEOREM.
 
 END CONTRACT BLASTER-INDEXED-OUTPUT-AT-SCRIPT-THEOREM-TEST.
+|}
+
+let indexed_asset_total_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-INDEXED-ASSET-TOTAL-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 FILLER PIC X(1).
+01 POOL-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(32) USAGE ASSET-NAME.
+   05 EXPECTED-QUANTITY PIC S9(18) USAGE TOKEN-AMOUNT.
+   05 ATTACKER-ADDRESS USAGE DATA.
+01 POOL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-PRESERVES-INDEXED-ASSETS.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF INPUT 0 AT SCRIPT-HASH POOL-SCRIPT
+           CONTAINING ASSET EXPECTED-POLICY-ID OF POOL-REDEEMER
+                            EXPECTED-ASSET-NAME OF POOL-REDEEMER
+           TOTAL-QUANTITY EXPECTED-QUANTITY OF POOL-REDEEMER
+       AND OUTPUT 1 AT SCRIPT-HASH POOL-SCRIPT
+           CONTAINING ASSET EXPECTED-POLICY-ID OF POOL-REDEEMER
+                            EXPECTED-ASSET-NAME OF POOL-REDEEMER
+           TOTAL-QUANTITY EXPECTED-QUANTITY OF POOL-REDEEMER
+       AND OUTPUT 2 AT ADDRESS ATTACKER-ADDRESS OF POOL-REDEEMER
+           CONTAINING ASSET EXPECTED-POLICY-ID OF POOL-REDEEMER
+                            EXPECTED-ASSET-NAME OF POOL-REDEEMER
+           TOTAL-QUANTITY EXPECTED-QUANTITY OF POOL-REDEEMER
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+END CONTRACT BLASTER-INDEXED-ASSET-TOTAL-THEOREM-TEST.
 |}
 
 let outputs_at_script_redeemer_contract = {|
@@ -19324,6 +19377,59 @@ let test_generated_indexed_output_at_script_hash _ =
   assert_not_contains spec
     "opaque cabolInteger_min_lovelace_of_pool_redeemer"
 
+let test_generated_indexed_asset_total_predicates _ =
+  let program = parse indexed_asset_total_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_indexed_asset_total.single-cbor.hex"
+  in
+  assert_contains rendered
+    "INPUT 0 AT SCRIPT-HASH POOL-SCRIPT CONTAINING ASSET EXPECTED-POLICY-ID OF POOL-REDEEMER EXPECTED-ASSET-NAME OF POOL-REDEEMER TOTAL-QUANTITY EXPECTED-QUANTITY OF POOL-REDEEMER";
+  assert_contains rendered
+    "OUTPUT 1 AT SCRIPT-HASH POOL-SCRIPT CONTAINING ASSET EXPECTED-POLICY-ID OF POOL-REDEEMER EXPECTED-ASSET-NAME OF POOL-REDEEMER TOTAL-QUANTITY EXPECTED-QUANTITY OF POOL-REDEEMER";
+  assert_contains rendered
+    "OUTPUT 2 AT ADDRESS ATTACKER-ADDRESS OF POOL-REDEEMER CONTAINING ASSET EXPECTED-POLICY-ID OF POOL-REDEEMER EXPECTED-ASSET-NAME OF POOL-REDEEMER TOTAL-QUANTITY EXPECTED-QUANTITY OF POOL-REDEEMER";
+  assert_contains spec
+    ("def cabolScriptHash_pool_script : ScriptHash := "
+     ^ lean_test_bytes_from_hex
+         "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12");
+  assert_contains spec
+    "def cabolBytes_expected_policy_id_of_pool_redeemer (ctx : ScriptContext) : CurrencySymbol :=";
+  assert_contains spec
+    "def cabolTokenName_expected_asset_name_of_pool_redeemer (ctx : ScriptContext) : TokenName :=";
+  assert_contains spec
+    "def cabolInteger_expected_quantity_of_pool_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "def cabolData_attacker_address_of_pool_redeemer (ctx : ScriptContext) : Data :=";
+  assert_contains lean
+    "match ctx.scriptContextTxInfo.txInfoInputs[0]? with";
+  assert_contains lean
+    "cabolAssetQuantityInValue (cabolBytes_expected_policy_id_of_pool_redeemer ctx) (cabolTokenName_expected_asset_name_of_pool_redeemer ctx) inputData.txInInfoResolved.txOutValue = (cabolInteger_expected_quantity_of_pool_redeemer ctx)";
+  assert_contains lean
+    "match ctx.scriptContextTxInfo.txInfoOutputs[1]? with";
+  assert_contains lean
+    "cabolAssetQuantityInValue (cabolBytes_expected_policy_id_of_pool_redeemer ctx) (cabolTokenName_expected_asset_name_of_pool_redeemer ctx) outputData.txOutValue = (cabolInteger_expected_quantity_of_pool_redeemer ctx)";
+  assert_contains lean
+    "match ctx.scriptContextTxInfo.txInfoOutputs[2]? with";
+  assert_contains lean
+    "true = cabolOutputAddressMatches (cabolData_attacker_address_of_pool_redeemer ctx) outputData";
+  assert_not_contains lean
+    "cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_pool_script";
+  assert_not_contains lean
+    "cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_pool_script";
+  assert_not_contains lean "cabolOutputsAtAddressAssetTotalQuantity";
+  assert_not_contains spec
+    "opaque cabolBytes_expected_policy_id_of_pool_redeemer";
+  assert_not_contains spec
+    "opaque cabolTokenName_expected_asset_name_of_pool_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_quantity_of_pool_redeemer";
+  assert_not_contains spec
+    "opaque cabolData_attacker_address_of_pool_redeemer"
+
 let test_generated_outputs_at_script_hash_redeemer_field _ =
   let program = parse outputs_at_script_redeemer_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -23060,6 +23166,8 @@ let suite =
       test_generated_outputs_at_script_hash_selected_binding;
     "generated_indexed_output_at_script_hash" >::
       test_generated_indexed_output_at_script_hash;
+    "generated_indexed_asset_total_predicates" >::
+      test_generated_indexed_asset_total_predicates;
     "generated_outputs_at_script_hash_redeemer_field" >::
       test_generated_outputs_at_script_hash_redeemer_field;
     "generator_rejects_outputs_at_script_hash_integer_field" >::

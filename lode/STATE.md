@@ -15,6 +15,10 @@
 > is missing source-level Blasterization. Current 2026-07-06 splits:
 > Bank-00 is theorem/SMT proof-search over a lowered output/value CEK
 > tail after signer-membership and initial data/integer reductions;
+> Bank-07 now has fully indexed source witnesses, including indexed
+> asset-total predicates for the account input/output and attacker
+> output, but a fresh strict run still reaches only the final
+> `CabolBlaster.Theorems` timeout;
 > Bank-09 is past source-witness work: exact `.prop` unfolding exposes
 > `cabolRunDataListOpResidual 9776`, and a scratch residual-error probe
 > now proves the exposed three-input `IfThenElse` stack reduces to
@@ -314,6 +318,17 @@ instead of relying only on lower-level arithmetic fallbacks. The raw
 direct handoff can still preserve the bounded `slice`, `conditional`,
 and `binary-op` rows, but official text remains candidate-not-ready until
 the counter arithmetic policy is explicit.
+Straight-line fixed-width runtime `STRING` and `UNSTRING` source shapes
+now have the same fail-closed source-shape treatment. Runtime
+`STRING ... DELIMITED BY operand`, `STRING ... WITH POINTER`,
+`UNSTRING ... DELIMITED BY operand`, and `UNSTRING ... WITH POINTER`
+continue to reach the experimental raw/direct handoff where supported,
+but official IrSource readiness reports
+`official-irsource-source-string-runtime-delimiter-not-lowered`,
+`official-irsource-source-string-pointer-not-lowered`,
+`official-irsource-source-unstring-delimiter-not-lowered`, or
+`official-irsource-source-unstring-pointer-not-lowered` until their
+bounded assertion/reject semantics are explicitly promoted.
 Source `IF` / `EVALUATE` / `EVALUATE MATCHING` shapes that assign
 `WORKING-STORAGE` state in branch arms and later return, display, or
 write that branch-merged value now also keep direct/raw handoff readiness
@@ -2031,6 +2046,21 @@ and `Nat.add` (37). Keep Bank-07 grouped with structural
 CEK/data-constructor optimizer scale, not missing source
 Blasterization.
 
+2026-07-06 bank-07 indexed-asset follow-up: CABOL now accepts indexed
+`INPUT n AT SCRIPT-HASH ... CONTAINING ASSET ... TOTAL-QUANTITY ...`,
+indexed `OUTPUT n AT SCRIPT-HASH ... CONTAINING ASSET ...`, and indexed
+`OUTPUT n AT ADDRESS ... CONTAINING ASSET ...` Blaster predicates. The
+Bank-07 theorem now uses only indexed account-token, bank-lovelace,
+account-datum, and attacker-output witnesses instead of aggregate
+script-count, asset-total, or datum-count scans. A fresh non-reused run
+in `/tmp/cabol-bank07-fully-indexed-20260706` with
+`BLASTER_LAKE_PREP_CEK=1` and a 1200s Lake timeout built `Spec`, prep-CEK
+`Prepared`, and `Obligations` for the same nonrecursive 132,205-byte /
+1,606-line / 235-builtin profile, then timed out only in
+`CabolBlaster.Theorems`. Keep Bank-07 on final theorem/proof-search
+work after source Blasterization, not on missing indexed witness
+coverage.
+
 2026-07-02 bank-08 follow-up: the self-collision token-escape theorem
 now carries the same account-balance transition witnesses: bank input
 lovelace, updated-account equality, and non-negative account balance.
@@ -2081,6 +2111,16 @@ attacker-address token equality from the final proof tail; warmed
 `CabolBlaster.Theorems` still timed out under 600s. Keep Bank-08 grouped
 with structural CEK/data-constructor optimizer and proof-shape scale,
 not missing source Blasterization or a trivial unused-source-fact prune.
+
+2026-07-06 bank-08 indexed-asset source follow-up: the Bank-08 theorem
+source was normalized to the same indexed predicate family as Bank-07:
+two indexed account-token inputs, indexed bank input/output lovelace,
+indexed account output token/datum witnesses, and an indexed attacker
+address asset output. This removes the remaining aggregate asset-total
+and datum-count source witnesses from the exploit theorem. Lightweight
+parser/generator coverage exercises the new indexed asset-total
+predicates; no fresh full strict Bank-08 proof run has been promoted from
+this rewrite yet, so Bank-08 remains on the strict proof-closure list.
 
 2026-07-02 bank-02 follow-up: the source theorem keeps exact
 account-script input and account-script output counts, while the
@@ -6019,10 +6059,16 @@ the same handoff as guarded pointer/delimiter finite selection with
 return rows while keeping the direct-plan JSON compact and allowing the
 filesystem compile path to package the full direct artifact set without
 re-rendering the direct chain for every sidecar and manifest check.
+Both runtime `STRING` forms remain outside official IrSource promotion
+for now and report straight-line source-shape blockers instead of the
+dynamic-loop blockers.
 Source-level
 fixed-width runtime `UNSTRING ... DELIMITED BY ...` followed by byte
 reconstruction reaches it as guarded `slice`, `binary-op`, `reject`, and
-`bytes-concat` rows. Source-level fixed-byte `INSPECT ... REPLACING` over
+`bytes-concat` rows. Runtime `UNSTRING` delimiter/pointer forms are
+likewise official-candidate-not-ready until their straight-line
+assertion/reject semantics are pinned. Source-level fixed-byte
+`INSPECT ... REPLACING` over
 public linkage bytes also reaches the handoff as bounded `slice`,
 `conditional`, `binary-op`, and `bytes-concat` rows.
 Source-level ordinary `EVALUATE` over public values now reaches the same
