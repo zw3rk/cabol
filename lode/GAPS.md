@@ -242,15 +242,26 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > that kept `hValidContext18` also built, but the fact remained stuck behind
 > `CardanoLedgerApi.V3.Contexts.validOutputs.go✝`; a standalone
 > `ProbeValidOutputsThree` could not prove the three-output shape by `rfl` or
-> focused `simp`. A generic `ProbeOutputAddressBridge` likewise did not close:
-> it reduced to the real missing direction from
+> focused `simp`. A generic `ProbeOutputAddressBridge` initially reduced to the
+> missing direction from
 > `IsData.fromData expected = some output.txOutAddress` to
-> `equalsData (IsData.toData output.txOutAddress) expected = true`. Do not
-> retry output-list nil rewriting, `validOutputs` recursor unfolding, or a
-> broad address bridge as standalone fixes. The next useful Bank-00 pass should
-> either add a narrow prepared CEK/helper bridge for the exact three-output
-> data tail or prove the address/lovelace data roundtrip lemmas separately
-> before wiring them into the residual theorem.
+> `equalsData (IsData.toData output.txOutAddress) expected = true`. A later
+> scratch pass proved the supporting `Credential`, `StakingCredential`,
+> `Option StakingCredential`, and `Address` `fromData -> toData` roundtrip
+> lemmas in `CabolBlaster.ProbeIsDataRoundtrip`, then rebuilt
+> `CabolBlaster.ProbeOutputAddressBridge` successfully. Wiring that bridge into
+> `CabolBlaster.TheoremsSignerRedeemerEqualsIntegerTailTrace` derived
+> `cabolDataTxOutAddressMatches redeemerField_1 (IsData.toData outputData3) =
+> true`, but the trace still ended at the same single `IfThenElse` /
+> output-data CEK residual (1,526 lines versus the prior 1,522). A separate
+> `ProbeValidOutputsProject` confirmed that unfolding
+> `CardanoLedgerApi.V3.Contexts.validOutputs` leaves the unreferenceable local
+> recursor `validOutputs.go✝ [out1, out2, out3] = true`; `#check` cannot name
+> `validOutputs.go`. Do not retry output-list nil rewriting, broad address
+> bridging, or direct `validOutputs` projection as standalone fixes. The next
+> useful Bank-00 pass should target a narrow prepared CEK/helper bridge for the
+> exact three-output data/value tail, especially the lovelace/data side, without
+> relying on the opaque `validOutputs` recursor.
 > A follow-up Bank-00 constructor-tag/datum-shape scratch in the same
 > workspace split the current redeemer `Data.Constr` tag and simplified
 > the spending datum shape before tracing the final residual. The
