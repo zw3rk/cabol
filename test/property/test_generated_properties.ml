@@ -34,6 +34,7 @@ type scenario =
   | Verified_witness_hash_disclose_success
   | Verified_byte_constant_success
   | Verified_boolean_value_constant_success
+  | Verified_uint64_constant_arithmetic_success
   | Verified_ledger_success
   | Verified_ledger_bytes_success
   | Verified_ledger_group_leaf_success
@@ -110,7 +111,7 @@ let boolean_identity_contract_name =
 let ledger_group_leaf_contract_name =
   (Generated_model.midnight_read_only_ledger_group_leaf_program ()).contract_name
 
-let scenario_count = 34
+let scenario_count = 35
 
 let default_config =
   {
@@ -975,6 +976,8 @@ let scenario_name = function
   | Verified_byte_constant_success -> "verified-byte-constant-success"
   | Verified_boolean_value_constant_success ->
       "verified-boolean-value-constant-success"
+  | Verified_uint64_constant_arithmetic_success ->
+      "verified-uint64-constant-arithmetic-success"
   | Verified_ledger_success -> "verified-ledger-success"
   | Verified_ledger_bytes_success -> "verified-ledger-bytes-success"
   | Verified_ledger_group_leaf_success ->
@@ -1011,7 +1014,9 @@ let scenario_trusted_success = function
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
-  | Verified_boolean_value_constant_success | Verified_incomplete_replay_coverage
+  | Verified_boolean_value_constant_success
+  | Verified_uint64_constant_arithmetic_success
+  | Verified_incomplete_replay_coverage
   | Verified_bulletin_bundle_success ->
       true
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
@@ -1034,7 +1039,9 @@ let scenario_gate_status = function
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
-  | Verified_boolean_value_constant_success | Verified_bulletin_bundle_success ->
+  | Verified_boolean_value_constant_success
+  | Verified_uint64_constant_arithmetic_success
+  | Verified_bulletin_bundle_success ->
       "proof-runner-success-trusted"
   | Verified_incomplete_replay_coverage ->
       "blocked-incomplete-proof-circuit-replay-coverage"
@@ -1055,7 +1062,9 @@ let scenario_promotion_status = function
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
-  | Verified_boolean_value_constant_success | Verified_bulletin_bundle_success ->
+  | Verified_boolean_value_constant_success
+  | Verified_uint64_constant_arithmetic_success
+  | Verified_bulletin_bundle_success ->
       "promoted-official-direct-zkir"
   | Verified_incomplete_replay_coverage ->
       "blocked-incomplete-proof-circuit-replay-coverage"
@@ -1068,7 +1077,9 @@ let scenario_official_success = function
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
-  | Verified_boolean_value_constant_success | Verified_bulletin_bundle_success ->
+  | Verified_boolean_value_constant_success
+  | Verified_uint64_constant_arithmetic_success
+  | Verified_bulletin_bundle_success ->
       true
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot | Field_identity_over_modulus
@@ -1089,7 +1100,9 @@ let scenario_proof_runner_succeeded = function
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
-  | Verified_boolean_value_constant_success | Verified_incomplete_replay_coverage
+  | Verified_boolean_value_constant_success
+  | Verified_uint64_constant_arithmetic_success
+  | Verified_incomplete_replay_coverage
   | Verified_bulletin_bundle_success ->
       true
   | Static_readiness | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
@@ -1140,7 +1153,9 @@ let scenario_replay_input_validation_status = function
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
-  | Verified_boolean_value_constant_success | Proof_output_circuit_mismatch
+  | Verified_boolean_value_constant_success
+  | Verified_uint64_constant_arithmetic_success
+  | Proof_output_circuit_mismatch
   | Proof_output_not_object
   | Verification_circuit_mismatch | Verification_output_not_object
   | Verification_success_conflict | Verification_success_not_boolean
@@ -1166,7 +1181,9 @@ let scenario_replay_input_top_level_shape_status = function
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
-  | Verified_boolean_value_constant_success | Ledger_snapshot_overflow
+  | Verified_boolean_value_constant_success
+  | Verified_uint64_constant_arithmetic_success
+  | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
   | Boolean_identity_wrong_domain | Overwide_public_input
@@ -1186,7 +1203,9 @@ let scenario_replay_input_section_shape_status = function
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
-  | Verified_boolean_value_constant_success | Ledger_snapshot_overflow
+  | Verified_boolean_value_constant_success
+  | Verified_uint64_constant_arithmetic_success
+  | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
   | Boolean_identity_wrong_domain | Overwide_public_input
@@ -1206,6 +1225,8 @@ let scenario_contract = function
   | Verified_byte_constant_success -> "PURE-BYTE-CONSTANT-OFFICIAL"
   | Verified_boolean_value_constant_success ->
       "PURE-BOOLEAN-VALUE-CONSTANT-OFFICIAL"
+  | Verified_uint64_constant_arithmetic_success ->
+      "PURE-CONSTANT-ARITHMETIC-OFFICIAL"
   | Verified_disclosed_write_success -> "DISCLOSED-LEDGER-WRITE-OFFICIAL"
   | Verified_disclosed_bytes_success -> "DISCLOSED-LEDGER-BYTES-OFFICIAL"
   | Verified_disclosed_field_success -> "DISCLOSED-LEDGER-FIELD-OFFICIAL"
@@ -1252,7 +1273,9 @@ let scenario_expectation = function
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
-  | Verified_boolean_value_constant_success | Verified_bulletin_bundle_success ->
+  | Verified_boolean_value_constant_success
+  | Verified_uint64_constant_arithmetic_success
+  | Verified_bulletin_bundle_success ->
       ( "proof-runner-prove-and-verify-succeeded-verified",
         "verification",
         "proof-runner-prove-and-verify-succeeded-verified",
@@ -1384,7 +1407,9 @@ let scenario_missing_digest_fields = function
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
-  | Verified_boolean_value_constant_success | Proof_output_circuit_mismatch
+  | Verified_boolean_value_constant_success
+  | Verified_uint64_constant_arithmetic_success
+  | Proof_output_circuit_mismatch
   | Proof_output_not_object
   | Verification_circuit_mismatch | Verification_output_not_object
   | Verification_success_conflict | Verification_success_not_boolean
@@ -1433,7 +1458,9 @@ let scenario_expected_machine_diagnostics scenario =
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
-  | Verified_boolean_value_constant_success | Verified_bulletin_bundle_success ->
+  | Verified_boolean_value_constant_success
+  | Verified_uint64_constant_arithmetic_success
+  | Verified_bulletin_bundle_success ->
       []
   | Static_readiness | Replay_invalid_json | Replay_top_level_array
   | Verification_circuit_mismatch | Verification_output_not_object
@@ -1497,7 +1524,8 @@ let scenario_for_iteration seed iteration =
   | 30 -> Boolean_identity_wrong_domain
   | 31 -> Verified_boolean_value_constant_success
   | 32 -> Verified_bulletin_bundle_success
-  | _ -> Verified_ledger_group_leaf_success
+  | 33 -> Verified_ledger_group_leaf_success
+  | _ -> Verified_uint64_constant_arithmetic_success
 
 let all_scenarios =
   [
@@ -1535,6 +1563,7 @@ let all_scenarios =
     Verified_boolean_value_constant_success;
     Verified_bulletin_bundle_success;
     Verified_ledger_group_leaf_success;
+    Verified_uint64_constant_arithmetic_success;
   ]
 
 let scenario_of_name name =
@@ -1766,6 +1795,7 @@ let expected_ledger_replay_row = function
   | Verified_disclosed_write_success | Verified_disclosed_bytes_success
   | Verified_disclosed_field_success | Verified_witness_hash_disclose_success
   | Verified_byte_constant_success | Verified_boolean_value_constant_success
+  | Verified_uint64_constant_arithmetic_success
   | Verified_field_identity_success | Field_identity_over_modulus
   | Field_identity_wrong_domain | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Boolean_identity_wrong_domain
@@ -1894,7 +1924,9 @@ let expected_entry_argument_replay_row = function
       Some ("passing_field", "field", "Field", "integer")
   | Static_readiness | Successful_replay | Verified_success
   | Verified_witness_hash_disclose_success | Verified_byte_constant_success
-  | Verified_boolean_value_constant_success | Verified_ledger_success
+  | Verified_boolean_value_constant_success
+  | Verified_uint64_constant_arithmetic_success
+  | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Ledger_snapshot_overflow
@@ -2558,6 +2590,12 @@ let expected_source_name_of_expr label program = function
       model_source_name_by_compact label program compact_name
   | Model.Expr_bytes_hex _ -> "DOMAIN-SEPARATOR"
   | Model.Expr_integer { value; _ } -> string_of_int value
+  | Model.Expr_binary_operation { expression_id; _ } ->
+      failwith
+        (Printf.sprintf
+           "%s binary expression %s is not supported by this identifier \
+            roundtrip check"
+           label expression_id)
   | Model.Expr_intrinsic_call { expression_id; _ } ->
       failwith
         (Printf.sprintf
@@ -2790,6 +2828,66 @@ let assert_midnight_assignment_statement_intent label model_program model_statem
       failwith (label ^ " expected parsed MOVE FUNCTION assignment")
   | Model.Stmt_assign _, _ ->
       failwith (label ^ " expected parsed MOVE assignment")
+  | _, _ -> failwith (label ^ " expected model assignment statement")
+
+let ast_operator_of_model = function
+  | Model.Binary_add -> Ast.Add
+  | Model.Binary_subtract -> Ast.Subtract
+  | Model.Binary_multiply -> Ast.Multiply
+  | Model.Binary_divide -> Ast.Divide
+
+let rec assert_arithmetic_expression_intent label model_expression
+    parsed_expression =
+  match (model_expression, parsed_expression.Ast.node) with
+  | Model.Expr_integer { value = expected; _ }, Ast.AEOperand (Ast.OpInteger actual)
+    when expected = actual ->
+      ()
+  | Model.Expr_binary_operation { operator; left; right; _ },
+    Ast.AEBinary (parsed_left, parsed_operator, parsed_right) ->
+      let expected_operator = ast_operator_of_model operator in
+      if parsed_operator <> expected_operator then
+        failwith
+          (Printf.sprintf "%s expected arithmetic operator %s, got %s" label
+             (Model.binary_operator_source operator)
+             (Cabol_common.Ast.string_of_arithmetic_op parsed_operator));
+      assert_arithmetic_expression_intent (label ^ " left") left parsed_left;
+      assert_arithmetic_expression_intent (label ^ " right") right parsed_right
+  | _ ->
+      failwith
+        (Printf.sprintf "%s expected parsed arithmetic expression %s, got %s"
+           label
+           (match model_expression with
+           | Model.Expr_integer { value; _ } -> string_of_int value
+           | Model.Expr_binary_operation { operator; _ } ->
+               "binary " ^ Model.binary_operator_source operator
+           | Model.Expr_bytes_hex _ -> "bytes"
+           | Model.Expr_variable _ -> "variable"
+           | Model.Expr_intrinsic_call { intrinsic_name; _ } -> intrinsic_name)
+           (Cabol_common.Ast_pp.show_arithmetic_expr parsed_expression.Ast.node))
+
+let assert_midnight_constant_arithmetic_statement_intent label model_program
+    model_statement parsed_statement =
+  match (model_statement, parsed_statement.Ast.node) with
+  | ( Model.Stmt_assign
+        { target = Model.Expr_variable target; source; _ },
+      Ast.ComputeStmt
+        {
+          dest;
+          extra_dests = [];
+          expr;
+          on_size_error = None;
+          not_on_size_error = None;
+        } ) ->
+      assert_string_equal (label ^ " compute target")
+        (model_source_name_by_compact label model_program target.compact_name)
+        dest;
+      assert_arithmetic_expression_intent label source expr
+  | Model.Stmt_assign _, Ast.ComputeStmt _ ->
+      failwith
+        (label
+       ^ " expected handler-free single-target COMPUTE for constant arithmetic")
+  | Model.Stmt_assign _, _ ->
+      failwith (label ^ " expected parsed COMPUTE assignment")
   | _, _ -> failwith (label ^ " expected model assignment statement")
 
 let assert_midnight_lowering label model_entry parsed =
@@ -3251,6 +3349,99 @@ let assert_midnight_boolean_value_constant_ir label model_program model_statemen
       failwith (label ^ " expected variable return model")
   | _ -> failwith (label ^ " expected return model")
 
+let assert_midnight_uint64_constant_arithmetic_ir label model_program
+    model_assign model_return parsed =
+  let model_entry =
+    match model_program.Model.entry_points with
+    | [ entry ] -> entry
+    | entries ->
+        failwith
+          (Printf.sprintf
+             "%s expected one model entry for constant arithmetic, got %d"
+             label (List.length entries))
+  in
+  let ir, circuit = assert_midnight_lowering label model_entry parsed in
+  match (model_assign, model_return) with
+  | ( Model.Stmt_assign
+        {
+          target = Model.Expr_variable { compact_name = expected_compact; _ };
+          source = Model.Expr_binary_operation _;
+          _;
+        },
+      Model.Stmt_return
+        { value = Model.Expr_variable { compact_name = returned_compact; _ }; _ }
+    )
+    when String.equal expected_compact returned_compact ->
+      let expected_source =
+        model_source_name_by_compact label model_program expected_compact
+      in
+      let matching_declarations =
+        ir.Cabol_midnight.Midnight_ir.declarations
+        |> List.filter
+             (fun (declaration : Cabol_midnight.Midnight_ir.declaration) ->
+               String.equal declaration.compact_name expected_compact)
+      in
+      (match matching_declarations with
+      | [ declaration ] ->
+          if declaration.storage <> Cabol_midnight.Midnight_ir.Working then
+            failwith
+              (Printf.sprintf
+                 "%s expected %s to lower as working storage, got %s" label
+                 expected_compact
+                 (Cabol_midnight.Midnight_ir.storage_to_string
+                    declaration.storage));
+          (match declaration.value with
+          | None -> ()
+          | Some operand ->
+              failwith
+                (Printf.sprintf
+                   "%s expected no declaration initializer for computed \
+                    arithmetic result, got %s"
+                   label (Cabol_common.Ast_pp.show_operand operand)))
+      | declarations ->
+          failwith
+            (Printf.sprintf "%s expected one lowered declaration for %s, got %d"
+               label expected_compact (List.length declarations)));
+      assert_string_equal (label ^ " arithmetic return type") "Uint<64>"
+        circuit.Cabol_midnight.Midnight_ir.return_type;
+      (match circuit.body with
+      | [
+       Cabol_midnight.Midnight_ir.Assign assign;
+       Cabol_midnight.Midnight_ir.Return return_;
+      ] ->
+          if assign.disclosure then
+            failwith (label ^ " expected constant arithmetic without disclosure");
+          assert_string_equal (label ^ " arithmetic assignment target")
+            expected_source assign.target.source;
+          assert_string_equal (label ^ " arithmetic assignment target compact")
+            expected_compact assign.target.compact;
+          assert_contains_text (label ^ " arithmetic assignment source") "1"
+            assign.source.source;
+          assert_contains_text (label ^ " arithmetic assignment source") "+"
+            assign.source.source;
+          assert_contains_text (label ^ " arithmetic assignment source") "2"
+            assign.source.source;
+          assert_string_equal (label ^ " arithmetic folded compact") "3"
+            assign.source.compact;
+          assert_string_equal (label ^ " arithmetic return source")
+            expected_source return_.value.source;
+          assert_string_equal (label ^ " arithmetic return compact")
+            expected_compact return_.value.compact;
+          assert_string_equal (label ^ " arithmetic return value type")
+            "Uint<64>" return_.value_type
+      | body ->
+          failwith
+            (Printf.sprintf
+               "%s expected Assign followed by Return for constant arithmetic, \
+                got %d statements"
+               label (List.length body)))
+  | Model.Stmt_assign _, Model.Stmt_return _ ->
+      failwith
+        (label
+       ^ " expected constant arithmetic assignment target to match returned \
+          value")
+  | _ -> failwith (label ^ " expected assignment and return model")
+
 let declaration_for_return_statement label model_program = function
   | Model.Stmt_return
       { value = Model.Expr_variable { compact_name = expected_compact; _ }; _ }
@@ -3357,12 +3548,22 @@ let assert_midnight_positive_intent label model_program (parsed : Ast.program) =
                   model_disclosure ir circuit
             | _ -> ())
         | [ model_assign; model_return ], [ parsed_assign; parsed_return ] ->
-            assert_midnight_assignment_statement_intent label model_program
-              model_assign parsed_assign;
-            assert_midnight_return_statement_intent label model_program
-              model_return parsed_return;
-            assert_midnight_identity_ir label model_program model_entry
-              model_assign model_return parsed
+            (match model_assign with
+            | Model.Stmt_assign
+                { source = Model.Expr_binary_operation _; _ } ->
+                assert_midnight_constant_arithmetic_statement_intent label
+                  model_program model_assign parsed_assign;
+                assert_midnight_return_statement_intent label model_program
+                  model_return parsed_return;
+                assert_midnight_uint64_constant_arithmetic_ir label
+                  model_program model_assign model_return parsed
+            | _ ->
+                assert_midnight_assignment_statement_intent label model_program
+                  model_assign parsed_assign;
+                assert_midnight_return_statement_intent label model_program
+                  model_return parsed_return;
+                assert_midnight_identity_ir label model_program model_entry
+                  model_assign model_return parsed)
         | [ model_return ], [ parsed_return ] ->
             assert_midnight_return_statement_intent label model_program
               model_return parsed_return;
@@ -3689,6 +3890,9 @@ let rec expression_contains_intrinsic intrinsic_name = function
   | Model.Expr_intrinsic_call { intrinsic_name = actual; arguments; _ } ->
       String.equal actual intrinsic_name
       || List.exists (expression_contains_intrinsic intrinsic_name) arguments
+  | Model.Expr_binary_operation { left; right; _ } ->
+      expression_contains_intrinsic intrinsic_name left
+      || expression_contains_intrinsic intrinsic_name right
   | Model.Expr_integer _ | Model.Expr_bytes_hex _ | Model.Expr_variable _ ->
       false
 
@@ -4071,6 +4275,62 @@ let assert_generated_model_skeleton () =
   | _ ->
       failwith
         "midnight Boolean value constant model must contain one declaration");
+  let uint64_constant_arithmetic =
+    Model.midnight_uint64_constant_arithmetic_program ()
+  in
+  assert_model_ids_nonempty "midnight Uint64 constant arithmetic model"
+    uint64_constant_arithmetic;
+  assert_target "midnight Uint64 constant arithmetic model"
+    "MIDNIGHT-ZKIR-V1" uint64_constant_arithmetic;
+  assert_backend "midnight Uint64 constant arithmetic model"
+    "official-direct-zkir" uint64_constant_arithmetic;
+  if program_contains_intrinsic "PERSISTENT-HASH" uint64_constant_arithmetic
+  then
+    failwith
+      "midnight Uint64 constant arithmetic model must not contain hash intent";
+  if program_contains_intrinsic "IDENTITY" uint64_constant_arithmetic then
+    failwith
+      "midnight Uint64 constant arithmetic model must not contain identity \
+       intent";
+  (match uint64_constant_arithmetic.declarations with
+  | [ declaration ] ->
+      if declaration.semantic_domain <> Model.Domain_integer then
+        failwith
+          "midnight Uint64 constant arithmetic declaration must preserve \
+           integer domain";
+      if declaration.privacy_role <> Model.Local_scratch then
+        failwith
+          "midnight Uint64 constant arithmetic declaration must be local \
+           scratch"
+  | _ ->
+      failwith
+        "midnight Uint64 constant arithmetic model must contain one declaration");
+  (match uint64_constant_arithmetic.entry_points with
+  | [
+   {
+     statements =
+       [
+         Model.Stmt_assign
+           {
+             source =
+               Model.Expr_binary_operation
+                 {
+                   operator = Model.Binary_add;
+                   semantic_domain = Model.Domain_integer;
+                   _;
+                 };
+             _;
+           };
+         Model.Stmt_return _;
+       ];
+     _;
+   };
+  ] ->
+      ()
+  | _ ->
+      failwith
+        "midnight Uint64 constant arithmetic model must assign a binary \
+         integer expression and return the result");
   let invalid = Model.invalid_target_program () in
   assert_model_ids_nonempty "invalid target model" invalid;
   assert_target "invalid target model" "PLUTUS-UPLC-V3" invalid;
@@ -4138,6 +4398,8 @@ let assert_generated_model_invariants () =
     (Model.midnight_fixed_byte_constant_program ());
   assert_program_valid "midnight Boolean value constant model"
     (Model.midnight_boolean_value_constant_program ());
+  assert_program_valid "midnight Uint64 constant arithmetic model"
+    (Model.midnight_uint64_constant_arithmetic_program ());
   assert_program_valid "invalid target fixture"
     (Model.invalid_target_program ());
   assert_program_valid "missing target fixture"
@@ -4524,6 +4786,33 @@ let assert_generated_model_positive_renderers () =
     "MIDNIGHT-ZKIR-V1" boolean_value_constant;
   assert_positive_parser_intent "midnight Boolean value constant renderer"
     boolean_value_constant_model boolean_value_constant;
+  let uint64_constant_arithmetic_model =
+    Model.midnight_uint64_constant_arithmetic_program ()
+  in
+  let uint64_constant_arithmetic =
+    render_positive_or_fail "midnight Uint64 constant arithmetic model"
+      uint64_constant_arithmetic_model
+  in
+  assert_contains_text "midnight Uint64 constant arithmetic renderer"
+    "COMPILER-TARGET. MIDNIGHT-ZKIR-V1." uint64_constant_arithmetic.source;
+  assert_contains_text "midnight Uint64 constant arithmetic renderer"
+    "WORKING-STORAGE SECTION." uint64_constant_arithmetic.source;
+  assert_contains_text "midnight Uint64 constant arithmetic renderer"
+    "01  RESULT-VALUE PIC 9." uint64_constant_arithmetic.source;
+  assert_contains_text "midnight Uint64 constant arithmetic renderer"
+    "ENTRY-POINT CONSTANT-ARITHMETIC." uint64_constant_arithmetic.source;
+  assert_contains_text "midnight Uint64 constant arithmetic renderer"
+    "COMPUTE RESULT-VALUE = 1 + 2." uint64_constant_arithmetic.source;
+  assert_contains_text "midnight Uint64 constant arithmetic renderer"
+    "GOBACK RETURNING RESULT-VALUE." uint64_constant_arithmetic.source;
+  assert_not_contains_text "midnight Uint64 constant arithmetic renderer"
+    "ON SIZE ERROR" uint64_constant_arithmetic.source;
+  assert_not_contains_text "midnight Uint64 constant arithmetic renderer"
+    "PERSISTENT-HASH" uint64_constant_arithmetic.source;
+  assert_rendered_target "midnight Uint64 constant arithmetic renderer"
+    "MIDNIGHT-ZKIR-V1" uint64_constant_arithmetic;
+  assert_positive_parser_intent "midnight Uint64 constant arithmetic renderer"
+    uint64_constant_arithmetic_model uint64_constant_arithmetic;
   assert_render_error "invalid target renderer" "CABOL-RENDER-NOT-POSITIVE"
     (Model.invalid_target_program ());
   assert_render_error "invalid octet-vector-as-field renderer"
@@ -7386,6 +7675,7 @@ let generated_proof_output_value label scenario ~section ~circuit ~index row =
   | "returnValue", "read_value", "uint" -> replay_value_integer "7"
   | "returnValue", "read_key", "bytes" -> replay_value_bytes_hex base_secret_hex
   | "returnValue", "read_nonce", "uint" -> replay_value_integer "42"
+  | "returnValue", "constant_arithmetic", "uint" -> replay_value_integer "3"
   | "returnValue", "run", ("field" | "uint") -> replay_value_integer "42"
   | "returnValue", "run", "bytes" ->
       replay_value_bytes_hex (bytes_by_length ~default:base_secret_hex)
@@ -7541,6 +7831,7 @@ let generated_proof_runner_circuits_for_scenario = function
   | Verified_ledger_success -> [ "read_value" ]
   | Verified_ledger_bytes_success -> [ "read_key" ]
   | Verified_ledger_group_leaf_success -> [ "read_nonce" ]
+  | Verified_uint64_constant_arithmetic_success -> [ "constant_arithmetic" ]
   | Verified_field_identity_success | Verified_byte_constant_success
   | Verified_boolean_value_constant_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success ->
@@ -9708,6 +9999,10 @@ let replay_program_for_scenario = function
       parse_rendered_source "verified Boolean value constant model"
         (render_positive_or_fail "verified Boolean value constant model"
            (Model.midnight_boolean_value_constant_program ()))
+  | Verified_uint64_constant_arithmetic_success ->
+      parse_rendered_source "verified Uint64 constant arithmetic model"
+        (render_positive_or_fail "verified Uint64 constant arithmetic model"
+           (Model.midnight_uint64_constant_arithmetic_program ()))
   | Verified_incomplete_replay_coverage | Verified_bulletin_bundle_success ->
       parse_rendered_source "verified privacy bulletin board model"
         (render_positive_or_fail "verified privacy bulletin board model"
@@ -9865,6 +10160,7 @@ let abi_generated_single_replay_input scenario abi =
         ~entry_arguments:[ flag ] ~ledger_snapshots:[] ~witness_returns:[]
   | Verified_byte_constant_success -> empty "run"
   | Verified_boolean_value_constant_success -> empty "run"
+  | Verified_uint64_constant_arithmetic_success -> empty "constant_arithmetic"
   | Verified_incomplete_replay_coverage ->
       let passing_message =
         abi_entry_argument label abi ~entry_name:"post_message"
@@ -10001,6 +10297,8 @@ let compile_midnight_replay_scenario scenario iteration =
         generated_proof_runner_script scenario abi
     | Verified_boolean_value_constant_success ->
         generated_proof_runner_script scenario abi
+    | Verified_uint64_constant_arithmetic_success ->
+        generated_proof_runner_script scenario abi
     | Successful_replay | Verified_success ->
         generated_proof_runner_script scenario abi
     | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
@@ -10037,7 +10335,9 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
     | Verified_field_identity_success | Verified_boolean_identity_success
     | Verified_boolean_identity_false_success | Verified_byte_constant_success
-    | Verified_boolean_value_constant_success | Ledger_snapshot_overflow
+    | Verified_boolean_value_constant_success
+    | Verified_uint64_constant_arithmetic_success
+    | Ledger_snapshot_overflow
     | Ledger_bytes_short_snapshot | Field_identity_over_modulus
     | Field_identity_wrong_domain | Boolean_identity_wrong_domain ->
         let path = Filename.concat dir "contract.midnight-replay-input.json" in
@@ -10433,7 +10733,8 @@ let assert_replay_artifact scenario json =
       assert_entry_argument_replay_input_row scenario json
   | Verified_witness_hash_disclose_success ->
       assert_witness_replay_input_row scenario json
-  | Verified_byte_constant_success | Verified_boolean_value_constant_success ->
+  | Verified_byte_constant_success | Verified_boolean_value_constant_success
+  | Verified_uint64_constant_arithmetic_success ->
       assert_no_replay_input_rows scenario json
   | Verified_field_identity_success | Field_identity_over_modulus
   | Field_identity_wrong_domain ->
@@ -10449,7 +10750,9 @@ let assert_replay_artifact scenario json =
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
-  | Verified_boolean_value_constant_success | Verified_incomplete_replay_coverage ->
+  | Verified_boolean_value_constant_success
+  | Verified_uint64_constant_arithmetic_success
+  | Verified_incomplete_replay_coverage ->
       let circuit =
         match generated_proof_runner_circuits_for_scenario scenario with
         | [ circuit ] -> circuit
@@ -10532,6 +10835,7 @@ let assert_replay_artifact scenario json =
   | Verified_field_identity_success | Verified_byte_constant_success
   | Verified_boolean_identity_success | Verified_boolean_identity_false_success
   | Verified_boolean_value_constant_success
+  | Verified_uint64_constant_arithmetic_success
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain

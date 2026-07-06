@@ -3340,7 +3340,8 @@ verified fixed-byte constant return success, verified scalar disclosed
 ledger-write success, verified exact `Bytes<32>` disclosed ledger-write
 success, verified scalar Field disclosed ledger-write success, verified
 witness-backed hash-disclosure success, verified Boolean value constant
-return success, verified byte-vector read-only ledger success, scalar ledger
+return success, verified source-level constant-only `Uint<64>` arithmetic
+success, verified byte-vector read-only ledger success, scalar ledger
 snapshot overflow rejection,
 byte-vector ledger snapshot exact-width rejection, and overwide public
 input rejection, then asserts the stable
@@ -3494,7 +3495,8 @@ Field `FUNCTION IDENTITY` assignment-return model, a Midnight scalar
 Boolean `FUNCTION IDENTITY` assignment-return model, Midnight scalar and
 byte-vector read-only ledger models, a Midnight fixed-byte constant
 return model, a Midnight Boolean value constant return model, a Midnight
-witness-backed hash-disclosure model, a Midnight two-entry privacy
+witness-backed hash-disclosure model, a Midnight source-level
+constant-only `Uint<64>` arithmetic model, a Midnight two-entry privacy
 bulletin-board model, a rejected `PLUTUS-UPLC-V3` model, and an overwide
 `PIC X(64)` boundary scenario without rendering CABOL source.
 The generated model now also has the first canonical invariant gate:
@@ -3516,8 +3518,9 @@ disclosed ledger-write, Midnight scalar Field `FUNCTION IDENTITY`
 assignment-return, Midnight scalar Boolean `FUNCTION IDENTITY`
 assignment-return, Midnight scalar and byte-vector read-only ledger,
 Midnight fixed-byte constant return, Midnight Boolean value constant
-return, Midnight witness-backed hash-disclosure, and Midnight two-entry
-privacy bulletin-board models, uses the v1 Midnight
+return, Midnight source-level constant-only `Uint<64>` arithmetic return,
+Midnight witness-backed hash-disclosure, and Midnight two-entry privacy
+bulletin-board models, uses the v1 Midnight
 hash/identity/disclosure, condition-name guard/reject branches,
 `LEDGER-STORAGE`, initialized `WORKING-STORAGE`, `WITNESS-STORAGE`,
 explicit witness `CALL ... RETURNING`, and read-only/local
@@ -3532,8 +3535,9 @@ the scalar Field identity success plus over-modulus and wrong-domain
 replay-validation scenarios, the scalar Boolean identity true/false
 success and wrong-domain replay-validation scenarios, plus the
 witness-backed hash-disclosure success scenario and the zero-input
-Boolean value constant return success scenario, from generated models
-rather than hand-written source strings. The incomplete replay-coverage
+Boolean value constant return success scenario, plus the zero-input
+source-level constant-only `Uint<64>` arithmetic success scenario, from
+generated models rather than hand-written source strings. The incomplete replay-coverage
 bulletin-board scenario now also compiles the generated two-entry
 `PRIVACY-BULLETIN-BOARD` source while keeping the deliberate
 single-`post_message` replay input, and the complete bulletin-board
@@ -3543,7 +3547,8 @@ This closes the first
 PBT-E renderer slice plus the first PBT-G scalar/exact byte/scalar Field
 disclosed-write, scalar/byte-vector ledger-read, scalar Field and Boolean
 identity assignment-return, fixed-byte constant, Boolean value constant,
-and witness-backed hash-disclosure broadening cases. PBT-G.2 generated
+source-level constant-only `Uint<64>` arithmetic, and witness-backed
+hash-disclosure broadening cases. PBT-G.2 generated
 invalid replay now
 persists and roundtrips machine diagnostics for both source and current
 non-source invalid locations: parser/Midnight-lowerer source spans,
@@ -3567,7 +3572,7 @@ map-proof, map-lookup fail-closed, and direct-emitter invalid replay
 files. The generated proof-runner replay-schema property now also
 checks proof-runner `machineDiagnostics` rows by stable phase, code,
 redaction status, section/name location metadata, artifact location, and
-contract/status/outcome for every one of its thirty-four scenarios. It
+contract/status/outcome for every one of its thirty-five scenarios. It
 distinguishes zero-diagnostic verified successes, the two untrusted
 verification diagnostics for an unpinned runner, input-adapter
 validation failures, proof-output and verification schema failures,
@@ -5087,7 +5092,7 @@ from its typed model and positive renderer: `WITNESS-STORAGE`,
 `FUNCTION PERSISTENT-HASH(...)` assignment, disclosed
 `AUTHOR-PUBLIC-KEY`, a redacted `witnessReturns` replay row, and an
 `author_public_key` ledger-write proof-output row are asserted in the
-thirty-four-scenario replay-schema cycle. The generated model/renderer
+thirty-five-scenario replay-schema cycle. The generated model/renderer
 layer now also owns the full two-entry `PRIVACY-BULLETIN-BOARD` source
 shape, including `POST-MESSAGE`, `CLEAR-MESSAGE`, condition-name guards,
 authored rejection codes, witness fetch, `FUNCTION PERSISTENT-HASH`, and
@@ -5428,7 +5433,8 @@ byte-vector disclosed-write replay, verified scalar Field
 disclosed-write replay, verified scalar read-only ledger replay, verified
 byte-vector read-only ledger replay,
 verified fixed-byte constant replay, verified Boolean value constant
-replay, verified scalar Field identity replay generated from
+replay, verified source-level constant-only `Uint<64>` arithmetic replay,
+verified scalar Field identity replay generated from
 `FIELD-IDENTITY-OFFICIAL`, verified scalar Boolean identity true/false
 replay generated from `BOOLEAN-IDENTITY-OFFICIAL`, scalar ledger snapshot
 overflow rejection, byte-vector ledger snapshot exact-width rejection,

@@ -354,6 +354,9 @@ framework work. The phase sections below remain the full specification.
    rows, verified witness-backed hash-disclosure success through a
    redacted `witnessReturns` proof-setup row and structured
    `ledgerWrites.author_public_key` proof-output validation row,
+   verified source-level constant-only `Uint<64>` arithmetic success for
+   `COMPUTE RESULT-VALUE = 1 + 2` with zero replay inputs and a
+   structured integer return proof-output row,
    verified scalar
    read-only ledger success through a `ledgerSnapshots` replay row,
    verified byte-vector
@@ -379,10 +382,11 @@ framework work. The phase sections below remain the full specification.
    evidence. It
    also checks the replay artifact's top-level selected external contract
    decision for stable ledger-v8 / ZKIR 2.1 proof-tool and proof-runner
-   contracts. The default generated count is now thirty-four so the
-   default run covers all thirty-four deterministic replay-schema
+   contracts. The default generated count is now thirty-five so the
+   default run covers all thirty-five deterministic replay-schema
    scenarios, including scalar Field disclosed-write replay, Boolean
-   identity/domain replay, the generated bulletin-board bundle, and the
+   identity/domain replay, source-level folded `Uint<64>` constant
+   arithmetic replay, the generated bulletin-board bundle, and the
    generated qualified group-leaf ledger replay.
    Map-shaped
    ledger snapshot replay validation now exists in focused Midnight
@@ -405,7 +409,9 @@ framework work. The phase sections below remain the full specification.
    `FUNCTION IDENTITY` assignment-return program, one Midnight scalar
    read-only ledger program, one Midnight byte-vector read-only ledger
    program, one Midnight fixed-byte constant return program, one
-   Midnight witness-backed hash-disclosure program, one invalid
+   Midnight Boolean value constant return program, one Midnight
+   source-level constant-only `Uint<64>` arithmetic program, one Midnight
+   witness-backed hash-disclosure program, one invalid
    `PLUTUS-UPLC-V3` target case, and one overwide-boundary scenario
    without rendering source.
 4. PBT-D is now implemented:
@@ -429,6 +435,7 @@ framework work. The phase sections below remain the full specification.
    assignment-return model, Midnight scalar read-only ledger model,
    Midnight byte-vector read-only ledger model, Midnight fixed-byte
    constant return model, Midnight Boolean value constant return model,
+   Midnight source-level constant-only `Uint<64>` arithmetic model,
    Midnight witness-backed hash-disclosure model, and the two-entry
    Midnight privacy bulletin-board model. It validates the model first,
    uses the v1 Midnight forms
@@ -586,7 +593,8 @@ Current status:
   ledger-write, exact byte-vector disclosed ledger-write, scalar Field
   disclosed ledger-write, scalar Field and Boolean `FUNCTION IDENTITY`
   assignment-return, scalar read-only ledger, byte-vector read-only
-  ledger, fixed-byte constant return, Boolean value constant return, and
+  ledger, fixed-byte constant return, Boolean value constant return,
+  source-level constant-only `Uint<64>` arithmetic return, and
   witness-backed hash-disclosure sources, including real parser roundtrip
   and parsed-target checks.
 - Implemented: first positive parser/lowerer intent guard for those
@@ -599,8 +607,10 @@ Current status:
   byte-vector plus scalar Field disclosed ledger-write lowering, scalar
   Field/Boolean identity assignment-return lowering, scalar and byte-vector
   `LEDGER-STORAGE` read-only return shapes, local fixed-byte and Boolean
-  constant return shapes, witness-backed hash-disclosure lowering, and
-  no-diagnostic Midnight lowering for the generated Midnight models.
+  constant return shapes, local handler-free `COMPUTE` folding for
+  constant-only `Uint<64>` arithmetic, witness-backed hash-disclosure
+  lowering, and no-diagnostic Midnight lowering for the generated
+  Midnight models.
 - Implemented: first deterministic invalid-profile renderer, ABI-boundary
   scenario, parser-code, malformed direct-emitter artifact-shape, and
   seeded invalid-family slice through `generated-model-invalid-renderers`
@@ -722,7 +732,7 @@ expensive backend execution or source-level property declarations.
 | 1 | Invalid-family breadth follow-up (`PBT-F-01 follow-up`) | Seeded invalid-family layer | Keep `generated-model-invalid-families` as the seeded target/old-syntax/type/overwide/duplicate-boundary/duplicate-map/map-ABI-contract/direct-emitter family property. Add missing duplicate declaration/ABI-name variants only when they have stable phase/code expectations. | Every generated invalid model continues to carry target, backend mode, stable model IDs, expected phase/code, redaction policy, and enough typed intent before any source, scenario, ABI mutation, or artifact fixture is rendered. |
 | 2 | Preserve invalid shrinker locks (`PBT-F-02` shipped guard) | Seeded PBT-F-01 layer | Keep `generated-model-invalid-shrinkers` as the seeded shrinker-lock property. It minimizes invalid-profile payloads, records shrink paths, and validates `Generated_model.validate_invalid_profile_shrink_result`, including source-construct preservation and deliberately repaired bad candidates. | Tests prove shrinking cannot accept `PLUTUS-UPLC-V3`, rewrite hash `CALL` to `FUNCTION`, swap disclosure operands, reinterpret `OCTET-VECTOR` as a scalar, reinterpret `ZK-FIELD-ELEMENT` as bytes, remove the duplicate boundary causing failure, remove the duplicate map key, change a map proof ABI contract field or missing-vs-malformed shape, or shrink a 65-byte `PIC X(64)` input to success. |
 | 3 | Preserve invalid replay files (`PBT-F-03` shipped guard) | PBT-F-02 | Keep `generated-model-invalid-replays` writing and reloading minimized invalid replay JSON. Extend the schema only compatibly until the standalone PBT-J runner is ready. | The harness replay path continues to reproduce parser, target/lowerer/type, adapter, proof-setup, malformed-artifact, and map ABI proof-contract failures without `pluc`, Compact, official Midnight tools, or the random generator, while persisting source, model IDs, seed, shrink path, target, backend mode, expected phase/code, source spans, canonical PIC/USAGE/domain records, typed ABI-boundary descriptors, boundary payload lengths, ABI mutation recipes, SHA-256 digests, and redaction status. Invalid scenario replays prove their adapter kind and entry/callback identifier against `inputAdapterContract`, not source-name heuristics; they construct replay input rows from the selected ABI rows and re-verify payload domains/widths/redaction/ranges/map keys against those rows. |
-| 4 | Preserve positive parser-intent roundtrip (`PBT-G-01` initial guard shipped) | PBT-F replay protection | Keep `generated-model-positive-renderers` comparing current positive rendered sources to parsed and lowered intent. The current positive layer now includes the full two-entry privacy bulletin-board source shape; broaden next to map-boundary and scenario-backed generated families, gated by matching MZK support state. | Current guard checks target directive, contract names, storage declarations, canonical PIC/USAGE metadata, Midnight `ENTRY-POINT`, `FUNCTION PERSISTENT-HASH`, `FUNCTION IDENTITY`, disclosure direction, public boundary names, scalar, exact byte-vector, and scalar Field disclosed ledger-write assignment lowering, scalar Field/Boolean identity assignment-return lowering, scalar and byte-vector read-only ledger `GOBACK RETURNING` over `LEDGER-STORAGE`, local fixed-byte/Boolean constant `GOBACK RETURNING` over initialized `WORKING-STORAGE`, host `CALL "GET-LOCAL-WITNESS" RETURNING target`, private `WITNESS-STORAGE`, witness-hash local assignment, disclosed `author_public_key` ledger-write lowering, two-entry bulletin-board guard/reject/disclosure shape, and no-diagnostic Midnight lowering. Done when broadened families also preserve divisions, storage sections, entry boundaries, canonical type/domain metadata, richer host-call rows, disclosure direction, privacy roles, model IDs, and source spans. |
+| 4 | Preserve positive parser-intent roundtrip (`PBT-G-01` initial guard shipped) | PBT-F replay protection | Keep `generated-model-positive-renderers` comparing current positive rendered sources to parsed and lowered intent. The current positive layer now includes the full two-entry privacy bulletin-board source shape; broaden next to map-boundary and scenario-backed generated families, gated by matching MZK support state. | Current guard checks target directive, contract names, storage declarations, canonical PIC/USAGE metadata, Midnight `ENTRY-POINT`, `FUNCTION PERSISTENT-HASH`, `FUNCTION IDENTITY`, disclosure direction, public boundary names, scalar, exact byte-vector, and scalar Field disclosed ledger-write assignment lowering, scalar Field/Boolean identity assignment-return lowering, scalar and byte-vector read-only ledger `GOBACK RETURNING` over `LEDGER-STORAGE`, local fixed-byte/Boolean constant `GOBACK RETURNING` over initialized `WORKING-STORAGE`, local handler-free constant-only `COMPUTE` folding for `Uint<64>`, host `CALL "GET-LOCAL-WITNESS" RETURNING target`, private `WITNESS-STORAGE`, witness-hash local assignment, disclosed `author_public_key` ledger-write lowering, two-entry bulletin-board guard/reject/disclosure shape, and no-diagnostic Midnight lowering. Done when broadened families also preserve divisions, storage sections, entry boundaries, canonical type/domain metadata, richer host-call rows, disclosure direction, privacy roles, model IDs, and source spans. |
 | 5 | Invalid diagnostic roundtrip (`PBT-G-02`) | PBT-F replay protection and representative diagnostics | Preserve the current source-span, ABI-boundary, map-ABI-contract, and artifact-JSON machine rows, then extend invalid checks to proof-runner/comparison failures and future generated invalid families by stable phase/code/location fields instead of human message text. | Parser, target, type, privacy, adapter, proof-setup, direct-emitter, artifact-lifecycle, proof-runner, and comparison failures are checked by machine fields. |
 | 6 | ABI-driven scenario generators (`PBT-H-01`) | PBT-G and stable ABI sidecars | Continue from the shipped invalid-replay ABI-row construction guard, generated replay-schema ABI-row writer, proof-plan/output-contract proof-output bridge, generated validator preflights for structured map assignment/add/subtract `mapLedgerWrites` proof-output rows across declared key/value boundary families, and ABI-derived two-entry map snapshot replay preflights for `BYTESTRING`, `INTEGER`, and `DATA` map key/value boundary families, including wrong-domain, short-byte, and bad-range component failures: broaden generated entry arguments, ledger snapshots, witness returns, expected returns, expected ledger writes, richer generated map scenarios, and expected failure phases from `contract.midnight-abi.json`, `inputAdapterContract`, and proof-plan/output-contract rows. The remaining gap is full standalone scenario generation, output semantics, standalone replay, and shrink integration, not basic row-name/section/output projection for the current positive matrix or ABI-derived map-boundary replay/output row contracts. | Pure, scalar ledger, byte ledger, group-leaf ledger, map-boundary-negative, witness, and bulletin-board scenario models replay from ABI metadata alone; expected returns/writes are generated from proof contracts; map lookup success remains blocked until MZK-K has proof semantics. |
 | 7 | Full intent-preserving shrinkers (`PBT-I-01`) | PBT-H | Shrink program shape, declarations, expressions, statements, scenarios, and expected outcomes while holding target, spelling class, canonical type record, semantic domain, privacy role, disclosure order, boundary phase, and diagnostic code fixed. | Shrink traces are stored in replay files, and every minimized case still passes `Generated_model.validate_program` and `validate_scenario`. |
@@ -1634,9 +1644,10 @@ invalid replay files; only narrow duplicate diagnostic breadth remains.
 PBT-G has its first positive parser/lowerer intent guard, the current
 generated invalid machine diagnostic roundtrip guard across source and
 non-source replay locations, proof-runner replay-schema machine
-diagnostic row assertions for the current thirty-four generated replay
+diagnostic row assertions for the current thirty-five generated replay
 scenarios, including the complete generated bulletin-board bundle and
-generated qualified group-leaf ledger replay, the
+generated qualified group-leaf ledger replay plus source-level folded
+`Uint<64>` constant arithmetic replay, the
 first direct-comparison machine-schema property for
 missing managed proof references, byte mismatches, and copied byte
 matches, and the first

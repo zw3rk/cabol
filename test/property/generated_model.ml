@@ -54,6 +54,12 @@ type semantic_domain =
   | Domain_map
   | Domain_invalid_profile
 
+type binary_operator =
+  | Binary_add
+  | Binary_subtract
+  | Binary_multiply
+  | Binary_divide
+
 type privacy_role =
   | Source_only
   | Public_entry_input
@@ -112,6 +118,13 @@ type expression =
   | Expr_variable of {
       expression_id : model_id;
       compact_name : string;
+    }
+  | Expr_binary_operation of {
+      expression_id : model_id;
+      operator : binary_operator;
+      left : expression;
+      right : expression;
+      semantic_domain : semantic_domain;
     }
   | Expr_intrinsic_call of {
       expression_id : model_id;
@@ -451,6 +464,12 @@ let semantic_domain_name = function
   | Domain_data -> "data"
   | Domain_map -> "map"
   | Domain_invalid_profile -> "invalid-profile"
+
+let binary_operator_source = function
+  | Binary_add -> "+"
+  | Binary_subtract -> "-"
+  | Binary_multiply -> "*"
+  | Binary_divide -> "/"
 
 let invalid_profile_family_name = function
   | Invalid_family_target -> "target-errors"
@@ -1886,12 +1905,15 @@ let id_of_expression = function
   | Expr_integer { expression_id; _ }
   | Expr_bytes_hex { expression_id; _ }
   | Expr_variable { expression_id; _ }
+  | Expr_binary_operation { expression_id; _ }
   | Expr_intrinsic_call { expression_id; _ } ->
       expression_id
 
 let rec expression_ids expression =
   let self = [ id_of_expression expression ] in
   match expression with
+  | Expr_binary_operation { left; right; _ } ->
+      self @ expression_ids left @ expression_ids right
   | Expr_intrinsic_call { arguments; _ } ->
       self @ List.concat_map expression_ids arguments
   | Expr_integer _ | Expr_bytes_hex _ | Expr_variable _ -> self
@@ -2288,6 +2310,19 @@ let midnight_source_flag_declaration =
     canonical_pic = Some "PIC BOOLEAN";
     canonical_usage = Usage_display;
     semantic_domain = Domain_boolean;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
+let midnight_result_value_declaration =
+  {
+    declaration_id = "model:decl:midnight:uint64-constant-arithmetic:result";
+    source_name = "RESULT-VALUE";
+    compact_name = "result_value";
+    spelling = spelling "01 RESULT-VALUE PIC 9.";
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
     privacy_role = Local_scratch;
     boundary_phase = Phase_source_only;
   }
@@ -4193,6 +4228,140 @@ let midnight_boolean_value_constant_program () =
           outcome_id =
             "model:outcome:midnight:boolean-value-constant:program";
           return_value = Some "true";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_uint64_constant_arithmetic_program () =
+  let result_value =
+    Expr_variable
+      {
+        expression_id =
+          "model:expr:midnight:uint64-constant-arithmetic:result";
+        compact_name = "result_value";
+      }
+  in
+  let arithmetic =
+    Expr_binary_operation
+      {
+        expression_id =
+          "model:expr:midnight:uint64-constant-arithmetic:one-plus-two";
+        operator = Binary_add;
+        left =
+          Expr_integer
+            {
+              expression_id =
+                "model:expr:midnight:uint64-constant-arithmetic:left-one";
+              value = 1;
+            };
+        right =
+          Expr_integer
+            {
+              expression_id =
+                "model:expr:midnight:uint64-constant-arithmetic:right-two";
+              value = 2;
+            };
+        semantic_domain = Domain_integer;
+      }
+  in
+  let assign =
+    Stmt_assign
+      {
+        statement_id =
+          "model:stmt:midnight:uint64-constant-arithmetic:compute";
+        target = result_value;
+        source = arithmetic;
+        spelling = spelling "COMPUTE RESULT-VALUE = 1 + 2.";
+      }
+  in
+  let return_value =
+    Stmt_return
+      {
+        statement_id =
+          "model:stmt:midnight:uint64-constant-arithmetic:return-result";
+        value = result_value;
+        spelling = spelling "GOBACK RETURNING RESULT-VALUE.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:uint64-constant-arithmetic:run";
+      source_name = "CONSTANT-ARITHMETIC";
+      compact_name = "constant_arithmetic";
+      public_arguments = [];
+      statements = [ assign; return_value ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:uint64-constant-arithmetic:success";
+            return_value = Some "3";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:uint64-constant-arithmetic";
+    contract_name = "PURE-CONSTANT-ARITHMETIC-OFFICIAL";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id =
+            "model:division:midnight:uint64-constant-arithmetic:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:uint64-constant-arithmetic:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id =
+            "model:division:midnight:uint64-constant-arithmetic:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:uint64-constant-arithmetic:working-storage";
+                section_kind = Working_storage_section;
+                declarations = [ midnight_result_value_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id =
+            "model:division:midnight:uint64-constant-arithmetic:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:uint64-constant-arithmetic:entry";
+                section_kind = Linkage_section;
+                declarations = [];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations = [ midnight_result_value_declaration ];
+    entry_points = [ entry ];
+    scenarios = [];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id =
+            "model:outcome:midnight:uint64-constant-arithmetic:program";
+          return_value = Some "3";
           ledger_writes = [];
         };
   }

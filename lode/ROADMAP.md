@@ -395,7 +395,11 @@ as `PIC 9 VALUE TRUE` or `PIC BOOLEAN VALUE 1` with
 `MIDNIGHT-TYPE-002`. The generated-property harness now also carries the
 source-level `PIC BOOLEAN VALUE TRUE` zero-input return as a typed
 model, positive renderer/parser roundtrip, and verified replay-schema
-scenario. Invalid Midnight replay-file generation now also has a
+scenario. It also now carries the source-level constant-only
+`COMPUTE RESULT-VALUE = 1 + 2` `Uint<64>` return as a typed model,
+positive renderer/parser/lowerer roundtrip, and verified replay-schema
+scenario, while runtime/nonconstant `Uint<64>` arithmetic remains
+policy-blocked. Invalid Midnight replay-file generation now also has a
 determinism guard: repeated same-seed generated runs compare replay
 filenames and JSON bytes exactly.
 Broader raw `USAGE DATA`, private, and disclosed identity flows remain

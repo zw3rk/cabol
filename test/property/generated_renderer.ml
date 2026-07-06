@@ -878,6 +878,77 @@ let return_variable_declaration program = function
       find_declaration value.compact_name program
   | _ -> None
 
+let render_constant_arithmetic_operand = function
+  | Model.Expr_integer { value; _ } -> Ok (string_of_int value)
+  | expression ->
+      Error
+        (render_error ~model_id:(Model.id_of_expression expression)
+           ~code:"CABOL-RENDER-SHAPE"
+           ~message:
+             "Midnight Uint<64> constant arithmetic renderer expects integer \
+              literal operands")
+
+let render_constant_arithmetic_expression = function
+  | Model.Expr_binary_operation
+      { operator; left; right; semantic_domain = Model.Domain_integer; _ } -> (
+      match
+        ( render_constant_arithmetic_operand left,
+          render_constant_arithmetic_operand right )
+      with
+      | Ok left_text, Ok right_text ->
+          Ok
+            (Printf.sprintf "%s %s %s" left_text
+               (Model.binary_operator_source operator)
+               right_text)
+      | Error error, _ | _, Error error -> Error error)
+  | Model.Expr_binary_operation { expression_id; _ } ->
+      Error
+        (render_error ~model_id:expression_id ~code:"CABOL-RENDER-SHAPE"
+           ~message:
+             "Midnight Uint<64> constant arithmetic renderer expects integer \
+              domain binary operation")
+  | expression ->
+      Error
+        (render_error ~model_id:(Model.id_of_expression expression)
+           ~code:"CABOL-RENDER-SHAPE"
+           ~message:
+             "Midnight Uint<64> constant arithmetic renderer expects binary \
+              operation")
+
+let render_constant_arithmetic_assignment_statement program = function
+  | Model.Stmt_assign
+      {
+        target = Model.Expr_variable target;
+        source;
+        _;
+      } -> (
+      match
+        ( expression_variable_source program target.compact_name,
+          render_constant_arithmetic_expression source )
+      with
+      | Ok target_name, Ok expression ->
+          Ok [ Printf.sprintf "    COMPUTE %s = %s." target_name expression ]
+      | Error error, _ | _, Error error -> Error [ error ])
+  | Model.Stmt_assign { statement_id; _ } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight Uint<64> constant arithmetic renderer expects variable \
+               assignment target";
+        ]
+  | Model.Stmt_call { statement_id; _ }
+  | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_reject { statement_id; _ }
+  | Model.Stmt_return { statement_id; _ }
+  | Model.Stmt_exit_circuit { statement_id } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight Uint<64> constant arithmetic renderer expected COMPUTE";
+        ]
+
 let supported_identity_domain = function
   | Model.Domain_boolean | Model.Domain_field -> true
   | _ -> false
@@ -1362,6 +1433,93 @@ let render_midnight_fixed_byte_constant_program program =
               "Midnight constant renderer expects one entry point";
         ]
 
+let render_midnight_uint64_constant_arithmetic_program program =
+  match program.Model.entry_points with
+  | [ entry ] -> (
+      match (entry.public_arguments, entry.statements) with
+      | [], [ assign_statement; return_statement ] -> (
+          match
+            ( render_constant_arithmetic_assignment_statement program
+                assign_statement,
+              render_return_statement program return_statement,
+              return_variable_declaration program return_statement )
+          with
+          | Error errors, _, _ | _, Error errors, _ -> Error errors
+          | _, _, None ->
+              Error
+                [
+                  render_error ~model_id:entry.entry_id
+                    ~code:"CABOL-RENDER-SHAPE"
+                    ~message:
+                      "Midnight Uint<64> constant arithmetic renderer expects \
+                       a bound variable return";
+                ]
+          | Ok assign_lines, Ok return_lines, Some declaration
+            when declaration.privacy_role = Model.Local_scratch
+                 && declaration.semantic_domain = Model.Domain_integer -> (
+              match render_declaration declaration with
+              | Ok declaration_line ->
+                  let source =
+                    concat_lines
+                      ([
+                         "IDENTIFICATION DIVISION.";
+                         Printf.sprintf "CONTRACT-ID. %s."
+                           program.contract_name;
+                         "";
+                         "ENVIRONMENT DIVISION.";
+                         "CONFIGURATION SECTION.";
+                         "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+                         "";
+                         "DATA DIVISION.";
+                         "WORKING-STORAGE SECTION.";
+                         declaration_line;
+                         "";
+                         "PROCEDURE DIVISION.";
+                         Printf.sprintf "ENTRY-POINT %s." entry.source_name;
+                       ]
+                      @ assign_lines @ return_lines
+                      @ [
+                          "";
+                          Printf.sprintf "END CONTRACT %s."
+                            program.contract_name;
+                        ])
+                  in
+                  Ok
+                    {
+                      renderer_id = positive_renderer_id;
+                      program_id = program.program_id;
+                      contract_name = program.contract_name;
+                      target = program.target;
+                      source;
+                      source_model_ids = all_ids program;
+                    }
+              | Error error -> Error [ error ])
+          | Ok _, Ok _, Some _ ->
+              Error
+                [
+                  render_error ~model_id:entry.entry_id
+                    ~code:"CABOL-RENDER-SHAPE"
+                    ~message:
+                      "Midnight Uint<64> constant arithmetic renderer expects \
+                       a local integer return";
+                ])
+      | _ ->
+          Error
+            [
+              render_error ~model_id:entry.entry_id ~code:"CABOL-RENDER-SHAPE"
+                ~message:
+                  "Midnight Uint<64> constant arithmetic renderer expects one \
+                   no-argument COMPUTE and return entry";
+            ])
+  | _ ->
+      Error
+        [
+          render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight Uint<64> constant arithmetic renderer expects one \
+               entry point";
+        ]
+
 let render_midnight_program program =
   if
     String.equal program.Model.program_id
@@ -1397,6 +1555,26 @@ let render_midnight_program program =
    };
   ] ->
       render_midnight_disclosed_ledger_write_program program
+  | [
+   {
+     statements =
+       [
+         Model.Stmt_assign
+           {
+             source =
+               Model.Expr_binary_operation
+                 {
+                   semantic_domain = Model.Domain_integer;
+                   _;
+                 };
+             _;
+           };
+         Model.Stmt_return _;
+       ];
+     _;
+   };
+  ] ->
+      render_midnight_uint64_constant_arithmetic_program program
   | [
    {
      statements =
