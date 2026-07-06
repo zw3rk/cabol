@@ -145,6 +145,12 @@ both `post_message` and `clear_message` bundle members, verifies complete
 proof-circuit coverage, digest-binds proof/verifier output arrays,
 promotes under verified fake official pins, and records release-ineligible
 official-direct self-reference comparison evidence.
+The generated replay-schema matrix also now owns the qualified
+`READ-ONLY-LEDGER-GROUP-LEAF` source shape: it renders grouped
+`LEDGER-STORAGE`, returns `ACCOUNT-NONCE OF ACCOUNT-STATE`, replays the
+compact leaf `account_nonce`, and asserts the proof-runner input contract
+preserves `sourceName: ACCOUNT-NONCE` plus
+`groupPath: [ACCOUNT-STATE]`.
 A versioned `cabol-midnight-replay-input-bundle` wrapper now provides the
 supported multi-circuit evidence model for this contract: CABOL expands
 the bundle to per-circuit v1 replay inputs, invokes the proof runner for

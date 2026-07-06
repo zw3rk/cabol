@@ -3256,6 +3256,7 @@ The generated-property harness has now started as a separate executable:
 `midnight-proof-runner-replay-schema`, compiles official-direct
 fake-runner paths for static readiness, untrusted pure-hash replay,
 verified pure-hash success, verified scalar read-only ledger success,
+verified qualified group-leaf read-only ledger success,
 verified fixed-byte constant return success, verified scalar disclosed
 ledger-write success, verified exact `Bytes<32>` disclosed ledger-write
 success, verified scalar Field disclosed ledger-write success, verified
@@ -3272,8 +3273,10 @@ redacted `entryArguments`, artifact-level scalar Field boundary
 metadata, redacted `witnessReturns`, and structured `ledgerWrites`
 proof-output rows for the scalar, exact byte-vector, scalar Field, and
 witness-backed hash-disclosure cases, the redacted `ledgerSnapshots`
-replay rows for scalar and byte-vector ledger
-cases, the `input-adapter` range failure for
+replay rows for scalar, byte-vector, and qualified group-leaf ledger
+cases, preservation of `sourceName: ACCOUNT-NONCE` and
+`groupPath: [ACCOUNT-STATE]` in the proof-runner input contract for the
+group-leaf case, the `input-adapter` range failure for
 `Uint<64>` overflow, and the `input-adapter` exact-width failure for a
 short `Bytes<32>` ledger snapshot. Map-shaped ledger snapshot replay
 validation is now covered by focused Midnight backend tests instead of
@@ -3479,7 +3482,7 @@ map-proof, map-lookup fail-closed, and direct-emitter invalid replay
 files. The generated proof-runner replay-schema property now also
 checks proof-runner `machineDiagnostics` rows by stable phase, code,
 redaction status, section/name location metadata, artifact location, and
-contract/status/outcome for every one of its thirty-three scenarios. It
+contract/status/outcome for every one of its thirty-four scenarios. It
 distinguishes zero-diagnostic verified successes, the two untrusted
 verification diagnostics for an unpinned runner, input-adapter
 validation failures, proof-output and verification schema failures,
@@ -4990,7 +4993,7 @@ from its typed model and positive renderer: `WITNESS-STORAGE`,
 `FUNCTION PERSISTENT-HASH(...)` assignment, disclosed
 `AUTHOR-PUBLIC-KEY`, a redacted `witnessReturns` replay row, and an
 `author_public_key` ledger-write proof-output row are asserted in the
-thirty-three-scenario replay-schema cycle. The generated model/renderer
+thirty-four-scenario replay-schema cycle. The generated model/renderer
 layer now also owns the full two-entry `PRIVACY-BULLETIN-BOARD` source
 shape, including `POST-MESSAGE`, `CLEAR-MESSAGE`, condition-name guards,
 authored rejection codes, witness fetch, `FUNCTION PERSISTENT-HASH`, and
@@ -5000,7 +5003,11 @@ while preserving the single-circuit replay input, and the complete
 bundle generated scenario compiles the same rendered source while
 asserting bundle expansion, complete proof-circuit coverage, proof/
 verifier output array digest binding, official-direct promotion, and
-release-ineligible comparison-gate facts. Release-grade bulletin-board
+release-ineligible comparison-gate facts. The generated
+model/renderer/replay matrix now also owns the qualified
+`READ-ONLY-LEDGER-GROUP-LEAF` source shape, preserving the grouped
+`ACCOUNT-NONCE OF ACCOUNT-STATE` return and proof-runner input-contract
+`groupPath` metadata through verified replay. Release-grade bulletin-board
 confidence remains MZK-M work, but both real
 bulletin-board circuits now reach the IrSource candidate line:
 `post_message` emits

@@ -1192,7 +1192,89 @@ let render_midnight_read_only_ledger_program program =
         [
           render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
             ~message:
-              "Midnight read-only ledger renderer expects one entry point";
+            "Midnight read-only ledger renderer expects one entry point";
+        ]
+
+let render_group_child_declaration declaration =
+  Ok ("   " ^ String.trim declaration.Model.spelling.source_text)
+
+let render_midnight_read_only_ledger_group_leaf_program program =
+  match program.Model.entry_points with
+  | [ entry ] -> (
+      match (entry.public_arguments, entry.statements) with
+      | [], [ Model.Stmt_return { value = Model.Expr_variable value; _ } ] -> (
+          match
+            ( find_declaration value.compact_name program,
+              find_declaration "account_key" program )
+          with
+          | Some account_nonce, Some account_key
+            when account_nonce.privacy_role = Model.Public_ledger_snapshot
+                 && account_key.privacy_role = Model.Public_ledger_snapshot
+                 && String.equal account_nonce.compact_name "account_nonce"
+                 && String.equal account_key.compact_name "account_key" -> (
+              match
+                ( render_group_child_declaration account_nonce,
+                  render_group_child_declaration account_key )
+              with
+              | Ok nonce_line, Ok key_line ->
+                  let source =
+                    concat_lines
+                      [
+                        "IDENTIFICATION DIVISION.";
+                        Printf.sprintf "CONTRACT-ID. %s."
+                          program.contract_name;
+                        "";
+                        "ENVIRONMENT DIVISION.";
+                        "CONFIGURATION SECTION.";
+                        "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+                        "";
+                        "DATA DIVISION.";
+                        "LEDGER-STORAGE SECTION.";
+                        "01 ACCOUNT-STATE.";
+                        nonce_line;
+                        key_line;
+                        "";
+                        "PROCEDURE DIVISION.";
+                        Printf.sprintf "ENTRY-POINT %s." entry.source_name;
+                        "    GOBACK RETURNING ACCOUNT-NONCE OF ACCOUNT-STATE.";
+                        "";
+                        Printf.sprintf "END CONTRACT %s."
+                          program.contract_name;
+                      ]
+                  in
+                  Ok
+                    {
+                      renderer_id = positive_renderer_id;
+                      program_id = program.program_id;
+                      contract_name = program.contract_name;
+                      target = program.target;
+                      source;
+                      source_model_ids = all_ids program;
+                    }
+              | Error error, _ | _, Error error -> Error [ error ])
+          | _ ->
+              Error
+                [
+                  render_error ~model_id:entry.entry_id
+                    ~code:"CABOL-RENDER-SHAPE"
+                    ~message:
+                      "Midnight group-leaf ledger renderer expects \
+                       ACCOUNT-NONCE and ACCOUNT-KEY ledger snapshot leaves";
+                ])
+      | _ ->
+          Error
+            [
+              render_error ~model_id:entry.entry_id ~code:"CABOL-RENDER-SHAPE"
+                ~message:
+                  "Midnight group-leaf ledger renderer expects one \
+                   no-argument qualified return entry";
+            ])
+  | _ ->
+      Error
+        [
+          render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight group-leaf ledger renderer expects one entry point";
         ]
 
 let render_midnight_fixed_byte_constant_program program =
@@ -1285,6 +1367,10 @@ let render_midnight_program program =
     String.equal program.Model.program_id
       "model:program:midnight:privacy-bulletin-board"
   then render_midnight_privacy_bulletin_board_program program
+  else if
+    String.equal program.Model.program_id
+      "model:program:midnight:read-only-ledger-group-leaf"
+  then render_midnight_read_only_ledger_group_leaf_program program
   else
     match program.Model.entry_points with
   | [

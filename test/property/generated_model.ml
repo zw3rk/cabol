@@ -2122,6 +2122,32 @@ let midnight_ledger_key_declaration =
     boundary_phase = Phase_input_adapter;
   }
 
+let midnight_account_nonce_declaration =
+  {
+    declaration_id = "model:decl:midnight:account-state:account-nonce";
+    source_name = "ACCOUNT-NONCE";
+    compact_name = "account_nonce";
+    spelling = spelling "05 ACCOUNT-NONCE PIC 9 VALUE 0.";
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
+    privacy_role = Public_ledger_snapshot;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_account_key_declaration =
+  {
+    declaration_id = "model:decl:midnight:account-state:account-key";
+    source_name = "ACCOUNT-KEY";
+    compact_name = "account_key";
+    spelling = spelling "05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32 VALUE LOW-VALUES.";
+    canonical_pic = Some "PIC X(32)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Public_ledger_snapshot;
+    boundary_phase = Phase_input_adapter;
+  }
+
 let midnight_passing_key_declaration =
   {
     declaration_id = "model:decl:midnight:passing-key";
@@ -3766,6 +3792,112 @@ let midnight_read_only_ledger_program () =
         {
           outcome_id = "model:outcome:midnight:read-only-ledger:program";
           return_value = Some "current_value";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_read_only_ledger_group_leaf_program () =
+  let account_nonce =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:account-state:account-nonce";
+        compact_name = "account_nonce";
+      }
+  in
+  let return_value =
+    Stmt_return
+      {
+        statement_id =
+          "model:stmt:midnight:account-state:return-account-nonce";
+        value = account_nonce;
+        spelling =
+          spelling "GOBACK RETURNING ACCOUNT-NONCE OF ACCOUNT-STATE.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:account-state:read-nonce";
+      source_name = "READ-NONCE";
+      compact_name = "read_nonce";
+      public_arguments = [];
+      statements = [ return_value ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:account-state:read-nonce:success";
+            return_value = Some "account_nonce";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:read-only-ledger-group-leaf";
+    contract_name = "READ-ONLY-LEDGER-GROUP-LEAF";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id =
+            "model:division:midnight:read-only-group-leaf:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:read-only-group-leaf:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id =
+            "model:division:midnight:read-only-group-leaf:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:read-only-group-leaf:ledger-storage";
+                section_kind = Ledger_storage_section;
+                declarations =
+                  [
+                    midnight_account_nonce_declaration;
+                    midnight_account_key_declaration;
+                  ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id =
+            "model:division:midnight:read-only-group-leaf:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:read-only-group-leaf:entry";
+                section_kind = Linkage_section;
+                declarations = [];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [ midnight_account_nonce_declaration; midnight_account_key_declaration ];
+    entry_points = [ entry ];
+    scenarios = [];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id =
+            "model:outcome:midnight:read-only-ledger-group-leaf:program";
+          return_value = Some "account_nonce";
           ledger_writes = [];
         };
   }
