@@ -2314,6 +2314,21 @@ let midnight_source_flag_declaration =
     boundary_phase = Phase_source_only;
   }
 
+let midnight_result_field_declaration =
+  {
+    declaration_id = "model:decl:midnight:field-constant:result-field";
+    source_name = "RESULT-FIELD";
+    compact_name = "result_field";
+    spelling =
+      spelling
+        "01 RESULT-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT VALUE 42.";
+    canonical_pic = Some "PIC 9(78)";
+    canonical_usage = Usage_computational_x;
+    semantic_domain = Domain_field;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
 let midnight_result_value_declaration =
   {
     declaration_id = "model:decl:midnight:uint64-constant-arithmetic:result";
@@ -4532,6 +4547,100 @@ let midnight_boolean_value_constant_program () =
           outcome_id =
             "model:outcome:midnight:boolean-value-constant:program";
           return_value = Some "true";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_field_constant_program () =
+  let result_field =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:field-constant:result-field";
+        compact_name = "result_field";
+      }
+  in
+  let return_value =
+    Stmt_return
+      {
+        statement_id =
+          "model:stmt:midnight:field-constant:return-result-field";
+        value = result_field;
+        spelling = spelling "GOBACK RETURNING RESULT-FIELD.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:field-constant:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments = [];
+      statements = [ return_value ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:field-constant:success";
+            return_value = Some "42";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:field-constant";
+    contract_name = "PURE-FIELD-CONSTANT-OFFICIAL";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id = "model:division:midnight:field-constant:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:field-constant:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:field-constant:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:field-constant:working-storage";
+                section_kind = Working_storage_section;
+                declarations = [ midnight_result_field_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:field-constant:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id = "model:section:midnight:field-constant:entry";
+                section_kind = Linkage_section;
+                declarations = [];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations = [ midnight_result_field_declaration ];
+    entry_points = [ entry ];
+    scenarios = [];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:field-constant:program";
+          return_value = Some "42";
           ledger_writes = [];
         };
   }

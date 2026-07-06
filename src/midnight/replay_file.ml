@@ -724,6 +724,7 @@ let proof_runner_raw_expectations =
       "blocked-unverified-proof-runner-contract" "replay-input-valid";
     proof_runner_verified "PURE-HASH-COMMITMENT";
     proof_runner_verified "PURE-BYTE-CONSTANT-OFFICIAL";
+    proof_runner_verified "PURE-FIELD-CONSTANT-OFFICIAL";
     proof_runner_verified "READ-ONLY-LEDGER-DIRECT";
     proof_runner_verified "READ-ONLY-LEDGER-BYTES";
     proof_runner_verified "FIELD-IDENTITY-OFFICIAL";

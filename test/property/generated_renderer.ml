@@ -1372,7 +1372,8 @@ let render_midnight_fixed_byte_constant_program program =
           | Ok statements, Some declaration
             when declaration.privacy_role = Model.Local_scratch
                  && (declaration.semantic_domain = Model.Domain_byte_vector
-                    || declaration.semantic_domain = Model.Domain_boolean) -> (
+                    || declaration.semantic_domain = Model.Domain_boolean
+                    || declaration.semantic_domain = Model.Domain_field) -> (
               match render_initialized_constant_declaration declaration with
               | Ok declaration_line ->
                   let source =
@@ -1416,8 +1417,8 @@ let render_midnight_fixed_byte_constant_program program =
                   render_error ~model_id:entry.entry_id
                     ~code:"CABOL-RENDER-SHAPE"
                     ~message:
-                      "Midnight constant renderer expects a local byte-vector \
-                       or Boolean return";
+                      "Midnight constant renderer expects a local byte-vector, \
+                       Boolean, or Field return";
                 ])
       | _ ->
           Error

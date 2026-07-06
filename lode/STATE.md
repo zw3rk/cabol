@@ -3533,7 +3533,8 @@ Field `FUNCTION IDENTITY` assignment-return model, a Midnight scalar
 Boolean `FUNCTION IDENTITY` assignment-return model, Midnight scalar and
 byte-vector read-only ledger models, a Midnight fixed-byte constant
 return model, a Midnight Boolean value constant return model, a Midnight
-witness-backed hash-disclosure model, a Midnight source-level
+scalar Field constant return model, a Midnight witness-backed
+hash-disclosure model, a Midnight source-level
 constant-only `Uint<64>` arithmetic model, a Midnight two-entry privacy
 bulletin-board model, a rejected `PLUTUS-UPLC-V3` model, and an overwide
 `PIC X(64)` boundary scenario without rendering CABOL source.
@@ -3556,7 +3557,8 @@ disclosed ledger-write, Midnight scalar Field `FUNCTION IDENTITY`
 assignment-return, Midnight scalar Boolean `FUNCTION IDENTITY`
 assignment-return, Midnight scalar and byte-vector read-only ledger,
 Midnight fixed-byte constant return, Midnight Boolean value constant
-return, Midnight exact byte-vector and `Uint<64>` identity returns,
+return, Midnight scalar Field constant return, Midnight exact byte-vector
+and `Uint<64>` identity returns,
 Midnight source-level constant-only `Uint<64>` arithmetic return,
 Midnight witness-backed hash-disclosure, and Midnight two-entry privacy
 bulletin-board models, uses the v1 Midnight
@@ -3577,6 +3579,7 @@ success and wrong-domain replay-validation scenarios, the exact
 scenario, plus the
 witness-backed hash-disclosure success scenario and the zero-input
 Boolean value constant return success scenario, plus the zero-input
+scalar Field constant return success scenario, plus the zero-input
 source-level constant-only `Uint<64>` arithmetic success scenario, from
 generated models rather than hand-written source strings. The incomplete replay-coverage
 bulletin-board scenario now also compiles the generated two-entry
@@ -3588,7 +3591,8 @@ This closes the first
 PBT-E renderer slice plus the first PBT-G scalar/exact byte/scalar Field
 disclosed-write, scalar/byte-vector ledger-read, exact byte-vector,
 `Uint<64>`, scalar Field, and Boolean identity assignment-return,
-fixed-byte constant, Boolean value constant, source-level constant-only
+fixed-byte constant, Boolean value constant, scalar Field constant,
+source-level constant-only
 `Uint<64>` arithmetic, and witness-backed hash-disclosure broadening
 cases. PBT-G.2 generated
 invalid replay now
@@ -3614,7 +3618,7 @@ map-proof, map-lookup fail-closed, and direct-emitter invalid replay
 files. The generated proof-runner replay-schema property now also
 checks proof-runner `machineDiagnostics` rows by stable phase, code,
 redaction status, section/name location metadata, artifact location, and
-contract/status/outcome for every one of its forty-one scenarios. It
+contract/status/outcome for every one of its forty-two scenarios. It
 distinguishes zero-diagnostic verified successes, the two untrusted
 verification diagnostics for an unpinned runner, input-adapter
 validation failures including generated exact byte-vector short-input and
@@ -5137,7 +5141,7 @@ from its typed model and positive renderer: `WITNESS-STORAGE`,
 `FUNCTION PERSISTENT-HASH(...)` assignment, disclosed
 `AUTHOR-PUBLIC-KEY`, a redacted `witnessReturns` replay row, and an
 `author_public_key` ledger-write proof-output row are asserted in the
-forty-one-scenario replay-schema cycle. A generated short
+forty-two-scenario replay-schema cycle. A generated short
 `get_local_witness` replay row now also fails in `proof-setup` before
 proof-runner invocation, proving the same ABI-derived witness row path
 handles local witness boundary errors without exposing the private value.
@@ -5482,7 +5486,8 @@ byte-vector disclosed-write replay, verified scalar Field
 disclosed-write replay, verified scalar read-only ledger replay, verified
 byte-vector read-only ledger replay,
 verified fixed-byte constant replay, verified Boolean value constant
-replay, verified source-level constant-only `Uint<64>` arithmetic replay,
+replay, verified scalar Field constant replay, verified source-level
+constant-only `Uint<64>` arithmetic replay,
 verified exact `Bytes<32>` identity replay generated from
 `PURE-IDENTITY-OFFICIAL`, verified `Uint<64>` identity replay generated
 from `PURE-IDENTITY-UINT-OFFICIAL`,
@@ -5533,8 +5538,8 @@ comparison artifacts remain generic. Raw
 `contract.midnight-proof-runner-replay.json` artifacts from the generated
 proof-runner matrix now also report `exactReplay: true` when they are
 self-consistent and match exactly one known scenario contract. The full
-generated proof-runner replay directory contains 41 wrappers and 41 raw
-artifacts; production replay reports 78 exact files and keeps the four
+generated proof-runner replay directory contains 42 wrappers and 42 raw
+artifacts; production replay reports 80 exact files and keeps the four
 known duplicate raw shapes generic. Raw proof-runner self-consistency now
 rejects contradictory top-level versus `machineStatus` success, gate, and
 promotion fields and inconsistent digest-binding completeness. The
