@@ -3642,6 +3642,82 @@ let midnight_byte_identity_program () =
             outcome_id = "model:outcome:midnight:byte-identity:run:success";
             return_value = Some "output_value";
             ledger_writes = [];
+        };
+    }
+  in
+  let base_secret_hex =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:byte-identity:success";
+      scenario_name = "verified-byte-identity-success";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "byte-identity"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id = "model:input:midnight:byte-identity:source-value:success";
+            compact_name = "source_value";
+            value =
+              Scenario_bytes_hex
+                {
+                  value_id =
+                    "model:value:midnight:byte-identity:source-value:success";
+                  bytes_hex = base_secret_hex;
+                  semantic_domain = Domain_byte_vector;
+                  private_payload = false;
+                };
+            declaration = midnight_identity_source_bytes_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:byte-identity:scenario:success";
+            return_value = Some "output_value";
+            ledger_writes = [];
+          };
+    }
+  in
+  let short_input_scenario =
+    {
+      scenario_id = "model:scenario:midnight:byte-identity:short-input";
+      scenario_name = "byte-identity-short-input";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "byte-identity"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id = "model:input:midnight:byte-identity:source-value:short";
+            compact_name = "source_value";
+            value =
+              Scenario_bytes_hex
+                {
+                  value_id =
+                    "model:value:midnight:byte-identity:source-value:short";
+                  bytes_hex = String.sub base_secret_hex 0 62;
+                  semantic_domain = Domain_byte_vector;
+                  private_payload = false;
+                };
+            declaration = midnight_identity_source_bytes_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_failure
+          {
+            failure_id =
+              "model:failure:midnight:byte-identity:source-value:short";
+            phase = Phase_input_adapter;
+            diagnostic_code =
+              "official-proof-runner-replay-bytes-wrong-exact-width";
+            source_construct = "entryArguments:source_value";
+            private_data_must_be_redacted = false;
           };
     }
   in
@@ -3700,7 +3776,7 @@ let midnight_byte_identity_program () =
         midnight_identity_source_bytes_declaration;
       ];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios = [ success_scenario; short_input_scenario ];
     expected_outcome =
       Expect_success
         {
@@ -3768,6 +3844,114 @@ let midnight_uint64_identity_program () =
             outcome_id = "model:outcome:midnight:uint64-identity:run:success";
             return_value = Some "output_value";
             ledger_writes = [];
+        };
+    }
+  in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:uint64-identity:success";
+      scenario_name = "verified-uint64-identity-success";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "uint64-identity"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:uint64-identity:source-value:success";
+            compact_name = "source_value";
+            value =
+              Scenario_integer
+                {
+                  value_id =
+                    "model:value:midnight:uint64-identity:source-value:success";
+                  value = 42;
+                };
+            declaration = midnight_identity_source_uint64_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:uint64-identity:scenario:success";
+            return_value = Some "output_value";
+            ledger_writes = [];
+          };
+    }
+  in
+  let negative_scenario =
+    {
+      scenario_id = "model:scenario:midnight:uint64-identity:negative";
+      scenario_name = "uint64-identity-negative";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "uint64-identity"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:uint64-identity:source-value:negative";
+            compact_name = "source_value";
+            value =
+              Scenario_integer
+                {
+                  value_id =
+                    "model:value:midnight:uint64-identity:source-value:negative";
+                  value = -1;
+                };
+            declaration = midnight_identity_source_uint64_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_failure
+          {
+            failure_id =
+              "model:failure:midnight:uint64-identity:source-value:negative";
+            phase = Phase_input_adapter;
+            diagnostic_code =
+              "official-proof-runner-replay-integer-out-of-range";
+            source_construct = "entryArguments:source_value";
+            private_data_must_be_redacted = false;
+          };
+    }
+  in
+  let overflow_scenario =
+    {
+      scenario_id = "model:scenario:midnight:uint64-identity:overflow";
+      scenario_name = "uint64-identity-overflow";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "uint64-identity"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:uint64-identity:source-value:overflow";
+            compact_name = "source_value";
+            value =
+              Scenario_integer_text
+                {
+                  value_id =
+                    "model:value:midnight:uint64-identity:source-value:overflow";
+                  integer_text = "18446744073709551616";
+                };
+            declaration = midnight_identity_source_uint64_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_failure
+          {
+            failure_id =
+              "model:failure:midnight:uint64-identity:source-value:overflow";
+            phase = Phase_input_adapter;
+            diagnostic_code =
+              "official-proof-runner-replay-integer-out-of-range";
+            source_construct = "entryArguments:source_value";
+            private_data_must_be_redacted = false;
           };
     }
   in
@@ -3826,7 +4010,7 @@ let midnight_uint64_identity_program () =
         midnight_identity_source_uint64_declaration;
       ];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios = [ success_scenario; negative_scenario; overflow_scenario ];
     expected_outcome =
       Expect_success
         {

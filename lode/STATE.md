@@ -6007,13 +6007,18 @@ now owned by typed generated scenarios, not only scenario-name replay
 tables: scalar success, scalar overflow, byte-vector success, short
 byte-vector snapshot, and qualified group-leaf success all render replay
 rows from `Generated_model.scenario.inputs` plus the ABI contract. The
-model value domain now includes a decimal-text integer payload for cases
-such as the `Uint<64>` overflow string `18446744073709551616`, where
-using the host OCaml `int` would lose the actual boundary shape. Richer
-value generation and expected proof-output family breadth remain PBT-H
-work. Positive proof-runner
-outputs for the current replay-schema matrix now derive required return
-and ledger-write rows from `proofPlan.localProofOutputs`, and replay
+same is now true for the exact `Bytes<32>` identity entry-argument
+success/short-input pair and the `Uint<64>` identity entry-argument
+success/negative/overflow trio: replay rows still select names, sections,
+and boundary kinds from `inputAdapterContract`, but payload values and
+expected local failure phases are typed scenario data. The model value
+domain now includes a decimal-text integer payload for cases such as the
+`Uint<64>` overflow string `18446744073709551616`, where using the host
+OCaml `int` would lose the actual boundary shape. Richer value generation
+and expected proof-output family breadth remain PBT-H work. Positive
+proof-runner outputs for the current replay-schema matrix now derive
+required return and ledger-write rows from `proofPlan.localProofOutputs`,
+and replay
 assertions compare `proofRunnerOutputValidation` against
 `proofRunnerOutputContract` instead of scenario-name tables; deterministic
 model fixtures still provide scalar/byte/Boolean payload profiles, and

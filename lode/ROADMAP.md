@@ -170,6 +170,11 @@ generator can describe `18446744073709551616` without forcing it through the
 host OCaml `int`; proof-runner replay rows for those five cases are now
 constructed from the typed scenario inputs plus the ABI row contract, not a
 scenario-name payload table.
+The exact `Bytes<32>` identity entry-argument success/short-input pair and
+the `Uint<64>` identity entry-argument success/negative/overflow trio now
+follow the same model-owned replay path: scenario inputs carry payload
+values and expected local phases, while `inputAdapterContract` remains the
+source of row names, sections, compact types, and boundary kinds.
 Normal generated replay-schema input rows are now emitted from the
 lowered `contract.midnight-abi.json` / `inputAdapterContract` rows for
 the current matrix, including entry arguments, ledger snapshots, witness
