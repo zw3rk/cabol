@@ -244,6 +244,10 @@ type division = {
 
 type scenario_value =
   | Scenario_integer of { value_id : model_id; value : int }
+  | Scenario_integer_text of {
+      value_id : model_id;
+      integer_text : string;
+    }
   | Scenario_bytes_hex of {
       value_id : model_id;
       bytes_hex : string;
@@ -877,12 +881,12 @@ let byte_length_of_hex bytes_hex =
   else None
 
 let scenario_value_domain = function
-  | Scenario_integer _ -> Domain_integer
+  | Scenario_integer _ | Scenario_integer_text _ -> Domain_integer
   | Scenario_bytes_hex { semantic_domain; _ } -> semantic_domain
   | Scenario_map_entries _ -> Domain_map
 
 let scenario_value_private_payload = function
-  | Scenario_integer _ -> false
+  | Scenario_integer _ | Scenario_integer_text _ -> false
   | Scenario_bytes_hex { private_payload; _ }
   | Scenario_map_entries { private_payload; _ } ->
       private_payload
@@ -965,6 +969,32 @@ let duplicate_scenario_input_names inputs =
              Hashtbl.add seen normalized input.input_id;
              None)
 
+let scenario_integer_fingerprint = function
+  | Scenario_integer { value; _ } -> string_of_int value
+  | Scenario_integer_text { integer_text; _ } -> String.trim integer_text
+  | _ -> invalid_arg "scenario_integer_fingerprint"
+
+let valid_decimal_integer_text integer_text =
+  let text = String.trim integer_text in
+  let len = String.length text in
+  if len = 0 then false
+  else
+    let start =
+      match text.[0] with
+      | '+' | '-' -> 1
+      | _ -> 0
+    in
+    start < len
+    &&
+    let rec loop index =
+      if index = len then true
+      else
+        match text.[index] with
+        | '0' .. '9' -> loop (index + 1)
+        | _ -> false
+    in
+    loop start
+
 let duplicate_scenario_map_keys entries =
   let seen = Hashtbl.create 16 in
   entries
@@ -977,8 +1007,8 @@ let duplicate_scenario_map_keys entries =
              | None ->
                  Hashtbl.add seen normalized entry.map_entry_id;
                  None)
-         | Scenario_integer { value; _ } ->
-             let normalized = string_of_int value in
+         | Scenario_integer _ | Scenario_integer_text _ ->
+             let normalized = scenario_integer_fingerprint entry.key in
              (match Hashtbl.find_opt seen normalized with
              | Some first -> Some (first, entry.map_entry_id)
              | None ->
@@ -1068,7 +1098,7 @@ let validate_scenario_input (scenario : scenario) input =
   in
   let domain_violations =
     match input.value with
-    | Scenario_integer _ ->
+    | Scenario_integer _ | Scenario_integer_text _ ->
         if declaration.semantic_domain = Domain_integer then []
         else
           [
@@ -1168,7 +1198,21 @@ let validate_scenario_input (scenario : scenario) input =
         kind @ duplicate
         @ List.concat_map (validate_map_entry scenario) entries
   in
+  let integer_text_violations =
+    match input.value with
+    | Scenario_integer_text { integer_text; _ }
+      when not (valid_decimal_integer_text integer_text) ->
+        [
+          violation ~owner:input.input_id
+            ~code:"CABOL-MODEL-SCENARIO-INTEGER-TEXT"
+            ~message:
+              "decimal-text integer scenario values must contain a signed or \
+               unsigned decimal integer";
+        ]
+    | _ -> []
+  in
   declaration_violations @ boundary_violations @ domain_violations
+  @ integer_text_violations
 
 let validate_scenario (scenario : scenario) =
   let has_invalid_profile =
@@ -2031,12 +2075,14 @@ let statement_ids = function
 
 let scenario_value_id = function
   | Scenario_integer { value_id; _ }
+  | Scenario_integer_text { value_id; _ }
   | Scenario_bytes_hex { value_id; _ }
   | Scenario_map_entries { value_id; _ } ->
       value_id
 
 let rec scenario_value_ids = function
   | Scenario_integer { value_id; _ }
+  | Scenario_integer_text { value_id; _ }
   | Scenario_bytes_hex { value_id; _ } ->
       [ value_id ]
   | Scenario_map_entries { value_id; entries; _ } ->
@@ -4641,6 +4687,77 @@ let midnight_read_only_ledger_program () =
             outcome_id = "model:outcome:midnight:read-value:success";
             return_value = Some "current_value";
             ledger_writes = [];
+        };
+    }
+  in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:read-only-ledger:success";
+      scenario_name = "verified-ledger-success";
+      entry_point = "read_value";
+      boundary =
+        Boundary_ledger_snapshots
+          { abi_fixture_name = "read-only-ledger"; entry_name = "read_value" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:read-only-ledger:current-value:success";
+            compact_name = "current_value";
+            value =
+              Scenario_integer
+                {
+                  value_id =
+                    "model:value:midnight:read-only-ledger:current-value:success";
+                  value = 7;
+                };
+            declaration = midnight_current_value_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:read-only-ledger:scenario:success";
+            return_value = Some "current_value";
+            ledger_writes = [];
+          };
+    }
+  in
+  let overflow_scenario =
+    {
+      scenario_id = "model:scenario:midnight:read-only-ledger:overflow";
+      scenario_name = "ledger-snapshot-overflow";
+      entry_point = "read_value";
+      boundary =
+        Boundary_ledger_snapshots
+          { abi_fixture_name = "read-only-ledger"; entry_name = "read_value" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:read-only-ledger:current-value:overflow";
+            compact_name = "current_value";
+            value =
+              Scenario_integer_text
+                {
+                  value_id =
+                    "model:value:midnight:read-only-ledger:current-value:overflow";
+                  integer_text = "18446744073709551616";
+                };
+            declaration = midnight_current_value_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_failure
+          {
+            failure_id =
+              "model:failure:midnight:read-only-ledger:current-value:overflow";
+            phase = Phase_input_adapter;
+            diagnostic_code =
+              "official-proof-runner-replay-integer-out-of-range";
+            source_construct = "ledgerSnapshots:current_value";
+            private_data_must_be_redacted = false;
           };
     }
   in
@@ -4695,7 +4812,7 @@ let midnight_read_only_ledger_program () =
       ];
     declarations = [ midnight_current_value_declaration ];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios = [ success_scenario; overflow_scenario ];
     expected_outcome =
       Expect_success
         {
@@ -4735,6 +4852,44 @@ let midnight_read_only_ledger_group_leaf_program () =
           {
             outcome_id =
               "model:outcome:midnight:account-state:read-nonce:success";
+            return_value = Some "account_nonce";
+            ledger_writes = [];
+        };
+    }
+  in
+  let success_scenario =
+    {
+      scenario_id =
+        "model:scenario:midnight:read-only-ledger-group-leaf:success";
+      scenario_name = "verified-ledger-group-leaf-success";
+      entry_point = "read_nonce";
+      boundary =
+        Boundary_ledger_snapshots
+          {
+            abi_fixture_name = "read-only-ledger-group-leaf";
+            entry_name = "read_nonce";
+          };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:read-only-ledger-group-leaf:account-nonce";
+            compact_name = "account_nonce";
+            value =
+              Scenario_integer
+                {
+                  value_id =
+                    "model:value:midnight:read-only-ledger-group-leaf:account-nonce";
+                  value = 42;
+                };
+            declaration = midnight_account_nonce_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:read-only-ledger-group-leaf:scenario:success";
             return_value = Some "account_nonce";
             ledger_writes = [];
           };
@@ -4800,7 +4955,7 @@ let midnight_read_only_ledger_group_leaf_program () =
     declarations =
       [ midnight_account_nonce_declaration; midnight_account_key_declaration ];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios = [ success_scenario ];
     expected_outcome =
       Expect_success
         {
@@ -4840,6 +4995,90 @@ let midnight_read_only_ledger_bytes_program () =
             outcome_id = "model:outcome:midnight:read-key:success";
             return_value = Some "ledger_key";
             ledger_writes = [];
+        };
+    }
+  in
+  let base_secret_hex =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:read-only-ledger-bytes:success";
+      scenario_name = "verified-ledger-bytes-success";
+      entry_point = "read_key";
+      boundary =
+        Boundary_ledger_snapshots
+          {
+            abi_fixture_name = "read-only-ledger-bytes";
+            entry_name = "read_key";
+          };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:read-only-ledger-bytes:ledger-key:success";
+            compact_name = "ledger_key";
+            value =
+              Scenario_bytes_hex
+                {
+                  value_id =
+                    "model:value:midnight:read-only-ledger-bytes:ledger-key:success";
+                  bytes_hex = base_secret_hex;
+                  semantic_domain = Domain_byte_vector;
+                  private_payload = false;
+                };
+            declaration = midnight_ledger_key_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:read-only-ledger-bytes:scenario:success";
+            return_value = Some "ledger_key";
+            ledger_writes = [];
+          };
+    }
+  in
+  let short_snapshot_scenario =
+    {
+      scenario_id = "model:scenario:midnight:read-only-ledger-bytes:short";
+      scenario_name = "ledger-bytes-short-snapshot";
+      entry_point = "read_key";
+      boundary =
+        Boundary_ledger_snapshots
+          {
+            abi_fixture_name = "read-only-ledger-bytes";
+            entry_name = "read_key";
+          };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:read-only-ledger-bytes:ledger-key:short";
+            compact_name = "ledger_key";
+            value =
+              Scenario_bytes_hex
+                {
+                  value_id =
+                    "model:value:midnight:read-only-ledger-bytes:ledger-key:short";
+                  bytes_hex = String.sub base_secret_hex 0 62;
+                  semantic_domain = Domain_byte_vector;
+                  private_payload = false;
+                };
+            declaration = midnight_ledger_key_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_failure
+          {
+            failure_id =
+              "model:failure:midnight:read-only-ledger-bytes:ledger-key:short";
+            phase = Phase_input_adapter;
+            diagnostic_code =
+              "official-proof-runner-replay-bytes-wrong-exact-width";
+            source_construct = "ledgerSnapshots:ledger_key";
+            private_data_must_be_redacted = false;
           };
     }
   in
@@ -4894,7 +5133,7 @@ let midnight_read_only_ledger_bytes_program () =
       ];
     declarations = [ midnight_ledger_key_declaration ];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios = [ success_scenario; short_snapshot_scenario ];
     expected_outcome =
       Expect_success
         {
@@ -7974,7 +8213,7 @@ let rec shrink_scenario_value_for_declaration declaration = function
           fields with
           entries = shrink_map_entries_to_duplicate_pair fields.entries;
         }
-  | Scenario_integer _ as value -> value
+  | (Scenario_integer _ | Scenario_integer_text _) as value -> value
 
 and shrink_map_entries_to_duplicate_pair entries =
   let seen = Hashtbl.create 16 in
@@ -7985,7 +8224,8 @@ and shrink_map_entries_to_duplicate_pair entries =
           match entry.key with
           | Scenario_bytes_hex { bytes_hex; _ } ->
               Some ("bytes:" ^ String.lowercase_ascii bytes_hex)
-          | Scenario_integer { value; _ } -> Some ("integer:" ^ string_of_int value)
+          | Scenario_integer _ | Scenario_integer_text _ ->
+              Some ("integer:" ^ scenario_integer_fingerprint entry.key)
           | Scenario_map_entries _ -> None
         in
         match fingerprint with
@@ -8072,7 +8312,8 @@ let scenario_input_has_overwide_value input =
       match (parse_pic_x_width input.declaration.canonical_pic, byte_length_of_hex bytes_hex) with
       | Some width, Some byte_length -> byte_length > width
       | _ -> false)
-  | Scenario_integer _ | Scenario_map_entries _ -> false
+  | Scenario_integer _ | Scenario_integer_text _ | Scenario_map_entries _ ->
+      false
 
 let scenario_has_duplicate_map_keys scenario =
   scenario.inputs
@@ -8080,7 +8321,9 @@ let scenario_has_duplicate_map_keys scenario =
          match input.value with
          | Scenario_map_entries { entries; _ } ->
              duplicate_scenario_map_keys entries <> []
-         | Scenario_integer _ | Scenario_bytes_hex _ -> false)
+         | Scenario_integer _ | Scenario_integer_text _ | Scenario_bytes_hex _
+           ->
+             false)
 
 let program_preserves_mixed_byte_scalar_declarations program =
   let has_octet_as_field =

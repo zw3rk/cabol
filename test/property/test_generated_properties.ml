@@ -281,27 +281,6 @@ let parse_pure_hash_commitment () =
   in
   parse_source ~filename:path (read_file path)
 
-let parse_read_only_ledger () =
-  parse_source ~filename:"read_only_ledger.generated.cabol"
-    {|
-IDENTIFICATION DIVISION.
-CONTRACT-ID. READ-ONLY-LEDGER-DIRECT.
-
-ENVIRONMENT DIVISION.
-CONFIGURATION SECTION.
-       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
-
-DATA DIVISION.
-LEDGER-STORAGE SECTION.
-01 CURRENT-VALUE PIC 9 VALUE 0.
-
-PROCEDURE DIVISION.
-ENTRY-POINT READ-VALUE.
-    GOBACK RETURNING CURRENT-VALUE.
-
-END CONTRACT READ-ONLY-LEDGER-DIRECT.
-|}
-
 let parse_privacy_bulletin_board () =
   let path =
     Filename.concat project_root
@@ -1480,6 +1459,71 @@ let scenario_contract = function
   | Verification_success_not_boolean | Verifier_reject | Contract_reject ->
       "PURE-HASH-COMMITMENT"
 
+let model_program_for_replay_scenario = function
+  | Verified_ledger_success | Ledger_snapshot_overflow ->
+      Some (Generated_model.midnight_read_only_ledger_program ())
+  | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
+      Some (Generated_model.midnight_read_only_ledger_bytes_program ())
+  | Verified_ledger_group_leaf_success ->
+      Some (Generated_model.midnight_read_only_ledger_group_leaf_program ())
+  | Static_readiness | Successful_replay | Verified_success
+  | Verified_disclosed_write_success | Verified_disclosed_bytes_success
+  | Verified_disclosed_field_success | Verified_witness_hash_disclose_success
+  | Witness_hash_short_return
+  | Verified_byte_constant_success | Verified_string_fixed_byte_concat_success
+  | Verified_runtime_string_delimiter_success
+  | Verified_runtime_unstring_delimiter_success
+  | Verified_runtime_string_pointer_success
+  | Verified_runtime_unstring_pointer_success
+  | Verified_fixed_byte_length_success
+  | Verified_fixed_byte_slice_success
+  | Verified_fixed_byte_index_success
+  | Verified_inspect_replacing_success
+  | Verified_inspect_replacing_first_success
+  | Verified_inspect_replacing_leading_success
+  | Verified_inspect_tallying_success
+  | Verified_boolean_value_constant_success
+  | Verified_field_constant_success
+  | Verified_uint64_constant_arithmetic_success
+  | Verified_unit_exit_success | Verified_unit_goback_success
+  | Verified_byte_identity_success | Verified_uint64_identity_success
+  | Byte_identity_short_input | Uint64_identity_negative
+  | Uint64_identity_overflow
+  | Verified_field_identity_success | Field_identity_over_modulus
+  | Field_identity_wrong_domain | Verified_boolean_identity_success
+  | Verified_boolean_identity_false_success | Boolean_identity_wrong_domain
+  | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
+  | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
+  | Proof_output_not_object | Verification_circuit_mismatch
+  | Verification_output_not_object | Verification_success_conflict
+  | Verification_success_not_boolean | Verifier_reject | Contract_reject
+  | Verified_incomplete_replay_coverage | Verified_bulletin_bundle_success ->
+      None
+
+let find_model_replay_scenario harness_scenario
+    (program : Generated_model.program) =
+  let expected_name = scenario_name harness_scenario in
+  match
+    program.scenarios
+    |> List.filter (fun scenario ->
+           String.equal scenario.Generated_model.scenario_name expected_name)
+  with
+  | [ scenario ] -> scenario
+  | [] ->
+      failwith
+        (Printf.sprintf
+           "replay scenario %s is not owned by generated model program %s"
+           expected_name program.contract_name)
+  | _ :: _ :: _ ->
+      failwith
+        (Printf.sprintf
+           "replay scenario %s is ambiguous in generated model program %s"
+           expected_name program.contract_name)
+
+let model_scenario_for_replay scenario =
+  model_program_for_replay_scenario scenario
+  |> Option.map (find_model_replay_scenario scenario)
+
 let scenario_expectation = function
   | Static_readiness ->
       ( "proof-runner-contract-ready-runtime-inputs-required",
@@ -2161,6 +2205,70 @@ let expected_ledger_replay_row = function
   | Verified_incomplete_replay_coverage | Verified_bulletin_bundle_success ->
       None
 
+let replay_boundary_kind_of_model_domain = function
+  | Model.Domain_integer -> Some "uint"
+  | Model.Domain_bytes | Model.Domain_byte_vector -> Some "bytes"
+  | Model.Domain_field -> Some "field"
+  | Model.Domain_boolean -> Some "boolean"
+  | Model.Domain_map -> Some "map"
+  | Model.Domain_data | Model.Domain_invalid_profile -> None
+
+let assert_model_owned_ledger_replay_row scenario compact_name boundary_kind =
+  match model_scenario_for_replay scenario with
+  | None -> ()
+  | Some model_scenario -> (
+      let actual_boundary =
+        Model.scenario_boundary_kind_name model_scenario.boundary
+      in
+      if not (String.equal actual_boundary "ledger-snapshots") then
+        failwith
+          (Printf.sprintf
+             "scenario %s expected model boundary ledger-snapshots, got %s"
+             (scenario_name scenario) actual_boundary);
+      match model_scenario.inputs with
+      | [ input ] ->
+          if not (String.equal input.compact_name compact_name) then
+            failwith
+              (Printf.sprintf
+                 "scenario %s expected replay compactName %s from model, got %s"
+                 (scenario_name scenario) input.compact_name compact_name);
+          if input.declaration.privacy_role <> Model.Public_ledger_snapshot
+          then
+            failwith
+              (Printf.sprintf
+                 "scenario %s model input %s is not a ledger snapshot"
+                 (scenario_name scenario) input.compact_name);
+          if
+            input.declaration.semantic_domain
+            <> Model.scenario_value_domain input.value
+          then
+            failwith
+              (Printf.sprintf
+                 "scenario %s model input %s declaration/value domains drifted"
+                 (scenario_name scenario) input.compact_name);
+          (match
+             replay_boundary_kind_of_model_domain
+               input.declaration.semantic_domain
+           with
+          | Some expected when String.equal expected boundary_kind -> ()
+          | Some expected ->
+              failwith
+                (Printf.sprintf
+                   "scenario %s expected replay boundary kind %s from model, got %s"
+                   (scenario_name scenario) expected boundary_kind)
+          | None ->
+              failwith
+                (Printf.sprintf
+                   "scenario %s cannot map model domain %s to replay boundary kind"
+                   (scenario_name scenario)
+                   (Model.semantic_domain_name
+                      input.declaration.semantic_domain)))
+      | inputs ->
+          failwith
+            (Printf.sprintf
+               "scenario %s expected one model ledger input, got %d"
+               (scenario_name scenario) (List.length inputs)))
+
 let assert_ledger_replay_input_row scenario json =
   let compact_name, boundary_kind, compact_type, source_name, group_path =
     match expected_ledger_replay_row scenario with
@@ -2170,6 +2278,7 @@ let assert_ledger_replay_input_row scenario json =
           ("scenario " ^ scenario_name scenario
          ^ " does not have a ledger replay row")
   in
+  assert_model_owned_ledger_replay_row scenario compact_name boundary_kind;
   let rows =
     match
       json_list_path json
@@ -5917,6 +6026,89 @@ let program_contains_intrinsic intrinsic_name program =
            entry.Model.statements)
 
 let assert_generated_model_skeleton () =
+  let assert_model_scenario_names label expected program =
+    let actual =
+      List.map
+        (fun scenario -> scenario.Model.scenario_name)
+        program.Model.scenarios
+    in
+    assert_string_list_equal label expected actual;
+    List.iter
+      (fun scenario ->
+        assert_scenario_valid
+          (label ^ " " ^ scenario.Model.scenario_name)
+          scenario)
+      program.scenarios
+  in
+  let find_program_scenario label program name =
+    match
+      List.filter
+        (fun scenario -> String.equal scenario.Model.scenario_name name)
+        program.Model.scenarios
+    with
+    | [ scenario ] -> scenario
+    | [] -> failwith (label ^ " missing scenario " ^ name)
+    | _ :: _ :: _ -> failwith (label ^ " duplicate scenario " ^ name)
+  in
+  let assert_single_ledger_scenario label program name compact_name
+      expected_value =
+    let scenario = find_program_scenario label program name in
+    if
+      not
+        (String.equal
+           (Model.scenario_boundary_kind_name scenario.Model.boundary)
+           "ledger-snapshots")
+    then failwith (label ^ " scenario " ^ name ^ " must use ledger snapshots");
+    match scenario.inputs with
+    | [ input ] ->
+        if not (String.equal input.compact_name compact_name) then
+          failwith
+            (Printf.sprintf "%s scenario %s expected input %s, got %s" label
+               name compact_name input.compact_name);
+        if input.declaration.privacy_role <> Model.Public_ledger_snapshot
+        then
+          failwith
+            (Printf.sprintf "%s scenario %s input %s is not a ledger snapshot"
+               label name input.compact_name);
+        (match (expected_value, input.value) with
+        | `Integer expected, Model.Scenario_integer { value; _ } ->
+            if value <> expected then
+              failwith
+                (Printf.sprintf "%s scenario %s expected integer %d, got %d"
+                   label name expected value)
+        | `Integer_text expected,
+          Model.Scenario_integer_text { integer_text; _ } ->
+            if not (String.equal integer_text expected) then
+              failwith
+                (Printf.sprintf "%s scenario %s expected integer text %s, got %s"
+                   label name expected integer_text)
+        | `Bytes expected_bytes,
+          Model.Scenario_bytes_hex
+            { bytes_hex; semantic_domain; private_payload; _ } ->
+            if semantic_domain <> Model.Domain_byte_vector then
+              failwith
+                (Printf.sprintf
+                   "%s scenario %s expected byte-vector payload" label name);
+            if private_payload then
+              failwith
+                (Printf.sprintf
+                   "%s scenario %s must not use a private payload" label name);
+            let actual_bytes =
+              Option.value (Model.byte_length_of_hex bytes_hex) ~default:(-1)
+            in
+            if actual_bytes <> expected_bytes then
+              failwith
+                (Printf.sprintf "%s scenario %s expected %d bytes, got %d"
+                   label name expected_bytes actual_bytes)
+        | _ ->
+            failwith
+              (Printf.sprintf "%s scenario %s has unexpected value shape"
+                 label name))
+    | inputs ->
+        failwith
+          (Printf.sprintf "%s scenario %s expected one input, got %d" label
+             name (List.length inputs))
+  in
   let cardano = Model.cardano_scalar_program () in
   assert_model_ids_nonempty "cardano scalar model" cardano;
   assert_target "cardano scalar model" "CARDANO-UPLC-V3" cardano;
@@ -6231,6 +6423,14 @@ let assert_generated_model_skeleton () =
         failwith
           "midnight read-only ledger declaration must be a ledger snapshot"
   | _ -> failwith "midnight read-only ledger model must contain one declaration");
+  assert_model_scenario_names "midnight read-only ledger scenarios"
+    [ "verified-ledger-success"; "ledger-snapshot-overflow" ]
+    read_only;
+  assert_single_ledger_scenario "midnight read-only ledger scenarios"
+    read_only "verified-ledger-success" "current_value" (`Integer 7);
+  assert_single_ledger_scenario "midnight read-only ledger scenarios"
+    read_only "ledger-snapshot-overflow" "current_value"
+    (`Integer_text "18446744073709551616");
   let read_only_bytes = Model.midnight_read_only_ledger_bytes_program () in
   assert_model_ids_nonempty "midnight byte read-only ledger model"
     read_only_bytes;
@@ -6253,6 +6453,15 @@ let assert_generated_model_skeleton () =
   | _ ->
       failwith
         "midnight byte read-only ledger model must contain one declaration");
+  assert_model_scenario_names "midnight byte read-only ledger scenarios"
+    [ "verified-ledger-bytes-success"; "ledger-bytes-short-snapshot" ]
+    read_only_bytes;
+  assert_single_ledger_scenario "midnight byte read-only ledger scenarios"
+    read_only_bytes "verified-ledger-bytes-success" "ledger_key"
+    (`Bytes 32);
+  assert_single_ledger_scenario "midnight byte read-only ledger scenarios"
+    read_only_bytes "ledger-bytes-short-snapshot" "ledger_key"
+    (`Bytes 31);
   let read_only_group_leaf =
     Model.midnight_read_only_ledger_group_leaf_program ()
   in
@@ -6281,6 +6490,12 @@ let assert_generated_model_skeleton () =
       failwith
         "midnight group-leaf read-only ledger model must contain two \
          declarations");
+  assert_model_scenario_names "midnight group-leaf read-only ledger scenarios"
+    [ "verified-ledger-group-leaf-success" ]
+    read_only_group_leaf;
+  assert_single_ledger_scenario
+    "midnight group-leaf read-only ledger scenarios" read_only_group_leaf
+    "verified-ledger-group-leaf-success" "account_nonce" (`Integer 42);
   let byte_constant = Model.midnight_fixed_byte_constant_program () in
   assert_model_ids_nonempty "midnight fixed-byte constant model" byte_constant;
   assert_target "midnight fixed-byte constant model" "MIDNIGHT-ZKIR-V1"
@@ -6893,7 +7108,8 @@ let assert_generated_model_skeleton () =
             failwith "overwide scenario must keep a 65-byte value";
           if private_payload then
             failwith "overwide public input must not be private payload"
-      | Model.Scenario_integer _ | Model.Scenario_map_entries _ ->
+      | Model.Scenario_integer _ | Model.Scenario_integer_text _
+      | Model.Scenario_map_entries _ ->
           failwith "overwide scenario must preserve byte payload")
   | _ -> failwith "overwide scenario must contain one input");
   let malformed = Model.malformed_direct_emitter_fixtures () in
@@ -7897,7 +8113,8 @@ let assert_overwide_scenario_payload label expected_bytes expected_private
             failwith
               (Printf.sprintf "%s expected private_payload=%b" label
                  expected_private)
-      | Model.Scenario_integer _ | Model.Scenario_map_entries _ ->
+      | Model.Scenario_integer _ | Model.Scenario_integer_text _
+      | Model.Scenario_map_entries _ ->
           failwith (label ^ " expected bytes payload"))
   | _ -> failwith (label ^ " expected one scenario input")
 
@@ -7969,6 +8186,11 @@ let bytes_of_hex hex =
 let rec input_adapter_value_of_scenario_value = function
   | Model.Scenario_integer { value; _ } ->
       Cabol_midnight.Input_adapter.Integer value
+  | Model.Scenario_integer_text { integer_text; _ } ->
+      failwith
+        ("decimal-text integer scenario value cannot be losslessly adapted to \
+          the host Input_adapter.Integer representation: "
+       ^ integer_text)
   | Model.Scenario_bytes_hex { bytes_hex; semantic_domain; _ } -> (
       match semantic_domain with
       | Model.Domain_field | Model.Domain_data ->
@@ -8677,7 +8899,8 @@ let inflate_single_bytes_scenario scenario byte count =
                 };
               ];
           }
-      | Model.Scenario_integer _ | Model.Scenario_map_entries _ ->
+      | Model.Scenario_integer _ | Model.Scenario_integer_text _
+      | Model.Scenario_map_entries _ ->
           failwith "expected a byte-valued generated scenario")
   | _ -> failwith "expected one generated scenario input"
 
@@ -8686,7 +8909,8 @@ let scenario_single_bytes_len label scenario =
   | [ input ] -> (
       match input.value with
       | Model.Scenario_bytes_hex { bytes_hex; _ } -> String.length bytes_hex / 2
-      | Model.Scenario_integer _ | Model.Scenario_map_entries _ ->
+      | Model.Scenario_integer _ | Model.Scenario_integer_text _
+      | Model.Scenario_map_entries _ ->
           failwith (label ^ " expected byte-valued scenario"))
   | _ -> failwith (label ^ " expected one scenario input")
 
@@ -8755,7 +8979,8 @@ let duplicate_map_with_extra_entry () =
                 };
               ];
           }
-      | Model.Scenario_integer _ | Model.Scenario_bytes_hex _ ->
+      | Model.Scenario_integer _ | Model.Scenario_integer_text _
+      | Model.Scenario_bytes_hex _ ->
           failwith "duplicate map fixture expected map entries")
   | _ -> failwith "duplicate map fixture expected one input"
 
@@ -8784,7 +9009,8 @@ let repair_duplicate_map_scenario scenario =
                   ];
               }
           | [] -> failwith "duplicate map repair expected map entries")
-      | Model.Scenario_integer _ | Model.Scenario_bytes_hex _ ->
+      | Model.Scenario_integer _ | Model.Scenario_integer_text _
+      | Model.Scenario_bytes_hex _ ->
           failwith "duplicate map repair expected map entries")
   | _ -> failwith "duplicate map repair expected one input"
 
@@ -8795,7 +9021,8 @@ let scenario_map_entry_count label scenario =
   | [ input ] -> (
       match input.value with
       | Model.Scenario_map_entries { entries; _ } -> List.length entries
-      | Model.Scenario_integer _ | Model.Scenario_bytes_hex _ ->
+      | Model.Scenario_integer _ | Model.Scenario_integer_text _
+      | Model.Scenario_bytes_hex _ ->
           failwith (label ^ " expected map entries"))
   | _ -> failwith (label ^ " expected one input")
 
@@ -9173,6 +9400,20 @@ let rec scenario_value_replay_json = function
             `String (Cabol_midnight.Backend.sha256_hex fingerprint) );
           ("payloadDigestAlgorithm", `String "sha256");
         ]
+  | Model.Scenario_integer_text { value_id; integer_text } ->
+      let integer_text = String.trim integer_text in
+      let fingerprint = "integer:" ^ integer_text in
+      `Assoc
+        [
+          ("valueId", `String value_id);
+          ("kind", `String "integer");
+          ("valueText", `String integer_text);
+          ("privatePayload", `Bool false);
+          ("payloadShape", `String "decimalIntegerString");
+          ( "payloadDigest",
+            `String (Cabol_midnight.Backend.sha256_hex fingerprint) );
+          ("payloadDigestAlgorithm", `String "sha256");
+        ]
   | Model.Scenario_bytes_hex
       { value_id; bytes_hex; semantic_domain; private_payload } ->
       let byte_length =
@@ -9412,7 +9653,8 @@ let abi_derived_map_entry_value_json ~label ~expected_code boundary value =
           declaration = Model.map_balances_declaration;
         }
         boundary
-  | Some "uint", Model.Scenario_integer _ -> scenario_value_replay_json value
+  | Some "uint", (Model.Scenario_integer _ | Model.Scenario_integer_text _) ->
+      scenario_value_replay_json value
   | Some "field", Model.Scenario_bytes_hex _ ->
       abi_derived_field_value_json ~label value
   | Some kind, _ ->
@@ -9471,7 +9713,8 @@ let abi_derived_value_json ~label ~adapter_kind ~expected_code input row =
   match input.Model.value with
   | Model.Scenario_bytes_hex _ ->
       abi_derived_bytes_value_json ~label ~adapter_kind ~expected_code input row
-  | Model.Scenario_integer _ -> scenario_value_replay_json input.value
+  | Model.Scenario_integer _ | Model.Scenario_integer_text _ ->
+      scenario_value_replay_json input.value
   | Model.Scenario_map_entries _ ->
       abi_derived_map_entries_value_json ~label ~expected_code input row
 
@@ -13534,7 +13777,9 @@ let normalize_generated_positive_replay_content content =
 
 let replay_program_for_scenario = function
   | Verified_ledger_success | Ledger_snapshot_overflow ->
-      parse_read_only_ledger ()
+      parse_rendered_source "verified read-only ledger model"
+        (render_positive_or_fail "verified read-only ledger model"
+           (Model.midnight_read_only_ledger_program ()))
   | Verified_disclosed_write_success ->
       parse_rendered_source "verified disclosed ledger write model"
         (render_positive_or_fail "verified disclosed ledger write model"
@@ -13673,6 +13918,65 @@ let abi_ledger_snapshot label abi ~entry_name ~name ~value =
 let abi_witness_return label abi ~callback_name ~value =
   witness_replay_input_row_from_abi label abi ~callback_name ~value
 
+let replay_value_of_model_scenario_input label input =
+  match input.Model.value with
+  | Model.Scenario_integer { value; _ } ->
+      replay_value_integer (string_of_int value)
+  | Model.Scenario_integer_text { integer_text; _ } ->
+      let integer_text = String.trim integer_text in
+      if String.equal integer_text "" then
+        failwith (label ^ " decimal-text integer replay input is empty");
+      replay_value_integer integer_text
+  | Model.Scenario_bytes_hex { bytes_hex; _ } -> replay_value_bytes_hex bytes_hex
+  | Model.Scenario_map_entries _ ->
+      failwith
+        (label
+       ^ " map scenario values are not supported by the single replay input \
+          adapter")
+
+let model_replay_input_row_from_abi label ~adapter_kind (input, row) =
+  let compact_name =
+    abi_row_compact_name ~adapter_kind input.Model.compact_name row
+  in
+  `Assoc
+    [
+      ("compactName", `String compact_name);
+      ("value", replay_value_of_model_scenario_input label input);
+    ]
+
+let abi_generated_replay_input_from_model_scenario harness_scenario abi
+    model_scenario =
+  let label =
+    "ABI/model-derived replay input " ^ scenario_name harness_scenario
+  in
+  let _abi_fixture, adapter_kind, entry_name, callback_name =
+    scenario_replay_adapter model_scenario
+  in
+  let rows =
+    scenario_abi_rows label abi ~adapter_kind ~entry_name ~callback_name
+      model_scenario
+    |> List.map (model_replay_input_row_from_abi label ~adapter_kind)
+  in
+  let circuit =
+    match entry_name with
+    | Some entry_name -> entry_name
+    | None -> model_scenario.entry_point
+  in
+  match adapter_kind with
+  | "entry-arguments" ->
+      generated_replay_input_json ~contract:(scenario_contract harness_scenario)
+        ~circuit ~entry_arguments:rows ~ledger_snapshots:[]
+        ~witness_returns:[]
+  | "ledger-snapshots" ->
+      generated_replay_input_json ~contract:(scenario_contract harness_scenario)
+        ~circuit ~entry_arguments:[] ~ledger_snapshots:rows
+        ~witness_returns:[]
+  | "witness-return" ->
+      generated_replay_input_json ~contract:(scenario_contract harness_scenario)
+        ~circuit ~entry_arguments:[] ~ledger_snapshots:[]
+        ~witness_returns:rows
+  | other -> failwith (label ^ " unsupported model replay adapter " ^ other)
+
 let abi_generated_single_replay_input scenario abi =
   let label = "ABI-derived replay input " ^ scenario_name scenario in
   let contract = scenario_contract scenario in
@@ -13680,6 +13984,11 @@ let abi_generated_single_replay_input scenario abi =
     generated_replay_input_json ~contract ~circuit ~entry_arguments:[]
       ~ledger_snapshots:[] ~witness_returns:[]
   in
+  match model_scenario_for_replay scenario with
+  | Some model_scenario ->
+      abi_generated_replay_input_from_model_scenario scenario abi
+        model_scenario
+  | None -> (
   match scenario with
   | Successful_replay | Verified_success | Overwide_public_input
   | Proof_output_circuit_mismatch | Proof_output_not_object
@@ -13734,40 +14043,12 @@ let abi_generated_single_replay_input scenario abi =
       in
       generated_replay_input_json ~contract ~circuit:"post"
         ~entry_arguments:[] ~ledger_snapshots:[] ~witness_returns:[ witness ]
-  | Verified_ledger_success | Ledger_snapshot_overflow ->
-      let integer =
-        match scenario with
-        | Ledger_snapshot_overflow -> "18446744073709551616"
-        | _ -> "7"
-      in
-      let current_value =
-        abi_ledger_snapshot label abi ~entry_name:"read_value"
-          ~name:"current_value" ~value:(replay_value_integer integer)
-      in
-      generated_replay_input_json ~contract ~circuit:"read_value"
-        ~entry_arguments:[] ~ledger_snapshots:[ current_value ]
-        ~witness_returns:[]
-  | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
-      let bytes_hex =
-        match scenario with
-        | Ledger_bytes_short_snapshot -> String.sub base_secret_hex 0 62
-        | _ -> base_secret_hex
-      in
-      let ledger_key =
-        abi_ledger_snapshot label abi ~entry_name:"read_key" ~name:"ledger_key"
-          ~value:(replay_value_bytes_hex bytes_hex)
-      in
-      generated_replay_input_json ~contract ~circuit:"read_key"
-        ~entry_arguments:[] ~ledger_snapshots:[ ledger_key ]
-        ~witness_returns:[]
+  | Verified_ledger_success | Ledger_snapshot_overflow
+  | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot
   | Verified_ledger_group_leaf_success ->
-      let account_nonce =
-        abi_ledger_snapshot label abi ~entry_name:"read_nonce"
-          ~name:"account_nonce" ~value:(replay_value_integer "42")
-      in
-      generated_replay_input_json ~contract ~circuit:"read_nonce"
-        ~entry_arguments:[] ~ledger_snapshots:[ account_nonce ]
-        ~witness_returns:[]
+      failwith
+        (scenario_name scenario
+       ^ " must be routed through a generated model replay scenario")
   | Verified_field_identity_success | Field_identity_over_modulus ->
       let integer =
         match scenario with
@@ -13989,6 +14270,7 @@ let abi_generated_single_replay_input scenario abi =
       failwith
         ("scenario " ^ scenario_name scenario
        ^ " does not use a single ABI-generated replay input")
+  )
 
 let abi_generated_bulletin_bundle_replay_input abi =
   let label = "ABI-derived replay input verified-bulletin-bundle-success" in

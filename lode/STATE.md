@@ -6002,8 +6002,16 @@ evidence. The same ABI-row selection discipline now applies to normal
 generated proof-runner replay-schema inputs for pure, ledger-read,
 ledger-write, group-leaf, witness, exact byte-vector/`Uint<64>`/Field/
 Boolean identity, and
-bulletin-board bundle scenarios; richer value generation and expected
-proof-output family breadth remain PBT-H work. Positive proof-runner
+bulletin-board bundle scenarios. The stable read-only ledger payloads are
+now owned by typed generated scenarios, not only scenario-name replay
+tables: scalar success, scalar overflow, byte-vector success, short
+byte-vector snapshot, and qualified group-leaf success all render replay
+rows from `Generated_model.scenario.inputs` plus the ABI contract. The
+model value domain now includes a decimal-text integer payload for cases
+such as the `Uint<64>` overflow string `18446744073709551616`, where
+using the host OCaml `int` would lose the actual boundary shape. Richer
+value generation and expected proof-output family breadth remain PBT-H
+work. Positive proof-runner
 outputs for the current replay-schema matrix now derive required return
 and ledger-write rows from `proofPlan.localProofOutputs`, and replay
 assertions compare `proofRunnerOutputValidation` against

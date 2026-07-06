@@ -159,6 +159,17 @@ The generated replay-schema matrix also now owns the qualified
 compact leaf `account_nonce`, and asserts the proof-runner input contract
 preserves `sourceName: ACCOUNT-NONCE` plus
 `groupPath: [ACCOUNT-STATE]`.
+The stable scalar and byte-vector read-only ledger replay cases are now
+typed `Generated_model.scenario` records as well: `verified-ledger-success`
+and `ledger-snapshot-overflow` belong to `READ-ONLY-LEDGER-DIRECT`,
+`verified-ledger-bytes-success` and `ledger-bytes-short-snapshot` belong to
+`READ-ONLY-LEDGER-BYTES`, and
+`verified-ledger-group-leaf-success` belongs to the grouped ledger model.
+The scalar overflow scenario uses a decimal-text integer model value so the
+generator can describe `18446744073709551616` without forcing it through the
+host OCaml `int`; proof-runner replay rows for those five cases are now
+constructed from the typed scenario inputs plus the ABI row contract, not a
+scenario-name payload table.
 Normal generated replay-schema input rows are now emitted from the
 lowered `contract.midnight-abi.json` / `inputAdapterContract` rows for
 the current matrix, including entry arguments, ledger snapshots, witness
