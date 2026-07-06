@@ -806,249 +806,6 @@ let overwide_public_input_code =
   "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:"
   ^ "entryArguments:passing_secret"
 
-let replay_input ~overwide =
-  let suffix = if overwide then "20" else "" in
-  Printf.sprintf
-    "{\n\
-    \  \"format\": \"cabol-midnight-replay-input\",\n\
-    \  \"version\": 1,\n\
-    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
-    \  \"contract\": \"PURE-HASH-COMMITMENT\",\n\
-    \  \"backendMode\": \"official-direct-zkir\",\n\
-    \  \"circuit\": \"commit\",\n\
-    \  \"entryArguments\": [\n\
-    \    { \"compactName\": \"passing_secret\", \"value\": { \"bytesHex\": \"%s%s\" } }\n\
-    \  ],\n\
-    \  \"ledgerSnapshots\": [],\n\
-    \  \"witnessReturns\": []\n\
-    }\n"
-    base_secret_hex suffix
-
-let byte_constant_replay_input =
-  "{\n\
-  \  \"format\": \"cabol-midnight-replay-input\",\n\
-  \  \"version\": 1,\n\
-  \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
-  \  \"contract\": \"PURE-BYTE-CONSTANT-OFFICIAL\",\n\
-  \  \"backendMode\": \"official-direct-zkir\",\n\
-  \  \"circuit\": \"run\",\n\
-  \  \"entryArguments\": [],\n\
-  \  \"ledgerSnapshots\": [],\n\
-  \  \"witnessReturns\": []\n\
-  }\n"
-
-let boolean_value_constant_replay_input =
-  "{\n\
-  \  \"format\": \"cabol-midnight-replay-input\",\n\
-  \  \"version\": 1,\n\
-  \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
-  \  \"contract\": \"PURE-BOOLEAN-VALUE-CONSTANT-OFFICIAL\",\n\
-  \  \"backendMode\": \"official-direct-zkir\",\n\
-  \  \"circuit\": \"run\",\n\
-  \  \"entryArguments\": [],\n\
-  \  \"ledgerSnapshots\": [],\n\
-  \  \"witnessReturns\": []\n\
-  }\n"
-
-let boolean_identity_replay_input value_json =
-  Printf.sprintf
-    "{\n\
-    \  \"format\": \"cabol-midnight-replay-input\",\n\
-    \  \"version\": 1,\n\
-    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
-    \  \"contract\": \"%s\",\n\
-    \  \"backendMode\": \"official-direct-zkir\",\n\
-    \  \"circuit\": \"run\",\n\
-    \  \"entryArguments\": [\n\
-    \    { \"compactName\": \"flag\", \"value\": %s }\n\
-    \  ],\n\
-    \  \"ledgerSnapshots\": [],\n\
-    \  \"witnessReturns\": []\n\
-    }\n"
-    boolean_identity_contract_name value_json
-
-let boolean_identity_true_replay_input =
-  boolean_identity_replay_input "{ \"boolean\": true }"
-
-let boolean_identity_false_replay_input =
-  boolean_identity_replay_input "{ \"boolean\": false }"
-
-let boolean_identity_wrong_domain_replay_input =
-  boolean_identity_replay_input "{ \"integer\": \"1\" }"
-
-let disclosed_write_replay_input =
-  "{\n\
-  \  \"format\": \"cabol-midnight-replay-input\",\n\
-  \  \"version\": 1,\n\
-  \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
-  \  \"contract\": \"DISCLOSED-LEDGER-WRITE-OFFICIAL\",\n\
-  \  \"backendMode\": \"official-direct-zkir\",\n\
-  \  \"circuit\": \"set_value\",\n\
-  \  \"entryArguments\": [\n\
-  \    { \"compactName\": \"passing_value\", \"value\": { \"integer\": \"7\" } }\n\
-  \  ],\n\
-  \  \"ledgerSnapshots\": [],\n\
-  \  \"witnessReturns\": []\n\
-  }\n"
-
-let disclosed_bytes_replay_input =
-  Printf.sprintf
-    "{\n\
-    \  \"format\": \"cabol-midnight-replay-input\",\n\
-    \  \"version\": 1,\n\
-    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
-    \  \"contract\": \"DISCLOSED-LEDGER-BYTES-OFFICIAL\",\n\
-    \  \"backendMode\": \"official-direct-zkir\",\n\
-    \  \"circuit\": \"set_key\",\n\
-    \  \"entryArguments\": [\n\
-    \    { \"compactName\": \"passing_key\", \"value\": { \"bytesHex\": \"%s\" } }\n\
-    \  ],\n\
-    \  \"ledgerSnapshots\": [],\n\
-    \  \"witnessReturns\": []\n\
-    }\n"
-    base_secret_hex
-
-let disclosed_field_replay_input =
-  "{\n\
-  \  \"format\": \"cabol-midnight-replay-input\",\n\
-  \  \"version\": 1,\n\
-  \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
-  \  \"contract\": \"DISCLOSED-LEDGER-FIELD-OFFICIAL\",\n\
-  \  \"backendMode\": \"official-direct-zkir\",\n\
-  \  \"circuit\": \"set_field\",\n\
-  \  \"entryArguments\": [\n\
-  \    { \"compactName\": \"passing_field\", \"value\": { \"integer\": \"42\" } }\n\
-  \  ],\n\
-  \  \"ledgerSnapshots\": [],\n\
-  \  \"witnessReturns\": []\n\
-  }\n"
-
-let witness_hash_replay_input =
-  Printf.sprintf
-    "{\n\
-    \  \"format\": \"cabol-midnight-replay-input\",\n\
-    \  \"version\": 1,\n\
-    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
-    \  \"contract\": \"WITNESS-HASH-DISCLOSE-OFFICIAL\",\n\
-    \  \"backendMode\": \"official-direct-zkir\",\n\
-    \  \"circuit\": \"post\",\n\
-    \  \"entryArguments\": [],\n\
-    \  \"ledgerSnapshots\": [],\n\
-    \  \"witnessReturns\": [\n\
-    \    { \"compactName\": \"get_local_witness\", \"value\": { \"bytesHex\": \"%s\" } }\n\
-    \  ]\n\
-    }\n"
-    base_secret_hex
-
-let ledger_replay_input =
-  "{\n\
-  \  \"format\": \"cabol-midnight-replay-input\",\n\
-  \  \"version\": 1,\n\
-  \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
-  \  \"contract\": \"READ-ONLY-LEDGER-DIRECT\",\n\
-  \  \"backendMode\": \"official-direct-zkir\",\n\
-  \  \"circuit\": \"read_value\",\n\
-  \  \"entryArguments\": [],\n\
-  \  \"ledgerSnapshots\": [\n\
-  \    { \"compactName\": \"current_value\", \"value\": { \"integer\": \"7\" } }\n\
-  \  ],\n\
-  \  \"witnessReturns\": []\n\
-  }\n"
-
-let ledger_overflow_replay_input =
-  "{\n\
-  \  \"format\": \"cabol-midnight-replay-input\",\n\
-  \  \"version\": 1,\n\
-  \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
-  \  \"contract\": \"READ-ONLY-LEDGER-DIRECT\",\n\
-  \  \"backendMode\": \"official-direct-zkir\",\n\
-  \  \"circuit\": \"read_value\",\n\
-  \  \"entryArguments\": [],\n\
-  \  \"ledgerSnapshots\": [\n\
-  \    { \"compactName\": \"current_value\", \"value\": { \"integer\": \"18446744073709551616\" } }\n\
-  \  ],\n\
-  \  \"witnessReturns\": []\n\
-  }\n"
-
-let ledger_group_leaf_replay_input =
-  Printf.sprintf
-    "{\n\
-    \  \"format\": \"cabol-midnight-replay-input\",\n\
-    \  \"version\": 1,\n\
-    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
-    \  \"contract\": \"%s\",\n\
-    \  \"backendMode\": \"official-direct-zkir\",\n\
-    \  \"circuit\": \"read_nonce\",\n\
-    \  \"entryArguments\": [],\n\
-    \  \"ledgerSnapshots\": [\n\
-    \    { \"compactName\": \"account_nonce\", \"value\": { \"integer\": \"42\" } }\n\
-    \  ],\n\
-    \  \"witnessReturns\": []\n\
-    }\n"
-    ledger_group_leaf_contract_name
-
-let ledger_bytes_replay_input_for bytes_hex =
-  Printf.sprintf
-    "{\n\
-    \  \"format\": \"cabol-midnight-replay-input\",\n\
-    \  \"version\": 1,\n\
-    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
-    \  \"contract\": \"READ-ONLY-LEDGER-BYTES\",\n\
-    \  \"backendMode\": \"official-direct-zkir\",\n\
-    \  \"circuit\": \"read_key\",\n\
-    \  \"entryArguments\": [],\n\
-    \  \"ledgerSnapshots\": [\n\
-    \    { \"compactName\": \"ledger_key\", \"value\": { \"bytesHex\": \"%s\" } }\n\
-    \  ],\n\
-    \  \"witnessReturns\": []\n\
-    }\n"
-    bytes_hex
-
-let ledger_bytes_replay_input = ledger_bytes_replay_input_for base_secret_hex
-
-let ledger_bytes_short_replay_input =
-  ledger_bytes_replay_input_for (String.sub base_secret_hex 0 62)
-
-let field_identity_replay_input integer =
-  Printf.sprintf
-    "{\n\
-    \  \"format\": \"cabol-midnight-replay-input\",\n\
-    \  \"version\": 1,\n\
-    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
-    \  \"contract\": \"%s\",\n\
-    \  \"backendMode\": \"official-direct-zkir\",\n\
-    \  \"circuit\": \"run\",\n\
-    \  \"entryArguments\": [\n\
-    \    { \"compactName\": \"source_field\", \"value\": { \"integer\": \"%s\" } }\n\
-    \  ],\n\
-    \  \"ledgerSnapshots\": [],\n\
-    \  \"witnessReturns\": []\n\
-    }\n"
-    field_identity_contract_name
-    integer
-
-let field_identity_valid_replay_input = field_identity_replay_input "42"
-
-let field_identity_over_modulus_replay_input =
-  field_identity_replay_input (Cabol_midnight.Field_policy.modulus ^ "0")
-
-let field_identity_wrong_domain_replay_input =
-  Printf.sprintf
-    "{\n\
-  \  \"format\": \"cabol-midnight-replay-input\",\n\
-  \  \"version\": 1,\n\
-  \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
-  \  \"contract\": \"%s\",\n\
-  \  \"backendMode\": \"official-direct-zkir\",\n\
-  \  \"circuit\": \"run\",\n\
-  \  \"entryArguments\": [\n\
-  \    { \"compactName\": \"source_field\", \"value\": { \"bytesHex\": \"00\" } }\n\
-  \  ],\n\
-  \  \"ledgerSnapshots\": [],\n\
-  \  \"witnessReturns\": []\n\
-  }\n"
-    field_identity_contract_name
-
 let invalid_json_replay_input = "{\n"
 
 let top_level_array_replay_input = "[]\n"
@@ -1065,61 +822,14 @@ let missing_entry_arguments_replay_input =
   \  \"witnessReturns\": []\n\
   }\n"
 
-let bulletin_post_replay_input =
-  Printf.sprintf
-    "{\n\
-    \  \"format\": \"cabol-midnight-replay-input\",\n\
-    \  \"version\": 1,\n\
-    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
-    \  \"contract\": \"PRIVACY-BULLETIN-BOARD\",\n\
-    \  \"backendMode\": \"official-direct-zkir\",\n\
-    \  \"circuit\": \"post_message\",\n\
-    \  \"entryArguments\": [\n\
-    \    { \"compactName\": \"passing_message\", \"value\": { \"bytesHex\": \"%s\" } }\n\
-    \  ],\n\
-    \  \"ledgerSnapshots\": [\n\
-    \    { \"compactName\": \"board_status\", \"value\": { \"integer\": \"0\" } }\n\
-    \  ],\n\
-    \  \"witnessReturns\": [\n\
-    \    { \"compactName\": \"get_local_witness\", \"value\": { \"bytesHex\": \"%s\" } }\n\
-    \  ]\n\
-    }\n"
-    bulletin_message_hex base_secret_hex
+let replay_value_bytes_hex bytes_hex =
+  `Assoc [ ("bytesHex", `String bytes_hex) ]
 
-let bulletin_clear_replay_input =
-  Printf.sprintf
-    "{\n\
-    \  \"format\": \"cabol-midnight-replay-input\",\n\
-    \  \"version\": 1,\n\
-    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
-    \  \"contract\": \"PRIVACY-BULLETIN-BOARD\",\n\
-    \  \"backendMode\": \"official-direct-zkir\",\n\
-    \  \"circuit\": \"CLEAR-MESSAGE\",\n\
-    \  \"entryArguments\": [],\n\
-    \  \"ledgerSnapshots\": [\n\
-    \    { \"compactName\": \"board_status\", \"value\": { \"integer\": \"1\" } },\n\
-    \    { \"compactName\": \"author_public_key\", \"value\": { \"bytesHex\": \"%s\" } }\n\
-    \  ],\n\
-    \  \"witnessReturns\": [\n\
-    \    { \"compactName\": \"get_local_witness\", \"value\": { \"bytesHex\": \"%s\" } }\n\
-    \  ]\n\
-    }\n"
-    bulletin_author_hex base_secret_hex
+let replay_value_integer integer =
+  `Assoc [ ("integer", `String integer) ]
 
-let bulletin_bundle_replay_input =
-  Printf.sprintf
-    "{\n\
-    \  \"format\": \"cabol-midnight-replay-input-bundle\",\n\
-    \  \"version\": 1,\n\
-    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
-    \  \"contract\": \"PRIVACY-BULLETIN-BOARD\",\n\
-    \  \"backendMode\": \"official-direct-zkir\",\n\
-    \  \"replays\": [\n\
-    %s,\n\
-    %s\n\
-    \  ]\n\
-    }\n"
-    bulletin_post_replay_input bulletin_clear_replay_input
+let replay_value_boolean value =
+  `Assoc [ ("boolean", `Bool value) ]
 
 let scenario_name = function
   | Static_readiness -> "static-readiness"
@@ -7204,6 +6914,56 @@ let find_witness_return_contract_row label abi callback_name =
         ("inputAdapterContract witness return row not found for callback "
        ^ callback_name)
 
+let require_abi_row_compact_name label section row =
+  match json_string_path row [ "compactName" ] with
+  | Some compact_name -> compact_name
+  | None ->
+      missing_abi_contract label
+        ("inputAdapterContract." ^ section ^ " row missing compactName")
+
+let require_witness_callback_compact_name label row =
+  match json_string_path row [ "callbackCompactName" ] with
+  | Some compact_name -> compact_name
+  | None ->
+      missing_abi_contract label
+        "inputAdapterContract witness return row missing callbackCompactName"
+
+let replay_input_row_from_abi label abi ~entry_name ~section ~name ~value =
+  let circuit = find_input_adapter_circuit label abi entry_name in
+  let rows = require_adapter_section_rows label section circuit in
+  let row = find_named_contract_row label section name rows in
+  `Assoc
+    [
+      ("compactName", `String (require_abi_row_compact_name label section row));
+      ("value", value);
+    ]
+
+let witness_replay_input_row_from_abi label abi ~callback_name ~value =
+  let row = find_witness_return_contract_row label abi callback_name in
+  `Assoc
+    [
+      ("compactName", `String (require_witness_callback_compact_name label row));
+      ("value", value);
+    ]
+
+let generated_replay_input_json ~contract ~circuit ~entry_arguments
+    ~ledger_snapshots ~witness_returns =
+  `Assoc
+    [
+      ("format", `String "cabol-midnight-replay-input");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("contract", `String contract);
+      ("backendMode", `String "official-direct-zkir");
+      ("circuit", `String circuit);
+      ("entryArguments", `List entry_arguments);
+      ("ledgerSnapshots", `List ledger_snapshots);
+      ("witnessReturns", `List witness_returns);
+    ]
+
+let generated_replay_input_string json =
+  Cabol_midnight.Midnight_ir.pp_json json ^ "\n"
+
 type abi_boundary_fields = {
   boundary_kind_field : string;
   exact_byte_length_field : string;
@@ -8524,6 +8284,290 @@ let assert_generated_model_invalid_replay_determinism cfg =
   assert_replay_directory_snapshots_equal left_snapshot right_snapshot;
   (left_output, right_output, List.length left_snapshot)
 
+let replay_program_for_scenario = function
+  | Verified_ledger_success | Ledger_snapshot_overflow ->
+      parse_read_only_ledger ()
+  | Verified_disclosed_write_success ->
+      parse_rendered_source "verified disclosed ledger write model"
+        (render_positive_or_fail "verified disclosed ledger write model"
+           (Model.midnight_disclosed_ledger_write_program ()))
+  | Verified_disclosed_bytes_success ->
+      parse_rendered_source "verified disclosed byte ledger write model"
+        (render_positive_or_fail "verified disclosed byte ledger write model"
+           (Model.midnight_disclosed_ledger_bytes_program ()))
+  | Verified_disclosed_field_success ->
+      parse_rendered_source "verified disclosed Field ledger write model"
+        (render_positive_or_fail "verified disclosed Field ledger write model"
+           (Model.midnight_disclosed_ledger_field_program ()))
+  | Verified_witness_hash_disclose_success ->
+      parse_rendered_source "verified witness hash disclosure model"
+        (render_positive_or_fail "verified witness hash disclosure model"
+           (Model.midnight_witness_hash_disclosure_program ()))
+  | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
+      parse_rendered_source "verified byte ledger model"
+        (render_positive_or_fail "verified byte ledger model"
+           (Model.midnight_read_only_ledger_bytes_program ()))
+  | Verified_ledger_group_leaf_success ->
+      parse_rendered_source "verified group-leaf ledger model"
+        (render_positive_or_fail "verified group-leaf ledger model"
+           (Model.midnight_read_only_ledger_group_leaf_program ()))
+  | Verified_field_identity_success | Field_identity_over_modulus
+  | Field_identity_wrong_domain ->
+      parse_rendered_source "verified Field identity model"
+        (render_positive_or_fail "verified Field identity model"
+           (Model.midnight_field_identity_program ()))
+  | Verified_boolean_identity_success | Verified_boolean_identity_false_success
+  | Boolean_identity_wrong_domain ->
+      parse_rendered_source "verified Boolean identity model"
+        (render_positive_or_fail "verified Boolean identity model"
+           (Model.midnight_boolean_identity_program ()))
+  | Verified_byte_constant_success ->
+      parse_rendered_source "verified byte constant model"
+        (render_positive_or_fail "verified byte constant model"
+           (Model.midnight_fixed_byte_constant_program ()))
+  | Verified_boolean_value_constant_success ->
+      parse_rendered_source "verified Boolean value constant model"
+        (render_positive_or_fail "verified Boolean value constant model"
+           (Model.midnight_boolean_value_constant_program ()))
+  | Verified_incomplete_replay_coverage | Verified_bulletin_bundle_success ->
+      parse_rendered_source "verified privacy bulletin board model"
+        (render_positive_or_fail "verified privacy bulletin board model"
+           (Model.midnight_privacy_bulletin_board_program ()))
+  | Static_readiness | Successful_replay | Verified_success | Overwide_public_input
+  | Replay_invalid_json | Replay_top_level_array
+  | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
+  | Proof_output_not_object | Verification_circuit_mismatch
+  | Verification_output_not_object | Verification_success_conflict
+  | Verification_success_not_boolean | Verifier_reject | Contract_reject ->
+      parse_pure_hash_commitment ()
+
+let abi_entry_argument label abi ~entry_name ~name ~value =
+  replay_input_row_from_abi label abi ~entry_name ~section:"entryArguments"
+    ~name ~value
+
+let abi_ledger_snapshot label abi ~entry_name ~name ~value =
+  replay_input_row_from_abi label abi ~entry_name ~section:"ledgerSnapshots"
+    ~name ~value
+
+let abi_witness_return label abi ~callback_name ~value =
+  witness_replay_input_row_from_abi label abi ~callback_name ~value
+
+let abi_generated_single_replay_input scenario abi =
+  let label = "ABI-derived replay input " ^ scenario_name scenario in
+  let contract = scenario_contract scenario in
+  let empty circuit =
+    generated_replay_input_json ~contract ~circuit ~entry_arguments:[]
+      ~ledger_snapshots:[] ~witness_returns:[]
+  in
+  match scenario with
+  | Successful_replay | Verified_success | Overwide_public_input
+  | Proof_output_circuit_mismatch | Proof_output_not_object
+  | Verification_circuit_mismatch | Verification_output_not_object
+  | Verification_success_conflict | Verification_success_not_boolean
+  | Verifier_reject | Contract_reject ->
+      let bytes_hex =
+        base_secret_hex
+        ^ if scenario = Overwide_public_input then "20" else ""
+      in
+      let passing_secret =
+        abi_entry_argument label abi ~entry_name:"commit"
+          ~name:"passing_secret"
+          ~value:(replay_value_bytes_hex bytes_hex)
+      in
+      generated_replay_input_json ~contract ~circuit:"commit"
+        ~entry_arguments:[ passing_secret ] ~ledger_snapshots:[]
+        ~witness_returns:[]
+  | Verified_disclosed_write_success ->
+      let passing_value =
+        abi_entry_argument label abi ~entry_name:"set_value"
+          ~name:"passing_value" ~value:(replay_value_integer "7")
+      in
+      generated_replay_input_json ~contract ~circuit:"set_value"
+        ~entry_arguments:[ passing_value ] ~ledger_snapshots:[]
+        ~witness_returns:[]
+  | Verified_disclosed_bytes_success ->
+      let passing_key =
+        abi_entry_argument label abi ~entry_name:"set_key" ~name:"passing_key"
+          ~value:(replay_value_bytes_hex base_secret_hex)
+      in
+      generated_replay_input_json ~contract ~circuit:"set_key"
+        ~entry_arguments:[ passing_key ] ~ledger_snapshots:[]
+        ~witness_returns:[]
+  | Verified_disclosed_field_success ->
+      let passing_field =
+        abi_entry_argument label abi ~entry_name:"set_field"
+          ~name:"passing_field" ~value:(replay_value_integer "42")
+      in
+      generated_replay_input_json ~contract ~circuit:"set_field"
+        ~entry_arguments:[ passing_field ] ~ledger_snapshots:[]
+        ~witness_returns:[]
+  | Verified_witness_hash_disclose_success ->
+      let witness =
+        abi_witness_return label abi ~callback_name:"get_local_witness"
+          ~value:(replay_value_bytes_hex base_secret_hex)
+      in
+      generated_replay_input_json ~contract ~circuit:"post"
+        ~entry_arguments:[] ~ledger_snapshots:[] ~witness_returns:[ witness ]
+  | Verified_ledger_success | Ledger_snapshot_overflow ->
+      let integer =
+        match scenario with
+        | Ledger_snapshot_overflow -> "18446744073709551616"
+        | _ -> "7"
+      in
+      let current_value =
+        abi_ledger_snapshot label abi ~entry_name:"read_value"
+          ~name:"current_value" ~value:(replay_value_integer integer)
+      in
+      generated_replay_input_json ~contract ~circuit:"read_value"
+        ~entry_arguments:[] ~ledger_snapshots:[ current_value ]
+        ~witness_returns:[]
+  | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
+      let bytes_hex =
+        match scenario with
+        | Ledger_bytes_short_snapshot -> String.sub base_secret_hex 0 62
+        | _ -> base_secret_hex
+      in
+      let ledger_key =
+        abi_ledger_snapshot label abi ~entry_name:"read_key" ~name:"ledger_key"
+          ~value:(replay_value_bytes_hex bytes_hex)
+      in
+      generated_replay_input_json ~contract ~circuit:"read_key"
+        ~entry_arguments:[] ~ledger_snapshots:[ ledger_key ]
+        ~witness_returns:[]
+  | Verified_ledger_group_leaf_success ->
+      let account_nonce =
+        abi_ledger_snapshot label abi ~entry_name:"read_nonce"
+          ~name:"account_nonce" ~value:(replay_value_integer "42")
+      in
+      generated_replay_input_json ~contract ~circuit:"read_nonce"
+        ~entry_arguments:[] ~ledger_snapshots:[ account_nonce ]
+        ~witness_returns:[]
+  | Verified_field_identity_success | Field_identity_over_modulus ->
+      let integer =
+        match scenario with
+        | Field_identity_over_modulus ->
+            Cabol_midnight.Field_policy.modulus ^ "0"
+        | _ -> "42"
+      in
+      let source_field =
+        abi_entry_argument label abi ~entry_name:"run" ~name:"source_field"
+          ~value:(replay_value_integer integer)
+      in
+      generated_replay_input_json ~contract ~circuit:"run"
+        ~entry_arguments:[ source_field ] ~ledger_snapshots:[]
+        ~witness_returns:[]
+  | Field_identity_wrong_domain ->
+      let source_field =
+        abi_entry_argument label abi ~entry_name:"run" ~name:"source_field"
+          ~value:(replay_value_bytes_hex "00")
+      in
+      generated_replay_input_json ~contract ~circuit:"run"
+        ~entry_arguments:[ source_field ] ~ledger_snapshots:[]
+        ~witness_returns:[]
+  | Verified_boolean_identity_success | Verified_boolean_identity_false_success
+    ->
+      let value =
+        match scenario with
+        | Verified_boolean_identity_false_success -> false
+        | _ -> true
+      in
+      let flag =
+        abi_entry_argument label abi ~entry_name:"run" ~name:"flag"
+          ~value:(replay_value_boolean value)
+      in
+      generated_replay_input_json ~contract ~circuit:"run"
+        ~entry_arguments:[ flag ] ~ledger_snapshots:[] ~witness_returns:[]
+  | Boolean_identity_wrong_domain ->
+      let flag =
+        abi_entry_argument label abi ~entry_name:"run" ~name:"flag"
+          ~value:(replay_value_integer "1")
+      in
+      generated_replay_input_json ~contract ~circuit:"run"
+        ~entry_arguments:[ flag ] ~ledger_snapshots:[] ~witness_returns:[]
+  | Verified_byte_constant_success -> empty "run"
+  | Verified_boolean_value_constant_success -> empty "run"
+  | Verified_incomplete_replay_coverage ->
+      let passing_message =
+        abi_entry_argument label abi ~entry_name:"post_message"
+          ~name:"passing_message"
+          ~value:(replay_value_bytes_hex bulletin_message_hex)
+      in
+      let board_status =
+        abi_ledger_snapshot label abi ~entry_name:"post_message"
+          ~name:"board_status" ~value:(replay_value_integer "0")
+      in
+      let witness =
+        abi_witness_return label abi ~callback_name:"get_local_witness"
+          ~value:(replay_value_bytes_hex base_secret_hex)
+      in
+      generated_replay_input_json ~contract ~circuit:"post_message"
+        ~entry_arguments:[ passing_message ] ~ledger_snapshots:[ board_status ]
+        ~witness_returns:[ witness ]
+  | Static_readiness | Replay_invalid_json | Replay_top_level_array
+  | Replay_missing_entry_arguments_section | Verified_bulletin_bundle_success ->
+      failwith
+        ("scenario " ^ scenario_name scenario
+       ^ " does not use a single ABI-generated replay input")
+
+let abi_generated_bulletin_bundle_replay_input abi =
+  let label = "ABI-derived replay input verified-bulletin-bundle-success" in
+  let contract = "PRIVACY-BULLETIN-BOARD" in
+  let post =
+    let passing_message =
+      abi_entry_argument label abi ~entry_name:"post_message"
+        ~name:"passing_message"
+        ~value:(replay_value_bytes_hex bulletin_message_hex)
+    in
+    let board_status =
+      abi_ledger_snapshot label abi ~entry_name:"post_message"
+        ~name:"board_status" ~value:(replay_value_integer "0")
+    in
+    let witness =
+      abi_witness_return label abi ~callback_name:"get_local_witness"
+        ~value:(replay_value_bytes_hex base_secret_hex)
+    in
+    generated_replay_input_json ~contract ~circuit:"post_message"
+      ~entry_arguments:[ passing_message ] ~ledger_snapshots:[ board_status ]
+      ~witness_returns:[ witness ]
+  in
+  let clear =
+    let board_status =
+      abi_ledger_snapshot label abi ~entry_name:"clear_message"
+        ~name:"board_status" ~value:(replay_value_integer "1")
+    in
+    let author_public_key =
+      abi_ledger_snapshot label abi ~entry_name:"clear_message"
+        ~name:"author_public_key"
+        ~value:(replay_value_bytes_hex bulletin_author_hex)
+    in
+    let witness =
+      abi_witness_return label abi ~callback_name:"get_local_witness"
+        ~value:(replay_value_bytes_hex base_secret_hex)
+    in
+    generated_replay_input_json ~contract ~circuit:"clear_message"
+      ~entry_arguments:[]
+      ~ledger_snapshots:[ board_status; author_public_key ]
+      ~witness_returns:[ witness ]
+  in
+  `Assoc
+    [
+      ("format", `String "cabol-midnight-replay-input-bundle");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("contract", `String contract);
+      ("backendMode", `String "official-direct-zkir");
+      ("replays", `List [ post; clear ]);
+    ]
+
+let abi_generated_replay_input_string scenario abi =
+  match scenario with
+  | Verified_bulletin_bundle_success ->
+      generated_replay_input_string
+        (abi_generated_bulletin_bundle_replay_input abi)
+  | _ ->
+      generated_replay_input_string
+        (abi_generated_single_replay_input scenario abi)
+
 let compile_midnight_replay_scenario scenario iteration =
   let dir =
     make_temp_dir
@@ -8579,96 +8623,11 @@ let compile_midnight_replay_scenario scenario iteration =
     | Static_readiness | Successful_replay | Verified_success
     | Overwide_public_input ->
         proof_runner_script);
+  let program = replay_program_for_scenario scenario in
+  let abi = midnight_abi_json program in
   let replay_input_path =
     match scenario with
     | Static_readiness -> None
-    | Successful_replay | Verified_success | Overwide_public_input
-    | Proof_output_circuit_mismatch | Proof_output_not_object
-    | Verification_circuit_mismatch | Verification_output_not_object
-    | Verification_success_conflict | Verification_success_not_boolean
-    | Verifier_reject | Contract_reject ->
-        let path = Filename.concat dir "contract.midnight-replay-input.json" in
-        write_text_file path
-          (replay_input
-             ~overwide:
-               (match scenario with Overwide_public_input -> true | _ -> false));
-        Some path
-    | Verified_incomplete_replay_coverage ->
-        let path = Filename.concat dir "contract.midnight-replay-input.json" in
-        write_text_file path bulletin_post_replay_input;
-        Some path
-    | Verified_bulletin_bundle_success ->
-        let path = Filename.concat dir "contract.midnight-replay-input.json" in
-        write_text_file path bulletin_bundle_replay_input;
-        Some path
-    | Verified_disclosed_write_success ->
-        let path = Filename.concat dir "contract.midnight-replay-input.json" in
-        write_text_file path disclosed_write_replay_input;
-        Some path
-    | Verified_disclosed_bytes_success ->
-        let path = Filename.concat dir "contract.midnight-replay-input.json" in
-        write_text_file path disclosed_bytes_replay_input;
-        Some path
-    | Verified_disclosed_field_success ->
-        let path = Filename.concat dir "contract.midnight-replay-input.json" in
-        write_text_file path disclosed_field_replay_input;
-        Some path
-    | Verified_witness_hash_disclose_success ->
-        let path = Filename.concat dir "contract.midnight-replay-input.json" in
-        write_text_file path witness_hash_replay_input;
-        Some path
-    | Verified_ledger_success ->
-        let path = Filename.concat dir "contract.midnight-replay-input.json" in
-        write_text_file path ledger_replay_input;
-        Some path
-    | Verified_ledger_bytes_success ->
-        let path = Filename.concat dir "contract.midnight-replay-input.json" in
-        write_text_file path ledger_bytes_replay_input;
-        Some path
-    | Verified_ledger_group_leaf_success ->
-        let path = Filename.concat dir "contract.midnight-replay-input.json" in
-        write_text_file path ledger_group_leaf_replay_input;
-        Some path
-    | Verified_field_identity_success ->
-        let path = Filename.concat dir "contract.midnight-replay-input.json" in
-        write_text_file path field_identity_valid_replay_input;
-        Some path
-    | Verified_boolean_identity_success ->
-        let path = Filename.concat dir "contract.midnight-replay-input.json" in
-        write_text_file path boolean_identity_true_replay_input;
-        Some path
-    | Verified_boolean_identity_false_success ->
-        let path = Filename.concat dir "contract.midnight-replay-input.json" in
-        write_text_file path boolean_identity_false_replay_input;
-        Some path
-    | Verified_byte_constant_success ->
-        let path = Filename.concat dir "contract.midnight-replay-input.json" in
-        write_text_file path byte_constant_replay_input;
-        Some path
-    | Verified_boolean_value_constant_success ->
-        let path = Filename.concat dir "contract.midnight-replay-input.json" in
-        write_text_file path boolean_value_constant_replay_input;
-        Some path
-    | Ledger_snapshot_overflow ->
-        let path = Filename.concat dir "contract.midnight-replay-input.json" in
-        write_text_file path ledger_overflow_replay_input;
-        Some path
-    | Ledger_bytes_short_snapshot ->
-        let path = Filename.concat dir "contract.midnight-replay-input.json" in
-        write_text_file path ledger_bytes_short_replay_input;
-        Some path
-    | Field_identity_over_modulus ->
-        let path = Filename.concat dir "contract.midnight-replay-input.json" in
-        write_text_file path field_identity_over_modulus_replay_input;
-        Some path
-    | Field_identity_wrong_domain ->
-        let path = Filename.concat dir "contract.midnight-replay-input.json" in
-        write_text_file path field_identity_wrong_domain_replay_input;
-        Some path
-    | Boolean_identity_wrong_domain ->
-        let path = Filename.concat dir "contract.midnight-replay-input.json" in
-        write_text_file path boolean_identity_wrong_domain_replay_input;
-        Some path
     | Replay_invalid_json ->
         let path = Filename.concat dir "contract.midnight-replay-input.json" in
         write_text_file path invalid_json_replay_input;
@@ -8680,6 +8639,23 @@ let compile_midnight_replay_scenario scenario iteration =
     | Replay_missing_entry_arguments_section ->
         let path = Filename.concat dir "contract.midnight-replay-input.json" in
         write_text_file path missing_entry_arguments_replay_input;
+        Some path
+    | Successful_replay | Verified_success | Overwide_public_input
+    | Proof_output_circuit_mismatch | Proof_output_not_object
+    | Verification_circuit_mismatch | Verification_output_not_object
+    | Verification_success_conflict | Verification_success_not_boolean
+    | Verifier_reject | Contract_reject | Verified_incomplete_replay_coverage
+    | Verified_bulletin_bundle_success | Verified_disclosed_write_success
+    | Verified_disclosed_bytes_success | Verified_disclosed_field_success
+    | Verified_witness_hash_disclose_success | Verified_ledger_success
+    | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
+    | Verified_field_identity_success | Verified_boolean_identity_success
+    | Verified_boolean_identity_false_success | Verified_byte_constant_success
+    | Verified_boolean_value_constant_success | Ledger_snapshot_overflow
+    | Ledger_bytes_short_snapshot | Field_identity_over_modulus
+    | Field_identity_wrong_domain | Boolean_identity_wrong_domain ->
+        let path = Filename.concat dir "contract.midnight-replay-input.json" in
+        write_text_file path (abi_generated_replay_input_string scenario abi);
         Some path
   in
   let serializer_config =
@@ -8708,65 +8684,6 @@ let compile_midnight_replay_scenario scenario iteration =
             ?contract_pin ()
     in
   let result =
-    let program =
-      match scenario with
-      | Verified_ledger_success | Ledger_snapshot_overflow ->
-          parse_read_only_ledger ()
-      | Verified_disclosed_write_success ->
-          parse_rendered_source "verified disclosed ledger write model"
-            (render_positive_or_fail "verified disclosed ledger write model"
-               (Model.midnight_disclosed_ledger_write_program ()))
-      | Verified_disclosed_bytes_success ->
-          parse_rendered_source "verified disclosed byte ledger write model"
-            (render_positive_or_fail "verified disclosed byte ledger write model"
-               (Model.midnight_disclosed_ledger_bytes_program ()))
-      | Verified_disclosed_field_success ->
-          parse_rendered_source "verified disclosed Field ledger write model"
-            (render_positive_or_fail
-               "verified disclosed Field ledger write model"
-               (Model.midnight_disclosed_ledger_field_program ()))
-      | Verified_witness_hash_disclose_success ->
-          parse_rendered_source "verified witness hash disclosure model"
-            (render_positive_or_fail "verified witness hash disclosure model"
-               (Model.midnight_witness_hash_disclosure_program ()))
-      | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
-          parse_rendered_source "verified byte ledger model"
-            (render_positive_or_fail "verified byte ledger model"
-               (Model.midnight_read_only_ledger_bytes_program ()))
-      | Verified_ledger_group_leaf_success ->
-          parse_rendered_source "verified group-leaf ledger model"
-            (render_positive_or_fail "verified group-leaf ledger model"
-               (Model.midnight_read_only_ledger_group_leaf_program ()))
-      | Verified_field_identity_success | Field_identity_over_modulus
-      | Field_identity_wrong_domain ->
-          parse_rendered_source "verified Field identity model"
-            (render_positive_or_fail "verified Field identity model"
-               (Model.midnight_field_identity_program ()))
-      | Verified_boolean_identity_success | Verified_boolean_identity_false_success
-      | Boolean_identity_wrong_domain ->
-          parse_rendered_source "verified Boolean identity model"
-            (render_positive_or_fail "verified Boolean identity model"
-               (Model.midnight_boolean_identity_program ()))
-      | Verified_byte_constant_success ->
-          parse_rendered_source "verified byte constant model"
-            (render_positive_or_fail "verified byte constant model"
-               (Model.midnight_fixed_byte_constant_program ()))
-      | Verified_boolean_value_constant_success ->
-          parse_rendered_source "verified Boolean value constant model"
-            (render_positive_or_fail "verified Boolean value constant model"
-               (Model.midnight_boolean_value_constant_program ()))
-      | Verified_incomplete_replay_coverage | Verified_bulletin_bundle_success ->
-          parse_rendered_source "verified privacy bulletin board model"
-            (render_positive_or_fail "verified privacy bulletin board model"
-               (Model.midnight_privacy_bulletin_board_program ()))
-      | Static_readiness | Successful_replay | Verified_success
-      | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
-      | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
-      | Proof_output_not_object | Verification_circuit_mismatch
-      | Verification_output_not_object | Verification_success_conflict
-      | Verification_success_not_boolean | Verifier_reject | Contract_reject ->
-          parse_pure_hash_commitment ()
-    in
     Cabol_midnight.Backend.compile_to_directory
       ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
       ~official_serializer_pin:(verified_official_serializer_pin ())

@@ -3278,7 +3278,13 @@ cases, preservation of `sourceName: ACCOUNT-NONCE` and
 `groupPath: [ACCOUNT-STATE]` in the proof-runner input contract for the
 group-leaf case, the `input-adapter` range failure for
 `Uint<64>` overflow, and the `input-adapter` exact-width failure for a
-short `Bytes<32>` ledger snapshot. Map-shaped ledger snapshot replay
+short `Bytes<32>` ledger snapshot. Normal generated replay input rows
+for the current replay-schema matrix are now emitted from the lowered
+`contract.midnight-abi.json` / `inputAdapterContract` rows before the
+backend validates them: entry arguments, ledger snapshots, and witness
+callbacks use ABI-selected compact names and sections, while only the
+malformed top-level/section replay fixtures remain hand-authored.
+Map-shaped ledger snapshot replay
 validation is now covered by focused Midnight backend tests instead of
 the generated replay-schema property: ABI/proof-boundary rows expose
 `mapBoundary.key` / `mapBoundary.value`, replay rows use
@@ -5385,7 +5391,11 @@ fails on missing or ambiguous names instead of falling back to model
 declaration names. The replay assertion rechecks those rows, turning
 no-truncation, byte/scalar preservation, witness redaction, unsigned
 minimum, and map duplicate-key expectations into generated replay
-evidence.
+evidence. The same ABI-row selection discipline now applies to normal
+generated proof-runner replay-schema inputs for pure, ledger-read,
+ledger-write, group-leaf, witness, Field/Boolean identity, and
+bulletin-board bundle scenarios; richer value generation and expected
+proof-output generation remain PBT-H work.
 Parser-owned target/disclosure failures now carry machine-readable
 parser diagnostic codes (`CABOL-TARGET-MISSING`,
 `CABOL-TARGET-UNKNOWN`, `CABOL-TARGET-UNSUPPORTED`, and
