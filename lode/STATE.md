@@ -3459,7 +3459,11 @@ materializes that selected-entry commitment as a redacted
 `derivedProofInputs` row with binding kind
 `map-lookup-selected-entry-commitment-proof-input`; missing membership or
 an invalid selected value does not materialize that row. Valid map
-snapshots now also materialize a redacted snapshot-root
+replay also materializes the matched selected value as a redacted
+adapter-derived `derivedProofInputs` row with binding kind
+`map-lookup-selected-value-proof-input`, selected-value field-width
+metadata, and redacted semantic digest metadata. Valid map snapshots now
+also materialize a redacted snapshot-root
 `derivedProofInputs` row with binding kind
 `map-lookup-snapshot-commitment-proof-input`; malformed map snapshots and
 duplicate keys do not. The proof boundary now names a redacted
@@ -3653,7 +3657,7 @@ proof-circuit replay coverage; the manifest and proof-index
 `officialDirectProofRunnerMachine.machineDiagnostics` projections must
 match the replay artifact rows exactly. The generated property harness
 now also owns ABI-derived map-boundary component failures as typed
-generated scenarios: wrong-domain, short-byte, and bad-range key/value
+generated scenarios: wrong-domain, short-byte, bad-range, and duplicate-key
 mutations for the current `BYTESTRING`, `INTEGER`, and `DATA`
 `mapBoundary` families carry `input-adapter` expected outcomes, render
 through `scenario_value_replay_json` as `value.mapEntries`, and only then
@@ -4289,8 +4293,9 @@ replay-adapter snapshot commitment as the current candidate commitment
 source, allocates a `map-lookup-snapshot-commitment-proof-input`, binds
 the selected value output to an explicit selected-value proof input, and
 the replay adapter now materializes valid snapshot-root commitments and
-matched selected-entry commitments as redacted `derivedProofInputs` rows
-without increasing `requiredReplayInputCount`. The IrSource path reports
+matched selected-entry commitments plus selected-value proof inputs as
+redacted `derivedProofInputs` rows without increasing
+`requiredReplayInputCount`. The IrSource path reports
 `mapRootProofInputBound: true` for this snapshot-root candidate path and
 blocks with map-specific proof obligations instead of the old generic
 unsupported opcode. Map lookup still needs actual IrSource/proof
@@ -4803,7 +4808,10 @@ materializes the matched row with status
 membership or selected-value domains leave it absent. Valid map snapshots
 also materialize a snapshot-root row with status
 `adapter-map-snapshot-commitment-bound-as-redacted-proof-input`; malformed
-map snapshots and duplicate keys leave it absent.
+map snapshots and duplicate keys leave it absent. Valid matched entries
+now also materialize a redacted selected-value proof-input row with
+binding kind `map-lookup-selected-value-proof-input`, the selected value
+compact type/field widths, and redacted semantic digest metadata.
 The official IrSource candidate path now also emits
 `mapLookupEvidenceLowering` rows for public/linkage and ledger map
 lookups, explicitly marks the map boundary as non-scalar, records the

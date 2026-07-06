@@ -557,6 +557,58 @@ let compact_type_starts_with compact_type prefix =
   String.length compact_type >= prefix_len
   && String.sub compact_type 0 prefix_len = prefix
 
+let uint_bits_of_compact_type compact_type =
+  let prefix = "Uint<" in
+  let prefix_len = String.length prefix in
+  if
+    String.length compact_type > prefix_len
+    && String.sub compact_type 0 prefix_len = prefix
+    && compact_type.[String.length compact_type - 1] = '>'
+  then
+    try
+      let bits =
+        String.sub compact_type prefix_len
+          (String.length compact_type - prefix_len - 1)
+        |> int_of_string
+      in
+      if bits > 0 then Some bits else None
+    with _ -> None
+  else None
+
+let rec repeat_int count value =
+  if count <= 0 then [] else value :: repeat_int (count - 1) value
+
+let proof_field_byte_widths_for_bytes width =
+  if width <= 0 then None
+  else if width <= 31 then Some [ width ]
+  else
+    let full_chunks = width / 31 in
+    let remainder = width mod 31 in
+    Some
+      ((if remainder = 0 then [] else [ remainder ])
+      @ repeat_int full_chunks 31)
+
+let proof_field_byte_widths_for_compact_type compact_type =
+  match bytes_length_of_compact_type compact_type with
+  | Some width -> proof_field_byte_widths_for_bytes width
+  | None -> (
+      match uint_bits_of_compact_type compact_type with
+      | Some bits when bits mod 8 = 0 -> Some [ bits / 8 ]
+      | Some _ -> None
+      | None when String.equal compact_type "Boolean" -> Some [ 1 ]
+      | None when String.equal compact_type "Field" -> Some [ 32 ]
+      | None -> None)
+
+let proof_field_byte_widths_json compact_type =
+  match proof_field_byte_widths_for_compact_type compact_type with
+  | Some widths -> `List (List.map (fun width -> `Int width) widths)
+  | None -> `Null
+
+let semantic_value_digest_algorithm =
+  "sha256-normalized-proof-output-value-fingerprint-v1"
+
+let semantic_value_digest = sha256_hex
+
 let vector_element_type compact_type =
   let prefix = "Vector<" in
   let prefix_len = String.length prefix in
@@ -7153,6 +7205,11 @@ let map_lookup_evidence_selected_key_compact evidence =
   | `Assoc _ as selected_key -> assoc_string "compact" selected_key
   | _ -> None
 
+let map_lookup_evidence_selected_value_boundary evidence =
+  match field_or_null "selectedValueBoundary" evidence with
+  | `Assoc _ as boundary -> Some boundary
+  | _ -> None
+
 type map_lookup_contract_expected_value =
   | Expected_string of string
   | Expected_bool of bool
@@ -7324,6 +7381,43 @@ let derived_map_lookup_selected_entry_proof_input_row
       ("payloadRedacted", `Bool true);
     ]
 
+let derived_map_lookup_selected_value_proof_input_row
+    ~selected_value_membership_binding ~selected_value_boundary ~map_name
+    ~selected_key_compact ~selected_value_digest
+    ~selected_value_digest_algorithm ~status =
+  let compact_type = assoc_string "compactType" selected_value_boundary in
+  `Assoc
+    [
+      ("section", `String "derivedProofInputs");
+      ("failurePhase", `String "input-adapter");
+      ("sourceSection", `String "mapLookupEvidence");
+      ("derivationKind", `String "map-lookup-selected-value");
+      ("inputKind", `String "map-selected-value");
+      ("mapName", `String map_name);
+      ("selectedKeyCompact", option_string_json selected_key_compact);
+      ( "bindingKind",
+        field_or_null "selectedValueBindingKind"
+          selected_value_membership_binding );
+      ("compactType", option_string_json compact_type);
+      ( "fieldByteWidths",
+        match compact_type with
+        | Some compact_type -> proof_field_byte_widths_json compact_type
+        | None -> `Null );
+      ("boundaryKind", field_or_null "boundaryKind" selected_value_boundary);
+      ("visibility", `String "public-proof-input");
+      ("replaySupplied", `Bool false);
+      ("adapterDerived", `Bool true);
+      ("proofRequired", `Bool true);
+      ("selectedValueDigestPresent", `Bool (Option.is_some selected_value_digest));
+      ("selectedValueDigest", `Null);
+      ( "selectedValueDigestAlgorithm",
+        option_string_json selected_value_digest_algorithm );
+      ( "selectedValueDigestRedacted",
+        `Bool (Option.is_some selected_value_digest) );
+      ("derivedProofInputStatus", `String status);
+      ("payloadRedacted", `Bool true);
+    ]
+
 let expected_map_lookup_derived_proof_inputs map_lookup_evidence =
   map_lookup_evidence
   |> List.concat_map (fun evidence ->
@@ -7357,7 +7451,28 @@ let expected_map_lookup_derived_proof_inputs map_lookup_evidence =
                      "adapter-derived-proof-input-awaiting-replay";
                ]
          in
-         snapshot_rows @ selected_entry_rows)
+         let selected_value_rows =
+           match
+             ( map_lookup_selected_value_membership_binding_contract evidence,
+               map_lookup_evidence_selected_value_boundary evidence )
+           with
+           | Some selected_value_membership_binding, Some selected_value_boundary
+             ->
+               [
+                 derived_map_lookup_selected_value_proof_input_row
+                   ~selected_value_membership_binding ~selected_value_boundary
+                   ~map_name
+                   ~selected_key_compact:
+                     (map_lookup_evidence_selected_key_compact evidence)
+                   ~selected_value_digest:None
+                   ~selected_value_digest_algorithm:
+                     (Some semantic_value_digest_algorithm)
+                   ~status:
+                     "adapter-derived-proof-input-awaiting-replay";
+               ]
+           | _ -> []
+         in
+         snapshot_rows @ selected_entry_rows @ selected_value_rows)
 
 let official_proof_runner_input_contract_json midnight_abi =
   let input_adapter = field_or_null "inputAdapterContract" midnight_abi in
@@ -8221,24 +8336,6 @@ let decimal_power_of_two exponent =
 let decimal_compare left right =
   Field_policy.decimal_compare left right
 
-let uint_bits_of_compact_type compact_type =
-  let prefix = "Uint<" in
-  let prefix_len = String.length prefix in
-  if
-    String.length compact_type > prefix_len
-    && String.sub compact_type 0 prefix_len = prefix
-    && compact_type.[String.length compact_type - 1] = '>'
-  then
-    try
-      let bits =
-        String.sub compact_type prefix_len
-          (String.length compact_type - prefix_len - 1)
-        |> int_of_string
-      in
-      if bits > 0 then Some bits else None
-    with _ -> None
-  else None
-
 let decimal_string_fits_uint_bits value bits =
   match normalized_decimal_string value with
   | None -> false
@@ -8958,11 +9055,6 @@ let replay_value_validation_failures ~section boundary replay_row =
   let name = replay_row_display_name boundary in
   replay_value_validation_failures_named ~section ~name boundary replay_row
 
-let semantic_value_digest_algorithm =
-  "sha256-normalized-proof-output-value-fingerprint-v1"
-
-let semantic_value_digest = sha256_hex
-
 let semantic_value_digest_result ~section ~name boundary row =
   match replay_value_validation_failures_named ~section ~name boundary row with
   | _ :: _ -> None
@@ -9133,11 +9225,6 @@ let map_lookup_selected_key_compact (evidence : Yojson.Safe.t) =
   match map_lookup_selected_key_boundary evidence with
   | Some boundary -> assoc_string "compact" boundary
   | None -> None
-
-let map_lookup_selected_value_boundary (evidence : Yojson.Safe.t) =
-  match field_or_null "selectedValueBoundary" evidence with
-  | `Assoc _ as boundary -> Some boundary
-  | _ -> None
 
 let map_entries_with_key_fingerprints ~section ~map_name
     (map_boundary : Yojson.Safe.t) (map_row : Yojson.Safe.t) =
@@ -9551,7 +9638,7 @@ let replay_map_lookup_evidence_validation (adapter_row : Yojson.Safe.t)
            | _ -> []
          in
          let selected_value_boundary =
-           map_lookup_selected_value_boundary evidence
+           map_lookup_evidence_selected_value_boundary evidence
          in
          let selected_value_failures =
            match (matched_entry, selected_value_boundary) with
@@ -9634,6 +9721,39 @@ let replay_map_lookup_evidence_validation (adapter_row : Yojson.Safe.t)
                ]
            | _ -> []
          in
+         let selected_value_payload =
+           match matched_entry with
+           | Some (`Assoc _ as entry) -> assoc "value" entry
+           | _ -> None
+         in
+         let selected_value_proof_input_rows =
+           match
+             ( map_lookup_selected_value_membership_binding_contract evidence,
+               selected_value_boundary,
+               selected_value_payload,
+               selected_value_failures )
+           with
+           | ( Some selected_value_membership_binding,
+               Some selected_value_boundary,
+               Some selected_value_payload,
+               [] ) ->
+               let selected_value_digest =
+                 replay_value_fingerprint selected_value_boundary
+                   selected_value_payload
+                 |> Option.map semantic_value_digest
+               in
+               [
+                 derived_map_lookup_selected_value_proof_input_row
+                   ~selected_value_membership_binding
+                   ~selected_value_boundary ~map_name ~selected_key_compact
+                   ~selected_value_digest
+                   ~selected_value_digest_algorithm:
+                     (Some semantic_value_digest_algorithm)
+                   ~status:
+                     "adapter-selected-value-bound-as-redacted-proof-input";
+               ]
+           | _ -> []
+         in
          let evidence_row =
            redacted_map_lookup_evidence_row_json evidence ~map_name
              ~selected_key_compact
@@ -9650,7 +9770,8 @@ let replay_map_lookup_evidence_validation (adapter_row : Yojson.Safe.t)
            @ key_fingerprint_failure @ membership_failures
            @ selected_value_failures @ proof_contract_failures,
            [ evidence_row ] @ snapshot_proof_input_rows
-           @ selected_entry_proof_input_rows ))
+           @ selected_entry_proof_input_rows
+           @ selected_value_proof_input_rows ))
   |> List.split
   |> fun (failures, rows) -> (List.concat failures, List.concat rows)
 

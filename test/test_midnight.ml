@@ -43468,6 +43468,26 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
     (Printf.sprintf {|"selectedEntryCommitmentMaterialDigest":"%s"|}
        expected_selected_entry_material)
     valid_json;
+  assert_contains "map replay validation records selected-value derivation"
+    {|"derivationKind":"map-lookup-selected-value"|} valid_json;
+  assert_contains "map replay validation records selected-value proof binding"
+    {|"bindingKind":"map-lookup-selected-value-proof-input"|} valid_json;
+  assert_contains "map replay validation records selected-value proof type"
+    {|"compactType":"Uint<64>"|} valid_json;
+  assert_contains "map replay validation records selected-value proof widths"
+    {|"fieldByteWidths":[8]|} valid_json;
+  assert_contains "map replay validation records selected-value digest presence"
+    {|"selectedValueDigestPresent":true|} valid_json;
+  assert_contains "map replay validation redacts selected-value digest"
+    {|"selectedValueDigest":null|} valid_json;
+  assert_contains "map replay validation records selected-value digest algorithm"
+    {|"selectedValueDigestAlgorithm":"sha256-normalized-proof-output-value-fingerprint-v1"|}
+    valid_json;
+  assert_contains "map replay validation records selected-value digest redaction"
+    {|"selectedValueDigestRedacted":true|} valid_json;
+  assert_contains "map replay validation records selected-value derived status"
+    {|"derivedProofInputStatus":"adapter-selected-value-bound-as-redacted-proof-input"|}
+    valid_json;
   assert_not_contains "map replay validation does not echo map key"
     key_hex valid_json;
   let assert_tampered_abi_contract ?replacement label field expected_failure
@@ -44220,9 +44240,9 @@ let test_midnight_map_lookup_boundary_records_selected_evidence _ =
   assert_contains "proof runner input contract carries derived proof inputs"
     {|"derivedProofInputs": [|} proof_runner_input_contract_text;
   assert_contains "proof runner input contract counts derived proof inputs"
-    {|"derivedProofInputCount": 2|} proof_runner_input_contract_text;
+    {|"derivedProofInputCount": 3|} proof_runner_input_contract_text;
   assert_contains "proof runner input contract counts adapter-derived proof inputs"
-    {|"adapterDerivedProofInputCount": 2|}
+    {|"adapterDerivedProofInputCount": 3|}
     proof_runner_input_contract_text;
   assert_contains "proof runner input contract records snapshot derivation"
     {|"derivationKind": "map-lookup-snapshot-commitment"|}
@@ -44235,6 +44255,19 @@ let test_midnight_map_lookup_boundary_records_selected_evidence _ =
     proof_runner_input_contract_text;
   assert_contains "proof runner input contract records selected-entry status"
     {|"derivedProofInputStatus": "adapter-derived-proof-input-awaiting-replay"|}
+    proof_runner_input_contract_text;
+  assert_contains "proof runner input contract records selected-value derivation"
+    {|"derivationKind": "map-lookup-selected-value"|}
+    proof_runner_input_contract_text;
+  assert_contains "proof runner input contract records selected-value binding"
+    {|"bindingKind": "map-lookup-selected-value-proof-input"|}
+    proof_runner_input_contract_text;
+  assert_contains "proof runner input contract records selected-value type"
+    {|"compactType": "Uint<64>"|} proof_runner_input_contract_text;
+  assert_contains "proof runner input contract records selected-value widths"
+    {|"fieldByteWidths": [ 8 ]|} proof_runner_input_contract_text;
+  assert_contains "proof runner input contract records selected-value digest redaction"
+    {|"selectedValueDigestPresent": false|}
     proof_runner_input_contract_text;
   assert_contains "proof runner input contract keeps replay input count"
     {|"requiredReplayInputCount": 2|} proof_runner_input_contract_text;

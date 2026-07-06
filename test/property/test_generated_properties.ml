@@ -8984,7 +8984,7 @@ let map_component_range_model_value replay_case component kind =
   | "bytes" -> None
   | kind -> failwith ("unsupported map component boundary kind " ^ kind)
 
-let assert_generated_map_component_scenario_failure ~label ~abi ~entry_name
+let assert_generated_map_boundary_scenario_failure ~label ~abi ~entry_name
     ~map_name ~replay_case ~case_name ~expected_code entries =
   let failure =
     {
@@ -9038,12 +9038,12 @@ let assert_generated_map_boundary_invalid_components ~label ~abi ~entry_name
       let invalid_value_entries invalid_value =
         { first with value = invalid_value } :: remaining
       in
-      assert_generated_map_component_scenario_failure ~label ~abi ~entry_name
+      assert_generated_map_boundary_scenario_failure ~label ~abi ~entry_name
         ~map_name ~replay_case ~case_name:"wrong-key-domain"
         ~expected_code:"MIDNIGHT-INPUT-002"
         (invalid_key_entries
            (map_component_wrong_domain_model_value replay_case "key" key_kind));
-      assert_generated_map_component_scenario_failure ~label ~abi ~entry_name
+      assert_generated_map_boundary_scenario_failure ~label ~abi ~entry_name
         ~map_name ~replay_case ~case_name:"wrong-value-domain"
         ~expected_code:"MIDNIGHT-INPUT-002"
         (invalid_value_entries
@@ -9054,7 +9054,7 @@ let assert_generated_map_boundary_invalid_components ~label ~abi ~entry_name
            key_boundary
        with
       | Some invalid_key ->
-          assert_generated_map_component_scenario_failure ~label ~abi
+          assert_generated_map_boundary_scenario_failure ~label ~abi
             ~entry_name ~map_name ~replay_case ~case_name:"short-key-bytes"
             ~expected_code:"MIDNIGHT-SIZE-001"
             (invalid_key_entries invalid_key)
@@ -9064,21 +9064,21 @@ let assert_generated_map_boundary_invalid_components ~label ~abi ~entry_name
            value_boundary
        with
       | Some invalid_value ->
-          assert_generated_map_component_scenario_failure ~label ~abi
+          assert_generated_map_boundary_scenario_failure ~label ~abi
             ~entry_name ~map_name ~replay_case ~case_name:"short-value-bytes"
             ~expected_code:"MIDNIGHT-SIZE-001"
             (invalid_value_entries invalid_value)
       | None -> ());
       (match map_component_range_model_value replay_case "key" key_kind with
       | Some invalid_key ->
-          assert_generated_map_component_scenario_failure ~label ~abi
+          assert_generated_map_boundary_scenario_failure ~label ~abi
             ~entry_name ~map_name ~replay_case ~case_name:"bad-key-range"
             ~expected_code:"MIDNIGHT-INPUT-003"
             (invalid_key_entries invalid_key)
       | None -> ());
       (match map_component_range_model_value replay_case "value" value_kind with
       | Some invalid_value ->
-          assert_generated_map_component_scenario_failure ~label ~abi
+          assert_generated_map_boundary_scenario_failure ~label ~abi
             ~entry_name ~map_name ~replay_case ~case_name:"bad-value-range"
             ~expected_code:"MIDNIGHT-INPUT-003"
             (invalid_value_entries invalid_value)
@@ -9138,45 +9138,11 @@ let assert_generated_map_boundary_replay_case replay_case =
     ~entry_name:replay_case.replay_entry_name
     ~map_name:replay_case.replay_map_compact_name ~replay_case ~key_boundary
     ~value_boundary;
-  let duplicate_failure =
-    {
-      Model.failure_id =
-        "model:failure:midnight:map-replay:" ^ replay_case.replay_case_id
-        ^ ":duplicate-key";
-      phase = Model.Phase_input_adapter;
-      diagnostic_code = "MIDNIGHT-INPUT-004";
-      source_construct =
-        "generated map replay duplicate key for "
-        ^ replay_case.replay_map_source_name;
-      private_data_must_be_redacted = false;
-    }
-  in
-  let duplicate_input =
-    generated_map_replay_input replay_case
-      ~entries:(duplicate_entries_for_map_replay replay_case)
-  in
-  assert_scenario_valid (label ^ " duplicate")
-    (generated_map_replay_scenario replay_case duplicate_input
-       ~expected_outcome:(Model.Expect_failure duplicate_failure));
-  let duplicate_value =
-    abi_derived_map_entries_value_json ~label
-      ~expected_code:"MIDNIGHT-INPUT-004" duplicate_input row
-  in
-  assert_value_matches_abi_boundary label ordinary_boundary_fields row
-    duplicate_value "MIDNIGHT-INPUT-004";
-  let duplicate_supplied =
-    [
-      ( replay_case.replay_map_compact_name,
-        replay_boundary_value_of_json label duplicate_value );
-    ]
-  in
-  let duplicate_diagnostics =
-    Cabol_midnight.Input_adapter.validate_ledger_snapshots_from_abi_with_phase
-      abi ~entry_name:replay_case.replay_entry_name duplicate_supplied
-  in
-  assert_has_phased_diagnostic (label ^ " duplicate")
-    Cabol_midnight.Input_adapter.Input_adapter "MIDNIGHT-INPUT-004"
-    duplicate_diagnostics
+  assert_generated_map_boundary_scenario_failure ~label ~abi
+    ~entry_name:replay_case.replay_entry_name
+    ~map_name:replay_case.replay_map_compact_name ~replay_case
+    ~case_name:"duplicate-key" ~expected_code:"MIDNIGHT-INPUT-004"
+    (duplicate_entries_for_map_replay replay_case)
 
 let assert_generated_map_boundary_replay_cases () =
   List.iter assert_generated_map_boundary_replay_case generated_map_replay_cases
@@ -9698,6 +9664,26 @@ let assert_ledger_map_lookup_evidence_replay label ~contract_name ~circuit_name
   assert_string [ "selectedValueMembershipBindingStatus" ]
     "blocked-map-membership-proof-not-lowered" evidence_row;
   assert_bool [ "payloadRedacted" ] true evidence_row;
+  let selected_value_row =
+    find_input_row "derivedProofInputs" (fun row ->
+        json_string_path row [ "derivationKind" ]
+        = Some "map-lookup-selected-value")
+  in
+  assert_string [ "inputKind" ] "map-selected-value" selected_value_row;
+  assert_string [ "bindingKind" ] "map-lookup-selected-value-proof-input"
+    selected_value_row;
+  assert_string [ "compactType" ] "Uint<64>" selected_value_row;
+  assert_string [ "boundaryKind" ] "uint" selected_value_row;
+  assert_bool [ "adapterDerived" ] true selected_value_row;
+  assert_bool [ "replaySupplied" ] false selected_value_row;
+  assert_bool [ "proofRequired" ] true selected_value_row;
+  assert_bool [ "selectedValueDigestPresent" ] true selected_value_row;
+  assert_string [ "selectedValueDigestAlgorithm" ]
+    "sha256-normalized-proof-output-value-fingerprint-v1" selected_value_row;
+  assert_bool [ "selectedValueDigestRedacted" ] true selected_value_row;
+  assert_string [ "derivedProofInputStatus" ]
+    "adapter-selected-value-bound-as-redacted-proof-input" selected_value_row;
+  assert_bool [ "payloadRedacted" ] true selected_value_row;
   assert_contains_text label {|"section":"mapLookupEvidence"|} validation_json;
   assert_contains_text label
     (Printf.sprintf {|"mapName":"%s"|} map_name)
@@ -9710,6 +9696,9 @@ let assert_ledger_map_lookup_evidence_replay label ~contract_name ~circuit_name
     validation_json;
   assert_contains_text label
     {|"selectedEntryCommitmentStatus":"adapter-selected-entry-material-bound-as-redacted-proof-input"|}
+    validation_json;
+  assert_contains_text label
+    {|"derivedProofInputStatus":"adapter-selected-value-bound-as-redacted-proof-input"|}
     validation_json;
   assert_contains_text label
     {|"membershipProofStatus":"blocked-official-map-membership-proof-not-lowered"|}
