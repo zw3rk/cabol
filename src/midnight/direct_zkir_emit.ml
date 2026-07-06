@@ -9734,6 +9734,14 @@ let official_ir_source_source_shape_blockers_for_circuit
        "official-irsource-source-search-dynamic-table-materialization-not-lowered"
   |> add (has "mutable-branch-state-merge")
        "official-irsource-source-mutable-branch-state-merge-not-lowered"
+  |> add ((not dynamic_loop) && has "string-runtime-delimiter")
+       "official-irsource-source-string-runtime-delimiter-not-lowered"
+  |> add ((not dynamic_loop) && has "string-pointer")
+       "official-irsource-source-string-pointer-not-lowered"
+  |> add ((not dynamic_loop) && has "unstring-delimiter")
+       "official-irsource-source-unstring-delimiter-not-lowered"
+  |> add ((not dynamic_loop) && has "unstring-pointer")
+       "official-irsource-source-unstring-pointer-not-lowered"
   |> add (dynamic_loop && has "string-runtime-delimiter")
        "official-irsource-source-dynamic-string-runtime-delimiter-not-lowered"
   |> add (dynamic_loop && has "string-pointer")

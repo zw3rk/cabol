@@ -23933,6 +23933,59 @@ let test_midnight_official_irsource_blocks_source_shape_dynamic_markers _ =
   assert_not_contains "source-shape blockers avoid generic opcode fallback"
     "official-irsource-opcode-unsupported" official_text
 
+let test_midnight_official_irsource_blocks_source_shape_runtime_string_markers _
+    =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let reject code reason = M.Reject { code; reason = Some reason; loc } in
+  let ir =
+    { M.contract_name = "OFFICIAL-IRSOURCE-RUNTIME-STRING-BLOCKERS";
+      compact_name = "official_irsource_runtime_string_blockers";
+      synthetic_values = [];
+      declarations = [];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "RUN";
+            compact_name = "run";
+            public_args = [];
+            return_type = "[]";
+            body =
+              [
+                reject "STRING-DELIMITER-RANGE"
+                  "STRING runtime delimiter must fit straight-line source";
+                reject "STRING-POINTER-RANGE"
+                  "STRING POINTER must fit straight-line write";
+                reject "UNSTRING-DELIMITER-RANGE"
+                  "UNSTRING delimiter must split straight-line source";
+                reject "UNSTRING-POINTER-RANGE"
+                  "UNSTRING POINTER must stay in straight-line range";
+                M.ExitCircuit loc;
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "runtime string source-shape circuit builds official text"
+    {|"officialTextCandidateReady": true|} official_text;
+  assert_contains "runtime string source-shape blockers block irsource"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains_all "runtime string source-shape blockers are named"
+    [
+      "official-irsource-source-string-runtime-delimiter-not-lowered";
+      "official-irsource-source-string-pointer-not-lowered";
+      "official-irsource-source-unstring-delimiter-not-lowered";
+      "official-irsource-source-unstring-pointer-not-lowered";
+    ]
+    official_text;
+  assert_not_contains "runtime string source-shape avoids dynamic string blocker"
+    "official-irsource-source-dynamic-string-runtime-delimiter-not-lowered"
+    official_text;
+  assert_not_contains "runtime unstring source-shape avoids dynamic blocker"
+    "official-irsource-source-dynamic-unstring-delimiter-not-lowered"
+    official_text
+
 let data_constr_call_encoder_input ?(contract = "DATA-CONSTR-CALL")
     ?(circuit = "data_constr_fixture")
     ?(source_name = "DATA-CONSTR-FIXTURE") ?(return_type = "Uint<64>")
@@ -50156,7 +50209,16 @@ END CONTRACT RUNTIME-STRING-DIRECT-HANDOFF.
   assert_contains "source runtime STRING raw artifact keeps reject opcode"
     "encode.reject" direct_raw_artifact;
   assert_contains "source runtime STRING raw artifact keeps return opcode"
-    "encode.return" direct_raw_artifact
+    "encode.return" direct_raw_artifact;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "source runtime STRING official text remains blocked"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source runtime STRING records source delimiter blocker"
+    "official-irsource-source-string-runtime-delimiter-not-lowered"
+    official_text;
+  assert_not_contains "source runtime STRING does not use dynamic delimiter blocker"
+    "official-irsource-source-dynamic-string-runtime-delimiter-not-lowered"
+    official_text
 
 let test_midnight_source_runtime_string_pointer_lowers_to_direct_handoff _ =
   let source =
@@ -51783,7 +51845,15 @@ END CONTRACT UNSTRING-DIRECT-HANDOFF.
   assert_contains "source UNSTRING raw artifact keeps binary opcode"
     "encode.expr.binary-op" direct_raw_artifact;
   assert_contains "source UNSTRING raw artifact keeps reject opcode"
-    "encode.reject" direct_raw_artifact
+    "encode.reject" direct_raw_artifact;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "source UNSTRING official text remains blocked"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source UNSTRING records delimiter blocker"
+    "official-irsource-source-unstring-delimiter-not-lowered" official_text;
+  assert_not_contains "source UNSTRING does not use dynamic delimiter blocker"
+    "official-irsource-source-dynamic-unstring-delimiter-not-lowered"
+    official_text
 
 let test_midnight_unstring_runtime_source_trailing_bytes_lowers _ =
   let source =
@@ -58926,6 +58996,9 @@ let suite =
          "official irsource blocks source-shape dynamic markers"
          >::
          test_midnight_official_irsource_blocks_source_shape_dynamic_markers;
+         "official irsource blocks source-shape runtime string markers"
+         >::
+         test_midnight_official_irsource_blocks_source_shape_runtime_string_markers;
          "official irsource lowers fixed bytes length property"
          >::
          test_midnight_official_irsource_lowers_fixed_bytes_length_property;
