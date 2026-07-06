@@ -3900,6 +3900,12 @@ dependencies.
   the strict theorem timed out under 300s. Do not retry broad builtin
   unfolding alone; isolate the lowered equality/count tail or add a
   prepared CEK helper that avoids full serialized `TxOut` traversal. A
+  2026-07-07 follow-up added the already-derived output 2 data-level
+  address/lovelace facts and cheap lowered-boundary `simp_all`; the trace
+  only trimmed to 2,172 lines and the real
+  `TheoremsSignerRedeemerPayoutFactsSimpAll` proof still timed out under
+  a 180s direct Lean cap. Keep Bank-00 on a local output/data-count CEK
+  equality helper, not more generic final simplification. A
   fresh 2026-07-04 strict recheck in
   `/tmp/cabol-bank00-current-proof/bank-00-core-invariant.blaster`
   rebuilt `Spec`, `Prepared`, and `Obligations`; warmed
@@ -4132,7 +4138,12 @@ dependencies.
   but did not improve Bank-09 and was reverted. Keep the next pass on the
   full prepared CEK continuation / optimizer proof shape over mapped
   `txInfoInputsToListData`, not source Blasterization or a generic
-  lazy-`IfThenElse` prep bug.
+  lazy-`IfThenElse` prep bug. A 2026-07-07 current-normalized repro
+  confirmed the same boundary: branch cleanup leaves two direct residuals
+  in 2,292 lines, and the `.prop`/attacker-count trace ends at the
+  private `txInfoInputsToListData.go✝` CEK state in 5,657 lines with the
+  attacker-count and balance booleans already simplified. Target that
+  private mapped-input continuation next.
   A fresh post-witness bank-10
   generated-project run builds `Prepared`, `Obligations`, and
   `Diagnostics`, but warmed `CabolBlaster.Theorems` still times out after

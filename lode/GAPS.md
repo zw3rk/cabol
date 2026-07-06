@@ -316,6 +316,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > useful residual evidence, not Bank-00 closure; the next useful helper is
 > a precise branch-frame/`IfThenElse` CEK reducer or a prepared residual
 > bridge that directly consumes the three data-level output role facts.
+> A 2026-07-07 follow-up added the already-derived output 2 data-level
+> address match and lovelace lower-bound facts to the lowered tail. The
+> trace stayed at 2,179 lines with the same direct `EqualsInteger`
+> residual. Adding lowered-boundary `simp_all` was cheap and trimmed the
+> trace to 2,172 lines, but the corresponding real solver
+> `CabolBlaster.TheoremsSignerRedeemerPayoutFactsSimpAll` still timed out
+> under a 180s direct Lean cap. Do not spend the next Bank-00 pass on
+> more generic final simplification or payout-fact plumbing; isolate the
+> output/data-count CEK equality itself.
 > A follow-up Bank-00 constructor-tag/datum-shape scratch in the same
 > workspace split the current redeemer `Data.Constr` tag and simplified
 > the spending datum shape before tracing the final residual. The
@@ -1464,6 +1473,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > Bank-09 and was reverted. Keep the next pass on the full prepared CEK
 > continuation / optimizer proof shape over mapped `txInfoInputsToListData`,
 > not source Blasterization or shallow residual-list normalization.
+> A 2026-07-07 current-normalized repro copied the best branch-cleanup and
+> `.prop`/attacker-count traces into
+> `/tmp/cabol-bank09-normalized-residual/bank-09-twin-bank.blaster`.
+> The branch cleanup again leaves two direct `isSuccessful` residuals
+> (`/tmp/cabol-bank09-current-branch-trace.log`, 2,292 lines), and the
+> `.prop`/attacker-count trace again ends at the private
+> `CardanoLedgerApi.V3.Contexts.txInfoInputsToListData.go✝` CEK state
+> (`/tmp/cabol-bank09-current-prop-dsimp-trace.log`, 5,657 lines) with
+> attacker-count and non-negative balance booleans already simplified to
+> `True`. Treat this as current confirmation that the next Bank-09 pass
+> must target the private mapped-input CEK continuation, not another source
+> witness or shallow list/null bridge.
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
 > scratch bounded-list splitting plus broad simplification also timed out.

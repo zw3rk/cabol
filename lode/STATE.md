@@ -1375,6 +1375,19 @@ continuation / optimizer proof-shape work over the mapped
 `txInfoInputsToListData` branch, not source Blasterization or a generic
 lazy-`IfThenElse` prep bug.
 
+2026-07-07 bank-09 current-normalized residual repro: copying the best
+branch-cleanup and `.prop`/attacker-count traces into the fresh
+`/tmp/cabol-bank09-normalized-residual/bank-09-twin-bank.blaster`
+workspace reproduces the earlier boundary. The branch cleanup leaves two
+direct `isSuccessful` residuals in
+`/tmp/cabol-bank09-current-branch-trace.log` (2,292 lines), and the
+`.prop`/attacker-count trace leaves two residuals in
+`/tmp/cabol-bank09-current-prop-dsimp-trace.log` (5,657 lines) at the
+private `CardanoLedgerApi.V3.Contexts.txInfoInputsToListData.go✝` CEK
+state, with attacker-count and non-negative balance booleans already
+simplified to `True`. Keep Bank-09 on the private mapped-input CEK
+continuation / theorem-source alignment path.
+
 2026-07-02 bank-10 focused follow-up: a fresh generated-project run
 after the bank-input lovelace witness rebuilds `CabolBlaster.Prepared`,
 `Obligations`, and `Diagnostics` for the nonrecursive 116,917-byte /
