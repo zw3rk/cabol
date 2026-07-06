@@ -163,6 +163,20 @@ type statement =
       sources : expression list;
       spelling : source_spelling;
     }
+  | Stmt_string_delimited_by_operand of {
+      statement_id : model_id;
+      target : expression;
+      source : expression;
+      delimiter : expression;
+      spelling : source_spelling;
+    }
+  | Stmt_unstring_delimited_by_operand of {
+      statement_id : model_id;
+      source : expression;
+      delimiter : expression;
+      targets : expression list;
+      spelling : source_spelling;
+    }
   | Stmt_inspect_replacing of {
       statement_id : model_id;
       target : expression;
@@ -1967,6 +1981,14 @@ let statement_ids = function
       statement_id :: expression_ids target @ expression_ids source
   | Stmt_string_delimited_by_size { statement_id; target; sources; _ } ->
       statement_id :: expression_ids target @ List.concat_map expression_ids sources
+  | Stmt_string_delimited_by_operand
+      { statement_id; target; source; delimiter; _ } ->
+      statement_id :: expression_ids target @ expression_ids source
+      @ expression_ids delimiter
+  | Stmt_unstring_delimited_by_operand
+      { statement_id; source; delimiter; targets; _ } ->
+      statement_id :: expression_ids source @ expression_ids delimiter
+      @ List.concat_map expression_ids targets
   | Stmt_inspect_replacing
       { statement_id; target; search; replacement; _ } ->
       statement_id :: expression_ids target @ expression_ids search
@@ -2428,6 +2450,111 @@ let midnight_concat_joined_declaration =
     compact_name = "joined";
     spelling = spelling "01 JOINED OCTET-VECTOR LENGTH 5.";
     canonical_pic = Some "PIC X(5)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
+let midnight_runtime_string_source_declaration =
+  {
+    declaration_id = "model:decl:midnight:runtime-string:source-value";
+    source_name = "SOURCE-VALUE";
+    compact_name = "source_value";
+    spelling =
+      spelling "01 SOURCE-VALUE OCTET-VECTOR LENGTH 5 VALUE \"AB-CD\".";
+    canonical_pic = Some "PIC X(5)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
+let midnight_runtime_string_delim_declaration =
+  {
+    declaration_id = "model:decl:midnight:runtime-string:delim";
+    source_name = "DELIM";
+    compact_name = "delim";
+    spelling = spelling "05 DELIM OCTET-VECTOR LENGTH 1.";
+    canonical_pic = Some "PIC X(1)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_runtime_string_joined_declaration =
+  {
+    declaration_id = "model:decl:midnight:runtime-string:joined";
+    source_name = "JOINED";
+    compact_name = "joined";
+    spelling = spelling "01 JOINED OCTET-VECTOR LENGTH 2.";
+    canonical_pic = Some "PIC X(2)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
+let midnight_runtime_unstring_source_declaration =
+  {
+    declaration_id = "model:decl:midnight:runtime-unstring:source-value";
+    source_name = "SOURCE-VALUE";
+    compact_name = "source_value";
+    spelling = spelling "05 SOURCE-VALUE OCTET-VECTOR LENGTH 5.";
+    canonical_pic = Some "PIC X(5)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_runtime_unstring_delim_declaration =
+  {
+    declaration_id = "model:decl:midnight:runtime-unstring:delim";
+    source_name = "DELIM";
+    compact_name = "delim";
+    spelling = spelling "05 DELIM OCTET-VECTOR LENGTH 1.";
+    canonical_pic = Some "PIC X(1)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_runtime_unstring_left_declaration =
+  {
+    declaration_id = "model:decl:midnight:runtime-unstring:left-part";
+    source_name = "LEFT-PART";
+    compact_name = "left_part";
+    spelling = spelling "01 LEFT-PART OCTET-VECTOR LENGTH 2.";
+    canonical_pic = Some "PIC X(2)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
+let midnight_runtime_unstring_right_declaration =
+  {
+    declaration_id = "model:decl:midnight:runtime-unstring:right-part";
+    source_name = "RIGHT-PART";
+    compact_name = "right_part";
+    spelling = spelling "01 RIGHT-PART OCTET-VECTOR LENGTH 2.";
+    canonical_pic = Some "PIC X(2)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
+let midnight_runtime_unstring_joined_declaration =
+  {
+    declaration_id = "model:decl:midnight:runtime-unstring:joined";
+    source_name = "JOINED";
+    compact_name = "joined";
+    spelling = spelling "01 JOINED OCTET-VECTOR LENGTH 4.";
+    canonical_pic = Some "PIC X(4)";
     canonical_usage = Usage_octet_vector;
     semantic_domain = Domain_byte_vector;
     privacy_role = Local_scratch;
@@ -4858,6 +4985,300 @@ let midnight_string_fixed_byte_concat_program () =
         {
           outcome_id = "model:outcome:midnight:string-concat:program";
           return_value = Some "4142434445";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_runtime_string_delimiter_program () =
+  let source_value =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:runtime-string:source-value";
+        compact_name = "source_value";
+      }
+  in
+  let delim =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:runtime-string:delim";
+        compact_name = "delim";
+      }
+  in
+  let joined =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:runtime-string:joined";
+        compact_name = "joined";
+      }
+  in
+  let string_statement =
+    Stmt_string_delimited_by_operand
+      {
+        statement_id = "model:stmt:midnight:runtime-string:string";
+        target = joined;
+        source = source_value;
+        delimiter = delim;
+        spelling =
+          spelling
+            "STRING SOURCE-VALUE DELIMITED BY DELIM INTO JOINED END-STRING.";
+      }
+  in
+  let return_value =
+    Stmt_return
+      {
+        statement_id = "model:stmt:midnight:runtime-string:return";
+        value = joined;
+        spelling = spelling "GOBACK RETURNING JOINED.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:runtime-string:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments = [ midnight_runtime_string_delim_declaration ];
+      statements = [ string_statement; return_value ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:runtime-string:success";
+            return_value = Some "4142";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:runtime-string-delimiter";
+    contract_name = "RUNTIME-STRING-DIRECT-HANDOFF";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id = "model:division:midnight:runtime-string:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:runtime-string:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:runtime-string:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:runtime-string:working-storage";
+                section_kind = Working_storage_section;
+                declarations =
+                  [
+                    midnight_runtime_string_source_declaration;
+                    midnight_runtime_string_joined_declaration;
+                  ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:runtime-string:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id = "model:section:midnight:runtime-string:entry";
+                section_kind = Linkage_section;
+                declarations = [ midnight_runtime_string_delim_declaration ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [
+        midnight_runtime_string_source_declaration;
+        midnight_runtime_string_joined_declaration;
+        midnight_runtime_string_delim_declaration;
+      ];
+    entry_points = [ entry ];
+    scenarios = [];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:runtime-string:program";
+          return_value = Some "4142";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_runtime_unstring_delimiter_program () =
+  let source_value =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:runtime-unstring:source-value";
+        compact_name = "source_value";
+      }
+  in
+  let delim =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:runtime-unstring:delim";
+        compact_name = "delim";
+      }
+  in
+  let left_part =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:runtime-unstring:left-part";
+        compact_name = "left_part";
+      }
+  in
+  let right_part =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:runtime-unstring:right-part";
+        compact_name = "right_part";
+      }
+  in
+  let joined =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:runtime-unstring:joined";
+        compact_name = "joined";
+      }
+  in
+  let unstring_statement =
+    Stmt_unstring_delimited_by_operand
+      {
+        statement_id = "model:stmt:midnight:runtime-unstring:unstring";
+        source = source_value;
+        delimiter = delim;
+        targets = [ left_part; right_part ];
+        spelling =
+          spelling
+            "UNSTRING SOURCE-VALUE DELIMITED BY DELIM INTO LEFT-PART \
+             RIGHT-PART END-UNSTRING.";
+      }
+  in
+  let concat =
+    Stmt_string_delimited_by_size
+      {
+        statement_id = "model:stmt:midnight:runtime-unstring:join";
+        target = joined;
+        sources = [ left_part; right_part ];
+        spelling =
+          spelling
+            "STRING LEFT-PART DELIMITED BY SIZE RIGHT-PART DELIMITED BY SIZE \
+             INTO JOINED END-STRING.";
+      }
+  in
+  let return_value =
+    Stmt_return
+      {
+        statement_id = "model:stmt:midnight:runtime-unstring:return";
+        value = joined;
+        spelling = spelling "GOBACK RETURNING JOINED.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:runtime-unstring:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments =
+        [
+          midnight_runtime_unstring_source_declaration;
+          midnight_runtime_unstring_delim_declaration;
+        ];
+      statements = [ unstring_statement; concat; return_value ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:runtime-unstring:success";
+            return_value = Some "41424344";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:runtime-unstring-delimiter";
+    contract_name = "UNSTRING-DIRECT-HANDOFF";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id = "model:division:midnight:runtime-unstring:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:runtime-unstring:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:runtime-unstring:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:runtime-unstring:working-storage";
+                section_kind = Working_storage_section;
+                declarations =
+                  [
+                    midnight_runtime_unstring_left_declaration;
+                    midnight_runtime_unstring_right_declaration;
+                    midnight_runtime_unstring_joined_declaration;
+                  ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:runtime-unstring:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id = "model:section:midnight:runtime-unstring:entry";
+                section_kind = Linkage_section;
+                declarations =
+                  [
+                    midnight_runtime_unstring_source_declaration;
+                    midnight_runtime_unstring_delim_declaration;
+                  ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [
+        midnight_runtime_unstring_left_declaration;
+        midnight_runtime_unstring_right_declaration;
+        midnight_runtime_unstring_joined_declaration;
+        midnight_runtime_unstring_source_declaration;
+        midnight_runtime_unstring_delim_declaration;
+      ];
+    entry_points = [ entry ];
+    scenarios = [];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:runtime-unstring:program";
+          return_value = Some "41424344";
           ledger_writes = [];
         };
   }

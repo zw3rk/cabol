@@ -329,8 +329,12 @@ constant `slice-output` chunks for delimiter-selected prefixes, and
 keeps delimiter checks as explicit `test_eq` / `assert` rows. Verified
 official-direct replay covers `STRING SOURCE-VALUE DELIMITED BY DELIM`
 returning the selected prefix and `UNSTRING SOURCE-VALUE DELIMITED BY
-DELIM` followed by byte reconstruction. Pointer-bearing straight-line
-forms still report
+DELIM` followed by byte reconstruction. The generated property harness
+now owns both delimiter-only cases in the typed model, positive renderer,
+parser/lowerer intent guard, replay-schema property, and replay
+determinism property as `verified-runtime-string-delimiter-success` and
+`verified-runtime-unstring-delimiter-success`. Pointer-bearing
+straight-line forms still report
 `official-irsource-source-string-pointer-not-lowered` or
 `official-irsource-source-unstring-pointer-not-lowered`, and dynamic-loop
 delimiter/pointer marker rows keep their dynamic source-shape blockers.
@@ -3833,7 +3837,7 @@ map-proof, map-lookup fail-closed, and direct-emitter invalid replay
 files. The generated proof-runner replay-schema property now also
 checks proof-runner `machineDiagnostics` rows by stable phase, code,
 redaction status, section/name location metadata, artifact location, and
-contract/status/outcome for every one of its fifty-two scenarios. It
+contract/status/outcome for every one of its fifty-four scenarios. It
 distinguishes zero-diagnostic verified successes, the two untrusted
 verification diagnostics for an unpinned runner, input-adapter
 validation failures including generated exact byte-vector short-input and
@@ -3846,6 +3850,7 @@ source-level fixed-byte `INSPECT ... TALLYING` success,
 source-level fixed-byte indexed-read / `index-access-output` success,
 source-level fixed-byte `INSPECT ... REPLACING` ALL/FIRST/LEADING
 successes,
+straight-line runtime delimiter `STRING` / `UNSTRING` successes,
 generated pure `EXIT-CIRCUIT` and bare `GOBACK` unit-completion
 successes,
 proof-output and verification schema failures,
@@ -6242,7 +6247,9 @@ reconstruction reaches it as guarded `slice`, `binary-op`, `reject`, and
 `bytes-concat` rows. Delimiter-only runtime `UNSTRING` now promotes for
 the fixed-width split/reconstruction case, while runtime `UNSTRING`
 pointer forms remain official-candidate-not-ready until their
-straight-line pointer semantics are pinned. Source-level fixed-byte
+straight-line pointer semantics are pinned. Both promoted delimiter-only
+runtime forms now have generated model/renderer/parser-lowerer/replay
+ownership in addition to focused backend coverage. Source-level fixed-byte
 `INSPECT ... REPLACING` over
 public linkage bytes also reaches the handoff as bounded `slice`,
 `conditional`, `binary-op`, and `bytes-concat` rows.

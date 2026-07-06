@@ -35,6 +35,8 @@ type scenario =
   | Witness_hash_short_return
   | Verified_byte_constant_success
   | Verified_string_fixed_byte_concat_success
+  | Verified_runtime_string_delimiter_success
+  | Verified_runtime_unstring_delimiter_success
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -140,7 +142,7 @@ let field_constant_contract_name =
 let ledger_group_leaf_contract_name =
   (Generated_model.midnight_read_only_ledger_group_leaf_program ()).contract_name
 
-let scenario_count = 52
+let scenario_count = 54
 
 let default_config =
   {
@@ -1007,6 +1009,10 @@ let scenario_name = function
   | Verified_byte_constant_success -> "verified-byte-constant-success"
   | Verified_string_fixed_byte_concat_success ->
       "verified-string-fixed-byte-concat-success"
+  | Verified_runtime_string_delimiter_success ->
+      "verified-runtime-string-delimiter-success"
+  | Verified_runtime_unstring_delimiter_success ->
+      "verified-runtime-unstring-delimiter-success"
   | Verified_fixed_byte_length_success ->
       "verified-fixed-byte-length-success"
   | Verified_fixed_byte_slice_success -> "verified-fixed-byte-slice-success"
@@ -1068,6 +1074,8 @@ let scenario_trusted_success = function
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_string_fixed_byte_concat_success
+  | Verified_runtime_string_delimiter_success
+  | Verified_runtime_unstring_delimiter_success
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -1106,6 +1114,8 @@ let scenario_gate_status = function
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_string_fixed_byte_concat_success
+  | Verified_runtime_string_delimiter_success
+  | Verified_runtime_unstring_delimiter_success
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -1142,6 +1152,8 @@ let scenario_promotion_status = function
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_string_fixed_byte_concat_success
+  | Verified_runtime_string_delimiter_success
+  | Verified_runtime_unstring_delimiter_success
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -1167,6 +1179,8 @@ let scenario_official_success = function
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_string_fixed_byte_concat_success
+  | Verified_runtime_string_delimiter_success
+  | Verified_runtime_unstring_delimiter_success
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -1203,6 +1217,8 @@ let scenario_proof_runner_succeeded = function
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_string_fixed_byte_concat_success
+  | Verified_runtime_string_delimiter_success
+  | Verified_runtime_unstring_delimiter_success
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -1269,6 +1285,8 @@ let scenario_replay_input_validation_status = function
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_string_fixed_byte_concat_success
+  | Verified_runtime_string_delimiter_success
+  | Verified_runtime_unstring_delimiter_success
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -1310,6 +1328,8 @@ let scenario_replay_input_top_level_shape_status = function
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_string_fixed_byte_concat_success
+  | Verified_runtime_string_delimiter_success
+  | Verified_runtime_unstring_delimiter_success
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -1345,6 +1365,8 @@ let scenario_replay_input_section_shape_status = function
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_string_fixed_byte_concat_success
+  | Verified_runtime_string_delimiter_success
+  | Verified_runtime_unstring_delimiter_success
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -1379,6 +1401,10 @@ let scenario_contract = function
   | Verified_byte_constant_success -> "PURE-BYTE-CONSTANT-OFFICIAL"
   | Verified_string_fixed_byte_concat_success ->
       "STRING-FIXED-BYTE-CONCAT-OFFICIAL"
+  | Verified_runtime_string_delimiter_success ->
+      "RUNTIME-STRING-DIRECT-HANDOFF"
+  | Verified_runtime_unstring_delimiter_success ->
+      "UNSTRING-DIRECT-HANDOFF"
   | Verified_fixed_byte_length_success -> "PURE-OCTET-LENGTH-OFFICIAL"
   | Verified_fixed_byte_slice_success -> "PURE-SLICE-OFFICIAL"
   | Verified_fixed_byte_index_success -> "PURE-FIXED-BYTE-INDEX-OFFICIAL"
@@ -1448,6 +1474,8 @@ let scenario_expectation = function
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_string_fixed_byte_concat_success
+  | Verified_runtime_string_delimiter_success
+  | Verified_runtime_unstring_delimiter_success
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -1613,6 +1641,8 @@ let scenario_missing_digest_fields = function
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_string_fixed_byte_concat_success
+  | Verified_runtime_string_delimiter_success
+  | Verified_runtime_unstring_delimiter_success
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -1674,6 +1704,8 @@ let scenario_expected_machine_diagnostics scenario =
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_string_fixed_byte_concat_success
+  | Verified_runtime_string_delimiter_success
+  | Verified_runtime_unstring_delimiter_success
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -1772,7 +1804,9 @@ let scenario_for_iteration seed iteration =
   | 48 -> Verified_inspect_replacing_leading_success
   | 49 -> Verified_inspect_tallying_success
   | 50 -> Verified_unit_exit_success
-  | _ -> Verified_unit_goback_success
+  | 51 -> Verified_unit_goback_success
+  | 52 -> Verified_runtime_string_delimiter_success
+  | _ -> Verified_runtime_unstring_delimiter_success
 
 let all_scenarios =
   [
@@ -1818,6 +1852,8 @@ let all_scenarios =
     Uint64_identity_negative;
     Uint64_identity_overflow;
     Verified_string_fixed_byte_concat_success;
+    Verified_runtime_string_delimiter_success;
+    Verified_runtime_unstring_delimiter_success;
     Verified_fixed_byte_length_success;
     Verified_field_constant_success;
     Verified_fixed_byte_slice_success;
@@ -2060,6 +2096,8 @@ let expected_ledger_replay_row = function
   | Verified_disclosed_field_success | Verified_witness_hash_disclose_success
   | Witness_hash_short_return
   | Verified_byte_constant_success | Verified_string_fixed_byte_concat_success
+  | Verified_runtime_string_delimiter_success
+  | Verified_runtime_unstring_delimiter_success
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -2210,6 +2248,8 @@ let expected_entry_argument_replay_row = function
   | Static_readiness | Successful_replay | Verified_success
   | Verified_witness_hash_disclose_success | Witness_hash_short_return
   | Verified_byte_constant_success | Verified_string_fixed_byte_concat_success
+  | Verified_runtime_string_delimiter_success
+  | Verified_runtime_unstring_delimiter_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
   | Verified_inspect_replacing_first_success
@@ -2311,6 +2351,53 @@ let assert_string_concat_replay_input_rows scenario json =
              (scenario_name scenario) compact_name compact_type))
     [ ("part_a", "Bytes<2>"); ("part_b", "Bytes<3>") ];
   assert_int [ "officialDirectProofRunner"; "requiredReplayInputCount" ] 2 json
+
+let assert_runtime_string_delimiter_replay_input_rows scenario json =
+  let expected_rows, expected_count =
+    match scenario with
+    | Verified_runtime_string_delimiter_success ->
+        ([ ("delim", "Bytes<1>") ], 1)
+    | Verified_runtime_unstring_delimiter_success ->
+        ([ ("source_value", "Bytes<5>"); ("delim", "Bytes<1>") ], 2)
+    | _ ->
+        failwith
+          ("scenario " ^ scenario_name scenario
+         ^ " does not have runtime string delimiter replay rows")
+  in
+  let rows =
+    match
+      json_list_path json
+        [
+          "officialDirectProofRunner";
+          "replayInputValidation";
+          "replayInputPayload";
+          "inputRows";
+        ]
+    with
+    | Some rows -> rows
+    | None ->
+        failwith
+          "officialDirectProofRunner.replayInputValidation.replayInputPayload.inputRows expected list"
+  in
+  let assert_row compact_name compact_type row =
+    json_string_path row [ "section" ] = Some "entryArguments"
+    && json_string_path row [ "compactName" ] = Some compact_name
+    && json_string_path row [ "failurePhase" ] = Some "input-adapter"
+    && json_string_path row [ "boundaryKind" ] = Some "bytes"
+    && json_string_path row [ "compactType" ] = Some compact_type
+    && json_string_path row [ "payloadShape" ] = Some "bytesHex"
+    && json_bool_path row [ "payloadRedacted" ] = Some true
+  in
+  List.iter
+    (fun (compact_name, compact_type) ->
+      if not (List.exists (assert_row compact_name compact_type) rows) then
+        failwith
+          (Printf.sprintf
+             "scenario %s expected redacted entryArguments/%s %s replay input row"
+             (scenario_name scenario) compact_name compact_type))
+    expected_rows;
+  assert_int [ "officialDirectProofRunner"; "requiredReplayInputCount" ]
+    expected_count json
 
 let assert_fixed_byte_index_replay_input_rows scenario json =
   let rows =
@@ -3508,7 +3595,85 @@ let assert_midnight_string_statement_intent label model_program model_statement
        ^ " expected two identifier sources DELIMITED BY SIZE and no POINTER")
   | Model.Stmt_string_delimited_by_size _, _ ->
       failwith (label ^ " expected parsed STRING DELIMITED BY SIZE statement")
+  | ( Model.Stmt_string_delimited_by_operand
+        {
+          target = Model.Expr_variable target;
+          source = Model.Expr_variable source;
+          delimiter = Model.Expr_variable delimiter;
+          _;
+        },
+      Ast.StringStmt
+        {
+          sources =
+            [
+              ( Ast.OpIdentifier actual_source,
+                Some (Ast.DelimitedBy (Ast.OpIdentifier actual_delimiter)) );
+            ];
+          target = actual_target;
+          string_pointer = None;
+        } ) ->
+      assert_string_equal (label ^ " runtime STRING source")
+        (model_source_name_by_compact label model_program source.compact_name)
+        actual_source;
+      assert_string_equal (label ^ " runtime STRING delimiter")
+        (model_source_name_by_compact label model_program delimiter.compact_name)
+        actual_delimiter;
+      assert_string_equal (label ^ " runtime STRING target")
+        (model_source_name_by_compact label model_program target.compact_name)
+        actual_target
+  | Model.Stmt_string_delimited_by_operand _, Ast.StringStmt _ ->
+      failwith
+        (label
+       ^ " expected one identifier source DELIMITED BY identifier and no POINTER")
+  | Model.Stmt_string_delimited_by_operand _, _ ->
+      failwith
+        (label ^ " expected parsed STRING DELIMITED BY operand statement")
   | _, _ -> failwith (label ^ " expected model STRING statement")
+
+let assert_midnight_unstring_statement_intent label model_program
+    model_statement parsed_statement =
+  match (model_statement, parsed_statement.Ast.node) with
+  | ( Model.Stmt_unstring_delimited_by_operand
+        {
+          source = Model.Expr_variable source;
+          delimiter = Model.Expr_variable delimiter;
+          targets =
+            [
+              Model.Expr_variable left_target;
+              Model.Expr_variable right_target;
+            ];
+          _;
+        },
+      Ast.UnstringStmt
+        {
+          source = Ast.OpIdentifier actual_source;
+          delimiters = [ Ast.OpIdentifier actual_delimiter ];
+          targets = [ actual_left; actual_right ];
+          unstring_pointer = None;
+          tallying = None;
+        } ) ->
+      assert_string_equal (label ^ " UNSTRING source")
+        (model_source_name_by_compact label model_program source.compact_name)
+        actual_source;
+      assert_string_equal (label ^ " UNSTRING delimiter")
+        (model_source_name_by_compact label model_program delimiter.compact_name)
+        actual_delimiter;
+      assert_string_equal (label ^ " UNSTRING left target")
+        (model_source_name_by_compact label model_program
+           left_target.compact_name)
+        actual_left;
+      assert_string_equal (label ^ " UNSTRING right target")
+        (model_source_name_by_compact label model_program
+           right_target.compact_name)
+        actual_right
+  | Model.Stmt_unstring_delimited_by_operand _, Ast.UnstringStmt _ ->
+      failwith
+        (label
+       ^ " expected identifier source, identifier delimiter, two targets, no \
+          POINTER, and no TALLYING")
+  | Model.Stmt_unstring_delimited_by_operand _, _ ->
+      failwith (label ^ " expected parsed UNSTRING DELIMITED BY statement")
+  | _, _ -> failwith (label ^ " expected model UNSTRING statement")
 
 let ast_operator_of_model = function
   | Model.Binary_add -> Ast.Add
@@ -4541,6 +4706,121 @@ let assert_midnight_string_concat_ir label model_program model_entry model_strin
         (label ^ " expected STRING target to match returned variable")
   | _ -> failwith (label ^ " expected STRING statement and return model")
 
+let assert_midnight_runtime_string_ir label _model_program model_entry
+    model_string model_return parsed =
+  let ir, circuit = assert_midnight_lowering label model_entry parsed in
+  match (model_string, model_return) with
+  | ( Model.Stmt_string_delimited_by_operand
+        { target = Model.Expr_variable target; _ },
+      Model.Stmt_return
+        { value = Model.Expr_variable { compact_name = returned; _ }; _ } )
+    when String.equal target.compact_name returned ->
+      assert_string_equal (label ^ " runtime STRING return type") "Bytes<2>"
+        circuit.Cabol_midnight.Midnight_ir.return_type;
+      let official_text =
+        Cabol_midnight.Direct_zkir_emit.render_official_text ir
+      in
+      assert_contains_text (label ^ " runtime STRING official ready")
+        {|"officialIrSourceJsonCandidateReady": true|} official_text;
+      assert_contains_text (label ^ " runtime STRING one delimiter input")
+        {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
+      assert_contains_text (label ^ " runtime STRING constant delimiter byte")
+        {|"op": "load_imm", "imm": "2D"|} official_text;
+      assert_contains_text (label ^ " runtime STRING selected prefix")
+        {|"op": "load_imm", "imm": "4142"|} official_text;
+      assert_contains_text (label ^ " runtime STRING delimiter comparison")
+        {|"op": "test_eq"|} official_text;
+      assert_contains_text (label ^ " runtime STRING delimiter assertion")
+        {|"op": "assert"|} official_text;
+      assert_contains_text (label ^ " runtime STRING slice output")
+        {|"bindingKind": "slice-output"|} official_text;
+      assert_contains_text (label ^ " runtime STRING return width")
+        {|"fieldByteWidths": [ 2 ]|} official_text;
+      assert_not_contains_text
+        (label ^ " runtime STRING avoids delimiter blocker")
+        "official-irsource-source-string-runtime-delimiter-not-lowered"
+        official_text;
+      assert_not_contains_text
+        (label ^ " runtime STRING avoids dynamic delimiter blocker")
+        "official-irsource-source-dynamic-string-runtime-delimiter-not-lowered"
+        official_text;
+      assert_not_contains_text
+        (label ^ " runtime STRING avoids slice alignment blocker")
+        "official-irsource-slice-field-alignment-unsupported" official_text
+  | Model.Stmt_string_delimited_by_operand _, Model.Stmt_return _ ->
+      failwith
+        (label ^ " expected runtime STRING target to match returned variable")
+  | _ ->
+      failwith (label ^ " expected runtime STRING statement and return model")
+
+let assert_midnight_runtime_unstring_ir label _model_program model_entry
+    model_unstring model_concat model_return parsed =
+  let ir, circuit = assert_midnight_lowering label model_entry parsed in
+  match (model_unstring, model_concat, model_return) with
+  | ( Model.Stmt_unstring_delimited_by_operand
+        {
+          targets =
+            [
+              Model.Expr_variable { compact_name = left_compact; _ };
+              Model.Expr_variable { compact_name = right_compact; _ };
+            ];
+          _;
+        },
+      Model.Stmt_string_delimited_by_size
+        {
+          target = Model.Expr_variable { compact_name = joined_compact; _ };
+          sources =
+            [
+              Model.Expr_variable { compact_name = concat_left; _ };
+              Model.Expr_variable { compact_name = concat_right; _ };
+            ];
+          _;
+        },
+      Model.Stmt_return
+        { value = Model.Expr_variable { compact_name = returned_compact; _ }; _ }
+    )
+    when String.equal left_compact concat_left
+         && String.equal right_compact concat_right
+         && String.equal joined_compact returned_compact ->
+      assert_string_equal (label ^ " runtime UNSTRING return type") "Bytes<4>"
+        circuit.Cabol_midnight.Midnight_ir.return_type;
+      let official_text =
+        Cabol_midnight.Direct_zkir_emit.render_official_text ir
+      in
+      assert_contains_text (label ^ " runtime UNSTRING official ready")
+        {|"officialIrSourceJsonCandidateReady": true|} official_text;
+      assert_contains_text
+        (label ^ " runtime UNSTRING source plus delimiter input count")
+        {|"officialIrSourceJsonCandidateNumInputs": 6|} official_text;
+      assert_contains_text (label ^ " runtime UNSTRING byte-split source")
+        {|"bindingKind": "public-input-byte-split"|} official_text;
+      assert_contains_text (label ^ " runtime UNSTRING delimiter comparison")
+        {|"op": "test_eq"|} official_text;
+      assert_contains_text (label ^ " runtime UNSTRING delimiter assertion")
+        {|"op": "assert"|} official_text;
+      assert_contains_text (label ^ " runtime UNSTRING slice outputs")
+        {|"bindingKind": "slice-output"|} official_text;
+      assert_contains_text (label ^ " runtime UNSTRING concat output")
+        {|"bindingKind": "bytes-concat-output"|} official_text;
+      assert_contains_text (label ^ " runtime UNSTRING return width")
+        {|"fieldByteWidths": [ 1, 1, 1, 1 ]|} official_text;
+      assert_not_contains_text
+        (label ^ " runtime UNSTRING avoids delimiter blocker")
+        "official-irsource-source-unstring-delimiter-not-lowered" official_text;
+      assert_not_contains_text
+        (label ^ " runtime UNSTRING avoids slice alignment blocker")
+        "official-irsource-slice-field-alignment-unsupported" official_text
+  | ( Model.Stmt_unstring_delimited_by_operand _,
+      Model.Stmt_string_delimited_by_size _,
+      Model.Stmt_return _ ) ->
+      failwith
+        (label
+       ^ " expected UNSTRING targets, STRING sources, and returned value to \
+          match")
+  | _ ->
+      failwith
+        (label ^ " expected UNSTRING, STRING DELIMITED BY SIZE, and return model")
+
 let assert_midnight_inspect_replacing_ir label model_program model_entry
     model_move model_inspect model_return parsed =
   let ir, circuit = assert_midnight_lowering label model_entry parsed in
@@ -4823,6 +5103,29 @@ let assert_midnight_positive_intent label model_program (parsed : Ast.program) =
               model_return parsed_return;
             assert_midnight_string_concat_ir label model_program model_entry
               model_string model_return parsed
+        | ( (Model.Stmt_string_delimited_by_operand _ as model_string)
+            :: [ model_return ],
+            [ parsed_string; parsed_return ] ) ->
+            assert_midnight_string_statement_intent label model_program
+              model_string parsed_string;
+            assert_midnight_return_statement_intent label model_program
+              model_return parsed_return;
+            assert_midnight_runtime_string_ir label model_program model_entry
+              model_string model_return parsed
+        | ( [
+              (Model.Stmt_unstring_delimited_by_operand _ as model_unstring);
+              (Model.Stmt_string_delimited_by_size _ as model_concat);
+              model_return;
+            ],
+            [ parsed_unstring; parsed_concat; parsed_return ] ) ->
+            assert_midnight_unstring_statement_intent label model_program
+              model_unstring parsed_unstring;
+            assert_midnight_string_statement_intent label model_program
+              model_concat parsed_concat;
+            assert_midnight_return_statement_intent label model_program
+              model_return parsed_return;
+            assert_midnight_runtime_unstring_ir label model_program model_entry
+              model_unstring model_concat model_return parsed
         | ( [
               model_move;
               (Model.Stmt_inspect_replacing _ as model_inspect);
@@ -5248,6 +5551,16 @@ let statement_contains_intrinsic intrinsic_name = function
   | Model.Stmt_string_delimited_by_size { target; sources; _ } ->
       expression_contains_intrinsic intrinsic_name target
       || List.exists (expression_contains_intrinsic intrinsic_name) sources
+  | Model.Stmt_string_delimited_by_operand
+      { target; source; delimiter; _ } ->
+      expression_contains_intrinsic intrinsic_name target
+      || expression_contains_intrinsic intrinsic_name source
+      || expression_contains_intrinsic intrinsic_name delimiter
+  | Model.Stmt_unstring_delimited_by_operand
+      { source; delimiter; targets; _ } ->
+      expression_contains_intrinsic intrinsic_name source
+      || expression_contains_intrinsic intrinsic_name delimiter
+      || List.exists (expression_contains_intrinsic intrinsic_name) targets
   | Model.Stmt_inspect_replacing { target; search; replacement; _ } ->
       expression_contains_intrinsic intrinsic_name target
       || expression_contains_intrinsic intrinsic_name search
@@ -5683,6 +5996,93 @@ let assert_generated_model_skeleton () =
   | _ ->
       failwith
         "midnight STRING fixed-byte concat model must contain three declarations");
+  let runtime_string = Model.midnight_runtime_string_delimiter_program () in
+  assert_model_ids_nonempty "midnight runtime STRING delimiter model"
+    runtime_string;
+  assert_target "midnight runtime STRING delimiter model" "MIDNIGHT-ZKIR-V1"
+    runtime_string;
+  assert_backend "midnight runtime STRING delimiter model"
+    "official-direct-zkir" runtime_string;
+  if program_contains_intrinsic "PERSISTENT-HASH" runtime_string then
+    failwith
+      "midnight runtime STRING delimiter model must not contain hash intent";
+  if program_contains_intrinsic "IDENTITY" runtime_string then
+    failwith
+      "midnight runtime STRING delimiter model must not contain identity intent";
+  (match runtime_string.declarations with
+  | [ source_value; joined; delim ] ->
+      if source_value.semantic_domain <> Model.Domain_byte_vector then
+        failwith "midnight runtime STRING source must be byte-vector";
+      if source_value.privacy_role <> Model.Local_scratch then
+        failwith "midnight runtime STRING source must be local scratch";
+      if source_value.canonical_pic <> Some "PIC X(5)" then
+        failwith "midnight runtime STRING source must preserve Bytes<5>";
+      if joined.semantic_domain <> Model.Domain_byte_vector then
+        failwith "midnight runtime STRING result must be byte-vector";
+      if joined.privacy_role <> Model.Local_scratch then
+        failwith "midnight runtime STRING result must be local scratch";
+      if joined.canonical_pic <> Some "PIC X(2)" then
+        failwith "midnight runtime STRING result must preserve Bytes<2>";
+      if delim.semantic_domain <> Model.Domain_byte_vector then
+        failwith "midnight runtime STRING delimiter must be byte-vector";
+      if delim.privacy_role <> Model.Public_entry_input then
+        failwith "midnight runtime STRING delimiter must be public";
+      if delim.canonical_pic <> Some "PIC X(1)" then
+        failwith "midnight runtime STRING delimiter must preserve Bytes<1>"
+  | _ ->
+      failwith
+        "midnight runtime STRING delimiter model must contain three declarations");
+  let runtime_unstring = Model.midnight_runtime_unstring_delimiter_program () in
+  assert_model_ids_nonempty "midnight runtime UNSTRING delimiter model"
+    runtime_unstring;
+  assert_target "midnight runtime UNSTRING delimiter model" "MIDNIGHT-ZKIR-V1"
+    runtime_unstring;
+  assert_backend "midnight runtime UNSTRING delimiter model"
+    "official-direct-zkir" runtime_unstring;
+  if program_contains_intrinsic "PERSISTENT-HASH" runtime_unstring then
+    failwith
+      "midnight runtime UNSTRING delimiter model must not contain hash intent";
+  if program_contains_intrinsic "IDENTITY" runtime_unstring then
+    failwith
+      "midnight runtime UNSTRING delimiter model must not contain identity intent";
+  (match runtime_unstring.declarations with
+  | [ left_part; right_part; joined; source_value; delim ] ->
+      List.iter
+        (fun (label, declaration) ->
+          if declaration.Model.semantic_domain <> Model.Domain_byte_vector then
+            failwith
+              (Printf.sprintf
+                 "midnight runtime UNSTRING %s must be byte-vector" label))
+        [
+          ("left target", left_part);
+          ("right target", right_part);
+          ("joined result", joined);
+          ("source", source_value);
+          ("delimiter", delim);
+        ];
+      if left_part.privacy_role <> Model.Local_scratch then
+        failwith "midnight runtime UNSTRING left target must be local scratch";
+      if right_part.privacy_role <> Model.Local_scratch then
+        failwith "midnight runtime UNSTRING right target must be local scratch";
+      if joined.privacy_role <> Model.Local_scratch then
+        failwith "midnight runtime UNSTRING joined result must be local scratch";
+      if source_value.privacy_role <> Model.Public_entry_input then
+        failwith "midnight runtime UNSTRING source must be public";
+      if delim.privacy_role <> Model.Public_entry_input then
+        failwith "midnight runtime UNSTRING delimiter must be public";
+      if left_part.canonical_pic <> Some "PIC X(2)" then
+        failwith "midnight runtime UNSTRING left target must preserve Bytes<2>";
+      if right_part.canonical_pic <> Some "PIC X(2)" then
+        failwith "midnight runtime UNSTRING right target must preserve Bytes<2>";
+      if joined.canonical_pic <> Some "PIC X(4)" then
+        failwith "midnight runtime UNSTRING joined result must preserve Bytes<4>";
+      if source_value.canonical_pic <> Some "PIC X(5)" then
+        failwith "midnight runtime UNSTRING source must preserve Bytes<5>";
+      if delim.canonical_pic <> Some "PIC X(1)" then
+        failwith "midnight runtime UNSTRING delimiter must preserve Bytes<1>"
+  | _ ->
+      failwith
+        "midnight runtime UNSTRING delimiter model must contain five declarations");
   let fixed_byte_length = Model.midnight_fixed_byte_length_program () in
   assert_model_ids_nonempty "midnight fixed-byte LENGTH OF model"
     fixed_byte_length;
@@ -6116,6 +6516,10 @@ let assert_generated_model_invariants () =
     (Model.midnight_fixed_byte_constant_program ());
   assert_program_valid "midnight STRING fixed-byte concat model"
     (Model.midnight_string_fixed_byte_concat_program ());
+  assert_program_valid "midnight runtime STRING delimiter model"
+    (Model.midnight_runtime_string_delimiter_program ());
+  assert_program_valid "midnight runtime UNSTRING delimiter model"
+    (Model.midnight_runtime_unstring_delimiter_program ());
   assert_program_valid "midnight fixed-byte LENGTH OF model"
     (Model.midnight_fixed_byte_length_program ());
   assert_program_valid "midnight fixed-byte SLICE-BYTES model"
@@ -6588,6 +6992,78 @@ let assert_generated_model_positive_renderers () =
     "MIDNIGHT-ZKIR-V1" string_concat;
   assert_positive_parser_intent "midnight STRING fixed-byte concat renderer"
     string_concat_model string_concat;
+  let runtime_string_model =
+    Model.midnight_runtime_string_delimiter_program ()
+  in
+  let runtime_string =
+    render_positive_or_fail "midnight runtime STRING delimiter model"
+      runtime_string_model
+  in
+  assert_contains_text "midnight runtime STRING delimiter renderer"
+    "COMPILER-TARGET. MIDNIGHT-ZKIR-V1." runtime_string.source;
+  assert_contains_text "midnight runtime STRING delimiter renderer"
+    "WORKING-STORAGE SECTION." runtime_string.source;
+  assert_contains_text "midnight runtime STRING delimiter renderer"
+    "01 SOURCE-VALUE OCTET-VECTOR LENGTH 5 VALUE \"AB-CD\"."
+    runtime_string.source;
+  assert_contains_text "midnight runtime STRING delimiter renderer"
+    "01  JOINED OCTET-VECTOR LENGTH 2." runtime_string.source;
+  assert_contains_text "midnight runtime STRING delimiter renderer"
+    "LINKAGE SECTION." runtime_string.source;
+  assert_contains_text "midnight runtime STRING delimiter renderer"
+    "05  DELIM OCTET-VECTOR LENGTH 1." runtime_string.source;
+  assert_contains_text "midnight runtime STRING delimiter renderer"
+    "ENTRY-POINT RUN USING DELIM." runtime_string.source;
+  assert_contains_text "midnight runtime STRING delimiter renderer"
+    "STRING SOURCE-VALUE DELIMITED BY DELIM INTO JOINED"
+    runtime_string.source;
+  assert_contains_text "midnight runtime STRING delimiter renderer"
+    "GOBACK RETURNING JOINED." runtime_string.source;
+  assert_rendered_target "midnight runtime STRING delimiter renderer"
+    "MIDNIGHT-ZKIR-V1" runtime_string;
+  assert_positive_parser_intent "midnight runtime STRING delimiter renderer"
+    runtime_string_model runtime_string;
+  let runtime_unstring_model =
+    Model.midnight_runtime_unstring_delimiter_program ()
+  in
+  let runtime_unstring =
+    render_positive_or_fail "midnight runtime UNSTRING delimiter model"
+      runtime_unstring_model
+  in
+  assert_contains_text "midnight runtime UNSTRING delimiter renderer"
+    "COMPILER-TARGET. MIDNIGHT-ZKIR-V1." runtime_unstring.source;
+  assert_contains_text "midnight runtime UNSTRING delimiter renderer"
+    "WORKING-STORAGE SECTION." runtime_unstring.source;
+  assert_contains_text "midnight runtime UNSTRING delimiter renderer"
+    "01  LEFT-PART OCTET-VECTOR LENGTH 2." runtime_unstring.source;
+  assert_contains_text "midnight runtime UNSTRING delimiter renderer"
+    "01  RIGHT-PART OCTET-VECTOR LENGTH 2." runtime_unstring.source;
+  assert_contains_text "midnight runtime UNSTRING delimiter renderer"
+    "01  JOINED OCTET-VECTOR LENGTH 4." runtime_unstring.source;
+  assert_contains_text "midnight runtime UNSTRING delimiter renderer"
+    "LINKAGE SECTION." runtime_unstring.source;
+  assert_contains_text "midnight runtime UNSTRING delimiter renderer"
+    "05  SOURCE-VALUE OCTET-VECTOR LENGTH 5." runtime_unstring.source;
+  assert_contains_text "midnight runtime UNSTRING delimiter renderer"
+    "05  DELIM OCTET-VECTOR LENGTH 1." runtime_unstring.source;
+  assert_contains_text "midnight runtime UNSTRING delimiter renderer"
+    "ENTRY-POINT RUN USING SOURCE-VALUE DELIM." runtime_unstring.source;
+  assert_contains_text "midnight runtime UNSTRING delimiter renderer"
+    "UNSTRING SOURCE-VALUE" runtime_unstring.source;
+  assert_contains_text "midnight runtime UNSTRING delimiter renderer"
+    "DELIMITED BY DELIM" runtime_unstring.source;
+  assert_contains_text "midnight runtime UNSTRING delimiter renderer"
+    "INTO LEFT-PART RIGHT-PART" runtime_unstring.source;
+  assert_contains_text "midnight runtime UNSTRING delimiter renderer"
+    "STRING LEFT-PART DELIMITED BY SIZE" runtime_unstring.source;
+  assert_contains_text "midnight runtime UNSTRING delimiter renderer"
+    "RIGHT-PART DELIMITED BY SIZE" runtime_unstring.source;
+  assert_contains_text "midnight runtime UNSTRING delimiter renderer"
+    "GOBACK RETURNING JOINED." runtime_unstring.source;
+  assert_rendered_target "midnight runtime UNSTRING delimiter renderer"
+    "MIDNIGHT-ZKIR-V1" runtime_unstring;
+  assert_positive_parser_intent "midnight runtime UNSTRING delimiter renderer"
+    runtime_unstring_model runtime_unstring;
   let fixed_byte_length_model = Model.midnight_fixed_byte_length_program () in
   let fixed_byte_length =
     render_positive_or_fail "midnight fixed-byte LENGTH OF model"
@@ -9749,6 +10225,12 @@ let generated_proof_output_value label scenario ~section ~circuit ~index row =
     when scenario = Verified_fixed_byte_index_success ->
       replay_value_bytes_hex "02"
   | "returnValue", "run", "bytes"
+    when scenario = Verified_runtime_string_delimiter_success ->
+      replay_value_bytes_hex "4142"
+  | "returnValue", "run", "bytes"
+    when scenario = Verified_runtime_unstring_delimiter_success ->
+      replay_value_bytes_hex "41424344"
+  | "returnValue", "run", "bytes"
     when scenario = Verified_inspect_replacing_success ->
       replay_value_bytes_hex "5a425a425a"
   | "returnValue", "run", "bytes"
@@ -9919,6 +10401,9 @@ let generated_proof_runner_circuits_for_scenario = function
   | Verified_unit_exit_success | Verified_unit_goback_success -> [ "run" ]
   | Verified_string_fixed_byte_concat_success -> [ "join_bytes" ]
   | Verified_fixed_byte_slice_success -> [ "take_tail" ]
+  | Verified_runtime_string_delimiter_success
+  | Verified_runtime_unstring_delimiter_success ->
+      [ "run" ]
   | Verified_field_identity_success | Verified_byte_identity_success
   | Verified_uint64_identity_success | Verified_byte_constant_success
   | Verified_fixed_byte_length_success
@@ -12389,6 +12874,14 @@ let replay_program_for_scenario = function
       parse_rendered_source "verified STRING fixed-byte concat model"
         (render_positive_or_fail "verified STRING fixed-byte concat model"
            (Model.midnight_string_fixed_byte_concat_program ()))
+  | Verified_runtime_string_delimiter_success ->
+      parse_rendered_source "verified runtime STRING delimiter model"
+        (render_positive_or_fail "verified runtime STRING delimiter model"
+           (Model.midnight_runtime_string_delimiter_program ()))
+  | Verified_runtime_unstring_delimiter_success ->
+      parse_rendered_source "verified runtime UNSTRING delimiter model"
+        (render_positive_or_fail "verified runtime UNSTRING delimiter model"
+           (Model.midnight_runtime_unstring_delimiter_program ()))
   | Verified_fixed_byte_length_success ->
       parse_rendered_source "verified fixed-byte LENGTH OF model"
         (render_positive_or_fail "verified fixed-byte LENGTH OF model"
@@ -12638,6 +13131,25 @@ let abi_generated_single_replay_input scenario abi =
       generated_replay_input_json ~contract ~circuit:"join_bytes"
         ~entry_arguments:[ part_a; part_b ] ~ledger_snapshots:[]
         ~witness_returns:[]
+  | Verified_runtime_string_delimiter_success ->
+      let delim =
+        abi_entry_argument label abi ~entry_name:"run" ~name:"delim"
+          ~value:(replay_value_bytes_hex "2d")
+      in
+      generated_replay_input_json ~contract ~circuit:"run"
+        ~entry_arguments:[ delim ] ~ledger_snapshots:[] ~witness_returns:[]
+  | Verified_runtime_unstring_delimiter_success ->
+      let source_value =
+        abi_entry_argument label abi ~entry_name:"run" ~name:"source_value"
+          ~value:(replay_value_bytes_hex "41427c4344")
+      in
+      let delim =
+        abi_entry_argument label abi ~entry_name:"run" ~name:"delim"
+          ~value:(replay_value_bytes_hex "7c")
+      in
+      generated_replay_input_json ~contract ~circuit:"run"
+        ~entry_arguments:[ source_value; delim ] ~ledger_snapshots:[]
+        ~witness_returns:[]
   | Verified_fixed_byte_length_success ->
       let source_value =
         abi_entry_argument label abi ~entry_name:"run" ~name:"source_value"
@@ -12851,6 +13363,10 @@ let compile_midnight_replay_scenario scenario iteration =
         generated_proof_runner_script scenario abi
     | Verified_string_fixed_byte_concat_success ->
         generated_proof_runner_script scenario abi
+    | Verified_runtime_string_delimiter_success ->
+        generated_proof_runner_script scenario abi
+    | Verified_runtime_unstring_delimiter_success ->
+        generated_proof_runner_script scenario abi
     | Verified_fixed_byte_length_success ->
         generated_proof_runner_script scenario abi
     | Verified_fixed_byte_slice_success ->
@@ -12919,6 +13435,8 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verified_field_identity_success | Verified_boolean_identity_success
     | Verified_boolean_identity_false_success | Verified_byte_constant_success
     | Verified_string_fixed_byte_concat_success
+    | Verified_runtime_string_delimiter_success
+    | Verified_runtime_unstring_delimiter_success
     | Verified_fixed_byte_length_success
     | Verified_fixed_byte_slice_success
     | Verified_fixed_byte_index_success
@@ -13332,6 +13850,9 @@ let assert_replay_artifact scenario json =
       assert_entry_argument_replay_input_row scenario json
   | Verified_string_fixed_byte_concat_success ->
       assert_string_concat_replay_input_rows scenario json
+  | Verified_runtime_string_delimiter_success
+  | Verified_runtime_unstring_delimiter_success ->
+      assert_runtime_string_delimiter_replay_input_rows scenario json
   | Verified_fixed_byte_index_success ->
       assert_fixed_byte_index_replay_input_rows scenario json
   | Verified_inspect_replacing_success
@@ -13362,6 +13883,8 @@ let assert_replay_artifact scenario json =
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_string_fixed_byte_concat_success
+  | Verified_runtime_string_delimiter_success
+  | Verified_runtime_unstring_delimiter_success
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -13456,6 +13979,8 @@ let assert_replay_artifact scenario json =
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_byte_constant_success
   | Verified_string_fixed_byte_concat_success
+  | Verified_runtime_string_delimiter_success
+  | Verified_runtime_unstring_delimiter_success
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success

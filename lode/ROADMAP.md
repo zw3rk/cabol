@@ -474,7 +474,11 @@ narrow source-level fixtures: fixed byte constants are tracked through
 references/bindings, delimiter positions lower to explicit assertions,
 constant prefix/split slices emit `slice-output` bindings, and verified
 official-direct replay covers both a prefix return and an
-`UNSTRING`-then-reconstruct return. Runtime pointer forms still keep
+`UNSTRING`-then-reconstruct return. Generated property ownership now
+covers both delimiter-only fixtures through typed models, positive
+rendering, parser/lowerer intent checks, ABI-derived replay rows,
+proof-output assertions, and the 54-scenario replay determinism guard.
+Runtime pointer forms still keep
 direct/raw handoff but block official IrSource with source-specific
 pointer blockers, and dynamic-loop delimiter/pointer forms keep their
 dynamic source-shape blockers until their guarded-loop semantics are

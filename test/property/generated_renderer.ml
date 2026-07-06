@@ -272,6 +272,8 @@ let render_persistent_hash_statement program = function
   | Model.Stmt_assign { statement_id; _ }
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
+  | Model.Stmt_string_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
@@ -398,6 +400,8 @@ let render_variable_disclosure_statement program = function
   | Model.Stmt_assign { statement_id; _ }
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
+  | Model.Stmt_string_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
@@ -453,6 +457,8 @@ let disclosure_variable_declarations program = function
   | Model.Stmt_assign { statement_id; _ }
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
+  | Model.Stmt_string_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
@@ -588,6 +594,8 @@ let render_witness_call_statement program = function
   | Model.Stmt_assign { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
+  | Model.Stmt_string_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
@@ -643,6 +651,8 @@ let render_persistent_hash_assignment_statement program = function
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
+  | Model.Stmt_string_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
@@ -885,6 +895,8 @@ let render_return_statement program = function
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
+  | Model.Stmt_string_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
@@ -932,6 +944,8 @@ let render_string_delimited_by_size_statement program = function
               "Midnight STRING renderer expects two variable sources and one \
                variable target";
         ]
+  | Model.Stmt_string_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
   | Model.Stmt_assign { statement_id; _ }
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
@@ -947,6 +961,111 @@ let render_string_delimited_by_size_statement program = function
             ~message:
               "Midnight STRING renderer expected STRING DELIMITED BY SIZE \
                statement first";
+        ]
+
+let render_string_delimited_by_operand_statement program = function
+  | Model.Stmt_string_delimited_by_operand
+      {
+        target = Model.Expr_variable target;
+        source = Model.Expr_variable source;
+        delimiter = Model.Expr_variable delimiter;
+        _;
+      } -> (
+      match
+        ( expression_variable_source program source.compact_name,
+          expression_variable_source program delimiter.compact_name,
+          expression_variable_source program target.compact_name )
+      with
+      | Ok source_name, Ok delimiter_name, Ok target_name ->
+          Ok
+            [
+              Printf.sprintf "    STRING %s DELIMITED BY %s INTO %s"
+                source_name delimiter_name target_name;
+              "    END-STRING.";
+            ]
+      | Error error, _, _ | _, Error error, _ | _, _, Error error ->
+          Error [ error ])
+  | Model.Stmt_string_delimited_by_operand { statement_id; _ } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight runtime STRING renderer expects variable source, \
+               delimiter, and target";
+        ]
+  | Model.Stmt_string_delimited_by_size { statement_id; _ }
+  | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_assign { statement_id; _ }
+  | Model.Stmt_call { statement_id; _ }
+  | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_inspect_replacing { statement_id; _ }
+  | Model.Stmt_inspect_tallying { statement_id; _ }
+  | Model.Stmt_reject { statement_id; _ }
+  | Model.Stmt_return { statement_id; _ }
+  | Model.Stmt_exit_circuit { statement_id }
+  | Model.Stmt_goback { statement_id } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight runtime STRING renderer expected STRING DELIMITED BY \
+               operand statement first";
+        ]
+
+let render_unstring_delimited_by_operand_statement program = function
+  | Model.Stmt_unstring_delimited_by_operand
+      {
+        source = Model.Expr_variable source;
+        delimiter = Model.Expr_variable delimiter;
+        targets =
+          [
+            Model.Expr_variable left_target;
+            Model.Expr_variable right_target;
+          ];
+        _;
+      } -> (
+      match
+        ( expression_variable_source program source.compact_name,
+          expression_variable_source program delimiter.compact_name,
+          expression_variable_source program left_target.compact_name,
+          expression_variable_source program right_target.compact_name )
+      with
+      | Ok source_name, Ok delimiter_name, Ok left_name, Ok right_name ->
+          Ok
+            [
+              Printf.sprintf "    UNSTRING %s" source_name;
+              Printf.sprintf "        DELIMITED BY %s" delimiter_name;
+              Printf.sprintf "        INTO %s %s" left_name right_name;
+              "    END-UNSTRING.";
+            ]
+      | Error error, _, _, _ | _, Error error, _, _
+      | _, _, Error error, _ | _, _, _, Error error ->
+          Error [ error ])
+  | Model.Stmt_unstring_delimited_by_operand { statement_id; _ } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight runtime UNSTRING renderer expects variable source, \
+               delimiter, and two variable targets";
+        ]
+  | Model.Stmt_string_delimited_by_size { statement_id; _ }
+  | Model.Stmt_string_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_assign { statement_id; _ }
+  | Model.Stmt_call { statement_id; _ }
+  | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_inspect_replacing { statement_id; _ }
+  | Model.Stmt_inspect_tallying { statement_id; _ }
+  | Model.Stmt_reject { statement_id; _ }
+  | Model.Stmt_return { statement_id; _ }
+  | Model.Stmt_exit_circuit { statement_id }
+  | Model.Stmt_goback { statement_id } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight runtime UNSTRING renderer expected UNSTRING \
+               DELIMITED BY operand statement first";
         ]
 
 let render_constant_arithmetic_operand = function
@@ -1011,6 +1130,8 @@ let render_constant_arithmetic_assignment_statement program = function
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
+  | Model.Stmt_string_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
@@ -1067,6 +1188,8 @@ let render_identity_assignment_statement program = function
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
+  | Model.Stmt_string_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
@@ -1129,6 +1252,8 @@ let identity_assignment_declarations program = function
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
+  | Model.Stmt_string_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
@@ -1620,6 +1745,235 @@ let render_midnight_string_fixed_byte_concat_program program =
             ~message:"Midnight STRING concat renderer expects one entry point";
         ]
 
+let render_midnight_runtime_string_delimiter_program program =
+  match program.Model.entry_points with
+  | [ entry ] -> (
+      match (entry.public_arguments, entry.statements) with
+      | [ delimiter_argument ], [ string_statement; return_statement ] -> (
+          match
+            ( render_string_delimited_by_operand_statement program
+                string_statement,
+              render_return_statement program return_statement,
+              return_variable_declaration program return_statement )
+          with
+          | Error errors, _, _ | _, Error errors, _ -> Error errors
+          | _, _, None ->
+              Error
+                [
+                  render_error ~model_id:entry.entry_id
+                    ~code:"CABOL-RENDER-SHAPE"
+                    ~message:
+                      "Midnight runtime STRING renderer expects a bound return \
+                       value";
+                ]
+          | Ok string_lines, Ok return_lines, Some target_declaration
+            when delimiter_argument.privacy_role = Model.Public_entry_input
+                 && delimiter_argument.semantic_domain = Model.Domain_byte_vector
+                 && target_declaration.privacy_role = Model.Local_scratch
+                 && target_declaration.semantic_domain = Model.Domain_byte_vector
+            -> (
+              let source_declarations =
+                program.declarations
+                |> List.filter (fun declaration ->
+                       declaration.Model.privacy_role = Model.Local_scratch
+                       && not
+                            (String.equal declaration.compact_name
+                               target_declaration.compact_name))
+              in
+              match
+                ( render_declaration_list render_initialized_constant_declaration
+                    source_declarations,
+                  render_declaration target_declaration,
+                  render_declaration ~level:"    05" delimiter_argument )
+              with
+              | Ok source_lines, Ok target_line, Ok delimiter_line ->
+                  let source =
+                    concat_lines
+                      ([
+                         "IDENTIFICATION DIVISION.";
+                         Printf.sprintf "CONTRACT-ID. %s."
+                           program.contract_name;
+                         "";
+                         "ENVIRONMENT DIVISION.";
+                         "CONFIGURATION SECTION.";
+                         "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+                         "";
+                         "DATA DIVISION.";
+                         "WORKING-STORAGE SECTION.";
+                       ]
+                      @ source_lines
+                      @ [
+                          target_line;
+                          "";
+                          "LINKAGE SECTION.";
+                          Printf.sprintf "01  %s-INPUTS." entry.source_name;
+                          delimiter_line;
+                          "";
+                          "PROCEDURE DIVISION.";
+                          Printf.sprintf "ENTRY-POINT %s USING %s."
+                            entry.source_name delimiter_argument.source_name;
+                        ]
+                      @ string_lines @ return_lines
+                      @ [
+                          "";
+                          Printf.sprintf "END CONTRACT %s."
+                            program.contract_name;
+                        ])
+                  in
+                  Ok
+                    {
+                      renderer_id = positive_renderer_id;
+                      program_id = program.program_id;
+                      contract_name = program.contract_name;
+                      target = program.target;
+                      source;
+                      source_model_ids = all_ids program;
+                    }
+              | Error errors, _, _ -> Error errors
+              | _, Error error, _ | _, _, Error error -> Error [ error ])
+          | Ok _, Ok _, Some _ ->
+              Error
+                [
+                  render_error ~model_id:entry.entry_id
+                    ~code:"CABOL-RENDER-SHAPE"
+                    ~message:
+                      "Midnight runtime STRING renderer expects one public \
+                       delimiter and one local byte-vector return";
+                ])
+      | _ ->
+          Error
+            [
+              render_error ~model_id:entry.entry_id ~code:"CABOL-RENDER-SHAPE"
+                ~message:
+                  "Midnight runtime STRING renderer expects one public \
+                   delimiter, one STRING statement, and one return";
+            ])
+  | _ ->
+      Error
+        [
+          render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight runtime STRING renderer expects one entry point";
+        ]
+
+let render_midnight_runtime_unstring_delimiter_program program =
+  match program.Model.entry_points with
+  | [ entry ] -> (
+      match (entry.public_arguments, entry.statements) with
+      | ( [ source_argument; delimiter_argument ],
+          [ unstring_statement; concat_statement; return_statement ] ) -> (
+          match
+            ( render_unstring_delimited_by_operand_statement program
+                unstring_statement,
+              render_string_delimited_by_size_statement program concat_statement,
+              render_return_statement program return_statement,
+              return_variable_declaration program return_statement )
+          with
+          | Error errors, _, _, _ | _, Error errors, _, _
+          | _, _, Error errors, _ ->
+              Error errors
+          | _, _, _, None ->
+              Error
+                [
+                  render_error ~model_id:entry.entry_id
+                    ~code:"CABOL-RENDER-SHAPE"
+                    ~message:
+                      "Midnight runtime UNSTRING renderer expects a bound \
+                       return value";
+                ]
+          | ( Ok unstring_lines,
+              Ok concat_lines_,
+              Ok return_lines,
+              Some return_declaration )
+            when source_argument.privacy_role = Model.Public_entry_input
+                 && delimiter_argument.privacy_role = Model.Public_entry_input
+                 && source_argument.semantic_domain = Model.Domain_byte_vector
+                 && delimiter_argument.semantic_domain = Model.Domain_byte_vector
+                 && return_declaration.privacy_role = Model.Local_scratch
+                 && return_declaration.semantic_domain = Model.Domain_byte_vector
+            -> (
+              let working_declarations =
+                program.declarations
+                |> List.filter (fun declaration ->
+                       declaration.Model.privacy_role = Model.Local_scratch)
+              in
+              match
+                ( render_declaration_list render_declaration
+                    working_declarations,
+                  render_declaration ~level:"    05" source_argument,
+                  render_declaration ~level:"    05" delimiter_argument )
+              with
+              | Ok working_lines, Ok source_line, Ok delimiter_line ->
+                  let source =
+                    concat_lines
+                      ([
+                         "IDENTIFICATION DIVISION.";
+                         Printf.sprintf "CONTRACT-ID. %s."
+                           program.contract_name;
+                         "";
+                         "ENVIRONMENT DIVISION.";
+                         "CONFIGURATION SECTION.";
+                         "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+                         "";
+                         "DATA DIVISION.";
+                         "WORKING-STORAGE SECTION.";
+                       ]
+                      @ working_lines
+                      @ [
+                          "";
+                          "LINKAGE SECTION.";
+                          Printf.sprintf "01  %s-INPUTS." entry.source_name;
+                          source_line;
+                          delimiter_line;
+                          "";
+                          "PROCEDURE DIVISION.";
+                          Printf.sprintf "ENTRY-POINT %s USING %s %s."
+                            entry.source_name source_argument.source_name
+                            delimiter_argument.source_name;
+                        ]
+                      @ unstring_lines @ concat_lines_ @ return_lines
+                      @ [
+                          "";
+                          Printf.sprintf "END CONTRACT %s."
+                            program.contract_name;
+                        ])
+                  in
+                  Ok
+                    {
+                      renderer_id = positive_renderer_id;
+                      program_id = program.program_id;
+                      contract_name = program.contract_name;
+                      target = program.target;
+                      source;
+                      source_model_ids = all_ids program;
+                    }
+              | Error errors, _, _ -> Error errors
+              | _, Error error, _ | _, _, Error error -> Error [ error ])
+          | Ok _, Ok _, Ok _, Some _ ->
+              Error
+                [
+                  render_error ~model_id:entry.entry_id
+                    ~code:"CABOL-RENDER-SHAPE"
+                    ~message:
+                      "Midnight runtime UNSTRING renderer expects two public \
+                       byte-vector inputs and one local byte-vector return";
+                ])
+      | _ ->
+          Error
+            [
+              render_error ~model_id:entry.entry_id ~code:"CABOL-RENDER-SHAPE"
+                ~message:
+                  "Midnight runtime UNSTRING renderer expects public source \
+                   and delimiter arguments, UNSTRING, STRING, and return";
+            ])
+  | _ ->
+      Error
+        [
+          render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight runtime UNSTRING renderer expects one entry point";
+        ]
+
 let render_length_of_assignment_statement program = function
   | Model.Stmt_assign
       {
@@ -1655,6 +2009,8 @@ let render_length_of_assignment_statement program = function
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
+  | Model.Stmt_string_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
@@ -1806,6 +2162,8 @@ let render_slice_bytes_assignment_statement program = function
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
+  | Model.Stmt_string_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
@@ -1953,6 +2311,8 @@ let render_index_access_assignment_statement program = function
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
+  | Model.Stmt_string_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
@@ -2093,6 +2453,8 @@ let render_variable_move_statement program = function
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
+  | Model.Stmt_string_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
@@ -2144,6 +2506,8 @@ let render_inspect_replacing_statement program = function
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
+  | Model.Stmt_string_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
   | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
@@ -2189,6 +2553,8 @@ let render_inspect_tallying_statement program = function
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
+  | Model.Stmt_string_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
@@ -2617,6 +2983,14 @@ let render_midnight_program program =
     String.equal program.Model.program_id
       "model:program:midnight:string-fixed-byte-concat"
   then render_midnight_string_fixed_byte_concat_program program
+  else if
+    String.equal program.Model.program_id
+      "model:program:midnight:runtime-string-delimiter"
+  then render_midnight_runtime_string_delimiter_program program
+  else if
+    String.equal program.Model.program_id
+      "model:program:midnight:runtime-unstring-delimiter"
+  then render_midnight_runtime_unstring_delimiter_program program
   else if
     String.equal program.Model.program_id
       "model:program:midnight:fixed-byte-length"
