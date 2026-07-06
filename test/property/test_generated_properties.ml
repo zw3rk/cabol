@@ -1460,6 +1460,12 @@ let scenario_contract = function
       "PURE-HASH-COMMITMENT"
 
 let model_program_for_replay_scenario = function
+  | Successful_replay | Verified_success | Overwide_public_input
+  | Proof_output_circuit_mismatch | Proof_output_not_object
+  | Verification_circuit_mismatch | Verification_output_not_object
+  | Verification_success_conflict | Verification_success_not_boolean
+  | Verifier_reject | Contract_reject ->
+      Some (Generated_model.midnight_pure_hash_program ())
   | Verified_ledger_success | Ledger_snapshot_overflow ->
       Some (Generated_model.midnight_read_only_ledger_program ())
   | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
@@ -1509,23 +1515,28 @@ let model_program_for_replay_scenario = function
       Some (Generated_model.midnight_disclosed_ledger_bytes_program ())
   | Verified_disclosed_field_success ->
       Some (Generated_model.midnight_disclosed_ledger_field_program ())
-  | Static_readiness | Successful_replay | Verified_success
+  | Static_readiness
   | Verified_byte_constant_success
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_unit_exit_success | Verified_unit_goback_success
-  | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
-  | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
-  | Proof_output_not_object | Verification_circuit_mismatch
-  | Verification_output_not_object | Verification_success_conflict
-  | Verification_success_not_boolean | Verifier_reject | Contract_reject
+  | Replay_invalid_json | Replay_top_level_array
+  | Replay_missing_entry_arguments_section
   | Verified_incomplete_replay_coverage | Verified_bulletin_bundle_success ->
       None
 
 let find_model_replay_scenario harness_scenario
     (program : Generated_model.program) =
-  let expected_name = scenario_name harness_scenario in
+  let expected_name =
+    match harness_scenario with
+    | Proof_output_circuit_mismatch | Proof_output_not_object
+    | Verification_circuit_mismatch | Verification_output_not_object
+    | Verification_success_conflict | Verification_success_not_boolean
+    | Verifier_reject | Contract_reject ->
+        "verified-success"
+    | _ -> scenario_name harness_scenario
+  in
   match
     program.scenarios
     |> List.filter (fun scenario ->
@@ -1535,12 +1546,12 @@ let find_model_replay_scenario harness_scenario
   | [] ->
       failwith
         (Printf.sprintf
-           "replay scenario %s is not owned by generated model program %s"
+           "replay payload scenario %s is not owned by generated model program %s"
            expected_name program.contract_name)
   | _ :: _ :: _ ->
       failwith
         (Printf.sprintf
-           "replay scenario %s is ambiguous in generated model program %s"
+           "replay payload scenario %s is ambiguous in generated model program %s"
            expected_name program.contract_name)
 
 let model_scenario_for_replay scenario =
@@ -2500,6 +2511,12 @@ let assert_witness_replay_input_row scenario json =
   assert_int [ "officialDirectProofRunner"; "requiredReplayInputCount" ] 1 json
 
 let expected_entry_argument_replay_row = function
+  | Successful_replay | Verified_success | Overwide_public_input
+  | Proof_output_circuit_mismatch | Proof_output_not_object
+  | Verification_circuit_mismatch | Verification_output_not_object
+  | Verification_success_conflict | Verification_success_not_boolean
+  | Verifier_reject | Contract_reject ->
+      Some ("passing_secret", "bytes", "Bytes<32>", "bytesHex")
   | Verified_disclosed_write_success ->
       Some ("passing_value", "uint", "Uint<64>", "integer")
   | Verified_disclosed_bytes_success ->
@@ -2513,7 +2530,7 @@ let expected_entry_argument_replay_row = function
   | Verified_uint64_identity_success | Uint64_identity_negative
   | Uint64_identity_overflow ->
       Some ("source_value", "uint", "Uint<64>", "integer")
-  | Static_readiness | Successful_replay | Verified_success
+  | Static_readiness
   | Verified_witness_hash_disclose_success | Witness_hash_short_return
   | Verified_byte_constant_success | Verified_string_fixed_byte_concat_success
   | Verified_runtime_string_delimiter_success
@@ -2536,11 +2553,8 @@ let expected_entry_argument_replay_row = function
   | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
   | Boolean_identity_wrong_domain
-  | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
-  | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
-  | Proof_output_not_object | Verification_circuit_mismatch
-  | Verification_output_not_object | Verification_success_conflict
-  | Verification_success_not_boolean | Verifier_reject | Contract_reject
+  | Replay_invalid_json | Replay_top_level_array
+  | Replay_missing_entry_arguments_section
   | Verified_incomplete_replay_coverage | Verified_bulletin_bundle_success ->
       None
 
@@ -6499,6 +6513,25 @@ let assert_generated_model_skeleton () =
   assert_backend "midnight pure-hash model" "official-direct-zkir" midnight;
   if not (program_contains_intrinsic "PERSISTENT-HASH" midnight) then
     failwith "midnight pure-hash model must preserve intrinsic hash intent";
+  let pure_hash_replay_scenarios =
+    [
+      "successful-replay";
+      "verified-success";
+      "overwide-public-input";
+    ]
+  in
+  assert_model_scenario_names "midnight pure-hash scenarios"
+    pure_hash_replay_scenarios midnight;
+  List.iter
+    (fun name ->
+      let expected_hex =
+        if String.equal name "overwide-public-input" then
+          base_secret_hex ^ "20"
+        else base_secret_hex
+      in
+      assert_single_entry_scenario "midnight pure-hash scenarios" midnight
+        name "passing_secret" (`Bytes_hex expected_hex))
+    pure_hash_replay_scenarios;
   let disclosed_write = Model.midnight_disclosed_ledger_write_program () in
   assert_model_ids_nonempty "midnight disclosed ledger write model"
     disclosed_write;
@@ -14560,18 +14593,9 @@ let abi_generated_single_replay_input scenario abi =
   | Verification_circuit_mismatch | Verification_output_not_object
   | Verification_success_conflict | Verification_success_not_boolean
   | Verifier_reject | Contract_reject ->
-      let bytes_hex =
-        base_secret_hex
-        ^ if scenario = Overwide_public_input then "20" else ""
-      in
-      let passing_secret =
-        abi_entry_argument label abi ~entry_name:"commit"
-          ~name:"passing_secret"
-          ~value:(replay_value_bytes_hex bytes_hex)
-      in
-      generated_replay_input_json ~contract ~circuit:"commit"
-        ~entry_arguments:[ passing_secret ] ~ledger_snapshots:[]
-        ~witness_returns:[]
+      failwith
+        (scenario_name scenario
+       ^ " must be routed through a generated model replay scenario")
   | Verified_disclosed_write_success ->
       failwith
         (scenario_name scenario
@@ -15256,7 +15280,12 @@ let assert_replay_artifact scenario json =
   | Verified_disclosed_field_success | Verified_byte_identity_success
   | Verified_uint64_identity_success | Byte_identity_short_input
   | Uint64_identity_negative | Uint64_identity_overflow
-  | Verified_fixed_byte_length_success | Verified_fixed_byte_slice_success ->
+  | Verified_fixed_byte_length_success | Verified_fixed_byte_slice_success
+  | Successful_replay | Verified_success | Overwide_public_input
+  | Proof_output_circuit_mismatch | Proof_output_not_object
+  | Verification_circuit_mismatch | Verification_output_not_object
+  | Verification_success_conflict | Verification_success_not_boolean
+  | Verifier_reject | Contract_reject ->
       assert_entry_argument_replay_input_row scenario json
   | Verified_string_fixed_byte_concat_success ->
       assert_string_concat_replay_input_rows scenario json

@@ -177,6 +177,12 @@ Boolean identity true/false/wrong-domain trio now follow the same
 model-owned replay path: scenario inputs carry payload values and expected
 local phases, while `inputAdapterContract` remains the source of row names,
 sections, compact types, and boundary kinds.
+Pure-hash replay payloads now follow that path too: `successful-replay`,
+`verified-success`, and `overwide-public-input` source `passing_secret`
+from typed `Generated_model.scenario.inputs`; malformed proof-output,
+verifier-output, verifier-reject, and contract-reject runner mutation
+cases reuse the generated `verified-success` payload while their mutated
+runner behavior remains harness-owned.
 The already-promoted straight-line runtime `STRING`/`UNSTRING` delimiter
 and bounded pointer successes now use the same model-owned path for their
 public delimiter, source, and pointer payloads, instead of relying on a
@@ -196,8 +202,11 @@ and `proofPlan.localProofOutputs` still owns ledger-write output rows.
 Normal generated replay-schema input rows are now emitted from the
 lowered `contract.midnight-abi.json` / `inputAdapterContract` rows for
 the current matrix, including entry arguments, ledger snapshots, witness
-returns, grouped ledger leaves, and bulletin-board bundle members; only
-malformed replay-shape fixtures remain hand-authored. Generated
+returns, grouped ledger leaves, and bulletin-board bundle members. The
+remaining harness-owned replay payloads are the zero-input constant/unit
+payloads, bulletin bundle helpers, and malformed top-level replay files;
+malformed proof/verifier/contract runner mutations reuse a valid
+generated payload. Generated
 entry-argument replay validation now also covers an exact `Bytes<32>`
 identity short input plus `Uint<64>` negative and overflow identity inputs,
 all failing in the local input adapter before proof-runner invocation. The

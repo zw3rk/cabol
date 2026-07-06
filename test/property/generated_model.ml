@@ -3249,6 +3249,77 @@ let midnight_pure_hash_program () =
       expected_outcome = success "model:outcome:midnight:success";
     }
   in
+  let base_secret_hex =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
+  let secret_value ~value_id ~bytes_hex =
+    Scenario_bytes_hex
+      {
+        value_id;
+        bytes_hex;
+        semantic_domain = Domain_byte_vector;
+        private_payload = false;
+      }
+  in
+  let replay_success_scenario name =
+    {
+      scenario_id = "model:scenario:midnight:pure-hash:" ^ name;
+      scenario_name = name;
+      entry_point = "commit";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "pure-hash"; entry_name = "COMMIT" };
+      inputs =
+        [
+          {
+            input_id = "model:input:midnight:pure-hash:" ^ name;
+            compact_name = "passing_secret";
+            value =
+              secret_value
+                ~value_id:("model:value:midnight:pure-hash:" ^ name)
+                ~bytes_hex:base_secret_hex;
+            declaration = midnight_secret_declaration;
+          };
+        ];
+      expected_outcome = success ("model:outcome:midnight:pure-hash:" ^ name);
+    }
+  in
+  let overwide_scenario =
+    let name = "overwide-public-input" in
+    {
+      scenario_id = "model:scenario:midnight:pure-hash:" ^ name;
+      scenario_name = name;
+      entry_point = "commit";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "pure-hash"; entry_name = "COMMIT" };
+      inputs =
+        [
+          {
+            input_id = "model:input:midnight:pure-hash:" ^ name;
+            compact_name = "passing_secret";
+            value =
+              secret_value
+                ~value_id:("model:value:midnight:pure-hash:" ^ name)
+                ~bytes_hex:(base_secret_hex ^ "20");
+            declaration = midnight_secret_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_failure
+          {
+            failure_id = "model:failure:midnight:pure-hash:" ^ name;
+            phase = Phase_input_adapter;
+            diagnostic_code = "MIDNIGHT-SIZE-001";
+            source_construct = "ENTRY-POINT COMMIT USING PASSING-SECRET";
+            private_data_must_be_redacted = false;
+          };
+    }
+  in
+  let replay_scenarios =
+    [ "successful-replay"; "verified-success" ]
+    |> List.map replay_success_scenario
+  in
   {
     program_id = "model:program:midnight:pure-hash";
     contract_name = "PURE-HASH-COMMITMENT";
@@ -3298,7 +3369,7 @@ let midnight_pure_hash_program () =
       ];
     declarations = [ midnight_secret_declaration; midnight_commitment_declaration ];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios = replay_scenarios @ [ overwide_scenario ];
     expected_outcome = success "model:outcome:midnight:program";
   }
 

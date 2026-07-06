@@ -3698,8 +3698,15 @@ short `Bytes<32>` ledger snapshot. Normal generated replay input rows
 for the current replay-schema matrix are now emitted from the lowered
 `contract.midnight-abi.json` / `inputAdapterContract` rows before the
 backend validates them: entry arguments, ledger snapshots, and witness
-callbacks use ABI-selected compact names and sections, while only the
-malformed top-level/section replay fixtures remain hand-authored.
+callbacks use ABI-selected compact names and sections. Pure-hash
+`successful-replay`, `verified-success`, and `overwide-public-input`
+now source `passing_secret` from typed generated scenario inputs; the
+malformed proof-output, verifier-output, verifier-reject, and
+contract-reject harness cases reuse the generated `verified-success`
+payload while keeping their mutated runner behavior harness-owned. The
+remaining hand-authored replay payloads are the zero-input constant/unit
+payloads, bulletin bundle helper rows, and malformed top-level/section
+replay fixtures.
 Map-shaped ledger snapshot replay
 validation is now covered by focused Midnight backend tests instead of
 the generated replay-schema property: ABI/proof-boundary rows expose
@@ -6037,6 +6044,14 @@ successes now follow that path as well: delimiter bytes, public sources,
 and pointer integers come from `Generated_model.scenario.inputs`, while
 the ABI contract remains authoritative for compact names, sections,
 types, and boundary kinds. The same model-owned replay discipline
+now covers the pure-hash public-entry replay payloads:
+`successful-replay` and `verified-success` carry the exact 32-byte
+`passing_secret`, and `overwide-public-input` carries the one-byte-long
+variant that still fails in `input-adapter` with `MIDNIGHT-SIZE-001`.
+Proof-output, verifier-output, verifier-reject, and contract-reject
+mutation scenarios alias the generated `verified-success` payload; only
+their runner mutation expectations remain harness-owned. The same
+model-owned replay discipline
 now covers the source-level fixed-byte public-entry success family:
 `STRING ... DELIMITED BY SIZE` concat, exact `LENGTH OF`, `SLICE-BYTES`,
 one-byte indexed read, `INSPECT ... REPLACING` ALL/FIRST/LEADING, and
