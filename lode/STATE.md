@@ -3651,8 +3651,11 @@ Midnight scalar Field disclosed ledger-write model, a Midnight scalar
 Field `FUNCTION IDENTITY` assignment-return model, a Midnight scalar
 Boolean `FUNCTION IDENTITY` assignment-return model, Midnight scalar and
 byte-vector read-only ledger models, a Midnight fixed-byte constant
-return model, a Midnight Boolean value constant return model, a Midnight
-scalar Field constant return model, a Midnight witness-backed
+return model, a Midnight source-level fixed-byte `STRING ... DELIMITED
+BY SIZE` concat model, a Midnight source-level exact-byte `LENGTH OF`
+model, a Midnight source-level fixed-byte `SLICE-BYTES` model, a
+Midnight Boolean value constant return model, a Midnight scalar Field
+constant return model, a Midnight witness-backed
 hash-disclosure model, a Midnight source-level
 constant-only `Uint<64>` arithmetic model, a Midnight two-entry privacy
 bulletin-board model, a rejected `PLUTUS-UPLC-V3` model, and an overwide
@@ -3675,8 +3678,11 @@ Midnight exact byte-vector disclosed ledger-write, Midnight scalar Field
 disclosed ledger-write, Midnight scalar Field `FUNCTION IDENTITY`
 assignment-return, Midnight scalar Boolean `FUNCTION IDENTITY`
 assignment-return, Midnight scalar and byte-vector read-only ledger,
-Midnight fixed-byte constant return, Midnight Boolean value constant
-return, Midnight scalar Field constant return, Midnight exact byte-vector
+Midnight fixed-byte constant return, Midnight source-level fixed-byte
+`STRING ... DELIMITED BY SIZE` concat return, Midnight source-level
+exact-byte `LENGTH OF` return, Midnight source-level fixed-byte
+`SLICE-BYTES` return, Midnight Boolean value constant return, Midnight
+scalar Field constant return, Midnight exact byte-vector
 and `Uint<64>` identity returns,
 Midnight source-level constant-only `Uint<64>` arithmetic return,
 Midnight witness-backed hash-disclosure, and Midnight two-entry privacy
@@ -3737,7 +3743,7 @@ map-proof, map-lookup fail-closed, and direct-emitter invalid replay
 files. The generated proof-runner replay-schema property now also
 checks proof-runner `machineDiagnostics` rows by stable phase, code,
 redaction status, section/name location metadata, artifact location, and
-contract/status/outcome for every one of its forty-four scenarios. It
+contract/status/outcome for every one of its forty-five scenarios. It
 distinguishes zero-diagnostic verified successes, the two untrusted
 verification diagnostics for an unpinned runner, input-adapter
 validation failures including generated exact byte-vector short-input and
@@ -3745,6 +3751,7 @@ validation failures including generated exact byte-vector short-input and
 for a generated short witness return, source-level fixed-byte
 `STRING ... DELIMITED BY SIZE` / `bytes-concat` success, source-level
 exact `OCTET-VECTOR LENGTH 32` `LENGTH OF` / `length-property` success,
+source-level fixed-byte `SLICE-BYTES` / `slice-output` success,
 proof-output and verification schema failures,
 verifier rejection, observed contract rejection, and incomplete
 proof-circuit replay coverage; the manifest and proof-index
@@ -5273,7 +5280,7 @@ from its typed model and positive renderer: `WITNESS-STORAGE`,
 `FUNCTION PERSISTENT-HASH(...)` assignment, disclosed
 `AUTHOR-PUBLIC-KEY`, a redacted `witnessReturns` replay row, and an
 `author_public_key` ledger-write proof-output row are asserted in the
-forty-four-scenario replay-schema cycle. A generated short
+forty-five-scenario replay-schema cycle. A generated short
 `get_local_witness` replay row now also fails in `proof-setup` before
 proof-runner invocation, proving the same ABI-derived witness row path
 handles local witness boundary errors without exposing the private value.
@@ -5290,6 +5297,13 @@ ABI-derived exact `Bytes<32>` entry-argument replay input,
 `wire.expr.length-property` IrSource candidate,
 `length-property-output` proof-output row, and `Uint<64>` return value
 `32` are asserted from the generated model.
+The same cycle now includes generated source-level fixed-byte
+`MOVE FUNCTION SLICE-BYTES(1, 31, SOURCE-VALUE) TO TAIL-VALUE`
+ownership for `PURE-SLICE-OFFICIAL`: the renderer, parser, lowerer,
+ABI-derived exact `Bytes<32>` entry-argument replay input,
+`wire.expr.slice` IrSource candidate, `slice-output` proof-output row,
+`fieldByteWidths: [ 31 ]`, and `Bytes<31>` tail return value are all
+asserted from the generated model.
 The generated model/renderer
 layer now also owns the full two-entry `PRIVACY-BULLETIN-BOARD` source
 shape, including `POST-MESSAGE`, `CLEAR-MESSAGE`, condition-name guards,
@@ -5683,8 +5697,8 @@ comparison artifacts remain generic. Raw
 `contract.midnight-proof-runner-replay.json` artifacts from the generated
 proof-runner matrix now also report `exactReplay: true` when they are
 self-consistent and match exactly one known scenario contract. The full
-generated proof-runner replay directory contains 44 wrappers and 44 raw
-artifacts; production replay reports 84 exact files and keeps the four
+generated proof-runner replay directory contains 45 wrappers and 45 raw
+artifacts; production replay reports 86 exact files and keeps the four
 known duplicate raw shapes generic. The production replay summary JSON now
 also carries additive file-count aliases (`supportedFileCount`,
 `validFileCount`, `invalidFileCount`, `skippedFileCount`,

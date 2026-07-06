@@ -2422,6 +2422,32 @@ let midnight_length_output_declaration =
     boundary_phase = Phase_source_only;
   }
 
+let midnight_slice_source_declaration =
+  {
+    declaration_id = "model:decl:midnight:fixed-byte-slice:source-value";
+    source_name = "SOURCE-VALUE";
+    compact_name = "source_value";
+    spelling = spelling "05 SOURCE-VALUE OCTET-VECTOR LENGTH 32.";
+    canonical_pic = Some "PIC X(32)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_slice_tail_declaration =
+  {
+    declaration_id = "model:decl:midnight:fixed-byte-slice:tail-value";
+    source_name = "TAIL-VALUE";
+    compact_name = "tail_value";
+    spelling = spelling "01 TAIL-VALUE OCTET-VECTOR LENGTH 31.";
+    canonical_pic = Some "PIC X(31)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
 let midnight_identity_source_bytes_declaration =
   {
     declaration_id = "model:decl:midnight:byte-identity:source-value";
@@ -4778,6 +4804,147 @@ let midnight_fixed_byte_length_program () =
         {
           outcome_id = "model:outcome:midnight:fixed-byte-length:program";
           return_value = Some "32";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_fixed_byte_slice_program () =
+  let source_value =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:fixed-byte-slice:source-value";
+        compact_name = "source_value";
+      }
+  in
+  let tail_value =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:fixed-byte-slice:tail-value";
+        compact_name = "tail_value";
+      }
+  in
+  let slice =
+    Expr_intrinsic_call
+      {
+        expression_id = "model:expr:midnight:fixed-byte-slice:slice-bytes";
+        spelling = spelling "FUNCTION SLICE-BYTES(1, 31, SOURCE-VALUE)";
+        intrinsic_name = "SLICE-BYTES";
+        arguments =
+          [
+            Expr_integer
+              {
+                expression_id =
+                  "model:expr:midnight:fixed-byte-slice:start-one";
+                value = 1;
+              };
+            Expr_integer
+              {
+                expression_id =
+                  "model:expr:midnight:fixed-byte-slice:length-thirty-one";
+                value = 31;
+              };
+            source_value;
+          ];
+        semantic_domain = Domain_byte_vector;
+      }
+  in
+  let assign =
+    Stmt_assign
+      {
+        statement_id = "model:stmt:midnight:fixed-byte-slice:move-tail";
+        target = tail_value;
+        source = slice;
+        spelling =
+          spelling
+            "MOVE FUNCTION SLICE-BYTES(1, 31, SOURCE-VALUE) TO TAIL-VALUE.";
+      }
+  in
+  let return_value =
+    Stmt_return
+      {
+        statement_id = "model:stmt:midnight:fixed-byte-slice:return";
+        value = tail_value;
+        spelling = spelling "GOBACK RETURNING TAIL-VALUE.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:fixed-byte-slice:take-tail";
+      source_name = "TAKE-TAIL";
+      compact_name = "take_tail";
+      public_arguments = [ midnight_slice_source_declaration ];
+      statements = [ assign; return_value ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:fixed-byte-slice:success";
+            return_value =
+              Some
+                "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:fixed-byte-slice";
+    contract_name = "PURE-SLICE-OFFICIAL";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id = "model:division:midnight:fixed-byte-slice:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:fixed-byte-slice:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:fixed-byte-slice:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:fixed-byte-slice:working-storage";
+                section_kind = Working_storage_section;
+                declarations = [ midnight_slice_tail_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:fixed-byte-slice:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id = "model:section:midnight:fixed-byte-slice:entry";
+                section_kind = Linkage_section;
+                declarations = [ midnight_slice_source_declaration ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [ midnight_slice_tail_declaration; midnight_slice_source_declaration ];
+    entry_points = [ entry ];
+    scenarios = [];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:fixed-byte-slice:program";
+          return_value =
+            Some
+              "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
           ledger_writes = [];
         };
   }
