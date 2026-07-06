@@ -286,12 +286,19 @@ END CONTRACT LEDGER-MAP-LOOKUP.
 type generated_map_write_case = {
   case_id : string;
   contract_id : string;
+  map_declaration : string;
+  linkage_declarations : string;
+  entry_arguments : string;
   source_statement : string;
   expected_operation : string;
   expected_source_operation : string;
   expected_semantics : string;
   expected_read_modify : bool;
   expected_operator : string option;
+  expected_key_boundary_kind : string;
+  expected_key_payload_shape : string;
+  expected_value_boundary_kind : string;
+  expected_value_payload_shape : string;
 }
 
 let generated_map_write_cases =
@@ -299,32 +306,112 @@ let generated_map_write_cases =
     {
       case_id = "assign";
       contract_id = "MAP-LEDGER-WRITE";
+      map_declaration = "01 BALANCES MAP-OF BYTESTRING TO INTEGER.";
+      linkage_declarations = "   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.";
+      entry_arguments = "ACCOUNT-KEY";
       source_statement = "MOVE 1 TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.";
       expected_operation = "insert";
       expected_source_operation = "assign";
       expected_semantics = "insert";
       expected_read_modify = false;
       expected_operator = None;
+      expected_key_boundary_kind = "bytes";
+      expected_key_payload_shape = "bytesHex";
+      expected_value_boundary_kind = "uint";
+      expected_value_payload_shape = "integer";
     };
     {
       case_id = "add";
       contract_id = "MAP-LEDGER-WRITE-ADD";
+      map_declaration = "01 BALANCES MAP-OF BYTESTRING TO INTEGER.";
+      linkage_declarations = "   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.";
+      entry_arguments = "ACCOUNT-KEY";
       source_statement = "ADD 1 TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.";
       expected_operation = "add";
       expected_source_operation = "add";
       expected_semantics = "read-modify-write";
       expected_read_modify = true;
       expected_operator = Some "+";
+      expected_key_boundary_kind = "bytes";
+      expected_key_payload_shape = "bytesHex";
+      expected_value_boundary_kind = "uint";
+      expected_value_payload_shape = "integer";
     };
     {
       case_id = "subtract";
       contract_id = "MAP-LEDGER-WRITE-SUBTRACT";
       source_statement = "SUBTRACT 1 FROM BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.";
+      map_declaration = "01 BALANCES MAP-OF BYTESTRING TO INTEGER.";
+      linkage_declarations = "   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.";
+      entry_arguments = "ACCOUNT-KEY";
       expected_operation = "subtract";
       expected_source_operation = "subtract";
       expected_semantics = "read-modify-write";
       expected_read_modify = true;
       expected_operator = Some "-";
+      expected_key_boundary_kind = "bytes";
+      expected_key_payload_shape = "bytesHex";
+      expected_value_boundary_kind = "uint";
+      expected_value_payload_shape = "integer";
+    };
+    {
+      case_id = "assign-uint-key-bytes-value";
+      contract_id = "MAP-LEDGER-WRITE-UINT-BYTES";
+      map_declaration = "01 MESSAGES MAP-OF INTEGER TO BYTESTRING.";
+      linkage_declarations =
+        "   05 ACCOUNT-ID PIC 9.\n\
+        \   05 PASSING-BYTES OCTET-VECTOR LENGTH 32.";
+      entry_arguments = "ACCOUNT-ID PASSING-BYTES";
+      source_statement =
+        "MOVE PASSING-BYTES TO MESSAGES(ACCOUNT-ID) WITH DISCLOSURE.";
+      expected_operation = "insert";
+      expected_source_operation = "assign";
+      expected_semantics = "insert";
+      expected_read_modify = false;
+      expected_operator = None;
+      expected_key_boundary_kind = "uint";
+      expected_key_payload_shape = "integer";
+      expected_value_boundary_kind = "bytes";
+      expected_value_payload_shape = "bytesHex";
+    };
+    {
+      case_id = "assign-field-key-uint-value";
+      contract_id = "MAP-LEDGER-WRITE-FIELD-KEY";
+      map_declaration = "01 FIELD-BALANCES MAP-OF DATA TO INTEGER.";
+      linkage_declarations =
+        "   05 ACCOUNT-FIELD PIC 9(78) USAGE IS COMPUTATIONAL-X.";
+      entry_arguments = "ACCOUNT-FIELD";
+      source_statement =
+        "MOVE 9 TO FIELD-BALANCES(ACCOUNT-FIELD) WITH DISCLOSURE.";
+      expected_operation = "insert";
+      expected_source_operation = "assign";
+      expected_semantics = "insert";
+      expected_read_modify = false;
+      expected_operator = None;
+      expected_key_boundary_kind = "field";
+      expected_key_payload_shape = "integer";
+      expected_value_boundary_kind = "uint";
+      expected_value_payload_shape = "integer";
+    };
+    {
+      case_id = "assign-bytes-key-field-value";
+      contract_id = "MAP-LEDGER-WRITE-FIELD-VALUE";
+      map_declaration = "01 FIELD-BY-KEY MAP-OF BYTESTRING TO DATA.";
+      linkage_declarations =
+        "   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.\n\
+        \   05 PASSING-FIELD PIC 9(78) USAGE IS COMPUTATIONAL-X.";
+      entry_arguments = "ACCOUNT-KEY PASSING-FIELD";
+      source_statement =
+        "MOVE PASSING-FIELD TO FIELD-BY-KEY(ACCOUNT-KEY) WITH DISCLOSURE.";
+      expected_operation = "insert";
+      expected_source_operation = "assign";
+      expected_semantics = "insert";
+      expected_read_modify = false;
+      expected_operator = None;
+      expected_key_boundary_kind = "bytes";
+      expected_key_payload_shape = "bytesHex";
+      expected_value_boundary_kind = "field";
+      expected_value_payload_shape = "integer";
     };
   ]
 
@@ -342,20 +429,22 @@ CONFIGURATION SECTION.
 
 DATA DIVISION.
 LEDGER-STORAGE SECTION.
-01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+%s
 
 LINKAGE SECTION.
 01 RUN-INPUTS.
-   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+%s
 
 PROCEDURE DIVISION.
-ENTRY-POINT RUN USING ACCOUNT-KEY.
+ENTRY-POINT RUN USING %s.
     %s
     EXIT-CIRCUIT.
 
 END CONTRACT %s.
 |}
-       map_case.contract_id map_case.source_statement map_case.contract_id)
+       map_case.contract_id map_case.map_declaration
+       map_case.linkage_declarations map_case.entry_arguments
+       map_case.source_statement map_case.contract_id)
 
 let midnight_abi_json program =
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
@@ -6882,8 +6971,12 @@ let generated_proof_output_value label scenario ~section ~circuit ~index row =
       replay_value_bytes_hex bytes_hex
   | "mapLedgerWrites.key", "run", "bytes" ->
       replay_value_bytes_hex (bytes_by_length ~default:base_secret_hex)
+  | "mapLedgerWrites.key", "run", ("uint" | "field") ->
+      replay_value_integer "3"
   | "mapLedgerWrites.value", "run", ("uint" | "field") ->
       replay_value_integer "1"
+  | "mapLedgerWrites.value", "run", "bytes" ->
+      replay_value_bytes_hex (bytes_by_length ~default:base_secret_hex)
   | _ ->
       missing_proof_output_contract label
         (Printf.sprintf
@@ -7195,6 +7288,16 @@ let assert_redacted_map_proof_output_row_matches_contract label contract_row
           (Printf.sprintf "%s expected digest match status"
              (String.concat "." path))
   in
+  let key_boundary = require_json_value label [ "key" ] contract_row in
+  let value_boundary = require_json_value label [ "value" ] contract_row in
+  let key_payload_shape =
+    proof_output_payload_shape_for_boundary_kind
+      (proof_output_boundary_kind label key_boundary)
+  in
+  let value_payload_shape =
+    proof_output_payload_shape_for_boundary_kind
+      (proof_output_boundary_kind label value_boundary)
+  in
   assert_string [ "section" ] "mapLedgerWrites" row;
   assert_string [ "writeEventId" ] write_event_id row;
   assert_string [ "compactName" ] compact_name row;
@@ -7225,8 +7328,8 @@ let assert_redacted_map_proof_output_row_matches_contract label contract_row
   assert_bool [ "valuePresent" ] true row;
   assert_bool [ "keyPayloadPresent" ] true row;
   assert_bool [ "valuePayloadPresent" ] true row;
-  assert_string [ "keyPayloadShape" ] "bytesHex" row;
-  assert_string [ "valuePayloadShape" ] "integer" row;
+  assert_string [ "keyPayloadShape" ] key_payload_shape row;
+  assert_string [ "valuePayloadShape" ] value_payload_shape row;
   assert_bool [ "keySemanticValueDigestPresent" ] true row;
   assert_bool [ "keySemanticValueDigestRedacted" ] true row;
   assert_bool [ "valueSemanticValueDigestPresent" ] true row;
@@ -7235,7 +7338,15 @@ let assert_redacted_map_proof_output_row_matches_contract label contract_row
   assert_digest_match_status [ "valueSemanticValueDigestMatchStatus" ] row;
   assert_bool [ "payloadRedacted" ] true row
 
-let assert_map_write_case_metadata map_case contract_row row =
+let assert_map_write_case_metadata label map_case contract_row row =
+  let assert_contract_boundary_kind field expected =
+    let boundary = require_json_value label [ field ] contract_row in
+    let actual = proof_output_boundary_kind label boundary in
+    if not (String.equal actual expected) then
+      failwith
+        (Printf.sprintf "%s expected %s boundary kind %S, got %S" label
+           field expected actual)
+  in
   assert_string [ "mapWriteOperation" ] map_case.expected_operation
     contract_row;
   assert_string [ "mapWriteOperation" ] map_case.expected_operation row;
@@ -7255,7 +7366,12 @@ let assert_map_write_case_metadata map_case contract_row row =
       assert_string [ "mapReadModifyOperator" ] expected row
   | None ->
       assert_null_or_absent [ "mapReadModifyOperator" ] contract_row;
-      assert_null [ "mapReadModifyOperator" ] row)
+      assert_null [ "mapReadModifyOperator" ] row);
+  assert_contract_boundary_kind "key" map_case.expected_key_boundary_kind;
+  assert_contract_boundary_kind "value" map_case.expected_value_boundary_kind;
+  assert_string [ "keyPayloadShape" ] map_case.expected_key_payload_shape row;
+  assert_string [ "valuePayloadShape" ] map_case.expected_value_payload_shape
+    row
 
 let assert_generated_map_proof_output_case map_case =
   let label = "generated map proof-output rows/" ^ map_case.case_id in
@@ -7341,7 +7457,7 @@ let assert_generated_map_proof_output_case map_case =
   in
   assert_redacted_map_proof_output_row_matches_contract label map_contract_row
     redacted_row;
-  assert_map_write_case_metadata map_case map_contract_row redacted_row
+  assert_map_write_case_metadata label map_case map_contract_row redacted_row
 
 let assert_generated_map_proof_output_rows () =
   List.iter assert_generated_map_proof_output_case generated_map_write_cases

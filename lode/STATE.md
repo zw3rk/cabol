@@ -5412,13 +5412,17 @@ assertions compare `proofRunnerOutputValidation` against
 model fixtures still provide scalar/byte/Boolean payload profiles, and
 structured map proof-output row generation is now covered by a generated
 replay-schema preflight for disclosed map assignment, `ADD`, and
-`SUBTRACT` contracts. That preflight derives `mapLedgerWrites` rows from
-`proofPlan.localProofOutputs`, validates them against the standalone
-`proofRunnerOutputContract`, and asserts the operation/source-operation,
-read-modify flag, optional operator, blocked map-output semantics,
-duplicate-key policy, redacted payload shapes, and semantic digest
-metadata. Broader map proof-output value families, map lookup/update
-proof semantics, standalone replay, shrink integration, and official
+`SUBTRACT` contracts across declared `BYTESTRING`, `INTEGER`, and `DATA`
+map key/value boundary families. That preflight derives
+`mapLedgerWrites` rows from `proofPlan.localProofOutputs`, validates them
+against the standalone `proofRunnerOutputContract`, and asserts the
+operation/source-operation, read-modify flag, optional operator, declared
+key/value boundary kind, redacted payload shape, blocked map-output
+semantics, duplicate-key policy, and semantic digest metadata. Read-modify
+map rows now type their expected proof-output value by the declared map
+element type instead of the intermediate arithmetic expression fallback.
+Broader map proof-output scenario generation, map lookup/update proof
+semantics, standalone replay, shrink integration, and official
 map-output promotion remain blocked on MZK-K/MZK-L semantics.
 Parser-owned target/disclosure failures now carry machine-readable
 parser diagnostic codes (`CABOL-TARGET-MISSING`,

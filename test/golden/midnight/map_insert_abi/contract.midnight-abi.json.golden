@@ -171,6 +171,7 @@
             "key": {
               "source": "ACCOUNT-KEY",
               "compact": "account_key",
+              "mapType": "BYTESTRING",
               "compactType": "Bytes<32>",
               "exactByteLength": 32,
               "boundaryKind": "bytes",
@@ -183,6 +184,7 @@
             "value": {
               "source": "NEW-BALANCE",
               "compact": "new_balance",
+              "mapType": "INTEGER",
               "compactType": "Uint<64>",
               "exactByteLength": null,
               "boundaryKind": "uint",
@@ -704,6 +706,7 @@
             "key": {
               "source": "ACCOUNT-KEY",
               "compact": "account_key",
+              "mapType": "BYTESTRING",
               "compactType": "Bytes<32>",
               "exactByteLength": 32,
               "boundaryKind": "bytes",
@@ -716,6 +719,7 @@
             "value": {
               "source": "NEW-BALANCE",
               "compact": "new_balance",
+              "mapType": "INTEGER",
               "compactType": "Uint<64>",
               "exactByteLength": null,
               "boundaryKind": "uint",
@@ -1030,6 +1034,7 @@
               "key": {
                 "source": "ACCOUNT-KEY",
                 "compact": "account_key",
+                "mapType": "BYTESTRING",
                 "compactType": "Bytes<32>",
                 "exactByteLength": 32,
                 "boundaryKind": "bytes",
@@ -1042,6 +1047,7 @@
               "value": {
                 "source": "NEW-BALANCE",
                 "compact": "new_balance",
+                "mapType": "INTEGER",
                 "compactType": "Uint<64>",
                 "exactByteLength": null,
                 "boundaryKind": "uint",
@@ -1162,6 +1168,7 @@
               "key": {
                 "source": "ACCOUNT-KEY",
                 "compact": "account_key",
+                "mapType": "BYTESTRING",
                 "compactType": "Bytes<32>",
                 "exactByteLength": 32,
                 "boundaryKind": "bytes",
@@ -1174,6 +1181,7 @@
               "value": {
                 "source": "NEW-BALANCE",
                 "compact": "new_balance",
+                "mapType": "INTEGER",
                 "compactType": "Uint<64>",
                 "exactByteLength": null,
                 "boundaryKind": "uint",

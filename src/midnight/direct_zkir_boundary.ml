@@ -117,6 +117,17 @@ let map_component_boundary_json map_type =
      ]
     @ boundary_fields ?usage:(usage_of_map_type map_type) compact_type)
 
+let map_expression_component_boundary_json map_type expr =
+  match map_component_boundary_json map_type with
+  | `Assoc fields ->
+      `Assoc
+        ([
+           ("source", `String expr.source);
+           ("compact", `String expr.compact);
+         ]
+        @ fields)
+  | boundary -> boundary
+
 let map_boundary_json (map_decl : Cabol_common.Ast.map_decl) =
   `Assoc
     [
@@ -619,8 +630,13 @@ let assignment_ledger_write_event_json ir path target source disclosure loc =
 
 let map_ledger_write_event_json ir path map_name key value operation loc =
   let boundary = declaration_boundary_or_name_json ir "ledger-write" map_name in
-  let key_boundary = expression_boundary_json ir key in
-  let value_boundary = expression_boundary_json ir value in
+  let key_boundary, value_boundary =
+    match find_decl_by_compact ir map_name with
+    | Some { map_of = Some map_decl; _ } ->
+        ( map_expression_component_boundary_json map_decl.key_type key,
+          map_expression_component_boundary_json map_decl.value_type value )
+    | Some _ | None -> (expression_boundary_json ir key, expression_boundary_json ir value)
+  in
   `Assoc
     ([
       ("writeKind", `String "map-insert");
