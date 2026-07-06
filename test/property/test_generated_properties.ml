@@ -21,6 +21,7 @@ type config = {
   backend_mode_filter : string option;
   property_filter : string option;
   replay_output_dir : string option;
+  replay_input_path : string option;
 }
 
 type scenario =
@@ -84,6 +85,9 @@ let property_generated_model_invalid_shrinkers =
 let property_generated_model_invalid_replays =
   "generated-model-invalid-replays"
 
+let property_generated_model_invalid_replay_file =
+  "generated-model-invalid-replay-file"
+
 let property_generated_model_invalid_replay_determinism =
   "generated-model-invalid-replay-determinism"
 
@@ -111,13 +115,14 @@ let default_config =
     backend_mode_filter = None;
     property_filter = None;
     replay_output_dir = None;
+    replay_input_path = None;
   }
 
 let usage () =
   let text =
     "usage: test_generated_properties.exe [--seed N] [--count N] "
     ^ "[--shrink-limit N] [--target NAME] [--backend-mode NAME] "
-    ^ "[--property NAME] [--replay-output DIR]\n"
+    ^ "[--property NAME] [--replay-output DIR] [--replay-input PATH]\n"
     ^ "properties:\n  "
     ^ property_midnight_replay_schema ^ "\n  "
     ^ property_midnight_direct_comparison_machine_schema ^ "\n  "
@@ -128,6 +133,7 @@ let usage () =
     ^ property_generated_model_invalid_families ^ "\n  "
     ^ property_generated_model_invalid_shrinkers ^ "\n  "
     ^ property_generated_model_invalid_replays ^ "\n  "
+    ^ property_generated_model_invalid_replay_file ^ "\n  "
     ^ property_generated_model_invalid_replay_determinism ^ "\n"
   in
   Printf.eprintf "%s" text
@@ -151,6 +157,8 @@ let parse_args argv =
           loop { cfg with property_filter = Some argv.(i + 1) } (i + 2)
       | "--replay-output" when i + 1 < Array.length argv ->
           loop { cfg with replay_output_dir = Some argv.(i + 1) } (i + 2)
+      | "--replay-input" when i + 1 < Array.length argv ->
+          loop { cfg with replay_input_path = Some argv.(i + 1) } (i + 2)
       | "--help" | "-h" ->
           usage ();
           exit 0
@@ -9515,6 +9523,49 @@ let assert_generated_model_invalid_replays cfg =
   assert_replay_coverage replay_files;
   output_dir
 
+let generated_invalid_replay_input_files cfg =
+  let replay_input =
+    match cfg.replay_input_path with
+    | Some path -> path
+    | None ->
+        failwith
+          ("--replay-input PATH is required for "
+         ^ property_generated_model_invalid_replay_file)
+  in
+  if not (Sys.file_exists replay_input) then
+    failwith ("generated invalid replay input not found: " ^ replay_input)
+  else if Sys.is_directory replay_input then
+    let files =
+      Sys.readdir replay_input
+      |> Array.to_list
+      |> List.filter (String.ends_with ~suffix:".json")
+      |> List.sort String.compare
+      |> List.map (Filename.concat replay_input)
+    in
+    if files = [] then
+      failwith
+        ("generated invalid replay input directory has no JSON files: "
+       ^ replay_input)
+    else files
+  else [ replay_input ]
+
+let assert_generated_model_invalid_replay_file cfg =
+  let replay_files = generated_invalid_replay_input_files cfg in
+  replay_files
+  |> List.iteri (fun index path ->
+         let json =
+           try Yojson.Safe.from_file path
+           with exn ->
+             failwith
+               (Printf.sprintf "invalid replay file %s failed to parse: %s"
+                  path (Printexc.to_string exn))
+         in
+         assert_invalid_replay_json
+           (Printf.sprintf "invalid replay file %d %s" index
+              (Filename.basename path))
+           json);
+  List.length replay_files
+
 let replay_directory_snapshot dir =
   Sys.readdir dir |> Array.to_list |> List.sort String.compare
   |> List.map (fun name -> (name, read_file (Filename.concat dir name)))
@@ -11284,6 +11335,25 @@ let run_generated_model_invalid_replays_property cfg =
       ~message:(Printexc.to_string exn);
     exit 1
 
+let run_generated_model_invalid_replay_file_property cfg =
+  try
+    let replay_count = assert_generated_model_invalid_replay_file cfg in
+    let replay_input =
+      Option.value cfg.replay_input_path ~default:"<missing>"
+    in
+    Printf.printf "generated-property-ok property=%s seed=%d iteration=0 "
+      property_generated_model_invalid_replay_file cfg.seed;
+    Printf.printf "scenario=typed-model-invalid-replay-file ";
+    Printf.printf "target=mixed backend=mixed shrinkLimit=%d "
+      cfg.shrink_limit;
+    Printf.printf "replayCount=%d replayInput=%s\n%!" replay_count replay_input
+  with exn ->
+    report_model_failure cfg
+      ~property:property_generated_model_invalid_replay_file
+      ~code:"generated-model-invalid-replay-file-invalid"
+      ~message:(Printexc.to_string exn);
+    exit 1
+
 let run_generated_model_invalid_replay_determinism_property cfg =
   try
     let left_output, right_output, replay_count =
@@ -11343,6 +11413,9 @@ let selected_properties cfg =
     when String.equal name property_generated_model_invalid_replays ->
       [ property_generated_model_invalid_replays ]
   | Some name
+    when String.equal name property_generated_model_invalid_replay_file ->
+      [ property_generated_model_invalid_replay_file ]
+  | Some name
     when String.equal name property_generated_model_invalid_replay_determinism
     ->
       [ property_generated_model_invalid_replay_determinism ]
@@ -11383,6 +11456,10 @@ let () =
          when String.equal property property_generated_model_invalid_replays
          ->
            run_generated_model_invalid_replays_property cfg
+       | property
+         when String.equal property property_generated_model_invalid_replay_file
+         ->
+           run_generated_model_invalid_replay_file_property cfg
        | property
          when String.equal property
                 property_generated_model_invalid_replay_determinism ->
