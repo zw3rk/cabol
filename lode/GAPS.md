@@ -19,9 +19,11 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `CabolBlaster.Optimize`; Bank-09 now has a scratch residual-error proof
 > showing the exposed three-input `.prop` CEK tail reduces to
 > `State.Error`, so it needs theorem/source/compiled-branch alignment
-> before more strict proof work; Bank-10 is optimizer/proof-shape scale
-> after preparation/obligations, with the current pair-data mapper fast
-> path ruled out as closure; Bank-07 now uses fully indexed source
+> before more strict proof work; Bank-10 now has exact-one output-count
+> and unique-output lovelace lowering in generated UPLC but still times
+> out in `CabolBlaster.Theorems` after preparation/obligations, with the
+> current pair-data mapper fast path ruled out as closure; Bank-07 now
+> uses fully indexed source
 > witnesses and still times out only in `CabolBlaster.Theorems`; the
 > other open bank fixtures remain strict proof-closure work over
 > generated nonrecursive profiles.
@@ -36,6 +38,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > Treat this as proof-shape progress, not strict Bank-00 closure; the next
 > Bank-00 step is a theorem-side branch-local acceptance bridge over the
 > unique-output lovelace residual.
+> A fresh 2026-07-07 Bank-10 replay with the same exact-one /
+> unique-lovelace lowering preserved
+> `/tmp/cabol-bank10-after-unique-lovelace/bank-10-transfer.blaster`,
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
+> only in `CabolBlaster.Theorems` after the full 1200s Lake cap. The
+> generated UPLC contains `cto_one2_*` and `sov_lov_one_*`, with no
+> `cto_eq_*` or `sov_lov_bound_*` names. Treat Bank-10 as theorem /
+> proof-shape closure after source Blasterization, not a missing
+> Blasterization item.
 > A fresh 2026-07-04 Bank-00 run with the productized known-case
 > proof-fastpath kept the generated workdir at
 > `/tmp/cabol-bank00-current-strict`; warm `CabolBlaster.Prepared`
@@ -1522,6 +1533,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > quickly but `CabolBlaster.Optimize` timed out under 180s, so treat
 > Bank-10 as optimizer/proof-shape work rather than only final SMT
 > search.
+> A 2026-07-07 exact-one/unique-lovelace replay preserved
+> `/tmp/cabol-bank10-after-unique-lovelace/bank-10-transfer.blaster`.
+> The generated UPLC is nonrecursive at preparation level
+> (`uplcTextBytes=121957`, `uplcTextLines=1487`,
+> `uplcBuiltinCount=203`) and shows the current `cto_one2_*`
+> exact-output-count lowering plus `sov_lov_one_*` unique-output
+> lovelace lowering, with no `cto_eq_*` or `sov_lov_bound_*` names.
+> The strict prep-CEK run rebuilt `Spec`, `Prepared`, and `Obligations`,
+> then timed out in `CabolBlaster.Theorems` after 1200s with no
+> `Theorems.olean`. Keep Bank-10 classified as theorem/proof-shape
+> closure work after source-level Blasterization.
 > A later traced Bank-10 optimizer run preserved
 > `/tmp/cabol-bank10-opt-trace-next/bank-10-transfer.blaster`, rebuilt
 > `Prepared` in 18s and `Obligations` in 24s, then timed out in direct

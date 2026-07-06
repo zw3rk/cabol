@@ -12,7 +12,7 @@
 > bank-12, and bank-13 have strict focused/Nix Blaster evidence for
 > `Valid` and focused Make gates, while bank-00..01, bank-04..05, and
 > bank-07..10 still need strict proof closure. No mapped CTF or bank item
-> is missing source-level Blasterization. Current 2026-07-06 splits:
+> is missing source-level Blasterization. Current 2026-07-07 splits:
 > Bank-00 is theorem/SMT proof-search over a lowered output/value CEK
 > tail after signer-membership and initial data/integer reductions;
 > Bank-07 now has fully indexed source witnesses, including indexed
@@ -24,10 +24,12 @@
 > `cabolRunDataListOpResidual 9776`, and a scratch residual-error probe
 > now proves the exposed three-input `IfThenElse` stack reduces to
 > `State.Error`; the next Bank-09 step is theorem/source/compiled-branch
-> alignment rather than another shallow CEK success bridge. Bank-10 is
-> optimizer/proof-shape scale after
-> preparation/obligations, with return-frame and concrete pair-data mapper
-> fast paths ruled out as standalone fixes.
+> alignment rather than another shallow CEK success bridge. Bank-10 now
+> has the current exact-one output-count and unique-output lovelace
+> lowering in its generated UPLC, but a fresh strict prep-CEK run still
+> times out in `CabolBlaster.Theorems` after `Spec`, `Prepared`, and
+> `Obligations` build; keep it classified as theorem/proof-shape scale,
+> not missing source Blasterization.
 
 **Snapshot:** 85 example contracts total, including 52 under
 `examples/complex/`; 355 unit/regression `.cabol` contracts under
@@ -1628,6 +1630,19 @@ pair-data reducer only discharges known concrete list spines; Bank-10
 still presents projection-backed symbolic mappers. Keep Bank-10
 classified as optimizer/proof-shape scale, not missing source
 Blasterization or a solved pair-data mapper issue.
+
+2026-07-07 bank-10 exact-one/unique-lovelace replay: a fresh focused Nix
+run with the current lowering stack preserved
+`/tmp/cabol-bank10-after-unique-lovelace/bank-10-transfer.blaster` and
+rebuilt `CabolBlaster.Spec`, prep-CEK `CabolBlaster.Prepared`, and
+`CabolBlaster.Obligations`. `CabolBlaster.Theorems` then timed out after
+the full 1200s Lake cap with no `Theorems.olean`. The generated UPLC is
+nonrecursive at preparation level (`uplcTextBytes=121957`,
+`uplcTextLines=1487`, `uplcBuiltinCount=203`) and contains the current
+`cto_one2_*` exact-output-count and `sov_lov_one_*` unique-output
+lovelace paths, with no `cto_eq_*` or `sov_lov_bound_*` names. Treat
+this as proof-shape progress over Bank-10's source-level Blasterization,
+not strict closure.
 
 2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
 drops proof-only config reference-input, inflated/owner datum-field, and
