@@ -2331,6 +2331,55 @@ let render_midnight_uint64_constant_arithmetic_program program =
                entry point";
         ]
 
+let render_midnight_unit_exit_program program =
+  match program.Model.entry_points with
+  | [ entry ] -> (
+      match (entry.public_arguments, entry.statements, program.declarations) with
+      | [], [ Model.Stmt_exit_circuit _ ], [] ->
+          let source =
+            concat_lines
+              [
+                "IDENTIFICATION DIVISION.";
+                Printf.sprintf "CONTRACT-ID. %s." program.contract_name;
+                "";
+                "ENVIRONMENT DIVISION.";
+                "CONFIGURATION SECTION.";
+                "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+                "";
+                "DATA DIVISION.";
+                "";
+                "PROCEDURE DIVISION.";
+                Printf.sprintf "ENTRY-POINT %s." entry.source_name;
+                "    EXIT-CIRCUIT.";
+                "";
+                Printf.sprintf "END CONTRACT %s." program.contract_name;
+              ]
+          in
+          Ok
+            {
+              renderer_id = positive_renderer_id;
+              program_id = program.program_id;
+              contract_name = program.contract_name;
+              target = program.target;
+              source;
+              source_model_ids = all_ids program;
+            }
+      | _ ->
+          Error
+            [
+              render_error ~model_id:entry.entry_id ~code:"CABOL-RENDER-SHAPE"
+                ~message:
+                  "Midnight unit EXIT-CIRCUIT renderer expects one \
+                   no-argument entry with no declarations";
+            ])
+  | _ ->
+      Error
+        [
+          render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight unit EXIT-CIRCUIT renderer expects one entry point";
+        ]
+
 let render_midnight_program program =
   if
     String.equal program.Model.program_id
@@ -2364,6 +2413,9 @@ let render_midnight_program program =
     || String.equal program.Model.program_id
          "model:program:midnight:inspect-replacing-leading"
   then render_midnight_inspect_replacing_program program
+  else if
+    String.equal program.Model.program_id "model:program:midnight:unit-exit"
+  then render_midnight_unit_exit_program program
   else
     match program.Model.entry_points with
   | [

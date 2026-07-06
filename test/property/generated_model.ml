@@ -5728,6 +5728,78 @@ let midnight_uint64_constant_arithmetic_program () =
         };
   }
 
+let midnight_unit_exit_program () =
+  let exit_circuit =
+    Stmt_exit_circuit
+      { statement_id = "model:stmt:midnight:unit-exit:exit-circuit" }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:unit-exit:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments = [];
+      statements = [ exit_circuit ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:unit-exit:success";
+            return_value = None;
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:unit-exit";
+    contract_name = "PURE-UNIT-EXIT-OFFICIAL";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id = "model:division:midnight:unit-exit:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id = "model:section:midnight:unit-exit:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:unit-exit:data";
+          division_kind = Data_division;
+          sections = [];
+        };
+        {
+          division_id = "model:division:midnight:unit-exit:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id = "model:section:midnight:unit-exit:entry";
+                section_kind = Linkage_section;
+                declarations = [];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations = [];
+    entry_points = [ entry ];
+    scenarios = [];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:unit-exit:program";
+          return_value = None;
+          ledger_writes = [];
+        };
+  }
+
 let invalid_target_program () =
   let failure =
     {

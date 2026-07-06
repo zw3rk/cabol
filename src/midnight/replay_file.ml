@@ -803,6 +803,7 @@ let proof_runner_raw_expectations =
       "promoted-official-direct-zkir" "replay-bundle-inputs-valid";
     proof_runner_verified "READ-ONLY-LEDGER-GROUP-LEAF";
     proof_runner_verified "PURE-CONSTANT-ARITHMETIC-OFFICIAL";
+    proof_runner_verified "PURE-UNIT-EXIT-OFFICIAL";
     proof_runner_verified "PURE-IDENTITY-OFFICIAL";
     proof_runner_verified "PURE-IDENTITY-UINT-OFFICIAL";
     proof_runner_verified "STRING-FIXED-BYTE-CONCAT-OFFICIAL";

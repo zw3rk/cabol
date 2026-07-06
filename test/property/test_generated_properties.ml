@@ -44,6 +44,7 @@ type scenario =
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_unit_exit_success
   | Verified_byte_identity_success
   | Verified_uint64_identity_success
   | Byte_identity_short_input
@@ -137,7 +138,7 @@ let field_constant_contract_name =
 let ledger_group_leaf_contract_name =
   (Generated_model.midnight_read_only_ledger_group_leaf_program ()).contract_name
 
-let scenario_count = 49
+let scenario_count = 50
 
 let default_config =
   {
@@ -1019,6 +1020,7 @@ let scenario_name = function
   | Verified_field_constant_success -> "verified-field-constant-success"
   | Verified_uint64_constant_arithmetic_success ->
       "verified-uint64-constant-arithmetic-success"
+  | Verified_unit_exit_success -> "verified-unit-exit-success"
   | Verified_byte_identity_success -> "verified-byte-identity-success"
   | Verified_uint64_identity_success -> "verified-uint64-identity-success"
   | Byte_identity_short_input -> "byte-identity-short-input"
@@ -1069,6 +1071,7 @@ let scenario_trusted_success = function
   | Verified_inspect_replacing_leading_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_unit_exit_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
   | Verified_incomplete_replay_coverage
   | Verified_bulletin_bundle_success ->
@@ -1105,6 +1108,7 @@ let scenario_gate_status = function
   | Verified_inspect_replacing_leading_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_unit_exit_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
   | Verified_bulletin_bundle_success ->
       "proof-runner-success-trusted"
@@ -1139,6 +1143,7 @@ let scenario_promotion_status = function
   | Verified_inspect_replacing_leading_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_unit_exit_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
   | Verified_bulletin_bundle_success ->
       "promoted-official-direct-zkir"
@@ -1162,6 +1167,7 @@ let scenario_official_success = function
   | Verified_inspect_replacing_leading_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_unit_exit_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
   | Verified_bulletin_bundle_success ->
       true
@@ -1196,6 +1202,7 @@ let scenario_proof_runner_succeeded = function
   | Verified_inspect_replacing_leading_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_unit_exit_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
   | Verified_incomplete_replay_coverage
   | Verified_bulletin_bundle_success ->
@@ -1260,6 +1267,7 @@ let scenario_replay_input_validation_status = function
   | Verified_inspect_replacing_leading_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_unit_exit_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
   | Proof_output_circuit_mismatch
   | Proof_output_not_object
@@ -1299,6 +1307,7 @@ let scenario_replay_input_top_level_shape_status = function
   | Verified_inspect_replacing_leading_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_unit_exit_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
@@ -1332,6 +1341,7 @@ let scenario_replay_input_section_shape_status = function
   | Verified_inspect_replacing_leading_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_unit_exit_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
@@ -1370,6 +1380,7 @@ let scenario_contract = function
       field_constant_contract_name
   | Verified_uint64_constant_arithmetic_success ->
       "PURE-CONSTANT-ARITHMETIC-OFFICIAL"
+  | Verified_unit_exit_success -> "PURE-UNIT-EXIT-OFFICIAL"
   | Verified_byte_identity_success | Byte_identity_short_input ->
       byte_identity_contract_name
   | Verified_uint64_identity_success | Uint64_identity_negative
@@ -1430,6 +1441,7 @@ let scenario_expectation = function
   | Verified_inspect_replacing_leading_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_unit_exit_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
   | Verified_bulletin_bundle_success ->
       ( "proof-runner-prove-and-verify-succeeded-verified",
@@ -1593,6 +1605,7 @@ let scenario_missing_digest_fields = function
   | Verified_inspect_replacing_leading_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_unit_exit_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
   | Proof_output_circuit_mismatch
   | Proof_output_not_object
@@ -1652,6 +1665,7 @@ let scenario_expected_machine_diagnostics scenario =
   | Verified_inspect_replacing_leading_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_unit_exit_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
   | Verified_bulletin_bundle_success ->
       []
@@ -1737,7 +1751,8 @@ let scenario_for_iteration seed iteration =
   | 45 -> Verified_fixed_byte_index_success
   | 46 -> Verified_inspect_replacing_success
   | 47 -> Verified_inspect_replacing_first_success
-  | _ -> Verified_inspect_replacing_leading_success
+  | 48 -> Verified_inspect_replacing_leading_success
+  | _ -> Verified_unit_exit_success
 
 let all_scenarios =
   [
@@ -1790,6 +1805,7 @@ let all_scenarios =
     Verified_inspect_replacing_success;
     Verified_inspect_replacing_first_success;
     Verified_inspect_replacing_leading_success;
+    Verified_unit_exit_success;
   ]
 
 let scenario_of_name name =
@@ -2031,6 +2047,7 @@ let expected_ledger_replay_row = function
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_unit_exit_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
   | Byte_identity_short_input | Uint64_identity_negative
   | Uint64_identity_overflow
@@ -2177,6 +2194,7 @@ let expected_entry_argument_replay_row = function
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_unit_exit_success
   | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
@@ -4567,6 +4585,28 @@ let assert_midnight_return_lowering_intent label model_program model_entry
            | Model.Local_scratch -> "local-scratch"
            | Model.Invalid_profile_fixture -> "invalid-profile"))
 
+let assert_midnight_unit_exit_ir label model_entry parsed =
+  let ir, circuit = assert_midnight_lowering label model_entry parsed in
+  assert_string_equal (label ^ " unit return type") "[]"
+    circuit.Cabol_midnight.Midnight_ir.return_type;
+  (match circuit.Cabol_midnight.Midnight_ir.body with
+  | [ Cabol_midnight.Midnight_ir.ExitCircuit _ ] -> ()
+  | body ->
+      failwith
+        (Printf.sprintf "%s expected one lowered EXIT-CIRCUIT, got %d statements"
+           label (List.length body)));
+  let official_text =
+    Cabol_midnight.Direct_zkir_emit.render_official_text ir
+  in
+  assert_contains_text (label ^ " unit return opcode")
+    {|"wireOpcode": "wire.return-unit"|} official_text;
+  assert_contains_text (label ^ " unit scalarized input count")
+    {|"officialIrSourceJsonCandidateNumInputs": 0|} official_text;
+  assert_contains_text (label ^ " unit instruction count")
+    {|"officialIrSourceJsonCandidateInstructionCount": 0|} official_text;
+  assert_not_contains_text (label ^ " unit avoids return blocker")
+    "official-irsource-opcode-unsupported:wire.return-unit" official_text
+
 let assert_midnight_positive_intent label model_program (parsed : Ast.program) =
   if parsed.procedure.node.paragraphs <> [] then
     failwith (label ^ " Midnight positive source should not parse paragraphs");
@@ -4682,6 +4722,11 @@ let assert_midnight_positive_intent label model_program (parsed : Ast.program) =
                   model_return parsed_return;
                 assert_midnight_identity_ir label model_program model_entry
                   model_assign model_return parsed)
+        | [ Model.Stmt_exit_circuit _ ], [ parsed_exit ] ->
+            (match parsed_exit.Ast.node with
+            | Ast.ExitCircuitStmt -> ()
+            | _ -> failwith (label ^ " expected parsed EXIT-CIRCUIT"));
+            assert_midnight_unit_exit_ir label model_entry parsed
         | [ model_return ], [ parsed_return ] ->
             assert_midnight_return_statement_intent label model_program
               model_return parsed_return;
@@ -5741,6 +5786,29 @@ let assert_generated_model_skeleton () =
       failwith
         "midnight Uint64 constant arithmetic model must assign a binary \
          integer expression and return the result");
+  let unit_exit = Model.midnight_unit_exit_program () in
+  assert_model_ids_nonempty "midnight unit EXIT-CIRCUIT model" unit_exit;
+  assert_target "midnight unit EXIT-CIRCUIT model" "MIDNIGHT-ZKIR-V1"
+    unit_exit;
+  assert_backend "midnight unit EXIT-CIRCUIT model" "official-direct-zkir"
+    unit_exit;
+  if unit_exit.declarations <> [] then
+    failwith "midnight unit EXIT-CIRCUIT model must not declare data";
+  (match unit_exit.entry_points with
+  | [
+   {
+     source_name = "RUN";
+     compact_name = "run";
+     public_arguments = [];
+     statements = [ Model.Stmt_exit_circuit _ ];
+     _;
+   };
+  ] ->
+      ()
+  | _ ->
+      failwith
+        "midnight unit EXIT-CIRCUIT model must contain one no-argument RUN \
+         entry");
   let invalid = Model.invalid_target_program () in
   assert_model_ids_nonempty "invalid target model" invalid;
   assert_target "invalid target model" "PLUTUS-UPLC-V3" invalid;
@@ -5830,6 +5898,8 @@ let assert_generated_model_invariants () =
     (Model.midnight_field_constant_program ());
   assert_program_valid "midnight Uint64 constant arithmetic model"
     (Model.midnight_uint64_constant_arithmetic_program ());
+  assert_program_valid "midnight unit EXIT-CIRCUIT model"
+    (Model.midnight_unit_exit_program ());
   assert_program_valid "invalid target fixture"
     (Model.invalid_target_program ());
   assert_program_valid "missing target fixture"
@@ -6494,6 +6564,27 @@ let assert_generated_model_positive_renderers () =
     "MIDNIGHT-ZKIR-V1" uint64_constant_arithmetic;
   assert_positive_parser_intent "midnight Uint64 constant arithmetic renderer"
     uint64_constant_arithmetic_model uint64_constant_arithmetic;
+  let unit_exit_model = Model.midnight_unit_exit_program () in
+  let unit_exit =
+    render_positive_or_fail "midnight unit EXIT-CIRCUIT model"
+      unit_exit_model
+  in
+  assert_contains_text "midnight unit EXIT-CIRCUIT renderer"
+    "COMPILER-TARGET. MIDNIGHT-ZKIR-V1." unit_exit.source;
+  assert_contains_text "midnight unit EXIT-CIRCUIT renderer" "DATA DIVISION."
+    unit_exit.source;
+  assert_contains_text "midnight unit EXIT-CIRCUIT renderer"
+    "ENTRY-POINT RUN." unit_exit.source;
+  assert_contains_text "midnight unit EXIT-CIRCUIT renderer" "EXIT-CIRCUIT."
+    unit_exit.source;
+  assert_not_contains_text "midnight unit EXIT-CIRCUIT renderer"
+    "GOBACK RETURNING" unit_exit.source;
+  assert_not_contains_text "midnight unit EXIT-CIRCUIT renderer"
+    "PERSISTENT-HASH" unit_exit.source;
+  assert_rendered_target "midnight unit EXIT-CIRCUIT renderer"
+    "MIDNIGHT-ZKIR-V1" unit_exit;
+  assert_positive_parser_intent "midnight unit EXIT-CIRCUIT renderer"
+    unit_exit_model unit_exit;
   assert_render_error "invalid target renderer" "CABOL-RENDER-NOT-POSITIVE"
     (Model.invalid_target_program ());
   assert_render_error "invalid octet-vector-as-field renderer"
@@ -9532,6 +9623,7 @@ let generated_proof_runner_circuits_for_scenario = function
   | Verified_ledger_bytes_success -> [ "read_key" ]
   | Verified_ledger_group_leaf_success -> [ "read_nonce" ]
   | Verified_uint64_constant_arithmetic_success -> [ "constant_arithmetic" ]
+  | Verified_unit_exit_success -> [ "run" ]
   | Verified_string_fixed_byte_concat_success -> [ "join_bytes" ]
   | Verified_fixed_byte_slice_success -> [ "take_tail" ]
   | Verified_field_identity_success | Verified_byte_identity_success
@@ -12039,6 +12131,10 @@ let replay_program_for_scenario = function
       parse_rendered_source "verified Uint64 constant arithmetic model"
         (render_positive_or_fail "verified Uint64 constant arithmetic model"
            (Model.midnight_uint64_constant_arithmetic_program ()))
+  | Verified_unit_exit_success ->
+      parse_rendered_source "verified unit EXIT-CIRCUIT model"
+        (render_positive_or_fail "verified unit EXIT-CIRCUIT model"
+           (Model.midnight_unit_exit_program ()))
   | Verified_incomplete_replay_coverage | Verified_bulletin_bundle_success ->
       parse_rendered_source "verified privacy bulletin board model"
         (render_positive_or_fail "verified privacy bulletin board model"
@@ -12304,6 +12400,7 @@ let abi_generated_single_replay_input scenario abi =
   | Verified_boolean_value_constant_success -> empty "run"
   | Verified_field_constant_success -> empty "run"
   | Verified_uint64_constant_arithmetic_success -> empty "constant_arithmetic"
+  | Verified_unit_exit_success -> empty "run"
   | Verified_incomplete_replay_coverage ->
       let passing_message =
         abi_entry_argument label abi ~entry_name:"post_message"
@@ -12458,6 +12555,8 @@ let compile_midnight_replay_scenario scenario iteration =
         generated_proof_runner_script scenario abi
     | Verified_uint64_constant_arithmetic_success ->
         generated_proof_runner_script scenario abi
+    | Verified_unit_exit_success ->
+        generated_proof_runner_script scenario abi
     | Verified_byte_identity_success ->
         generated_proof_runner_script scenario abi
     | Verified_uint64_identity_success ->
@@ -12511,6 +12610,7 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verified_boolean_value_constant_success
     | Verified_field_constant_success
     | Verified_uint64_constant_arithmetic_success
+    | Verified_unit_exit_success
     | Verified_byte_identity_success | Verified_uint64_identity_success
     | Byte_identity_short_input | Uint64_identity_negative
     | Uint64_identity_overflow
@@ -12923,7 +13023,8 @@ let assert_replay_artifact scenario json =
       assert_witness_replay_input_row scenario json
   | Verified_byte_constant_success | Verified_boolean_value_constant_success
   | Verified_field_constant_success
-  | Verified_uint64_constant_arithmetic_success ->
+  | Verified_uint64_constant_arithmetic_success
+  | Verified_unit_exit_success ->
       assert_no_replay_input_rows scenario json
   | Verified_field_identity_success | Field_identity_over_modulus
   | Field_identity_wrong_domain ->
@@ -12949,6 +13050,7 @@ let assert_replay_artifact scenario json =
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_unit_exit_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
   | Verified_incomplete_replay_coverage ->
       let circuit =
@@ -13042,6 +13144,7 @@ let assert_replay_artifact scenario json =
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_unit_exit_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
   | Byte_identity_short_input | Uint64_identity_negative
   | Uint64_identity_overflow
