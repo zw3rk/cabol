@@ -5207,40 +5207,61 @@ let midnight_fixed_byte_index_program () =
         };
   }
 
-let midnight_inspect_replacing_program () =
+let inspect_replacing_mode_source = function
+  | Inspect_replace_all -> "ALL"
+  | Inspect_replace_first -> "FIRST"
+  | Inspect_replace_leading -> "LEADING"
+
+let inspect_replacing_mode_id = function
+  | Inspect_replace_all -> "all"
+  | Inspect_replace_first -> "first"
+  | Inspect_replace_leading -> "leading"
+
+let midnight_inspect_replacing_program_with_mode ~mode ~program_id
+    ~contract_name ~expected_return_value () =
+  let mode_id = inspect_replacing_mode_id mode in
+  let mode_source = inspect_replacing_mode_source mode in
+  let model_id suffix =
+    match String.split_on_char ':' suffix with
+    | [ kind ] ->
+        Printf.sprintf "model:%s:midnight:inspect-replacing:%s" kind mode_id
+    | kind :: rest ->
+        Printf.sprintf "model:%s:midnight:inspect-replacing:%s:%s" kind
+          mode_id (String.concat ":" rest)
+    | [] -> Printf.sprintf "model:midnight:inspect-replacing:%s" mode_id
+  in
   let passing_text =
     Expr_variable
       {
-        expression_id = "model:expr:midnight:inspect-replacing:passing-text";
+        expression_id = model_id "expr:passing-text";
         compact_name = "passing_text";
       }
   in
   let search_byte =
     Expr_variable
       {
-        expression_id = "model:expr:midnight:inspect-replacing:search-byte";
+        expression_id = model_id "expr:search-byte";
         compact_name = "search_byte";
       }
   in
   let replacement_byte =
     Expr_variable
       {
-        expression_id =
-          "model:expr:midnight:inspect-replacing:replacement-byte";
+        expression_id = model_id "expr:replacement-byte";
         compact_name = "replacement_byte";
       }
   in
   let text_data =
     Expr_variable
       {
-        expression_id = "model:expr:midnight:inspect-replacing:text-data";
+        expression_id = model_id "expr:text-data";
         compact_name = "text_data";
       }
   in
   let load_text =
     Stmt_assign
       {
-        statement_id = "model:stmt:midnight:inspect-replacing:load-text";
+        statement_id = model_id "stmt:load-text";
         target = text_data;
         source = passing_text;
         spelling = spelling "MOVE PASSING-TEXT TO TEXT-DATA.";
@@ -5249,27 +5270,30 @@ let midnight_inspect_replacing_program () =
   let inspect =
     Stmt_inspect_replacing
       {
-        statement_id = "model:stmt:midnight:inspect-replacing:replace-all";
+        statement_id = model_id "stmt:replace";
         target = text_data;
-        mode = Inspect_replace_all;
+        mode;
         search = search_byte;
         replacement = replacement_byte;
         spelling =
           spelling
-            "INSPECT TEXT-DATA REPLACING ALL SEARCH-BYTE BY REPLACEMENT-BYTE.";
+            (Printf.sprintf
+               "INSPECT TEXT-DATA REPLACING %s SEARCH-BYTE BY \
+                REPLACEMENT-BYTE."
+               mode_source);
       }
   in
-  let return_value =
+  let return_statement =
     Stmt_return
       {
-        statement_id = "model:stmt:midnight:inspect-replacing:return";
+        statement_id = model_id "stmt:return";
         value = text_data;
         spelling = spelling "GOBACK RETURNING TEXT-DATA.";
       }
   in
   let entry =
     {
-      entry_id = "model:entry:midnight:inspect-replacing:run";
+      entry_id = model_id "entry:run";
       source_name = "RUN";
       compact_name = "run";
       public_arguments =
@@ -5278,31 +5302,30 @@ let midnight_inspect_replacing_program () =
           midnight_inspect_replacing_search_byte_declaration;
           midnight_inspect_replacing_replacement_byte_declaration;
         ];
-      statements = [ load_text; inspect; return_value ];
+      statements = [ load_text; inspect; return_statement ];
       expected_outcome =
         Expect_success
           {
-            outcome_id = "model:outcome:midnight:inspect-replacing:success";
-            return_value = Some "5a425a425a";
+            outcome_id = model_id "outcome:success";
+            return_value = Some expected_return_value;
             ledger_writes = [];
           };
     }
   in
   {
-    program_id = "model:program:midnight:inspect-replacing";
-    contract_name = "INSPECT-REPLACING-DIRECT-HANDOFF";
+    program_id;
+    contract_name;
     target = Midnight_zkir_v1;
     backend_mode = Some Official_direct_zkir;
     divisions =
       [
         {
-          division_id = "model:division:midnight:inspect-replacing:environment";
+          division_id = model_id "division:environment";
           division_kind = Environment_division;
           sections =
             [
               {
-                section_id =
-                  "model:section:midnight:inspect-replacing:configuration";
+                section_id = model_id "section:configuration";
                 section_kind = Configuration_section;
                 declarations = [];
                 entries = [];
@@ -5310,13 +5333,12 @@ let midnight_inspect_replacing_program () =
             ];
         };
         {
-          division_id = "model:division:midnight:inspect-replacing:data";
+          division_id = model_id "division:data";
           division_kind = Data_division;
           sections =
             [
               {
-                section_id =
-                  "model:section:midnight:inspect-replacing:working-storage";
+                section_id = model_id "section:working-storage";
                 section_kind = Working_storage_section;
                 declarations =
                   [ midnight_inspect_replacing_text_data_declaration ];
@@ -5325,12 +5347,12 @@ let midnight_inspect_replacing_program () =
             ];
         };
         {
-          division_id = "model:division:midnight:inspect-replacing:procedure";
+          division_id = model_id "division:procedure";
           division_kind = Procedure_division;
           sections =
             [
               {
-                section_id = "model:section:midnight:inspect-replacing:entry";
+                section_id = model_id "section:entry";
                 section_kind = Linkage_section;
                 declarations =
                   [
@@ -5355,11 +5377,29 @@ let midnight_inspect_replacing_program () =
     expected_outcome =
       Expect_success
         {
-          outcome_id = "model:outcome:midnight:inspect-replacing:program";
-          return_value = Some "5a425a425a";
+          outcome_id = model_id "outcome:program";
+          return_value = Some expected_return_value;
           ledger_writes = [];
         };
   }
+
+let midnight_inspect_replacing_program () =
+  midnight_inspect_replacing_program_with_mode ~mode:Inspect_replace_all
+    ~program_id:"model:program:midnight:inspect-replacing"
+    ~contract_name:"INSPECT-REPLACING-DIRECT-HANDOFF"
+    ~expected_return_value:"5a425a425a" ()
+
+let midnight_inspect_replacing_first_program () =
+  midnight_inspect_replacing_program_with_mode ~mode:Inspect_replace_first
+    ~program_id:"model:program:midnight:inspect-replacing-first"
+    ~contract_name:"INSPECT-REPLACING-FIRST-DIRECT-HANDOFF"
+    ~expected_return_value:"5a41414241" ()
+
+let midnight_inspect_replacing_leading_program () =
+  midnight_inspect_replacing_program_with_mode ~mode:Inspect_replace_leading
+    ~program_id:"model:program:midnight:inspect-replacing-leading"
+    ~contract_name:"INSPECT-REPLACING-LEADING-DIRECT-HANDOFF"
+    ~expected_return_value:"5a5a5a4241" ()
 
 let midnight_boolean_value_constant_program () =
   let source_flag =

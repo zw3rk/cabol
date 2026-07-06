@@ -2359,6 +2359,10 @@ let render_midnight_program program =
   else if
     String.equal program.Model.program_id
       "model:program:midnight:inspect-replacing"
+    || String.equal program.Model.program_id
+         "model:program:midnight:inspect-replacing-first"
+    || String.equal program.Model.program_id
+         "model:program:midnight:inspect-replacing-leading"
   then render_midnight_inspect_replacing_program program
   else
     match program.Model.entry_points with

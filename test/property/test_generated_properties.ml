@@ -39,6 +39,8 @@ type scenario =
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
+  | Verified_inspect_replacing_first_success
+  | Verified_inspect_replacing_leading_success
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
@@ -135,7 +137,7 @@ let field_constant_contract_name =
 let ledger_group_leaf_contract_name =
   (Generated_model.midnight_read_only_ledger_group_leaf_program ()).contract_name
 
-let scenario_count = 47
+let scenario_count = 49
 
 let default_config =
   {
@@ -1008,6 +1010,10 @@ let scenario_name = function
   | Verified_fixed_byte_index_success -> "verified-fixed-byte-index-success"
   | Verified_inspect_replacing_success ->
       "verified-inspect-replacing-success"
+  | Verified_inspect_replacing_first_success ->
+      "verified-inspect-replacing-first-success"
+  | Verified_inspect_replacing_leading_success ->
+      "verified-inspect-replacing-leading-success"
   | Verified_boolean_value_constant_success ->
       "verified-boolean-value-constant-success"
   | Verified_field_constant_success -> "verified-field-constant-success"
@@ -1059,6 +1065,8 @@ let scenario_trusted_success = function
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
+  | Verified_inspect_replacing_first_success
+  | Verified_inspect_replacing_leading_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1093,6 +1101,8 @@ let scenario_gate_status = function
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
+  | Verified_inspect_replacing_first_success
+  | Verified_inspect_replacing_leading_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1125,6 +1135,8 @@ let scenario_promotion_status = function
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
+  | Verified_inspect_replacing_first_success
+  | Verified_inspect_replacing_leading_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1146,6 +1158,8 @@ let scenario_official_success = function
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
+  | Verified_inspect_replacing_first_success
+  | Verified_inspect_replacing_leading_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1178,6 +1192,8 @@ let scenario_proof_runner_succeeded = function
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
+  | Verified_inspect_replacing_first_success
+  | Verified_inspect_replacing_leading_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1240,6 +1256,8 @@ let scenario_replay_input_validation_status = function
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
+  | Verified_inspect_replacing_first_success
+  | Verified_inspect_replacing_leading_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1277,6 +1295,8 @@ let scenario_replay_input_top_level_shape_status = function
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
+  | Verified_inspect_replacing_first_success
+  | Verified_inspect_replacing_leading_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1308,6 +1328,8 @@ let scenario_replay_input_section_shape_status = function
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
+  | Verified_inspect_replacing_first_success
+  | Verified_inspect_replacing_leading_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1338,6 +1360,10 @@ let scenario_contract = function
   | Verified_fixed_byte_slice_success -> "PURE-SLICE-OFFICIAL"
   | Verified_fixed_byte_index_success -> "PURE-FIXED-BYTE-INDEX-OFFICIAL"
   | Verified_inspect_replacing_success -> "INSPECT-REPLACING-DIRECT-HANDOFF"
+  | Verified_inspect_replacing_first_success ->
+      "INSPECT-REPLACING-FIRST-DIRECT-HANDOFF"
+  | Verified_inspect_replacing_leading_success ->
+      "INSPECT-REPLACING-LEADING-DIRECT-HANDOFF"
   | Verified_boolean_value_constant_success ->
       "PURE-BOOLEAN-VALUE-CONSTANT-OFFICIAL"
   | Verified_field_constant_success ->
@@ -1400,6 +1426,8 @@ let scenario_expectation = function
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
+  | Verified_inspect_replacing_first_success
+  | Verified_inspect_replacing_leading_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1561,6 +1589,8 @@ let scenario_missing_digest_fields = function
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
+  | Verified_inspect_replacing_first_success
+  | Verified_inspect_replacing_leading_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1618,6 +1648,8 @@ let scenario_expected_machine_diagnostics scenario =
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
+  | Verified_inspect_replacing_first_success
+  | Verified_inspect_replacing_leading_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1703,7 +1735,9 @@ let scenario_for_iteration seed iteration =
   | 43 -> Verified_field_constant_success
   | 44 -> Verified_fixed_byte_slice_success
   | 45 -> Verified_fixed_byte_index_success
-  | _ -> Verified_inspect_replacing_success
+  | 46 -> Verified_inspect_replacing_success
+  | 47 -> Verified_inspect_replacing_first_success
+  | _ -> Verified_inspect_replacing_leading_success
 
 let all_scenarios =
   [
@@ -1754,6 +1788,8 @@ let all_scenarios =
     Verified_fixed_byte_slice_success;
     Verified_fixed_byte_index_success;
     Verified_inspect_replacing_success;
+    Verified_inspect_replacing_first_success;
+    Verified_inspect_replacing_leading_success;
   ]
 
 let scenario_of_name name =
@@ -1990,6 +2026,8 @@ let expected_ledger_replay_row = function
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
+  | Verified_inspect_replacing_first_success
+  | Verified_inspect_replacing_leading_success
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
@@ -2134,6 +2172,8 @@ let expected_entry_argument_replay_row = function
   | Verified_byte_constant_success | Verified_string_fixed_byte_concat_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
+  | Verified_inspect_replacing_first_success
+  | Verified_inspect_replacing_leading_success
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
@@ -3283,11 +3323,16 @@ let assert_midnight_index_access_statement_intent label model_program
 
 let assert_midnight_inspect_replacing_statement_intent label model_program
     model_statement parsed_statement =
+  let expected_ast_mode = function
+    | Model.Inspect_replace_all -> Ast.ReplacingAll
+    | Model.Inspect_replace_first -> Ast.ReplacingFirst
+    | Model.Inspect_replace_leading -> Ast.ReplacingLeading
+  in
   match (model_statement, parsed_statement.Ast.node) with
   | ( Model.Stmt_inspect_replacing
         {
           target = Model.Expr_variable target;
-          mode = Model.Inspect_replace_all;
+          mode;
           search = Model.Expr_variable search;
           replacement = Model.Expr_variable replacement;
           _;
@@ -3295,10 +3340,11 @@ let assert_midnight_inspect_replacing_statement_intent label model_program
       Ast.InspectReplacingStmt
         {
           target = actual_target;
-          replacing = Ast.ReplacingAll;
+          replacing = actual_mode;
           search = Ast.OpIdentifier actual_search;
           replacement = Ast.OpIdentifier actual_replacement;
-        } ) ->
+        } )
+    when actual_mode = expected_ast_mode mode ->
       assert_string_equal (label ^ " INSPECT target")
         (model_source_name_by_compact label model_program target.compact_name)
         actual_target;
@@ -3312,7 +3358,8 @@ let assert_midnight_inspect_replacing_statement_intent label model_program
   | Model.Stmt_inspect_replacing _, Ast.InspectReplacingStmt _ ->
       failwith
         (label
-       ^ " expected INSPECT target REPLACING ALL identifier BY identifier")
+       ^ " expected INSPECT target REPLACING modeled mode identifier BY \
+          identifier")
   | Model.Stmt_inspect_replacing _, _ ->
       failwith (label ^ " expected parsed INSPECT REPLACING statement")
   | _, _ -> failwith (label ^ " expected model INSPECT REPLACING statement")
@@ -4397,7 +4444,6 @@ let assert_midnight_inspect_replacing_ir label model_program model_entry
       Model.Stmt_inspect_replacing
         {
           target = Model.Expr_variable { compact_name = inspect_target; _ };
-          mode = Model.Inspect_replace_all;
           search = Model.Expr_variable { compact_name = search_compact; _ };
           replacement =
             Model.Expr_variable { compact_name = replacement_compact; _ };
@@ -5554,6 +5600,50 @@ let assert_generated_model_skeleton () =
   | _ ->
       failwith
         "midnight INSPECT REPLACING model must contain four declarations");
+  List.iter
+    (fun (label, program) ->
+      assert_model_ids_nonempty label program;
+      assert_target label "MIDNIGHT-ZKIR-V1" program;
+      assert_backend label "official-direct-zkir" program;
+      if program_contains_intrinsic "PERSISTENT-HASH" program then
+        failwith (label ^ " must not contain hash intent");
+      if program_contains_intrinsic "IDENTITY" program then
+        failwith (label ^ " must not contain identity intent");
+      match program.declarations with
+      | [ text_data; passing_text; search_byte; replacement_byte ] ->
+          List.iter
+            (fun (role_label, declaration) ->
+              if declaration.Model.semantic_domain <> Model.Domain_byte_vector
+              then failwith (label ^ " " ^ role_label ^ " must be byte-vector"))
+            [
+              ("target", text_data);
+              ("input", passing_text);
+              ("search", search_byte);
+              ("replacement", replacement_byte);
+            ];
+          if text_data.privacy_role <> Model.Local_scratch then
+            failwith (label ^ " target must be local scratch");
+          if passing_text.privacy_role <> Model.Public_entry_input then
+            failwith (label ^ " input must be public");
+          if search_byte.privacy_role <> Model.Public_entry_input then
+            failwith (label ^ " search must be public");
+          if replacement_byte.privacy_role <> Model.Public_entry_input then
+            failwith (label ^ " replacement must be public");
+          if text_data.canonical_pic <> Some "PIC X(5)" then
+            failwith (label ^ " target must preserve Bytes<5>");
+          if passing_text.canonical_pic <> Some "PIC X(5)" then
+            failwith (label ^ " input must preserve Bytes<5>");
+          if search_byte.canonical_pic <> Some "PIC X(1)" then
+            failwith (label ^ " search must preserve Bytes<1>");
+          if replacement_byte.canonical_pic <> Some "PIC X(1)" then
+            failwith (label ^ " replacement must preserve Bytes<1>")
+      | _ -> failwith (label ^ " must contain four declarations"))
+    [
+      ( "midnight INSPECT REPLACING FIRST model",
+        Model.midnight_inspect_replacing_first_program () );
+      ( "midnight INSPECT REPLACING LEADING model",
+        Model.midnight_inspect_replacing_leading_program () );
+    ];
   let boolean_value_constant =
     Model.midnight_boolean_value_constant_program ()
   in
@@ -5730,6 +5820,10 @@ let assert_generated_model_invariants () =
     (Model.midnight_fixed_byte_index_program ());
   assert_program_valid "midnight INSPECT REPLACING model"
     (Model.midnight_inspect_replacing_program ());
+  assert_program_valid "midnight INSPECT REPLACING FIRST model"
+    (Model.midnight_inspect_replacing_first_program ());
+  assert_program_valid "midnight INSPECT REPLACING LEADING model"
+    (Model.midnight_inspect_replacing_leading_program ());
   assert_program_valid "midnight Boolean value constant model"
     (Model.midnight_boolean_value_constant_program ());
   assert_program_valid "midnight Field constant model"
@@ -6298,6 +6392,40 @@ let assert_generated_model_positive_renderers () =
     "MIDNIGHT-ZKIR-V1" inspect_replacing;
   assert_positive_parser_intent "midnight INSPECT REPLACING renderer"
     inspect_replacing_model inspect_replacing;
+  List.iter
+    (fun (label, model, inspect_line) ->
+      let rendered = render_positive_or_fail label model in
+      assert_contains_text label "COMPILER-TARGET. MIDNIGHT-ZKIR-V1."
+        rendered.source;
+      assert_contains_text label "WORKING-STORAGE SECTION." rendered.source;
+      assert_contains_text label "01  TEXT-DATA OCTET-VECTOR LENGTH 5."
+        rendered.source;
+      assert_contains_text label "LINKAGE SECTION." rendered.source;
+      assert_contains_text label "05  PASSING-TEXT OCTET-VECTOR LENGTH 5."
+        rendered.source;
+      assert_contains_text label "05  SEARCH-BYTE OCTET-VECTOR LENGTH 1."
+        rendered.source;
+      assert_contains_text label
+        "05  REPLACEMENT-BYTE OCTET-VECTOR LENGTH 1." rendered.source;
+      assert_contains_text label
+        "ENTRY-POINT RUN USING PASSING-TEXT SEARCH-BYTE REPLACEMENT-BYTE."
+        rendered.source;
+      assert_contains_text label "MOVE PASSING-TEXT TO TEXT-DATA."
+        rendered.source;
+      assert_contains_text label inspect_line rendered.source;
+      assert_contains_text label "GOBACK RETURNING TEXT-DATA."
+        rendered.source;
+      assert_rendered_target label "MIDNIGHT-ZKIR-V1" rendered;
+      assert_positive_parser_intent label model rendered)
+    [
+      ( "midnight INSPECT REPLACING FIRST renderer",
+        Model.midnight_inspect_replacing_first_program (),
+        "INSPECT TEXT-DATA REPLACING FIRST SEARCH-BYTE BY REPLACEMENT-BYTE." );
+      ( "midnight INSPECT REPLACING LEADING renderer",
+        Model.midnight_inspect_replacing_leading_program (),
+        "INSPECT TEXT-DATA REPLACING LEADING SEARCH-BYTE BY \
+         REPLACEMENT-BYTE." );
+    ];
   let boolean_value_constant_model =
     Model.midnight_boolean_value_constant_program ()
   in
@@ -9242,6 +9370,12 @@ let generated_proof_output_value label scenario ~section ~circuit ~index row =
   | "returnValue", "run", "bytes"
     when scenario = Verified_inspect_replacing_success ->
       replay_value_bytes_hex "5a425a425a"
+  | "returnValue", "run", "bytes"
+    when scenario = Verified_inspect_replacing_first_success ->
+      replay_value_bytes_hex "5a41414241"
+  | "returnValue", "run", "bytes"
+    when scenario = Verified_inspect_replacing_leading_success ->
+      replay_value_bytes_hex "5a5a5a4241"
   | "returnValue", "run", ("field" | "uint") -> replay_value_integer "42"
   | "returnValue", "run", "bytes" ->
       replay_value_bytes_hex (bytes_by_length ~default:base_secret_hex)
@@ -9405,6 +9539,8 @@ let generated_proof_runner_circuits_for_scenario = function
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
+  | Verified_inspect_replacing_first_success
+  | Verified_inspect_replacing_leading_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success ->
@@ -11883,6 +12019,14 @@ let replay_program_for_scenario = function
       parse_rendered_source "verified INSPECT REPLACING model"
         (render_positive_or_fail "verified INSPECT REPLACING model"
            (Model.midnight_inspect_replacing_program ()))
+  | Verified_inspect_replacing_first_success ->
+      parse_rendered_source "verified INSPECT REPLACING FIRST model"
+        (render_positive_or_fail "verified INSPECT REPLACING FIRST model"
+           (Model.midnight_inspect_replacing_first_program ()))
+  | Verified_inspect_replacing_leading_success ->
+      parse_rendered_source "verified INSPECT REPLACING LEADING model"
+        (render_positive_or_fail "verified INSPECT REPLACING LEADING model"
+           (Model.midnight_inspect_replacing_leading_program ()))
   | Verified_boolean_value_constant_success ->
       parse_rendered_source "verified Boolean value constant model"
         (render_positive_or_fail "verified Boolean value constant model"
@@ -12140,6 +12284,23 @@ let abi_generated_single_replay_input scenario abi =
       generated_replay_input_json ~contract ~circuit:"run"
         ~entry_arguments:[ passing_text; search_byte; replacement_byte ]
         ~ledger_snapshots:[] ~witness_returns:[]
+  | ( Verified_inspect_replacing_first_success
+    | Verified_inspect_replacing_leading_success ) ->
+      let passing_text =
+        abi_entry_argument label abi ~entry_name:"run" ~name:"passing_text"
+          ~value:(replay_value_bytes_hex "4141414241")
+      in
+      let search_byte =
+        abi_entry_argument label abi ~entry_name:"run" ~name:"search_byte"
+          ~value:(replay_value_bytes_hex "41")
+      in
+      let replacement_byte =
+        abi_entry_argument label abi ~entry_name:"run"
+          ~name:"replacement_byte" ~value:(replay_value_bytes_hex "5a")
+      in
+      generated_replay_input_json ~contract ~circuit:"run"
+        ~entry_arguments:[ passing_text; search_byte; replacement_byte ]
+        ~ledger_snapshots:[] ~witness_returns:[]
   | Verified_boolean_value_constant_success -> empty "run"
   | Verified_field_constant_success -> empty "run"
   | Verified_uint64_constant_arithmetic_success -> empty "constant_arithmetic"
@@ -12287,6 +12448,10 @@ let compile_midnight_replay_scenario scenario iteration =
         generated_proof_runner_script scenario abi
     | Verified_inspect_replacing_success ->
         generated_proof_runner_script scenario abi
+    | Verified_inspect_replacing_first_success ->
+        generated_proof_runner_script scenario abi
+    | Verified_inspect_replacing_leading_success ->
+        generated_proof_runner_script scenario abi
     | Verified_boolean_value_constant_success ->
         generated_proof_runner_script scenario abi
     | Verified_field_constant_success ->
@@ -12341,6 +12506,8 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verified_fixed_byte_slice_success
     | Verified_fixed_byte_index_success
     | Verified_inspect_replacing_success
+    | Verified_inspect_replacing_first_success
+    | Verified_inspect_replacing_leading_success
     | Verified_boolean_value_constant_success
     | Verified_field_constant_success
     | Verified_uint64_constant_arithmetic_success
@@ -12748,7 +12915,9 @@ let assert_replay_artifact scenario json =
       assert_string_concat_replay_input_rows scenario json
   | Verified_fixed_byte_index_success ->
       assert_fixed_byte_index_replay_input_rows scenario json
-  | Verified_inspect_replacing_success ->
+  | Verified_inspect_replacing_success
+  | Verified_inspect_replacing_first_success
+  | Verified_inspect_replacing_leading_success ->
       assert_inspect_replacing_replay_input_rows scenario json
   | Verified_witness_hash_disclose_success | Witness_hash_short_return ->
       assert_witness_replay_input_row scenario json
@@ -12775,6 +12944,8 @@ let assert_replay_artifact scenario json =
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
+  | Verified_inspect_replacing_first_success
+  | Verified_inspect_replacing_leading_success
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
@@ -12865,6 +13036,8 @@ let assert_replay_artifact scenario json =
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
+  | Verified_inspect_replacing_first_success
+  | Verified_inspect_replacing_leading_success
   | Verified_boolean_identity_success | Verified_boolean_identity_false_success
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success
