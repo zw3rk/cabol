@@ -1683,6 +1683,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > promote redeemer-field extraction alone as Bank-09 closure; it is a
 > useful branch-local normalization step, but the blocker remains the
 > mapped-input CEK continuation/proof bridge.
+> A follow-up productization attempt reintroduced the indexed-slot
+> Bank-09 theorem shape and taught the generated theorem proof the
+> scratch projection cleanup, indexed input-datum split, redeemer-field
+> split, and `.prop` exposure. The fresh generated scaffold in
+> `/tmp/cabol-bank09-productized-smoke` stayed nonrecursive and passed
+> `CabolBlaster.Prepared` plus `CabolBlaster.Obligations` under
+> `BLASTER_LAKE_PREP_CEK=1`, but the generated UPLC grew to 416,515
+> bytes / 4,908 lines / 1,103 builtins and `CabolBlaster.Theorems`
+> still timed out after the 600s target cap. Do not promote the indexed
+> witness / generated proof-tail normalization as Bank-09 closure; it
+> confirms the remaining blocker is still the mapped-input CEK
+> continuation or a materially smaller branch-local proof bridge.
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
 > scratch bounded-list splitting plus broad simplification also timed out.
