@@ -208,11 +208,14 @@ the fixture with `test_eq`, `cond_select`, `copy`, generated official
 binary/proof artifacts, and proof-runner output validation. This is not
 general mutable SSA versioning: broader mutable local merge/indexing
 shapes remain open. Straight-line source-level fixed-byte
-`INSPECT ... TALLYING` still reaches the experimental raw/direct handoff,
-but official IrSource now blocks that source shape explicitly with
-`official-irsource-source-inspect-tallying-arithmetic-not-lowered` until
-bounded `Uint<64>` counter arithmetic and range semantics are pinned.
-Dynamic-loop tallying keeps the separate
+`INSPECT ... TALLYING` over public bytes now also reaches the official
+IrSource success subset: the emitter byte-splits the public `PIC X(5)`
+text into five one-byte proof fields, uses finite `test_eq` /
+`cond_select` chains for the bounded counter increments, returns the
+counter as `Uint<64>`, and promotes through verified proof-runner replay
+plus generated replay-schema coverage. Generic runtime `Uint<64>`
+arithmetic remains blocked; this promotion is limited to compiler-known
+bounded `+ 1` counter ranges. Dynamic-loop tallying keeps the separate
 `official-irsource-source-dynamic-inspect-tallying-not-lowered` blocker.
 
 2026-07-04 Midnight replay/proof schema follow-up: replay and
@@ -312,13 +315,12 @@ conditionals additionally report
 `official-irsource-source-search-dynamic-table-materialization-not-lowered`.
 No official success is claimed for SEARCH until its unrolled control and
 table-materialization semantics are explicitly promoted.
-Straight-line source-level fixed-byte `INSPECT ... TALLYING` now also
-uses a source-specific official IrSource blocker,
-`official-irsource-source-inspect-tallying-arithmetic-not-lowered`,
-instead of relying only on lower-level arithmetic fallbacks. The raw
-direct handoff can still preserve the bounded `slice`, `conditional`,
-and `binary-op` rows, but official text remains candidate-not-ready until
-the counter arithmetic policy is explicit.
+Straight-line source-level fixed-byte `INSPECT ... TALLYING` now promotes
+through official IrSource when the count is a compiler-bounded public
+byte scan with a local `Uint<64>` counter. The lowering uses byte-split
+public inputs and bounded `+ 1` counter selection instead of enabling
+general runtime arithmetic; dynamic-loop tallying remains source-shape
+blocked.
 Straight-line fixed-width runtime `STRING` and `UNSTRING` source shapes
 now have the same fail-closed source-shape treatment. Runtime
 `STRING ... DELIMITED BY operand`, `STRING ... WITH POINTER`,
@@ -3829,7 +3831,7 @@ map-proof, map-lookup fail-closed, and direct-emitter invalid replay
 files. The generated proof-runner replay-schema property now also
 checks proof-runner `machineDiagnostics` rows by stable phase, code,
 redaction status, section/name location metadata, artifact location, and
-contract/status/outcome for every one of its fifty-one scenarios. It
+contract/status/outcome for every one of its fifty-two scenarios. It
 distinguishes zero-diagnostic verified successes, the two untrusted
 verification diagnostics for an unpinned runner, input-adapter
 validation failures including generated exact byte-vector short-input and
@@ -3838,6 +3840,7 @@ for a generated short witness return, source-level fixed-byte
 `STRING ... DELIMITED BY SIZE` / `bytes-concat` success, source-level
 exact `OCTET-VECTOR LENGTH 32` `LENGTH OF` / `length-property` success,
 source-level fixed-byte `SLICE-BYTES` / `slice-output` success,
+source-level fixed-byte `INSPECT ... TALLYING` success,
 source-level fixed-byte indexed-read / `index-access-output` success,
 source-level fixed-byte `INSPECT ... REPLACING` ALL/FIRST/LEADING
 successes,

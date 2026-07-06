@@ -41,6 +41,7 @@ type scenario =
   | Verified_inspect_replacing_success
   | Verified_inspect_replacing_first_success
   | Verified_inspect_replacing_leading_success
+  | Verified_inspect_tallying_success
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
@@ -139,7 +140,7 @@ let field_constant_contract_name =
 let ledger_group_leaf_contract_name =
   (Generated_model.midnight_read_only_ledger_group_leaf_program ()).contract_name
 
-let scenario_count = 51
+let scenario_count = 52
 
 let default_config =
   {
@@ -1016,6 +1017,8 @@ let scenario_name = function
       "verified-inspect-replacing-first-success"
   | Verified_inspect_replacing_leading_success ->
       "verified-inspect-replacing-leading-success"
+  | Verified_inspect_tallying_success ->
+      "verified-inspect-tallying-success"
   | Verified_boolean_value_constant_success ->
       "verified-boolean-value-constant-success"
   | Verified_field_constant_success -> "verified-field-constant-success"
@@ -1071,6 +1074,7 @@ let scenario_trusted_success = function
   | Verified_inspect_replacing_success
   | Verified_inspect_replacing_first_success
   | Verified_inspect_replacing_leading_success
+  | Verified_inspect_tallying_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_unit_exit_success | Verified_unit_goback_success
@@ -1108,6 +1112,7 @@ let scenario_gate_status = function
   | Verified_inspect_replacing_success
   | Verified_inspect_replacing_first_success
   | Verified_inspect_replacing_leading_success
+  | Verified_inspect_tallying_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_unit_exit_success | Verified_unit_goback_success
@@ -1143,6 +1148,7 @@ let scenario_promotion_status = function
   | Verified_inspect_replacing_success
   | Verified_inspect_replacing_first_success
   | Verified_inspect_replacing_leading_success
+  | Verified_inspect_tallying_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_unit_exit_success | Verified_unit_goback_success
@@ -1167,6 +1173,7 @@ let scenario_official_success = function
   | Verified_inspect_replacing_success
   | Verified_inspect_replacing_first_success
   | Verified_inspect_replacing_leading_success
+  | Verified_inspect_tallying_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_unit_exit_success | Verified_unit_goback_success
@@ -1202,6 +1209,7 @@ let scenario_proof_runner_succeeded = function
   | Verified_inspect_replacing_success
   | Verified_inspect_replacing_first_success
   | Verified_inspect_replacing_leading_success
+  | Verified_inspect_tallying_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_unit_exit_success | Verified_unit_goback_success
@@ -1267,6 +1275,7 @@ let scenario_replay_input_validation_status = function
   | Verified_inspect_replacing_success
   | Verified_inspect_replacing_first_success
   | Verified_inspect_replacing_leading_success
+  | Verified_inspect_tallying_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_unit_exit_success | Verified_unit_goback_success
@@ -1307,6 +1316,7 @@ let scenario_replay_input_top_level_shape_status = function
   | Verified_inspect_replacing_success
   | Verified_inspect_replacing_first_success
   | Verified_inspect_replacing_leading_success
+  | Verified_inspect_tallying_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_unit_exit_success | Verified_unit_goback_success
@@ -1341,6 +1351,7 @@ let scenario_replay_input_section_shape_status = function
   | Verified_inspect_replacing_success
   | Verified_inspect_replacing_first_success
   | Verified_inspect_replacing_leading_success
+  | Verified_inspect_tallying_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_unit_exit_success | Verified_unit_goback_success
@@ -1376,6 +1387,7 @@ let scenario_contract = function
       "INSPECT-REPLACING-FIRST-DIRECT-HANDOFF"
   | Verified_inspect_replacing_leading_success ->
       "INSPECT-REPLACING-LEADING-DIRECT-HANDOFF"
+  | Verified_inspect_tallying_success -> "INSPECT-TALLYING-DIRECT-HANDOFF"
   | Verified_boolean_value_constant_success ->
       "PURE-BOOLEAN-VALUE-CONSTANT-OFFICIAL"
   | Verified_field_constant_success ->
@@ -1442,6 +1454,7 @@ let scenario_expectation = function
   | Verified_inspect_replacing_success
   | Verified_inspect_replacing_first_success
   | Verified_inspect_replacing_leading_success
+  | Verified_inspect_tallying_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_unit_exit_success | Verified_unit_goback_success
@@ -1606,6 +1619,7 @@ let scenario_missing_digest_fields = function
   | Verified_inspect_replacing_success
   | Verified_inspect_replacing_first_success
   | Verified_inspect_replacing_leading_success
+  | Verified_inspect_tallying_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_unit_exit_success | Verified_unit_goback_success
@@ -1666,6 +1680,7 @@ let scenario_expected_machine_diagnostics scenario =
   | Verified_inspect_replacing_success
   | Verified_inspect_replacing_first_success
   | Verified_inspect_replacing_leading_success
+  | Verified_inspect_tallying_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_unit_exit_success | Verified_unit_goback_success
@@ -1755,7 +1770,8 @@ let scenario_for_iteration seed iteration =
   | 46 -> Verified_inspect_replacing_success
   | 47 -> Verified_inspect_replacing_first_success
   | 48 -> Verified_inspect_replacing_leading_success
-  | 49 -> Verified_unit_exit_success
+  | 49 -> Verified_inspect_tallying_success
+  | 50 -> Verified_unit_exit_success
   | _ -> Verified_unit_goback_success
 
 let all_scenarios =
@@ -1809,6 +1825,7 @@ let all_scenarios =
     Verified_inspect_replacing_success;
     Verified_inspect_replacing_first_success;
     Verified_inspect_replacing_leading_success;
+    Verified_inspect_tallying_success;
     Verified_unit_exit_success;
     Verified_unit_goback_success;
   ]
@@ -2049,6 +2066,7 @@ let expected_ledger_replay_row = function
   | Verified_inspect_replacing_success
   | Verified_inspect_replacing_first_success
   | Verified_inspect_replacing_leading_success
+  | Verified_inspect_tallying_success
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
@@ -2196,6 +2214,7 @@ let expected_entry_argument_replay_row = function
   | Verified_inspect_replacing_success
   | Verified_inspect_replacing_first_success
   | Verified_inspect_replacing_leading_success
+  | Verified_inspect_tallying_success
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
@@ -2374,6 +2393,41 @@ let assert_inspect_replacing_replay_input_rows scenario json =
       ("replacement_byte", "Bytes<1>");
     ];
   assert_int [ "officialDirectProofRunner"; "requiredReplayInputCount" ] 3 json
+
+let assert_inspect_tallying_replay_input_rows scenario json =
+  let rows =
+    match
+      json_list_path json
+        [
+          "officialDirectProofRunner";
+          "replayInputValidation";
+          "replayInputPayload";
+          "inputRows";
+        ]
+    with
+    | Some rows -> rows
+    | None ->
+        failwith
+          "officialDirectProofRunner.replayInputValidation.replayInputPayload.inputRows expected list"
+  in
+  let assert_row compact_name compact_type row =
+    json_string_path row [ "section" ] = Some "entryArguments"
+    && json_string_path row [ "compactName" ] = Some compact_name
+    && json_string_path row [ "failurePhase" ] = Some "input-adapter"
+    && json_string_path row [ "boundaryKind" ] = Some "bytes"
+    && json_string_path row [ "compactType" ] = Some compact_type
+    && json_string_path row [ "payloadShape" ] = Some "bytesHex"
+    && json_bool_path row [ "payloadRedacted" ] = Some true
+  in
+  List.iter
+    (fun (compact_name, compact_type) ->
+      if not (List.exists (assert_row compact_name compact_type) rows) then
+        failwith
+          (Printf.sprintf
+             "scenario %s expected redacted entryArguments/%s %s replay input row"
+             (scenario_name scenario) compact_name compact_type))
+    [ ("passing_text", "Bytes<5>"); ("needle", "Bytes<1>") ];
+  assert_int [ "officialDirectProofRunner"; "requiredReplayInputCount" ] 2 json
 
 let assert_no_replay_input_rows scenario json =
   match
@@ -3386,6 +3440,39 @@ let assert_midnight_inspect_replacing_statement_intent label model_program
   | Model.Stmt_inspect_replacing _, _ ->
       failwith (label ^ " expected parsed INSPECT REPLACING statement")
   | _, _ -> failwith (label ^ " expected model INSPECT REPLACING statement")
+
+let assert_midnight_inspect_tallying_statement_intent label model_program
+    model_statement parsed_statement =
+  match (model_statement, parsed_statement.Ast.node) with
+  | ( Model.Stmt_inspect_tallying
+        {
+          target = Model.Expr_variable target;
+          counter = Model.Expr_variable counter;
+          search = Model.Expr_variable search;
+          _;
+        },
+      Ast.InspectStmt
+        {
+          target = actual_target;
+          tallying = actual_counter;
+          for_what = Ast.InspectAll actual_search;
+        } ) ->
+      assert_string_equal (label ^ " INSPECT TALLYING target")
+        (model_source_name_by_compact label model_program target.compact_name)
+        actual_target;
+      assert_string_equal (label ^ " INSPECT TALLYING counter")
+        (model_source_name_by_compact label model_program counter.compact_name)
+        actual_counter;
+      assert_string_equal (label ^ " INSPECT TALLYING search")
+        (model_source_name_by_compact label model_program search.compact_name)
+        actual_search
+  | Model.Stmt_inspect_tallying _, Ast.InspectStmt _ ->
+      failwith
+        (label
+       ^ " expected INSPECT target TALLYING counter FOR ALL identifier")
+  | Model.Stmt_inspect_tallying _, _ ->
+      failwith (label ^ " expected parsed INSPECT TALLYING statement")
+  | _, _ -> failwith (label ^ " expected model INSPECT TALLYING statement")
 
 let assert_midnight_string_statement_intent label model_program model_statement
     parsed_statement =
@@ -4530,6 +4617,73 @@ let assert_midnight_inspect_replacing_ir label model_program model_entry
   | _ ->
       failwith (label ^ " expected MOVE, INSPECT REPLACING, and return model")
 
+let assert_midnight_inspect_tallying_ir label model_program model_entry
+    model_inspect model_return parsed =
+  let ir, circuit = assert_midnight_lowering label model_entry parsed in
+  match (model_inspect, model_return) with
+  | ( Model.Stmt_inspect_tallying
+        {
+          target = Model.Expr_variable { compact_name = target_compact; _ };
+          counter = Model.Expr_variable { compact_name = counter_compact; _ };
+          search = Model.Expr_variable { compact_name = search_compact; _ };
+          _;
+        },
+      Model.Stmt_return
+        { value = Model.Expr_variable { compact_name = returned_compact; _ }; _ }
+    )
+    when String.equal counter_compact returned_compact ->
+      let target_declaration =
+        model_declaration_by_compact label model_program target_compact
+      in
+      let counter_declaration =
+        model_declaration_by_compact label model_program counter_compact
+      in
+      let search_declaration =
+        model_declaration_by_compact label model_program search_compact
+      in
+      if target_declaration.Model.semantic_domain <> Model.Domain_byte_vector
+      then failwith (label ^ " INSPECT TALLYING target must be byte-vector");
+      if search_declaration.semantic_domain <> Model.Domain_byte_vector then
+        failwith (label ^ " INSPECT TALLYING search must be byte-vector");
+      if counter_declaration.semantic_domain <> Model.Domain_integer then
+        failwith (label ^ " INSPECT TALLYING counter must be integer");
+      assert_string_equal (label ^ " INSPECT TALLYING return type") "Uint<64>"
+        circuit.Cabol_midnight.Midnight_ir.return_type;
+      let official_text =
+        Cabol_midnight.Direct_zkir_emit.render_official_text ir
+      in
+      assert_contains_text (label ^ " INSPECT TALLYING official ready")
+        {|"officialIrSourceJsonCandidateReady": true|} official_text;
+      assert_contains_text (label ^ " INSPECT TALLYING scalarized input count")
+        {|"officialIrSourceJsonCandidateNumInputs": 6|} official_text;
+      assert_contains_text (label ^ " INSPECT TALLYING byte-split input widths")
+        {|"fieldByteWidths": [ 1, 1, 1, 1, 1 ]|} official_text;
+      assert_contains_text (label ^ " INSPECT TALLYING uint64 return width")
+        {|"fieldByteWidths": [ 8 ]|} official_text;
+      assert_contains_text (label ^ " INSPECT TALLYING byte comparisons")
+        {|"op": "test_eq"|} official_text;
+      assert_contains_text (label ^ " INSPECT TALLYING counter selections")
+        {|"op": "cond_select"|} official_text;
+      assert_contains_text (label ^ " INSPECT TALLYING bounded increment")
+        {|"bindingKind": "binary-op-bounded-uint-increment-output"|}
+        official_text;
+      assert_not_contains_text
+        (label ^ " INSPECT TALLYING avoids source tallying blocker")
+        "official-irsource-source-inspect-tallying-arithmetic-not-lowered"
+        official_text;
+      assert_not_contains_text
+        (label ^ " INSPECT TALLYING avoids generic arithmetic blocker")
+        "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned"
+        official_text;
+      assert_not_contains_text
+        (label ^ " INSPECT TALLYING avoids dynamic tallying blocker")
+        "official-irsource-source-dynamic-inspect-tallying-not-lowered"
+        official_text
+  | Model.Stmt_inspect_tallying _, Model.Stmt_return _ ->
+      failwith
+        (label ^ " expected INSPECT TALLYING counter to match returned value")
+  | _ -> failwith (label ^ " expected INSPECT TALLYING and return model")
+
 let declaration_for_return_statement label model_program = function
   | Model.Stmt_return
       { value = Model.Expr_variable { compact_name = expected_compact; _ }; _ }
@@ -4683,6 +4837,17 @@ let assert_midnight_positive_intent label model_program (parsed : Ast.program) =
               model_return parsed_return;
             assert_midnight_inspect_replacing_ir label model_program
               model_entry model_move model_inspect model_return parsed
+        | ( [
+              (Model.Stmt_inspect_tallying _ as model_inspect);
+              model_return;
+            ],
+            [ parsed_inspect; parsed_return ] ) ->
+            assert_midnight_inspect_tallying_statement_intent label
+              model_program model_inspect parsed_inspect;
+            assert_midnight_return_statement_intent label model_program
+              model_return parsed_return;
+            assert_midnight_inspect_tallying_ir label model_program model_entry
+              model_inspect model_return parsed
         | [ model_assign; model_return ], [ parsed_assign; parsed_return ] ->
             (match model_assign with
             | Model.Stmt_assign { source = Model.Expr_length_of _; _ } ->
@@ -5087,6 +5252,10 @@ let statement_contains_intrinsic intrinsic_name = function
       expression_contains_intrinsic intrinsic_name target
       || expression_contains_intrinsic intrinsic_name search
       || expression_contains_intrinsic intrinsic_name replacement
+  | Model.Stmt_inspect_tallying { target; counter; search; _ } ->
+      expression_contains_intrinsic intrinsic_name target
+      || expression_contains_intrinsic intrinsic_name counter
+      || expression_contains_intrinsic intrinsic_name search
   | Model.Stmt_call { arguments; returning; _ } ->
       List.exists (expression_contains_intrinsic intrinsic_name) arguments
       || Option.value
@@ -5700,6 +5869,40 @@ let assert_generated_model_skeleton () =
       ( "midnight INSPECT REPLACING LEADING model",
         Model.midnight_inspect_replacing_leading_program () );
     ];
+  let inspect_tallying = Model.midnight_inspect_tallying_program () in
+  assert_model_ids_nonempty "midnight INSPECT TALLYING model"
+    inspect_tallying;
+  assert_target "midnight INSPECT TALLYING model" "MIDNIGHT-ZKIR-V1"
+    inspect_tallying;
+  assert_backend "midnight INSPECT TALLYING model" "official-direct-zkir"
+    inspect_tallying;
+  if program_contains_intrinsic "PERSISTENT-HASH" inspect_tallying then
+    failwith "midnight INSPECT TALLYING model must not contain hash intent";
+  if program_contains_intrinsic "IDENTITY" inspect_tallying then
+    failwith "midnight INSPECT TALLYING model must not contain identity intent";
+  (match inspect_tallying.declarations with
+  | [ char_count; passing_text; needle ] ->
+      if char_count.semantic_domain <> Model.Domain_integer then
+        failwith "midnight INSPECT TALLYING counter must be integer";
+      if char_count.privacy_role <> Model.Local_scratch then
+        failwith "midnight INSPECT TALLYING counter must be local scratch";
+      if passing_text.semantic_domain <> Model.Domain_byte_vector then
+        failwith "midnight INSPECT TALLYING input must be byte-vector";
+      if passing_text.privacy_role <> Model.Public_entry_input then
+        failwith "midnight INSPECT TALLYING input must be public";
+      if needle.semantic_domain <> Model.Domain_byte_vector then
+        failwith "midnight INSPECT TALLYING needle must be byte-vector";
+      if needle.privacy_role <> Model.Public_entry_input then
+        failwith "midnight INSPECT TALLYING needle must be public";
+      if char_count.canonical_pic <> Some "PIC 9" then
+        failwith "midnight INSPECT TALLYING counter must preserve PIC 9";
+      if passing_text.canonical_pic <> Some "PIC X(5)" then
+        failwith "midnight INSPECT TALLYING input must preserve Bytes<5>";
+      if needle.canonical_pic <> Some "PIC X(1)" then
+        failwith "midnight INSPECT TALLYING needle must preserve Bytes<1>"
+  | _ ->
+      failwith
+        "midnight INSPECT TALLYING model must contain three declarations");
   let boolean_value_constant =
     Model.midnight_boolean_value_constant_program ()
   in
@@ -5925,6 +6128,8 @@ let assert_generated_model_invariants () =
     (Model.midnight_inspect_replacing_first_program ());
   assert_program_valid "midnight INSPECT REPLACING LEADING model"
     (Model.midnight_inspect_replacing_leading_program ());
+  assert_program_valid "midnight INSPECT TALLYING model"
+    (Model.midnight_inspect_tallying_program ());
   assert_program_valid "midnight Boolean value constant model"
     (Model.midnight_boolean_value_constant_program ());
   assert_program_valid "midnight Field constant model"
@@ -6531,6 +6736,34 @@ let assert_generated_model_positive_renderers () =
         "INSPECT TEXT-DATA REPLACING LEADING SEARCH-BYTE BY \
          REPLACEMENT-BYTE." );
     ];
+  let inspect_tallying_model = Model.midnight_inspect_tallying_program () in
+  let inspect_tallying =
+    render_positive_or_fail "midnight INSPECT TALLYING model"
+      inspect_tallying_model
+  in
+  assert_contains_text "midnight INSPECT TALLYING renderer"
+    "COMPILER-TARGET. MIDNIGHT-ZKIR-V1." inspect_tallying.source;
+  assert_contains_text "midnight INSPECT TALLYING renderer"
+    "WORKING-STORAGE SECTION." inspect_tallying.source;
+  assert_contains_text "midnight INSPECT TALLYING renderer"
+    "01  CHAR-COUNT PIC 9 VALUE 0." inspect_tallying.source;
+  assert_contains_text "midnight INSPECT TALLYING renderer"
+    "LINKAGE SECTION." inspect_tallying.source;
+  assert_contains_text "midnight INSPECT TALLYING renderer"
+    "05  PASSING-TEXT OCTET-VECTOR LENGTH 5." inspect_tallying.source;
+  assert_contains_text "midnight INSPECT TALLYING renderer"
+    "05  NEEDLE OCTET-VECTOR LENGTH 1." inspect_tallying.source;
+  assert_contains_text "midnight INSPECT TALLYING renderer"
+    "ENTRY-POINT RUN USING PASSING-TEXT NEEDLE." inspect_tallying.source;
+  assert_contains_text "midnight INSPECT TALLYING renderer"
+    "INSPECT PASSING-TEXT TALLYING CHAR-COUNT FOR ALL NEEDLE."
+    inspect_tallying.source;
+  assert_contains_text "midnight INSPECT TALLYING renderer"
+    "GOBACK RETURNING CHAR-COUNT." inspect_tallying.source;
+  assert_rendered_target "midnight INSPECT TALLYING renderer"
+    "MIDNIGHT-ZKIR-V1" inspect_tallying;
+  assert_positive_parser_intent "midnight INSPECT TALLYING renderer"
+    inspect_tallying_model inspect_tallying;
   let boolean_value_constant_model =
     Model.midnight_boolean_value_constant_program ()
   in
@@ -9524,6 +9757,9 @@ let generated_proof_output_value label scenario ~section ~circuit ~index row =
   | "returnValue", "run", "bytes"
     when scenario = Verified_inspect_replacing_leading_success ->
       replay_value_bytes_hex "5a5a5a4241"
+  | "returnValue", "run", "uint"
+    when scenario = Verified_inspect_tallying_success ->
+      replay_value_integer "3"
   | "returnValue", "run", ("field" | "uint") -> replay_value_integer "42"
   | "returnValue", "run", "bytes" ->
       replay_value_bytes_hex (bytes_by_length ~default:base_secret_hex)
@@ -9690,6 +9926,7 @@ let generated_proof_runner_circuits_for_scenario = function
   | Verified_inspect_replacing_success
   | Verified_inspect_replacing_first_success
   | Verified_inspect_replacing_leading_success
+  | Verified_inspect_tallying_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success ->
@@ -12176,6 +12413,10 @@ let replay_program_for_scenario = function
       parse_rendered_source "verified INSPECT REPLACING LEADING model"
         (render_positive_or_fail "verified INSPECT REPLACING LEADING model"
            (Model.midnight_inspect_replacing_leading_program ()))
+  | Verified_inspect_tallying_success ->
+      parse_rendered_source "verified INSPECT TALLYING model"
+        (render_positive_or_fail "verified INSPECT TALLYING model"
+           (Model.midnight_inspect_tallying_program ()))
   | Verified_boolean_value_constant_success ->
       parse_rendered_source "verified Boolean value constant model"
         (render_positive_or_fail "verified Boolean value constant model"
@@ -12458,6 +12699,18 @@ let abi_generated_single_replay_input scenario abi =
       generated_replay_input_json ~contract ~circuit:"run"
         ~entry_arguments:[ passing_text; search_byte; replacement_byte ]
         ~ledger_snapshots:[] ~witness_returns:[]
+  | Verified_inspect_tallying_success ->
+      let passing_text =
+        abi_entry_argument label abi ~entry_name:"run" ~name:"passing_text"
+          ~value:(replay_value_bytes_hex "4142414241")
+      in
+      let needle =
+        abi_entry_argument label abi ~entry_name:"run" ~name:"needle"
+          ~value:(replay_value_bytes_hex "41")
+      in
+      generated_replay_input_json ~contract ~circuit:"run"
+        ~entry_arguments:[ passing_text; needle ] ~ledger_snapshots:[]
+        ~witness_returns:[]
   | Verified_boolean_value_constant_success -> empty "run"
   | Verified_field_constant_success -> empty "run"
   | Verified_uint64_constant_arithmetic_success -> empty "constant_arithmetic"
@@ -12610,6 +12863,8 @@ let compile_midnight_replay_scenario scenario iteration =
         generated_proof_runner_script scenario abi
     | Verified_inspect_replacing_leading_success ->
         generated_proof_runner_script scenario abi
+    | Verified_inspect_tallying_success ->
+        generated_proof_runner_script scenario abi
     | Verified_boolean_value_constant_success ->
         generated_proof_runner_script scenario abi
     | Verified_field_constant_success ->
@@ -12670,6 +12925,7 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verified_inspect_replacing_success
     | Verified_inspect_replacing_first_success
     | Verified_inspect_replacing_leading_success
+    | Verified_inspect_tallying_success
     | Verified_boolean_value_constant_success
     | Verified_field_constant_success
     | Verified_uint64_constant_arithmetic_success
@@ -13082,6 +13338,8 @@ let assert_replay_artifact scenario json =
   | Verified_inspect_replacing_first_success
   | Verified_inspect_replacing_leading_success ->
       assert_inspect_replacing_replay_input_rows scenario json
+  | Verified_inspect_tallying_success ->
+      assert_inspect_tallying_replay_input_rows scenario json
   | Verified_witness_hash_disclose_success | Witness_hash_short_return ->
       assert_witness_replay_input_row scenario json
   | Verified_byte_constant_success | Verified_boolean_value_constant_success
@@ -13110,6 +13368,7 @@ let assert_replay_artifact scenario json =
   | Verified_inspect_replacing_success
   | Verified_inspect_replacing_first_success
   | Verified_inspect_replacing_leading_success
+  | Verified_inspect_tallying_success
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
@@ -13203,6 +13462,7 @@ let assert_replay_artifact scenario json =
   | Verified_inspect_replacing_success
   | Verified_inspect_replacing_first_success
   | Verified_inspect_replacing_leading_success
+  | Verified_inspect_tallying_success
   | Verified_boolean_identity_success | Verified_boolean_identity_false_success
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success

@@ -273,6 +273,7 @@ let render_persistent_hash_statement program = function
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
+  | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id }
@@ -398,6 +399,7 @@ let render_variable_disclosure_statement program = function
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
+  | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id }
@@ -452,6 +454,7 @@ let disclosure_variable_declarations program = function
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
+  | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id }
@@ -586,6 +589,7 @@ let render_witness_call_statement program = function
   | Model.Stmt_disclose { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
+  | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id }
@@ -640,6 +644,7 @@ let render_persistent_hash_assignment_statement program = function
   | Model.Stmt_disclose { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
+  | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id }
@@ -881,6 +886,7 @@ let render_return_statement program = function
   | Model.Stmt_disclose { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
+  | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id }
   | Model.Stmt_goback { statement_id } ->
@@ -930,6 +936,7 @@ let render_string_delimited_by_size_statement program = function
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
+  | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id }
@@ -1005,6 +1012,7 @@ let render_constant_arithmetic_assignment_statement program = function
   | Model.Stmt_disclose { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
+  | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id }
@@ -1060,6 +1068,7 @@ let render_identity_assignment_statement program = function
   | Model.Stmt_disclose { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
+  | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id }
@@ -1121,6 +1130,7 @@ let identity_assignment_declarations program = function
   | Model.Stmt_disclose { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
+  | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id }
@@ -1646,6 +1656,7 @@ let render_length_of_assignment_statement program = function
   | Model.Stmt_disclose { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
+  | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id }
@@ -1796,6 +1807,7 @@ let render_slice_bytes_assignment_statement program = function
   | Model.Stmt_disclose { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
+  | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id }
@@ -1942,6 +1954,7 @@ let render_index_access_assignment_statement program = function
   | Model.Stmt_disclose { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
+  | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id }
@@ -2081,6 +2094,7 @@ let render_variable_move_statement program = function
   | Model.Stmt_disclose { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
+  | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id }
@@ -2130,6 +2144,7 @@ let render_inspect_replacing_statement program = function
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
+  | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
   | Model.Stmt_exit_circuit { statement_id }
@@ -2139,6 +2154,51 @@ let render_inspect_replacing_statement program = function
           render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
             ~message:
               "Midnight INSPECT REPLACING renderer expected INSPECT first";
+        ]
+
+let render_inspect_tallying_statement program = function
+  | Model.Stmt_inspect_tallying
+      {
+        target = Model.Expr_variable target;
+        counter = Model.Expr_variable counter;
+        search = Model.Expr_variable search;
+        _;
+      } -> (
+      match
+        ( expression_variable_source program target.compact_name,
+          expression_variable_source program counter.compact_name,
+          expression_variable_source program search.compact_name )
+      with
+      | Ok target_name, Ok counter_name, Ok search_name ->
+          Ok
+            [
+              Printf.sprintf
+                "    INSPECT %s TALLYING %s FOR ALL %s."
+                target_name counter_name search_name;
+            ]
+      | Error error, _, _ | _, Error error, _ | _, _, Error error ->
+          Error [ error ])
+  | Model.Stmt_inspect_tallying { statement_id; _ } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight INSPECT TALLYING renderer expects variable operands";
+        ]
+  | Model.Stmt_assign { statement_id; _ }
+  | Model.Stmt_call { statement_id; _ }
+  | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_string_delimited_by_size { statement_id; _ }
+  | Model.Stmt_inspect_replacing { statement_id; _ }
+  | Model.Stmt_reject { statement_id; _ }
+  | Model.Stmt_return { statement_id; _ }
+  | Model.Stmt_exit_circuit { statement_id }
+  | Model.Stmt_goback { statement_id } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight INSPECT TALLYING renderer expected INSPECT first";
         ]
 
 let render_midnight_inspect_replacing_program program =
@@ -2257,6 +2317,107 @@ let render_midnight_inspect_replacing_program program =
           render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
             ~message:
               "Midnight INSPECT REPLACING renderer expects one entry point";
+        ]
+
+let render_midnight_inspect_tallying_program program =
+  match program.Model.entry_points with
+  | [ entry ] -> (
+      match (entry.public_arguments, entry.statements) with
+      | [ text_argument; needle_argument ], [ inspect_statement; return_statement ]
+        -> (
+          match
+            ( render_inspect_tallying_statement program inspect_statement,
+              render_return_statement program return_statement,
+              return_variable_declaration program return_statement )
+          with
+          | Error errors, _, _ | _, Error errors, _ -> Error errors
+          | _, _, None ->
+              Error
+                [
+                  render_error ~model_id:entry.entry_id
+                    ~code:"CABOL-RENDER-SHAPE"
+                    ~message:
+                      "Midnight INSPECT TALLYING renderer expects a bound \
+                       counter return";
+                ]
+          | Ok inspect_lines, Ok return_lines, Some counter_declaration
+            when text_argument.privacy_role = Model.Public_entry_input
+                 && text_argument.semantic_domain = Model.Domain_byte_vector
+                 && needle_argument.privacy_role = Model.Public_entry_input
+                 && needle_argument.semantic_domain = Model.Domain_byte_vector
+                 && counter_declaration.privacy_role = Model.Local_scratch
+                 && counter_declaration.semantic_domain = Model.Domain_integer
+            -> (
+              match
+                ( render_declaration ~level:"    05" text_argument,
+                  render_declaration ~level:"    05" needle_argument )
+              with
+              | Ok text_line, Ok needle_line ->
+                  let source =
+                    concat_lines
+                      ([
+                         "IDENTIFICATION DIVISION.";
+                         Printf.sprintf "CONTRACT-ID. %s."
+                           program.contract_name;
+                         "";
+                         "ENVIRONMENT DIVISION.";
+                         "CONFIGURATION SECTION.";
+                         "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+                         "";
+                         "DATA DIVISION.";
+                         "WORKING-STORAGE SECTION.";
+                         "01  CHAR-COUNT PIC 9 VALUE 0.";
+                         "";
+                         "LINKAGE SECTION.";
+                         Printf.sprintf "01  %s-INPUTS." entry.source_name;
+                         text_line;
+                         needle_line;
+                         "";
+                         "PROCEDURE DIVISION.";
+                         Printf.sprintf "ENTRY-POINT %s USING %s %s."
+                           entry.source_name text_argument.source_name
+                           needle_argument.source_name;
+                       ]
+                      @ inspect_lines @ return_lines
+                      @ [
+                          "";
+                          Printf.sprintf "END CONTRACT %s."
+                            program.contract_name;
+                        ])
+                  in
+                  Ok
+                    {
+                      renderer_id = positive_renderer_id;
+                      program_id = program.program_id;
+                      contract_name = program.contract_name;
+                      target = program.target;
+                      source;
+                      source_model_ids = all_ids program;
+                    }
+              | Error error, _ | _, Error error -> Error [ error ])
+          | Ok _, Ok _, Some _ ->
+              Error
+                [
+                  render_error ~model_id:entry.entry_id
+                    ~code:"CABOL-RENDER-SHAPE"
+                    ~message:
+                      "Midnight INSPECT TALLYING renderer expects public \
+                       byte-vector inputs and one local integer counter";
+                ])
+      | _ ->
+          Error
+            [
+              render_error ~model_id:entry.entry_id ~code:"CABOL-RENDER-SHAPE"
+                ~message:
+                  "Midnight INSPECT TALLYING renderer expects two public \
+                   arguments, INSPECT, and return";
+            ])
+  | _ ->
+      Error
+        [
+          render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight INSPECT TALLYING renderer expects one entry point";
         ]
 
 let render_midnight_uint64_constant_arithmetic_program program =
@@ -2476,6 +2637,10 @@ let render_midnight_program program =
     || String.equal program.Model.program_id
          "model:program:midnight:inspect-replacing-leading"
   then render_midnight_inspect_replacing_program program
+  else if
+    String.equal program.Model.program_id
+      "model:program:midnight:inspect-tallying"
+  then render_midnight_inspect_tallying_program program
   else if
     String.equal program.Model.program_id "model:program:midnight:unit-exit"
   then render_midnight_unit_exit_program program

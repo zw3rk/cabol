@@ -3788,6 +3788,40 @@ type official_ir_source_candidate = {
   ir_source_num_inputs : int;
 }
 
+let uint64_upper_bound = Z.shift_left Z.one 64
+
+type uint_range = { uint_min : Z.t; uint_max : Z.t }
+
+let uint_range_exact value = { uint_min = value; uint_max = value }
+
+let uint_range_select left right =
+  {
+    uint_min = Z.min left.uint_min right.uint_min;
+    uint_max = Z.max left.uint_max right.uint_max;
+  }
+
+let uint_range_add left right =
+  {
+    uint_min = Z.add left.uint_min right.uint_min;
+    uint_max = Z.add left.uint_max right.uint_max;
+  }
+
+let uint_range_is_exact value range =
+  Z.equal range.uint_min value && Z.equal range.uint_max value
+
+let uint_range_is_uint64_safe range = Z.lt range.uint_max uint64_upper_bound
+
+let uint_range_cardinality_at_most limit range =
+  let cardinality = Z.succ (Z.sub range.uint_max range.uint_min) in
+  Z.leq cardinality (Z.of_int limit)
+
+let uint_range_values range =
+  let rec loop current acc =
+    if Z.gt current range.uint_max then List.rev acc
+    else loop (Z.succ current) (current :: acc)
+  in
+  loop range.uint_min []
+
 type ir_source_emit_context = {
   mutable next_index : int;
   mutable instructions_rev : Yojson.Safe.t list;
@@ -3797,6 +3831,7 @@ type ir_source_emit_context = {
   mutable skipped_operation_ids : string list;
   wire_indices : (string, int list) Hashtbl.t;
   wire_widths : (string, int list) Hashtbl.t;
+  wire_uint_ranges : (string, uint_range) Hashtbl.t;
   map_lookup_selected_entry_commitment_indices : (string, int list) Hashtbl.t;
   mutable blockers : string list;
 }
@@ -3813,6 +3848,7 @@ let make_ir_source_context ~num_inputs =
     skipped_operation_ids = [];
     wire_indices = Hashtbl.create 32;
     wire_widths = Hashtbl.create 32;
+    wire_uint_ranges = Hashtbl.create 32;
     map_lookup_selected_entry_commitment_indices = Hashtbl.create 8;
     blockers = [];
   }
@@ -3864,6 +3900,14 @@ let set_wire_memory ctx ~binding_kind circuit wire_id widths indices =
       ctx.memory_layout_rev <-
         wire_layout_json ~binding_kind wire widths indices
         :: ctx.memory_layout_rev
+
+let set_wire_uint_range ctx wire_id range =
+  Hashtbl.replace ctx.wire_uint_ranges wire_id range
+
+let set_wire_uint_exact ctx wire_id value =
+  set_wire_uint_range ctx wire_id (uint_range_exact value)
+
+let wire_uint_range ctx wire_id = Hashtbl.find_opt ctx.wire_uint_ranges wire_id
 
 let wire_memory ctx wire_id =
   match Hashtbl.find_opt ctx.wire_indices wire_id with
@@ -3925,6 +3969,12 @@ let emit_load_imm ?source_instruction ctx imm =
 
 let emit_uint64_imm ?source_instruction ctx value =
   match decimal_to_fixed_width_bytes ~width:8 (string_of_int value) with
+  | Error reason -> Error reason
+  | Ok bytes ->
+      Ok (emit_load_imm ?source_instruction ctx (hex_of_bytes bytes))
+
+let emit_uint64_z_imm ?source_instruction ctx value =
+  match decimal_to_fixed_width_bytes ~width:8 (Z.to_string value) with
   | Error reason -> Error reason
   | Ok bytes ->
       Ok (emit_load_imm ?source_instruction ctx (hex_of_bytes bytes))
@@ -4596,7 +4646,9 @@ let initialize_constant_wire ctx circuit (wire : wire) =
                       add_ir_source_blocker ctx
                         "official-irsource-uint-constant-overwide"
                   | Error reason -> add_ir_source_blocker ctx reason
-                  | Ok bytes -> bind_scalar_bytes width bytes))
+                  | Ok bytes ->
+                      bind_scalar_bytes width bytes;
+                      set_wire_uint_exact ctx wire.wire_id (Z.of_string digits)))
           | None -> (
               match bytes_width_of_type (Some typ) with
               | None ->
@@ -4648,7 +4700,10 @@ let lower_reference_instruction ctx circuit instruction =
                   source_indices
               in
               set_wire_memory ctx ~binding_kind:"expression-reference" circuit
-                output_wire_id widths output_indices
+                output_wire_id widths output_indices;
+              (match wire_uint_range ctx source_wire_id with
+              | Some range -> set_wire_uint_range ctx output_wire_id range
+              | None -> ())
           | Error reason, _ | _, Error reason -> (
               match vector_public_input_return_blocker circuit source_wire_id with
               | Some blocker -> add_ir_source_blocker ctx blocker
@@ -4995,7 +5050,15 @@ let lower_conditional_instruction ctx circuit instruction =
                     then_indices else_indices
                 in
                 set_wire_memory ctx ~binding_kind:"conditional-output" circuit
-                  output_wire_id effective_widths output_indices))
+                  output_wire_id effective_widths output_indices;
+                (match
+                   ( wire_uint_range ctx then_wire_id,
+                     wire_uint_range ctx else_wire_id )
+                 with
+                | Some then_range, Some else_range ->
+                    set_wire_uint_range ctx output_wire_id
+                      (uint_range_select then_range else_range)
+                | _ -> ())))
 
 let lower_length_property_instruction ctx circuit instruction =
   match instruction.encoder_payload with
@@ -6548,8 +6611,6 @@ type uint_arithmetic_constant_fold =
 
 let uint64_type = "Uint<64>"
 
-let uint64_upper_bound = Z.shift_left Z.one 64
-
 let z_of_uint_digits digits =
   try Ok (Z.of_string digits)
   with Invalid_argument _ -> Error "official-irsource-uint-literal-malformed"
@@ -6666,6 +6727,114 @@ let uint_arithmetic_policy_blocker payload circuit ~op ~left_wire_id
           ^ canonical )
       else None
 
+let emit_bounded_uint64_increment ctx instruction ~source_index ~source_range =
+  let output_range =
+    uint_range_add source_range (uint_range_exact Z.one)
+  in
+  if not (uint_range_is_uint64_safe output_range) then
+    Error "official-irsource-binary-op-uint-arithmetic-bounded-increment-overflow"
+  else if not (uint_range_cardinality_at_most 256 source_range) then
+    Error "official-irsource-binary-op-uint-arithmetic-bounded-increment-range-too-wide"
+  else
+    let values = uint_range_values source_range in
+    match values with
+    | [] -> Error "official-irsource-binary-op-uint-arithmetic-bounded-range-empty"
+    | first :: rest -> (
+        match
+          emit_uint64_z_imm ~source_instruction:instruction ctx
+            (Z.succ first)
+        with
+        | Error reason -> Error reason
+        | Ok initial ->
+            let lower_value acc value =
+              match
+                ( emit_uint64_z_imm ~source_instruction:instruction ctx value,
+                  emit_uint64_z_imm ~source_instruction:instruction ctx
+                    (Z.succ value) )
+              with
+              | Error reason, _ | _, Error reason -> Error reason
+              | Ok expected, Ok incremented ->
+                  let matches =
+                    emit_test_eq ~source_instruction:instruction ctx
+                      ~a:source_index ~b:expected
+                  in
+                  Ok
+                    (emit_cond_select ~source_instruction:instruction ctx
+                       ~bit:matches ~a:incremented ~b:acc)
+            in
+            List.fold_left
+              (fun acc value ->
+                match acc with Error _ as error -> error | Ok acc -> lower_value acc value)
+              (Ok initial) rest)
+
+let lower_bounded_uint64_increment_instruction ctx circuit instruction payload
+    ~op ~left_wire_id ~right_wire_id ~output_wire_id =
+  match uint_arithmetic_operator_canonical op with
+  | Some "add" -> (
+      let left_type =
+        payload_type_or_wire_type payload "leftType" circuit left_wire_id
+      in
+      let right_type =
+        payload_type_or_wire_type payload "rightType" circuit right_wire_id
+      in
+      let output_type =
+        payload_type_or_wire_type payload "expressionType" circuit output_wire_id
+      in
+      if
+        left_type <> Some uint64_type
+        || right_type <> Some uint64_type
+        || output_type <> Some uint64_type
+      then false
+      else
+        match
+          ( wire_uint_range ctx left_wire_id,
+            wire_uint_range ctx right_wire_id,
+            scalar_wire_memory ctx left_wire_id,
+            scalar_wire_memory ctx right_wire_id,
+            wire_widths ctx circuit output_wire_id )
+        with
+        | Some left_range, Some right_range, Ok _left_index, Ok right_index,
+          Ok [ 8 ]
+          when uint_range_is_exact Z.one left_range
+               && uint_range_is_uint64_safe right_range
+               && uint_range_cardinality_at_most 256 right_range -> (
+            match
+              emit_bounded_uint64_increment ctx instruction
+                ~source_index:right_index ~source_range:right_range
+            with
+            | Error reason -> add_ir_source_blocker ctx reason
+            | Ok output_index ->
+                set_wire_memory ctx
+                  ~binding_kind:"binary-op-bounded-uint-increment-output"
+                  circuit output_wire_id [ 8 ] [ output_index ];
+                set_wire_uint_range ctx output_wire_id
+                  (uint_range_add right_range left_range));
+            true
+        | Some left_range, Some right_range, Ok left_index, Ok _right_index,
+          Ok [ 8 ]
+          when uint_range_is_exact Z.one right_range
+               && uint_range_is_uint64_safe left_range
+               && uint_range_cardinality_at_most 256 left_range -> (
+            match
+              emit_bounded_uint64_increment ctx instruction
+                ~source_index:left_index ~source_range:left_range
+            with
+            | Error reason -> add_ir_source_blocker ctx reason
+            | Ok output_index ->
+                set_wire_memory ctx
+                  ~binding_kind:"binary-op-bounded-uint-increment-output"
+                  circuit output_wire_id [ 8 ] [ output_index ];
+                set_wire_uint_range ctx output_wire_id
+                  (uint_range_add left_range right_range));
+            true
+        | _, _, Error reason, _, _
+        | _, _, _, Error reason, _
+        | _, _, _, _, Error reason ->
+            add_ir_source_blocker_or_defer ctx reason;
+            true
+        | _ -> false)
+  | _ -> false
+
 let lower_binary_op_instruction ctx circuit instruction =
   match instruction.encoder_payload with
   | Some payload -> (
@@ -6704,6 +6873,11 @@ let lower_binary_op_instruction ctx circuit instruction =
               then ()
               else if
                 lower_constant_uint_arithmetic_instruction ctx circuit
+                  instruction payload ~op ~left_wire_id ~right_wire_id
+                  ~output_wire_id
+              then ()
+              else if
+                lower_bounded_uint64_increment_instruction ctx circuit
                   instruction payload ~op ~left_wire_id ~right_wire_id
                   ~output_wire_id
               then ()
@@ -7260,7 +7434,9 @@ let lower_literal_instruction ctx circuit instruction =
                             | Ok bytes ->
                                 emit_literal_bytes ctx circuit instruction
                                   output_wire_id widths bytes
-                                  "uint-literal-output")))
+                                  "uint-literal-output";
+                                set_wire_uint_exact ctx output_wire_id
+                                  (Z.of_string digits))))
                   | None ->
                       add_ir_source_blocker ctx
                         "official-irsource-literal-type-missing")
@@ -9750,8 +9926,6 @@ let official_ir_source_source_shape_blockers_for_circuit
        "official-irsource-source-dynamic-unstring-delimiter-not-lowered"
   |> add (dynamic_loop && has "unstring-pointer")
        "official-irsource-source-dynamic-unstring-pointer-not-lowered"
-  |> add ((not dynamic_loop) && has "inspect-tallying")
-       "official-irsource-source-inspect-tallying-arithmetic-not-lowered"
   |> add (dynamic_loop && has "inspect-tallying")
        "official-irsource-source-dynamic-inspect-tallying-not-lowered"
   |> add (dynamic_loop && has "inspect-replacing")

@@ -462,10 +462,12 @@ The IrSource path keeps the input and return byte-split as
 `test_eq`, `cond_select`, and `copy`, and records official binary/proof
 artifacts. This is a narrow use-site local assignment path, not general
 mutable value versioning; dynamic/private byte merges and runtime
-`INSPECT TALLYING` official promotion remain open. Straight-line
-source-level fixed-byte tallying now blocks official IrSource with
-`official-irsource-source-inspect-tallying-arithmetic-not-lowered`,
-while dynamic-loop tallying keeps its dynamic source-shape blocker.
+merge/indexing shapes remain open. Straight-line source-level fixed-byte
+`INSPECT ... TALLYING` over public bytes now promotes through official
+IrSource by byte-splitting the public `PIC X(5)` input and lowering the
+bounded local `Uint<64>` count with finite equality/select increments;
+generic runtime arithmetic and dynamic-loop tallying remain blocked.
+Dynamic-loop tallying keeps its dynamic source-shape blocker.
 Straight-line fixed-width runtime `STRING`/`UNSTRING` delimiter and
 pointer forms also keep direct/raw handoff but block official IrSource
 with source-specific runtime string/unstring blockers until their

@@ -171,6 +171,13 @@ type statement =
       replacement : expression;
       spelling : source_spelling;
     }
+  | Stmt_inspect_tallying of {
+      statement_id : model_id;
+      target : expression;
+      counter : expression;
+      search : expression;
+      spelling : source_spelling;
+    }
   | Stmt_call of {
       statement_id : model_id;
       target_name : string;
@@ -1964,6 +1971,9 @@ let statement_ids = function
       { statement_id; target; search; replacement; _ } ->
       statement_id :: expression_ids target @ expression_ids search
       @ expression_ids replacement
+  | Stmt_inspect_tallying { statement_id; target; counter; search; _ } ->
+      statement_id :: expression_ids target @ expression_ids counter
+      @ expression_ids search
   | Stmt_call { statement_id; arguments; returning; _ } ->
       statement_id
       :: List.concat_map expression_ids arguments
@@ -2566,6 +2576,46 @@ let midnight_inspect_replacing_text_data_declaration =
     canonical_pic = Some "PIC X(5)";
     canonical_usage = Usage_octet_vector;
     semantic_domain = Domain_byte_vector;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
+let midnight_inspect_tallying_passing_text_declaration =
+  {
+    declaration_id =
+      "model:decl:midnight:inspect-tallying:passing-text";
+    source_name = "PASSING-TEXT";
+    compact_name = "passing_text";
+    spelling = spelling "05 PASSING-TEXT OCTET-VECTOR LENGTH 5.";
+    canonical_pic = Some "PIC X(5)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_inspect_tallying_needle_declaration =
+  {
+    declaration_id = "model:decl:midnight:inspect-tallying:needle";
+    source_name = "NEEDLE";
+    compact_name = "needle";
+    spelling = spelling "05 NEEDLE OCTET-VECTOR LENGTH 1.";
+    canonical_pic = Some "PIC X(1)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_inspect_tallying_counter_declaration =
+  {
+    declaration_id = "model:decl:midnight:inspect-tallying:char-count";
+    source_name = "CHAR-COUNT";
+    compact_name = "char_count";
+    spelling = spelling "01 CHAR-COUNT PIC 9 VALUE 0.";
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
     privacy_role = Local_scratch;
     boundary_phase = Phase_source_only;
   }
@@ -5402,6 +5452,138 @@ let midnight_inspect_replacing_leading_program () =
     ~program_id:"model:program:midnight:inspect-replacing-leading"
     ~contract_name:"INSPECT-REPLACING-LEADING-DIRECT-HANDOFF"
     ~expected_return_value:"5a5a5a4241" ()
+
+let midnight_inspect_tallying_program () =
+  let passing_text =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:inspect-tallying:passing-text";
+        compact_name = "passing_text";
+      }
+  in
+  let needle =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:inspect-tallying:needle";
+        compact_name = "needle";
+      }
+  in
+  let char_count =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:inspect-tallying:char-count";
+        compact_name = "char_count";
+      }
+  in
+  let inspect =
+    Stmt_inspect_tallying
+      {
+        statement_id = "model:stmt:midnight:inspect-tallying:count";
+        target = passing_text;
+        counter = char_count;
+        search = needle;
+        spelling =
+          spelling
+            "INSPECT PASSING-TEXT TALLYING CHAR-COUNT FOR ALL NEEDLE.";
+      }
+  in
+  let return_statement =
+    Stmt_return
+      {
+        statement_id = "model:stmt:midnight:inspect-tallying:return";
+        value = char_count;
+        spelling = spelling "GOBACK RETURNING CHAR-COUNT.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:inspect-tallying:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments =
+        [
+          midnight_inspect_tallying_passing_text_declaration;
+          midnight_inspect_tallying_needle_declaration;
+        ];
+      statements = [ inspect; return_statement ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:inspect-tallying:success";
+            return_value = Some "3";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:inspect-tallying";
+    contract_name = "INSPECT-TALLYING-DIRECT-HANDOFF";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id = "model:division:midnight:inspect-tallying:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:inspect-tallying:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:inspect-tallying:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:inspect-tallying:working-storage";
+                section_kind = Working_storage_section;
+                declarations = [ midnight_inspect_tallying_counter_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:inspect-tallying:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id = "model:section:midnight:inspect-tallying:entry";
+                section_kind = Linkage_section;
+                declarations =
+                  [
+                    midnight_inspect_tallying_passing_text_declaration;
+                    midnight_inspect_tallying_needle_declaration;
+                  ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [
+        midnight_inspect_tallying_counter_declaration;
+        midnight_inspect_tallying_passing_text_declaration;
+        midnight_inspect_tallying_needle_declaration;
+      ];
+    entry_points = [ entry ];
+    scenarios = [];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:inspect-tallying:program";
+          return_value = Some "3";
+          ledger_writes = [];
+        };
+  }
 
 let midnight_boolean_value_constant_program () =
   let source_flag =

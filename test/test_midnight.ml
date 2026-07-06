@@ -8009,6 +8009,53 @@ END CONTRACT INSPECT-REPLACING-DIRECT-HANDOFF.
       inspect_replacing_input_hex inspect_replacing_search_hex
       inspect_replacing_replacement_hex
   in
+  let inspect_tallying_program =
+    parse_source ~filename:"inspect_tallying_direct_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. INSPECT-TALLYING-DIRECT-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 CHAR-COUNT PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+    05 PASSING-TEXT PIC X(5).
+    05 NEEDLE PIC X.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING PASSING-TEXT NEEDLE.
+    INSPECT PASSING-TEXT TALLYING CHAR-COUNT FOR ALL NEEDLE.
+    GOBACK RETURNING CHAR-COUNT.
+
+END CONTRACT INSPECT-TALLYING-DIRECT-HANDOFF.
+|}
+  in
+  let inspect_tallying_input_hex = "4142414241" in
+  let inspect_tallying_needle_hex = "41" in
+  let inspect_tallying_replay_input =
+    Printf.sprintf
+      "{\n\
+      \  \"format\": \"cabol-midnight-replay-input\",\n\
+      \  \"version\": 1,\n\
+      \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+      \  \"contract\": \"INSPECT-TALLYING-DIRECT-HANDOFF\",\n\
+      \  \"backendMode\": \"official-direct-zkir\",\n\
+      \  \"circuit\": \"run\",\n\
+      \  \"entryArguments\": [\n\
+      \    { \"compactName\": \"passing_text\", \"value\": { \"bytesHex\": \"%s\" } },\n\
+      \    { \"compactName\": \"needle\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+      \  ],\n\
+      \  \"ledgerSnapshots\": [],\n\
+      \  \"witnessReturns\": []\n\
+      }\n"
+      inspect_tallying_input_hex inspect_tallying_needle_hex
+  in
   let witness_hash_ledger_write_program =
     parse_source ~filename:"witness_hash_disclose_official.cabol"
       {|
@@ -8655,6 +8702,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
        printf 'proof runner replay should not run during compile\\n' >&2\n\
        exit 41\n"
       inspect_replacing_output_hex
+  in
+  let inspect_tallying_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"3\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
   in
   let read_only_ledger_runner_script =
     "#!/bin/sh\n\
@@ -9337,6 +9400,100 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_bool "verified inspect replacing replay writes proof output"
     (Sys.file_exists
        (Filename.concat inspect_replacing_dir
+          "direct-zkir/official/run.proof.json"));
+  let ( inspect_tallying_dir,
+        inspect_tallying_manifest,
+        inspect_tallying_proof_index ) =
+    compile_with_scripts
+      ~program_override:inspect_tallying_program
+      ~proof_runner_script:inspect_tallying_runner_script
+      ~replay_input_text:inspect_tallying_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_inspect_tallying_success" success_proof_script
+  in
+  assert_contains
+    "verified inspect tallying replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    inspect_tallying_manifest;
+  assert_contains
+    "verified inspect tallying replay records two inputs"
+    {|"requiredReplayInputCount": 2|} inspect_tallying_manifest;
+  assert_contains
+    "verified inspect tallying replay records structured return output"
+    {|"requiredReturnOutputCount": 1|} inspect_tallying_manifest;
+  assert_contains
+    "verified inspect tallying replay records return type"
+    {|"returnType": "Uint<64>"|} inspect_tallying_manifest;
+  assert_contains
+    "verified inspect tallying replay records proof output validation"
+    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    inspect_tallying_manifest;
+  assert_contains
+    "verified inspect tallying replay marks official zkir true"
+    {|"officialZkir": true|} inspect_tallying_manifest;
+  assert_contains
+    "verified inspect tallying replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} inspect_tallying_manifest;
+  assert_contains
+    "verified inspect tallying replay records promotion"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    inspect_tallying_manifest;
+  assert_contains
+    "verified inspect tallying replay records verified runner"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    inspect_tallying_manifest;
+  assert_contains
+    "verified inspect tallying manifest records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+    inspect_tallying_manifest;
+  assert_contains
+    "verified inspect tallying manifest records official text"
+    {|"direct-zkir/official/run.zkir"|} inspect_tallying_manifest;
+  assert_contains
+    "verified inspect tallying proof index marks official zkir"
+    {|"officialZkir": true|} inspect_tallying_proof_index;
+  let inspect_tallying_official_text =
+    read_file
+      (Filename.concat inspect_tallying_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains
+    "inspect tallying official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    inspect_tallying_official_text;
+  assert_contains
+    "inspect tallying irsource records six public inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 6|}
+    inspect_tallying_official_text;
+  assert_contains
+    "inspect tallying irsource records byte-split text input"
+    {|"fieldByteWidths": [ 1, 1, 1, 1, 1 ]|}
+    inspect_tallying_official_text;
+  assert_contains
+    "inspect tallying irsource records uint64 return width"
+    {|"fieldByteWidths": [ 8 ]|} inspect_tallying_official_text;
+  assert_contains "inspect tallying irsource records byte comparisons"
+    {|"op": "test_eq"|} inspect_tallying_official_text;
+  assert_contains "inspect tallying irsource records counter selections"
+    {|"op": "cond_select"|} inspect_tallying_official_text;
+  assert_contains "inspect tallying irsource records bounded increment"
+    {|"bindingKind": "binary-op-bounded-uint-increment-output"|}
+    inspect_tallying_official_text;
+  assert_not_contains
+    "inspect tallying avoids source-shape tallying blocker"
+    "official-irsource-source-inspect-tallying-arithmetic-not-lowered"
+    inspect_tallying_official_text;
+  assert_not_contains
+    "inspect tallying avoids generic uint arithmetic blocker"
+    "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned"
+    inspect_tallying_official_text;
+  assert_bool "verified inspect tallying replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat inspect_tallying_dir
+          "direct-zkir/official/run.bzkir"));
+  assert_bool "verified inspect tallying replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat inspect_tallying_dir
           "direct-zkir/official/run.proof.json"));
   let success_dir, success_manifest, success_proof_index =
     compile_with_scripts ~proof_runner_script:runner_script "success"
@@ -49895,10 +50052,22 @@ END CONTRACT INSPECT-TALLYING-DIRECT-HANDOFF.
   assert_contains "source inspect tallying raw artifact keeps binary opcode"
     "encode.expr.binary-op" direct_raw_artifact;
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
-  assert_contains "source inspect tallying official text remains blocked"
-    {|"officialIrSourceJsonCandidateReady": false|} official_text;
-  assert_contains "source inspect tallying records arithmetic blocker"
+  assert_contains "source inspect tallying official text is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source inspect tallying records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|} official_text;
+  assert_contains "source inspect tallying emits byte comparisons"
+    {|"op": "test_eq"|} official_text;
+  assert_contains "source inspect tallying emits counter selections"
+    {|"op": "cond_select"|} official_text;
+  assert_contains "source inspect tallying records bounded increment binding"
+    {|"bindingKind": "binary-op-bounded-uint-increment-output"|}
+    official_text;
+  assert_not_contains "source inspect tallying avoids source blocker"
     "official-irsource-source-inspect-tallying-arithmetic-not-lowered"
+    official_text;
+  assert_not_contains "source inspect tallying avoids generic uint arithmetic blocker"
+    "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned"
     official_text;
   assert_not_contains
     "source inspect tallying does not use dynamic tallying blocker"
