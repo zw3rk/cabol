@@ -61,6 +61,13 @@ type run_options = {
   pluc_args : string list;  (** Extra arguments passed to pluc *)
 }
 
+(** Options for the [replay] subcommand. *)
+type replay_options = {
+  input_path : string;
+  replay_json : bool;
+  verbose : bool;
+}
+
 (** Options for the [blueprint] subcommand. *)
 type blueprint_options = {
   input_file : string;
@@ -91,6 +98,7 @@ type command =
   | Batch of batch_options
   | Watch of watch_options
   | Run of run_options
+  | Replay of replay_options
   | Preprocess of string * string list  (* filename, copy_dirs *)
   | Blueprint of blueprint_options
     (** Emit a CIP-57 Plutus blueprint JSON. *)

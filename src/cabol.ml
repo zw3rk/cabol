@@ -629,6 +629,18 @@ let run_command (opts : Cli_args.run_options) =
         exit rc
       )
 
+let replay_command (opts : Cli_args.replay_options) =
+  try
+    let result = Cabol_midnight.Replay_file.replay_path opts.input_path in
+    if opts.replay_json then
+      Printf.printf "%s\n%!" (Cabol_midnight.Replay_file.to_string result)
+    else
+      Printf.printf "%s\n%!" (Cabol_midnight.Replay_file.human_summary result);
+    if Cabol_midnight.Replay_file.has_errors result then exit 1 else exit 0
+  with Invalid_argument msg ->
+    Printf.eprintf "error: [MIDNIGHT-REPLAY-001] %s\n" msg;
+    exit 1
+
 let blueprint_command (opts : Cli_args.blueprint_options) =
   reset_all_counters ();
   match Parse.parse_file ~copy_dirs:opts.copy_dirs opts.input_file with
@@ -837,6 +849,7 @@ let main () =
     | Batch opts -> batch_command opts
     | Watch opts -> watch_command opts
     | Run opts -> run_command opts
+    | Replay opts -> replay_command opts
     | Preprocess (filename, copy_dirs) -> preprocess_command filename copy_dirs
     | Blueprint opts -> blueprint_command opts
     | Cip171 opts -> cip171_command opts

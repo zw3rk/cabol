@@ -5501,7 +5501,8 @@ semantics, duplicate-key policy, and semantic digest metadata. Read-modify
 map rows now type their expected proof-output value by the declared map
 element type instead of the intermediate arithmetic expression fallback.
 Broader map proof-output scenario generation, map lookup/update proof
-semantics, standalone replay, shrink integration, and official
+semantics, exact generated source/model replay beyond the generic
+`cabol replay` artifact validator, shrink integration, and official
 map-output promotion remain blocked on MZK-K/MZK-L semantics.
 Parser-owned target/disclosure failures now carry machine-readable
 parser diagnostic codes (`CABOL-TARGET-MISSING`,
@@ -5512,9 +5513,10 @@ current pure-hash, scalar/exact byte/scalar Field disclosed-write, scalar
 Field/Boolean identity assignment-return, scalar/byte-vector ledger-read,
 fixed-byte constant, and Boolean value constant cases,
 broader randomized scenario/ABI value generation, positive scenario
-families, standalone replay-runner extraction, and full semantic/backend
-property layers; invalid replay artifact determinism is now covered by
-the generated-property harness.
+families, exact generated replay-runner extraction beyond the generic
+`cabol replay` artifact validator, and full semantic/backend property
+layers; invalid replay artifact determinism is now covered by the
+generated-property harness.
 The LSP compile preview path is now target-aware: `cabol.compileToUplc`
 rejects `MIDNIGHT-ZKIR-V1` documents with a target diagnostic, while
 `cabol.compileToMidnight` returns `backendMode:

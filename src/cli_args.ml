@@ -61,6 +61,12 @@ type run_options = {
   pluc_args : string list;
 }
 
+type replay_options = {
+  input_path : string;
+  replay_json : bool;
+  verbose : bool;
+}
+
 type blueprint_options = {
   input_file : string;
   output : output_dest;
@@ -89,6 +95,7 @@ type command =
   | Batch of batch_options
   | Watch of watch_options
   | Run of run_options
+  | Replay of replay_options
   | Preprocess of string * string list  (* filename, copy_dirs *)
   | Blueprint of blueprint_options
   | Cip171 of cip171_options
@@ -96,6 +103,7 @@ type command =
 let parse_args () =
   let command = ref None in
   let input_file = ref "" in
+  let positional_input_explicit = ref false in
   let output_file = ref None in
   let use_stdout = ref false in
   let source_map = ref false in
@@ -122,6 +130,9 @@ let parse_args () =
   let midnight_backend = ref Cabol_midnight.Backend.default_backend_mode in
   let midnight_managed_reference_root = ref None in
   let midnight_summary_json = ref false in
+  let replay_json = ref false in
+  let replay_json_explicit = ref false in
+  let replay_input_explicit = ref false in
   let midnight_official_serializer_pin =
     ref
       (Cabol_midnight.Direct_zkir_emit.official_serializer_pin_path_from_env
@@ -210,6 +221,22 @@ let parse_args () =
      "MODE Midnight backend mode: compact-managed-zkir, experimental-direct-handoff, or official-direct-zkir");
     ("--midnight-summary-json", Arg.Set midnight_summary_json,
      " Print a machine-readable Midnight artifact summary JSON object to stdout");
+    ("--json", Arg.Unit (fun () ->
+       replay_json := true;
+       replay_json_explicit := true),
+     " Print machine-readable JSON for commands that support it");
+    ("--replay-json", Arg.Unit (fun () ->
+       replay_json := true;
+       replay_json_explicit := true),
+     " Print a machine-readable replay validation summary JSON object to stdout");
+    ("--replay-input", Arg.String (fun s ->
+       if !positional_input_explicit then
+         raise
+           (Arg.Bad
+              "--replay-input cannot be combined with a positional replay input");
+       input_file := s;
+       replay_input_explicit := true),
+     "PATH Read replay input from PATH for `cabol replay`");
     ("--midnight-managed-reference-root",
      Arg.String (fun s -> midnight_managed_reference_root := Some s),
      "DIR Read managed Midnight ZKIR/key reference artifacts from DIR for direct comparison");
@@ -231,6 +258,7 @@ let parse_args () =
      \ \ ast         Parse and display the AST\n\
      \ \ cps         Transform to CPS and display\n\
      \ \ compile     Compile to UPLC\n\
+     \ \ replay      Validate Midnight replay artifacts from a file or directory\n\
      \ \ run         Compile and evaluate with pluc\n\
      \ \ batch       Compile multiple files matching a pattern\n\
      \ \ watch       Watch directories and compile on changes\n\
@@ -250,8 +278,10 @@ let parse_args () =
       collecting_pluc_args := true
     else if !command = None then
       set_command arg
-    else if !input_file = "" then
-      input_file := arg
+    else if !input_file = "" then begin
+      input_file := arg;
+      positional_input_explicit := true
+    end
     else
       raise (Arg.Bad ("Unexpected argument: " ^ arg))
   in
@@ -263,6 +293,11 @@ let parse_args () =
     | None -> failwith "No command specified"
     | Some c -> c
   in
+
+  if cmd <> "replay" && !replay_input_explicit then
+    failwith "--replay-input is only valid with the replay command";
+  if cmd <> "replay" && !replay_json_explicit then
+    failwith "--json/--replay-json is only valid with the replay command";
   
   if !input_file = "" && cmd <> "batch" && cmd <> "watch" then
     failwith "No input file specified";
@@ -341,6 +376,13 @@ let parse_args () =
         blaster_solver_timeout = !blaster_solver_timeout;
       } in
       Compile opts
+  | "replay" ->
+      Replay
+        {
+          input_path = !input_file;
+          replay_json = !replay_json;
+          verbose = !verbose;
+        }
   | "batch" ->
       if !input_file = "" then
         input_file := "*.cabol";  (* Default pattern *)

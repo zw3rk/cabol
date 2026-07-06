@@ -20,4 +20,5 @@
   direct_zkir_comparison
   backend
   input_adapter
+  replay_file
   cli_summary))
