@@ -93,6 +93,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `scripts/run_blaster_manifest.sh`. The focused Bank-10 theorem still
 > timed out under 300s (`/tmp/cabol-bank10-value-to-data-theorems.log`),
 > so keep Bank-10 open for continuation/value-map CEK replay work.
+> A follow-up scratch in
+> `/tmp/cabol-bank10-indexed-script-current/bank-10-transfer.blaster`
+> made the theorem optimizer's mapped data-list nonempty check monadic so
+> it can `whnf` the mapped `txInfoInputsToListData.go✝` source before
+> simplifying `cabolRunDataListOpResidual ... null` success states. The
+> patched `Blaster.Optimize.Rewriting.OptimizeApp` compiled, but the
+> focused `CabolBlaster.Theorems` target still timed out under a 300s cap
+> (`/tmp/cabol-bank10-mapped-whnf-theorems.log`). Do not promote the
+> mapped-list nonempty/`whnf` hook alone as Bank-10 closure; the next
+> Bank-10 reducer needs to bridge the full `head`/`tail` native-asset
+> value-map path under the prepared CEK residual.
 > A fresh 2026-07-04 Bank-00 run with the productized known-case
 > proof-fastpath kept the generated workdir at
 > `/tmp/cabol-bank00-current-strict`; warm `CabolBlaster.Prepared`
