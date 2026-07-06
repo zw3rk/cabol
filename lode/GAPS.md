@@ -6,7 +6,7 @@ experimental Midnight/ZKIR target or the generated property-testing
 framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 `lode/PROPERTY_TESTING_DESIGN.md` for those remaining-work checklists.
 
-> Last updated: 2026-07-06. No open CRITICAL/HIGH/MEDIUM compiler
+> Last updated: 2026-07-07. No open CRITICAL/HIGH/MEDIUM compiler
 > correctness gaps are known. CTF-06, CTF-07, and CTF-09 now have
 > focused Nix-backed Blaster proof gates reporting `Valid` under the
 > local `BLASTER_LAKE_PREP_CEK=1` generated-project patch profile. The
@@ -25,6 +25,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > witnesses and still times out only in `CabolBlaster.Theorems`; the
 > other open bank fixtures remain strict proof-closure work over
 > generated nonrecursive profiles.
+> A fresh 2026-07-07 Bank-00 exact-one/unique-lovelace lowering run in
+> `/tmp/cabol-bank00-unique-lovelace/bank-00-core-invariant.blaster`
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
+> only in `CabolBlaster.Theorems` after the full 1200s Lake cap. The
+> generated UPLC no longer contains `cto_eq_count`, `cto_eq_is_equal`,
+> `sov_lov_bound_*`, or aggregate `addInteger` for the bank lovelace
+> check; the old output-count equality and bounded aggregate lovelace
+> sum residuals are replaced by branch-local `sov_lov_one_*` comparisons.
+> Treat this as proof-shape progress, not strict Bank-00 closure; the next
+> Bank-00 step is a theorem-side branch-local acceptance bridge over the
+> unique-output lovelace residual.
 > A fresh 2026-07-04 Bank-00 run with the productized known-case
 > proof-fastpath kept the generated workdir at
 > `/tmp/cabol-bank00-current-strict`; warm `CabolBlaster.Prepared`

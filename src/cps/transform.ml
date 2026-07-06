@@ -1052,6 +1052,24 @@ let condition_with_computed_expr result expr condition =
       Some { condition with node = CondCompare (left, op, expr) }
   | _ -> None
 
+let not_equal_reject_other_expr result cond =
+  match cond.node with
+  | CondCompare (left, NotEqual, right) when arith_is_identifier result left ->
+      Some right
+  | CondCompare (left, NotEqual, right) when arith_is_identifier result right ->
+      Some left
+  | _ -> None
+
+let integer_expr_term ctx expr =
+  let raw = fresh_var "guard_expected_raw" in
+  TLet
+    ( raw,
+      Transform_expr.transform_arith_expr ctx expr,
+      Transform_expr.maybe_unwrap_int
+        (Transform_expr.is_linkage_field_expr ctx expr)
+        raw
+        (fun unwrapped -> TVar unwrapped) )
+
 let context_with_proven_output_script_hash ctx ~index ~script_hash =
   if
     List.exists
@@ -1070,6 +1088,34 @@ let context_with_proven_output_script_hash ctx ~index ~script_hash =
         }
         :: ctx.proven_output_script_hashes;
     }
+
+let context_with_proven_output_script_count_one ctx ~script_hash =
+  if
+    List.exists
+      (fun fact -> same_ident fact.proven_count_one_script_hash script_hash)
+      ctx.proven_output_script_count_ones
+  then ctx
+  else
+    {
+      ctx with
+      proven_output_script_count_ones =
+        { proven_count_one_script_hash = script_hash }
+        :: ctx.proven_output_script_count_ones;
+    }
+
+let selected_script_hash_operand ctx = function
+  | OpIdentifier script_hash
+      when List.exists (same_ident script_hash) ctx.select_script_names ->
+      Some script_hash
+  | _ -> None
+
+let output_script_count_one_proven ctx hash_op =
+  match hash_op with
+  | OpIdentifier script_hash ->
+      List.exists
+        (fun fact -> same_ident fact.proven_count_one_script_hash script_hash)
+        ctx.proven_output_script_count_ones
+  | _ -> false
 
 let rec stmt_requires_indexed_txout_fields txinfo_idx n stmt =
   let here =
@@ -1363,22 +1409,29 @@ let try_reject_guard_fusion ctx producer_stmt if_stmt rest_after rest_thunk =
                               .bounded_outputs_at_script_count_equals_lookup
                               ctx ~hash_data_term ~expected limit)
                         in
+                        let selected_script_hash =
+                          selected_script_hash_operand ctx hash_op
+                        in
                         let proven_script_hash =
-                          match hash_op with
-                          | OpIdentifier script_hash
-                              when expected = 1
-                                   && limit = 1
-                                   && List.exists (same_ident script_hash)
-                                        ctx.select_script_names ->
+                          match selected_script_hash with
+                          | Some script_hash
+                              when expected = 1 && limit = 1 ->
                               Some script_hash
                           | _ -> None
                         in
                         let next_ctx =
+                          let count_ctx =
+                            match selected_script_hash with
+                            | Some script_hash when expected = 1 ->
+                                context_with_proven_output_script_count_one
+                                  ctx ~script_hash
+                            | _ -> ctx
+                          in
                           match proven_script_hash with
                           | Some script_hash ->
-                              context_with_proven_output_script_hash ctx
+                              context_with_proven_output_script_hash count_ctx
                                 ~index:0 ~script_hash
-                          | None -> ctx
+                          | None -> count_ctx
                         in
                         let should_cache_output_fields =
                           expected = 1
@@ -1455,6 +1508,29 @@ let try_reject_guard_fusion ctx producer_stmt if_stmt rest_after rest_thunk =
                    .bounded_sum_input_lovelace_at_script_lookup ctx)
                   (Transform_v3_helpers
                    .bounded_sum_input_value_at_script_lookup ctx)
+            | Some "sum-output-value-at-script",
+              [hash_op; policy_op; name_op]
+                when is_empty_literal_operand policy_op
+                     && is_empty_literal_operand name_op
+                     && output_script_count_one_proven ctx hash_op -> (
+                match
+                  ( not_equal_reject_other_expr result condition,
+                    Transform_v3_helpers.txinfo_occurs_bound
+                      ctx.linkage_records Cabol_common.Plutus_v3.TxInfo.outputs )
+                with
+                | Some expected_expr, Some limit ->
+                    let check =
+                      Utils.with_stmt_loc producer_stmt.loc (fun () ->
+                        let hash_data_term =
+                          Transform_expr.lift_operand_to_data ctx hash_op
+                        in
+                        let expected_term = integer_expr_term ctx expected_expr in
+                        Transform_v3_helpers
+                          .bounded_single_output_lovelace_at_script_equals_lookup
+                          ctx ~hash_data_term ~expected_term limit)
+                    in
+                    mk_guard check
+                | _ -> None)
             | Some "sum-output-value-at-script",
               [hash_op; policy_op; name_op] ->
                 bounded_script_sum_guard

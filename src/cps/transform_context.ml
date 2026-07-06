@@ -52,6 +52,10 @@ type proven_output_script_hash = {
   proven_output_script_hash : identifier;
 }
 
+type proven_output_script_count_one = {
+  proven_count_one_script_hash : identifier;
+}
+
 (** Transformation context passed through all CPS transforms *)
 type context = {
   vars : (identifier * var) list;
@@ -140,6 +144,12 @@ type context = {
       [count-tx-outputs-at-script X == 1] with [OUTPUTS OCCURS 1] proves
       that output index 0 is at immutable selected script hash [X] for
       subsequent statements in the same reachable sequence. *)
+  proven_output_script_count_ones : proven_output_script_count_one list;
+  (** Flow facts established by earlier successful
+      [count-tx-outputs-at-script X == 1] guards for immutable selected
+      script hashes. Later sum guards for the same hash may use this to
+      replace aggregate-at-script checks with single matching-output checks
+      inside the already-guarded branch. *)
   current_loop_exit_flag : var option;
   (** When transforming the body of a PERFORM whose static body
       contains EXIT PERFORM, set to [Some flag_var] — the CPS var
@@ -178,6 +188,7 @@ let empty_context =
     ada_data_cache_var = None;
     linkage_record_fields_caches = [];
     proven_output_script_hashes = [];
+    proven_output_script_count_ones = [];
     current_loop_exit_flag = None;
   }
 

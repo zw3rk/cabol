@@ -2818,6 +2818,87 @@ END CONTRACT test-bounded-script-count-value-guard-no-value-bounds.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_exact_output_count_flow_lowers_lovelace_sum_guard_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-exact-output-count-flow-lovelace-sum.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT BANK-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+    SELECT ACCOUNT-SCRIPT ASSIGN TO
+        SCRIPT-HASH "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-BANK-OUTPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-ACCOUNT-OUTPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-BANK-LOVELACE PIC S9(18) USAGE LOVELACE VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-LOVELACE PIC S9(18) USAGE LOVELACE.
+01 SPEND-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 3 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-outputs-at-script"
+             USING BANK-SCRIPT
+             RETURNING WS-BANK-OUTPUTS.
+        IF WS-BANK-OUTPUTS IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad bank continuation"
+        END-IF.
+        CALL "count-tx-outputs-at-script"
+             USING ACCOUNT-SCRIPT
+             RETURNING WS-ACCOUNT-OUTPUTS.
+        IF WS-ACCOUNT-OUTPUTS IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad account continuation"
+        END-IF.
+        CALL "sum-output-value-at-script"
+             USING BANK-SCRIPT "" ""
+             RETURNING WS-BANK-LOVELACE.
+        IF WS-BANK-LOVELACE IS NOT EQUAL TO EXPECTED-LOVELACE
+           REJECT BECAUSE "bad bank lovelace"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-exact-output-count-flow-lovelace-sum.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_exact_output_count_flow_lovelace_sum.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:
+          "exact-one output flow should avoid aggregate lovelace addition"
+        0
+        (count_primop Cps_ast.PAdd cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:
+          "exact-one output flow should avoid the bounded aggregate lovelace helper"
+        0
+        (count_letcont_param_prefix "sov_lov_bound_tail" cps.body);
+      assert_bool
+        "exact-one output flow should use the unique-output lovelace helper"
+        (count_let_binding_prefix "sov_lov_one_expected" cps.body > 0);
+      assert_bool
+        "expected linkage lovelace should be unwrapped before comparison"
+        (contains_primop Cps_ast.PUnIData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let test_bounded_script_count_guard_keeps_count_when_result_reused _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -7336,6 +7417,8 @@ let suite =
       test_bounded_script_count_then_value_guard_fuses_cps;
     "test_bounded_script_count_then_value_guard_requires_value_bounds" >::
       test_bounded_script_count_then_value_guard_requires_value_bounds;
+    "test_exact_output_count_flow_lowers_lovelace_sum_guard_cps" >::
+      test_exact_output_count_flow_lowers_lovelace_sum_guard_cps;
     "test_bounded_script_count_guard_keeps_count_when_result_reused" >::
       test_bounded_script_count_guard_keeps_count_when_result_reused;
     "test_unbounded_script_count_reject_guard_keeps_recursive_cps" >::
