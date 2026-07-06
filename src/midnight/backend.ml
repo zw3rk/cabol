@@ -15421,6 +15421,7 @@ let proof_artifact_index ~ir ~output_dir ~toolchain ~backend_mode
 
 let compile_ir_to_directory ?(invoke_toolchain = true)
     ?(backend_mode = default_backend_mode) ?compact_tool ?compactc_tool
+    ?managed_reference_root
     ?(official_proof_tool_config = official_proof_tool_config_from_env ())
     ?(official_proof_runner_config = official_proof_runner_config_from_env ())
     ?(official_serializer_tool_config = official_serializer_tool_config_from_env ())
@@ -15621,6 +15622,7 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
       ~source_raw_encoder:"contract.direct-zkir-raw-encoder.json"
       ~source_raw_text_candidate:"contract.direct-zkir-raw-text.json"
       ~source_raw_artifact:"contract.direct-zkir-raw-artifact.json"
+      ?managed_reference_root
       ~toolchain_manifest:toolchain.manifest ~proof_circuits
       ~plan:direct_zkir_plan_json ~boundary:direct_zkir_boundary_json
       ~draft:direct_zkir_draft_json ~wire_program:direct_zkir_wire_program_json
@@ -15835,6 +15837,7 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
 
 let compile_to_directory ?(invoke_toolchain = true)
     ?(backend_mode = default_backend_mode) ?compact_tool ?compactc_tool
+    ?managed_reference_root
     ?(official_proof_tool_config = official_proof_tool_config_from_env ())
     ?(official_proof_runner_config = official_proof_runner_config_from_env ())
     ?(official_serializer_tool_config = official_serializer_tool_config_from_env ())
@@ -15848,7 +15851,7 @@ let compile_to_directory ?(invoke_toolchain = true)
     }
   in
   compile_ir_to_directory ~invoke_toolchain ~backend_mode ?compact_tool
-    ?compactc_tool ~official_proof_tool_config
+    ?compactc_tool ?managed_reference_root ~official_proof_tool_config
     ~official_proof_runner_config ~official_serializer_tool_config
     ?official_serializer_pin ~output_dir base_ir
 

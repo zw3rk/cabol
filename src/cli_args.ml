@@ -16,6 +16,7 @@ type compile_options = {
   validate : bool;
   verbose : bool;
   midnight_backend : Cabol_midnight.Backend.backend_mode;
+  midnight_managed_reference_root : string option;
   midnight_official_serializer_pin : string option;
   midnight_summary_json : bool;
   blaster_dir : string option;
@@ -33,6 +34,7 @@ type batch_options = {
   verbose : bool;
   parallel : bool;         (* Run compilations in parallel *)
   midnight_backend : Cabol_midnight.Backend.backend_mode;
+  midnight_managed_reference_root : string option;
   midnight_official_serializer_pin : string option;
   midnight_summary_json : bool;
 }
@@ -46,6 +48,7 @@ type watch_options = {
   validate : bool;
   verbose : bool;
   midnight_backend : Cabol_midnight.Backend.backend_mode;
+  midnight_managed_reference_root : string option;
   midnight_official_serializer_pin : string option;
   midnight_summary_json : bool;
 }
@@ -117,6 +120,7 @@ let parse_args () =
   let blaster_prep_fuel = ref 10000 in
   let blaster_solver_timeout = ref 10 in
   let midnight_backend = ref Cabol_midnight.Backend.default_backend_mode in
+  let midnight_managed_reference_root = ref None in
   let midnight_summary_json = ref false in
   let midnight_official_serializer_pin =
     ref
@@ -206,6 +210,9 @@ let parse_args () =
      "MODE Midnight backend mode: compact-managed-zkir, experimental-direct-handoff, or official-direct-zkir");
     ("--midnight-summary-json", Arg.Set midnight_summary_json,
      " Print a machine-readable Midnight artifact summary JSON object to stdout");
+    ("--midnight-managed-reference-root",
+     Arg.String (fun s -> midnight_managed_reference_root := Some s),
+     "DIR Read managed Midnight ZKIR/key reference artifacts from DIR for direct comparison");
     ( "--midnight-official-serializer-pin",
       Arg.String
         (fun s ->
@@ -326,6 +333,7 @@ let parse_args () =
         validate = !validate;
         verbose = !verbose;
         midnight_backend = !midnight_backend;
+        midnight_managed_reference_root = !midnight_managed_reference_root;
         midnight_official_serializer_pin = !midnight_official_serializer_pin;
         midnight_summary_json = !midnight_summary_json;
         blaster_dir = !blaster_dir;
@@ -352,6 +360,7 @@ let parse_args () =
         verbose = !verbose;
         parallel = !parallel;
         midnight_backend = !midnight_backend;
+        midnight_managed_reference_root = !midnight_managed_reference_root;
         midnight_official_serializer_pin = !midnight_official_serializer_pin;
         midnight_summary_json = !midnight_summary_json;
       } in
@@ -374,6 +383,7 @@ let parse_args () =
         validate = !validate;
         verbose = !verbose;
         midnight_backend = !midnight_backend;
+        midnight_managed_reference_root = !midnight_managed_reference_root;
         midnight_official_serializer_pin = !midnight_official_serializer_pin;
         midnight_summary_json = !midnight_summary_json;
       } in

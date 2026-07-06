@@ -5034,9 +5034,16 @@ references can still report `byte-match`, but they carry
 `managedReferenceProvenance`, `managedReferenceTrustStatus`,
 `releaseComparisonEligible: false`, release-ineligible match counts, and
 `releaseGateSatisfied: false` until independent audited comparison
-evidence exists. `Direct_zkir_comparison` can now read managed proof references
-from a separate `managedReferenceRoot`, so future audited runs do not
-need to copy references into the official-direct output tree. The focused
+evidence exists. `Direct_zkir_comparison` can now read managed proof
+references from a separate `managedReferenceRoot`, and the normal
+compile/batch/watch path exposes this as
+`--midnight-managed-reference-root DIR`, so future audited runs do not
+need to copy references into the official-direct output tree. External
+managed roots are classified before the current compile's toolchain
+status, so a separate root remains
+`external-reference-root-unverified` instead of inheriting
+`compact-managed-toolchain-output` or `official-direct-promoted-output`
+provenance from the local output directory. The focused
 bulletin fixtures cover both shapes: a standalone comparison uses a
 separate managed root, while the bundled official replay seeds controlled
 byte-reference evidence and reports two byte matches with no mismatches,

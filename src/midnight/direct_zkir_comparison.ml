@@ -451,6 +451,13 @@ let managed_reference_provenance ~output_dir ~managed_reference_root
       release_eligible = false;
       release_blocker = "controlled-test-reference-release-ineligible";
     }
+  else if not (String.equal output_dir managed_reference_root) then
+    {
+      provenance = "external-reference-root-unverified";
+      trust_status = "external-reference-release-ineligible";
+      release_eligible = false;
+      release_blocker = "external-reference-provenance-unverified";
+    }
   else
     match (status, tool) with
     | "success", Some ("compact" | "compactc") ->
@@ -466,13 +473,6 @@ let managed_reference_provenance ~output_dir ~managed_reference_root
           trust_status = "official-direct-self-reference-release-ineligible";
           release_eligible = false;
           release_blocker = "official-direct-reference-not-independent";
-        }
-    | _ when not (String.equal output_dir managed_reference_root) ->
-        {
-          provenance = "external-reference-root-unverified";
-          trust_status = "external-reference-release-ineligible";
-          release_eligible = false;
-          release_blocker = "external-reference-provenance-unverified";
         }
     | _ ->
         {

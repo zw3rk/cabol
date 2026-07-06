@@ -192,6 +192,7 @@ let compile_midnight_command (opts : Cli_args.compile_options) program =
       let result =
         Cabol_midnight.Backend.compile_to_directory
           ?official_serializer_pin ~backend_mode:opts.midnight_backend
+          ?managed_reference_root:opts.midnight_managed_reference_root
           ~output_dir program
       in
       List.iter print_midnight_diagnostic result.diagnostics;
@@ -489,6 +490,11 @@ let watch_command (opts : Cli_args.watch_options) =
   if opts.verbose then Buffer.add_string batch_args " --verbose";
   if opts.midnight_summary_json then
     Buffer.add_string batch_args " --midnight-summary-json";
+  (match opts.midnight_managed_reference_root with
+  | None -> ()
+  | Some path ->
+      Buffer.add_string batch_args " --midnight-managed-reference-root ";
+      Buffer.add_string batch_args (Filename.quote path));
   Buffer.add_string batch_args " --midnight-backend ";
   Buffer.add_string batch_args
     (Filename.quote

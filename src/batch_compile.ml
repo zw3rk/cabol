@@ -157,6 +157,7 @@ let compile_midnight_file (opts : compile_options) output_file program =
     | Ok official_serializer_pin ->
         Cabol_midnight.Backend.compile_to_directory
           ?official_serializer_pin ~backend_mode:opts.midnight_backend
+          ?managed_reference_root:opts.midnight_managed_reference_root
           ~output_dir program
   in
   List.iter print_midnight_diagnostic result.diagnostics;
@@ -250,6 +251,7 @@ let run_batch opts =
     validate = opts.validate;
     verbose = opts.verbose;
     midnight_backend = opts.midnight_backend;
+    midnight_managed_reference_root = opts.midnight_managed_reference_root;
     midnight_official_serializer_pin = opts.midnight_official_serializer_pin;
     midnight_summary_json = opts.midnight_summary_json;
     blaster_dir = None;

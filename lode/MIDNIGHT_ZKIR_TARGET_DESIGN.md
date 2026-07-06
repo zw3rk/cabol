@@ -8777,6 +8777,25 @@ One hundred-fifty-fifth implementation slice (2026-07-06):
 - This tightens MZK-M/MZK-N/MZK-P release evidence without promoting map
   lookup or claiming public runner/tool compatibility.
 
+One hundred-fifty-sixth implementation slice (2026-07-06):
+
+- The normal Midnight compile API and CLI now expose
+  `managedReferenceRoot` through `--midnight-managed-reference-root DIR`
+  for `compile`, `batch`, and watch-triggered batch commands. This lets
+  real comparison runs point at a separate managed `zkir/` / `keys/`
+  tree instead of copying references into the current CABOL output
+  directory.
+- Managed-reference provenance now checks an external root before local
+  toolchain status. A separate root therefore remains
+  `external-reference-root-unverified` even when the current compile's
+  toolchain manifest says `success` for fake Compact or
+  `official-direct-zkir`; it cannot be mistaken for current-output
+  Compact-managed evidence or official-direct self-reference evidence.
+- Focused regression tests cover both the direct comparison renderer
+  precedence case and a normal `compile_to_directory` run that compares a
+  proof-boundary disclosed ledger-write circuit against an external
+  managed root while keeping `releaseGateSatisfied: false`.
+
 Required work:
 
 - keep hardening the typed internal direct-emitter AST and v2
@@ -11308,7 +11327,12 @@ non-ledger runtime exposure. The digest fields let property replay,
 direct-emitter experiments, and CI compare the exact managed reference
 bytes that were available when the CABOL plan/draft was produced; they
 do not make the current `rawZkirEmitted: false` artifact an official
-ZKIR emitter.
+ZKIR emitter. Normal compilation, batch, and watch-triggered batch runs
+can point this lookup at an external root with
+`--midnight-managed-reference-root DIR`; such roots are explicit
+comparison inputs but remain release-ineligible until a later audited
+attestation contract proves their independence and selected toolchain
+provenance.
 For runtime rows, `runtimeComparisonAvailable` means the direct
 experimental artifact family and the Compact-managed runtime references
 are both present and internally digest-checked; it is not a byte equality

@@ -40985,6 +40985,145 @@ let test_midnight_direct_comparison_compares_bulletin_proof_artifacts _ =
   assert_contains "mixed bulletin comparison records mismatch machine code"
     {|"code": "MIDNIGHT-COMPARISON-BYTE-MISMATCH"|} mixed
 
+let write_managed_proof_reference root circuit zkir_text =
+  Unix.mkdir root 0o755;
+  Unix.mkdir (Filename.concat root "zkir") 0o755;
+  Unix.mkdir (Filename.concat root "keys") 0o755;
+  write_text_file
+    (Filename.concat root (Printf.sprintf "zkir/%s.zkir" circuit))
+    zkir_text;
+  write_text_file
+    (Filename.concat root (Printf.sprintf "zkir/%s.bzkir" circuit))
+    "fake-binary-zkir\n";
+  write_text_file
+    (Filename.concat root (Printf.sprintf "keys/%s.prover" circuit))
+    "fake-prover-key\n";
+  write_text_file
+    (Filename.concat root (Printf.sprintf "keys/%s.verifier" circuit))
+    "fake-verifier-key\n"
+
+let test_midnight_direct_comparison_external_root_overrides_toolchain_provenance
+    _ =
+  let program = parse_pure_hash_commitment () in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let root = make_temp_dir "cabol_midnight_external_reference_precedence" in
+  let out_dir = Filename.concat root "out" in
+  let managed_dir = Filename.concat root "managed" in
+  Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~output_dir:out_dir program
+  |> ignore;
+  let direct_artifact_text =
+    read_file
+      (Filename.concat out_dir
+         "direct-zkir/raw-artifact/commit.zkir.experimental")
+  in
+  write_managed_proof_reference managed_dir "commit" direct_artifact_text;
+  let comparison =
+    Cabol_midnight.Direct_zkir_comparison.render ~output_dir:out_dir
+      ~managed_reference_root:managed_dir
+      ~toolchain_manifest:
+        (`Assoc
+          [
+            ("status", `String "success");
+            ("tool", `String "official-direct-zkir");
+          ])
+      ~proof_circuits:[ "commit" ] ir
+  in
+  assert_contains "external root still compares bytes"
+    {|"comparisonResult": "byte-match"|} comparison;
+  assert_contains "external root provenance overrides tool status"
+    {|"managedReferenceProvenance": "external-reference-root-unverified"|}
+    comparison;
+  assert_contains "external root trust is release-ineligible"
+    {|"managedReferenceTrustStatus": "external-reference-release-ineligible"|}
+    comparison;
+  assert_contains "external root records provenance blocker"
+    "external-reference-provenance-unverified" comparison;
+  assert_contains "external root byte match is not release eligible"
+    {|"releaseComparisonEligible": false|} comparison;
+  assert_contains "external root match is counted as release-ineligible"
+    {|"releaseIneligibleByteComparisonMatchCount": 1|} comparison;
+  assert_contains "external root does not count as official-direct self match"
+    {|"officialDirectReferenceByteMatchCount": 0|} comparison;
+  assert_not_contains "external root is not official-direct self provenance"
+    "official-direct-promoted-output" comparison
+
+let test_midnight_compile_uses_managed_reference_root_for_comparison _ =
+  let program =
+    parse_source ~filename:"managed_reference_root_disclosed_write.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MANAGED-REFERENCE-ROOT-DISCLOSED-WRITE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 PASSING-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-VALUE USING PASSING-VALUE.
+    MOVE PASSING-VALUE TO CURRENT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT MANAGED-REFERENCE-ROOT-DISCLOSED-WRITE.
+|}
+  in
+  let root = make_temp_dir "cabol_midnight_compile_managed_reference_root" in
+  let seed_dir = Filename.concat root "seed" in
+  let out_dir = Filename.concat root "out" in
+  let managed_dir = Filename.concat root "managed" in
+  Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~output_dir:seed_dir program
+  |> ignore;
+  let seed_direct_artifact =
+    read_file
+      (Filename.concat seed_dir
+         "direct-zkir/raw-artifact/set_value.zkir.experimental")
+  in
+  write_managed_proof_reference managed_dir "set_value" seed_direct_artifact;
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~managed_reference_root:managed_dir ~output_dir:out_dir program
+  in
+  assert_bool "compile with external managed reference root should succeed"
+    (not (Cabol_midnight.Backend.has_errors result));
+  let comparison =
+    read_file (Filename.concat out_dir "contract.direct-zkir-comparison.json")
+  in
+  let manifest =
+    read_file (Filename.concat out_dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "compile records external managed root"
+    {|"managedReferenceRoot": "|} comparison;
+  assert_contains "compile reads managed proof reference"
+    {|"managedReferenceKind": "proof-zkir"|} comparison;
+  assert_contains "compile compares direct artifact to external root"
+    {|"comparisonResult": "byte-match"|} comparison;
+  assert_contains "compile external reference is unverified"
+    {|"managedReferenceProvenance": "external-reference-root-unverified"|}
+    comparison;
+  assert_contains "compile external reference blocks release comparison"
+    "external-reference-provenance-unverified" comparison;
+  assert_contains "manifest projects external reference provenance"
+    {|"managedReferenceProvenance": "external-reference-root-unverified"|}
+    manifest;
+  assert_contains "manifest records factual byte comparison pass"
+    {|"byteComparisonStatus": "compact-direct-byte-comparison-passed"|}
+    manifest;
+  assert_contains "manifest blocks release-grade comparison"
+    {|"status": "blocked-release-ineligible-comparison-evidence"|}
+    manifest;
+  assert_contains "manifest keeps comparison release gate unsatisfied"
+    {|"releaseGateSatisfied": false|} manifest
+
 let test_midnight_direct_comparison_compares_disclosed_write_proof_artifacts _ =
   let fake_compact_script ~circuit ~ledger =
     Printf.sprintf
@@ -58781,6 +58920,12 @@ let suite =
          "direct zkir comparison compares bulletin proof artifacts"
          >::
          test_midnight_direct_comparison_compares_bulletin_proof_artifacts;
+         "direct zkir comparison external root overrides toolchain provenance"
+         >::
+         test_midnight_direct_comparison_external_root_overrides_toolchain_provenance;
+         "compile uses managed reference root for direct comparison"
+         >::
+         test_midnight_compile_uses_managed_reference_root_for_comparison;
          "direct zkir comparison compares disclosed write proof artifacts"
          >::
          test_midnight_direct_comparison_compares_disclosed_write_proof_artifacts;

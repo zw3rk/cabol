@@ -16,6 +16,7 @@ type compile_options = {
   validate : bool;
   verbose : bool;
   midnight_backend : Cabol_midnight.Backend.backend_mode;
+  midnight_managed_reference_root : string option;
   midnight_official_serializer_pin : string option;
   midnight_summary_json : bool;
   blaster_dir : string option;
@@ -33,6 +34,7 @@ type batch_options = {
   verbose : bool;
   parallel : bool;         (* Run compilations in parallel *)
   midnight_backend : Cabol_midnight.Backend.backend_mode;
+  midnight_managed_reference_root : string option;
   midnight_official_serializer_pin : string option;
   midnight_summary_json : bool;
 }
@@ -46,6 +48,7 @@ type watch_options = {
   validate : bool;
   verbose : bool;
   midnight_backend : Cabol_midnight.Backend.backend_mode;
+  midnight_managed_reference_root : string option;
   midnight_official_serializer_pin : string option;
   midnight_summary_json : bool;
 }

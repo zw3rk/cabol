@@ -142,9 +142,12 @@ records complete coverage, digest-binds the output arrays, and promotes
 the bulletin fixture to `officialZkir: true` under verified
 serializer/proof-tool/proof-runner pins. CABOL now records an explicit
 `officialDirectComparisonGate` from `contract.direct-zkir-comparison.json`
-and the comparison renderer accepts a separate `managedReferenceRoot` for
-Compact-managed proof references; the bulletin comparison fixtures cover
-two proof-circuit byte matches under controlled references. The direct
+and the compile/batch/watch path accepts
+`--midnight-managed-reference-root DIR` to read separate managed proof
+references for direct comparison; external roots are classified before
+local toolchain status so they cannot inherit fake Compact or
+official-direct self-reference provenance. The bulletin comparison
+fixtures cover two proof-circuit byte matches under controlled references. The direct
 comparison artifact and manifest summary also now expose
 machine-classified comparison diagnostics for missing managed references,
 byte mismatches, direct readiness blockers, digest/source-reference
