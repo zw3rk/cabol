@@ -1,6 +1,6 @@
 # CABOL Implementation State
 
-> Last updated: 2026-07-06. CABOL is a mature Cardano UPLC compiler with
+> Last updated: 2026-07-07. CABOL is a mature Cardano UPLC compiler with
 > parser, CPS/desugaring, UPLC/source-map, LSP, Blaster proof-generation,
 > and experimental Midnight/ZKIR paths. All six Cardano V3 script purposes
 > are wired end-to-end. The active high-leverage proof status is now:
@@ -321,17 +321,19 @@ byte scan with a local `Uint<64>` counter. The lowering uses byte-split
 public inputs and bounded `+ 1` counter selection instead of enabling
 general runtime arithmetic; dynamic-loop tallying remains source-shape
 blocked.
-Straight-line fixed-width runtime `STRING` and `UNSTRING` source shapes
-now have the same fail-closed source-shape treatment. Runtime
-`STRING ... DELIMITED BY operand`, `STRING ... WITH POINTER`,
-`UNSTRING ... DELIMITED BY operand`, and `UNSTRING ... WITH POINTER`
-continue to reach the experimental raw/direct handoff where supported,
-but official IrSource readiness reports
-`official-irsource-source-string-runtime-delimiter-not-lowered`,
-`official-irsource-source-string-pointer-not-lowered`,
-`official-irsource-source-unstring-delimiter-not-lowered`, or
-`official-irsource-source-unstring-pointer-not-lowered` until their
-bounded assertion/reject semantics are explicitly promoted.
+Straight-line fixed-width runtime delimiter-only `STRING` and `UNSTRING`
+source shapes now promote for the first narrow official IrSource subset.
+The emitter tracks fixed byte constants through local references and
+byte bindings, falls back to declaration constants when necessary, emits
+constant `slice-output` chunks for delimiter-selected prefixes, and
+keeps delimiter checks as explicit `test_eq` / `assert` rows. Verified
+official-direct replay covers `STRING SOURCE-VALUE DELIMITED BY DELIM`
+returning the selected prefix and `UNSTRING SOURCE-VALUE DELIMITED BY
+DELIM` followed by byte reconstruction. Pointer-bearing straight-line
+forms still report
+`official-irsource-source-string-pointer-not-lowered` or
+`official-irsource-source-unstring-pointer-not-lowered`, and dynamic-loop
+delimiter/pointer marker rows keep their dynamic source-shape blockers.
 Source `IF` / `EVALUATE` / `EVALUATE MATCHING` shapes that assign
 `WORKING-STORAGE` state in branch arms and later return, display, or
 write that branch-merged value now also keep direct/raw handoff readiness
@@ -6229,15 +6231,18 @@ the same handoff as guarded pointer/delimiter finite selection with
 return rows while keeping the direct-plan JSON compact and allowing the
 filesystem compile path to package the full direct artifact set without
 re-rendering the direct chain for every sidecar and manifest check.
-Both runtime `STRING` forms remain outside official IrSource promotion
-for now and report straight-line source-shape blockers instead of the
-dynamic-loop blockers.
+Delimiter-only runtime `STRING` now also reaches official IrSource
+promotion for the narrow fixed-width prefix case; pointer-bearing
+runtime `STRING` forms remain outside promotion and report the
+straight-line pointer source-shape blocker instead of a dynamic-loop
+blocker.
 Source-level
 fixed-width runtime `UNSTRING ... DELIMITED BY ...` followed by byte
 reconstruction reaches it as guarded `slice`, `binary-op`, `reject`, and
-`bytes-concat` rows. Runtime `UNSTRING` delimiter/pointer forms are
-likewise official-candidate-not-ready until their straight-line
-assertion/reject semantics are pinned. Source-level fixed-byte
+`bytes-concat` rows. Delimiter-only runtime `UNSTRING` now promotes for
+the fixed-width split/reconstruction case, while runtime `UNSTRING`
+pointer forms remain official-candidate-not-ready until their
+straight-line pointer semantics are pinned. Source-level fixed-byte
 `INSPECT ... REPLACING` over
 public linkage bytes also reaches the handoff as bounded `slice`,
 `conditional`, `binary-op`, and `bytes-concat` rows.

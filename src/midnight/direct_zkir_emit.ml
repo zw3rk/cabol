@@ -3832,6 +3832,7 @@ type ir_source_emit_context = {
   wire_indices : (string, int list) Hashtbl.t;
   wire_widths : (string, int list) Hashtbl.t;
   wire_uint_ranges : (string, uint_range) Hashtbl.t;
+  wire_byte_constants : (string, string) Hashtbl.t;
   map_lookup_selected_entry_commitment_indices : (string, int list) Hashtbl.t;
   mutable blockers : string list;
 }
@@ -3849,6 +3850,7 @@ let make_ir_source_context ~num_inputs =
     wire_indices = Hashtbl.create 32;
     wire_widths = Hashtbl.create 32;
     wire_uint_ranges = Hashtbl.create 32;
+    wire_byte_constants = Hashtbl.create 32;
     map_lookup_selected_entry_commitment_indices = Hashtbl.create 8;
     blockers = [];
   }
@@ -3908,6 +3910,12 @@ let set_wire_uint_exact ctx wire_id value =
   set_wire_uint_range ctx wire_id (uint_range_exact value)
 
 let wire_uint_range ctx wire_id = Hashtbl.find_opt ctx.wire_uint_ranges wire_id
+
+let set_wire_byte_constant ctx wire_id bytes =
+  Hashtbl.replace ctx.wire_byte_constants wire_id bytes
+
+let wire_byte_constant ctx wire_id =
+  Hashtbl.find_opt ctx.wire_byte_constants wire_id
 
 let wire_memory ctx wire_id =
   match Hashtbl.find_opt ctx.wire_indices wire_id with
@@ -4663,7 +4671,9 @@ let initialize_constant_wire ctx circuit (wire : wire) =
                           wire.constant_value
                       with
                       | Error reason -> add_ir_source_blocker ctx reason
-                      | Ok bytes -> bind_chunked_bytes widths bytes))))
+                      | Ok bytes ->
+                          bind_chunked_bytes widths bytes;
+                          set_wire_byte_constant ctx wire.wire_id bytes))))
       | None ->
           add_ir_source_blocker ctx
             "official-irsource-constant-type-unsupported")
@@ -4703,6 +4713,9 @@ let lower_reference_instruction ctx circuit instruction =
                 output_wire_id widths output_indices;
               (match wire_uint_range ctx source_wire_id with
               | Some range -> set_wire_uint_range ctx output_wire_id range
+              | None -> ());
+              (match wire_byte_constant ctx source_wire_id with
+              | Some bytes -> set_wire_byte_constant ctx output_wire_id bytes
               | None -> ())
           | Error reason, _ | _, Error reason -> (
               match vector_public_input_return_blocker circuit source_wire_id with
@@ -5817,6 +5830,56 @@ let field_aligned_slice_fields ~indices ~widths ~offset ~width =
     in
     loop 0 indices widths [] []
 
+let emit_constant_fixed_bytes_slice ctx circuit instruction ~source_wire_id
+    ~source_width ~offset ~width ~output_wire_id ~output_widths =
+  match wire_byte_constant ctx source_wire_id with
+  | Some bytes when String.length bytes = source_width ->
+      let sliced = String.sub bytes offset width in
+      (match split_bytes_by_widths output_widths sliced with
+      | Error reason -> add_ir_source_blocker ctx reason
+      | Ok chunks ->
+          let indices =
+            List.map
+              (fun chunk ->
+                emit_load_imm ~source_instruction:instruction ctx
+                  (hex_of_bytes chunk))
+              chunks
+          in
+          set_wire_memory ctx ~binding_kind:"slice-output" circuit
+            output_wire_id output_widths indices;
+          set_wire_byte_constant ctx output_wire_id sliced);
+      true
+  | _ -> false
+
+let emit_constant_fixed_bytes_slice_from_decl ctx circuit instruction
+    ~source_wire_id ~source_type ~source_width ~offset ~width ~output_wire_id
+    ~output_widths =
+  match source_type with
+  | None -> false
+  | Some source_type -> (
+      match wire_by_id circuit.wires source_wire_id with
+      | Some wire
+        when wire.role = Some Constant && wire.typ = Some source_type -> (
+          match parse_byte_constant ~expected_width:source_width wire.constant_value with
+          | Error _ -> false
+          | Ok bytes ->
+              let sliced = String.sub bytes offset width in
+              (match split_bytes_by_widths output_widths sliced with
+              | Error reason -> add_ir_source_blocker ctx reason
+              | Ok chunks ->
+                  let indices =
+                    List.map
+                      (fun chunk ->
+                        emit_load_imm ~source_instruction:instruction ctx
+                          (hex_of_bytes chunk))
+                      chunks
+                  in
+                  set_wire_memory ctx ~binding_kind:"slice-output" circuit
+                    output_wire_id output_widths indices);
+              set_wire_byte_constant ctx output_wire_id sliced;
+              true)
+      | _ -> false)
+
 let lower_slice_instruction ctx circuit instruction =
   match instruction.encoder_payload with
   | None -> add_ir_source_blocker ctx "official-irsource-slice-payload-missing"
@@ -5939,6 +6002,15 @@ let lower_slice_instruction ctx circuit instruction =
                   field_aligned_slice_fields ~indices:source_indices
                     ~widths:source_widths ~offset ~width
                 with
+                | Error "official-irsource-slice-field-alignment-unsupported"
+                  when emit_constant_fixed_bytes_slice ctx circuit instruction
+                         ~source_wire_id ~source_width ~offset ~width
+                         ~output_wire_id ~output_widths:effective_output_widths
+                       || emit_constant_fixed_bytes_slice_from_decl ctx circuit
+                            instruction ~source_wire_id ~source_type
+                            ~source_width ~offset ~width ~output_wire_id
+                         ~output_widths:effective_output_widths ->
+                    ()
                 | Error reason -> add_ir_source_blocker ctx reason
                 | Ok (selected_indices, selected_widths) ->
                     if selected_widths <> effective_output_widths then
@@ -5966,7 +6038,8 @@ let emit_bytes_binding ?source_instruction ctx circuit ~binding_kind
             emit_load_imm ?source_instruction ctx (hex_of_bytes chunk))
           chunks
       in
-      set_wire_memory ctx ~binding_kind circuit output_wire_id widths indices
+      set_wire_memory ctx ~binding_kind circuit output_wire_id widths indices;
+      set_wire_byte_constant ctx output_wire_id bytes
 
 let literal_instruction_for_output circuit wire_id =
   List.find_opt
@@ -9910,12 +9983,8 @@ let official_ir_source_source_shape_blockers_for_circuit
        "official-irsource-source-search-dynamic-table-materialization-not-lowered"
   |> add (has "mutable-branch-state-merge")
        "official-irsource-source-mutable-branch-state-merge-not-lowered"
-  |> add ((not dynamic_loop) && has "string-runtime-delimiter")
-       "official-irsource-source-string-runtime-delimiter-not-lowered"
   |> add ((not dynamic_loop) && has "string-pointer")
        "official-irsource-source-string-pointer-not-lowered"
-  |> add ((not dynamic_loop) && has "unstring-delimiter")
-       "official-irsource-source-unstring-delimiter-not-lowered"
   |> add ((not dynamic_loop) && has "unstring-pointer")
        "official-irsource-source-unstring-pointer-not-lowered"
   |> add (dynamic_loop && has "string-runtime-delimiter")

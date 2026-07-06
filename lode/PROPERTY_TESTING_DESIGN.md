@@ -1891,6 +1891,17 @@ PBT-H through PBT-N should
 remain blocked on their listed predecessors, except for small design
 spikes that do not claim implementation status.
 
+2026-07-07 focused-backend note: straight-line fixed-width
+delimiter-only runtime `STRING` and `UNSTRING` now have focused
+Midnight backend official-direct lifecycle coverage, including IrSource
+readiness, delimiter assertions, fixed `slice-output` bindings, replay
+validation, fake verified proof-runner output validation, and generated
+official binary/proof artifact checks. This is not yet generated-model
+ownership: PBT-C/PBT-E/PBT-G/PBT-H still need a deliberate broadening
+slice before those runtime delimiter contracts appear in the generated
+typed model, positive renderer, parser/lowerer intent roundtrip, or
+replay-schema scenario matrix.
+
 | Order | Status at HEAD | Slice | Build exactly this | Acceptance evidence |
 | --- | --- | --- | --- | --- |
 | PBT-A | Ongoing guard, implemented | preserve corpus smoke | Keep the existing corpus property executable untouched except for harness plumbing needed to coexist with generated tests. | `dune exec test/property/test_compiler_properties.exe` passes before and after every property-framework slice. |

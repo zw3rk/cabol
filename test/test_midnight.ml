@@ -8056,6 +8056,109 @@ END CONTRACT INSPECT-TALLYING-DIRECT-HANDOFF.
       }\n"
       inspect_tallying_input_hex inspect_tallying_needle_hex
   in
+  let runtime_string_program =
+    parse_source ~filename:"runtime_string_direct_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. RUNTIME-STRING-DIRECT-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SOURCE-VALUE PIC X(5) VALUE "AB-CD".
+01 JOINED PIC X(2).
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 DELIM PIC X(1).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING DELIM.
+    STRING SOURCE-VALUE DELIMITED BY DELIM INTO JOINED END-STRING.
+    GOBACK RETURNING JOINED.
+
+END CONTRACT RUNTIME-STRING-DIRECT-HANDOFF.
+|}
+  in
+  let runtime_string_delim_hex = "2d" in
+  let runtime_string_output_hex = "4142" in
+  let runtime_string_replay_input =
+    Printf.sprintf
+      "{\n\
+      \  \"format\": \"cabol-midnight-replay-input\",\n\
+      \  \"version\": 1,\n\
+      \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+      \  \"contract\": \"RUNTIME-STRING-DIRECT-HANDOFF\",\n\
+      \  \"backendMode\": \"official-direct-zkir\",\n\
+      \  \"circuit\": \"run\",\n\
+      \  \"entryArguments\": [\n\
+      \    { \"compactName\": \"delim\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+      \  ],\n\
+      \  \"ledgerSnapshots\": [],\n\
+      \  \"witnessReturns\": []\n\
+      }\n"
+      runtime_string_delim_hex
+  in
+  let runtime_unstring_program =
+    parse_source ~filename:"runtime_unstring_direct_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. UNSTRING-DIRECT-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 LEFT-PART PIC X(2).
+01 RIGHT-PART PIC X(2).
+01 JOINED PIC X(4).
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 SOURCE-VALUE PIC X(5).
+   05 DELIM PIC X(1).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING SOURCE-VALUE DELIM.
+    UNSTRING SOURCE-VALUE
+        DELIMITED BY DELIM
+        INTO LEFT-PART RIGHT-PART
+    END-UNSTRING.
+    STRING LEFT-PART DELIMITED BY SIZE
+           RIGHT-PART DELIMITED BY SIZE
+        INTO JOINED
+    END-STRING.
+    GOBACK RETURNING JOINED.
+
+END CONTRACT UNSTRING-DIRECT-HANDOFF.
+|}
+  in
+  let runtime_unstring_source_hex = "41427c4344" in
+  let runtime_unstring_delim_hex = "7c" in
+  let runtime_unstring_output_hex = "41424344" in
+  let runtime_unstring_replay_input =
+    Printf.sprintf
+      "{\n\
+      \  \"format\": \"cabol-midnight-replay-input\",\n\
+      \  \"version\": 1,\n\
+      \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+      \  \"contract\": \"UNSTRING-DIRECT-HANDOFF\",\n\
+      \  \"backendMode\": \"official-direct-zkir\",\n\
+      \  \"circuit\": \"run\",\n\
+      \  \"entryArguments\": [\n\
+      \    { \"compactName\": \"source_value\", \"value\": { \"bytesHex\": \"%s\" } },\n\
+      \    { \"compactName\": \"delim\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+      \  ],\n\
+      \  \"ledgerSnapshots\": [],\n\
+      \  \"witnessReturns\": []\n\
+      }\n"
+      runtime_unstring_source_hex runtime_unstring_delim_hex
+  in
   let witness_hash_ledger_write_program =
     parse_source ~filename:"witness_hash_disclose_official.cabol"
       {|
@@ -8718,6 +8821,42 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      fi\n\
      printf 'proof runner replay should not run during compile\\n' >&2\n\
      exit 41\n"
+  in
+  let runtime_string_runner_script =
+    Printf.sprintf
+      "#!/bin/sh\n\
+       if [ \"$1\" = \"--fake-version\" ]; then\n\
+       \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+       \  exit 0\n\
+       fi\n\
+       if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+       \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+       \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"%s\"}}}\\n' > \"$5\"\n\
+       \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
+       \  printf 'proved %%s verified %%s\\n' \"$5\" \"$6\"\n\
+       \  exit 0\n\
+       fi\n\
+       printf 'proof runner replay should not run during compile\\n' >&2\n\
+       exit 41\n"
+      runtime_string_output_hex
+  in
+  let runtime_unstring_runner_script =
+    Printf.sprintf
+      "#!/bin/sh\n\
+       if [ \"$1\" = \"--fake-version\" ]; then\n\
+       \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+       \  exit 0\n\
+       fi\n\
+       if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+       \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+       \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"%s\"}}}\\n' > \"$5\"\n\
+       \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
+       \  printf 'proved %%s verified %%s\\n' \"$5\" \"$6\"\n\
+       \  exit 0\n\
+       fi\n\
+       printf 'proof runner replay should not run during compile\\n' >&2\n\
+       exit 41\n"
+      runtime_unstring_output_hex
   in
   let read_only_ledger_runner_script =
     "#!/bin/sh\n\
@@ -9494,6 +9633,166 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_bool "verified inspect tallying replay writes proof output"
     (Sys.file_exists
        (Filename.concat inspect_tallying_dir
+          "direct-zkir/official/run.proof.json"));
+  let ( runtime_string_dir,
+        runtime_string_manifest,
+        runtime_string_proof_index ) =
+    compile_with_scripts
+      ~program_override:runtime_string_program
+      ~proof_runner_script:runtime_string_runner_script
+      ~replay_input_text:runtime_string_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_runtime_string_success" success_proof_script
+  in
+  assert_contains
+    "verified runtime STRING replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    runtime_string_manifest;
+  assert_contains
+    "verified runtime STRING replay records one input"
+    {|"requiredReplayInputCount": 1|} runtime_string_manifest;
+  assert_contains
+    "verified runtime STRING replay records return output"
+    {|"requiredReturnOutputCount": 1|} runtime_string_manifest;
+  assert_contains
+    "verified runtime STRING replay records return type"
+    {|"returnType": "Bytes<2>"|} runtime_string_manifest;
+  assert_contains
+    "verified runtime STRING replay validates proof output"
+    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    runtime_string_manifest;
+  assert_contains
+    "verified runtime STRING replay marks official zkir"
+    {|"officialZkir": true|} runtime_string_manifest;
+  assert_contains
+    "verified runtime STRING replay marks raw zkir"
+    {|"rawZkirEmitted": true|} runtime_string_manifest;
+  assert_contains
+    "verified runtime STRING replay records promotion"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    runtime_string_manifest;
+  assert_contains
+    "verified runtime STRING proof index marks official zkir"
+    {|"officialZkir": true|} runtime_string_proof_index;
+  let runtime_string_official_text =
+    read_file
+      (Filename.concat runtime_string_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains
+    "runtime STRING official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    runtime_string_official_text;
+  assert_contains
+    "runtime STRING irsource records one delimiter input"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|}
+    runtime_string_official_text;
+  assert_contains "runtime STRING irsource records constant delimiter byte"
+    {|"op": "load_imm", "imm": "2D"|} runtime_string_official_text;
+  assert_contains "runtime STRING irsource records constant prefix"
+    {|"op": "load_imm", "imm": "4142"|} runtime_string_official_text;
+  assert_contains "runtime STRING irsource records delimiter assertion"
+    {|"op": "assert"|} runtime_string_official_text;
+  assert_contains "runtime STRING irsource records slice output"
+    {|"bindingKind": "slice-output"|} runtime_string_official_text;
+  assert_contains "runtime STRING irsource records return width"
+    {|"fieldByteWidths": [ 2 ]|} runtime_string_official_text;
+  assert_not_contains
+    "runtime STRING avoids source delimiter blocker"
+    "official-irsource-source-string-runtime-delimiter-not-lowered"
+    runtime_string_official_text;
+  assert_not_contains
+    "runtime STRING avoids slice alignment blocker"
+    "official-irsource-slice-field-alignment-unsupported"
+    runtime_string_official_text;
+  assert_bool "verified runtime STRING replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat runtime_string_dir
+          "direct-zkir/official/run.bzkir"));
+  assert_bool "verified runtime STRING replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat runtime_string_dir
+          "direct-zkir/official/run.proof.json"));
+  let ( runtime_unstring_dir,
+        runtime_unstring_manifest,
+        runtime_unstring_proof_index ) =
+    compile_with_scripts
+      ~program_override:runtime_unstring_program
+      ~proof_runner_script:runtime_unstring_runner_script
+      ~replay_input_text:runtime_unstring_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_runtime_unstring_success" success_proof_script
+  in
+  assert_contains
+    "verified runtime UNSTRING replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    runtime_unstring_manifest;
+  assert_contains
+    "verified runtime UNSTRING replay records two inputs"
+    {|"requiredReplayInputCount": 2|} runtime_unstring_manifest;
+  assert_contains
+    "verified runtime UNSTRING replay records return output"
+    {|"requiredReturnOutputCount": 1|} runtime_unstring_manifest;
+  assert_contains
+    "verified runtime UNSTRING replay records return type"
+    {|"returnType": "Bytes<4>"|} runtime_unstring_manifest;
+  assert_contains
+    "verified runtime UNSTRING replay validates proof output"
+    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    runtime_unstring_manifest;
+  assert_contains
+    "verified runtime UNSTRING replay marks official zkir"
+    {|"officialZkir": true|} runtime_unstring_manifest;
+  assert_contains
+    "verified runtime UNSTRING replay marks raw zkir"
+    {|"rawZkirEmitted": true|} runtime_unstring_manifest;
+  assert_contains
+    "verified runtime UNSTRING replay records promotion"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    runtime_unstring_manifest;
+  assert_contains
+    "verified runtime UNSTRING proof index marks official zkir"
+    {|"officialZkir": true|} runtime_unstring_proof_index;
+  let runtime_unstring_official_text =
+    read_file
+      (Filename.concat runtime_unstring_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains
+    "runtime UNSTRING official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    runtime_unstring_official_text;
+  assert_contains
+    "runtime UNSTRING irsource records public source plus delimiter inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 6|}
+    runtime_unstring_official_text;
+  assert_contains "runtime UNSTRING irsource records byte-split source"
+    {|"bindingKind": "public-input-byte-split"|}
+    runtime_unstring_official_text;
+  assert_contains "runtime UNSTRING irsource records delimiter assertion"
+    {|"op": "assert"|} runtime_unstring_official_text;
+  assert_contains "runtime UNSTRING irsource records slice outputs"
+    {|"bindingKind": "slice-output"|} runtime_unstring_official_text;
+  assert_contains "runtime UNSTRING irsource records concat output"
+    {|"bindingKind": "bytes-concat-output"|} runtime_unstring_official_text;
+  assert_contains "runtime UNSTRING irsource records return width"
+    {|"fieldByteWidths": [ 1, 1, 1, 1 ]|}
+    runtime_unstring_official_text;
+  assert_not_contains
+    "runtime UNSTRING avoids source delimiter blocker"
+    "official-irsource-source-unstring-delimiter-not-lowered"
+    runtime_unstring_official_text;
+  assert_not_contains
+    "runtime UNSTRING avoids slice alignment blocker"
+    "official-irsource-slice-field-alignment-unsupported"
+    runtime_unstring_official_text;
+  assert_bool "verified runtime UNSTRING replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat runtime_unstring_dir
+          "direct-zkir/official/run.bzkir"));
+  assert_bool "verified runtime UNSTRING replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat runtime_unstring_dir
           "direct-zkir/official/run.proof.json"));
   let success_dir, success_manifest, success_proof_index =
     compile_with_scripts ~proof_runner_script:runner_script "success"
@@ -24130,12 +24429,17 @@ let test_midnight_official_irsource_blocks_source_shape_runtime_string_markers _
     {|"officialIrSourceJsonCandidateReady": false|} official_text;
   assert_contains_all "runtime string source-shape blockers are named"
     [
-      "official-irsource-source-string-runtime-delimiter-not-lowered";
       "official-irsource-source-string-pointer-not-lowered";
-      "official-irsource-source-unstring-delimiter-not-lowered";
       "official-irsource-source-unstring-pointer-not-lowered";
     ]
     official_text;
+  assert_not_contains
+    "runtime string delimiter-only source-shape no longer blocks"
+    "official-irsource-source-string-runtime-delimiter-not-lowered"
+    official_text;
+  assert_not_contains
+    "runtime unstring delimiter-only source-shape no longer blocks"
+    "official-irsource-source-unstring-delimiter-not-lowered" official_text;
   assert_not_contains "runtime string source-shape avoids dynamic string blocker"
     "official-irsource-source-dynamic-string-runtime-delimiter-not-lowered"
     official_text;
@@ -50380,11 +50684,31 @@ END CONTRACT RUNTIME-STRING-DIRECT-HANDOFF.
   assert_contains "source runtime STRING raw artifact keeps return opcode"
     "encode.return" direct_raw_artifact;
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
-  assert_contains "source runtime STRING official text remains blocked"
-    {|"officialIrSourceJsonCandidateReady": false|} official_text;
-  assert_contains "source runtime STRING records source delimiter blocker"
+  assert_contains "source runtime STRING official text is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source runtime STRING records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|} official_text;
+  assert_contains "source runtime STRING records delimiter input count"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
+  assert_contains "source runtime STRING records constant source"
+    {|"bindingKind": "constant"|} official_text;
+  assert_contains "source runtime STRING records constant selected delimiter"
+    {|"op": "load_imm", "imm": "2D"|} official_text;
+  assert_contains "source runtime STRING records constant prefix slice"
+    {|"op": "load_imm", "imm": "4142"|} official_text;
+  assert_contains "source runtime STRING records delimiter equality"
+    {|"op": "test_eq"|} official_text;
+  assert_contains "source runtime STRING records delimiter assertion"
+    {|"op": "assert"|} official_text;
+  assert_contains "source runtime STRING records slice output"
+    {|"bindingKind": "slice-output"|} official_text;
+  assert_contains "source runtime STRING records fixed return width"
+    {|"fieldByteWidths": [ 2 ]|} official_text;
+  assert_not_contains "source runtime STRING avoids source delimiter blocker"
     "official-irsource-source-string-runtime-delimiter-not-lowered"
     official_text;
+  assert_not_contains "source runtime STRING avoids slice alignment blocker"
+    "official-irsource-slice-field-alignment-unsupported" official_text;
   assert_not_contains "source runtime STRING does not use dynamic delimiter blocker"
     "official-irsource-source-dynamic-string-runtime-delimiter-not-lowered"
     official_text
@@ -52016,10 +52340,30 @@ END CONTRACT UNSTRING-DIRECT-HANDOFF.
   assert_contains "source UNSTRING raw artifact keeps reject opcode"
     "encode.reject" direct_raw_artifact;
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
-  assert_contains "source UNSTRING official text remains blocked"
-    {|"officialIrSourceJsonCandidateReady": false|} official_text;
-  assert_contains "source UNSTRING records delimiter blocker"
+  assert_contains "source UNSTRING official text is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source UNSTRING records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|} official_text;
+  assert_contains "source UNSTRING records public source plus delimiter inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 6|} official_text;
+  assert_contains "source UNSTRING records byte-split source input"
+    {|"bindingKind": "public-input-byte-split"|} official_text;
+  assert_contains "source UNSTRING records delimiter input"
+    {|"bindingKind": "public-input"|} official_text;
+  assert_contains "source UNSTRING records delimiter equality"
+    {|"op": "test_eq"|} official_text;
+  assert_contains "source UNSTRING records delimiter assertion"
+    {|"op": "assert"|} official_text;
+  assert_contains "source UNSTRING records slice outputs"
+    {|"bindingKind": "slice-output"|} official_text;
+  assert_contains "source UNSTRING records concat output"
+    {|"bindingKind": "bytes-concat-output"|} official_text;
+  assert_contains "source UNSTRING records split return width"
+    {|"fieldByteWidths": [ 1, 1, 1, 1 ]|} official_text;
+  assert_not_contains "source UNSTRING avoids delimiter blocker"
     "official-irsource-source-unstring-delimiter-not-lowered" official_text;
+  assert_not_contains "source UNSTRING avoids slice alignment blocker"
+    "official-irsource-slice-field-alignment-unsupported" official_text;
   assert_not_contains "source UNSTRING does not use dynamic delimiter blocker"
     "official-irsource-source-dynamic-unstring-delimiter-not-lowered"
     official_text
