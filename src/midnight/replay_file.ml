@@ -795,7 +795,7 @@ let rec replay_value_for_abi_boundary label ?bytes_hex ?(integer = "10")
   | Ok kind -> Error [ label ^ " unsupported ABI boundary kind " ^ kind ]
 
 let map_lookup_fail_closed_replay_input_for ?(include_ledger_snapshot = true)
-    ?(include_selected_key = true)
+    ?(include_selected_key = true) ?(extra_top_level_fields = [])
     ?(selected_key_hex = map_lookup_selected_key_hex) ?map_key_hex
     ~contract_name ~circuit_name ~map_name abi =
   let label = "map lookup fail-closed replay input " ^ circuit_name in
@@ -823,7 +823,7 @@ let map_lookup_fail_closed_replay_input_for ?(include_ledger_snapshot = true)
               | Ok selected_key_value, Ok map_value ->
                   let replay_json =
                     `Assoc
-                      [
+                      ([
                         ("format", `String "cabol-midnight-replay-input");
                         ("version", `Int 1);
                         ("target", `String "MIDNIGHT-ZKIR-V1");
@@ -854,8 +854,103 @@ let map_lookup_fail_closed_replay_input_for ?(include_ledger_snapshot = true)
                           else `List [] );
                         ("witnessReturns", `List []);
                       ]
+                      @ extra_top_level_fields)
                   in
                   Ok (Yojson.Safe.pretty_to_string replay_json ^ "\n"))))
+
+let map_abi_contract_machine_diagnostics json payload =
+  match
+    ( string_path json [ "expectedFailure"; "phase" ],
+      string_path json [ "expectedFailure"; "code" ],
+      string_path json [ "expectedFailure"; "sourceConstruct" ],
+      string_path payload [ "abiFixture" ],
+      string_path payload [ "contractName" ],
+      string_path payload [ "circuitName" ],
+      string_path payload [ "mapName" ],
+      string_path payload [ "contractField" ],
+      string_path payload [ "nestedField" ],
+      string_path payload [ "mutationKind" ] )
+  with
+  | ( Some phase,
+      Some code,
+      Some source_construct,
+      Some abi_fixture,
+      Some contract_name,
+      Some circuit_name,
+      Some map_name,
+      Some contract_field,
+      Some nested_field,
+      Some mutation_kind ) ->
+      Ok
+        [
+          non_source_machine_diagnostic_json ~phase ~layer:"input-adapter" ~code
+            ~location_kind:"map-abi-contract"
+            ~location:
+              (`Assoc
+                [
+                  ("kind", `String "map-abi-contract");
+                  ("abiFixture", `String abi_fixture);
+                  ("contractName", `String contract_name);
+                  ("circuitName", `String circuit_name);
+                  ("mapName", `String map_name);
+                  ("contractField", `String contract_field);
+                  ("nestedField", `String nested_field);
+                  ("mutationKind", `String mutation_kind);
+                ])
+            ~source_construct;
+        ]
+  | _ ->
+      Error
+        [
+          "map ABI contract exact replay requires expected failure and payload metadata";
+        ]
+
+let map_proof_spoof_machine_diagnostics json payload =
+  match
+    ( string_path json [ "expectedFailure"; "phase" ],
+      string_path json [ "expectedFailure"; "code" ],
+      string_path json [ "expectedFailure"; "sourceConstruct" ],
+      string_path payload [ "abiFixture" ],
+      string_path payload [ "contractName" ],
+      string_path payload [ "circuitName" ],
+      string_path payload [ "mapName" ],
+      string_path payload [ "expectedSection" ],
+      string_path payload [ "expectedField" ],
+      string_path payload [ "caseName" ] )
+  with
+  | ( Some phase,
+      Some code,
+      Some source_construct,
+      Some abi_fixture,
+      Some contract_name,
+      Some circuit_name,
+      Some map_name,
+      Some expected_section,
+      Some expected_field,
+      Some case_name ) ->
+      Ok
+        [
+          non_source_machine_diagnostic_json ~phase ~layer:"input-adapter" ~code
+            ~location_kind:"map-proof-spoof"
+            ~location:
+              (`Assoc
+                [
+                  ("kind", `String "map-proof-spoof");
+                  ("abiFixture", `String abi_fixture);
+                  ("contractName", `String contract_name);
+                  ("circuitName", `String circuit_name);
+                  ("mapName", `String map_name);
+                  ("expectedSection", `String expected_section);
+                  ("expectedField", `String expected_field);
+                  ("caseName", `String case_name);
+                ])
+            ~source_construct;
+        ]
+  | _ ->
+      Error
+        [
+          "map proof-spoof exact replay requires expected failure and payload metadata";
+        ]
 
 let map_lookup_fail_closed_machine_diagnostics json payload =
   match
@@ -931,6 +1026,226 @@ let require_json_not_contains label text json errors =
     (label ^ " validation JSON unexpectedly contained " ^ text) :: errors
   else errors
 
+let map_abi_nested_replacement label field nested_field =
+  match (field, nested_field) with
+  | "mapSnapshotCommitment", "digestAlgorithm" ->
+      Ok (`String "wrong-map-digest")
+  | "selectedEntryCommitment", "fieldByteWidths" -> Ok (`List [ `Int 32 ])
+  | "membershipProof", "bindingKind" ->
+      Ok (`String "wrong-membership-binding-kind")
+  | "selectedValueMembershipBinding", "status" -> Ok (`String "pretend-promoted")
+  | _ ->
+      Error
+        [
+          Printf.sprintf "%s unsupported map ABI nested mutation %s.%s" label
+            field nested_field;
+        ]
+
+let mutate_map_lookup_evidence_contract_field label field nested_field
+    mutation_kind abi =
+  let bind result f = match result with Ok value -> f value | Error _ as e -> e in
+  let replacement =
+    match mutation_kind with
+    | "missing" -> Ok None
+    | "malformed-non-object" ->
+        Ok (Some (`String ("malformed-map-proof-abi-contract:" ^ field)))
+    | "malformed-nested-field" -> Ok None
+    | other -> Error [ label ^ " unsupported map ABI mutation " ^ other ]
+  in
+  bind replacement (fun replacement ->
+      let mutated = ref false in
+      let rewrite_nested_contract value =
+        match value with
+        | `Assoc contract_fields ->
+            let nested_seen = ref false in
+            let rec rewrite acc = function
+              | [] ->
+                  if !nested_seen then Ok (`Assoc (List.rev acc))
+                  else
+                    Error
+                      [
+                        Printf.sprintf "%s map ABI nested field not found: %s.%s"
+                          label field nested_field;
+                      ]
+              | (name, value) :: rest ->
+                  if String.equal name nested_field then (
+                    nested_seen := true;
+                    mutated := true;
+                    bind
+                      (map_abi_nested_replacement label field nested_field)
+                      (fun replacement ->
+                        rewrite ((name, replacement) :: acc) rest))
+                  else rewrite ((name, value) :: acc) rest
+            in
+            rewrite [] contract_fields
+        | _ ->
+            Error
+              [
+                Printf.sprintf "%s map ABI contract field is not an object: %s"
+                  label field;
+              ]
+      in
+      let rewrite_evidence_row = function
+        | `Assoc fields -> (
+            match mutation_kind with
+            | "malformed-nested-field" ->
+                let rec rewrite acc = function
+                  | [] -> Ok (`Assoc (List.rev acc))
+                  | (name, value) :: rest ->
+                      if String.equal name field then
+                        bind (rewrite_nested_contract value) (fun rewritten ->
+                            rewrite ((name, rewritten) :: acc) rest)
+                      else rewrite ((name, value) :: acc) rest
+                in
+                rewrite [] fields
+            | _ ->
+                let fields =
+                  fields
+                  |> List.filter_map (fun (name, value) ->
+                         if String.equal name field then (
+                           mutated := true;
+                           match replacement with
+                           | None -> None
+                           | Some replacement -> Some (name, replacement))
+                         else Some (name, value))
+                in
+                Ok (`Assoc fields))
+        | row -> Ok row
+      in
+      let rewrite_circuit = function
+        | `Assoc fields ->
+            let rec rewrite acc = function
+              | [] -> Ok (`Assoc (List.rev acc))
+              | (name, value) :: rest ->
+                  if String.equal name "mapLookupEvidence" then
+                    match value with
+                    | `List rows ->
+                        let rec rewrite_rows rows_acc = function
+                          | [] ->
+                              rewrite
+                                ((name, `List (List.rev rows_acc)) :: acc)
+                                rest
+                          | row :: rows ->
+                              bind (rewrite_evidence_row row) (fun row ->
+                                  rewrite_rows (row :: rows_acc) rows)
+                        in
+                        rewrite_rows [] rows
+                    | _ -> rewrite ((name, value) :: acc) rest
+                  else rewrite ((name, value) :: acc) rest
+            in
+            rewrite [] fields
+        | row -> Ok row
+      in
+      let rewrite_input_adapter = function
+        | `Assoc fields ->
+            let rec rewrite acc = function
+              | [] -> Ok (`Assoc (List.rev acc))
+              | (name, value) :: rest ->
+                  if String.equal name "circuits" then
+                    match value with
+                    | `List rows ->
+                        let rec rewrite_rows rows_acc = function
+                          | [] ->
+                              rewrite
+                                ((name, `List (List.rev rows_acc)) :: acc)
+                                rest
+                          | row :: rows ->
+                              bind (rewrite_circuit row) (fun row ->
+                                  rewrite_rows (row :: rows_acc) rows)
+                        in
+                        rewrite_rows [] rows
+                    | _ -> rewrite ((name, value) :: acc) rest
+                  else rewrite ((name, value) :: acc) rest
+            in
+            rewrite [] fields
+        | row -> Ok row
+      in
+      let rewritten =
+        match abi with
+        | `Assoc fields ->
+            let rec rewrite acc = function
+              | [] -> Ok (`Assoc (List.rev acc))
+              | (name, value) :: rest ->
+                  if String.equal name "inputAdapterContract" then
+                    bind (rewrite_input_adapter value) (fun rewritten ->
+                        rewrite ((name, rewritten) :: acc) rest)
+                  else rewrite ((name, value) :: acc) rest
+            in
+            rewrite [] fields
+        | _ -> Error [ label ^ " Midnight ABI JSON is not an object" ]
+      in
+      bind rewritten (fun rewritten ->
+          if !mutated then Ok rewritten
+          else
+            Error
+              [
+                label ^ " mapLookupEvidence contract field not found: " ^ field;
+              ]))
+
+let map_proof_spoof_extra_top_level_fields label map_name case_name =
+  match case_name with
+  | "derived-proof-inputs-section" ->
+      Ok
+        [
+          ( "derivedProofInputs",
+            `List
+              [
+                `Assoc
+                  [
+                    ( "derivationKind",
+                      `String "map-lookup-snapshot-commitment" );
+                    ("mapName", `String map_name);
+                    ( "value",
+                      `Assoc
+                        [
+                          ( "bytesHex",
+                            `String
+                              (String.concat "" (List.init 32 (fun _ -> "00")))
+                          );
+                        ] );
+                  ];
+              ] );
+        ]
+  | "map-lookup-evidence-section" ->
+      Ok
+        [
+          ( "mapLookupEvidence",
+            `List
+              [
+                `Assoc
+                  [
+                    ("mapName", `String map_name);
+                    ( "membershipProof",
+                      `Assoc
+                        [
+                          ( "value",
+                            `Assoc [ ("bytesHex", `String "ffff") ] );
+                        ] );
+                  ];
+              ] );
+        ]
+  | "membership-proof-field" ->
+      Ok
+        [
+          ( "membershipProof",
+            `Assoc
+              [
+                ("mapName", `String map_name);
+                ("value", `Assoc [ ("bytesHex", `String "ffff") ]);
+              ] );
+        ]
+  | "selected-value-membership-binding-field" ->
+      Ok
+        [
+          ( "selectedValueMembershipBinding",
+            `Assoc
+              [
+                ("mapName", `String map_name);
+                ("value", `Assoc [ ("integer", `String "10") ]);
+              ] );
+        ]
+  | _ -> Error [ label ^ " unsupported map proof spoof case " ^ case_name ]
+
 let compare_json label expected actual =
   if expected = actual then []
   else
@@ -939,6 +1254,332 @@ let compare_json label expected actual =
         (Yojson.Safe.to_string expected)
         (Yojson.Safe.to_string actual);
     ]
+
+let ledger_map_lookup_artifact_digest_errors midnight_abi official_text json =
+  compare_json "artifactDigests.midnightAbi"
+    (json_sha256_status_json ~name:"ledger-map-lookup.midnight-abi.json"
+       midnight_abi)
+    (Option.value
+       (json_path json [ "artifactDigests"; "midnightAbi" ])
+       ~default:`Null)
+  @ compare_json "artifactDigests.officialDirectMapLookupEvidence"
+      (sha256_status_json
+         ~name:"ledger-map-lookup.official-direct-map-evidence.json"
+         official_text)
+      (Option.value
+         (json_path json
+            [ "artifactDigests"; "officialDirectMapLookupEvidence" ])
+         ~default:`Null)
+
+let generated_map_abi_contract_replay json payload =
+  let persisted =
+    match list_path json [ "machineDiagnostics" ] with
+    | Some rows -> Ok rows
+    | None -> Error (missing_required_list [ "machineDiagnostics" ])
+  in
+  let exact_metadata =
+    match
+      ( string_path payload [ "abiFixture" ],
+        string_path payload [ "contractName" ],
+        string_path payload [ "circuitName" ],
+        string_path payload [ "mapName" ],
+        string_path payload [ "contractField" ],
+        string_path payload [ "nestedField" ],
+        string_path payload [ "mutationKind" ],
+        string_path payload [ "expectedRedactedStatusField" ],
+        string_path payload [ "expectedRedactedStatus" ],
+        string_path json [ "expectedFailure"; "phase" ],
+        string_path json [ "expectedFailure"; "code" ] )
+    with
+    | ( Some "ledger-map-lookup",
+        Some contract_name,
+        Some circuit_name,
+        Some map_name,
+        Some contract_field,
+        Some nested_field,
+        Some mutation_kind,
+        Some expected_status_field,
+        Some expected_status,
+        Some "input-adapter",
+        Some expected_code ) ->
+        Ok
+          ( contract_name,
+            circuit_name,
+            map_name,
+            contract_field,
+            nested_field,
+            mutation_kind,
+            expected_status_field,
+            expected_status,
+            expected_code )
+    | _ ->
+        Error
+          [
+            "map ABI contract exact replay supports ledger-map-lookup input-adapter fixtures only";
+          ]
+  in
+  match (persisted, exact_metadata, ledger_map_lookup_artifacts ()) with
+  | Error err, _, _ -> (false, [ err ])
+  | _, Error errors, _ | _, _, Error errors -> (false, errors)
+  | ( Ok persisted,
+      Ok
+        ( contract_name,
+          circuit_name,
+          map_name,
+          contract_field,
+          nested_field,
+          mutation_kind,
+          expected_status_field,
+          expected_status,
+          expected_code ),
+      Ok (midnight_abi, official_text) ) -> (
+      match
+        ( map_lookup_fail_closed_replay_input_for ~contract_name ~circuit_name
+            ~map_name midnight_abi,
+          mutate_map_lookup_evidence_contract_field "map ABI contract"
+            contract_field nested_field mutation_kind midnight_abi )
+      with
+      | Error errors, _ | _, Error errors -> (false, errors)
+      | Ok replay_input, Ok mutated_abi ->
+          let digest_errors =
+            compare_json "payload.validReplayInputArtifact"
+              (sha256_status_json
+                 ~name:"map-proof-abi-valid-replay-input-template"
+                 replay_input)
+              (Option.value
+                 (json_path payload [ "validReplayInputArtifact" ])
+                 ~default:`Null)
+            @ ledger_map_lookup_artifact_digest_errors midnight_abi
+                official_text json
+          in
+          let machine_errors =
+            match map_abi_contract_machine_diagnostics json payload with
+            | Error errors -> errors
+            | Ok rows ->
+                compare_json "map ABI contract machine diagnostics"
+                  (`List persisted) (`List rows)
+          in
+          let adapter_errors =
+            with_temp_replay_dir (fun dir ->
+                let proof_artifacts_file =
+                  write_temp_text_file dir "contract.proof-artifacts.json" "{}\n"
+                in
+                let replay_input_path =
+                  write_temp_text_file dir
+                    "contract.midnight-map-abi-contract-input.json" replay_input
+                in
+                let validation =
+                  Backend.official_replay_input_validation_json
+                    ~requested_official:true ~output_dir:dir
+                    ~midnight_abi:mutated_abi ~proof_artifacts_file
+                    ~replay_input_path:(Some replay_input_path)
+                in
+                if validation.Backend.replay_input_valid then
+                  [ "map ABI contract exact replay unexpectedly validated" ]
+                else
+                  let failures =
+                    String.concat "\n"
+                      validation.Backend.replay_input_failures
+                  in
+                  let expected_fragment =
+                    expected_code ^ ":input-adapter:mapLookupEvidence:"
+                    ^ map_name
+                  in
+                  let failure_errors =
+                    if string_contains failures expected_fragment then []
+                    else
+                      [
+                        Printf.sprintf
+                          "map ABI contract exact replay expected failure fragment %S, got [%s]"
+                          expected_fragment failures;
+                      ]
+                  in
+                  let validation_json = validation.Backend.replay_input_json in
+                  let redaction_errors =
+                    []
+                    |> require_json_contains "map ABI contract"
+                         {|"payloadRedacted":true|} validation_json
+                    |> require_json_contains "map ABI contract"
+                         (Printf.sprintf {|"%s":"%s"|} expected_status_field
+                            expected_status)
+                         validation_json
+                    |> require_json_not_contains "map ABI contract"
+                         map_lookup_selected_key_hex validation_json
+                    |> require_json_not_contains "map ABI contract"
+                         ("malformed-map-proof-abi-contract:" ^ contract_field)
+                         validation_json
+                  in
+                  let nested_redaction_errors =
+                    if String.equal mutation_kind "malformed-nested-field" then
+                      match (contract_field, nested_field) with
+                      | "mapSnapshotCommitment", "digestAlgorithm" ->
+                          []
+                          |> require_json_not_contains "map ABI contract"
+                               "wrong-map-digest" validation_json
+                      | "membershipProof", "bindingKind" ->
+                          []
+                          |> require_json_not_contains "map ABI contract"
+                               "wrong-membership-binding-kind" validation_json
+                      | "selectedValueMembershipBinding", "status" ->
+                          []
+                          |> require_json_not_contains "map ABI contract"
+                               "pretend-promoted" validation_json
+                      | _ -> []
+                    else []
+                  in
+                  failure_errors @ redaction_errors @ nested_redaction_errors)
+          in
+          let errors = digest_errors @ machine_errors @ adapter_errors in
+          (errors = [], errors))
+
+let generated_map_proof_spoof_replay json payload =
+  let persisted =
+    match list_path json [ "machineDiagnostics" ] with
+    | Some rows -> Ok rows
+    | None -> Error (missing_required_list [ "machineDiagnostics" ])
+  in
+  let exact_metadata =
+    match
+      ( string_path payload [ "abiFixture" ],
+        string_path payload [ "contractName" ],
+        string_path payload [ "circuitName" ],
+        string_path payload [ "mapName" ],
+        string_path payload [ "caseName" ],
+        string_path payload [ "expectedSection" ],
+        string_path payload [ "expectedField" ],
+        string_path json [ "expectedFailure"; "phase" ],
+        string_path json [ "expectedFailure"; "code" ] )
+    with
+    | ( Some "ledger-map-lookup",
+        Some contract_name,
+        Some circuit_name,
+        Some map_name,
+        Some case_name,
+        Some expected_section,
+        Some expected_field,
+        Some "input-adapter",
+        Some expected_code ) ->
+        Ok
+          ( contract_name,
+            circuit_name,
+            map_name,
+            case_name,
+            expected_section,
+            expected_field,
+            expected_code )
+    | _ ->
+        Error
+          [
+            "map proof-spoof exact replay supports ledger-map-lookup input-adapter fixtures only";
+          ]
+  in
+  match (persisted, exact_metadata, ledger_map_lookup_artifacts ()) with
+  | Error err, _, _ -> (false, [ err ])
+  | _, Error errors, _ | _, _, Error errors -> (false, errors)
+  | ( Ok persisted,
+      Ok
+        ( contract_name,
+          circuit_name,
+          map_name,
+          case_name,
+          expected_section,
+          expected_field,
+          expected_code ),
+      Ok (midnight_abi, official_text) ) -> (
+      match
+        ( map_lookup_fail_closed_replay_input_for ~contract_name ~circuit_name
+            ~map_name midnight_abi,
+          map_proof_spoof_extra_top_level_fields "map proof-spoof" map_name
+            case_name )
+      with
+      | Error errors, _ | _, Error errors -> (false, errors)
+      | Ok valid_replay_input, Ok extra_top_level_fields -> (
+          match
+            map_lookup_fail_closed_replay_input_for ~extra_top_level_fields
+              ~contract_name ~circuit_name ~map_name midnight_abi
+          with
+          | Error errors -> (false, errors)
+          | Ok spoof_replay_input ->
+              let digest_errors =
+                compare_json "payload.validReplayInputArtifact"
+                  (sha256_status_json
+                     ~name:"map-proof-spoof-valid-replay-input-template"
+                     valid_replay_input)
+                  (Option.value
+                     (json_path payload [ "validReplayInputArtifact" ])
+                     ~default:`Null)
+                @ ledger_map_lookup_artifact_digest_errors midnight_abi
+                    official_text json
+              in
+              let machine_errors =
+                match map_proof_spoof_machine_diagnostics json payload with
+                | Error errors -> errors
+                | Ok rows ->
+                    compare_json "map proof-spoof machine diagnostics"
+                      (`List persisted) (`List rows)
+              in
+              let adapter_errors =
+                with_temp_replay_dir (fun dir ->
+                    let proof_artifacts_file =
+                      write_temp_text_file dir "contract.proof-artifacts.json"
+                        "{}\n"
+                    in
+                    let replay_input_path =
+                      write_temp_text_file dir
+                        "contract.midnight-map-proof-spoof-input.json"
+                        spoof_replay_input
+                    in
+                    let validation =
+                      Backend.official_replay_input_validation_json
+                        ~requested_official:true ~output_dir:dir
+                        ~midnight_abi ~proof_artifacts_file
+                        ~replay_input_path:(Some replay_input_path)
+                    in
+                    if validation.Backend.replay_input_valid then
+                      [ "map proof-spoof exact replay unexpectedly validated" ]
+                    else
+                      let failures =
+                        String.concat "\n"
+                          validation.Backend.replay_input_failures
+                      in
+                      let expected_fragment =
+                        if String.equal expected_field "" then
+                          expected_code ^ ":input-adapter:" ^ expected_section
+                        else
+                          expected_code
+                          ^ ":input-adapter:mapLookupEvidence:"
+                          ^ expected_field
+                      in
+                      let failure_errors =
+                        if string_contains failures expected_fragment then []
+                        else
+                          [
+                            Printf.sprintf
+                              "map proof-spoof exact replay expected failure fragment %S, got [%s]"
+                              expected_fragment failures;
+                          ]
+                      in
+                      let validation_json =
+                        validation.Backend.replay_input_json
+                      in
+                      failure_errors
+                      |> require_json_contains "map proof-spoof"
+                           {|"payloadRedacted":true|} validation_json
+                      |> require_json_contains "map proof-spoof"
+                           {|"replayPayloadAccepted":false|} validation_json
+                      |> require_json_contains "map proof-spoof"
+                           {|"adapterDerived":false|} validation_json
+                      |> require_json_contains "map proof-spoof"
+                           {|"spoofRejected":true|} validation_json
+                      |> require_json_not_contains "map proof-spoof"
+                           {|"replaySupplied":true|} validation_json
+                      |> require_json_not_contains "map proof-spoof"
+                           map_lookup_selected_key_hex validation_json
+                      |> require_json_not_contains "map proof-spoof" "ffff"
+                           validation_json)
+              in
+              let errors = digest_errors @ machine_errors @ adapter_errors in
+              (errors = [], errors)))
 
 let generated_map_lookup_fail_closed_replay json payload =
   let persisted =
@@ -1004,20 +1645,8 @@ let generated_map_lookup_fail_closed_replay json payload =
               (Option.value
                  (json_path payload [ "failClosedReplayInputArtifact" ])
                  ~default:`Null)
-            @ compare_json "artifactDigests.midnightAbi"
-                (json_sha256_status_json
-                   ~name:"ledger-map-lookup.midnight-abi.json" midnight_abi)
-                (Option.value
-                   (json_path json [ "artifactDigests"; "midnightAbi" ])
-                   ~default:`Null)
-            @ compare_json "artifactDigests.officialDirectMapLookupEvidence"
-                (sha256_status_json
-                   ~name:"ledger-map-lookup.official-direct-map-evidence.json"
-                   official_text)
-                (Option.value
-                   (json_path json
-                      [ "artifactDigests"; "officialDirectMapLookupEvidence" ])
-                   ~default:`Null)
+            @ ledger_map_lookup_artifact_digest_errors midnight_abi
+                official_text json
           in
           let machine_errors =
             match map_lookup_fail_closed_machine_diagnostics json payload with
@@ -1282,6 +1911,26 @@ let validate_generated_invalid json =
       (exact_replay && errors = [], errors)
   | Some "source", None ->
       (false, add_error errors "payload expected value for exact source replay")
+  | Some "map-abi-contract", Some payload ->
+      let exact_replay, exact_errors =
+        generated_map_abi_contract_replay json payload
+      in
+      let errors = errors @ exact_errors in
+      (exact_replay && errors = [], errors)
+  | Some "map-abi-contract", None ->
+      ( false,
+        add_error errors
+          "payload expected value for exact map ABI contract replay" )
+  | Some "map-proof-spoof", Some payload ->
+      let exact_replay, exact_errors =
+        generated_map_proof_spoof_replay json payload
+      in
+      let errors = errors @ exact_errors in
+      (exact_replay && errors = [], errors)
+  | Some "map-proof-spoof", None ->
+      ( false,
+        add_error errors
+          "payload expected value for exact map proof-spoof replay" )
   | Some "map-lookup-fail-closed", Some payload ->
       let exact_replay, exact_errors =
         generated_map_lookup_fail_closed_replay json payload

@@ -5904,6 +5904,21 @@ embedded manifest/proof-index machine summaries agree on status, phase,
 code, outcome, diagnostic count, and diagnostic rows. The production
 replay validator also recomputes generated invalid-profile
 `replayPayload` SHA-256 digests and rejects tampered payload digests.
+Production `cabol replay` now also exact-checks generated invalid
+map-evidence payloads. `payloadKind: "map-abi-contract"` rebuilds the
+canonical `LEDGER-MAP-LOOKUP` ABI, applies the persisted ABI contract
+mutation, reruns replay-input validation, and compares the persisted
+machine diagnostic row and ABI/evidence digests.
+`payloadKind: "map-proof-spoof"` rebuilds the same ABI/replay input,
+injects the forbidden proof-semantic section or field from the replay
+payload, and requires the adapter to reject it while keeping supplied
+proof material redacted. `payloadKind: "map-lookup-fail-closed"`
+remains exact for membership-miss, omitted selected-key-row, and
+missing-snapshot cases.
+The current generated invalid replay directory has 48 supported/valid
+files; production replay reports 37 exact files and 11 generic files,
+with all generated map ABI contract, map proof-spoof, and map lookup
+fail-closed files exact-checked.
 Production `cabol replay` now exact-checks generated direct-comparison
 wrappers too: wrapper files report `exactReplay: true` only when the
 embedded raw `contract.direct-zkir-comparison.json` is self-consistent and
@@ -5990,8 +6005,9 @@ map rows now type their expected proof-output value by the declared map
 element type instead of the intermediate arithmetic expression fallback.
 Broader map proof-output scenario generation, map lookup/update proof
 semantics, exact generated scenario/model/ABI/artifact replay beyond
-`cabol replay` source diagnostics, shrink integration, and official
-map-output promotion remain blocked on MZK-K/MZK-L semantics.
+`cabol replay` source diagnostics and the current map-evidence
+input-adapter families, shrink integration, and official map-output
+promotion remain blocked on MZK-K/MZK-L semantics.
 Parser-owned target/disclosure failures now carry machine-readable
 parser diagnostic codes (`CABOL-TARGET-MISSING`,
 `CABOL-TARGET-UNKNOWN`, `CABOL-TARGET-UNSUPPORTED`, and
@@ -6004,7 +6020,8 @@ and Boolean value
 constant cases,
 broader randomized scenario/ABI value generation, positive scenario
 families, exact generated scenario/model/ABI/artifact replay-runner
-extraction beyond `cabol replay` source diagnostics, and full
+extraction beyond `cabol replay` source diagnostics and the current
+map-evidence input-adapter families, and full
 semantic/backend property layers; invalid replay artifact determinism is
 now covered by the generated-property harness. The same harness now has
 an opt-in `midnight-proof-runner-replay-determinism` guard for the

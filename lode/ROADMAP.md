@@ -174,7 +174,8 @@ remaining
 PBT-H work is richer ABI/proof-plan value generation, broader map
 scenario generation beyond the current assignment/add/subtract key/value
 family preflight, exact generated scenario/model/ABI/artifact replay
-beyond `cabol replay` source diagnostics, and shrink integration; current
+beyond `cabol replay` source diagnostics and current map-evidence
+input-adapter families, and shrink integration; current
 positive proof-runner outputs already derive return/ledger-write rows from
 `proofPlan.localProofOutputs` and assert against
 `proofRunnerOutputContract`.
@@ -223,9 +224,12 @@ rejects tampered projections; it also recomputes generated invalid replay
 `replayPayload` SHA-256 digests before accepting replay files, and exact
 source replay now covers parser, frontend-validation, and lowerer replay
 kinds for generated invalid `payloadKind: "source"` artifacts. It also
-exact-checks generated `payloadKind: "map-lookup-fail-closed"` artifacts
-for membership-miss, omitted selected-key-row, and missing-snapshot
-fixtures by rebuilding the ABI/replay input and rerunning the adapter.
+exact-checks generated map-evidence invalid artifacts by rebuilding the
+canonical `LEDGER-MAP-LOOKUP` ABI/replay input and rerunning the adapter:
+`payloadKind: "map-abi-contract"` ABI contract mutations,
+`payloadKind: "map-proof-spoof"` forbidden proof-semantic replay
+fields/sections, and `payloadKind: "map-lookup-fail-closed"`
+membership-miss, omitted selected-key-row, and missing-snapshot fixtures.
 It now also exact-checks generated direct-comparison wrapper files against the
 embedded raw comparison artifact and
 `manifest.directZkirComparisonStatus`, rejecting tampered manifest
