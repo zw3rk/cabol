@@ -6016,7 +6016,14 @@ straight-line runtime `STRING`/`UNSTRING` delimiter and pointer replay
 successes now follow that path as well: delimiter bytes, public sources,
 and pointer integers come from `Generated_model.scenario.inputs`, while
 the ABI contract remains authoritative for compact names, sections,
-types, and boundary kinds. The model value domain now includes a
+types, and boundary kinds. The same model-owned replay discipline
+now covers the source-level fixed-byte public-entry success family:
+`STRING ... DELIMITED BY SIZE` concat, exact `LENGTH OF`, `SLICE-BYTES`,
+one-byte indexed read, `INSPECT ... REPLACING` ALL/FIRST/LEADING, and
+`INSPECT ... TALLYING` all carry their public replay payloads as typed
+`Generated_model.scenario.inputs`; ABI rows still select compact names,
+sections, boundary kinds, compact types, and payload shapes. The model
+value domain now includes a
 decimal-text integer payload for cases such as the `Uint<64>` overflow
 string `18446744073709551616`, where using the host OCaml `int` would
 lose the actual boundary shape. Richer value generation and expected

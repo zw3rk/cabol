@@ -179,6 +179,13 @@ The already-promoted straight-line runtime `STRING`/`UNSTRING` delimiter
 and bounded pointer successes now use the same model-owned path for their
 public delimiter, source, and pointer payloads, instead of relying on a
 scenario-name replay payload table.
+The source-level fixed-byte public-entry successes now use that path too:
+concat (`part_a`, `part_b`), exact length/slice (`source_value`),
+indexed read (`source_bytes`, `input_idx`), `INSPECT ... REPLACING`
+(`passing_text`, `search_byte`, `replacement_byte`), and
+`INSPECT ... TALLYING` (`passing_text`, `needle`) all source replay
+payloads from `Generated_model.scenario.inputs` while the lowered ABI
+continues to own row names, sections, compact types, and boundary kinds.
 Normal generated replay-schema input rows are now emitted from the
 lowered `contract.midnight-abi.json` / `inputAdapterContract` rows for
 the current matrix, including entry arguments, ledger snapshots, witness

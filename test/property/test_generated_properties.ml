@@ -1479,18 +1479,27 @@ let model_program_for_replay_scenario = function
       Some (Generated_model.midnight_runtime_string_pointer_program ())
   | Verified_runtime_unstring_pointer_success ->
       Some (Generated_model.midnight_runtime_unstring_pointer_program ())
+  | Verified_string_fixed_byte_concat_success ->
+      Some (Generated_model.midnight_string_fixed_byte_concat_program ())
+  | Verified_fixed_byte_length_success ->
+      Some (Generated_model.midnight_fixed_byte_length_program ())
+  | Verified_fixed_byte_slice_success ->
+      Some (Generated_model.midnight_fixed_byte_slice_program ())
+  | Verified_fixed_byte_index_success ->
+      Some (Generated_model.midnight_fixed_byte_index_program ())
+  | Verified_inspect_replacing_success ->
+      Some (Generated_model.midnight_inspect_replacing_program ())
+  | Verified_inspect_replacing_first_success ->
+      Some (Generated_model.midnight_inspect_replacing_first_program ())
+  | Verified_inspect_replacing_leading_success ->
+      Some (Generated_model.midnight_inspect_replacing_leading_program ())
+  | Verified_inspect_tallying_success ->
+      Some (Generated_model.midnight_inspect_tallying_program ())
   | Static_readiness | Successful_replay | Verified_success
   | Verified_disclosed_write_success | Verified_disclosed_bytes_success
   | Verified_disclosed_field_success | Verified_witness_hash_disclose_success
   | Witness_hash_short_return
-  | Verified_byte_constant_success | Verified_string_fixed_byte_concat_success
-  | Verified_fixed_byte_length_success
-  | Verified_fixed_byte_slice_success
-  | Verified_fixed_byte_index_success
-  | Verified_inspect_replacing_success
-  | Verified_inspect_replacing_first_success
-  | Verified_inspect_replacing_leading_success
-  | Verified_inspect_tallying_success
+  | Verified_byte_constant_success
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
@@ -2558,6 +2567,13 @@ let assert_entry_argument_replay_input_row scenario json =
       json
 
 let assert_string_concat_replay_input_rows scenario json =
+  let expected_rows =
+    [
+      ("part_a", "bytes", "Bytes<2>", "bytesHex");
+      ("part_b", "bytes", "Bytes<3>", "bytesHex");
+    ]
+  in
+  assert_model_owned_entry_argument_replay_rows scenario expected_rows;
   let rows =
     match
       json_list_path json
@@ -2573,23 +2589,28 @@ let assert_string_concat_replay_input_rows scenario json =
         failwith
           "officialDirectProofRunner.replayInputValidation.replayInputPayload.inputRows expected list"
   in
-  let assert_row compact_name compact_type row =
+  let assert_row compact_name boundary_kind compact_type payload_shape row =
     json_string_path row [ "section" ] = Some "entryArguments"
     && json_string_path row [ "compactName" ] = Some compact_name
     && json_string_path row [ "failurePhase" ] = Some "input-adapter"
-    && json_string_path row [ "boundaryKind" ] = Some "bytes"
+    && json_string_path row [ "boundaryKind" ] = Some boundary_kind
     && json_string_path row [ "compactType" ] = Some compact_type
-    && json_string_path row [ "payloadShape" ] = Some "bytesHex"
+    && json_string_path row [ "payloadShape" ] = Some payload_shape
     && json_bool_path row [ "payloadRedacted" ] = Some true
   in
   List.iter
-    (fun (compact_name, compact_type) ->
-      if not (List.exists (assert_row compact_name compact_type) rows) then
+    (fun (compact_name, boundary_kind, compact_type, payload_shape) ->
+      if
+        not
+          (List.exists
+             (assert_row compact_name boundary_kind compact_type payload_shape)
+             rows)
+      then
         failwith
           (Printf.sprintf
              "scenario %s expected redacted entryArguments/%s %s replay input row"
              (scenario_name scenario) compact_name compact_type))
-    [ ("part_a", "Bytes<2>"); ("part_b", "Bytes<3>") ];
+    expected_rows;
   assert_int [ "officialDirectProofRunner"; "requiredReplayInputCount" ] 2 json
 
 let assert_runtime_string_delimiter_replay_input_rows scenario json =
@@ -2658,6 +2679,13 @@ let assert_runtime_string_delimiter_replay_input_rows scenario json =
     expected_count json
 
 let assert_fixed_byte_index_replay_input_rows scenario json =
+  let expected_rows =
+    [
+      ("source_bytes", "bytes", "Bytes<5>", "bytesHex");
+      ("input_idx", "uint", "Uint<64>", "integer");
+    ]
+  in
+  assert_model_owned_entry_argument_replay_rows scenario expected_rows;
   let rows =
     match
       json_list_path json
@@ -2694,13 +2722,18 @@ let assert_fixed_byte_index_replay_input_rows scenario json =
           (Printf.sprintf
              "scenario %s expected redacted entryArguments/%s %s replay input row"
              (scenario_name scenario) compact_name compact_type))
-    [
-      ("source_bytes", "bytes", "Bytes<5>", "bytesHex");
-      ("input_idx", "uint", "Uint<64>", "integer");
-    ];
+    expected_rows;
   assert_int [ "officialDirectProofRunner"; "requiredReplayInputCount" ] 2 json
 
 let assert_inspect_replacing_replay_input_rows scenario json =
+  let expected_rows =
+    [
+      ("passing_text", "bytes", "Bytes<5>", "bytesHex");
+      ("search_byte", "bytes", "Bytes<1>", "bytesHex");
+      ("replacement_byte", "bytes", "Bytes<1>", "bytesHex");
+    ]
+  in
+  assert_model_owned_entry_argument_replay_rows scenario expected_rows;
   let rows =
     match
       json_list_path json
@@ -2716,30 +2749,38 @@ let assert_inspect_replacing_replay_input_rows scenario json =
         failwith
           "officialDirectProofRunner.replayInputValidation.replayInputPayload.inputRows expected list"
   in
-  let assert_row compact_name compact_type row =
+  let assert_row compact_name boundary_kind compact_type payload_shape row =
     json_string_path row [ "section" ] = Some "entryArguments"
     && json_string_path row [ "compactName" ] = Some compact_name
     && json_string_path row [ "failurePhase" ] = Some "input-adapter"
-    && json_string_path row [ "boundaryKind" ] = Some "bytes"
+    && json_string_path row [ "boundaryKind" ] = Some boundary_kind
     && json_string_path row [ "compactType" ] = Some compact_type
-    && json_string_path row [ "payloadShape" ] = Some "bytesHex"
+    && json_string_path row [ "payloadShape" ] = Some payload_shape
     && json_bool_path row [ "payloadRedacted" ] = Some true
   in
   List.iter
-    (fun (compact_name, compact_type) ->
-      if not (List.exists (assert_row compact_name compact_type) rows) then
+    (fun (compact_name, boundary_kind, compact_type, payload_shape) ->
+      if
+        not
+          (List.exists
+             (assert_row compact_name boundary_kind compact_type payload_shape)
+             rows)
+      then
         failwith
           (Printf.sprintf
              "scenario %s expected redacted entryArguments/%s %s replay input row"
              (scenario_name scenario) compact_name compact_type))
-    [
-      ("passing_text", "Bytes<5>");
-      ("search_byte", "Bytes<1>");
-      ("replacement_byte", "Bytes<1>");
-    ];
+    expected_rows;
   assert_int [ "officialDirectProofRunner"; "requiredReplayInputCount" ] 3 json
 
 let assert_inspect_tallying_replay_input_rows scenario json =
+  let expected_rows =
+    [
+      ("passing_text", "bytes", "Bytes<5>", "bytesHex");
+      ("needle", "bytes", "Bytes<1>", "bytesHex");
+    ]
+  in
+  assert_model_owned_entry_argument_replay_rows scenario expected_rows;
   let rows =
     match
       json_list_path json
@@ -2755,23 +2796,28 @@ let assert_inspect_tallying_replay_input_rows scenario json =
         failwith
           "officialDirectProofRunner.replayInputValidation.replayInputPayload.inputRows expected list"
   in
-  let assert_row compact_name compact_type row =
+  let assert_row compact_name boundary_kind compact_type payload_shape row =
     json_string_path row [ "section" ] = Some "entryArguments"
     && json_string_path row [ "compactName" ] = Some compact_name
     && json_string_path row [ "failurePhase" ] = Some "input-adapter"
-    && json_string_path row [ "boundaryKind" ] = Some "bytes"
+    && json_string_path row [ "boundaryKind" ] = Some boundary_kind
     && json_string_path row [ "compactType" ] = Some compact_type
-    && json_string_path row [ "payloadShape" ] = Some "bytesHex"
+    && json_string_path row [ "payloadShape" ] = Some payload_shape
     && json_bool_path row [ "payloadRedacted" ] = Some true
   in
   List.iter
-    (fun (compact_name, compact_type) ->
-      if not (List.exists (assert_row compact_name compact_type) rows) then
+    (fun (compact_name, boundary_kind, compact_type, payload_shape) ->
+      if
+        not
+          (List.exists
+             (assert_row compact_name boundary_kind compact_type payload_shape)
+             rows)
+      then
         failwith
           (Printf.sprintf
              "scenario %s expected redacted entryArguments/%s %s replay input row"
              (scenario_name scenario) compact_name compact_type))
-    [ ("passing_text", "Bytes<5>"); ("needle", "Bytes<1>") ];
+    expected_rows;
   assert_int [ "officialDirectProofRunner"; "requiredReplayInputCount" ] 2 json
 
 let assert_no_replay_input_rows scenario json =
@@ -6762,6 +6808,13 @@ let assert_generated_model_skeleton () =
   | _ ->
       failwith
         "midnight STRING fixed-byte concat model must contain three declarations");
+  assert_model_scenario_names "midnight STRING fixed-byte concat scenarios"
+    [ "verified-string-fixed-byte-concat-success" ]
+    string_concat;
+  assert_entry_scenario_inputs
+    "midnight STRING fixed-byte concat scenarios" string_concat
+    "verified-string-fixed-byte-concat-success"
+    [ ("part_a", `Bytes_hex "4142"); ("part_b", `Bytes_hex "434445") ];
   let runtime_string = Model.midnight_runtime_string_delimiter_program () in
   assert_model_ids_nonempty "midnight runtime STRING delimiter model"
     runtime_string;
@@ -6999,6 +7052,12 @@ let assert_generated_model_skeleton () =
   | _ ->
       failwith
         "midnight fixed-byte LENGTH OF model must contain two declarations");
+  assert_model_scenario_names "midnight fixed-byte LENGTH OF scenarios"
+    [ "verified-fixed-byte-length-success" ]
+    fixed_byte_length;
+  assert_single_entry_scenario "midnight fixed-byte LENGTH OF scenarios"
+    fixed_byte_length "verified-fixed-byte-length-success" "source_value"
+    (`Bytes_hex base_secret_hex);
   let fixed_byte_slice = Model.midnight_fixed_byte_slice_program () in
   assert_model_ids_nonempty "midnight fixed-byte SLICE-BYTES model"
     fixed_byte_slice;
@@ -7032,6 +7091,12 @@ let assert_generated_model_skeleton () =
   | _ ->
       failwith
         "midnight fixed-byte SLICE-BYTES model must contain two declarations");
+  assert_model_scenario_names "midnight fixed-byte SLICE-BYTES scenarios"
+    [ "verified-fixed-byte-slice-success" ]
+    fixed_byte_slice;
+  assert_single_entry_scenario "midnight fixed-byte SLICE-BYTES scenarios"
+    fixed_byte_slice "verified-fixed-byte-slice-success" "source_value"
+    (`Bytes_hex base_secret_hex);
   let fixed_byte_index = Model.midnight_fixed_byte_index_program () in
   assert_model_ids_nonempty "midnight fixed-byte indexed-read model"
     fixed_byte_index;
@@ -7067,6 +7132,12 @@ let assert_generated_model_skeleton () =
   | _ ->
       failwith
         "midnight fixed-byte indexed-read model must contain three declarations");
+  assert_model_scenario_names "midnight fixed-byte indexed-read scenarios"
+    [ "verified-fixed-byte-index-success" ]
+    fixed_byte_index;
+  assert_entry_scenario_inputs "midnight fixed-byte indexed-read scenarios"
+    fixed_byte_index "verified-fixed-byte-index-success"
+    [ ("source_bytes", `Bytes_hex "0001020304"); ("input_idx", `Integer 3) ];
   let inspect_replacing = Model.midnight_inspect_replacing_program () in
   assert_model_ids_nonempty "midnight INSPECT REPLACING model"
     inspect_replacing;
@@ -7113,8 +7184,18 @@ let assert_generated_model_skeleton () =
   | _ ->
       failwith
         "midnight INSPECT REPLACING model must contain four declarations");
+  assert_model_scenario_names "midnight INSPECT REPLACING scenarios"
+    [ "verified-inspect-replacing-success" ]
+    inspect_replacing;
+  assert_entry_scenario_inputs "midnight INSPECT REPLACING scenarios"
+    inspect_replacing "verified-inspect-replacing-success"
+    [
+      ("passing_text", `Bytes_hex "4142414241");
+      ("search_byte", `Bytes_hex "41");
+      ("replacement_byte", `Bytes_hex "5a");
+    ];
   List.iter
-    (fun (label, program) ->
+    (fun (label, scenario_name, passing_text_hex, program) ->
       assert_model_ids_nonempty label program;
       assert_target label "MIDNIGHT-ZKIR-V1" program;
       assert_backend label "official-direct-zkir" program;
@@ -7122,7 +7203,7 @@ let assert_generated_model_skeleton () =
         failwith (label ^ " must not contain hash intent");
       if program_contains_intrinsic "IDENTITY" program then
         failwith (label ^ " must not contain identity intent");
-      match program.declarations with
+      (match program.declarations with
       | [ text_data; passing_text; search_byte; replacement_byte ] ->
           List.iter
             (fun (role_label, declaration) ->
@@ -7150,11 +7231,24 @@ let assert_generated_model_skeleton () =
             failwith (label ^ " search must preserve Bytes<1>");
           if replacement_byte.canonical_pic <> Some "PIC X(1)" then
             failwith (label ^ " replacement must preserve Bytes<1>")
-      | _ -> failwith (label ^ " must contain four declarations"))
+      | _ -> failwith (label ^ " must contain four declarations"));
+      assert_model_scenario_names (label ^ " scenarios") [ scenario_name ]
+        program;
+      assert_entry_scenario_inputs (label ^ " scenarios") program
+        scenario_name
+        [
+          ("passing_text", `Bytes_hex passing_text_hex);
+          ("search_byte", `Bytes_hex "41");
+          ("replacement_byte", `Bytes_hex "5a");
+        ])
     [
       ( "midnight INSPECT REPLACING FIRST model",
+        "verified-inspect-replacing-first-success",
+        "4141414241",
         Model.midnight_inspect_replacing_first_program () );
       ( "midnight INSPECT REPLACING LEADING model",
+        "verified-inspect-replacing-leading-success",
+        "4141414241",
         Model.midnight_inspect_replacing_leading_program () );
     ];
   let inspect_tallying = Model.midnight_inspect_tallying_program () in
@@ -7191,6 +7285,12 @@ let assert_generated_model_skeleton () =
   | _ ->
       failwith
         "midnight INSPECT TALLYING model must contain three declarations");
+  assert_model_scenario_names "midnight INSPECT TALLYING scenarios"
+    [ "verified-inspect-tallying-success" ]
+    inspect_tallying;
+  assert_entry_scenario_inputs "midnight INSPECT TALLYING scenarios"
+    inspect_tallying "verified-inspect-tallying-success"
+    [ ("passing_text", `Bytes_hex "4142414241"); ("needle", `Bytes_hex "41") ];
   let boolean_value_constant =
     Model.midnight_boolean_value_constant_program ()
   in
@@ -14348,17 +14448,9 @@ let abi_generated_single_replay_input scenario abi =
        ^ " must be routed through a generated model replay scenario")
   | Verified_byte_constant_success -> empty "run"
   | Verified_string_fixed_byte_concat_success ->
-      let part_a =
-        abi_entry_argument label abi ~entry_name:"join_bytes" ~name:"part_a"
-          ~value:(replay_value_bytes_hex "4142")
-      in
-      let part_b =
-        abi_entry_argument label abi ~entry_name:"join_bytes" ~name:"part_b"
-          ~value:(replay_value_bytes_hex "434445")
-      in
-      generated_replay_input_json ~contract ~circuit:"join_bytes"
-        ~entry_arguments:[ part_a; part_b ] ~ledger_snapshots:[]
-        ~witness_returns:[]
+      failwith
+        (scenario_name scenario
+       ^ " must be routed through a generated model replay scenario")
   | Verified_runtime_string_delimiter_success
   | Verified_runtime_unstring_delimiter_success
   | Verified_runtime_string_pointer_success
@@ -14366,79 +14458,14 @@ let abi_generated_single_replay_input scenario abi =
       failwith
         (scenario_name scenario
        ^ " must be routed through a generated model replay scenario")
-  | Verified_fixed_byte_length_success ->
-      let source_value =
-        abi_entry_argument label abi ~entry_name:"run" ~name:"source_value"
-          ~value:(replay_value_bytes_hex base_secret_hex)
-      in
-      generated_replay_input_json ~contract ~circuit:"run"
-        ~entry_arguments:[ source_value ] ~ledger_snapshots:[]
-        ~witness_returns:[]
-  | Verified_fixed_byte_slice_success ->
-      let source_value =
-        abi_entry_argument label abi ~entry_name:"take_tail"
-          ~name:"source_value" ~value:(replay_value_bytes_hex base_secret_hex)
-      in
-      generated_replay_input_json ~contract ~circuit:"take_tail"
-        ~entry_arguments:[ source_value ] ~ledger_snapshots:[]
-        ~witness_returns:[]
-  | Verified_fixed_byte_index_success ->
-      let source_bytes =
-        abi_entry_argument label abi ~entry_name:"run" ~name:"source_bytes"
-          ~value:(replay_value_bytes_hex "0001020304")
-      in
-      let input_idx =
-        abi_entry_argument label abi ~entry_name:"run" ~name:"input_idx"
-          ~value:(replay_value_integer "3")
-      in
-      generated_replay_input_json ~contract ~circuit:"run"
-        ~entry_arguments:[ source_bytes; input_idx ] ~ledger_snapshots:[]
-        ~witness_returns:[]
-  | Verified_inspect_replacing_success ->
-      let passing_text =
-        abi_entry_argument label abi ~entry_name:"run" ~name:"passing_text"
-          ~value:(replay_value_bytes_hex "4142414241")
-      in
-      let search_byte =
-        abi_entry_argument label abi ~entry_name:"run" ~name:"search_byte"
-          ~value:(replay_value_bytes_hex "41")
-      in
-      let replacement_byte =
-        abi_entry_argument label abi ~entry_name:"run"
-          ~name:"replacement_byte" ~value:(replay_value_bytes_hex "5a")
-      in
-      generated_replay_input_json ~contract ~circuit:"run"
-        ~entry_arguments:[ passing_text; search_byte; replacement_byte ]
-        ~ledger_snapshots:[] ~witness_returns:[]
-  | ( Verified_inspect_replacing_first_success
-    | Verified_inspect_replacing_leading_success ) ->
-      let passing_text =
-        abi_entry_argument label abi ~entry_name:"run" ~name:"passing_text"
-          ~value:(replay_value_bytes_hex "4141414241")
-      in
-      let search_byte =
-        abi_entry_argument label abi ~entry_name:"run" ~name:"search_byte"
-          ~value:(replay_value_bytes_hex "41")
-      in
-      let replacement_byte =
-        abi_entry_argument label abi ~entry_name:"run"
-          ~name:"replacement_byte" ~value:(replay_value_bytes_hex "5a")
-      in
-      generated_replay_input_json ~contract ~circuit:"run"
-        ~entry_arguments:[ passing_text; search_byte; replacement_byte ]
-        ~ledger_snapshots:[] ~witness_returns:[]
+  | Verified_fixed_byte_length_success | Verified_fixed_byte_slice_success
+  | Verified_fixed_byte_index_success | Verified_inspect_replacing_success
+  | Verified_inspect_replacing_first_success
+  | Verified_inspect_replacing_leading_success
   | Verified_inspect_tallying_success ->
-      let passing_text =
-        abi_entry_argument label abi ~entry_name:"run" ~name:"passing_text"
-          ~value:(replay_value_bytes_hex "4142414241")
-      in
-      let needle =
-        abi_entry_argument label abi ~entry_name:"run" ~name:"needle"
-          ~value:(replay_value_bytes_hex "41")
-      in
-      generated_replay_input_json ~contract ~circuit:"run"
-        ~entry_arguments:[ passing_text; needle ] ~ledger_snapshots:[]
-        ~witness_returns:[]
+      failwith
+        (scenario_name scenario
+       ^ " must be routed through a generated model replay scenario")
   | Verified_boolean_value_constant_success -> empty "run"
   | Verified_field_constant_success -> empty "run"
   | Verified_uint64_constant_arithmetic_success -> empty "constant_arithmetic"

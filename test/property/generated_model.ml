@@ -5482,6 +5482,55 @@ let midnight_string_fixed_byte_concat_program () =
           };
     }
   in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:string-concat:success";
+      scenario_name = "verified-string-fixed-byte-concat-success";
+      entry_point = "join_bytes";
+      boundary =
+        Boundary_entry_arguments
+          {
+            abi_fixture_name = "string-fixed-byte-concat";
+            entry_name = "join_bytes";
+          };
+      inputs =
+        [
+          {
+            input_id = "model:input:midnight:string-concat:part-a:success";
+            compact_name = "part_a";
+            value =
+              Scenario_bytes_hex
+                {
+                  value_id = "model:value:midnight:string-concat:part-a:success";
+                  bytes_hex = "4142";
+                  semantic_domain = Domain_byte_vector;
+                  private_payload = false;
+                };
+            declaration = midnight_concat_part_a_declaration;
+          };
+          {
+            input_id = "model:input:midnight:string-concat:part-b:success";
+            compact_name = "part_b";
+            value =
+              Scenario_bytes_hex
+                {
+                  value_id = "model:value:midnight:string-concat:part-b:success";
+                  bytes_hex = "434445";
+                  semantic_domain = Domain_byte_vector;
+                  private_payload = false;
+                };
+            declaration = midnight_concat_part_b_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:string-concat:scenario";
+            return_value = Some "4142434445";
+            ledger_writes = [];
+          };
+    }
+  in
   {
     program_id = "model:program:midnight:string-fixed-byte-concat";
     contract_name = "STRING-FIXED-BYTE-CONCAT-OFFICIAL";
@@ -5542,7 +5591,7 @@ let midnight_string_fixed_byte_concat_program () =
         midnight_concat_part_b_declaration;
       ];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios = [ success_scenario ];
     expected_outcome =
       Expect_success
         {
@@ -6433,6 +6482,44 @@ let midnight_fixed_byte_length_program () =
           };
     }
   in
+  let base_secret_hex =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:fixed-byte-length:success";
+      scenario_name = "verified-fixed-byte-length-success";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "fixed-byte-length"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:fixed-byte-length:source-value:success";
+            compact_name = "source_value";
+            value =
+              Scenario_bytes_hex
+                {
+                  value_id =
+                    "model:value:midnight:fixed-byte-length:source-value:success";
+                  bytes_hex = base_secret_hex;
+                  semantic_domain = Domain_byte_vector;
+                  private_payload = false;
+                };
+            declaration = midnight_length_source_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:fixed-byte-length:scenario";
+            return_value = Some "32";
+            ledger_writes = [];
+          };
+    }
+  in
   {
     program_id = "model:program:midnight:fixed-byte-length";
     contract_name = "PURE-OCTET-LENGTH-OFFICIAL";
@@ -6485,7 +6572,7 @@ let midnight_fixed_byte_length_program () =
     declarations =
       [ midnight_length_output_declaration; midnight_length_source_declaration ];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios = [ success_scenario ];
     expected_outcome =
       Expect_success
         {
@@ -6572,6 +6659,46 @@ let midnight_fixed_byte_slice_program () =
           };
     }
   in
+  let base_secret_hex =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:fixed-byte-slice:success";
+      scenario_name = "verified-fixed-byte-slice-success";
+      entry_point = "take_tail";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "fixed-byte-slice"; entry_name = "take_tail" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:fixed-byte-slice:source-value:success";
+            compact_name = "source_value";
+            value =
+              Scenario_bytes_hex
+                {
+                  value_id =
+                    "model:value:midnight:fixed-byte-slice:source-value:success";
+                  bytes_hex = base_secret_hex;
+                  semantic_domain = Domain_byte_vector;
+                  private_payload = false;
+                };
+            declaration = midnight_slice_source_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:fixed-byte-slice:scenario";
+            return_value =
+              Some
+                "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+            ledger_writes = [];
+          };
+    }
+  in
   {
     program_id = "model:program:midnight:fixed-byte-slice";
     contract_name = "PURE-SLICE-OFFICIAL";
@@ -6624,7 +6751,7 @@ let midnight_fixed_byte_slice_program () =
     declarations =
       [ midnight_slice_tail_declaration; midnight_slice_source_declaration ];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios = [ success_scenario ];
     expected_outcome =
       Expect_success
         {
@@ -6704,6 +6831,54 @@ let midnight_fixed_byte_index_program () =
           };
     }
   in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:fixed-byte-index:success";
+      scenario_name = "verified-fixed-byte-index-success";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "fixed-byte-index"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:fixed-byte-index:source-bytes:success";
+            compact_name = "source_bytes";
+            value =
+              Scenario_bytes_hex
+                {
+                  value_id =
+                    "model:value:midnight:fixed-byte-index:source-bytes:success";
+                  bytes_hex = "0001020304";
+                  semantic_domain = Domain_byte_vector;
+                  private_payload = false;
+                };
+            declaration = midnight_index_source_declaration;
+          };
+          {
+            input_id =
+              "model:input:midnight:fixed-byte-index:input-idx:success";
+            compact_name = "input_idx";
+            value =
+              Scenario_integer
+                {
+                  value_id =
+                    "model:value:midnight:fixed-byte-index:input-idx:success";
+                  value = 3;
+                };
+            declaration = midnight_index_position_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:fixed-byte-index:scenario";
+            return_value = Some "02";
+            ledger_writes = [];
+          };
+    }
+  in
   {
     program_id = "model:program:midnight:fixed-byte-index";
     contract_name = "PURE-FIXED-BYTE-INDEX-OFFICIAL";
@@ -6764,7 +6939,7 @@ let midnight_fixed_byte_index_program () =
         midnight_index_position_declaration;
       ];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios = [ success_scenario ];
     expected_outcome =
       Expect_success
         {
@@ -6879,6 +7054,81 @@ let midnight_inspect_replacing_program_with_mode ~mode ~program_id
           };
     }
   in
+  let scenario_name =
+    match mode with
+    | Inspect_replace_all -> "verified-inspect-replacing-success"
+    | Inspect_replace_first -> "verified-inspect-replacing-first-success"
+    | Inspect_replace_leading -> "verified-inspect-replacing-leading-success"
+  in
+  let passing_text_hex =
+    match mode with
+    | Inspect_replace_all -> "4142414241"
+    | Inspect_replace_first | Inspect_replace_leading -> "4141414241"
+  in
+  let success_scenario =
+    {
+      scenario_id = model_id "scenario:success";
+      scenario_name;
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          {
+            abi_fixture_name =
+              "inspect-replacing-" ^ String.lowercase_ascii mode_source;
+            entry_name = "run";
+          };
+      inputs =
+        [
+          {
+            input_id = model_id "input:passing-text:success";
+            compact_name = "passing_text";
+            value =
+              Scenario_bytes_hex
+                {
+                  value_id = model_id "value:passing-text:success";
+                  bytes_hex = passing_text_hex;
+                  semantic_domain = Domain_byte_vector;
+                  private_payload = false;
+                };
+            declaration = midnight_inspect_replacing_passing_text_declaration;
+          };
+          {
+            input_id = model_id "input:search-byte:success";
+            compact_name = "search_byte";
+            value =
+              Scenario_bytes_hex
+                {
+                  value_id = model_id "value:search-byte:success";
+                  bytes_hex = "41";
+                  semantic_domain = Domain_byte_vector;
+                  private_payload = false;
+                };
+            declaration = midnight_inspect_replacing_search_byte_declaration;
+          };
+          {
+            input_id = model_id "input:replacement-byte:success";
+            compact_name = "replacement_byte";
+            value =
+              Scenario_bytes_hex
+                {
+                  value_id = model_id "value:replacement-byte:success";
+                  bytes_hex = "5a";
+                  semantic_domain = Domain_byte_vector;
+                  private_payload = false;
+                };
+            declaration =
+              midnight_inspect_replacing_replacement_byte_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = model_id "outcome:scenario";
+            return_value = Some expected_return_value;
+            ledger_writes = [];
+          };
+    }
+  in
   {
     program_id;
     contract_name;
@@ -6940,7 +7190,7 @@ let midnight_inspect_replacing_program_with_mode ~mode ~program_id
         midnight_inspect_replacing_replacement_byte_declaration;
       ];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios = [ success_scenario ];
     expected_outcome =
       Expect_success
         {
@@ -7030,6 +7280,56 @@ let midnight_inspect_tallying_program () =
           };
     }
   in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:inspect-tallying:success";
+      scenario_name = "verified-inspect-tallying-success";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "inspect-tallying"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:inspect-tallying:passing-text:success";
+            compact_name = "passing_text";
+            value =
+              Scenario_bytes_hex
+                {
+                  value_id =
+                    "model:value:midnight:inspect-tallying:passing-text:success";
+                  bytes_hex = "4142414241";
+                  semantic_domain = Domain_byte_vector;
+                  private_payload = false;
+                };
+            declaration = midnight_inspect_tallying_passing_text_declaration;
+          };
+          {
+            input_id =
+              "model:input:midnight:inspect-tallying:needle:success";
+            compact_name = "needle";
+            value =
+              Scenario_bytes_hex
+                {
+                  value_id =
+                    "model:value:midnight:inspect-tallying:needle:success";
+                  bytes_hex = "41";
+                  semantic_domain = Domain_byte_vector;
+                  private_payload = false;
+                };
+            declaration = midnight_inspect_tallying_needle_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:inspect-tallying:scenario";
+            return_value = Some "3";
+            ledger_writes = [];
+          };
+    }
+  in
   {
     program_id = "model:program:midnight:inspect-tallying";
     contract_name = "INSPECT-TALLYING-DIRECT-HANDOFF";
@@ -7090,7 +7390,7 @@ let midnight_inspect_tallying_program () =
         midnight_inspect_tallying_needle_declaration;
       ];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios = [ success_scenario ];
     expected_outcome =
       Expect_success
         {
