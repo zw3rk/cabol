@@ -328,23 +328,27 @@ byte scan with a local `Uint<64>` counter. The lowering uses byte-split
 public inputs and bounded `+ 1` counter selection instead of enabling
 general runtime arithmetic; dynamic-loop tallying remains source-shape
 blocked.
-Straight-line fixed-width runtime delimiter-only `STRING` and `UNSTRING`
-source shapes now promote for the first narrow official IrSource subset.
+Straight-line fixed-width runtime `STRING` and `UNSTRING` source shapes,
+including bounded `WITH POINTER` forms, now promote for the first narrow
+official IrSource subset.
 The emitter tracks fixed byte constants through local references and
 byte bindings, falls back to declaration constants when necessary, emits
 constant `slice-output` chunks for delimiter-selected prefixes, and
-keeps delimiter checks as explicit `test_eq` / `assert` rows. Verified
-official-direct replay covers `STRING SOURCE-VALUE DELIMITED BY DELIM`
-returning the selected prefix and `UNSTRING SOURCE-VALUE DELIMITED BY
-DELIM` followed by byte reconstruction. The generated property harness
-now owns both delimiter-only cases in the typed model, positive renderer,
+keeps delimiter and pointer checks as explicit `test_eq` / `assert`
+rows. Verified official-direct replay covers delimiter-only
+`STRING SOURCE-VALUE DELIMITED BY DELIM` returning the selected prefix
+and delimiter-only `UNSTRING SOURCE-VALUE DELIMITED BY DELIM` followed
+by byte reconstruction. Focused backend coverage now additionally proves
+source-level runtime `STRING ... WITH POINTER` and
+`UNSTRING ... WITH POINTER` reach official IrSource readiness with
+conditional selection, byte slices, pointer assertions, and return
+boundaries. The generated property harness still owns the two
+delimiter-only cases in the typed model, positive renderer,
 parser/lowerer intent guard, replay-schema property, and replay
 determinism property as `verified-runtime-string-delimiter-success` and
-`verified-runtime-unstring-delimiter-success`. Pointer-bearing
-straight-line forms still report
-`official-irsource-source-string-pointer-not-lowered` or
-`official-irsource-source-unstring-pointer-not-lowered`, and dynamic-loop
-delimiter/pointer marker rows keep their dynamic source-shape blockers.
+`verified-runtime-unstring-delimiter-success`; generated ownership for
+pointer-bearing forms remains open. Dynamic-loop delimiter/pointer
+marker rows keep their dynamic source-shape blockers.
 Source `IF` / `EVALUATE` / `EVALUATE MATCHING` shapes that assign
 `WORKING-STORAGE` state in branch arms and later return, display, or
 write that branch-merged value now also keep direct/raw handoff readiness
@@ -4768,9 +4772,12 @@ already matches the result field layout, such as
 lowers when every component is byte-split proof input and the result is
 kept byte-split rather than repacked; the first promoted source-level
 fixture uses `OCTET-VECTOR LENGTH 2` plus `OCTET-VECTOR LENGTH 3`
-producing `OCTET-VECTOR LENGTH 5` with `[1, 1, 1, 1, 1]`. Local/literal
-non-aligned concatenations that would require true byte packing still
-fail closed with
+producing `OCTET-VECTOR LENGTH 5` with `[1, 1, 1, 1, 1]`. Byte-exact
+component partitions can now be preserved instead of repacked: a concat
+result may carry field widths such as `[1, 2]` when those fields exactly
+cover the declared `Bytes<N>` value. Local/literal or runtime
+concatenations that would require true byte packing into a different
+field layout still fail closed with
 `official-irsource-bytes-concat-field-alignment-unsupported`.
 Field-aligned fixed byte slice rows now lower by copying whole
 scalarized fields and the first source-level fixture promotes through
@@ -6274,20 +6281,22 @@ the same handoff as guarded pointer/delimiter finite selection with
 return rows while keeping the direct-plan JSON compact and allowing the
 filesystem compile path to package the full direct artifact set without
 re-rendering the direct chain for every sidecar and manifest check.
-Delimiter-only runtime `STRING` now also reaches official IrSource
-promotion for the narrow fixed-width prefix case; pointer-bearing
-runtime `STRING` forms remain outside promotion and report the
-straight-line pointer source-shape blocker instead of a dynamic-loop
-blocker.
+Runtime `STRING ... WITH POINTER` now also reaches official IrSource
+promotion for the bounded straight-line fixed-width subset. The emitter
+preserves byte-exact concat partitions when needed and canonicalizes
+constant conditional arms so pointer-selected branches have compatible
+IrSource field layouts. Dynamic-loop pointer forms remain blocked by the
+dynamic source-shape blockers.
 Source-level
 fixed-width runtime `UNSTRING ... DELIMITED BY ...` followed by byte
 reconstruction reaches it as guarded `slice`, `binary-op`, `reject`, and
-`bytes-concat` rows. Delimiter-only runtime `UNSTRING` now promotes for
-the fixed-width split/reconstruction case, while runtime `UNSTRING`
-pointer forms remain official-candidate-not-ready until their
-straight-line pointer semantics are pinned. Both promoted delimiter-only
-runtime forms now have generated model/renderer/parser-lowerer/replay
-ownership in addition to focused backend coverage. Source-level fixed-byte
+`bytes-concat` rows. Runtime `UNSTRING ... WITH POINTER` now promotes
+for the bounded straight-line fixed-width split/reconstruction subset,
+including byte-exact concat result partitions such as `[1, 2]`. Both
+promoted delimiter-only runtime forms now have generated
+model/renderer/parser-lowerer/replay ownership in addition to focused
+backend coverage; generated ownership for pointer-bearing runtime forms
+remains open. Source-level fixed-byte
 `INSPECT ... REPLACING` over
 public linkage bytes also reaches the handoff as bounded `slice`,
 `conditional`, `binary-op`, and `bytes-concat` rows.

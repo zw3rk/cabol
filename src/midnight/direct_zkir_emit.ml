@@ -5023,6 +5023,150 @@ let lower_conditional_instruction ctx circuit instruction =
           | Ok condition_index, Ok then_indices, Ok else_indices,
             Ok expected_widths, Ok then_widths, Ok else_widths,
             Ok output_widths ->
+              let instruction_for_output wire_id =
+                List.find_opt
+                  (fun (candidate : instruction) ->
+                    List.mem wire_id candidate.output_wire_ids)
+                  circuit.instructions
+              in
+              let rec constant_bytes seen wire_id typ =
+                if List.mem wire_id seen then
+                  Error "official-irsource-conditional-constant-cycle"
+                else
+                  match bytes_width_of_type (Some typ) with
+                  | None ->
+                      Error
+                        "official-irsource-conditional-constant-type-unsupported"
+                  | Some width -> (
+                      match wire_byte_constant ctx wire_id with
+                      | Some bytes when String.length bytes = width -> Ok bytes
+                      | Some _ ->
+                          Error
+                            "official-irsource-conditional-constant-width-mismatch"
+                      | None -> (
+                          match wire_by_id circuit.wires wire_id with
+                          | Some wire
+                            when wire.role = Some Constant
+                                 && wire.typ = Some typ ->
+                              parse_byte_constant ~expected_width:width
+                                wire.constant_value
+                          | _ -> (
+                              match instruction_for_output wire_id with
+                              | Some
+                                  {
+                                    opcode = Expr_reference;
+                                    encoder_payload = Some payload;
+                                    input_wire_ids;
+                                    _;
+                                  } -> (
+                                  match
+                                    ( json_string_value "sourceValueWireId"
+                                        payload,
+                                      List.nth_opt input_wire_ids 0 )
+                                  with
+                                  | Some source_wire_id, _
+                                  | None, Some source_wire_id ->
+                                      constant_bytes (wire_id :: seen)
+                                        source_wire_id typ
+                                  | None, None ->
+                                      Error
+                                        "official-irsource-conditional-constant-unsupported"
+                                  )
+                              | Some
+                                  {
+                                    opcode = Expr_slice;
+                                    encoder_payload = Some payload;
+                                    _;
+                                  } -> (
+                                  match
+                                    ( json_string_value
+                                        "sourceExpressionInputWireId" payload,
+                                      json_string_value "sourceType" payload,
+                                      json_int_value "sliceOffset" payload,
+                                      json_int_value "sliceWidth" payload,
+                                      json_string_value "expressionType" payload
+                                    )
+                                  with
+                                  | Some source_wire_id, Some source_type,
+                                    Some offset, Some slice_width,
+                                    Some expression_type
+                                    when expression_type = typ
+                                         && slice_width = width -> (
+                                      match
+                                        constant_bytes (wire_id :: seen)
+                                          source_wire_id source_type
+                                      with
+                                      | Ok bytes
+                                        when offset >= 0
+                                             && offset + slice_width
+                                                <= String.length bytes ->
+                                          Ok
+                                            (String.sub bytes offset
+                                               slice_width)
+                                      | Ok _ ->
+                                          Error
+                                            "official-irsource-slice-bounds-unsupported"
+                                      | Error reason -> Error reason)
+                                  | _ ->
+                                      Error
+                                        "official-irsource-conditional-constant-unsupported"
+                                  )
+                              | Some
+                                  {
+                                    opcode = Expr_bytes_concat;
+                                    encoder_payload = Some payload;
+                                    _;
+                                  } ->
+                                  let component_wire_ids =
+                                    assoc_string_list
+                                      "componentExpressionInputWireIds" payload
+                                  in
+                                  let component_types =
+                                    assoc_string_list "componentTypes" payload
+                                  in
+                                  let rec collect ids types acc =
+                                    match (ids, types) with
+                                    | [], [] -> Ok (List.rev acc)
+                                    | component_wire_id :: rest_ids,
+                                      component_type :: rest_types -> (
+                                        match
+                                          constant_bytes (wire_id :: seen)
+                                            component_wire_id component_type
+                                        with
+                                        | Ok bytes ->
+                                            collect rest_ids rest_types
+                                              (bytes :: acc)
+                                        | Error reason -> Error reason)
+                                    | _ ->
+                                        Error
+                                          "official-irsource-conditional-constant-component-count-mismatch"
+                                  in
+                                  (match collect component_wire_ids component_types [] with
+                                  | Ok chunks ->
+                                      let bytes = String.concat "" chunks in
+                                      if String.length bytes = width then
+                                        Ok bytes
+                                      else
+                                        Error
+                                          "official-irsource-conditional-constant-width-mismatch"
+                                  | Error reason -> Error reason)
+                              | _ ->
+                                  Error
+                                    "official-irsource-conditional-constant-unsupported"
+                              )))
+              in
+              let then_constant_bytes =
+                match result_type with
+                | Some typ -> constant_bytes [] then_wire_id typ
+                | None ->
+                    Error "official-irsource-conditional-constant-type-missing"
+              in
+              let else_constant_bytes =
+                match result_type with
+                | Some typ -> constant_bytes [] else_wire_id typ
+                | None ->
+                    Error "official-irsource-conditional-constant-type-missing"
+              in
               let effective_widths =
                 match bytes_width_of_type result_type with
                 | Some result_width
@@ -5031,7 +5175,55 @@ let lower_conditional_instruction ctx circuit instruction =
                     then_widths
                 | _ -> expected_widths
               in
-              if effective_widths <> then_widths then
+              if
+                (then_widths <> effective_widths
+                || else_widths <> effective_widths)
+                && not
+                     (input_wire_mismatch || output_wire_mismatch
+                    || condition_type_mismatch || then_type_mismatch
+                    || else_type_mismatch || output_type_mismatch)
+              then
+                let canonical_indices widths indices constant_result =
+                  if widths = expected_widths then Ok indices
+                  else
+                    match constant_result with
+                    | Error reason -> Error reason
+                    | Ok bytes -> (
+                        match split_bytes_by_widths expected_widths bytes with
+                        | Error reason -> Error reason
+                        | Ok chunks ->
+                            Ok
+                              (List.map
+                                 (fun chunk ->
+                                   emit_load_imm
+                                     ~source_instruction:instruction ctx
+                                     (hex_of_bytes chunk))
+                                 chunks))
+                in
+                match
+                  ( output_widths = expected_widths
+                    || output_widths = effective_widths,
+                    canonical_indices then_widths then_indices
+                      then_constant_bytes,
+                    canonical_indices else_widths else_indices
+                      else_constant_bytes )
+                with
+                | true, Ok then_indices, Ok else_indices ->
+                    let output_indices =
+                      List.map2
+                        (fun then_index else_index ->
+                          emit_cond_select ~source_instruction:instruction ctx
+                            ~bit:condition_index ~a:then_index ~b:else_index)
+                        then_indices else_indices
+                    in
+                    set_wire_memory ctx ~binding_kind:"conditional-output"
+                      circuit output_wire_id expected_widths output_indices
+                | false, _, _ ->
+                    add_ir_source_blocker ctx
+                      "official-irsource-conditional-output-width-mismatch"
+                | _, Error reason, _ | _, _, Error reason ->
+                    add_ir_source_blocker ctx reason
+              else if effective_widths <> then_widths then
                 add_ir_source_blocker ctx
                   "official-irsource-conditional-then-width-mismatch"
               else if effective_widths <> else_widths then
@@ -6057,69 +6249,199 @@ let string_literal_payload_value payload =
   | Some _ -> Error "official-irsource-bytes-literal-json-unsupported"
   | None -> Error "official-irsource-literal-value-missing"
 
-let compile_time_fixed_bytes_for_wire circuit wire_id typ =
-  match bytes_width_of_type (Some typ) with
-  | None -> Error "official-irsource-bytes-concat-component-type-mismatch"
-  | Some width when width <= 0 ->
+let compile_time_fixed_bytes_for_wire ctx circuit wire_id typ =
+  let instruction_for_output wire_id =
+    List.find_opt
+      (fun (instruction : instruction) ->
+        List.mem wire_id instruction.output_wire_ids)
+      circuit.instructions
+  in
+  let rec resolve seen wire_id typ =
+    if List.mem wire_id seen then
       Error "official-irsource-bytes-concat-constant-unsupported"
-  | Some width -> (
-      match wire_by_id circuit.wires wire_id with
-      | Some wire
-        when wire.role = Some Constant && wire.typ = Some typ -> (
-          match parse_byte_constant ~expected_width:width wire.constant_value with
-          | Ok bytes -> Ok bytes
-          | Error reason -> Error reason)
-      | _ -> (
-          match literal_instruction_for_output circuit wire_id with
-          | Some { opcode = Expr_bytes_literal; encoder_payload = Some payload; _ }
-            -> (
-              match
-                ( string_literal_payload_value payload,
-                  json_string_value "expressionType" payload )
-              with
-              | Ok bytes, Some payload_type
-                when payload_type = typ && String.length bytes = width ->
-                  Ok bytes
-              | Ok _, Some _ ->
-                  Error
-                    "official-irsource-bytes-concat-component-type-mismatch"
-              | Ok _, None ->
-                  Error "official-irsource-literal-type-missing"
-              | Error reason, _ -> Error reason)
-          | Some
-              {
-                opcode = Expr_pad_bytes_literal;
-                encoder_payload = Some payload;
-                _;
-              } -> (
-              match
-                ( string_literal_payload_value payload,
-                  json_string_value "expressionType" payload,
-                  json_int_value "literalWidth" payload )
-              with
-              | Ok bytes, Some payload_type, Some literal_width
-                when payload_type = typ && literal_width = width
-                     && String.length bytes <= width ->
-                  Ok (bytes ^ String.make (width - String.length bytes) '\000')
-              | Ok bytes, Some payload_type, None
-                when payload_type = typ && String.length bytes <= width ->
-                  Ok (bytes ^ String.make (width - String.length bytes) '\000')
-              | Ok _, Some _, _ ->
-                  Error
-                    "official-irsource-bytes-concat-component-type-mismatch"
-              | Ok _, None, _ ->
-                  Error "official-irsource-literal-type-missing"
-              | Error reason, _, _ -> Error reason)
-          | _ ->
-              Error "official-irsource-bytes-concat-constant-unsupported"))
+    else
+      match bytes_width_of_type (Some typ) with
+      | None -> Error "official-irsource-bytes-concat-component-type-mismatch"
+      | Some width when width <= 0 ->
+          Error "official-irsource-bytes-concat-constant-unsupported"
+      | Some width -> (
+          match wire_byte_constant ctx wire_id with
+          | Some bytes when String.length bytes = width -> Ok bytes
+          | Some _ ->
+              Error "official-irsource-bytes-concat-component-width-mismatch"
+          | None -> (
+              match wire_by_id circuit.wires wire_id with
+              | Some wire
+                when wire.role = Some Constant && wire.typ = Some typ ->
+                  parse_byte_constant ~expected_width:width wire.constant_value
+              | _ -> (
+                  match literal_instruction_for_output circuit wire_id with
+                  | Some
+                      {
+                        opcode = Expr_bytes_literal;
+                        encoder_payload = Some payload;
+                        _;
+                      } -> (
+                      match
+                        ( string_literal_payload_value payload,
+                          json_string_value "expressionType" payload )
+                      with
+                      | Ok bytes, Some payload_type
+                        when payload_type = typ
+                             && String.length bytes = width ->
+                          Ok bytes
+                      | Ok _, Some _ ->
+                          Error
+                            "official-irsource-bytes-concat-component-type-mismatch"
+                      | Ok _, None ->
+                          Error "official-irsource-literal-type-missing"
+                      | Error reason, _ -> Error reason)
+                  | Some
+                      {
+                        opcode = Expr_pad_bytes_literal;
+                        encoder_payload = Some payload;
+                        _;
+                      } -> (
+                      match
+                        ( string_literal_payload_value payload,
+                          json_string_value "expressionType" payload,
+                          json_int_value "literalWidth" payload )
+                      with
+                      | Ok bytes, Some payload_type, Some literal_width
+                        when payload_type = typ && literal_width = width
+                             && String.length bytes <= width ->
+                          Ok
+                            (bytes
+                            ^ String.make (width - String.length bytes) '\000')
+                      | Ok bytes, Some payload_type, None
+                        when payload_type = typ && String.length bytes <= width
+                        ->
+                          Ok
+                            (bytes
+                            ^ String.make (width - String.length bytes) '\000')
+                      | Ok _, Some _, _ ->
+                          Error
+                            "official-irsource-bytes-concat-component-type-mismatch"
+                      | Ok _, None, _ ->
+                          Error "official-irsource-literal-type-missing"
+                      | Error reason, _, _ -> Error reason)
+                  | _ -> (
+                      match instruction_for_output wire_id with
+                      | Some
+                          {
+                            opcode = Expr_reference;
+                            encoder_payload = Some payload;
+                            input_wire_ids;
+                            _;
+                          } -> (
+                          match
+                            ( json_string_value "sourceValueWireId" payload,
+                              List.nth_opt input_wire_ids 0 )
+                          with
+                          | Some source_wire_id, _ | None, Some source_wire_id
+                            ->
+                              resolve (wire_id :: seen) source_wire_id typ
+                          | None, None ->
+                              Error
+                                "official-irsource-bytes-concat-constant-unsupported"
+                          )
+                      | Some
+                          {
+                            opcode = Expr_slice;
+                            encoder_payload = Some payload;
+                            _;
+                          } -> (
+                          match
+                            ( json_string_value "sourceExpressionInputWireId"
+                                payload,
+                              json_string_value "sourceType" payload,
+                              json_int_value "sliceOffset" payload,
+                              json_int_value "sliceWidth" payload,
+                              json_string_value "expressionType" payload )
+                          with
+                          | Some source_wire_id, Some source_type, Some offset,
+                            Some slice_width, Some expression_type
+                            when expression_type = typ && slice_width = width
+                            -> (
+                              match
+                                resolve (wire_id :: seen) source_wire_id
+                                  source_type
+                              with
+                              | Ok bytes
+                                when offset >= 0
+                                     && offset + slice_width
+                                        <= String.length bytes ->
+                                  Ok (String.sub bytes offset slice_width)
+                              | Ok _ ->
+                                  Error
+                                    "official-irsource-slice-bounds-unsupported"
+                              | Error reason -> Error reason)
+                          | _ ->
+                              Error
+                                "official-irsource-bytes-concat-constant-unsupported"
+                          )
+                      | Some
+                          {
+                            opcode = Expr_bytes_concat;
+                            encoder_payload = Some payload;
+                            _;
+                          } ->
+                          let component_wire_ids =
+                            assoc_string_list
+                              "componentExpressionInputWireIds" payload
+                          in
+                          let component_types =
+                            assoc_string_list "componentTypes" payload
+                          in
+                          let expression_type =
+                            json_string_value "expressionType" payload
+                          in
+                          let rec collect ids types acc =
+                            match (ids, types) with
+                            | [], [] -> Ok (List.rev acc)
+                            | component_wire_id :: rest_ids,
+                              component_type :: rest_types -> (
+                                match
+                                  resolve (wire_id :: seen) component_wire_id
+                                    component_type
+                                with
+                                | Ok bytes ->
+                                    collect rest_ids rest_types (bytes :: acc)
+                                | Error reason -> Error reason)
+                            | _ ->
+                                Error
+                                  "official-irsource-bytes-concat-component-type-count-mismatch"
+                          in
+                          (match expression_type with
+                          | Some expression_type
+                            when expression_type = typ -> (
+                              match
+                                collect component_wire_ids component_types []
+                              with
+                              | Ok chunks ->
+                                  let bytes = String.concat "" chunks in
+                                  if String.length bytes = width then Ok bytes
+                                  else
+                                    Error
+                                      "official-irsource-bytes-concat-output-width-mismatch"
+                              | Error reason -> Error reason)
+                          | _ ->
+                              Error
+                                "official-irsource-bytes-concat-component-type-mismatch")
+                      | _ ->
+                          Error
+                            "official-irsource-bytes-concat-constant-unsupported"
+                      ))))
+  in
+  resolve [] wire_id typ
 
-let constant_bytes_concat_payload circuit component_wire_ids component_types
+let constant_bytes_concat_payload ctx circuit component_wire_ids component_types
     expression_type =
   let rec collect ids types acc =
     match (ids, types) with
     | [], [] -> Ok (List.rev acc)
     | wire_id :: rest_ids, typ :: rest_types -> (
-        match compile_time_fixed_bytes_for_wire circuit wire_id typ with
+        match compile_time_fixed_bytes_for_wire ctx circuit wire_id typ with
         | Ok bytes -> collect rest_ids rest_types (bytes :: acc)
         | Error reason -> Error reason)
     | _ ->
@@ -6139,7 +6461,7 @@ type mixed_byte_split_concat_component =
   | Mixed_byte_split_copy of int list
   | Mixed_byte_split_constant of string
 
-let mixed_byte_split_concat_components circuit component_wire_ids component_types
+let mixed_byte_split_concat_components ctx circuit component_wire_ids component_types
     component_rows expression_type =
   let byte_width widths = List.fold_left ( + ) 0 widths in
   let rec collect ids types rows acc total_width =
@@ -6158,7 +6480,7 @@ let mixed_byte_split_concat_components circuit component_wire_ids component_type
             (Mixed_byte_split_copy indices :: acc)
             (total_width + component_width)
         else (
-          match compile_time_fixed_bytes_for_wire circuit wire_id typ with
+          match compile_time_fixed_bytes_for_wire ctx circuit wire_id typ with
           | Ok bytes when String.length bytes = component_width ->
               collect rest_ids rest_types rest_rows
                 (Mixed_byte_split_constant bytes :: acc)
@@ -6342,7 +6664,7 @@ let lower_bytes_concat_instruction ctx circuit instruction =
               in
               let constant_concat_bytes =
                 match
-                  constant_bytes_concat_payload circuit component_wire_ids
+                  constant_bytes_concat_payload ctx circuit component_wire_ids
                     component_types expression_type
                 with
                 | Ok bytes -> Some bytes
@@ -6350,7 +6672,7 @@ let lower_bytes_concat_instruction ctx circuit instruction =
               in
               let mixed_byte_split_components =
                 match
-                  mixed_byte_split_concat_components circuit
+                  mixed_byte_split_concat_components ctx circuit
                     component_wire_ids component_types component_rows
                     expression_type
                 with
@@ -6373,6 +6695,12 @@ let lower_bytes_concat_instruction ctx circuit instruction =
                    = byte_width expected_output_widths
                 && actual_component_widths = byte_split_component_widths
               in
+              let component_layout_widths_match =
+                List.for_all
+                  (fun (_indices, wire_widths, type_widths) ->
+                    byte_width wire_widths = byte_width type_widths)
+                  component_rows
+              in
               let constant_concat =
                 (not canonical_concat) && Option.is_some constant_concat_bytes
               in
@@ -6384,9 +6712,19 @@ let lower_bytes_concat_instruction ctx circuit instruction =
                      (constant_bytes_from_mixed_components
                         mixed_byte_split_components)
               in
+              let field_partition_concat =
+                (not canonical_concat)
+                && (not byte_split_concat)
+                && (not constant_concat)
+                && (not mixed_byte_split_concat)
+                && component_layout_widths_match
+                && byte_width actual_component_widths
+                   = byte_width expected_output_widths
+              in
               let effective_output_widths =
                 if byte_split_concat || mixed_byte_split_concat then
                   byte_split_output_widths
+                else if field_partition_concat then actual_component_widths
                 else expected_output_widths
               in
               if
@@ -6399,6 +6737,7 @@ let lower_bytes_concat_instruction ctx circuit instruction =
                 (not canonical_concat) && not byte_split_concat
                 && not constant_concat
                 && not mixed_byte_split_concat
+                && not field_partition_concat
               then
                 add_ir_source_blocker ctx
                   "official-irsource-bytes-concat-field-alignment-unsupported"
@@ -9983,10 +10322,6 @@ let official_ir_source_source_shape_blockers_for_circuit
        "official-irsource-source-search-dynamic-table-materialization-not-lowered"
   |> add (has "mutable-branch-state-merge")
        "official-irsource-source-mutable-branch-state-merge-not-lowered"
-  |> add ((not dynamic_loop) && has "string-pointer")
-       "official-irsource-source-string-pointer-not-lowered"
-  |> add ((not dynamic_loop) && has "unstring-pointer")
-       "official-irsource-source-unstring-pointer-not-lowered"
   |> add (dynamic_loop && has "string-runtime-delimiter")
        "official-irsource-source-dynamic-string-runtime-delimiter-not-lowered"
   |> add (dynamic_loop && has "string-pointer")

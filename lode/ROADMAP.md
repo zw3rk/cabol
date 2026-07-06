@@ -468,21 +468,20 @@ IrSource by byte-splitting the public `PIC X(5)` input and lowering the
 bounded local `Uint<64>` count with finite equality/select increments;
 generic runtime arithmetic and dynamic-loop tallying remain blocked.
 Dynamic-loop tallying keeps its dynamic source-shape blocker.
-Straight-line fixed-width runtime delimiter-only `STRING`/`UNSTRING`
-forms now promote through the official IrSource path for the first
-narrow source-level fixtures: fixed byte constants are tracked through
-references/bindings, delimiter positions lower to explicit assertions,
-constant prefix/split slices emit `slice-output` bindings, and verified
-official-direct replay covers both a prefix return and an
-`UNSTRING`-then-reconstruct return. Generated property ownership now
-covers both delimiter-only fixtures through typed models, positive
-rendering, parser/lowerer intent checks, ABI-derived replay rows,
-proof-output assertions, and the 54-scenario replay determinism guard.
-Runtime pointer forms still keep
-direct/raw handoff but block official IrSource with source-specific
-pointer blockers, and dynamic-loop delimiter/pointer forms keep their
-dynamic source-shape blockers until their guarded-loop semantics are
-pinned. The
+Straight-line fixed-width runtime `STRING`/`UNSTRING` forms, including
+bounded runtime pointer forms, now promote through the official IrSource
+path for the first narrow source-level fixtures: fixed byte constants
+are tracked through references/bindings, delimiter and pointer positions
+lower to explicit assertions, constant prefix/split slices emit
+`slice-output` bindings, byte-exact concat partitions are preserved, and
+verified official-direct replay covers both delimiter-only prefix/split
+fixtures. Generated property ownership still covers the two
+delimiter-only fixtures through typed models, positive rendering,
+parser/lowerer intent checks, ABI-derived replay rows, proof-output
+assertions, and the 54-scenario replay determinism guard; generated
+ownership for pointer-bearing runtime forms remains open. Dynamic-loop
+delimiter/pointer forms keep their dynamic source-shape blockers until
+their guarded-loop semantics are pinned. The
 source-level dynamic `WORKING-STORAGE OCCURS` return shape is promoted
 separately as a local materialized-table lowering: literal table slots
 feed finite `conditional` selection, range assertions, and a scalar

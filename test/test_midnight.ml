@@ -24389,7 +24389,7 @@ let test_midnight_official_irsource_blocks_source_shape_dynamic_markers _ =
   assert_not_contains "source-shape blockers avoid generic opcode fallback"
     "official-irsource-opcode-unsupported" official_text
 
-let test_midnight_official_irsource_blocks_source_shape_runtime_string_markers _
+let test_midnight_official_irsource_classifies_source_shape_runtime_string_markers _
     =
   let module M = Cabol_midnight.Midnight_ir in
   let loc = Cabol_common.Ast.dummy_loc in
@@ -24425,14 +24425,14 @@ let test_midnight_official_irsource_blocks_source_shape_runtime_string_markers _
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
   assert_contains "runtime string source-shape circuit builds official text"
     {|"officialTextCandidateReady": true|} official_text;
-  assert_contains "runtime string source-shape blockers block irsource"
+  assert_contains "standalone runtime string rejects still block irsource"
     {|"officialIrSourceJsonCandidateReady": false|} official_text;
-  assert_contains_all "runtime string source-shape blockers are named"
-    [
-      "official-irsource-source-string-pointer-not-lowered";
-      "official-irsource-source-unstring-pointer-not-lowered";
-    ]
-    official_text;
+  assert_contains "standalone runtime string reject blocker remains named"
+    "official-irsource-reject-standalone-not-lowered" official_text;
+  assert_not_contains "runtime string pointer source-shape no longer blocks"
+    "official-irsource-source-string-pointer-not-lowered" official_text;
+  assert_not_contains "runtime unstring pointer source-shape no longer blocks"
+    "official-irsource-source-unstring-pointer-not-lowered" official_text;
   assert_not_contains
     "runtime string delimiter-only source-shape no longer blocks"
     "official-irsource-source-string-runtime-delimiter-not-lowered"
@@ -50829,7 +50829,28 @@ END CONTRACT STRING-POINTER-DIRECT-HANDOFF.
   assert_contains "source runtime STRING POINTER raw artifact keeps reject opcode"
     "encode.reject" direct_raw_artifact;
   assert_contains "source runtime STRING POINTER raw artifact keeps return opcode"
-    "encode.return" direct_raw_artifact
+    "encode.return" direct_raw_artifact;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "source runtime STRING POINTER official text is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source runtime STRING POINTER records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|} official_text;
+  assert_contains "source runtime STRING POINTER records delimiter plus pointer inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
+  assert_contains "source runtime STRING POINTER records pointer equality"
+    {|"op": "test_eq"|} official_text;
+  assert_contains "source runtime STRING POINTER records pointer assertion"
+    {|"op": "assert"|} official_text;
+  assert_contains "source runtime STRING POINTER records conditional output"
+    {|"bindingKind": "conditional-output"|} official_text;
+  assert_contains "source runtime STRING POINTER records assignment output"
+    {|"bindingKind": "assignment-output"|} official_text;
+  assert_contains "source runtime STRING POINTER records fixed return width"
+    {|"fieldByteWidths": [ 1, 1, 1, 1, 1 ]|} official_text;
+  assert_not_contains "source runtime STRING POINTER avoids pointer blocker"
+    "official-irsource-source-string-pointer-not-lowered" official_text;
+  assert_not_contains "source runtime STRING POINTER avoids dynamic pointer blocker"
+    "official-irsource-source-dynamic-string-pointer-not-lowered" official_text
 
 let test_midnight_string_literal_delimiter_lowers _ =
   let source =
@@ -52394,6 +52415,125 @@ END CONTRACT UNSTRING-DIRECT-HANDOFF.
     "official-irsource-slice-field-alignment-unsupported" official_text;
   assert_not_contains "source UNSTRING does not use dynamic delimiter blocker"
     "official-irsource-source-dynamic-unstring-delimiter-not-lowered"
+    official_text
+
+let test_midnight_source_unstring_pointer_lowers_to_direct_handoff _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. UNSTRING-POINTER-DIRECT-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SOURCE-VALUE PIC X(5) VALUE "AB|CD".
+01 SCAN-PTR PIC 9 VALUE 1.
+01 LEFT-PART PIC X(1).
+01 RIGHT-PART PIC X(2).
+01 JOINED PIC X(3).
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 INPUT-PTR PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-PTR.
+    MOVE INPUT-PTR TO SCAN-PTR.
+    UNSTRING SOURCE-VALUE
+        DELIMITED BY "|"
+        INTO LEFT-PART RIGHT-PART
+        WITH POINTER SCAN-PTR
+    END-UNSTRING.
+    STRING LEFT-PART DELIMITED BY SIZE
+           RIGHT-PART DELIMITED BY SIZE
+        INTO JOINED
+    END-STRING.
+    GOBACK RETURNING JOINED.
+
+END CONTRACT UNSTRING-POINTER-DIRECT-HANDOFF.
+|}
+  in
+  let program =
+    parse_source ~filename:"unstring_pointer_direct_handoff.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source UNSTRING POINTER returns fixed bytes"
+    "export pure circuit run(input_ptr: Uint<64>): Bytes<3>" compact;
+  assert_contains "source UNSTRING POINTER copies runtime pointer"
+    "const scan_ptr__1: Uint<64> = input_ptr;" compact;
+  assert_contains "source UNSTRING POINTER checks pointer range"
+    "if ((scan_ptr__1 < 1 || scan_ptr__1 > 2)) {" compact;
+  assert_contains "source UNSTRING POINTER checks selected delimiter"
+    "UNSTRING-DELIMITER-RANGE" compact;
+  assert_contains "source UNSTRING POINTER selects left slice"
+    "const left_part: Bytes<1> = (scan_ptr__1 == 1 ? slice<1>(source_value, 0) : slice<1>(source_value, 1));"
+    compact;
+  assert_contains "source UNSTRING POINTER selects right slice"
+    "const right_part: Bytes<2> = (scan_ptr__1 == 1 ? slice<2>(source_value, 2) : slice<2>(source_value, 3));"
+    compact;
+  assert_contains "source UNSTRING POINTER rebuilds output"
+    "const joined: Bytes<3> = Bytes[...left_part, ...right_part];"
+    compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "source UNSTRING POINTER direct plan records eligible circuit"
+    {|"eligibleCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source UNSTRING POINTER direct plan records ready circuit"
+    {|"emitterReadyCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source UNSTRING POINTER direct plan records slices"
+    {|"kind": "slice"|} direct_plan;
+  assert_contains "source UNSTRING POINTER direct plan records conditionals"
+    {|"kind": "conditional"|} direct_plan;
+  assert_contains "source UNSTRING POINTER direct plan records bytes concat"
+    {|"kind": "bytes-concat"|} direct_plan;
+  assert_contains "source UNSTRING POINTER direct plan records rejection"
+    {|"op": "reject"|} direct_plan;
+  assert_not_contains "source UNSTRING POINTER direct plan has no fallback"
+    "compact-expression-fallback" direct_plan;
+  assert_not_contains "source UNSTRING POINTER direct plan has no blocker"
+    "unsupported-" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "source UNSTRING POINTER raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "source UNSTRING POINTER raw artifact keeps slice opcode"
+    "encode.expr.slice" direct_raw_artifact;
+  assert_contains "source UNSTRING POINTER raw artifact keeps conditional opcode"
+    "encode.expr.conditional" direct_raw_artifact;
+  assert_contains "source UNSTRING POINTER raw artifact keeps concat opcode"
+    "encode.expr.bytes-concat" direct_raw_artifact;
+  assert_contains "source UNSTRING POINTER raw artifact keeps reject opcode"
+    "encode.reject" direct_raw_artifact;
+  assert_contains "source UNSTRING POINTER raw artifact keeps return opcode"
+    "encode.return" direct_raw_artifact;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "source UNSTRING POINTER official text is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source UNSTRING POINTER records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|} official_text;
+  assert_contains "source UNSTRING POINTER records pointer input count"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
+  assert_contains "source UNSTRING POINTER records pointer range check"
+    {|"op": "less_than"|} official_text;
+  assert_contains "source UNSTRING POINTER records delimiter equality"
+    {|"op": "test_eq"|} official_text;
+  assert_contains "source UNSTRING POINTER records assertions"
+    {|"op": "assert"|} official_text;
+  assert_contains "source UNSTRING POINTER records conditional output"
+    {|"bindingKind": "conditional-output"|} official_text;
+  assert_contains "source UNSTRING POINTER records concat output"
+    {|"bindingKind": "bytes-concat-output"|} official_text;
+  assert_contains "source UNSTRING POINTER records fixed return width"
+    {|"fieldByteWidths": [ 1, 2 ]|} official_text;
+  assert_not_contains "source UNSTRING POINTER avoids pointer blocker"
+    "official-irsource-source-unstring-pointer-not-lowered" official_text;
+  assert_not_contains "source UNSTRING POINTER avoids dynamic pointer blocker"
+    "official-irsource-source-dynamic-unstring-pointer-not-lowered"
     official_text
 
 let test_midnight_unstring_runtime_source_trailing_bytes_lowers _ =
@@ -59537,9 +59677,9 @@ let suite =
          "official irsource blocks source-shape dynamic markers"
          >::
          test_midnight_official_irsource_blocks_source_shape_dynamic_markers;
-         "official irsource blocks source-shape runtime string markers"
+         "official irsource classifies source-shape runtime string markers"
          >::
-         test_midnight_official_irsource_blocks_source_shape_runtime_string_markers;
+         test_midnight_official_irsource_classifies_source_shape_runtime_string_markers;
          "official irsource lowers fixed bytes length property"
          >::
          test_midnight_official_irsource_lowers_fixed_bytes_length_property;
@@ -60343,6 +60483,8 @@ let suite =
          >:: test_midnight_unstring_runtime_source_lowers;
          "source unstring lowers to direct handoff"
          >:: test_midnight_source_unstring_lowers_to_direct_handoff;
+         "source unstring pointer lowers to direct handoff"
+         >:: test_midnight_source_unstring_pointer_lowers_to_direct_handoff;
          "unstring runtime source trailing bytes lowers"
          >:: test_midnight_unstring_runtime_source_trailing_bytes_lowers;
          "unstring runtime source too short is diagnostic"
