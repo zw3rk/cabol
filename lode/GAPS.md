@@ -1597,6 +1597,19 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > 300s (`/tmp/cabol-bank09-indexed-trace.log`). The scratch source rewrite
 > was reverted; do not retry or promote the current indexed-slot rewrite
 > as Bank-09 closure without a different residual/continuation bridge.
+> A follow-up scratch in the same indexed workdir moved the trace point
+> earlier, after the indexed source facts were captured but before the
+> late account-input datum split and script-hash rewrite tail. This
+> early trace builds quickly (`CabolBlaster.TheoremsIndexedTrace` in
+> 5.2s) and leaves two branch goals with the indexed bank/account/attacker
+> facts visible
+> (`/tmp/cabol-bank09-indexed-early-unfold-trace.log`). Replacing that
+> early trace with `dsimp` plus `blaster (timeout: 10)` still timed out
+> under a 300s shell cap with no new theorem olean
+> (`/tmp/cabol-bank09-indexed-early-dsimp-blaster.log`). Treat this as a
+> smaller Bank-09 proof-shape boundary, not closure: the late datum split
+> is a trace-time multiplier, but the remaining work is still a
+> branch-local proof bridge or the mapped-input CEK continuation.
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
 > scratch bounded-list splitting plus broad simplification also timed out.
