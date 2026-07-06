@@ -1377,6 +1377,21 @@ that fastpath as Bank-10 closure; the next target is avoiding or
 summarizing repeated traversal of full `ScriptContext` / ledger
 serialization paths and large CEK stack `LeftApplicationToTerm` frames.
 
+2026-07-06 bank-10 mapper follow-up: the runner-level
+`BLASTER_LAKE_PROOF_FASTPATH` patch now recognizes V2/V3 TxInfo
+`...ToListPairData` mapper families and reduces known concrete source
+list spines to `List (Data × Data)` through the existing `IsData.toData`
+synthesis path. The hook is tried wherever the prior TxInfo
+`...ToListData` reducer was tried: projection normalization, case
+discriminator simplification, known-case sweeps, and the app optimizer
+prelude. The change passed `make test-blaster-manifest-runner`, a fresh
+real generated CTF-01 obligations smoke with `BLASTER_LAKE_PREP_CEK=1`,
+`make test-blaster-manifest-validator`, `make test-blaster-ctf-driver`,
+`make audit-cardano-ctf`, and `git diff --check`. Treat this as a safe
+generic proof-fastpath productization, not as Bank-10 closure; Bank-10
+still needs a focused `Optimize`/strict proof replay before its
+optimizer-scale classification changes.
+
 2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
 drops proof-only config reference-input, inflated/owner datum-field, and
 zero-mint assumptions, keeps the exploit's negative-balance output plus

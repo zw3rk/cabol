@@ -1369,6 +1369,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > experiment was not promoted to the runner. Keep Bank-10 focused on
 > reducing repeated full `ScriptContext` / ledger serialization and large
 > CEK stack traversal, not a generic constructor-cache bridge.
+> A 2026-07-06 runner follow-up productized a narrow known TxInfo
+> pair-data mapper reducer in the `BLASTER_LAKE_PROOF_FASTPATH` patch:
+> V2/V3 `...ToListPairData` mapper applications now reduce concrete list
+> spines to `List (Data × Data)` using the existing `IsData.toData`
+> synthesis path, and the app/projection/case-simplification hooks try
+> that reducer beside the existing `...ToListData` reducer. This compiled
+> in a fresh real generated CTF-01 obligations smoke under
+> `BLASTER_LAKE_PREP_CEK=1`, but it is not Bank-10 closure by itself;
+> Bank-10 remains optimizer/proof-shape scale until a focused Bank-10
+> `Optimize`/strict proof replay shows the full `ScriptContext` and CEK
+> stack traversal is actually controlled.
 > A later bank-11 source-pruning pass removed proof-only config,
 > victim-owner mirror, attacker-key mirror, and bank-continuation-lovelace
 > assumptions plus matching unused metadata. A later source pass kept the

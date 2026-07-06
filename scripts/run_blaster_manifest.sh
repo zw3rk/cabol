@@ -63,6 +63,7 @@ Environment:
                                   BLASTER_LAKE_REUSE=0.
   BLASTER_LAKE_PROOF_FASTPATH=1   Patch Blaster's theorem optimizer to reduce
                                   known Data/List/CEK case wrappers and
+                                  TxInfo Data/List mapper shapes plus
                                   isSuccessful over known states before
                                   generic branch optimization, and normalize
                                   Nat/Int OfNat literals in match lets.
@@ -978,6 +979,7 @@ patch_proof_fastpath() {
 
   if grep -qF "def cabolOptimizeSuccessState?" "$opt_app" && \
      grep -qF "def cabolRunDataListOpResidualSuccess?" "$opt_app" && \
+     grep -qF "def cabolReduceKnownTxInfoPairDataListApp?" "$opt_app" && \
      grep -qF "def cabolReducePlutusIntegerBuiltin?" "$opt_app" && \
      grep -qF "cabolIsOfNatLiteral" "$normalize_match" && \
      grep -qF "def rewriteUsingEqualityMap?" "$hypotheses" && \
@@ -989,6 +991,7 @@ patch_proof_fastpath() {
   fi
   if grep -qF "def cabolOptimizeSuccessState?" "$opt_app" || \
      grep -qF "def cabolRunDataListOpResidualSuccess?" "$opt_app" || \
+     grep -qF "def cabolReduceKnownTxInfoPairDataListApp?" "$opt_app" || \
      grep -qF "def cabolReducePlutusIntegerBuiltin?" "$opt_app" || \
      grep -qF "cabolIsOfNatLiteral" "$normalize_match" || \
      grep -qF "def rewriteUsingEqualityMap?" "$hypotheses" || \
@@ -1351,6 +1354,15 @@ private def cabolV2TxInfoInputsToListDataName : Name :=
 private def cabolV2TxInfoOutputsToListDataName : Name :=
   cabolName ["CardanoLedgerApi", "V2", "Contexts", "txInfoOutputsToListData"]
 
+private def cabolV2TxInfoWdrlToListPairDataName : Name :=
+  cabolName ["CardanoLedgerApi", "V2", "Contexts", "txInfoWdrlToListPairData"]
+
+private def cabolV2TxInfoDataToListPairDataName : Name :=
+  cabolName ["CardanoLedgerApi", "V2", "Contexts", "txInfoDataToListPairData"]
+
+private def cabolV2TxInfoRedeemersToListPairDataName : Name :=
+  cabolName ["CardanoLedgerApi", "V2", "Contexts", "txInfoRedeemersToListPairData"]
+
 private def cabolV3TxInfoInputsToListDataName : Name :=
   cabolName ["CardanoLedgerApi", "V3", "Contexts", "txInfoInputsToListData"]
 
@@ -1365,6 +1377,18 @@ private def cabolV3TxInfoProposalProcsToListDataName : Name :=
 
 private def cabolV3TxInfoTxCertsToListDataName : Name :=
   cabolName ["CardanoLedgerApi", "V3", "Contexts", "txInfoTxCertsToListData"]
+
+private def cabolV3WithdrawalsToListPairDataName : Name :=
+  cabolName ["CardanoLedgerApi", "V3", "Contexts", "withdrawalsToListPairData"]
+
+private def cabolV3TxInfoRedeemersToListPairDataName : Name :=
+  cabolName ["CardanoLedgerApi", "V3", "Contexts", "txInfoRedeemersToListPairData"]
+
+private def cabolV3GovernanceVoteMapToListPairDataName : Name :=
+  cabolName ["CardanoLedgerApi", "V3", "Contexts", "governanceVoteMapToListPairData"]
+
+private def cabolV3VoterMapToListPairDataName : Name :=
+  cabolName ["CardanoLedgerApi", "V3", "Contexts", "voterMapToListPairData"]
 
 private def cabolIntegerTypeName : Name :=
   cabolName ["PlutusCore", "Integer", "Integer"]
@@ -1568,6 +1592,18 @@ private def cabolIsKnownTxInfoDataListMapper (f : Expr) : Bool :=
       cabolNameHasPrefix n cabolV3TxInfoTxCertsToListDataName
   | none => false
 
+private def cabolIsKnownTxInfoPairDataListMapper (f : Expr) : Bool :=
+  match cabolExprHead? f with
+  | some n =>
+      cabolNameHasPrefix n cabolV2TxInfoWdrlToListPairDataName ||
+      cabolNameHasPrefix n cabolV2TxInfoDataToListPairDataName ||
+      cabolNameHasPrefix n cabolV2TxInfoRedeemersToListPairDataName ||
+      cabolNameHasPrefix n cabolV3WithdrawalsToListPairDataName ||
+      cabolNameHasPrefix n cabolV3TxInfoRedeemersToListPairDataName ||
+      cabolNameHasPrefix n cabolV3GovernanceVoteMapToListPairDataName ||
+      cabolNameHasPrefix n cabolV3VoterMapToListPairDataName
+  | none => false
+
 private partial def cabolKnownTxInfoDataList?
     (f xs : Expr) : TranslateEnvT (Option Expr) := do
   if cabolHasHead xs ``List.nil then
@@ -1591,6 +1627,40 @@ private def cabolReduceKnownTxInfoDataListApp?
   unless cabolIsKnownTxInfoDataListMapper f && args.size == 1 do
     return none
   cabolKnownTxInfoDataList? f args[0]!
+
+private def cabolMkDataPair (left right : Expr) : Expr :=
+  mkApp4 (mkConst ``Prod.mk [levelZero, levelZero])
+    cabolDataType cabolDataType left right
+
+private partial def cabolKnownTxInfoPairDataList?
+    (f xs : Expr) : TranslateEnvT (Option Expr) := do
+  if cabolHasHead xs ``List.nil then
+    return some (cabolMkListExpr (cabolPairType cabolDataType cabolDataType) [])
+  else if cabolHasHead xs ``List.cons then
+    match xs.getAppArgs[1]?, xs.getAppArgs[2]? with
+    | some head, some tail =>
+        let key := mkProj ``Prod 0 head
+        let value := mkProj ``Prod 1 head
+        let some keyData ← cabolMkToData? key | return none
+        let some valueData ← cabolMkToData? value | return none
+        let tailData ←
+          match ← cabolKnownTxInfoPairDataList? f tail with
+          | some reducedTail => pure reducedTail
+          | none => pure (mkApp f tail)
+        return some (mkApp3 (mkConst ``List.cons [levelZero])
+          (cabolPairType cabolDataType cabolDataType)
+          (cabolMkDataPair keyData valueData)
+          tailData)
+    | _, _ =>
+        return none
+  else
+    return none
+
+def cabolReduceKnownTxInfoPairDataListApp?
+    (f : Expr) (args : Array Expr) : TranslateEnvT (Option Expr) := do
+  unless cabolIsKnownTxInfoPairDataListMapper f && args.size == 1 do
+    return none
+  cabolKnownTxInfoPairDataList? f args[0]!
 
 private partial def cabolKnownToDataListElems? (xs : Expr) : TranslateEnvT (Option Expr) := do
   if cabolHasHead xs ``List.nil then
@@ -2244,6 +2314,8 @@ partial def cabolNormalizeProjectionSpine (e : Expr) : TranslateEnvT Expr := do
         cabolNormalizeProjectionSpine reduced
       else if let some reduced ← cabolReduceKnownTxInfoDataListApp? f args then
         cabolNormalizeProjectionSpine reduced
+      else if let some reduced ← cabolReduceKnownTxInfoPairDataListApp? f args then
+        cabolNormalizeProjectionSpine reduced
       else if let some reduced ← getUnfoldFunDef? f args then
         cabolNormalizeProjectionSpine reduced
       else
@@ -2273,6 +2345,8 @@ def cabolReduceCaseDiscriminator?
     return none
   if let some reduced ← cabolReduceKnownTxInfoDataListApp? discrFn discrArgs then
     return some (mkAppN f (args.set! discrIdx reduced))
+  if let some reduced ← cabolReduceKnownTxInfoPairDataListApp? discrFn discrArgs then
+    return some (mkAppN f (args.set! discrIdx reduced))
   if let some reduced ← cabolKnownToData? discr then
     return some (mkAppN f (args.set! discrIdx reduced))
   let reduced? ←
@@ -2296,6 +2370,8 @@ partial def cabolSimplifyKnownCases (e : Expr) : TranslateEnvT Expr := do
       if let some r ← cabolKnownAtomicToData? app then
         cabolSimplifyKnownCases r
       else if let some r ← cabolReduceKnownTxInfoDataListApp? f args then
+        cabolSimplifyKnownCases r
+      else if let some r ← cabolReduceKnownTxInfoPairDataListApp? f args then
         cabolSimplifyKnownCases r
       else if let some r := cabolReduceKnownCaseApp? f args then
         cabolSimplifyKnownCases r
@@ -2358,6 +2434,7 @@ opt_app = replace_once(
   if let some e ← cabolReducePlutusIntegerBuiltin? f args then return e
   if let some e ← cabolKnownAtomicToData? (mkAppN f args) then return e
   if let some e ← cabolReduceKnownTxInfoDataListApp? f args then return e
+  if let some e ← cabolReduceKnownTxInfoPairDataListApp? f args then return e
   if let some e := cabolReduceKnownCaseApp? f args then return e
   if let some e ← cabolReduceKnownEncodedCaseApp? f args then return e
   if let some e ← cabolOptimizeSuccessStateSimplified? f args then return e
