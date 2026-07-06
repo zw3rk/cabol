@@ -4270,7 +4270,12 @@ dependencies.
   residual branch with `hSource7Eq` / `hSource9Eq` native-token aggregate
   equalities, and a post-unfold rewrite probe still timed out under 300s
   because those source equalities do not syntactically bridge the compiled
-  `applied_...prop` goal. A later bank-04
+  `applied_...prop` goal. A theorem-local aggregate bridge probe that
+  derived `Eq.trans hSource7Eq hSource9Eq.symm` after the indexed-script
+  rewrites also timed out under 300s
+  (`/tmp/cabol-bank10-agg-bridge-probe.log`), so the next Bank-10 pass
+  should stay on compiled CEK/native-asset value-map reduction. A later
+  bank-04
   source-pruning pass removed
   proof-only config-reference, attacker-signature, and owner-datum
   assumptions plus matching unused metadata, while keeping the forged

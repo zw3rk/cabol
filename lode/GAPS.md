@@ -70,8 +70,12 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `hSource7Eq` / `hSource9Eq` over `inputValue2/inputValue3` and
 > `outputValue2/outputValue3`. A post-unfold rewrite probe still timed
 > out under 300s because the source equalities do not syntactically bridge
-> the compiled `applied_...prop` goal. Treat Bank-10's next step as a
-> compiled CEK/native-asset value-map bridge or branch-local proof bridge.
+> the compiled `applied_...prop` goal. A follow-up theorem-local aggregate
+> bridge probe deriving `Eq.trans hSource7Eq hSource9Eq.symm` after the
+> indexed-script rewrites also timed out under 300s
+> (`/tmp/cabol-bank10-agg-bridge-probe.log`). Treat Bank-10's next step as
+> a compiled CEK/native-asset value-map bridge, not another source
+> aggregate bridge.
 > A fresh 2026-07-04 Bank-00 run with the productized known-case
 > proof-fastpath kept the generated workdir at
 > `/tmp/cabol-bank00-current-strict`; warm `CabolBlaster.Prepared`

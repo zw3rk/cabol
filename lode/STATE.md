@@ -1680,9 +1680,14 @@ aggregate equalities over `inputValue2/inputValue3` and
 `outputValue2/outputValue3`. A post-unfold rewrite probe simplified the
 source equalities but did not rewrite the compiled `isSuccessful
 (applied_...prop ...)` goal; the real post-unfold rewrite probe timed
-out under 300s. Keep the next Bank-10 work on a compiled
-CEK/native-asset value-map bridge or branch-local proof bridge, not on
-more source aggregate rewrites.
+out under 300s. A later theorem-local aggregate bridge probe added
+`hSourceAssetTotalEq1 := Eq.trans hSource7Eq hSource9Eq.symm` after the
+indexed-script rewrites in
+`CabolBlaster.TheoremsAggBridgeProbe`; that scratch module also timed
+out under a 300s Nix/Lake cap
+(`/tmp/cabol-bank10-agg-bridge-probe.log`). Keep the next Bank-10 work
+on a compiled CEK/native-asset value-map bridge, not on more source
+aggregate rewrites.
 
 2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
 drops proof-only config reference-input, inflated/owner datum-field, and
