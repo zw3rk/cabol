@@ -15,10 +15,11 @@
 > is missing source-level Blasterization. Current 2026-07-06 splits:
 > Bank-00 is theorem/SMT proof-search over a lowered output/value CEK
 > tail after signer-membership and initial data/integer reductions;
-> Bank-09 is down to prepared CEK residual
-> proof-search after exact `.prop` unfolding exposes
-> `cabolRunDataListOpResidual 9776`, but attacker-count bridging and
-> prepared-term exposure do not close the final proof; Bank-10 is
+> Bank-09 is past source-witness work: exact `.prop` unfolding exposes
+> `cabolRunDataListOpResidual 9776`, and a scratch residual-error probe
+> now proves the exposed three-input `IfThenElse` stack reduces to
+> `State.Error`; the next Bank-09 step is theorem/source/compiled-branch
+> alignment rather than another shallow CEK success bridge. Bank-10 is
 > optimizer/proof-shape scale after
 > preparation/obligations, with return-frame and concrete pair-data mapper
 > fast paths ruled out as standalone fixes.
@@ -1268,14 +1269,31 @@ However `CabolBlaster.Optimize` still timed out after the full 600s cap,
 and a warmed direct `CabolBlaster.Theorems` build in the same workdir also
 timed out after 600s with no `Theorems.olean`. The scratch patch was not
 promoted. Do not retry the shallow known-list/null-list residual bridge as
-standalone Bank-09 closure; the remaining work still needs a deeper
-branch-local CEK frame/environment bridge below `.prop`. A same-workdir
+standalone Bank-09 closure; the later residual-error probe below
+supersedes the earlier “deeper CEK success bridge” classification. A
+same-workdir
 `CabolBlaster.TheoremsResidualUnfold` scratch that added final
 `dsimp [applied_bank_09_twin_bank_double_satisfaction_defect.prop]`,
 unfolded `cabolRunDataListOpResidual`, and simplified
 `CardanoLedgerApi.V3.Contexts.txInfoInputsToListData` also timed out under
 a 300s direct Lean cap, so direct residual unfolding is likewise ruled out
 as a shallow closure.
+
+2026-07-06 bank-09 residual-error probe: the preserved
+`/private/tmp/cabol-bank09-lower-bound-fields/bank-09-twin-bank.blaster`
+workspace now contains `CabolBlaster.Bank09ResidualErrorProbe`. It proves
+by definitional reduction that the exact post-`.prop` trace stack
+`[RightApplicationOfValue (VBuiltin IfThenElse [] (ArgV ⊙ ArgV ⊙ One ArgV)),
+  LeftApplicationToTerm (Delay (Const (Integer 0))) ρ, ForceFrame]`
+turns `cabolRunDataListOpResidual 9776 ... 2
+(txInfoInputsToListData [i1, i2, i3])` into `State.Error`, and therefore
+is not `isSuccessful`. A Bool bridge from `cabolBoolHolds` /
+`cabolIntegerAtLeast` into `= true` also typechecks in
+`CabolBlaster.TheoremsPatchedOutputPropDsimpTrace`, but the residual still
+ends at the same private `txInfoInputsToListData.go✝` CEK state. Treat the
+next Bank-09 pass as resolving an apparent theorem/source/compiled-branch
+alignment issue, not as a final-SMT timeout or another source-level
+Blasterization gap.
 
 2026-07-02 bank-10 focused follow-up: a fresh generated-project run
 after the bank-input lovelace witness rebuilds `CabolBlaster.Prepared`,

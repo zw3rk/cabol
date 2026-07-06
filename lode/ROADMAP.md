@@ -4033,11 +4033,22 @@ dependencies.
   timed out after 600s and a warmed direct `CabolBlaster.Theorems` build
   in the same workdir also timed out after 600s with no `Theorems.olean`.
   Do not promote or retry that shallow known-list/null-list bridge alone;
-  the next Bank-09 pass still needs a deeper branch-local CEK
-  frame/environment bridge below `.prop`. A direct residual-unfold scratch
+  the later residual-error probe below supersedes the earlier
+  branch-local CEK-success-bridge classification. A direct
+  residual-unfold scratch
   that added final `.prop` `dsimp`, unfolded `cabolRunDataListOpResidual`,
   and simplified `txInfoInputsToListData` also timed out under a 300s
   direct Lean cap, so direct residual unfolding is ruled out too.
+  A later residual-error probe in
+  `/private/tmp/cabol-bank09-lower-bound-fields/bank-09-twin-bank.blaster`
+  builds `CabolBlaster.Bank09ResidualErrorProbe` and proves the exact
+  exposed three-input `IfThenElse` stack reduces
+  `cabolRunDataListOpResidual 9776 ... 2
+  (txInfoInputsToListData [i1, i2, i3])` to `State.Error`, not
+  `isSuccessful`. A Bool bridge over the surviving source facts still
+  leaves the same private `txInfoInputsToListData.go✝` residual. The next
+  Bank-09 step is therefore to resolve the theorem/source/compiled-branch
+  alignment before retrying strict proof closure.
   A fresh post-witness bank-10
   generated-project run builds `Prepared`, `Obligations`, and
   `Diagnostics`, but warmed `CabolBlaster.Theorems` still times out after

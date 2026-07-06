@@ -16,9 +16,12 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > bank-04..05, and bank-07..10 still need strict proof closure. The
 > remaining hard fixtures are now classified past source Blasterization.
 > Bank-00 is theorem/SMT proof-search after fast warmed
-> `CabolBlaster.Optimize`; Bank-10 is optimizer/proof-shape scale after
-> preparation/obligations, with the current pair-data mapper fast path
-> ruled out as closure; the other open bank fixtures remain strict
+> `CabolBlaster.Optimize`; Bank-09 now has a scratch residual-error proof
+> showing the exposed three-input `.prop` CEK tail reduces to
+> `State.Error`, so it needs theorem/source/compiled-branch alignment
+> before more strict proof work; Bank-10 is optimizer/proof-shape scale
+> after preparation/obligations, with the current pair-data mapper fast
+> path ruled out as closure; the other open bank fixtures remain strict
 > proof-closure work over generated nonrecursive profiles.
 > A fresh 2026-07-04 Bank-00 run with the productized known-case
 > proof-fastpath kept the generated workdir at
@@ -1346,9 +1349,10 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `CabolBlaster.TheoremsPatchedOutputPropDsimpTrace` produces a
 > 5,765-line CEK frame/environment residual trace, but the matching
 > strict `CabolBlaster.TheoremsPatchedOutputPropDsimp` theorem still
-> times out under a 300s direct Lean cap. The remaining Bank-09 work is a
-> branch-local prepared CEK residual bridge below `.prop`, not source
-> Blasterization, source witness facts, or shallow wrapper exposure.
+> times out under a 300s direct Lean cap. At that checkpoint Bank-09 was
+> narrowed below `.prop`, not blocked on source Blasterization, source
+> witness facts, or shallow wrapper exposure; the residual-error probe
+> below supersedes the earlier CEK-success-bridge classification.
 > A later txInfo-list NullList residual probe added a scratch
 > proof-fastpath branch for `cabolRunDataListOpResidual` operation `2`
 > over known `txInfo...ToListData` source lists. The generated Blaster
@@ -1363,6 +1367,19 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `.prop` `dsimp`, unfolded `cabolRunDataListOpResidual`, and simplified
 > `txInfoInputsToListData` also timed out under a 300s direct Lean cap, so
 > direct residual unfolding is ruled out too.
+> A later Bool-bridge probe turned the surviving `cabolBoolHolds` and
+> `cabolIntegerAtLeast` source facts into Bool equalities, but the trace
+> still ended at the same private `txInfoInputsToListData.go✝` residual
+> (`/tmp/cabol-bank09-bool-bridge-trace.log`, 5,657 lines). The preserved
+> workspace now includes `CabolBlaster.Bank09ResidualErrorProbe`, which
+> builds and proves by definitional reduction that the exact exposed
+> three-input `IfThenElse` stack turns
+> `cabolRunDataListOpResidual 9776 ... 2
+> (txInfoInputsToListData [i1, i2, i3])` into `State.Error`; it also
+> proves the residual is not `isSuccessful`. Reclassify Bank-09 away from
+> “prove this CEK tail succeeds” and toward resolving the theorem/source
+> or compiled-branch alignment that led the narrowed accepting theorem to
+> an error residual.
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
 > scratch bounded-list splitting plus broad simplification also timed out.
