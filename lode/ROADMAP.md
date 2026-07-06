@@ -474,12 +474,12 @@ path for the first narrow source-level fixtures: fixed byte constants
 are tracked through references/bindings, delimiter and pointer positions
 lower to explicit assertions, constant prefix/split slices emit
 `slice-output` bindings, byte-exact concat partitions are preserved, and
-verified official-direct replay covers both delimiter-only prefix/split
-fixtures. Generated property ownership still covers the two
-delimiter-only fixtures through typed models, positive rendering,
-parser/lowerer intent checks, ABI-derived replay rows, proof-output
-assertions, and the 54-scenario replay determinism guard; generated
-ownership for pointer-bearing runtime forms remains open. Dynamic-loop
+verified official-direct replay covers delimiter-only prefix/split and
+bounded pointer fixtures. Generated property ownership now covers the
+two delimiter-only fixtures and the two pointer fixtures through typed
+models, positive rendering, parser/lowerer intent checks, ABI-derived
+replay rows, proof-output assertions, and the 56-scenario replay
+determinism guard. Dynamic-loop
 delimiter/pointer forms keep their dynamic source-shape blockers until
 their guarded-loop semantics are pinned. The
 source-level dynamic `WORKING-STORAGE OCCURS` return shape is promoted

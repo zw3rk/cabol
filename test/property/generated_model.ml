@@ -168,6 +168,7 @@ type statement =
       target : expression;
       source : expression;
       delimiter : expression;
+      pointer : expression option;
       spelling : source_spelling;
     }
   | Stmt_unstring_delimited_by_operand of {
@@ -175,6 +176,7 @@ type statement =
       source : expression;
       delimiter : expression;
       targets : expression list;
+      pointer : expression option;
       spelling : source_spelling;
     }
   | Stmt_inspect_replacing of {
@@ -1982,13 +1984,15 @@ let statement_ids = function
   | Stmt_string_delimited_by_size { statement_id; target; sources; _ } ->
       statement_id :: expression_ids target @ List.concat_map expression_ids sources
   | Stmt_string_delimited_by_operand
-      { statement_id; target; source; delimiter; _ } ->
+      { statement_id; target; source; delimiter; pointer; _ } ->
       statement_id :: expression_ids target @ expression_ids source
       @ expression_ids delimiter
+      @ Option.value (Option.map expression_ids pointer) ~default:[]
   | Stmt_unstring_delimited_by_operand
-      { statement_id; source; delimiter; targets; _ } ->
+      { statement_id; source; delimiter; targets; pointer; _ } ->
       statement_id :: expression_ids source @ expression_ids delimiter
       @ List.concat_map expression_ids targets
+      @ Option.value (Option.map expression_ids pointer) ~default:[]
   | Stmt_inspect_replacing
       { statement_id; target; search; replacement; _ } ->
       statement_id :: expression_ids target @ expression_ids search
@@ -2496,6 +2500,45 @@ let midnight_runtime_string_joined_declaration =
     boundary_phase = Phase_source_only;
   }
 
+let midnight_runtime_string_pointer_joined_declaration =
+  {
+    declaration_id = "model:decl:midnight:runtime-string-pointer:joined";
+    source_name = "JOINED";
+    compact_name = "joined";
+    spelling = spelling "01 JOINED OCTET-VECTOR LENGTH 5 VALUE \"WXYZQ\".";
+    canonical_pic = Some "PIC X(5)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
+let midnight_runtime_string_pointer_declaration =
+  {
+    declaration_id = "model:decl:midnight:runtime-string-pointer:ptr";
+    source_name = "PTR";
+    compact_name = "ptr";
+    spelling = spelling "01 PTR PIC 9 VALUE 1.";
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
+let midnight_runtime_string_input_pointer_declaration =
+  {
+    declaration_id = "model:decl:midnight:runtime-string-pointer:input-ptr";
+    source_name = "INPUT-PTR";
+    compact_name = "input_ptr";
+    spelling = spelling "05 INPUT-PTR PIC 9.";
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
 let midnight_runtime_unstring_source_declaration =
   {
     declaration_id = "model:decl:midnight:runtime-unstring:source-value";
@@ -2555,6 +2598,85 @@ let midnight_runtime_unstring_joined_declaration =
     compact_name = "joined";
     spelling = spelling "01 JOINED OCTET-VECTOR LENGTH 4.";
     canonical_pic = Some "PIC X(4)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
+let midnight_runtime_unstring_pointer_source_declaration =
+  {
+    declaration_id = "model:decl:midnight:runtime-unstring-pointer:source-value";
+    source_name = "SOURCE-VALUE";
+    compact_name = "source_value";
+    spelling =
+      spelling "01 SOURCE-VALUE OCTET-VECTOR LENGTH 5 VALUE \"AB|CD\".";
+    canonical_pic = Some "PIC X(5)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
+let midnight_runtime_unstring_pointer_declaration =
+  {
+    declaration_id = "model:decl:midnight:runtime-unstring-pointer:scan-ptr";
+    source_name = "SCAN-PTR";
+    compact_name = "scan_ptr";
+    spelling = spelling "01 SCAN-PTR PIC 9 VALUE 1.";
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
+let midnight_runtime_unstring_input_pointer_declaration =
+  {
+    declaration_id = "model:decl:midnight:runtime-unstring-pointer:input-ptr";
+    source_name = "INPUT-PTR";
+    compact_name = "input_ptr";
+    spelling = spelling "05 INPUT-PTR PIC 9.";
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_runtime_unstring_pointer_left_declaration =
+  {
+    declaration_id = "model:decl:midnight:runtime-unstring-pointer:left-part";
+    source_name = "LEFT-PART";
+    compact_name = "left_part";
+    spelling = spelling "01 LEFT-PART OCTET-VECTOR LENGTH 1.";
+    canonical_pic = Some "PIC X(1)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
+let midnight_runtime_unstring_pointer_right_declaration =
+  {
+    declaration_id = "model:decl:midnight:runtime-unstring-pointer:right-part";
+    source_name = "RIGHT-PART";
+    compact_name = "right_part";
+    spelling = spelling "01 RIGHT-PART OCTET-VECTOR LENGTH 2.";
+    canonical_pic = Some "PIC X(2)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
+let midnight_runtime_unstring_pointer_joined_declaration =
+  {
+    declaration_id = "model:decl:midnight:runtime-unstring-pointer:joined";
+    source_name = "JOINED";
+    compact_name = "joined";
+    spelling = spelling "01 JOINED OCTET-VECTOR LENGTH 3.";
+    canonical_pic = Some "PIC X(3)";
     canonical_usage = Usage_octet_vector;
     semantic_domain = Domain_byte_vector;
     privacy_role = Local_scratch;
@@ -5018,6 +5140,7 @@ let midnight_runtime_string_delimiter_program () =
         target = joined;
         source = source_value;
         delimiter = delim;
+        pointer = None;
         spelling =
           spelling
             "STRING SOURCE-VALUE DELIMITED BY DELIM INTO JOINED END-STRING.";
@@ -5160,6 +5283,7 @@ let midnight_runtime_unstring_delimiter_program () =
         source = source_value;
         delimiter = delim;
         targets = [ left_part; right_part ];
+        pointer = None;
         spelling =
           spelling
             "UNSTRING SOURCE-VALUE DELIMITED BY DELIM INTO LEFT-PART \
@@ -5279,6 +5403,371 @@ let midnight_runtime_unstring_delimiter_program () =
         {
           outcome_id = "model:outcome:midnight:runtime-unstring:program";
           return_value = Some "41424344";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_runtime_string_pointer_program () =
+  let source_value =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:runtime-string-pointer:source-value";
+        compact_name = "source_value";
+      }
+  in
+  let delim =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:runtime-string-pointer:delim";
+        compact_name = "delim";
+      }
+  in
+  let joined =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:runtime-string-pointer:joined";
+        compact_name = "joined";
+      }
+  in
+  let ptr =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:runtime-string-pointer:ptr";
+        compact_name = "ptr";
+      }
+  in
+  let input_ptr =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:runtime-string-pointer:input-ptr";
+        compact_name = "input_ptr";
+      }
+  in
+  let copy_pointer =
+    Stmt_assign
+      {
+        statement_id = "model:stmt:midnight:runtime-string-pointer:copy-ptr";
+        target = ptr;
+        source = input_ptr;
+        spelling = spelling "MOVE INPUT-PTR TO PTR.";
+      }
+  in
+  let string_statement =
+    Stmt_string_delimited_by_operand
+      {
+        statement_id = "model:stmt:midnight:runtime-string-pointer:string";
+        target = joined;
+        source = source_value;
+        delimiter = delim;
+        pointer = Some ptr;
+        spelling =
+          spelling
+            "STRING SOURCE-VALUE DELIMITED BY DELIM INTO JOINED WITH POINTER \
+             PTR END-STRING.";
+      }
+  in
+  let return_value =
+    Stmt_return
+      {
+        statement_id = "model:stmt:midnight:runtime-string-pointer:return";
+        value = joined;
+        spelling = spelling "GOBACK RETURNING JOINED.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:runtime-string-pointer:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments =
+        [
+          midnight_runtime_string_delim_declaration;
+          midnight_runtime_string_input_pointer_declaration;
+        ];
+      statements = [ copy_pointer; string_statement; return_value ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:runtime-string-pointer:success";
+            return_value = Some "5758414251";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:runtime-string-pointer";
+    contract_name = "STRING-POINTER-DIRECT-HANDOFF";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id =
+            "model:division:midnight:runtime-string-pointer:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:runtime-string-pointer:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:runtime-string-pointer:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:runtime-string-pointer:working-storage";
+                section_kind = Working_storage_section;
+                declarations =
+                  [
+                    midnight_runtime_string_source_declaration;
+                    midnight_runtime_string_pointer_joined_declaration;
+                    midnight_runtime_string_pointer_declaration;
+                  ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id =
+            "model:division:midnight:runtime-string-pointer:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:runtime-string-pointer:entry";
+                section_kind = Linkage_section;
+                declarations =
+                  [
+                    midnight_runtime_string_delim_declaration;
+                    midnight_runtime_string_input_pointer_declaration;
+                  ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [
+        midnight_runtime_string_source_declaration;
+        midnight_runtime_string_pointer_joined_declaration;
+        midnight_runtime_string_pointer_declaration;
+        midnight_runtime_string_delim_declaration;
+        midnight_runtime_string_input_pointer_declaration;
+      ];
+    entry_points = [ entry ];
+    scenarios = [];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:runtime-string-pointer:program";
+          return_value = Some "5758414251";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_runtime_unstring_pointer_program () =
+  let source_value =
+    Expr_variable
+      {
+        expression_id =
+          "model:expr:midnight:runtime-unstring-pointer:source-value";
+        compact_name = "source_value";
+      }
+  in
+  let delimiter =
+    Expr_bytes_hex
+      {
+        expression_id = "model:expr:midnight:runtime-unstring-pointer:delimiter";
+        bytes_hex = "7c";
+        semantic_domain = Domain_byte_vector;
+      }
+  in
+  let scan_ptr =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:runtime-unstring-pointer:scan-ptr";
+        compact_name = "scan_ptr";
+      }
+  in
+  let input_ptr =
+    Expr_variable
+      {
+        expression_id =
+          "model:expr:midnight:runtime-unstring-pointer:input-ptr";
+        compact_name = "input_ptr";
+      }
+  in
+  let left_part =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:runtime-unstring-pointer:left-part";
+        compact_name = "left_part";
+      }
+  in
+  let right_part =
+    Expr_variable
+      {
+        expression_id =
+          "model:expr:midnight:runtime-unstring-pointer:right-part";
+        compact_name = "right_part";
+      }
+  in
+  let joined =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:runtime-unstring-pointer:joined";
+        compact_name = "joined";
+      }
+  in
+  let copy_pointer =
+    Stmt_assign
+      {
+        statement_id =
+          "model:stmt:midnight:runtime-unstring-pointer:copy-ptr";
+        target = scan_ptr;
+        source = input_ptr;
+        spelling = spelling "MOVE INPUT-PTR TO SCAN-PTR.";
+      }
+  in
+  let unstring_statement =
+    Stmt_unstring_delimited_by_operand
+      {
+        statement_id =
+          "model:stmt:midnight:runtime-unstring-pointer:unstring";
+        source = source_value;
+        delimiter;
+        targets = [ left_part; right_part ];
+        pointer = Some scan_ptr;
+        spelling =
+          spelling
+            "UNSTRING SOURCE-VALUE DELIMITED BY \"|\" INTO LEFT-PART \
+             RIGHT-PART WITH POINTER SCAN-PTR END-UNSTRING.";
+      }
+  in
+  let concat =
+    Stmt_string_delimited_by_size
+      {
+        statement_id = "model:stmt:midnight:runtime-unstring-pointer:join";
+        target = joined;
+        sources = [ left_part; right_part ];
+        spelling =
+          spelling
+            "STRING LEFT-PART DELIMITED BY SIZE RIGHT-PART DELIMITED BY SIZE \
+             INTO JOINED END-STRING.";
+      }
+  in
+  let return_value =
+    Stmt_return
+      {
+        statement_id = "model:stmt:midnight:runtime-unstring-pointer:return";
+        value = joined;
+        spelling = spelling "GOBACK RETURNING JOINED.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:runtime-unstring-pointer:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments = [ midnight_runtime_unstring_input_pointer_declaration ];
+      statements = [ copy_pointer; unstring_statement; concat; return_value ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:runtime-unstring-pointer:success";
+            return_value = Some "424344";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:runtime-unstring-pointer";
+    contract_name = "UNSTRING-POINTER-DIRECT-HANDOFF";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id =
+            "model:division:midnight:runtime-unstring-pointer:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:runtime-unstring-pointer:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:runtime-unstring-pointer:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:runtime-unstring-pointer:working-storage";
+                section_kind = Working_storage_section;
+                declarations =
+                  [
+                    midnight_runtime_unstring_pointer_source_declaration;
+                    midnight_runtime_unstring_pointer_declaration;
+                    midnight_runtime_unstring_pointer_left_declaration;
+                    midnight_runtime_unstring_pointer_right_declaration;
+                    midnight_runtime_unstring_pointer_joined_declaration;
+                  ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id =
+            "model:division:midnight:runtime-unstring-pointer:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:runtime-unstring-pointer:entry";
+                section_kind = Linkage_section;
+                declarations =
+                  [ midnight_runtime_unstring_input_pointer_declaration ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [
+        midnight_runtime_unstring_pointer_source_declaration;
+        midnight_runtime_unstring_pointer_declaration;
+        midnight_runtime_unstring_pointer_left_declaration;
+        midnight_runtime_unstring_pointer_right_declaration;
+        midnight_runtime_unstring_pointer_joined_declaration;
+        midnight_runtime_unstring_input_pointer_declaration;
+      ];
+    entry_points = [ entry ];
+    scenarios = [];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id =
+            "model:outcome:midnight:runtime-unstring-pointer:program";
+          return_value = Some "424344";
           ledger_writes = [];
         };
   }

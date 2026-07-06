@@ -342,13 +342,14 @@ by byte reconstruction. Focused backend coverage now additionally proves
 source-level runtime `STRING ... WITH POINTER` and
 `UNSTRING ... WITH POINTER` reach official IrSource readiness with
 conditional selection, byte slices, pointer assertions, and return
-boundaries. The generated property harness still owns the two
-delimiter-only cases in the typed model, positive renderer,
-parser/lowerer intent guard, replay-schema property, and replay
-determinism property as `verified-runtime-string-delimiter-success` and
-`verified-runtime-unstring-delimiter-success`; generated ownership for
-pointer-bearing forms remains open. Dynamic-loop delimiter/pointer
-marker rows keep their dynamic source-shape blockers.
+boundaries. The generated property harness owns the two delimiter-only
+cases and the two bounded pointer cases in the typed model, positive
+renderer, parser/lowerer intent guard, replay-schema property, and
+replay determinism property as `verified-runtime-string-delimiter-success`,
+`verified-runtime-unstring-delimiter-success`,
+`verified-runtime-string-pointer-success`, and
+`verified-runtime-unstring-pointer-success`. Dynamic-loop
+delimiter/pointer marker rows keep their dynamic source-shape blockers.
 Source `IF` / `EVALUATE` / `EVALUATE MATCHING` shapes that assign
 `WORKING-STORAGE` state in branch arms and later return, display, or
 write that branch-merged value now also keep direct/raw handoff readiness
@@ -3878,7 +3879,7 @@ map-proof, map-lookup fail-closed, and direct-emitter invalid replay
 files. The generated proof-runner replay-schema property now also
 checks proof-runner `machineDiagnostics` rows by stable phase, code,
 redaction status, section/name location metadata, artifact location, and
-contract/status/outcome for every one of its fifty-four scenarios. It
+contract/status/outcome for every one of its fifty-six scenarios. It
 distinguishes zero-diagnostic verified successes, the two untrusted
 verification diagnostics for an unpinned runner, input-adapter
 validation failures including generated exact byte-vector short-input and
@@ -6293,10 +6294,9 @@ reconstruction reaches it as guarded `slice`, `binary-op`, `reject`, and
 `bytes-concat` rows. Runtime `UNSTRING ... WITH POINTER` now promotes
 for the bounded straight-line fixed-width split/reconstruction subset,
 including byte-exact concat result partitions such as `[1, 2]`. Both
-promoted delimiter-only runtime forms now have generated
-model/renderer/parser-lowerer/replay ownership in addition to focused
-backend coverage; generated ownership for pointer-bearing runtime forms
-remains open. Source-level fixed-byte
+promoted delimiter-only and bounded pointer runtime forms now have
+generated model/renderer/parser-lowerer/replay ownership in addition to
+focused backend coverage. Source-level fixed-byte
 `INSPECT ... REPLACING` over
 public linkage bytes also reaches the handoff as bounded `slice`,
 `conditional`, `binary-op`, and `bytes-concat` rows.

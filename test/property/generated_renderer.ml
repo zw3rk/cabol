@@ -212,6 +212,23 @@ let expression_variable_source program compact_name =
              (Printf.sprintf "no declaration found for variable %s"
                 compact_name))
 
+let render_byte_operand program = function
+  | Model.Expr_variable variable ->
+      expression_variable_source program variable.compact_name
+  | Model.Expr_bytes_hex { expression_id; bytes_hex; _ } -> (
+      match ascii_string_of_hex bytes_hex with
+      | Some text -> Ok (Printf.sprintf "\"%s\"" text)
+      | None ->
+          Error
+            (render_error ~model_id:expression_id
+               ~code:"CABOL-RENDER-BYTE-LITERAL"
+               ~message:"byte literal operands must be printable ASCII"))
+  | expression ->
+      Error
+        (render_error ~model_id:(Model.id_of_expression expression)
+           ~code:"CABOL-RENDER-SHAPE"
+           ~message:"byte operand renderer expects a variable or byte literal")
+
 let render_domain_separator expression =
   match expression with
   | Model.Expr_bytes_hex { expression_id; bytes_hex; _ } -> (
@@ -969,21 +986,39 @@ let render_string_delimited_by_operand_statement program = function
         target = Model.Expr_variable target;
         source = Model.Expr_variable source;
         delimiter = Model.Expr_variable delimiter;
+        pointer;
         _;
       } -> (
       match
         ( expression_variable_source program source.compact_name,
           expression_variable_source program delimiter.compact_name,
-          expression_variable_source program target.compact_name )
+          expression_variable_source program target.compact_name,
+          (match pointer with
+          | None -> Ok []
+          | Some (Model.Expr_variable pointer) -> (
+              match expression_variable_source program pointer.compact_name with
+              | Ok pointer_name ->
+                  Ok [ Printf.sprintf "        WITH POINTER %s" pointer_name ]
+              | Error error -> Error error)
+          | Some expression ->
+              Error
+                (render_error ~model_id:(Model.id_of_expression expression)
+                   ~code:"CABOL-RENDER-SHAPE"
+                   ~message:
+                     "Midnight runtime STRING pointer must be a variable")) )
       with
-      | Ok source_name, Ok delimiter_name, Ok target_name ->
+      | Ok source_name, Ok delimiter_name, Ok target_name, Ok pointer_lines ->
           Ok
-            [
+            ([
               Printf.sprintf "    STRING %s DELIMITED BY %s INTO %s"
                 source_name delimiter_name target_name;
-              "    END-STRING.";
             ]
-      | Error error, _, _ | _, Error error, _ | _, _, Error error ->
+            @ pointer_lines
+            @ [
+              "    END-STRING.";
+            ])
+      | Error error, _, _, _ | _, Error error, _, _
+      | _, _, Error error, _ | _, _, _, Error error ->
           Error [ error ])
   | Model.Stmt_string_delimited_by_operand { statement_id; _ } ->
       Error
@@ -1016,30 +1051,52 @@ let render_unstring_delimited_by_operand_statement program = function
   | Model.Stmt_unstring_delimited_by_operand
       {
         source = Model.Expr_variable source;
-        delimiter = Model.Expr_variable delimiter;
+        delimiter;
         targets =
           [
             Model.Expr_variable left_target;
             Model.Expr_variable right_target;
           ];
+        pointer;
         _;
       } -> (
       match
         ( expression_variable_source program source.compact_name,
-          expression_variable_source program delimiter.compact_name,
+          render_byte_operand program delimiter,
           expression_variable_source program left_target.compact_name,
-          expression_variable_source program right_target.compact_name )
+          expression_variable_source program right_target.compact_name,
+          (match pointer with
+          | None -> Ok []
+          | Some (Model.Expr_variable pointer) -> (
+              match expression_variable_source program pointer.compact_name with
+              | Ok pointer_name ->
+                  Ok [ Printf.sprintf "        WITH POINTER %s" pointer_name ]
+              | Error error -> Error error)
+          | Some expression ->
+              Error
+                (render_error ~model_id:(Model.id_of_expression expression)
+                   ~code:"CABOL-RENDER-SHAPE"
+                   ~message:
+                     "Midnight runtime UNSTRING pointer must be a variable")) )
       with
-      | Ok source_name, Ok delimiter_name, Ok left_name, Ok right_name ->
+      | ( Ok source_name,
+          Ok delimiter_name,
+          Ok left_name,
+          Ok right_name,
+          Ok pointer_lines ) ->
           Ok
-            [
+            ([
               Printf.sprintf "    UNSTRING %s" source_name;
               Printf.sprintf "        DELIMITED BY %s" delimiter_name;
               Printf.sprintf "        INTO %s %s" left_name right_name;
-              "    END-UNSTRING.";
             ]
-      | Error error, _, _, _ | _, Error error, _, _
-      | _, _, Error error, _ | _, _, _, Error error ->
+            @ pointer_lines
+            @ [
+              "    END-UNSTRING.";
+            ])
+      | Error error, _, _, _, _ | _, Error error, _, _, _
+      | _, _, Error error, _, _ | _, _, _, Error error, _
+      | _, _, _, _, Error error ->
           Error [ error ])
   | Model.Stmt_unstring_delimited_by_operand { statement_id; _ } ->
       Error
@@ -1972,6 +2029,283 @@ let render_midnight_runtime_unstring_delimiter_program program =
           render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
             ~message:
               "Midnight runtime UNSTRING renderer expects one entry point";
+        ]
+
+let render_runtime_pointer_move_statement program = function
+  | Model.Stmt_assign
+      {
+        target = Model.Expr_variable target;
+        source = Model.Expr_variable source;
+        _;
+      } -> (
+      match
+        ( expression_variable_source program source.compact_name,
+          expression_variable_source program target.compact_name )
+      with
+      | Ok source_name, Ok target_name ->
+          Ok [ Printf.sprintf "    MOVE %s TO %s." source_name target_name ]
+      | Error error, _ | _, Error error -> Error [ error ])
+  | Model.Stmt_assign { statement_id; _ } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight runtime pointer MOVE renderer expects variable \
+               operands";
+        ]
+  | Model.Stmt_call { statement_id; _ }
+  | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_string_delimited_by_size { statement_id; _ }
+  | Model.Stmt_string_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_inspect_replacing { statement_id; _ }
+  | Model.Stmt_inspect_tallying { statement_id; _ }
+  | Model.Stmt_reject { statement_id; _ }
+  | Model.Stmt_return { statement_id; _ }
+  | Model.Stmt_exit_circuit { statement_id }
+  | Model.Stmt_goback { statement_id } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight runtime pointer MOVE renderer expected a MOVE \
+               statement first";
+        ]
+
+let render_midnight_runtime_string_pointer_program program =
+  match program.Model.entry_points with
+  | [ entry ] -> (
+      match (entry.public_arguments, entry.statements) with
+      | ( [ delimiter_argument; pointer_argument ],
+          [ copy_pointer; string_statement; return_statement ] ) -> (
+          match
+            ( render_runtime_pointer_move_statement program copy_pointer,
+              render_string_delimited_by_operand_statement program
+                string_statement,
+              render_return_statement program return_statement,
+              return_variable_declaration program return_statement )
+          with
+          | Error errors, _, _, _ | _, Error errors, _, _
+          | _, _, Error errors, _ ->
+              Error errors
+          | _, _, _, None ->
+              Error
+                [
+                  render_error ~model_id:entry.entry_id
+                    ~code:"CABOL-RENDER-SHAPE"
+                    ~message:
+                      "Midnight runtime STRING pointer renderer expects a \
+                       bound return value";
+                ]
+          | Ok move_lines, Ok string_lines, Ok return_lines, Some return_decl
+            when delimiter_argument.privacy_role = Model.Public_entry_input
+                 && delimiter_argument.semantic_domain = Model.Domain_byte_vector
+                 && pointer_argument.privacy_role = Model.Public_entry_input
+                 && pointer_argument.semantic_domain = Model.Domain_integer
+                 && return_decl.privacy_role = Model.Local_scratch
+                 && return_decl.semantic_domain = Model.Domain_byte_vector
+            -> (
+              let working_declarations =
+                program.declarations
+                |> List.filter (fun declaration ->
+                       declaration.Model.privacy_role = Model.Local_scratch)
+              in
+              match
+                ( render_declaration_list render_initialized_constant_declaration
+                    working_declarations,
+                  render_declaration ~level:"    05" delimiter_argument,
+                  render_declaration ~level:"    05" pointer_argument )
+              with
+              | Ok working_lines, Ok delimiter_line, Ok pointer_line ->
+                  let source =
+                    concat_lines
+                      ([
+                         "IDENTIFICATION DIVISION.";
+                         Printf.sprintf "CONTRACT-ID. %s."
+                           program.contract_name;
+                         "";
+                         "ENVIRONMENT DIVISION.";
+                         "CONFIGURATION SECTION.";
+                         "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+                         "";
+                         "DATA DIVISION.";
+                         "WORKING-STORAGE SECTION.";
+                       ]
+                      @ working_lines
+                      @ [
+                          "";
+                          "LINKAGE SECTION.";
+                          Printf.sprintf "01  %s-INPUTS." entry.source_name;
+                          delimiter_line;
+                          pointer_line;
+                          "";
+                          "PROCEDURE DIVISION.";
+                          Printf.sprintf "ENTRY-POINT %s USING %s %s."
+                            entry.source_name delimiter_argument.source_name
+                            pointer_argument.source_name;
+                        ]
+                      @ move_lines @ string_lines @ return_lines
+                      @ [
+                          "";
+                          Printf.sprintf "END CONTRACT %s."
+                            program.contract_name;
+                        ])
+                  in
+                  Ok
+                    {
+                      renderer_id = positive_renderer_id;
+                      program_id = program.program_id;
+                      contract_name = program.contract_name;
+                      target = program.target;
+                      source;
+                      source_model_ids = all_ids program;
+                    }
+              | Error errors, _, _ -> Error errors
+              | _, Error error, _ | _, _, Error error -> Error [ error ])
+          | Ok _, Ok _, Ok _, Some _ ->
+              Error
+                [
+                  render_error ~model_id:entry.entry_id
+                    ~code:"CABOL-RENDER-SHAPE"
+                    ~message:
+                      "Midnight runtime STRING pointer renderer expects a \
+                       public delimiter, public integer pointer input, and \
+                       local byte-vector return";
+                ])
+      | _ ->
+          Error
+            [
+              render_error ~model_id:entry.entry_id ~code:"CABOL-RENDER-SHAPE"
+                ~message:
+                  "Midnight runtime STRING pointer renderer expects delimiter \
+                   and pointer arguments, MOVE, STRING, and return";
+            ])
+  | _ ->
+      Error
+        [
+          render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight runtime STRING pointer renderer expects one entry \
+               point";
+        ]
+
+let render_midnight_runtime_unstring_pointer_program program =
+  match program.Model.entry_points with
+  | [ entry ] -> (
+      match (entry.public_arguments, entry.statements) with
+      | ( [ pointer_argument ],
+          [ copy_pointer; unstring_statement; concat_statement; return_statement ]
+        ) -> (
+          match
+            ( render_runtime_pointer_move_statement program copy_pointer,
+              render_unstring_delimited_by_operand_statement program
+                unstring_statement,
+              render_string_delimited_by_size_statement program concat_statement,
+              render_return_statement program return_statement,
+              return_variable_declaration program return_statement )
+          with
+          | Error errors, _, _, _, _ | _, Error errors, _, _, _
+          | _, _, Error errors, _, _ | _, _, _, Error errors, _ ->
+              Error errors
+          | _, _, _, _, None ->
+              Error
+                [
+                  render_error ~model_id:entry.entry_id
+                    ~code:"CABOL-RENDER-SHAPE"
+                    ~message:
+                      "Midnight runtime UNSTRING pointer renderer expects a \
+                       bound return value";
+                ]
+          | ( Ok move_lines,
+              Ok unstring_lines,
+              Ok concat_lines_,
+              Ok return_lines,
+              Some return_decl )
+            when pointer_argument.privacy_role = Model.Public_entry_input
+                 && pointer_argument.semantic_domain = Model.Domain_integer
+                 && return_decl.privacy_role = Model.Local_scratch
+                 && return_decl.semantic_domain = Model.Domain_byte_vector
+            -> (
+              let working_declarations =
+                program.declarations
+                |> List.filter (fun declaration ->
+                       declaration.Model.privacy_role = Model.Local_scratch)
+              in
+              match
+                ( render_declaration_list render_initialized_constant_declaration
+                    working_declarations,
+                  render_declaration ~level:"    05" pointer_argument )
+              with
+              | Ok working_lines, Ok pointer_line ->
+                  let source =
+                    concat_lines
+                      ([
+                         "IDENTIFICATION DIVISION.";
+                         Printf.sprintf "CONTRACT-ID. %s."
+                           program.contract_name;
+                         "";
+                         "ENVIRONMENT DIVISION.";
+                         "CONFIGURATION SECTION.";
+                         "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+                         "";
+                         "DATA DIVISION.";
+                         "WORKING-STORAGE SECTION.";
+                       ]
+                      @ working_lines
+                      @ [
+                          "";
+                          "LINKAGE SECTION.";
+                          Printf.sprintf "01  %s-INPUTS." entry.source_name;
+                          pointer_line;
+                          "";
+                          "PROCEDURE DIVISION.";
+                          Printf.sprintf "ENTRY-POINT %s USING %s."
+                            entry.source_name pointer_argument.source_name;
+                        ]
+                      @ move_lines @ unstring_lines @ concat_lines_
+                      @ return_lines
+                      @ [
+                          "";
+                          Printf.sprintf "END CONTRACT %s."
+                            program.contract_name;
+                        ])
+                  in
+                  Ok
+                    {
+                      renderer_id = positive_renderer_id;
+                      program_id = program.program_id;
+                      contract_name = program.contract_name;
+                      target = program.target;
+                      source;
+                      source_model_ids = all_ids program;
+                    }
+              | Error errors, _ -> Error errors
+              | _, Error error -> Error [ error ])
+          | Ok _, Ok _, Ok _, Ok _, Some _ ->
+              Error
+                [
+                  render_error ~model_id:entry.entry_id
+                    ~code:"CABOL-RENDER-SHAPE"
+                    ~message:
+                      "Midnight runtime UNSTRING pointer renderer expects a \
+                       public integer pointer input and local byte-vector \
+                       return";
+                ])
+      | _ ->
+          Error
+            [
+              render_error ~model_id:entry.entry_id ~code:"CABOL-RENDER-SHAPE"
+                ~message:
+                  "Midnight runtime UNSTRING pointer renderer expects pointer \
+                   argument, MOVE, UNSTRING, STRING, and return";
+            ])
+  | _ ->
+      Error
+        [
+          render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight runtime UNSTRING pointer renderer expects one entry \
+               point";
         ]
 
 let render_length_of_assignment_statement program = function
@@ -2991,6 +3325,14 @@ let render_midnight_program program =
     String.equal program.Model.program_id
       "model:program:midnight:runtime-unstring-delimiter"
   then render_midnight_runtime_unstring_delimiter_program program
+  else if
+    String.equal program.Model.program_id
+      "model:program:midnight:runtime-string-pointer"
+  then render_midnight_runtime_string_pointer_program program
+  else if
+    String.equal program.Model.program_id
+      "model:program:midnight:runtime-unstring-pointer"
+  then render_midnight_runtime_unstring_pointer_program program
   else if
     String.equal program.Model.program_id
       "model:program:midnight:fixed-byte-length"
