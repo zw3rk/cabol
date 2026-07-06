@@ -257,11 +257,25 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `ProbeValidOutputsProject` confirmed that unfolding
 > `CardanoLedgerApi.V3.Contexts.validOutputs` leaves the unreferenceable local
 > recursor `validOutputs.go✝ [out1, out2, out3] = true`; `#check` cannot name
-> `validOutputs.go`. Do not retry output-list nil rewriting, broad address
-> bridging, or direct `validOutputs` projection as standalone fixes. The next
-> useful Bank-00 pass should target a narrow prepared CEK/helper bridge for the
-> exact three-output data/value tail, especially the lovelace/data side, without
-> relying on the opaque `validOutputs` recursor.
+> `validOutputs.go`. A later scratch probe found a usable cons-style theorem
+> instead: `CabolBlaster.ProbeValidOutputsCons` proves
+> `validOutputs (out :: rest) = (validTxOutValue out.txOutValue &&
+> validOutputs rest)` by `rfl`, and `probeValidOutputsThird` derives output-3
+> value validity for the exact three-output list. A focused
+> `CabolBlaster.ProbeOutputLovelaceBridge` then proved
+> `cabolDataTxOutLovelace (IsData.toData output) = lovelaceOf output.txOutValue`
+> from `validTxOutValue output.txOutValue = true`, with explicit impossible
+> non-Ada policy/token branches. Wiring both the address and lovelace bridges
+> into `CabolBlaster.TheoremsSignerRedeemerEqualsIntegerTailTrace` derived
+> `hOutput3ValidValue`, `hOutput3DataLovelace`, and the rewritten data-level
+> lower bound; the trace still ended at one `IfThenElse` / output-data CEK
+> residual (1,576 lines), and the matching strict
+> `CabolBlaster.TheoremsSignerRedeemerAddressLovelaceTail` timed out under a
+> 300s direct Lean cap. Do not retry output-list nil rewriting, broad address
+> bridging, direct `validOutputs.go✝` projection, or address+lovelace bridge
+> facts as standalone fixes. The next useful Bank-00 pass should target a
+> narrow prepared CEK/helper bridge for the exact three-output data/value tail
+> after those facts are already available.
 > A follow-up Bank-00 constructor-tag/datum-shape scratch in the same
 > workspace split the current redeemer `Data.Constr` tag and simplified
 > the spending datum shape before tracing the final residual. The
