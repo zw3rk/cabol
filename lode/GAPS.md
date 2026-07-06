@@ -1633,6 +1633,22 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > promote input-datum normalization alone as Bank-09 closure; the next
 > useful local bridge is likely redeemer-field helper extraction/rewrite
 > or a deeper mapped-input CEK continuation bridge.
+> The follow-up redeemer helper extraction in the same indexed workdir
+> split the redeemer constructor and fields enough to expose
+> `hSource8IndexedDatumField : ... = redeemerField0`,
+> `hSource11IndexedDatumField : ... = redeemerField1`, and
+> `hSource12IndexedOutput` over concrete attacker-address /
+> withdrawn-lovelace fields. The trace target still builds quickly
+> (`CabolBlaster.TheoremsIndexedTrace` in 26s,
+> `/tmp/cabol-bank09-indexed-redeemer-tail-trace.log`, 7,048 lines) and
+> leaves the same two `cabolRunDataListOpResidual 9776` goals below the
+> private `txInfoInputsToListData.go✝` continuation. Replacing the trace
+> with `blaster (timeout: 10)` timed out under a 300s shell cap after
+> replaying `Prepared` and specializing fuel 10,000
+> (`/tmp/cabol-bank09-indexed-redeemer-tail-blaster.log`). Do not
+> promote redeemer-field extraction alone as Bank-09 closure; it is a
+> useful branch-local normalization step, but the blocker remains the
+> mapped-input CEK continuation/proof bridge.
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
 > scratch bounded-list splitting plus broad simplification also timed out.
