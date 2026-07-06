@@ -56,6 +56,7 @@ type scenario =
   | Verifier_reject
   | Contract_reject
   | Verified_incomplete_replay_coverage
+  | Verified_bulletin_bundle_success
 
 let property_midnight_replay_schema =
   "midnight-proof-runner-replay-schema"
@@ -95,7 +96,7 @@ let field_identity_contract_name =
 let boolean_identity_contract_name =
   (Generated_model.midnight_boolean_identity_program ()).contract_name
 
-let scenario_count = 32
+let scenario_count = 33
 
 let default_config =
   {
@@ -732,6 +733,10 @@ let bulletin_message_hex = repeated_hex "41" 64
 let bulletin_author_hex =
   "f00102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
 
+let bulletin_zero_message_hex = repeated_hex "00" 64
+
+let bulletin_zero_author_hex = repeated_hex "00" 32
+
 let bulletin_post_proof_runner_script =
   Printf.sprintf
     "#!/bin/sh\n\
@@ -749,6 +754,33 @@ let bulletin_post_proof_runner_script =
      printf 'proof runner replay should not run\\n' >&2\n\
      exit 41\n"
     bulletin_message_hex bulletin_author_hex
+
+let bulletin_bundle_proof_runner_script =
+  Printf.sprintf
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  if grep -q '\"post_message\"' \"$4\"; then\n\
+     \    printf '{\"circuit\":\"post_message\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"board_status\",\"value\":{\"integer\":\"1\"}},{\"compactName\":\"current_message\",\"value\":{\"bytesHex\":\"%s\"}},{\"compactName\":\"author_public_key\",\"value\":{\"bytesHex\":\"%s\"}}]}\\n' > \"$5\"\n\
+     \    printf '{\"circuit\":\"post_message\",\"verified\":true}\\n' > \"$6\"\n\
+     \    printf 'proved %%s verified %%s\\n' \"$5\" \"$6\"\n\
+     \    exit 0\n\
+     \  fi\n\
+     \  if grep -q '\"CLEAR-MESSAGE\"' \"$4\" || grep -q '\"clear_message\"' \"$4\"; then\n\
+     \    printf '{\"circuit\":\"clear_message\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"board_status\",\"value\":{\"integer\":\"0\"}},{\"compactName\":\"current_message\",\"value\":{\"bytesHex\":\"%s\"}},{\"compactName\":\"author_public_key\",\"value\":{\"bytesHex\":\"%s\"}}]}\\n' > \"$5\"\n\
+     \    printf '{\"circuit\":\"clear_message\",\"verified\":true}\\n' > \"$6\"\n\
+     \    printf 'proved %%s verified %%s\\n' \"$5\" \"$6\"\n\
+     \    exit 0\n\
+     \  fi\n\
+     fi\n\
+     printf 'proof runner replay should not run\\n' >&2\n\
+     exit 41\n"
+    bulletin_message_hex bulletin_author_hex bulletin_zero_message_hex
+    bulletin_zero_author_hex
 
 let overwide_public_input_code =
   "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:"
@@ -1017,6 +1049,41 @@ let bulletin_post_replay_input =
     }\n"
     bulletin_message_hex base_secret_hex
 
+let bulletin_clear_replay_input =
+  Printf.sprintf
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PRIVACY-BULLETIN-BOARD\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"CLEAR-MESSAGE\",\n\
+    \  \"entryArguments\": [],\n\
+    \  \"ledgerSnapshots\": [\n\
+    \    { \"compactName\": \"board_status\", \"value\": { \"integer\": \"1\" } },\n\
+    \    { \"compactName\": \"author_public_key\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+    \  ],\n\
+    \  \"witnessReturns\": [\n\
+    \    { \"compactName\": \"get_local_witness\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+    \  ]\n\
+    }\n"
+    bulletin_author_hex base_secret_hex
+
+let bulletin_bundle_replay_input =
+  Printf.sprintf
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input-bundle\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PRIVACY-BULLETIN-BOARD\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"replays\": [\n\
+    %s,\n\
+    %s\n\
+    \  ]\n\
+    }\n"
+    bulletin_post_replay_input bulletin_clear_replay_input
+
 let scenario_name = function
   | Static_readiness -> "static-readiness"
   | Successful_replay -> "successful-replay"
@@ -1054,6 +1121,7 @@ let scenario_name = function
   | Verifier_reject -> "verifier-reject"
   | Contract_reject -> "contract-reject"
   | Verified_incomplete_replay_coverage -> "verified-incomplete-replay-coverage"
+  | Verified_bulletin_bundle_success -> "verified-bulletin-bundle-success"
 
 let scenario_trusted_success = function
   | Verified_success | Verified_disclosed_write_success
@@ -1062,7 +1130,7 @@ let scenario_trusted_success = function
   | Verified_ledger_bytes_success | Verified_field_identity_success
   | Verified_boolean_identity_success | Verified_boolean_identity_false_success
   | Verified_byte_constant_success | Verified_boolean_value_constant_success
-  | Verified_incomplete_replay_coverage ->
+  | Verified_incomplete_replay_coverage | Verified_bulletin_bundle_success ->
       true
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot | Field_identity_over_modulus
@@ -1083,7 +1151,8 @@ let scenario_gate_status = function
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_field_identity_success
   | Verified_boolean_identity_success | Verified_boolean_identity_false_success
-  | Verified_byte_constant_success | Verified_boolean_value_constant_success ->
+  | Verified_byte_constant_success | Verified_boolean_value_constant_success
+  | Verified_bulletin_bundle_success ->
       "proof-runner-success-trusted"
   | Verified_incomplete_replay_coverage ->
       "blocked-incomplete-proof-circuit-replay-coverage"
@@ -1103,7 +1172,8 @@ let scenario_promotion_status = function
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_field_identity_success
   | Verified_boolean_identity_success | Verified_boolean_identity_false_success
-  | Verified_byte_constant_success | Verified_boolean_value_constant_success ->
+  | Verified_byte_constant_success | Verified_boolean_value_constant_success
+  | Verified_bulletin_bundle_success ->
       "promoted-official-direct-zkir"
   | Verified_incomplete_replay_coverage ->
       "blocked-incomplete-proof-circuit-replay-coverage"
@@ -1115,7 +1185,8 @@ let scenario_official_success = function
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_field_identity_success
   | Verified_boolean_identity_success | Verified_boolean_identity_false_success
-  | Verified_byte_constant_success | Verified_boolean_value_constant_success ->
+  | Verified_byte_constant_success | Verified_boolean_value_constant_success
+  | Verified_bulletin_bundle_success ->
       true
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot | Field_identity_over_modulus
@@ -1136,7 +1207,7 @@ let scenario_proof_runner_succeeded = function
   | Verified_ledger_bytes_success | Verified_field_identity_success
   | Verified_boolean_identity_success | Verified_boolean_identity_false_success
   | Verified_byte_constant_success | Verified_boolean_value_constant_success
-  | Verified_incomplete_replay_coverage ->
+  | Verified_incomplete_replay_coverage | Verified_bulletin_bundle_success ->
       true
   | Static_readiness | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
@@ -1175,10 +1246,11 @@ let scenario_verifier_circuit_matches = function
   | _ -> Some true
 
 let scenario_trusted_proof_artifact_count = function
-  | Verified_incomplete_replay_coverage -> 6
+  | Verified_incomplete_replay_coverage | Verified_bulletin_bundle_success -> 6
   | _ -> 3
 
 let scenario_replay_input_validation_status = function
+  | Verified_bulletin_bundle_success -> Some "replay-bundle-inputs-valid"
   | Successful_replay | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
@@ -1221,6 +1293,8 @@ let scenario_replay_input_top_level_shape_status = function
   | Verification_success_conflict | Verification_success_not_boolean
   | Verifier_reject | Contract_reject | Verified_incomplete_replay_coverage ->
       Some "replay-top-level-valid"
+  | Verified_bulletin_bundle_success ->
+      None
 
 let scenario_replay_input_section_shape_status = function
   | Successful_replay | Verified_success | Verified_disclosed_write_success
@@ -1239,6 +1313,8 @@ let scenario_replay_input_section_shape_status = function
   | Verification_success_not_boolean | Verifier_reject | Contract_reject
   | Verified_incomplete_replay_coverage ->
       Some "replay-sections-valid"
+  | Verified_bulletin_bundle_success ->
+      None
   | Replay_missing_entry_arguments_section ->
       Some "replay-section-shape-invalid"
   | Static_readiness | Replay_invalid_json | Replay_top_level_array -> None
@@ -1262,7 +1338,8 @@ let scenario_contract = function
   | Verified_boolean_identity_success | Verified_boolean_identity_false_success
   | Boolean_identity_wrong_domain ->
       boolean_identity_contract_name
-  | Verified_incomplete_replay_coverage -> "PRIVACY-BULLETIN-BOARD"
+  | Verified_incomplete_replay_coverage | Verified_bulletin_bundle_success ->
+      "PRIVACY-BULLETIN-BOARD"
   | Static_readiness | Successful_replay | Verified_success
   | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
   | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
@@ -1289,7 +1366,8 @@ let scenario_expectation = function
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_field_identity_success
   | Verified_boolean_identity_success | Verified_boolean_identity_false_success
-  | Verified_byte_constant_success | Verified_boolean_value_constant_success ->
+  | Verified_byte_constant_success | Verified_boolean_value_constant_success
+  | Verified_bulletin_bundle_success ->
       ( "proof-runner-prove-and-verify-succeeded-verified",
         "verification",
         "proof-runner-prove-and-verify-succeeded-verified",
@@ -1425,7 +1503,8 @@ let scenario_missing_digest_fields = function
   | Proof_output_not_object
   | Verification_circuit_mismatch | Verification_output_not_object
   | Verification_success_conflict | Verification_success_not_boolean
-  | Verifier_reject | Contract_reject | Verified_incomplete_replay_coverage ->
+  | Verifier_reject | Contract_reject | Verified_incomplete_replay_coverage
+  | Verified_bulletin_bundle_success ->
       []
 
 type expected_machine_diagnostic = {
@@ -1468,7 +1547,8 @@ let scenario_expected_machine_diagnostics scenario =
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_field_identity_success
   | Verified_boolean_identity_success | Verified_boolean_identity_false_success
-  | Verified_byte_constant_success | Verified_boolean_value_constant_success ->
+  | Verified_byte_constant_success | Verified_boolean_value_constant_success
+  | Verified_bulletin_bundle_success ->
       []
   | Static_readiness | Replay_invalid_json | Replay_top_level_array
   | Verification_circuit_mismatch | Verification_output_not_object
@@ -1530,7 +1610,8 @@ let scenario_for_iteration seed iteration =
   | 28 -> Verified_boolean_identity_success
   | 29 -> Verified_boolean_identity_false_success
   | 30 -> Boolean_identity_wrong_domain
-  | _ -> Verified_boolean_value_constant_success
+  | 31 -> Verified_boolean_value_constant_success
+  | _ -> Verified_bulletin_bundle_success
 
 module Model = Generated_model
 
@@ -1689,6 +1770,27 @@ let assert_list_items_string path field expected json =
         (Printf.sprintf "%s expected list for item field assertion"
            (String.concat "." path))
 
+let assert_list_items_bool path field expected json =
+  match json_list_path json path with
+  | Some items ->
+      List.iteri
+        (fun index item ->
+          match json_bool_path item [ field ] with
+          | Some actual when actual = expected -> ()
+          | Some actual ->
+              failwith
+                (Printf.sprintf "%s[%d].%s expected %b, got %b"
+                   (String.concat "." path) index field expected actual)
+          | None ->
+              failwith
+                (Printf.sprintf "%s[%d].%s expected bool %b"
+                   (String.concat "." path) index field expected))
+        items
+  | None ->
+      failwith
+        (Printf.sprintf "%s expected list for item field assertion"
+           (String.concat "." path))
+
 let contains_substring needle haystack =
   let needle_len = String.length needle in
   let haystack_len = String.length haystack in
@@ -1730,7 +1832,7 @@ let expected_ledger_replay_row = function
   | Proof_output_not_object | Verification_circuit_mismatch
   | Verification_output_not_object | Verification_success_conflict
   | Verification_success_not_boolean | Verifier_reject | Contract_reject
-  | Verified_incomplete_replay_coverage ->
+  | Verified_incomplete_replay_coverage | Verified_bulletin_bundle_success ->
       None
 
 let assert_ledger_replay_input_row scenario json =
@@ -1822,7 +1924,7 @@ let expected_entry_argument_replay_row = function
   | Proof_output_not_object | Verification_circuit_mismatch
   | Verification_output_not_object | Verification_success_conflict
   | Verification_success_not_boolean | Verifier_reject | Contract_reject
-  | Verified_incomplete_replay_coverage ->
+  | Verified_incomplete_replay_coverage | Verified_bulletin_bundle_success ->
       None
 
 let assert_entry_argument_replay_input_row scenario json =
@@ -1890,7 +1992,7 @@ let expected_ledger_write_output_row = function
   | Proof_output_not_object | Verification_circuit_mismatch
   | Verification_output_not_object | Verification_success_conflict
   | Verification_success_not_boolean | Verifier_reject | Contract_reject
-  | Verified_incomplete_replay_coverage ->
+  | Verified_incomplete_replay_coverage | Verified_bulletin_bundle_success ->
       None
 
 let assert_ledger_write_output_row scenario json =
@@ -8273,6 +8375,7 @@ let compile_midnight_replay_scenario scenario iteration =
         verification_success_not_boolean_proof_runner_script
     | Verified_incomplete_replay_coverage ->
         bulletin_post_proof_runner_script
+    | Verified_bulletin_bundle_success -> bulletin_bundle_proof_runner_script
     | Verified_disclosed_write_success -> disclosed_write_proof_runner_script
     | Verified_disclosed_bytes_success -> disclosed_bytes_proof_runner_script
     | Verified_disclosed_field_success -> disclosed_field_proof_runner_script
@@ -8314,6 +8417,10 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verified_incomplete_replay_coverage ->
         let path = Filename.concat dir "contract.midnight-replay-input.json" in
         write_text_file path bulletin_post_replay_input;
+        Some path
+    | Verified_bulletin_bundle_success ->
+        let path = Filename.concat dir "contract.midnight-replay-input.json" in
+        write_text_file path bulletin_bundle_replay_input;
         Some path
     | Verified_disclosed_write_success ->
         let path = Filename.concat dir "contract.midnight-replay-input.json" in
@@ -8461,7 +8568,7 @@ let compile_midnight_replay_scenario scenario iteration =
           parse_rendered_source "verified Boolean value constant model"
             (render_positive_or_fail "verified Boolean value constant model"
                (Model.midnight_boolean_value_constant_program ()))
-      | Verified_incomplete_replay_coverage ->
+      | Verified_incomplete_replay_coverage | Verified_bulletin_bundle_success ->
           parse_rendered_source "verified privacy bulletin board model"
             (render_positive_or_fail "verified privacy bulletin board model"
                (Model.midnight_privacy_bulletin_board_program ()))
@@ -8564,6 +8671,156 @@ let assert_replay_machine_diagnostics scenario json =
   List.iter2
     (assert_replay_machine_diagnostic_row scenario ~status ~outcome)
     expected rows
+
+let assert_bulletin_bundle_replay_run expected_circuit row =
+  assert_string [ "circuit" ] expected_circuit row;
+  assert_string [ "replayInputValidation"; "status" ] "replay-input-valid"
+    row;
+  assert_string [ "replayInputValidation"; "replayInputCircuit" ]
+    expected_circuit row;
+  assert_string
+    [ "replayInputValidation"; "replayInputPayload"; "topLevelShapeStatus" ]
+    "replay-top-level-valid" row;
+  assert_string
+    [ "replayInputValidation"; "replayInputPayload"; "sectionShapeStatus" ]
+    "replay-sections-valid" row;
+  assert_list_length
+    [ "replayInputValidation"; "replayInputPayload"; "inputRows" ]
+    3 row;
+  assert_string [ "proofRunnerInvocation"; "status" ] "succeeded" row;
+  assert_int [ "proofRunnerInvocation"; "exitCode" ] 0 row;
+  assert_string [ "proofRunnerInvocation"; "stdout"; "digestAlgorithm" ] "md5"
+    row;
+  assert_string [ "proofRunnerInvocation"; "stderr"; "digestAlgorithm" ] "md5"
+    row;
+  assert_bool [ "proofOutput"; "present" ] true row;
+  assert_string [ "proofOutput"; "digestAlgorithm" ] "sha256" row;
+  assert_bool [ "verificationOutput"; "present" ] true row;
+  assert_string [ "verificationOutput"; "digestAlgorithm" ] "sha256" row;
+  assert_string [ "verifierResult"; "status" ] "accepted" row;
+  assert_string [ "verifierResult"; "expectedCircuit" ] expected_circuit row;
+  assert_string [ "verifierResult"; "actualCircuit" ] expected_circuit row;
+  assert_bool [ "verifierResult"; "circuitMatches" ] true row;
+  assert_bool [ "verifierResult"; "verified" ] true row;
+  assert_string [ "verifierResult"; "successField" ] "verified" row;
+  assert_string [ "proofRunnerOutputValidation"; "status" ]
+    "proof-output-valid" row;
+  assert_int
+    [ "proofRunnerOutputValidation"; "expectedLedgerWriteOutputCount" ]
+    3 row;
+  assert_int
+    [ "proofRunnerOutputValidation"; "observedLedgerWriteOutputCount" ]
+    3 row;
+  assert_list_length [ "proofRunnerOutputValidation"; "ledgerWrites" ] 3 row
+
+let assert_bulletin_bundle_replay_artifact json =
+  assert_null [ "replayInputTopLevelShapeStatus" ] json;
+  assert_null [ "replayInputSectionShapeStatus" ] json;
+  assert_bool [ "officialDirectProofRunner"; "proofRunnerReplayBundleInput" ]
+    true json;
+  assert_int [ "officialDirectProofRunner"; "proofRunnerReplayRunCount" ] 2
+    json;
+  assert_string
+    [
+      "officialDirectProofRunner";
+      "replayInputValidation";
+      "replayInputExpansion";
+      "status";
+    ]
+    "replay-bundle-expanded" json;
+  assert_bool
+    [
+      "officialDirectProofRunner";
+      "replayInputValidation";
+      "replayInputExpansion";
+      "bundleInput";
+    ]
+    true json;
+  assert_int
+    [
+      "officialDirectProofRunner";
+      "replayInputValidation";
+      "replayInputExpansion";
+      "expandedReplayInputCount";
+    ]
+    2 json;
+  assert_list_length
+    [
+      "officialDirectProofRunner";
+      "replayInputValidation";
+      "replayInputValidations";
+    ]
+    2 json;
+  assert_string_list
+    [ "officialDirectProofRunner"; "requiredReplayCircuitNames" ]
+    [ "post_message"; "clear_message" ]
+    json;
+  assert_string_list
+    [ "officialDirectProofRunner"; "coveredReplayCircuitNames" ]
+    [ "post_message"; "clear_message" ]
+    json;
+  assert_string_list [ "officialDirectProofRunner"; "missingReplayCircuitNames" ]
+    [] json;
+  assert_string [ "officialDirectProofRunner"; "proofRunnerReplayCoverageStatus" ]
+    "complete-proof-circuit-coverage" json;
+  assert_bool
+    [ "officialDirectProofRunner"; "proofRunnerReplayCoverageComplete" ]
+    true json;
+  assert_int [ "officialDirectProofRunner"; "requiredReplayCircuitCount" ] 2
+    json;
+  assert_int [ "officialDirectProofRunner"; "coveredReplayCircuitCount" ] 2
+    json;
+  assert_int [ "officialDirectProofRunner"; "missingReplayCircuitCount" ] 0
+    json;
+  assert_string_list [ "officialDirectProofRunner"; "failures" ] [] json;
+  assert_list_length [ "officialDirectProofRunner"; "proofRunnerInvocations" ] 2
+    json;
+  assert_list_items_string [ "officialDirectProofRunner"; "proofRunnerInvocations" ]
+    "status" "succeeded" json;
+  assert_list_length [ "officialDirectProofRunner"; "proofRunnerReplayRuns" ] 2
+    json;
+  let replay_runs =
+    require_json_list "bulletin bundle replay runs"
+      [ "officialDirectProofRunner"; "proofRunnerReplayRuns" ]
+      json
+  in
+  (match replay_runs with
+  | [ post_run; clear_run ] ->
+      assert_bulletin_bundle_replay_run "post_message" post_run;
+      assert_bulletin_bundle_replay_run "clear_message" clear_run
+  | runs ->
+      failwith
+        (Printf.sprintf
+           "bulletin bundle expected two proofRunnerReplayRuns, got %d"
+           (List.length runs)));
+  assert_list_length [ "proofOutput" ] 2 json;
+  assert_list_length [ "verificationOutput" ] 2 json;
+  assert_list_length [ "proofOutputs" ] 2 json;
+  assert_list_length [ "verificationOutputs" ] 2 json;
+  assert_list_items_string [ "proofOutput" ] "digestAlgorithm" "sha256" json;
+  assert_list_items_string [ "verificationOutput" ] "digestAlgorithm" "sha256"
+    json;
+  assert_list_items_string [ "proofOutputs" ] "digestAlgorithm" "sha256" json;
+  assert_list_items_string [ "verificationOutputs" ] "digestAlgorithm" "sha256"
+    json;
+  assert_list_length [ "verifierResult" ] 2 json;
+  assert_list_items_string [ "verifierResult" ] "status" "accepted" json;
+  assert_list_items_string [ "verifierResult" ] "successField" "verified" json;
+  assert_list_items_bool [ "verifierResult" ] "verified" true json;
+  assert_list_length
+    [ "officialDirectProofRunner"; "proofRunnerOutputValidations" ]
+    2 json;
+  assert_list_items_string
+    [ "officialDirectProofRunner"; "proofRunnerOutputValidations" ]
+    "status" "proof-output-valid" json;
+  assert_string [ "commandSummaries"; "proofRunnerInvocation"; "status" ]
+    "not-run" json;
+  assert_bool [ "commandSummaries"; "proofRunnerInvocation"; "executed" ]
+    false json;
+  assert_bool
+    [ "commandSummaries"; "proofRunnerInvocation"; "executionResultPresent" ]
+    false json;
+  assert_bool [ "machineStatus"; "proofRunnerSucceeded" ] true json
 
 let assert_replay_artifact scenario json =
   let status, phase, code, outcome, proof_outputs_expected =
@@ -8730,6 +8987,8 @@ let assert_replay_artifact scenario json =
           "official-proof-runner-replay-incomplete-proof-circuit-coverage";
         ]
         json
+  | Verified_bulletin_bundle_success ->
+      assert_bulletin_bundle_replay_artifact json
   | _ -> ());
   assert_string [ "commandSummaries"; "versionProbe"; "format" ]
     "cabol-command-summary" json;
@@ -8780,14 +9039,40 @@ let assert_replay_artifact scenario json =
   | Proof_output_circuit_mismatch | Proof_output_not_object
   | Verification_circuit_mismatch | Verification_output_not_object
   | Verification_success_conflict | Verification_success_not_boolean
-  | Verifier_reject | Contract_reject | Verified_incomplete_replay_coverage ->
+  | Verifier_reject | Contract_reject | Verified_incomplete_replay_coverage
+  | Verified_bulletin_bundle_success ->
       assert_non_null [ "artifactDigests"; "preReplayProofArtifactIndex" ] json;
       assert_non_null [ "artifactDigests"; "replayInput" ] json;
       assert_string [ "replayInputFile"; "digestAlgorithm" ] "sha256" json;
       assert_string
         [ "sourceArtifactStatuses"; "preReplayProofArtifactIndex"; "digestAlgorithm" ]
         "sha256" json);
-  if proof_outputs_expected then (
+  if scenario = Verified_bulletin_bundle_success then (
+    assert_non_null [ "artifactDigests"; "proofOutput" ] json;
+    assert_non_null [ "artifactDigests"; "verificationOutput" ] json;
+    assert_string [ "digestBinding"; "status" ]
+      "trusted-proof-artifact-digests-recorded" json;
+    assert_non_null [ "digestBinding"; "replayInputDigest" ] json;
+    assert_non_null [ "digestBinding"; "proofOutputDigest" ] json;
+    assert_non_null [ "digestBinding"; "verificationOutputDigest" ] json;
+    let trusted_proof_artifact_count =
+      scenario_trusted_proof_artifact_count scenario
+    in
+    assert_int [ "digestBinding"; "trustedOfficialProofArtifactCount" ]
+      trusted_proof_artifact_count json;
+    assert_int [ "digestBinding"; "trustedOfficialProofArtifactDigestCount" ]
+      trusted_proof_artifact_count json;
+    assert_list_length [ "digestBinding"; "trustedOfficialProofArtifacts" ]
+      trusted_proof_artifact_count json;
+    assert_list_length [ "artifactDigests"; "trustedOfficialProofArtifacts" ]
+      trusted_proof_artifact_count json;
+    assert_list_items_string
+      [ "digestBinding"; "trustedOfficialProofArtifacts" ]
+      "digestAlgorithm" "sha256" json;
+    assert_list_items_string
+      [ "artifactDigests"; "trustedOfficialProofArtifacts" ]
+      "digestAlgorithm" "sha256" json)
+  else if proof_outputs_expected then (
     assert_string [ "commandSummaries"; "proofRunnerInvocation"; "format" ]
       "cabol-command-summary" json;
     assert_int [ "commandSummaries"; "proofRunnerInvocation"; "version" ] 1 json;
@@ -8990,6 +9275,68 @@ let assert_runner_machine_projection scenario replay_json manifest_json
   in
   assert_projection "manifest proof-runner machine projection" manifest_json;
   assert_projection "proof-index proof-runner machine projection" proof_index_json
+
+let assert_bulletin_bundle_manifest_and_proof_index scenario manifest_json
+    proof_index_json =
+  match scenario with
+  | Verified_bulletin_bundle_success ->
+      assert_bool [ "officialZkir" ] true manifest_json;
+      assert_bool [ "rawZkirEmitted" ] true manifest_json;
+      assert_bool [ "officialZkir" ] true proof_index_json;
+      assert_bool [ "rawZkirEmitted" ] true proof_index_json;
+      assert_string [ "officialDirectComparisonGate"; "status" ]
+        "blocked-release-ineligible-comparison-evidence" manifest_json;
+      assert_string
+        [ "officialDirectComparisonGate"; "byteComparisonStatus" ]
+        "compact-direct-byte-comparison-passed" manifest_json;
+      assert_string
+        [ "officialDirectComparisonGate"; "managedReferenceProvenance" ]
+        "official-direct-promoted-output" manifest_json;
+      assert_string
+        [ "officialDirectComparisonGate"; "managedReferenceTrustStatus" ]
+        "official-direct-self-reference-release-ineligible" manifest_json;
+      assert_bool
+        [ "officialDirectComparisonGate"; "managedReferenceReleaseEligible" ]
+        false manifest_json;
+      assert_bool [ "officialDirectComparisonGate"; "releaseGateSatisfied" ]
+        false manifest_json;
+      assert_bool
+        [ "officialDirectComparisonGate"; "enforcedForOfficialSuccess" ]
+        false manifest_json;
+      assert_string_list [ "officialDirectComparisonGate"; "proofCircuits" ]
+        [ "post_message"; "clear_message" ]
+        manifest_json;
+      assert_int [ "officialDirectComparisonGate"; "proofCircuitCount" ] 2
+        manifest_json;
+      assert_int
+        [ "officialDirectComparisonGate"; "byteComparisonAvailableCount" ]
+        2 manifest_json;
+      assert_int [ "officialDirectComparisonGate"; "byteComparisonMatchCount" ]
+        2 manifest_json;
+      assert_int
+        [ "officialDirectComparisonGate"; "byteComparisonMismatchCount" ]
+        0 manifest_json;
+      assert_int
+        [
+          "officialDirectComparisonGate";
+          "releaseEligibleByteComparisonMatchCount";
+        ]
+        0 manifest_json;
+      assert_int
+        [
+          "officialDirectComparisonGate";
+          "releaseIneligibleByteComparisonMatchCount";
+        ]
+        2 manifest_json;
+      assert_int
+        [ "officialDirectComparisonGate"; "officialDirectReferenceByteMatchCount" ]
+        2 manifest_json;
+      assert_string_list [ "officialDirectComparisonGate"; "failures" ]
+        [
+          "official-direct-comparison-release-provenance-ineligible";
+        ]
+        manifest_json
+  | _ -> ()
 
 type direct_comparison_scenario =
   | Direct_comparison_missing_reference
@@ -9324,6 +9671,8 @@ let run_midnight_replay_schema_property cfg =
         artifact_path := path;
         assert_replay_artifact scenario json;
         assert_runner_machine_projection scenario json manifest_json
+          proof_index_json;
+        assert_bulletin_bundle_manifest_and_proof_index scenario manifest_json
           proof_index_json;
         Printf.printf
           "generated-property-ok property=%s seed=%d iteration=%d "

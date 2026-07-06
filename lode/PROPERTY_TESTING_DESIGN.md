@@ -366,12 +366,20 @@ framework work. The phase sections below remain the full specification.
    mismatch, proof-output non-object artifact rejection,
    verification-output non-object artifact rejection, verifier rejection,
    verifier success alias conflict, non-Boolean verifier success alias
-   rejection, and verified incomplete proof-circuit replay coverage. It
+   rejection, verified incomplete proof-circuit replay coverage, and
+   verified bulletin-board bundle replay success from generated source.
+   The bundle case expands both `post_message` and `clear_message`
+   replay inputs, asserts complete proof-circuit coverage, digest-binds
+   proof/verifier output arrays, and keeps the direct comparison release
+   gate blocked as release-ineligible official-direct self-reference
+   evidence. It
    also checks the replay artifact's top-level selected external contract
    decision for stable ledger-v8 / ZKIR 2.1 proof-tool and proof-runner
-   contracts. The default generated count is now twenty-eight so the
-   default run covers all twenty-eight deterministic replay-schema
-   scenarios, including scalar Field disclosed-write replay. Map-shaped
+   contracts. The default generated count is now thirty-three so the
+   default run covers all thirty-three deterministic replay-schema
+   scenarios, including scalar Field disclosed-write replay, Boolean
+   identity/domain replay, and the generated bulletin-board bundle.
+   Map-shaped
    ledger snapshot replay validation now exists in focused Midnight
    backend coverage through ABI
    `mapBoundary` metadata and `value.mapEntries`, but it is deliberately
@@ -631,6 +639,13 @@ Current status:
   replay rows, structured redacted `ledgerWrites/current_value` and
   `ledgerWrites/ledger_key` proof-output validation rows, zero return
   outputs, verified promotion, and official success gate fields.
+- Implemented in the generated Midnight replay-schema property: a complete
+  two-circuit bulletin-board replay bundle from rendered generated
+  `PRIVACY-BULLETIN-BOARD` source. The property validates bundle
+  expansion, two proof-runner invocations, complete proof-circuit
+  coverage, redacted member replay rows, proof/verifier output arrays,
+  trusted digest binding, official-direct promotion, and the manifest
+  comparison gate's release-ineligible self-reference status.
 - Implemented in focused Midnight backend coverage, not yet in generated
   replay: map-shaped ledger snapshot input validation using ABI
   `mapBoundary` metadata, recursive key/value payload checks, duplicate
@@ -1564,7 +1579,8 @@ invalid replay JSON, non-object top-level replay JSON, a missing required
 verifier-output circuit mismatch, proof-output non-object artifact
 rejection, verification-output non-object artifact rejection, verifier
 rejection, verifier success alias conflict, non-Boolean verifier success
-alias rejection, verified incomplete proof-circuit replay coverage, and
+alias rejection, verified incomplete proof-circuit replay coverage,
+verified bulletin-board bundle replay success from generated source, and
 top-level selected external contract decision
 assertions for stable ledger-v8 / ZKIR 2.1 proof-tool and proof-runner
 contracts.
@@ -1588,8 +1604,9 @@ invalid replay files; only narrow duplicate diagnostic breadth remains.
 PBT-G has its first positive parser/lowerer intent guard, the current
 generated invalid machine diagnostic roundtrip guard across source and
 non-source replay locations, proof-runner replay-schema machine
-diagnostic row assertions for the current thirty-two generated replay
-scenarios, the first direct-comparison machine-schema property for
+diagnostic row assertions for the current thirty-three generated replay
+scenarios, including the complete generated bulletin-board bundle, the
+first direct-comparison machine-schema property for
 missing managed proof references, byte mismatches, and copied byte
 matches, and the first
 scalar/exact byte/scalar Field disclosed-write, scalar/byte-vector
@@ -1604,7 +1621,7 @@ spikes that do not claim implementation status.
 | Order | Status at HEAD | Slice | Build exactly this | Acceptance evidence |
 | --- | --- | --- | --- | --- |
 | PBT-A | Ongoing guard, implemented | preserve corpus smoke | Keep the existing corpus property executable untouched except for harness plumbing needed to coexist with generated tests. | `dune exec test/property/test_compiler_properties.exe` passes before and after every property-framework slice. |
-| PBT-B | Shipped | generated harness executable | Keep `test/property/test_generated_properties.ml` as the generated-property executable with deterministic seed/count/shrink-limit/target/backend/property/replay-output flags, generated-specific output, and the `midnight-proof-runner-replay-schema` property. The default count covers static readiness, untrusted pure replay, verified pure replay, verified fixed-byte constant replay, verified scalar disclosed-write replay, verified exact byte-vector disclosed-write replay, verified scalar Field disclosed-write replay, verified scalar Field identity replay from generated `FIELD-IDENTITY-OFFICIAL` source, verified scalar Boolean identity replay for true and false inputs from generated `BOOLEAN-IDENTITY-OFFICIAL` source, verified witness-backed hash-disclosure replay, verified scalar ledger replay, verified byte-vector ledger replay, scalar ledger overflow rejection, byte-vector exact-width rejection, scalar Field identity over-modulus and wrong-domain replay-validation rejection, scalar Boolean identity wrong-domain replay-validation rejection, overwide public input, invalid replay JSON, non-object top-level replay JSON, a missing required `entryArguments` replay section, proof-output circuit mismatch, verifier-output circuit mismatch, proof-output non-object artifact rejection, verification-output non-object artifact rejection, verifier rejection, verifier success alias conflict, non-Boolean verifier success alias rejection, and verified incomplete proof-circuit replay coverage. The replay property now also asserts top-level replay shape status, redacted public-input rows plus artifact-level scalar Field boundary metadata, redacted Boolean public-input rows, redacted `witnessReturns` proof-setup rows, structured ledger-write proof-output rows for the generated scalar, exact byte-vector, scalar Field, and witness-hash scenarios, stable proof-runner `machineDiagnostics` row phase/code/redaction/location identity for every scenario, exact manifest/proof-index machine-row projection, and top-level selected external contract decision fields for stable ledger-v8 / ZKIR 2.1 proof-tool and proof-runner contracts. The Field and Boolean identity replay JSON plus `scenario_contract` assertions derive the contract from the generated model, keeping replay manifests aligned with generated source. Keep map-shaped replay validation as focused backend coverage until official map lookup proof artifacts exist. | `dune exec test/property/test_generated_properties.exe` and the explicit seed/filter command above pass independently from the corpus executable. |
+| PBT-B | Shipped | generated harness executable | Keep `test/property/test_generated_properties.ml` as the generated-property executable with deterministic seed/count/shrink-limit/target/backend/property/replay-output flags, generated-specific output, and the `midnight-proof-runner-replay-schema` property. The default count covers static readiness, untrusted pure replay, verified pure replay, verified fixed-byte constant replay, verified scalar disclosed-write replay, verified exact byte-vector disclosed-write replay, verified scalar Field disclosed-write replay, verified scalar Field identity replay from generated `FIELD-IDENTITY-OFFICIAL` source, verified scalar Boolean identity replay for true and false inputs from generated `BOOLEAN-IDENTITY-OFFICIAL` source, verified witness-backed hash-disclosure replay, verified scalar ledger replay, verified byte-vector ledger replay, scalar ledger overflow rejection, byte-vector exact-width rejection, scalar Field identity over-modulus and wrong-domain replay-validation rejection, scalar Boolean identity wrong-domain replay-validation rejection, overwide public input, invalid replay JSON, non-object top-level replay JSON, a missing required `entryArguments` replay section, proof-output circuit mismatch, verifier-output circuit mismatch, proof-output non-object artifact rejection, verification-output non-object artifact rejection, verifier rejection, verifier success alias conflict, non-Boolean verifier success alias rejection, verified incomplete proof-circuit replay coverage, and verified complete bulletin-board bundle replay from generated `PRIVACY-BULLETIN-BOARD` source. The replay property now also asserts top-level replay shape status, redacted public-input rows plus artifact-level scalar Field boundary metadata, redacted Boolean public-input rows, redacted `witnessReturns` proof-setup rows, structured ledger-write proof-output rows for the generated scalar, exact byte-vector, scalar Field, witness-hash, and bulletin-board scenarios, stable proof-runner `machineDiagnostics` row phase/code/redaction/location identity for every scenario, exact manifest/proof-index machine-row projection, complete two-circuit replay coverage for the bundle, release-ineligible direct-comparison gate facts, and top-level selected external contract decision fields for stable ledger-v8 / ZKIR 2.1 proof-tool and proof-runner contracts. The Field, Boolean identity, and bulletin-board replay JSON plus `scenario_contract` assertions derive the contract from generated models, keeping replay manifests aligned with generated source. Keep map-shaped replay validation as focused backend coverage until official map lookup proof artifacts exist. | `dune exec test/property/test_generated_properties.exe` and the explicit seed/filter command above pass independently from the corpus executable. |
 | PBT-C | Shipped | typed model skeleton | Keep `test/property/generated_model.ml` as the source-free typed model layer for targets, backend modes, programs, divisions, sections, declarations, expressions, statements, entry points, scenarios, and expected outcomes. Every generated node carries a stable model ID. | `dune exec test/property/test_generated_properties.exe -- --property generated-model-skeleton` constructs one Cardano scalar program, one Midnight pure-hash program, one Midnight scalar disclosed ledger-write program, one Midnight exact byte-vector disclosed ledger-write program, one Midnight scalar Field disclosed ledger-write program, one Midnight scalar Field `FUNCTION IDENTITY` assignment-return program, one Midnight scalar Boolean `FUNCTION IDENTITY` assignment-return program, one Midnight scalar read-only ledger program, one Midnight byte-vector read-only ledger program, one Midnight fixed-byte constant return program, one Midnight Boolean value constant return program, one Midnight witness-backed hash-disclosure program, one Midnight two-entry privacy bulletin-board program, one invalid target case, and one overwide-boundary scenario without rendering strings. |
 | PBT-D | Shipped | canonical declaration intent | Keep `Generated_model.validate_program` and `validate_scenario` as the source-free invariant gate for `(source spelling, canonical PIC, canonical USAGE, semantic domain, privacy role, boundary phase, expected diagnostic)`. Encode the `OCTET-VECTOR` byte-domain and `ZK-FIELD-ELEMENT` scalar-domain decisions here, not in renderers. | `dune exec test/property/test_generated_properties.exe -- --property generated-model-invariants` rejects `PLUTUS-UPLC-V3` modeled as success, byte/scalar mixed declarations, width-based reinterpretation of 32-byte values as field scalars, field sugar reinterpreted as bytes, missing invalid-profile diagnostics, and overwide boundary values modeled as success. |
 | PBT-E | Shipped for first positive slice plus scalar/exact byte/scalar Field disclosed-write, Field/Boolean identity assignment-return, scalar/byte-vector ledger-read, fixed-byte/Boolean constant, witness-backed hash-disclosure, and two-entry bulletin-board broadening | positive renderers | Keep `test/property/generated_renderer.ml` as the first positive renderer layer. It renders complete `CARDANO-UPLC-V3` and `MIDNIGHT-ZKIR-V1` CABOL for the Cardano scalar, Midnight pure-hash, Midnight scalar disclosed ledger write, Midnight exact byte-vector disclosed ledger write, Midnight scalar Field disclosed ledger write, Midnight scalar Field `FUNCTION IDENTITY` assignment-return, Midnight scalar Boolean `FUNCTION IDENTITY` assignment-return, Midnight scalar read-only ledger, Midnight byte-vector read-only ledger, Midnight fixed-byte constant return, Midnight Boolean value constant return, Midnight witness-backed hash-disclosure, and Midnight privacy bulletin-board models, validates models before rendering, and uses only v1 Midnight forms: intrinsic `FUNCTION PERSISTENT-HASH`, intrinsic `FUNCTION IDENTITY`, byte-vector declarations, canonical `PIC 9(78) USAGE IS COMPUTATIONAL-X` scalar Field declarations, canonical `PIC BOOLEAN` Boolean declarations, initialized `WORKING-STORAGE`, `WITNESS-STORAGE`, explicit `CALL "GET-LOCAL-WITNESS" RETURNING target`, authored guard `REJECT-TRANSACTION CODE ...`, source-to-target disclosure, `LEDGER-STORAGE`, and `GOBACK RETURNING` for read-only ledger or local constant returns. | `dune exec test/property/test_generated_properties.exe -- --property generated-model-positive-renderers` renders all current positive models, parses them through the real parser, checks parsed targets and parsed/lowered intent, and rejects invalid-target/invariant-broken models before source output. |

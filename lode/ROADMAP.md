@@ -139,6 +139,12 @@ shape: its typed model and positive renderer emit the full two-entry
 `PRIVACY-BULLETIN-BOARD`, and the replay-schema property compiles the
 rendered generated source while still supplying only the single
 `post_message` replay input.
+The same generated source is now also used by the generated
+`verified-bulletin-bundle-success` replay-schema scenario, which expands
+both `post_message` and `clear_message` bundle members, verifies complete
+proof-circuit coverage, digest-binds proof/verifier output arrays,
+promotes under verified fake official pins, and records release-ineligible
+official-direct self-reference comparison evidence.
 A versioned `cabol-midnight-replay-input-bundle` wrapper now provides the
 supported multi-circuit evidence model for this contract: CABOL expands
 the bundle to per-circuit v1 replay inputs, invokes the proof runner for

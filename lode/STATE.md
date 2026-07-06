@@ -3448,7 +3448,9 @@ Boolean value constant return success scenario, from generated models
 rather than hand-written source strings. The incomplete replay-coverage
 bulletin-board scenario now also compiles the generated two-entry
 `PRIVACY-BULLETIN-BOARD` source while keeping the deliberate
-single-`post_message` replay input.
+single-`post_message` replay input, and the complete bulletin-board
+bundle scenario compiles the same generated source while expanding and
+verifying both `post_message` and `clear_message` replay members.
 This closes the first
 PBT-E renderer slice plus the first PBT-G scalar/exact byte/scalar Field
 disclosed-write, scalar/byte-vector ledger-read, scalar Field and Boolean
@@ -3477,7 +3479,7 @@ map-proof, map-lookup fail-closed, and direct-emitter invalid replay
 files. The generated proof-runner replay-schema property now also
 checks proof-runner `machineDiagnostics` rows by stable phase, code,
 redaction status, section/name location metadata, artifact location, and
-contract/status/outcome for every one of its thirty-two scenarios. It
+contract/status/outcome for every one of its thirty-three scenarios. It
 distinguishes zero-diagnostic verified successes, the two untrusted
 verification diagnostics for an unpinned runner, input-adapter
 validation failures, proof-output and verification schema failures,
@@ -4988,14 +4990,18 @@ from its typed model and positive renderer: `WITNESS-STORAGE`,
 `FUNCTION PERSISTENT-HASH(...)` assignment, disclosed
 `AUTHOR-PUBLIC-KEY`, a redacted `witnessReturns` replay row, and an
 `author_public_key` ledger-write proof-output row are asserted in the
-thirty-two-scenario replay-schema cycle. The generated model/renderer
+thirty-three-scenario replay-schema cycle. The generated model/renderer
 layer now also owns the full two-entry `PRIVACY-BULLETIN-BOARD` source
 shape, including `POST-MESSAGE`, `CLEAR-MESSAGE`, condition-name guards,
 authored rejection codes, witness fetch, `FUNCTION PERSISTENT-HASH`, and
 six disclosure writes; the incomplete replay-coverage generated scenario
 now compiles that rendered source instead of the hand-written golden
-while preserving the single-circuit replay input. Full bulletin-board
-official-success promotion remains MZK-M work, but both real
+while preserving the single-circuit replay input, and the complete
+bundle generated scenario compiles the same rendered source while
+asserting bundle expansion, complete proof-circuit coverage, proof/
+verifier output array digest binding, official-direct promotion, and
+release-ineligible comparison-gate facts. Release-grade bulletin-board
+confidence remains MZK-M work, but both real
 bulletin-board circuits now reach the IrSource candidate line:
 `post_message` emits
 `direct-zkir/official-text/post_message.ir-source-v2.zkir` and its
