@@ -195,6 +195,7 @@ type statement =
       spelling : source_spelling;
     }
   | Stmt_exit_circuit of { statement_id : model_id }
+  | Stmt_goback of { statement_id : model_id }
 
 type entry_point = {
   entry_id : model_id;
@@ -1972,6 +1973,7 @@ let statement_ids = function
   | Stmt_return { statement_id; value; _ } ->
       statement_id :: expression_ids value
   | Stmt_exit_circuit { statement_id } -> [ statement_id ]
+  | Stmt_goback { statement_id } -> [ statement_id ]
 
 let scenario_value_id = function
   | Scenario_integer { value_id; _ }
@@ -5795,6 +5797,78 @@ let midnight_unit_exit_program () =
       Expect_success
         {
           outcome_id = "model:outcome:midnight:unit-exit:program";
+          return_value = None;
+          ledger_writes = [];
+        };
+  }
+
+let midnight_unit_goback_program () =
+  let goback =
+    Stmt_goback { statement_id = "model:stmt:midnight:unit-goback:goback" }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:unit-goback:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments = [];
+      statements = [ goback ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:unit-goback:success";
+            return_value = None;
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:unit-goback";
+    contract_name = "PURE-UNIT-GOBACK-OFFICIAL";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id = "model:division:midnight:unit-goback:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:unit-goback:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:unit-goback:data";
+          division_kind = Data_division;
+          sections = [];
+        };
+        {
+          division_id = "model:division:midnight:unit-goback:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id = "model:section:midnight:unit-goback:entry";
+                section_kind = Linkage_section;
+                declarations = [];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations = [];
+    entry_points = [ entry ];
+    scenarios = [];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:unit-goback:program";
           return_value = None;
           ledger_writes = [];
         };

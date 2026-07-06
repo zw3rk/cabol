@@ -804,6 +804,7 @@ let proof_runner_raw_expectations =
     proof_runner_verified "READ-ONLY-LEDGER-GROUP-LEAF";
     proof_runner_verified "PURE-CONSTANT-ARITHMETIC-OFFICIAL";
     proof_runner_verified "PURE-UNIT-EXIT-OFFICIAL";
+    proof_runner_verified "PURE-UNIT-GOBACK-OFFICIAL";
     proof_runner_verified "PURE-IDENTITY-OFFICIAL";
     proof_runner_verified "PURE-IDENTITY-UINT-OFFICIAL";
     proof_runner_verified "STRING-FIXED-BYTE-CONCAT-OFFICIAL";

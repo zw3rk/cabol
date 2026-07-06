@@ -275,7 +275,8 @@ let render_persistent_hash_statement program = function
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
-  | Model.Stmt_exit_circuit { statement_id } ->
+  | Model.Stmt_exit_circuit { statement_id }
+  | Model.Stmt_goback { statement_id } ->
       Error
         [
           render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
@@ -399,7 +400,8 @@ let render_variable_disclosure_statement program = function
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
-  | Model.Stmt_exit_circuit { statement_id } ->
+  | Model.Stmt_exit_circuit { statement_id }
+  | Model.Stmt_goback { statement_id } ->
       Error
         [
           render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
@@ -452,7 +454,8 @@ let disclosure_variable_declarations program = function
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
-  | Model.Stmt_exit_circuit { statement_id } ->
+  | Model.Stmt_exit_circuit { statement_id }
+  | Model.Stmt_goback { statement_id } ->
       Error
         [
           render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
@@ -585,7 +588,8 @@ let render_witness_call_statement program = function
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
-  | Model.Stmt_exit_circuit { statement_id } ->
+  | Model.Stmt_exit_circuit { statement_id }
+  | Model.Stmt_goback { statement_id } ->
       Error
         [
           render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
@@ -638,7 +642,8 @@ let render_persistent_hash_assignment_statement program = function
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
-  | Model.Stmt_exit_circuit { statement_id } ->
+  | Model.Stmt_exit_circuit { statement_id }
+  | Model.Stmt_goback { statement_id } ->
       Error
         [
           render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
@@ -877,7 +882,8 @@ let render_return_statement program = function
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
-  | Model.Stmt_exit_circuit { statement_id } ->
+  | Model.Stmt_exit_circuit { statement_id }
+  | Model.Stmt_goback { statement_id } ->
       Error
         [
           render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
@@ -926,7 +932,8 @@ let render_string_delimited_by_size_statement program = function
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
-  | Model.Stmt_exit_circuit { statement_id } ->
+  | Model.Stmt_exit_circuit { statement_id }
+  | Model.Stmt_goback { statement_id } ->
       Error
         [
           render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
@@ -1000,7 +1007,8 @@ let render_constant_arithmetic_assignment_statement program = function
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
-  | Model.Stmt_exit_circuit { statement_id } ->
+  | Model.Stmt_exit_circuit { statement_id }
+  | Model.Stmt_goback { statement_id } ->
       Error
         [
           render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
@@ -1054,7 +1062,8 @@ let render_identity_assignment_statement program = function
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
-  | Model.Stmt_exit_circuit { statement_id } ->
+  | Model.Stmt_exit_circuit { statement_id }
+  | Model.Stmt_goback { statement_id } ->
       Error
         [
           render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
@@ -1114,7 +1123,8 @@ let identity_assignment_declarations program = function
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
-  | Model.Stmt_exit_circuit { statement_id } ->
+  | Model.Stmt_exit_circuit { statement_id }
+  | Model.Stmt_goback { statement_id } ->
       Error
         [
           render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
@@ -1638,7 +1648,8 @@ let render_length_of_assignment_statement program = function
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
-  | Model.Stmt_exit_circuit { statement_id } ->
+  | Model.Stmt_exit_circuit { statement_id }
+  | Model.Stmt_goback { statement_id } ->
       Error
         [
           render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
@@ -1787,7 +1798,8 @@ let render_slice_bytes_assignment_statement program = function
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
-  | Model.Stmt_exit_circuit { statement_id } ->
+  | Model.Stmt_exit_circuit { statement_id }
+  | Model.Stmt_goback { statement_id } ->
       Error
         [
           render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
@@ -1932,7 +1944,8 @@ let render_index_access_assignment_statement program = function
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
-  | Model.Stmt_exit_circuit { statement_id } ->
+  | Model.Stmt_exit_circuit { statement_id }
+  | Model.Stmt_goback { statement_id } ->
       Error
         [
           render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
@@ -2070,7 +2083,8 @@ let render_variable_move_statement program = function
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
-  | Model.Stmt_exit_circuit { statement_id } ->
+  | Model.Stmt_exit_circuit { statement_id }
+  | Model.Stmt_goback { statement_id } ->
       Error
         [
           render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
@@ -2118,7 +2132,8 @@ let render_inspect_replacing_statement program = function
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
   | Model.Stmt_return { statement_id; _ }
-  | Model.Stmt_exit_circuit { statement_id } ->
+  | Model.Stmt_exit_circuit { statement_id }
+  | Model.Stmt_goback { statement_id } ->
       Error
         [
           render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
@@ -2380,6 +2395,54 @@ let render_midnight_unit_exit_program program =
               "Midnight unit EXIT-CIRCUIT renderer expects one entry point";
         ]
 
+let render_midnight_unit_goback_program program =
+  match program.Model.entry_points with
+  | [ entry ] -> (
+      match (entry.public_arguments, entry.statements, program.declarations) with
+      | [], [ Model.Stmt_goback _ ], [] ->
+          let source =
+            concat_lines
+              [
+                "IDENTIFICATION DIVISION.";
+                Printf.sprintf "CONTRACT-ID. %s." program.contract_name;
+                "";
+                "ENVIRONMENT DIVISION.";
+                "CONFIGURATION SECTION.";
+                "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+                "";
+                "DATA DIVISION.";
+                "";
+                "PROCEDURE DIVISION.";
+                Printf.sprintf "ENTRY-POINT %s." entry.source_name;
+                "    GOBACK.";
+                "";
+                Printf.sprintf "END CONTRACT %s." program.contract_name;
+              ]
+          in
+          Ok
+            {
+              renderer_id = positive_renderer_id;
+              program_id = program.program_id;
+              contract_name = program.contract_name;
+              target = program.target;
+              source;
+              source_model_ids = all_ids program;
+            }
+      | _ ->
+          Error
+            [
+              render_error ~model_id:entry.entry_id ~code:"CABOL-RENDER-SHAPE"
+                ~message:
+                  "Midnight unit GOBACK renderer expects one no-argument entry \
+                   with no declarations";
+            ])
+  | _ ->
+      Error
+        [
+          render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:"Midnight unit GOBACK renderer expects one entry point";
+        ]
+
 let render_midnight_program program =
   if
     String.equal program.Model.program_id
@@ -2416,6 +2479,9 @@ let render_midnight_program program =
   else if
     String.equal program.Model.program_id "model:program:midnight:unit-exit"
   then render_midnight_unit_exit_program program
+  else if
+    String.equal program.Model.program_id "model:program:midnight:unit-goback"
+  then render_midnight_unit_goback_program program
   else
     match program.Model.entry_points with
   | [

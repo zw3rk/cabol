@@ -1092,6 +1092,18 @@ not retry the broad data/integer reducer as closure; the next Bank-00
 step should isolate that lowered equality/data-count tail or add a more
 local prepared CEK helper.
 
+2026-07-07 bank-00 lowered payout-facts follow-up: in the same
+`/tmp/cabol-bank00-opaque-payout-tail-proof/bank-00-core-invariant.blaster`
+workspace, adding the already-derived output 2 data-level address-match
+and lovelace lower-bound facts to the final simplification kept the trace
+at the same 2,179-line direct `EqualsInteger` residual. Adding
+lowered-boundary `simp_all` was cheap and trimmed the trace to 2,172
+lines, but the corresponding real solver
+`CabolBlaster.TheoremsSignerRedeemerPayoutFactsSimpAll` timed out under a
+180s direct Lean cap. Keep Bank-00 focused on the output/data-count CEK
+equality itself, not more generic final simplification or payout-fact
+plumbing.
+
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
 run used the current singular indexed-output theorem prelude, including
@@ -3804,7 +3816,7 @@ map-proof, map-lookup fail-closed, and direct-emitter invalid replay
 files. The generated proof-runner replay-schema property now also
 checks proof-runner `machineDiagnostics` rows by stable phase, code,
 redaction status, section/name location metadata, artifact location, and
-contract/status/outcome for every one of its fifty scenarios. It
+contract/status/outcome for every one of its fifty-one scenarios. It
 distinguishes zero-diagnostic verified successes, the two untrusted
 verification diagnostics for an unpinned runner, input-adapter
 validation failures including generated exact byte-vector short-input and
@@ -3816,7 +3828,8 @@ source-level fixed-byte `SLICE-BYTES` / `slice-output` success,
 source-level fixed-byte indexed-read / `index-access-output` success,
 source-level fixed-byte `INSPECT ... REPLACING` ALL/FIRST/LEADING
 successes,
-generated pure `EXIT-CIRCUIT` unit-completion success,
+generated pure `EXIT-CIRCUIT` and bare `GOBACK` unit-completion
+successes,
 proof-output and verification schema failures,
 verifier rejection, observed contract rejection, and incomplete
 proof-circuit replay coverage; the manifest and proof-index
@@ -5386,12 +5399,13 @@ lowerer, ABI-derived three-row byte-vector entry replay, fixed byte
 proof-output rows are asserted from generated models for all three
 replacement modes.
 The same cycle now includes generated pure unit-completion ownership for
-`PURE-UNIT-EXIT-OFFICIAL`: the renderer emits a no-argument
-`ENTRY-POINT RUN` with `EXIT-CIRCUIT`, the parser/lowerer preserve a
-unit `[]` return, the official IrSource candidate emits
-`wire.return-unit` with zero inputs and zero instructions, replay input
-has no entry/ledger/witness rows, and proof-runner validation requires
-zero return or ledger outputs.
+`PURE-UNIT-EXIT-OFFICIAL` and `PURE-UNIT-GOBACK-OFFICIAL`: the renderers
+emit no-argument `ENTRY-POINT RUN` circuits with either `EXIT-CIRCUIT` or
+bare `GOBACK`, the parser/lowerer preserve a unit `[]` return for both
+source spellings, the official IrSource candidate emits `wire.return-unit`
+with zero inputs and zero instructions, replay input has no
+entry/ledger/witness rows, and proof-runner validation requires zero
+return or ledger outputs.
 The generated model/renderer
 layer now also owns the full two-entry `PRIVACY-BULLETIN-BOARD` source
 shape, including `POST-MESSAGE`, `CLEAR-MESSAGE`, condition-name guards,
@@ -5785,8 +5799,8 @@ comparison artifacts remain generic. Raw
 `contract.midnight-proof-runner-replay.json` artifacts from the generated
 proof-runner matrix now also report `exactReplay: true` when they are
 self-consistent and match exactly one known scenario contract. The full
-generated proof-runner replay directory contains 50 wrappers and 50 raw
-artifacts; production replay reports 96 exact files and keeps the four
+generated proof-runner replay directory contains 51 wrappers and 51 raw
+artifacts; production replay reports 98 exact files and keeps the four
 known duplicate raw shapes generic. The production replay summary JSON now
 also carries additive file-count aliases (`supportedFileCount`,
 `validFileCount`, `invalidFileCount`, `skippedFileCount`,
