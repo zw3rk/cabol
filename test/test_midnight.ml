@@ -7956,6 +7956,59 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
       }\n"
       disclosed_ledger_key_hex_32
   in
+  let inspect_replacing_program =
+    parse_source ~filename:"inspect_replacing_direct_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. INSPECT-REPLACING-DIRECT-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 TEXT-DATA PIC X(5) VALUE SPACES.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+    05 PASSING-TEXT PIC X(5).
+    05 SEARCH-BYTE PIC X.
+    05 REPLACEMENT-BYTE PIC X.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING PASSING-TEXT SEARCH-BYTE REPLACEMENT-BYTE.
+    MOVE PASSING-TEXT TO TEXT-DATA.
+    INSPECT TEXT-DATA REPLACING ALL SEARCH-BYTE BY REPLACEMENT-BYTE.
+    GOBACK RETURNING TEXT-DATA.
+
+END CONTRACT INSPECT-REPLACING-DIRECT-HANDOFF.
+|}
+  in
+  let inspect_replacing_input_hex = "4142414241" in
+  let inspect_replacing_search_hex = "41" in
+  let inspect_replacing_replacement_hex = "5a" in
+  let inspect_replacing_output_hex = "5a425a425a" in
+  let inspect_replacing_replay_input =
+    Printf.sprintf
+      "{\n\
+      \  \"format\": \"cabol-midnight-replay-input\",\n\
+      \  \"version\": 1,\n\
+      \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+      \  \"contract\": \"INSPECT-REPLACING-DIRECT-HANDOFF\",\n\
+      \  \"backendMode\": \"official-direct-zkir\",\n\
+      \  \"circuit\": \"run\",\n\
+      \  \"entryArguments\": [\n\
+      \    { \"compactName\": \"passing_text\", \"value\": { \"bytesHex\": \"%s\" } },\n\
+      \    { \"compactName\": \"search_byte\", \"value\": { \"bytesHex\": \"%s\" } },\n\
+      \    { \"compactName\": \"replacement_byte\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+      \  ],\n\
+      \  \"ledgerSnapshots\": [],\n\
+      \  \"witnessReturns\": []\n\
+      }\n"
+      inspect_replacing_input_hex inspect_replacing_search_hex
+      inspect_replacing_replacement_hex
+  in
   let witness_hash_ledger_write_program =
     parse_source ~filename:"witness_hash_disclose_official.cabol"
       {|
@@ -8585,6 +8638,24 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      printf 'proof runner replay should not run during compile\\n' >&2\n\
      exit 41\n"
   in
+  let inspect_replacing_runner_script =
+    Printf.sprintf
+      "#!/bin/sh\n\
+       if [ \"$1\" = \"--fake-version\" ]; then\n\
+      \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+      \  exit 0\n\
+       fi\n\
+       if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+      \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"%s\"}}}\\n' > \"$5\"\n\
+      \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
+      \  printf 'proved %%s verified %%s\\n' \"$5\" \"$6\"\n\
+      \  exit 0\n\
+       fi\n\
+       printf 'proof runner replay should not run during compile\\n' >&2\n\
+       exit 41\n"
+      inspect_replacing_output_hex
+  in
   let read_only_ledger_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -9186,6 +9257,87 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
       (Sys.file_exists
          (Filename.concat unit_dir "direct-zkir/official/run.proof.json"))
   in
+  let ( inspect_replacing_dir,
+        inspect_replacing_manifest,
+        inspect_replacing_proof_index ) =
+    compile_with_scripts
+      ~program_override:inspect_replacing_program
+      ~proof_runner_script:inspect_replacing_runner_script
+      ~replay_input_text:inspect_replacing_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_inspect_replacing_success" success_proof_script
+  in
+  assert_contains
+    "verified inspect replacing replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    inspect_replacing_manifest;
+  assert_contains
+    "verified inspect replacing replay records three inputs"
+    {|"requiredReplayInputCount": 3|} inspect_replacing_manifest;
+  assert_contains
+    "verified inspect replacing replay records structured return output"
+    {|"requiredReturnOutputCount": 1|} inspect_replacing_manifest;
+  assert_contains
+    "verified inspect replacing replay records return type"
+    {|"returnType": "Bytes<5>"|} inspect_replacing_manifest;
+  assert_contains
+    "verified inspect replacing replay records proof output validation"
+    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    inspect_replacing_manifest;
+  assert_contains
+    "verified inspect replacing replay marks official zkir true"
+    {|"officialZkir": true|} inspect_replacing_manifest;
+  assert_contains
+    "verified inspect replacing replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} inspect_replacing_manifest;
+  assert_contains
+    "verified inspect replacing replay records verified runner"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    inspect_replacing_manifest;
+  assert_contains
+    "verified inspect replacing manifest records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+    inspect_replacing_manifest;
+  assert_contains
+    "verified inspect replacing manifest records official text"
+    {|"direct-zkir/official/run.zkir"|} inspect_replacing_manifest;
+  assert_contains
+    "verified inspect replacing manifest records generated binary"
+    {|"direct-zkir/official/run.bzkir"|} inspect_replacing_manifest;
+  assert_contains
+    "verified inspect replacing proof index marks official zkir"
+    {|"officialZkir": true|} inspect_replacing_proof_index;
+  let inspect_replacing_official_text =
+    read_file
+      (Filename.concat inspect_replacing_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains
+    "inspect replacing official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    inspect_replacing_official_text;
+  assert_contains
+    "inspect replacing irsource records split return byte width"
+    {|"fieldByteWidths": [ 1, 1, 1, 1, 1 ]|}
+    inspect_replacing_official_text;
+  assert_contains "inspect replacing irsource records byte comparisons"
+    {|"op": "test_eq"|} inspect_replacing_official_text;
+  assert_contains "inspect replacing irsource records byte selections"
+    {|"op": "cond_select"|} inspect_replacing_official_text;
+  assert_contains "inspect replacing irsource records byte copies"
+    {|"op": "copy"|} inspect_replacing_official_text;
+  assert_not_contains
+    "inspect replacing avoids source-shape replacing blocker"
+    "official-irsource-source-dynamic-inspect-replacing-not-lowered"
+    inspect_replacing_official_text;
+  assert_bool "verified inspect replacing replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat inspect_replacing_dir
+          "direct-zkir/official/run.bzkir"));
+  assert_bool "verified inspect replacing replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat inspect_replacing_dir
+          "direct-zkir/official/run.proof.json"));
   let success_dir, success_manifest, success_proof_index =
     compile_with_scripts ~proof_runner_script:runner_script "success"
       success_proof_script
@@ -22730,6 +22882,159 @@ let test_midnight_official_direct_emitter_rejects_malformed_typed_rows _ =
     {|"official-source-instruction-ref-missing"|} emitter;
   assert_contains "private return wire is a blocker"
     {|"official-private-return-wire"|} emitter
+
+let test_midnight_official_direct_emitter_allows_sequential_internal_assignments
+    _ =
+  let string_list values =
+    `List (List.map (fun value -> `String value) values)
+  in
+  let source_ref instruction_id =
+    `Assoc
+      [
+        ("sourceArtifact", `String "contract.direct-zkir-wire-program.json");
+        ("circuit", `String "sequential_assign");
+        ("instructionId", `String instruction_id);
+        ("sourceFingerprint", `String "synthetic");
+      ]
+  in
+  let public_wire wire_id name =
+    `Assoc
+      [
+        ("wireId", `String wire_id);
+        ("sourceKind", `String "value");
+        ("role", `String "public-input");
+        ("type", `String "Bytes<5>");
+        ("valueName", `String name);
+      ]
+  in
+  let expression_wire wire_id expression_id =
+    `Assoc
+      [
+        ("wireId", `String wire_id);
+        ("sourceKind", `String "expression");
+        ("type", `String "Bytes<5>");
+        ("expressionId", `String expression_id);
+      ]
+  in
+  let assign instruction_id source_wire_id =
+    `Assoc
+      [
+        ("instructionId", `String instruction_id);
+        ("phase", `String "operation");
+        ("wireOpcode", `String "wire.assign");
+        ("inputWireIds", string_list [ source_wire_id; "wire-slot" ]);
+        ("outputWireIds", string_list [ "wire-slot" ]);
+        ( "encoderPayload",
+          `Assoc
+            [
+              ("target", `String "text_data");
+              ("targetType", `String "Bytes<5>");
+              ("sourceExpressionInputWireId", `String source_wire_id);
+              ("targetValueOutputWireId", `String "wire-slot");
+              ("disclosure", `Bool false);
+              ("valueOutputWireIds", string_list [ "wire-slot" ]);
+            ] );
+        ("sourceInstructionRef", source_ref instruction_id);
+      ]
+  in
+  let encoder_input =
+    `Assoc
+      [
+        ("contract", `String "SEQUENTIAL-INTERNAL-ASSIGN");
+        ( "circuits",
+          `List
+            [
+              `Assoc
+                [
+                  ("sourceName", `String "RUN");
+                  ("compactName", `String "run");
+                  ("returnType", `String "Bytes<5>");
+                  ( "encoderInputValidation",
+                    `Assoc [ ("readyForRawEncoder", `Bool true) ] );
+                  ( "publicInputWireIds",
+                    string_list [ "wire-first"; "wire-second" ] );
+                  ("ledgerReadWireIds", `List []);
+                  ("ledgerWriteWireIds", `List []);
+                  ("witnessCallbackArgumentWireIds", `List []);
+                  ("witnessCallbackReturnWireIds", `List []);
+                  ("witnessStorageWires", `List []);
+                  ("returnWireIds", string_list [ "wire-return" ]);
+                  ( "wires",
+                    `List
+                      [
+                        public_wire "wire-first" "first_value";
+                        public_wire "wire-second" "second_value";
+                        `Assoc
+                          [
+                            ("wireId", `String "wire-slot");
+                            ("sourceKind", `String "value");
+                            ("role", `String "constant");
+                            ("type", `String "Bytes<5>");
+                            ("valueName", `String "text_data");
+                            ("sourceName", `String "TEXT-DATA");
+                            ("constantValue", `String "pad(5, \"\")");
+                          ];
+                        expression_wire "wire-return" "expr-return";
+                      ] );
+                  ( "instructions",
+                    `List
+                      [
+                        assign "instr-assign-first" "wire-first";
+                        assign "instr-assign-second" "wire-second";
+                        `Assoc
+                          [
+                            ("instructionId", `String "expr-ref-return");
+                            ("phase", `String "expression");
+                            ( "wireOpcode",
+                              `String "wire.expr.reference" );
+                            ("inputWireIds", string_list [ "wire-slot" ]);
+                            ("outputWireIds", string_list [ "wire-return" ]);
+                            ("expressionId", `String "expr-return");
+                            ( "encoderPayload",
+                              `Assoc
+                                [
+                                  ( "sourceValueWireId",
+                                    `String "wire-slot" );
+                                  ("expressionType", `String "Bytes<5>");
+                                  ( "valueDependencyWireIds",
+                                    string_list [ "wire-slot" ] );
+                                  ( "outputExpressionWireId",
+                                    `String "wire-return" );
+                                ] );
+                            ( "sourceInstructionRef",
+                              source_ref "expr-ref-return" );
+                          ];
+                        `Assoc
+                          [
+                            ("instructionId", `String "instr-return");
+                            ("phase", `String "operation");
+                            ("wireOpcode", `String "wire.return");
+                            ("inputWireIds", string_list [ "wire-return" ]);
+                            ("outputWireIds", `List []);
+                            ("expressionId", `String "expr-return");
+                            ( "encoderPayload",
+                              `Assoc
+                                [
+                                  ( "returnExpressionInputWireId",
+                                    `String "wire-return" );
+                                  ("returnType", `String "Bytes<5>");
+                                ] );
+                            ( "sourceInstructionRef",
+                              source_ref "instr-return" );
+                          ];
+                      ] );
+                ];
+            ] );
+      ]
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "sequential assignment row keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  assert_not_contains "sequential assignment is not duplicate output failure"
+    "official-duplicate-output-wire" emitter
 
 let test_midnight_official_text_candidate_supports_pure_expression_opcodes _ =
   let module M = Cabol_midnight.Midnight_ir in
@@ -49372,7 +49677,22 @@ END CONTRACT INSPECT-REPLACING-DIRECT-HANDOFF.
   assert_contains "source inspect replacing raw artifact keeps conditional opcode"
     "encode.expr.conditional" direct_raw_artifact;
   assert_contains "source inspect replacing raw artifact keeps binary opcode"
-    "encode.expr.binary-op" direct_raw_artifact
+    "encode.expr.binary-op" direct_raw_artifact;
+  let official_text =
+    Cabol_midnight.Direct_zkir_emit.render_official_text ir
+  in
+  assert_contains "source inspect replacing irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source inspect replacing irsource records scalarized inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 7|} official_text;
+  assert_contains "source inspect replacing irsource records split bytes"
+    {|"fieldByteWidths": [ 1, 1, 1, 1, 1 ]|} official_text;
+  assert_not_contains "source inspect replacing avoids duplicate output blocker"
+    "official-duplicate-output-wire" official_text;
+  assert_not_contains "source inspect replacing avoids slice alignment blocker"
+    "official-irsource-slice-field-alignment-unsupported" official_text;
+  assert_not_contains "source inspect replacing avoids conditional width blocker"
+    "official-irsource-conditional-then-width-mismatch" official_text
 
 let test_midnight_inspect_ledger_bytes_tallying_lowers _ =
   let source =
@@ -58543,6 +58863,9 @@ let suite =
            >:: test_midnight_official_proof_runner_pin_validation;
          "official direct emitter rejects malformed typed rows"
          >:: test_midnight_official_direct_emitter_rejects_malformed_typed_rows;
+         "official direct emitter allows sequential internal assignments"
+         >::
+         test_midnight_official_direct_emitter_allows_sequential_internal_assignments;
          "official text candidate supports pure expression opcodes"
          >::
          test_midnight_official_text_candidate_supports_pure_expression_opcodes;

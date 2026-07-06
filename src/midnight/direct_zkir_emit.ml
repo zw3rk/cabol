@@ -1143,6 +1143,57 @@ let branch_guarded_duplicate_output_wire instructions wire_id =
                producers)
     instructions
 
+let boundary_wire_id circuit wire_id =
+  List.exists
+    (List.mem wire_id)
+    [
+      circuit.public_input_wire_ids;
+      circuit.ledger_read_wire_ids;
+      circuit.ledger_write_wire_ids;
+      circuit.witness_callback_argument_wire_ids;
+      circuit.witness_callback_return_wire_ids;
+      circuit.witness_storage_wire_ids;
+      circuit.return_wire_ids;
+    ]
+
+let sequential_assignment_target_for_wire instruction wire_id =
+  match (instruction.opcode, instruction.encoder_payload) with
+  | Wire_assign, Some payload ->
+      let target_output = assoc_string "targetValueOutputWireId" payload in
+      let value_outputs = assoc_string_list "valueOutputWireIds" payload in
+      let disclosure = bool_field_or_false "disclosure" payload in
+      let target = assoc_string "target" payload in
+      let target_is_named =
+        match target with
+        | Some value -> string_is_nonempty value
+        | None -> false
+      in
+      if
+        instruction.output_wire_ids = [ wire_id ]
+        && target_output = Some wire_id
+        && (value_outputs = [] || value_outputs = [ wire_id ])
+        && (not disclosure) && target_is_named
+      then target
+      else None
+  | _ -> None
+
+let sequential_internal_assignment_duplicate_output_wire circuit wire_id =
+  if boundary_wire_id circuit wire_id then false
+  else
+    let producers = instruction_outputs_wire circuit.instructions wire_id in
+    match producers with
+    | [] | [ _ ] -> false
+    | _ ->
+        let targets =
+          producers
+          |> List.filter_map (fun instruction ->
+                 sequential_assignment_target_for_wire instruction wire_id)
+        in
+        (match targets with
+        | first :: rest when List.length targets = List.length producers ->
+            List.for_all (String.equal first) rest
+        | _ -> false)
+
 let boundary_wire_reference_issues ~field ~reason wires ids =
   ids
   |> List.filter_map (fun id ->
@@ -1250,7 +1301,9 @@ let typed_model_validation_issues (circuit : circuit) =
   let duplicate_output_issues =
     duplicate_strings (all_instruction_output_wire_ids circuit.instructions)
     |> List.filter (fun id ->
-           not (branch_guarded_duplicate_output_wire circuit.instructions id))
+           not
+             (branch_guarded_duplicate_output_wire circuit.instructions id
+             || sequential_internal_assignment_duplicate_output_wire circuit id))
     |> List.map (fun id ->
            issue ~wire_id:id ~field:"instructions[].outputWireIds"
              ~category:"malformed-typed-model"
@@ -2800,6 +2853,15 @@ let single_byte_index_access_receiver instruction wire_id =
       | _ -> false)
   | _ -> false
 
+let fixed_bytes_return_receiver instruction wire_id =
+  match (instruction.opcode, instruction.encoder_payload) with
+  | Wire_return, Some payload -> (
+      match json_string_value "returnExpressionInputWireId" payload with
+      | Some return_wire_id -> String.equal return_wire_id wire_id
+      | None -> List.mem wire_id instruction.input_wire_ids)
+  | Wire_return, None -> List.mem wire_id instruction.input_wire_ids
+  | _ -> false
+
 let fixed_bytes_byte_split_receiver instruction wire_id =
   fixed_bytes_slice_requires_byte_split instruction wire_id
   || fixed_bytes_concat_requires_byte_split instruction wire_id
@@ -2809,6 +2871,7 @@ let fixed_bytes_supported_receiver instruction wire_id =
   fixed_bytes_slice_receiver instruction wire_id
   || fixed_bytes_concat_receiver instruction wire_id
   || single_byte_index_access_receiver instruction wire_id
+  || fixed_bytes_return_receiver instruction wire_id
 
 let fixed_bytes_typed_wire circuit wire_id =
   match wire_by_id circuit.wires wire_id with
@@ -4892,18 +4955,29 @@ let lower_conditional_instruction ctx circuit instruction =
           | Ok condition_index, Ok then_indices, Ok else_indices,
             Ok expected_widths, Ok then_widths, Ok else_widths,
             Ok output_widths ->
-              if expected_widths <> then_widths then
+              let effective_widths =
+                match bytes_width_of_type result_type with
+                | Some result_width
+                  when then_widths = else_widths
+                       && List.fold_left ( + ) 0 then_widths = result_width ->
+                    then_widths
+                | _ -> expected_widths
+              in
+              if effective_widths <> then_widths then
                 add_ir_source_blocker ctx
                   "official-irsource-conditional-then-width-mismatch"
-              else if expected_widths <> else_widths then
+              else if effective_widths <> else_widths then
                 add_ir_source_blocker ctx
                   "official-irsource-conditional-else-width-mismatch"
-              else if expected_widths <> output_widths then
+              else if
+                output_widths <> expected_widths
+                && output_widths <> effective_widths
+              then
                 add_ir_source_blocker ctx
                   "official-irsource-conditional-output-width-mismatch"
               else if
                 List.length then_indices <> List.length else_indices
-                || List.length then_indices <> List.length output_widths
+                || List.length then_indices <> List.length effective_widths
               then
                 add_ir_source_blocker ctx
                   "official-irsource-conditional-field-count-mismatch"
@@ -4921,7 +4995,7 @@ let lower_conditional_instruction ctx circuit instruction =
                     then_indices else_indices
                 in
                 set_wire_memory ctx ~binding_kind:"conditional-output" circuit
-                  output_wire_id output_widths output_indices))
+                  output_wire_id effective_widths output_indices))
 
 let lower_length_property_instruction ctx circuit instruction =
   match instruction.encoder_payload with
@@ -7982,6 +8056,20 @@ let return_depends_on_map_lookup circuit instruction =
       | None -> false)
   | _ -> false
 
+let expression_instruction (instruction : instruction) =
+  match instruction.opcode with
+  | Expr_reference | Expr_persistent_hash | Expr_map_lookup
+  | Expr_length_property | Expr_includes_call | Expr_index_access
+  | Expr_function_call | Expr_data_constr_call | Expr_unary_op
+  | Expr_conditional | Expr_slice | Expr_bytes_concat | Expr_binary_op
+  | Expr_boolean_literal | Expr_bytes_literal | Expr_pad_bytes_literal
+  | Expr_uint_literal ->
+      true
+  | Wire_assign | Wire_branch | Wire_return | Wire_return_unit
+  | Wire_map_insert | Wire_host_call | Wire_reject | Wire_display
+  | Unsupported_opcode _ ->
+      false
+
 let lower_ir_source_instruction ctx circuit instruction =
   if instruction_skipped ctx instruction then ()
   else
@@ -8034,7 +8122,105 @@ let lower_ir_source_instruction ctx circuit instruction =
       add_ir_source_blocker ctx
         ("official-irsource-wire-opcode-unknown:" ^ value)
 
+let expression_producer_for_wire circuit wire_id =
+  circuit.instructions
+  |> List.find_opt (fun instruction ->
+         expression_instruction instruction
+         && List.mem wire_id instruction.output_wire_ids)
+
+let operation_expression_input_wire_ids circuit instruction =
+  let rec collect seen (instruction : instruction) =
+    if List.mem instruction.instruction_id seen then []
+    else
+      let seen = instruction.instruction_id :: seen in
+      match (instruction.opcode, instruction.encoder_payload) with
+      | Wire_assign, Some payload ->
+          (match json_string_value "sourceExpressionInputWireId" payload with
+          | Some wire_id -> [ wire_id ]
+          | None -> [])
+      | Wire_return, Some payload ->
+          (match json_string_value "returnExpressionInputWireId" payload with
+          | Some wire_id -> [ wire_id ]
+          | None -> [])
+      | Wire_branch, Some payload ->
+          let condition =
+            match json_string_value "conditionExpressionInputWireId" payload with
+            | Some wire_id -> [ wire_id ]
+            | None -> []
+          in
+          let arm_inputs =
+            assoc_string_list "thenOperationIds" payload
+            @ assoc_string_list "elseOperationIds" payload
+            |> List.filter_map (instruction_by_id circuit.instructions)
+            |> List.concat_map (collect seen)
+          in
+          condition @ arm_inputs
+      | Wire_map_insert, Some payload ->
+          [
+            json_string_value "keyExpressionInputWireId" payload;
+            json_string_value "valueExpressionInputWireId" payload;
+          ]
+          |> List.filter_map Fun.id
+      | Wire_host_call, Some payload ->
+          assoc_string_list "argumentExpressionInputWireIds" payload
+      | Wire_display, Some payload ->
+          (match json_string_value "messageExpressionInputWireId" payload with
+          | Some wire_id -> [ wire_id ]
+          | None -> [])
+      | _ -> []
+  in
+  collect [] instruction |> unique_strings
+
+let lower_expression_dependencies_for_operation ctx circuit instruction =
+  let lowered = Hashtbl.create 16 in
+  let rec lower seen wire_id =
+    if Hashtbl.mem lowered wire_id || List.mem wire_id seen then ()
+    else
+      match expression_producer_for_wire circuit wire_id with
+      | None -> ()
+      | Some producer ->
+          let seen = wire_id :: seen in
+          List.iter (lower seen) producer.input_wire_ids;
+          lower_ir_source_instruction ctx circuit producer;
+          Hashtbl.replace lowered wire_id ()
+  in
+  operation_expression_input_wire_ids circuit instruction
+  |> List.iter (lower [])
+
+let lower_ir_source_operation ctx circuit instruction =
+  if instruction_skipped ctx instruction then ()
+  else (
+    let blocker_count = List.length ctx.blockers in
+    try
+      lower_expression_dependencies_for_operation ctx circuit instruction;
+      lower_ir_source_instruction ctx circuit instruction
+    with Ir_source_deferred ->
+      if List.length ctx.blockers > blocker_count then ()
+      else raise Ir_source_deferred)
+
+let requires_operation_scoped_expression_lowering circuit =
+  let has_opcode opcode =
+    List.exists
+      (fun (instruction : instruction) -> instruction.opcode = opcode)
+      circuit.instructions
+  in
+  let has_sequential_internal_assignment =
+    duplicate_strings (all_instruction_output_wire_ids circuit.instructions)
+    |> List.exists (sequential_internal_assignment_duplicate_output_wire circuit)
+  in
+  has_sequential_internal_assignment
+  && has_opcode Expr_slice && has_opcode Expr_bytes_concat
+  && has_opcode Expr_conditional
+
 let lower_ir_source_instructions ctx circuit instructions =
+  let operation_scoped =
+    requires_operation_scoped_expression_lowering circuit
+  in
+  let instructions =
+    if operation_scoped then
+      List.filter (fun row -> not (expression_instruction row)) instructions
+    else instructions
+  in
   let rec loop remaining =
     match remaining with
     | [] -> ()
@@ -8044,7 +8230,9 @@ let lower_ir_source_instructions ctx circuit instructions =
           remaining
           |> List.filter (fun instruction ->
                  try
-                   lower_ir_source_instruction ctx circuit instruction;
+                   (if operation_scoped then lower_ir_source_operation
+                    else lower_ir_source_instruction)
+                     ctx circuit instruction;
                    false
                  with Ir_source_deferred -> true)
         in

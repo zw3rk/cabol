@@ -12599,6 +12599,19 @@ Backend tests:
   `Bytes[...]` reconstruction; ledger initializers and external inputs
   are not treated as constants; Cardano `INSPECT ... FOR ANY ASSET`
   reports `MIDNIGHT-TARGET-001` under `MIDNIGHT-ZKIR-V1`;
+- the official IrSource subset now includes the first source-level
+  fixed-byte `INSPECT ... REPLACING ALL` replay promotion: a public
+  `PIC X(5)` argument is moved into local `WORKING-STORAGE`, replaced by
+  one-byte public search/replacement arguments, and returned. The
+  direct emitter permits only same-target nondisclosure internal
+  assignment chains at typed-model validation, lowers replacement
+  expression dependencies at the assignment/return use site, preserves
+  byte-split fixed-byte layouts through local assignment and return,
+  emits `test_eq`, `cond_select`, and `copy`, and verifies official
+  binary/proof artifacts through the external proof-runner lifecycle.
+  This is a narrow MZK-G fixed-byte mutation slice; general mutable
+  value-wire versioning, private/dynamic byte merges, and runtime
+  `INSPECT TALLYING` arithmetic remain open;
 - statically counted `SEARCH` and `SEARCH ALL` lower to nested `if`
   chains, bind the explicit `VARYING` index, the table's `INDEXED BY`
   name, or the compiler-default `<table>-IDX` name at each one-based

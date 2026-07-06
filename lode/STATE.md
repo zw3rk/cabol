@@ -188,6 +188,23 @@ covers the combined length-plus-slice-plus-identity-concat shape.
 Dynamic/private slices, true byte packing, non-copy local packed concat,
 and mutable merge/indexing shapes remain blocked/open.
 
+2026-07-06 Midnight fixed-byte `INSPECT REPLACING` official-direct
+follow-up: the parsed source-level shape
+`MOVE PASSING-TEXT TO TEXT-DATA` followed by
+`INSPECT TEXT-DATA REPLACING ALL SEARCH-BYTE BY REPLACEMENT-BYTE` and
+`GOBACK RETURNING TEXT-DATA` now reaches the official IrSource success
+subset. The emitter preserves the sequential local assignment by
+allowing same-target nondisclosure `wire.assign` updates only for
+internal assignment chains, evaluates the replacement expression at the
+assignment use site, byte-splits the public `PASSING-TEXT` input into
+five one-byte proof fields, and carries the reconstructed `Bytes<5>`
+return as `[1, 1, 1, 1, 1]`. Verified official-direct replay now covers
+the fixture with `test_eq`, `cond_select`, `copy`, generated official
+binary/proof artifacts, and proof-runner output validation. This is not
+general mutable SSA versioning: broader mutable local merge/indexing
+shapes remain open, and runtime `INSPECT TALLYING` remains blocked by
+the `Uint<64>` arithmetic policy.
+
 2026-07-04 Midnight replay/proof schema follow-up: replay and
 proof-output value rows now carry stable redacted payload-shape metadata.
 The backend classifies `bytesHex`, `integer`, `boolean`,

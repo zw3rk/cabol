@@ -448,6 +448,16 @@ LEFT-COPY` can preserve `[1, 1]` into `LEFT-COPY || PART-B` when every
 downstream consumer is byte-split safe. Dynamic/private slices, true byte
 packing, non-copy local packed concat, and broader non-public packed
 concat remain open. The
+source-level fixed-byte `INSPECT ... REPLACING ALL` replacement shape
+with a public `PIC X(5)` input, one-byte public search/replacement
+arguments, a local `WORKING-STORAGE` target, and `GOBACK RETURNING` the
+mutated target now also promotes through verified official-direct replay.
+The IrSource path keeps the input and return byte-split as
+`[1, 1, 1, 1, 1]`, lowers the bounded replacement expression through
+`test_eq`, `cond_select`, and `copy`, and records official binary/proof
+artifacts. This is a narrow use-site local assignment path, not general
+mutable value versioning; dynamic/private byte merges and runtime
+`INSPECT TALLYING` remain open. The
 source-level dynamic `WORKING-STORAGE OCCURS` return shape is promoted
 separately as a local materialized-table lowering: literal table slots
 feed finite `conditional` selection, range assertions, and a scalar
