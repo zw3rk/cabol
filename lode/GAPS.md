@@ -42,6 +42,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > Treat this as proof-shape progress, not strict Bank-00 closure; the next
 > Bank-00 step is a theorem-side branch-local acceptance bridge over the
 > unique-output lovelace residual.
+> A follow-up fresh current-HEAD Bank-00 replay in
+> `/tmp/cabol-bank00-current-turn/bank-00-core-invariant.blaster` rebuilt
+> `Spec`, prep-CEK `Prepared`, and `Obligations`. The raw trace-only
+> theorem copy timed out before `trace_state` under a 300s cap
+> (`/tmp/cabol-bank00-current-turn-trace.log`), and an otherwise identical
+> no-indexed-script-rewrite trace copy also timed out before `trace_state`
+> under 300s (`/tmp/cabol-bank00-current-no-indexed-rw-trace.log`). This
+> keeps Bank-00 classified as theorem-side proof-shape/search after
+> source Blasterization; the next useful probe remains a branch-local
+> bridge for the `sov_lov_one_*` unique-output lovelace path rather than
+> another aggregate output-count or broad script-hash rewrite pass.
 > A fresh 2026-07-07 Bank-10 replay with the same exact-one /
 > unique-lovelace lowering preserved
 > `/tmp/cabol-bank10-after-unique-lovelace/bank-10-transfer.blaster`,
