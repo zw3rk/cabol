@@ -104,6 +104,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > mapped-list nonempty/`whnf` hook alone as Bank-10 closure; the next
 > Bank-10 reducer needs to bridge the full `head`/`tail` native-asset
 > value-map path under the prepared CEK residual.
+> A later scratch whole mapped-list residual reducer in the same Bank-10
+> workspace reduced known `txInfo...ToListData` mapper applications
+> before `cabolRunDataListOpResidualSuccess?`, covering the existing
+> head/tail/null residual helper instead of only the null shortcut. The
+> patched `Blaster.Optimize.Rewriting.OptimizeApp` compiled and rebuilt
+> in the focused Bank-10 theorem run, but `CabolBlaster.Theorems` still
+> timed out under a 300s cap
+> (`/tmp/cabol-bank10-mapped-list-residual-theorems.log`). Do not
+> promote the whole mapped-list residual reducer alone as Bank-10 closure;
+> the next useful Bank-10 reducer needs a deeper native-asset/value-map
+> continuation bridge or a smaller branch-local theorem.
 > A fresh 2026-07-04 Bank-00 run with the productized known-case
 > proof-fastpath kept the generated workdir at
 > `/tmp/cabol-bank00-current-strict`; warm `CabolBlaster.Prepared`
