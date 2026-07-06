@@ -3511,6 +3511,10 @@ and not on-chain verifier rejections; an overwide `PIC X(64)` entry-point
 argument must fail before proof construction with the supplied value
 validated as-is, not enter contract logic as a truncated value or a
 contract-level `REJECT-TRANSACTION`.
+Focused Midnight lowering coverage now also proves that source literals
+are measured by encoded byte width: a UTF-8 two-byte literal assigned to
+`PIC X(1)` reports `MIDNIGHT-SIZE-001` with the supplied literal counted
+as 2 bytes, not as one character.
 This is a boundary-validation rule, not a `.cabol` runtime mode:
 adapters validate the original supplied payload, and no proof is built
 for a silently truncated prefix.

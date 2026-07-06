@@ -49323,6 +49323,34 @@ END CONTRACT OVERWIDE-LITERAL.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-SIZE-001" ir.diagnostics
 
+let test_midnight_non_ascii_literal_counts_encoded_bytes _ =
+  let utf8_e_acute = "\195\169" in
+  let source =
+    "IDENTIFICATION DIVISION.\n"
+    ^ "CONTRACT-ID. NON-ASCII-LITERAL.\n\n"
+    ^ "ENVIRONMENT DIVISION.\n"
+    ^ "CONFIGURATION SECTION.\n"
+    ^ "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.\n\n"
+    ^ "DATA DIVISION.\n"
+    ^ "WORKING-STORAGE SECTION.\n"
+    ^ "01  CURRENT-MESSAGE PIC X(1).\n\n"
+    ^ "PROCEDURE DIVISION.\n"
+    ^ "ENTRY-POINT RUN.\n"
+    ^ "    MOVE \""
+    ^ utf8_e_acute
+    ^ "\" TO CURRENT-MESSAGE.\n"
+    ^ "    GOBACK RETURNING CURRENT-MESSAGE.\n\n"
+    ^ "END CONTRACT NON-ASCII-LITERAL.\n"
+  in
+  let program =
+    parse_source ~filename:"non_ascii_literal_byte_width.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-SIZE-001" ir.diagnostics;
+  let messages = diagnostic_messages ir.diagnostics in
+  assert_contains "non-ASCII literal diagnostic reports encoded bytes"
+    "supplied literal has 2 bytes" messages
+
 let test_midnight_rejects_integer_to_bytes_move _ =
   let source =
     {|
@@ -60169,6 +60197,8 @@ let suite =
          >:: test_midnight_private_condition_reject_lowers;
          "overwide literal is diagnostic"
          >:: test_midnight_overwide_literal_is_diagnostic;
+         "non-ascii literal counts encoded bytes"
+         >:: test_midnight_non_ascii_literal_counts_encoded_bytes;
          "integer to bytes move is diagnostic"
          >:: test_midnight_rejects_integer_to_bytes_move;
          "bytes to integer move is diagnostic"

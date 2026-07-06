@@ -990,6 +990,10 @@ usually says "100 characters" only for an ASCII fixture where 100
 characters also encode to 100 bytes; a non-ASCII input should report the
 encoded byte width, and tooling may also include the source character
 count as secondary local context.
+Focused lowering coverage now pins the source-literal side of this rule:
+a UTF-8 two-byte literal moved into `PIC X(1)` produces
+`MIDNIGHT-SIZE-001` and reports the supplied literal as 2 bytes, so the
+compiler cannot accidentally validate by source character count.
 Witness returns use the same target declaration rule, so an overwide
 `GET-LOCAL-WITNESS` result fails during local proof setup before the
 Compact or ZKIR proof path sees the value.
