@@ -229,6 +229,28 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > promote broad data/integer CEK unfolding as Bank-00 closure; the next
 > useful target is a branch-local helper for that lowered equality/count
 > tail or a prepared CEK helper that avoids serializing full `TxOut` data.
+> A later Bank-00 equality-tail scratch in the same opaque-tail workspace
+> added local `txInfoOutputsToListData` cons/nil rewrites before opening the
+> prepared residual. `CabolBlaster.TheoremsSignerRedeemerEqualsIntegerTailTrace`
+> builds quickly and shrinks the trace to 1,522 lines; `dbi_12` is now a
+> literal three-element `ConstDataList` instead of ending in
+> `txInfoOutputsToListData []`. The matching strict
+> `CabolBlaster.TheoremsSignerRedeemerEqualsIntegerTail` still timed out under
+> a 300s direct Lean cap
+> (`/tmp/cabol-bank00-equals-integer-tail-strict.log`), so output-list nil
+> exposure is useful residual evidence but not closure. A validity-tail trace
+> that kept `hValidContext18` also built, but the fact remained stuck behind
+> `CardanoLedgerApi.V3.Contexts.validOutputs.go✝`; a standalone
+> `ProbeValidOutputsThree` could not prove the three-output shape by `rfl` or
+> focused `simp`. A generic `ProbeOutputAddressBridge` likewise did not close:
+> it reduced to the real missing direction from
+> `IsData.fromData expected = some output.txOutAddress` to
+> `equalsData (IsData.toData output.txOutAddress) expected = true`. Do not
+> retry output-list nil rewriting, `validOutputs` recursor unfolding, or a
+> broad address bridge as standalone fixes. The next useful Bank-00 pass should
+> either add a narrow prepared CEK/helper bridge for the exact three-output
+> data tail or prove the address/lovelace data roundtrip lemmas separately
+> before wiring them into the residual theorem.
 > A follow-up Bank-00 constructor-tag/datum-shape scratch in the same
 > workspace split the current redeemer `Data.Constr` tag and simplified
 > the spending datum shape before tracing the final residual. The
