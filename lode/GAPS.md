@@ -1606,9 +1606,13 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`/tmp/cabol-bank09-indexed-early-unfold-trace.log`). Replacing that
 > early trace with `dsimp` plus `blaster (timeout: 10)` still timed out
 > under a 300s shell cap with no new theorem olean
-> (`/tmp/cabol-bank09-indexed-early-dsimp-blaster.log`). Treat this as a
-> smaller Bank-09 proof-shape boundary, not closure: the late datum split
-> is a trace-time multiplier, but the remaining work is still a
+> (`/tmp/cabol-bank09-indexed-early-dsimp-blaster.log`). A second variant
+> kept the early cut, moved the indexed script-hash rewrites before the
+> account-input datum split, and then ran the same `dsimp` plus `blaster`
+> tail; it also timed out under 300s
+> (`/tmp/cabol-bank09-indexed-early-rewrite-blaster.log`). Treat this as
+> a smaller Bank-09 proof-shape boundary, not closure: the late datum
+> split is a trace-time multiplier, but the remaining work is still a
 > branch-local proof bridge or the mapped-input CEK continuation.
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
