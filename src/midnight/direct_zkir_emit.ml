@@ -9742,6 +9742,8 @@ let official_ir_source_source_shape_blockers_for_circuit
        "official-irsource-source-dynamic-unstring-delimiter-not-lowered"
   |> add (dynamic_loop && has "unstring-pointer")
        "official-irsource-source-dynamic-unstring-pointer-not-lowered"
+  |> add ((not dynamic_loop) && has "inspect-tallying")
+       "official-irsource-source-inspect-tallying-arithmetic-not-lowered"
   |> add (dynamic_loop && has "inspect-tallying")
        "official-irsource-source-dynamic-inspect-tallying-not-lowered"
   |> add (dynamic_loop && has "inspect-replacing")

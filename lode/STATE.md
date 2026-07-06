@@ -202,8 +202,13 @@ return as `[1, 1, 1, 1, 1]`. Verified official-direct replay now covers
 the fixture with `test_eq`, `cond_select`, `copy`, generated official
 binary/proof artifacts, and proof-runner output validation. This is not
 general mutable SSA versioning: broader mutable local merge/indexing
-shapes remain open, and runtime `INSPECT TALLYING` remains blocked by
-the `Uint<64>` arithmetic policy.
+shapes remain open. Straight-line source-level fixed-byte
+`INSPECT ... TALLYING` still reaches the experimental raw/direct handoff,
+but official IrSource now blocks that source shape explicitly with
+`official-irsource-source-inspect-tallying-arithmetic-not-lowered` until
+bounded `Uint<64>` counter arithmetic and range semantics are pinned.
+Dynamic-loop tallying keeps the separate
+`official-irsource-source-dynamic-inspect-tallying-not-lowered` blocker.
 
 2026-07-04 Midnight replay/proof schema follow-up: replay and
 proof-output value rows now carry stable redacted payload-shape metadata.
@@ -302,6 +307,13 @@ conditionals additionally report
 `official-irsource-source-search-dynamic-table-materialization-not-lowered`.
 No official success is claimed for SEARCH until its unrolled control and
 table-materialization semantics are explicitly promoted.
+Straight-line source-level fixed-byte `INSPECT ... TALLYING` now also
+uses a source-specific official IrSource blocker,
+`official-irsource-source-inspect-tallying-arithmetic-not-lowered`,
+instead of relying only on lower-level arithmetic fallbacks. The raw
+direct handoff can still preserve the bounded `slice`, `conditional`,
+and `binary-op` rows, but official text remains candidate-not-ready until
+the counter arithmetic policy is explicit.
 Source `IF` / `EVALUATE` / `EVALUATE MATCHING` shapes that assign
 `WORKING-STORAGE` state in branch arms and later return, display, or
 write that branch-merged value now also keep direct/raw handoff readiness
@@ -5674,7 +5686,15 @@ broader randomized scenario/ABI value generation, positive scenario
 families, exact generated scenario/model/ABI/artifact replay-runner
 extraction beyond `cabol replay` source diagnostics, and full
 semantic/backend property layers; invalid replay artifact determinism is
-now covered by the generated-property harness.
+now covered by the generated-property harness. The same harness now has
+an opt-in `midnight-proof-runner-replay-determinism` guard for the
+positive proof-runner replay matrix: it runs the replay-schema generator
+twice with the same seed/count into separate directories and compares
+normalized wrapper/raw replay JSON, redacting generated temp paths,
+commands, and path-derived digest fields. This complements the byte-exact
+invalid replay determinism guard; it is intentionally not part of the
+default `all` run because it duplicates the expensive proof-runner
+replay-schema matrix.
 The LSP compile preview path is now target-aware: `cabol.compileToUplc`
 rejects `MIDNIGHT-ZKIR-V1` documents with a target diagnostic, while
 `cabol.compileToMidnight` returns `backendMode:

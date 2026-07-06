@@ -49840,7 +49840,17 @@ END CONTRACT INSPECT-TALLYING-DIRECT-HANDOFF.
   assert_contains "source inspect tallying raw artifact keeps conditional opcode"
     "encode.expr.conditional" direct_raw_artifact;
   assert_contains "source inspect tallying raw artifact keeps binary opcode"
-    "encode.expr.binary-op" direct_raw_artifact
+    "encode.expr.binary-op" direct_raw_artifact;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "source inspect tallying official text remains blocked"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source inspect tallying records arithmetic blocker"
+    "official-irsource-source-inspect-tallying-arithmetic-not-lowered"
+    official_text;
+  assert_not_contains
+    "source inspect tallying does not use dynamic tallying blocker"
+    "official-irsource-source-dynamic-inspect-tallying-not-lowered"
+    official_text
 
 let test_midnight_inspect_occurs_integer_tallying_lowers _ =
   let source =

@@ -432,7 +432,12 @@ rows, and verified replay-schema scenarios. Runtime/nonconstant
 `Uint<64>` arithmetic remains policy-blocked. Invalid Midnight
 replay-file generation now also has a
 determinism guard: repeated same-seed generated runs compare replay
-filenames and JSON bytes exactly.
+filenames and JSON bytes exactly. Positive Midnight proof-runner replay
+generation now has a separate opt-in determinism guard:
+`midnight-proof-runner-replay-determinism` reruns the replay-schema
+matrix twice and compares normalized wrapper/raw JSON, redacting
+generated temp paths, command/path fields, and path-derived digests
+instead of claiming those artifact paths are already byte-stable.
 Broader raw `USAGE DATA`, private, and disclosed identity flows remain
 outside the promoted subset until their boundary semantics are explicit;
 raw Data identity and return/ledger boundary paths now fail closed with
@@ -457,7 +462,10 @@ The IrSource path keeps the input and return byte-split as
 `test_eq`, `cond_select`, and `copy`, and records official binary/proof
 artifacts. This is a narrow use-site local assignment path, not general
 mutable value versioning; dynamic/private byte merges and runtime
-`INSPECT TALLYING` remain open. The
+`INSPECT TALLYING` official promotion remain open. Straight-line
+source-level fixed-byte tallying now blocks official IrSource with
+`official-irsource-source-inspect-tallying-arithmetic-not-lowered`,
+while dynamic-loop tallying keeps its dynamic source-shape blocker. The
 source-level dynamic `WORKING-STORAGE OCCURS` return shape is promoted
 separately as a local materialized-table lowering: literal table slots
 feed finite `conditional` selection, range assertions, and a scalar

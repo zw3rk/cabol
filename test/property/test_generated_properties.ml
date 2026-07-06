@@ -74,6 +74,9 @@ let property_midnight_replay_schema =
 let property_midnight_replay_file =
   "midnight-proof-runner-replay-file"
 
+let property_midnight_replay_determinism =
+  "midnight-proof-runner-replay-determinism"
+
 let property_midnight_direct_comparison_machine_schema =
   "midnight-direct-comparison-machine-schema"
 
@@ -149,6 +152,7 @@ let usage () =
     ^ "properties:\n  "
     ^ property_midnight_replay_schema ^ "\n  "
     ^ property_midnight_replay_file ^ "\n  "
+    ^ property_midnight_replay_determinism ^ "\n  "
     ^ property_midnight_direct_comparison_machine_schema ^ "\n  "
     ^ property_midnight_direct_comparison_replay_file ^ "\n  "
     ^ property_generated_model_skeleton ^ "\n  "
@@ -10428,11 +10432,13 @@ let assert_generated_model_invalid_replay_file cfg =
            json);
   List.length replay_files
 
-let replay_directory_snapshot dir =
+let replay_directory_snapshot ?(normalize = fun content -> content) dir =
   Sys.readdir dir |> Array.to_list |> List.sort String.compare
-  |> List.map (fun name -> (name, read_file (Filename.concat dir name)))
+  |> List.map (fun name ->
+         (name, normalize (read_file (Filename.concat dir name))))
 
-let rec assert_replay_directory_snapshots_equal left right =
+let rec assert_replay_directory_snapshots_equal ?(label = "generated replay")
+    left right =
   match (left, right) with
   | [], [] -> ()
   | (left_name, left_content) :: left_rest,
@@ -10440,24 +10446,20 @@ let rec assert_replay_directory_snapshots_equal left right =
       if not (String.equal left_name right_name) then
         failwith
           (Printf.sprintf
-             "generated invalid replay determinism changed filename: %S vs %S"
-             left_name right_name);
+             "%s determinism changed filename: %S vs %S" label left_name
+             right_name);
       if not (String.equal left_content right_content) then
         failwith
-          (Printf.sprintf
-             "generated invalid replay determinism changed content for %s"
+          (Printf.sprintf "%s determinism changed content for %s" label
              left_name);
-      assert_replay_directory_snapshots_equal left_rest right_rest
+      assert_replay_directory_snapshots_equal ~label left_rest right_rest
   | [], (right_name, _) :: _ ->
       failwith
-        (Printf.sprintf
-           "generated invalid replay determinism produced extra right file %s"
+        (Printf.sprintf "%s determinism produced extra right file %s" label
            right_name)
   | (left_name, _) :: _, [] ->
       failwith
-        (Printf.sprintf
-           "generated invalid replay determinism dropped left file %s"
-           left_name)
+        (Printf.sprintf "%s determinism dropped left file %s" label left_name)
 
 let assert_generated_model_invalid_replay_determinism cfg =
   let left_dir = make_temp_dir "cabol_generated_invalid_replay_determinism_left" in
@@ -10472,8 +10474,98 @@ let assert_generated_model_invalid_replay_determinism cfg =
   let right_snapshot = replay_directory_snapshot right_output in
   if left_snapshot = [] then
     failwith "generated invalid replay determinism produced no replay files";
-  assert_replay_directory_snapshots_equal left_snapshot right_snapshot;
+  assert_replay_directory_snapshots_equal
+    ~label:"generated invalid replay" left_snapshot right_snapshot;
   (left_output, right_output, List.length left_snapshot)
+
+let object_string_field name fields =
+  match List.assoc_opt name fields with Some (`String value) -> Some value | _ -> None
+
+let object_bool_field name fields =
+  match List.assoc_opt name fields with Some (`Bool value) -> Some value | _ -> None
+
+let generated_replay_temp_string text =
+  contains_substring "cabol_generated_property_" text
+  || contains_substring "cabol_midnight_replay_determinism_" text
+
+let generated_path_string text =
+  generated_replay_temp_string text
+  || contains_substring "/direct-zkir/official/" text
+  || contains_substring "\\direct-zkir\\official\\" text
+
+let path_derived_artifact_digest fields =
+  match object_string_field "path" fields with
+  | Some path ->
+      generated_path_string path
+      || List.exists
+           (fun suffix -> String.ends_with ~suffix path)
+           [
+             ".bzkir";
+             ".prover";
+             ".verifier";
+             "contract.midnight-replay-input.json";
+             "contract.midnight-proof-runner-replay.json";
+             "contract.direct-zkir-comparison.json";
+             "contract.proof-artifacts.json";
+             "run.proof.json";
+             "run.verification.json";
+           ]
+  | None -> false
+
+let generated_replay_path_field = function
+  | "path" | "replayInputPath" | "runnerCommand" | "toolCommand"
+  | "toolName" | "command" ->
+      true
+  | _ -> false
+
+let generated_replay_path_digest_field = function
+  | "planDigest" | "commandDigest" | "stdoutDigest"
+  | "stderrDigest" | "replayInputDigest" | "proofOutputDigest"
+  | "verificationOutputDigest" ->
+      true
+  | _ -> false
+
+let generated_replay_digest_field ~path_derived_digest
+    ~redacted_stream_digest name value =
+  match value with
+  | `String _ ->
+      (path_derived_digest
+      && (String.equal name "contentDigest"
+          || String.equal name "expectedContentDigest"))
+      || generated_replay_path_digest_field name
+      || String.equal name "preReplayProofArtifactIndex"
+      || (redacted_stream_digest && String.equal name "digest")
+  | _ -> false
+
+let rec normalize_generated_positive_replay_json = function
+  | `Assoc fields ->
+      let path_derived_digest = path_derived_artifact_digest fields in
+      let redacted_stream_digest =
+        match object_bool_field "redacted" fields with Some true -> true | _ -> false
+      in
+      `Assoc
+        (List.map
+           (fun (name, value) ->
+             if generated_replay_path_field name then
+               (name, `String "<generated-path>")
+             else if
+               generated_replay_digest_field ~path_derived_digest
+                 ~redacted_stream_digest name value
+             then (name, `String "<path-derived-digest>")
+             else (name, normalize_generated_positive_replay_json value))
+           fields)
+  | `List values ->
+      `List (List.map normalize_generated_positive_replay_json values)
+  | `String text when generated_path_string text ->
+      `String "<generated-path>"
+  | json -> json
+
+let normalize_generated_positive_replay_content content =
+  try
+    content |> Yojson.Safe.from_string
+    |> normalize_generated_positive_replay_json
+    |> Yojson.Safe.pretty_to_string
+  with _ -> content
 
 let replay_program_for_scenario = function
   | Verified_ledger_success | Ledger_snapshot_overflow ->
@@ -13122,6 +13214,57 @@ let run_midnight_replay_schema_property cfg =
         exit 1
     done)
 
+let assert_midnight_replay_determinism cfg =
+  let left_dir = make_temp_dir "cabol_midnight_replay_determinism_left" in
+  let right_dir = make_temp_dir "cabol_midnight_replay_determinism_right" in
+  let left_cfg = { cfg with replay_output_dir = Some left_dir } in
+  let right_cfg = { cfg with replay_output_dir = Some right_dir } in
+  run_midnight_replay_schema_property left_cfg;
+  run_midnight_replay_schema_property right_cfg;
+  let normalize = normalize_generated_positive_replay_content in
+  let left_snapshot = replay_directory_snapshot ~normalize left_dir in
+  let right_snapshot = replay_directory_snapshot ~normalize right_dir in
+  if left_snapshot = [] then
+    failwith "Midnight proof-runner replay determinism produced no replay files";
+  assert_replay_directory_snapshots_equal
+    ~label:"Midnight proof-runner replay" left_snapshot right_snapshot;
+  (left_dir, right_dir, List.length left_snapshot)
+
+let run_midnight_replay_determinism_property cfg =
+  let target_matches =
+    match cfg.target_filter with
+    | None -> true
+    | Some value -> String.equal value target_name
+  in
+  let backend_matches =
+    match cfg.backend_mode_filter with
+    | None -> true
+    | Some value -> String.equal value backend_mode_name
+  in
+  if (not target_matches) || not backend_matches then
+    Printf.printf
+      "generated-property-skip property=%s seed=%d target=%s backend=%s reason=filter-mismatch\n%!"
+      property_midnight_replay_determinism cfg.seed target_name
+      backend_mode_name
+  else
+    try
+      let left_output, right_output, replay_count =
+        assert_midnight_replay_determinism cfg
+      in
+      Printf.printf "generated-property-ok property=%s seed=%d iteration=0 "
+        property_midnight_replay_determinism cfg.seed;
+      Printf.printf "scenario=positive-proof-runner-replay-determinism ";
+      Printf.printf "target=%s backend=%s shrinkLimit=%d count=%d "
+        target_name backend_mode_name cfg.shrink_limit cfg.count;
+      Printf.printf
+        "replayCount=%d leftReplayOutput=%s rightReplayOutput=%s\n%!"
+        replay_count left_output right_output
+    with exn ->
+      report_model_failure cfg ~property:property_midnight_replay_determinism
+        ~code:"midnight-proof-runner-replay-nondeterministic"
+        ~message:(Printexc.to_string exn);
+      exit 1
+
 let run_midnight_replay_file_property cfg =
   let target_matches =
     match cfg.target_filter with
@@ -13412,6 +13555,8 @@ let selected_properties cfg =
       [ property_midnight_replay_schema ]
   | Some name when String.equal name property_midnight_replay_file ->
       [ property_midnight_replay_file ]
+  | Some name when String.equal name property_midnight_replay_determinism ->
+      [ property_midnight_replay_determinism ]
   | Some name
     when String.equal name property_midnight_direct_comparison_machine_schema ->
       [ property_midnight_direct_comparison_machine_schema ]
@@ -13455,6 +13600,9 @@ let () =
            run_midnight_replay_schema_property cfg
        | property when String.equal property property_midnight_replay_file ->
            run_midnight_replay_file_property cfg
+       | property
+         when String.equal property property_midnight_replay_determinism ->
+           run_midnight_replay_determinism_property cfg
        | property
          when String.equal property
                 property_midnight_direct_comparison_machine_schema ->
