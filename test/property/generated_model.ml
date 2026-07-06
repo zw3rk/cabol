@@ -3209,6 +3209,33 @@ let midnight_bulletin_passing_message_declaration =
     boundary_phase = Phase_input_adapter;
   }
 
+let midnight_bulletin_board_status_snapshot_declaration =
+  {
+    midnight_bulletin_board_status_declaration with
+    declaration_id =
+      "model:decl:midnight:privacy-bulletin-board:board-status:snapshot";
+    privacy_role = Public_ledger_snapshot;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_bulletin_author_public_key_snapshot_declaration =
+  {
+    midnight_bulletin_author_public_key_declaration with
+    declaration_id =
+      "model:decl:midnight:privacy-bulletin-board:author-public-key:snapshot";
+    privacy_role = Public_ledger_snapshot;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_bulletin_secret_hex =
+  "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+
+let midnight_bulletin_message_hex =
+  String.concat "" (List.init 64 (fun _index -> "41"))
+
+let midnight_bulletin_author_hex =
+  "f00102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+
 let midnight_pure_hash_program () =
   let secret =
     Expr_variable
@@ -5306,6 +5333,206 @@ let midnight_privacy_bulletin_board_program () =
           };
     }
   in
+  let success_outcome slug =
+    Expect_success
+      {
+        outcome_id =
+          "model:outcome:midnight:privacy-bulletin-board:replay:" ^ slug;
+        return_value = None;
+        ledger_writes =
+          [ "board_status"; "current_message"; "author_public_key" ];
+      }
+  in
+  let message_input slug =
+    {
+      input_id =
+        "model:input:midnight:privacy-bulletin-board:replay:" ^ slug
+        ^ ":passing-message";
+      compact_name = "passing_message";
+      declaration = midnight_bulletin_passing_message_declaration;
+      value =
+        Scenario_bytes_hex
+          {
+            value_id =
+              "model:value:midnight:privacy-bulletin-board:replay:" ^ slug
+              ^ ":passing-message";
+            bytes_hex = midnight_bulletin_message_hex;
+            semantic_domain = Domain_bytes;
+            private_payload = false;
+          };
+    }
+  in
+  let status_input slug value =
+    {
+      input_id =
+        "model:input:midnight:privacy-bulletin-board:replay:" ^ slug
+        ^ ":board-status";
+      compact_name = "board_status";
+      declaration = midnight_bulletin_board_status_snapshot_declaration;
+      value =
+        Scenario_integer
+          {
+            value_id =
+              "model:value:midnight:privacy-bulletin-board:replay:" ^ slug
+              ^ ":board-status";
+            value;
+          };
+    }
+  in
+  let author_input slug =
+    {
+      input_id =
+        "model:input:midnight:privacy-bulletin-board:replay:" ^ slug
+        ^ ":author-public-key";
+      compact_name = "author_public_key";
+      declaration = midnight_bulletin_author_public_key_snapshot_declaration;
+      value =
+        Scenario_bytes_hex
+          {
+            value_id =
+              "model:value:midnight:privacy-bulletin-board:replay:" ^ slug
+              ^ ":author-public-key";
+            bytes_hex = midnight_bulletin_author_hex;
+            semantic_domain = Domain_byte_vector;
+            private_payload = false;
+          };
+    }
+  in
+  let witness_input slug =
+    {
+      input_id =
+        "model:input:midnight:privacy-bulletin-board:replay:" ^ slug
+        ^ ":secret-key";
+      compact_name = "get_local_witness";
+      declaration = midnight_bulletin_secret_key_declaration;
+      value =
+        Scenario_bytes_hex
+          {
+            value_id =
+              "model:value:midnight:privacy-bulletin-board:replay:" ^ slug
+              ^ ":secret-key";
+            bytes_hex = midnight_bulletin_secret_hex;
+            semantic_domain = Domain_byte_vector;
+            private_payload = true;
+          };
+    }
+  in
+  let post_entry_replay_scenario scenario_name slug =
+    {
+      scenario_id =
+        "model:scenario:midnight:privacy-bulletin-board:replay:" ^ slug
+        ^ ":post-entry-arguments";
+      scenario_name = scenario_name ^ ":post_message-entry-arguments";
+      entry_point = "post_message";
+      boundary =
+        Boundary_entry_arguments
+          {
+            abi_fixture_name = "privacy-bulletin-board";
+            entry_name = "post_message";
+          };
+      inputs = [ message_input (slug ^ ":post-entry-arguments") ];
+      expected_outcome = success_outcome (slug ^ ":post-entry-arguments");
+    }
+  in
+  let post_ledger_replay_scenario scenario_name slug =
+    {
+      scenario_id =
+        "model:scenario:midnight:privacy-bulletin-board:replay:" ^ slug
+        ^ ":post-ledger-snapshots";
+      scenario_name = scenario_name ^ ":post_message-ledger-snapshots";
+      entry_point = "post_message";
+      boundary =
+        Boundary_ledger_snapshots
+          {
+            abi_fixture_name = "privacy-bulletin-board";
+            entry_name = "post_message";
+          };
+      inputs = [ status_input (slug ^ ":post-ledger-snapshots") 0 ];
+      expected_outcome = success_outcome (slug ^ ":post-ledger-snapshots");
+    }
+  in
+  let witness_replay_scenario scenario_name slug entry_point =
+    {
+      scenario_id =
+        "model:scenario:midnight:privacy-bulletin-board:replay:" ^ slug
+        ^ ":" ^ entry_point ^ ":witness-return";
+      scenario_name = scenario_name ^ ":" ^ entry_point ^ "-witness-return";
+      entry_point;
+      boundary =
+        Boundary_witness_return
+          {
+            abi_fixture_name = "privacy-bulletin-board";
+            callback_name = "get_local_witness";
+          };
+      inputs = [ witness_input (slug ^ ":" ^ entry_point ^ ":witness-return") ];
+      expected_outcome =
+        success_outcome (slug ^ ":" ^ entry_point ^ ":witness-return");
+    }
+  in
+  let clear_entry_replay_scenario scenario_name slug =
+    {
+      scenario_id =
+        "model:scenario:midnight:privacy-bulletin-board:replay:" ^ slug
+        ^ ":clear-entry-arguments";
+      scenario_name = scenario_name ^ ":clear_message-entry-arguments";
+      entry_point = "clear_message";
+      boundary =
+        Boundary_entry_arguments
+          {
+            abi_fixture_name = "privacy-bulletin-board";
+            entry_name = "clear_message";
+          };
+      inputs = [];
+      expected_outcome = success_outcome (slug ^ ":clear-entry-arguments");
+    }
+  in
+  let clear_ledger_replay_scenario scenario_name slug =
+    {
+      scenario_id =
+        "model:scenario:midnight:privacy-bulletin-board:replay:" ^ slug
+        ^ ":clear-ledger-snapshots";
+      scenario_name = scenario_name ^ ":clear_message-ledger-snapshots";
+      entry_point = "clear_message";
+      boundary =
+        Boundary_ledger_snapshots
+          {
+            abi_fixture_name = "privacy-bulletin-board";
+            entry_name = "clear_message";
+          };
+      inputs =
+        [
+          status_input (slug ^ ":clear-ledger-snapshots") 1;
+          author_input (slug ^ ":clear-ledger-snapshots");
+        ];
+      expected_outcome = success_outcome (slug ^ ":clear-ledger-snapshots");
+    }
+  in
+  let incomplete_replay_scenario_name =
+    "verified-incomplete-replay-coverage"
+  in
+  let bundle_replay_scenario_name = "verified-bulletin-bundle-success" in
+  let replay_scenarios =
+    [
+      post_entry_replay_scenario incomplete_replay_scenario_name
+        "verified-incomplete";
+      post_ledger_replay_scenario incomplete_replay_scenario_name
+        "verified-incomplete";
+      witness_replay_scenario incomplete_replay_scenario_name
+        "verified-incomplete" "post_message";
+      post_entry_replay_scenario bundle_replay_scenario_name
+        "verified-bundle";
+      post_ledger_replay_scenario bundle_replay_scenario_name
+        "verified-bundle";
+      witness_replay_scenario bundle_replay_scenario_name "verified-bundle"
+        "post_message";
+      clear_entry_replay_scenario bundle_replay_scenario_name
+        "verified-bundle";
+      clear_ledger_replay_scenario bundle_replay_scenario_name
+        "verified-bundle";
+      witness_replay_scenario bundle_replay_scenario_name "verified-bundle"
+        "clear_message";
+    ]
+  in
   {
     program_id = "model:program:midnight:privacy-bulletin-board";
     contract_name = "PRIVACY-BULLETIN-BOARD";
@@ -5392,7 +5619,7 @@ let midnight_privacy_bulletin_board_program () =
         midnight_bulletin_passing_message_declaration;
       ];
     entry_points = [ post_entry; clear_entry ];
-    scenarios = [];
+    scenarios = replay_scenarios;
     expected_outcome =
       Expect_success
         {

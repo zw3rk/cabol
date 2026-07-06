@@ -206,8 +206,11 @@ returns, grouped ledger leaves, and bulletin-board bundle members. The
 zero-input constant/unit replay scenarios now carry `inputs = []` in
 typed `Generated_model.scenario` records for fixed-byte, Boolean, Field,
 folded `Uint<64>` arithmetic, `EXIT-CIRCUIT`, and bare `GOBACK`
-successes. The remaining harness-owned replay payloads are bulletin
-bundle helpers and malformed top-level replay files;
+successes, and the bulletin-board incomplete/bundle replay rows now
+source their post/clear entry, ledger, and witness values from typed
+section-level `Generated_model.scenario` records. The remaining
+harness-owned replay payloads are malformed top-level/section replay
+files;
 malformed proof/verifier/contract runner mutations reuse a valid
 generated payload. Generated
 entry-argument replay validation now also covers an exact `Bytes<32>`

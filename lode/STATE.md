@@ -3701,11 +3701,14 @@ backend validates them: entry arguments, ledger snapshots, and witness
 callbacks use ABI-selected compact names and sections. Pure-hash
 `successful-replay`, `verified-success`, and `overwide-public-input`
 now source `passing_secret` from typed generated scenario inputs; the
-malformed proof-output, verifier-output, verifier-reject, and
-contract-reject harness cases reuse the generated `verified-success`
-payload while keeping their mutated runner behavior harness-owned. The
-remaining hand-authored replay payloads are the bulletin bundle helper
-rows and malformed top-level/section replay fixtures.
+bulletin-board incomplete and bundle replay rows now source their
+`post_message` entry argument, ledger snapshot, witness return, and
+`clear_message` bundle snapshot/witness values from typed
+`Generated_model.scenario` records. The malformed proof-output,
+verifier-output, verifier-reject, and contract-reject harness cases
+reuse the generated `verified-success` payload while keeping their
+mutated runner behavior harness-owned. The remaining hand-authored replay
+payloads are malformed top-level/section replay shape fixtures.
 Map-shaped ledger snapshot replay
 validation is now covered by focused Midnight backend tests instead of
 the generated replay-schema property: ABI/proof-boundary rows expose

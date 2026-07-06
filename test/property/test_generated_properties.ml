@@ -6904,6 +6904,160 @@ let assert_generated_model_skeleton () =
   | _ ->
       failwith
         "midnight privacy bulletin board model must contain seven declarations");
+  let bulletin_replay_scenarios =
+    [
+      "verified-incomplete-replay-coverage:post_message-entry-arguments";
+      "verified-incomplete-replay-coverage:post_message-ledger-snapshots";
+      "verified-incomplete-replay-coverage:post_message-witness-return";
+      "verified-bulletin-bundle-success:post_message-entry-arguments";
+      "verified-bulletin-bundle-success:post_message-ledger-snapshots";
+      "verified-bulletin-bundle-success:post_message-witness-return";
+      "verified-bulletin-bundle-success:clear_message-entry-arguments";
+      "verified-bulletin-bundle-success:clear_message-ledger-snapshots";
+      "verified-bulletin-bundle-success:clear_message-witness-return";
+    ]
+  in
+  assert_model_scenario_names "midnight privacy bulletin board scenarios"
+    bulletin_replay_scenarios bulletin;
+  let assert_bulletin_scenario label name boundary expected =
+    let scenario = find_program_scenario label bulletin name in
+    if
+      not
+        (String.equal
+           (Model.scenario_boundary_kind_name scenario.Model.boundary)
+           boundary)
+    then
+      failwith
+        (Printf.sprintf "%s scenario %s expected boundary %s, got %s" label
+           name boundary
+           (Model.scenario_boundary_kind_name scenario.Model.boundary));
+    if List.length scenario.inputs <> List.length expected then
+      failwith
+        (Printf.sprintf "%s scenario %s expected %d inputs, got %d" label name
+           (List.length expected) (List.length scenario.inputs));
+    List.iter2
+      (fun (compact_name, privacy_role, domain, private_payload, value_check)
+           input ->
+        if not (String.equal input.Model.compact_name compact_name) then
+          failwith
+            (Printf.sprintf "%s scenario %s expected input %s, got %s" label
+               name compact_name input.Model.compact_name);
+        if input.declaration.privacy_role <> privacy_role then
+          failwith
+            (Printf.sprintf
+               "%s scenario %s input %s has unexpected privacy role" label
+               name compact_name);
+        if input.declaration.semantic_domain <> domain then
+          failwith
+            (Printf.sprintf
+               "%s scenario %s input %s declaration/domain drifted" label
+               name compact_name);
+        if Model.scenario_value_domain input.value <> domain then
+          failwith
+            (Printf.sprintf
+               "%s scenario %s input %s value/domain drifted" label name
+               compact_name);
+        if Model.scenario_value_private_payload input.value <> private_payload
+        then
+          failwith
+            (Printf.sprintf
+               "%s scenario %s input %s private payload flag drifted" label
+               name compact_name);
+        value_check input.value)
+      expected scenario.inputs
+  in
+  let bytes_hex_equals label expected value =
+    match value with
+    | Model.Scenario_bytes_hex { bytes_hex; _ }
+      when String.equal (String.lowercase_ascii bytes_hex)
+             (String.lowercase_ascii expected) ->
+        ()
+    | Model.Scenario_bytes_hex { bytes_hex; _ } ->
+        failwith
+          (Printf.sprintf "%s expected bytes %s, got %s" label expected
+             bytes_hex)
+    | _ -> failwith (label ^ " expected bytes payload")
+  in
+  let integer_equals label expected value =
+    match value with
+    | Model.Scenario_integer { value; _ } when value = expected -> ()
+    | Model.Scenario_integer { value; _ } ->
+        failwith
+          (Printf.sprintf "%s expected integer %d, got %d" label expected value)
+    | _ -> failwith (label ^ " expected integer payload")
+  in
+  let assert_post_rows scenario_name =
+    let label = "midnight privacy bulletin board " ^ scenario_name in
+    assert_bulletin_scenario label
+      (scenario_name ^ ":post_message-entry-arguments")
+      "entry-arguments"
+      [
+        ( "passing_message",
+          Model.Public_entry_input,
+          Model.Domain_bytes,
+          false,
+          bytes_hex_equals (label ^ " passing_message")
+            Model.midnight_bulletin_message_hex );
+      ];
+    assert_bulletin_scenario label
+      (scenario_name ^ ":post_message-ledger-snapshots")
+      "ledger-snapshots"
+      [
+        ( "board_status",
+          Model.Public_ledger_snapshot,
+          Model.Domain_integer,
+          false,
+          integer_equals (label ^ " board_status") 0 );
+      ];
+    assert_bulletin_scenario label
+      (scenario_name ^ ":post_message-witness-return")
+      "witness-return"
+      [
+        ( "get_local_witness",
+          Model.Private_witness_input,
+          Model.Domain_byte_vector,
+          true,
+          bytes_hex_equals (label ^ " witness")
+            Model.midnight_bulletin_secret_hex );
+      ]
+  in
+  assert_post_rows "verified-incomplete-replay-coverage";
+  assert_post_rows "verified-bulletin-bundle-success";
+  assert_bulletin_scenario
+    "midnight privacy bulletin board verified-bulletin-bundle-success"
+    "verified-bulletin-bundle-success:clear_message-entry-arguments"
+    "entry-arguments" [];
+  assert_bulletin_scenario
+    "midnight privacy bulletin board verified-bulletin-bundle-success"
+    "verified-bulletin-bundle-success:clear_message-ledger-snapshots"
+    "ledger-snapshots"
+    [
+      ( "board_status",
+        Model.Public_ledger_snapshot,
+        Model.Domain_integer,
+        false,
+        integer_equals
+          "midnight privacy bulletin board clear board_status" 1 );
+      ( "author_public_key",
+        Model.Public_ledger_snapshot,
+        Model.Domain_byte_vector,
+        false,
+        bytes_hex_equals
+          "midnight privacy bulletin board clear author_public_key"
+          Model.midnight_bulletin_author_hex );
+    ];
+  assert_bulletin_scenario
+    "midnight privacy bulletin board verified-bulletin-bundle-success"
+    "verified-bulletin-bundle-success:clear_message-witness-return"
+    "witness-return"
+    [
+      ( "get_local_witness",
+        Model.Private_witness_input,
+        Model.Domain_byte_vector,
+        true,
+        bytes_hex_equals "midnight privacy bulletin board clear witness"
+          Model.midnight_bulletin_secret_hex );
+    ];
   let read_only = Model.midnight_read_only_ledger_program () in
   assert_model_ids_nonempty "midnight read-only ledger model" read_only;
   assert_target "midnight read-only ledger model" "MIDNIGHT-ZKIR-V1"
@@ -11478,38 +11632,6 @@ let find_witness_return_contract_row label abi callback_name =
         ("inputAdapterContract witness return row not found for callback "
        ^ callback_name)
 
-let require_abi_row_compact_name label section row =
-  match json_string_path row [ "compactName" ] with
-  | Some compact_name -> compact_name
-  | None ->
-      missing_abi_contract label
-        ("inputAdapterContract." ^ section ^ " row missing compactName")
-
-let require_witness_callback_compact_name label row =
-  match json_string_path row [ "callbackCompactName" ] with
-  | Some compact_name -> compact_name
-  | None ->
-      missing_abi_contract label
-        "inputAdapterContract witness return row missing callbackCompactName"
-
-let replay_input_row_from_abi label abi ~entry_name ~section ~name ~value =
-  let circuit = find_input_adapter_circuit label abi entry_name in
-  let rows = require_adapter_section_rows label section circuit in
-  let row = find_named_contract_row label section name rows in
-  `Assoc
-    [
-      ("compactName", `String (require_abi_row_compact_name label section row));
-      ("value", value);
-    ]
-
-let witness_replay_input_row_from_abi label abi ~callback_name ~value =
-  let row = find_witness_return_contract_row label abi callback_name in
-  `Assoc
-    [
-      ("compactName", `String (require_witness_callback_compact_name label row));
-      ("value", value);
-    ]
-
 let generated_replay_input_json ~contract ~circuit ~entry_arguments
     ~ledger_snapshots ~witness_returns =
   `Assoc
@@ -14555,17 +14677,6 @@ let replay_program_for_scenario = function
   | Verification_success_not_boolean | Verifier_reject | Contract_reject ->
       parse_pure_hash_commitment ()
 
-let abi_entry_argument label abi ~entry_name ~name ~value =
-  replay_input_row_from_abi label abi ~entry_name ~section:"entryArguments"
-    ~name ~value
-
-let abi_ledger_snapshot label abi ~entry_name ~name ~value =
-  replay_input_row_from_abi label abi ~entry_name ~section:"ledgerSnapshots"
-    ~name ~value
-
-let abi_witness_return label abi ~callback_name ~value =
-  witness_replay_input_row_from_abi label abi ~callback_name ~value
-
 let replay_value_of_model_scenario_input label input =
   match input.Model.value with
   | Model.Scenario_integer { value; _ } ->
@@ -14598,11 +14709,7 @@ let model_replay_input_row_from_abi label ~adapter_kind (input, row) =
       ("value", replay_value_of_model_scenario_input label input);
     ]
 
-let abi_generated_replay_input_from_model_scenario harness_scenario abi
-    model_scenario =
-  let label =
-    "ABI/model-derived replay input " ^ scenario_name harness_scenario
-  in
+let abi_generated_replay_rows_from_model_scenario label abi model_scenario =
   let _abi_fixture, adapter_kind, entry_name, callback_name =
     scenario_replay_adapter model_scenario
   in
@@ -14610,6 +14717,16 @@ let abi_generated_replay_input_from_model_scenario harness_scenario abi
     scenario_abi_rows label abi ~adapter_kind ~entry_name ~callback_name
       model_scenario
     |> List.map (model_replay_input_row_from_abi label ~adapter_kind)
+  in
+  (adapter_kind, entry_name, rows)
+
+let abi_generated_replay_input_from_model_scenario harness_scenario abi
+    model_scenario =
+  let label =
+    "ABI/model-derived replay input " ^ scenario_name harness_scenario
+  in
+  let adapter_kind, entry_name, rows =
+    abi_generated_replay_rows_from_model_scenario label abi model_scenario
   in
   let circuit =
     match entry_name with
@@ -14631,9 +14748,70 @@ let abi_generated_replay_input_from_model_scenario harness_scenario abi
         ~witness_returns:rows
   | other -> failwith (label ^ " unsupported model replay adapter " ^ other)
 
-let abi_generated_single_replay_input scenario abi =
-  let label = "ABI-derived replay input " ^ scenario_name scenario in
+let bulletin_model_replay_scenario harness_scenario ~entry_point
+    ~adapter_kind =
+  let expected_name =
+    Printf.sprintf "%s:%s-%s" (scenario_name harness_scenario) entry_point
+      adapter_kind
+  in
+  let program = Model.midnight_privacy_bulletin_board_program () in
+  match
+    List.filter
+      (fun scenario -> String.equal scenario.Model.scenario_name expected_name)
+      program.Model.scenarios
+  with
+  | [ scenario ] -> scenario
+  | [] ->
+      failwith
+        (Printf.sprintf
+           "bulletin replay payload scenario %s is not owned by generated \
+            model program %s"
+           expected_name program.contract_name)
+  | _ :: _ :: _ ->
+      failwith
+        (Printf.sprintf
+           "bulletin replay payload scenario %s is ambiguous in generated \
+            model program %s"
+           expected_name program.contract_name)
+
+let bulletin_model_replay_rows harness_scenario abi ~entry_point
+    ~adapter_kind =
+  let model_scenario =
+    bulletin_model_replay_scenario harness_scenario ~entry_point
+      ~adapter_kind
+  in
+  let label =
+    Printf.sprintf "ABI/model-derived replay input %s/%s/%s"
+      (scenario_name harness_scenario) entry_point adapter_kind
+  in
+  let actual_adapter_kind, _entry_name, rows =
+    abi_generated_replay_rows_from_model_scenario label abi model_scenario
+  in
+  if not (String.equal actual_adapter_kind adapter_kind) then
+    failwith
+      (Printf.sprintf
+         "bulletin replay payload scenario %s expected adapter %s, got %s"
+         model_scenario.scenario_name adapter_kind actual_adapter_kind);
+  rows
+
+let abi_generated_bulletin_replay_input scenario abi ~circuit =
   let contract = scenario_contract scenario in
+  let entry_arguments =
+    bulletin_model_replay_rows scenario abi ~entry_point:circuit
+      ~adapter_kind:"entry-arguments"
+  in
+  let ledger_snapshots =
+    bulletin_model_replay_rows scenario abi ~entry_point:circuit
+      ~adapter_kind:"ledger-snapshots"
+  in
+  let witness_returns =
+    bulletin_model_replay_rows scenario abi ~entry_point:circuit
+      ~adapter_kind:"witness-return"
+  in
+  generated_replay_input_json ~contract ~circuit ~entry_arguments
+    ~ledger_snapshots ~witness_returns
+
+let abi_generated_single_replay_input scenario abi =
   match model_scenario_for_replay scenario with
   | Some model_scenario ->
       abi_generated_replay_input_from_model_scenario scenario abi
@@ -14712,22 +14890,8 @@ let abi_generated_single_replay_input scenario abi =
         (scenario_name scenario
        ^ " must be routed through a generated model replay scenario")
   | Verified_incomplete_replay_coverage ->
-      let passing_message =
-        abi_entry_argument label abi ~entry_name:"post_message"
-          ~name:"passing_message"
-          ~value:(replay_value_bytes_hex bulletin_message_hex)
-      in
-      let board_status =
-        abi_ledger_snapshot label abi ~entry_name:"post_message"
-          ~name:"board_status" ~value:(replay_value_integer "0")
-      in
-      let witness =
-        abi_witness_return label abi ~callback_name:"get_local_witness"
-          ~value:(replay_value_bytes_hex base_secret_hex)
-      in
-      generated_replay_input_json ~contract ~circuit:"post_message"
-        ~entry_arguments:[ passing_message ] ~ledger_snapshots:[ board_status ]
-        ~witness_returns:[ witness ]
+      abi_generated_bulletin_replay_input scenario abi
+        ~circuit:"post_message"
   | Static_readiness | Replay_invalid_json | Replay_top_level_array
   | Replay_missing_entry_arguments_section | Verified_bulletin_bundle_success ->
       failwith
@@ -14736,44 +14900,13 @@ let abi_generated_single_replay_input scenario abi =
   )
 
 let abi_generated_bulletin_bundle_replay_input abi =
-  let label = "ABI-derived replay input verified-bulletin-bundle-success" in
-  let contract = "PRIVACY-BULLETIN-BOARD" in
+  let scenario = Verified_bulletin_bundle_success in
+  let contract = scenario_contract scenario in
   let post =
-    let passing_message =
-      abi_entry_argument label abi ~entry_name:"post_message"
-        ~name:"passing_message"
-        ~value:(replay_value_bytes_hex bulletin_message_hex)
-    in
-    let board_status =
-      abi_ledger_snapshot label abi ~entry_name:"post_message"
-        ~name:"board_status" ~value:(replay_value_integer "0")
-    in
-    let witness =
-      abi_witness_return label abi ~callback_name:"get_local_witness"
-        ~value:(replay_value_bytes_hex base_secret_hex)
-    in
-    generated_replay_input_json ~contract ~circuit:"post_message"
-      ~entry_arguments:[ passing_message ] ~ledger_snapshots:[ board_status ]
-      ~witness_returns:[ witness ]
+    abi_generated_bulletin_replay_input scenario abi ~circuit:"post_message"
   in
   let clear =
-    let board_status =
-      abi_ledger_snapshot label abi ~entry_name:"clear_message"
-        ~name:"board_status" ~value:(replay_value_integer "1")
-    in
-    let author_public_key =
-      abi_ledger_snapshot label abi ~entry_name:"clear_message"
-        ~name:"author_public_key"
-        ~value:(replay_value_bytes_hex bulletin_author_hex)
-    in
-    let witness =
-      abi_witness_return label abi ~callback_name:"get_local_witness"
-        ~value:(replay_value_bytes_hex base_secret_hex)
-    in
-    generated_replay_input_json ~contract ~circuit:"clear_message"
-      ~entry_arguments:[]
-      ~ledger_snapshots:[ board_status; author_public_key ]
-      ~witness_returns:[ witness ]
+    abi_generated_bulletin_replay_input scenario abi ~circuit:"clear_message"
   in
   `Assoc
     [
