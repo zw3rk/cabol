@@ -3596,12 +3596,13 @@ map-proof, map-lookup fail-closed, and direct-emitter invalid replay
 files. The generated proof-runner replay-schema property now also
 checks proof-runner `machineDiagnostics` rows by stable phase, code,
 redaction status, section/name location metadata, artifact location, and
-contract/status/outcome for every one of its forty scenarios. It
+contract/status/outcome for every one of its forty-one scenarios. It
 distinguishes zero-diagnostic verified successes, the two untrusted
 verification diagnostics for an unpinned runner, input-adapter
 validation failures including generated exact byte-vector short-input and
-`Uint<64>` negative/overflow identity replay rows, proof-output and
-verification schema failures,
+`Uint<64>` negative/overflow identity replay rows, proof-setup validation
+for a generated short witness return, proof-output and verification schema
+failures,
 verifier rejection, observed contract rejection, and incomplete
 proof-circuit replay coverage; the manifest and proof-index
 `officialDirectProofRunnerMachine.machineDiagnostics` projections must
@@ -5118,7 +5119,11 @@ from its typed model and positive renderer: `WITNESS-STORAGE`,
 `FUNCTION PERSISTENT-HASH(...)` assignment, disclosed
 `AUTHOR-PUBLIC-KEY`, a redacted `witnessReturns` replay row, and an
 `author_public_key` ledger-write proof-output row are asserted in the
-forty-scenario replay-schema cycle. The generated model/renderer
+forty-one-scenario replay-schema cycle. A generated short
+`get_local_witness` replay row now also fails in `proof-setup` before
+proof-runner invocation, proving the same ABI-derived witness row path
+handles local witness boundary errors without exposing the private value.
+The generated model/renderer
 layer now also owns the full two-entry `PRIVACY-BULLETIN-BOARD` source
 shape, including `POST-MESSAGE`, `CLEAR-MESSAGE`, condition-name guards,
 authored rejection codes, witness fetch, `FUNCTION PERSISTENT-HASH`, and
