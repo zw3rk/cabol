@@ -3922,6 +3922,8 @@ source-level fixed-byte indexed-read / `index-access-output` success,
 source-level fixed-byte `INSPECT ... REPLACING` ALL/FIRST/LEADING
 successes,
 straight-line runtime delimiter `STRING` / `UNSTRING` successes,
+bounded straight-line runtime `STRING ... WITH POINTER` /
+`UNSTRING ... WITH POINTER` successes,
 generated pure `EXIT-CIRCUIT` and bare `GOBACK` unit-completion
 successes,
 proof-output and verification schema failures,
@@ -5897,9 +5899,12 @@ comparison artifacts remain generic. Raw
 `contract.midnight-proof-runner-replay.json` artifacts from the generated
 proof-runner matrix now also report `exactReplay: true` when they are
 self-consistent and match exactly one known scenario contract. The full
-generated proof-runner replay directory contains 51 wrappers and 51 raw
-artifacts; production replay reports 98 exact files and keeps the four
-known duplicate raw shapes generic. The production replay summary JSON now
+generated proof-runner replay directory contains 56 wrappers and 56 raw
+artifacts; production replay reports 108 exact files and keeps the four
+known duplicate raw shapes generic. Unambiguous raw exact recognition now
+includes generated source-level `INSPECT ... TALLYING` and the four
+straight-line runtime `STRING` / `UNSTRING` delimiter and pointer
+contracts. The production replay summary JSON now
 also carries additive file-count aliases (`supportedFileCount`,
 `validFileCount`, `invalidFileCount`, `skippedFileCount`,
 `unsupportedFileCount`, and `totalFileCount`) plus `exactReplayCount` and

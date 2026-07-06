@@ -4146,10 +4146,17 @@ promotion.
 | MZK-Q | Partially implemented for current LSP previews, opt-in CLI JSON summaries, manifest/proof-index proof-file discovery, exact-name LSP `officialDirectProofArtifacts` preview parity, family-level `artifactStalenessSummary`, `officialDirectText.mapLookupEvidenceLoweringSummary` projection, and LSP `artifactNavigation` / preview `artifactStatus` parity; finished workflow blocked on official artifact lifecycle | CLI/LSP workflow completion | Finish remaining stale-artifact lifecycle variants, remaining additive official-workflow LSP preview fields, human-readable CLI summaries if needed, and strict target/backend gating for the finished official path. Current LSP previews already expose `midnightPreviewSummary` with ABI/proof/diagnostic/comparison navigation metadata and no-filesystem/no-toolchain status; `--midnight-summary-json` exposes compile/batch/watch artifact navigation plus `officialDirectProofRunnerMachine` paths without changing default CLI output; `proofFileDiscovery` maps managed/official proof file roles from manifests, proof indexes, CLI summaries, and no-write LSP previews; LSP `artifactNavigation` now matches the CLI path vocabulary while preview `artifactStatus` records no-write/no-tool state for the same artifact keys; LSP `officialDirectProofArtifacts` projects planned official artifact rows with no-write/no-scan/no-tool statuses; `artifactStalenessSummary` separates Compact-managed potential stale files, candidate direct digest mismatches, and official direct lifecycle stale files; and `officialDirectText.mapLookupEvidenceLoweringSummary` projects redacted map lookup candidate blockers and proof-boundary flags without promoting map lookup. | A user can locate every required proof artifact from the manifest, proof index, CLI summary, or LSP preview, and editor clients can preview the same ABI/boundary/diagnostic/staleness/map-evidence data without writing official proof artifacts. |
 | MZK-R | Final release gate | full-support acceptance gate | Close the release gate only after official `.zkir`, `.bzkir`, keys, source maps, manifest/proof index, ABI validation, proof input validation, private redaction, Compact comparison, property replay, and focused fixtures are all passing. | `STATE.md` records supported source subset, command names, artifact names, known gaps, and verification commands; this checklist is either complete or replaced by a maintenance checklist. |
 
+MZK-P replay validator note, 2026-07-07: production `cabol replay`
+exact-recognizes unambiguous raw proof-runner artifacts for generated
+source-level `INSPECT ... TALLYING` and the straight-line runtime
+`STRING` / `UNSTRING` delimiter and pointer contracts. This is still
+artifact validation against known generated raw shapes, not the broader
+scenario/model/ABI/shrink replay runner.
+
 2026-07-06/2026-07-07 generated replay addendum: the MZK-J and MZK-P
 status rows now include generated identity replay successes,
-ABI-derived boundary failures, and straight-line runtime delimiter
-`STRING`/`UNSTRING` successes in the active matrix even where older
+ABI-derived boundary failures, and straight-line runtime delimiter and
+pointer `STRING`/`UNSTRING` successes in the active matrix even where older
 inline list text is not exhaustive: `verified-byte-identity-success`
 compiles generated
 `PURE-IDENTITY-OFFICIAL` source with exact `Bytes<32>` public input replay,
@@ -4257,7 +4264,12 @@ backend coverage. The matrix now also includes
 `verified-runtime-string-pointer-success` and
 `verified-runtime-unstring-pointer-success` for straight-line
 `STRING ... WITH POINTER` and `UNSTRING ... WITH POINTER` official
-IrSource readiness; dynamic-loop
+IrSource readiness. Production `cabol replay` now exact-recognizes the
+unambiguous raw proof-runner artifacts for generated source-level
+`INSPECT ... TALLYING` and those four runtime delimiter/pointer
+contracts; the fifty-six-scenario proof-runner replay-file pass reports
+112 supported files, 108 exact replays, and four valid generic duplicate
+raw shapes. Dynamic-loop
 delimiter/pointer forms keep their dynamic source-shape blockers.
 
 2026-07-04 MZK-G/H/I/J addendum: the first remaining scalar
@@ -9594,9 +9606,9 @@ One hundred-seventy-third implementation slice (2026-07-06):
 - Production `cabol replay` raw proof-runner exactness now recognizes
   `PURE-FIELD-CONSTANT-OFFICIAL`. The mixed replay directory contains 42
   generated wrappers and 42 raw replay artifacts at this slice; the
-  current generated replay directory contains 44 wrappers and 44 raw
-  replay artifacts, and production replay reports 88 supported/valid
-  files, 84 exact replays, and the same four
+  then-current generated replay directory contained 44 wrappers and 44
+  raw replay artifacts, and production replay reported 88
+  supported/valid files, 84 exact replays, and the same four
   intentional generic duplicate raw shapes.
 - This advances MZK-P/PBT-B/C/E/G/J coverage for the already promoted
   MZK-G/H/J source-level native Field constant-wire subset. It does not
@@ -9832,17 +9844,23 @@ One hundred-seventy-ninth/eightieth implementation slices (2026-07-06):
 - Production `cabol replay` raw proof-runner exactness now recognizes
   `INSPECT-REPLACING-DIRECT-HANDOFF`,
   `INSPECT-REPLACING-FIRST-DIRECT-HANDOFF`, and
-  `INSPECT-REPLACING-LEADING-DIRECT-HANDOFF`. The generated
-  proof-runner replay directory contains 51 wrappers and 51 raw replay
-  artifacts, production replay reports 102 supported/valid files, 98 exact
-  replays, and the same four intentional generic duplicate raw shapes,
+  `INSPECT-REPLACING-LEADING-DIRECT-HANDOFF`, plus the follow-up
+  unambiguous raw shapes for `INSPECT-TALLYING-DIRECT-HANDOFF`,
+  `RUNTIME-STRING-DIRECT-HANDOFF`, `UNSTRING-DIRECT-HANDOFF`,
+  `STRING-POINTER-DIRECT-HANDOFF`, and
+  `UNSTRING-POINTER-DIRECT-HANDOFF`. The generated proof-runner replay
+  directory contains 56 wrappers and 56 raw replay artifacts, production
+  replay reports 112 supported/valid files, 108 exact replays, and the
+  same four intentional generic duplicate raw shapes,
   and the opt-in `midnight-proof-runner-replay-determinism` guard
-  compares 102 normalized wrapper/raw replay artifacts across two generated
+  compares normalized wrapper/raw replay artifacts across two generated
   runs.
 - This advances MZK-P/PBT-B/C/E/G/H/J coverage for the already-promoted
-  MZK-G/H/J fixed-byte `INSPECT ... REPLACING` ALL/FIRST/LEADING subset.
-  It does not promote dynamic-loop replacement, private byte replacement,
-  general mutable SSA versioning, or standalone scenario/shrink replay.
+  MZK-G/H/J fixed-byte `INSPECT ... REPLACING` ALL/FIRST/LEADING subset
+  and the follow-up raw replay exactness rows for generated tallying and
+  runtime string/unstring artifacts. It does not promote dynamic-loop
+  replacement, private byte replacement, general mutable SSA versioning,
+  or standalone scenario/shrink replay.
 
 Required work:
 

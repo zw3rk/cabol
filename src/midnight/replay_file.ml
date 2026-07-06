@@ -814,6 +814,11 @@ let proof_runner_raw_expectations =
     proof_runner_verified "INSPECT-REPLACING-DIRECT-HANDOFF";
     proof_runner_verified "INSPECT-REPLACING-FIRST-DIRECT-HANDOFF";
     proof_runner_verified "INSPECT-REPLACING-LEADING-DIRECT-HANDOFF";
+    proof_runner_verified "INSPECT-TALLYING-DIRECT-HANDOFF";
+    proof_runner_verified "RUNTIME-STRING-DIRECT-HANDOFF";
+    proof_runner_verified "UNSTRING-DIRECT-HANDOFF";
+    proof_runner_verified "STRING-POINTER-DIRECT-HANDOFF";
+    proof_runner_verified "UNSTRING-POINTER-DIRECT-HANDOFF";
     proof_runner_input_failure "PURE-IDENTITY-OFFICIAL" "input-adapter"
       "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:source_value"
       "replay-input-validation-failed";

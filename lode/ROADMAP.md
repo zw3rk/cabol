@@ -236,7 +236,12 @@ pass raw self-consistency checks and match exactly one known scenario
 contract; the known duplicate Boolean identity and `Uint<64>`
 range-failure raw shapes stay valid generic replays. Raw proof-runner
 replay validation now rejects contradictory top-level versus
-`machineStatus` success, gate, and promotion fields.
+`machineStatus` success, gate, and promotion fields. The current
+fifty-six-scenario proof-runner replay-file pass has 112 supported
+wrapper/raw files, 108 exact replays, and four generic duplicate raw
+shapes, with raw exact recognition covering generated
+`INSPECT ... TALLYING` and straight-line runtime `STRING` / `UNSTRING`
+delimiter and pointer contracts.
 The CLI now exposes an opt-in `--midnight-summary-json` surface for
 `cabol compile`, `cabol batch`, and watch-triggered batch commands. The
 summary is derived from the canonical manifest, prints to stdout, keeps
