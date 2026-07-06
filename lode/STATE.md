@@ -17,7 +17,8 @@
 > tail after signer-membership and initial data/integer reductions;
 > Bank-07 now has fully indexed source witnesses, including indexed
 > asset-total predicates for the account input/output and attacker
-> output, but a fresh strict run still reaches only the final
+> output plus restored exact bank/account output counts, but fresh strict
+> and scratch theorem-prelude runs still reach only the final
 > `CabolBlaster.Theorems` timeout;
 > Bank-09 is past source-witness work: exact `.prop` unfolding exposes
 > `cabolRunDataListOpResidual 9776`, and a scratch residual-error probe
@@ -2077,6 +2078,21 @@ six final branches with large redeemer-field matcher facts plus the
 prepared `isSuccessful` tail; a manual redeemer-field split scratch also
 timed out under a 240s cap. Keep Bank-07 classified as theorem/proof
 shape after source-witness repair.
+
+2026-07-06 bank-07 count-projection scratch follow-up: after the
+output-count witness repair, scratch theorem copies in
+`/tmp/cabol-bank07-indexed-counts-20260706` tried three smaller
+branch-local prelude reductions before the final solver. A count
+projection destructured the bank/account output-count disjunctions
+around the indexed output facts and reduced the residual back to six
+branches without the original broad count witnesses, but the real final
+`blaster` step still timed out under a 300s shell cap. Adding targeted
+redeemer accessor simplification over the existing source facts also
+timed out under 300s, as did rewriting the indexed script equalities
+through the goal and hypotheses. Do not promote these theorem-prelude
+variants as the Bank-07 fix; the next useful pass needs a smaller
+prepared-residual/acceptance bridge for the remaining `isSuccessful`
+tail.
 
 2026-07-02 bank-08 follow-up: the self-collision token-escape theorem
 now carries the same account-balance transition witnesses: bank input

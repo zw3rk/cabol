@@ -1090,6 +1090,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > trace leaves six final branches; a manual redeemer-field split scratch
 > also timed out under 240s, so do not promote broad redeemer splitting
 > as a standalone Bank-07 fix.
+> A follow-up scratch pass in the same preserved Bank-07 workspace tested
+> count-disjunction projection around the indexed output facts, targeted
+> redeemer accessor simplification, and indexed-script rewrites through
+> the final goal. Each variant compiled or reached final proof search but
+> still timed out under a 300s shell cap. Do not spend the next Bank-07
+> pass on theorem-prelude count projection, generic accessor unfolding, or
+> indexed-script `rw at *`; the remaining work is a smaller
+> prepared-residual/acceptance bridge for the `isSuccessful` tail.
 > Bank-04 and bank-05 now carry their account-balance transition
 > equation witnesses and also still time out in `CabolBlaster.Theorems`
 > after 300s. A later bank-04 source-pruning pass removed proof-only

@@ -3530,6 +3530,14 @@ dependencies.
   leaves six final branches, and a manual redeemer-field split scratch
   also timed out under 240s, so keep the next Bank 07 pass focused on a
   smaller branch-local proof bridge rather than broad redeemer splitting.
+  A follow-up scratch pass in the same preserved workspace tried
+  count-disjunction projection around the indexed output facts, targeted
+  redeemer accessor simplification, and indexed-script rewrites through
+  the final goal. These variants compiled or reached final proof search,
+  but all real theorem attempts still timed out under 300s. Do not
+  promote those theorem-prelude variants; the next Bank 07 step should be
+  a prepared-residual/acceptance bridge for the remaining `isSuccessful`
+  tail.
   Bank 08 now carries bank input lovelace, updated-account equality, and
   non-negative account balance in its theorem witness. Its fresh
   non-theorem targets build with a nonrecursive profile, but warmed
@@ -5624,8 +5632,9 @@ dependencies.
   bank-02, bank-03, bank-06, bank-11, bank-12, and bank-13 are strict
   `Valid`, while bank-00, bank-01, bank-04, bank-05, and bank-07 through
   bank-10 remain open for optimizer/proof-shape/theorem scale. The
-  2026-07-06 Bank-07 fully indexed plus output-count theorem timeout is
-  strict proof-search, not missing Blasterization. Keep the
+  2026-07-06 Bank-07 fully indexed plus output-count theorem timeout and
+  later count-projection/accessor-rewrite scratch timeouts are strict
+  proof-search, not missing Blasterization. Keep the
   corpus organized so each
   translated challenge can be
   regenerated and checked independently. `make audit-cardano-ctf` is the
