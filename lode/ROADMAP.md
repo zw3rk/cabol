@@ -163,7 +163,11 @@ Normal generated replay-schema input rows are now emitted from the
 lowered `contract.midnight-abi.json` / `inputAdapterContract` rows for
 the current matrix, including entry arguments, ledger snapshots, witness
 returns, grouped ledger leaves, and bulletin-board bundle members; only
-malformed replay-shape fixtures remain hand-authored. The remaining
+malformed replay-shape fixtures remain hand-authored. Generated
+entry-argument replay validation now also covers an exact `Bytes<32>`
+identity short input plus `Uint<64>` negative and overflow identity inputs,
+all failing in the local input adapter before proof-runner invocation. The
+remaining
 PBT-H work is richer ABI/proof-plan value generation, broader map
 scenario generation beyond the current assignment/add/subtract key/value
 family preflight, exact generated scenario/model/ABI/artifact replay

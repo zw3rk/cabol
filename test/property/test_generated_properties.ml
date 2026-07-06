@@ -37,6 +37,9 @@ type scenario =
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success
   | Verified_uint64_identity_success
+  | Byte_identity_short_input
+  | Uint64_identity_negative
+  | Uint64_identity_overflow
   | Verified_ledger_success
   | Verified_ledger_bytes_success
   | Verified_ledger_group_leaf_success
@@ -119,7 +122,7 @@ let uint64_identity_contract_name =
 let ledger_group_leaf_contract_name =
   (Generated_model.midnight_read_only_ledger_group_leaf_program ()).contract_name
 
-let scenario_count = 37
+let scenario_count = 40
 
 let default_config =
   {
@@ -988,6 +991,9 @@ let scenario_name = function
       "verified-uint64-constant-arithmetic-success"
   | Verified_byte_identity_success -> "verified-byte-identity-success"
   | Verified_uint64_identity_success -> "verified-uint64-identity-success"
+  | Byte_identity_short_input -> "byte-identity-short-input"
+  | Uint64_identity_negative -> "uint64-identity-negative"
+  | Uint64_identity_overflow -> "uint64-identity-overflow"
   | Verified_ledger_success -> "verified-ledger-success"
   | Verified_ledger_bytes_success -> "verified-ledger-bytes-success"
   | Verified_ledger_group_leaf_success ->
@@ -1033,6 +1039,8 @@ let scenario_trusted_success = function
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot | Field_identity_over_modulus
   | Field_identity_wrong_domain | Boolean_identity_wrong_domain
+  | Byte_identity_short_input | Uint64_identity_negative
+  | Uint64_identity_overflow
   | Overwide_public_input | Replay_invalid_json
   | Replay_top_level_array
   | Replay_missing_entry_arguments_section
@@ -1059,7 +1067,9 @@ let scenario_gate_status = function
       "blocked-incomplete-proof-circuit-replay-coverage"
   | Static_readiness | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
-  | Boolean_identity_wrong_domain | Overwide_public_input | Replay_invalid_json
+  | Boolean_identity_wrong_domain | Byte_identity_short_input
+  | Uint64_identity_negative | Uint64_identity_overflow
+  | Overwide_public_input | Replay_invalid_json
   | Replay_top_level_array
   | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
   | Proof_output_not_object | Verification_circuit_mismatch
@@ -1098,6 +1108,8 @@ let scenario_official_success = function
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot | Field_identity_over_modulus
   | Field_identity_wrong_domain | Boolean_identity_wrong_domain
+  | Byte_identity_short_input | Uint64_identity_negative
+  | Uint64_identity_overflow
   | Overwide_public_input | Replay_invalid_json
   | Replay_top_level_array
   | Replay_missing_entry_arguments_section
@@ -1122,7 +1134,9 @@ let scenario_proof_runner_succeeded = function
       true
   | Static_readiness | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
-  | Boolean_identity_wrong_domain | Overwide_public_input | Replay_invalid_json
+  | Boolean_identity_wrong_domain | Byte_identity_short_input
+  | Uint64_identity_negative | Uint64_identity_overflow
+  | Overwide_public_input | Replay_invalid_json
   | Replay_top_level_array
   | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
   | Proof_output_not_object | Verification_circuit_mismatch
@@ -1181,7 +1195,9 @@ let scenario_replay_input_validation_status = function
   | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot ->
       Some "replay-input-validation-failed"
   | Field_identity_over_modulus | Field_identity_wrong_domain
-  | Boolean_identity_wrong_domain | Overwide_public_input | Replay_top_level_array
+  | Boolean_identity_wrong_domain | Byte_identity_short_input
+  | Uint64_identity_negative | Uint64_identity_overflow
+  | Overwide_public_input | Replay_top_level_array
   | Replay_missing_entry_arguments_section ->
       Some "replay-input-validation-failed"
   | Static_readiness ->
@@ -1203,7 +1219,9 @@ let scenario_replay_input_top_level_shape_status = function
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
-  | Boolean_identity_wrong_domain | Overwide_public_input
+  | Boolean_identity_wrong_domain | Byte_identity_short_input
+  | Uint64_identity_negative | Uint64_identity_overflow
+  | Overwide_public_input
   | Replay_missing_entry_arguments_section
   | Proof_output_circuit_mismatch | Proof_output_not_object
   | Verification_circuit_mismatch | Verification_output_not_object
@@ -1226,7 +1244,9 @@ let scenario_replay_input_section_shape_status = function
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
-  | Boolean_identity_wrong_domain | Overwide_public_input
+  | Boolean_identity_wrong_domain | Byte_identity_short_input
+  | Uint64_identity_negative | Uint64_identity_overflow
+  | Overwide_public_input
   | Proof_output_circuit_mismatch
   | Proof_output_not_object | Verification_circuit_mismatch
   | Verification_output_not_object | Verification_success_conflict
@@ -1245,9 +1265,10 @@ let scenario_contract = function
       "PURE-BOOLEAN-VALUE-CONSTANT-OFFICIAL"
   | Verified_uint64_constant_arithmetic_success ->
       "PURE-CONSTANT-ARITHMETIC-OFFICIAL"
-  | Verified_byte_identity_success ->
+  | Verified_byte_identity_success | Byte_identity_short_input ->
       byte_identity_contract_name
-  | Verified_uint64_identity_success ->
+  | Verified_uint64_identity_success | Uint64_identity_negative
+  | Uint64_identity_overflow ->
       uint64_identity_contract_name
   | Verified_disclosed_write_success -> "DISCLOSED-LEDGER-WRITE-OFFICIAL"
   | Verified_disclosed_bytes_success -> "DISCLOSED-LEDGER-BYTES-OFFICIAL"
@@ -1332,6 +1353,18 @@ let scenario_expectation = function
       ( "proof-runner-replay-input-validation-failed",
         "input-adapter",
         "official-proof-runner-replay-missing-boolean:input-adapter:entryArguments:flag",
+        "blocked-before-runner-invocation",
+        false )
+  | Byte_identity_short_input ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:source_value",
+        "blocked-before-runner-invocation",
+        false )
+  | Uint64_identity_negative | Uint64_identity_overflow ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:source_value",
         "blocked-before-runner-invocation",
         false )
   | Overwide_public_input ->
@@ -1420,7 +1453,9 @@ let scenario_missing_digest_fields = function
       [ "replayInputDigest"; "proofOutputDigest"; "verificationOutputDigest" ]
   | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
-  | Boolean_identity_wrong_domain | Overwide_public_input | Replay_invalid_json
+  | Boolean_identity_wrong_domain | Byte_identity_short_input
+  | Uint64_identity_negative | Uint64_identity_overflow
+  | Overwide_public_input | Replay_invalid_json
   | Replay_top_level_array
   | Replay_missing_entry_arguments_section ->
       [ "proofOutputDigest"; "verificationOutputDigest" ]
@@ -1505,6 +1540,9 @@ let scenario_expected_machine_diagnostics scenario =
       default ~section:"entryArguments" ~name:"source_field" ()
   | Boolean_identity_wrong_domain ->
       default ~section:"entryArguments" ~name:"flag" ()
+  | Byte_identity_short_input | Uint64_identity_negative
+  | Uint64_identity_overflow ->
+      default ~section:"entryArguments" ~name:"source_value" ()
   | Overwide_public_input ->
       default ~section:"entryArguments" ~name:"passing_secret" ()
   | Replay_missing_entry_arguments_section ->
@@ -1552,7 +1590,10 @@ let scenario_for_iteration seed iteration =
   | 33 -> Verified_ledger_group_leaf_success
   | 34 -> Verified_uint64_constant_arithmetic_success
   | 35 -> Verified_byte_identity_success
-  | _ -> Verified_uint64_identity_success
+  | 36 -> Verified_uint64_identity_success
+  | 37 -> Byte_identity_short_input
+  | 38 -> Uint64_identity_negative
+  | _ -> Uint64_identity_overflow
 
 let all_scenarios =
   [
@@ -1593,6 +1634,9 @@ let all_scenarios =
     Verified_uint64_constant_arithmetic_success;
     Verified_byte_identity_success;
     Verified_uint64_identity_success;
+    Byte_identity_short_input;
+    Uint64_identity_negative;
+    Uint64_identity_overflow;
   ]
 
 let scenario_of_name name =
@@ -1826,6 +1870,8 @@ let expected_ledger_replay_row = function
   | Verified_byte_constant_success | Verified_boolean_value_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
+  | Byte_identity_short_input | Uint64_identity_negative
+  | Uint64_identity_overflow
   | Verified_field_identity_success | Field_identity_over_modulus
   | Field_identity_wrong_domain | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Boolean_identity_wrong_domain
@@ -1952,9 +1998,10 @@ let expected_entry_argument_replay_row = function
       Some ("passing_key", "bytes", "Bytes<32>", "bytesHex")
   | Verified_disclosed_field_success ->
       Some ("passing_field", "field", "Field", "integer")
-  | Verified_byte_identity_success ->
+  | Verified_byte_identity_success | Byte_identity_short_input ->
       Some ("source_value", "bytes", "Bytes<32>", "bytesHex")
-  | Verified_uint64_identity_success ->
+  | Verified_uint64_identity_success | Uint64_identity_negative
+  | Uint64_identity_overflow ->
       Some ("source_value", "uint", "Uint<64>", "integer")
   | Static_readiness | Successful_replay | Verified_success
   | Verified_witness_hash_disclose_success | Verified_byte_constant_success
@@ -10135,11 +10182,12 @@ let replay_program_for_scenario = function
       parse_rendered_source "verified Boolean identity model"
         (render_positive_or_fail "verified Boolean identity model"
            (Model.midnight_boolean_identity_program ()))
-  | Verified_byte_identity_success ->
+  | Verified_byte_identity_success | Byte_identity_short_input ->
       parse_rendered_source "verified byte identity model"
         (render_positive_or_fail "verified byte identity model"
            (Model.midnight_byte_identity_program ()))
-  | Verified_uint64_identity_success ->
+  | Verified_uint64_identity_success | Uint64_identity_negative
+  | Uint64_identity_overflow ->
       parse_rendered_source "verified Uint64 identity model"
         (render_positive_or_fail "verified Uint64 identity model"
            (Model.midnight_uint64_identity_program ()))
@@ -10310,18 +10358,30 @@ let abi_generated_single_replay_input scenario abi =
       in
       generated_replay_input_json ~contract ~circuit:"run"
         ~entry_arguments:[ flag ] ~ledger_snapshots:[] ~witness_returns:[]
-  | Verified_byte_identity_success ->
+  | Verified_byte_identity_success | Byte_identity_short_input ->
+      let bytes_hex =
+        match scenario with
+        | Byte_identity_short_input -> String.sub base_secret_hex 0 62
+        | _ -> base_secret_hex
+      in
       let source_value =
         abi_entry_argument label abi ~entry_name:"run" ~name:"source_value"
-          ~value:(replay_value_bytes_hex base_secret_hex)
+          ~value:(replay_value_bytes_hex bytes_hex)
       in
       generated_replay_input_json ~contract ~circuit:"run"
         ~entry_arguments:[ source_value ] ~ledger_snapshots:[]
         ~witness_returns:[]
-  | Verified_uint64_identity_success ->
+  | Verified_uint64_identity_success | Uint64_identity_negative
+  | Uint64_identity_overflow ->
+      let integer =
+        match scenario with
+        | Uint64_identity_negative -> "-1"
+        | Uint64_identity_overflow -> "18446744073709551616"
+        | _ -> "42"
+      in
       let source_value =
         abi_entry_argument label abi ~entry_name:"run" ~name:"source_value"
-          ~value:(replay_value_integer "42")
+          ~value:(replay_value_integer integer)
       in
       generated_replay_input_json ~contract ~circuit:"run"
         ~entry_arguments:[ source_value ] ~ledger_snapshots:[]
@@ -10475,7 +10535,8 @@ let compile_midnight_replay_scenario scenario iteration =
         generated_proof_runner_script scenario abi
     | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
     | Field_identity_over_modulus | Field_identity_wrong_domain
-    | Boolean_identity_wrong_domain
+    | Boolean_identity_wrong_domain | Byte_identity_short_input
+    | Uint64_identity_negative | Uint64_identity_overflow
     | Replay_invalid_json | Replay_top_level_array
     | Replay_missing_entry_arguments_section ->
         validation_failure_runner_script
@@ -10510,6 +10571,8 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verified_boolean_value_constant_success
     | Verified_uint64_constant_arithmetic_success
     | Verified_byte_identity_success | Verified_uint64_identity_success
+    | Byte_identity_short_input | Uint64_identity_negative
+    | Uint64_identity_overflow
     | Ledger_snapshot_overflow
     | Ledger_bytes_short_snapshot | Field_identity_over_modulus
     | Field_identity_wrong_domain | Boolean_identity_wrong_domain ->
@@ -10903,7 +10966,8 @@ let assert_replay_artifact scenario json =
       assert_ledger_replay_input_row scenario json
   | Verified_disclosed_write_success | Verified_disclosed_bytes_success
   | Verified_disclosed_field_success | Verified_byte_identity_success
-  | Verified_uint64_identity_success ->
+  | Verified_uint64_identity_success | Byte_identity_short_input
+  | Uint64_identity_negative | Uint64_identity_overflow ->
       assert_entry_argument_replay_input_row scenario json
   | Verified_witness_hash_disclose_success ->
       assert_witness_replay_input_row scenario json
@@ -11012,6 +11076,8 @@ let assert_replay_artifact scenario json =
   | Verified_boolean_value_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
+  | Byte_identity_short_input | Uint64_identity_negative
+  | Uint64_identity_overflow
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
