@@ -3670,6 +3670,7 @@ byte-vector read-only ledger models, a Midnight fixed-byte constant
 return model, a Midnight source-level fixed-byte `STRING ... DELIMITED
 BY SIZE` concat model, a Midnight source-level exact-byte `LENGTH OF`
 model, a Midnight source-level fixed-byte `SLICE-BYTES` model, a
+Midnight source-level fixed-byte indexed-read model, a
 Midnight Boolean value constant return model, a Midnight scalar Field
 constant return model, a Midnight witness-backed
 hash-disclosure model, a Midnight source-level
@@ -3697,7 +3698,8 @@ assignment-return, Midnight scalar and byte-vector read-only ledger,
 Midnight fixed-byte constant return, Midnight source-level fixed-byte
 `STRING ... DELIMITED BY SIZE` concat return, Midnight source-level
 exact-byte `LENGTH OF` return, Midnight source-level fixed-byte
-`SLICE-BYTES` return, Midnight Boolean value constant return, Midnight
+`SLICE-BYTES` return, Midnight source-level fixed-byte indexed-read
+return, Midnight Boolean value constant return, Midnight
 scalar Field constant return, Midnight exact byte-vector
 and `Uint<64>` identity returns,
 Midnight source-level constant-only `Uint<64>` arithmetic return,
@@ -3759,7 +3761,7 @@ map-proof, map-lookup fail-closed, and direct-emitter invalid replay
 files. The generated proof-runner replay-schema property now also
 checks proof-runner `machineDiagnostics` rows by stable phase, code,
 redaction status, section/name location metadata, artifact location, and
-contract/status/outcome for every one of its forty-five scenarios. It
+contract/status/outcome for every one of its forty-six scenarios. It
 distinguishes zero-diagnostic verified successes, the two untrusted
 verification diagnostics for an unpinned runner, input-adapter
 validation failures including generated exact byte-vector short-input and
@@ -3768,6 +3770,7 @@ for a generated short witness return, source-level fixed-byte
 `STRING ... DELIMITED BY SIZE` / `bytes-concat` success, source-level
 exact `OCTET-VECTOR LENGTH 32` `LENGTH OF` / `length-property` success,
 source-level fixed-byte `SLICE-BYTES` / `slice-output` success,
+source-level fixed-byte indexed-read / `index-access-output` success,
 proof-output and verification schema failures,
 verifier rejection, observed contract rejection, and incomplete
 proof-circuit replay coverage; the manifest and proof-index
@@ -5296,7 +5299,7 @@ from its typed model and positive renderer: `WITNESS-STORAGE`,
 `FUNCTION PERSISTENT-HASH(...)` assignment, disclosed
 `AUTHOR-PUBLIC-KEY`, a redacted `witnessReturns` replay row, and an
 `author_public_key` ledger-write proof-output row are asserted in the
-forty-five-scenario replay-schema cycle. A generated short
+forty-six-scenario replay-schema cycle. A generated short
 `get_local_witness` replay row now also fails in `proof-setup` before
 proof-runner invocation, proving the same ABI-derived witness row path
 handles local witness boundary errors without exposing the private value.
@@ -5320,6 +5323,13 @@ ABI-derived exact `Bytes<32>` entry-argument replay input,
 `wire.expr.slice` IrSource candidate, `slice-output` proof-output row,
 `fieldByteWidths: [ 31 ]`, and `Bytes<31>` tail return value are all
 asserted from the generated model.
+The same cycle now includes generated source-level fixed-byte
+`MOVE SOURCE-BYTES(INPUT-IDX) TO SELECTED-BYTE` ownership for
+`PURE-FIXED-BYTE-INDEX-OFFICIAL`: the renderer, parser, lowerer,
+ABI-derived `Bytes<5>` plus `Uint<64>` entry-argument replay inputs,
+`wire.expr.index-access` IrSource candidate, `index-access-output`
+proof-output row, `fieldByteWidths: [ 1 ]`, and `Bytes<1>` return value
+`02` are all asserted from the generated model.
 The generated model/renderer
 layer now also owns the full two-entry `PRIVACY-BULLETIN-BOARD` source
 shape, including `POST-MESSAGE`, `CLEAR-MESSAGE`, condition-name guards,
@@ -5713,8 +5723,8 @@ comparison artifacts remain generic. Raw
 `contract.midnight-proof-runner-replay.json` artifacts from the generated
 proof-runner matrix now also report `exactReplay: true` when they are
 self-consistent and match exactly one known scenario contract. The full
-generated proof-runner replay directory contains 45 wrappers and 45 raw
-artifacts; production replay reports 86 exact files and keeps the four
+generated proof-runner replay directory contains 46 wrappers and 46 raw
+artifacts; production replay reports 88 exact files and keeps the four
 known duplicate raw shapes generic. The production replay summary JSON now
 also carries additive file-count aliases (`supportedFileCount`,
 `validFileCount`, `invalidFileCount`, `skippedFileCount`,

@@ -124,6 +124,12 @@ type expression =
       receiver : expression;
       semantic_domain : semantic_domain;
     }
+  | Expr_index_access of {
+      expression_id : model_id;
+      receiver : expression;
+      index : expression;
+      semantic_domain : semantic_domain;
+    }
   | Expr_binary_operation of {
       expression_id : model_id;
       operator : binary_operator;
@@ -1917,6 +1923,7 @@ let id_of_expression = function
   | Expr_bytes_hex { expression_id; _ }
   | Expr_variable { expression_id; _ }
   | Expr_length_of { expression_id; _ }
+  | Expr_index_access { expression_id; _ }
   | Expr_binary_operation { expression_id; _ }
   | Expr_intrinsic_call { expression_id; _ } ->
       expression_id
@@ -1925,6 +1932,8 @@ let rec expression_ids expression =
   let self = [ id_of_expression expression ] in
   match expression with
   | Expr_length_of { receiver; _ } -> self @ expression_ids receiver
+  | Expr_index_access { receiver; index; _ } ->
+      self @ expression_ids receiver @ expression_ids index
   | Expr_binary_operation { left; right; _ } ->
       self @ expression_ids left @ expression_ids right
   | Expr_intrinsic_call { arguments; _ } ->
@@ -2442,6 +2451,45 @@ let midnight_slice_tail_declaration =
     compact_name = "tail_value";
     spelling = spelling "01 TAIL-VALUE OCTET-VECTOR LENGTH 31.";
     canonical_pic = Some "PIC X(31)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
+let midnight_index_source_declaration =
+  {
+    declaration_id = "model:decl:midnight:fixed-byte-index:source-bytes";
+    source_name = "SOURCE-BYTES";
+    compact_name = "source_bytes";
+    spelling = spelling "05 SOURCE-BYTES OCTET-VECTOR LENGTH 5.";
+    canonical_pic = Some "PIC X(5)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_index_position_declaration =
+  {
+    declaration_id = "model:decl:midnight:fixed-byte-index:input-idx";
+    source_name = "INPUT-IDX";
+    compact_name = "input_idx";
+    spelling = spelling "05 INPUT-IDX PIC 9.";
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_index_selected_declaration =
+  {
+    declaration_id = "model:decl:midnight:fixed-byte-index:selected-byte";
+    source_name = "SELECTED-BYTE";
+    compact_name = "selected_byte";
+    spelling = spelling "01 SELECTED-BYTE OCTET-VECTOR LENGTH 1.";
+    canonical_pic = Some "PIC X(1)";
     canonical_usage = Usage_octet_vector;
     semantic_domain = Domain_byte_vector;
     privacy_role = Local_scratch;
@@ -4945,6 +4993,144 @@ let midnight_fixed_byte_slice_program () =
           return_value =
             Some
               "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_fixed_byte_index_program () =
+  let source_bytes =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:fixed-byte-index:source-bytes";
+        compact_name = "source_bytes";
+      }
+  in
+  let input_idx =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:fixed-byte-index:input-idx";
+        compact_name = "input_idx";
+      }
+  in
+  let selected_byte =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:fixed-byte-index:selected-byte";
+        compact_name = "selected_byte";
+      }
+  in
+  let indexed_read =
+    Expr_index_access
+      {
+        expression_id = "model:expr:midnight:fixed-byte-index:index-access";
+        receiver = source_bytes;
+        index = input_idx;
+        semantic_domain = Domain_byte_vector;
+      }
+  in
+  let assign =
+    Stmt_assign
+      {
+        statement_id = "model:stmt:midnight:fixed-byte-index:move-selected";
+        target = selected_byte;
+        source = indexed_read;
+        spelling = spelling "MOVE SOURCE-BYTES(INPUT-IDX) TO SELECTED-BYTE.";
+      }
+  in
+  let return_value =
+    Stmt_return
+      {
+        statement_id = "model:stmt:midnight:fixed-byte-index:return";
+        value = selected_byte;
+        spelling = spelling "GOBACK RETURNING SELECTED-BYTE.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:fixed-byte-index:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments =
+        [
+          midnight_index_source_declaration;
+          midnight_index_position_declaration;
+        ];
+      statements = [ assign; return_value ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:fixed-byte-index:success";
+            return_value = Some "02";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:fixed-byte-index";
+    contract_name = "PURE-FIXED-BYTE-INDEX-OFFICIAL";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id = "model:division:midnight:fixed-byte-index:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:fixed-byte-index:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:fixed-byte-index:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:fixed-byte-index:working-storage";
+                section_kind = Working_storage_section;
+                declarations = [ midnight_index_selected_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:fixed-byte-index:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id = "model:section:midnight:fixed-byte-index:entry";
+                section_kind = Linkage_section;
+                declarations =
+                  [
+                    midnight_index_source_declaration;
+                    midnight_index_position_declaration;
+                  ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [
+        midnight_index_selected_declaration;
+        midnight_index_source_declaration;
+        midnight_index_position_declaration;
+      ];
+    entry_points = [ entry ];
+    scenarios = [];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:fixed-byte-index:program";
+          return_value = Some "02";
           ledger_writes = [];
         };
   }

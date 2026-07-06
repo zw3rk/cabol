@@ -1879,6 +1879,158 @@ let render_midnight_fixed_byte_slice_program program =
               "Midnight fixed-byte slice renderer expects one entry point";
         ]
 
+let render_index_access_assignment_statement program = function
+  | Model.Stmt_assign
+      {
+        target = Model.Expr_variable target;
+        source =
+          Model.Expr_index_access
+            {
+              receiver = Model.Expr_variable receiver;
+              index = Model.Expr_variable index;
+              semantic_domain = Model.Domain_byte_vector;
+              _;
+            };
+        _;
+      } -> (
+      match
+        ( expression_variable_source program target.compact_name,
+          expression_variable_source program receiver.compact_name,
+          expression_variable_source program index.compact_name )
+      with
+      | Ok target_name, Ok receiver_name, Ok index_name ->
+          Ok
+            [
+              Printf.sprintf "    MOVE %s(%s) TO %s." receiver_name index_name
+                target_name;
+            ]
+      | Error error, _, _ | _, Error error, _ | _, _, Error error ->
+          Error [ error ])
+  | Model.Stmt_assign { statement_id; _ } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight fixed-byte index renderer expects indexed access \
+               assignment";
+        ]
+  | Model.Stmt_call { statement_id; _ }
+  | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_string_delimited_by_size { statement_id; _ }
+  | Model.Stmt_reject { statement_id; _ }
+  | Model.Stmt_return { statement_id; _ }
+  | Model.Stmt_exit_circuit { statement_id } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight fixed-byte index renderer expected MOVE first";
+        ]
+
+let render_midnight_fixed_byte_index_program program =
+  match program.Model.entry_points with
+  | [ entry ] -> (
+      match (entry.public_arguments, entry.statements) with
+      | [ source_argument; index_argument ], [ assign_statement; return_statement ]
+        -> (
+          match
+            ( render_index_access_assignment_statement program assign_statement,
+              render_return_statement program return_statement,
+              return_variable_declaration program return_statement )
+          with
+          | Error errors, _, _ | _, Error errors, _ -> Error errors
+          | _, _, None ->
+              Error
+                [
+                  render_error ~model_id:entry.entry_id
+                    ~code:"CABOL-RENDER-SHAPE"
+                    ~message:
+                      "Midnight fixed-byte index renderer expects a bound \
+                       return value";
+                ]
+          | Ok assign_lines, Ok return_lines, Some return_declaration
+            when source_argument.privacy_role = Model.Public_entry_input
+                 && source_argument.semantic_domain = Model.Domain_byte_vector
+                 && index_argument.privacy_role = Model.Public_entry_input
+                 && index_argument.semantic_domain = Model.Domain_integer
+                 && return_declaration.privacy_role = Model.Local_scratch
+                 && return_declaration.semantic_domain = Model.Domain_byte_vector
+            -> (
+              match
+                ( render_declaration return_declaration,
+                  render_declaration ~level:"    05" source_argument,
+                  render_declaration ~level:"    05" index_argument )
+              with
+              | Ok return_line, Ok source_line, Ok index_line ->
+                  let source =
+                    concat_lines
+                      ([
+                         "IDENTIFICATION DIVISION.";
+                         Printf.sprintf "CONTRACT-ID. %s."
+                           program.contract_name;
+                         "";
+                         "ENVIRONMENT DIVISION.";
+                         "CONFIGURATION SECTION.";
+                         "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+                         "";
+                         "DATA DIVISION.";
+                         "WORKING-STORAGE SECTION.";
+                         return_line;
+                         "";
+                         "LINKAGE SECTION.";
+                         Printf.sprintf "01  %s-INPUTS." entry.source_name;
+                         source_line;
+                         index_line;
+                         "";
+                         "PROCEDURE DIVISION.";
+                         Printf.sprintf "ENTRY-POINT %s USING %s %s."
+                           entry.source_name source_argument.source_name
+                           index_argument.source_name;
+                       ]
+                      @ assign_lines @ return_lines
+                      @ [
+                          "";
+                          Printf.sprintf "END CONTRACT %s."
+                            program.contract_name;
+                        ])
+                  in
+                  Ok
+                    {
+                      renderer_id = positive_renderer_id;
+                      program_id = program.program_id;
+                      contract_name = program.contract_name;
+                      target = program.target;
+                      source;
+                      source_model_ids = all_ids program;
+                    }
+              | Error error, _, _ | _, Error error, _ | _, _, Error error ->
+                  Error [ error ])
+          | Ok _, Ok _, Some _ ->
+              Error
+                [
+                  render_error ~model_id:entry.entry_id
+                    ~code:"CABOL-RENDER-SHAPE"
+                    ~message:
+                      "Midnight fixed-byte index renderer expects public \
+                       byte-vector/index inputs and one local byte-vector \
+                       return";
+                ])
+      | _ ->
+          Error
+            [
+              render_error ~model_id:entry.entry_id ~code:"CABOL-RENDER-SHAPE"
+                ~message:
+                  "Midnight fixed-byte index renderer expects two public \
+                   arguments, one MOVE, and one return";
+            ])
+  | _ ->
+      Error
+        [
+          render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight fixed-byte index renderer expects one entry point";
+        ]
+
 let render_midnight_uint64_constant_arithmetic_program program =
   match program.Model.entry_points with
   | [ entry ] -> (
@@ -1987,6 +2139,10 @@ let render_midnight_program program =
     String.equal program.Model.program_id
       "model:program:midnight:fixed-byte-slice"
   then render_midnight_fixed_byte_slice_program program
+  else if
+    String.equal program.Model.program_id
+      "model:program:midnight:fixed-byte-index"
+  then render_midnight_fixed_byte_index_program program
   else
     match program.Model.entry_points with
   | [
