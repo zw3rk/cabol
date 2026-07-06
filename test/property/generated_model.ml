@@ -248,6 +248,11 @@ type scenario_value =
       value_id : model_id;
       integer_text : string;
     }
+  | Scenario_boolean of { value_id : model_id; value : bool }
+  | Scenario_field_integer_text of {
+      value_id : model_id;
+      integer_text : string;
+    }
   | Scenario_bytes_hex of {
       value_id : model_id;
       bytes_hex : string;
@@ -882,11 +887,15 @@ let byte_length_of_hex bytes_hex =
 
 let scenario_value_domain = function
   | Scenario_integer _ | Scenario_integer_text _ -> Domain_integer
+  | Scenario_boolean _ -> Domain_boolean
+  | Scenario_field_integer_text _ -> Domain_field
   | Scenario_bytes_hex { semantic_domain; _ } -> semantic_domain
   | Scenario_map_entries _ -> Domain_map
 
 let scenario_value_private_payload = function
-  | Scenario_integer _ | Scenario_integer_text _ -> false
+  | Scenario_integer _ | Scenario_integer_text _ | Scenario_boolean _
+  | Scenario_field_integer_text _ ->
+      false
   | Scenario_bytes_hex { private_payload; _ }
   | Scenario_map_entries { private_payload; _ } ->
       private_payload
@@ -974,6 +983,10 @@ let scenario_integer_fingerprint = function
   | Scenario_integer_text { integer_text; _ } -> String.trim integer_text
   | _ -> invalid_arg "scenario_integer_fingerprint"
 
+let scenario_field_fingerprint = function
+  | Scenario_field_integer_text { integer_text; _ } -> String.trim integer_text
+  | _ -> invalid_arg "scenario_field_fingerprint"
+
 let valid_decimal_integer_text integer_text =
   let text = String.trim integer_text in
   let len = String.length text in
@@ -1014,7 +1027,25 @@ let duplicate_scenario_map_keys entries =
              | None ->
                  Hashtbl.add seen normalized entry.map_entry_id;
                  None)
-         | Scenario_map_entries _ -> None)
+         | Scenario_field_integer_text _ ->
+             let normalized = scenario_field_fingerprint entry.key in
+             (match Hashtbl.find_opt seen normalized with
+             | Some first -> Some (first, entry.map_entry_id)
+             | None ->
+                 Hashtbl.add seen normalized entry.map_entry_id;
+                 None)
+         | Scenario_boolean _ | Scenario_map_entries _ -> None)
+
+let scenario_allows_boundary_domain_mismatch (scenario : scenario) declaration =
+  match expected_failure_opt scenario.expected_outcome with
+  | Some failure ->
+      (String.equal failure.diagnostic_code "MIDNIGHT-INPUT-002"
+      || String.equal failure.diagnostic_code
+           "official-proof-runner-replay-missing-integer"
+      || String.equal failure.diagnostic_code
+           "official-proof-runner-replay-missing-boolean")
+      && failure.phase = expected_boundary_phase declaration
+  | None -> false
 
 let validate_map_entry (scenario : scenario) entry =
   let key_domain = scenario_value_domain entry.key in
@@ -1100,15 +1131,40 @@ let validate_scenario_input (scenario : scenario) input =
     match input.value with
     | Scenario_integer _ | Scenario_integer_text _ ->
         if declaration.semantic_domain = Domain_integer then []
+        else if scenario_allows_boundary_domain_mismatch scenario declaration
+        then []
         else
           [
             violation ~owner:input.input_id
               ~code:"CABOL-MODEL-SCENARIO-DOMAIN"
               ~message:"integer scenario value must target an integer field";
           ]
-      | Scenario_bytes_hex { bytes_hex; semantic_domain; _ } ->
+    | Scenario_boolean _ ->
+        if declaration.semantic_domain = Domain_boolean then []
+        else if scenario_allows_boundary_domain_mismatch scenario declaration
+        then []
+        else
+          [
+            violation ~owner:input.input_id
+              ~code:"CABOL-MODEL-SCENARIO-DOMAIN"
+              ~message:"Boolean scenario value must target a Boolean field";
+          ]
+    | Scenario_field_integer_text _ ->
+        if declaration.semantic_domain = Domain_field then []
+        else if scenario_allows_boundary_domain_mismatch scenario declaration
+        then []
+        else
+          [
+            violation ~owner:input.input_id
+              ~code:"CABOL-MODEL-SCENARIO-DOMAIN"
+              ~message:"Field scenario value must target a Field field";
+          ]
+    | Scenario_bytes_hex { bytes_hex; semantic_domain; _ } ->
         let kind =
-          if semantic_domain = declaration.semantic_domain then []
+          if
+            semantic_domain = declaration.semantic_domain
+            || scenario_allows_boundary_domain_mismatch scenario declaration
+          then []
           else
             [
               violation ~owner:input.input_id
@@ -1200,7 +1256,8 @@ let validate_scenario_input (scenario : scenario) input =
   in
   let integer_text_violations =
     match input.value with
-    | Scenario_integer_text { integer_text; _ }
+    | ( Scenario_integer_text { integer_text; _ }
+      | Scenario_field_integer_text { integer_text; _ } )
       when not (valid_decimal_integer_text integer_text) ->
         [
           violation ~owner:input.input_id
@@ -2076,6 +2133,8 @@ let statement_ids = function
 let scenario_value_id = function
   | Scenario_integer { value_id; _ }
   | Scenario_integer_text { value_id; _ }
+  | Scenario_boolean { value_id; _ }
+  | Scenario_field_integer_text { value_id; _ }
   | Scenario_bytes_hex { value_id; _ }
   | Scenario_map_entries { value_id; _ } ->
       value_id
@@ -2083,6 +2142,8 @@ let scenario_value_id = function
 let rec scenario_value_ids = function
   | Scenario_integer { value_id; _ }
   | Scenario_integer_text { value_id; _ }
+  | Scenario_boolean { value_id; _ }
+  | Scenario_field_integer_text { value_id; _ }
   | Scenario_bytes_hex { value_id; _ } ->
       [ value_id ]
   | Scenario_map_entries { value_id; entries; _ } ->
@@ -4081,6 +4142,115 @@ let midnight_field_identity_program () =
           };
     }
   in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:field-identity:success";
+      scenario_name = "verified-field-identity-success";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "field-identity"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:field-identity:source-field:success";
+            compact_name = "source_field";
+            value =
+              Scenario_field_integer_text
+                {
+                  value_id =
+                    "model:value:midnight:field-identity:source-field:success";
+                  integer_text = "42";
+                };
+            declaration = midnight_identity_source_field_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:field-identity:scenario";
+            return_value = Some "42";
+            ledger_writes = [];
+          };
+    }
+  in
+  let over_modulus_scenario =
+    {
+      scenario_id = "model:scenario:midnight:field-identity:over-modulus";
+      scenario_name = "field-identity-over-modulus";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "field-identity"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:field-identity:source-field:over-modulus";
+            compact_name = "source_field";
+            value =
+              Scenario_field_integer_text
+                {
+                  value_id =
+                    "model:value:midnight:field-identity:source-field:over-modulus";
+                  integer_text =
+                    Cabol_midnight.Field_policy.modulus ^ "0";
+                };
+            declaration = midnight_identity_source_field_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_failure
+          {
+            failure_id =
+              "model:failure:midnight:field-identity:source-field:over-modulus";
+            phase = Phase_input_adapter;
+            diagnostic_code =
+              "official-proof-runner-replay-integer-out-of-range";
+            source_construct = "entryArguments:source_field";
+            private_data_must_be_redacted = false;
+          };
+    }
+  in
+  let wrong_domain_scenario =
+    {
+      scenario_id = "model:scenario:midnight:field-identity:wrong-domain";
+      scenario_name = "field-identity-wrong-domain";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "field-identity"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:field-identity:source-field:wrong-domain";
+            compact_name = "source_field";
+            value =
+              Scenario_bytes_hex
+                {
+                  value_id =
+                    "model:value:midnight:field-identity:source-field:wrong-domain";
+                  bytes_hex = "00";
+                  semantic_domain = Domain_byte_vector;
+                  private_payload = false;
+                };
+            declaration = midnight_identity_source_field_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_failure
+          {
+            failure_id =
+              "model:failure:midnight:field-identity:source-field:wrong-domain";
+            phase = Phase_input_adapter;
+            diagnostic_code = "official-proof-runner-replay-missing-integer";
+            source_construct = "entryArguments:source_field";
+            private_data_must_be_redacted = false;
+          };
+    }
+  in
   {
     program_id = "model:program:midnight:field-identity";
     contract_name = "FIELD-IDENTITY-OFFICIAL";
@@ -4136,7 +4306,8 @@ let midnight_field_identity_program () =
         midnight_identity_source_field_declaration;
       ];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios =
+      [ success_scenario; over_modulus_scenario; wrong_domain_scenario ];
     expected_outcome =
       Expect_success
         {
@@ -4207,6 +4378,107 @@ let midnight_boolean_identity_program () =
           };
     }
   in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:boolean-identity:success";
+      scenario_name = "verified-boolean-identity-success";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "boolean-identity"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id = "model:input:midnight:boolean-identity:flag:success";
+            compact_name = "flag";
+            value =
+              Scenario_boolean
+                {
+                  value_id =
+                    "model:value:midnight:boolean-identity:flag:success";
+                  value = true;
+                };
+            declaration = midnight_identity_source_boolean_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:boolean-identity:scenario";
+            return_value = Some "true";
+            ledger_writes = [];
+          };
+    }
+  in
+  let false_scenario =
+    {
+      scenario_id = "model:scenario:midnight:boolean-identity:false";
+      scenario_name = "verified-boolean-identity-false-success";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "boolean-identity"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id = "model:input:midnight:boolean-identity:flag:false";
+            compact_name = "flag";
+            value =
+              Scenario_boolean
+                {
+                  value_id =
+                    "model:value:midnight:boolean-identity:flag:false";
+                  value = false;
+                };
+            declaration = midnight_identity_source_boolean_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:boolean-identity:false-scenario";
+            return_value = Some "false";
+            ledger_writes = [];
+          };
+    }
+  in
+  let wrong_domain_scenario =
+    {
+      scenario_id = "model:scenario:midnight:boolean-identity:wrong-domain";
+      scenario_name = "boolean-identity-wrong-domain";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "boolean-identity"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:boolean-identity:flag:wrong-domain";
+            compact_name = "flag";
+            value =
+              Scenario_integer
+                {
+                  value_id =
+                    "model:value:midnight:boolean-identity:flag:wrong-domain";
+                  value = 1;
+                };
+            declaration = midnight_identity_source_boolean_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_failure
+          {
+            failure_id =
+              "model:failure:midnight:boolean-identity:flag:wrong-domain";
+            phase = Phase_input_adapter;
+            diagnostic_code = "official-proof-runner-replay-missing-boolean";
+            source_construct = "entryArguments:flag";
+            private_data_must_be_redacted = false;
+          };
+    }
+  in
   {
     program_id = "model:program:midnight:boolean-identity";
     contract_name = "BOOLEAN-IDENTITY-OFFICIAL";
@@ -4265,7 +4537,8 @@ let midnight_boolean_identity_program () =
         midnight_identity_source_boolean_declaration;
       ];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios =
+      [ success_scenario; false_scenario; wrong_domain_scenario ];
     expected_outcome =
       Expect_success
         {
@@ -8861,7 +9134,11 @@ let rec shrink_scenario_value_for_declaration declaration = function
           fields with
           entries = shrink_map_entries_to_duplicate_pair fields.entries;
         }
-  | (Scenario_integer _ | Scenario_integer_text _) as value -> value
+  | ( Scenario_integer _
+    | Scenario_integer_text _
+    | Scenario_boolean _
+    | Scenario_field_integer_text _ ) as value ->
+      value
 
 and shrink_map_entries_to_duplicate_pair entries =
   let seen = Hashtbl.create 16 in
@@ -8874,7 +9151,9 @@ and shrink_map_entries_to_duplicate_pair entries =
               Some ("bytes:" ^ String.lowercase_ascii bytes_hex)
           | Scenario_integer _ | Scenario_integer_text _ ->
               Some ("integer:" ^ scenario_integer_fingerprint entry.key)
-          | Scenario_map_entries _ -> None
+          | Scenario_field_integer_text _ ->
+              Some ("field:" ^ scenario_field_fingerprint entry.key)
+          | Scenario_boolean _ | Scenario_map_entries _ -> None
         in
         match fingerprint with
         | None -> loop rest
@@ -8960,7 +9239,8 @@ let scenario_input_has_overwide_value input =
       match (parse_pic_x_width input.declaration.canonical_pic, byte_length_of_hex bytes_hex) with
       | Some width, Some byte_length -> byte_length > width
       | _ -> false)
-  | Scenario_integer _ | Scenario_integer_text _ | Scenario_map_entries _ ->
+  | Scenario_integer _ | Scenario_integer_text _ | Scenario_boolean _
+  | Scenario_field_integer_text _ | Scenario_map_entries _ ->
       false
 
 let scenario_has_duplicate_map_keys scenario =
@@ -8969,8 +9249,8 @@ let scenario_has_duplicate_map_keys scenario =
          match input.value with
          | Scenario_map_entries { entries; _ } ->
              duplicate_scenario_map_keys entries <> []
-         | Scenario_integer _ | Scenario_integer_text _ | Scenario_bytes_hex _
-           ->
+         | Scenario_integer _ | Scenario_integer_text _ | Scenario_boolean _
+         | Scenario_field_integer_text _ | Scenario_bytes_hex _ ->
              false)
 
 let program_preserves_mixed_byte_scalar_declarations program =

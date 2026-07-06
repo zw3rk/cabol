@@ -170,11 +170,13 @@ generator can describe `18446744073709551616` without forcing it through the
 host OCaml `int`; proof-runner replay rows for those five cases are now
 constructed from the typed scenario inputs plus the ABI row contract, not a
 scenario-name payload table.
-The exact `Bytes<32>` identity entry-argument success/short-input pair and
-the `Uint<64>` identity entry-argument success/negative/overflow trio now
-follow the same model-owned replay path: scenario inputs carry payload
-values and expected local phases, while `inputAdapterContract` remains the
-source of row names, sections, compact types, and boundary kinds.
+The exact `Bytes<32>` identity entry-argument success/short-input pair, the
+`Uint<64>` identity entry-argument success/negative/overflow trio, the
+scalar Field identity success/over-modulus/wrong-domain trio, and the
+Boolean identity true/false/wrong-domain trio now follow the same
+model-owned replay path: scenario inputs carry payload values and expected
+local phases, while `inputAdapterContract` remains the source of row names,
+sections, compact types, and boundary kinds.
 The already-promoted straight-line runtime `STRING`/`UNSTRING` delimiter
 and bounded pointer successes now use the same model-owned path for their
 public delimiter, source, and pointer payloads, instead of relying on a
@@ -466,10 +468,12 @@ model, positive renderer/parser roundtrip, and verified replay-schema
 scenario. It also now carries the source-level constant-only
 `COMPUTE RESULT-VALUE = 1 + 2` `Uint<64>` return as a typed model,
 positive renderer/parser/lowerer roundtrip, and verified replay-schema
-scenario. The same generated-property path now owns exact `Bytes<32>`
-and `Uint<64>` `FUNCTION IDENTITY` assignment-return models, positive
-renderer/parser/lowerer roundtrips, ABI-derived public-input replay
-rows, and verified replay-schema scenarios. Runtime/nonconstant
+scenario. The same generated-property path now owns exact `Bytes<32>`,
+`Uint<64>`, scalar Field, and Boolean `FUNCTION IDENTITY`
+assignment-return models, positive renderer/parser/lowerer roundtrips,
+ABI-derived public-input replay rows, typed scenario-owned success and
+wrong-domain payloads, and verified replay-schema scenarios.
+Runtime/nonconstant
 `Uint<64>` arithmetic remains policy-blocked. Invalid Midnight
 replay-file generation now also has a
 determinism guard: repeated same-seed generated runs compare replay

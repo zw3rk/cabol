@@ -1495,6 +1495,12 @@ let model_program_for_replay_scenario = function
       Some (Generated_model.midnight_inspect_replacing_leading_program ())
   | Verified_inspect_tallying_success ->
       Some (Generated_model.midnight_inspect_tallying_program ())
+  | Verified_field_identity_success | Field_identity_over_modulus
+  | Field_identity_wrong_domain ->
+      Some (Generated_model.midnight_field_identity_program ())
+  | Verified_boolean_identity_success | Verified_boolean_identity_false_success
+  | Boolean_identity_wrong_domain ->
+      Some (Generated_model.midnight_boolean_identity_program ())
   | Static_readiness | Successful_replay | Verified_success
   | Verified_disclosed_write_success | Verified_disclosed_bytes_success
   | Verified_disclosed_field_success | Verified_witness_hash_disclose_success
@@ -1504,9 +1510,6 @@ let model_program_for_replay_scenario = function
   | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_unit_exit_success | Verified_unit_goback_success
-  | Verified_field_identity_success | Field_identity_over_modulus
-  | Field_identity_wrong_domain | Verified_boolean_identity_success
-  | Verified_boolean_identity_false_success | Boolean_identity_wrong_domain
   | Overwide_public_input | Replay_invalid_json | Replay_top_level_array
   | Replay_missing_entry_arguments_section | Proof_output_circuit_mismatch
   | Proof_output_not_object | Verification_circuit_mismatch
@@ -2228,6 +2231,18 @@ let replay_boundary_kind_of_model_domain = function
   | Model.Domain_map -> Some "map"
   | Model.Domain_data | Model.Domain_invalid_profile -> None
 
+let model_scenario_allows_entry_domain_mismatch (scenario : Model.scenario) =
+  match scenario.Model.expected_outcome with
+  | Model.Expect_failure failure ->
+      failure.phase = Model.Phase_input_adapter
+      &&
+      (String.equal failure.diagnostic_code "MIDNIGHT-INPUT-002"
+      || String.equal failure.diagnostic_code
+           "official-proof-runner-replay-missing-integer"
+      || String.equal failure.diagnostic_code
+           "official-proof-runner-replay-missing-boolean")
+  | Model.Expect_success _ -> false
+
 let assert_model_owned_ledger_replay_row scenario compact_name boundary_kind =
   match model_scenario_for_replay scenario with
   | None -> ()
@@ -2257,6 +2272,8 @@ let assert_model_owned_ledger_replay_row scenario compact_name boundary_kind =
           if
             input.declaration.semantic_domain
             <> Model.scenario_value_domain input.value
+            && not
+                 (model_scenario_allows_entry_domain_mismatch model_scenario)
           then
             failwith
               (Printf.sprintf
@@ -2491,6 +2508,8 @@ let assert_model_owned_entry_argument_replay_rows scenario expected_rows =
           if
             input.declaration.semantic_domain
             <> Model.scenario_value_domain input.value
+            && not
+                 (model_scenario_allows_entry_domain_mismatch model_scenario)
           then
             failwith
               (Printf.sprintf
@@ -2846,6 +2865,8 @@ let assert_field_identity_replay_input_row scenario json =
     | Field_identity_wrong_domain -> "bytesHex"
     | _ -> "integer"
   in
+  assert_model_owned_entry_argument_replay_rows scenario
+    [ ("source_field", "field", "Field", expected_payload_shape) ];
   let rows =
     match
       json_list_path json
@@ -2893,6 +2914,8 @@ let assert_boolean_identity_replay_input_row scenario json =
     | Boolean_identity_wrong_domain -> "integer"
     | _ -> "boolean"
   in
+  assert_model_owned_entry_argument_replay_rows scenario
+    [ ("flag", "boolean", "Boolean", expected_payload_shape) ];
   let rows =
     match
       json_list_path json
@@ -6220,6 +6243,17 @@ let assert_generated_model_skeleton () =
               failwith
                 (Printf.sprintf "%s scenario %s expected integer text %s, got %s"
                    label name expected integer_text)
+        | `Field_text expected,
+          Model.Scenario_field_integer_text { integer_text; _ } ->
+            if not (String.equal integer_text expected) then
+              failwith
+                (Printf.sprintf "%s scenario %s expected Field text %s, got %s"
+                   label name expected integer_text)
+        | `Boolean expected, Model.Scenario_boolean { value; _ } ->
+            if value <> expected then
+              failwith
+                (Printf.sprintf "%s scenario %s expected Boolean %b, got %b"
+                   label name expected value)
         | `Bytes expected_bytes,
           Model.Scenario_bytes_hex
             { bytes_hex; semantic_domain; private_payload; _ } ->
@@ -6303,6 +6337,17 @@ let assert_generated_model_skeleton () =
               failwith
                 (Printf.sprintf "%s scenario %s expected integer text %s, got %s"
                    label name expected integer_text)
+        | `Field_text expected,
+          Model.Scenario_field_integer_text { integer_text; _ } ->
+            if not (String.equal integer_text expected) then
+              failwith
+                (Printf.sprintf "%s scenario %s expected Field text %s, got %s"
+                   label name expected integer_text)
+        | `Boolean expected, Model.Scenario_boolean { value; _ } ->
+            if value <> expected then
+              failwith
+                (Printf.sprintf "%s scenario %s expected Boolean %b, got %b"
+                   label name expected value)
         | `Bytes expected_bytes,
           Model.Scenario_bytes_hex
             { bytes_hex; semantic_domain; private_payload; _ } ->
@@ -6542,6 +6587,22 @@ let assert_generated_model_skeleton () =
             "midnight Field identity input must be a public entry input"
     | _ ->
         failwith "midnight Field identity model must contain two declarations");
+    assert_model_scenario_names "midnight Field identity scenarios"
+      [
+        "verified-field-identity-success";
+        "field-identity-over-modulus";
+        "field-identity-wrong-domain";
+      ]
+      field_identity;
+    assert_single_entry_scenario "midnight Field identity scenarios"
+      field_identity "verified-field-identity-success" "source_field"
+      (`Field_text "42");
+    assert_single_entry_scenario "midnight Field identity scenarios"
+      field_identity "field-identity-over-modulus" "source_field"
+      (`Field_text (Cabol_midnight.Field_policy.modulus ^ "0"));
+    assert_single_entry_scenario "midnight Field identity scenarios"
+      field_identity "field-identity-wrong-domain" "source_field"
+      (`Bytes_hex "00");
     let boolean_identity = Model.midnight_boolean_identity_program () in
     assert_model_ids_nonempty "midnight Boolean identity model" boolean_identity;
     assert_target "midnight Boolean identity model" "MIDNIGHT-ZKIR-V1"
@@ -6567,6 +6628,21 @@ let assert_generated_model_skeleton () =
     | _ ->
         failwith
           "midnight Boolean identity model must contain two declarations");
+    assert_model_scenario_names "midnight Boolean identity scenarios"
+      [
+        "verified-boolean-identity-success";
+        "verified-boolean-identity-false-success";
+        "boolean-identity-wrong-domain";
+      ]
+      boolean_identity;
+    assert_single_entry_scenario "midnight Boolean identity scenarios"
+      boolean_identity "verified-boolean-identity-success" "flag"
+      (`Boolean true);
+    assert_single_entry_scenario "midnight Boolean identity scenarios"
+      boolean_identity "verified-boolean-identity-false-success" "flag"
+      (`Boolean false);
+    assert_single_entry_scenario "midnight Boolean identity scenarios"
+      boolean_identity "boolean-identity-wrong-domain" "flag" (`Integer 1);
     let witness_hash = Model.midnight_witness_hash_disclosure_program () in
     assert_model_ids_nonempty "midnight witness hash disclosure model"
       witness_hash;
@@ -7458,6 +7534,7 @@ let assert_generated_model_skeleton () =
           if private_payload then
             failwith "overwide public input must not be private payload"
       | Model.Scenario_integer _ | Model.Scenario_integer_text _
+      | Model.Scenario_boolean _ | Model.Scenario_field_integer_text _
       | Model.Scenario_map_entries _ ->
           failwith "overwide scenario must preserve byte payload")
   | _ -> failwith "overwide scenario must contain one input");
@@ -8463,6 +8540,7 @@ let assert_overwide_scenario_payload label expected_bytes expected_private
               (Printf.sprintf "%s expected private_payload=%b" label
                  expected_private)
       | Model.Scenario_integer _ | Model.Scenario_integer_text _
+      | Model.Scenario_boolean _ | Model.Scenario_field_integer_text _
       | Model.Scenario_map_entries _ ->
           failwith (label ^ " expected bytes payload"))
   | _ -> failwith (label ^ " expected one scenario input")
@@ -8540,6 +8618,9 @@ let rec input_adapter_value_of_scenario_value = function
         ("decimal-text integer scenario value cannot be losslessly adapted to \
           the host Input_adapter.Integer representation: "
        ^ integer_text)
+  | Model.Scenario_boolean { value; _ } -> Cabol_midnight.Input_adapter.Bool value
+  | Model.Scenario_field_integer_text { integer_text; _ } ->
+      Cabol_midnight.Input_adapter.Field (String.trim integer_text)
   | Model.Scenario_bytes_hex { bytes_hex; semantic_domain; _ } -> (
       match semantic_domain with
       | Model.Domain_field | Model.Domain_data ->
@@ -9249,6 +9330,7 @@ let inflate_single_bytes_scenario scenario byte count =
               ];
           }
       | Model.Scenario_integer _ | Model.Scenario_integer_text _
+      | Model.Scenario_boolean _ | Model.Scenario_field_integer_text _
       | Model.Scenario_map_entries _ ->
           failwith "expected a byte-valued generated scenario")
   | _ -> failwith "expected one generated scenario input"
@@ -9259,6 +9341,7 @@ let scenario_single_bytes_len label scenario =
       match input.value with
       | Model.Scenario_bytes_hex { bytes_hex; _ } -> String.length bytes_hex / 2
       | Model.Scenario_integer _ | Model.Scenario_integer_text _
+      | Model.Scenario_boolean _ | Model.Scenario_field_integer_text _
       | Model.Scenario_map_entries _ ->
           failwith (label ^ " expected byte-valued scenario"))
   | _ -> failwith (label ^ " expected one scenario input")
@@ -9329,6 +9412,7 @@ let duplicate_map_with_extra_entry () =
               ];
           }
       | Model.Scenario_integer _ | Model.Scenario_integer_text _
+      | Model.Scenario_boolean _ | Model.Scenario_field_integer_text _
       | Model.Scenario_bytes_hex _ ->
           failwith "duplicate map fixture expected map entries")
   | _ -> failwith "duplicate map fixture expected one input"
@@ -9359,6 +9443,7 @@ let repair_duplicate_map_scenario scenario =
               }
           | [] -> failwith "duplicate map repair expected map entries")
       | Model.Scenario_integer _ | Model.Scenario_integer_text _
+      | Model.Scenario_boolean _ | Model.Scenario_field_integer_text _
       | Model.Scenario_bytes_hex _ ->
           failwith "duplicate map repair expected map entries")
   | _ -> failwith "duplicate map repair expected one input"
@@ -9371,6 +9456,7 @@ let scenario_map_entry_count label scenario =
       match input.value with
       | Model.Scenario_map_entries { entries; _ } -> List.length entries
       | Model.Scenario_integer _ | Model.Scenario_integer_text _
+      | Model.Scenario_boolean _ | Model.Scenario_field_integer_text _
       | Model.Scenario_bytes_hex _ ->
           failwith (label ^ " expected map entries"))
   | _ -> failwith (label ^ " expected one input")
@@ -9763,6 +9849,33 @@ let rec scenario_value_replay_json = function
             `String (Cabol_midnight.Backend.sha256_hex fingerprint) );
           ("payloadDigestAlgorithm", `String "sha256");
         ]
+  | Model.Scenario_boolean { value_id; value } ->
+      let fingerprint = "boolean:" ^ string_of_bool value in
+      `Assoc
+        [
+          ("valueId", `String value_id);
+          ("kind", `String "boolean");
+          ("value", `Bool value);
+          ("privatePayload", `Bool false);
+          ("payloadShape", `String "boolean");
+          ( "payloadDigest",
+            `String (Cabol_midnight.Backend.sha256_hex fingerprint) );
+          ("payloadDigestAlgorithm", `String "sha256");
+        ]
+  | Model.Scenario_field_integer_text { value_id; integer_text } ->
+      let integer_text = String.trim integer_text in
+      let fingerprint = "field:" ^ integer_text in
+      `Assoc
+        [
+          ("valueId", `String value_id);
+          ("kind", `String "fieldInteger");
+          ("valueText", `String integer_text);
+          ("privatePayload", `Bool false);
+          ("payloadShape", `String "decimalIntegerString");
+          ( "payloadDigest",
+            `String (Cabol_midnight.Backend.sha256_hex fingerprint) );
+          ("payloadDigestAlgorithm", `String "sha256");
+        ]
   | Model.Scenario_bytes_hex
       { value_id; bytes_hex; semantic_domain; private_payload } ->
       let byte_length =
@@ -10006,6 +10119,8 @@ let abi_derived_map_entry_value_json ~label ~expected_code boundary value =
       scenario_value_replay_json value
   | Some "field", Model.Scenario_bytes_hex _ ->
       abi_derived_field_value_json ~label value
+  | Some "field", Model.Scenario_field_integer_text _ ->
+      scenario_value_replay_json value
   | Some kind, _ ->
       failwith
         (Printf.sprintf "%s unsupported ABI map component kind %s" label kind)
@@ -10062,7 +10177,8 @@ let abi_derived_value_json ~label ~adapter_kind ~expected_code input row =
   match input.Model.value with
   | Model.Scenario_bytes_hex _ ->
       abi_derived_bytes_value_json ~label ~adapter_kind ~expected_code input row
-  | Model.Scenario_integer _ | Model.Scenario_integer_text _ ->
+  | Model.Scenario_integer _ | Model.Scenario_integer_text _
+  | Model.Scenario_boolean _ | Model.Scenario_field_integer_text _ ->
       scenario_value_replay_json input.value
   | Model.Scenario_map_entries _ ->
       abi_derived_map_entries_value_json ~label ~expected_code input row
@@ -14276,6 +14392,12 @@ let replay_value_of_model_scenario_input label input =
       if String.equal integer_text "" then
         failwith (label ^ " decimal-text integer replay input is empty");
       replay_value_integer integer_text
+  | Model.Scenario_boolean { value; _ } -> replay_value_boolean value
+  | Model.Scenario_field_integer_text { integer_text; _ } ->
+      let integer_text = String.trim integer_text in
+      if String.equal integer_text "" then
+        failwith (label ^ " decimal-text Field replay input is empty");
+      replay_value_integer integer_text
   | Model.Scenario_bytes_hex { bytes_hex; _ } -> replay_value_bytes_hex bytes_hex
   | Model.Scenario_map_entries _ ->
       failwith
@@ -14398,48 +14520,12 @@ let abi_generated_single_replay_input scenario abi =
       failwith
         (scenario_name scenario
        ^ " must be routed through a generated model replay scenario")
-  | Verified_field_identity_success | Field_identity_over_modulus ->
-      let integer =
-        match scenario with
-        | Field_identity_over_modulus ->
-            Cabol_midnight.Field_policy.modulus ^ "0"
-        | _ -> "42"
-      in
-      let source_field =
-        abi_entry_argument label abi ~entry_name:"run" ~name:"source_field"
-          ~value:(replay_value_integer integer)
-      in
-      generated_replay_input_json ~contract ~circuit:"run"
-        ~entry_arguments:[ source_field ] ~ledger_snapshots:[]
-        ~witness_returns:[]
-  | Field_identity_wrong_domain ->
-      let source_field =
-        abi_entry_argument label abi ~entry_name:"run" ~name:"source_field"
-          ~value:(replay_value_bytes_hex "00")
-      in
-      generated_replay_input_json ~contract ~circuit:"run"
-        ~entry_arguments:[ source_field ] ~ledger_snapshots:[]
-        ~witness_returns:[]
-  | Verified_boolean_identity_success | Verified_boolean_identity_false_success
-    ->
-      let value =
-        match scenario with
-        | Verified_boolean_identity_false_success -> false
-        | _ -> true
-      in
-      let flag =
-        abi_entry_argument label abi ~entry_name:"run" ~name:"flag"
-          ~value:(replay_value_boolean value)
-      in
-      generated_replay_input_json ~contract ~circuit:"run"
-        ~entry_arguments:[ flag ] ~ledger_snapshots:[] ~witness_returns:[]
-  | Boolean_identity_wrong_domain ->
-      let flag =
-        abi_entry_argument label abi ~entry_name:"run" ~name:"flag"
-          ~value:(replay_value_integer "1")
-      in
-      generated_replay_input_json ~contract ~circuit:"run"
-        ~entry_arguments:[ flag ] ~ledger_snapshots:[] ~witness_returns:[]
+  | Verified_field_identity_success | Field_identity_over_modulus
+  | Field_identity_wrong_domain | Verified_boolean_identity_success
+  | Verified_boolean_identity_false_success | Boolean_identity_wrong_domain ->
+      failwith
+        (scenario_name scenario
+       ^ " must be routed through a generated model replay scenario")
   | Verified_byte_identity_success | Byte_identity_short_input
   | Verified_uint64_identity_success | Uint64_identity_negative
   | Uint64_identity_overflow ->

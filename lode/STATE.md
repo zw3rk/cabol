@@ -3914,6 +3914,13 @@ bulletin-board scenario now also compiles the generated two-entry
 single-`post_message` replay input, and the complete bulletin-board
 bundle scenario compiles the same generated source while expanding and
 verifying both `post_message` and `clear_message` replay members.
+Field identity replay payloads are now typed generated scenario values:
+success and over-modulus use `Scenario_field_integer_text`, while the
+wrong-domain case deliberately uses a byte-vector model value and expects
+`official-proof-runner-replay-missing-integer`. Boolean identity replay
+payloads are now `Scenario_boolean` true/false values, with an integer
+wrong-domain model value for the
+`official-proof-runner-replay-missing-boolean` failure.
 This closes the first
 PBT-E renderer slice plus the first PBT-G scalar/exact byte/scalar Field
 disclosed-write, scalar/byte-vector ledger-read, exact byte-vector,
@@ -5498,7 +5505,7 @@ from its typed model and positive renderer: `WITNESS-STORAGE`,
 `FUNCTION PERSISTENT-HASH(...)` assignment, disclosed
 `AUTHOR-PUBLIC-KEY`, a redacted `witnessReturns` replay row, and an
 `author_public_key` ledger-write proof-output row are asserted in the
-fifty-scenario replay-schema cycle. A generated short
+fifty-six-scenario replay-schema cycle. A generated short
 `get_local_witness` replay row now also fails in `proof-setup` before
 proof-runner invocation, proving the same ABI-derived witness row path
 handles local witness boundary errors without exposing the private value.
@@ -6008,8 +6015,10 @@ tables: scalar success, scalar overflow, byte-vector success, short
 byte-vector snapshot, and qualified group-leaf success all render replay
 rows from `Generated_model.scenario.inputs` plus the ABI contract. The
 same is now true for the exact `Bytes<32>` identity entry-argument
-success/short-input pair and the `Uint<64>` identity entry-argument
-success/negative/overflow trio: replay rows still select names, sections,
+success/short-input pair, the `Uint<64>` identity entry-argument
+success/negative/overflow trio, the scalar Field identity
+success/over-modulus/wrong-domain trio, and the Boolean identity
+true/false/wrong-domain trio: replay rows still select names, sections,
 and boundary kinds from `inputAdapterContract`, but payload values and
 expected local failure phases are typed scenario data. The four
 straight-line runtime `STRING`/`UNSTRING` delimiter and pointer replay
@@ -6033,7 +6042,8 @@ required return and ledger-write rows from `proofPlan.localProofOutputs`,
 and replay
 assertions compare `proofRunnerOutputValidation` against
 `proofRunnerOutputContract` instead of scenario-name tables; deterministic
-model fixtures still provide scalar/byte/Boolean payload profiles, and
+model fixtures still provide scalar, byte, Boolean, Field decimal-text,
+and wrong-domain adapter payload profiles, and
 structured map proof-output row generation is now covered by a generated
 replay-schema preflight for disclosed map assignment, `ADD`, and
 `SUBTRACT` contracts across declared `BYTESTRING`, `INTEGER`, and `DATA`
