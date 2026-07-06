@@ -3578,8 +3578,16 @@ dependencies.
   rewrite built `Spec`, prep-CEK `Prepared`, and `Obligations`, then
   timed out only in `CabolBlaster.Theorems` after the full 1200s Lake
   cap. Bank 08 now also carries the exact bank/account output-count
-  witnesses for validator alignment; a full strict run after that count
-  restoration is still open.
+  witnesses for validator alignment. A fresh post-count-restoration
+  strict run in `/tmp/cabol-bank08-counts-proof-20260706` rebuilt
+  generated source, prep-CEK `Prepared`, and `Obligations` for the same
+  nonrecursive 194,591-byte / 2,348-line / 335-builtin profile, then
+  timed out only in `CabolBlaster.Theorems` after the full 1200s cap.
+  A trace-only theorem copy leaves six residual branches, and an adapted
+  count-projection scratch also timed out under 300s. Treat Bank 08 like
+  Bank 07: prepared-residual/acceptance-bridge work after source-witness
+  repair, not missing Blasterization or another theorem-prelude count
+  projection.
   Bank 02 now keeps exact account input and account output counts while
   using lower-bound account datum-field hypotheses (`COUNT AT LEAST 1`).
   The exact account-output count is intentional because

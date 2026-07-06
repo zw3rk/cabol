@@ -1261,8 +1261,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > indexed rewrite built `Spec`, prep-CEK `Prepared`, and `Obligations`,
 > then timed out only in `CabolBlaster.Theorems` after the full 1200s
 > Lake cap. Bank-08 now also carries the exact bank/account output-count
-> witnesses for semantic alignment with the validator, but that
-> count-restored source has not yet had a promoted full strict proof run.
+> witnesses for semantic alignment with the validator. A fresh
+> post-count-restoration strict run in
+> `/tmp/cabol-bank08-counts-proof-20260706` rebuilt generated source,
+> prep-CEK `Prepared`, and `Obligations` for the same nonrecursive
+> 194,591-byte / 2,348-line / 335-builtin profile, then timed out only in
+> `CabolBlaster.Theorems` after the full 1200s Lake cap. A trace-only
+> theorem copy leaves six residual branches; an adapted count-projection
+> scratch also timed out under 300s. Treat Bank-08 like Bank-07:
+> prepared-residual/acceptance-bridge work after source-witness repair,
+> not missing Blasterization or another theorem-prelude count projection.
 > Bank-09, bank-10, and the bank-11..13 cheque fixtures now carry their
 > remaining obvious runtime-guard witnesses in source; bank-12
 > `Spec`/`Obligations` verifies the new owner-hash witness, but a

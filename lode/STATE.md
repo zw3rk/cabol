@@ -2158,8 +2158,21 @@ predicates. A fresh non-reused run in
 2,348-line / 335-builtin profile, then timed out only in
 `CabolBlaster.Theorems` after the full 1200s cap. The source now also
 restores the exact bank/account output script-count witnesses for the
-same reason as Bank-07; no fresh full Bank-08 proof after that count
-restoration has been promoted yet.
+same reason as Bank-07. A fresh post-count-restoration strict run in
+`/tmp/cabol-bank08-counts-proof-20260706` rebuilt generated source,
+prep-CEK `Prepared`, and `Obligations` for the same nonrecursive
+194,591-byte / 2,348-line / 335-builtin profile, then timed out only in
+`CabolBlaster.Theorems` after the full 1200s cap. A trace-only theorem
+copy in that preserved workspace built quickly and leaves six residual
+branches with the exact bank/account output-count facts still visible as
+`hSource4`/`hSource7`, indexed output facts such as
+`hSource5IndexedScript`/`hSource8IndexedScript`, redeemer-field matcher
+facts, and the prepared `isSuccessful` tail. A scratch count-projection
+variant destructured those exact output-count disjunctions around the
+indexed output facts, but the real final theorem still timed out under a
+300s shell cap. Keep Bank-08 grouped with Bank-07 as
+prepared-residual/acceptance-bridge work after source-witness repair, not
+missing Blasterization or theorem-prelude count projection.
 
 2026-07-02 bank-02 follow-up: the source theorem keeps exact
 account-script input and account-script output counts, while the
