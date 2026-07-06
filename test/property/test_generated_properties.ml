@@ -2794,6 +2794,20 @@ let source_span_of_midnight_diagnostic
       ("diagnosticCode", `String diagnostic.code);
     ]
 
+let source_span_of_validation_error
+    (error : Cabol_validation.Validator.validation_error) =
+  let loc = error.location in
+  `Assoc
+    [
+      ("kind", `String "frontend-validation-diagnostic");
+      ("filename", `String loc.filename);
+      ("lineStart", `Int loc.line_start);
+      ("lineEnd", `Int loc.line_end);
+      ("columnStart", `Int loc.col_start);
+      ("columnEnd", `Int loc.col_end);
+      ("diagnosticCode", `String error.code);
+    ]
+
 let assert_has_diagnostic label code diagnostics =
   if
     not
@@ -2957,6 +2971,37 @@ let source_machine_diagnostic_of_midnight_diagnostic source failure
       source_construct_present source failure.source_construct;
   }
 
+let source_machine_diagnostic_of_validation_error source failure
+    (error : Cabol_validation.Validator.validation_error) =
+  {
+    diagnostic_phase = Model.failure_phase_name failure.Model.phase;
+    diagnostic_layer = "validation";
+    diagnostic_code = error.code;
+    diagnostic_source_span = source_span_of_validation_error error;
+    diagnostic_source_construct = failure.source_construct;
+    diagnostic_source_construct_present =
+      source_construct_present source failure.source_construct;
+  }
+
+let find_validation_error label code errors =
+  match
+    List.find_opt
+      (fun (error : Cabol_validation.Validator.validation_error) ->
+        String.equal error.code code)
+      errors
+  with
+  | Some error -> error
+  | None ->
+      let actual =
+        errors
+        |> List.map (fun (error : Cabol_validation.Validator.validation_error) ->
+               error.code)
+        |> String.concat ", "
+      in
+      failwith
+        (Printf.sprintf "%s expected validation diagnostic %s, got [%s]"
+           label code actual)
+
 let find_midnight_diagnostic label code diagnostics =
   match
     List.find_opt
@@ -2997,17 +3042,42 @@ let invalid_source_machine_diagnostics label
                "%s source parsed but expected parser diagnostic %s" label
                expected_code)
       | None -> ());
-      let ir = Cabol_midnight.Midnight_ir.lower_program parsed in
       let expected_codes =
         match rendered.expected_lowerer_diagnostic_codes with
         | [] -> [ failure.diagnostic_code ]
         | codes -> codes
       in
-      expected_codes
-      |> List.map (fun code ->
-             find_midnight_diagnostic label code ir.diagnostics
-             |> source_machine_diagnostic_of_midnight_diagnostic
-                  rendered.source failure)
+      (match Cabol_validation.Validator.validate_program parsed with
+      | Cabol_validation.Validator.Invalid errors ->
+          if
+            List.exists
+              (fun code ->
+                List.exists
+                  (fun
+                    (error : Cabol_validation.Validator.validation_error)
+                  -> String.equal error.code code)
+                  errors)
+              expected_codes
+          then
+            expected_codes
+            |> List.map (fun code ->
+                   find_validation_error label code errors
+                   |> source_machine_diagnostic_of_validation_error
+                        rendered.source failure)
+          else
+            let ir = Cabol_midnight.Midnight_ir.lower_program parsed in
+            expected_codes
+            |> List.map (fun code ->
+                   find_midnight_diagnostic label code ir.diagnostics
+                   |> source_machine_diagnostic_of_midnight_diagnostic
+                        rendered.source failure)
+      | Cabol_validation.Validator.Valid ->
+          let ir = Cabol_midnight.Midnight_ir.lower_program parsed in
+          expected_codes
+          |> List.map (fun code ->
+                 find_midnight_diagnostic label code ir.diagnostics
+                 |> source_machine_diagnostic_of_midnight_diagnostic
+                      rendered.source failure))
 
 let assert_source_machine_diagnostics label expected_failure expected_codes
     diagnostics =
@@ -8506,6 +8576,7 @@ let assert_invalid_profile_family_coverage cases =
       Model.Invalid_family_old_midnight_syntax;
       Model.Invalid_family_byte_scalar_type;
       Model.Invalid_family_overwide_boundary;
+      Model.Invalid_family_duplicate_entry_point;
       Model.Invalid_family_duplicate_boundary;
       Model.Invalid_family_malformed_map_payload;
       Model.Invalid_family_map_abi_contract;
@@ -8528,7 +8599,7 @@ let assert_generated_model_invalid_families cfg =
   in
   if cases = [] then failwith "generated invalid-profile family is empty";
   cases |> List.iter assert_invalid_profile_family_case;
-  if cfg.count >= 10 then assert_invalid_profile_family_coverage cases;
+  if cfg.count >= 11 then assert_invalid_profile_family_coverage cases;
   assert_generated_invalid_boundary_scenarios ();
   assert_duplicate_boundary_scenario ();
   assert_duplicate_map_key_scenario ();
@@ -9659,9 +9730,12 @@ let program_replay_payload label program =
     invalid_source_machine_diagnostics label rendered
   in
   let replay_kind =
-    match rendered.expected_parse_diagnostic_code with
-    | Some _ -> "parser"
-    | None -> "lowerer"
+    match machine_diagnostics with
+    | diagnostic :: _ -> diagnostic.diagnostic_layer
+    | [] -> (
+        match rendered.expected_parse_diagnostic_code with
+        | Some _ -> "parser"
+        | None -> "lowerer")
   in
   let payload_json =
     `Assoc
@@ -12076,32 +12150,58 @@ let source_machine_diagnostic_json_for_midnight_diagnostic ~phase ~source
     ~source_construct_present:
       (source_construct_present source source_construct)
 
+let source_machine_diagnostic_json_for_validation_error ~phase ~source
+    ~source_construct (error : Cabol_validation.Validator.validation_error) =
+  source_machine_diagnostic_json_from_fields ~phase ~layer:"validation"
+    ~code:error.code
+    ~source_span:(source_span_of_validation_error error)
+    ~source_construct
+    ~source_construct_present:
+      (source_construct_present source source_construct)
+
 let rerun_source_machine_diagnostics label payload ~expected_phase
     ~expected_code ~source_construct ~replay_kind source =
   let filename = source_replay_filename label payload in
   match Cabol_parser.Parse.parse_string ~filename source with
   | Cabol_parser.Parse.Error error ->
       if not (String.equal replay_kind "parser") then
-        failwith (label ^ " source replay failed in parser, expected lowerer");
+        failwith
+          (Printf.sprintf
+             "%s source replay failed in parser, expected %s" label
+             replay_kind);
       assert_parse_diagnostic_code label expected_code error;
       [
         source_machine_diagnostic_json_for_parse_error ~phase:expected_phase
           ~source ~source_construct error;
       ]
   | Cabol_parser.Parse.Ok parsed ->
-      if not (String.equal replay_kind "lowerer") then
+      if
+        (not (String.equal replay_kind "lowerer"))
+        && not (String.equal replay_kind "validation")
+      then
         failwith (label ^ " source replay parsed, expected parser failure");
-      let ir = Cabol_midnight.Midnight_ir.lower_program parsed in
-      let expected_lowerer_codes =
-        match json_string_list_path payload [ "expectedLowererDiagnosticCodes" ] with
-        | Some [] | None -> [ expected_code ]
-        | Some values -> values
-      in
-      expected_lowerer_codes
-      |> List.map (fun code ->
-             find_midnight_diagnostic label code ir.diagnostics
-             |> source_machine_diagnostic_json_for_midnight_diagnostic
-                  ~phase:expected_phase ~source ~source_construct)
+      if String.equal replay_kind "validation" then
+        match Cabol_validation.Validator.validate_program parsed with
+        | Cabol_validation.Validator.Valid ->
+            failwith (label ^ " source replay passed validation")
+        | Cabol_validation.Validator.Invalid errors ->
+            [
+              find_validation_error label expected_code errors
+              |> source_machine_diagnostic_json_for_validation_error
+                   ~phase:expected_phase ~source ~source_construct;
+            ]
+      else
+        let ir = Cabol_midnight.Midnight_ir.lower_program parsed in
+        let expected_lowerer_codes =
+          match json_string_list_path payload [ "expectedLowererDiagnosticCodes" ] with
+          | Some [] | None -> [ expected_code ]
+          | Some values -> values
+        in
+        expected_lowerer_codes
+        |> List.map (fun code ->
+               find_midnight_diagnostic label code ir.diagnostics
+               |> source_machine_diagnostic_json_for_midnight_diagnostic
+                    ~phase:expected_phase ~source ~source_construct)
 
 let assert_source_machine_diagnostic_json label ~expected_phase
     ~expected_code ~expected_layer ~source_construct diagnostic =
@@ -12153,6 +12253,7 @@ let assert_source_machine_diagnostic_roundtrip label json payload =
   let expected_layer =
     match replay_kind with
     | "parser" -> "parser"
+    | "validation" -> "validation"
     | "lowerer" -> "lowerer"
     | other -> failwith (label ^ " unsupported source replay kind " ^ other)
   in
@@ -12199,6 +12300,10 @@ let assert_source_invalid_replay label (json : Yojson.Safe.t) =
     replay_kind = "lowerer"
     && require_json_list label [ "sourceSpans" ] json = []
   then failwith (label ^ " lowerer replay must persist diagnostic spans");
+  if
+    replay_kind = "validation"
+    && require_json_list label [ "sourceSpans" ] json = []
+  then failwith (label ^ " validation replay must persist diagnostic spans");
   assert_source_machine_diagnostic_roundtrip label json payload;
   match
     Cabol_parser.Parse.parse_string
@@ -12207,21 +12312,35 @@ let assert_source_invalid_replay label (json : Yojson.Safe.t) =
   with
   | Cabol_parser.Parse.Error error ->
       if not (String.equal replay_kind "parser") then
-        failwith (label ^ " source replay failed in parser, expected lowerer");
+        failwith
+          (Printf.sprintf "%s source replay failed in parser, expected %s"
+             label replay_kind);
       assert_parse_diagnostic_code label expected_code error
   | Cabol_parser.Parse.Ok parsed ->
-      if not (String.equal replay_kind "lowerer") then
+      if
+        (not (String.equal replay_kind "lowerer"))
+        && not (String.equal replay_kind "validation")
+      then
         failwith (label ^ " source replay parsed, expected parser failure");
-      let ir = Cabol_midnight.Midnight_ir.lower_program parsed in
-      assert_has_diagnostic label expected_code ir.diagnostics;
-      let expected_lowerer_codes =
-        match json_string_list_path payload [ "expectedLowererDiagnosticCodes" ] with
-        | Some values -> values
-        | None -> []
-      in
-      List.iter
-        (fun code -> assert_has_diagnostic label code ir.diagnostics)
-        expected_lowerer_codes
+      if String.equal replay_kind "validation" then
+        match Cabol_validation.Validator.validate_program parsed with
+        | Cabol_validation.Validator.Valid ->
+            failwith (label ^ " source replay passed validation")
+        | Cabol_validation.Validator.Invalid errors ->
+            ignore (find_validation_error label expected_code errors)
+      else
+        let ir = Cabol_midnight.Midnight_ir.lower_program parsed in
+        assert_has_diagnostic label expected_code ir.diagnostics;
+        let expected_lowerer_codes =
+          match
+            json_string_list_path payload [ "expectedLowererDiagnosticCodes" ]
+          with
+          | Some values -> values
+          | None -> []
+        in
+        List.iter
+          (fun code -> assert_has_diagnostic label code ir.diagnostics)
+          expected_lowerer_codes
 
 let assert_scenario_invalid_replay label (json : Yojson.Safe.t) =
   let payload = require_json_value label [ "payload" ] json in
@@ -12944,12 +13063,15 @@ let invalid_replay_coverage_cases cfg =
     case ~iteration:(-103) Model.Invalid_family_byte_scalar_type
       (Model.Invalid_program_payload
          (Model.invalid_mixed_zk_storage_sugar_fixture_program ()));
-    case ~iteration:(-104) Model.Invalid_family_overwide_boundary
-      (Model.Invalid_scenario_payload (Model.overwide_boundary_scenario ()));
+    case ~iteration:(-104) Model.Invalid_family_duplicate_entry_point
+      (Model.Invalid_program_payload
+         (Model.invalid_duplicate_entry_point_program ()));
     case ~iteration:(-105) Model.Invalid_family_overwide_boundary
+      (Model.Invalid_scenario_payload (Model.overwide_boundary_scenario ()));
+    case ~iteration:(-106) Model.Invalid_family_overwide_boundary
       (Model.Invalid_scenario_payload
          (Model.overwide_witness_return_scenario ()));
-    case ~iteration:(-106) Model.Invalid_family_malformed_direct_emitter
+    case ~iteration:(-107) Model.Invalid_family_malformed_direct_emitter
       (Model.Invalid_direct_emitter_payload
          (List.hd (Model.malformed_direct_emitter_fixtures ())));
     ]
@@ -12983,7 +13105,14 @@ let assert_replay_coverage labels =
         json_string_path json [ "replayKind" ] = Some replay_kind)
       labels
   in
-  [ "parser"; "lowerer"; "input-adapter"; "proof-setup"; "direct-emitter" ]
+  [
+    "parser";
+    "validation";
+    "lowerer";
+    "input-adapter";
+    "proof-setup";
+    "direct-emitter";
+  ]
   |> List.iter (fun replay_kind ->
          if not (has replay_kind) then
            failwith

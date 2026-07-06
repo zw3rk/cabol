@@ -3632,6 +3632,29 @@ let render_invalid_reversed_disclosure program failure =
          Printf.sprintf "END CONTRACT %s." program.contract_name;
        ])
 
+let render_invalid_duplicate_entry_point program failure =
+  invalid_source program failure
+    (concat_lines
+       [
+         "IDENTIFICATION DIVISION.";
+         Printf.sprintf "CONTRACT-ID. %s." program.Model.contract_name;
+         "";
+         "ENVIRONMENT DIVISION.";
+         "CONFIGURATION SECTION.";
+         "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+         "";
+         "DATA DIVISION.";
+         "";
+         "PROCEDURE DIVISION.";
+         "ENTRY-POINT RUN.";
+         "    EXIT-CIRCUIT.";
+         "";
+         "ENTRY-POINT RUN.";
+         "    EXIT-CIRCUIT.";
+         "";
+         Printf.sprintf "END CONTRACT %s." program.contract_name;
+       ])
+
 let render_invalid_mixed_zk_storage_sugar program failure =
   invalid_source program failure
     ~expected_lowerer_diagnostic_codes:
@@ -3674,6 +3697,8 @@ let render_invalid_profile_program program =
           render_invalid_witness_using program failure
       | "model:program:invalid:reversed-disclosure" ->
           render_invalid_reversed_disclosure program failure
+      | "model:program:invalid:duplicate-entry-point" ->
+          render_invalid_duplicate_entry_point program failure
       | "model:program:invalid:mixed-zk-storage-sugar" ->
           render_invalid_mixed_zk_storage_sugar program failure
       | _ ->

@@ -220,7 +220,9 @@ stale-artifact-only meaning of `officialDirectProofArtifacts`. Production
 `cabol replay` now exact-checks generated proof-runner wrapper files
 against those embedded manifest/proof-index machine projections and
 rejects tampered projections; it also recomputes generated invalid replay
-`replayPayload` SHA-256 digests before accepting replay files. It now
+`replayPayload` SHA-256 digests before accepting replay files, and exact
+source replay now covers parser, frontend-validation, and lowerer replay
+kinds for generated invalid `payloadKind: "source"` artifacts. It now
 also exact-checks generated direct-comparison wrapper files against the
 embedded raw comparison artifact and
 `manifest.directZkirComparisonStatus`, rejecting tampered manifest

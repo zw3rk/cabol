@@ -291,6 +291,20 @@ let source_span_of_midnight_diagnostic
       ("diagnosticCode", `String diagnostic.code);
     ]
 
+let source_span_of_validation_error
+    (error : Cabol_validation.Validator.validation_error) =
+  let loc = error.location in
+  `Assoc
+    [
+      ("kind", `String "frontend-validation-diagnostic");
+      ("filename", `String loc.filename);
+      ("lineStart", `Int loc.line_start);
+      ("lineEnd", `Int loc.line_end);
+      ("columnStart", `Int loc.col_start);
+      ("columnEnd", `Int loc.col_end);
+      ("diagnosticCode", `String error.code);
+    ]
+
 let source_machine_diagnostic_json ~phase ~layer ~code ~source_span
     ~source_construct ~source_construct_present =
   `Assoc
@@ -322,6 +336,13 @@ let source_machine_diagnostic_json_for_midnight_diagnostic ~phase ~source
   source_machine_diagnostic_json ~phase ~layer:"lowerer"
     ~code:diagnostic.code
     ~source_span:(source_span_of_midnight_diagnostic diagnostic)
+    ~source_construct
+    ~source_construct_present:(source_construct_present source source_construct)
+
+let source_machine_diagnostic_json_for_validation_error ~phase ~source
+    ~source_construct (error : Cabol_validation.Validator.validation_error) =
+  source_machine_diagnostic_json ~phase ~layer:"validation" ~code:error.code
+    ~source_span:(source_span_of_validation_error error)
     ~source_construct
     ~source_construct_present:(source_construct_present source source_construct)
 
@@ -446,11 +467,53 @@ let generated_source_replay_diagnostics json payload =
                       collect (row :: acc) rest)
             in
             collect [] expected_lowerer_codes
+        | "validation", Cabol_parser.Parse.Error error ->
+            Error
+              [
+                Printf.sprintf
+                  "source exact replay failed in parser with %s, expected validation failure"
+                  (Option.value error.diagnostic_code ~default:"<none>");
+              ]
+        | "validation", Cabol_parser.Parse.Ok parsed -> (
+            match Cabol_validation.Validator.validate_program parsed with
+            | Cabol_validation.Validator.Valid ->
+                Error [ "source exact replay passed validation" ]
+            | Cabol_validation.Validator.Invalid errors -> (
+                match
+                  List.find_opt
+                    (fun
+                      (error : Cabol_validation.Validator.validation_error)
+                    -> String.equal error.code expected_code)
+                    errors
+                with
+                | Some error ->
+                    Ok
+                      [
+                        source_machine_diagnostic_json_for_validation_error
+                          ~phase:expected_phase ~source ~source_construct
+                          error;
+                      ]
+                | None ->
+                    let actual =
+                      errors
+                      |> List.map
+                           (fun
+                             (error :
+                               Cabol_validation.Validator.validation_error)
+                           -> error.code)
+                      |> String.concat ", "
+                    in
+                    Error
+                      [
+                        Printf.sprintf
+                          "validation exact replay expected diagnostic %S, got [%s]"
+                          expected_code actual;
+                      ]))
         | other, _ ->
             Error
               [
                 Printf.sprintf
-                  "source exact replay expected replayKind parser or lowerer, got %S"
+                  "source exact replay expected replayKind parser, validation, or lowerer, got %S"
                   other;
               ]
       in

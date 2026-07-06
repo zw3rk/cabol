@@ -3899,7 +3899,8 @@ source-level constant-only
 cases. PBT-G.2 generated
 invalid replay now
 persists and roundtrips machine diagnostics for both source and current
-non-source invalid locations: parser/Midnight-lowerer source spans,
+non-source invalid locations: parser/frontend-validation/Midnight-lowerer
+source spans, including generated duplicate `ENTRY-POINT` `TARGET015`,
 ABI-boundary adapter/proof-setup failures, map proof ABI contract
 failures, replay-supplied map proof-semantic spoofing
 (`derivedProofInputs`, `mapLookupEvidence`, `membershipProof`, and
