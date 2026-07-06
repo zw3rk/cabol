@@ -3714,14 +3714,15 @@ map-proof, map-lookup fail-closed, and direct-emitter invalid replay
 files. The generated proof-runner replay-schema property now also
 checks proof-runner `machineDiagnostics` rows by stable phase, code,
 redaction status, section/name location metadata, artifact location, and
-contract/status/outcome for every one of its forty-three scenarios. It
+contract/status/outcome for every one of its forty-four scenarios. It
 distinguishes zero-diagnostic verified successes, the two untrusted
 verification diagnostics for an unpinned runner, input-adapter
 validation failures including generated exact byte-vector short-input and
 `Uint<64>` negative/overflow identity replay rows, proof-setup validation
 for a generated short witness return, source-level fixed-byte
-`STRING ... DELIMITED BY SIZE` / `bytes-concat` success, proof-output and
-verification schema failures,
+`STRING ... DELIMITED BY SIZE` / `bytes-concat` success, source-level
+exact `OCTET-VECTOR LENGTH 32` `LENGTH OF` / `length-property` success,
+proof-output and verification schema failures,
 verifier rejection, observed contract rejection, and incomplete
 proof-circuit replay coverage; the manifest and proof-index
 `officialDirectProofRunnerMachine.machineDiagnostics` projections must
@@ -5249,7 +5250,7 @@ from its typed model and positive renderer: `WITNESS-STORAGE`,
 `FUNCTION PERSISTENT-HASH(...)` assignment, disclosed
 `AUTHOR-PUBLIC-KEY`, a redacted `witnessReturns` replay row, and an
 `author_public_key` ledger-write proof-output row are asserted in the
-forty-three-scenario replay-schema cycle. A generated short
+forty-four-scenario replay-schema cycle. A generated short
 `get_local_witness` replay row now also fails in `proof-setup` before
 proof-runner invocation, proving the same ABI-derived witness row path
 handles local witness boundary errors without exposing the private value.
@@ -5259,6 +5260,13 @@ ownership for `STRING-FIXED-BYTE-CONCAT-OFFICIAL`: the renderer, parser,
 lowerer, ABI-derived two-argument replay input, `wire.expr.bytes-concat`
 IrSource candidate, `bytes-concat-output` proof-output row, and
 `Bytes<5>` return are all asserted from the generated model.
+The same cycle now includes generated source-level fixed-byte
+`COMPUTE OUT-LENGTH = LENGTH OF SOURCE-VALUE` ownership for
+`PURE-OCTET-LENGTH-OFFICIAL`: the renderer, parser, lowerer,
+ABI-derived exact `Bytes<32>` entry-argument replay input,
+`wire.expr.length-property` IrSource candidate,
+`length-property-output` proof-output row, and `Uint<64>` return value
+`32` are asserted from the generated model.
 The generated model/renderer
 layer now also owns the full two-entry `PRIVACY-BULLETIN-BOARD` source
 shape, including `POST-MESSAGE`, `CLEAR-MESSAGE`, condition-name guards,
@@ -5652,8 +5660,8 @@ comparison artifacts remain generic. Raw
 `contract.midnight-proof-runner-replay.json` artifacts from the generated
 proof-runner matrix now also report `exactReplay: true` when they are
 self-consistent and match exactly one known scenario contract. The full
-generated proof-runner replay directory contains 43 wrappers and 43 raw
-artifacts; production replay reports 82 exact files and keeps the four
+generated proof-runner replay directory contains 44 wrappers and 44 raw
+artifacts; production replay reports 84 exact files and keeps the four
 known duplicate raw shapes generic. The production replay summary JSON now
 also carries additive file-count aliases (`supportedFileCount`,
 `validFileCount`, `invalidFileCount`, `skippedFileCount`,

@@ -3937,9 +3937,9 @@ promotion.
 | MZK-K | Partially implemented; scalar, byte-vector, and qualified group-leaf read-only ledger returns now promote through verified official-direct replay; scalar bad snapshots and byte exact-width/domain snapshots fail in `input-adapter`; whole-group returns diagnose with `MIDNIGHT-GROUP-001`; map-shaped replay validation now checks `mapBoundary` / `mapEntries` key-value rows and duplicate keys; ledger lookup expressions now emit `mapLookupEvidence` rows, backend replay validation enforces simple public selected-key membership, valid map snapshots and matched selected entries produce redacted `derivedProofInputs` rows for snapshot-root commitments, selected-entry commitments, and selected-value proof inputs, replay-supplied proof-semantic map fields now fail closed instead of being accepted, IrSource candidates emit `mapLookupEvidenceLowering` rows with non-scalar map-boundary policy, selected map values are explicit proof inputs bound to lookup outputs, selected-entry commitments are explicit proof inputs asserted with the official v2 `assert` opcode, and duplicate-key rejection is bound as replay-adapter evidence, but actual map lookup promotion remains open | read-only ledger official promotion | Promote `LEDGER-STORAGE` reads from candidate text to official public boundary wires using ABI ledger snapshot rows as the only input contract. Scalar `Uint<64>` ledger snapshots now flow through IrSource as `ledger-snapshot` public proof inputs and reject missing/extra/duplicate/wrong-domain/range replay rows before proof generation; byte-vector `Bytes<32>` ledger snapshots now promote with exact `[1, 31]` field chunking and reject short/long/wrong-domain rows before proof generation; qualified group leaf reads preserve `groupPath`; map-shaped replay payloads, selected-key evidence, candidate lowering evidence, selected-value proof inputs, snapshot-root proof inputs, selected-entry commitment proof inputs, selected-entry assertions, and adapter-bound duplicate-key policy are validated at the adapter/proof-boundary layer but must not be promoted to official map lookup until IrSource/proof semantics encode key membership, non-membership, and selected-value membership binding. | Scalar, byte-vector, qualified group-leaf, and map lookup ledger-read fixtures compile through the official path; bad snapshots fail in `input-adapter`; Compact comparison confirms public behavior. |
 | MZK-L | Partially implemented for simple scalar, exact fixed-byte, and straight-line scalar Field `MOVE ... WITH DISCLOSURE` plus scalar/exact-byte `DISCLOSE source TO target` IrSource output emission/source-map labeling, proof-runner output contracts, scoped structured ledger-write proof-output validation, verified official-direct promotion for canonical scalar, exact `Bytes<32>`, and straight-line scalar Field disclosed writes, configured fake-Compact byte-reference comparison-plumbing fixtures, direct-handoff source-order leaf ordering plus verified official-direct promotion for straight-line distinct-leaf group `MOVE CORRESPONDING ... WITH DISCLOSURE`, ordered `ledgerWriteEvents` metadata for repeated disclosed writes, fail-closed repeated scalar same-ledger-field rejection under `reject-repeated-targets-v1`, branch-arm path metadata with arm statement counts, selected same-target-set `Uint`/`Boolean` scalar and exact fixed-byte `IF` ledger-write promotion under `select-exhaustive-same-target-set-if-else-ledger-write-v1` with focused verified lifecycle coverage for `PIC 9`, `PIC BOOLEAN`, exact `Bytes<32>`, reversed arm order, and `MOVE CORRESPONDING` leaf expansion, fail-closed unsupported path-sensitive non-map writes, including Field branch writes, under `block-path-sensitive-ledger-writes-v1`, and structured `map-ledger-write` event contracts plus proof-output validation for disclosed `MAP-OF` inserts via stable `writeEventId`, compact `mapWrite`, `localProofOutputs.mapLedgerWrites`, `proofRunnerOutputContract.mapLedgerWrites`, separate map/scalar output counts, key/value payload-shape validation, operation metadata for plain assignment plus disclosed `ADD`/`SUBTRACT` read-modify-write map updates, and fail-closed duplicate normalized map-output-key proof-output validation; independent real-Compact semantic comparison, broader branch/path runtime write promotion semantics, promoted map insert/update semantics, and map read-modify-write output semantics remain open, with map-output promotion still blocked on MZK-K map semantics | disclosed ledger writes and map outputs | Promote disclosed scalar/byte/Field writes, group disclosure expansion, broader branch/path selected-output semantics, map insert/update semantics beyond the structured event contract, and integer map read-modify-write outputs to verified official proof output metadata. | Manifest proof outputs distinguish ledger writes from returns, repeated scalar same-field writes, selected branch writes, unsupported path-sensitive non-map writes, and duplicate map output keys deterministically, and simple write/map fixtures have independent semantic comparison or verified official-direct evidence. |
 | MZK-M | Partially implemented; witness private-input metadata, proof-setup validation, first verified witness-hash disclosure promotion, generated typed model/renderer/replay coverage including a short witness-return proof-setup failure, full generated bulletin-board source coverage for incomplete and complete bundle replay paths, bulletin `post_message` / `clear_message` IrSource candidate readiness, complete two-circuit replay bundle promotion under verified pins, and provenance-gated controlled comparison evidence are shipped; audited real Compact/direct comparison evidence remains open. | witness/private inputs | Keep witness callback returns private, validate witness shape in `proof-setup`, and continue promoting only witness values that reach supported ledger-output, return-output, or guard-assertion boundaries. The generated property harness renders and parses the full bulletin-board source for `POST-MESSAGE` / `CLEAR-MESSAGE` and uses it for both the incomplete replay-coverage scenario and the complete bundle replay scenario. `officialDirectComparisonGate` records factual two-circuit byte matches but classifies official-direct self-reference evidence as release-ineligible with `releaseGateSatisfied: false`. | Bad witness shape is `proof-setup`; witness-tainted public display/return/control-flow cases are rejected; unrelated witness callbacks are not promoted; the bulletin-board entry points are staged at IrSource candidate readiness, generated source replay, bundled replay validation, and release-ineligible controlled comparison evidence; audited Compact/direct comparison, comparison-gate enforcement, and public runner/tool compatibility are the next MZK-M privacy-flow fixtures. |
-| MZK-N | Partially shipped for direct-emitter unsupported rows, direct-comparison artifact rows, `diagnostics.json`, proof-runner replay input validation rows, standalone replay artifact rows, manifest/proof-index proof-runner machine summaries, generated proof-runner and direct-comparison machine-row properties, static contract-interface rejection rows, and stale official proof-artifact lifecycle rows. | machine failure semantics | Finish the stable failure vocabulary across remaining stale-artifact lifecycle variants, full external-tool lifecycle, CLI/LSP, and broader property expectation surfaces. The generated replay-schema property asserts row count, phase/code/redaction/location metadata, and exact manifest/proof-index projection for the current forty-three scenarios, including generated exact `Bytes<32>` and `Uint<64>` identity replay successes, generated byte-vector/Boolean/scalar Field constant-return successes, generated source-level fixed-byte `STRING ... DELIMITED BY SIZE` / `bytes-concat` success, generated exact byte-vector short-input and `Uint<64>` negative/overflow input-adapter failures, and a generated witness-return proof-setup exact-width failure; the generated direct-comparison property asserts missing-reference, byte-mismatch, and copied byte-match row/provenance contracts. | Property replay and local proof tooling can classify every failure by machine fields. Adapter/proof-setup failures produce no proof or transaction artifacts; observed contract rejects are separated from verifier rejection and static declared rejection points. |
+| MZK-N | Partially shipped for direct-emitter unsupported rows, direct-comparison artifact rows, `diagnostics.json`, proof-runner replay input validation rows, standalone replay artifact rows, manifest/proof-index proof-runner machine summaries, generated proof-runner and direct-comparison machine-row properties, static contract-interface rejection rows, and stale official proof-artifact lifecycle rows. | machine failure semantics | Finish the stable failure vocabulary across remaining stale-artifact lifecycle variants, full external-tool lifecycle, CLI/LSP, and broader property expectation surfaces. The generated replay-schema property asserts row count, phase/code/redaction/location metadata, and exact manifest/proof-index projection for the current forty-four scenarios, including generated exact `Bytes<32>` and `Uint<64>` identity replay successes, generated byte-vector/Boolean/scalar Field constant-return successes, generated source-level fixed-byte `STRING ... DELIMITED BY SIZE` / `bytes-concat` success, generated source-level exact `OCTET-VECTOR LENGTH 32` `LENGTH OF` / `length-property` success, generated exact byte-vector short-input and `Uint<64>` negative/overflow input-adapter failures, and a generated witness-return proof-setup exact-width failure; the generated direct-comparison property asserts missing-reference, byte-mismatch, and copied byte-match row/provenance contracts. | Property replay and local proof tooling can classify every failure by machine fields. Adapter/proof-setup failures produce no proof or transaction artifacts; observed contract rejects are separated from verifier rejection and static declared rejection points. |
 | MZK-O | In progress; structured data-constr helper rows now stage fixed-width outputs as private proof inputs and fail closed with `official-irsource-data-constr-semantics-not-lowered`; raw `USAGE DATA` identity and raw Data return/ledger boundary rows now fail closed with `official-irsource-data-identity-semantics-not-lowered` / `official-irsource-data-boundary-semantics-not-lowered` instead of generic type or temporary-wire fallbacks; disclosed and non-disclosed `wire.map-insert` rows now fail closed with `official-irsource-map-insert-semantics-not-lowered`; public `wire.display` diagnostics and unskipped standalone `wire.reject` rows now fail closed with named IrSource blockers instead of the generic opcode fallback; unknown serialized wire opcodes now keep `official-wire-opcode-unknown` typed-model classification and no longer emit the legacy `unsupported-wire-opcode:*` scope blocker or generic IrSource opcode fallback; known crypto helper function-call rows, including BLS12-381 helper spellings, now fail closed with `official-irsource-crypto-helper-semantics-not-pinned:<name>` while arbitrary unknown calls keep the generic function-call blocker; ordinary `Uint<64>` arithmetic rows now fail closed with `official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:<op>` while the compiler-generated `OCCURS` subtract-one adapter remains promoted; source-shape blockers now force official IrSource candidate readiness false for bounded dynamic `PERFORM VARYING` / `PERFORM UNTIL` marker rows, dynamic nested `EXIT PERFORM`, dynamic-loop `STRING` delimiter/pointer, dynamic-loop `UNSTRING` delimiter/pointer, dynamic-loop `INSPECT` tallying/replacing, straight-line runtime `STRING` delimiter/pointer, straight-line runtime `UNSTRING` delimiter/pointer, straight-line source-level `INSPECT TALLYING` bounded counter arithmetic, source `SEARCH` unrolled control, SEARCH dynamic table materialization, and mutable branch-local `WORKING-STORAGE` state joins without blocking already-promoted branch-return/reject, selected same-target ledger-write, vector, fixed-byte index, or local materialized `OCCURS` finite-conditional return shapes; broader lowerer gap closure remains blocked on supported-subset decisions | remaining lowerer gap closure | Classify maps, data-constr unpacking semantics, bounded dynamic loops, dynamic string/table/search forms, branch/state merge semantics, and nested exits as implemented, v1-rejected, or deferred behind named diagnostics. | No generic unsupported fallback remains for source shapes that can be diagnosed more precisely before official emission. |
-| MZK-P | Partially unblocked by PBT-B/PBT-C/PBT-D/PBT-E and the first deterministic PBT-F slices; generated harness, typed model/invariant/renderer layers, generated replay-schema coverage across static/untrusted/verified/malformed scenarios, generated witness-hash disclosure plus ABI-derived witness-return proof-setup failure, generated incomplete bulletin replay coverage, generated complete bulletin bundle replay coverage, generated qualified group-leaf ledger replay coverage, generated source-level folded `Uint<64>` constant arithmetic replay coverage, generated source-level fixed-byte `STRING ... DELIMITED BY SIZE` / `bytes-concat` replay coverage, generated exact byte-vector and `Uint<64>` identity replay successes plus ABI-derived byte-width/range replay-validation failures, generated replay input row construction from lowered `inputAdapterContract` rows, generated proof-output construction/assertions from `proofPlan.localProofOutputs` and `proofRunnerOutputContract` for the current positive matrix, generated validator preflights for structured map assignment/add/subtract `mapLedgerWrites` proof-output rows across declared key/value boundary families, generated ABI-derived two-entry `value.mapEntries` ledger snapshot replay preflights across `BYTESTRING`, `INTEGER`, and `DATA` key/value boundary families with typed generated scenario ownership for wrong-domain, short-byte, and bad-range component failures, generated invalid replay-file reload, generated proof-runner replay-file export/reload, generated normalized positive proof-runner replay determinism, generated direct-comparison replay-file export/reload, generated direct-comparison machine rows, the first public `cabol replay` validator, exact generated invalid source parser/lowerer replay, invalid-profile renderers/replays, direct-emitter artifact guards, and map lookup fail-closed replay evidence exist; broader ABI-driven value/output families, broader generated map output scenarios, exact scenario/model/ABI/artifact replay-runner support, and shrink integration remain open. | property replay integration | Feed ABI sidecars, proof-plan rows, direct artifacts, source-reference maps, failure phases, and redaction metadata into generated property replay. The remaining gap is broader generated scenario values/output families, map output semantics, exact scenario/model/ABI/artifact replay and shrink replay, not hand-written bulletin source, generated bundle ownership, generated group-leaf ledger ownership, generated source-level constant arithmetic ownership, generated fixed-byte string concat ownership, source-name replay row projection, source-name proof-output row projection, ABI-derived entry-argument/witness-return and map-boundary replay preflights, invalid replay-file reload, proof-runner replay-file reload, direct-comparison replay-file reload, generic user-facing artifact validation, or exact generated invalid source diagnostic replay for the current generated matrix. | Minimized Midnight failures replay from disk with target, backend mode, phase, diagnostic code, source span, ABI artifact, and direct artifact digest. |
+| MZK-P | Partially unblocked by PBT-B/PBT-C/PBT-D/PBT-E and the first deterministic PBT-F slices; generated harness, typed model/invariant/renderer layers, generated replay-schema coverage across static/untrusted/verified/malformed scenarios, generated witness-hash disclosure plus ABI-derived witness-return proof-setup failure, generated incomplete bulletin replay coverage, generated complete bulletin bundle replay coverage, generated qualified group-leaf ledger replay coverage, generated source-level folded `Uint<64>` constant arithmetic replay coverage, generated source-level fixed-byte `STRING ... DELIMITED BY SIZE` / `bytes-concat` replay coverage, generated source-level exact `OCTET-VECTOR LENGTH 32` `LENGTH OF` / `length-property` replay coverage, generated exact byte-vector and `Uint<64>` identity replay successes plus ABI-derived byte-width/range replay-validation failures, generated replay input row construction from lowered `inputAdapterContract` rows, generated proof-output construction/assertions from `proofPlan.localProofOutputs` and `proofRunnerOutputContract` for the current positive matrix, generated validator preflights for structured map assignment/add/subtract `mapLedgerWrites` proof-output rows across declared key/value boundary families, generated ABI-derived two-entry `value.mapEntries` ledger snapshot replay preflights across `BYTESTRING`, `INTEGER`, and `DATA` key/value boundary families with typed generated scenario ownership for wrong-domain, short-byte, and bad-range component failures, generated invalid replay-file reload, generated proof-runner replay-file export/reload, generated normalized positive proof-runner replay determinism, generated direct-comparison replay-file export/reload, generated direct-comparison machine rows, the first public `cabol replay` validator, exact generated invalid source parser/lowerer replay, invalid-profile renderers/replays, direct-emitter artifact guards, and map lookup fail-closed replay evidence exist; broader ABI-driven value/output families, broader generated map output scenarios, exact scenario/model/ABI/artifact replay-runner support, and shrink integration remain open. | property replay integration | Feed ABI sidecars, proof-plan rows, direct artifacts, source-reference maps, failure phases, and redaction metadata into generated property replay. The remaining gap is broader generated scenario values/output families, map output semantics, exact scenario/model/ABI/artifact replay and shrink replay, broader source-name replay/proof-output row projection, broader ABI-derived value/output preflights, generic user-facing artifact validation, and shrink replay integration for the current generated matrix. | Minimized Midnight failures replay from disk with target, backend mode, phase, diagnostic code, source span, ABI artifact, and direct artifact digest. |
 | MZK-Q | Partially implemented for current LSP previews, opt-in CLI JSON summaries, manifest/proof-index proof-file discovery, exact-name LSP `officialDirectProofArtifacts` preview parity, family-level `artifactStalenessSummary`, `officialDirectText.mapLookupEvidenceLoweringSummary` projection, and LSP `artifactNavigation` / preview `artifactStatus` parity; finished workflow blocked on official artifact lifecycle | CLI/LSP workflow completion | Finish remaining stale-artifact lifecycle variants, remaining additive official-workflow LSP preview fields, human-readable CLI summaries if needed, and strict target/backend gating for the finished official path. Current LSP previews already expose `midnightPreviewSummary` with ABI/proof/diagnostic/comparison navigation metadata and no-filesystem/no-toolchain status; `--midnight-summary-json` exposes compile/batch/watch artifact navigation plus `officialDirectProofRunnerMachine` paths without changing default CLI output; `proofFileDiscovery` maps managed/official proof file roles from manifests, proof indexes, CLI summaries, and no-write LSP previews; LSP `artifactNavigation` now matches the CLI path vocabulary while preview `artifactStatus` records no-write/no-tool state for the same artifact keys; LSP `officialDirectProofArtifacts` projects planned official artifact rows with no-write/no-scan/no-tool statuses; `artifactStalenessSummary` separates Compact-managed potential stale files, candidate direct digest mismatches, and official direct lifecycle stale files; and `officialDirectText.mapLookupEvidenceLoweringSummary` projects redacted map lookup candidate blockers and proof-boundary flags without promoting map lookup. | A user can locate every required proof artifact from the manifest, proof index, CLI summary, or LSP preview, and editor clients can preview the same ABI/boundary/diagnostic/staleness/map-evidence data without writing official proof artifacts. |
 | MZK-R | Final release gate | full-support acceptance gate | Close the release gate only after official `.zkir`, `.bzkir`, keys, source maps, manifest/proof index, ABI validation, proof input validation, private redaction, Compact comparison, property replay, and focused fixtures are all passing. | `STATE.md` records supported source subset, command names, artifact names, known gaps, and verification commands; this checklist is either complete or replaced by a maintenance checklist. |
 
@@ -3953,7 +3953,7 @@ exhaustive: `verified-byte-identity-success` compiles generated
 generated `PURE-IDENTITY-UINT-OFFICIAL` source with `Uint<64>` public input
 replay, and `uint64-identity-negative` / `uint64-identity-overflow` reject
 the same generated source at the unsigned range boundary. The deterministic
-generated replay-schema cycle is now forty-three scenarios after adding
+generated replay-schema cycle is now forty-four scenarios after adding
 `witness-hash-short-return`, which rejects a 31-byte
 `witnessReturns/get_local_witness` payload in local `proof-setup`, and
 `verified-field-constant-success`, which promotes a zero-input scalar
@@ -3961,7 +3961,11 @@ Field declaration-initializer return from generated source, plus
 `verified-string-fixed-byte-concat-success`, which promotes generated
 source-level `STRING PART-A DELIMITED BY SIZE PART-B DELIMITED BY SIZE
 INTO JOINED` through ABI-derived two-row entry replay and a `Bytes<5>`
-return proof-output. This does not change the policy for
+return proof-output, and `verified-fixed-byte-length-success`, which
+promotes generated source-level `LENGTH OF SOURCE-VALUE` over
+`OCTET-VECTOR LENGTH 32` through ABI-derived exact `Bytes<32>` entry
+replay and a `Uint<64>` return proof-output of `32`. This does not
+change the policy for
 runtime/nonconstant `Uint<64>` arithmetic, which remains fail-closed
 until overflow/range semantics are pinned.
 
@@ -8631,7 +8635,7 @@ One hundred-forty-fifth implementation slice (2026-07-06):
 - `generated-model-skeleton`, `generated-model-invariants`, and
   `generated-model-positive-renderers` now validate and parse that
   generated source. At this slice the replay-schema cycle was twenty-eight
-  scenarios wide; the current cycle is forty-three scenarios. It includes
+  scenarios wide; the current cycle is forty-four scenarios. It includes
   `verified-disclosed-field-success` with a redacted
   `entryArguments/passing_field` row and a structured
   `ledgerWrites/current_field` proof-output row. Row assertions pin
@@ -8706,7 +8710,7 @@ One hundred-forty-eighth implementation slice (2026-07-06):
   Midnight IR preserves `OpBool true` plus return type `Boolean` rather
   than accidentally using the fixed-byte constant path.
 - The deterministic replay-schema cycle reached thirty-two scenarios
-  at this slice; the current cycle is forty-three scenarios. It includes
+  at this slice; the current cycle is forty-four scenarios. It includes
   `verified-boolean-value-constant-success`. The fake
   proof runner returns a structured Boolean `returnValue`, the replay
   input has empty `entryArguments`, `ledgerSnapshots`, and
@@ -8807,7 +8811,7 @@ One hundred-fifty-third implementation slice (2026-07-06):
   domain, preserving the existing `identity<Field>` checks while adding
   `identity<Boolean>` with canonical `PIC BOOLEAN` declarations.
 - The deterministic generated replay-schema cycle reached thirty-two
-  scenarios at this slice; the current cycle is forty-three scenarios.
+  scenarios at this slice; the current cycle is forty-four scenarios.
   It compiles Boolean identity true-success, false-success,
   and wrong-domain cases from `Model.midnight_boolean_identity_program ()`;
   replay JSON and `scenario_contract` derive the contract from the
@@ -8827,7 +8831,7 @@ One hundred-fifty-fourth implementation slice (2026-07-06):
   `machineDiagnostics` rows directly instead of only checking
   top-level status/code. At this slice it pinned row count for all
   thirty-two scenarios; the current cycle pins the same fields for
-  forty-three scenarios. It checks phase, stable diagnostic code,
+  forty-four scenarios. It checks phase, stable diagnostic code,
   redaction status, artifact location,
   contract/status/outcome, and section/name location metadata where the
   replay failure identifies a boundary row.
@@ -8938,7 +8942,7 @@ One hundred-fifty-eighth implementation slice (2026-07-06):
   replay row `account_nonce`, then asserts that the proof-runner input
   contract records `sourceName: ACCOUNT-NONCE` and
   `groupPath: [ACCOUNT-STATE]`.
-- The deterministic generated replay-schema cycle is now forty-three scenarios
+- The deterministic generated replay-schema cycle is now forty-four scenarios
   and includes `verified-ledger-group-leaf-success`,
   `verified-byte-identity-success`, `byte-identity-short-input`,
   `verified-uint64-identity-success`, `uint64-identity-negative`, and
@@ -8962,7 +8966,7 @@ One hundred-fifty-ninth implementation slice (2026-07-06):
   from the corresponding `inputAdapterContract` entry argument, ledger
   snapshot, and witness callback rows.
 - This removes the hand-written normal replay JSON templates for the
-  current forty-three-scenario matrix. The intentionally malformed replay
+  current forty-four-scenario matrix. The intentionally malformed replay
   fixtures (`invalid JSON`, non-object top level, and missing
   `entryArguments`) remain hand-authored because they test top-level
   schema failures rather than ABI row projection.
@@ -9160,7 +9164,7 @@ One hundred-sixty-seventh implementation slice (2026-07-06):
   no hash/identity intrinsic drift, and Midnight lowering to a
   non-disclosed assignment whose folded compact expression is `3` followed
   by a `Uint<64>` return.
-- The deterministic replay-schema cycle is now forty-three scenarios and
+- The deterministic replay-schema cycle is now forty-four scenarios and
   includes `verified-uint64-constant-arithmetic-success`,
   `verified-byte-identity-success`, `byte-identity-short-input`,
   `verified-uint64-identity-success`, `uint64-identity-negative`, and
@@ -9282,8 +9286,8 @@ One hundred-seventy-second implementation slice (2026-07-06):
 - The proof-runner replay-schema property now writes the raw replay
   artifact next to each generated wrapper replay file. The replay-file
   property and production `cabol replay` both report the full generated
-  matrix as 86 supported proof-runner files: 43 wrappers, 43 raw
-  artifacts, 82 exact replays, and 4 valid generic raw artifacts. Replay
+  matrix as 88 supported proof-runner files: 44 wrappers, 44 raw
+  artifacts, 84 exact replays, and 4 valid generic raw artifacts. Replay
   still does not invoke the generator, compiler, serializer, proof tool,
   proof runner, or Compact.
 - The production replay summary JSON now also exposes additive
@@ -9311,7 +9315,7 @@ One hundred-seventy-third implementation slice (2026-07-06):
   Midnight IR preserves `OpInteger 42`, return type `Field`, and the
   `result_field` local-scratch binding rather than treating the case as a
   byte-vector or Boolean constant.
-- The deterministic replay-schema cycle is now forty-three scenarios wide
+- The deterministic replay-schema cycle is now forty-four scenarios wide
   and includes `verified-field-constant-success`. The ABI-derived replay
   input is empty, the fake proof runner derives a structured scalar Field
   `returnValue` from `proofPlan.localProofOutputs`, artifact assertions
@@ -9320,9 +9324,9 @@ One hundred-seventy-third implementation slice (2026-07-06):
 - Production `cabol replay` raw proof-runner exactness now recognizes
   `PURE-FIELD-CONSTANT-OFFICIAL`. The mixed replay directory contains 42
   generated wrappers and 42 raw replay artifacts at this slice; the
-  current generated replay directory contains 43 wrappers and 43 raw
-  replay artifacts, and production replay reports 86 supported/valid
-  files, 82 exact replays, and the same four
+  current generated replay directory contains 44 wrappers and 44 raw
+  replay artifacts, and production replay reports 88 supported/valid
+  files, 84 exact replays, and the same four
   intentional generic duplicate raw shapes.
 - This advances MZK-P/PBT-B/C/E/G/J coverage for the already promoted
   MZK-G/H/J source-level native Field constant-wire subset. It does not
@@ -9369,7 +9373,7 @@ One hundred-seventy-fifth implementation slice (2026-07-06):
   the two source identifiers, `DELIMITED BY SIZE`, no pointer, an
   official `wire.expr.bytes-concat` candidate, `bytes-concat-output`, and
   a `Bytes<5>` return.
-- The deterministic replay-schema cycle is now forty-three scenarios
+- The deterministic replay-schema cycle is now forty-four scenarios
   wide and includes `verified-string-fixed-byte-concat-success`. The
   ABI-derived replay input contains two redacted entry-argument rows:
   `part_a` as `Bytes<2>` and `part_b` as `Bytes<3>`. The fake proof
@@ -9378,7 +9382,7 @@ One hundred-seventy-fifth implementation slice (2026-07-06):
   ABI/proof-output row contracts under verified proof-tool/proof-runner
   gates.
 - The opt-in `midnight-proof-runner-replay-determinism` guard now runs
-  the forty-three-scenario matrix twice and compares 86 normalized
+  the forty-four-scenario matrix twice and compares 88 normalized
   wrapper/raw replay artifacts. This remains a generated replay-intent
   determinism guard; byte-exact path and digest stabilization stays
   separate.
@@ -9386,6 +9390,45 @@ One hundred-seventy-fifth implementation slice (2026-07-06):
   MZK-G/H/J field-aligned `bytes-concat` subset. It does not promote
   packed byte concat, runtime delimiter or pointer `STRING`, private
   byte packing, broader dynamic string forms, or standalone
+  scenario/shrink replay.
+
+One hundred-seventy-sixth implementation slice (2026-07-06):
+
+- The generated-property harness now owns source-level fixed-byte
+  `LENGTH OF` over exact public byte vectors as a positive model,
+  renderer, parser/lowerer intent guard, proof-runner replay-schema
+  scenario, and production replay exact row.
+  `PURE-OCTET-LENGTH-OFFICIAL.run` takes public
+  `SOURCE-VALUE OCTET-VECTOR LENGTH 32`, computes
+  `COMPUTE OUT-LENGTH = LENGTH OF SOURCE-VALUE`, and returns local
+  `OUT-LENGTH PIC 9`.
+- `generated-model-skeleton`, `generated-model-invariants`, and
+  `generated-model-positive-renderers` validate the new
+  `Expr_length_of` model node, render the source with source-level
+  `LENGTH OF` syntax rather than `FUNCTION LENGTH-OF(...)`, parse it
+  through the real parser, and assert the lowered Midnight IR preserves
+  a `Uint<64>` return, `wire.expr.length-property`,
+  `length-property-output`, bytes32 scalarization
+  (`fieldByteWidths: [ 1, 31 ]`), and the immediate value
+  `0000000000000020`.
+- The deterministic replay-schema cycle is now forty-four scenarios
+  wide and includes `verified-fixed-byte-length-success`. The
+  ABI-derived replay input contains one redacted exact entry-argument row
+  `source_value` as `Bytes<32>`. The fake proof runner derives the
+  `32` return value from `proofPlan.localProofOutputs`, and artifact
+  assertions pin the ABI/proof-output row contracts under verified
+  proof-tool/proof-runner gates.
+- Production `cabol replay` raw proof-runner exactness now recognizes
+  `PURE-OCTET-LENGTH-OFFICIAL`. The generated proof-runner replay
+  directory contains 44 wrappers and 44 raw replay artifacts, and
+  production replay reports 88 supported/valid files, 84 exact replays,
+  and the same four intentional generic duplicate raw shapes. The
+  opt-in `midnight-proof-runner-replay-determinism` guard compares 88
+  normalized wrapper/raw replay artifacts across two generated runs.
+- This advances MZK-P/PBT-B/C/E/G/H/J coverage for an already-promoted
+  MZK-G/H/J fixed-byte `length-property` subset. It does not promote
+  dynamic string length, vector length beyond existing focused fixtures,
+  private/dynamic byte packing, nonconstant arithmetic, or standalone
   scenario/shrink replay.
 
 Required work:

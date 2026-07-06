@@ -119,6 +119,11 @@ type expression =
       expression_id : model_id;
       compact_name : string;
     }
+  | Expr_length_of of {
+      expression_id : model_id;
+      receiver : expression;
+      semantic_domain : semantic_domain;
+    }
   | Expr_binary_operation of {
       expression_id : model_id;
       operator : binary_operator;
@@ -1911,6 +1916,7 @@ let id_of_expression = function
   | Expr_integer { expression_id; _ }
   | Expr_bytes_hex { expression_id; _ }
   | Expr_variable { expression_id; _ }
+  | Expr_length_of { expression_id; _ }
   | Expr_binary_operation { expression_id; _ }
   | Expr_intrinsic_call { expression_id; _ } ->
       expression_id
@@ -1918,6 +1924,7 @@ let id_of_expression = function
 let rec expression_ids expression =
   let self = [ id_of_expression expression ] in
   match expression with
+  | Expr_length_of { receiver; _ } -> self @ expression_ids receiver
   | Expr_binary_operation { left; right; _ } ->
       self @ expression_ids left @ expression_ids right
   | Expr_intrinsic_call { arguments; _ } ->
@@ -2385,6 +2392,32 @@ let midnight_concat_joined_declaration =
     canonical_pic = Some "PIC X(5)";
     canonical_usage = Usage_octet_vector;
     semantic_domain = Domain_byte_vector;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
+let midnight_length_source_declaration =
+  {
+    declaration_id = "model:decl:midnight:fixed-byte-length:source-value";
+    source_name = "SOURCE-VALUE";
+    compact_name = "source_value";
+    spelling = spelling "05 SOURCE-VALUE OCTET-VECTOR LENGTH 32.";
+    canonical_pic = Some "PIC X(32)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_length_output_declaration =
+  {
+    declaration_id = "model:decl:midnight:fixed-byte-length:out-length";
+    source_name = "OUT-LENGTH";
+    compact_name = "out_length";
+    spelling = spelling "01 OUT-LENGTH PIC 9.";
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
     privacy_role = Local_scratch;
     boundary_phase = Phase_source_only;
   }
@@ -4627,6 +4660,124 @@ let midnight_string_fixed_byte_concat_program () =
         {
           outcome_id = "model:outcome:midnight:string-concat:program";
           return_value = Some "4142434445";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_fixed_byte_length_program () =
+  let source_value =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:fixed-byte-length:source-value";
+        compact_name = "source_value";
+      }
+  in
+  let out_length =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:fixed-byte-length:out-length";
+        compact_name = "out_length";
+      }
+  in
+  let length_of_source =
+    Expr_length_of
+      {
+        expression_id = "model:expr:midnight:fixed-byte-length:length-of";
+        receiver = source_value;
+        semantic_domain = Domain_integer;
+      }
+  in
+  let compute_length =
+    Stmt_assign
+      {
+        statement_id = "model:stmt:midnight:fixed-byte-length:compute";
+        target = out_length;
+        source = length_of_source;
+        spelling = spelling "COMPUTE OUT-LENGTH = LENGTH OF SOURCE-VALUE.";
+      }
+  in
+  let return_value =
+    Stmt_return
+      {
+        statement_id = "model:stmt:midnight:fixed-byte-length:return";
+        value = out_length;
+        spelling = spelling "GOBACK RETURNING OUT-LENGTH.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:fixed-byte-length:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments = [ midnight_length_source_declaration ];
+      statements = [ compute_length; return_value ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:fixed-byte-length:success";
+            return_value = Some "32";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:fixed-byte-length";
+    contract_name = "PURE-OCTET-LENGTH-OFFICIAL";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id = "model:division:midnight:fixed-byte-length:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:fixed-byte-length:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:fixed-byte-length:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:fixed-byte-length:working-storage";
+                section_kind = Working_storage_section;
+                declarations = [ midnight_length_output_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:fixed-byte-length:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id = "model:section:midnight:fixed-byte-length:entry";
+                section_kind = Linkage_section;
+                declarations = [ midnight_length_source_declaration ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [ midnight_length_output_declaration; midnight_length_source_declaration ];
+    entry_points = [ entry ];
+    scenarios = [];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:fixed-byte-length:program";
+          return_value = Some "32";
           ledger_writes = [];
         };
   }
