@@ -3450,8 +3450,18 @@ now runs that invalid replay generation twice for the same seed/count
 and compares the generated replay filenames and JSON bytes exactly,
 covering deterministic artifact output for source, ABI-boundary,
 map-proof, map-lookup fail-closed, and direct-emitter invalid replay
-files. Broader positive shapes,
-proof-runner/comparison diagnostic rows, scenario/ABI generation,
+files. The generated proof-runner replay-schema property now also
+checks proof-runner `machineDiagnostics` rows by stable phase, code,
+redaction status, section/name location metadata, artifact location, and
+contract/status/outcome for every one of its thirty-two scenarios. It
+distinguishes zero-diagnostic verified successes, the two untrusted
+verification diagnostics for an unpinned runner, input-adapter
+validation failures, proof-output and verification schema failures,
+verifier rejection, observed contract rejection, and incomplete
+proof-circuit replay coverage; the manifest and proof-index
+`officialDirectProofRunnerMachine.machineDiagnostics` projections must
+match the replay artifact rows exactly. Broader positive shapes,
+direct-comparison diagnostic property rows, scenario/ABI generation,
 shrinkers, oracles, and source-level `PROPERTY-TESTING SECTION` syntax
 remain open.
 The latest lode clarification turns those choices into normalized
@@ -5276,7 +5286,12 @@ derive replay contract assertions from the generated model contract
 instead of the former handwritten `ZK-FIELD-ELEMENT` fixture. The Boolean
 identity true/false and wrong-domain replay cases do the same for
 canonical `PIC BOOLEAN` source and the generated
-`BOOLEAN-IDENTITY-OFFICIAL` contract. The typed generated model
+`BOOLEAN-IDENTITY-OFFICIAL` contract. The same generated replay-schema
+property now pins proof-runner machine diagnostic row identity across
+success, untrusted success, input-adapter, proof-output, verification,
+verifier-reject, contract-reject, and replay-coverage scenarios, and
+requires the manifest and proof-index machine summaries to project the
+same rows exactly. The typed generated model
 skeleton also exists for PBT-C,
 canonical model invariants exist for PBT-D, and the first PBT-E positive
 renderer/parser-roundtrip slice is in place for the Cardano scalar,

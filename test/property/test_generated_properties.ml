@@ -1424,6 +1424,75 @@ let scenario_missing_digest_fields = function
   | Verifier_reject | Contract_reject | Verified_incomplete_replay_coverage ->
       []
 
+type expected_machine_diagnostic = {
+  expected_diagnostic_phase : string;
+  expected_diagnostic_code : string;
+  expected_diagnostic_section : string option;
+  expected_diagnostic_name : string option;
+}
+
+let machine_diagnostic ?section ?name phase code =
+  {
+    expected_diagnostic_phase = phase;
+    expected_diagnostic_code = code;
+    expected_diagnostic_section = section;
+    expected_diagnostic_name = name;
+  }
+
+let stable_failure_code failure =
+  match String.split_on_char ':' failure with
+  | code :: _ when String.trim code <> "" -> code
+  | _ -> failure
+
+let scenario_expected_machine_diagnostics scenario =
+  let _status, phase, code, _outcome, _proof_outputs_expected =
+    scenario_expectation scenario
+  in
+  let default ?section ?name () =
+    [ machine_diagnostic ?section ?name phase (stable_failure_code code) ]
+  in
+  match scenario with
+  | Successful_replay ->
+      [
+        machine_diagnostic "verification"
+          "official-success-disabled-unverified-proof-runner-contract";
+        machine_diagnostic "verification"
+          "official-proof-runner-contract-pin-not-provided";
+      ]
+  | Verified_success | Verified_disclosed_write_success
+  | Verified_disclosed_bytes_success | Verified_disclosed_field_success
+  | Verified_witness_hash_disclose_success | Verified_ledger_success
+  | Verified_ledger_bytes_success | Verified_field_identity_success
+  | Verified_boolean_identity_success | Verified_boolean_identity_false_success
+  | Verified_byte_constant_success | Verified_boolean_value_constant_success ->
+      []
+  | Static_readiness | Replay_invalid_json | Replay_top_level_array
+  | Verification_circuit_mismatch | Verification_output_not_object
+  | Verification_success_conflict | Verification_success_not_boolean
+  | Verifier_reject ->
+      default ()
+  | Verified_incomplete_replay_coverage ->
+      [
+        machine_diagnostic "replay-coverage"
+          "official-proof-runner-replay-incomplete-proof-circuit-coverage";
+      ]
+  | Ledger_snapshot_overflow ->
+      default ~section:"ledgerSnapshots" ~name:"current_value" ()
+  | Ledger_bytes_short_snapshot ->
+      default ~section:"ledgerSnapshots" ~name:"ledger_key" ()
+  | Field_identity_over_modulus | Field_identity_wrong_domain ->
+      default ~section:"entryArguments" ~name:"source_field" ()
+  | Boolean_identity_wrong_domain ->
+      default ~section:"entryArguments" ~name:"flag" ()
+  | Overwide_public_input ->
+      default ~section:"entryArguments" ~name:"passing_secret" ()
+  | Replay_missing_entry_arguments_section ->
+      default ~section:"entryArguments" ()
+  | Proof_output_circuit_mismatch -> default ~section:"circuit" ()
+  | Proof_output_not_object -> default ~section:"proofOutput" ()
+  | Contract_reject ->
+      default ~section:"rejections" ~name:"COMMIT-REJECT-001" ()
+
 let scenario_for_iteration seed iteration =
   match (seed + iteration) mod scenario_count with
   | 0 -> Static_readiness
@@ -8111,6 +8180,68 @@ let compile_midnight_replay_scenario scenario iteration =
     Yojson.Safe.from_file manifest_path,
     Yojson.Safe.from_file proof_index_path )
 
+let assert_optional_string path expected json =
+  match expected with
+  | Some value -> assert_string path value json
+  | None -> assert_null path json
+
+let assert_replay_machine_diagnostic_row scenario ~status ~outcome expected
+    row =
+  assert_string [ "target" ] target_name row;
+  assert_string [ "backendMode" ] backend_mode_name row;
+  assert_string [ "phase" ] expected.expected_diagnostic_phase row;
+  assert_string [ "layer" ] "official-proof-runner-replay" row;
+  assert_string [ "code" ] expected.expected_diagnostic_code row;
+  assert_string [ "locationKind" ] "official-proof-runner-replay-artifact" row;
+  assert_string [ "redactionStatus" ]
+    "replay-input-payloads-and-runner-stdout-stderr-redacted" row;
+  assert_string [ "location"; "kind" ]
+    "official-proof-runner-replay-artifact" row;
+  assert_string [ "location"; "artifact" ]
+    "contract.midnight-proof-runner-replay.json" row;
+  assert_string [ "location"; "contract" ] (scenario_contract scenario) row;
+  assert_string [ "location"; "status" ] status row;
+  assert_string [ "location"; "outcome" ] outcome row;
+  let failure =
+    require_json_string (scenario_name scenario) [ "location"; "failure" ] row
+  in
+  if
+    not
+      (String.equal (stable_failure_code failure)
+         expected.expected_diagnostic_code)
+  then
+    failwith
+      (Printf.sprintf
+         "scenario %s expected machine diagnostic failure %S to normalize to %S"
+         (scenario_name scenario) failure expected.expected_diagnostic_code);
+  assert_optional_string [ "location"; "section" ]
+    expected.expected_diagnostic_section row;
+  assert_optional_string [ "location"; "name" ]
+    expected.expected_diagnostic_name row
+
+let assert_replay_machine_diagnostics scenario json =
+  let _status, _phase, _code, _outcome, _proof_outputs_expected =
+    scenario_expectation scenario
+  in
+  let expected = scenario_expected_machine_diagnostics scenario in
+  let rows =
+    require_json_list (scenario_name scenario) [ "machineDiagnostics" ] json
+  in
+  assert_int [ "machineDiagnosticCount" ] (List.length expected) json;
+  if List.length rows <> List.length expected then
+    failwith
+      (Printf.sprintf
+         "scenario %s expected %d machine diagnostic rows, got %d"
+         (scenario_name scenario) (List.length expected) (List.length rows));
+  let status = require_json_string (scenario_name scenario) [ "status" ] json in
+  let outcome =
+    require_json_string (scenario_name scenario) [ "machineStatus"; "outcome" ]
+      json
+  in
+  List.iter2
+    (assert_replay_machine_diagnostic_row scenario ~status ~outcome)
+    expected rows
+
 let assert_replay_artifact scenario json =
   let status, phase, code, outcome, proof_outputs_expected =
     scenario_expectation scenario
@@ -8154,6 +8285,7 @@ let assert_replay_artifact scenario json =
     (scenario_promotion_status scenario) json;
   assert_bool [ "machineStatus"; "officialSuccessAllowed" ]
     (scenario_official_success scenario) json;
+  assert_replay_machine_diagnostics scenario json;
   assert_bool [ "proofRunnerSuccessTrusted" ]
     (scenario_trusted_success scenario) json;
   assert_string [ "officialSuccessGateStatus" ] (scenario_gate_status scenario)
@@ -8476,6 +8608,10 @@ let assert_runner_machine_projection scenario replay_json manifest_json
     require_json_int (scenario_name scenario) [ "machineDiagnosticCount" ]
       replay_json
   in
+  let replay_rows =
+    require_json_list (scenario_name scenario) [ "machineDiagnostics" ]
+      replay_json
+  in
   let assert_projection label json =
     assert_string [ "officialDirectProofRunnerMachine"; "format" ]
       "cabol-official-proof-runner-machine-summary" json;
@@ -8510,6 +8646,14 @@ let assert_runner_machine_projection scenario replay_json manifest_json
         (Printf.sprintf
            "%s projected %d machine diagnostic rows, expected %d" label
            (List.length projected_rows) diagnostic_count);
+    if projected_rows <> replay_rows then
+      failwith
+        (Printf.sprintf
+           "%s machine diagnostic rows differ from replay artifact:\n\
+            replay %s\nprojection %s"
+           label
+           (Yojson.Safe.pretty_to_string (`List replay_rows))
+           (Yojson.Safe.pretty_to_string (`List projected_rows)));
     if String.equal phase "contract-reject" then
       match projected_rows with
       | [ row ] ->
