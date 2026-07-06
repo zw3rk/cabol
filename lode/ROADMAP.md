@@ -3994,6 +3994,19 @@ dependencies.
   builds in 5,765 lines, but the matching strict theorem still times out
   under 300s. Do not retry wrapper unfolding; write a branch-local helper
   for the exposed CEK frame/environment residual below `.prop`.
+  A later txInfo-list NullList residual probe taught the local Blaster
+  proof-fastpath scratch to consume `cabolRunDataListOpResidual` operation
+  `2` when its `txInfo...ToListData` source list is visibly empty or
+  nonempty. The patch compiled in a fresh generated Bank-09 checkout and
+  rebuilt `Prepared` plus `Obligations`, but `CabolBlaster.Optimize` still
+  timed out after 600s and a warmed direct `CabolBlaster.Theorems` build
+  in the same workdir also timed out after 600s with no `Theorems.olean`.
+  Do not promote or retry that shallow known-list/null-list bridge alone;
+  the next Bank-09 pass still needs a deeper branch-local CEK
+  frame/environment bridge below `.prop`. A direct residual-unfold scratch
+  that added final `.prop` `dsimp`, unfolded `cabolRunDataListOpResidual`,
+  and simplified `txInfoInputsToListData` also timed out under a 300s
+  direct Lean cap, so direct residual unfolding is ruled out too.
   A fresh post-witness bank-10
   generated-project run builds `Prepared`, `Obligations`, and
   `Diagnostics`, but warmed `CabolBlaster.Theorems` still times out after

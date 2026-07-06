@@ -1257,6 +1257,26 @@ therefore not missing source Blasterization or a shallow prepared-wrapper
 unfold; the remaining blocker is a branch-local prepared CEK residual
 bridge below `.prop`.
 
+2026-07-06 bank-09 txInfo-list NullList residual probe: a scratch
+runner-side Blaster proof-fastpath patch recognized `cabolRunDataListOpResidual`
+operation `2` over known `txInfo...ToListData` applications whose source
+list is visibly empty or nonempty. A fresh non-reused prep-CEK run in
+`/tmp/cabol-bank09-known-list-null-probe/bank-09-twin-bank.blaster`
+rebuilt the patched `OptimizeApp` module plus Bank-09 `Prepared` and
+`Obligations`, proving the helper elaborates in the generated checkout.
+However `CabolBlaster.Optimize` still timed out after the full 600s cap,
+and a warmed direct `CabolBlaster.Theorems` build in the same workdir also
+timed out after 600s with no `Theorems.olean`. The scratch patch was not
+promoted. Do not retry the shallow known-list/null-list residual bridge as
+standalone Bank-09 closure; the remaining work still needs a deeper
+branch-local CEK frame/environment bridge below `.prop`. A same-workdir
+`CabolBlaster.TheoremsResidualUnfold` scratch that added final
+`dsimp [applied_bank_09_twin_bank_double_satisfaction_defect.prop]`,
+unfolded `cabolRunDataListOpResidual`, and simplified
+`CardanoLedgerApi.V3.Contexts.txInfoInputsToListData` also timed out under
+a 300s direct Lean cap, so direct residual unfolding is likewise ruled out
+as a shallow closure.
+
 2026-07-02 bank-10 focused follow-up: a fresh generated-project run
 after the bank-input lovelace witness rebuilds `CabolBlaster.Prepared`,
 `Obligations`, and `Diagnostics` for the nonrecursive 116,917-byte /

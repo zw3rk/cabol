@@ -1267,6 +1267,20 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > times out under a 300s direct Lean cap. The remaining Bank-09 work is a
 > branch-local prepared CEK residual bridge below `.prop`, not source
 > Blasterization, source witness facts, or shallow wrapper exposure.
+> A later txInfo-list NullList residual probe added a scratch
+> proof-fastpath branch for `cabolRunDataListOpResidual` operation `2`
+> over known `txInfo...ToListData` source lists. The generated Blaster
+> checkout compiled the patched `OptimizeApp`, and fresh Bank-09
+> `Prepared` plus `Obligations` rebuilt in
+> `/tmp/cabol-bank09-known-list-null-probe/bank-09-twin-bank.blaster`.
+> `CabolBlaster.Optimize` still timed out after 600s, and a warmed direct
+> `CabolBlaster.Theorems` build in the same workdir also timed out after
+> 600s with no `Theorems.olean`; the scratch helper was reverted. Do not
+> retry that shallow known-list/null-list bridge as standalone Bank-09
+> closure. A direct `TheoremsResidualUnfold` scratch that added final
+> `.prop` `dsimp`, unfolded `cabolRunDataListOpResidual`, and simplified
+> `txInfoInputsToListData` also timed out under a 300s direct Lean cap, so
+> direct residual unfolding is ruled out too.
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
 > scratch bounded-list splitting plus broad simplification also timed out.
