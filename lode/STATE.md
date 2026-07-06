@@ -5511,7 +5511,15 @@ scenario names. Raw `contract.direct-zkir-comparison.json` artifacts
 from the generated direct-comparison matrix now also report
 `exactReplay: true` when the artifact is self-consistent and matches
 exactly one known comparison scenario; valid but unknown or ambiguous raw
-comparison artifacts remain generic. The
+comparison artifacts remain generic. Raw
+`contract.midnight-proof-runner-replay.json` artifacts from the generated
+proof-runner matrix now also report `exactReplay: true` when they are
+self-consistent and match exactly one known scenario contract. The full
+generated proof-runner replay directory contains 41 wrappers and 41 raw
+artifacts; production replay reports 78 exact files and keeps the four
+known duplicate raw shapes generic. Raw proof-runner self-consistency now
+rejects contradictory top-level versus `machineStatus` success, gate, and
+promotion fields and inconsistent digest-binding completeness. The
 typed generated model
 skeleton also exists for PBT-C,
 canonical model invariants exist for PBT-D, and the first PBT-E positive

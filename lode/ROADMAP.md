@@ -229,7 +229,14 @@ wrapper scenario name to the raw comparison state/result contract and
 exact-check the top-level `manifest.officialDirectComparisonGate`. Raw
 `contract.direct-zkir-comparison.json` artifacts from the generated
 direct-comparison scenario matrix now also report `exactReplay: true`
-when they match exactly one known scenario contract.
+when they match exactly one known scenario contract. Raw
+`contract.midnight-proof-runner-replay.json` artifacts from the generated
+proof-runner matrix now likewise report `exactReplay: true` when they
+pass raw self-consistency checks and match exactly one known scenario
+contract; the known duplicate Boolean identity and `Uint<64>`
+range-failure raw shapes stay valid generic replays. Raw proof-runner
+replay validation now rejects contradictory top-level versus
+`machineStatus` success, gate, and promotion fields.
 The CLI now exposes an opt-in `--midnight-summary-json` surface for
 `cabol compile`, `cabol batch`, and watch-triggered batch commands. The
 summary is derived from the canonical manifest, prints to stdout, keeps

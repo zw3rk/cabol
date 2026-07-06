@@ -9214,6 +9214,29 @@ One hundred-seventy-first implementation slice (2026-07-06):
   without invoking the generator, compiler, serializer, proof tool, proof
   runner, Compact, or the fake Compact comparison harness during replay.
 
+One hundred-seventy-second implementation slice (2026-07-06):
+
+- Production `cabol replay` now marks raw
+  `contract.midnight-proof-runner-replay.json` artifacts as
+  `exactReplay: true` when the raw artifact passes stable
+  self-consistency validation and matches exactly one known generated
+  proof-runner scenario contract. The self-consistency pass now rejects
+  contradictory top-level versus `machineStatus` success, gate, and
+  promotion fields and checks `digestBinding.complete` against
+  `digestBinding.missingDigestFields`; the replay-file property also
+  tampers a raw machine-status flag to guard this path. Duplicate
+  generated raw shapes remain valid but generic: the Boolean identity
+  true/false success artifacts and the `Uint<64>` negative/overflow
+  range-failure artifacts are intentionally ambiguous without the wrapper
+  scenario name.
+- The proof-runner replay-schema property now writes the raw replay
+  artifact next to each generated wrapper replay file. The replay-file
+  property and production `cabol replay` both report the full generated
+  matrix as 82 supported proof-runner files: 41 wrappers, 41 raw
+  artifacts, 78 exact replays, and 4 valid generic raw artifacts. Replay
+  still does not invoke the generator, compiler, serializer, proof tool,
+  proof runner, or Compact.
+
 Required work:
 
 - keep hardening the typed internal direct-emitter AST and v2

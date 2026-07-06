@@ -535,6 +535,12 @@ framework work. The phase sections below remain the full specification.
    invalid replay payloads to their persisted `replayPayload` SHA-256
    digests, and exact-checks generated proof-runner wrappers against the
    embedded raw artifact plus manifest/proof-index machine projections.
+   Unambiguous raw `contract.midnight-proof-runner-replay.json`
+   artifacts from the generated scenario matrix also report
+   `exactReplay: true`, while duplicate raw scenario shapes stay generic.
+   Raw proof-runner validation rejects contradictory top-level versus
+   `machineStatus` success, gate, and promotion fields and inconsistent
+   `digestBinding.complete` values.
    It also exact-checks generated direct-comparison wrappers against the
    wrapper scenario name, the embedded raw comparison artifact, the
    manifest `directZkirComparisonStatus` projection, and the top-level
@@ -1721,8 +1727,14 @@ self-consistent and both embedded manifest and proof-index
 `officialDirectProofRunnerMachine` summaries exactly project the raw
 artifact's status, phase, code, outcome, diagnostic count, and diagnostic
 rows. A tampered manifest projection is rejected by the production
-validator. Generated direct-comparison wrapper files now also report
-`exactReplay: true` only after the embedded
+validator. Raw `contract.midnight-proof-runner-replay.json` artifacts now
+also report `exactReplay: true` when they pass the same self-consistency
+checks and match exactly one known generated proof-runner scenario
+contract; duplicate raw Boolean identity and `Uint<64>` range-failure
+shapes remain valid but generic. The replay-file property tampers a raw
+`machineStatus.officialSuccessAllowed` flag and requires production
+replay to reject the contradiction. Generated direct-comparison wrapper
+files now also report `exactReplay: true` only after the embedded
 `contract.direct-zkir-comparison.json` is self-consistent and
 `manifest.directZkirComparisonStatus` exactly matches the backend summary
 projection derived from that raw artifact. A tampered direct-comparison

@@ -175,6 +175,46 @@ let require_machine_diagnostic_rows ~layer ~location_kind ~artifact json errors 
          |> require_string row [ "location"; "artifact" ] artifact)
        errors
 
+let require_bool_paths_equal json left right errors =
+  match (bool_path json left, bool_path json right) with
+  | Some expected, Some actual when Bool.equal expected actual -> errors
+  | Some expected, Some actual ->
+      add_error errors
+        (Printf.sprintf "%s expected %b from %s, got %b"
+           (String.concat "." right) expected (String.concat "." left) actual)
+  | Some expected, None ->
+      add_error errors
+        (Printf.sprintf "%s expected boolean %b from %s"
+           (String.concat "." right) expected (String.concat "." left))
+  | None, Some _ ->
+      add_error errors
+        (Printf.sprintf "%s expected source boolean"
+           (String.concat "." left))
+  | None, None ->
+      add_error errors
+        (Printf.sprintf "%s and %s expected booleans"
+           (String.concat "." left) (String.concat "." right))
+
+let require_string_paths_equal json left right errors =
+  match (string_path json left, string_path json right) with
+  | Some expected, Some actual when String.equal expected actual -> errors
+  | Some expected, Some actual ->
+      add_error errors
+        (Printf.sprintf "%s expected %S from %s, got %S"
+           (String.concat "." right) expected (String.concat "." left) actual)
+  | Some expected, None ->
+      add_error errors
+        (Printf.sprintf "%s expected string %S from %s"
+           (String.concat "." right) expected (String.concat "." left))
+  | None, Some _ ->
+      add_error errors
+        (Printf.sprintf "%s expected source string"
+           (String.concat "." left))
+  | None, None ->
+      add_error errors
+        (Printf.sprintf "%s and %s expected strings"
+           (String.concat "." left) (String.concat "." right))
+
 let require_machine_diagnostic_skeleton_rows rows errors =
   rows
   |> List.fold_left
@@ -574,8 +614,246 @@ let validate_proof_runner_raw json =
       ~location_kind:"official-proof-runner-replay-artifact"
       ~artifact:"contract.midnight-proof-runner-replay.json" json errors
   in
+  let errors =
+    errors
+    |> require_bool_paths_equal json [ "officialZkir" ] [ "rawZkirEmitted" ]
+    |> require_bool_paths_equal json [ "officialZkir" ]
+         [ "machineStatus"; "officialSuccessAllowed" ]
+    |> require_bool_paths_equal json [ "proofRunnerSuccessTrusted" ]
+         [ "machineStatus"; "proofRunnerSuccessTrusted" ]
+    |> require_string_paths_equal json [ "officialSuccessGateStatus" ]
+         [ "machineStatus"; "officialSuccessGateStatus" ]
+    |> require_string_paths_equal json [ "officialSuccessPromotionStatus" ]
+         [ "machineStatus"; "officialSuccessPromotionStatus" ]
+    |> require_bool_present json [ "machineStatus"; "proofRunnerSucceeded" ]
+  in
+  let errors =
+    match
+      ( string_list_path json [ "digestBinding"; "missingDigestFields" ],
+        bool_path json [ "digestBinding"; "complete" ] )
+    with
+    | Some missing_fields, Some complete
+      when Bool.equal complete (missing_fields = []) ->
+        errors
+    | Some missing_fields, Some complete ->
+        add_error errors
+          (Printf.sprintf
+             "digestBinding.complete expected %b from digestBinding.missingDigestFields, got %b"
+             (missing_fields = []) complete)
+    | Some _, None ->
+        add_error errors "digestBinding.complete expected boolean"
+    | None, _ ->
+        add_error errors
+          "digestBinding.missingDigestFields expected string array"
+  in
   if private_values_redacted json then errors
   else add_error errors "private payload bytesHex was not redacted"
+
+type proof_runner_raw_expectation = {
+  contract : string;
+  status : string;
+  phase : string;
+  code : string;
+  outcome : string;
+  official_success : bool;
+  trusted_success : bool;
+  proof_runner_succeeded : bool;
+  gate_status : string;
+  promotion_status : string;
+  replay_input_validation_status : string;
+  missing_digest_fields : string list;
+}
+
+let proof_runner_expectation ?(proof_runner_succeeded = false)
+    ?(missing_digest_fields = []) contract status phase code outcome
+    official_success trusted_success gate_status promotion_status
+    replay_input_validation_status =
+  {
+    contract;
+    status;
+    phase;
+    code;
+    outcome;
+    official_success;
+    trusted_success;
+    proof_runner_succeeded;
+    gate_status;
+    promotion_status;
+    replay_input_validation_status;
+    missing_digest_fields;
+  }
+
+let proof_runner_verified contract =
+  proof_runner_expectation ~proof_runner_succeeded:true contract
+    "proof-runner-prove-and-verify-succeeded-verified"
+    "verification"
+    "proof-runner-prove-and-verify-succeeded-verified"
+    "success-verified" true true "proof-runner-success-trusted"
+    "promoted-official-direct-zkir" "replay-input-valid"
+
+let proof_runner_input_failure contract phase code replay_status =
+  proof_runner_expectation
+    ~missing_digest_fields:[ "proofOutputDigest"; "verificationOutputDigest" ]
+    contract
+    "proof-runner-replay-input-validation-failed" phase code
+    "blocked-before-runner-invocation" false false
+    "proof-runner-not-successful" "proof-runner-not-successful"
+    replay_status
+
+let proof_runner_output_failure phase code =
+  proof_runner_expectation "PURE-HASH-COMMITMENT"
+    "proof-runner-output-validation-failed" phase code "runner-failed" false
+    false "proof-runner-not-successful" "proof-runner-not-successful"
+    "replay-input-valid"
+
+let proof_runner_raw_expectations =
+  [
+    proof_runner_expectation
+      ~missing_digest_fields:
+        [ "replayInputDigest"; "proofOutputDigest"; "verificationOutputDigest" ]
+      "PURE-HASH-COMMITMENT"
+      "proof-runner-contract-ready-runtime-inputs-required" "input-adapter"
+      "official-proof-runner-replay-inputs-not-supplied"
+      "blocked-before-runner-invocation" false false
+      "proof-runner-not-successful" "proof-runner-not-successful" "not-run";
+    proof_runner_expectation ~proof_runner_succeeded:true "PURE-HASH-COMMITMENT"
+      "proof-runner-prove-and-verify-succeeded-untrusted" "verification"
+      "proof-runner-prove-and-verify-succeeded-untrusted"
+      "success-untrusted" false false
+      "blocked-unverified-proof-runner-contract"
+      "blocked-unverified-proof-runner-contract" "replay-input-valid";
+    proof_runner_verified "PURE-HASH-COMMITMENT";
+    proof_runner_verified "PURE-BYTE-CONSTANT-OFFICIAL";
+    proof_runner_verified "READ-ONLY-LEDGER-DIRECT";
+    proof_runner_verified "READ-ONLY-LEDGER-BYTES";
+    proof_runner_verified "FIELD-IDENTITY-OFFICIAL";
+    proof_runner_input_failure "READ-ONLY-LEDGER-DIRECT" "input-adapter"
+      "official-proof-runner-replay-integer-out-of-range:input-adapter:ledgerSnapshots:current_value"
+      "replay-input-validation-failed";
+    proof_runner_input_failure "READ-ONLY-LEDGER-BYTES" "input-adapter"
+      "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:ledgerSnapshots:ledger_key"
+      "replay-input-validation-failed";
+    proof_runner_input_failure "FIELD-IDENTITY-OFFICIAL" "input-adapter"
+      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:source_field"
+      "replay-input-validation-failed";
+    proof_runner_input_failure "FIELD-IDENTITY-OFFICIAL" "input-adapter"
+      "official-proof-runner-replay-missing-integer:input-adapter:entryArguments:source_field"
+      "replay-input-validation-failed";
+    proof_runner_input_failure "PURE-HASH-COMMITMENT" "input-adapter"
+      "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:passing_secret"
+      "replay-input-validation-failed";
+    proof_runner_input_failure "PURE-HASH-COMMITMENT" "input-adapter"
+      "official-proof-runner-replay-input-invalid-json" "invalid-json";
+    proof_runner_input_failure "PURE-HASH-COMMITMENT" "input-adapter"
+      "official-proof-runner-replay-top-level-not-object"
+      "replay-input-validation-failed";
+    proof_runner_input_failure "PURE-HASH-COMMITMENT" "input-adapter"
+      "official-proof-runner-replay-section-missing:input-adapter:entryArguments"
+      "replay-input-validation-failed";
+    proof_runner_expectation "PURE-HASH-COMMITMENT"
+      "proof-runner-verifier-rejected" "verifier-reject"
+      "official-proof-runner-verifier-rejected" "runner-failed" false false
+      "proof-runner-not-successful" "proof-runner-not-successful"
+      "replay-input-valid";
+    proof_runner_expectation "PURE-HASH-COMMITMENT"
+      "proof-runner-contract-rejected" "contract-reject"
+      "MIDNIGHT-CONTRACT-REJECT" "runner-failed" false false
+      "proof-runner-not-successful" "proof-runner-not-successful"
+      "replay-input-valid";
+    proof_runner_output_failure "proof-output"
+      "official-proof-runner-output-circuit-mismatch:proof-output:circuit";
+    proof_runner_output_failure "proof-output"
+      "official-proof-runner-proof-output-not-object:proof-output:proofOutput";
+    proof_runner_output_failure "verification"
+      "official-proof-runner-verification-circuit-mismatch";
+    proof_runner_output_failure "verification"
+      "official-proof-runner-verification-output-not-object";
+    proof_runner_output_failure "verification"
+      "official-proof-runner-verification-success-flag-conflict";
+    proof_runner_output_failure "verification"
+      "official-proof-runner-verification-success-flag-not-boolean";
+    proof_runner_verified "DISCLOSED-LEDGER-WRITE-OFFICIAL";
+    proof_runner_verified "DISCLOSED-LEDGER-BYTES-OFFICIAL";
+    proof_runner_verified "DISCLOSED-LEDGER-FIELD-OFFICIAL";
+    proof_runner_verified "WITNESS-HASH-DISCLOSE-OFFICIAL";
+    proof_runner_input_failure "WITNESS-HASH-DISCLOSE-OFFICIAL"
+      "proof-setup"
+      "official-proof-runner-replay-bytes-wrong-exact-width:proof-setup:witnessReturns:get_local_witness"
+      "replay-input-validation-failed";
+    proof_runner_expectation ~proof_runner_succeeded:true
+      "PRIVACY-BULLETIN-BOARD"
+      "proof-runner-prove-and-verify-succeeded-incomplete-replay-coverage"
+      "replay-coverage"
+      "proof-runner-prove-and-verify-succeeded-incomplete-replay-coverage"
+      "success-trusted-incomplete-replay-coverage" false true
+      "blocked-incomplete-proof-circuit-replay-coverage"
+      "blocked-incomplete-proof-circuit-replay-coverage" "replay-input-valid";
+    proof_runner_verified "BOOLEAN-IDENTITY-OFFICIAL";
+    proof_runner_verified "BOOLEAN-IDENTITY-OFFICIAL";
+    proof_runner_input_failure "BOOLEAN-IDENTITY-OFFICIAL" "input-adapter"
+      "official-proof-runner-replay-missing-boolean:input-adapter:entryArguments:flag"
+      "replay-input-validation-failed";
+    proof_runner_verified "PURE-BOOLEAN-VALUE-CONSTANT-OFFICIAL";
+    proof_runner_expectation ~proof_runner_succeeded:true
+      "PRIVACY-BULLETIN-BOARD"
+      "proof-runner-prove-and-verify-succeeded-verified" "verification"
+      "proof-runner-prove-and-verify-succeeded-verified"
+      "success-verified" true true "proof-runner-success-trusted"
+      "promoted-official-direct-zkir" "replay-bundle-inputs-valid";
+    proof_runner_verified "READ-ONLY-LEDGER-GROUP-LEAF";
+    proof_runner_verified "PURE-CONSTANT-ARITHMETIC-OFFICIAL";
+    proof_runner_verified "PURE-IDENTITY-OFFICIAL";
+    proof_runner_verified "PURE-IDENTITY-UINT-OFFICIAL";
+    proof_runner_input_failure "PURE-IDENTITY-OFFICIAL" "input-adapter"
+      "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:source_value"
+      "replay-input-validation-failed";
+    proof_runner_input_failure "PURE-IDENTITY-UINT-OFFICIAL" "input-adapter"
+      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:source_value"
+      "replay-input-validation-failed";
+    proof_runner_input_failure "PURE-IDENTITY-UINT-OFFICIAL" "input-adapter"
+      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:source_value"
+      "replay-input-validation-failed";
+  ]
+
+let proof_runner_raw_expectation_matches json expected =
+  string_path json [ "contract" ] = Some expected.contract
+  && string_path json [ "status" ] = Some expected.status
+  && string_path json [ "machineStatus"; "phase" ] = Some expected.phase
+  && string_path json [ "machineStatus"; "code" ] = Some expected.code
+  && string_path json [ "machineStatus"; "status" ] = Some expected.status
+  && string_path json [ "machineStatus"; "outcome" ] = Some expected.outcome
+  && bool_path json [ "officialZkir" ] = Some expected.official_success
+  && bool_path json [ "rawZkirEmitted" ] = Some expected.official_success
+  && bool_path json [ "proofRunnerSuccessTrusted" ]
+     = Some expected.trusted_success
+  && bool_path json [ "machineStatus"; "officialSuccessAllowed" ]
+     = Some expected.official_success
+  && bool_path json [ "machineStatus"; "proofRunnerSuccessTrusted" ]
+     = Some expected.trusted_success
+  && bool_path json [ "machineStatus"; "proofRunnerSucceeded" ]
+     = Some expected.proof_runner_succeeded
+  && string_path json [ "officialSuccessGateStatus" ]
+     = Some expected.gate_status
+  && string_path json [ "officialSuccessPromotionStatus" ]
+     = Some expected.promotion_status
+  && string_path json [ "machineStatus"; "officialSuccessGateStatus" ]
+     = Some expected.gate_status
+  && string_path json [ "machineStatus"; "officialSuccessPromotionStatus" ]
+     = Some expected.promotion_status
+  && string_path json [ "replayInputValidationStatus" ]
+     = Some expected.replay_input_validation_status
+  && bool_path json [ "digestBinding"; "complete" ]
+     = Some (expected.missing_digest_fields = [])
+  && string_list_path json [ "digestBinding"; "missingDigestFields" ]
+     = Some expected.missing_digest_fields
+
+let proof_runner_raw_exact_scenario_count json =
+  proof_runner_raw_expectations
+  |> List.fold_left
+       (fun count expected ->
+         if proof_runner_raw_expectation_matches json expected then count + 1
+         else count)
+       0
 
 let require_json_equal label path expected actual errors =
   if actual = expected then errors
@@ -1077,7 +1355,12 @@ let validate_json json =
   | Proof_runner_wrapper ->
       let exact_replay, errors = validate_proof_runner_wrapper json in
       (Proof_runner_wrapper, exact_replay, errors)
-  | Proof_runner_raw -> (Proof_runner_raw, false, validate_proof_runner_raw json)
+  | Proof_runner_raw ->
+      let errors = validate_proof_runner_raw json in
+      let exact_replay =
+        errors = [] && proof_runner_raw_exact_scenario_count json = 1
+      in
+      (Proof_runner_raw, exact_replay, errors)
   | Direct_comparison_wrapper ->
       let exact_replay, errors = validate_direct_comparison_wrapper json in
       (Direct_comparison_wrapper, exact_replay, errors)
