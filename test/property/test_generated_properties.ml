@@ -4695,12 +4695,27 @@ let assert_midnight_string_concat_ir label model_program model_entry model_strin
       in
       assert_contains_text (label ^ " STRING official concat opcode")
         {|"wireOpcode": "wire.expr.bytes-concat"|} official_text;
+      assert_contains_text (label ^ " STRING official candidate status")
+        {|"status": "official-text-candidate-ready"|} official_text;
       assert_contains_text (label ^ " STRING official candidate ready")
         {|"officialIrSourceJsonCandidateReady": true|} official_text;
       assert_contains_text (label ^ " STRING official scalarized input count")
         {|"officialIrSourceJsonCandidateNumInputs": 5|} official_text;
+      assert_contains_text (label ^ " STRING official byte-split input layout")
+        {|"bindingKind": "public-input-byte-split"|} official_text;
       assert_contains_text (label ^ " STRING official concat output binding")
-        {|"bindingKind": "bytes-concat-output"|} official_text
+        {|"bindingKind": "bytes-concat-output"|} official_text;
+      assert_contains_text (label ^ " STRING official packed output widths")
+        {|"fieldByteWidths": [ 1, 1, 1, 1, 1 ]|} official_text;
+      assert_contains_text (label ^ " STRING official copies first byte field")
+        {|"op": "copy", "var": 0|} official_text;
+      assert_contains_text (label ^ " STRING official copies final byte field")
+        {|"op": "copy", "var": 4|} official_text;
+      assert_contains_text (label ^ " STRING official emits output")
+        {|"op": "output"|} official_text;
+      assert_not_contains_text (label ^ " STRING official packed concat promoted")
+        "official-irsource-bytes-concat-field-alignment-unsupported"
+        official_text
   | Model.Stmt_string_delimited_by_size _, Model.Stmt_return _ ->
       failwith
         (label ^ " expected STRING target to match returned variable")

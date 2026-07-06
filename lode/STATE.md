@@ -4768,8 +4768,9 @@ into one proof input per byte and record
 rows for exact-width entry arguments are rejected before proof-runner
 invocation with
 `official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:source_value`.
-Dynamic/private packed slices, true byte packing, and packed concat
-remain outside the promoted subset; malformed slice rows with
+Dynamic/private packed slices, true byte packing, and private/local/non-copy
+packed concat that requires runtime repacking remain outside the promoted
+subset; malformed slice rows with
 incompatible output widths fail with slice-specific diagnostics rather
 than the generic unsupported-opcode blocker.
 Fixed `Bytes<N>.length` expression rows now lower to an exact
