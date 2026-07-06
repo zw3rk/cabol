@@ -292,6 +292,25 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > a standalone closure. The next Bank-00 pass should target the whole
 > first-argument output-count term or a semantic bridge from the available
 > output-data address/lovelace facts into that generated count expression.
+> A follow-up Bank-00 script-hash/data bridge probe split out
+> `CabolBlaster.ProbeOutputScriptHashBridge`, proving
+> `cabolDataTxOutScriptHashMatches scriptHash (IsData.toData output) =
+> cabolHasScriptAddress scriptHash output` for generated `TxOut` values;
+> the focused module built successfully in the preserved opaque-tail
+> workspace. Wiring those facts into
+> `CabolBlaster.TheoremsSignerRedeemerEqualsIntegerTailTrace` derives
+> concrete data-level bank-script match facts for output 0, output 1, and
+> output 3, but does not by itself rewrite the UPLC CEK residual because
+> the current goal is still an unevaluated generated `Apply`/`Var` spine.
+> A narrow variable/`NullList` CEK-step trace
+> (`/tmp/cabol-bank00-var-step-trace.log`, 2,179 lines) moves past the
+> previous first-argument count-fold blocker to an `IfThenElse` return
+> frame at fuel 9699. Adding a delay-frame rewrite did not move that
+> residual further (`/tmp/cabol-bank00-if-delay-step-trace.log`, also
+> 2,179 lines). Treat the script-hash bridge and variable-step replay as
+> useful residual evidence, not Bank-00 closure; the next useful helper is
+> a precise branch-frame/`IfThenElse` CEK reducer or a prepared residual
+> bridge that directly consumes the three data-level output role facts.
 > A follow-up Bank-00 constructor-tag/datum-shape scratch in the same
 > workspace split the current redeemer `Data.Constr` tag and simplified
 > the spending datum shape before tracing the final residual. The
