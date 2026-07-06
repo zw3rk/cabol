@@ -911,22 +911,32 @@ let duplicate_scenario_map_keys entries =
 let validate_map_entry (scenario : scenario) entry =
   let key_domain = scenario_value_domain entry.key in
   let value_domain = scenario_value_domain entry.value in
+  let map_component_domain_allowed = function
+    | Domain_integer | Domain_bytes | Domain_byte_vector | Domain_field
+    | Domain_data ->
+        true
+    | Domain_boolean | Domain_map | Domain_invalid_profile -> false
+  in
   let key =
-    if key_domain = Domain_byte_vector || key_domain = Domain_bytes then []
+    if map_component_domain_allowed key_domain then []
     else
       [
         violation ~owner:entry.map_entry_id
           ~code:"CABOL-MODEL-MAP-KEY-DOMAIN"
-          ~message:"generated Midnight map keys must be byte values";
+          ~message:
+            "generated Midnight map keys must be integer, bytes, byte-vector, \
+             field, or data values";
       ]
   in
   let value =
-    if value_domain = Domain_integer then []
+    if map_component_domain_allowed value_domain then []
     else
       [
         violation ~owner:entry.map_entry_id
           ~code:"CABOL-MODEL-MAP-VALUE-DOMAIN"
-          ~message:"generated Midnight map values must be integer values";
+          ~message:
+            "generated Midnight map values must be integer, bytes, \
+             byte-vector, field, or data values";
       ]
   in
   let nested =
