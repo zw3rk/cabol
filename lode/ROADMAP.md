@@ -3904,7 +3904,12 @@ dependencies.
   timed out under a 420s cap with no `Theorems.olean`; the trace-only
   module still had six residual `isSuccessful` goals and grew to 6,924
   log lines. Do not promote indexed role witnesses alone; Bank-09 needs
-  a deeper optimizer/proof-shape or residual theorem bridge.
+  a deeper optimizer/proof-shape or residual theorem bridge. A same-day
+  patch in that preserved workspace combined the indexed-role witnesses
+  with broad redeemer constructor/field splitting and accessor
+  simplification; direct `lake env lean CabolBlaster/Theorems.lean` still
+  timed out under a 420s cap with no Lean type error and no
+  `Theorems.olean`, so do not promote the combined split either.
   A fresh post-witness bank-10
   generated-project run builds `Prepared`, `Obligations`, and
   `Diagnostics`, but warmed `CabolBlaster.Theorems` still times out after

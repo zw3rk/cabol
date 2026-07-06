@@ -1181,6 +1181,13 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > a 420s cap with no `Theorems.olean`. The trace-only module built in
 > 6.9s but kept six residual `isSuccessful` goals and grew to 6,924 log
 > lines, so do not promote indexed role witnesses as the Bank-09 fix.
+> A later scratch patch in that same indexed-role workspace added the
+> broad redeemer constructor/field split before the final theorem search
+> and simplified the Bank-09 redeemer accessors against the field-present
+> facts. Direct `lake env lean CabolBlaster/Theorems.lean` still timed
+> out under a 420s cap (`/tmp/cabol-bank09-redeemer-split-strict.log`)
+> with no Lean type error and no `Theorems.olean`. Treat the combined
+> indexed-role/redeemer split as ruled out for promotion.
 > A later 2026-07-06 redeemer-tag premise probe in
 > `/tmp/cabol-bank09-tag-premise-probe/bank-09-twin-bank.blaster` added
 > `CURRENT-REDEEMER CONSTR-TAG IS 0` to the theorem premise. The

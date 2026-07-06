@@ -1156,6 +1156,17 @@ residual `isSuccessful` goals and 6,924 log lines, larger than the
 current six-goal trace. Do not promote indexed role witnesses as Bank-09
 closure.
 
+2026-07-06 bank-09 indexed-role plus redeemer split scratch: the
+preserved indexed-role workspace was patched locally to split the
+redeemer constructor/field spine before the final theorem search and to
+simplify the Bank-09 redeemer accessors against `hValidContext1..4` and
+the source facts. A direct Nix-backed
+`lake env lean CabolBlaster/Theorems.lean` run timed out under a 420s
+cap (`/tmp/cabol-bank09-redeemer-split-strict.log`) with no Lean type
+error and no `Theorems.olean`. Keep the generator's broad redeemer-split
+guard in place; the combined indexed-role/redeemer split is residual
+evidence, not Bank-09 closure.
+
 2026-07-06 bank-09 redeemer-tag premise probe: a fresh
 `/tmp/cabol-bank09-tag-premise-probe/bank-09-twin-bank.blaster`
 generation added `CURRENT-REDEEMER CONSTR-TAG IS 0` to the source
