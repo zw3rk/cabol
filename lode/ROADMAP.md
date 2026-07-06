@@ -102,7 +102,14 @@ coverage. Pinning alone still cannot promote official success. Map-shaped
 ledger snapshot
 replay validation now
 exists at the ABI boundary through `mapBoundary` and `value.mapEntries`,
-including recursive key/value checks and duplicate-key rejection. The
+including recursive key/value checks, wrong-domain component rejection,
+short fixed-byte component rejection, bad integer/Field range rejection,
+and duplicate-key rejection. The generated invalid replay writer now
+persists those map-boundary component failures as standalone replay files:
+at `--count 56`, the invalid replay directory contains 102 files,
+including 20 generated map-boundary key/value failure artifacts that
+`generated-model-invalid-replay-file` can exact-check without rerunning
+the generator. The
 generated replay-schema property also now derives and validates
 structured disclosed map assignment, `ADD`, and `SUBTRACT`
 `mapLedgerWrites` proof-output rows from `proofPlan.localProofOutputs`

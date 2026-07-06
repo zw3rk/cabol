@@ -9820,6 +9820,15 @@ let scenario_has_duplicate_map_keys scenario =
          | Scenario_field_integer_text _ | Scenario_bytes_hex _ ->
              false)
 
+let scenario_has_map_entries scenario =
+  scenario.inputs
+  |> List.exists (fun input ->
+         match input.value with
+         | Scenario_map_entries { entries; _ } -> entries <> []
+         | Scenario_integer _ | Scenario_integer_text _ | Scenario_boolean _
+         | Scenario_field_integer_text _ | Scenario_bytes_hex _ ->
+             false)
+
 let program_preserves_mixed_byte_scalar_declarations program =
   let has_octet_as_field =
     program.declarations
@@ -9868,12 +9877,27 @@ let shrink_result_cause_violations result =
               "invalid shrinker must keep the duplicate boundary input pair";
         ]
   | Invalid_family_malformed_map_payload, Invalid_scenario_payload scenario ->
-      if scenario_has_duplicate_map_keys scenario then []
+      let diagnostic_code =
+        match scenario.expected_outcome with
+        | Expect_failure failure -> failure.diagnostic_code
+        | Expect_success _ -> ""
+      in
+      let preserved =
+        if String.equal diagnostic_code "MIDNIGHT-INPUT-004" then
+          scenario_has_duplicate_map_keys scenario
+        else if
+          List.mem diagnostic_code
+            [ "MIDNIGHT-INPUT-002"; "MIDNIGHT-SIZE-001"; "MIDNIGHT-INPUT-003" ]
+        then scenario_has_map_entries scenario
+        else scenario_has_duplicate_map_keys scenario
+      in
+      if preserved then []
       else
         [
           violation ~owner:minimized.invalid_case_id
             ~code:"CABOL-MODEL-SHRINK-REPAIRED-DUPLICATE-MAP-KEY"
-            ~message:"invalid shrinker must keep the duplicate map key pair";
+            ~message:
+              "invalid shrinker must keep the malformed map payload shape";
         ]
   | Invalid_family_map_abi_contract, Invalid_map_abi_contract_payload fixture ->
       let preserved =

@@ -6046,7 +6046,18 @@ successes now follow that path as well: delimiter bytes, public sources,
 and pointer integers come from `Generated_model.scenario.inputs`, while
 the ABI contract remains authoritative for compact names, sections,
 types, and boundary kinds. The same model-owned replay discipline
-now covers the pure-hash public-entry replay payloads:
+now covers generated map-boundary failure artifacts for the current
+`MAP-OF` replay families. Wrong-domain key/value components,
+short fixed-byte key/value components, bad integer/Field ranges, and
+duplicate selected keys are serialized as typed `value.mapEntries`
+ledger snapshots, validated against ABI `mapBoundary` rows, exact-checked
+by `generated-model-invalid-replay-file`, and byte-exact under
+`generated-model-invalid-replay-determinism`. The wider invalid replay
+directory now contains 102 replay files at `--count 56`, including these
+20 generated map-boundary component failures. This remains replay and
+input-adapter hardening only; it does not promote map lookup membership
+or map output semantics.
+It also covers the pure-hash public-entry replay payloads:
 `successful-replay` and `verified-success` carry the exact 32-byte
 `passing_secret`, and `overwide-public-input` carries the one-byte-long
 variant that still fails in `input-adapter` with `MIDNIGHT-SIZE-001`.

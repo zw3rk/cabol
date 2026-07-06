@@ -10266,6 +10266,21 @@ let rec scenario_value_replay_json = function
 let replay_abi_json label = function
   | "privacy-bulletin-board" -> midnight_abi_json (parse_privacy_bulletin_board ())
   | "ledger-map-lookup" -> midnight_abi_json (parse_ledger_map_lookup_program ())
+  | fixture
+    when String.starts_with ~prefix:"generated-map-boundary-replay:" fixture -> (
+      let prefix = "generated-map-boundary-replay:" in
+      let replay_case_id =
+        String.sub fixture (String.length prefix)
+          (String.length fixture - String.length prefix)
+      in
+      match
+        generated_map_replay_cases
+        |> List.find_opt (fun replay_case ->
+               String.equal replay_case.replay_case_id replay_case_id)
+      with
+      | Some replay_case ->
+          midnight_abi_json (parse_map_replay_lookup_program replay_case)
+      | None -> failwith (label ^ " unknown generated ABI fixture " ^ fixture))
   | fixture -> failwith (label ^ " unsupported ABI fixture " ^ fixture)
 
 let ledger_map_lookup_ir label =
@@ -10391,8 +10406,14 @@ let abi_derived_bytes_value_json ~label ~adapter_kind ~expected_code input row =
     | None -> failwith (label ^ " ABI bytes row missing exact byte length")
   in
   let byte_length =
-    if String.equal expected_code "MIDNIGHT-SIZE-001" then exact + 1
-    else exact
+    match (expected_code, input.value) with
+    | ( "MIDNIGHT-SIZE-001",
+        Model.Scenario_bytes_hex { bytes_hex; _ } ) -> (
+        match Model.byte_length_of_hex bytes_hex with
+        | Some length -> length
+        | None -> exact + 1)
+    | "MIDNIGHT-SIZE-001", _ -> exact + 1
+    | _ -> exact
   in
   let private_payload = String.equal adapter_kind "witness-return" in
   let bytes_hex = repeated_hex (model_value_fill_byte input.value) byte_length in
@@ -10452,11 +10473,28 @@ let abi_derived_map_entry_value_json ~label ~expected_code boundary value =
           declaration = Model.map_balances_declaration;
         }
         boundary
+  | Some "bytes", _
+    when String.equal expected_code "MIDNIGHT-INPUT-002" ->
+      scenario_value_replay_json value
   | Some "uint", (Model.Scenario_integer _ | Model.Scenario_integer_text _) ->
+      scenario_value_replay_json value
+  | Some "uint", _
+    when String.equal expected_code "MIDNIGHT-INPUT-002" ->
+      scenario_value_replay_json value
+  | Some "field", Model.Scenario_bytes_hex { semantic_domain; _ }
+    when String.equal expected_code "MIDNIGHT-INPUT-002"
+         && semantic_domain <> Model.Domain_field ->
+      scenario_value_replay_json value
+  | Some "field", Model.Scenario_bytes_hex { bytes_hex; _ }
+    when String.equal expected_code "MIDNIGHT-INPUT-003"
+         && String.trim bytes_hex = "" ->
       scenario_value_replay_json value
   | Some "field", Model.Scenario_bytes_hex _ ->
       abi_derived_field_value_json ~label value
   | Some "field", Model.Scenario_field_integer_text _ ->
+      scenario_value_replay_json value
+  | Some "field", _
+    when String.equal expected_code "MIDNIGHT-INPUT-002" ->
       scenario_value_replay_json value
   | Some kind, _ ->
       failwith
@@ -12512,28 +12550,36 @@ let assert_bytes_length_matches_abi label fields row value expected_code =
   let policy =
     Option.value (optional_byte_length_policy fields row) ~default:"exact"
   in
-  if String.equal expected_code "MIDNIGHT-SIZE-001" then (
-    if byte_length <> exact + 1 then
-      assert_abi_value_failure label
-        (Printf.sprintf
-           "overwide byte payload should be ABI exact length + 1 (%d), got %d"
-           (exact + 1) byte_length))
-  else
-    match policy with
-    | "exact" ->
-        if byte_length <> exact then
-          assert_abi_value_failure label
-            (Printf.sprintf
-               "exact byte payload should use ABI length %d, got %d" exact
-               byte_length)
-    | "max" ->
-        if byte_length > exact then
-          assert_abi_value_failure label
-            (Printf.sprintf "max byte payload should be <= %d, got %d" exact
-               byte_length)
-    | other ->
+  match (expected_code, policy) with
+  | "MIDNIGHT-SIZE-001", "exact" ->
+      if byte_length = exact then
         assert_abi_value_failure label
-          ("unsupported ABI byte length policy " ^ other)
+          (Printf.sprintf
+             "size-failing exact byte payload should differ from ABI length %d"
+             exact)
+  | "MIDNIGHT-SIZE-001", "max" ->
+      if byte_length <= exact then
+        assert_abi_value_failure label
+          (Printf.sprintf
+             "size-failing max byte payload should be wider than ABI maximum %d"
+             exact)
+  | "MIDNIGHT-SIZE-001", other ->
+      assert_abi_value_failure label
+        ("unsupported ABI byte length policy " ^ other)
+  | _, "exact" ->
+      if byte_length <> exact then
+        assert_abi_value_failure label
+          (Printf.sprintf
+             "exact byte payload should use ABI length %d, got %d" exact
+             byte_length)
+  | _, "max" ->
+      if byte_length > exact then
+        assert_abi_value_failure label
+          (Printf.sprintf "max byte payload should be <= %d, got %d" exact
+             byte_length)
+  | _, other ->
+      assert_abi_value_failure label
+        ("unsupported ABI byte length policy " ^ other)
 
 let assert_integer_value_matches_abi label fields row value =
   let boundary_kind = require_boundary_kind label fields row in
@@ -12546,6 +12592,53 @@ let assert_integer_value_matches_abi label fields row value =
       assert_abi_value_failure label
         (Printf.sprintf "integer payload %d below ABI minimum %d" value minimum)
   | Some _ | None -> ()
+
+let abi_value_matches_boundary label fields row value =
+  let boundary_kind = require_boundary_kind label fields row in
+  match (boundary_kind, require_json_string label [ "kind" ] value) with
+  | "bytes", "bytesHex" -> (
+      match require_json_string label [ "semanticDomain" ] value with
+      | "bytes" | "byte-vector" -> true
+      | _ -> false)
+  | "field", "bytesHex" ->
+      String.equal (require_json_string label [ "semanticDomain" ] value)
+        "field"
+  | "uint", "integer" -> true
+  | "boolean", "boolean" -> true
+  | _ -> false
+
+let abi_value_has_size_failure label fields row value =
+  match (require_boundary_kind label fields row, json_string_path value [ "kind" ]) with
+  | "bytes", Some "bytesHex" ->
+      let byte_length = require_json_int label [ "byteLength" ] value in
+      let exact = require_exact_byte_length label fields row in
+      let policy =
+        Option.value (optional_byte_length_policy fields row) ~default:"exact"
+      in
+      if String.equal policy "exact" then byte_length <> exact
+      else if String.equal policy "max" then byte_length > exact
+      else false
+  | _ -> false
+
+let abi_value_has_range_failure label fields row value =
+  match (require_boundary_kind label fields row, json_string_path value [ "kind" ]) with
+  | "uint", Some "integer" -> (
+      match optional_minimum_integer fields row with
+      | Some minimum -> require_json_int label [ "value" ] value < minimum
+      | None -> false)
+  | "field", Some "bytesHex" -> require_json_int label [ "byteLength" ] value <= 0
+  | _ -> false
+
+let abi_value_has_expected_component_failure label fields row value
+    expected_code =
+  match expected_code with
+  | "MIDNIGHT-INPUT-002" ->
+      not (abi_value_matches_boundary label fields row value)
+  | "MIDNIGHT-SIZE-001" ->
+      abi_value_has_size_failure label fields row value
+  | "MIDNIGHT-INPUT-003" ->
+      abi_value_has_range_failure label fields row value
+  | _ -> false
 
 let rec replay_value_fingerprint label value =
   match require_json_string label [ "kind" ] value with
@@ -12597,12 +12690,40 @@ let rec assert_value_matches_abi_boundary label fields row value expected_code =
         |> List.map (fun entry ->
                let key = require_json_value label [ "key" ] entry in
                let value = require_json_value label [ "value" ] entry in
-               assert_value_matches_abi_boundary label ordinary_boundary_fields
-                 key_boundary key expected_code;
-               assert_value_matches_abi_boundary label ordinary_boundary_fields
-                 value_boundary value expected_code;
+               if
+                 List.mem expected_code
+                   [
+                     "MIDNIGHT-INPUT-002";
+                     "MIDNIGHT-SIZE-001";
+                     "MIDNIGHT-INPUT-003";
+                   ]
+               then ()
+               else (
+                 assert_value_matches_abi_boundary label ordinary_boundary_fields
+                   key_boundary key expected_code;
+                 assert_value_matches_abi_boundary label ordinary_boundary_fields
+                   value_boundary value expected_code);
                replay_value_fingerprint label key)
       in
+      if
+        List.mem expected_code
+          [ "MIDNIGHT-INPUT-002"; "MIDNIGHT-SIZE-001"; "MIDNIGHT-INPUT-003" ]
+      then
+        let has_component_failure =
+          entries
+          |> List.exists (fun entry ->
+                 let key = require_json_value label [ "key" ] entry in
+                 let value = require_json_value label [ "value" ] entry in
+                 abi_value_has_expected_component_failure label
+                   ordinary_boundary_fields key_boundary key expected_code
+                 || abi_value_has_expected_component_failure label
+                      ordinary_boundary_fields value_boundary value
+                      expected_code)
+        in
+        if not has_component_failure then
+          assert_abi_value_failure label
+            ("mapEntries scenario did not preserve expected " ^ expected_code
+           ^ " component failure");
       if
         String.equal expected_code "MIDNIGHT-INPUT-004"
         && not (has_duplicate_fingerprints key_fingerprints)
@@ -12804,8 +12925,8 @@ let map_component_range_model_value replay_case component kind =
   | "bytes" -> None
   | kind -> failwith ("unsupported map component boundary kind " ^ kind)
 
-let assert_generated_map_boundary_scenario_failure ~label ~abi ~entry_name
-    ~map_name ~replay_case ~case_name ~expected_code entries =
+let generated_map_boundary_failure_scenario ~replay_case ~case_name
+    ~expected_code entries =
   let failure =
     {
       Model.failure_id =
@@ -12820,9 +12941,19 @@ let assert_generated_map_boundary_scenario_failure ~label ~abi ~entry_name
     }
   in
   let input = generated_map_replay_input replay_case ~entries in
+  generated_map_replay_scenario replay_case input
+    ~expected_outcome:(Model.Expect_failure failure)
+
+let assert_generated_map_boundary_scenario_failure ~label ~abi ~entry_name
+    ~map_name ~replay_case ~case_name ~expected_code entries =
   let scenario =
-    generated_map_replay_scenario replay_case input
-      ~expected_outcome:(Model.Expect_failure failure)
+    generated_map_boundary_failure_scenario ~replay_case ~case_name
+      ~expected_code entries
+  in
+  let input =
+    match scenario.inputs with
+    | [ input ] -> input
+    | _ -> failwith (label ^ " generated map failure expected one input")
   in
   let scenario_label = label ^ " " ^ case_name in
   assert_scenario_valid scenario_label scenario;
@@ -12903,6 +13034,98 @@ let assert_generated_map_boundary_invalid_components ~label ~abi ~entry_name
             ~expected_code:"MIDNIGHT-INPUT-003"
             (invalid_value_entries invalid_value)
       | None -> ())
+
+let generated_map_boundary_invalid_scenarios replay_case =
+  let label =
+    "generated map boundary replay " ^ replay_case.replay_case_id
+  in
+  let abi = midnight_abi_json (parse_map_replay_lookup_program replay_case) in
+  let circuit =
+    find_input_adapter_circuit label abi replay_case.replay_entry_name
+  in
+  let ledger_rows = require_adapter_section_rows label "ledgerSnapshots" circuit in
+  let row =
+    find_named_contract_row label "ledgerSnapshots"
+      replay_case.replay_map_compact_name ledger_rows
+  in
+  let map_boundary = require_json_value label [ "mapBoundary" ] row in
+  let key_boundary = require_json_value label [ "key" ] map_boundary in
+  let value_boundary = require_json_value label [ "value" ] map_boundary in
+  match replay_case.replay_entries with
+  | [] -> failwith (label ^ " expected at least one generated map entry")
+  | first :: remaining ->
+      let key_kind =
+        require_boundary_kind label ordinary_boundary_fields key_boundary
+      in
+      let value_kind =
+        require_boundary_kind label ordinary_boundary_fields value_boundary
+      in
+      let invalid_key_entries invalid_key =
+        { first with key = invalid_key } :: remaining
+      in
+      let invalid_value_entries invalid_value =
+        { first with value = invalid_value } :: remaining
+      in
+      let scenario case_name expected_code entries =
+        generated_map_boundary_failure_scenario ~replay_case ~case_name
+          ~expected_code entries
+      in
+      let required =
+        [
+          scenario "wrong-key-domain" "MIDNIGHT-INPUT-002"
+            (invalid_key_entries
+               (map_component_wrong_domain_model_value replay_case "key"
+                  key_kind));
+          scenario "wrong-value-domain" "MIDNIGHT-INPUT-002"
+            (invalid_value_entries
+               (map_component_wrong_domain_model_value replay_case "value"
+                  value_kind));
+          scenario "duplicate-key" "MIDNIGHT-INPUT-004"
+            (duplicate_entries_for_map_replay replay_case);
+        ]
+      in
+      let optional =
+        [
+          (match
+             map_component_short_bytes_model_value label replay_case "key"
+               key_boundary
+           with
+          | Some invalid_key ->
+              Some
+                (invalid_key_entries invalid_key, "short-key-bytes",
+                 "MIDNIGHT-SIZE-001")
+          | None -> None);
+          (match
+             map_component_short_bytes_model_value label replay_case "value"
+               value_boundary
+           with
+          | Some invalid_value ->
+              Some
+                (invalid_value_entries invalid_value, "short-value-bytes",
+                 "MIDNIGHT-SIZE-001")
+          | None -> None);
+          (match map_component_range_model_value replay_case "key" key_kind with
+          | Some invalid_key ->
+              Some
+                (invalid_key_entries invalid_key, "bad-key-range",
+                 "MIDNIGHT-INPUT-003")
+          | None -> None);
+          (match
+             map_component_range_model_value replay_case "value" value_kind
+           with
+          | Some invalid_value ->
+              Some
+                (invalid_value_entries invalid_value, "bad-value-range",
+                 "MIDNIGHT-INPUT-003")
+          | None -> None);
+        ]
+        |> List.filter_map (fun item ->
+               match item with
+               | None -> None
+               | Some (entries, case_name, expected_code) ->
+                   Some (scenario case_name expected_code entries))
+      in
+      required @ optional
 
 let assert_generated_map_boundary_replay_case replay_case =
   let label =
@@ -14164,8 +14387,19 @@ let invalid_replay_coverage_cases cfg =
              Model.Invalid_family_map_lookup_fail_closed
              (Model.Invalid_map_lookup_fail_closed_payload fixture))
   in
+  let map_boundary_replay_cases =
+    generated_map_replay_cases
+    |> List.mapi (fun case_index replay_case ->
+           generated_map_boundary_invalid_scenarios replay_case
+           |> List.mapi (fun scenario_index scenario ->
+                  case
+                    ~iteration:(-500 - (case_index * 100) - scenario_index)
+                    Model.Invalid_family_malformed_map_payload
+                    (Model.Invalid_scenario_payload scenario)))
+    |> List.concat
+  in
   base_cases @ map_abi_cases @ map_spoof_cases
-  @ map_lookup_fail_closed_cases
+  @ map_lookup_fail_closed_cases @ map_boundary_replay_cases
 
 let assert_replay_coverage labels =
   let has replay_kind =

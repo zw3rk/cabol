@@ -10046,6 +10046,30 @@ One hundred-eighty-fifth implementation slice (2026-07-07):
   standalone scenario shrink/replay. The remaining harness-owned replay
   payloads are malformed top-level/section replay files.
 
+One hundred-eighty-sixth implementation slice (2026-07-07):
+
+- The generated invalid replay suite now persists the ABI-derived
+  map-boundary component failures as standalone replay files instead of
+  only exercising them as in-memory preflights. For the current
+  `BYTESTRING`, `INTEGER`, and `DATA` key/value map-boundary families,
+  wrong-domain key/value rows, short fixed-byte key/value rows, bad
+  integer/Field range rows, and duplicate-key rows are serialized as
+  typed `value.mapEntries` ledger snapshots.
+- The invalid replay serializer now preserves the intentionally invalid
+  component shape: wrong-domain bytes are not coerced to Field, short
+  exact bytes are not widened, and empty Field byte payloads are not
+  repaired. The malformed-map shrink invariant now distinguishes
+  duplicate-key cases from component-shape failures while preserving the
+  original phase/code/source-construct contract.
+- `generated-model-invalid-replays --count 56` writes 102 invalid replay
+  files; `generated-model-invalid-replay-file` exact-checks those files,
+  including the 20 map-boundary component failures; and
+  `generated-model-invalid-replay-determinism --count 56` confirms the
+  replay directory is byte-stable under the existing normalization.
+- This advances MZK-P/PBT-H/PBT-J replay hardening only. It does not
+  promote map lookup success, implement map membership/non-membership
+  proof semantics, or promote map output semantics.
+
 Required work:
 
 - keep hardening the typed internal direct-emitter AST and v2
