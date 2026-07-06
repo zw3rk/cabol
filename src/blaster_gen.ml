@@ -12728,6 +12728,11 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         loop 0 source_hypotheses predicates
         |> List.sort_uniq String.compare
       in
+      let indexed_projection_names =
+        source_fact_names_with_projections (fun _ -> true)
+        |> List.filter (fun name ->
+             string_contains ~needle:"Indexed" name)
+      in
       let script_info_split =
         match script_info_split_facts with
         | [] -> ""
@@ -13282,12 +13287,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
           ""
       in
       let projected_data_equality_simp =
-        let projected_names =
-          source_fact_names_with_projections (fun _ -> true)
-          |> List.filter (fun name ->
-               string_contains ~needle:"Indexed" name)
-        in
-        match projected_names with
+        match indexed_projection_names with
         | [] -> ""
         | names ->
             Printf.sprintf
@@ -13313,6 +13313,213 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
             ~max_output_projection_index:output_split_count theorem
         else
           ("", "")
+      in
+      let indexed_script_hash_rewrite_simp =
+        let predicates =
+          match theorem.conclusion with
+          | BlasterAcceptsImplies predicates
+          | BlasterPredicatesImplyAccepts predicates ->
+              predicates
+        in
+        let indexed_script_projection_sources =
+          let rec loop index hypotheses predicates =
+            match hypotheses, predicates with
+            | hypothesis :: rest_hypotheses, predicate :: rest_predicates ->
+                let fact_name =
+                  theorem_source_fact_name index hypothesis
+                in
+                let projection =
+                  match predicate with
+                  | BlasterInputAtScriptHashDatumFieldEquals _
+                  | BlasterInputAtScriptHashLovelaceTotalQuantity _
+                  | BlasterInputAtScriptHashAssetTotalQuantity _ ->
+                      Some (`Input, fact_name ^ "IndexedScript")
+                  | BlasterOutputAtScriptHashDatumFieldEquals
+                      (output_index, _, _, _)
+                  | BlasterOutputAtScriptHashLovelaceTotalQuantity
+                      (output_index, _, _)
+                  | BlasterOutputAtScriptHashAssetTotalQuantity
+                      (output_index, _, _, _, _)
+                    when output_index < output_split_count ->
+                      Some (`Output, fact_name ^ "IndexedScript")
+                  | _ -> None
+                in
+                (match projection with Some value -> [value] | None -> [])
+                @ loop (index + 1) rest_hypotheses rest_predicates
+            | _ -> []
+          in
+          loop 0 source_hypotheses predicates
+          |> List.sort_uniq compare
+        in
+        let broad_script_hash_side = function
+          | BlasterInputsAtScriptHashCount _
+          | BlasterInputsAtScriptHashDatumFieldEqualsCount _
+          | BlasterInputsAtScriptHashDatumFieldCompareCount _
+          | BlasterInputsAtScriptHashDatumFieldConstrTagCount _
+          | BlasterInputsAtScriptHashDatumFromCount _
+          | BlasterInputsAtScriptHashDatumHashCount _
+          | BlasterInputsAtScriptHashAssetCount _
+          | BlasterInputsAtScriptHashAssetTotalQuantity _
+          | BlasterInputsAtScriptHashLovelaceTotalQuantity _
+          | BlasterInputsAtScriptHashLovelaceAtLeastCount _ ->
+              Some `Input
+          | BlasterOutputsAtScriptHashCount _
+          | BlasterOutputsAtScriptHashDatumFieldEqualsCount _
+          | BlasterOutputsAtScriptHashDatumFieldCompareCount _
+          | BlasterOutputsAtScriptHashDatumFieldConstrTagCount _
+          | BlasterOutputsAtScriptHashDatumFromCount _
+          | BlasterOutputsAtScriptHashDatumHashCount _
+          | BlasterOutputsAtScriptHashAssetCount _
+          | BlasterOutputsAtScriptHashAssetTotalQuantity _
+          | BlasterOutputsAtScriptHashLovelaceTotalQuantity _
+          | BlasterOutputsAtScriptHashLovelaceAtLeastCount _ ->
+              Some `Output
+          | _ -> None
+        in
+        let broad_script_hash_source_facts side =
+          let rec loop index hypotheses predicates =
+            match hypotheses, predicates with
+            | hypothesis :: rest_hypotheses, predicate :: rest_predicates ->
+                let fact =
+                  match broad_script_hash_side predicate with
+                  | Some predicate_side when predicate_side = side ->
+                      [theorem_source_fact_name index hypothesis]
+                  | _ -> []
+                in
+                fact @ loop (index + 1) rest_hypotheses rest_predicates
+            | _ -> []
+          in
+          loop 0 source_hypotheses predicates
+          |> List.sort_uniq String.compare
+        in
+        let predicate_script_hash_operands = function
+          | BlasterInputsAtScriptHashCount (script_hash, _)
+          | BlasterReferenceInputsAtScriptHashCount (script_hash, _)
+          | BlasterInputsAtScriptHashDatumFieldEqualsCount
+              (script_hash, _, _, _)
+          | BlasterReferenceInputsAtScriptHashDatumFieldEqualsCount
+              (script_hash, _, _, _)
+          | BlasterInputsAtScriptHashDatumFieldCompareCount
+              (script_hash, _, _, _, _)
+          | BlasterReferenceInputsAtScriptHashDatumFieldCompareCount
+              (script_hash, _, _, _, _)
+          | BlasterInputsAtScriptHashDatumFieldConstrTagCount
+              (script_hash, _, _, _)
+          | BlasterReferenceInputsAtScriptHashDatumFieldConstrTagCount
+              (script_hash, _, _, _)
+          | BlasterInputsAtScriptHashDatumFromCount
+              (script_hash, _, _, _)
+          | BlasterReferenceInputsAtScriptHashDatumFromCount
+              (script_hash, _, _, _)
+          | BlasterOutputsAtScriptHashCount (script_hash, _)
+          | BlasterInputAtScriptHash (_, script_hash)
+          | BlasterInputAtScriptHashDatumFieldEquals
+              (_, script_hash, _, _)
+          | BlasterInputAtScriptHashLovelaceTotalQuantity
+              (_, script_hash, _)
+          | BlasterInputAtScriptHashAssetTotalQuantity
+              (_, script_hash, _, _, _)
+          | BlasterOutputAtScriptHash (_, script_hash)
+          | BlasterOutputAtScriptHashDatumFieldEquals
+              (_, script_hash, _, _)
+          | BlasterOutputAtScriptHashLovelaceTotalQuantity
+              (_, script_hash, _)
+          | BlasterOutputAtScriptHashAssetTotalQuantity
+              (_, script_hash, _, _, _)
+          | BlasterInputsAtScriptHashAssetCount
+              (script_hash, _, _, _)
+          | BlasterReferenceInputsAtScriptHashAssetCount
+              (script_hash, _, _, _)
+          | BlasterOutputsAtScriptHashAssetCount
+              (script_hash, _, _, _)
+          | BlasterInputsAtScriptHashAssetTotalQuantity
+              (script_hash, _, _, _)
+          | BlasterReferenceInputsAtScriptHashAssetTotalQuantity
+              (script_hash, _, _, _)
+          | BlasterOutputsAtScriptHashAssetTotalQuantity
+              (script_hash, _, _, _)
+          | BlasterInputsAtScriptHashLovelaceTotalQuantity
+              (script_hash, _)
+          | BlasterReferenceInputsAtScriptHashLovelaceTotalQuantity
+              (script_hash, _)
+          | BlasterOutputsAtScriptHashLovelaceTotalQuantity
+              (script_hash, _)
+          | BlasterInputsAtScriptHashLovelaceAtLeastCount
+              (script_hash, _, _)
+          | BlasterReferenceInputsAtScriptHashLovelaceAtLeastCount
+              (script_hash, _, _)
+          | BlasterOutputsAtScriptHashLovelaceAtLeastCount
+              (script_hash, _, _)
+          | BlasterOutputsAtScriptHashDatumFieldEqualsCount
+              (script_hash, _, _, _)
+          | BlasterOutputsAtScriptHashDatumFieldCompareCount
+              (script_hash, _, _, _, _)
+          | BlasterOutputsAtScriptHashDatumFieldConstrTagCount
+              (script_hash, _, _, _)
+          | BlasterOutputsAtScriptHashDatumFromCount
+              (script_hash, _, _, _)
+          | BlasterInputsAtScriptHashDatumHashCount
+              (script_hash, _, _)
+          | BlasterReferenceInputsAtScriptHashDatumHashCount
+              (script_hash, _, _)
+          | BlasterOutputsAtScriptHashDatumHashCount
+              (script_hash, _, _) ->
+              [script_hash]
+          | _ -> []
+        in
+        if output_slot_fact_projection = "" then
+          ""
+        else
+          match indexed_script_projection_sources with
+          | [] -> ""
+          | indexed_sources ->
+            let input_targets =
+              broad_script_hash_source_facts `Input
+            in
+            let output_targets =
+              broad_script_hash_source_facts `Output
+            in
+            let rw_lines =
+              indexed_sources
+              |> List.filter_map (fun (side, projection_name) ->
+                   let targets =
+                     match side with
+                     | `Input -> input_targets
+                     | `Output -> output_targets
+                   in
+                   match targets with
+                   | [] -> None
+                   | names ->
+                       Some
+                         (Printf.sprintf
+                            "    try rw [%s] at %s ⊢\n"
+                            projection_name
+                            (String.concat " " names)))
+            in
+            let selected_script_hash_defs =
+              predicates
+              |> List.concat_map predicate_script_hash_operands
+              |> List.filter_map
+                   (selected_script_hash_operand_name program)
+              |> List.sort_uniq String.compare
+            in
+            let simp_facts =
+              input_targets @ output_targets @ indexed_projection_names
+              |> List.sort_uniq String.compare
+            in
+            let simp_line =
+              match selected_script_hash_defs, simp_facts with
+              | [], _ | _, [] -> ""
+              | defs, facts ->
+                  Printf.sprintf
+                    "    try simp [%s] at %s ⊢\n"
+                    (String.concat ", " defs)
+                    (String.concat " " facts)
+            in
+            if rw_lines = [] && simp_line = "" then
+              ""
+            else
+              "  all_goals\n" ^ String.concat "" rw_lines ^ simp_line
       in
       let redeemer_split =
         match referenced_redeemer_fields with
@@ -13564,6 +13771,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
       ^ redeemer_split
       ^ output_slot_fact_clear
       ^ projected_data_equality_simp
+      ^ indexed_script_hash_rewrite_simp
   | Certifying | Rewarding | Voting | Proposing -> ""
 
 let diagnostic_theorem_defs ~program theorem =

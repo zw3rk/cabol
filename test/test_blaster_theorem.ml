@@ -15806,6 +15806,39 @@ let test_generated_bank09_theorem_suppresses_broad_address_split _ =
     "try (rcases outputData2 with"
     "blaster (timeout: 10)"
 
+let test_generated_bank10_theorem_rewrites_indexed_script_hash_facts
+    _ =
+  let source_path =
+    "contracts/bank_10_transfer_negative_second_output_defect.cabol"
+  in
+  let program = parse (read_file source_path) in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/bank_10_transfer_negative_second_output_defect.single-cbor.hex"
+  in
+  assert_contains lean
+    "try have hSource4IndexedScript := hSource4.left";
+  assert_contains lean
+    "try have hSource5IndexedScript := hSource5.left";
+  assert_contains lean
+    "try have hSource10IndexedScript := hSource10.left";
+  assert_contains lean
+    "try rw [hSource5IndexedScript] at hSource2 hSource6 hSource7Eq ⊢";
+  assert_contains lean
+    "try rw [hSource4IndexedScript] at hSource3 hSource8 hSource9Eq ⊢";
+  assert_contains lean
+    "try rw [hSource10IndexedScript] at hSource3 hSource8 hSource9Eq ⊢";
+  assert_contains lean
+    "try simp [cabolScriptHash_account_script, cabolScriptHash_bank_script] at";
+  assert_occurs_before lean
+    "try rw [hSource5IndexedScript] at hSource2 hSource6 hSource7Eq ⊢"
+    "blaster (timeout: 10)";
+  assert_occurs_before lean
+    "try simp [cabolScriptHash_account_script, cabolScriptHash_bank_script] at"
+    "blaster (timeout: 10)"
+
 let test_generated_bank11_theorem_guards_bounded_tail_renames _ =
   let source_path =
     "contracts/bank_11_cheques_unbound_key_defect.cabol"
@@ -22766,6 +22799,8 @@ let suite =
       test_generated_bank02_theorem_splits_indexed_output_datum_fields;
     "generated_bank09_theorem_suppresses_broad_address_split" >::
       test_generated_bank09_theorem_suppresses_broad_address_split;
+    "generated_bank10_theorem_rewrites_indexed_script_hash_facts" >::
+      test_generated_bank10_theorem_rewrites_indexed_script_hash_facts;
     "generated_bank11_theorem_guards_bounded_tail_renames" >::
       test_generated_bank11_theorem_guards_bounded_tail_renames;
     "generator_lowers_integer_function_theorem_operand" >::

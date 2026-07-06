@@ -28,8 +28,13 @@
 > has the current exact-one output-count and unique-output lovelace
 > lowering in its generated UPLC, but a fresh strict prep-CEK run still
 > times out in `CabolBlaster.Theorems` after `Spec`, `Prepared`, and
-> `Obligations` build; keep it classified as theorem/proof-shape scale,
-> not missing source Blasterization.
+> `Obligations` build. A follow-up generated-theorem normalization now
+> rewrites indexed input/output script-hash projections into broad
+> script-hash aggregate source facts and simplifies selected script-hash
+> constants, pruning the Bank-10 trace to the residual exploit branch,
+> but a stronger source-equality probe still timed out under 600s; keep
+> Bank-10 classified as theorem/proof-shape scale, not missing source
+> Blasterization.
 
 **Snapshot:** 85 example contracts total, including 52 under
 `examples/complex/`; 355 unit/regression `.cabol` contracts under
@@ -1643,6 +1648,19 @@ nonrecursive at preparation level (`uplcTextBytes=121957`,
 lovelace paths, with no `cto_eq_*` or `sov_lov_bound_*` names. Treat
 this as proof-shape progress over Bank-10's source-level Blasterization,
 not strict closure.
+
+2026-07-07 bank-10 indexed-script theorem normalization: generated
+spending theorems now use projected `hSource*IndexedScript` facts to
+rewrite broad input/output `AT SCRIPT-HASH` aggregate hypotheses before
+the final `blaster` call, then simplify selected script-hash constants.
+In the preserved
+`/tmp/cabol-bank10-after-unique-lovelace/bank-10-transfer.blaster`
+workspace, the measured trace shrank from eight residual
+`isSuccessful` branches to the single real exploit branch. A stronger
+source-equality rewrite probe still timed out under a 600s shell cap, so
+this is theorem-shape progress, not Bank-10 strict closure; the next
+Bank-10 pass should target the remaining native-asset/value-map residual
+or a branch-local proof bridge.
 
 2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
 drops proof-only config reference-input, inflated/owner datum-field, and

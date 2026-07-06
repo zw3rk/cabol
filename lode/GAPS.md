@@ -22,8 +22,12 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > before more strict proof work; Bank-10 now has exact-one output-count
 > and unique-output lovelace lowering in generated UPLC but still times
 > out in `CabolBlaster.Theorems` after preparation/obligations, with the
-> current pair-data mapper fast path ruled out as closure; Bank-07 now
-> uses fully indexed source
+> current pair-data mapper fast path ruled out as closure. A follow-up
+> Bank-10 generated-theorem normalization rewrites indexed script-hash
+> projections into broad input/output script-hash aggregate hypotheses
+> and simplifies selected script-hash constants, pruning the trace to the
+> residual exploit branch, but a stronger source-equality probe still
+> timed out under 600s; Bank-07 now uses fully indexed source
 > witnesses and still times out only in `CabolBlaster.Theorems`; the
 > other open bank fixtures remain strict proof-closure work over
 > generated nonrecursive profiles.
@@ -47,6 +51,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `cto_eq_*` or `sov_lov_bound_*` names. Treat Bank-10 as theorem /
 > proof-shape closure after source Blasterization, not a missing
 > Blasterization item.
+> A follow-up Bank-10 indexed-script theorem normalization now rewrites
+> projected `hSource*IndexedScript` facts into broad input/output
+> `AT SCRIPT-HASH` aggregate hypotheses and simplifies selected
+> script-hash constants before the final `blaster` call. In the preserved
+> `/tmp/cabol-bank10-after-unique-lovelace/bank-10-transfer.blaster`
+> workspace this shrank the traced residual from eight spending branches
+> to the single exploit branch, but a stronger source-equality rewrite
+> probe still timed out under 600s. Keep the next Bank-10 pass focused on
+> the residual native-asset/value-map proof shape or a branch-local proof
+> bridge, not source Blasterization.
 > A fresh 2026-07-04 Bank-00 run with the productized known-case
 > proof-fastpath kept the generated workdir at
 > `/tmp/cabol-bank00-current-strict`; warm `CabolBlaster.Prepared`

@@ -4253,7 +4253,13 @@ dependencies.
   TxInfo/ScriptContext serializers and CEK stack frames still dominating.
   Keep the next Bank-10 work on repeated full `ScriptContext` / ledger
   serialization and CEK stack traversal, not concrete pair-data mapper
-  recognition. A later bank-04
+  recognition. A later 2026-07-07 theorem-prelude normalization
+  productized indexed script-hash rewrites into broad input/output
+  script-hash aggregate hypotheses and selected script-hash simplification;
+  the traced theorem residual shrank to the single exploit branch, but a
+  stronger source-equality probe still timed out under 600s. Keep the
+  next Bank-10 pass on the residual native-asset/value-map proof shape or
+  a branch-local proof bridge, not source Blasterization. A later bank-04
   source-pruning pass removed
   proof-only config-reference, attacker-signature, and owner-datum
   assumptions plus matching unused metadata, while keeping the forged
