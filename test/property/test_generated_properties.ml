@@ -69,6 +69,9 @@ let property_midnight_replay_file =
 let property_midnight_direct_comparison_machine_schema =
   "midnight-direct-comparison-machine-schema"
 
+let property_midnight_direct_comparison_replay_file =
+  "midnight-direct-comparison-replay-file"
+
 let property_generated_model_skeleton = "generated-model-skeleton"
 
 let property_generated_model_invariants = "generated-model-invariants"
@@ -130,6 +133,7 @@ let usage () =
     ^ property_midnight_replay_schema ^ "\n  "
     ^ property_midnight_replay_file ^ "\n  "
     ^ property_midnight_direct_comparison_machine_schema ^ "\n  "
+    ^ property_midnight_direct_comparison_replay_file ^ "\n  "
     ^ property_generated_model_skeleton ^ "\n  "
     ^ property_generated_model_invariants ^ "\n  "
     ^ property_generated_model_positive_renderers ^ "\n  "
@@ -11117,6 +11121,18 @@ let direct_comparison_scenario_name = function
   | Direct_comparison_byte_mismatch -> "managed-proof-byte-mismatch"
   | Direct_comparison_byte_match -> "managed-proof-byte-match"
 
+let all_direct_comparison_scenarios =
+  [
+    Direct_comparison_missing_reference;
+    Direct_comparison_byte_mismatch;
+    Direct_comparison_byte_match;
+  ]
+
+let direct_comparison_scenario_of_name name =
+  all_direct_comparison_scenarios
+  |> List.find_opt (fun scenario ->
+         String.equal (direct_comparison_scenario_name scenario) name)
+
 let direct_comparison_expected scenario =
   match scenario with
   | Direct_comparison_missing_reference ->
@@ -11360,6 +11376,329 @@ let assert_direct_comparison_machine_schema scenario comparison manifest =
             (Printf.sprintf "%s expected one diagnostic row, got %d" label
                (List.length rows)))
 
+type direct_comparison_replay_file_result =
+  | Direct_comparison_replay_exact
+  | Direct_comparison_replay_generic
+  | Direct_comparison_replay_unsupported
+
+type direct_comparison_replay_file_counts = {
+  direct_replay_file_count : int;
+  direct_exact_replay_file_count : int;
+  direct_generic_replay_file_count : int;
+  direct_skipped_replay_file_count : int;
+}
+
+let empty_direct_comparison_replay_file_counts =
+  {
+    direct_replay_file_count = 0;
+    direct_exact_replay_file_count = 0;
+    direct_generic_replay_file_count = 0;
+    direct_skipped_replay_file_count = 0;
+  }
+
+let add_direct_comparison_replay_file_result counts = function
+  | Direct_comparison_replay_exact ->
+      {
+        counts with
+        direct_replay_file_count = counts.direct_replay_file_count + 1;
+        direct_exact_replay_file_count =
+          counts.direct_exact_replay_file_count + 1;
+      }
+  | Direct_comparison_replay_generic ->
+      {
+        counts with
+        direct_replay_file_count = counts.direct_replay_file_count + 1;
+        direct_generic_replay_file_count =
+          counts.direct_generic_replay_file_count + 1;
+      }
+  | Direct_comparison_replay_unsupported ->
+      {
+        counts with
+        direct_skipped_replay_file_count =
+          counts.direct_skipped_replay_file_count + 1;
+      }
+
+let assert_direct_comparison_artifact_self_consistency label comparison =
+  assert_string [ "format" ] "cabol-direct-zkir-comparison" comparison;
+  assert_string [ "target" ] target_name comparison;
+  let rows = require_json_list label [ "machineDiagnostics" ] comparison in
+  assert_int [ "machineDiagnosticCount" ] (List.length rows) comparison;
+  assert_int [ "comparisonSummary"; "machineDiagnosticCount" ]
+    (List.length rows) comparison;
+  let circuits = require_json_list label [ "circuits" ] comparison in
+  assert_list_length [ "circuits" ] 1 comparison;
+  (match circuits with
+  | [ circuit ] ->
+      assert_string [ "compactName" ] "set_value" circuit;
+      assert_string [ "comparisonKind" ] "proof-zkir-byte-reference" circuit;
+      assert_string [ "managedReferenceKind" ] "proof-zkir" circuit;
+      assert_bool [ "requiredForProof" ] true circuit;
+      assert_bool [ "managedReferenceReleaseEligible" ] false circuit;
+      assert_bool [ "releaseComparisonEligible" ] false circuit;
+      let circuit_rows =
+        require_json_list label [ "machineDiagnostics" ] circuit
+      in
+      assert_int [ "machineDiagnosticCount" ] (List.length circuit_rows)
+        circuit
+  | _ -> failwith (label ^ " expected one direct comparison circuit"));
+  rows
+  |> List.iter (fun row ->
+         assert_string [ "target" ] target_name row;
+         assert_string [ "backendMode" ] backend_mode_name row;
+         assert_string [ "phase" ] "comparison" row;
+         assert_string [ "layer" ] "direct-zkir-comparison" row;
+         assert_string [ "locationKind" ] "direct-zkir-comparison-circuit"
+           row;
+         assert_string [ "redactionStatus" ] "public-artifact-metadata-only"
+           row;
+         assert_string [ "location"; "kind" ]
+           "direct-zkir-comparison-circuit" row;
+         assert_string [ "location"; "artifact" ]
+           "contract.direct-zkir-comparison.json" row;
+         assert_string [ "location"; "compactName" ] "set_value" row;
+         assert_bool [ "location"; "requiredForProof" ] true row)
+
+let assert_direct_comparison_artifact_schema scenario comparison =
+  let label = direct_comparison_scenario_name scenario in
+  let comparison_state, comparison_result, provenance, trust_status,
+      expected_code, _gate_status, _byte_gate_status, byte_available_count,
+      byte_match_count, byte_mismatch_count, release_match_count,
+      release_ineligible_match_count, release_blockers =
+    direct_comparison_expected scenario
+  in
+  assert_direct_comparison_artifact_self_consistency label comparison;
+  assert_string [ "managedReferenceProvenance" ] provenance comparison;
+  assert_string [ "managedReferenceTrustStatus" ] trust_status comparison;
+  assert_bool [ "managedReferenceReleaseEligible" ] false comparison;
+  let circuits = require_json_list label [ "circuits" ] comparison in
+  let circuit =
+    match circuits with
+    | [ circuit ] -> circuit
+    | rows ->
+        failwith
+          (Printf.sprintf "%s expected one comparison circuit row, got %d"
+             label (List.length rows))
+  in
+  assert_string [ "comparisonState" ] comparison_state circuit;
+  assert_string [ "comparisonResult" ] comparison_result circuit;
+  assert_string [ "managedReferenceProvenance" ] provenance circuit;
+  assert_string [ "managedReferenceTrustStatus" ] trust_status circuit;
+  assert_string_list [ "releaseComparisonBlockers" ] release_blockers
+    circuit;
+  assert_int [ "comparisonSummary"; "byteComparisonAvailableCount" ]
+    byte_available_count comparison;
+  assert_int [ "comparisonSummary"; "byteComparisonMatchCount" ]
+    byte_match_count comparison;
+  assert_int [ "comparisonSummary"; "byteComparisonMismatchCount" ]
+    byte_mismatch_count comparison;
+  assert_int [ "comparisonSummary"; "releaseEligibleByteComparisonMatchCount" ]
+    release_match_count comparison;
+  assert_int [ "comparisonSummary"; "releaseIneligibleByteComparisonMatchCount" ]
+    release_ineligible_match_count comparison;
+  assert_int [ "comparisonSummary"; "compactManagedReferenceByteMatchCount" ]
+    (match scenario with Direct_comparison_byte_match -> 1 | _ -> 0)
+    comparison;
+  let rows = require_json_list label [ "machineDiagnostics" ] comparison in
+  match expected_code with
+  | None ->
+      if rows <> [] then
+        failwith
+          (Printf.sprintf "%s expected no machine diagnostics, got %s" label
+             (Yojson.Safe.pretty_to_string (`List rows)));
+      assert_int [ "machineDiagnosticCount" ] 0 comparison
+  | Some code -> (
+      assert_int [ "machineDiagnosticCount" ] 1 comparison;
+      match rows with
+      | [ row ] ->
+          assert_string [ "code" ] code row;
+          assert_string [ "location"; "comparisonState" ] comparison_state row;
+          assert_string [ "location"; "comparisonResult" ] comparison_result
+            row
+      | _ ->
+          failwith
+            (Printf.sprintf "%s expected one diagnostic row, got %d" label
+               (List.length rows)))
+
+let direct_comparison_scenario_matches_artifact comparison scenario =
+  let comparison_state, comparison_result, provenance, trust_status,
+      expected_code, _gate_status, _byte_gate_status, byte_available_count,
+      byte_match_count, byte_mismatch_count, release_match_count,
+      release_ineligible_match_count, _release_blockers =
+    direct_comparison_expected scenario
+  in
+  let machine_code_matches =
+    match expected_code with
+    | None -> json_int_path comparison [ "machineDiagnosticCount" ] = Some 0
+    | Some code -> (
+        match json_list_path comparison [ "machineDiagnostics" ] with
+        | Some [ row ] -> json_string_path row [ "code" ] = Some code
+        | _ -> false)
+  in
+  json_string_path comparison [ "format" ]
+  = Some "cabol-direct-zkir-comparison"
+  && json_string_path comparison [ "target" ] = Some target_name
+  && json_string_path comparison [ "managedReferenceProvenance" ]
+     = Some provenance
+  && json_string_path comparison [ "managedReferenceTrustStatus" ]
+     = Some trust_status
+  && json_bool_path comparison [ "managedReferenceReleaseEligible" ]
+     = Some false
+  && json_int_path comparison
+       [ "comparisonSummary"; "byteComparisonAvailableCount" ]
+     = Some byte_available_count
+  && json_int_path comparison [ "comparisonSummary"; "byteComparisonMatchCount" ]
+     = Some byte_match_count
+  && json_int_path comparison
+       [ "comparisonSummary"; "byteComparisonMismatchCount" ]
+     = Some byte_mismatch_count
+  && json_int_path comparison
+       [ "comparisonSummary"; "releaseEligibleByteComparisonMatchCount" ]
+     = Some release_match_count
+  && json_int_path comparison
+       [ "comparisonSummary"; "releaseIneligibleByteComparisonMatchCount" ]
+     = Some release_ineligible_match_count
+  && machine_code_matches
+  &&
+  match json_list_path comparison [ "circuits" ] with
+  | Some [ circuit ] ->
+      json_string_path circuit [ "compactName" ] = Some "set_value"
+      && json_string_path circuit [ "comparisonState" ] = Some comparison_state
+      && json_string_path circuit [ "comparisonResult" ]
+         = Some comparison_result
+  | _ -> false
+
+let direct_comparison_artifact_scenario_candidates comparison =
+  all_direct_comparison_scenarios
+  |> List.filter (direct_comparison_scenario_matches_artifact comparison)
+
+let assert_raw_direct_comparison_replay_file label comparison =
+  assert_direct_comparison_artifact_self_consistency label comparison;
+  match direct_comparison_artifact_scenario_candidates comparison with
+  | [ scenario ] ->
+      assert_direct_comparison_artifact_schema scenario comparison;
+      Direct_comparison_replay_exact
+  | [] -> Direct_comparison_replay_generic
+  | _ambiguous -> Direct_comparison_replay_generic
+
+let assert_wrapped_direct_comparison_replay_file label json =
+  assert_string [ "format" ] "cabol-generated-direct-comparison-replay-file"
+    json;
+  assert_int [ "version" ] 1 json;
+  assert_string [ "sourceProperty" ]
+    property_midnight_direct_comparison_machine_schema json;
+  assert_string [ "target" ] target_name json;
+  assert_string [ "backendMode" ] backend_mode_name json;
+  let scenario_name = require_json_string label [ "scenario" ] json in
+  let scenario =
+    match direct_comparison_scenario_of_name scenario_name with
+    | Some scenario -> scenario
+    | None ->
+        failwith
+          (Printf.sprintf "%s unknown direct-comparison scenario %S" label
+             scenario_name)
+  in
+  let comparison = require_json_value label [ "comparison" ] json in
+  let manifest = require_json_value label [ "manifest" ] json in
+  assert_direct_comparison_artifact_schema scenario comparison;
+  assert_direct_comparison_machine_schema scenario comparison manifest;
+  Direct_comparison_replay_exact
+
+let assert_direct_comparison_replay_file_json label json =
+  match json_string_path json [ "format" ] with
+  | Some "cabol-generated-direct-comparison-replay-file" ->
+      assert_wrapped_direct_comparison_replay_file label json
+  | Some "cabol-direct-zkir-comparison" ->
+      assert_raw_direct_comparison_replay_file label json
+  | _ -> Direct_comparison_replay_unsupported
+
+let direct_comparison_replay_input_files cfg =
+  let replay_input =
+    match cfg.replay_input_path with
+    | Some path -> path
+    | None ->
+        failwith
+          ("--replay-input PATH is required for "
+         ^ property_midnight_direct_comparison_replay_file)
+  in
+  if not (Sys.file_exists replay_input) then
+    failwith ("direct-comparison replay input not found: " ^ replay_input)
+  else if Sys.is_directory replay_input then
+    let files =
+      Sys.readdir replay_input
+      |> Array.to_list
+      |> List.filter (String.ends_with ~suffix:".json")
+      |> List.sort String.compare
+      |> List.map (Filename.concat replay_input)
+    in
+    if files = [] then
+      failwith
+        ("direct-comparison replay input directory has no JSON files: "
+       ^ replay_input)
+    else files
+  else [ replay_input ]
+
+let assert_direct_comparison_replay_files cfg =
+  let files = direct_comparison_replay_input_files cfg in
+  let counts =
+    files
+    |> List.fold_left
+         (fun counts path ->
+           let json =
+             try Yojson.Safe.from_file path
+             with exn ->
+               failwith
+                 (Printf.sprintf
+                    "direct-comparison replay file %s failed to parse: %s"
+                    path (Printexc.to_string exn))
+           in
+           let result =
+             assert_direct_comparison_replay_file_json
+               ("direct-comparison replay file " ^ path)
+               json
+           in
+           add_direct_comparison_replay_file_result counts result)
+         empty_direct_comparison_replay_file_counts
+  in
+  if counts.direct_replay_file_count = 0 then
+    failwith
+      (Printf.sprintf
+         "direct-comparison replay input contained no supported replay files: %s"
+         (Option.value cfg.replay_input_path ~default:"<missing>"));
+  counts
+
+let write_direct_comparison_replay_file cfg ~iteration ~scenario
+    ~comparison_json ~manifest_json =
+  match cfg.replay_output_dir with
+  | None -> None
+  | Some output_dir ->
+      ensure_dir output_dir;
+      let filename =
+        Printf.sprintf "%03d-%s-direct-comparison-replay.json" iteration
+          (sanitize_filename (direct_comparison_scenario_name scenario))
+      in
+      let path = Filename.concat output_dir filename in
+      let json =
+        `Assoc
+          [
+            ("format", `String "cabol-generated-direct-comparison-replay-file");
+            ("version", `Int 1);
+            ( "sourceProperty",
+              `String property_midnight_direct_comparison_machine_schema );
+            ("seed", `Int cfg.seed);
+            ("iteration", `Int iteration);
+            ("shrinkLimit", `Int cfg.shrink_limit);
+            ("target", `String target_name);
+            ("backendMode", `String backend_mode_name);
+            ("scenario", `String (direct_comparison_scenario_name scenario));
+            ("comparisonName", `String "contract.direct-zkir-comparison.json");
+            ("comparison", comparison_json);
+            ("manifestName", `String "contract.midnight-artifacts.json");
+            ("manifest", manifest_json);
+          ]
+      in
+      write_text_file path (Yojson.Safe.pretty_to_string json ^ "\n");
+      Some path
+
 let write_failure_replay cfg ~property ~iteration ~scenario ~phase ~code
     ~artifact_path ~message =
   match cfg.replay_output_dir with
@@ -11569,12 +11908,20 @@ let run_midnight_direct_comparison_machine_schema_property cfg =
           compile_direct_comparison_scenario scenario iteration
         in
         assert_direct_comparison_machine_schema scenario comparison manifest;
+        let replay_file_path =
+          write_direct_comparison_replay_file cfg ~iteration ~scenario
+            ~comparison_json:comparison ~manifest_json:manifest
+        in
         Printf.printf
           "generated-property-ok property=%s seed=%d iteration=%d "
           property_midnight_direct_comparison_machine_schema cfg.seed iteration;
-        Printf.printf "scenario=%s target=%s backend=%s shrinkLimit=%d\n%!"
+        Printf.printf "scenario=%s target=%s backend=%s shrinkLimit=%d"
           (direct_comparison_scenario_name scenario)
-          target_name backend_mode_name cfg.shrink_limit
+          target_name backend_mode_name cfg.shrink_limit;
+        Option.iter
+          (fun path -> Printf.printf " replayOutput=%s" path)
+          replay_file_path;
+        Printf.printf "\n%!"
       with exn ->
         report_model_failure cfg
           ~property:property_midnight_direct_comparison_machine_schema
@@ -11582,6 +11929,46 @@ let run_midnight_direct_comparison_machine_schema_property cfg =
           ~message:(Printexc.to_string exn);
         exit 1
     done
+
+let run_midnight_direct_comparison_replay_file_property cfg =
+  let target_matches =
+    match cfg.target_filter with
+    | None -> true
+    | Some value -> String.equal value target_name
+  in
+  let backend_matches =
+    match cfg.backend_mode_filter with
+    | None -> true
+    | Some value -> String.equal value backend_mode_name
+  in
+  if (not target_matches) || not backend_matches then
+    Printf.printf
+      "generated-property-skip property=%s seed=%d target=%s backend=%s reason=filter-mismatch\n%!"
+      property_midnight_direct_comparison_replay_file cfg.seed target_name
+      backend_mode_name
+  else
+    try
+      let counts = assert_direct_comparison_replay_files cfg in
+      let replay_input =
+        Option.value cfg.replay_input_path ~default:"<missing>"
+      in
+      Printf.printf "generated-property-ok property=%s seed=%d iteration=0 "
+        property_midnight_direct_comparison_replay_file cfg.seed;
+      Printf.printf "scenario=direct-comparison-replay-file ";
+      Printf.printf "target=%s backend=%s shrinkLimit=%d "
+        target_name backend_mode_name cfg.shrink_limit;
+      Printf.printf
+        "replayCount=%d exactReplayCount=%d genericReplayCount=%d skippedJsonCount=%d replayInput=%s\n%!"
+        counts.direct_replay_file_count
+        counts.direct_exact_replay_file_count
+        counts.direct_generic_replay_file_count
+        counts.direct_skipped_replay_file_count replay_input
+    with exn ->
+      report_model_failure cfg
+        ~property:property_midnight_direct_comparison_replay_file
+        ~code:"midnight-direct-comparison-replay-file-invalid"
+        ~message:(Printexc.to_string exn);
+      exit 1
 
 let run_generated_model_skeleton_property cfg =
   try
@@ -11751,6 +12138,9 @@ let selected_properties cfg =
   | Some name
     when String.equal name property_midnight_direct_comparison_machine_schema ->
       [ property_midnight_direct_comparison_machine_schema ]
+  | Some name
+    when String.equal name property_midnight_direct_comparison_replay_file ->
+      [ property_midnight_direct_comparison_replay_file ]
   | Some name when String.equal name property_generated_model_skeleton ->
       [ property_generated_model_skeleton ]
   | Some name when String.equal name property_generated_model_invariants ->
@@ -11792,6 +12182,10 @@ let () =
          when String.equal property
                 property_midnight_direct_comparison_machine_schema ->
            run_midnight_direct_comparison_machine_schema_property cfg
+       | property
+         when String.equal property
+                property_midnight_direct_comparison_replay_file ->
+           run_midnight_direct_comparison_replay_file_property cfg
        | property when String.equal property property_generated_model_skeleton ->
            run_generated_model_skeleton_property cfg
        | property when String.equal property property_generated_model_invariants ->
