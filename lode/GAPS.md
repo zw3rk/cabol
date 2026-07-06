@@ -75,6 +75,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > the next Bank-00 move. The next useful pass remains a one-branch helper
 > for the concrete PubKeyCredential or ScriptCredential unique-lovelace
 > residual, not more redeemer prelude normalization.
+> A narrower follow-up unfolded only
+> `PlutusCore.UPLC.PreProcess.cabolDataCaseState` after the same
+> redeemer-list split. The trace stayed compact enough to build quickly
+> (`CabolBlaster.TheoremsUniqueLovDataCaseTrace` in 14s,
+> `/tmp/cabol-bank00-unique-lovelace-data-case-trace.log`, 4,661 lines)
+> and removed the outer data-case dispatcher, leaving the two direct
+> `cabolRunDataListOpResidual 9762` goals. The corresponding proof
+> attempt still timed out under a 300s shell cap after replaying
+> `Prepared` and specializing fuel 10,000
+> (`/tmp/cabol-bank00-unique-lovelace-data-case-proof.log`). This
+> confirms the next Bank-00 helper should target the list-operation CEK
+> residual itself, not the outer data-case dispatch.
 > A fresh 2026-07-07 Bank-10 replay with the same exact-one /
 > unique-lovelace lowering preserved
 > `/tmp/cabol-bank10-after-unique-lovelace/bank-10-transfer.blaster`,
