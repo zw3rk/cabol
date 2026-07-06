@@ -1045,13 +1045,16 @@ direction, privacy role, boundary phase, and expected diagnostic code.
    cases are still valid generated adapter tests. The invalid replay
    path already constructs boundary input rows from
    `inputAdapterContract` for overwide entry/ledger/witness cases,
-   duplicate entry inputs, and duplicate map keys. The generated
-   proof-runner replay-schema preflight also models map-boundary
-   wrong-domain, short-byte, and bad-range key/value failures as typed
-   `Generated_model.scenario` failures before serializing them to
-   `value.mapEntries` and replaying the ABI adapter diagnostics. The
-   remaining work is broader value generation plus positive/negative
-   scenario family breadth from those ABI rows.
+   duplicate entry inputs, duplicate map keys, map proof-contract
+   failures, replay-supplied map proof-semantic spoofing, and the
+   map-lookup fail-closed cases for missing selected-key membership and
+   missing map snapshots. The generated proof-runner replay-schema
+   preflight also models map-boundary wrong-domain, short-byte, and
+   bad-range key/value failures as typed `Generated_model.scenario`
+   failures before serializing them to `value.mapEntries` and replaying
+   the ABI adapter diagnostics. The remaining work is broader value
+   generation plus positive/negative scenario family breadth from those
+   ABI rows.
 7. **PBT-I-01: full intent-preserving shrinkers.**
    Shrink program shape, declarations, expressions, statements,
    scenarios, and expected outcomes while holding the semantic contract

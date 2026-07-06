@@ -3756,18 +3756,24 @@ Replay execution rebuilds the valid map snapshot locally, mutates the
 trusted ABI contract, and re-runs
 `official_replay_input_validation_json` to prove the failure reproduces
 without exposing raw map keys, values, or malformed ABI payload strings.
-The generated invalid-profile harness now also carries a
-`map-lookup-fail-closed` replay payload for the missing-selected-key
-case. It reconstructs a full `LEDGER-MAP-LOOKUP.lookup_balance` replay
-with distinct selected and ledger map keys, expects
+The generated invalid-profile harness now also carries
+`map-lookup-fail-closed` replay payloads for missing selected-key
+membership and missing map snapshot rows. The missing-selected-key case
+reconstructs a full `LEDGER-MAP-LOOKUP.lookup_balance` replay with
+distinct selected and ledger map keys, expects
 `official-proof-runner-replay-map-lookup-key-not-found` in
 `input-adapter`, and asserts the replay report keeps
 `membershipMatched: false`, computed snapshot commitment metadata,
 absent selected-entry material, blocked membership/selected-value
 membership statuses, redacted key material, and no proof-runner
-invocation. Generated map ABI, proof-spoof, and fail-closed replay files
-now also digest-bind the `ledger-map-lookup` Midnight ABI plus the
-official-direct `mapLookupEvidenceLowering` evidence text.
+invocation. The missing-snapshot case omits the `ledgerSnapshots`
+`balances` row, expects
+`official-proof-runner-replay-map-lookup-snapshot-not-found`, keeps the
+selected public key row redacted/digest-only, and proves no snapshot,
+selected-entry, or selected-value derived proof inputs are materialized.
+Generated map ABI, proof-spoof, and fail-closed replay files now also
+digest-bind the `ledger-map-lookup` Midnight ABI plus the official-direct
+`mapLookupEvidenceLowering` evidence text.
 These digests are still replay-derived or selected-entry evidence, not
 the final Midnight map root. This is not yet a generated official-direct
 map scenario because CABOL cannot honestly emit official map lookup
@@ -3879,8 +3885,9 @@ non-source invalid locations: parser/Midnight-lowerer source spans,
 ABI-boundary adapter/proof-setup failures, map proof ABI contract
 failures, replay-supplied map proof-semantic spoofing
 (`derivedProofInputs`, `mapLookupEvidence`, `membershipProof`, and
-`selectedValueMembershipBinding`), missing-selected-key map lookup
-fail-closed evidence, and malformed direct-emitter artifact failures.
+`selectedValueMembershipBinding`), missing-selected-key and
+missing-snapshot map lookup fail-closed evidence, and malformed
+direct-emitter artifact failures.
 The generated map ABI matrix now covers missing, non-object,
 and nested-malformed proof-contract shapes for all four required map
 proof contract objects. Replay files record stable phase, layer, code,

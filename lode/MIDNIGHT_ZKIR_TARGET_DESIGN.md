@@ -1483,9 +1483,9 @@ evidence can land with the same patch.
    Touchpoints: generated map lookup fail-closed models, generated replay
    input construction, proof-runner replay assertions, and backend
    adapter/proof-setup diagnostics if existing codes are too coarse.
-   Work: extend the current missing-selected-key case to additional
-   replay failures such as missing selected key rows, missing map
-   snapshot rows, selected-entry material mismatch, selected-value
+   Work: extend the shipped missing-selected-key and missing-snapshot
+   cases to additional replay failures such as missing selected key rows,
+   selected-entry material mismatch, selected-value
    mismatch, duplicate normalized keys, or wrong key/value domains when
    each can be expressed at the ABI/proof-boundary layer without claiming
    membership proof support.
@@ -3905,6 +3905,11 @@ Midnight ABI plus the official-direct `mapLookupEvidenceLowering`
 evidence text, and the missing-selected-key case replays a full
 `LEDGER-MAP-LOOKUP.lookup_balance` input that must fail in
 `input-adapter` without proof-runner invocation.
+The generated fail-closed matrix now also owns a missing-snapshot case:
+it omits the `ledgerSnapshots/balances` row, expects
+`official-proof-runner-replay-map-lookup-snapshot-not-found`, and
+asserts that no snapshot, selected-entry, or selected-value derived
+proof input is materialized.
 The generated model/renderer layer now also carries the full two-entry
 `PRIVACY-BULLETIN-BOARD` shape: `POST-MESSAGE` and `CLEAR-MESSAGE`,
 condition-name guards, authored rejection codes, explicit
@@ -8083,8 +8088,8 @@ One hundred-thirteenth implementation slice (2026-07-05):
   missing-field, malformed-non-object, and nested-malformed-field
   shapes. Later replay hardening also adds a separate `map-proof-spoof`
   family for replay-supplied proof-semantic sections/fields and a
-  `map-lookup-fail-closed` family for the missing-selected-key lookup
-  evidence path.
+  `map-lookup-fail-closed` family for the missing-selected-key and
+  missing-snapshot lookup evidence paths.
 - `generated-model-invalid-families` includes that family in the seeded
   rotation. `generated-model-invalid-shrinkers` rejects minimizations
   that change the ABI field, nested field, or malformed shape, even when
@@ -9002,11 +9007,13 @@ One hundred-forty-ninth implementation slice (2026-07-06):
 One hundred-fiftieth implementation slice (2026-07-06):
 
 - The generated invalid-profile model now has a
-  `map-lookup-fail-closed` family with the first case,
-  `missing-selected-key`. The case models
-  `LEDGER-MAP-LOOKUP.lookup_balance` with selected key `account_key`,
-  map `balances`, expected phase `input-adapter`, and stable code
-  `official-proof-runner-replay-map-lookup-key-not-found`.
+  `map-lookup-fail-closed` family. The initial `missing-selected-key`
+  case models `LEDGER-MAP-LOOKUP.lookup_balance` with selected key
+  `account_key`, map `balances`, expected phase `input-adapter`, and
+  stable code `official-proof-runner-replay-map-lookup-key-not-found`.
+  The follow-up `missing-snapshot` case uses the same ABI contract but
+  omits the `ledgerSnapshots/balances` row and expects
+  `official-proof-runner-replay-map-lookup-snapshot-not-found`.
 - `generated-model-invalid-replays` now writes a
   `map-lookup-fail-closed` replay payload. It stores fixture metadata,
   redaction flags, and SHA-256 digests only; replay execution locally
@@ -9019,7 +9026,10 @@ One hundred-fiftieth implementation slice (2026-07-06):
   material is absent, membership proof and selected-value membership
   binding remain blocked, only the snapshot derived proof input is
   materialized, raw key material is absent, and no proof-runner
-  invocation is allowed.
+  invocation is allowed. The missing-snapshot assertion pins the same
+  redaction and blocked-membership contract while requiring the snapshot,
+  selected-entry, and selected-value derived proof-input rows to be
+  absent.
 - Generated map ABI, proof-spoof, and map-lookup fail-closed replay
   files now also digest-bind the `ledger-map-lookup` Midnight ABI and
   official-direct `mapLookupEvidenceLowering` evidence text. This is

@@ -383,7 +383,9 @@ type map_proof_spoof_fixture = {
   expected_failure : expected_failure;
 }
 
-type map_lookup_fail_closed_case = Map_lookup_missing_selected_key
+type map_lookup_fail_closed_case =
+  | Map_lookup_missing_selected_key
+  | Map_lookup_missing_snapshot
 
 type map_lookup_fail_closed_fixture = {
   map_lookup_fixture_id : model_id;
@@ -1400,13 +1402,17 @@ let map_proof_spoof_fixtures () =
 
 let map_lookup_fail_closed_case_name = function
   | Map_lookup_missing_selected_key -> "missing-selected-key"
+  | Map_lookup_missing_snapshot -> "missing-snapshot"
 
 let map_lookup_fail_closed_failure_code = function
   | Map_lookup_missing_selected_key ->
       "official-proof-runner-replay-map-lookup-key-not-found"
+  | Map_lookup_missing_snapshot ->
+      "official-proof-runner-replay-map-lookup-snapshot-not-found"
 
 let map_lookup_fail_closed_source_construct = function
   | Map_lookup_missing_selected_key -> "mapLookupEvidence.balances"
+  | Map_lookup_missing_snapshot -> "ledgerSnapshots.balances"
 
 let map_lookup_fail_closed_fixture case =
   let case_name = map_lookup_fail_closed_case_name case in
@@ -1433,7 +1439,8 @@ let map_lookup_fail_closed_fixture case =
   }
 
 let map_lookup_fail_closed_fixtures () =
-  [ Map_lookup_missing_selected_key ] |> List.map map_lookup_fail_closed_fixture
+  [ Map_lookup_missing_selected_key; Map_lookup_missing_snapshot ]
+  |> List.map map_lookup_fail_closed_fixture
 
 let unsupported_direct_function_call_fixture () =
   {
