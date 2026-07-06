@@ -1354,7 +1354,7 @@ semantics.
 | 7 | Full witness/private input promotion (`MZK-M`) | Proof-output and replay schemas; private witness inputs, host-call official-text support, proof-setup witness replay validation, unconnected-boundary blocking, first verified witness-hash disclosure promotion, generated typed model/renderer/replay coverage for the same minimal witness path, generated full bulletin-board source coverage for both the incomplete replay scenario and complete replay bundle, bulletin-board `post_message` / `clear_message` IrSource candidate readiness via guard-assert lowering, selected-circuit verified replay runs that fail closed on incomplete two-circuit coverage, bundled two-circuit replay promotion under verified pins, manifest-level `officialDirectComparisonGate`, and separate `managedReferenceRoot` comparison fixtures | Promote remaining witness callback rows and guard assertions to private proof semantics with proof-setup validation and redacted replay. The authorization-assertion boundary is now staged for `clear_message`; full bulletin-board release confidence still needs audited real Compact/direct comparison evidence, promotion enforcement once comparison semantics are stable, and public runner/tool compatibility beyond the fake verified harness. | Bad witness values never reach proof generation; witness-tainted public return/display/control flow is rejected; bulletin-board `post_message` and `clear_message` compare against Compact-managed output. |
 | 8 | Machine-classified failure schema (`MZK-N`) | Replay schema and representative compile/adapter/proof/emitter/tool failures; static declared and observed replay contract-reject slices are now covered separately | Apply one schema across the remaining compile, input-adapter, proof-setup, proof-generation, verifier-reject, emitter-unsupported, external-tool, stale-artifact, comparison, and broader contract-reject projection surfaces. | CLI, LSP, manifests, replay files, and properties assert target, backend mode, phase, code, source span where available, circuit, artifact digest/path, redaction status, observation status where relevant, and human message without scraping prose. |
 | 9 | Remaining lowerer gap closure (`MZK-O`) | Supported-subset decisions from MZK-G/K/L/M | Inventory maps, dynamic loops, dynamic string/table/search operations, branch/state merge, private loop/control flow, nested exits, deterministic intrinsic gaps, and malformed artifact rows. | Every inventoried shape is implemented, v1-rejected, or deferred behind a named diagnostic; official emission has no unexplained generic fallback for known shapes. |
-| 10 | Generated property replay integration (`MZK-P`) | PBT replay files, generated official-direct replay-schema cases, the first witness-backed typed model/renderer/replay path, the generated two-entry privacy bulletin-board source path used by the incomplete replay-coverage scenario, the generated two-circuit bulletin-board bundle replay success scenario, the generated qualified group-leaf ledger replay scenario, and ABI-derived replay input row construction for the current generated proof-runner matrix | Feed ABI sidecars, proof-plan rows, direct artifact digests, source-reference maps, phase/code fields, and redaction metadata into generated property replay. The remaining gap is broader ABI-driven value/output generation and standalone replay, not hand-written bulletin source, generated bundle ownership, generated group-leaf ledger ownership, or source-name replay row projection for the current generated matrix. | A minimized Midnight failure can be replayed from disk without rerunning the generator, preserving target, backend, phase, code, source span, ABI artifact, direct artifact digest, and redaction. |
+| 10 | Generated property replay integration (`MZK-P`) | PBT replay files, generated official-direct replay-schema cases, the first witness-backed typed model/renderer/replay path, the generated two-entry privacy bulletin-board source path used by the incomplete replay-coverage scenario, the generated two-circuit bulletin-board bundle replay success scenario, the generated qualified group-leaf ledger replay scenario, ABI-derived replay input row construction for the current generated proof-runner matrix, proof-plan/output-contract projection for scalar/return proof outputs, and a generated validator preflight for one structured map-insert `mapLedgerWrites` proof-output row | Feed ABI sidecars, proof-plan rows, direct artifact digests, source-reference maps, phase/code fields, and redaction metadata into generated property replay. The remaining gap is broader ABI-driven value/output generation, broader map output families, standalone replay, and shrink integration, not hand-written bulletin source, generated bundle ownership, generated group-leaf ledger ownership, source-name replay row projection for the current generated matrix, or the single structured map proof-output row. | A minimized Midnight failure can be replayed from disk without rerunning the generator, preserving target, backend, phase, code, source span, ABI artifact, direct artifact digest, and redaction. |
 | 11 | CLI/LSP artifact navigation (`MZK-Q`) | Official artifact lifecycle and failure schema | Surface official text, `.bzkir`, keys, source maps, ABI, proof index, replay file, stale-artifact state, backend readiness, and failure phase/code in CLI summaries and LSP previews. | A user or editor client can locate every required artifact from the manifest or preview alone. |
 | 12 | Full-support release gate (`MZK-R`) | MZK-F through MZK-Q complete for the documented subset | Run the full guard plus official Midnight tool-required suites and Compact/direct comparison fixtures. | `STATE.md` records exact supported source shapes, commands, artifact names, tool versions, verification commands, and known gaps; only then may this checklist become a maintenance checklist. |
 
@@ -1575,9 +1575,14 @@ official support before its prerequisites are complete.
    redacted proof-output validation rows. Observed duplicate normalized
    map output keys now fail closed during proof-output validation under
    `reject-duplicate-normalized-map-output-keys-v1`; same keys in
-   different maps and distinct keys in the same map remain valid. They
-   still remain blocked under
-   `blocked-map-output-semantics-not-lowered`. Path-sensitive non-map
+   different maps and distinct keys in the same map remain valid. The
+   generated replay-schema property now also synthesizes the single
+   disclosed map-insert `mapLedgerWrites` proof-output row from
+   `proofPlan.localProofOutputs`, validates it through the backend
+   proof-output validator, and asserts the redacted map row/count/policy
+   against the standalone `proofRunnerOutputContract`. Map writes still
+   remain blocked under `blocked-map-output-semantics-not-lowered`.
+   Path-sensitive non-map
    ledger write events now carry `ledgerWritePath` branch-arm metadata,
    including arm statement counts. The promoted branch shape is an
    exhaustive public `IF` whose two arms contain only disclosed assignments
@@ -1921,8 +1926,12 @@ records a narrower verification reason.
 12. **MZK-P.1: connect generated property replay.**
     Feed ABI sidecars, input-adapter contracts, proof-plan rows, direct
     artifact digests, source-reference maps, failure phases, and replay
-    output digests into the generated property framework. Acceptance:
-    minimized Midnight failures replay from disk and preserve redaction.
+    output digests into the generated property framework. The current
+    proof-output bridge now covers current scalar/return rows and one
+    structured map-insert `mapLedgerWrites` row; richer ABI-driven value
+    families, broader map output families, standalone replay, and shrink
+    integration remain open. Acceptance: minimized Midnight failures
+    replay from disk and preserve redaction.
 13. **MZK-Q.1: finish user-facing workflow.**
     Add CLI and LSP summaries for official text, binary, keys, source
     map, ABI, manifest, proof index, replay file, stale artifacts, and

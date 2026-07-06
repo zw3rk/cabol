@@ -4723,8 +4723,17 @@ property includes a deterministic `proof-output-circuit-mismatch`
 scenario. Verifier-output schema failures now derive replay phase
 `verification` from the failing verifier output instead of falling back
 to `proof-output`, and the generated replay property includes a
-deterministic `verification-circuit-mismatch` scenario. Malformed
-replay/proof-output row identity now fails closed for unnamed rows,
+deterministic `verification-circuit-mismatch` scenario.
+The generated replay-schema property now also has a source-local
+preflight for structured map proof outputs: it derives a disclosed
+`MAP-OF BYTESTRING TO INTEGER` insert proof output from
+`proofPlan.localProofOutputs`, filters map-shaped legacy `ledgerWrites`
+out of scalar output generation, emits a `mapLedgerWrites` row keyed by
+`writeEventId`, runs the backend proof-output validator against the
+standalone `proofRunnerOutputContract`, and asserts the redacted
+`mapLedgerWrites` validation row/count/policy without promoting map
+output semantics.
+Malformed replay/proof-output row identity now fails closed for unnamed rows,
 conflicting aliases, and callback identity fields outside
 `witnessReturns`, while legitimate witness callback identity remains
 accepted. Numeric JSON payloads are no longer coerced into string
@@ -5401,7 +5410,11 @@ and ledger-write rows from `proofPlan.localProofOutputs`, and replay
 assertions compare `proofRunnerOutputValidation` against
 `proofRunnerOutputContract` instead of scenario-name tables; deterministic
 model fixtures still provide scalar/byte/Boolean payload profiles, and
-map proof-output generation remains blocked on MZK-K/MZK-L semantics.
+single structured map proof-output row generation is now covered by a
+generated replay-schema preflight for the disclosed map-insert contract.
+Broader map proof-output value families, map lookup/update proof
+semantics, standalone replay, shrink integration, and official
+map-output promotion remain blocked on MZK-K/MZK-L semantics.
 Parser-owned target/disclosure failures now carry machine-readable
 parser diagnostic codes (`CABOL-TARGET-MISSING`,
 `CABOL-TARGET-UNKNOWN`, `CABOL-TARGET-UNSUPPORTED`, and

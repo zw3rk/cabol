@@ -103,7 +103,12 @@ ledger snapshot
 replay validation now
 exists at the ABI boundary through `mapBoundary` and `value.mapEntries`,
 including recursive key/value checks and duplicate-key rejection. The
-staged witness callback path now accepts `wire.host-call` in
+generated replay-schema property also now derives and validates one
+structured disclosed map-insert `mapLedgerWrites` proof-output row from
+`proofPlan.localProofOutputs` against the standalone
+`proofRunnerOutputContract`; this covers the proof-output row contract,
+not map output semantic promotion. The staged witness callback path now
+accepts `wire.host-call` in
 official-text candidates when the callback returns into
 `WITNESS-STORAGE`, binds that return as a private proof input rather
 than a public declaration. The first proof-boundary witness fixture now

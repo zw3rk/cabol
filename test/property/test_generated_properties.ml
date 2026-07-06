@@ -283,6 +283,32 @@ ENTRY-POINT LOOKUP-BALANCE USING ACCOUNT-KEY.
 END CONTRACT LEDGER-MAP-LOOKUP.
 |}
 
+let parse_map_ledger_write_program () =
+  parse_source ~filename:"map_ledger_write.generated.cabol"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-LEDGER-WRITE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ACCOUNT-KEY.
+    MOVE 1 TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT MAP-LEDGER-WRITE.
+|}
+
 let midnight_abi_json program =
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   if ir.diagnostics <> [] then
@@ -6725,6 +6751,34 @@ let proof_output_exact_byte_length row =
               | None -> json_int_path boundary [ "returnExactByteLength" ])
           | None -> None))
 
+let proof_output_row_is_map row =
+  match json_string_path row [ "boundaryKind" ] with
+  | Some "map" -> true
+  | Some _ | None -> (
+      match json_path row [ "mapBoundary" ] with
+      | Some `Null | None -> (
+          match json_path row [ "boundary" ] with
+          | Some boundary -> (
+              match json_string_path boundary [ "boundaryKind" ] with
+              | Some "map" -> true
+              | Some _ | None -> (
+                  match json_path boundary [ "mapBoundary" ] with
+                  | Some `Null | None -> false
+                  | Some _ -> true))
+          | None -> false)
+      | Some _ -> true)
+
+let proof_output_map_ledger_writes_from_local_outputs local_outputs =
+  match json_list_path local_outputs [ "mapLedgerWrites" ] with
+  | Some rows -> rows
+  | None -> (
+      match json_list_path local_outputs [ "ledgerWriteEvents" ] with
+      | Some rows ->
+          rows
+          |> List.filter (fun row ->
+                 json_string_path row [ "writeKind" ] = Some "map-insert")
+      | None -> [])
+
 let generated_proof_output_circuit_key circuit =
   circuit |> String.lowercase_ascii
   |> String.map (function '-' -> '_' | ch -> ch)
@@ -6771,6 +6825,10 @@ let generated_proof_output_value label scenario ~section ~circuit ~index row =
         | None -> bulletin_zero_author_hex
       in
       replay_value_bytes_hex bytes_hex
+  | "mapLedgerWrites.key", "run", "bytes" ->
+      replay_value_bytes_hex (bytes_by_length ~default:base_secret_hex)
+  | "mapLedgerWrites.value", "run", ("uint" | "field") ->
+      replay_value_integer "1"
   | _ ->
       missing_proof_output_contract label
         (Printf.sprintf
@@ -6785,6 +6843,35 @@ let generated_ledger_write_output_row label scenario circuit index row =
       ( "value",
         generated_proof_output_value label scenario ~section:"ledgerWrites"
           ~circuit ~index row );
+    ]
+
+let generated_map_ledger_write_output_row label scenario circuit index row =
+  let write_event_id =
+    require_json_string label [ "writeEventId" ] row
+  in
+  let compact_name =
+    match json_string_path row [ "compactName" ] with
+    | Some value -> value
+    | None -> require_json_string label [ "mapName" ] row
+  in
+  let map_name =
+    match json_string_path row [ "mapName" ] with
+    | Some value -> value
+    | None -> compact_name
+  in
+  let key_boundary = require_json_value label [ "key" ] row in
+  let value_boundary = require_json_value label [ "value" ] row in
+  `Assoc
+    [
+      ("writeEventId", `String write_event_id);
+      ("compactName", `String compact_name);
+      ("mapName", `String map_name);
+      ( "key",
+        generated_proof_output_value label scenario
+          ~section:"mapLedgerWrites.key" ~circuit ~index key_boundary );
+      ( "value",
+        generated_proof_output_value label scenario
+          ~section:"mapLedgerWrites.value" ~circuit ~index value_boundary );
     ]
 
 let generated_return_value_output label scenario circuit return_value =
@@ -6804,17 +6891,13 @@ let generated_proof_output_json_from_abi label scenario abi circuit =
   let local_outputs = proof_output_local_outputs label circuit_row in
   let ledger_writes =
     match json_list_path local_outputs [ "ledgerWrites" ] with
-    | Some rows -> rows
+    | Some rows ->
+        rows |> List.filter (fun row -> not (proof_output_row_is_map row))
     | None -> []
   in
   let map_ledger_writes =
-    match json_list_path local_outputs [ "mapLedgerWrites" ] with
-    | Some rows -> rows
-    | None -> []
+    proof_output_map_ledger_writes_from_local_outputs local_outputs
   in
-  if map_ledger_writes <> [] then
-    missing_proof_output_contract label
-      "mapLedgerWrites are intentionally left for the MZK-K proof-output slice";
   let return_value =
     match json_path local_outputs [ "returnValue" ] with
     | Some (`Assoc _ as row) -> row
@@ -6827,12 +6910,23 @@ let generated_proof_output_json_from_abi label scenario abi circuit =
          (fun index row ->
            generated_ledger_write_output_row label scenario circuit index row)
   in
+  let map_output_rows =
+    map_ledger_writes
+    |> List.mapi
+         (fun index row ->
+           generated_map_ledger_write_output_row label scenario circuit index
+             row)
+  in
   let return_output =
     generated_return_value_output label scenario circuit return_value
   in
   let optional_ledger_writes =
     if ledger_output_rows = [] then []
     else [ ("ledgerWrites", `List ledger_output_rows) ]
+  in
+  let optional_map_ledger_writes =
+    if map_output_rows = [] then []
+    else [ ("mapLedgerWrites", `List map_output_rows) ]
   in
   let optional_return =
     match return_output with
@@ -6844,7 +6938,7 @@ let generated_proof_output_json_from_abi label scenario abi circuit =
        ("circuit", `String circuit);
        ("proof", `String "fake-proof");
      ]
-    @ optional_ledger_writes @ optional_return)
+    @ optional_ledger_writes @ optional_map_ledger_writes @ optional_return)
 
 let generated_proof_runner_circuits_for_scenario = function
   | Successful_replay | Verified_success -> [ "commit" ]
@@ -7007,6 +7101,163 @@ let assert_redacted_proof_output_row_matches_contract label artifact ~section
     assert_scalar_field_boundary_metadata
       (section ^ "/" ^ compact_name ^ " proof output artifact")
       artifact
+
+let find_redacted_map_proof_output_row label ~write_event_id rows =
+  match
+    rows
+    |> List.filter (fun row ->
+           json_string_path row [ "section" ] = Some "mapLedgerWrites"
+           && json_string_path row [ "writeEventId" ] = Some write_event_id)
+  with
+  | [ row ] -> row
+  | [] ->
+      failwith
+        (Printf.sprintf "%s missing redacted map proof-output row %s" label
+           write_event_id)
+  | _ :: _ :: _ ->
+      failwith
+        (Printf.sprintf "%s duplicate redacted map proof-output row %s" label
+           write_event_id)
+
+let assert_redacted_map_proof_output_row_matches_contract label contract_row
+    row =
+  let write_event_id =
+    require_json_string label [ "writeEventId" ] contract_row
+  in
+  let compact_name =
+    require_json_string label [ "compactName" ] contract_row
+  in
+  let map_name = require_json_string label [ "mapName" ] contract_row in
+  let assert_digest_match_status path row =
+    match json_string_path row path with
+    | Some ("matched" | "not-required") -> ()
+    | Some actual ->
+        failwith
+          (Printf.sprintf "%s expected matched or not-required, got %S"
+             (String.concat "." path) actual)
+    | None ->
+        failwith
+          (Printf.sprintf "%s expected digest match status"
+             (String.concat "." path))
+  in
+  assert_string [ "section" ] "mapLedgerWrites" row;
+  assert_string [ "writeEventId" ] write_event_id row;
+  assert_string [ "compactName" ] compact_name row;
+  assert_string [ "mapName" ] map_name row;
+  assert_string [ "failurePhase" ] "proof-output" row;
+  assert_string [ "proofOutputKind" ] "map-ledger-write" row;
+  assert_string [ "outputKind" ] "ledger-write" row;
+  assert_string [ "mapWriteOperation" ]
+    (require_json_string label [ "mapWriteOperation" ] contract_row)
+    row;
+  assert_string [ "mapWriteSourceOperation" ]
+    (require_json_string label [ "mapWriteSourceOperation" ] contract_row)
+    row;
+  assert_string [ "mapWriteSemantics" ]
+    (require_json_string label [ "mapWriteSemantics" ] contract_row)
+    row;
+  assert_string [ "mapOutputSemanticsStatus" ]
+    "blocked-map-output-semantics-not-lowered" row;
+  assert_string [ "mapLedgerWriteDuplicateKeyPolicy" ]
+    "reject-duplicate-normalized-map-output-keys-v1" row;
+  assert_bool [ "keyPresent" ] true row;
+  assert_bool [ "valuePresent" ] true row;
+  assert_bool [ "keyPayloadPresent" ] true row;
+  assert_bool [ "valuePayloadPresent" ] true row;
+  assert_string [ "keyPayloadShape" ] "bytesHex" row;
+  assert_string [ "valuePayloadShape" ] "integer" row;
+  assert_bool [ "keySemanticValueDigestPresent" ] true row;
+  assert_bool [ "keySemanticValueDigestRedacted" ] true row;
+  assert_bool [ "valueSemanticValueDigestPresent" ] true row;
+  assert_bool [ "valueSemanticValueDigestRedacted" ] true row;
+  assert_digest_match_status [ "keySemanticValueDigestMatchStatus" ] row;
+  assert_digest_match_status [ "valueSemanticValueDigestMatchStatus" ] row;
+  assert_bool [ "payloadRedacted" ] true row
+
+let assert_generated_map_proof_output_rows () =
+  let label = "generated map proof-output rows" in
+  let abi = midnight_abi_json (parse_map_ledger_write_program ()) in
+  let _required_count, ledger_count, map_count, return_count, output_contract =
+    Cabol_midnight.Backend.official_proof_runner_output_contract_json abi
+  in
+  if ledger_count <> 0 || map_count <> 1 || return_count <> 0 then
+    failwith
+      (Printf.sprintf
+         "%s expected scalar/map/return output counts 0/1/0, got %d/%d/%d"
+         label ledger_count map_count return_count);
+  let proof_output =
+    generated_proof_output_json_from_abi label Verified_success abi "run"
+  in
+  let dir = make_temp_dir "cabol_generated_map_proof_output_rows" in
+  let proof_output_path = Filename.concat dir "run.proof.json" in
+  write_text_file proof_output_path
+    (Yojson.Safe.to_string proof_output ^ "\n");
+  let validation, failures =
+    Cabol_midnight.Backend.proof_output_validation_json
+      ~expected_circuit:"run" ~output_contract ~proof_output:proof_output_path
+      ~proof_output_file_failures:[]
+  in
+  if failures <> [] then
+    failwith
+      (Printf.sprintf "%s validator failures: %s\n%s" label
+         (String.concat ", " failures)
+         (Yojson.Safe.pretty_to_string validation));
+  assert_string [ "status" ] "proof-output-valid" validation;
+  assert_bool [ "structuredLedgerWriteOutputsRequired" ] false validation;
+  assert_bool [ "structuredMapLedgerWriteOutputsRequired" ] true validation;
+  assert_int [ "expectedLedgerWriteOutputCount" ] 0 validation;
+  assert_int [ "observedLedgerWriteOutputCount" ] 0 validation;
+  assert_int [ "expectedMapLedgerWriteOutputCount" ] 1 validation;
+  assert_int [ "observedMapLedgerWriteOutputCount" ] 1 validation;
+  assert_int [ "expectedReturnOutputCount" ] 0 validation;
+  assert_int [ "observedReturnOutputCount" ] 0 validation;
+  assert_string [ "mapLedgerWriteOutputPolicy" ]
+    "structured-event-contract-blocked-before-map-output-promotion"
+    validation;
+  assert_string [ "mapLedgerWriteDuplicateKeyPolicy" ]
+    "reject-duplicate-normalized-map-output-keys-v1" validation;
+  assert_int [ "duplicateMapLedgerWriteKeyMapCount" ] 0 validation;
+  assert_list_length [ "ledgerWrites" ] 0 validation;
+  assert_list_length [ "mapLedgerWrites" ] 1 validation;
+  assert_null [ "returnValue" ] validation;
+  let circuit_row =
+    let rows = require_json_list label [ "circuits" ] output_contract in
+    match
+      rows
+      |> List.filter (fun row ->
+             match json_string_path row [ "compactName" ] with
+             | Some name ->
+                 String.equal (replay_normalized_name name)
+                   (replay_normalized_name "run")
+             | None -> false)
+    with
+    | [ row ] -> row
+    | [] -> failwith (label ^ " expected proof-output contract row for run")
+    | _ :: _ :: _ ->
+        failwith (label ^ " ambiguous proof-output contract row for run")
+  in
+  let map_contract_rows =
+    require_json_list label [ "mapLedgerWrites" ] circuit_row
+  in
+  let map_contract_row =
+    match map_contract_rows with
+    | [ row ] -> row
+    | rows ->
+        failwith
+          (Printf.sprintf "%s expected one map contract row, got %d" label
+             (List.length rows))
+  in
+  let write_event_id =
+    require_json_string label [ "writeEventId" ] map_contract_row
+  in
+  let redacted_rows =
+    require_json_list label [ "mapLedgerWrites" ] validation
+  in
+  let redacted_row =
+    find_redacted_map_proof_output_row label ~write_event_id redacted_rows
+  in
+  assert_redacted_map_proof_output_row_matches_contract label map_contract_row
+    redacted_row
 
 let assert_proof_output_validation_matches_contract
     ?(path = [ "proofRunnerOutputValidation" ]) label artifact circuit
@@ -9885,47 +10136,6 @@ let report_failure cfg ~property ~iteration ~scenario ~artifact_path ~message =
     (Option.value replay_path ~default:"<none>");
   Printf.eprintf "%s\n" message
 
-let run_midnight_replay_schema_property cfg =
-  let target_matches =
-    match cfg.target_filter with
-    | None -> true
-    | Some value -> String.equal value target_name
-  in
-  let backend_matches =
-    match cfg.backend_mode_filter with
-    | None -> true
-    | Some value -> String.equal value backend_mode_name
-  in
-  if (not target_matches) || not backend_matches then
-    Printf.printf
-      "generated-property-skip property=%s seed=%d target=%s backend=%s reason=filter-mismatch\n%!"
-      property_midnight_replay_schema cfg.seed target_name backend_mode_name
-  else
-    for iteration = 0 to cfg.count - 1 do
-      let scenario = scenario_for_iteration cfg.seed iteration in
-      let artifact_path = ref "<not-written>" in
-      try
-        let _dir, path, json, manifest_json, proof_index_json =
-          compile_midnight_replay_scenario scenario iteration
-        in
-        artifact_path := path;
-        assert_replay_artifact scenario json;
-        assert_runner_machine_projection scenario json manifest_json
-          proof_index_json;
-        assert_bulletin_bundle_manifest_and_proof_index scenario manifest_json
-          proof_index_json;
-        Printf.printf
-          "generated-property-ok property=%s seed=%d iteration=%d "
-          property_midnight_replay_schema cfg.seed iteration;
-        Printf.printf "scenario=%s target=%s backend=%s shrinkLimit=%d\n%!"
-          (scenario_name scenario) target_name backend_mode_name cfg.shrink_limit
-      with exn ->
-        let message = Printexc.to_string exn in
-        report_failure cfg ~property:property_midnight_replay_schema ~iteration
-          ~scenario ~artifact_path:!artifact_path ~message;
-        exit 1
-    done
-
 let report_model_failure cfg ~property ~code ~message =
   let replay_path =
     match cfg.replay_output_dir with
@@ -9962,6 +10172,53 @@ let report_model_failure cfg ~property ~code ~message =
     "<model-skeleton-mixed-targets>" "<model-skeleton-mixed-backends>" code
     (Option.value replay_path ~default:"<none>");
   Printf.eprintf "%s\n" message
+
+let run_midnight_replay_schema_property cfg =
+  let target_matches =
+    match cfg.target_filter with
+    | None -> true
+    | Some value -> String.equal value target_name
+  in
+  let backend_matches =
+    match cfg.backend_mode_filter with
+    | None -> true
+    | Some value -> String.equal value backend_mode_name
+  in
+  if (not target_matches) || not backend_matches then
+    Printf.printf
+      "generated-property-skip property=%s seed=%d target=%s backend=%s reason=filter-mismatch\n%!"
+      property_midnight_replay_schema cfg.seed target_name backend_mode_name
+  else (
+    (try assert_generated_map_proof_output_rows ()
+     with exn ->
+       report_model_failure cfg ~property:property_midnight_replay_schema
+         ~code:"midnight-generated-map-proof-output-invalid"
+         ~message:(Printexc.to_string exn);
+       exit 1);
+    for iteration = 0 to cfg.count - 1 do
+      let scenario = scenario_for_iteration cfg.seed iteration in
+      let artifact_path = ref "<not-written>" in
+      try
+        let _dir, path, json, manifest_json, proof_index_json =
+          compile_midnight_replay_scenario scenario iteration
+        in
+        artifact_path := path;
+        assert_replay_artifact scenario json;
+        assert_runner_machine_projection scenario json manifest_json
+          proof_index_json;
+        assert_bulletin_bundle_manifest_and_proof_index scenario manifest_json
+          proof_index_json;
+        Printf.printf
+          "generated-property-ok property=%s seed=%d iteration=%d "
+          property_midnight_replay_schema cfg.seed iteration;
+        Printf.printf "scenario=%s target=%s backend=%s shrinkLimit=%d\n%!"
+          (scenario_name scenario) target_name backend_mode_name cfg.shrink_limit
+      with exn ->
+        let message = Printexc.to_string exn in
+        report_failure cfg ~property:property_midnight_replay_schema ~iteration
+          ~scenario ~artifact_path:!artifact_path ~message;
+        exit 1
+    done)
 
 let run_midnight_direct_comparison_machine_schema_property cfg =
   let target_matches =
