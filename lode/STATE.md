@@ -1295,6 +1295,29 @@ next Bank-09 pass as resolving an apparent theorem/source/compiled-branch
 alignment issue, not as a final-SMT timeout or another source-level
 Blasterization gap.
 
+2026-07-06 bank-09 full-stack / normalization follow-up: a fresh
+non-reused run at
+`/tmp/cabol-bank09-normalized-residual/bank-09-twin-bank.blaster` built
+`Spec`, prep-CEK `Prepared`, and `Obligations`, but strict
+`CabolBlaster.Theorems` timed out after the full 1200s cap. The same
+workspace's only-optimize diagnostic also timed out under a 300s direct
+cap. A scratch `CabolBlaster.TheoremsTrace` with the final `blaster`
+replaced by `trace_state; admit` rebuilt quickly and exposed six
+branch-local `isSuccessful (applied_bank_09...prop ctx)` goals. Printing
+the prepared prop showed the earlier three-frame residual-error proof is
+a useful negative control over a hand-isolated stack, not the whole
+prepared continuation: the generated prop contains the larger lazy
+`IfThenElse` continuation, including later branch/application frames. A
+tiny scratch `TinyIfNullPrepRepro` proved the isolated
+`ifThenElse (nullList xs) (delay 0) (delay 1)` shape prepares and reduces
+correctly for empty and nonempty lists. An experimental runner-side
+normalization of residual list arguments compiled and passed the manifest
+runner, but did not close Bank-09 or make `CabolBlaster.Optimize` cheap,
+so it was reverted. Keep Bank-09 classified as full prepared CEK
+continuation / optimizer proof-shape work over the mapped
+`txInfoInputsToListData` branch, not source Blasterization or a generic
+lazy-`IfThenElse` prep bug.
+
 2026-07-02 bank-10 focused follow-up: a fresh generated-project run
 after the bank-input lovelace witness rebuilds `CabolBlaster.Prepared`,
 `Obligations`, and `Diagnostics` for the nonrecursive 116,917-byte /

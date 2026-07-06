@@ -1380,6 +1380,21 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > “prove this CEK tail succeeds” and toward resolving the theorem/source
 > or compiled-branch alignment that led the narrowed accepting theorem to
 > an error residual.
+> A follow-up fresh non-reused Bank-09 run in
+> `/tmp/cabol-bank09-normalized-residual/bank-09-twin-bank.blaster`
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, but strict
+> `CabolBlaster.Theorems` still timed out after 1200s and the
+> only-optimize diagnostic timed out after 300s. A scratch trace showed
+> six branch-local `isSuccessful (prop ctx)` goals, while printing the
+> prepared prop showed the earlier residual-error proof only covers a
+> hand-isolated three-frame stack, not the full generated continuation.
+> A tiny isolated `ifThenElse (nullList xs) (delay 0) (delay 1)` prep
+> repro reduces correctly for empty and nonempty lists, so do not
+> classify this as a generic lazy-`IfThenElse` prep bug. An experimental
+> runner-side residual-list normalization compiled but did not improve
+> Bank-09 and was reverted. Keep the next pass on the full prepared CEK
+> continuation / optimizer proof shape over mapped `txInfoInputsToListData`,
+> not source Blasterization or shallow residual-list normalization.
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
 > scratch bounded-list splitting plus broad simplification also timed out.
