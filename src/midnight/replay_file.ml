@@ -531,6 +531,666 @@ let generated_source_replay_diagnostics json payload =
   | missing, Error err, _, _, _, _, _ -> (false, missing @ [ err ])
   | missing, Ok _, _, _, _, _, _ -> (false, missing)
 
+let non_source_machine_diagnostic_json ~phase ~layer ~code ~location_kind
+    ~location ~source_construct =
+  `Assoc
+    [
+      ("phase", `String phase);
+      ("layer", `String layer);
+      ("code", `String code);
+      ("locationKind", `String location_kind);
+      ("location", location);
+      ("sourceConstruct", `String source_construct);
+      ("sourceConstructPresent", `Bool false);
+    ]
+
+let sha256_status_json ~name content =
+  `Assoc
+    [
+      ("name", `String name);
+      ("byteLength", `Int (String.length content));
+      ("nonEmpty", `Bool (String.length content > 0));
+      ("contentDigest", `String (Backend.sha256_hex content));
+      ("digestAlgorithm", `String "sha256");
+    ]
+
+let json_sha256_status_json ~name json =
+  sha256_status_json ~name (Yojson.Safe.to_string json)
+
+let map_lookup_selected_key_hex =
+  "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+
+let map_lookup_missing_selected_key_hex =
+  String.concat "" (List.init 32 (fun _ -> "ff"))
+
+let map_lookup_extra_key_hex =
+  String.concat "" (List.init 32 (fun _ -> "7f"))
+
+let ledger_map_lookup_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. LEDGER-MAP-LOOKUP.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+LINKAGE SECTION.
+01 LOOKUP-INPUTS.
+   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT LOOKUP-BALANCE USING ACCOUNT-KEY.
+    GOBACK RETURNING BALANCES(ACCOUNT-KEY).
+
+END CONTRACT LEDGER-MAP-LOOKUP.
+|}
+
+let ledger_map_lookup_ir () =
+  match
+    Cabol_parser.Parse.parse_string ~filename:"ledger_map_lookup.generated.cabol"
+      ledger_map_lookup_source
+  with
+  | Cabol_parser.Parse.Error error ->
+      Error
+        [
+          Printf.sprintf
+            "ledger-map-lookup exact replay fixture failed to parse with %s"
+            (Option.value error.diagnostic_code ~default:"<none>");
+        ]
+  | Cabol_parser.Parse.Ok program -> (
+      match Cabol_validation.Validator.validate_program program with
+      | Cabol_validation.Validator.Invalid errors ->
+          Error
+            [
+              Printf.sprintf
+                "ledger-map-lookup exact replay fixture failed validation with [%s]"
+                (errors
+                |> List.map
+                     (fun
+                       (error : Cabol_validation.Validator.validation_error)
+                     -> error.code)
+                |> String.concat ", ");
+            ]
+      | Cabol_validation.Validator.Valid ->
+          let ir = Midnight_ir.lower_program program in
+          if ir.diagnostics = [] then Ok ir
+          else
+            Error
+              [
+                Printf.sprintf
+                  "ledger-map-lookup exact replay fixture lowered with diagnostics [%s]"
+                  (ir.diagnostics
+                  |> List.map (fun (diagnostic : Midnight_ir.diagnostic) ->
+                         diagnostic.code)
+                  |> String.concat ", ");
+              ])
+
+let ledger_map_lookup_artifacts () =
+  match ledger_map_lookup_ir () with
+  | Error errors -> Error errors
+  | Ok ir ->
+      let midnight_abi =
+        Backend.midnight_abi_json ~backend_mode:Backend.Official_direct_zkir ir
+      in
+      let official_text = Direct_zkir_emit.render_official_text ir in
+      Ok (midnight_abi, official_text)
+
+let replay_row_normalized_name row =
+  match string_path row [ "compactName" ] with
+  | Some name -> Some (Input_adapter.normalized_name name)
+  | None -> None
+
+let replay_find_circuit_row label abi circuit_name =
+  match list_path abi [ "inputAdapterContract"; "circuits" ] with
+  | None -> Error [ label ^ " ABI missing inputAdapterContract.circuits" ]
+  | Some circuits -> (
+      let wanted = Input_adapter.normalized_name circuit_name in
+      match
+        circuits
+        |> List.filter (fun row ->
+               match replay_row_normalized_name row with
+               | Some name -> String.equal name wanted
+               | None -> false)
+      with
+      | [ row ] -> Ok row
+      | [] -> Error [ label ^ " ABI circuit row not found: " ^ circuit_name ]
+      | _ :: _ :: _ ->
+          Error [ label ^ " ABI circuit row is ambiguous: " ^ circuit_name ])
+
+let replay_find_section_row label section name circuit =
+  match list_path circuit [ section ] with
+  | None -> Error [ label ^ " ABI circuit missing section " ^ section ]
+  | Some rows -> (
+      let wanted = Input_adapter.normalized_name name in
+      match
+        rows
+        |> List.filter (fun row ->
+               match replay_row_normalized_name row with
+               | Some row_name -> String.equal row_name wanted
+               | None -> false)
+      with
+      | [ row ] -> Ok row
+      | [] ->
+          Error
+            [
+              Printf.sprintf "%s ABI %s row not found: %s" label section name;
+            ]
+      | _ :: _ :: _ ->
+          Error
+            [
+              Printf.sprintf "%s ABI %s row is ambiguous: %s" label section
+                name;
+            ])
+
+let replay_map_lookup_selected_key_name label circuit =
+  match list_path circuit [ "mapLookupEvidence" ] with
+  | Some [ evidence ] -> (
+      match string_path evidence [ "selectedKey"; "compact" ] with
+      | Some name -> Ok name
+      | None ->
+          Error [ label ^ " mapLookupEvidence row missing selectedKey.compact" ]
+      )
+  | Some [] -> Error [ label ^ " mapLookupEvidence row missing" ]
+  | Some _ -> Error [ label ^ " mapLookupEvidence row is ambiguous" ]
+  | None -> Error [ label ^ " ABI circuit missing mapLookupEvidence" ]
+
+let replay_boundary_kind_value label boundary =
+  match string_path boundary [ "boundaryKind" ] with
+  | Some kind -> Ok kind
+  | None -> Error [ label ^ " ABI boundary missing boundaryKind" ]
+
+let replay_exact_bytes_for_boundary boundary bytes_hex =
+  let exact =
+    match int_path boundary [ "exactByteLength" ] with
+    | Some width -> width
+    | None -> String.length bytes_hex / 2
+  in
+  if String.length bytes_hex = exact * 2 then bytes_hex
+  else
+    let fill =
+      if String.length bytes_hex >= 2 then String.sub bytes_hex 0 2
+      else "00"
+    in
+    String.concat "" (List.init exact (fun _ -> fill))
+
+let rec replay_value_for_abi_boundary label ?bytes_hex ?(integer = "10")
+    boundary =
+  match replay_boundary_kind_value label boundary with
+  | Error errors -> Error errors
+  | Ok "bytes" ->
+      let bytes_hex =
+        replay_exact_bytes_for_boundary boundary
+          (Option.value bytes_hex
+             ~default:(String.concat "" (List.init 32 (fun _ -> "41"))))
+      in
+      Ok (`Assoc [ ("bytesHex", `String bytes_hex) ])
+  | Ok "uint" | Ok "field" ->
+      Ok (`Assoc [ ("integer", `String integer) ])
+  | Ok "map" -> (
+      match json_path boundary [ "mapBoundary" ] with
+      | None -> Error [ label ^ " ABI map boundary missing mapBoundary" ]
+      | Some map_boundary -> (
+          match
+            ( json_path map_boundary [ "key" ],
+              json_path map_boundary [ "value" ] )
+          with
+          | None, _ -> Error [ label ^ " ABI map boundary missing key" ]
+          | _, None -> Error [ label ^ " ABI map boundary missing value" ]
+          | Some key_boundary, Some value_boundary ->
+              let bind result f =
+                match result with Ok value -> f value | Error _ as error -> error
+              in
+              let selected_key_hex =
+                Option.value bytes_hex ~default:map_lookup_selected_key_hex
+              in
+              let other_key_hex =
+                if String.equal selected_key_hex map_lookup_extra_key_hex then
+                  String.concat "" (List.init 32 (fun _ -> "8f"))
+                else map_lookup_extra_key_hex
+              in
+              bind
+                (replay_value_for_abi_boundary label ~bytes_hex:selected_key_hex
+                   ~integer:"7" key_boundary)
+                (fun selected_key ->
+                  bind
+                    (replay_value_for_abi_boundary label
+                       ~bytes_hex:
+                         (String.concat "" (List.init 32 (fun _ -> "41")))
+                       ~integer:"10" value_boundary)
+                    (fun selected_value ->
+                      bind
+                        (replay_value_for_abi_boundary label
+                           ~bytes_hex:other_key_hex ~integer:"8" key_boundary)
+                        (fun other_key ->
+                          bind
+                            (replay_value_for_abi_boundary label
+                               ~bytes_hex:
+                                 (String.concat ""
+                                    (List.init 32 (fun _ -> "42")))
+                               ~integer:"11" value_boundary)
+                            (fun other_value ->
+                              Ok
+                                (`Assoc
+                                  [
+                                    ( "mapEntries",
+                                      `List
+                                        [
+                                          `Assoc
+                                            [
+                                              ("key", selected_key);
+                                              ("value", selected_value);
+                                            ];
+                                          `Assoc
+                                            [
+                                              ("key", other_key);
+                                              ("value", other_value);
+                                            ];
+                                        ] );
+                                  ])))))))
+  | Ok kind -> Error [ label ^ " unsupported ABI boundary kind " ^ kind ]
+
+let map_lookup_fail_closed_replay_input_for ?(include_ledger_snapshot = true)
+    ?(include_selected_key = true)
+    ?(selected_key_hex = map_lookup_selected_key_hex) ?map_key_hex
+    ~contract_name ~circuit_name ~map_name abi =
+  let label = "map lookup fail-closed replay input " ^ circuit_name in
+  match replay_find_circuit_row label abi circuit_name with
+  | Error errors -> Error errors
+  | Ok circuit -> (
+      match replay_map_lookup_selected_key_name label circuit with
+      | Error errors -> Error errors
+      | Ok selected_key_name -> (
+          match
+            ( replay_find_section_row label "entryArguments" selected_key_name
+                circuit,
+              replay_find_section_row label "ledgerSnapshots" map_name circuit )
+          with
+          | Error errors, _ | _, Error errors -> Error errors
+          | Ok selected_key_boundary, Ok map_boundary -> (
+              let map_key_hex = Option.value map_key_hex ~default:selected_key_hex in
+              match
+                ( replay_value_for_abi_boundary label ~bytes_hex:selected_key_hex
+                    ~integer:"7" selected_key_boundary,
+                  replay_value_for_abi_boundary label ~bytes_hex:map_key_hex
+                    ~integer:"10" map_boundary )
+              with
+              | Error errors, _ | _, Error errors -> Error errors
+              | Ok selected_key_value, Ok map_value ->
+                  let replay_json =
+                    `Assoc
+                      [
+                        ("format", `String "cabol-midnight-replay-input");
+                        ("version", `Int 1);
+                        ("target", `String "MIDNIGHT-ZKIR-V1");
+                        ("contract", `String contract_name);
+                        ("backendMode", `String "official-direct-zkir");
+                        ("circuit", `String circuit_name);
+                        ( "entryArguments",
+                          if include_selected_key then
+                            `List
+                              [
+                                `Assoc
+                                  [
+                                    ("compactName", `String selected_key_name);
+                                    ("value", selected_key_value);
+                                  ];
+                              ]
+                          else `List [] );
+                        ( "ledgerSnapshots",
+                          if include_ledger_snapshot then
+                            `List
+                              [
+                                `Assoc
+                                  [
+                                    ("compactName", `String map_name);
+                                    ("value", map_value);
+                                  ];
+                              ]
+                          else `List [] );
+                        ("witnessReturns", `List []);
+                      ]
+                  in
+                  Ok (Yojson.Safe.pretty_to_string replay_json ^ "\n"))))
+
+let map_lookup_fail_closed_machine_diagnostics json payload =
+  match
+    ( string_path json [ "expectedFailure"; "phase" ],
+      string_path json [ "expectedFailure"; "code" ],
+      string_path json [ "expectedFailure"; "sourceConstruct" ],
+      string_path payload [ "abiFixture" ],
+      string_path payload [ "contractName" ],
+      string_path payload [ "circuitName" ],
+      string_path payload [ "mapName" ],
+      string_path payload [ "selectedKeyCompactName" ],
+      string_path payload [ "caseName" ] )
+  with
+  | ( Some phase,
+      Some code,
+      Some source_construct,
+      Some abi_fixture,
+      Some contract_name,
+      Some circuit_name,
+      Some map_name,
+      Some selected_key_name,
+      Some case_name ) ->
+      Ok
+        [
+          non_source_machine_diagnostic_json ~phase ~layer:"input-adapter" ~code
+            ~location_kind:"map-lookup-fail-closed"
+            ~location:
+              (`Assoc
+                [
+                  ("kind", `String "map-lookup-fail-closed");
+                  ("abiFixture", `String abi_fixture);
+                  ("contractName", `String contract_name);
+                  ("circuitName", `String circuit_name);
+                  ("mapName", `String map_name);
+                  ("selectedKeyCompactName", `String selected_key_name);
+                  ("caseName", `String case_name);
+                ])
+            ~source_construct;
+        ]
+  | _ ->
+      Error
+        [
+          "map lookup fail-closed exact replay requires expected failure and payload metadata";
+        ]
+
+let write_temp_text_file dir name content =
+  let path = Filename.concat dir name in
+  Backend.write_file path content;
+  path
+
+let with_temp_replay_dir f =
+  let path = Filename.temp_file "cabol-replay-map-lookup-" "" in
+  Sys.remove path;
+  Unix.mkdir path 0o700;
+  Fun.protect
+    ~finally:(fun () ->
+      (try
+         Sys.readdir path
+         |> Array.iter (fun name -> Sys.remove (Filename.concat path name))
+       with _ -> ());
+      try Unix.rmdir path with _ -> ())
+    (fun () -> f path)
+
+let json_text_contains json text =
+  string_contains (Yojson.Safe.to_string json) text
+
+let require_json_contains label text json errors =
+  if json_text_contains json text then errors
+  else (label ^ " expected validation JSON to contain " ^ text) :: errors
+
+let require_json_not_contains label text json errors =
+  if json_text_contains json text then
+    (label ^ " validation JSON unexpectedly contained " ^ text) :: errors
+  else errors
+
+let compare_json label expected actual =
+  if expected = actual then []
+  else
+    [
+      Printf.sprintf "%s changed: expected %s got %s" label
+        (Yojson.Safe.to_string expected)
+        (Yojson.Safe.to_string actual);
+    ]
+
+let generated_map_lookup_fail_closed_replay json payload =
+  let persisted =
+    match list_path json [ "machineDiagnostics" ] with
+    | Some rows -> Ok rows
+    | None -> Error (missing_required_list [ "machineDiagnostics" ])
+  in
+  let exact_metadata =
+    match
+      ( string_path payload [ "abiFixture" ],
+        string_path payload [ "contractName" ],
+        string_path payload [ "circuitName" ],
+        string_path payload [ "mapName" ],
+        string_path payload [ "caseName" ],
+        string_path json [ "expectedFailure"; "phase" ],
+        string_path json [ "expectedFailure"; "code" ] )
+    with
+    | ( Some "ledger-map-lookup",
+        Some contract_name,
+        Some circuit_name,
+        Some map_name,
+        Some case_name,
+        Some "input-adapter",
+        Some expected_code ) ->
+        Ok (contract_name, circuit_name, map_name, case_name, expected_code)
+    | _ ->
+        Error
+          [
+            "map lookup fail-closed exact replay supports ledger-map-lookup input-adapter fixtures only";
+          ]
+  in
+  match (persisted, exact_metadata, ledger_map_lookup_artifacts ()) with
+  | Error err, _, _ -> (false, [ err ])
+  | _, Error errors, _ | _, _, Error errors -> (false, errors)
+  | Ok persisted, Ok (contract_name, circuit_name, map_name, case_name, expected_code),
+    Ok (midnight_abi, official_text) -> (
+      let include_ledger_snapshot, map_key_hex =
+        match case_name with
+        | "missing-selected-key" ->
+            (true, Some map_lookup_missing_selected_key_hex)
+        | "missing-selected-key-row" -> (true, None)
+        | "missing-snapshot" -> (false, None)
+        | _ -> (true, None)
+      in
+      let include_selected_key =
+        not (String.equal case_name "missing-selected-key-row")
+      in
+      match
+        map_lookup_fail_closed_replay_input_for ~include_ledger_snapshot
+          ~include_selected_key ?map_key_hex ~contract_name ~circuit_name
+          ~map_name midnight_abi
+      with
+      | Error errors -> (false, errors)
+      | Ok replay_input -> (
+          let expected_replay_input_status =
+            sha256_status_json
+              ~name:("map-lookup-" ^ case_name ^ "-replay-input")
+              replay_input
+          in
+          let digest_errors =
+            compare_json "payload.failClosedReplayInputArtifact"
+              expected_replay_input_status
+              (Option.value
+                 (json_path payload [ "failClosedReplayInputArtifact" ])
+                 ~default:`Null)
+            @ compare_json "artifactDigests.midnightAbi"
+                (json_sha256_status_json
+                   ~name:"ledger-map-lookup.midnight-abi.json" midnight_abi)
+                (Option.value
+                   (json_path json [ "artifactDigests"; "midnightAbi" ])
+                   ~default:`Null)
+            @ compare_json "artifactDigests.officialDirectMapLookupEvidence"
+                (sha256_status_json
+                   ~name:"ledger-map-lookup.official-direct-map-evidence.json"
+                   official_text)
+                (Option.value
+                   (json_path json
+                      [ "artifactDigests"; "officialDirectMapLookupEvidence" ])
+                   ~default:`Null)
+          in
+          let machine_errors =
+            match map_lookup_fail_closed_machine_diagnostics json payload with
+            | Error errors -> errors
+            | Ok rows -> compare_json "map lookup fail-closed machine diagnostics"
+                           (`List persisted) (`List rows)
+          in
+          let adapter_errors =
+            with_temp_replay_dir (fun dir ->
+                let proof_artifacts_file =
+                  write_temp_text_file dir "contract.proof-artifacts.json" "{}\n"
+                in
+                let replay_input_path =
+                  write_temp_text_file dir
+                    "contract.midnight-map-lookup-fail-closed-input.json"
+                    replay_input
+                in
+                let validation =
+                  Backend.official_replay_input_validation_json
+                    ~requested_official:true ~output_dir:dir
+                    ~midnight_abi ~proof_artifacts_file
+                    ~replay_input_path:(Some replay_input_path)
+                in
+                if validation.Backend.replay_input_valid then
+                  [
+                    "map lookup fail-closed exact replay unexpectedly validated";
+                  ]
+                else
+                  let failures =
+                    String.concat "\n"
+                      validation.Backend.replay_input_failures
+                  in
+                  let expected_fragment =
+                    expected_code ^ ":input-adapter:mapLookupEvidence:"
+                    ^ map_name
+                  in
+                  let failure_errors =
+                    if string_contains failures expected_fragment then []
+                    else
+                      [
+                        Printf.sprintf
+                          "map lookup fail-closed exact replay expected failure fragment %S, got [%s]"
+                          expected_fragment failures;
+                      ]
+                  in
+                  let validation_json = validation.Backend.replay_input_json in
+                  let common_errors =
+                    []
+                    |> require_json_contains "map lookup fail-closed"
+                         {|"section":"mapLookupEvidence"|} validation_json
+                    |> require_json_contains "map lookup fail-closed"
+                         {|"membershipMatched":false|} validation_json
+                    |> require_json_contains "map lookup fail-closed"
+                         {|"membershipProofRequired":true|} validation_json
+                    |> require_json_contains "map lookup fail-closed"
+                         {|"membershipProofStatus":"blocked-official-map-membership-proof-not-lowered"|}
+                         validation_json
+                    |> require_json_contains "map lookup fail-closed"
+                         {|"selectedValueMembershipBindingStatus":"blocked-map-membership-proof-not-lowered"|}
+                         validation_json
+                    |> require_json_contains "map lookup fail-closed"
+                         {|"payloadRedacted":true|} validation_json
+                    |> require_json_not_contains "map lookup fail-closed"
+                         map_lookup_selected_key_hex validation_json
+                  in
+                  let case_errors =
+                    match case_name with
+                    | "missing-selected-key" ->
+                        []
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotPresent":true|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedKeyValuePresent":true|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"blockedBySelectedKeyValidation":false|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotCommitmentPresent":true|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotCommitmentStatus":"adapter-snapshot-commitment-computed"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedEntryCommitmentMaterialPresent":false|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedEntryCommitmentStatus":"blocked-selected-entry-membership-not-matched"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-snapshot-commitment"|}
+                             validation_json
+                        |> require_json_not_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+                             validation_json
+                        |> require_json_not_contains "map lookup fail-closed"
+                             map_lookup_missing_selected_key_hex validation_json
+                    | "missing-selected-key-row" ->
+                        let materialization_failure =
+                          "official-proof-runner-replay-map-lookup-selected-key-not-materialized:input-adapter:mapLookupEvidence:account_key"
+                        in
+                        let materialization_errors =
+                          if string_contains failures materialization_failure then
+                            []
+                          else
+                            [
+                              "map lookup fail-closed expected companion failure "
+                              ^ materialization_failure;
+                            ]
+                        in
+                        materialization_errors
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotPresent":true|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedKeyValuePresent":false|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"blockedBySelectedKeyValidation":true|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotCommitmentPresent":true|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotCommitmentStatus":"adapter-snapshot-commitment-computed"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedEntryCommitmentMaterialPresent":false|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedEntryCommitmentStatus":"blocked-selected-entry-membership-not-matched"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-snapshot-commitment"|}
+                             validation_json
+                        |> require_json_not_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+                             validation_json
+                    | "missing-snapshot" ->
+                        []
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotPresent":false|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedKeyValuePresent":true|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"blockedBySelectedKeyValidation":false|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotCommitmentPresent":false|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotCommitmentStatus":"blocked-map-snapshot-commitment-unavailable"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedEntryCommitmentMaterialPresent":false|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedEntryCommitmentStatus":"blocked-selected-entry-membership-not-matched"|}
+                             validation_json
+                        |> require_json_not_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-snapshot-commitment"|}
+                             validation_json
+                        |> require_json_not_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+                             validation_json
+                    | _ ->
+                        [
+                          "map lookup fail-closed exact replay unsupported case "
+                          ^ case_name;
+                        ]
+                  in
+                  failure_errors @ common_errors @ case_errors)
+          in
+          let errors = digest_errors @ machine_errors @ adapter_errors in
+          (errors = [], errors)))
+
 let rec private_values_redacted = function
   | `Assoc fields ->
       let private_payload =
@@ -622,6 +1282,16 @@ let validate_generated_invalid json =
       (exact_replay && errors = [], errors)
   | Some "source", None ->
       (false, add_error errors "payload expected value for exact source replay")
+  | Some "map-lookup-fail-closed", Some payload ->
+      let exact_replay, exact_errors =
+        generated_map_lookup_fail_closed_replay json payload
+      in
+      let errors = errors @ exact_errors in
+      (exact_replay && errors = [], errors)
+  | Some "map-lookup-fail-closed", None ->
+      ( false,
+        add_error errors
+          "payload expected value for exact map lookup fail-closed replay" )
   | _ -> (false, errors)
 
 let validate_proof_runner_raw json =

@@ -8503,8 +8503,8 @@ let assert_generated_map_proof_spoof_fixtures () =
 
 let assert_generated_map_lookup_fail_closed_fixtures () =
   let fixtures = Model.map_lookup_fail_closed_fixtures () in
-  if List.length fixtures <> 2 then
-    failwith "generated map lookup fail-closed fixture matrix must have 2 cases";
+  if List.length fixtures <> 3 then
+    failwith "generated map lookup fail-closed fixture matrix must have 3 cases";
   fixtures
   |> List.iter (fun fixture ->
          assert_no_model_violations
@@ -10030,8 +10030,8 @@ let rec replay_value_for_abi_boundary label ?bytes_hex ?(integer = "10")
 
 let map_abi_contract_replay_input_for ?(extra_top_level_fields = "")
     ?(selected_key_hex = map_lookup_selected_key_hex) ?map_key_hex
-    ?(include_ledger_snapshot = true) ~contract_name ~circuit_name ~map_name
-    () =
+    ?(include_selected_key = true) ?(include_ledger_snapshot = true)
+    ~contract_name ~circuit_name ~map_name () =
   let map_key_hex = Option.value map_key_hex ~default:selected_key_hex in
   let label = "map ABI replay input " ^ circuit_name in
   let abi = replay_abi_json label "ledger-map-lookup" in
@@ -10053,17 +10053,19 @@ let map_abi_contract_replay_input_for ?(extra_top_level_fields = "")
          ("backendMode", `String "official-direct-zkir");
          ("circuit", `String circuit_name);
          ( "entryArguments",
-           `List
-             [
-               `Assoc
-                 [
-                   ("compactName", `String selected_key_name);
-                   ( "value",
-                     replay_value_for_abi_boundary label
-                       ~bytes_hex:selected_key_hex ~integer:"7"
-                       selected_key_boundary );
-                 ];
-             ] );
+           if include_selected_key then
+             `List
+               [
+                 `Assoc
+                   [
+                     ("compactName", `String selected_key_name);
+                     ( "value",
+                       replay_value_for_abi_boundary label
+                         ~bytes_hex:selected_key_hex ~integer:"7"
+                         selected_key_boundary );
+                   ];
+               ]
+           else `List [] );
          ( "ledgerSnapshots",
            if include_ledger_snapshot then
              `List
@@ -10239,6 +10241,10 @@ let map_lookup_fail_closed_replay_input
       map_abi_contract_replay_input_for ~contract_name:fixture.contract_name
         ~circuit_name:fixture.circuit_name ~map_name:fixture.map_name
         ~map_key_hex:map_lookup_missing_selected_key_hex ()
+  | Model.Map_lookup_missing_selected_key_row ->
+      map_abi_contract_replay_input_for ~contract_name:fixture.contract_name
+        ~circuit_name:fixture.circuit_name ~map_name:fixture.map_name
+        ~include_selected_key:false ()
   | Model.Map_lookup_missing_snapshot ->
       map_abi_contract_replay_input_for ~contract_name:fixture.contract_name
         ~circuit_name:fixture.circuit_name ~map_name:fixture.map_name
@@ -10247,15 +10253,25 @@ let map_lookup_fail_closed_replay_input
 let map_lookup_fail_closed_replay_payload
     (fixture : Model.map_lookup_fail_closed_fixture) =
   let replay_input = map_lookup_fail_closed_replay_input fixture in
-  let ledger_snapshot_row_present, supplied_map_key_redacted, supplied_key_digest =
+  let ( selected_key_row_present,
+        ledger_snapshot_row_present,
+        supplied_map_key_redacted,
+        supplied_key_digest ) =
     match fixture.map_lookup_case with
     | Model.Map_lookup_missing_selected_key ->
         ( true,
           true,
+          true,
           `String
             (Cabol_midnight.Backend.sha256_hex
                map_lookup_missing_selected_key_hex) )
-    | Model.Map_lookup_missing_snapshot -> (false, false, `Null)
+    | Model.Map_lookup_missing_selected_key_row ->
+        ( false,
+          true,
+          true,
+          `String
+            (Cabol_midnight.Backend.sha256_hex map_lookup_selected_key_hex) )
+    | Model.Map_lookup_missing_snapshot -> (true, false, false, `Null)
   in
   let payload_json =
     `Assoc
@@ -10268,6 +10284,7 @@ let map_lookup_fail_closed_replay_payload
         ("mapName", `String fixture.map_name);
         ("selectedKeyCompactName", `String fixture.selected_key_compact_name);
         ("selectedKeyRedacted", `Bool true);
+        ("selectedKeyRowPresent", `Bool selected_key_row_present);
         ("ledgerSnapshotRowPresent", `Bool ledger_snapshot_row_present);
         ("suppliedMapKeyRedacted", `Bool supplied_map_key_redacted);
         ( "selectedKeyDigest",
@@ -12887,6 +12904,9 @@ let assert_map_lookup_fail_closed_invalid_replay label (json : Yojson.Safe.t) =
     | "missing-selected-key" ->
         map_abi_contract_replay_input_for ~contract_name ~circuit_name ~map_name
           ~map_key_hex:map_lookup_missing_selected_key_hex ()
+    | "missing-selected-key-row" ->
+        map_abi_contract_replay_input_for ~contract_name ~circuit_name ~map_name
+          ~include_selected_key:false ()
     | "missing-snapshot" ->
         map_abi_contract_replay_input_for ~contract_name ~circuit_name ~map_name
           ~include_ledger_snapshot:false ()
@@ -12905,11 +12925,14 @@ let assert_map_lookup_fail_closed_invalid_replay label (json : Yojson.Safe.t) =
     [ "payload"; "failClosedReplayInputArtifact"; "contentDigest" ]
     json;
   assert_bool [ "payload"; "selectedKeyRedacted" ] true json;
+  assert_bool [ "payload"; "selectedKeyRowPresent" ]
+    (not (String.equal case_name "missing-selected-key-row"))
+    json;
   assert_bool [ "payload"; "ledgerSnapshotRowPresent" ]
-    (String.equal case_name "missing-selected-key")
+    (not (String.equal case_name "missing-snapshot"))
     json;
   assert_bool [ "payload"; "suppliedMapKeyRedacted" ]
-    (String.equal case_name "missing-selected-key")
+    (not (String.equal case_name "missing-snapshot"))
     json;
   assert_private_values_redacted label payload;
   let abi = replay_abi_json label abi_fixture in
@@ -12940,50 +12963,83 @@ let assert_map_lookup_fail_closed_invalid_replay label (json : Yojson.Safe.t) =
   in
   assert_contains_text label {|"section":"mapLookupEvidence"|} validation_json;
   assert_contains_text label {|"membershipMatched":false|} validation_json;
-  if String.equal case_name "missing-selected-key" then (
-    assert_contains_text label {|"mapSnapshotPresent":true|} validation_json;
-    assert_contains_text label {|"selectedKeyValuePresent":true|}
-      validation_json;
-    assert_contains_text label {|"mapSnapshotCommitmentPresent":true|}
-      validation_json;
-    assert_contains_text label
-      {|"mapSnapshotCommitmentStatus":"adapter-snapshot-commitment-computed"|}
-      validation_json;
-    assert_contains_text label
-      {|"selectedEntryCommitmentMaterialPresent":false|}
-      validation_json;
-    assert_contains_text label
-      {|"selectedEntryCommitmentStatus":"blocked-selected-entry-membership-not-matched"|}
-      validation_json;
-    assert_contains_text label
-      {|"derivationKind":"map-lookup-snapshot-commitment"|}
-      validation_json;
-    assert_not_contains_text label
-      {|"derivationKind":"map-lookup-selected-entry-commitment"|}
-      validation_json;
-    assert_not_contains_text label map_lookup_missing_selected_key_hex
-      validation_json)
-  else (
-    assert_contains_text label {|"mapSnapshotPresent":false|} validation_json;
-    assert_contains_text label {|"selectedKeyValuePresent":true|}
-      validation_json;
-    assert_contains_text label {|"mapSnapshotCommitmentPresent":false|}
-      validation_json;
-    assert_contains_text label
-      {|"mapSnapshotCommitmentStatus":"blocked-map-snapshot-commitment-unavailable"|}
-      validation_json;
-    assert_contains_text label
-      {|"selectedEntryCommitmentMaterialPresent":false|}
-      validation_json;
-    assert_contains_text label
-      {|"selectedEntryCommitmentStatus":"blocked-selected-entry-membership-not-matched"|}
-      validation_json;
-    assert_not_contains_text label
-      {|"derivationKind":"map-lookup-snapshot-commitment"|}
-      validation_json;
-    assert_not_contains_text label
-      {|"derivationKind":"map-lookup-selected-entry-commitment"|}
-      validation_json);
+  (match case_name with
+  | "missing-selected-key" ->
+      assert_contains_text label {|"mapSnapshotPresent":true|} validation_json;
+      assert_contains_text label {|"selectedKeyValuePresent":true|}
+        validation_json;
+      assert_contains_text label {|"blockedBySelectedKeyValidation":false|}
+        validation_json;
+      assert_contains_text label {|"mapSnapshotCommitmentPresent":true|}
+        validation_json;
+      assert_contains_text label
+        {|"mapSnapshotCommitmentStatus":"adapter-snapshot-commitment-computed"|}
+        validation_json;
+      assert_contains_text label
+        {|"selectedEntryCommitmentMaterialPresent":false|}
+        validation_json;
+      assert_contains_text label
+        {|"selectedEntryCommitmentStatus":"blocked-selected-entry-membership-not-matched"|}
+        validation_json;
+      assert_contains_text label
+        {|"derivationKind":"map-lookup-snapshot-commitment"|}
+        validation_json;
+      assert_not_contains_text label
+        {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+        validation_json;
+      assert_not_contains_text label map_lookup_missing_selected_key_hex
+        validation_json
+  | "missing-selected-key-row" ->
+      assert_contains_text label
+        "official-proof-runner-replay-map-lookup-selected-key-not-materialized:input-adapter:mapLookupEvidence:account_key"
+        failures;
+      assert_contains_text label {|"mapSnapshotPresent":true|} validation_json;
+      assert_contains_text label {|"selectedKeyValuePresent":false|}
+        validation_json;
+      assert_contains_text label {|"blockedBySelectedKeyValidation":true|}
+        validation_json;
+      assert_contains_text label {|"mapSnapshotCommitmentPresent":true|}
+        validation_json;
+      assert_contains_text label
+        {|"mapSnapshotCommitmentStatus":"adapter-snapshot-commitment-computed"|}
+        validation_json;
+      assert_contains_text label
+        {|"selectedEntryCommitmentMaterialPresent":false|}
+        validation_json;
+      assert_contains_text label
+        {|"selectedEntryCommitmentStatus":"blocked-selected-entry-membership-not-matched"|}
+        validation_json;
+      assert_contains_text label
+        {|"derivationKind":"map-lookup-snapshot-commitment"|}
+        validation_json;
+      assert_not_contains_text label
+        {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+        validation_json
+  | "missing-snapshot" ->
+      assert_contains_text label {|"mapSnapshotPresent":false|} validation_json;
+      assert_contains_text label {|"selectedKeyValuePresent":true|}
+        validation_json;
+      assert_contains_text label {|"blockedBySelectedKeyValidation":false|}
+        validation_json;
+      assert_contains_text label {|"mapSnapshotCommitmentPresent":false|}
+        validation_json;
+      assert_contains_text label
+        {|"mapSnapshotCommitmentStatus":"blocked-map-snapshot-commitment-unavailable"|}
+        validation_json;
+      assert_contains_text label
+        {|"selectedEntryCommitmentMaterialPresent":false|}
+        validation_json;
+      assert_contains_text label
+        {|"selectedEntryCommitmentStatus":"blocked-selected-entry-membership-not-matched"|}
+        validation_json;
+      assert_not_contains_text label
+        {|"derivationKind":"map-lookup-snapshot-commitment"|}
+        validation_json;
+      assert_not_contains_text label
+        {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+        validation_json
+  | _ ->
+      failwith (label ^ " unsupported map lookup fail-closed case " ^ case_name));
   assert_contains_text label {|"membershipProofRequired":true|}
     validation_json;
   assert_contains_text label
@@ -13127,6 +13183,31 @@ let invalid_replay_file_exact_count result =
          else count)
        0
 
+let assert_map_lookup_fail_closed_production_exact label
+    (result : Cabol_midnight.Replay_file.result) =
+  let map_files =
+    result.files
+    |> List.filter_map (fun file ->
+           match
+             Yojson.Safe.from_file file.Cabol_midnight.Replay_file.path
+           with
+           | json
+             when json_string_path json [ "payloadKind" ]
+                  = Some "map-lookup-fail-closed" ->
+               Some file
+           | _ -> None)
+  in
+  if map_files = [] then
+    failwith
+      (label ^ " production replay should include map lookup fail-closed files");
+  map_files
+  |> List.iter (fun file ->
+         if not file.Cabol_midnight.Replay_file.exact_replay then
+           failwith
+             (Printf.sprintf
+                "%s production replay did not exact-check map lookup fail-closed file %s"
+                label file.Cabol_midnight.Replay_file.path))
+
 let assert_production_replay_summary_fields label result ~supported ~valid
     ~invalid ~skipped ~exact ~generic =
   let summary = Cabol_midnight.Replay_file.to_yojson result in
@@ -13185,6 +13266,7 @@ let assert_production_generated_invalid_replay_summary label output_dir
   if invalid_replay_file_exact_count result = 0 then
     failwith
       (label ^ " production replay should exact-rerun generated source files");
+  assert_map_lookup_fail_closed_production_exact label result;
   let exact_count = invalid_replay_file_exact_count result in
   assert_production_replay_summary_fields label result ~supported:expected_count
     ~valid:expected_count ~invalid:0 ~skipped:0

@@ -3776,7 +3776,8 @@ trusted ABI contract, and re-runs
 without exposing raw map keys, values, or malformed ABI payload strings.
 The generated invalid-profile harness now also carries
 `map-lookup-fail-closed` replay payloads for missing selected-key
-membership and missing map snapshot rows. The missing-selected-key case
+membership, omitted selected-key rows, and missing map snapshot rows.
+The missing-selected-key case
 reconstructs a full `LEDGER-MAP-LOOKUP.lookup_balance` replay with
 distinct selected and ledger map keys, expects
 `official-proof-runner-replay-map-lookup-key-not-found` in
@@ -3784,7 +3785,14 @@ distinct selected and ledger map keys, expects
 `membershipMatched: false`, computed snapshot commitment metadata,
 absent selected-entry material, blocked membership/selected-value
 membership statuses, redacted key material, and no proof-runner
-invocation. The missing-snapshot case omits the `ledgerSnapshots`
+invocation. The omitted selected-key row case keeps a valid map
+snapshot but removes `entryArguments/account_key`, expects
+`official-proof-runner-replay-map-lookup-selected-key-not-found` plus
+the selected-key-not-materialized failure, records
+`selectedKeyValuePresent: false` /
+`blockedBySelectedKeyValidation: true`, and still proves raw key
+material stays redacted. The missing-snapshot case omits the
+`ledgerSnapshots`
 `balances` row, expects
 `official-proof-runner-replay-map-lookup-snapshot-not-found`, keeps the
 selected public key row redacted/digest-only, and proves no snapshot,
@@ -3904,8 +3912,9 @@ source spans, including generated duplicate `ENTRY-POINT` `TARGET015`,
 ABI-boundary adapter/proof-setup failures, map proof ABI contract
 failures, replay-supplied map proof-semantic spoofing
 (`derivedProofInputs`, `mapLookupEvidence`, `membershipProof`, and
-`selectedValueMembershipBinding`), missing-selected-key and
-missing-snapshot map lookup fail-closed evidence, and malformed
+`selectedValueMembershipBinding`), missing-selected-key membership,
+omitted selected-key row, missing-snapshot map lookup fail-closed
+evidence, and malformed
 direct-emitter artifact failures.
 The generated map ABI matrix now covers missing, non-object,
 and nested-malformed proof-contract shapes for all four required map

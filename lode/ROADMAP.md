@@ -222,8 +222,11 @@ against those embedded manifest/proof-index machine projections and
 rejects tampered projections; it also recomputes generated invalid replay
 `replayPayload` SHA-256 digests before accepting replay files, and exact
 source replay now covers parser, frontend-validation, and lowerer replay
-kinds for generated invalid `payloadKind: "source"` artifacts. It now
-also exact-checks generated direct-comparison wrapper files against the
+kinds for generated invalid `payloadKind: "source"` artifacts. It also
+exact-checks generated `payloadKind: "map-lookup-fail-closed"` artifacts
+for membership-miss, omitted selected-key-row, and missing-snapshot
+fixtures by rebuilding the ABI/replay input and rerunning the adapter.
+It now also exact-checks generated direct-comparison wrapper files against the
 embedded raw comparison artifact and
 `manifest.directZkirComparisonStatus`, rejecting tampered manifest
 projections before accepting replay files. Those checks also bind the
@@ -554,8 +557,9 @@ replay harness now covers the full four-field by
 missing/non-object/nested-malformed shape matrix for that ABI contract
 surface, plus replay-supplied map proof-semantic spoofing of
 `derivedProofInputs`, `mapLookupEvidence`, `membershipProof`, and
-`selectedValueMembershipBinding`, plus missing-selected-key and
-missing-snapshot map-lookup fail-closed paths; it shrink-locks the
+`selectedValueMembershipBinding`, plus missing-selected-key membership,
+omitted selected-key row, and missing-snapshot map-lookup fail-closed
+paths; it shrink-locks the
 field/shape, spoof case, or fail-closed case while persisting only
 mutation recipes, redaction flags, and digests. The missing-snapshot
 generated replay omits the `ledgerSnapshots/balances` row, expects
