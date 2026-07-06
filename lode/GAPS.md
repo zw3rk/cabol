@@ -276,6 +276,22 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > facts as standalone fixes. The next useful Bank-00 pass should target a
 > narrow prepared CEK/helper bridge for the exact three-output data/value tail
 > after those facts are already available.
+> A follow-up Bank-00 CEK-frame scratch added definitional
+> `runSteps` rewrite lemmas for `Return (LeftApplicationToTerm ...)`,
+> `Eval (Apply ...)`, and `Eval (Builtin ...)` in the same
+> `TheoremsSignerRedeemerEqualsIntegerTailTrace` module. The first trace
+> (`/tmp/cabol-bank00-frame-step-trace.log`) stepped the residual from a
+> `State.Return` with a `LeftApplicationToTerm` frame to the next
+> `State.Eval` at fuel 9708. Adding the apply/builtin head reducers moved the
+> trace to evaluation of the first `EqualsInteger` argument at fuel 9704
+> (`/tmp/cabol-bank00-builtin-arg-trace-3.log`, 1,733 lines), confirming the
+> current blocker is the generated output-count term over `dbi_12`, not the
+> outer CEK frame plumbing. The matching strict
+> `CabolBlaster.TheoremsSignerRedeemerFrameSteppedTail` still timed out under
+> a 300s direct Lean cap, so do not retry deterministic CEK frame stepping as
+> a standalone closure. The next Bank-00 pass should target the whole
+> first-argument output-count term or a semantic bridge from the available
+> output-data address/lovelace facts into that generated count expression.
 > A follow-up Bank-00 constructor-tag/datum-shape scratch in the same
 > workspace split the current redeemer `Data.Constr` tag and simplified
 > the spending datum shape before tracing the final residual. The
