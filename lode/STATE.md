@@ -2061,6 +2061,23 @@ in `/tmp/cabol-bank07-fully-indexed-20260706` with
 work after source Blasterization, not on missing indexed witness
 coverage.
 
+2026-07-06 bank-07 output-count witness follow-up: the theorem source
+now restores the exact `OUTPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 1` and
+`OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1` side conditions while
+keeping the indexed asset, datum, and lovelace witnesses. These count
+witnesses are semantically required because the validator still enforces
+one bank continuation and one account continuation, and an unconstrained
+attacker address could otherwise be another script output. A fresh
+non-reused run in `/tmp/cabol-bank07-indexed-counts-20260706` built
+`Spec`, prep-CEK `Prepared`, and `Obligations` for the same
+nonrecursive 132,205-byte / 1,606-line / 235-builtin profile, then
+timed out only in `CabolBlaster.Theorems` after the full 1200s cap. A
+scratch residual trace at `/tmp/cabol-bank07-counts-trace.log` leaves
+six final branches with large redeemer-field matcher facts plus the
+prepared `isSuccessful` tail; a manual redeemer-field split scratch also
+timed out under a 240s cap. Keep Bank-07 classified as theorem/proof
+shape after source-witness repair.
+
 2026-07-02 bank-08 follow-up: the self-collision token-escape theorem
 now carries the same account-balance transition witnesses: bank input
 lovelace, updated-account equality, and non-negative account balance.
@@ -2119,8 +2136,14 @@ indexed account output token/datum witnesses, and an indexed attacker
 address asset output. This removes the remaining aggregate asset-total
 and datum-count source witnesses from the exploit theorem. Lightweight
 parser/generator coverage exercises the new indexed asset-total
-predicates; no fresh full strict Bank-08 proof run has been promoted from
-this rewrite yet, so Bank-08 remains on the strict proof-closure list.
+predicates. A fresh non-reused run in
+`/tmp/cabol-bank08-fully-indexed-20260706` built `Spec`, prep-CEK
+`Prepared`, and `Obligations` for the nonrecursive 194,591-byte /
+2,348-line / 335-builtin profile, then timed out only in
+`CabolBlaster.Theorems` after the full 1200s cap. The source now also
+restores the exact bank/account output script-count witnesses for the
+same reason as Bank-07; no fresh full Bank-08 proof after that count
+restoration has been promoted yet.
 
 2026-07-02 bank-02 follow-up: the source theorem keeps exact
 account-script input and account-script output counts, while the

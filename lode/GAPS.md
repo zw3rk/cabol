@@ -1080,6 +1080,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > 235-builtin profile, but `CabolBlaster.Theorems` still timed out after
 > the full 1200s Lake cap. Bank-07 is now classified as final
 > theorem/proof-search work after indexed source Blasterization.
+> A later 2026-07-06 source repair restored exact Bank-07 bank/account
+> output-count witnesses while keeping the indexed asset/datum/lovelace
+> witnesses. This is semantically required because the validator enforces
+> exactly one bank continuation and one account continuation. The fresh
+> `/tmp/cabol-bank07-indexed-counts-20260706` run still built `Spec`,
+> prep-CEK `Prepared`, and `Obligations`, then timed out only in
+> `CabolBlaster.Theorems` after the full 1200s Lake cap. A residual
+> trace leaves six final branches; a manual redeemer-field split scratch
+> also timed out under 240s, so do not promote broad redeemer splitting
+> as a standalone Bank-07 fix.
 > Bank-04 and bank-05 now carry their account-balance transition
 > equation witnesses and also still time out in `CabolBlaster.Theorems`
 > after 300s. A later bank-04 source-pruning pass removed proof-only
@@ -1239,6 +1249,12 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > strict Bank-08 proof run has been promoted from that rewrite yet, so
 > it remains open for strict proof closure rather than source
 > Blasterization.
+> A fresh `/tmp/cabol-bank08-fully-indexed-20260706` run after the
+> indexed rewrite built `Spec`, prep-CEK `Prepared`, and `Obligations`,
+> then timed out only in `CabolBlaster.Theorems` after the full 1200s
+> Lake cap. Bank-08 now also carries the exact bank/account output-count
+> witnesses for semantic alignment with the validator, but that
+> count-restored source has not yet had a promoted full strict proof run.
 > Bank-09, bank-10, and the bank-11..13 cheque fixtures now carry their
 > remaining obvious runtime-guard witnesses in source; bank-12
 > `Spec`/`Obligations` verifies the new owner-hash witness, but a

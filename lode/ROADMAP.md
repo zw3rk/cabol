@@ -3521,6 +3521,15 @@ dependencies.
   235-builtin profile, then timed out in `CabolBlaster.Theorems` after
   the full 1200s Lake cap. Treat Bank 07 as final theorem/proof-search
   work after indexed source Blasterization.
+  A later 2026-07-06 Bank 07 source repair restored the exact
+  bank/account output-count witnesses while preserving the indexed
+  asset, datum, and lovelace witnesses. The fresh
+  `/tmp/cabol-bank07-indexed-counts-20260706` run still built `Spec`,
+  prep-CEK `Prepared`, and `Obligations`, then timed out only in
+  `CabolBlaster.Theorems` after the full 1200s cap. A residual trace
+  leaves six final branches, and a manual redeemer-field split scratch
+  also timed out under 240s, so keep the next Bank 07 pass focused on a
+  smaller branch-local proof bridge rather than broad redeemer splitting.
   Bank 08 now carries bank input lovelace, updated-account equality, and
   non-negative account balance in its theorem witness. Its fresh
   non-theorem targets build with a nonrecursive profile, but warmed
@@ -3557,6 +3566,12 @@ dependencies.
   aggregate asset-total and datum-count theorem witnesses. No fresh full
   strict Bank-08 proof run has been promoted from that rewrite yet, so
   keep it on strict proof closure rather than source Blasterization.
+  A fresh `/tmp/cabol-bank08-fully-indexed-20260706` run after that
+  rewrite built `Spec`, prep-CEK `Prepared`, and `Obligations`, then
+  timed out only in `CabolBlaster.Theorems` after the full 1200s Lake
+  cap. Bank 08 now also carries the exact bank/account output-count
+  witnesses for validator alignment; a full strict run after that count
+  restoration is still open.
   Bank 02 now keeps exact account input and account output counts while
   using lower-bound account datum-field hypotheses (`COUNT AT LEAST 1`).
   The exact account-output count is intentional because
@@ -5609,8 +5624,8 @@ dependencies.
   bank-02, bank-03, bank-06, bank-11, bank-12, and bank-13 are strict
   `Valid`, while bank-00, bank-01, bank-04, bank-05, and bank-07 through
   bank-10 remain open for optimizer/proof-shape/theorem scale. The
-  2026-07-06 Bank-07 fully indexed theorem timeout is strict
-  proof-search, not missing Blasterization. Keep the
+  2026-07-06 Bank-07 fully indexed plus output-count theorem timeout is
+  strict proof-search, not missing Blasterization. Keep the
   corpus organized so each
   translated challenge can be
   regenerated and checked independently. `make audit-cardano-ctf` is the
