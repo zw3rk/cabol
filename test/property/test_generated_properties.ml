@@ -10245,6 +10245,45 @@ let invalid_replay_file_exact_count result =
          else count)
        0
 
+let assert_production_replay_summary_fields label result ~supported ~valid
+    ~invalid ~skipped ~exact ~generic =
+  let summary = Cabol_midnight.Replay_file.to_yojson result in
+  assert_int [ "supportedCount" ] supported summary;
+  assert_int [ "supportedFileCount" ] supported summary;
+  assert_int [ "validCount" ] valid summary;
+  assert_int [ "validFileCount" ] valid summary;
+  assert_int [ "invalidCount" ] invalid summary;
+  assert_int [ "invalidFileCount" ] invalid summary;
+  assert_int [ "skippedJsonCount" ] skipped summary;
+  assert_int [ "skippedFileCount" ] skipped summary;
+  assert_int [ "unsupportedFileCount" ] skipped summary;
+  assert_int [ "totalFileCount" ]
+    (List.length result.Cabol_midnight.Replay_file.files)
+    summary;
+  assert_int [ "exactReplayCount" ] exact summary;
+  assert_int [ "genericReplayCount" ] generic summary;
+  assert_int [ "exactReplayCount" ]
+    (Cabol_midnight.Replay_file.exact_replay_count result)
+    summary;
+  assert_int [ "genericReplayCount" ]
+    (Cabol_midnight.Replay_file.generic_replay_count result)
+    summary;
+  assert_string [ "status" ]
+    (if Cabol_midnight.Replay_file.has_errors result then "failed" else "ok")
+    summary;
+  match json_list_path summary [ "files" ] with
+  | Some files
+    when List.length files
+         = List.length result.Cabol_midnight.Replay_file.files ->
+      ()
+  | Some files ->
+      failwith
+        (Printf.sprintf
+           "%s replay summary files length %d, expected %d" label
+           (List.length files)
+           (List.length result.Cabol_midnight.Replay_file.files))
+  | None -> failwith (label ^ " replay summary missing files array")
+
 let assert_production_generated_invalid_replay_summary label output_dir
     expected_count =
   let result = Cabol_midnight.Replay_file.replay_path output_dir in
@@ -10263,7 +10302,11 @@ let assert_production_generated_invalid_replay_summary label output_dir
          label result.valid_count result.invalid_count expected_count);
   if invalid_replay_file_exact_count result = 0 then
     failwith
-      (label ^ " production replay should exact-rerun generated source files")
+      (label ^ " production replay should exact-rerun generated source files");
+  let exact_count = invalid_replay_file_exact_count result in
+  assert_production_replay_summary_fields label result ~supported:expected_count
+    ~valid:expected_count ~invalid:0 ~skipped:0
+    ~exact:exact_count ~generic:(expected_count - exact_count)
 
 let tamper_invalid_replay_payload_digest label json =
   let artifact_digests =
@@ -11932,6 +11975,12 @@ let assert_production_proof_runner_replay_summary cfg counts =
           (Printf.sprintf
              "production proof-runner replay exact-checked %d files, expected %d"
              exact_count counts.exact_replay_file_count);
+      assert_production_replay_summary_fields
+        "production proof-runner replay" result
+        ~supported:counts.replay_file_count ~valid:counts.replay_file_count
+        ~invalid:0 ~skipped:counts.skipped_replay_file_count
+        ~exact:counts.exact_replay_file_count
+        ~generic:counts.generic_replay_file_count;
       let wrapper_count, exact_wrapper_count =
         result.files
         |> List.fold_left
@@ -12717,6 +12766,13 @@ let assert_production_direct_comparison_replay_summary cfg counts =
           (Printf.sprintf
              "production direct-comparison replay exact-checked %d files, expected %d"
              exact_count counts.direct_exact_replay_file_count);
+      assert_production_replay_summary_fields
+        "production direct-comparison replay" result
+        ~supported:counts.direct_replay_file_count
+        ~valid:counts.direct_replay_file_count ~invalid:0
+        ~skipped:counts.direct_skipped_replay_file_count
+        ~exact:counts.direct_exact_replay_file_count
+        ~generic:counts.direct_generic_replay_file_count;
       let wrapper_count, exact_wrapper_count =
         result.files
         |> List.fold_left

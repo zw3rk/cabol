@@ -1750,7 +1750,12 @@ checks and match exactly one known generated proof-runner scenario
 contract; duplicate raw Boolean identity and `Uint<64>` range-failure
 shapes remain valid but generic. The replay-file property tampers a raw
 `machineStatus.officialSuccessAllowed` flag and requires production
-replay to reject the contradiction. Generated direct-comparison wrapper
+replay to reject the contradiction. Production replay summaries now also
+publish additive file-count aliases plus `exactReplayCount` and
+`genericReplayCount`; the generated invalid, proof-runner, and
+direct-comparison replay-file properties assert those fields against the
+same production replay result used for validation. Generated
+direct-comparison wrapper
 files now also report `exactReplay: true` only after the embedded
 `contract.direct-zkir-comparison.json` is self-consistent and
 `manifest.directZkirComparisonStatus` exactly matches the backend summary

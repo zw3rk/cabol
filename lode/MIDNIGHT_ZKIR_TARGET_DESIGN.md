@@ -9245,6 +9245,14 @@ One hundred-seventy-second implementation slice (2026-07-06):
   artifacts, 80 exact replays, and 4 valid generic raw artifacts. Replay
   still does not invoke the generator, compiler, serializer, proof tool,
   proof runner, or Compact.
+- The production replay summary JSON now also exposes additive
+  file-count aliases (`supportedFileCount`, `validFileCount`,
+  `invalidFileCount`, `skippedFileCount`, `unsupportedFileCount`, and
+  `totalFileCount`) plus `exactReplayCount` and `genericReplayCount`.
+  Generated invalid replay, proof-runner replay-file, and
+  direct-comparison replay-file properties assert those summary fields
+  against the same production replay result, so exact/generic coverage
+  can be consumed without re-scanning every row in `files`.
 
 One hundred-seventy-third implementation slice (2026-07-06):
 

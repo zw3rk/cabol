@@ -1480,6 +1480,28 @@ let replay_path input_path =
 
 let has_errors result = result.supported_count = 0 || result.invalid_count > 0
 
+let exact_replay_count result =
+  result.files
+  |> List.fold_left
+       (fun count file ->
+         if
+           file.artifact_kind <> Unsupported
+           && file.errors = [] && file.exact_replay
+         then count + 1
+         else count)
+       0
+
+let generic_replay_count result =
+  result.files
+  |> List.fold_left
+       (fun count file ->
+         if
+           file.artifact_kind <> Unsupported
+           && file.errors = [] && not file.exact_replay
+         then count + 1
+         else count)
+       0
+
 let file_result_to_yojson file =
   `Assoc
     [
@@ -1497,6 +1519,8 @@ let file_result_to_yojson file =
     ]
 
 let to_yojson result =
+  let exact_count = exact_replay_count result in
+  let generic_count = generic_replay_count result in
   `Assoc
     [
       ("format", `String "cabol-midnight-replay-summary");
@@ -1508,6 +1532,14 @@ let to_yojson result =
       ("validCount", `Int result.valid_count);
       ("invalidCount", `Int result.invalid_count);
       ("skippedJsonCount", `Int result.skipped_count);
+      ("totalFileCount", `Int (List.length result.files));
+      ("supportedFileCount", `Int result.supported_count);
+      ("validFileCount", `Int result.valid_count);
+      ("invalidFileCount", `Int result.invalid_count);
+      ("skippedFileCount", `Int result.skipped_count);
+      ("unsupportedFileCount", `Int result.skipped_count);
+      ("exactReplayCount", `Int exact_count);
+      ("genericReplayCount", `Int generic_count);
       ("files", `List (List.map file_result_to_yojson result.files));
     ]
 
@@ -1516,10 +1548,11 @@ let to_string result = to_yojson result |> Yojson.Safe.to_string
 let human_summary result =
   let header =
     Printf.sprintf
-      "Replay summary: %s supported=%d valid=%d invalid=%d skippedJson=%d"
+      "Replay summary: %s supported=%d valid=%d invalid=%d skippedJson=%d exactReplay=%d genericReplay=%d"
       (if has_errors result then "failed" else "ok")
       result.supported_count result.valid_count result.invalid_count
-      result.skipped_count
+      result.skipped_count (exact_replay_count result)
+      (generic_replay_count result)
   in
   let lines =
     result.files

@@ -5578,7 +5578,13 @@ proof-runner matrix now also report `exactReplay: true` when they are
 self-consistent and match exactly one known scenario contract. The full
 generated proof-runner replay directory contains 42 wrappers and 42 raw
 artifacts; production replay reports 80 exact files and keeps the four
-known duplicate raw shapes generic. Raw proof-runner self-consistency now
+known duplicate raw shapes generic. The production replay summary JSON now
+also carries additive file-count aliases (`supportedFileCount`,
+`validFileCount`, `invalidFileCount`, `skippedFileCount`,
+`unsupportedFileCount`, and `totalFileCount`) plus `exactReplayCount` and
+`genericReplayCount`, so CI and tooling can consume exact/generic replay
+coverage without re-scanning the `files` array. Raw proof-runner
+self-consistency now
 rejects contradictory top-level versus `machineStatus` success, gate, and
 promotion fields and inconsistent digest-binding completeness. The
 typed generated model
