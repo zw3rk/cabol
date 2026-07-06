@@ -145,6 +145,11 @@ type expression =
       semantic_domain : semantic_domain;
     }
 
+type inspect_replacing_mode =
+  | Inspect_replace_all
+  | Inspect_replace_first
+  | Inspect_replace_leading
+
 type statement =
   | Stmt_assign of {
       statement_id : model_id;
@@ -156,6 +161,14 @@ type statement =
       statement_id : model_id;
       target : expression;
       sources : expression list;
+      spelling : source_spelling;
+    }
+  | Stmt_inspect_replacing of {
+      statement_id : model_id;
+      target : expression;
+      mode : inspect_replacing_mode;
+      search : expression;
+      replacement : expression;
       spelling : source_spelling;
     }
   | Stmt_call of {
@@ -1946,6 +1959,10 @@ let statement_ids = function
       statement_id :: expression_ids target @ expression_ids source
   | Stmt_string_delimited_by_size { statement_id; target; sources; _ } ->
       statement_id :: expression_ids target @ List.concat_map expression_ids sources
+  | Stmt_inspect_replacing
+      { statement_id; target; search; replacement; _ } ->
+      statement_id :: expression_ids target @ expression_ids search
+      @ expression_ids replacement
   | Stmt_call { statement_id; arguments; returning; _ } ->
       statement_id
       :: List.concat_map expression_ids arguments
@@ -2490,6 +2507,61 @@ let midnight_index_selected_declaration =
     compact_name = "selected_byte";
     spelling = spelling "01 SELECTED-BYTE OCTET-VECTOR LENGTH 1.";
     canonical_pic = Some "PIC X(1)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
+let midnight_inspect_replacing_passing_text_declaration =
+  {
+    declaration_id =
+      "model:decl:midnight:inspect-replacing:passing-text";
+    source_name = "PASSING-TEXT";
+    compact_name = "passing_text";
+    spelling = spelling "05 PASSING-TEXT OCTET-VECTOR LENGTH 5.";
+    canonical_pic = Some "PIC X(5)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_inspect_replacing_search_byte_declaration =
+  {
+    declaration_id =
+      "model:decl:midnight:inspect-replacing:search-byte";
+    source_name = "SEARCH-BYTE";
+    compact_name = "search_byte";
+    spelling = spelling "05 SEARCH-BYTE OCTET-VECTOR LENGTH 1.";
+    canonical_pic = Some "PIC X(1)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_inspect_replacing_replacement_byte_declaration =
+  {
+    declaration_id =
+      "model:decl:midnight:inspect-replacing:replacement-byte";
+    source_name = "REPLACEMENT-BYTE";
+    compact_name = "replacement_byte";
+    spelling = spelling "05 REPLACEMENT-BYTE OCTET-VECTOR LENGTH 1.";
+    canonical_pic = Some "PIC X(1)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_inspect_replacing_text_data_declaration =
+  {
+    declaration_id = "model:decl:midnight:inspect-replacing:text-data";
+    source_name = "TEXT-DATA";
+    compact_name = "text_data";
+    spelling = spelling "01 TEXT-DATA OCTET-VECTOR LENGTH 5.";
+    canonical_pic = Some "PIC X(5)";
     canonical_usage = Usage_octet_vector;
     semantic_domain = Domain_byte_vector;
     privacy_role = Local_scratch;
@@ -5131,6 +5203,160 @@ let midnight_fixed_byte_index_program () =
         {
           outcome_id = "model:outcome:midnight:fixed-byte-index:program";
           return_value = Some "02";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_inspect_replacing_program () =
+  let passing_text =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:inspect-replacing:passing-text";
+        compact_name = "passing_text";
+      }
+  in
+  let search_byte =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:inspect-replacing:search-byte";
+        compact_name = "search_byte";
+      }
+  in
+  let replacement_byte =
+    Expr_variable
+      {
+        expression_id =
+          "model:expr:midnight:inspect-replacing:replacement-byte";
+        compact_name = "replacement_byte";
+      }
+  in
+  let text_data =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:inspect-replacing:text-data";
+        compact_name = "text_data";
+      }
+  in
+  let load_text =
+    Stmt_assign
+      {
+        statement_id = "model:stmt:midnight:inspect-replacing:load-text";
+        target = text_data;
+        source = passing_text;
+        spelling = spelling "MOVE PASSING-TEXT TO TEXT-DATA.";
+      }
+  in
+  let inspect =
+    Stmt_inspect_replacing
+      {
+        statement_id = "model:stmt:midnight:inspect-replacing:replace-all";
+        target = text_data;
+        mode = Inspect_replace_all;
+        search = search_byte;
+        replacement = replacement_byte;
+        spelling =
+          spelling
+            "INSPECT TEXT-DATA REPLACING ALL SEARCH-BYTE BY REPLACEMENT-BYTE.";
+      }
+  in
+  let return_value =
+    Stmt_return
+      {
+        statement_id = "model:stmt:midnight:inspect-replacing:return";
+        value = text_data;
+        spelling = spelling "GOBACK RETURNING TEXT-DATA.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:inspect-replacing:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments =
+        [
+          midnight_inspect_replacing_passing_text_declaration;
+          midnight_inspect_replacing_search_byte_declaration;
+          midnight_inspect_replacing_replacement_byte_declaration;
+        ];
+      statements = [ load_text; inspect; return_value ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:inspect-replacing:success";
+            return_value = Some "5a425a425a";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:inspect-replacing";
+    contract_name = "INSPECT-REPLACING-DIRECT-HANDOFF";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id = "model:division:midnight:inspect-replacing:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:inspect-replacing:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:inspect-replacing:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:inspect-replacing:working-storage";
+                section_kind = Working_storage_section;
+                declarations =
+                  [ midnight_inspect_replacing_text_data_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:inspect-replacing:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id = "model:section:midnight:inspect-replacing:entry";
+                section_kind = Linkage_section;
+                declarations =
+                  [
+                    midnight_inspect_replacing_passing_text_declaration;
+                    midnight_inspect_replacing_search_byte_declaration;
+                    midnight_inspect_replacing_replacement_byte_declaration;
+                  ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [
+        midnight_inspect_replacing_text_data_declaration;
+        midnight_inspect_replacing_passing_text_declaration;
+        midnight_inspect_replacing_search_byte_declaration;
+        midnight_inspect_replacing_replacement_byte_declaration;
+      ];
+    entry_points = [ entry ];
+    scenarios = [];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:inspect-replacing:program";
+          return_value = Some "5a425a425a";
           ledger_writes = [];
         };
   }

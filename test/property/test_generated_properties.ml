@@ -38,6 +38,7 @@ type scenario =
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
+  | Verified_inspect_replacing_success
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
@@ -134,7 +135,7 @@ let field_constant_contract_name =
 let ledger_group_leaf_contract_name =
   (Generated_model.midnight_read_only_ledger_group_leaf_program ()).contract_name
 
-let scenario_count = 46
+let scenario_count = 47
 
 let default_config =
   {
@@ -1005,6 +1006,8 @@ let scenario_name = function
       "verified-fixed-byte-length-success"
   | Verified_fixed_byte_slice_success -> "verified-fixed-byte-slice-success"
   | Verified_fixed_byte_index_success -> "verified-fixed-byte-index-success"
+  | Verified_inspect_replacing_success ->
+      "verified-inspect-replacing-success"
   | Verified_boolean_value_constant_success ->
       "verified-boolean-value-constant-success"
   | Verified_field_constant_success -> "verified-field-constant-success"
@@ -1055,6 +1058,7 @@ let scenario_trusted_success = function
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
+  | Verified_inspect_replacing_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1088,6 +1092,7 @@ let scenario_gate_status = function
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
+  | Verified_inspect_replacing_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1119,6 +1124,7 @@ let scenario_promotion_status = function
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
+  | Verified_inspect_replacing_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1139,6 +1145,7 @@ let scenario_official_success = function
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
+  | Verified_inspect_replacing_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1170,6 +1177,7 @@ let scenario_proof_runner_succeeded = function
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
+  | Verified_inspect_replacing_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1231,6 +1239,7 @@ let scenario_replay_input_validation_status = function
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
+  | Verified_inspect_replacing_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1267,6 +1276,7 @@ let scenario_replay_input_top_level_shape_status = function
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
+  | Verified_inspect_replacing_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1297,6 +1307,7 @@ let scenario_replay_input_section_shape_status = function
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
+  | Verified_inspect_replacing_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1326,6 +1337,7 @@ let scenario_contract = function
   | Verified_fixed_byte_length_success -> "PURE-OCTET-LENGTH-OFFICIAL"
   | Verified_fixed_byte_slice_success -> "PURE-SLICE-OFFICIAL"
   | Verified_fixed_byte_index_success -> "PURE-FIXED-BYTE-INDEX-OFFICIAL"
+  | Verified_inspect_replacing_success -> "INSPECT-REPLACING-DIRECT-HANDOFF"
   | Verified_boolean_value_constant_success ->
       "PURE-BOOLEAN-VALUE-CONSTANT-OFFICIAL"
   | Verified_field_constant_success ->
@@ -1387,6 +1399,7 @@ let scenario_expectation = function
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
+  | Verified_inspect_replacing_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1547,6 +1560,7 @@ let scenario_missing_digest_fields = function
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
+  | Verified_inspect_replacing_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1603,6 +1617,7 @@ let scenario_expected_machine_diagnostics scenario =
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
+  | Verified_inspect_replacing_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
   | Verified_byte_identity_success | Verified_uint64_identity_success
@@ -1687,7 +1702,8 @@ let scenario_for_iteration seed iteration =
   | 42 -> Verified_fixed_byte_length_success
   | 43 -> Verified_field_constant_success
   | 44 -> Verified_fixed_byte_slice_success
-  | _ -> Verified_fixed_byte_index_success
+  | 45 -> Verified_fixed_byte_index_success
+  | _ -> Verified_inspect_replacing_success
 
 let all_scenarios =
   [
@@ -1737,6 +1753,7 @@ let all_scenarios =
     Verified_field_constant_success;
     Verified_fixed_byte_slice_success;
     Verified_fixed_byte_index_success;
+    Verified_inspect_replacing_success;
   ]
 
 let scenario_of_name name =
@@ -1972,6 +1989,7 @@ let expected_ledger_replay_row = function
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
+  | Verified_inspect_replacing_success
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
@@ -2115,6 +2133,7 @@ let expected_entry_argument_replay_row = function
   | Verified_witness_hash_disclose_success | Witness_hash_short_return
   | Verified_byte_constant_success | Verified_string_fixed_byte_concat_success
   | Verified_fixed_byte_index_success
+  | Verified_inspect_replacing_success
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
@@ -2253,6 +2272,45 @@ let assert_fixed_byte_index_replay_input_rows scenario json =
       ("input_idx", "uint", "Uint<64>", "integer");
     ];
   assert_int [ "officialDirectProofRunner"; "requiredReplayInputCount" ] 2 json
+
+let assert_inspect_replacing_replay_input_rows scenario json =
+  let rows =
+    match
+      json_list_path json
+        [
+          "officialDirectProofRunner";
+          "replayInputValidation";
+          "replayInputPayload";
+          "inputRows";
+        ]
+    with
+    | Some rows -> rows
+    | None ->
+        failwith
+          "officialDirectProofRunner.replayInputValidation.replayInputPayload.inputRows expected list"
+  in
+  let assert_row compact_name compact_type row =
+    json_string_path row [ "section" ] = Some "entryArguments"
+    && json_string_path row [ "compactName" ] = Some compact_name
+    && json_string_path row [ "failurePhase" ] = Some "input-adapter"
+    && json_string_path row [ "boundaryKind" ] = Some "bytes"
+    && json_string_path row [ "compactType" ] = Some compact_type
+    && json_string_path row [ "payloadShape" ] = Some "bytesHex"
+    && json_bool_path row [ "payloadRedacted" ] = Some true
+  in
+  List.iter
+    (fun (compact_name, compact_type) ->
+      if not (List.exists (assert_row compact_name compact_type) rows) then
+        failwith
+          (Printf.sprintf
+             "scenario %s expected redacted entryArguments/%s %s replay input row"
+             (scenario_name scenario) compact_name compact_type))
+    [
+      ("passing_text", "Bytes<5>");
+      ("search_byte", "Bytes<1>");
+      ("replacement_byte", "Bytes<1>");
+    ];
+  assert_int [ "officialDirectProofRunner"; "requiredReplayInputCount" ] 3 json
 
 let assert_no_replay_input_rows scenario json =
   match
@@ -3108,8 +3166,22 @@ let assert_midnight_assignment_statement_intent label model_program model_statem
       assert_operand_identifier (label ^ " assignment target")
         (expected_source_name_of_expr label model_program target)
         dest
+  | ( Model.Stmt_assign
+        {
+          source = Model.Expr_variable source;
+          target = Model.Expr_variable target;
+          _;
+        },
+      Ast.MoveStmt ({ node = Ast.OpIdentifier actual_source; _ }, dest) ) ->
+      assert_string_equal (label ^ " assignment source")
+        (model_source_name_by_compact label model_program source.compact_name)
+        actual_source;
+      assert_operand_identifier (label ^ " assignment target")
+        (model_source_name_by_compact label model_program target.compact_name)
+        dest
   | Model.Stmt_assign _, Ast.MoveStmt _ ->
-      failwith (label ^ " expected parsed MOVE FUNCTION assignment")
+      failwith
+        (label ^ " expected parsed MOVE FUNCTION or variable assignment")
   | Model.Stmt_assign _, _ ->
       failwith (label ^ " expected parsed MOVE assignment")
   | _, _ -> failwith (label ^ " expected model assignment statement")
@@ -3208,6 +3280,42 @@ let assert_midnight_index_access_statement_intent label model_program
   | Model.Stmt_assign _, _ ->
       failwith (label ^ " expected parsed MOVE indexed assignment")
   | _, _ -> failwith (label ^ " expected model indexed assignment")
+
+let assert_midnight_inspect_replacing_statement_intent label model_program
+    model_statement parsed_statement =
+  match (model_statement, parsed_statement.Ast.node) with
+  | ( Model.Stmt_inspect_replacing
+        {
+          target = Model.Expr_variable target;
+          mode = Model.Inspect_replace_all;
+          search = Model.Expr_variable search;
+          replacement = Model.Expr_variable replacement;
+          _;
+        },
+      Ast.InspectReplacingStmt
+        {
+          target = actual_target;
+          replacing = Ast.ReplacingAll;
+          search = Ast.OpIdentifier actual_search;
+          replacement = Ast.OpIdentifier actual_replacement;
+        } ) ->
+      assert_string_equal (label ^ " INSPECT target")
+        (model_source_name_by_compact label model_program target.compact_name)
+        actual_target;
+      assert_string_equal (label ^ " INSPECT search")
+        (model_source_name_by_compact label model_program search.compact_name)
+        actual_search;
+      assert_string_equal (label ^ " INSPECT replacement")
+        (model_source_name_by_compact label model_program
+           replacement.compact_name)
+        actual_replacement
+  | Model.Stmt_inspect_replacing _, Ast.InspectReplacingStmt _ ->
+      failwith
+        (label
+       ^ " expected INSPECT target REPLACING ALL identifier BY identifier")
+  | Model.Stmt_inspect_replacing _, _ ->
+      failwith (label ^ " expected parsed INSPECT REPLACING statement")
+  | _, _ -> failwith (label ^ " expected model INSPECT REPLACING statement")
 
 let assert_midnight_string_statement_intent label model_program model_statement
     parsed_statement =
@@ -4276,6 +4384,83 @@ let assert_midnight_string_concat_ir label model_program model_entry model_strin
         (label ^ " expected STRING target to match returned variable")
   | _ -> failwith (label ^ " expected STRING statement and return model")
 
+let assert_midnight_inspect_replacing_ir label model_program model_entry
+    model_move model_inspect model_return parsed =
+  let ir, circuit = assert_midnight_lowering label model_entry parsed in
+  match (model_move, model_inspect, model_return) with
+  | ( Model.Stmt_assign
+        {
+          target = Model.Expr_variable { compact_name = move_target; _ };
+          source = Model.Expr_variable { compact_name = move_source; _ };
+          _;
+        },
+      Model.Stmt_inspect_replacing
+        {
+          target = Model.Expr_variable { compact_name = inspect_target; _ };
+          mode = Model.Inspect_replace_all;
+          search = Model.Expr_variable { compact_name = search_compact; _ };
+          replacement =
+            Model.Expr_variable { compact_name = replacement_compact; _ };
+          _;
+        },
+      Model.Stmt_return
+        { value = Model.Expr_variable { compact_name = returned_compact; _ }; _ }
+    )
+    when String.equal move_target inspect_target
+         && String.equal inspect_target returned_compact ->
+      let text_declaration =
+        model_declaration_by_compact label model_program move_target
+      in
+      let source_declaration =
+        model_declaration_by_compact label model_program move_source
+      in
+      let search_declaration =
+        model_declaration_by_compact label model_program search_compact
+      in
+      let replacement_declaration =
+        model_declaration_by_compact label model_program replacement_compact
+      in
+      List.iter
+        (fun (name, declaration) ->
+          if declaration.Model.semantic_domain <> Model.Domain_byte_vector then
+            failwith
+              (Printf.sprintf "%s %s must be modeled as byte-vector" label name))
+        [
+          ("INSPECT target", text_declaration);
+          ("INSPECT source", source_declaration);
+          ("INSPECT search", search_declaration);
+          ("INSPECT replacement", replacement_declaration);
+        ];
+      assert_string_equal (label ^ " INSPECT return type") "Bytes<5>"
+        circuit.Cabol_midnight.Midnight_ir.return_type;
+      let official_text =
+        Cabol_midnight.Direct_zkir_emit.render_official_text ir
+      in
+      assert_contains_text (label ^ " INSPECT official ready")
+        {|"officialIrSourceJsonCandidateReady": true|} official_text;
+      assert_contains_text (label ^ " INSPECT scalarized input count")
+        {|"officialIrSourceJsonCandidateNumInputs": 7|} official_text;
+      assert_contains_text (label ^ " INSPECT split return/input widths")
+        {|"fieldByteWidths": [ 1, 1, 1, 1, 1 ]|} official_text;
+      assert_contains_text (label ^ " INSPECT emits byte comparisons")
+        {|"op": "test_eq"|} official_text;
+      assert_contains_text (label ^ " INSPECT emits byte selections")
+        {|"op": "cond_select"|} official_text;
+      assert_contains_text (label ^ " INSPECT emits byte copies")
+        {|"op": "copy"|} official_text;
+      assert_contains_text (label ^ " INSPECT emits output")
+        {|"op": "output"|} official_text;
+      assert_not_contains_text
+        (label ^ " INSPECT avoids dynamic replacing blocker")
+        "official-irsource-source-dynamic-inspect-replacing-not-lowered"
+        official_text
+  | Model.Stmt_assign _, Model.Stmt_inspect_replacing _, Model.Stmt_return _ ->
+      failwith
+        (label
+       ^ " expected MOVE target, INSPECT target, and return value to match")
+  | _ ->
+      failwith (label ^ " expected MOVE, INSPECT REPLACING, and return model")
+
 let declaration_for_return_statement label model_program = function
   | Model.Stmt_return
       { value = Model.Expr_variable { compact_name = expected_compact; _ }; _ }
@@ -4393,6 +4578,20 @@ let assert_midnight_positive_intent label model_program (parsed : Ast.program) =
               model_return parsed_return;
             assert_midnight_string_concat_ir label model_program model_entry
               model_string model_return parsed
+        | ( [
+              model_move;
+              (Model.Stmt_inspect_replacing _ as model_inspect);
+              model_return;
+            ],
+            [ parsed_move; parsed_inspect; parsed_return ] ) ->
+            assert_midnight_assignment_statement_intent label model_program
+              model_move parsed_move;
+            assert_midnight_inspect_replacing_statement_intent label
+              model_program model_inspect parsed_inspect;
+            assert_midnight_return_statement_intent label model_program
+              model_return parsed_return;
+            assert_midnight_inspect_replacing_ir label model_program
+              model_entry model_move model_inspect model_return parsed
         | [ model_assign; model_return ], [ parsed_assign; parsed_return ] ->
             (match model_assign with
             | Model.Stmt_assign { source = Model.Expr_length_of _; _ } ->
@@ -4783,6 +4982,10 @@ let statement_contains_intrinsic intrinsic_name = function
   | Model.Stmt_string_delimited_by_size { target; sources; _ } ->
       expression_contains_intrinsic intrinsic_name target
       || List.exists (expression_contains_intrinsic intrinsic_name) sources
+  | Model.Stmt_inspect_replacing { target; search; replacement; _ } ->
+      expression_contains_intrinsic intrinsic_name target
+      || expression_contains_intrinsic intrinsic_name search
+      || expression_contains_intrinsic intrinsic_name replacement
   | Model.Stmt_call { arguments; returning; _ } ->
       List.exists (expression_contains_intrinsic intrinsic_name) arguments
       || Option.value
@@ -5305,6 +5508,52 @@ let assert_generated_model_skeleton () =
   | _ ->
       failwith
         "midnight fixed-byte indexed-read model must contain three declarations");
+  let inspect_replacing = Model.midnight_inspect_replacing_program () in
+  assert_model_ids_nonempty "midnight INSPECT REPLACING model"
+    inspect_replacing;
+  assert_target "midnight INSPECT REPLACING model" "MIDNIGHT-ZKIR-V1"
+    inspect_replacing;
+  assert_backend "midnight INSPECT REPLACING model" "official-direct-zkir"
+    inspect_replacing;
+  if program_contains_intrinsic "PERSISTENT-HASH" inspect_replacing then
+    failwith "midnight INSPECT REPLACING model must not contain hash intent";
+  if program_contains_intrinsic "IDENTITY" inspect_replacing then
+    failwith
+      "midnight INSPECT REPLACING model must not contain identity intent";
+  (match inspect_replacing.declarations with
+  | [ text_data; passing_text; search_byte; replacement_byte ] ->
+      List.iter
+        (fun (label, declaration) ->
+          if declaration.Model.semantic_domain <> Model.Domain_byte_vector then
+            failwith
+              (Printf.sprintf
+                 "midnight INSPECT REPLACING %s must be byte-vector" label))
+        [
+          ("target", text_data);
+          ("input", passing_text);
+          ("search", search_byte);
+          ("replacement", replacement_byte);
+        ];
+      if text_data.privacy_role <> Model.Local_scratch then
+        failwith "midnight INSPECT REPLACING target must be local scratch";
+      if passing_text.privacy_role <> Model.Public_entry_input then
+        failwith "midnight INSPECT REPLACING input must be public";
+      if search_byte.privacy_role <> Model.Public_entry_input then
+        failwith "midnight INSPECT REPLACING search must be public";
+      if replacement_byte.privacy_role <> Model.Public_entry_input then
+        failwith "midnight INSPECT REPLACING replacement must be public";
+      if text_data.canonical_pic <> Some "PIC X(5)" then
+        failwith "midnight INSPECT REPLACING target must preserve Bytes<5>";
+      if passing_text.canonical_pic <> Some "PIC X(5)" then
+        failwith "midnight INSPECT REPLACING input must preserve Bytes<5>";
+      if search_byte.canonical_pic <> Some "PIC X(1)" then
+        failwith "midnight INSPECT REPLACING search must preserve Bytes<1>";
+      if replacement_byte.canonical_pic <> Some "PIC X(1)" then
+        failwith
+          "midnight INSPECT REPLACING replacement must preserve Bytes<1>"
+  | _ ->
+      failwith
+        "midnight INSPECT REPLACING model must contain four declarations");
   let boolean_value_constant =
     Model.midnight_boolean_value_constant_program ()
   in
@@ -5479,6 +5728,8 @@ let assert_generated_model_invariants () =
     (Model.midnight_fixed_byte_slice_program ());
   assert_program_valid "midnight fixed-byte indexed-read model"
     (Model.midnight_fixed_byte_index_program ());
+  assert_program_valid "midnight INSPECT REPLACING model"
+    (Model.midnight_inspect_replacing_program ());
   assert_program_valid "midnight Boolean value constant model"
     (Model.midnight_boolean_value_constant_program ());
   assert_program_valid "midnight Field constant model"
@@ -6013,6 +6264,40 @@ let assert_generated_model_positive_renderers () =
     "MIDNIGHT-ZKIR-V1" fixed_byte_index;
   assert_positive_parser_intent "midnight fixed-byte indexed-read renderer"
     fixed_byte_index_model fixed_byte_index;
+  let inspect_replacing_model = Model.midnight_inspect_replacing_program () in
+  let inspect_replacing =
+    render_positive_or_fail "midnight INSPECT REPLACING model"
+      inspect_replacing_model
+  in
+  assert_contains_text "midnight INSPECT REPLACING renderer"
+    "COMPILER-TARGET. MIDNIGHT-ZKIR-V1." inspect_replacing.source;
+  assert_contains_text "midnight INSPECT REPLACING renderer"
+    "WORKING-STORAGE SECTION." inspect_replacing.source;
+  assert_contains_text "midnight INSPECT REPLACING renderer"
+    "01  TEXT-DATA OCTET-VECTOR LENGTH 5." inspect_replacing.source;
+  assert_contains_text "midnight INSPECT REPLACING renderer"
+    "LINKAGE SECTION." inspect_replacing.source;
+  assert_contains_text "midnight INSPECT REPLACING renderer"
+    "05  PASSING-TEXT OCTET-VECTOR LENGTH 5." inspect_replacing.source;
+  assert_contains_text "midnight INSPECT REPLACING renderer"
+    "05  SEARCH-BYTE OCTET-VECTOR LENGTH 1." inspect_replacing.source;
+  assert_contains_text "midnight INSPECT REPLACING renderer"
+    "05  REPLACEMENT-BYTE OCTET-VECTOR LENGTH 1."
+    inspect_replacing.source;
+  assert_contains_text "midnight INSPECT REPLACING renderer"
+    "ENTRY-POINT RUN USING PASSING-TEXT SEARCH-BYTE REPLACEMENT-BYTE."
+    inspect_replacing.source;
+  assert_contains_text "midnight INSPECT REPLACING renderer"
+    "MOVE PASSING-TEXT TO TEXT-DATA." inspect_replacing.source;
+  assert_contains_text "midnight INSPECT REPLACING renderer"
+    "INSPECT TEXT-DATA REPLACING ALL SEARCH-BYTE BY REPLACEMENT-BYTE."
+    inspect_replacing.source;
+  assert_contains_text "midnight INSPECT REPLACING renderer"
+    "GOBACK RETURNING TEXT-DATA." inspect_replacing.source;
+  assert_rendered_target "midnight INSPECT REPLACING renderer"
+    "MIDNIGHT-ZKIR-V1" inspect_replacing;
+  assert_positive_parser_intent "midnight INSPECT REPLACING renderer"
+    inspect_replacing_model inspect_replacing;
   let boolean_value_constant_model =
     Model.midnight_boolean_value_constant_program ()
   in
@@ -8954,6 +9239,9 @@ let generated_proof_output_value label scenario ~section ~circuit ~index row =
   | "returnValue", "run", "bytes"
     when scenario = Verified_fixed_byte_index_success ->
       replay_value_bytes_hex "02"
+  | "returnValue", "run", "bytes"
+    when scenario = Verified_inspect_replacing_success ->
+      replay_value_bytes_hex "5a425a425a"
   | "returnValue", "run", ("field" | "uint") -> replay_value_integer "42"
   | "returnValue", "run", "bytes" ->
       replay_value_bytes_hex (bytes_by_length ~default:base_secret_hex)
@@ -9116,6 +9404,7 @@ let generated_proof_runner_circuits_for_scenario = function
   | Verified_uint64_identity_success | Verified_byte_constant_success
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_index_success
+  | Verified_inspect_replacing_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success ->
@@ -11590,6 +11879,10 @@ let replay_program_for_scenario = function
       parse_rendered_source "verified fixed-byte indexed-read model"
         (render_positive_or_fail "verified fixed-byte indexed-read model"
            (Model.midnight_fixed_byte_index_program ()))
+  | Verified_inspect_replacing_success ->
+      parse_rendered_source "verified INSPECT REPLACING model"
+        (render_positive_or_fail "verified INSPECT REPLACING model"
+           (Model.midnight_inspect_replacing_program ()))
   | Verified_boolean_value_constant_success ->
       parse_rendered_source "verified Boolean value constant model"
         (render_positive_or_fail "verified Boolean value constant model"
@@ -11831,6 +12124,22 @@ let abi_generated_single_replay_input scenario abi =
       generated_replay_input_json ~contract ~circuit:"run"
         ~entry_arguments:[ source_bytes; input_idx ] ~ledger_snapshots:[]
         ~witness_returns:[]
+  | Verified_inspect_replacing_success ->
+      let passing_text =
+        abi_entry_argument label abi ~entry_name:"run" ~name:"passing_text"
+          ~value:(replay_value_bytes_hex "4142414241")
+      in
+      let search_byte =
+        abi_entry_argument label abi ~entry_name:"run" ~name:"search_byte"
+          ~value:(replay_value_bytes_hex "41")
+      in
+      let replacement_byte =
+        abi_entry_argument label abi ~entry_name:"run"
+          ~name:"replacement_byte" ~value:(replay_value_bytes_hex "5a")
+      in
+      generated_replay_input_json ~contract ~circuit:"run"
+        ~entry_arguments:[ passing_text; search_byte; replacement_byte ]
+        ~ledger_snapshots:[] ~witness_returns:[]
   | Verified_boolean_value_constant_success -> empty "run"
   | Verified_field_constant_success -> empty "run"
   | Verified_uint64_constant_arithmetic_success -> empty "constant_arithmetic"
@@ -11976,6 +12285,8 @@ let compile_midnight_replay_scenario scenario iteration =
         generated_proof_runner_script scenario abi
     | Verified_fixed_byte_index_success ->
         generated_proof_runner_script scenario abi
+    | Verified_inspect_replacing_success ->
+        generated_proof_runner_script scenario abi
     | Verified_boolean_value_constant_success ->
         generated_proof_runner_script scenario abi
     | Verified_field_constant_success ->
@@ -12029,6 +12340,7 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verified_fixed_byte_length_success
     | Verified_fixed_byte_slice_success
     | Verified_fixed_byte_index_success
+    | Verified_inspect_replacing_success
     | Verified_boolean_value_constant_success
     | Verified_field_constant_success
     | Verified_uint64_constant_arithmetic_success
@@ -12436,6 +12748,8 @@ let assert_replay_artifact scenario json =
       assert_string_concat_replay_input_rows scenario json
   | Verified_fixed_byte_index_success ->
       assert_fixed_byte_index_replay_input_rows scenario json
+  | Verified_inspect_replacing_success ->
+      assert_inspect_replacing_replay_input_rows scenario json
   | Verified_witness_hash_disclose_success | Witness_hash_short_return ->
       assert_witness_replay_input_row scenario json
   | Verified_byte_constant_success | Verified_boolean_value_constant_success
@@ -12460,6 +12774,7 @@ let assert_replay_artifact scenario json =
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
+  | Verified_inspect_replacing_success
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success
   | Verified_uint64_constant_arithmetic_success
@@ -12549,6 +12864,7 @@ let assert_replay_artifact scenario json =
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
+  | Verified_inspect_replacing_success
   | Verified_boolean_identity_success | Verified_boolean_identity_false_success
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success
