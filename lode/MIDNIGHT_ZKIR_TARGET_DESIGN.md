@@ -9150,6 +9150,26 @@ One hundred-sixty-eighth implementation slice (2026-07-06):
   Runtime/nonconstant `Uint<64>` arithmetic remains fail-closed under the
   existing range-policy blocker.
 
+One hundred-sixty-ninth implementation slice (2026-07-06):
+
+- Production `cabol replay` now binds generated invalid-profile replay
+  payloads to `artifactDigests.replayPayload`: the validator recomputes
+  SHA-256 over the persisted payload JSON and rejects replay files whose
+  stored digest no longer matches. The generated invalid replay property
+  exercises both the valid directory path and a deliberately tampered
+  digest.
+- Production `cabol replay` now exact-checks generated proof-runner
+  wrapper files. A wrapper reports `exactReplay: true` only when the
+  embedded raw `contract.midnight-proof-runner-replay.json` is
+  self-consistent and both embedded manifest and proof-index
+  `officialDirectProofRunnerMachine` summaries exactly project the raw
+  artifact's machine status, phase, code, outcome, diagnostic count, and
+  diagnostic rows. A tampered manifest projection is rejected.
+- This advances PBT-J/MZK-P production replay without invoking the
+  generator, compiler, serializer, proof tool, proof runner, or Compact
+  fake toolchain. Exact direct-comparison production replay and broader
+  scenario/model/ABI/shrink replay remain open.
+
 Required work:
 
 - keep hardening the typed internal direct-emitter AST and v2

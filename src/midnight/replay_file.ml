@@ -481,6 +481,35 @@ let validate_generated_invalid json =
     if private_values_redacted json then errors
     else add_error errors "private payload bytesHex was not redacted"
   in
+  let errors =
+    match
+      ( value_path json [ "payload" ],
+        string_path json [ "artifactDigests"; "replayPayload"; "digestAlgorithm" ],
+        string_path json [ "artifactDigests"; "replayPayload"; "contentDigest" ] )
+    with
+    | Some payload, Some "sha256", Some expected_digest ->
+        let actual_digest =
+          Backend.sha256_hex (Yojson.Safe.to_string payload)
+        in
+        if String.equal actual_digest expected_digest then errors
+        else
+          add_error errors
+            (Printf.sprintf
+               "artifactDigests.replayPayload.contentDigest mismatch: persisted %s, actual %s"
+               expected_digest actual_digest)
+    | Some _, Some algorithm, Some _ ->
+        add_error errors
+          (Printf.sprintf
+             "artifactDigests.replayPayload.digestAlgorithm expected \"sha256\", got %S"
+             algorithm)
+    | Some _, None, _ ->
+        add_error errors
+          "artifactDigests.replayPayload.digestAlgorithm expected string \"sha256\""
+    | Some _, _, None ->
+        add_error errors
+          "artifactDigests.replayPayload.contentDigest expected string"
+    | None, _, _ -> errors
+  in
   match (string_path json [ "payloadKind" ], value_path json [ "payload" ]) with
   | Some "source", Some payload ->
       let exact_replay, exact_errors =
@@ -548,6 +577,95 @@ let validate_proof_runner_raw json =
   if private_values_redacted json then errors
   else add_error errors "private payload bytesHex was not redacted"
 
+let require_json_equal label path expected actual errors =
+  if actual = expected then errors
+  else
+    add_error errors
+      (Printf.sprintf "%s changed: expected %s got %s"
+         (String.concat "." (label :: path))
+         (Yojson.Safe.to_string expected)
+         (Yojson.Safe.to_string actual))
+
+let validate_proof_runner_machine_projection ~label artifact projection errors =
+  let errors =
+    errors
+    |> require_string projection [ "officialDirectProofRunnerMachine"; "format" ]
+         "cabol-official-proof-runner-machine-summary"
+    |> require_int projection [ "officialDirectProofRunnerMachine"; "version" ] 1
+    |> require_string projection
+         [ "officialDirectProofRunnerMachine"; "target" ]
+         "MIDNIGHT-ZKIR-V1"
+    |> require_string projection
+         [ "officialDirectProofRunnerMachine"; "backendMode" ]
+         "official-direct-zkir"
+    |> require_string projection
+         [ "officialDirectProofRunnerMachine"; "artifact" ]
+         "contract.midnight-proof-runner-replay.json"
+  in
+  let compare_string artifact_path projection_path errors =
+    match (string_path artifact artifact_path, string_path projection projection_path) with
+    | Some expected, Some actual when String.equal expected actual -> errors
+    | Some expected, Some actual ->
+        add_error errors
+          (Printf.sprintf "%s expected %S, got %S"
+             (String.concat "." (label :: projection_path))
+             expected actual)
+    | Some expected, None ->
+        add_error errors
+          (Printf.sprintf "%s expected string %S"
+             (String.concat "." (label :: projection_path))
+             expected)
+    | None, _ ->
+        add_error errors
+          (Printf.sprintf "%s expected source artifact string"
+             (String.concat "." artifact_path))
+  in
+  let errors =
+    errors
+    |> compare_string [ "machineStatus"; "phase" ]
+         [ "officialDirectProofRunnerMachine"; "machineStatus"; "phase" ]
+    |> compare_string [ "machineStatus"; "code" ]
+         [ "officialDirectProofRunnerMachine"; "machineStatus"; "code" ]
+    |> compare_string [ "machineStatus"; "status" ]
+         [ "officialDirectProofRunnerMachine"; "machineStatus"; "status" ]
+    |> compare_string [ "machineStatus"; "outcome" ]
+         [ "officialDirectProofRunnerMachine"; "machineStatus"; "outcome" ]
+  in
+  let errors =
+    match
+      ( int_path artifact [ "machineDiagnosticCount" ],
+        int_path projection
+          [ "officialDirectProofRunnerMachine"; "machineDiagnosticCount" ] )
+    with
+    | Some expected, Some actual when expected = actual -> errors
+    | Some expected, Some actual ->
+        add_error errors
+          (Printf.sprintf
+             "%s.officialDirectProofRunnerMachine.machineDiagnosticCount expected %d, got %d"
+             label expected actual)
+    | Some expected, None ->
+        add_error errors
+          (Printf.sprintf
+             "%s.officialDirectProofRunnerMachine.machineDiagnosticCount expected integer %d"
+             label expected)
+    | None, _ ->
+        add_error errors "artifact.machineDiagnosticCount expected integer"
+  in
+  match
+    ( list_path artifact [ "machineDiagnostics" ],
+      list_path projection
+        [ "officialDirectProofRunnerMachine"; "machineDiagnostics" ] )
+  with
+  | Some expected, Some actual ->
+      require_json_equal label
+        [ "officialDirectProofRunnerMachine"; "machineDiagnostics" ]
+        (`List expected) (`List actual) errors
+  | Some _, None ->
+      add_error errors
+        (label
+       ^ ".officialDirectProofRunnerMachine.machineDiagnostics expected array")
+  | None, _ -> add_error errors "artifact.machineDiagnostics expected array"
+
 let validate_proof_runner_wrapper json =
   let errors =
     []
@@ -564,8 +682,25 @@ let validate_proof_runner_wrapper json =
     |> require_present json [ "proofIndex" ]
   in
   match value_path json [ "artifact" ] with
-  | Some artifact -> errors @ validate_proof_runner_raw artifact
-  | None -> errors
+  | Some artifact ->
+      let errors = errors @ validate_proof_runner_raw artifact in
+      let errors =
+        match value_path json [ "manifest" ] with
+        | Some manifest ->
+            validate_proof_runner_machine_projection ~label:"manifest" artifact
+              manifest errors
+        | None -> errors
+      in
+      let errors =
+        match value_path json [ "proofIndex" ] with
+        | Some proof_index ->
+            validate_proof_runner_machine_projection ~label:"proofIndex"
+              artifact proof_index errors
+        | None -> errors
+      in
+      let exact_replay = errors = [] in
+      (exact_replay, errors)
+  | None -> (false, errors)
 
 let validate_direct_comparison_circuit circuit errors =
   let errors =
@@ -686,7 +821,8 @@ let validate_json json =
       let exact_replay, errors = validate_generated_invalid json in
       (Generated_invalid_profile, exact_replay, errors)
   | Proof_runner_wrapper ->
-      (Proof_runner_wrapper, false, validate_proof_runner_wrapper json)
+      let exact_replay, errors = validate_proof_runner_wrapper json in
+      (Proof_runner_wrapper, exact_replay, errors)
   | Proof_runner_raw -> (Proof_runner_raw, false, validate_proof_runner_raw json)
   | Direct_comparison_wrapper ->
       (Direct_comparison_wrapper, false, validate_direct_comparison_wrapper json)

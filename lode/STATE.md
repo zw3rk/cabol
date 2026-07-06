@@ -5490,7 +5490,14 @@ property now pins proof-runner machine diagnostic row identity across
 success, untrusted success, input-adapter, proof-output, verification,
 verifier-reject, contract-reject, and replay-coverage scenarios, and
 requires the manifest and proof-index machine summaries to project the
-same rows exactly. The typed generated model
+same rows exactly. Production `cabol replay` now enforces those generated
+proof-runner wrapper projections too: wrapper files report
+`exactReplay: true` only when the embedded raw replay artifact and both
+embedded manifest/proof-index machine summaries agree on status, phase,
+code, outcome, diagnostic count, and diagnostic rows. The production
+replay validator also recomputes generated invalid-profile
+`replayPayload` SHA-256 digests and rejects tampered payload digests. The
+typed generated model
 skeleton also exists for PBT-C,
 canonical model invariants exist for PBT-D, and the first PBT-E positive
 renderer/parser-roundtrip slice is in place for the Cardano scalar,

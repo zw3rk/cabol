@@ -528,11 +528,15 @@ framework work. The phase sections below remain the full specification.
    lowerer/type, input-adapter, proof-setup, and malformed
    direct-emitter replay paths even for small `--count` values. This is
    still the exact generated-property harness replay path. The
-   user-facing `cabol replay` command now gives a production generic
-   artifact validator for supported invalid-profile, proof-runner, and
-   direct-comparison replay JSON, and it reruns exact parser/lowerer
-   diagnostics for generated invalid source replay files. Exact
-   generated scenario/model/ABI/artifact reruns remain PBT-J work.
+   user-facing `cabol replay` command now gives a production artifact
+   validator for supported invalid-profile, proof-runner, and
+   direct-comparison replay JSON. It reruns exact parser/lowerer
+   diagnostics for generated invalid source replay files, binds generated
+   invalid replay payloads to their persisted `replayPayload` SHA-256
+   digests, and exact-checks generated proof-runner wrappers against the
+   embedded raw artifact plus manifest/proof-index machine projections.
+   Broader generated scenario/model/ABI/artifact reruns remain PBT-J
+   work.
 7. Continue PBT-F:
    keep the seeded family, shrinker, and replay-file properties as
    guards, and add broader duplicate declaration/ABI-name variants only
@@ -1698,9 +1702,21 @@ spikes that do not claim implementation status.
 | PBT-I | Blocked on PBT-H | intent-preserving shrinkers | Shrink model nodes, declarations, expressions, statements, scenarios, and expected outcomes while holding target, spelling class, PIC/USAGE/domain, privacy role, disclosure order, boundary phase, source construct, and diagnostic code fixed. | Shrinker tests prove it cannot fix old hash `CALL` into `FUNCTION`, reinterpret `OCTET-VECTOR` as a field scalar, reinterpret `ZK-FIELD-ELEMENT` as bytes, swap disclosure operands, or truncate an overwide boundary value into success. |
 | PBT-J | Partially started for invalid replay JSON, proof-runner replay artifacts, direct-comparison artifacts, the public `cabol replay` artifact validator, and exact parser/lowerer replay for generated invalid source payloads; broader exact replay runner blocked on PBT-H/PBT-I | standalone versioned replay runner | Keep `generated-model-invalid-replay-file` as the invalid-source/artifact replay-only mode, `midnight-proof-runner-replay-file` as the proof-runner artifact replay-only mode, and `midnight-direct-comparison-replay-file` as the direct-comparison artifact replay-only mode. The artifact modes accept `--replay-input PATH`, load one wrapper/raw JSON file or every supported JSON file in a directory, and rerun exact scenario/projection assertions for wrapper files plus stable self-consistency checks for raw `contract.midnight-proof-runner-replay.json` or `contract.direct-zkir-comparison.json` artifacts without invoking the generator, compiler, serializer, proof tool, proof runner, or Compact fake toolchain. Keep `cabol replay [--replay-input PATH] [--json|--replay-json]` as the production validator for supported invalid-profile, proof-runner wrapper/raw, and direct-comparison wrapper/raw JSON, with exact source diagnostic regeneration for generated invalid `payloadKind: "source"` files. Extend it to reload typed model IDs, seed, shrink path, target, backend mode, scenario data, expected outcome, normalized type/domain metadata, selected external contract decision, artifact digests, and tool versions where relevant. Shrink replay commands and exact generated scenario/model/ABI/artifact replay remain open. | A replay runner reproduces parser, validation, lowering, adapter, proof-setup, artifact, and execution failures without invoking the random generator or guessing which Midnight contract line was selected. |
 | PBT-K | Blocked on PBT-J | pure semantic oracle | Implement an independent evaluator for the first deterministic subset: integer/boolean/fixed-byte expressions, byte vectors, field values, simple maps/vectors, conditionals, bounded loops, deterministic intrinsics, rejection codes, and local boundary width checks. | Generated pure Cardano and Midnight cases can be checked against oracle results before any backend execution tool runs. Oracle disagreements name model IDs and source spans. |
+
 | PBT-L | Blocked on PBT-J/PBT-K | backend property layers | Add backend checks in strict order: parser/validation/lowering, Cardano `pluc`, Midnight privacy/artifact determinism, Compact-managed comparison, then official-direct comparison only after real official artifacts exist. | Optional external tools skip cleanly in default runs, strict tool-required runs fail clearly when unavailable, and every backend mismatch preserves replay, source, artifact, and diagnostic context. |
 | PBT-M | Blocked on replay stability | command and CI surface | Add `make test-property`, `make test-property-pluc`, `make test-property-midnight`, and `make test-property-long` only after replay files are stable enough for CI failures. | Fast deterministic generated-property runs are CI-safe, long runs retain artifacts on disk, and logs point to replay files instead of dumping huge generated sources. |
 | PBT-N | Last implementation slice | source-level declarations | Parse/typecheck `VERIFICATION DIVISION` / `PROPERTY-TESTING SECTION` forms only after generated replay and command surfaces exist. Normal compile must ignore these declarations for production artifacts. | A contract with property declarations compiles to the same production artifacts as the same contract without them, while property commands execute the declarations through the replay runner. |
+
+PBT-J addendum, 2026-07-06: production `cabol replay` now also
+validates generated invalid replay `artifactDigests.replayPayload`
+against the actual persisted payload JSON and reports the file invalid on
+digest mismatch. Generated proof-runner wrapper files now report
+`exactReplay: true` only after the embedded raw replay artifact is
+self-consistent and both embedded manifest and proof-index
+`officialDirectProofRunnerMachine` summaries exactly project the raw
+artifact's status, phase, code, outcome, diagnostic count, and diagnostic
+rows. A tampered manifest projection is rejected by the production
+validator.
 
 Critical ordering rules:
 

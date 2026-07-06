@@ -216,7 +216,11 @@ The manifest and proof index now also carry an additive
 artifact name, `machineStatus`, `machineDiagnostics`, and
 `machineDiagnosticCount`, reusing the replay artifact classification
 without changing the redacted `officialDirectProofRunner` object or the
-stale-artifact-only meaning of `officialDirectProofArtifacts`.
+stale-artifact-only meaning of `officialDirectProofArtifacts`. Production
+`cabol replay` now exact-checks generated proof-runner wrapper files
+against those embedded manifest/proof-index machine projections and
+rejects tampered projections; it also recomputes generated invalid replay
+`replayPayload` SHA-256 digests before accepting replay files.
 The CLI now exposes an opt-in `--midnight-summary-json` surface for
 `cabol compile`, `cabol batch`, and watch-triggered batch commands. The
 summary is derived from the canonical manifest, prints to stdout, keeps

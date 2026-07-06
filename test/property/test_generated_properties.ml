@@ -9982,7 +9982,20 @@ let assert_invalid_replay_json label (json : Yojson.Safe.t) =
     failwith (label ^ " replay must record at least one machine diagnostic");
   assert_string [ "artifactDigests"; "replayPayload"; "digestAlgorithm" ]
     "sha256" json;
-  assert_non_null [ "artifactDigests"; "replayPayload"; "contentDigest" ] json;
+  let expected_digest =
+    require_json_string label
+      [ "artifactDigests"; "replayPayload"; "contentDigest" ]
+      json
+  in
+  let payload = require_json_value label [ "payload" ] json in
+  let actual_digest =
+    Cabol_midnight.Backend.sha256_hex (Yojson.Safe.to_string payload)
+  in
+  if not (String.equal expected_digest actual_digest) then
+    failwith
+      (Printf.sprintf
+         "%s replay payload digest changed: expected %s got %s" label
+         expected_digest actual_digest);
   (match require_json_string label [ "payloadKind" ] json with
   | "source" -> assert_source_invalid_replay label json
   | "scenario" -> assert_scenario_invalid_replay label json
@@ -10052,6 +10065,81 @@ let assert_replay_coverage labels =
              ("generated invalid replay property did not cover "
             ^ replay_kind))
 
+let invalid_replay_file_exact_count result =
+  result.Cabol_midnight.Replay_file.files
+  |> List.fold_left
+       (fun count file ->
+         if file.Cabol_midnight.Replay_file.exact_replay then count + 1
+         else count)
+       0
+
+let assert_production_generated_invalid_replay_summary label output_dir
+    expected_count =
+  let result = Cabol_midnight.Replay_file.replay_path output_dir in
+  if Cabol_midnight.Replay_file.has_errors result then
+    failwith
+      (Printf.sprintf "%s production replay failed: %s" label
+         (Cabol_midnight.Replay_file.human_summary result));
+  if result.supported_count <> expected_count then
+    failwith
+      (Printf.sprintf "%s production replay supported %d files, expected %d"
+         label result.supported_count expected_count);
+  if result.valid_count <> expected_count || result.invalid_count <> 0 then
+    failwith
+      (Printf.sprintf
+         "%s production replay validity mismatch: valid=%d invalid=%d expected valid=%d"
+         label result.valid_count result.invalid_count expected_count);
+  if invalid_replay_file_exact_count result = 0 then
+    failwith
+      (label ^ " production replay should exact-rerun generated source files")
+
+let tamper_invalid_replay_payload_digest label json =
+  let artifact_digests =
+    require_json_value label [ "artifactDigests" ] json
+  in
+  let replay_payload =
+    require_json_value label
+      [ "artifactDigests"; "replayPayload" ]
+      json
+  in
+  let tampered_replay_payload =
+    replace_json_field "contentDigest"
+      (`String
+        "0000000000000000000000000000000000000000000000000000000000000000")
+      replay_payload
+  in
+  let tampered_artifact_digests =
+    replace_json_field "replayPayload" tampered_replay_payload
+      artifact_digests
+  in
+  replace_json_field "artifactDigests" tampered_artifact_digests json
+
+let assert_production_generated_invalid_replay_tamper label replay_files =
+  match replay_files with
+  | [] -> failwith (label ^ " expected at least one replay file to tamper")
+  | (path, json) :: _ ->
+      let dir = make_temp_dir "cabol_generated_invalid_replay_tamper" in
+      let tampered_path =
+        Filename.concat dir
+          ("tampered-" ^ sanitize_filename (Filename.basename path))
+      in
+      let tampered = tamper_invalid_replay_payload_digest label json in
+      write_text_file tampered_path (Yojson.Safe.pretty_to_string tampered ^ "\n");
+      let result = Cabol_midnight.Replay_file.replay_path tampered_path in
+      if result.invalid_count <> 1 || not (Cabol_midnight.Replay_file.has_errors result)
+      then
+        failwith
+          (Printf.sprintf
+             "%s tampered replay digest unexpectedly passed: %s" label
+             (Cabol_midnight.Replay_file.human_summary result));
+      let errors =
+        result.files
+        |> List.concat_map (fun file -> file.Cabol_midnight.Replay_file.errors)
+        |> String.concat "\n"
+      in
+      assert_contains_text label
+        "artifactDigests.replayPayload.contentDigest" errors
+
 let assert_generated_model_invalid_replays cfg =
   let generated_cases =
     Model.generated_invalid_profile_cases ~seed:cfg.seed ~count:cfg.count
@@ -10075,6 +10163,11 @@ let assert_generated_model_invalid_replays cfg =
            (path, json))
   in
   assert_replay_coverage replay_files;
+  assert_production_generated_invalid_replay_summary
+    "generated invalid replay production validator" output_dir
+    (List.length replay_files);
+  assert_production_generated_invalid_replay_tamper
+    "generated invalid replay production validator" replay_files;
   output_dir
 
 let generated_invalid_replay_input_files cfg =
@@ -11617,6 +11710,118 @@ let proof_runner_replay_input_files cfg =
     else files
   else [ replay_input ]
 
+let assert_production_proof_runner_replay_summary cfg counts =
+  match cfg.replay_input_path with
+  | None -> ()
+  | Some replay_input ->
+      let result = Cabol_midnight.Replay_file.replay_path replay_input in
+      if Cabol_midnight.Replay_file.has_errors result then
+        failwith
+          (Printf.sprintf
+             "production proof-runner replay validator failed: %s"
+             (Cabol_midnight.Replay_file.human_summary result));
+      if result.supported_count <> counts.replay_file_count then
+        failwith
+          (Printf.sprintf
+             "production proof-runner replay supported %d files, expected %d"
+             result.supported_count counts.replay_file_count);
+      if result.valid_count <> counts.replay_file_count || result.invalid_count <> 0
+      then
+        failwith
+          (Printf.sprintf
+             "production proof-runner replay validity mismatch: valid=%d invalid=%d expected valid=%d"
+             result.valid_count result.invalid_count counts.replay_file_count);
+      if result.skipped_count <> counts.skipped_replay_file_count then
+        failwith
+          (Printf.sprintf
+             "production proof-runner replay skipped %d files, expected %d"
+             result.skipped_count counts.skipped_replay_file_count);
+      let wrapper_count, exact_wrapper_count =
+        result.files
+        |> List.fold_left
+             (fun (wrappers, exact_wrappers) file ->
+               match file.Cabol_midnight.Replay_file.artifact_kind with
+               | Cabol_midnight.Replay_file.Proof_runner_wrapper ->
+                   ( wrappers + 1,
+                     if file.Cabol_midnight.Replay_file.exact_replay then
+                       exact_wrappers + 1
+                     else exact_wrappers )
+               | _ -> (wrappers, exact_wrappers))
+             (0, 0)
+      in
+      if wrapper_count > 0 && exact_wrapper_count <> wrapper_count then
+        failwith
+          (Printf.sprintf
+             "production proof-runner replay exact-checked %d wrapper files, expected %d"
+             exact_wrapper_count wrapper_count)
+
+let rec first_wrapped_proof_runner_replay_file = function
+  | [] -> None
+  | path :: rest -> (
+      try
+        let json = Yojson.Safe.from_file path in
+        match json_string_path json [ "format" ] with
+        | Some "cabol-generated-proof-runner-replay-file" -> Some (path, json)
+        | _ -> first_wrapped_proof_runner_replay_file rest
+      with _exn -> first_wrapped_proof_runner_replay_file rest)
+
+let tamper_proof_runner_manifest_projection label json =
+  let manifest = require_json_value label [ "manifest" ] json in
+  let machine =
+    require_json_value label
+      [ "manifest"; "officialDirectProofRunnerMachine" ]
+      json
+  in
+  let machine_status =
+    require_json_value label
+      [
+        "manifest";
+        "officialDirectProofRunnerMachine";
+        "machineStatus";
+      ]
+      json
+  in
+  let tampered_status =
+    replace_json_field "code"
+      (`String "tampered-production-replay-code")
+      machine_status
+  in
+  let tampered_machine =
+    replace_json_field "machineStatus" tampered_status machine
+  in
+  let tampered_manifest =
+    replace_json_field "officialDirectProofRunnerMachine" tampered_machine
+      manifest
+  in
+  replace_json_field "manifest" tampered_manifest json
+
+let assert_production_proof_runner_replay_tamper files =
+  match first_wrapped_proof_runner_replay_file files with
+  | None -> ()
+  | Some (path, json) ->
+      let label = "production proof-runner replay tamper" in
+      let dir = make_temp_dir "cabol_proof_runner_replay_tamper" in
+      let tampered_path =
+        Filename.concat dir
+          ("tampered-" ^ sanitize_filename (Filename.basename path))
+      in
+      let tampered = tamper_proof_runner_manifest_projection label json in
+      write_text_file tampered_path (Yojson.Safe.pretty_to_string tampered ^ "\n");
+      let result = Cabol_midnight.Replay_file.replay_path tampered_path in
+      if result.invalid_count <> 1 || not (Cabol_midnight.Replay_file.has_errors result)
+      then
+        failwith
+          (Printf.sprintf
+             "production proof-runner replay tampered manifest unexpectedly passed: %s"
+             (Cabol_midnight.Replay_file.human_summary result));
+      let errors =
+        result.files
+        |> List.concat_map (fun file -> file.Cabol_midnight.Replay_file.errors)
+        |> String.concat "\n"
+      in
+      assert_contains_text label
+        "manifest.officialDirectProofRunnerMachine.machineStatus.code" errors
+
 let assert_proof_runner_replay_files cfg =
   let files = proof_runner_replay_input_files cfg in
   let counts =
@@ -11644,6 +11849,8 @@ let assert_proof_runner_replay_files cfg =
       (Printf.sprintf
          "proof-runner replay input contained no supported replay files: %s"
          (Option.value cfg.replay_input_path ~default:"<missing>"));
+  assert_production_proof_runner_replay_summary cfg counts;
+  assert_production_proof_runner_replay_tamper files;
   counts
 
 let write_proof_runner_replay_file cfg ~iteration ~scenario ~artifact_json
