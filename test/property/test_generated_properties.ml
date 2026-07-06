@@ -283,11 +283,58 @@ ENTRY-POINT LOOKUP-BALANCE USING ACCOUNT-KEY.
 END CONTRACT LEDGER-MAP-LOOKUP.
 |}
 
-let parse_map_ledger_write_program () =
-  parse_source ~filename:"map_ledger_write.generated.cabol"
-    {|
+type generated_map_write_case = {
+  case_id : string;
+  contract_id : string;
+  source_statement : string;
+  expected_operation : string;
+  expected_source_operation : string;
+  expected_semantics : string;
+  expected_read_modify : bool;
+  expected_operator : string option;
+}
+
+let generated_map_write_cases =
+  [
+    {
+      case_id = "assign";
+      contract_id = "MAP-LEDGER-WRITE";
+      source_statement = "MOVE 1 TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.";
+      expected_operation = "insert";
+      expected_source_operation = "assign";
+      expected_semantics = "insert";
+      expected_read_modify = false;
+      expected_operator = None;
+    };
+    {
+      case_id = "add";
+      contract_id = "MAP-LEDGER-WRITE-ADD";
+      source_statement = "ADD 1 TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.";
+      expected_operation = "add";
+      expected_source_operation = "add";
+      expected_semantics = "read-modify-write";
+      expected_read_modify = true;
+      expected_operator = Some "+";
+    };
+    {
+      case_id = "subtract";
+      contract_id = "MAP-LEDGER-WRITE-SUBTRACT";
+      source_statement = "SUBTRACT 1 FROM BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.";
+      expected_operation = "subtract";
+      expected_source_operation = "subtract";
+      expected_semantics = "read-modify-write";
+      expected_read_modify = true;
+      expected_operator = Some "-";
+    };
+  ]
+
+let parse_map_ledger_write_program map_case =
+  parse_source
+    ~filename:("map_ledger_write_" ^ map_case.case_id ^ ".generated.cabol")
+    (Printf.sprintf
+       {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. MAP-LEDGER-WRITE.
+CONTRACT-ID. %s.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -303,11 +350,12 @@ LINKAGE SECTION.
 
 PROCEDURE DIVISION.
 ENTRY-POINT RUN USING ACCOUNT-KEY.
-    MOVE 1 TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.
+    %s
     EXIT-CIRCUIT.
 
-END CONTRACT MAP-LEDGER-WRITE.
+END CONTRACT %s.
 |}
+       map_case.contract_id map_case.source_statement map_case.contract_id)
 
 let midnight_abi_json program =
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
@@ -1287,6 +1335,13 @@ let assert_null path json =
       failwith (Printf.sprintf "%s expected null" (String.concat "." path))
   | None ->
       failwith (Printf.sprintf "%s expected null" (String.concat "." path))
+
+let assert_null_or_absent path json =
+  match json_path json path with
+  | Some `Null | None -> ()
+  | Some _ ->
+      failwith
+        (Printf.sprintf "%s expected null or absent" (String.concat "." path))
 
 let assert_list_length path expected json =
   match json_list_path json path with
@@ -7156,6 +7211,12 @@ let assert_redacted_map_proof_output_row_matches_contract label contract_row
   assert_string [ "mapWriteSemantics" ]
     (require_json_string label [ "mapWriteSemantics" ] contract_row)
     row;
+  (match json_bool_path contract_row [ "mapReadModifyWrite" ] with
+  | Some expected -> assert_bool [ "mapReadModifyWrite" ] expected row
+  | None -> assert_null [ "mapReadModifyWrite" ] row);
+  (match json_string_path contract_row [ "mapReadModifyOperator" ] with
+  | Some expected -> assert_string [ "mapReadModifyOperator" ] expected row
+  | None -> assert_null [ "mapReadModifyOperator" ] row);
   assert_string [ "mapOutputSemanticsStatus" ]
     "blocked-map-output-semantics-not-lowered" row;
   assert_string [ "mapLedgerWriteDuplicateKeyPolicy" ]
@@ -7174,9 +7235,31 @@ let assert_redacted_map_proof_output_row_matches_contract label contract_row
   assert_digest_match_status [ "valueSemanticValueDigestMatchStatus" ] row;
   assert_bool [ "payloadRedacted" ] true row
 
-let assert_generated_map_proof_output_rows () =
-  let label = "generated map proof-output rows" in
-  let abi = midnight_abi_json (parse_map_ledger_write_program ()) in
+let assert_map_write_case_metadata map_case contract_row row =
+  assert_string [ "mapWriteOperation" ] map_case.expected_operation
+    contract_row;
+  assert_string [ "mapWriteOperation" ] map_case.expected_operation row;
+  assert_string [ "mapWriteSourceOperation" ]
+    map_case.expected_source_operation contract_row;
+  assert_string [ "mapWriteSourceOperation" ]
+    map_case.expected_source_operation row;
+  assert_string [ "mapWriteSemantics" ] map_case.expected_semantics
+    contract_row;
+  assert_string [ "mapWriteSemantics" ] map_case.expected_semantics row;
+  assert_bool [ "mapReadModifyWrite" ] map_case.expected_read_modify
+    contract_row;
+  assert_bool [ "mapReadModifyWrite" ] map_case.expected_read_modify row;
+  (match map_case.expected_operator with
+  | Some expected ->
+      assert_string [ "mapReadModifyOperator" ] expected contract_row;
+      assert_string [ "mapReadModifyOperator" ] expected row
+  | None ->
+      assert_null_or_absent [ "mapReadModifyOperator" ] contract_row;
+      assert_null [ "mapReadModifyOperator" ] row)
+
+let assert_generated_map_proof_output_case map_case =
+  let label = "generated map proof-output rows/" ^ map_case.case_id in
+  let abi = midnight_abi_json (parse_map_ledger_write_program map_case) in
   let _required_count, ledger_count, map_count, return_count, output_contract =
     Cabol_midnight.Backend.official_proof_runner_output_contract_json abi
   in
@@ -7257,7 +7340,11 @@ let assert_generated_map_proof_output_rows () =
     find_redacted_map_proof_output_row label ~write_event_id redacted_rows
   in
   assert_redacted_map_proof_output_row_matches_contract label map_contract_row
-    redacted_row
+    redacted_row;
+  assert_map_write_case_metadata map_case map_contract_row redacted_row
+
+let assert_generated_map_proof_output_rows () =
+  List.iter assert_generated_map_proof_output_case generated_map_write_cases
 
 let assert_proof_output_validation_matches_contract
     ?(path = [ "proofRunnerOutputValidation" ]) label artifact circuit

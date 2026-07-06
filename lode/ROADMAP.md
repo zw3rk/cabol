@@ -103,11 +103,12 @@ ledger snapshot
 replay validation now
 exists at the ABI boundary through `mapBoundary` and `value.mapEntries`,
 including recursive key/value checks and duplicate-key rejection. The
-generated replay-schema property also now derives and validates one
-structured disclosed map-insert `mapLedgerWrites` proof-output row from
-`proofPlan.localProofOutputs` against the standalone
-`proofRunnerOutputContract`; this covers the proof-output row contract,
-not map output semantic promotion. The staged witness callback path now
+generated replay-schema property also now derives and validates
+structured disclosed map assignment, `ADD`, and `SUBTRACT`
+`mapLedgerWrites` proof-output rows from `proofPlan.localProofOutputs`
+against the standalone `proofRunnerOutputContract`; this covers the
+proof-output row contract and read-modify metadata, not map output
+semantic promotion. The staged witness callback path now
 accepts `wire.host-call` in
 official-text candidates when the callback returns into
 `WITNESS-STORAGE`, binds that return as a private proof input rather
@@ -161,10 +162,11 @@ lowered `contract.midnight-abi.json` / `inputAdapterContract` rows for
 the current matrix, including entry arguments, ledger snapshots, witness
 returns, grouped ledger leaves, and bulletin-board bundle members; only
 malformed replay-shape fixtures remain hand-authored. The remaining
-PBT-H work is richer ABI/proof-plan value generation, map proof-output
-family breadth, standalone replay, and shrink integration; current
-positive proof-runner outputs already derive return/ledger-write rows
-from `proofPlan.localProofOutputs` and assert against
+PBT-H work is richer ABI/proof-plan value generation, broader map
+proof-output value/key families beyond the assignment/add/subtract row
+contract, standalone replay, and shrink integration; current positive
+proof-runner outputs already derive return/ledger-write rows from
+`proofPlan.localProofOutputs` and assert against
 `proofRunnerOutputContract`.
 A versioned `cabol-midnight-replay-input-bundle` wrapper now provides the
 supported multi-circuit evidence model for this contract: CABOL expands

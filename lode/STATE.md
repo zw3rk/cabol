@@ -5410,10 +5410,15 @@ and ledger-write rows from `proofPlan.localProofOutputs`, and replay
 assertions compare `proofRunnerOutputValidation` against
 `proofRunnerOutputContract` instead of scenario-name tables; deterministic
 model fixtures still provide scalar/byte/Boolean payload profiles, and
-single structured map proof-output row generation is now covered by a
-generated replay-schema preflight for the disclosed map-insert contract.
-Broader map proof-output value families, map lookup/update proof
-semantics, standalone replay, shrink integration, and official
+structured map proof-output row generation is now covered by a generated
+replay-schema preflight for disclosed map assignment, `ADD`, and
+`SUBTRACT` contracts. That preflight derives `mapLedgerWrites` rows from
+`proofPlan.localProofOutputs`, validates them against the standalone
+`proofRunnerOutputContract`, and asserts the operation/source-operation,
+read-modify flag, optional operator, blocked map-output semantics,
+duplicate-key policy, redacted payload shapes, and semantic digest
+metadata. Broader map proof-output value families, map lookup/update
+proof semantics, standalone replay, shrink integration, and official
 map-output promotion remain blocked on MZK-K/MZK-L semantics.
 Parser-owned target/disclosure failures now carry machine-readable
 parser diagnostic codes (`CABOL-TARGET-MISSING`,
