@@ -3538,7 +3538,8 @@ disclosed ledger-write, Midnight scalar Field `FUNCTION IDENTITY`
 assignment-return, Midnight scalar Boolean `FUNCTION IDENTITY`
 assignment-return, Midnight scalar and byte-vector read-only ledger,
 Midnight fixed-byte constant return, Midnight Boolean value constant
-return, Midnight source-level constant-only `Uint<64>` arithmetic return,
+return, Midnight exact byte-vector and `Uint<64>` identity returns,
+Midnight source-level constant-only `Uint<64>` arithmetic return,
 Midnight witness-backed hash-disclosure, and Midnight two-entry privacy
 bulletin-board models, uses the v1 Midnight
 hash/identity/disclosure, condition-name guard/reject branches,
@@ -3553,7 +3554,9 @@ disclosed-write success, scalar Field disclosed-write success, and the
 byte-vector read-only ledger success and exact-width failure scenarios,
 the scalar Field identity success plus over-modulus and wrong-domain
 replay-validation scenarios, the scalar Boolean identity true/false
-success and wrong-domain replay-validation scenarios, plus the
+success and wrong-domain replay-validation scenarios, the exact
+`Bytes<32>` identity success scenario, the `Uint<64>` identity success
+scenario, plus the
 witness-backed hash-disclosure success scenario and the zero-input
 Boolean value constant return success scenario, plus the zero-input
 source-level constant-only `Uint<64>` arithmetic success scenario, from
@@ -3565,10 +3568,11 @@ bundle scenario compiles the same generated source while expanding and
 verifying both `post_message` and `clear_message` replay members.
 This closes the first
 PBT-E renderer slice plus the first PBT-G scalar/exact byte/scalar Field
-disclosed-write, scalar/byte-vector ledger-read, scalar Field and Boolean
-identity assignment-return, fixed-byte constant, Boolean value constant,
-source-level constant-only `Uint<64>` arithmetic, and witness-backed
-hash-disclosure broadening cases. PBT-G.2 generated
+disclosed-write, scalar/byte-vector ledger-read, exact byte-vector,
+`Uint<64>`, scalar Field, and Boolean identity assignment-return,
+fixed-byte constant, Boolean value constant, source-level constant-only
+`Uint<64>` arithmetic, and witness-backed hash-disclosure broadening
+cases. PBT-G.2 generated
 invalid replay now
 persists and roundtrips machine diagnostics for both source and current
 non-source invalid locations: parser/Midnight-lowerer source spans,
@@ -3592,7 +3596,7 @@ map-proof, map-lookup fail-closed, and direct-emitter invalid replay
 files. The generated proof-runner replay-schema property now also
 checks proof-runner `machineDiagnostics` rows by stable phase, code,
 redaction status, section/name location metadata, artifact location, and
-contract/status/outcome for every one of its thirty-five scenarios. It
+contract/status/outcome for every one of its thirty-seven scenarios. It
 distinguishes zero-diagnostic verified successes, the two untrusted
 verification diagnostics for an unpinned runner, input-adapter
 validation failures, proof-output and verification schema failures,
@@ -5112,7 +5116,7 @@ from its typed model and positive renderer: `WITNESS-STORAGE`,
 `FUNCTION PERSISTENT-HASH(...)` assignment, disclosed
 `AUTHOR-PUBLIC-KEY`, a redacted `witnessReturns` replay row, and an
 `author_public_key` ledger-write proof-output row are asserted in the
-thirty-five-scenario replay-schema cycle. The generated model/renderer
+thirty-seven-scenario replay-schema cycle. The generated model/renderer
 layer now also owns the full two-entry `PRIVACY-BULLETIN-BOARD` source
 shape, including `POST-MESSAGE`, `CLEAR-MESSAGE`, condition-name guards,
 authored rejection codes, witness fetch, `FUNCTION PERSISTENT-HASH`, and
@@ -5454,6 +5458,9 @@ disclosed-write replay, verified scalar read-only ledger replay, verified
 byte-vector read-only ledger replay,
 verified fixed-byte constant replay, verified Boolean value constant
 replay, verified source-level constant-only `Uint<64>` arithmetic replay,
+verified exact `Bytes<32>` identity replay generated from
+`PURE-IDENTITY-OFFICIAL`, verified `Uint<64>` identity replay generated
+from `PURE-IDENTITY-UINT-OFFICIAL`,
 verified scalar Field identity replay generated from
 `FIELD-IDENTITY-OFFICIAL`, verified scalar Boolean identity true/false
 replay generated from `BOOLEAN-IDENTITY-OFFICIAL`, scalar ledger snapshot
@@ -5482,10 +5489,11 @@ canonical model invariants exist for PBT-D, and the first PBT-E positive
 renderer/parser-roundtrip slice is in place for the Cardano scalar,
 Midnight pure-hash, Midnight scalar disclosed ledger write, Midnight
 exact byte-vector disclosed ledger write, Midnight scalar Field disclosed
-ledger write, Midnight scalar Field and Boolean `FUNCTION IDENTITY`
-assignment-return, Midnight scalar and byte-vector read-only ledger,
-Midnight fixed-byte constant return, and Midnight Boolean value constant
-return generated models. The first deterministic
+ledger write, Midnight exact byte-vector, `Uint<64>`, scalar Field, and
+Boolean `FUNCTION IDENTITY` assignment-return, Midnight scalar and
+byte-vector read-only ledger, Midnight fixed-byte constant return, and
+Midnight Boolean value constant return generated models. The first
+deterministic
 PBT-F invalid-profile renderer and ABI-boundary scenario slice now exists
 as `generated-model-invalid-renderers`: it covers missing/unknown target,
 rejected `PLUTUS-UPLC-V3`, old hash `CALL`, implicit witness `USING`,
@@ -5507,7 +5515,8 @@ no-truncation, byte/scalar preservation, witness redaction, unsigned
 minimum, and map duplicate-key expectations into generated replay
 evidence. The same ABI-row selection discipline now applies to normal
 generated proof-runner replay-schema inputs for pure, ledger-read,
-ledger-write, group-leaf, witness, Field/Boolean identity, and
+ledger-write, group-leaf, witness, exact byte-vector/`Uint<64>`/Field/
+Boolean identity, and
 bulletin-board bundle scenarios; richer value generation and expected
 proof-output family breadth remain PBT-H work. Positive proof-runner
 outputs for the current replay-schema matrix now derive required return
@@ -5535,9 +5544,11 @@ parser diagnostic codes (`CABOL-TARGET-MISSING`,
 `CABOL-TARGET-UNKNOWN`, `CABOL-TARGET-UNSUPPORTED`, and
 `CABOL-DISCLOSURE-DIRECTION`), and LSP parser diagnostics surface those
 codes. MZK-P is still blocked on broader positive renderers beyond the
-current pure-hash, scalar/exact byte/scalar Field disclosed-write, scalar
-Field/Boolean identity assignment-return, scalar/byte-vector ledger-read,
-fixed-byte constant, and Boolean value constant cases,
+current pure-hash, scalar/exact byte/scalar Field disclosed-write,
+exact byte-vector, `Uint<64>`, Field, and Boolean identity
+assignment-return, scalar/byte-vector ledger-read, fixed-byte constant,
+and Boolean value
+constant cases,
 broader randomized scenario/ABI value generation, positive scenario
 families, exact generated scenario/model/ABI/artifact replay-runner
 extraction beyond `cabol replay` source diagnostics, and full

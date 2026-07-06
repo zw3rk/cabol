@@ -950,7 +950,9 @@ let render_constant_arithmetic_assignment_statement program = function
         ]
 
 let supported_identity_domain = function
-  | Model.Domain_boolean | Model.Domain_field -> true
+  | Model.Domain_boolean | Model.Domain_byte_vector | Model.Domain_field
+  | Model.Domain_integer ->
+      true
   | _ -> false
 
 let render_identity_assignment_statement program = function

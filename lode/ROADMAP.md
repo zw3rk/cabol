@@ -398,8 +398,12 @@ model, positive renderer/parser roundtrip, and verified replay-schema
 scenario. It also now carries the source-level constant-only
 `COMPUTE RESULT-VALUE = 1 + 2` `Uint<64>` return as a typed model,
 positive renderer/parser/lowerer roundtrip, and verified replay-schema
-scenario, while runtime/nonconstant `Uint<64>` arithmetic remains
-policy-blocked. Invalid Midnight replay-file generation now also has a
+scenario. The same generated-property path now owns exact `Bytes<32>`
+and `Uint<64>` `FUNCTION IDENTITY` assignment-return models, positive
+renderer/parser/lowerer roundtrips, ABI-derived public-input replay
+rows, and verified replay-schema scenarios. Runtime/nonconstant
+`Uint<64>` arithmetic remains policy-blocked. Invalid Midnight
+replay-file generation now also has a
 determinism guard: repeated same-seed generated runs compare replay
 filenames and JSON bytes exactly.
 Broader raw `USAGE DATA`, private, and disclosed identity flows remain

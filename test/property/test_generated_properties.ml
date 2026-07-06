@@ -35,6 +35,8 @@ type scenario =
   | Verified_byte_constant_success
   | Verified_boolean_value_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_byte_identity_success
+  | Verified_uint64_identity_success
   | Verified_ledger_success
   | Verified_ledger_bytes_success
   | Verified_ledger_group_leaf_success
@@ -108,10 +110,16 @@ let field_identity_contract_name =
 let boolean_identity_contract_name =
   (Generated_model.midnight_boolean_identity_program ()).contract_name
 
+let byte_identity_contract_name =
+  (Generated_model.midnight_byte_identity_program ()).contract_name
+
+let uint64_identity_contract_name =
+  (Generated_model.midnight_uint64_identity_program ()).contract_name
+
 let ledger_group_leaf_contract_name =
   (Generated_model.midnight_read_only_ledger_group_leaf_program ()).contract_name
 
-let scenario_count = 35
+let scenario_count = 37
 
 let default_config =
   {
@@ -978,6 +986,8 @@ let scenario_name = function
       "verified-boolean-value-constant-success"
   | Verified_uint64_constant_arithmetic_success ->
       "verified-uint64-constant-arithmetic-success"
+  | Verified_byte_identity_success -> "verified-byte-identity-success"
+  | Verified_uint64_identity_success -> "verified-uint64-identity-success"
   | Verified_ledger_success -> "verified-ledger-success"
   | Verified_ledger_bytes_success -> "verified-ledger-bytes-success"
   | Verified_ledger_group_leaf_success ->
@@ -1016,6 +1026,7 @@ let scenario_trusted_success = function
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_boolean_value_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_byte_identity_success | Verified_uint64_identity_success
   | Verified_incomplete_replay_coverage
   | Verified_bulletin_bundle_success ->
       true
@@ -1041,6 +1052,7 @@ let scenario_gate_status = function
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_boolean_value_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_byte_identity_success | Verified_uint64_identity_success
   | Verified_bulletin_bundle_success ->
       "proof-runner-success-trusted"
   | Verified_incomplete_replay_coverage ->
@@ -1064,6 +1076,7 @@ let scenario_promotion_status = function
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_boolean_value_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_byte_identity_success | Verified_uint64_identity_success
   | Verified_bulletin_bundle_success ->
       "promoted-official-direct-zkir"
   | Verified_incomplete_replay_coverage ->
@@ -1079,6 +1092,7 @@ let scenario_official_success = function
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_boolean_value_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_byte_identity_success | Verified_uint64_identity_success
   | Verified_bulletin_bundle_success ->
       true
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
@@ -1102,6 +1116,7 @@ let scenario_proof_runner_succeeded = function
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_boolean_value_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_byte_identity_success | Verified_uint64_identity_success
   | Verified_incomplete_replay_coverage
   | Verified_bulletin_bundle_success ->
       true
@@ -1155,6 +1170,7 @@ let scenario_replay_input_validation_status = function
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_boolean_value_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_byte_identity_success | Verified_uint64_identity_success
   | Proof_output_circuit_mismatch
   | Proof_output_not_object
   | Verification_circuit_mismatch | Verification_output_not_object
@@ -1183,6 +1199,7 @@ let scenario_replay_input_top_level_shape_status = function
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_boolean_value_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_byte_identity_success | Verified_uint64_identity_success
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
@@ -1205,6 +1222,7 @@ let scenario_replay_input_section_shape_status = function
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_boolean_value_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_byte_identity_success | Verified_uint64_identity_success
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
@@ -1227,6 +1245,10 @@ let scenario_contract = function
       "PURE-BOOLEAN-VALUE-CONSTANT-OFFICIAL"
   | Verified_uint64_constant_arithmetic_success ->
       "PURE-CONSTANT-ARITHMETIC-OFFICIAL"
+  | Verified_byte_identity_success ->
+      byte_identity_contract_name
+  | Verified_uint64_identity_success ->
+      uint64_identity_contract_name
   | Verified_disclosed_write_success -> "DISCLOSED-LEDGER-WRITE-OFFICIAL"
   | Verified_disclosed_bytes_success -> "DISCLOSED-LEDGER-BYTES-OFFICIAL"
   | Verified_disclosed_field_success -> "DISCLOSED-LEDGER-FIELD-OFFICIAL"
@@ -1275,6 +1297,7 @@ let scenario_expectation = function
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_boolean_value_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_byte_identity_success | Verified_uint64_identity_success
   | Verified_bulletin_bundle_success ->
       ( "proof-runner-prove-and-verify-succeeded-verified",
         "verification",
@@ -1409,6 +1432,7 @@ let scenario_missing_digest_fields = function
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_boolean_value_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_byte_identity_success | Verified_uint64_identity_success
   | Proof_output_circuit_mismatch
   | Proof_output_not_object
   | Verification_circuit_mismatch | Verification_output_not_object
@@ -1460,6 +1484,7 @@ let scenario_expected_machine_diagnostics scenario =
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_boolean_value_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_byte_identity_success | Verified_uint64_identity_success
   | Verified_bulletin_bundle_success ->
       []
   | Static_readiness | Replay_invalid_json | Replay_top_level_array
@@ -1525,7 +1550,9 @@ let scenario_for_iteration seed iteration =
   | 31 -> Verified_boolean_value_constant_success
   | 32 -> Verified_bulletin_bundle_success
   | 33 -> Verified_ledger_group_leaf_success
-  | _ -> Verified_uint64_constant_arithmetic_success
+  | 34 -> Verified_uint64_constant_arithmetic_success
+  | 35 -> Verified_byte_identity_success
+  | _ -> Verified_uint64_identity_success
 
 let all_scenarios =
   [
@@ -1564,6 +1591,8 @@ let all_scenarios =
     Verified_bulletin_bundle_success;
     Verified_ledger_group_leaf_success;
     Verified_uint64_constant_arithmetic_success;
+    Verified_byte_identity_success;
+    Verified_uint64_identity_success;
   ]
 
 let scenario_of_name name =
@@ -1796,6 +1825,7 @@ let expected_ledger_replay_row = function
   | Verified_disclosed_field_success | Verified_witness_hash_disclose_success
   | Verified_byte_constant_success | Verified_boolean_value_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_byte_identity_success | Verified_uint64_identity_success
   | Verified_field_identity_success | Field_identity_over_modulus
   | Field_identity_wrong_domain | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Boolean_identity_wrong_domain
@@ -1922,6 +1952,10 @@ let expected_entry_argument_replay_row = function
       Some ("passing_key", "bytes", "Bytes<32>", "bytesHex")
   | Verified_disclosed_field_success ->
       Some ("passing_field", "field", "Field", "integer")
+  | Verified_byte_identity_success ->
+      Some ("source_value", "bytes", "Bytes<32>", "bytesHex")
+  | Verified_uint64_identity_success ->
+      Some ("source_value", "uint", "Uint<64>", "integer")
   | Static_readiness | Successful_replay | Verified_success
   | Verified_witness_hash_disclose_success | Verified_byte_constant_success
   | Verified_boolean_value_constant_success
@@ -2798,7 +2832,9 @@ let assert_midnight_assignment_statement_intent label model_program model_statem
           actual_intrinsic;
         (match (intrinsic_name, semantic_domain) with
         | "PERSISTENT-HASH", Model.Domain_byte_vector
-        | "IDENTITY", (Model.Domain_boolean | Model.Domain_field) ->
+        | ( "IDENTITY",
+            ( Model.Domain_boolean | Model.Domain_byte_vector
+            | Model.Domain_field | Model.Domain_integer ) ) ->
             ()
         | _ ->
             failwith
@@ -4012,6 +4048,55 @@ let assert_generated_model_skeleton () =
     | _ ->
         failwith
           "midnight disclosed Field ledger write model must contain two declarations");
+    let byte_identity = Model.midnight_byte_identity_program () in
+    assert_model_ids_nonempty "midnight byte identity model" byte_identity;
+    assert_target "midnight byte identity model" "MIDNIGHT-ZKIR-V1"
+      byte_identity;
+    assert_backend "midnight byte identity model" "official-direct-zkir"
+      byte_identity;
+    if not (program_contains_intrinsic "IDENTITY" byte_identity) then
+      failwith "midnight byte identity model must preserve identity intent";
+    if program_contains_intrinsic "PERSISTENT-HASH" byte_identity then
+      failwith "midnight byte identity model must not contain hash intent";
+    (match byte_identity.declarations with
+    | [ local_output; entry_input ] ->
+        if local_output.semantic_domain <> Model.Domain_byte_vector then
+          failwith
+            "midnight byte identity output must preserve byte-vector domain";
+        if local_output.privacy_role <> Model.Local_scratch then
+          failwith "midnight byte identity output must be local scratch";
+        if entry_input.semantic_domain <> Model.Domain_byte_vector then
+          failwith
+            "midnight byte identity input must preserve byte-vector domain";
+        if entry_input.privacy_role <> Model.Public_entry_input then
+          failwith "midnight byte identity input must be a public entry input"
+    | _ ->
+        failwith "midnight byte identity model must contain two declarations");
+    let uint64_identity = Model.midnight_uint64_identity_program () in
+    assert_model_ids_nonempty "midnight Uint64 identity model" uint64_identity;
+    assert_target "midnight Uint64 identity model" "MIDNIGHT-ZKIR-V1"
+      uint64_identity;
+    assert_backend "midnight Uint64 identity model" "official-direct-zkir"
+      uint64_identity;
+    if not (program_contains_intrinsic "IDENTITY" uint64_identity) then
+      failwith "midnight Uint64 identity model must preserve identity intent";
+    if program_contains_intrinsic "PERSISTENT-HASH" uint64_identity then
+      failwith "midnight Uint64 identity model must not contain hash intent";
+    (match uint64_identity.declarations with
+    | [ local_output; entry_input ] ->
+        if local_output.semantic_domain <> Model.Domain_integer then
+          failwith
+            "midnight Uint64 identity output must preserve integer domain";
+        if local_output.privacy_role <> Model.Local_scratch then
+          failwith "midnight Uint64 identity output must be local scratch";
+        if entry_input.semantic_domain <> Model.Domain_integer then
+          failwith
+            "midnight Uint64 identity input must preserve integer domain";
+        if entry_input.privacy_role <> Model.Public_entry_input then
+          failwith "midnight Uint64 identity input must be a public entry input"
+    | _ ->
+        failwith
+          "midnight Uint64 identity model must contain two declarations");
     let field_identity = Model.midnight_field_identity_program () in
     assert_model_ids_nonempty "midnight Field identity model" field_identity;
     assert_target "midnight Field identity model" "MIDNIGHT-ZKIR-V1"
@@ -4382,6 +4467,10 @@ let assert_generated_model_invariants () =
       (Model.midnight_disclosed_ledger_field_program ());
     assert_program_valid "midnight Field identity model"
       (Model.midnight_field_identity_program ());
+    assert_program_valid "midnight byte identity model"
+      (Model.midnight_byte_identity_program ());
+    assert_program_valid "midnight Uint64 identity model"
+      (Model.midnight_uint64_identity_program ());
     assert_program_valid "midnight Boolean identity model"
       (Model.midnight_boolean_identity_program ());
     assert_program_valid "midnight witness hash disclosure model"
@@ -4546,6 +4635,60 @@ let assert_generated_model_positive_renderers () =
       "MIDNIGHT-ZKIR-V1" disclosed_field;
     assert_positive_parser_intent "midnight disclosed Field ledger write renderer"
       disclosed_field_model disclosed_field;
+    let byte_identity_model = Model.midnight_byte_identity_program () in
+    let byte_identity =
+      render_positive_or_fail "midnight byte identity model"
+        byte_identity_model
+    in
+    assert_contains_text "midnight byte identity renderer"
+      "COMPILER-TARGET. MIDNIGHT-ZKIR-V1." byte_identity.source;
+    assert_contains_text "midnight byte identity renderer"
+      "WORKING-STORAGE SECTION." byte_identity.source;
+    assert_contains_text "midnight byte identity renderer"
+      "01  OUTPUT-VALUE OCTET-VECTOR LENGTH 32." byte_identity.source;
+    assert_contains_text "midnight byte identity renderer"
+      "05  SOURCE-VALUE OCTET-VECTOR LENGTH 32." byte_identity.source;
+    assert_contains_text "midnight byte identity renderer"
+      "ENTRY-POINT RUN USING SOURCE-VALUE." byte_identity.source;
+    assert_contains_text "midnight byte identity renderer"
+      "MOVE FUNCTION IDENTITY(SOURCE-VALUE)" byte_identity.source;
+    assert_contains_text "midnight byte identity renderer" "TO OUTPUT-VALUE."
+      byte_identity.source;
+    assert_contains_text "midnight byte identity renderer"
+      "GOBACK RETURNING OUTPUT-VALUE." byte_identity.source;
+    assert_not_contains_text "midnight byte identity renderer"
+      "PERSISTENT-HASH" byte_identity.source;
+    assert_rendered_target "midnight byte identity renderer"
+      "MIDNIGHT-ZKIR-V1" byte_identity;
+    assert_positive_parser_intent "midnight byte identity renderer"
+      byte_identity_model byte_identity;
+    let uint64_identity_model = Model.midnight_uint64_identity_program () in
+    let uint64_identity =
+      render_positive_or_fail "midnight Uint64 identity model"
+        uint64_identity_model
+    in
+    assert_contains_text "midnight Uint64 identity renderer"
+      "COMPILER-TARGET. MIDNIGHT-ZKIR-V1." uint64_identity.source;
+    assert_contains_text "midnight Uint64 identity renderer"
+      "WORKING-STORAGE SECTION." uint64_identity.source;
+    assert_contains_text "midnight Uint64 identity renderer"
+      "01  OUTPUT-VALUE PIC 9." uint64_identity.source;
+    assert_contains_text "midnight Uint64 identity renderer"
+      "05  SOURCE-VALUE PIC 9." uint64_identity.source;
+    assert_contains_text "midnight Uint64 identity renderer"
+      "ENTRY-POINT RUN USING SOURCE-VALUE." uint64_identity.source;
+    assert_contains_text "midnight Uint64 identity renderer"
+      "MOVE FUNCTION IDENTITY(SOURCE-VALUE)" uint64_identity.source;
+    assert_contains_text "midnight Uint64 identity renderer"
+      "TO OUTPUT-VALUE." uint64_identity.source;
+    assert_contains_text "midnight Uint64 identity renderer"
+      "GOBACK RETURNING OUTPUT-VALUE." uint64_identity.source;
+    assert_not_contains_text "midnight Uint64 identity renderer"
+      "PERSISTENT-HASH" uint64_identity.source;
+    assert_rendered_target "midnight Uint64 identity renderer"
+      "MIDNIGHT-ZKIR-V1" uint64_identity;
+    assert_positive_parser_intent "midnight Uint64 identity renderer"
+      uint64_identity_model uint64_identity;
     let field_identity_model = Model.midnight_field_identity_program () in
     let field_identity =
       render_positive_or_fail "midnight Field identity model"
@@ -7832,7 +7975,8 @@ let generated_proof_runner_circuits_for_scenario = function
   | Verified_ledger_bytes_success -> [ "read_key" ]
   | Verified_ledger_group_leaf_success -> [ "read_nonce" ]
   | Verified_uint64_constant_arithmetic_success -> [ "constant_arithmetic" ]
-  | Verified_field_identity_success | Verified_byte_constant_success
+  | Verified_field_identity_success | Verified_byte_identity_success
+  | Verified_uint64_identity_success | Verified_byte_constant_success
   | Verified_boolean_value_constant_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success ->
       [ "run" ]
@@ -9991,6 +10135,14 @@ let replay_program_for_scenario = function
       parse_rendered_source "verified Boolean identity model"
         (render_positive_or_fail "verified Boolean identity model"
            (Model.midnight_boolean_identity_program ()))
+  | Verified_byte_identity_success ->
+      parse_rendered_source "verified byte identity model"
+        (render_positive_or_fail "verified byte identity model"
+           (Model.midnight_byte_identity_program ()))
+  | Verified_uint64_identity_success ->
+      parse_rendered_source "verified Uint64 identity model"
+        (render_positive_or_fail "verified Uint64 identity model"
+           (Model.midnight_uint64_identity_program ()))
   | Verified_byte_constant_success ->
       parse_rendered_source "verified byte constant model"
         (render_positive_or_fail "verified byte constant model"
@@ -10158,6 +10310,22 @@ let abi_generated_single_replay_input scenario abi =
       in
       generated_replay_input_json ~contract ~circuit:"run"
         ~entry_arguments:[ flag ] ~ledger_snapshots:[] ~witness_returns:[]
+  | Verified_byte_identity_success ->
+      let source_value =
+        abi_entry_argument label abi ~entry_name:"run" ~name:"source_value"
+          ~value:(replay_value_bytes_hex base_secret_hex)
+      in
+      generated_replay_input_json ~contract ~circuit:"run"
+        ~entry_arguments:[ source_value ] ~ledger_snapshots:[]
+        ~witness_returns:[]
+  | Verified_uint64_identity_success ->
+      let source_value =
+        abi_entry_argument label abi ~entry_name:"run" ~name:"source_value"
+          ~value:(replay_value_integer "42")
+      in
+      generated_replay_input_json ~contract ~circuit:"run"
+        ~entry_arguments:[ source_value ] ~ledger_snapshots:[]
+        ~witness_returns:[]
   | Verified_byte_constant_success -> empty "run"
   | Verified_boolean_value_constant_success -> empty "run"
   | Verified_uint64_constant_arithmetic_success -> empty "constant_arithmetic"
@@ -10299,6 +10467,10 @@ let compile_midnight_replay_scenario scenario iteration =
         generated_proof_runner_script scenario abi
     | Verified_uint64_constant_arithmetic_success ->
         generated_proof_runner_script scenario abi
+    | Verified_byte_identity_success ->
+        generated_proof_runner_script scenario abi
+    | Verified_uint64_identity_success ->
+        generated_proof_runner_script scenario abi
     | Successful_replay | Verified_success ->
         generated_proof_runner_script scenario abi
     | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
@@ -10337,6 +10509,7 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verified_boolean_identity_false_success | Verified_byte_constant_success
     | Verified_boolean_value_constant_success
     | Verified_uint64_constant_arithmetic_success
+    | Verified_byte_identity_success | Verified_uint64_identity_success
     | Ledger_snapshot_overflow
     | Ledger_bytes_short_snapshot | Field_identity_over_modulus
     | Field_identity_wrong_domain | Boolean_identity_wrong_domain ->
@@ -10729,7 +10902,8 @@ let assert_replay_artifact scenario json =
   | Ledger_bytes_short_snapshot ->
       assert_ledger_replay_input_row scenario json
   | Verified_disclosed_write_success | Verified_disclosed_bytes_success
-  | Verified_disclosed_field_success ->
+  | Verified_disclosed_field_success | Verified_byte_identity_success
+  | Verified_uint64_identity_success ->
       assert_entry_argument_replay_input_row scenario json
   | Verified_witness_hash_disclose_success ->
       assert_witness_replay_input_row scenario json
@@ -10752,6 +10926,7 @@ let assert_replay_artifact scenario json =
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_boolean_value_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_byte_identity_success | Verified_uint64_identity_success
   | Verified_incomplete_replay_coverage ->
       let circuit =
         match generated_proof_runner_circuits_for_scenario scenario with
@@ -10836,6 +11011,7 @@ let assert_replay_artifact scenario json =
   | Verified_boolean_identity_success | Verified_boolean_identity_false_success
   | Verified_boolean_value_constant_success
   | Verified_uint64_constant_arithmetic_success
+  | Verified_byte_identity_success | Verified_uint64_identity_success
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
