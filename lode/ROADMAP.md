@@ -226,7 +226,10 @@ embedded raw comparison artifact and
 `manifest.directZkirComparisonStatus`, rejecting tampered manifest
 projections before accepting replay files. Those checks also bind the
 wrapper scenario name to the raw comparison state/result contract and
-exact-check the top-level `manifest.officialDirectComparisonGate`.
+exact-check the top-level `manifest.officialDirectComparisonGate`. Raw
+`contract.direct-zkir-comparison.json` artifacts from the generated
+direct-comparison scenario matrix now also report `exactReplay: true`
+when they match exactly one known scenario contract.
 The CLI now exposes an opt-in `--midnight-summary-json` surface for
 `cabol compile`, `cabol batch`, and watch-triggered batch commands. The
 summary is derived from the canonical manifest, prints to stdout, keeps

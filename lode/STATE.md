@@ -5507,7 +5507,11 @@ the wrapper scenario name to the raw comparison state/result/provenance
 contract and exact-checks the top-level
 `manifest.officialDirectComparisonGate`. It rejects tampered
 direct-comparison manifest projections, top-level gate projections, and
-scenario names. The
+scenario names. Raw `contract.direct-zkir-comparison.json` artifacts
+from the generated direct-comparison matrix now also report
+`exactReplay: true` when the artifact is self-consistent and matches
+exactly one known comparison scenario; valid but unknown or ambiguous raw
+comparison artifacts remain generic. The
 typed generated model
 skeleton also exists for PBT-C,
 canonical model invariants exist for PBT-D, and the first PBT-E positive

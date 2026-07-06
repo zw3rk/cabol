@@ -1003,6 +1003,24 @@ let validate_direct_comparison_scenario_contract ~label scenario comparison
                    "%s.scenario %S expected machineDiagnostics array" label
                    scenario))
 
+let direct_comparison_known_scenarios =
+  [
+    "missing-managed-proof-reference";
+    "managed-proof-byte-mismatch";
+    "managed-proof-byte-match";
+  ]
+
+let direct_comparison_exact_scenario_count comparison =
+  direct_comparison_known_scenarios
+  |> List.fold_left
+       (fun count scenario ->
+         let errors =
+           validate_direct_comparison_scenario_contract
+             ~label:"raw-direct-comparison" scenario comparison []
+         in
+         if errors = [] then count + 1 else count)
+       0
+
 let validate_direct_comparison_wrapper json =
   let errors =
     []
@@ -1064,7 +1082,11 @@ let validate_json json =
       let exact_replay, errors = validate_direct_comparison_wrapper json in
       (Direct_comparison_wrapper, exact_replay, errors)
   | Direct_comparison_raw ->
-      (Direct_comparison_raw, false, validate_direct_comparison_raw json)
+      let errors = validate_direct_comparison_raw json in
+      let exact_replay =
+        errors = [] && direct_comparison_exact_scenario_count json = 1
+      in
+      (Direct_comparison_raw, exact_replay, errors)
   | Unsupported -> (Unsupported, false, [])
 
 let machine_diagnostic_count json =

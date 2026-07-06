@@ -12448,6 +12448,19 @@ let assert_production_direct_comparison_replay_summary cfg counts =
           (Printf.sprintf
              "production direct-comparison replay skipped %d files, expected %d"
              result.skipped_count counts.direct_skipped_replay_file_count);
+      let exact_count =
+        result.files
+        |> List.fold_left
+             (fun count file ->
+               if file.Cabol_midnight.Replay_file.exact_replay then count + 1
+               else count)
+             0
+      in
+      if exact_count <> counts.direct_exact_replay_file_count then
+        failwith
+          (Printf.sprintf
+             "production direct-comparison replay exact-checked %d files, expected %d"
+             exact_count counts.direct_exact_replay_file_count);
       let wrapper_count, exact_wrapper_count =
         result.files
         |> List.fold_left
@@ -12466,6 +12479,25 @@ let assert_production_direct_comparison_replay_summary cfg counts =
           (Printf.sprintf
              "production direct-comparison replay exact-checked %d wrapper files, expected %d"
              exact_wrapper_count wrapper_count)
+      else
+        let raw_count, exact_raw_count =
+          result.files
+          |> List.fold_left
+               (fun (raw, exact_raw) file ->
+                 match file.Cabol_midnight.Replay_file.artifact_kind with
+                 | Cabol_midnight.Replay_file.Direct_comparison_raw ->
+                     ( raw + 1,
+                       if file.Cabol_midnight.Replay_file.exact_replay then
+                         exact_raw + 1
+                       else exact_raw )
+                 | _ -> (raw, exact_raw))
+               (0, 0)
+        in
+        if raw_count > 0 && exact_raw_count <> raw_count then
+          failwith
+            (Printf.sprintf
+               "production direct-comparison replay exact-checked %d raw files, expected %d"
+               exact_raw_count raw_count)
 
 let rec first_wrapped_direct_comparison_replay_file = function
   | [] -> None
@@ -12603,6 +12635,12 @@ let write_direct_comparison_replay_file cfg ~iteration ~scenario
           (sanitize_filename (direct_comparison_scenario_name scenario))
       in
       let path = Filename.concat output_dir filename in
+      let raw_filename =
+        Printf.sprintf "%03d-%s-contract.direct-zkir-comparison.json"
+          iteration
+          (sanitize_filename (direct_comparison_scenario_name scenario))
+      in
+      let raw_path = Filename.concat output_dir raw_filename in
       let json =
         `Assoc
           [
@@ -12622,6 +12660,7 @@ let write_direct_comparison_replay_file cfg ~iteration ~scenario
             ("manifest", manifest_json);
           ]
       in
+      write_text_file raw_path (Yojson.Safe.pretty_to_string comparison_json ^ "\n");
       write_text_file path (Yojson.Safe.pretty_to_string json ^ "\n");
       Some path
 

@@ -9197,6 +9197,23 @@ One hundred-seventieth implementation slice (2026-07-06):
   the fake Compact comparison harness. Broader exact
   scenario/model/ABI/artifact replay and shrink replay remain open.
 
+One hundred-seventy-first implementation slice (2026-07-06):
+
+- Production `cabol replay` now also marks raw
+  `contract.direct-zkir-comparison.json` artifacts as
+  `exactReplay: true` when the raw artifact passes stable
+  self-consistency validation and matches exactly one known generated
+  direct-comparison scenario contract: missing managed proof reference,
+  managed proof byte mismatch, or managed proof byte match. Raw
+  comparison artifacts that are valid but ambiguous or outside that
+  generated scenario matrix remain generic.
+- The direct-comparison schema property now writes the raw comparison
+  artifact next to each generated wrapper replay file, and the
+  replay-file property asserts production replay exactness for the mixed
+  wrapper/raw directory. This keeps raw direct-comparison replay useful
+  without invoking the generator, compiler, serializer, proof tool, proof
+  runner, Compact, or the fake Compact comparison harness during replay.
+
 Required work:
 
 - keep hardening the typed internal direct-emitter AST and v2

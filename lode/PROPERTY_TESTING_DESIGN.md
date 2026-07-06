@@ -538,7 +538,9 @@ framework work. The phase sections below remain the full specification.
    It also exact-checks generated direct-comparison wrappers against the
    wrapper scenario name, the embedded raw comparison artifact, the
    manifest `directZkirComparisonStatus` projection, and the top-level
-   `officialDirectComparisonGate`. Broader generated
+   `officialDirectComparisonGate`; unambiguous raw
+   `contract.direct-zkir-comparison.json` artifacts from the generated
+   scenario matrix also report `exactReplay: true`. Broader generated
    scenario/model/ABI/artifact reruns remain PBT-J work.
 7. Continue PBT-F:
    keep the seeded family, shrinker, and replay-file properties as
@@ -1728,7 +1730,11 @@ manifest projection is rejected by the production validator. The
 production validator also checks that the wrapper's generated scenario
 name matches the comparison state/result/provenance/count contract and
 that top-level `manifest.officialDirectComparisonGate` matches the
-recomputed gate object.
+recomputed gate object. Raw `contract.direct-zkir-comparison.json`
+artifacts now also report `exactReplay: true` when the same
+self-consistency checks pass and the artifact matches exactly one known
+generated direct-comparison scenario contract; ambiguous or unknown raw
+comparison artifacts remain generic.
 
 Critical ordering rules:
 
