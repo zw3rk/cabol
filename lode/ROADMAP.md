@@ -203,8 +203,11 @@ Normal generated replay-schema input rows are now emitted from the
 lowered `contract.midnight-abi.json` / `inputAdapterContract` rows for
 the current matrix, including entry arguments, ledger snapshots, witness
 returns, grouped ledger leaves, and bulletin-board bundle members. The
-remaining harness-owned replay payloads are the zero-input constant/unit
-payloads, bulletin bundle helpers, and malformed top-level replay files;
+zero-input constant/unit replay scenarios now carry `inputs = []` in
+typed `Generated_model.scenario` records for fixed-byte, Boolean, Field,
+folded `Uint<64>` arithmetic, `EXIT-CIRCUIT`, and bare `GOBACK`
+successes. The remaining harness-owned replay payloads are bulletin
+bundle helpers and malformed top-level replay files;
 malformed proof/verifier/contract runner mutations reuse a valid
 generated payload. Generated
 entry-argument replay validation now also covers an exact `Bytes<32>`

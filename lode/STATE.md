@@ -3704,9 +3704,8 @@ now source `passing_secret` from typed generated scenario inputs; the
 malformed proof-output, verifier-output, verifier-reject, and
 contract-reject harness cases reuse the generated `verified-success`
 payload while keeping their mutated runner behavior harness-owned. The
-remaining hand-authored replay payloads are the zero-input constant/unit
-payloads, bulletin bundle helper rows, and malformed top-level/section
-replay fixtures.
+remaining hand-authored replay payloads are the bulletin bundle helper
+rows and malformed top-level/section replay fixtures.
 Map-shaped ledger snapshot replay
 validation is now covered by focused Midnight backend tests instead of
 the generated replay-schema property: ABI/proof-boundary rows expose
@@ -6052,6 +6051,15 @@ Proof-output, verifier-output, verifier-reject, and contract-reject
 mutation scenarios alias the generated `verified-success` payload; only
 their runner mutation expectations remain harness-owned. The same
 model-owned replay discipline
+now covers the zero-input constant/unit replay scenarios:
+`verified-byte-constant-success`,
+`verified-boolean-value-constant-success`,
+`verified-field-constant-success`,
+`verified-uint64-constant-arithmetic-success`,
+`verified-unit-exit-success`, and `verified-unit-goback-success` all
+carry `inputs = []` in typed `Generated_model.scenario` records, while
+their compiled ABI remains the source of contract/circuit metadata and
+proof-output rows. The same model-owned replay discipline
 now covers the source-level fixed-byte public-entry success family:
 `STRING ... DELIMITED BY SIZE` concat, exact `LENGTH OF`, `SLICE-BYTES`,
 one-byte indexed read, `INSPECT ... REPLACING` ALL/FIRST/LEADING, and

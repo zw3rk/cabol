@@ -1515,12 +1515,19 @@ let model_program_for_replay_scenario = function
       Some (Generated_model.midnight_disclosed_ledger_bytes_program ())
   | Verified_disclosed_field_success ->
       Some (Generated_model.midnight_disclosed_ledger_field_program ())
+  | Verified_byte_constant_success ->
+      Some (Generated_model.midnight_fixed_byte_constant_program ())
+  | Verified_boolean_value_constant_success ->
+      Some (Generated_model.midnight_boolean_value_constant_program ())
+  | Verified_field_constant_success ->
+      Some (Generated_model.midnight_field_constant_program ())
+  | Verified_uint64_constant_arithmetic_success ->
+      Some (Generated_model.midnight_uint64_constant_arithmetic_program ())
+  | Verified_unit_exit_success ->
+      Some (Generated_model.midnight_unit_exit_program ())
+  | Verified_unit_goback_success ->
+      Some (Generated_model.midnight_unit_goback_program ())
   | Static_readiness
-  | Verified_byte_constant_success
-  | Verified_boolean_value_constant_success
-  | Verified_field_constant_success
-  | Verified_uint64_constant_arithmetic_success
-  | Verified_unit_exit_success | Verified_unit_goback_success
   | Replay_invalid_json | Replay_top_level_array
   | Replay_missing_entry_arguments_section
   | Verified_incomplete_replay_coverage | Verified_bulletin_bundle_success ->
@@ -2640,6 +2647,27 @@ let assert_model_owned_entry_argument_replay_row scenario compact_name
   assert_model_owned_entry_argument_replay_rows scenario
     [ (compact_name, boundary_kind, "", "") ]
 
+let assert_model_owned_zero_entry_arguments scenario =
+  match model_scenario_for_replay scenario with
+  | None ->
+      failwith
+        (Printf.sprintf
+           "scenario %s must be routed through a generated model replay scenario"
+           (scenario_name scenario))
+  | Some model_scenario ->
+      let actual_boundary =
+        Model.scenario_boundary_kind_name model_scenario.boundary
+      in
+      if not (String.equal actual_boundary "entry-arguments") then
+        failwith
+          (Printf.sprintf
+             "scenario %s expected model boundary entry-arguments, got %s"
+             (scenario_name scenario) actual_boundary);
+      if model_scenario.inputs <> [] then
+        failwith
+          (Printf.sprintf "scenario %s expected zero model entry inputs, got %d"
+             (scenario_name scenario) (List.length model_scenario.inputs))
+
 let assert_entry_argument_replay_input_row scenario json =
   let compact_name, boundary_kind, compact_type, payload_shape =
     match expected_entry_argument_replay_row scenario with
@@ -2939,6 +2967,7 @@ let assert_inspect_tallying_replay_input_rows scenario json =
   assert_int [ "officialDirectProofRunner"; "requiredReplayInputCount" ] 2 json
 
 let assert_no_replay_input_rows scenario json =
+  assert_model_owned_zero_entry_arguments scenario;
   match
     json_list_path json
       [
@@ -6984,6 +7013,10 @@ let assert_generated_model_skeleton () =
           "midnight fixed-byte constant declaration must be local scratch"
   | _ ->
       failwith "midnight fixed-byte constant model must contain one declaration");
+  assert_model_scenario_names "midnight fixed-byte constant scenarios"
+    [ "verified-byte-constant-success" ] byte_constant;
+  assert_entry_scenario_inputs "midnight fixed-byte constant scenarios"
+    byte_constant "verified-byte-constant-success" [];
   let string_concat = Model.midnight_string_fixed_byte_concat_program () in
   assert_model_ids_nonempty "midnight STRING fixed-byte concat model"
     string_concat;
@@ -7518,6 +7551,10 @@ let assert_generated_model_skeleton () =
   | _ ->
       failwith
         "midnight Boolean value constant model must contain one declaration");
+  assert_model_scenario_names "midnight Boolean value constant scenarios"
+    [ "verified-boolean-value-constant-success" ] boolean_value_constant;
+  assert_entry_scenario_inputs "midnight Boolean value constant scenarios"
+    boolean_value_constant "verified-boolean-value-constant-success" [];
   let field_constant = Model.midnight_field_constant_program () in
   assert_model_ids_nonempty "midnight Field constant model" field_constant;
   assert_target "midnight Field constant model" "MIDNIGHT-ZKIR-V1"
@@ -7535,6 +7572,10 @@ let assert_generated_model_skeleton () =
         failwith "midnight Field constant declaration must be local scratch"
   | _ ->
       failwith "midnight Field constant model must contain one declaration");
+  assert_model_scenario_names "midnight Field constant scenarios"
+    [ "verified-field-constant-success" ] field_constant;
+  assert_entry_scenario_inputs "midnight Field constant scenarios"
+    field_constant "verified-field-constant-success" [];
   let uint64_constant_arithmetic =
     Model.midnight_uint64_constant_arithmetic_program ()
   in
@@ -7591,6 +7632,13 @@ let assert_generated_model_skeleton () =
       failwith
         "midnight Uint64 constant arithmetic model must assign a binary \
          integer expression and return the result");
+  assert_model_scenario_names "midnight Uint64 constant arithmetic scenarios"
+    [ "verified-uint64-constant-arithmetic-success" ]
+    uint64_constant_arithmetic;
+  assert_entry_scenario_inputs
+    "midnight Uint64 constant arithmetic scenarios"
+    uint64_constant_arithmetic "verified-uint64-constant-arithmetic-success"
+    [];
   let unit_exit = Model.midnight_unit_exit_program () in
   assert_model_ids_nonempty "midnight unit EXIT-CIRCUIT model" unit_exit;
   assert_target "midnight unit EXIT-CIRCUIT model" "MIDNIGHT-ZKIR-V1"
@@ -7614,6 +7662,10 @@ let assert_generated_model_skeleton () =
       failwith
         "midnight unit EXIT-CIRCUIT model must contain one no-argument RUN \
          entry");
+  assert_model_scenario_names "midnight unit EXIT-CIRCUIT scenarios"
+    [ "verified-unit-exit-success" ] unit_exit;
+  assert_entry_scenario_inputs "midnight unit EXIT-CIRCUIT scenarios"
+    unit_exit "verified-unit-exit-success" [];
   let unit_goback = Model.midnight_unit_goback_program () in
   assert_model_ids_nonempty "midnight unit GOBACK model" unit_goback;
   assert_target "midnight unit GOBACK model" "MIDNIGHT-ZKIR-V1"
@@ -7636,6 +7688,10 @@ let assert_generated_model_skeleton () =
   | _ ->
       failwith
         "midnight unit GOBACK model must contain one no-argument RUN entry");
+  assert_model_scenario_names "midnight unit GOBACK scenarios"
+    [ "verified-unit-goback-success" ] unit_goback;
+  assert_entry_scenario_inputs "midnight unit GOBACK scenarios"
+    unit_goback "verified-unit-goback-success" [];
   let invalid = Model.invalid_target_program () in
   assert_model_ids_nonempty "invalid target model" invalid;
   assert_target "invalid target model" "PLUTUS-UPLC-V3" invalid;
@@ -14578,10 +14634,6 @@ let abi_generated_replay_input_from_model_scenario harness_scenario abi
 let abi_generated_single_replay_input scenario abi =
   let label = "ABI-derived replay input " ^ scenario_name scenario in
   let contract = scenario_contract scenario in
-  let empty circuit =
-    generated_replay_input_json ~contract ~circuit ~entry_arguments:[]
-      ~ledger_snapshots:[] ~witness_returns:[]
-  in
   match model_scenario_for_replay scenario with
   | Some model_scenario ->
       abi_generated_replay_input_from_model_scenario scenario abi
@@ -14630,7 +14682,10 @@ let abi_generated_single_replay_input scenario abi =
       failwith
         (scenario_name scenario
        ^ " must be routed through a generated model replay scenario")
-  | Verified_byte_constant_success -> empty "run"
+  | Verified_byte_constant_success ->
+      failwith
+        (scenario_name scenario
+       ^ " must be routed through a generated model replay scenario")
   | Verified_string_fixed_byte_concat_success ->
       failwith
         (scenario_name scenario
@@ -14650,10 +14705,12 @@ let abi_generated_single_replay_input scenario abi =
       failwith
         (scenario_name scenario
        ^ " must be routed through a generated model replay scenario")
-  | Verified_boolean_value_constant_success -> empty "run"
-  | Verified_field_constant_success -> empty "run"
-  | Verified_uint64_constant_arithmetic_success -> empty "constant_arithmetic"
-  | Verified_unit_exit_success | Verified_unit_goback_success -> empty "run"
+  | Verified_boolean_value_constant_success | Verified_field_constant_success
+  | Verified_uint64_constant_arithmetic_success
+  | Verified_unit_exit_success | Verified_unit_goback_success ->
+      failwith
+        (scenario_name scenario
+       ^ " must be routed through a generated model replay scenario")
   | Verified_incomplete_replay_coverage ->
       let passing_message =
         abi_entry_argument label abi ~entry_name:"post_message"

@@ -2210,6 +2210,18 @@ let model_has_unique_ids program =
 let success id =
   Expect_success { outcome_id = id; return_value = None; ledger_writes = [] }
 
+let zero_input_success_scenario ~scenario_id ~scenario_name ~entry_point
+    ~abi_fixture_name ~entry_name ~outcome_id ?return_value () =
+  {
+    scenario_id;
+    scenario_name;
+    entry_point;
+    boundary = Boundary_entry_arguments { abi_fixture_name; entry_name };
+    inputs = [];
+    expected_outcome =
+      Expect_success { outcome_id; return_value; ledger_writes = [] };
+  }
+
 let cardano_amount_declaration =
   {
     declaration_id = "model:decl:cardano:amount";
@@ -5909,6 +5921,14 @@ let midnight_fixed_byte_constant_program () =
           };
     }
   in
+  let success_scenario =
+    zero_input_success_scenario
+      ~scenario_id:"model:scenario:midnight:byte-constant:success"
+      ~scenario_name:"verified-byte-constant-success" ~entry_point:"run"
+      ~abi_fixture_name:"fixed-byte-constant" ~entry_name:"run"
+      ~outcome_id:"model:outcome:midnight:byte-constant:scenario"
+      ~return_value:"48454C4C4F" ()
+  in
   {
     program_id = "model:program:midnight:fixed-byte-constant";
     contract_name = "PURE-BYTE-CONSTANT-OFFICIAL";
@@ -5960,7 +5980,7 @@ let midnight_fixed_byte_constant_program () =
       ];
     declarations = [ midnight_result_bytes_declaration ];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios = [ success_scenario ];
     expected_outcome =
       Expect_success
         {
@@ -7984,6 +8004,15 @@ let midnight_boolean_value_constant_program () =
           };
     }
   in
+  let success_scenario =
+    zero_input_success_scenario
+      ~scenario_id:"model:scenario:midnight:boolean-value-constant:success"
+      ~scenario_name:"verified-boolean-value-constant-success"
+      ~entry_point:"run" ~abi_fixture_name:"boolean-value-constant"
+      ~entry_name:"run"
+      ~outcome_id:"model:outcome:midnight:boolean-value-constant:scenario"
+      ~return_value:"true" ()
+  in
   {
     program_id = "model:program:midnight:boolean-value-constant";
     contract_name = "PURE-BOOLEAN-VALUE-CONSTANT-OFFICIAL";
@@ -8038,7 +8067,7 @@ let midnight_boolean_value_constant_program () =
       ];
     declarations = [ midnight_source_flag_declaration ];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios = [ success_scenario ];
     expected_outcome =
       Expect_success
         {
@@ -8081,6 +8110,14 @@ let midnight_field_constant_program () =
             ledger_writes = [];
           };
     }
+  in
+  let success_scenario =
+    zero_input_success_scenario
+      ~scenario_id:"model:scenario:midnight:field-constant:success"
+      ~scenario_name:"verified-field-constant-success" ~entry_point:"run"
+      ~abi_fixture_name:"field-constant" ~entry_name:"run"
+      ~outcome_id:"model:outcome:midnight:field-constant:scenario"
+      ~return_value:"42" ()
   in
   {
     program_id = "model:program:midnight:field-constant";
@@ -8133,7 +8170,7 @@ let midnight_field_constant_program () =
       ];
     declarations = [ midnight_result_field_declaration ];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios = [ success_scenario ];
     expected_outcome =
       Expect_success
         {
@@ -8211,6 +8248,18 @@ let midnight_uint64_constant_arithmetic_program () =
           };
     }
   in
+  let success_scenario =
+    zero_input_success_scenario
+      ~scenario_id:
+        "model:scenario:midnight:uint64-constant-arithmetic:success"
+      ~scenario_name:"verified-uint64-constant-arithmetic-success"
+      ~entry_point:"constant_arithmetic"
+      ~abi_fixture_name:"uint64-constant-arithmetic"
+      ~entry_name:"constant_arithmetic"
+      ~outcome_id:
+        "model:outcome:midnight:uint64-constant-arithmetic:scenario"
+      ~return_value:"3" ()
+  in
   {
     program_id = "model:program:midnight:uint64-constant-arithmetic";
     contract_name = "PURE-CONSTANT-ARITHMETIC-OFFICIAL";
@@ -8266,7 +8315,7 @@ let midnight_uint64_constant_arithmetic_program () =
       ];
     declarations = [ midnight_result_value_declaration ];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios = [ success_scenario ];
     expected_outcome =
       Expect_success
         {
@@ -8297,6 +8346,13 @@ let midnight_unit_exit_program () =
             ledger_writes = [];
           };
     }
+  in
+  let success_scenario =
+    zero_input_success_scenario
+      ~scenario_id:"model:scenario:midnight:unit-exit:success"
+      ~scenario_name:"verified-unit-exit-success" ~entry_point:"run"
+      ~abi_fixture_name:"unit-exit" ~entry_name:"run"
+      ~outcome_id:"model:outcome:midnight:unit-exit:scenario" ()
   in
   {
     program_id = "model:program:midnight:unit-exit";
@@ -8339,7 +8395,7 @@ let midnight_unit_exit_program () =
       ];
     declarations = [];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios = [ success_scenario ];
     expected_outcome =
       Expect_success
         {
@@ -8368,6 +8424,13 @@ let midnight_unit_goback_program () =
             ledger_writes = [];
           };
     }
+  in
+  let success_scenario =
+    zero_input_success_scenario
+      ~scenario_id:"model:scenario:midnight:unit-goback:success"
+      ~scenario_name:"verified-unit-goback-success" ~entry_point:"run"
+      ~abi_fixture_name:"unit-goback" ~entry_name:"run"
+      ~outcome_id:"model:outcome:midnight:unit-goback:scenario" ()
   in
   {
     program_id = "model:program:midnight:unit-goback";
@@ -8411,7 +8474,7 @@ let midnight_unit_goback_program () =
       ];
     declarations = [];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios = [ success_scenario ];
     expected_outcome =
       Expect_success
         {
