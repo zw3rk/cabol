@@ -1233,6 +1233,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > reached the final theorem/Blaster phase, but warmed
 > `CabolBlaster.Theorems` still timed out under a 180s cap. Do not
 > promote reference-input splitting as a standalone Bank-05 fix.
+> A fresh 2026-07-06 strict Bank-05 run in
+> `/tmp/cabol-bank05-current-proof-20260706` rebuilt generated source,
+> prep-CEK `Prepared`, and `Obligations` for the same nonrecursive
+> 131,429-byte / 1,596-line / 234-builtin profile, then timed out only in
+> `CabolBlaster.Theorems` after the full 1200s Lake cap. A trace-only
+> theorem copy (`CabolBlaster/ProbeBank05CurrentTrace.lean`) built
+> quickly and leaves 12 residual `isSuccessful` branches in a
+> 14,212-line trace with exact reference-input/token count facts,
+> indexed script/datum/lovelace/output projections, the redeemer
+> arithmetic equality, and the prepared tail still visible. Keep Bank-05
+> on prepared-residual/proof-shape work, not source Blasterization.
 > Bank-08 now carries the same account-balance transition
 > witnesses and still times out in `CabolBlaster.Theorems` after 300s.
 > A later bank-08 source-pruning pass removed proof-only config,

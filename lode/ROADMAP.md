@@ -4327,6 +4327,16 @@ dependencies.
   reached the final theorem/Blaster phase, but warmed
   `CabolBlaster.Theorems` still timed out under 180s; do not promote
   reference-input splitting as a standalone Bank-05 fix.
+  A fresh 2026-07-06 strict Bank-05 run in
+  `/tmp/cabol-bank05-current-proof-20260706` rebuilt generated source,
+  prep-CEK `Prepared`, and `Obligations` for the same nonrecursive
+  131,429-byte / 1,596-line / 234-builtin profile, then timed out only in
+  `CabolBlaster.Theorems` after the full 1200s Lake cap. A trace-only
+  theorem copy leaves 12 residual `isSuccessful` branches in a
+  14,212-line trace with exact reference-input/token count facts,
+  indexed script/datum/lovelace/output projections, redeemer arithmetic,
+  and prepared tail still visible. Keep the next Bank-05 pass on
+  prepared-residual/proof-shape work, not source Blasterization.
   A later bank-11 source-pruning pass removed proof-only
   config-reference, victim-owner mirror, attacker-key mirror, and
   bank-continuation-lovelace assumptions plus matching unused metadata,

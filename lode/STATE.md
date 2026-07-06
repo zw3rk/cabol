@@ -1818,6 +1818,21 @@ timed out under a 180s shell cap. Do not promote reference-input
 structural splitting as a standalone Bank-05 fix; Bank-05 remains
 optimizer/proof-shape search over the finite profile.
 
+2026-07-06 bank-05 current strict proof follow-up: a fresh
+`/tmp/cabol-bank05-current-proof-20260706` run rebuilt generated source,
+prep-CEK `Prepared`, and `Obligations` for the same nonrecursive
+131,429-byte / 1,596-line / 234-builtin profile, then timed out only in
+`CabolBlaster.Theorems` after the full 1200s Lake cap. A trace-only
+theorem copy in that preserved workspace built quickly and leaves 12
+residual `isSuccessful` branches in `/tmp/cabol-bank05-current-trace.log`
+with exact reference-input/token count facts (`hSource1Eq`,
+`hSource4Eq`), indexed script/datum/lovelace/output projections
+(`hSource5IndexedScript`, `hSource7IndexedLovelace`,
+`hSource8IndexedLovelace`, `hSource10IndexedDatumField`,
+`hSource11IndexedOutput`), the redeemer arithmetic equality
+(`hSource12Eq`), and the prepared tail. Keep Bank-05 on
+prepared-residual/proof-shape work after source-witness repair.
+
 2026-07-01 bank-00/bank-01/bank-05/bank-07/bank-08/bank-09 follow-up:
 reusing the same residualized prep profile, bank-00, bank-01, bank-05,
 bank-07, bank-08, and bank-09 now build `Prepared`, `Obligations`, and
