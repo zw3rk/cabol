@@ -3788,7 +3788,14 @@ dependencies.
   a 2,184-line output/datum/value residual. The matching strict
   reduced-boundary theorem still timed out under 300s, so the next
   Bank-00 proof step should target the output/value CEK branch rather
-  than raw signer-boundary Blaster. A fresh 2026-07-04 strict recheck in
+  than raw signer-boundary Blaster. A follow-up data/integer CEK-tail
+  scratch lowered that residual below the initial `ForceFrame` /
+  `IfThenElse` frames to a direct `EqualsInteger` output/data-count CEK
+  application, but the trace still had one residual over 2,296 lines and
+  the strict theorem timed out under 300s. Do not retry broad builtin
+  unfolding alone; isolate the lowered equality/count tail or add a
+  prepared CEK helper that avoids full serialized `TxOut` traversal. A
+  fresh 2026-07-04 strict recheck in
   `/tmp/cabol-bank00-current-proof/bank-00-core-invariant.blaster`
   rebuilt `Spec`, `Prepared`, and `Obligations`; warmed
   `CabolBlaster.Optimize` completed in 7.0s with `Undetermined`, while

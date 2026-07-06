@@ -13,8 +13,9 @@
 > `Valid` and focused Make gates, while bank-00..01, bank-04..05, and
 > bank-07..10 still need strict proof closure. No mapped CTF or bank item
 > is missing source-level Blasterization. Current 2026-07-06 splits:
-> Bank-00 is theorem/SMT proof-search after fast warmed
-> `CabolBlaster.Optimize`; Bank-09 is down to prepared CEK residual
+> Bank-00 is theorem/SMT proof-search over a lowered output/value CEK
+> tail after signer-membership and initial data/integer reductions;
+> Bank-09 is down to prepared CEK residual
 > proof-search after exact `.prop` unfolding exposes
 > `cabolRunDataListOpResidual 9776`, but attacker-count bridging and
 > prepared-term exposure do not close the final proof; Bank-10 is
@@ -1027,6 +1028,23 @@ compiled output/datum/value checks in 2,184 lines. The matching strict
 reduced-boundary theorem still timed out under 300s. Bank-00 is therefore
 not missing signer blasterization; its current blocker is the output/value
 CEK residual after signer membership has been replayed.
+
+2026-07-06 bank-00 data/integer CEK tail probe: in the same
+`/tmp/cabol-bank00-opaque-payout-tail-proof/bank-00-core-invariant.blaster`
+workspace, `CabolBlaster.ProbeNamesDataInteger` confirmed the additional
+data/integer/pair builtin reducer names used by the generated CEK tail.
+`CabolBlaster.TheoremsSignerRedeemerDataIntegerTrace` then extended the
+post-signature reducer with `unConstrData`, `unMapData`, `unIData`,
+`equalsData`, integer arithmetic/comparison, and pair projection
+unfolding. The trace still has one `isSuccessful` residual and grows to
+2,296 lines, but it moves lower: the leading `ForceFrame` /
+`IfThenElse` return frames are gone, and the residual now starts at a
+direct `EqualsInteger` output/data-count CEK application. The matching
+strict `CabolBlaster.TheoremsSignerRedeemerDataInteger` theorem still
+timed out under a 300s direct Lean cap with no type or import error. Do
+not retry the broad data/integer reducer as closure; the next Bank-00
+step should isolate that lowered equality/data-count tail or add a more
+local prepared CEK helper.
 
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`

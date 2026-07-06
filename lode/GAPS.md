@@ -216,6 +216,19 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > not retry raw signer-boundary Blaster or promote the CEK-step script as
 > closure. The remaining Bank-00 blocker is the output/value compiled CEK
 > branch after signer membership has been replayed.
+> A follow-up data/integer CEK-tail scratch in the same workspace
+> confirmed the builtin names and extended the reducer over
+> `unConstrData`, `unMapData`, `unIData`, `equalsData`, integer
+> arithmetic/comparison, and pair projections. The trace
+> (`/tmp/cabol-bank00-signer-redeemer-data-integer-trace.log`) still has
+> one `isSuccessful` residual and grows to 2,296 lines, but moves below
+> the initial `ForceFrame` / `IfThenElse` return frames to a direct
+> `EqualsInteger` output/data-count CEK application. The matching strict
+> theorem timed out under 300s
+> (`/tmp/cabol-bank00-signer-redeemer-data-integer-strict.log`). Do not
+> promote broad data/integer CEK unfolding as Bank-00 closure; the next
+> useful target is a branch-local helper for that lowered equality/count
+> tail or a prepared CEK helper that avoids serializing full `TxOut` data.
 > A follow-up Bank-00 constructor-tag/datum-shape scratch in the same
 > workspace split the current redeemer `Data.Constr` tag and simplified
 > the spending datum shape before tracing the final residual. The
