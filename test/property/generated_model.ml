@@ -4641,6 +4641,93 @@ let midnight_witness_hash_disclosure_program () =
             outcome_id = "model:outcome:midnight:witness-hash:post:success";
             return_value = None;
             ledger_writes = [ "author_public_key" ];
+        };
+    }
+  in
+  let base_secret_hex =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
+  let witness_value ~value_id ~bytes_hex =
+    Scenario_bytes_hex
+      {
+        value_id;
+        bytes_hex;
+        semantic_domain = Domain_byte_vector;
+        private_payload = true;
+      }
+  in
+  let witness_input ~input_id value =
+    {
+      input_id;
+      compact_name = "secret_key";
+      value;
+      declaration = midnight_witness_secret_key_declaration;
+    }
+  in
+  let success_scenario =
+    {
+      scenario_id =
+        "model:scenario:midnight:witness-hash-disclosure:success";
+      scenario_name = "verified-witness-hash-disclose-success";
+      entry_point = "post";
+      boundary =
+        Boundary_witness_return
+          {
+            abi_fixture_name = "witness-hash";
+            callback_name = "GET-LOCAL-WITNESS";
+          };
+      inputs =
+        [
+          witness_input
+            ~input_id:
+              "model:input:midnight:witness-hash:secret-key:success"
+            (witness_value
+               ~value_id:
+                 "model:value:midnight:witness-hash:secret-key:success"
+               ~bytes_hex:base_secret_hex);
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:witness-hash-disclosure:scenario:success";
+            return_value = None;
+            ledger_writes = [ "author_public_key" ];
+          };
+    }
+  in
+  let short_return_scenario =
+    {
+      scenario_id =
+        "model:scenario:midnight:witness-hash-disclosure:short-return";
+      scenario_name = "witness-hash-short-return";
+      entry_point = "post";
+      boundary =
+        Boundary_witness_return
+          {
+            abi_fixture_name = "witness-hash";
+            callback_name = "GET-LOCAL-WITNESS";
+          };
+      inputs =
+        [
+          witness_input
+            ~input_id:
+              "model:input:midnight:witness-hash:secret-key:short-return"
+            (witness_value
+               ~value_id:
+                 "model:value:midnight:witness-hash:secret-key:short-return"
+               ~bytes_hex:(String.sub base_secret_hex 0 62));
+        ];
+      expected_outcome =
+        Expect_failure
+          {
+            failure_id =
+              "model:failure:midnight:witness-hash:secret-key:short-return";
+            phase = Phase_proof_setup;
+            diagnostic_code =
+              "official-proof-runner-replay-bytes-wrong-exact-width";
+            source_construct = "witnessReturns:get_local_witness";
+            private_data_must_be_redacted = true;
           };
     }
   in
@@ -4719,7 +4806,7 @@ let midnight_witness_hash_disclosure_program () =
         midnight_witness_secret_key_declaration;
       ];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios = [ success_scenario; short_return_scenario ];
     expected_outcome =
       Expect_success
         {

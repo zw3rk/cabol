@@ -196,9 +196,11 @@ malformed replay-shape fixtures remain hand-authored. Generated
 entry-argument replay validation now also covers an exact `Bytes<32>`
 identity short input plus `Uint<64>` negative and overflow identity inputs,
 all failing in the local input adapter before proof-runner invocation. The
-same generated matrix now covers a short `get_local_witness` return for
-the witness-hash disclosure source, failing in local `proof-setup` before
-proof-runner invocation while keeping the witness payload redacted. The
+same generated matrix now owns the witness-hash disclosure replay pair as
+typed scenarios: the 32-byte `get_local_witness` success payload and the
+short `get_local_witness` proof-setup failure are private
+`Generated_model.scenario` inputs rendered through the ABI witness-return
+row while keeping payloads redacted. The
 remaining
 PBT-H work is richer ABI/proof-plan value generation, broader map
 scenario generation beyond the current assignment/add/subtract key/value

@@ -1501,10 +1501,11 @@ let model_program_for_replay_scenario = function
   | Verified_boolean_identity_success | Verified_boolean_identity_false_success
   | Boolean_identity_wrong_domain ->
       Some (Generated_model.midnight_boolean_identity_program ())
+  | Verified_witness_hash_disclose_success | Witness_hash_short_return ->
+      Some (Generated_model.midnight_witness_hash_disclosure_program ())
   | Static_readiness | Successful_replay | Verified_success
   | Verified_disclosed_write_success | Verified_disclosed_bytes_success
-  | Verified_disclosed_field_success | Verified_witness_hash_disclose_success
-  | Witness_hash_short_return
+  | Verified_disclosed_field_success
   | Verified_byte_constant_success
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success
@@ -2382,7 +2383,87 @@ let assert_ledger_replay_input_row scenario json =
         ("scenario " ^ scenario_name scenario
        ^ " configured incomplete ledger replay metadata expectation"))
 
+let assert_model_owned_witness_replay_row scenario callback_compact_name
+    boundary_kind =
+  match model_scenario_for_replay scenario with
+  | None -> ()
+  | Some model_scenario ->
+      let actual_boundary =
+        Model.scenario_boundary_kind_name model_scenario.boundary
+      in
+      if not (String.equal actual_boundary "witness-return") then
+        failwith
+          (Printf.sprintf
+             "scenario %s expected model boundary witness-return, got %s"
+             (scenario_name scenario) actual_boundary);
+      begin
+        match Model.scenario_boundary_callback_name model_scenario.boundary with
+        | Some callback_name
+          when String.equal
+                 (Cabol_midnight.Input_adapter.normalized_name callback_name)
+                 (Cabol_midnight.Input_adapter.normalized_name
+                    callback_compact_name) ->
+            ()
+        | Some callback_name ->
+            failwith
+              (Printf.sprintf
+                 "scenario %s expected witness callback %s from model, got %s"
+                 (scenario_name scenario) callback_name callback_compact_name)
+        | None ->
+            failwith
+              (Printf.sprintf "scenario %s model has no witness callback name"
+                 (scenario_name scenario))
+      end;
+      begin
+        match model_scenario.inputs with
+      | [ input ] ->
+          if input.declaration.privacy_role <> Model.Private_witness_input
+          then
+            failwith
+              (Printf.sprintf
+                 "scenario %s model input %s is not a private witness return"
+                 (scenario_name scenario) input.compact_name);
+          if
+            input.declaration.semantic_domain
+            <> Model.scenario_value_domain input.value
+          then
+            failwith
+              (Printf.sprintf
+                 "scenario %s model input %s declaration/value domains drifted"
+                 (scenario_name scenario) input.compact_name);
+          begin
+            match
+              replay_boundary_kind_of_model_domain
+                input.declaration.semantic_domain
+            with
+          | Some expected when String.equal expected boundary_kind -> ()
+          | Some expected ->
+              failwith
+                (Printf.sprintf
+                   "scenario %s expected replay boundary kind %s from model, got %s"
+                   (scenario_name scenario) expected boundary_kind)
+          | None ->
+              failwith
+                (Printf.sprintf
+                   "scenario %s cannot map model domain %s to replay boundary kind"
+                   (scenario_name scenario)
+                   (Model.semantic_domain_name
+                      input.declaration.semantic_domain))
+          end;
+          if not (Model.scenario_value_private_payload input.value) then
+            failwith
+              (Printf.sprintf
+                 "scenario %s witness replay value is not marked private"
+                 (scenario_name scenario))
+      | inputs ->
+          failwith
+            (Printf.sprintf
+               "scenario %s expected one model witness input, got %d"
+               (scenario_name scenario) (List.length inputs))
+      end
+
 let assert_witness_replay_input_row scenario json =
+  assert_model_owned_witness_replay_row scenario "get_local_witness" "bytes";
   let rows =
     match
       json_list_path json
@@ -14503,17 +14584,9 @@ let abi_generated_single_replay_input scenario abi =
         ~entry_arguments:[ passing_field ] ~ledger_snapshots:[]
         ~witness_returns:[]
   | Verified_witness_hash_disclose_success | Witness_hash_short_return ->
-      let bytes_hex =
-        match scenario with
-        | Witness_hash_short_return -> String.sub base_secret_hex 0 62
-        | _ -> base_secret_hex
-      in
-      let witness =
-        abi_witness_return label abi ~callback_name:"get_local_witness"
-          ~value:(replay_value_bytes_hex bytes_hex)
-      in
-      generated_replay_input_json ~contract ~circuit:"post"
-        ~entry_arguments:[] ~ledger_snapshots:[] ~witness_returns:[ witness ]
+      failwith
+        (scenario_name scenario
+       ^ " must be routed through a generated model replay scenario")
   | Verified_ledger_success | Ledger_snapshot_overflow
   | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot
   | Verified_ledger_group_leaf_success ->

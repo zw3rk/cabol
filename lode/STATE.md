@@ -6020,7 +6020,12 @@ success/negative/overflow trio, the scalar Field identity
 success/over-modulus/wrong-domain trio, and the Boolean identity
 true/false/wrong-domain trio: replay rows still select names, sections,
 and boundary kinds from `inputAdapterContract`, but payload values and
-expected local failure phases are typed scenario data. The four
+expected local failure phases are typed scenario data. The same is now
+true for the witness-hash disclosure replay pair: the 32-byte
+`get_local_witness` success payload and the 31-byte proof-setup
+short-return failure live in typed `Generated_model.scenario` inputs,
+remain marked private, and are rendered through the ABI witness-return
+row rather than a scenario-name payload table. The four
 straight-line runtime `STRING`/`UNSTRING` delimiter and pointer replay
 successes now follow that path as well: delimiter bytes, public sources,
 and pointer integers come from `Generated_model.scenario.inputs`, while
