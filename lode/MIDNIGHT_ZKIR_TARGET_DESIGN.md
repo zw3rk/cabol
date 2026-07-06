@@ -1,6 +1,6 @@
 # CABOL Midnight ZKIR Target Design
 
-> Last updated: 2026-07-06
+> Last updated: 2026-07-07
 
 This document specifies the planned `MIDNIGHT-ZKIR-V1` compiler target
 for CABOL. It also records the required target directive for the
@@ -1129,7 +1129,7 @@ ledger, witness, proof, or key conventions.
 The checklist is ordered. Later phases may be prototyped early, but a
 phase should not be called done until its exit criteria are met.
 
-### Current Critical Path TODO (2026-07-03)
+### Current Critical Path TODO (2026-07-07)
 
 This is the short execution order for the remaining work. The detailed
 phase sections below define the full deliverables and exit criteria.
@@ -1331,7 +1331,7 @@ into official IrSource/proof semantics without pretending a whole
 
 #### Authoritative Open TODO At HEAD
 
-This is the concise remaining-work list as of 2026-07-03. It is
+This is the concise remaining-work list as of 2026-07-07. It is
 deliberately ordered by dependency. When in doubt, prefer the earliest
 open row whose prerequisites are already true, and keep the result
 fail-closed unless the "done when" column is satisfied by executable
@@ -1390,6 +1390,180 @@ semantics.
 - Compact-managed comparison remains part of promotion evidence whenever
   the direct path claims user-visible semantics, even though direct ZKIR
   emission should not depend on Compact at runtime.
+
+#### Concrete Remaining Work Queue
+
+This queue is the practical step-by-step TODO for implementation from
+HEAD. It narrows the larger MZK rows into reviewable commits. Prefer the
+first item whose prerequisites are satisfied and whose acceptance
+evidence can land with the same patch.
+
+1. **MZK-00: preserve the baseline and hard gates.**
+   Touchpoints: `src/midnight/*`, `src/lsp/*`,
+   `test/test_midnight.ml`, `test/lsp/test_compile_helper.ml`,
+   `test/property/test_compiler_properties.ml`, and
+   `test/property/test_generated_properties.ml`.
+   Work: keep Compact-managed Midnight, Cardano UPLC, experimental
+   direct handoff, LSP previews, generated properties, and fail-closed
+   official-direct behavior green after every slice.
+   Acceptance: focused tests plus `git diff --check` pass; any deferred
+   broad run is recorded with the exact reason. No candidate artifact can
+   set `officialZkir: true` or `rawZkirEmitted: true` without the full
+   success gate.
+2. **MZK-01: replace fake contract confidence with audited public
+   tool/runner evidence.**
+   Touchpoints: selected external contract metadata, serializer pins,
+   proof-tool pins, proof-runner pins, manifests, proof indexes,
+   replay artifacts, and CLI/LSP summaries.
+   Work: keep stable ledger-v8 / `midnight-zkir` 2.1 selected, keep
+   ledger-v9 / ZKIR 2.2 observed-not-selected, and replace remaining
+   fake-tool confidence with audited public command/library evidence for
+   serializer, proof tool, and proof runner.
+   Acceptance: no-pin, invalid-pin, selected-name mismatch,
+   selected-evidence mismatch, unverified, verified-but-tool-missing,
+   validation-failed, stale-output, untrusted replay, and verified-current
+   states remain machine-distinct; pinning alone still cannot produce an
+   official success manifest.
+3. **MZK-02: promote straight-line fixed-byte `INSPECT ... TALLYING`
+   only after bounded counter semantics are pinned.**
+   Touchpoints: `src/midnight/direct_zkir_emit.ml`,
+   `test/test_midnight.ml`, and then the generated model/renderer/replay
+   matrix.
+   Work: implement the narrow non-dynamic fixed-byte tally count that
+   already reaches experimental direct/raw handoff. Lower bounded
+   one-byte needle tests over fixed public bytes into an exact
+   `Uint<64>` counter, pin overflow/range behavior for the local count,
+   and relax only the non-dynamic
+   `official-irsource-source-inspect-tallying-arithmetic-not-lowered`
+   source blocker. Keep
+   `official-irsource-source-dynamic-inspect-tallying-not-lowered` and
+   the general
+   `official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:*`
+   blockers in place for other runtime arithmetic.
+   Acceptance: the existing focused source-tallying test requires
+   official IrSource readiness, source-map/memory-layout rows, no
+   tallying arithmetic blocker, proof-tool/proof-runner lifecycle
+   validation, and verified replay. Only after that is green, add a
+   generated replay-schema scenario for the promoted source shape.
+4. **MZK-03: broaden pure IrSource one closed operation family at a
+   time.**
+   Touchpoints: `direct_zkir_emit`, typed wire/raw artifact models,
+   source-map metadata, proof-runner replays, and generated positive
+   renderers.
+   Work: add only operations whose IrSource semantics are fully pinned:
+   broader fixed-byte length shapes, packed byte concat, additional
+   byte-split slices/indexing, vector scalarization, raw Data identity,
+   or crypto helpers only after each has an explicit encoding and replay
+   contract. Do not promote generic runtime arithmetic, Data
+   scalarization, mutable merges, maps, disclosure, or private data under
+   this item.
+   Acceptance: every new operation has positive source coverage,
+   malformed-row coverage, deterministic source-map/value-flow IDs,
+   structural emitter validation, external validator evidence, and
+   verified proof-runner replay before joining the official subset.
+5. **MZK-04: broaden map-lookup fail-closed replay coverage without
+   promotion.**
+   Touchpoints: generated map lookup fail-closed models, generated replay
+   input construction, proof-runner replay assertions, and backend
+   adapter/proof-setup diagnostics if existing codes are too coarse.
+   Work: extend the current missing-selected-key case to additional
+   replay failures such as missing selected key rows, missing map
+   snapshot rows, selected-entry material mismatch, selected-value
+   mismatch, duplicate normalized keys, or wrong key/value domains when
+   each can be expressed at the ABI/proof-boundary layer without claiming
+   membership proof support.
+   Acceptance: failures remain local to `input-adapter` or
+   `proof-setup`, payloads remain redacted/digested, machine phase/code
+   fields are stable, and no whole-map scalar proof input is introduced.
+6. **MZK-05: promote true read-only map lookup only after an official
+   membership schema is pinned.**
+   Touchpoints: map root/path schema, `mapLookupEvidence`,
+   selected-value proof input binding, membership/non-membership
+   assertions, direct emitter, replay validation, and Compact/direct
+   comparison.
+   Work: lower selected-entry membership evidence into official
+   IrSource/proof semantics when the official map root/path contract is
+   known. Until then, keep map lookup promotion blocked even if replay
+   rows are well-formed.
+   Acceptance: a verified official-direct map lookup fixture succeeds;
+   bad map replay rows fail before verifier submission; no path treats a
+   whole `MAP-OF` declaration as a scalar public input.
+7. **MZK-06: finish simple disclosed-write comparison evidence.**
+   Touchpoints: scalar, exact byte-vector, and scalar Field
+   `MOVE ... WITH DISCLOSURE` fixtures, proof-output contracts,
+   manifests, replay files, and direct-comparison artifacts.
+   Work: keep ledger-write outputs separate from returns, add independent
+   semantic comparison where practical, and preserve source target names,
+   compact ledger names, ordinals, and redaction metadata.
+   Acceptance: simple disclosed writes have verified official-direct
+   promotion plus independent comparison or a recorded reason comparison
+   is unavailable.
+8. **MZK-07: complete group and map output semantics.**
+   Touchpoints: `ledgerWriteEvents`, `mapLedgerWrites`,
+   `proofRunnerOutputContract`, group write lowering, path-sensitive
+   branch writes, and map write proof outputs.
+   Work: promote structured map insert/update outputs only after map
+   proof-output semantics are known; add read-modify-write policy;
+   broaden selected same-target branch writes only where active-path
+   semantics are deterministic.
+   Acceptance: write order, duplicate scalar target rejection, duplicate
+   normalized map key rejection, branch-path write policy, and
+   map-output semantics are all visible in manifests, source maps, proof
+   outputs, replay files, and comparison artifacts.
+9. **MZK-08: finish witness/private input promotion and bulletin-board
+   release evidence.**
+   Touchpoints: witness callback lowering, proof-setup validation,
+   guard assertions, bulletin `post_message` / `clear_message`, replay
+   bundles, comparison gates, and public runner/tool contracts.
+   Work: keep witness callbacks private, promote only witness values
+   connected to supported proof boundaries, enforce complete circuit
+   coverage, and replace controlled fake/self-reference comparison with
+   audited Compact/direct evidence for release confidence.
+   Acceptance: bad witness values fail before proof generation;
+   witness-tainted public return/display/control flow is rejected; both
+   bulletin entry points have complete verified replay and release-usable
+   comparison evidence.
+10. **MZK-09: finish machine-classified failures everywhere.**
+    Touchpoints: diagnostics, manifests, proof indexes, replay files,
+    CLI summaries, LSP previews, external-tool lifecycle, stale-artifact
+    lifecycle, and comparison artifacts.
+    Work: ensure every compile, adapter, proof-setup, proof-generation,
+    verifier, contract-reject, direct-emitter, external-tool, stale
+    artifact, and comparison failure carries stable phase/code, target,
+    backend mode, location/source span where available, redaction,
+    circuit, artifact identity, and observation status where relevant.
+    Acceptance: property and CLI tests assert machine rows instead of
+    human prose; adapter/proof-setup failures never produce proof or
+    transaction artifacts.
+11. **MZK-10: integrate generated property replay with direct artifacts.**
+    Touchpoints: generated replay wrappers, raw proof-runner replay,
+    direct-comparison replay, ABI/proof-plan digests, source-reference
+    maps, and shrink replay.
+    Work: feed ABI sidecars, proof-plan rows, direct artifact digests,
+    failure phases, redaction metadata, and model/scenario IDs into
+    replay so minimized failures reproduce from disk.
+    Acceptance: generated parser, lowering, ABI adapter, proof-setup,
+    direct-emitter, proof-runner, comparison, and artifact-lifecycle
+    failures can be replayed without the generator.
+12. **MZK-11: finish CLI/LSP workflow for official artifacts.**
+    Touchpoints: `--midnight-summary-json`, batch/watch summaries,
+    manifests, proof indexes, LSP previews, proof-file discovery, and
+    artifact staleness summaries.
+    Work: expose official text, `.bzkir`, keys, source maps, ABI, proof
+    index, replay files, stale-artifact state, backend readiness, and
+    machine diagnostics consistently across CLI and editor surfaces.
+    Acceptance: a build tool or editor can locate every required
+    artifact and understand why official mode succeeded, failed, or
+    stayed fail-closed without scanning unrelated sidecars.
+13. **MZK-12: close the release gate only for documented support.**
+    Touchpoints: `STATE.md`, official tool-required suites, Compact/direct
+    comparison, generated replay, and full build/test commands.
+    Work: record exact supported source shapes, command names, artifact
+    names, external tool versions, verification commands, and known gaps.
+    Acceptance: `official-direct-zkir` is no longer fail-closed for the
+    documented subset, every success claim has replayable proof evidence,
+    and the remaining-work checklist can be replaced with maintenance
+    work for that subset.
 
 #### Recently Shipped Atomic Slice
 
@@ -1697,6 +1871,13 @@ Use this list as the concrete commit sequence. Each slice should be
 small enough to review independently, should include focused tests, and
 should finish by running the baseline guard unless the slice explicitly
 records a narrower verification reason.
+
+2026-07-07 review note: the immediately actionable queue is the
+"Concrete Remaining Work Queue" above. The best first implementation
+slice from current HEAD is the narrow straight-line fixed-byte
+`INSPECT ... TALLYING` official-direct promotion, followed by broader
+map-lookup fail-closed replay coverage. The older grouped-ledger-read
+entry below is retained as shipped context, not as the next task.
 
 1. **MZK-K.1: harden grouped ledger reads before map promotion.**
    Shipped at HEAD. A verified official-direct fixture for

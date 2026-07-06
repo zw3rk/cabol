@@ -786,9 +786,29 @@ preflight. Full PBT-H through PBT-N remain open in dependency order.
 
 #### Authoritative Open TODO At HEAD
 
-This is the concise remaining-work list as of 2026-07-06. It is ordered
+This is the concise remaining-work list as of 2026-07-07. It is ordered
 so that generated failures become reproducible before the framework adds
 expensive backend execution or source-level property declarations.
+
+Use the table as the dependency graph, not merely as a backlog. Work
+must move from reproducible model intent to replay, then to shrinking,
+then to expensive backend execution. A later item may add a small
+regression guard while an earlier item is in progress, but it must not
+make generated cases depend on external tools or unreplayable temporary
+state. The default development loop for every slice is:
+
+1. Add or extend a typed model case with target, backend mode, model ID,
+   expected validity, expected phase/code, privacy role, canonical
+   PIC/USAGE/domain metadata, and redaction policy before rendering.
+2. Render source or replay payload from that model without deciding
+   validity in the renderer.
+3. Parse, lower, or validate with the real compiler path and compare
+   machine fields, not human diagnostic text.
+4. Persist enough replay data for the failure or success to be rerun
+   without the random generator.
+5. Run the focused generated-property executable plus the corpus guard
+   for any slice that touches shared model, parser, lowering, replay, or
+   backend code.
 
 | Order | Open item | Depends on | Immediate next action | Done when |
 | --- | --- | --- | --- | --- |
@@ -809,9 +829,11 @@ expensive backend execution or source-level property declarations.
 #### Critical Review Of The Remaining Plan
 
 - PBT-F's seeded family, shrinker-lock, and replay-file guards are now
-  in place. Broad backend execution and source-level property
-  declarations should still wait, but PBT-G parser-intent roundtrip can
-  now start while narrow invalid-family breadth continues only where
+  in place, and the first PBT-G/PBT-H bridges are live. Broad backend
+  execution and source-level property declarations should still wait.
+  The next useful work is breadth, not architecture churn: broaden
+  parser-intent roundtrips, generated scenario values, map-boundary
+  preflights, proof-output rows, and machine diagnostics only where
   phase/code expectations are stable.
 - The typed model must own expected phase/code before rendering. A
   renderer that decides whether a case is valid or invalid is already too
@@ -829,6 +851,123 @@ expensive backend execution or source-level property declarations.
   illustrative `.cabol` property examples describe the target user
   syntax; they must not become executable production syntax until the
   generated replay/oracle/backend runner exists.
+
+#### Concrete Remaining Work Queue
+
+This is the working checklist for new commits. Prefer the first item
+whose prerequisites are true and whose acceptance evidence can be added
+in the same commit. Do not skip from generated replay directly to CLI
+commands or source-level `PROPERTY` syntax.
+
+1. **PBT-00: keep the corpus/property baseline green.**
+   Touchpoints: `test/property/test_compiler_properties.ml`,
+   `test/property/test_generated_properties.ml`, shared generated-model
+   helpers, and any parser/lowerer code touched by a slice.
+   Acceptance: corpus totality and optimized-compilation determinism
+   still run independently from generated replay; generated-property
+   failures do not require `pluc`, Compact, Midnight tools, or network.
+2. **PBT-01: add only stable invalid-family breadth.**
+   Touchpoints: generated invalid-profile model constructors,
+   invalid renderers, invalid replay writer/reloader, and diagnostic
+   assertions.
+   Work: add duplicate declaration, duplicate ABI-name, malformed ABI,
+   or malformed artifact variants only after assigning stable phase/code,
+   target/backend, redaction, source-span or artifact-location fields,
+   and shrink-preservation rules.
+   Acceptance: every new invalid family survives shrink-lock tests and
+   replays from disk with the same phase/code.
+3. **PBT-02: broaden positive parser/lowerer intent.**
+   Touchpoints: positive model constructors, source renderers, parser
+   intent assertions, and Midnight lowerer intent assertions.
+   Work: add accepted source families that the compiler already supports:
+   richer map-boundary declarations, additional host-call/witness shapes,
+   grouped ledger leaves, and new pure official-direct source shapes as
+   MZK support lands.
+   Acceptance: rendered source parses and lowers with no diagnostics;
+   comparison checks target directive, divisions, storage sections,
+   canonical type/domain metadata, entry boundaries, disclosure
+   direction, privacy roles, model IDs, and source spans.
+4. **PBT-03: extend generated machine diagnostic roundtrips.**
+   Touchpoints: invalid-profile expectations, compiler diagnostics,
+   `diagnostics.json`, replay artifacts, and direct-comparison wrappers.
+   Work: cover proof-runner, comparison, external-tool, stale-artifact,
+   and future map/proof-output failures by phase/code/location rows.
+   Acceptance: tests assert stable `phase`, `code`, `target`,
+   `backendMode`, location/redaction fields, and artifact identity
+   without matching prose.
+5. **PBT-04: finish ABI-driven scenario construction.**
+   Touchpoints: `contract.midnight-abi.json`,
+   `inputAdapterContract`, proof-plan/output-contract readers,
+   generated scenario values, replay input row writers, and proof-output
+   expected-value builders.
+   Work: derive entry arguments, ledger snapshots, witness returns,
+   expected returns, expected ledger writes, and local failure phase from
+   ABI/proof-plan rows instead of scenario-name tables. Expand map
+   boundary scenarios beyond current assignment/add/subtract and
+   two-entry snapshot preflights, while keeping map lookup success
+   blocked until MZK-K has honest membership semantics.
+   Acceptance: pure, scalar ledger, byte ledger, group-leaf ledger,
+   witness, bulletin-board, and map-boundary negative scenarios replay
+   from ABI metadata alone; proof-output expectations are derived from
+   `proofPlan.localProofOutputs` / `proofRunnerOutputContract`.
+6. **PBT-05: define full model/scenario shrinkers.**
+   Touchpoints: generated-model shrinkers, scenario shrinkers, replay
+   shrink-path fields, and validators.
+   Work: shrink declarations, expressions, statements, boundary values,
+   map entries, witness values, expected outcomes, and artifact mutation
+   recipes while preserving target, source spelling, canonical type,
+   privacy role, disclosure order, phase/code, and redaction policy.
+   Acceptance: every minimized case validates through
+   `Generated_model.validate_program` and `validate_scenario`; replay
+   files include the shrink path and still reproduce the same failure or
+   success contract.
+7. **PBT-06: broaden `cabol replay` into exact generated replay.**
+   Touchpoints: replay-file schema, CLI replay command, wrapper/raw
+   proof-runner replay readers, direct-comparison replay readers, and
+   generated invalid source replay.
+   Work: reload normalized model intent, scenario values, expected
+   result, ABI/proof-plan digests, direct artifact digests, tool/pin
+   metadata, and redaction fields, then rerun only the relevant phase.
+   Acceptance: parser, validation, lowering, ABI adapter, proof-setup,
+   direct-emitter, proof-runner, comparison, and artifact-lifecycle
+   outcomes reproduce from disk without random generation.
+8. **PBT-07: add a pure semantic oracle before backend execution.**
+   Touchpoints: a new evaluator module, generated model values, and
+   mismatch reporting.
+   Work: evaluate deterministic integers, booleans, fixed bytes, byte
+   vectors, scalar fields, simple maps/vectors, conditionals, bounded
+   loops, deterministic intrinsics, rejection codes, and boundary width
+   checks independently from the compiler backend.
+   Acceptance: oracle disagreements report model ID and source span;
+   default runs still skip external tools.
+9. **PBT-08: layer backend properties in increasing cost order.**
+   Touchpoints: property commands, optional tool discovery, artifact
+   retention, and backend-specific assertions.
+   Work: run parser/validation/lowering checks first, then Cardano
+   `pluc` when available, Midnight privacy/artifact determinism,
+   Compact-managed comparison, and official-direct comparison only for
+   MZK-supported subsets with replay evidence.
+   Acceptance: default runs skip missing optional tools; strict
+   tool-required runs fail with actionable diagnostics and replay paths.
+10. **PBT-09: expose command and CI profiles.**
+    Touchpoints: Makefile or equivalent command wrappers, dune aliases,
+    CI documentation, and artifact retention directories.
+    Work: add `make test-property`, `make test-property-pluc`,
+    `make test-property-midnight`, and `make test-property-long` after
+    replay files are stable enough for users to act on failures.
+    Acceptance: fast runs are deterministic and CI-safe; long runs retain
+    replay/artifact paths without dumping private payloads.
+11. **PBT-10: implement source-level property declarations last.**
+    Touchpoints: parser, AST, validator, compiler artifact filtering,
+    and property runner.
+    Work: parse and typecheck `VERIFICATION DIVISION` /
+    `PROPERTY-TESTING SECTION`, then execute those declarations through
+    the mature replay/oracle/backend runner. Production compilation must
+    ignore the property section for emitted UPLC/Midnight artifacts.
+    Acceptance: a contract with property declarations emits the same
+    production artifacts as the same contract with that section removed,
+    while property commands run the declarations and produce replayable
+    failures.
 
 #### Open Work Packets From HEAD
 
@@ -1704,10 +1843,12 @@ assertions for stable ledger-v8 / ZKIR 2.1 proof-tool and proof-runner
 contracts.
 Map-shaped ledger snapshot replay validation now has focused backend
 coverage through ABI `mapBoundary` metadata and redacted
-`value.mapEntries` payloads, but it is not yet part of the default
-generated replay-schema property because CABOL cannot currently generate
-official map lookup proof artifacts. PBT-C is implemented as the typed
-generated model skeleton plus construction property. PBT-D is
+`value.mapEntries` payloads, and the default generated replay-schema
+property now includes ABI-derived map-boundary preflights for current
+key/value families. This still does not generate official map lookup
+proof artifacts: map lookup success remains blocked until MZK-K has
+honest membership/non-membership proof semantics. PBT-C is implemented
+as the typed generated model skeleton plus construction property. PBT-D is
 implemented as the generated-model invariant validator plus property.
 PBT-E is implemented for the first positive renderer/parser-roundtrip
 slice plus scalar/exact byte/scalar Field disclosed-write, scalar Field
