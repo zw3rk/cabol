@@ -53,6 +53,28 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > source Blasterization; the next useful probe remains a branch-local
 > bridge for the `sov_lov_one_*` unique-output lovelace path rather than
 > another aggregate output-count or broad script-hash rewrite pass.
+> A follow-up scratch in the preserved unique-lovelace workdir split the
+> redeemer constructor/list spine through fields 0..4 and normalized the
+> Bank-00 source facts to field-level owner, attacker, negative-balance,
+> remaining-lovelace, and withdrawn-lovelace accessors. The plain trace
+> still built quickly
+> (`CabolBlaster.TheoremsUniqueLovRedeemerTrace` in 14s,
+> `/tmp/cabol-bank00-unique-lovelace-redeemer-trace.log`, 1,477 lines)
+> and kept the same two residual branches; exact `.prop` unfolding then
+> exposed a direct `cabolDataCaseState` over the concrete redeemer list
+> plus `cabolRunDataListOpResidual 9762`
+> (`/tmp/cabol-bank00-unique-lovelace-redeemer-prop-trace.log`,
+> 4,691 lines). Replacing that trace with `blaster (timeout: 10)` still
+> timed out under a 300s shell cap after replaying `Prepared` and
+> specializing fuel 10,000
+> (`/tmp/cabol-bank00-unique-lovelace-redeemer-prop-proof.log`). A
+> constructor-level field split also built, but widened the trace to four
+> residual branches over integer constructor cases
+> (`/tmp/cabol-bank00-unique-lovelace-redeemer-ctor-trace.log`,
+> 9,083 lines), so do not promote broad field-constructor splitting as
+> the next Bank-00 move. The next useful pass remains a one-branch helper
+> for the concrete PubKeyCredential or ScriptCredential unique-lovelace
+> residual, not more redeemer prelude normalization.
 > A fresh 2026-07-07 Bank-10 replay with the same exact-one /
 > unique-lovelace lowering preserved
 > `/tmp/cabol-bank10-after-unique-lovelace/bank-10-transfer.blaster`,
