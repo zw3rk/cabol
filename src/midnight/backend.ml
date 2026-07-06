@@ -1326,7 +1326,25 @@ let official_direct_comparison_gate_json comparison =
   let byte_mismatch_count =
     assoc_int "byteComparisonMismatchCount" comparison_summary
   in
-  let status =
+  let release_available_count =
+    assoc_int "releaseEligibleByteComparisonAvailableCount" comparison_summary
+  in
+  let release_match_count =
+    assoc_int "releaseEligibleByteComparisonMatchCount" comparison_summary
+  in
+  let release_ineligible_match_count =
+    assoc_int "releaseIneligibleByteComparisonMatchCount" comparison_summary
+  in
+  let controlled_reference_match_count =
+    assoc_int "controlledReferenceByteMatchCount" comparison_summary
+  in
+  let compact_managed_reference_match_count =
+    assoc_int "compactManagedReferenceByteMatchCount" comparison_summary
+  in
+  let official_direct_reference_match_count =
+    assoc_int "officialDirectReferenceByteMatchCount" comparison_summary
+  in
+  let byte_comparison_status =
     if proof_circuit_count = 0 then "not-required-no-proof-circuits"
     else if byte_mismatch_count > 0 then
       "blocked-compact-direct-byte-mismatch"
@@ -1337,13 +1355,30 @@ let official_direct_comparison_gate_json comparison =
     else if byte_available_count = 0 then "comparison-evidence-unavailable"
     else "compact-direct-byte-comparison-incomplete"
   in
+  let status =
+    if proof_circuit_count = 0 then "not-required-no-proof-circuits"
+    else if byte_mismatch_count > 0 then
+      "blocked-compact-direct-byte-mismatch"
+    else if
+      release_match_count = proof_circuit_count
+      && release_available_count = proof_circuit_count
+    then "compact-direct-release-comparison-passed"
+    else if
+      byte_match_count = proof_circuit_count
+      && byte_available_count = proof_circuit_count
+    then "blocked-release-ineligible-comparison-evidence"
+    else if byte_available_count = 0 then "comparison-evidence-unavailable"
+    else "compact-direct-byte-comparison-incomplete"
+  in
   let failures =
     match status with
     | "not-required-no-proof-circuits"
-    | "compact-direct-byte-comparison-passed" ->
+    | "compact-direct-release-comparison-passed" ->
         []
     | "blocked-compact-direct-byte-mismatch" ->
         [ "official-direct-comparison-byte-mismatch" ]
+    | "blocked-release-ineligible-comparison-evidence" ->
+        [ "official-direct-comparison-release-provenance-ineligible" ]
     | "comparison-evidence-unavailable" ->
         [ "official-direct-comparison-evidence-unavailable" ]
     | _ -> [ "official-direct-comparison-incomplete" ]
@@ -1355,13 +1390,32 @@ let official_direct_comparison_gate_json comparison =
       ("version", `Int 1);
       ("target", `String "MIDNIGHT-ZKIR-V1");
       ("status", `String status);
+      ("byteComparisonStatus", `String byte_comparison_status);
       ("comparisonArtifact", `String "contract.direct-zkir-comparison.json");
       ("comparisonStatus", field_or_null "status" comparison);
+      ( "managedReferenceProvenance",
+        field_or_null "managedReferenceProvenance" comparison );
+      ( "managedReferenceTrustStatus",
+        field_or_null "managedReferenceTrustStatus" comparison );
+      ( "managedReferenceReleaseEligible",
+        field_or_null "managedReferenceReleaseEligible" comparison );
       ("proofCircuits", string_list_json proof_circuits);
       ("proofCircuitCount", `Int proof_circuit_count);
       ("byteComparisonAvailableCount", `Int byte_available_count);
       ("byteComparisonMatchCount", `Int byte_match_count);
       ("byteComparisonMismatchCount", `Int byte_mismatch_count);
+      ( "releaseEligibleByteComparisonAvailableCount",
+        `Int release_available_count );
+      ( "releaseEligibleByteComparisonMatchCount",
+        `Int release_match_count );
+      ( "releaseIneligibleByteComparisonMatchCount",
+        `Int release_ineligible_match_count );
+      ( "controlledReferenceByteMatchCount",
+        `Int controlled_reference_match_count );
+      ( "compactManagedReferenceByteMatchCount",
+        `Int compact_managed_reference_match_count );
+      ( "officialDirectReferenceByteMatchCount",
+        `Int official_direct_reference_match_count );
       ("requiredForFullSupport", `Bool (proof_circuit_count > 0));
       ("releaseGateSatisfied", `Bool release_gate_satisfied);
       ("enforcedForOfficialSuccess", `Bool false);
@@ -1386,10 +1440,15 @@ let direct_zkir_comparison_manifest_summary_json comparison =
                   "comparisonKind";
                   "comparisonResult";
                   "machineDiagnosticCount";
+                  "managedReferenceProvenance";
+                  "managedReferenceTrustStatus";
+                  "managedReferenceReleaseEligible";
                   "managedReferenceKind";
                   "requiredForProof";
                   "byteComparisonAvailable";
                   "runtimeComparisonAvailable";
+                  "releaseComparisonEligible";
+                  "releaseComparisonBlockers";
                   "directPayloadDigestsComplete";
                   "directPayloadDigestsMatch";
                   "rawPreviewPayloadDigestsMatchPayloads";
@@ -1436,6 +1495,14 @@ let direct_zkir_comparison_manifest_summary_json comparison =
       ("artifact", `String "contract.direct-zkir-comparison.json");
       ("status", field_or_null "status" comparison);
       ("rawZkirEmitted", field_or_null "rawZkirEmitted" comparison);
+      ( "managedReferenceProvenance",
+        field_or_null "managedReferenceProvenance" comparison );
+      ( "managedReferenceTrustStatus",
+        field_or_null "managedReferenceTrustStatus" comparison );
+      ( "managedReferenceReleaseEligible",
+        field_or_null "managedReferenceReleaseEligible" comparison );
+      ( "managedReferenceProvenanceEvidence",
+        field_or_null "managedReferenceProvenanceEvidence" comparison );
       ( "eligibleCircuits",
         field_or_null "eligibleCircuits" comparison );
       ("proofCircuits", field_or_null "proofCircuits" comparison);

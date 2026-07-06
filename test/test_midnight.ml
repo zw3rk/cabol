@@ -3934,10 +3934,20 @@ let test_midnight_single_circuit_bulletin_board_verified_official_replay_coverag
     {|"backendModeStatus": "selected"|} bundle_manifest;
   assert_contains "bundle replay records comparison gate"
     {|"officialDirectComparisonGate": {|} bundle_manifest;
-  assert_contains "bundle replay passes comparison gate"
-    {|"status": "compact-direct-byte-comparison-passed"|} bundle_manifest;
-  assert_contains "bundle replay satisfies comparison release gate"
-    {|"releaseGateSatisfied": true|} bundle_manifest;
+  assert_contains "bundle replay blocks release-grade comparison gate"
+    {|"status": "blocked-release-ineligible-comparison-evidence"|}
+    bundle_manifest;
+  assert_contains "bundle replay keeps factual byte comparison status"
+    {|"byteComparisonStatus": "compact-direct-byte-comparison-passed"|}
+    bundle_manifest;
+  assert_contains "bundle replay marks official-direct comparison provenance"
+    {|"managedReferenceProvenance": "official-direct-promoted-output"|}
+    bundle_manifest;
+  assert_contains "bundle replay records self-reference trust status"
+    {|"managedReferenceTrustStatus": "official-direct-self-reference-release-ineligible"|}
+    bundle_manifest;
+  assert_contains "bundle replay does not satisfy comparison release gate"
+    {|"releaseGateSatisfied": false|} bundle_manifest;
   assert_contains "bundle replay records comparison advisory mode"
     {|"enforcedForOfficialSuccess": false|} bundle_manifest;
   assert_contains "bundle replay compares both proof circuits"
@@ -3948,6 +3958,15 @@ let test_midnight_single_circuit_bulletin_board_verified_official_replay_coverag
     {|"byteComparisonMatchCount": 2|} bundle_manifest;
   assert_contains "bundle replay has no byte mismatches"
     {|"byteComparisonMismatchCount": 0|} bundle_manifest;
+  assert_contains "bundle replay has no release-eligible byte matches"
+    {|"releaseEligibleByteComparisonMatchCount": 0|} bundle_manifest;
+  assert_contains "bundle replay marks two release-ineligible byte matches"
+    {|"releaseIneligibleByteComparisonMatchCount": 2|} bundle_manifest;
+  assert_contains "bundle replay counts official-direct self-reference matches"
+    {|"officialDirectReferenceByteMatchCount": 2|} bundle_manifest;
+  assert_contains "bundle replay records release provenance blocker"
+    "official-direct-comparison-release-provenance-ineligible"
+    bundle_manifest;
   assert_not_contains "bundle replay clears coverage blocker"
     "official-proof-runner-replay-incomplete-proof-circuit-coverage"
     bundle_manifest;
@@ -40798,6 +40817,20 @@ let test_midnight_direct_comparison_compares_direct_artifact_to_text_zkir _ =
     {|"directRawArtifactMatchesManagedTextZkir": true|} comparison;
   assert_contains "comparison records byte match result"
     {|"comparisonResult": "byte-match"|} comparison;
+  assert_contains "comparison records controlled reference provenance"
+    {|"managedReferenceProvenance": "controlled-test-reference"|}
+    comparison;
+  assert_contains "comparison records controlled trust status"
+    {|"managedReferenceTrustStatus": "controlled-reference-release-ineligible"|}
+    comparison;
+  assert_contains "comparison marks managed reference release-ineligible"
+    {|"managedReferenceReleaseEligible": false|} comparison;
+  assert_contains "comparison marks byte match release-ineligible"
+    {|"releaseComparisonEligible": false|} comparison;
+  assert_contains "comparison records release blocker field"
+    {|"releaseComparisonBlockers": [|} comparison;
+  assert_contains "comparison records controlled release blocker"
+    "controlled-test-reference-release-ineligible" comparison;
   assert_contains "comparison records no machine diagnostics for match"
     {|"machineDiagnosticCount": 0|} comparison;
   assert_not_contains "comparison match has no mismatch code"
@@ -40808,6 +40841,12 @@ let test_midnight_direct_comparison_compares_direct_artifact_to_text_zkir _ =
     {|"byteComparisonMatchCount": 1|} comparison;
   assert_contains "comparison summary counts no byte mismatch"
     {|"byteComparisonMismatchCount": 0|} comparison;
+  assert_contains "comparison summary counts no release-eligible matches"
+    {|"releaseEligibleByteComparisonMatchCount": 0|} comparison;
+  assert_contains "comparison summary counts release-ineligible match"
+    {|"releaseIneligibleByteComparisonMatchCount": 1|} comparison;
+  assert_contains "comparison summary counts controlled reference match"
+    {|"controlledReferenceByteMatchCount": 1|} comparison;
   assert_contains_content_digest
     "comparison pins direct artifact and managed zkir digest"
     direct_artifact_text comparison;
@@ -40895,10 +40934,21 @@ let test_midnight_direct_comparison_compares_bulletin_proof_artifacts _ =
     {|"requiredForProof": true|} comparison;
   assert_contains "bulletin comparison reports byte matches"
     {|"comparisonResult": "byte-match"|} comparison;
+  assert_contains "bulletin comparison records controlled reference provenance"
+    {|"managedReferenceProvenance": "controlled-test-reference"|}
+    comparison;
+  assert_contains "bulletin comparison marks matches release-ineligible"
+    {|"releaseComparisonEligible": false|} comparison;
   assert_contains "bulletin comparison counts both byte matches"
     {|"byteComparisonMatchCount": 2|} comparison;
   assert_contains "bulletin comparison counts no byte mismatches"
     {|"byteComparisonMismatchCount": 0|} comparison;
+  assert_contains "bulletin comparison counts no release-eligible matches"
+    {|"releaseEligibleByteComparisonMatchCount": 0|} comparison;
+  assert_contains "bulletin comparison counts release-ineligible matches"
+    {|"releaseIneligibleByteComparisonMatchCount": 2|} comparison;
+  assert_contains "bulletin comparison counts controlled reference matches"
+    {|"controlledReferenceByteMatchCount": 2|} comparison;
   assert_contains "bulletin comparison keeps witness callback boundary"
     {|"rawArtifactWitnessCallbackCount": 2|} comparison;
   assert_contains "bulletin comparison keeps ledger write boundary"
@@ -40926,6 +40976,8 @@ let test_midnight_direct_comparison_compares_bulletin_proof_artifacts _ =
     {|"byteComparisonMatchCount": 1|} mixed;
   assert_contains "mixed bulletin comparison records a byte mismatch"
     {|"byteComparisonMismatchCount": 1|} mixed;
+  assert_contains "mixed bulletin comparison keeps matched byte row release-ineligible"
+    {|"releaseIneligibleByteComparisonMatchCount": 1|} mixed;
   assert_contains "mixed bulletin comparison reports mismatch result"
     {|"comparisonResult": "byte-mismatch"|} mixed;
   assert_contains "mixed bulletin comparison records machine diagnostic"
@@ -41019,12 +41071,32 @@ exit 0
       {|"byteComparisonAvailable": true|} comparison;
     assert_contains (label ^ " comparison reports byte match")
       {|"comparisonResult": "byte-match"|} comparison;
+    assert_contains (label ^ " comparison records Compact-managed provenance")
+      {|"managedReferenceProvenance": "compact-managed-toolchain-output"|}
+      comparison;
+    assert_contains (label ^ " comparison records unaudited trust status")
+      {|"managedReferenceTrustStatus": "compact-managed-reference-unaudited"|}
+      comparison;
+    assert_contains (label ^ " comparison marks reference release-ineligible")
+      {|"managedReferenceReleaseEligible": false|} comparison;
+    assert_contains (label ^ " comparison marks byte match release-ineligible")
+      {|"releaseComparisonEligible": false|} comparison;
+    assert_contains (label ^ " comparison records release blocker field")
+      {|"releaseComparisonBlockers": [|} comparison;
+    assert_contains (label ^ " comparison records audit blocker")
+      "compact-managed-reference-audit-missing" comparison;
     assert_contains (label ^ " comparison confirms direct/managed digest")
       {|"directRawArtifactMatchesManagedTextZkir": true|} comparison;
     assert_contains (label ^ " comparison counts one byte match")
       {|"byteComparisonMatchCount": 1|} comparison;
     assert_contains (label ^ " comparison counts no byte mismatches")
       {|"byteComparisonMismatchCount": 0|} comparison;
+    assert_contains (label ^ " comparison counts no release-eligible matches")
+      {|"releaseEligibleByteComparisonMatchCount": 0|} comparison;
+    assert_contains (label ^ " comparison counts release-ineligible match")
+      {|"releaseIneligibleByteComparisonMatchCount": 1|} comparison;
+    assert_contains (label ^ " comparison counts compact managed match")
+      {|"compactManagedReferenceByteMatchCount": 1|} comparison;
     assert_contains (label ^ " comparison records ledger write boundary")
       {|"rawArtifactLedgerWriteBoundaryCount": 1|} comparison;
     assert_contains (label ^ " comparison records proof ledger output")

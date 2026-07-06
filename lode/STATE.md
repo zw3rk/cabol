@@ -3479,10 +3479,16 @@ validation failures, proof-output and verification schema failures,
 verifier rejection, observed contract rejection, and incomplete
 proof-circuit replay coverage; the manifest and proof-index
 `officialDirectProofRunnerMachine.machineDiagnostics` projections must
-match the replay artifact rows exactly. Broader positive shapes,
-direct-comparison diagnostic property rows, scenario/ABI generation,
-shrinkers, oracles, and source-level `PROPERTY-TESTING SECTION` syntax
-remain open.
+match the replay artifact rows exactly. The generated property harness
+now also includes `midnight-direct-comparison-machine-schema`, which
+cycles a generated disclosed-ledger-write proof circuit through missing
+managed proof reference, managed `.zkir` byte mismatch, and copied byte
+match cases. It pins direct-comparison `phase: "comparison"` rows,
+stable `MIDNIGHT-COMPARISON-*` codes, redaction/location fields,
+manifest `directZkirComparisonStatus.machineDiagnostics` projection,
+and release-ineligible provenance for controlled or unaudited managed
+references. Broader positive shapes, scenario/ABI generation, shrinkers,
+oracles, and source-level `PROPERTY-TESTING SECTION` syntax remain open.
 The latest lode clarification turns those choices into normalized
 compiler records: `PERSISTENT-HASH` is a pure intrinsic expression,
 `OCTET-VECTOR LENGTH N` is exact byte-vector metadata, `ZK-FIELD-ELEMENT`
@@ -5021,12 +5027,21 @@ comparison path now also records an explicit
 `officialDirectComparisonGate` in the manifest and comparison summary,
 with proof-circuit counts, byte-comparison availability, match/mismatch
 counts, release-gate satisfaction, and the current advisory promotion
-mode. `Direct_zkir_comparison` can now read managed proof references
+mode. The gate now separates factual byte-comparison status from
+release-grade comparison status: copied controlled references,
+fake/local Compact-managed references, and official-direct self
+references can still report `byte-match`, but they carry
+`managedReferenceProvenance`, `managedReferenceTrustStatus`,
+`releaseComparisonEligible: false`, release-ineligible match counts, and
+`releaseGateSatisfied: false` until independent audited comparison
+evidence exists. `Direct_zkir_comparison` can now read managed proof references
 from a separate `managedReferenceRoot`, so future audited runs do not
 need to copy references into the official-direct output tree. The focused
 bulletin fixtures cover both shapes: a standalone comparison uses a
 separate managed root, while the bundled official replay seeds controlled
-byte-reference evidence and reports two byte matches with no mismatches.
+byte-reference evidence and reports two byte matches with no mismatches,
+but the release gate remains blocked as
+`blocked-release-ineligible-comparison-evidence`.
 Serializer, proof-tool, and proof-runner pin validation is also stricter
 for public command/library compatibility. Official serializer pins must
 declare the selected `zkir` binary, the `mock-compile <candidate>`
@@ -6430,7 +6445,12 @@ reference are available for a proof-reference row, CABOL records
 `byte-comparison-unavailable`, `runtime-reference-ready`,
 `runtime-reference-unavailable`, or `skipped-ineligible`, and top-level
 `comparisonSummary` counts byte matches/mismatches plus runtime-ready
-rows. Pure runtime rows report runtime comparison availability without
+rows. Rows also carry `managedReferenceProvenance`,
+`managedReferenceTrustStatus`, `managedReferenceReleaseEligible`,
+`releaseComparisonEligible`, and `releaseComparisonBlockers`; the
+summary counts release-eligible byte matches separately from controlled,
+Compact-managed, and official-direct self-reference byte matches. Pure
+runtime rows report runtime comparison availability without
 claiming byte equality against JavaScript runtime output. Its states are
 `no-direct-eligible-circuits`,
 `waiting-for-managed-runtime-reference`,

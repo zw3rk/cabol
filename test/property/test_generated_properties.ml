@@ -60,6 +60,9 @@ type scenario =
 let property_midnight_replay_schema =
   "midnight-proof-runner-replay-schema"
 
+let property_midnight_direct_comparison_machine_schema =
+  "midnight-direct-comparison-machine-schema"
+
 let property_generated_model_skeleton = "generated-model-skeleton"
 
 let property_generated_model_invariants = "generated-model-invariants"
@@ -112,6 +115,7 @@ let usage () =
     ^ "[--property NAME] [--replay-output DIR]\n"
     ^ "properties:\n  "
     ^ property_midnight_replay_schema ^ "\n  "
+    ^ property_midnight_direct_comparison_machine_schema ^ "\n  "
     ^ property_generated_model_skeleton ^ "\n  "
     ^ property_generated_model_invariants ^ "\n  "
     ^ property_generated_model_positive_renderers ^ "\n  "
@@ -8668,6 +8672,265 @@ let assert_runner_machine_projection scenario replay_json manifest_json
   assert_projection "manifest proof-runner machine projection" manifest_json;
   assert_projection "proof-index proof-runner machine projection" proof_index_json
 
+type direct_comparison_scenario =
+  | Direct_comparison_missing_reference
+  | Direct_comparison_byte_mismatch
+  | Direct_comparison_byte_match
+
+let direct_comparison_scenario_for_iteration seed iteration =
+  match (seed + iteration) mod 3 with
+  | 0 -> Direct_comparison_missing_reference
+  | 1 -> Direct_comparison_byte_mismatch
+  | _ -> Direct_comparison_byte_match
+
+let direct_comparison_scenario_name = function
+  | Direct_comparison_missing_reference -> "missing-managed-proof-reference"
+  | Direct_comparison_byte_mismatch -> "managed-proof-byte-mismatch"
+  | Direct_comparison_byte_match -> "managed-proof-byte-match"
+
+let direct_comparison_expected scenario =
+  match scenario with
+  | Direct_comparison_missing_reference ->
+      ( "waiting-for-managed-zkir-reference",
+        "byte-comparison-unavailable",
+        "managed-reference-unavailable-or-untrusted",
+        "managed-reference-release-ineligible",
+        Some "MIDNIGHT-COMPARISON-MANAGED-ZKIR-REFERENCE-MISSING",
+        "comparison-evidence-unavailable",
+        "comparison-evidence-unavailable",
+        0,
+        0,
+        0,
+        0,
+        0,
+        [ "byte-comparison-unavailable-for-release-gate" ] )
+  | Direct_comparison_byte_mismatch ->
+      ( "ready-for-byte-comparison",
+        "byte-mismatch",
+        "compact-managed-toolchain-output",
+        "compact-managed-reference-unaudited",
+        Some "MIDNIGHT-COMPARISON-BYTE-MISMATCH",
+        "blocked-compact-direct-byte-mismatch",
+        "blocked-compact-direct-byte-mismatch",
+        1,
+        0,
+        1,
+        0,
+        0,
+        [ "compact-managed-reference-audit-missing" ] )
+  | Direct_comparison_byte_match ->
+      ( "ready-for-byte-comparison",
+        "byte-match",
+        "compact-managed-toolchain-output",
+        "compact-managed-reference-unaudited",
+        None,
+        "blocked-release-ineligible-comparison-evidence",
+        "compact-direct-byte-comparison-passed",
+        1,
+        1,
+        0,
+        0,
+        1,
+        [ "compact-managed-reference-audit-missing" ] )
+
+let direct_comparison_program () =
+  parse_rendered_source "direct comparison disclosed write model"
+    (render_positive_or_fail "direct comparison disclosed write model"
+       (Model.midnight_disclosed_ledger_write_program ()))
+
+let direct_comparison_fake_compact_script scenario =
+  let managed_zkir_command =
+    match scenario with
+    | Direct_comparison_byte_match ->
+        "cp \"$out/direct-zkir/raw-artifact/set_value.zkir.experimental\" \
+         \"$out/zkir/set_value.zkir\""
+    | Direct_comparison_byte_mismatch ->
+        "printf 'different-managed-zkir\\n' > \"$out/zkir/set_value.zkir\""
+    | Direct_comparison_missing_reference ->
+        "printf 'unexpected missing-reference tool invocation\\n' >&2; exit 42"
+  in
+  Printf.sprintf
+    {|
+#!/bin/sh
+if [ "$1" = "compile" ] && [ "$2" = "--version" ]; then
+  printf '0.31.0\n'
+  exit 0
+fi
+if [ "$1" = "compile" ] && [ "$2" = "--language-version" ]; then
+  printf '0.23.0\n'
+  exit 0
+fi
+if [ "$1" = "compile" ] && [ "$2" = "--ledger-version" ]; then
+  printf 'ledger-8.0.0\n'
+  exit 0
+fi
+if [ "$1" = "compile" ] && [ "$2" = "--runtime-version" ]; then
+  printf '0.15.0\n'
+  exit 0
+fi
+if [ "$1" != "compile" ]; then
+  exit 17
+fi
+out="$3"
+mkdir -p "$out/compiler" "$out/contract" "$out/keys" "$out/zkir"
+cat > "$out/compiler/contract-info.json" <<'JSON'
+{
+  "circuits": ["set_value"],
+  "witnesses": [],
+  "ledger": ["current_value"]
+}
+JSON
+printf 'export {}\n' > "$out/contract/index.js"
+printf 'export {}\n' > "$out/contract/index.d.ts"
+printf '{}\n' > "$out/contract/index.js.map"
+if [ ! -s "$out/direct-zkir/raw-artifact/set_value.zkir.experimental" ]; then
+  exit 41
+fi
+%s
+printf 'fake-bzkir\n' > "$out/zkir/set_value.bzkir"
+printf 'fake-prover-key\n' > "$out/keys/set_value.prover"
+printf 'fake-verifier-key\n' > "$out/keys/set_value.verifier"
+exit 0
+|}
+    managed_zkir_command
+
+let compile_direct_comparison_scenario scenario iteration =
+  let dir =
+    make_temp_dir
+      (Printf.sprintf "cabol_generated_direct_comparison_%s_%d"
+         (direct_comparison_scenario_name scenario)
+         iteration)
+  in
+  let program = direct_comparison_program () in
+  let result =
+    match scenario with
+    | Direct_comparison_missing_reference ->
+        Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+          ~output_dir:dir program
+    | Direct_comparison_byte_mismatch | Direct_comparison_byte_match ->
+        let tool = Filename.concat dir "fake-compact" in
+        write_executable tool (direct_comparison_fake_compact_script scenario);
+        Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+          ~compact_tool:tool ~output_dir:dir program
+  in
+  if Cabol_midnight.Backend.has_errors result then
+    failwith
+      (Printf.sprintf "direct comparison scenario %s compiled with errors"
+         (direct_comparison_scenario_name scenario));
+  ( dir,
+    Yojson.Safe.from_file
+      (Filename.concat dir "contract.direct-zkir-comparison.json"),
+    Yojson.Safe.from_file
+      (Filename.concat dir "contract.midnight-artifacts.json") )
+
+let assert_direct_comparison_machine_projection label comparison manifest =
+  let rows = require_json_list label [ "machineDiagnostics" ] comparison in
+  let projected =
+    require_json_list label
+      [ "directZkirComparisonStatus"; "machineDiagnostics" ]
+      manifest
+  in
+  if rows <> projected then
+    failwith
+      (Printf.sprintf
+         "%s direct comparison machine rows differ from manifest projection:\n\
+          comparison %s\nmanifest %s"
+         label (Yojson.Safe.pretty_to_string (`List rows))
+         (Yojson.Safe.pretty_to_string (`List projected)));
+  assert_int [ "directZkirComparisonStatus"; "machineDiagnosticCount" ]
+    (List.length rows) manifest
+
+let assert_direct_comparison_machine_schema scenario comparison manifest =
+  let label = direct_comparison_scenario_name scenario in
+  let comparison_state, comparison_result, provenance, trust_status,
+      expected_code, gate_status, byte_gate_status, byte_available_count,
+      byte_match_count, byte_mismatch_count, release_match_count,
+      release_ineligible_match_count, release_blockers =
+    direct_comparison_expected scenario
+  in
+  assert_string [ "format" ] "cabol-direct-zkir-comparison" comparison;
+  assert_string [ "target" ] target_name comparison;
+  assert_string [ "managedReferenceProvenance" ] provenance comparison;
+  assert_string [ "managedReferenceTrustStatus" ] trust_status comparison;
+  assert_bool [ "managedReferenceReleaseEligible" ] false comparison;
+  assert_string [ "directZkirComparisonStatus"; "managedReferenceProvenance" ]
+    provenance manifest;
+  assert_string [ "directZkirComparisonStatus"; "managedReferenceTrustStatus" ]
+    trust_status manifest;
+  assert_bool [ "directZkirComparisonStatus"; "managedReferenceReleaseEligible" ]
+    false manifest;
+  let circuits = require_json_list label [ "circuits" ] comparison in
+  let circuit =
+    match circuits with
+    | [ circuit ] -> circuit
+    | rows ->
+        failwith
+          (Printf.sprintf "%s expected one comparison circuit row, got %d"
+             label (List.length rows))
+  in
+  assert_string [ "compactName" ] "set_value" circuit;
+  assert_string [ "comparisonState" ] comparison_state circuit;
+  assert_string [ "comparisonResult" ] comparison_result circuit;
+  assert_string [ "comparisonKind" ] "proof-zkir-byte-reference" circuit;
+  assert_string [ "managedReferenceKind" ] "proof-zkir" circuit;
+  assert_string [ "managedReferenceProvenance" ] provenance circuit;
+  assert_string [ "managedReferenceTrustStatus" ] trust_status circuit;
+  assert_bool [ "requiredForProof" ] true circuit;
+  assert_bool [ "managedReferenceReleaseEligible" ] false circuit;
+  assert_bool [ "releaseComparisonEligible" ] false circuit;
+  assert_string_list [ "releaseComparisonBlockers" ] release_blockers circuit;
+  assert_int [ "comparisonSummary"; "byteComparisonAvailableCount" ]
+    byte_available_count comparison;
+  assert_int [ "comparisonSummary"; "byteComparisonMatchCount" ]
+    byte_match_count comparison;
+  assert_int [ "comparisonSummary"; "byteComparisonMismatchCount" ]
+    byte_mismatch_count comparison;
+  assert_int [ "comparisonSummary"; "releaseEligibleByteComparisonMatchCount" ]
+    release_match_count comparison;
+  assert_int [ "comparisonSummary"; "releaseIneligibleByteComparisonMatchCount" ]
+    release_ineligible_match_count comparison;
+  assert_int [ "comparisonSummary"; "compactManagedReferenceByteMatchCount" ]
+    (match scenario with Direct_comparison_byte_match -> 1 | _ -> 0)
+    comparison;
+  assert_string [ "officialDirectComparisonGate"; "status" ] gate_status
+    manifest;
+  assert_string [ "officialDirectComparisonGate"; "byteComparisonStatus" ]
+    byte_gate_status manifest;
+  assert_bool [ "officialDirectComparisonGate"; "releaseGateSatisfied" ] false
+    manifest;
+  assert_direct_comparison_machine_projection label comparison manifest;
+  let rows = require_json_list label [ "machineDiagnostics" ] comparison in
+  match expected_code with
+  | None ->
+      if rows <> [] then
+        failwith
+          (Printf.sprintf "%s expected no machine diagnostics, got %s" label
+             (Yojson.Safe.pretty_to_string (`List rows)));
+      assert_int [ "machineDiagnosticCount" ] 0 comparison
+  | Some code -> (
+      assert_int [ "machineDiagnosticCount" ] 1 comparison;
+      match rows with
+      | [ row ] ->
+          assert_string [ "target" ] target_name row;
+          assert_string [ "backendMode" ] backend_mode_name row;
+          assert_string [ "phase" ] "comparison" row;
+          assert_string [ "layer" ] "direct-zkir-comparison" row;
+          assert_string [ "code" ] code row;
+          assert_string [ "locationKind" ] "direct-zkir-comparison-circuit" row;
+          assert_string [ "redactionStatus" ] "public-artifact-metadata-only" row;
+          assert_string [ "location"; "kind" ] "direct-zkir-comparison-circuit"
+            row;
+          assert_string [ "location"; "artifact" ]
+            "contract.direct-zkir-comparison.json" row;
+          assert_string [ "location"; "compactName" ] "set_value" row;
+          assert_string [ "location"; "comparisonState" ] comparison_state row;
+          assert_string [ "location"; "comparisonResult" ] comparison_result row;
+          assert_bool [ "location"; "requiredForProof" ] true row
+      | _ ->
+          failwith
+            (Printf.sprintf "%s expected one diagnostic row, got %d" label
+               (List.length rows)))
+
 let write_failure_replay cfg ~property ~iteration ~scenario ~phase ~code
     ~artifact_path ~message =
   match cfg.replay_output_dir with
@@ -8791,6 +9054,46 @@ let report_model_failure cfg ~property ~code ~message =
     "<model-skeleton-mixed-targets>" "<model-skeleton-mixed-backends>" code
     (Option.value replay_path ~default:"<none>");
   Printf.eprintf "%s\n" message
+
+let run_midnight_direct_comparison_machine_schema_property cfg =
+  let target_matches =
+    match cfg.target_filter with
+    | None -> true
+    | Some value -> String.equal value target_name
+  in
+  let backend_matches =
+    match cfg.backend_mode_filter with
+    | None -> true
+    | Some value -> String.equal value backend_mode_name
+  in
+  if (not target_matches) || not backend_matches then
+    Printf.printf
+      "generated-property-skip property=%s seed=%d target=%s backend=%s reason=filter-mismatch\n%!"
+      property_midnight_direct_comparison_machine_schema cfg.seed target_name
+      backend_mode_name
+  else
+    for iteration = 0 to cfg.count - 1 do
+      let scenario =
+        direct_comparison_scenario_for_iteration cfg.seed iteration
+      in
+      try
+        let _dir, comparison, manifest =
+          compile_direct_comparison_scenario scenario iteration
+        in
+        assert_direct_comparison_machine_schema scenario comparison manifest;
+        Printf.printf
+          "generated-property-ok property=%s seed=%d iteration=%d "
+          property_midnight_direct_comparison_machine_schema cfg.seed iteration;
+        Printf.printf "scenario=%s target=%s backend=%s shrinkLimit=%d\n%!"
+          (direct_comparison_scenario_name scenario)
+          target_name backend_mode_name cfg.shrink_limit
+      with exn ->
+        report_model_failure cfg
+          ~property:property_midnight_direct_comparison_machine_schema
+          ~code:"midnight-direct-comparison-machine-schema-invalid"
+          ~message:(Printexc.to_string exn);
+        exit 1
+    done
 
 let run_generated_model_skeleton_property cfg =
   try
@@ -8931,10 +9234,14 @@ let selected_properties cfg =
         property_generated_model_invalid_shrinkers;
         property_generated_model_invalid_replays;
         property_generated_model_invalid_replay_determinism;
+        property_midnight_direct_comparison_machine_schema;
         property_midnight_replay_schema;
       ]
   | Some name when String.equal name property_midnight_replay_schema ->
       [ property_midnight_replay_schema ]
+  | Some name
+    when String.equal name property_midnight_direct_comparison_machine_schema ->
+      [ property_midnight_direct_comparison_machine_schema ]
   | Some name when String.equal name property_generated_model_skeleton ->
       [ property_generated_model_skeleton ]
   | Some name when String.equal name property_generated_model_invariants ->
@@ -8967,6 +9274,10 @@ let () =
   |> List.iter (function
        | property when String.equal property property_midnight_replay_schema ->
            run_midnight_replay_schema_property cfg
+       | property
+         when String.equal property
+                property_midnight_direct_comparison_machine_schema ->
+           run_midnight_direct_comparison_machine_schema_property cfg
        | property when String.equal property property_generated_model_skeleton ->
            run_generated_model_skeleton_property cfg
        | property when String.equal property property_generated_model_invariants ->

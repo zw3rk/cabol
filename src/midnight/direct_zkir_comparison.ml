@@ -433,6 +433,64 @@ let runtime_reference_kind_for_boundary boundary =
   if boundary_has_witness_callbacks boundary then "impure-witness-runtime"
   else "pure-runtime"
 
+type managed_reference_provenance = {
+  provenance : string;
+  trust_status : string;
+  release_eligible : bool;
+  release_blocker : string;
+}
+
+let managed_reference_provenance ~output_dir ~managed_reference_root
+    toolchain_manifest =
+  let status = Option.value (assoc_string "status" toolchain_manifest) ~default:"unknown" in
+  let tool = assoc_string "tool" toolchain_manifest in
+  if String.equal status "test-reference" then
+    {
+      provenance = "controlled-test-reference";
+      trust_status = "controlled-reference-release-ineligible";
+      release_eligible = false;
+      release_blocker = "controlled-test-reference-release-ineligible";
+    }
+  else
+    match (status, tool) with
+    | "success", Some ("compact" | "compactc") ->
+        {
+          provenance = "compact-managed-toolchain-output";
+          trust_status = "compact-managed-reference-unaudited";
+          release_eligible = false;
+          release_blocker = "compact-managed-reference-audit-missing";
+        }
+    | "success", Some "official-direct-zkir" ->
+        {
+          provenance = "official-direct-promoted-output";
+          trust_status = "official-direct-self-reference-release-ineligible";
+          release_eligible = false;
+          release_blocker = "official-direct-reference-not-independent";
+        }
+    | _ when not (String.equal output_dir managed_reference_root) ->
+        {
+          provenance = "external-reference-root-unverified";
+          trust_status = "external-reference-release-ineligible";
+          release_eligible = false;
+          release_blocker = "external-reference-provenance-unverified";
+        }
+    | _ ->
+        {
+          provenance = "managed-reference-unavailable-or-untrusted";
+          trust_status = "managed-reference-release-ineligible";
+          release_eligible = false;
+          release_blocker = "managed-reference-release-provenance-missing";
+        }
+
+let managed_reference_provenance_json provenance =
+  `Assoc
+    [
+      ("kind", `String provenance.provenance);
+      ("trustStatus", `String provenance.trust_status);
+      ("releaseEligible", `Bool provenance.release_eligible);
+      ("releaseBlocker", `String provenance.release_blocker);
+    ]
+
 let nested_content_digest object_name json =
   match assoc_obj object_name json with
   | Some obj -> assoc_string "contentDigest" obj
@@ -720,8 +778,8 @@ let comparison_state ~eligible ~draft_ready ~wire_program_ready
   else if required_for_proof then "waiting-for-managed-zkir-reference"
   else "waiting-for-managed-runtime-reference"
 
-let eligible_circuit_json ~output_dir ~managed_reference_root ~proof_circuits
-    ~source_wire_program ~draft_lookup
+let eligible_circuit_json ~output_dir ~managed_reference_root
+    ~managed_reference_provenance ~proof_circuits ~source_wire_program ~draft_lookup
     ~boundary_lookup ~wire_program_lookup ~encoder_input_lookup
     ~raw_preview_lookup ~raw_encoder_lookup ~raw_text_candidate_lookup
     ~raw_artifact_lookup ~raw_preview_map_digest_lookup
@@ -1126,6 +1184,21 @@ let eligible_circuit_json ~output_dir ~managed_reference_root ~proof_circuits
       ~runtime_comparison_available
       ~direct_raw_artifact_matches_managed_text_zkir
   in
+  let release_comparison_eligible =
+    required_for_proof && byte_comparison_available
+    && managed_reference_provenance.release_eligible
+    &&
+    match direct_raw_artifact_matches_managed_text_zkir with
+    | Some true -> true
+    | _ -> false
+  in
+  let release_comparison_blockers =
+    if (not required_for_proof) || release_comparison_eligible then []
+    else if not byte_comparison_available then
+      [ "byte-comparison-unavailable-for-release-gate" ]
+    else
+      [ managed_reference_provenance.release_blocker ]
+  in
   let comparison_kind =
     if required_for_proof then "proof-zkir-byte-reference"
     else "pure-runtime-reference"
@@ -1148,9 +1221,20 @@ let eligible_circuit_json ~output_dir ~managed_reference_root ~proof_circuits
        ("comparisonKind", `String comparison_kind);
        ("directArtifactKind", `String direct_artifact_kind);
        ("managedReferenceKind", `String managed_reference_kind);
+       ( "managedReferenceProvenance",
+         `String managed_reference_provenance.provenance );
+       ( "managedReferenceTrustStatus",
+         `String managed_reference_provenance.trust_status );
+       ( "managedReferenceReleaseEligible",
+         `Bool managed_reference_provenance.release_eligible );
+       ( "managedReferenceProvenanceEvidence",
+         managed_reference_provenance_json managed_reference_provenance );
        ("requiredForProof", `Bool required_for_proof);
        ("byteComparisonAvailable", `Bool byte_comparison_available);
        ("runtimeComparisonAvailable", `Bool runtime_comparison_available);
+       ("releaseComparisonEligible", `Bool release_comparison_eligible);
+       ( "releaseComparisonBlockers",
+         string_list_json release_comparison_blockers );
        ( "managedTextZkirDigestForComparison",
          json_or_null managed_text_zkir_digest );
        ( "directRawArtifactDigestForComparison",
@@ -1673,6 +1757,49 @@ let comparison_summary_json circuit_rows =
         `Int (count_rows (result_is "byte-match") circuit_rows) );
       ( "byteComparisonMismatchCount",
         `Int (count_rows (result_is "byte-mismatch") circuit_rows) );
+      ( "releaseEligibleByteComparisonAvailableCount",
+        `Int
+          (count_rows
+             (fun row ->
+               row_bool_field "byteComparisonAvailable" row
+               && row_bool_field "managedReferenceReleaseEligible" row)
+             circuit_rows) );
+      ( "releaseEligibleByteComparisonMatchCount",
+        `Int
+          (count_rows
+             (row_bool_field "releaseComparisonEligible")
+             circuit_rows) );
+      ( "releaseIneligibleByteComparisonMatchCount",
+        `Int
+          (count_rows
+             (fun row ->
+               result_is "byte-match" row
+               && not (row_bool_field "releaseComparisonEligible" row))
+             circuit_rows) );
+      ( "controlledReferenceByteMatchCount",
+        `Int
+          (count_rows
+             (fun row ->
+               result_is "byte-match" row
+               && row_string_field "managedReferenceProvenance" row
+                  = Some "controlled-test-reference")
+             circuit_rows) );
+      ( "compactManagedReferenceByteMatchCount",
+        `Int
+          (count_rows
+             (fun row ->
+               result_is "byte-match" row
+               && row_string_field "managedReferenceProvenance" row
+                  = Some "compact-managed-toolchain-output")
+             circuit_rows) );
+      ( "officialDirectReferenceByteMatchCount",
+        `Int
+          (count_rows
+             (fun row ->
+               result_is "byte-match" row
+               && row_string_field "managedReferenceProvenance" row
+                  = Some "official-direct-promoted-output")
+             circuit_rows) );
       ( "runtimeComparisonAvailableCount",
         `Int
           (count_rows
@@ -1813,6 +1940,10 @@ let to_yojson_from_artifacts ?managed_reference_root ~source_plan
   let managed_reference_root =
     Option.value managed_reference_root ~default:output_dir
   in
+  let managed_reference_provenance =
+    managed_reference_provenance ~output_dir ~managed_reference_root
+      toolchain_manifest
+  in
   let raw_preview_map_digest_lookup =
     raw_preview_map_files |> build_file_digest_lookup
   in
@@ -1878,8 +2009,8 @@ let to_yojson_from_artifacts ?managed_reference_root ~source_plan
   let circuit_rows =
     List.map
       (eligible_circuit_json ~output_dir ~managed_reference_root
-         ~proof_circuits ~source_wire_program ~draft_lookup ~boundary_lookup
-         ~wire_program_lookup
+         ~managed_reference_provenance ~proof_circuits ~source_wire_program
+         ~draft_lookup ~boundary_lookup ~wire_program_lookup
          ~encoder_input_lookup ~raw_preview_lookup ~raw_encoder_lookup
          ~raw_text_candidate_lookup
          ~raw_preview_map_digest_lookup
@@ -1941,6 +2072,14 @@ let to_yojson_from_artifacts ?managed_reference_root ~source_plan
           ~default:(`List []) );
       ("managedBackend", `String "compact-managed-zkir");
       ("managedReferenceRoot", `String managed_reference_root);
+      ( "managedReferenceProvenance",
+        `String managed_reference_provenance.provenance );
+      ( "managedReferenceTrustStatus",
+        `String managed_reference_provenance.trust_status );
+      ( "managedReferenceReleaseEligible",
+        `Bool managed_reference_provenance.release_eligible );
+      ( "managedReferenceProvenanceEvidence",
+        managed_reference_provenance_json managed_reference_provenance );
       ("eligibleCircuits", string_list_json eligible_names);
       ("skippedCircuits", `List skipped_circuits);
       ("proofCircuits", string_list_json proof_circuits);
@@ -2049,6 +2188,10 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ~source_raw_encoder ~source_boundary
       ~source_raw_text:source_raw_text_candidate ir
   in
+  let managed_reference_provenance =
+    managed_reference_provenance ~output_dir ~managed_reference_root
+      toolchain_manifest
+  in
   let raw_artifact_digest_lookup =
     raw_artifact_files |> build_file_digest_lookup
   in
@@ -2113,8 +2256,8 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
   let circuit_rows =
     List.map
       (eligible_circuit_json ~output_dir ~managed_reference_root
-         ~proof_circuits ~source_wire_program ~draft_lookup ~boundary_lookup
-         ~wire_program_lookup
+         ~managed_reference_provenance ~proof_circuits ~source_wire_program
+         ~draft_lookup ~boundary_lookup ~wire_program_lookup
          ~encoder_input_lookup ~raw_preview_lookup ~raw_encoder_lookup
          ~raw_text_candidate_lookup
          ~raw_preview_map_digest_lookup
@@ -2177,6 +2320,14 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
           ~default:(`List []) );
       ("managedBackend", `String "compact-managed-zkir");
       ("managedReferenceRoot", `String managed_reference_root);
+      ( "managedReferenceProvenance",
+        `String managed_reference_provenance.provenance );
+      ( "managedReferenceTrustStatus",
+        `String managed_reference_provenance.trust_status );
+      ( "managedReferenceReleaseEligible",
+        `Bool managed_reference_provenance.release_eligible );
+      ( "managedReferenceProvenanceEvidence",
+        managed_reference_provenance_json managed_reference_provenance );
       ("eligibleCircuits", string_list_json eligible_names);
       ("skippedCircuits", `List skipped_circuits);
       ("proofCircuits", string_list_json proof_circuits);
