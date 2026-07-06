@@ -1114,6 +1114,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > out after the full 1200s cap (`exit=124`) with no `Optimize.olean`, so
 > Bank-04 remains optimizer/proof-shape scale, not missing source
 > Blasterization.
+> A fresh 2026-07-06 strict Bank-04 run in
+> `/tmp/cabol-bank04-current-proof-20260706` rebuilt generated source,
+> prep-CEK `Prepared`, and `Obligations` for the same nonrecursive
+> 116,159-byte / 1,417-line / 208-builtin profile, then timed out only in
+> `CabolBlaster.Theorems` after the full 1200s Lake cap. A trace-only
+> theorem copy leaves six residual `isSuccessful` branches with exact
+> input/output count facts (`hSource1`, `hSource2`, `hSource4`,
+> `hSource7`) and indexed datum/lovelace/output projections still
+> visible. Keep Bank-04 on prepared-residual/proof-shape work after
+> source-witness repair.
 > A 2026-07-03 Bank-04 optimizer check rebuilt fresh non-theorem targets
 > in `/tmp/cabol-bank04-proof-scratch`; warmed `Prepared` replay
 > completed in 1.1s, but warmed raw `CabolBlaster.Optimize` timed out

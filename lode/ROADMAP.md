@@ -4238,7 +4238,15 @@ dependencies.
   nonrecursive 116,159-byte / 1,417-line / 208-builtin profile. A later
   source pass kept the exact account input/output counts but lowered both
   account datum-field witnesses to `COUNT AT LEAST 1`; warmed
-  `CabolBlaster.Theorems` still times out after 300s. A 2026-07-03
+  `CabolBlaster.Theorems` still times out after 300s. A fresh
+  2026-07-06 strict Bank-04 run in
+  `/tmp/cabol-bank04-current-proof-20260706` rebuilt generated source,
+  prep-CEK `Prepared`, and `Obligations` for the same nonrecursive
+  116,159-byte / 1,417-line / 208-builtin profile, then timed out only in
+  `CabolBlaster.Theorems` after the full 1200s Lake cap. A trace-only
+  theorem copy leaves six residual `isSuccessful` branches with exact
+  input/output count facts and indexed datum/lovelace/output projections
+  still visible. A 2026-07-03
   Bank-04 optimizer check rebuilt fresh non-theorem targets, replayed
   warmed `Prepared` in 1.1s, and timed out warmed raw
   `CabolBlaster.Optimize` under 120s; treat Bank-04 as

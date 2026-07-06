@@ -1655,6 +1655,18 @@ out after the full 1200s cap (`exit=124`) with no `Optimize.olean`, so
 Bank-04 remains optimizer/proof-shape work, not missing source
 Blasterization.
 
+2026-07-06 bank-04 current strict proof follow-up: a fresh
+`/tmp/cabol-bank04-current-proof-20260706` run rebuilt generated source,
+prep-CEK `Prepared`, and `Obligations` for the same nonrecursive
+116,159-byte / 1,417-line / 208-builtin profile, then timed out only in
+`CabolBlaster.Theorems` after the full 1200s Lake cap. A trace-only
+theorem copy in that preserved workspace built quickly and leaves six
+residual `isSuccessful` branches with exact input/output count facts
+(`hSource1`, `hSource2`, `hSource4`, `hSource7`), indexed
+datum/lovelace/output projections, redeemer-field matcher facts, and the
+prepared tail. Keep Bank-04 on prepared-residual/proof-shape work after
+source-witness repair.
+
 2026-07-03 bank-04 optimizer check: a fresh
 `/tmp/cabol-bank04-proof-scratch` run rebuilt Bank-04 `Spec`,
 `Prepared`, `Obligations`, and `Diagnostics`; warmed `Prepared` replay
