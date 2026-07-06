@@ -202,6 +202,20 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > normalization as useful residual evidence, not closure; the remaining
 > Bank-00 blocker is now the prepared CEK/Data residual over already
 > concrete owner/signatory/output facts.
+> A later direct residual probe in the same opaque-tail workspace stopped
+> at the `cabolRunDataListOpResidual ... 2 signatories` boundary
+> (`/tmp/cabol-bank00-signer-redeemer-boundary-trace.log`, 2,212
+> lines). Raw strict `blaster` at that boundary timed out under 300s.
+> Adding narrow CEK reductions for `expectedArgs`, `HeadList`,
+> `tryCatchSome`, and `Except.pure` replayed the bounded signer-membership
+> branch and exposed the next output/datum/value residual
+> (`/tmp/cabol-bank00-signer-redeemer-expected-more-trace.log`, 2,184
+> lines). The matching strict reduced-boundary theorem still timed out
+> under a 300s direct Lean cap
+> (`/tmp/cabol-bank00-signer-redeemer-expected-more-strict.log`), so do
+> not retry raw signer-boundary Blaster or promote the CEK-step script as
+> closure. The remaining Bank-00 blocker is the output/value compiled CEK
+> branch after signer membership has been replayed.
 > A follow-up Bank-00 constructor-tag/datum-shape scratch in the same
 > workspace split the current redeemer `Data.Constr` tag and simplified
 > the spending datum shape before tracing the final residual. The
@@ -1206,6 +1220,40 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `isSuccessful` goals in 5,669 lines. The matching strict
 > `dsimp; blaster` theorem timed out under a 300s direct Lean cap, so
 > wrapper removal is useful trace hygiene but not Bank-09 closure.
+> A later preserved-workspace combined scratch added the earlier
+> bounded input/output-tail record split to the input/output
+> bank/account disjointness bridges, then kept final `dsimp`. The
+> trace-only `CabolBlaster.TheoremsPatchedOutputContradictionDsimpTrace`
+> built and reduced Bank-09 to two direct `isSuccessful` residuals in
+> 2,292 lines; adding `simp_all` trimmed that to 2,236 lines but kept the
+> same two residuals. The matching strict `blaster` and
+> `simp_all; blaster` modules both timed out under 300s direct Lean caps,
+> so this is the best current residual-shape evidence, not proof closure
+> or a promotion candidate.
+> A same-workspace attacker-payout bridge probe proved standalone
+> two-output and three-output lemmas from the surviving `hSource9`
+> attacker-payout disjunction into
+> `cabolIntegerAtLeast (cabolOutputsAtAddressLovelaceAtLeastCount ...) 1`.
+> The bridge module builds, and a trace theorem with the derived
+> `hAttackerCount` in context reaches the same two direct `isSuccessful`
+> residuals in 2,418 lines. The matching strict theorem still timed out
+> under a 300s direct Lean cap. A `#print` probe shows the prepared
+> `prop` is the generated `cabolRunDataListOpResidual` term; plain
+> `unfold applied_bank_09_twin_bank_double_satisfaction_defect` fails at
+> the field projection, and `simp [applied_bank_09...]` leaves the same
+> two residuals. Do not promote attacker-count bridging or shallow
+> prepared-constant exposure alone as Bank-09 closure.
+> Exact `.prop` unfolding is the useful boundary, not wrapper unfolding:
+> `CabolBlaster.TestPreparedPropDsimp` builds with
+> `dsimp [applied_bank_09_twin_bank_double_satisfaction_defect.prop]`,
+> exposing the generated `cabolRunDataListOpResidual 9776` term. Carrying
+> that projection into
+> `CabolBlaster.TheoremsPatchedOutputPropDsimpTrace` produces a
+> 5,765-line CEK frame/environment residual trace, but the matching
+> strict `CabolBlaster.TheoremsPatchedOutputPropDsimp` theorem still
+> times out under a 300s direct Lean cap. The remaining Bank-09 work is a
+> branch-local prepared CEK residual bridge below `.prop`, not source
+> Blasterization, source witness facts, or shallow wrapper exposure.
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
 > scratch bounded-list splitting plus broad simplification also timed out.

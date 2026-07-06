@@ -3780,7 +3780,15 @@ dependencies.
   `CabolBlaster.TheoremsBranchCanonical`, but still timed out under a
   300s wall cap (`exit=124`). Do not promote exact tail/role splitting
   alone; the next Bank-00 proof needs a smaller branch-local theorem or
-  deeper CEK/Data residual bridge. A fresh 2026-07-04 strict recheck in
+  deeper CEK/Data residual bridge. A later signer-boundary CEK scratch in
+  `/tmp/cabol-bank00-opaque-payout-tail-proof/bank-00-core-invariant.blaster`
+  showed the one-signatory membership branch can be replayed with narrow
+  `expectedArgs` / `HeadList` / `tryCatchSome` / `Except.pure`
+  reductions, reducing the trace from a raw 2,212-line signer boundary to
+  a 2,184-line output/datum/value residual. The matching strict
+  reduced-boundary theorem still timed out under 300s, so the next
+  Bank-00 proof step should target the output/value CEK branch rather
+  than raw signer-boundary Blaster. A fresh 2026-07-04 strict recheck in
   `/tmp/cabol-bank00-current-proof/bank-00-core-invariant.blaster`
   rebuilt `Spec`, `Prepared`, and `Obligations`; warmed
   `CabolBlaster.Optimize` completed in 7.0s with `Undetermined`, while
@@ -3949,6 +3957,31 @@ dependencies.
   simplification; direct `lake env lean CabolBlaster/Theorems.lean` still
   timed out under a 420s cap with no Lean type error and no
   `Theorems.olean`, so do not promote the combined split either.
+  A later preserved-workspace residual-shape probe combined the bounded
+  input/output-tail record split with branch-local bank/account
+  disjointness bridges and final `dsimp`. The trace-only module reduced
+  Bank-09 to two direct `isSuccessful` residuals in 2,292 lines, and
+  adding `simp_all` trimmed it to 2,236 lines, but both matching strict
+  theorem modules timed out under 300s direct Lean caps. Treat this as
+  the current best residual layout for a future helper/extractor pass,
+  not as closure or a generator-promotion candidate.
+  A same-workspace attacker-count bridge probe then proved standalone
+  two-output and three-output lemmas that convert the surviving `hSource9`
+  attacker-payout disjunction into the executable
+  `cabolOutputsAtAddressLovelaceAtLeastCount >= 1` fact. The bridge
+  builds and appears as `hAttackerCount` in a 2,418-line trace, but the
+  final direct `isSuccessful` residuals remain and the strict theorem
+  still times out under a 300s cap. Shallow prepared-term exposure also
+  does not unlock the branch: `unfold applied_bank_09...` fails at the
+  generated field projection, and `simp [applied_bank_09...]` keeps the
+  same two residuals. The next Bank-09 pass should target the prepared
+  `prop`/CEK residual bridge itself, not more source witness facts.
+  A follow-up exact-projection probe confirms the right boundary:
+  `dsimp [applied_bank_09_twin_bank_double_satisfaction_defect.prop]`
+  exposes `cabolRunDataListOpResidual 9776` and a narrowed theorem trace
+  builds in 5,765 lines, but the matching strict theorem still times out
+  under 300s. Do not retry wrapper unfolding; write a branch-local helper
+  for the exposed CEK frame/environment residual below `.prop`.
   A fresh post-witness bank-10
   generated-project run builds `Prepared`, `Obligations`, and
   `Diagnostics`, but warmed `CabolBlaster.Theorems` still times out after

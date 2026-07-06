@@ -14,7 +14,11 @@
 > bank-07..10 still need strict proof closure. No mapped CTF or bank item
 > is missing source-level Blasterization. Current 2026-07-06 splits:
 > Bank-00 is theorem/SMT proof-search after fast warmed
-> `CabolBlaster.Optimize`; Bank-10 is optimizer/proof-shape scale after
+> `CabolBlaster.Optimize`; Bank-09 is down to prepared CEK residual
+> proof-search after exact `.prop` unfolding exposes
+> `cabolRunDataListOpResidual 9776`, but attacker-count bridging and
+> prepared-term exposure do not close the final proof; Bank-10 is
+> optimizer/proof-shape scale after
 > preparation/obligations, with return-frame and concrete pair-data mapper
 > fast paths ruled out as standalone fixes.
 
@@ -1011,6 +1015,19 @@ clearing, exploit-datum projection clearing, or broad count-branch
 splitting as standalone Bank-00 fixes; target a smaller branch-local
 acceptance bridge or deeper prepared-residual bridge.
 
+2026-07-06 bank-00 signer-boundary CEK follow-up: in
+`/tmp/cabol-bank00-opaque-payout-tail-proof/bank-00-core-invariant.blaster`,
+a trace-only theorem stopped at the prepared
+`cabolRunDataListOpResidual ... 2 signatories` boundary and printed one
+direct residual in 2,212 lines. Raw `blaster` at that boundary timed out
+under a 300s direct Lean cap. A narrower scratch script then unfolded
+`expectedArgs`, `HeadList`, `tryCatchSome`, and `Except.pure` far enough
+to replay the one-signatory membership branch; the trace moved to the
+compiled output/datum/value checks in 2,184 lines. The matching strict
+reduced-boundary theorem still timed out under 300s. Bank-00 is therefore
+not missing signer blasterization; its current blocker is the output/value
+CEK residual after signer membership has been replayed.
+
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
 run used the current singular indexed-output theorem prelude, including
@@ -1177,6 +1194,50 @@ prep-CEK profile. Strict `CabolBlaster.Theorems` still timed out after
 the full 1200s Lake cap, so the source variant was reverted. Do not
 promote the redeemer-tag premise alone; Bank-09 remains theorem
 proof-shape work, not missing current-redeemer tag Blasterization.
+
+2026-07-06 bank-09 combined residual-shape probe: reusing
+`/private/tmp/cabol-bank09-lower-bound-fields/bank-09-twin-bank.blaster`,
+a scratch theorem combined the earlier bounded input/output-tail record
+split with the branch-local bank/account script-hash disjointness
+bridges and final `dsimp`. The trace-only
+`CabolBlaster.TheoremsPatchedOutputContradictionDsimpTrace` built and
+shrunk Bank-09 to two direct `isSuccessful` residuals in 2,292 lines,
+down from both the six-residual patched trace and the four-residual
+disjointness/`dsimp` trace. Adding `simp_all` after `dsimp` trimmed the
+trace to 2,236 lines but kept the same two residuals. Both matching
+strict modules timed out under 300s direct Lean caps, so the combined
+shape is residual-layout progress only, not Bank-09 strict closure or a
+generator-promotion candidate.
+
+2026-07-06 bank-09 attacker-count bridge probe: in the same preserved
+workspace, a standalone `CabolBlaster.TestAttackerCount` scratch proves
+two-output and three-output bridge lemmas from the surviving `hSource9`
+attacker-payout disjunction into
+`cabolIntegerAtLeast (cabolOutputsAtAddressLovelaceAtLeastCount ...) 1`.
+That scratch builds directly. Feeding the derived `hAttackerCount` into
+`CabolBlaster.TheoremsPatchedOutputAttackerCountTrace` keeps the two
+direct `isSuccessful` residuals, now with the count bridge visible in
+context, and grows the trace to 2,418 lines. The matching strict theorem
+still times out under a 300s direct Lean cap. A `#print` probe confirms
+the prepared `prop` is a generated `cabolRunDataListOpResidual` term;
+plain `unfold applied_bank_09_twin_bank_double_satisfaction_defect`
+fails at the field projection, and `simp [applied_bank_09...]` leaves
+the same two residuals. Treat attacker-count bridging and shallow
+prepared-constant exposure as ruled out standalone Bank-09 closures.
+
+2026-07-06 bank-09 prepared-prop CEK exposure probe: exact unfolding of
+`applied_bank_09_twin_bank_double_satisfaction_defect.prop`, rather than
+the generated wrapper, exposes the prepared
+`cabolRunDataListOpResidual 9776` term. The standalone
+`CabolBlaster.TestPreparedPropDsimp` scratch builds, and
+`CabolBlaster.TheoremsPatchedOutputPropDsimpTrace` carries the same
+projection into the narrowed Bank-09 theorem tail, producing a 5,765-line
+trace over the compiled CEK frame/environment residual. The matching
+strict `CabolBlaster.TheoremsPatchedOutputPropDsimp` theorem still timed
+out under a 300s direct Lean cap with no type or import error. Bank-09 is
+therefore not missing source Blasterization or a shallow prepared-wrapper
+unfold; the remaining blocker is a branch-local prepared CEK residual
+bridge below `.prop`.
 
 2026-07-02 bank-10 focused follow-up: a fresh generated-project run
 after the bank-input lovelace witness rebuilds `CabolBlaster.Prepared`,
