@@ -1667,6 +1667,23 @@ this is theorem-shape progress, not Bank-10 strict closure; the next
 Bank-10 pass should target the remaining native-asset/value-map residual
 or a branch-local proof bridge.
 
+2026-07-07 bank-10 fresh indexed-script-normalized replay: a fresh
+focused Nix run preserved
+`/tmp/cabol-bank10-indexed-script-current/bank-10-transfer.blaster` and
+rebuilt `CabolBlaster.Spec`, prep-CEK `CabolBlaster.Prepared`, and
+`CabolBlaster.Obligations`; `CabolBlaster.Theorems` still timed out
+after the full 1200s Lake cap. `CabolBlaster.Theorems.lean` is 348
+lines and contains the new indexed-script rewrite block before the final
+solver. A trace-only variant built in seconds and confirmed one residual
+spending branch with surviving `hSource7Eq` and `hSource9Eq` native-token
+aggregate equalities over `inputValue2/inputValue3` and
+`outputValue2/outputValue3`. A post-unfold rewrite probe simplified the
+source equalities but did not rewrite the compiled `isSuccessful
+(applied_...prop ...)` goal; the real post-unfold rewrite probe timed
+out under 300s. Keep the next Bank-10 work on a compiled
+CEK/native-asset value-map bridge or branch-local proof bridge, not on
+more source aggregate rewrites.
+
 2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
 drops proof-only config reference-input, inflated/owner datum-field, and
 zero-mint assumptions, keeps the exploit's negative-balance output plus

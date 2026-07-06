@@ -4258,7 +4258,15 @@ dependencies.
   the traced theorem residual shrank to the single exploit branch, but a
   stronger source-equality probe still timed out under 600s. Keep the
   next Bank-10 pass on the residual native-asset/value-map proof shape or
-  a branch-local proof bridge, not source Blasterization. A later bank-04
+  a branch-local proof bridge, not source Blasterization. A fresh
+  indexed-script-normalized replay in
+  `/tmp/cabol-bank10-indexed-script-current/bank-10-transfer.blaster`
+  rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
+  in `CabolBlaster.Theorems` after 1200s; trace-only replay leaves one
+  residual branch with `hSource7Eq` / `hSource9Eq` native-token aggregate
+  equalities, and a post-unfold rewrite probe still timed out under 300s
+  because those source equalities do not syntactically bridge the compiled
+  `applied_...prop` goal. A later bank-04
   source-pruning pass removed
   proof-only config-reference, attacker-signature, and owner-datum
   assumptions plus matching unused metadata, while keeping the forged
