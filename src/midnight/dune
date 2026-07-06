@@ -1,7 +1,7 @@
 (library
  (name cabol_midnight)
  (public_name cabol.midnight)
- (libraries cabol.common cabol.validation yojson unix zarith)
+ (libraries cabol.common cabol.parser cabol.validation yojson unix zarith)
  (modules
   midnight_ir
   compact_gen

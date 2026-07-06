@@ -166,10 +166,10 @@ returns, grouped ledger leaves, and bulletin-board bundle members; only
 malformed replay-shape fixtures remain hand-authored. The remaining
 PBT-H work is richer ABI/proof-plan value generation, broader map
 scenario generation beyond the current assignment/add/subtract key/value
-family preflight, exact generated replay beyond the generic
-`cabol replay` artifact validator, and shrink integration; current
-positive proof-runner outputs already derive return/ledger-write rows
-from `proofPlan.localProofOutputs` and assert against
+family preflight, exact generated scenario/model/ABI/artifact replay
+beyond `cabol replay` source diagnostics, and shrink integration; current
+positive proof-runner outputs already derive return/ledger-write rows from
+`proofPlan.localProofOutputs` and assert against
 `proofRunnerOutputContract`.
 A versioned `cabol-midnight-replay-input-bundle` wrapper now provides the
 supported multi-circuit evidence model for this contract: CABOL expands

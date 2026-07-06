@@ -58,6 +58,17 @@ let list_path json path =
 
 let value_path json path = json_path json path
 
+let string_list_path json path =
+  match list_path json path with
+  | None -> None
+  | Some values ->
+      let rec collect acc = function
+        | [] -> Some (List.rev acc)
+        | `String value :: rest -> collect (value :: acc) rest
+        | _ :: _ -> None
+      in
+      collect [] values
+
 let add_error errors message = message :: errors
 
 let require_string json path expected errors =
@@ -176,6 +187,247 @@ let require_machine_diagnostic_skeleton_rows rows errors =
          |> require_string_present row [ "location"; "kind" ])
        errors
 
+let collapse_source_whitespace text =
+  let buffer = Buffer.create (String.length text) in
+  let pending_space = ref false in
+  String.iter
+    (fun ch ->
+      match ch with
+      | ' ' | '\t' | '\r' | '\n' ->
+          if Buffer.length buffer > 0 then pending_space := true
+      | _ ->
+          if !pending_space then (
+            Buffer.add_char buffer ' ';
+            pending_space := false);
+          Buffer.add_char buffer (Char.uppercase_ascii ch))
+    text;
+  Buffer.contents buffer |> String.trim
+
+let string_contains haystack needle =
+  let haystack_len = String.length haystack in
+  let needle_len = String.length needle in
+  if needle_len = 0 then true
+  else if needle_len > haystack_len then false
+  else
+    let rec loop index =
+      if index + needle_len > haystack_len then false
+      else if String.sub haystack index needle_len = needle then true
+      else loop (index + 1)
+    in
+    loop 0
+
+let source_construct_present source construct =
+  let normalized_source = collapse_source_whitespace source in
+  let normalized_construct = collapse_source_whitespace construct in
+  normalized_construct <> ""
+  && string_contains normalized_source normalized_construct
+
+let source_span_of_parse_error error =
+  `Assoc
+    [
+      ("kind", `String "parse-error");
+      ("filename", `String error.Cabol_parser.Parse.filename);
+      ("lineStart", `Int error.line);
+      ("lineEnd", `Int error.line);
+      ("columnStart", `Int error.column);
+      ("columnEnd", `Int (error.column + 1));
+      ( "diagnosticCode",
+        match error.Cabol_parser.Parse.diagnostic_code with
+        | Some code -> `String code
+        | None -> `Null );
+    ]
+
+let source_span_of_midnight_diagnostic
+    (diagnostic : Midnight_ir.diagnostic) =
+  let loc = diagnostic.loc in
+  `Assoc
+    [
+      ("kind", `String "midnight-ir-diagnostic");
+      ("filename", `String loc.filename);
+      ("lineStart", `Int loc.line_start);
+      ("lineEnd", `Int loc.line_end);
+      ("columnStart", `Int loc.col_start);
+      ("columnEnd", `Int loc.col_end);
+      ("diagnosticCode", `String diagnostic.code);
+    ]
+
+let source_machine_diagnostic_json ~phase ~layer ~code ~source_span
+    ~source_construct ~source_construct_present =
+  `Assoc
+    [
+      ("phase", `String phase);
+      ("layer", `String layer);
+      ("code", `String code);
+      ("locationKind", `String "source-span");
+      ("location", source_span);
+      ("sourceSpan", source_span);
+      ("sourceConstruct", `String source_construct);
+      ("sourceConstructPresent", `Bool source_construct_present);
+    ]
+
+let source_machine_diagnostic_json_for_parse_error ~phase ~source
+    ~source_construct error =
+  let code =
+    match error.Cabol_parser.Parse.diagnostic_code with
+    | Some code -> code
+    | None -> "<missing-parser-code>"
+  in
+  source_machine_diagnostic_json ~phase ~layer:"parser" ~code
+    ~source_span:(source_span_of_parse_error error)
+    ~source_construct
+    ~source_construct_present:(source_construct_present source source_construct)
+
+let source_machine_diagnostic_json_for_midnight_diagnostic ~phase ~source
+    ~source_construct (diagnostic : Midnight_ir.diagnostic) =
+  source_machine_diagnostic_json ~phase ~layer:"lowerer"
+    ~code:diagnostic.code
+    ~source_span:(source_span_of_midnight_diagnostic diagnostic)
+    ~source_construct
+    ~source_construct_present:(source_construct_present source source_construct)
+
+let source_replay_filename payload =
+  match string_path payload [ "contractName" ] with
+  | Some contract_name -> contract_name ^ ".invalid.generated.cabol"
+  | None -> "generated-invalid-source.invalid.generated.cabol"
+
+let missing_required_string path =
+  Printf.sprintf "%s expected string for exact source replay"
+    (String.concat "." path)
+
+let missing_required_list path =
+  Printf.sprintf "%s expected array for exact source replay"
+    (String.concat "." path)
+
+let generated_source_replay_diagnostics json payload =
+  let missing =
+    [
+      ( string_path json [ "expectedFailure"; "phase" ],
+        [ "expectedFailure"; "phase" ] );
+      ( string_path json [ "expectedFailure"; "code" ],
+        [ "expectedFailure"; "code" ] );
+      ( string_path json [ "expectedFailure"; "sourceConstruct" ],
+        [ "expectedFailure"; "sourceConstruct" ] );
+      (string_path json [ "replayKind" ], [ "replayKind" ]);
+      (string_path payload [ "source" ], [ "payload"; "source" ]);
+    ]
+    |> List.filter_map (function
+         | Some _, _ -> None
+         | None, path -> Some (missing_required_string path))
+  in
+  let persisted =
+    match list_path json [ "machineDiagnostics" ] with
+    | Some rows -> Ok rows
+    | None -> Error (missing_required_list [ "machineDiagnostics" ])
+  in
+  match
+    ( missing,
+      persisted,
+      string_path json [ "expectedFailure"; "phase" ],
+      string_path json [ "expectedFailure"; "code" ],
+      string_path json [ "expectedFailure"; "sourceConstruct" ],
+      string_path json [ "replayKind" ],
+      string_path payload [ "source" ] )
+  with
+  | [], Ok persisted, Some expected_phase, Some expected_code,
+    Some source_construct, Some replay_kind, Some source ->
+      let filename = source_replay_filename payload in
+      let parse_result = Cabol_parser.Parse.parse_string ~filename source in
+      let expected_lowerer_codes =
+        match string_list_path payload [ "expectedLowererDiagnosticCodes" ] with
+        | Some [] | None -> [ expected_code ]
+        | Some values -> values
+      in
+      let regenerated =
+        match (replay_kind, parse_result) with
+        | "parser", Cabol_parser.Parse.Error error -> (
+            match error.diagnostic_code with
+            | Some actual when String.equal actual expected_code ->
+                Ok
+                  [
+                    source_machine_diagnostic_json_for_parse_error
+                      ~phase:expected_phase ~source ~source_construct error;
+                  ]
+            | Some actual ->
+                Error
+                  [
+                    Printf.sprintf
+                      "parser exact replay expected diagnostic %S, got %S"
+                      expected_code actual;
+                  ]
+            | None ->
+                Error
+                  [
+                    Printf.sprintf
+                      "parser exact replay expected diagnostic %S, got <none>"
+                      expected_code;
+                  ])
+        | "parser", Cabol_parser.Parse.Ok _ ->
+            Error [ "source exact replay parsed, expected parser failure" ]
+        | "lowerer", Cabol_parser.Parse.Error error ->
+            Error
+              [
+                Printf.sprintf
+                  "source exact replay failed in parser with %s, expected lowerer failure"
+                  (Option.value error.diagnostic_code ~default:"<none>");
+              ]
+        | "lowerer", Cabol_parser.Parse.Ok parsed ->
+            let ir = Midnight_ir.lower_program parsed in
+            let find_diagnostic code =
+              match
+                List.find_opt
+                  (fun (diagnostic : Midnight_ir.diagnostic) ->
+                    String.equal diagnostic.code code)
+                  ir.diagnostics
+              with
+              | Some diagnostic -> Ok diagnostic
+              | None ->
+                  let actual =
+                    ir.diagnostics
+                    |> List.map (fun (diagnostic : Midnight_ir.diagnostic) ->
+                           diagnostic.code)
+                    |> String.concat ", "
+                  in
+                  Error
+                    (Printf.sprintf
+                       "lowerer exact replay expected diagnostic %S, got [%s]"
+                       code actual)
+            in
+            let rec collect acc = function
+              | [] -> Ok (List.rev acc)
+              | code :: rest -> (
+                  match find_diagnostic code with
+                  | Error msg -> Error [ msg ]
+                  | Ok diagnostic ->
+                      let row =
+                        source_machine_diagnostic_json_for_midnight_diagnostic
+                          ~phase:expected_phase ~source ~source_construct
+                          diagnostic
+                      in
+                      collect (row :: acc) rest)
+            in
+            collect [] expected_lowerer_codes
+        | other, _ ->
+            Error
+              [
+                Printf.sprintf
+                  "source exact replay expected replayKind parser or lowerer, got %S"
+                  other;
+              ]
+      in
+      (match regenerated with
+      | Error errors -> (false, errors)
+      | Ok rows when rows = persisted -> (true, [])
+      | Ok rows ->
+          ( false,
+            [
+              Printf.sprintf
+                "source exact replay machine diagnostics changed: expected %s got %s"
+                (Yojson.Safe.to_string (`List persisted))
+                (Yojson.Safe.to_string (`List rows));
+            ] ))
+  | missing, Error err, _, _, _, _, _ -> (false, missing @ [ err ])
+  | missing, Ok _, _, _, _, _, _ -> (false, missing)
+
 let rec private_values_redacted = function
   | `Assoc fields ->
       let private_payload =
@@ -225,8 +477,20 @@ let validate_generated_invalid json =
           "diagnosticRoundtrip.observedDiagnosticCount expected integer"
   in
   let errors = require_machine_diagnostic_skeleton_rows rows errors in
-  if private_values_redacted json then errors
-  else add_error errors "private payload bytesHex was not redacted"
+  let errors =
+    if private_values_redacted json then errors
+    else add_error errors "private payload bytesHex was not redacted"
+  in
+  match (string_path json [ "payloadKind" ], value_path json [ "payload" ]) with
+  | Some "source", Some payload ->
+      let exact_replay, exact_errors =
+        generated_source_replay_diagnostics json payload
+      in
+      let errors = errors @ exact_errors in
+      (exact_replay && errors = [], errors)
+  | Some "source", None ->
+      (false, add_error errors "payload expected value for exact source replay")
+  | _ -> (false, errors)
 
 let validate_proof_runner_raw json =
   let errors =
@@ -419,7 +683,8 @@ let classify json =
 let validate_json json =
   match classify json with
   | Generated_invalid_profile ->
-      (Generated_invalid_profile, false, validate_generated_invalid json)
+      let exact_replay, errors = validate_generated_invalid json in
+      (Generated_invalid_profile, exact_replay, errors)
   | Proof_runner_wrapper ->
       (Proof_runner_wrapper, false, validate_proof_runner_wrapper json)
   | Proof_runner_raw -> (Proof_runner_raw, false, validate_proof_runner_raw json)
@@ -431,6 +696,8 @@ let validate_json json =
 
 let machine_diagnostic_count json =
   match classify json with
+  | Generated_invalid_profile ->
+      int_path json [ "diagnosticRoundtrip"; "observedDiagnosticCount" ]
   | Proof_runner_wrapper -> (
       match value_path json [ "artifact" ] with
       | Some artifact -> int_path artifact [ "machineDiagnosticCount" ]
