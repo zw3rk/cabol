@@ -6014,6 +6014,12 @@ now owned by typed generated scenarios, not only scenario-name replay
 tables: scalar success, scalar overflow, byte-vector success, short
 byte-vector snapshot, and qualified group-leaf success all render replay
 rows from `Generated_model.scenario.inputs` plus the ABI contract. The
+same is now true for the disclosed ledger-write replay successes:
+scalar `passing_value = 7`, exact byte-vector `passing_key`
+(`000102...1f`), and scalar Field `passing_field = 42` live in typed
+`Generated_model.scenario` inputs while the ABI contract keeps owning row
+names, entry sections, compact types, boundary kinds, and proof-output
+ledger-write rows. The
 same is now true for the exact `Bytes<32>` identity entry-argument
 success/short-input pair, the `Uint<64>` identity entry-argument
 success/negative/overflow trio, the scalar Field identity

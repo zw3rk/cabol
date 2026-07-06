@@ -3345,6 +3345,44 @@ let midnight_disclosed_ledger_write_program () =
             outcome_id = "model:outcome:midnight:set-value:success";
             return_value = None;
             ledger_writes = [ "current_value" ];
+        };
+    }
+  in
+  let success_scenario =
+    {
+      scenario_id =
+        "model:scenario:midnight:disclosed-ledger-write:success";
+      scenario_name = "verified-disclosed-write-success";
+      entry_point = "set_value";
+      boundary =
+        Boundary_entry_arguments
+          {
+            abi_fixture_name = "disclosed-ledger-write";
+            entry_name = "SET-VALUE";
+          };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:disclosed-ledger-write:passing-value";
+            compact_name = "passing_value";
+            value =
+              Scenario_integer
+                {
+                  value_id =
+                    "model:value:midnight:disclosed-ledger-write:passing-value";
+                  value = 7;
+                };
+            declaration = midnight_passing_value_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:disclosed-ledger-write:scenario:success";
+            return_value = None;
+            ledger_writes = [ "current_value" ];
           };
     }
   in
@@ -3405,7 +3443,7 @@ let midnight_disclosed_ledger_write_program () =
         midnight_passing_value_declaration;
       ];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios = [ success_scenario ];
     expected_outcome =
       Expect_success
         {
@@ -3457,6 +3495,49 @@ let midnight_disclosed_ledger_bytes_program () =
         Expect_success
           {
             outcome_id = "model:outcome:midnight:set-key:success";
+            return_value = None;
+            ledger_writes = [ "ledger_key" ];
+        };
+    }
+  in
+  let base_secret_hex =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
+  let success_scenario =
+    {
+      scenario_id =
+        "model:scenario:midnight:disclosed-ledger-bytes:success";
+      scenario_name = "verified-disclosed-bytes-success";
+      entry_point = "set_key";
+      boundary =
+        Boundary_entry_arguments
+          {
+            abi_fixture_name = "disclosed-ledger-bytes";
+            entry_name = "SET-KEY";
+          };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:disclosed-ledger-bytes:passing-key";
+            compact_name = "passing_key";
+            value =
+              Scenario_bytes_hex
+                {
+                  value_id =
+                    "model:value:midnight:disclosed-ledger-bytes:passing-key";
+                  bytes_hex = base_secret_hex;
+                  semantic_domain = Domain_byte_vector;
+                  private_payload = false;
+                };
+            declaration = midnight_passing_key_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:disclosed-ledger-bytes:scenario:success";
             return_value = None;
             ledger_writes = [ "ledger_key" ];
           };
@@ -3519,7 +3600,7 @@ let midnight_disclosed_ledger_bytes_program () =
         midnight_passing_key_declaration;
       ];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios = [ success_scenario ];
     expected_outcome =
       Expect_success
         {
@@ -3571,6 +3652,44 @@ let midnight_disclosed_ledger_field_program () =
         Expect_success
           {
             outcome_id = "model:outcome:midnight:set-field:success";
+            return_value = None;
+            ledger_writes = [ "current_field" ];
+        };
+    }
+  in
+  let success_scenario =
+    {
+      scenario_id =
+        "model:scenario:midnight:disclosed-ledger-field:success";
+      scenario_name = "verified-disclosed-field-success";
+      entry_point = "set_field";
+      boundary =
+        Boundary_entry_arguments
+          {
+            abi_fixture_name = "disclosed-ledger-field";
+            entry_name = "SET-FIELD";
+          };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:disclosed-ledger-field:passing-field";
+            compact_name = "passing_field";
+            value =
+              Scenario_field_integer_text
+                {
+                  value_id =
+                    "model:value:midnight:disclosed-ledger-field:passing-field";
+                  integer_text = "42";
+                };
+            declaration = midnight_passing_field_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:disclosed-ledger-field:scenario:success";
             return_value = None;
             ledger_writes = [ "current_field" ];
           };
@@ -3634,7 +3753,7 @@ let midnight_disclosed_ledger_field_program () =
         midnight_passing_field_declaration;
       ];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios = [ success_scenario ];
     expected_outcome =
       Expect_success
         {

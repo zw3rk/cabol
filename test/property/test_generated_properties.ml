@@ -1503,9 +1503,13 @@ let model_program_for_replay_scenario = function
       Some (Generated_model.midnight_boolean_identity_program ())
   | Verified_witness_hash_disclose_success | Witness_hash_short_return ->
       Some (Generated_model.midnight_witness_hash_disclosure_program ())
+  | Verified_disclosed_write_success ->
+      Some (Generated_model.midnight_disclosed_ledger_write_program ())
+  | Verified_disclosed_bytes_success ->
+      Some (Generated_model.midnight_disclosed_ledger_bytes_program ())
+  | Verified_disclosed_field_success ->
+      Some (Generated_model.midnight_disclosed_ledger_field_program ())
   | Static_readiness | Successful_replay | Verified_success
-  | Verified_disclosed_write_success | Verified_disclosed_bytes_success
-  | Verified_disclosed_field_success
   | Verified_byte_constant_success
   | Verified_boolean_value_constant_success
   | Verified_field_constant_success
@@ -6519,6 +6523,9 @@ let assert_generated_model_skeleton () =
   | _ ->
       failwith
         "midnight disclosed ledger write model must contain two declarations");
+  assert_single_entry_scenario "midnight disclosed ledger write model"
+    disclosed_write "verified-disclosed-write-success" "passing_value"
+    (`Integer 7);
   let disclosed_bytes = Model.midnight_disclosed_ledger_bytes_program () in
   assert_model_ids_nonempty "midnight disclosed byte ledger write model"
     disclosed_bytes;
@@ -6546,6 +6553,9 @@ let assert_generated_model_skeleton () =
   | _ ->
       failwith
         "midnight disclosed byte ledger write model must contain two declarations");
+  assert_single_entry_scenario "midnight disclosed byte ledger write model"
+    disclosed_bytes "verified-disclosed-bytes-success" "passing_key"
+    (`Bytes_hex base_secret_hex);
   let disclosed_field = Model.midnight_disclosed_ledger_field_program () in
   assert_model_ids_nonempty "midnight disclosed Field ledger write model"
     disclosed_field;
@@ -6573,8 +6583,11 @@ let assert_generated_model_skeleton () =
     | _ ->
         failwith
           "midnight disclosed Field ledger write model must contain two declarations");
-    let byte_identity = Model.midnight_byte_identity_program () in
-    assert_model_ids_nonempty "midnight byte identity model" byte_identity;
+  assert_single_entry_scenario "midnight disclosed Field ledger write model"
+    disclosed_field "verified-disclosed-field-success" "passing_field"
+    (`Field_text "42");
+  let byte_identity = Model.midnight_byte_identity_program () in
+  assert_model_ids_nonempty "midnight byte identity model" byte_identity;
     assert_target "midnight byte identity model" "MIDNIGHT-ZKIR-V1"
       byte_identity;
     assert_backend "midnight byte identity model" "official-direct-zkir"
@@ -14560,29 +14573,17 @@ let abi_generated_single_replay_input scenario abi =
         ~entry_arguments:[ passing_secret ] ~ledger_snapshots:[]
         ~witness_returns:[]
   | Verified_disclosed_write_success ->
-      let passing_value =
-        abi_entry_argument label abi ~entry_name:"set_value"
-          ~name:"passing_value" ~value:(replay_value_integer "7")
-      in
-      generated_replay_input_json ~contract ~circuit:"set_value"
-        ~entry_arguments:[ passing_value ] ~ledger_snapshots:[]
-        ~witness_returns:[]
+      failwith
+        (scenario_name scenario
+       ^ " must be routed through a generated model replay scenario")
   | Verified_disclosed_bytes_success ->
-      let passing_key =
-        abi_entry_argument label abi ~entry_name:"set_key" ~name:"passing_key"
-          ~value:(replay_value_bytes_hex base_secret_hex)
-      in
-      generated_replay_input_json ~contract ~circuit:"set_key"
-        ~entry_arguments:[ passing_key ] ~ledger_snapshots:[]
-        ~witness_returns:[]
+      failwith
+        (scenario_name scenario
+       ^ " must be routed through a generated model replay scenario")
   | Verified_disclosed_field_success ->
-      let passing_field =
-        abi_entry_argument label abi ~entry_name:"set_field"
-          ~name:"passing_field" ~value:(replay_value_integer "42")
-      in
-      generated_replay_input_json ~contract ~circuit:"set_field"
-        ~entry_arguments:[ passing_field ] ~ledger_snapshots:[]
-        ~witness_returns:[]
+      failwith
+        (scenario_name scenario
+       ^ " must be routed through a generated model replay scenario")
   | Verified_witness_hash_disclose_success | Witness_hash_short_return ->
       failwith
         (scenario_name scenario

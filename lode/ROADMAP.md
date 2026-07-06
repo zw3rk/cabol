@@ -188,6 +188,11 @@ indexed read (`source_bytes`, `input_idx`), `INSPECT ... REPLACING`
 `INSPECT ... TALLYING` (`passing_text`, `needle`) all source replay
 payloads from `Generated_model.scenario.inputs` while the lowered ABI
 continues to own row names, sections, compact types, and boundary kinds.
+The disclosed scalar, exact byte-vector, and scalar Field ledger-write
+successes now follow the same model-owned replay path: `passing_value`
+(`7`), `passing_key` (`000102...1f`), and `passing_field` (`42`) are typed
+scenario inputs, while `inputAdapterContract` still owns the entry rows
+and `proofPlan.localProofOutputs` still owns ledger-write output rows.
 Normal generated replay-schema input rows are now emitted from the
 lowered `contract.midnight-abi.json` / `inputAdapterContract` rows for
 the current matrix, including entry arguments, ledger snapshots, witness
