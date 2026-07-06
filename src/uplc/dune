@@ -3,17 +3,17 @@
  (public_name cabol.uplc)
  (libraries zarith cabol.cps cabol.common)
  (modules
-   uplc_ast
-   uplc_pp
-   codegen_textual
-   list_helpers 
-   position_tracker 
-   vlq_encoder
-   source_map_v3 
-   span_final_complete 
-   span_tree_enhanced 
-   span_flatten_stack 
-   optimize
-   cse
-   validator
-   structural_validator))
+  uplc_ast
+  uplc_pp
+  codegen_textual
+  list_helpers
+  position_tracker
+  vlq_encoder
+  source_map_v3
+  span_final_complete
+  span_tree_enhanced
+  span_flatten_stack
+  optimize
+  cse
+  validator
+  structural_validator))

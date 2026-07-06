@@ -4,27 +4,23 @@
 (test
  (name test_compiler_properties)
  (libraries
-   cabol.parser
-   cabol.common
-   cabol.cps
-   cabol.uplc
-   qcheck-core
-   qcheck-core.runner
-   qcheck-ounit
-   ounit2
-   unix
-   str)
+  cabol.parser
+  cabol.common
+  cabol.cps
+  cabol.uplc
+  qcheck-core
+  qcheck-core.runner
+  qcheck-ounit
+  ounit2
+  unix
+  str)
  (modules test_compiler_properties))
 
 ; Deterministic generated-property harness. This is separate from the
 ; corpus property executable so generated model/replay failures can grow
 ; their own command surface without changing corpus determinism checks.
+
 (test
  (name test_generated_properties)
- (libraries
-   cabol.parser
-   cabol.common
-   cabol.midnight
-   yojson
-   unix)
+ (libraries cabol.parser cabol.common cabol.midnight yojson unix)
  (modules generated_model generated_renderer test_generated_properties))

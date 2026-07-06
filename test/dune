@@ -1,4 +1,3 @@
-
 (test
  (name test_replacing_fix)
  (libraries cabol_preprocessor ounit2 str)
@@ -57,7 +56,14 @@
 
 (test
  (name test_blaster_theorem)
- (libraries cabol_parser cabol_common cabol_cps cabol_uplc cabol.blaster ounit2 yojson)
+ (libraries
+  cabol_parser
+  cabol_common
+  cabol_cps
+  cabol_uplc
+  cabol.blaster
+  ounit2
+  yojson)
  (modules test_blaster_theorem)
  (deps
   contracts/bank_00_core_invariant_overdraw_defect.cabol
@@ -68,11 +74,19 @@
 
 (test
  (name test_midnight)
- (libraries cabol_parser cabol_common cabol_validation cabol.midnight ounit2 str unix)
+ (libraries
+  cabol_parser
+  cabol_common
+  cabol_validation
+  cabol.midnight
+  ounit2
+  str
+  unix)
  (modules test_midnight))
 
 (test
  (name test_roundtrip)
  (libraries cabol_parser cabol_common ounit2)
  (modules test_roundtrip)
- (deps (glob_files contracts/*.cabol)))
+ (deps
+  (glob_files contracts/*.cabol)))
