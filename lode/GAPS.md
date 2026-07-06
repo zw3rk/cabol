@@ -115,6 +115,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > promote the whole mapped-list residual reducer alone as Bank-10 closure;
 > the next useful Bank-10 reducer needs a deeper native-asset/value-map
 > continuation bridge or a smaller branch-local theorem.
+> A follow-up Bank-10 scratch tested the next narrower mapper idea by
+> adding a deep `txInfo...ToListData` reducer that `whnf`s the source
+> list and encodes `TxInInfo` / `TxOut` heads through the specialized
+> known-data helpers before the residual head/tail/null bridge. The
+> patched scratch `OptimizeApp.lean` compiled, but the focused
+> `CabolBlaster.Theorems` build again timed out under a 300s cap after
+> rebuilding `Spec`, `Prepared`, and `Obligations`, with no
+> `Theorems.olean`
+> (`/tmp/cabol-bank10-specialized-list-head-theorems.log`). Do not
+> promote the specialized list-head encoder as Bank-10 closure; the
+> remaining blocker is still the larger native-asset/value-map
+> continuation or a branch-local theorem bridge.
 > A fresh 2026-07-04 Bank-00 run with the productized known-case
 > proof-fastpath kept the generated workdir at
 > `/tmp/cabol-bank00-current-strict`; warm `CabolBlaster.Prepared`
