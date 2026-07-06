@@ -15,8 +15,8 @@
 > is missing source-level Blasterization. Current 2026-07-06 splits:
 > Bank-00 is theorem/SMT proof-search after fast warmed
 > `CabolBlaster.Optimize`; Bank-10 is optimizer/proof-shape scale after
-> preparation/obligations, with the Bank-10 return-frame fast path ruled
-> out as a standalone fix.
+> preparation/obligations, with return-frame and concrete pair-data mapper
+> fast paths ruled out as standalone fixes.
 
 **Snapshot:** 85 example contracts total, including 52 under
 `examples/complex/`; 355 unit/regression `.cabol` contracts under
@@ -1388,9 +1388,28 @@ prelude. The change passed `make test-blaster-manifest-runner`, a fresh
 real generated CTF-01 obligations smoke with `BLASTER_LAKE_PREP_CEK=1`,
 `make test-blaster-manifest-validator`, `make test-blaster-ctf-driver`,
 `make audit-cardano-ctf`, and `git diff --check`. Treat this as a safe
-generic proof-fastpath productization, not as Bank-10 closure; Bank-10
-still needs a focused `Optimize`/strict proof replay before its
-optimizer-scale classification changes.
+generic proof-fastpath productization, not as Bank-10 closure; the
+focused replay evidence below keeps the optimizer-scale classification
+unchanged.
+
+2026-07-06 bank-10 pair-data replay: a fresh focused Nix run under the
+current runner patch stack preserved
+`/tmp/cabol-bank10-pairdata-opt/bank-10-transfer.blaster` and rebuilt
+`CabolBlaster.Spec`, `CabolBlaster.Prepared`, and
+`CabolBlaster.Obligations`. `CabolBlaster.Optimize` then timed out after
+the full 1200s Lake cap with no `Optimize.olean` or `Theorems.olean`.
+The final profile reached `progress@48291000` with
+`funProp.miss=8150825`, `opaqueFallback=4447295`, and
+`structCache.miss=3830381`. The hot samples are still large CEK
+environment / stack frames plus symbolic ledger serialization:
+`Environment.NonEmptyEnvironment`, `LeftApplicationToTerm`,
+`ScriptContext.1`, `TxInfo.2`, and V2/V3 `...ToListData` /
+`...ToListPairData` workers over TxInfo projections such as redeemers,
+withdrawals, data, inputs, outputs, signatories, and voters. The new
+pair-data reducer only discharges known concrete list spines; Bank-10
+still presents projection-backed symbolic mappers. Keep Bank-10
+classified as optimizer/proof-shape scale, not missing source
+Blasterization or a solved pair-data mapper issue.
 
 2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
 drops proof-only config reference-input, inflated/owner datum-field, and

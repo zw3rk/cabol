@@ -17,7 +17,8 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > remaining hard fixtures are now classified past source Blasterization.
 > Bank-00 is theorem/SMT proof-search after fast warmed
 > `CabolBlaster.Optimize`; Bank-10 is optimizer/proof-shape scale after
-> preparation/obligations; the other open bank fixtures remain strict
+> preparation/obligations, with the current pair-data mapper fast path
+> ruled out as closure; the other open bank fixtures remain strict
 > proof-closure work over generated nonrecursive profiles.
 > A fresh 2026-07-04 Bank-00 run with the productized known-case
 > proof-fastpath kept the generated workdir at
@@ -1377,9 +1378,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > that reducer beside the existing `...ToListData` reducer. This compiled
 > in a fresh real generated CTF-01 obligations smoke under
 > `BLASTER_LAKE_PREP_CEK=1`, but it is not Bank-10 closure by itself;
-> Bank-10 remains optimizer/proof-shape scale until a focused Bank-10
-> `Optimize`/strict proof replay shows the full `ScriptContext` and CEK
-> stack traversal is actually controlled.
+> a fresh focused Bank-10 replay in
+> `/tmp/cabol-bank10-pairdata-opt/bank-10-transfer.blaster` rebuilt
+> `Spec`, `Prepared`, and `Obligations`, then timed out in
+> `CabolBlaster.Optimize` after the full 1200s Lake cap with no
+> `Optimize.olean`. The final traced profile reached
+> `progress@48291000`, `funProp.miss=8150825`,
+> `opaqueFallback=4447295`, and `structCache.miss=3830381`; hot samples
+> were still CEK `Environment.NonEmptyEnvironment` /
+> `LeftApplicationToTerm` traversal plus symbolic `ScriptContext` /
+> `TxInfo` field serializers and V2/V3 pair-data mappers over TxInfo
+> projections. Bank-10 remains optimizer/proof-shape scale until the full
+> `ScriptContext` and CEK stack traversal is controlled.
 > A later bank-11 source-pruning pass removed proof-only config,
 > victim-owner mirror, attacker-key mirror, and bank-continuation-lovelace
 > assumptions plus matching unused metadata. A later source pass kept the

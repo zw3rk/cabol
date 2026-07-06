@@ -3997,10 +3997,16 @@ dependencies.
   evidence by extending `BLASTER_LAKE_PROOF_FASTPATH` to reduce V2/V3
   TxInfo `...ToListPairData` mapper applications over known concrete
   list spines, and a fresh CTF-01 obligations Nix smoke compiled the
-  patched Blaster optimizer stack. Do not count that as Bank-10 closure
-  without a focused Bank-10 `Optimize`/strict proof replay; keep the
-  next Bank-10 work on repeated full `ScriptContext` / ledger
-  serialization and CEK stack traversal. A later bank-04
+  patched Blaster optimizer stack. A fresh focused Bank-10 replay in
+  `/tmp/cabol-bank10-pairdata-opt/bank-10-transfer.blaster` then rebuilt
+  `Spec`, `Prepared`, and `Obligations`, but `CabolBlaster.Optimize`
+  timed out after the full 1200s Lake cap with no `Optimize.olean`; the
+  final traced profile reached `progress@48291000`,
+  `funProp.miss=8150825`, and `opaqueFallback=4447295`, with symbolic
+  TxInfo/ScriptContext serializers and CEK stack frames still dominating.
+  Keep the next Bank-10 work on repeated full `ScriptContext` / ledger
+  serialization and CEK stack traversal, not concrete pair-data mapper
+  recognition. A later bank-04
   source-pruning pass removed
   proof-only config-reference, attacker-signature, and owner-datum
   assumptions plus matching unused metadata, while keeping the forged
