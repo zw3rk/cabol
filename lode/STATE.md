@@ -1689,6 +1689,19 @@ out under a 300s Nix/Lake cap
 on a compiled CEK/native-asset value-map bridge, not on more source
 aggregate rewrites.
 
+2026-07-07 bank-10 Value/Data.Map fast-path probe: a scratch
+runner-side `OptimizeApp.lean` patch added `cabolKnownValueToData?`,
+recognizing whnf `List (Data × Data)` values and reducing
+`IsData.toData value` to `Data.Map value`. The patched optimizer module
+compiled under Nix/Lake
+(`/tmp/cabol-bank10-value-to-data-optapp.log`), and the helper has been
+productized in `scripts/run_blaster_manifest.sh` with manifest-runner
+coverage. The focused Bank-10 theorem still timed out under a 300s
+scratch cap (`/tmp/cabol-bank10-value-to-data-theorems.log`), so this is
+a local Blaster normalizer improvement, not Bank-10 strict closure. The
+remaining Bank-10 blocker is continuation/value-map CEK replay below the
+prepared residual.
+
 2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
 drops proof-only config reference-input, inflated/owner datum-field, and
 zero-mint assumptions, keeps the exploit's negative-balance output plus

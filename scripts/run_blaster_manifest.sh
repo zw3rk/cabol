@@ -980,6 +980,7 @@ patch_proof_fastpath() {
   if grep -qF "def cabolOptimizeSuccessState?" "$opt_app" && \
      grep -qF "def cabolRunDataListOpResidualSuccess?" "$opt_app" && \
      grep -qF "def cabolReduceKnownTxInfoPairDataListApp?" "$opt_app" && \
+     grep -qF "def cabolKnownValueToData?" "$opt_app" && \
      grep -qF "def cabolReducePlutusIntegerBuiltin?" "$opt_app" && \
      grep -qF "cabolIsOfNatLiteral" "$normalize_match" && \
      grep -qF "def rewriteUsingEqualityMap?" "$hypotheses" && \
@@ -992,6 +993,7 @@ patch_proof_fastpath() {
   if grep -qF "def cabolOptimizeSuccessState?" "$opt_app" || \
      grep -qF "def cabolRunDataListOpResidualSuccess?" "$opt_app" || \
      grep -qF "def cabolReduceKnownTxInfoPairDataListApp?" "$opt_app" || \
+     grep -qF "def cabolKnownValueToData?" "$opt_app" || \
      grep -qF "def cabolReducePlutusIntegerBuiltin?" "$opt_app" || \
      grep -qF "cabolIsOfNatLiteral" "$normalize_match" || \
      grep -qF "def rewriteUsingEqualityMap?" "$hypotheses" || \
@@ -1512,6 +1514,26 @@ private def cabolMkDataList (items : Expr) : Expr :=
 private def cabolMkDataI (value : Expr) : Expr :=
   mkApp (mkConst cabolDataIName) value
 
+def cabolKnownValueToData? (ty value : Expr) : TranslateEnvT (Option Expr) := do
+  let ty ← whnf ty
+  match cabolListElemType? ty with
+  | some elemTy =>
+      let elemTy ← whnf elemTy
+      match cabolAppArgsForHead? elemTy ``Prod with
+      | some args =>
+          match args[0]?, args[1]? with
+          | some left, some right =>
+              let left ← whnf left
+              let right ← whnf right
+              if cabolIsNamedType left cabolDataTypeName &&
+                 cabolIsNamedType right cabolDataTypeName then
+                return some (cabolMkDataMap value)
+              else
+                return none
+          | _, _ => return none
+      | none => return none
+  | none => return none
+
 private def cabolMkIntLeExpr (a b : Expr) : TranslateEnvT Expr := do
   let leInst ←
     match ← trySynthConstraintInstance? (mkApp (← mkLEConst) cabolIntegerType) with
@@ -1783,32 +1805,40 @@ def cabolKnownToData? (e : Expr) : TranslateEnvT (Option Expr) := do
   let ty ← whnf ty
   if cabolIsNamedType ty cabolDataTypeName then
     return some value
-  else if cabolIsNamedType ty cabolAddressTypeName then
-    cabolKnownAddressToData? value
-  else if cabolIsNamedType ty cabolCredentialTypeName then
-    cabolKnownCredentialToData? value
-  else if cabolIsNamedType ty cabolTxOutTypeName then
-    cabolKnownTxOutToData? value
-  else if cabolIsNamedType ty cabolV3TxInInfoTypeName then
-    cabolKnownTxInInfoToData? value
-  else if cabolIsNamedType ty cabolV3TxInfoTypeName then
-    cabolKnownTxInfoToData? value
-  else if cabolIsNamedType ty cabolV3ScriptContextTypeName then
-    cabolKnownScriptContextToData? value
   else
-    match cabolListElemType? ty with
-    | some elemTy => cabolKnownListToData? elemTy value
-    | none => return none
+    match ← cabolKnownValueToData? ty value with
+    | some data => return some data
+    | none =>
+        if cabolIsNamedType ty cabolAddressTypeName then
+          cabolKnownAddressToData? value
+        else if cabolIsNamedType ty cabolCredentialTypeName then
+          cabolKnownCredentialToData? value
+        else if cabolIsNamedType ty cabolTxOutTypeName then
+          cabolKnownTxOutToData? value
+        else if cabolIsNamedType ty cabolV3TxInInfoTypeName then
+          cabolKnownTxInInfoToData? value
+        else if cabolIsNamedType ty cabolV3TxInfoTypeName then
+          cabolKnownTxInfoToData? value
+        else if cabolIsNamedType ty cabolV3ScriptContextTypeName then
+          cabolKnownScriptContextToData? value
+        else
+          match cabolListElemType? ty with
+          | some elemTy => cabolKnownListToData? elemTy value
+          | none => return none
 
 def cabolKnownAtomicToData? (e : Expr) : TranslateEnvT (Option Expr) := do
   let some (ty, value) := cabolToDataApp? e | return none
   let ty ← whnf ty
   if cabolIsNamedType ty cabolDataTypeName then
     return some value
-  else if cabolIsNamedType ty cabolCredentialTypeName then
-    cabolKnownCredentialToData? value
   else
-    return none
+    match ← cabolKnownValueToData? ty value with
+    | some data => return some data
+    | none =>
+        if cabolIsNamedType ty cabolCredentialTypeName then
+          cabolKnownCredentialToData? value
+        else
+          return none
 
 private def cabolUnderBinders (body : Expr) (n : Nat) : Expr :=
   body.liftLooseBVars 0 n

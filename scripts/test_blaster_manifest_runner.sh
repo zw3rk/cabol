@@ -869,6 +869,7 @@ proof_fastpath_translate=$(cat "$proof_fastpath_project/.lake/packages/Blaster/B
 assert_contains "$proof_fastpath_opt_app" "def cabolReduceKnownCaseApp?"
 assert_contains "$proof_fastpath_opt_app" "def cabolKnownToData?"
 assert_contains "$proof_fastpath_opt_app" "def cabolKnownAtomicToData?"
+assert_contains "$proof_fastpath_opt_app" "def cabolKnownValueToData?"
 assert_contains "$proof_fastpath_opt_app" "private def cabolLedgerMkDataConstrName"
 assert_contains "$proof_fastpath_opt_app" "private def cabolV1TxInfoInputsToListDataName"
 assert_contains "$proof_fastpath_opt_app" "private def cabolV1TxInfoOutputsToListDataName"

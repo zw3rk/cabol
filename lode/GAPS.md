@@ -76,6 +76,12 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`/tmp/cabol-bank10-agg-bridge-probe.log`). Treat Bank-10's next step as
 > a compiled CEK/native-asset value-map bridge, not another source
 > aggregate bridge.
+> A follow-up runner-side `OptimizeApp.lean` scratch added and compiled
+> `cabolKnownValueToData?`, reducing whnf `List (Data × Data)` `Value`
+> encodings to `Data.Map value`; the helper is now productized in
+> `scripts/run_blaster_manifest.sh`. The focused Bank-10 theorem still
+> timed out under 300s (`/tmp/cabol-bank10-value-to-data-theorems.log`),
+> so keep Bank-10 open for continuation/value-map CEK replay work.
 > A fresh 2026-07-04 Bank-00 run with the productized known-case
 > proof-fastpath kept the generated workdir at
 > `/tmp/cabol-bank00-current-strict`; warm `CabolBlaster.Prepared`

@@ -4279,7 +4279,13 @@ dependencies.
   derived `Eq.trans hSource7Eq hSource9Eq.symm` after the indexed-script
   rewrites also timed out under 300s
   (`/tmp/cabol-bank10-agg-bridge-probe.log`), so the next Bank-10 pass
-  should stay on compiled CEK/native-asset value-map reduction. A later
+  should stay on compiled CEK/native-asset value-map reduction. A
+  runner-side `OptimizeApp.lean` Value normalizer was then productized:
+  whnf `List (Data × Data)` `IsData.toData` applications reduce to
+  `Data.Map value`, and the patched optimizer compiles, but the focused
+  Bank-10 theorem still timed out under 300s. Continue with
+  continuation/value-map CEK replay rather than source aggregate
+  theorem bridges. A later
   bank-04
   source-pruning pass removed
   proof-only config-reference, attacker-signature, and owner-datum
