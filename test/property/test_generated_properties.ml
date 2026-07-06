@@ -12420,6 +12420,147 @@ let direct_comparison_replay_input_files cfg =
     else files
   else [ replay_input ]
 
+let assert_production_direct_comparison_replay_summary cfg counts =
+  match cfg.replay_input_path with
+  | None -> ()
+  | Some replay_input ->
+      let result = Cabol_midnight.Replay_file.replay_path replay_input in
+      if Cabol_midnight.Replay_file.has_errors result then
+        failwith
+          (Printf.sprintf
+             "production direct-comparison replay validator failed: %s"
+             (Cabol_midnight.Replay_file.human_summary result));
+      if result.supported_count <> counts.direct_replay_file_count then
+        failwith
+          (Printf.sprintf
+             "production direct-comparison replay supported %d files, expected %d"
+             result.supported_count counts.direct_replay_file_count);
+      if
+        result.valid_count <> counts.direct_replay_file_count
+        || result.invalid_count <> 0
+      then
+        failwith
+          (Printf.sprintf
+             "production direct-comparison replay validity mismatch: valid=%d invalid=%d expected valid=%d"
+             result.valid_count result.invalid_count counts.direct_replay_file_count);
+      if result.skipped_count <> counts.direct_skipped_replay_file_count then
+        failwith
+          (Printf.sprintf
+             "production direct-comparison replay skipped %d files, expected %d"
+             result.skipped_count counts.direct_skipped_replay_file_count);
+      let wrapper_count, exact_wrapper_count =
+        result.files
+        |> List.fold_left
+             (fun (wrappers, exact_wrappers) file ->
+               match file.Cabol_midnight.Replay_file.artifact_kind with
+               | Cabol_midnight.Replay_file.Direct_comparison_wrapper ->
+                   ( wrappers + 1,
+                     if file.Cabol_midnight.Replay_file.exact_replay then
+                       exact_wrappers + 1
+                     else exact_wrappers )
+               | _ -> (wrappers, exact_wrappers))
+             (0, 0)
+      in
+      if wrapper_count > 0 && exact_wrapper_count <> wrapper_count then
+        failwith
+          (Printf.sprintf
+             "production direct-comparison replay exact-checked %d wrapper files, expected %d"
+             exact_wrapper_count wrapper_count)
+
+let rec first_wrapped_direct_comparison_replay_file = function
+  | [] -> None
+  | path :: rest -> (
+      try
+        let json = Yojson.Safe.from_file path in
+        match json_string_path json [ "format" ] with
+        | Some "cabol-generated-direct-comparison-replay-file" ->
+            Some (path, json)
+        | _ -> first_wrapped_direct_comparison_replay_file rest
+      with _exn -> first_wrapped_direct_comparison_replay_file rest)
+
+let tamper_direct_comparison_manifest_projection label json =
+  let manifest = require_json_value label [ "manifest" ] json in
+  let comparison_status =
+    require_json_value label
+      [ "manifest"; "directZkirComparisonStatus" ]
+      json
+  in
+  let tampered_status =
+    replace_json_field "machineDiagnosticCount" (`Int 999)
+      comparison_status
+  in
+  let tampered_manifest =
+    replace_json_field "directZkirComparisonStatus" tampered_status
+      manifest
+  in
+  replace_json_field "manifest" tampered_manifest json
+
+let tamper_direct_comparison_gate_projection label json =
+  let manifest = require_json_value label [ "manifest" ] json in
+  let comparison_gate =
+    require_json_value label
+      [ "manifest"; "officialDirectComparisonGate" ]
+      json
+  in
+  let tampered_gate =
+    replace_json_field "status"
+      (`String "tampered-direct-comparison-gate-status")
+      comparison_gate
+  in
+  let tampered_manifest =
+    replace_json_field "officialDirectComparisonGate" tampered_gate
+      manifest
+  in
+  replace_json_field "manifest" tampered_manifest json
+
+let tamper_direct_comparison_scenario label json =
+  let scenario = require_json_string label [ "scenario" ] json in
+  let replacement =
+    if String.equal scenario "managed-proof-byte-match" then
+      "managed-proof-byte-mismatch"
+    else "managed-proof-byte-match"
+  in
+  replace_json_field "scenario" (`String replacement) json
+
+let assert_production_direct_comparison_tampered_file label path json
+    expected_error =
+  let dir = make_temp_dir "cabol_direct_comparison_replay_tamper" in
+  let tampered_path =
+    Filename.concat dir ("tampered-" ^ sanitize_filename (Filename.basename path))
+  in
+  write_text_file tampered_path (Yojson.Safe.pretty_to_string json ^ "\n");
+  let result = Cabol_midnight.Replay_file.replay_path tampered_path in
+  if result.invalid_count <> 1 || not (Cabol_midnight.Replay_file.has_errors result)
+  then
+    failwith
+      (Printf.sprintf
+         "%s tampered direct-comparison replay unexpectedly passed: %s" label
+         (Cabol_midnight.Replay_file.human_summary result));
+  let errors =
+    result.files
+    |> List.concat_map (fun file -> file.Cabol_midnight.Replay_file.errors)
+    |> String.concat "\n"
+  in
+  assert_contains_text label expected_error errors
+
+let assert_production_direct_comparison_replay_tamper files =
+  match first_wrapped_direct_comparison_replay_file files with
+  | None -> ()
+  | Some (path, json) ->
+      let label = "production direct-comparison replay tamper" in
+      assert_production_direct_comparison_tampered_file
+        (label ^ " manifest status") path
+        (tamper_direct_comparison_manifest_projection label json)
+        "manifest.directZkirComparisonStatus.machineDiagnosticCount";
+      assert_production_direct_comparison_tampered_file
+        (label ^ " comparison gate") path
+        (tamper_direct_comparison_gate_projection label json)
+        "manifest.officialDirectComparisonGate";
+      assert_production_direct_comparison_tampered_file
+        (label ^ " scenario") path
+        (tamper_direct_comparison_scenario label json)
+        "wrapper.scenario"
+
 let assert_direct_comparison_replay_files cfg =
   let files = direct_comparison_replay_input_files cfg in
   let counts =
@@ -12447,6 +12588,8 @@ let assert_direct_comparison_replay_files cfg =
       (Printf.sprintf
          "direct-comparison replay input contained no supported replay files: %s"
          (Option.value cfg.replay_input_path ~default:"<missing>"));
+  assert_production_direct_comparison_replay_summary cfg counts;
+  assert_production_direct_comparison_replay_tamper files;
   counts
 
 let write_direct_comparison_replay_file cfg ~iteration ~scenario

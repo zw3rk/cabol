@@ -220,7 +220,13 @@ stale-artifact-only meaning of `officialDirectProofArtifacts`. Production
 `cabol replay` now exact-checks generated proof-runner wrapper files
 against those embedded manifest/proof-index machine projections and
 rejects tampered projections; it also recomputes generated invalid replay
-`replayPayload` SHA-256 digests before accepting replay files.
+`replayPayload` SHA-256 digests before accepting replay files. It now
+also exact-checks generated direct-comparison wrapper files against the
+embedded raw comparison artifact and
+`manifest.directZkirComparisonStatus`, rejecting tampered manifest
+projections before accepting replay files. Those checks also bind the
+wrapper scenario name to the raw comparison state/result contract and
+exact-check the top-level `manifest.officialDirectComparisonGate`.
 The CLI now exposes an opt-in `--midnight-summary-json` surface for
 `cabol compile`, `cabol batch`, and watch-triggered batch commands. The
 summary is derived from the canonical manifest, prints to stdout, keeps

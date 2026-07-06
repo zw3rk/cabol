@@ -535,8 +535,11 @@ framework work. The phase sections below remain the full specification.
    invalid replay payloads to their persisted `replayPayload` SHA-256
    digests, and exact-checks generated proof-runner wrappers against the
    embedded raw artifact plus manifest/proof-index machine projections.
-   Broader generated scenario/model/ABI/artifact reruns remain PBT-J
-   work.
+   It also exact-checks generated direct-comparison wrappers against the
+   wrapper scenario name, the embedded raw comparison artifact, the
+   manifest `directZkirComparisonStatus` projection, and the top-level
+   `officialDirectComparisonGate`. Broader generated
+   scenario/model/ABI/artifact reruns remain PBT-J work.
 7. Continue PBT-F:
    keep the seeded family, shrinker, and replay-file properties as
    guards, and add broader duplicate declaration/ABI-name variants only
@@ -1716,7 +1719,16 @@ self-consistent and both embedded manifest and proof-index
 `officialDirectProofRunnerMachine` summaries exactly project the raw
 artifact's status, phase, code, outcome, diagnostic count, and diagnostic
 rows. A tampered manifest projection is rejected by the production
-validator.
+validator. Generated direct-comparison wrapper files now also report
+`exactReplay: true` only after the embedded
+`contract.direct-zkir-comparison.json` is self-consistent and
+`manifest.directZkirComparisonStatus` exactly matches the backend summary
+projection derived from that raw artifact. A tampered direct-comparison
+manifest projection is rejected by the production validator. The
+production validator also checks that the wrapper's generated scenario
+name matches the comparison state/result/provenance/count contract and
+that top-level `manifest.officialDirectComparisonGate` matches the
+recomputed gate object.
 
 Critical ordering rules:
 

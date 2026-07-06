@@ -586,6 +586,23 @@ let require_json_equal label path expected actual errors =
          (Yojson.Safe.to_string expected)
          (Yojson.Safe.to_string actual))
 
+let require_projected_json_path_equal label prefix expected actual path errors =
+  let full_path = prefix @ path in
+  match (value_path expected path, value_path actual path) with
+  | Some expected_value, Some actual_value ->
+      require_json_equal label full_path expected_value actual_value errors
+  | Some expected_value, None ->
+      add_error errors
+        (Printf.sprintf "%s missing; expected %s"
+           (String.concat "." (label :: full_path))
+           (Yojson.Safe.to_string expected_value))
+  | None, Some actual_value ->
+      add_error errors
+        (Printf.sprintf "%s unexpected value %s"
+           (String.concat "." (label :: full_path))
+           (Yojson.Safe.to_string actual_value))
+  | None, None -> errors
+
 let validate_proof_runner_machine_projection ~label artifact projection errors =
   let errors =
     errors
@@ -787,6 +804,205 @@ let validate_direct_comparison_raw json =
     ~location_kind:"direct-zkir-comparison-circuit"
     ~artifact:"contract.direct-zkir-comparison.json" json errors
 
+let direct_comparison_projection_paths =
+  [
+    [ "format" ];
+    [ "version" ];
+    [ "target" ];
+    [ "artifact" ];
+    [ "status" ];
+    [ "rawZkirEmitted" ];
+    [ "managedReferenceProvenance" ];
+    [ "managedReferenceTrustStatus" ];
+    [ "managedReferenceReleaseEligible" ];
+    [ "managedReferenceProvenanceEvidence" ];
+    [ "eligibleCircuits" ];
+    [ "proofCircuits" ];
+    [ "comparisonSummary" ];
+    [ "machineDiagnosticCount" ];
+    [ "machineDiagnostics" ];
+    [ "officialDirectComparisonGate" ];
+    [ "circuitResults" ];
+  ]
+
+let validate_direct_comparison_manifest_projection ~label comparison manifest
+    errors =
+  let expected =
+    Backend.direct_zkir_comparison_manifest_summary_json comparison
+  in
+  match value_path manifest [ "directZkirComparisonStatus" ] with
+  | Some actual ->
+      direct_comparison_projection_paths
+      |> List.fold_left
+           (fun errors path ->
+             require_projected_json_path_equal label
+               [ "directZkirComparisonStatus" ]
+               expected actual path errors)
+           errors
+  | None ->
+      add_error errors (label ^ ".directZkirComparisonStatus expected value")
+
+let validate_direct_comparison_gate_projection ~label comparison manifest errors =
+  let expected = Backend.official_direct_comparison_gate_json comparison in
+  match value_path manifest [ "officialDirectComparisonGate" ] with
+  | Some actual ->
+      require_json_equal label [ "officialDirectComparisonGate" ] expected
+        actual errors
+  | None ->
+      add_error errors (label ^ ".officialDirectComparisonGate expected value")
+
+type direct_comparison_scenario_expectation = {
+  comparison_state : string;
+  comparison_result : string;
+  provenance : string;
+  trust_status : string;
+  machine_code : string option;
+  byte_available_count : int;
+  byte_match_count : int;
+  byte_mismatch_count : int;
+  release_match_count : int;
+  release_ineligible_match_count : int;
+}
+
+let direct_comparison_scenario_expectation = function
+  | "missing-managed-proof-reference" ->
+      Some
+        {
+          comparison_state = "waiting-for-managed-zkir-reference";
+          comparison_result = "byte-comparison-unavailable";
+          provenance = "managed-reference-unavailable-or-untrusted";
+          trust_status = "managed-reference-release-ineligible";
+          machine_code =
+            Some "MIDNIGHT-COMPARISON-MANAGED-ZKIR-REFERENCE-MISSING";
+          byte_available_count = 0;
+          byte_match_count = 0;
+          byte_mismatch_count = 0;
+          release_match_count = 0;
+          release_ineligible_match_count = 0;
+        }
+  | "managed-proof-byte-mismatch" ->
+      Some
+        {
+          comparison_state = "ready-for-byte-comparison";
+          comparison_result = "byte-mismatch";
+          provenance = "compact-managed-toolchain-output";
+          trust_status = "compact-managed-reference-unaudited";
+          machine_code = Some "MIDNIGHT-COMPARISON-BYTE-MISMATCH";
+          byte_available_count = 1;
+          byte_match_count = 0;
+          byte_mismatch_count = 1;
+          release_match_count = 0;
+          release_ineligible_match_count = 0;
+        }
+  | "managed-proof-byte-match" ->
+      Some
+        {
+          comparison_state = "ready-for-byte-comparison";
+          comparison_result = "byte-match";
+          provenance = "compact-managed-toolchain-output";
+          trust_status = "compact-managed-reference-unaudited";
+          machine_code = None;
+          byte_available_count = 1;
+          byte_match_count = 1;
+          byte_mismatch_count = 0;
+          release_match_count = 0;
+          release_ineligible_match_count = 1;
+        }
+  | _ -> None
+
+let validate_direct_comparison_scenario_contract ~label scenario comparison
+    errors =
+  match direct_comparison_scenario_expectation scenario with
+  | None ->
+      add_error errors
+        (Printf.sprintf
+           "%s.scenario expected one of missing-managed-proof-reference, managed-proof-byte-mismatch, managed-proof-byte-match; got %S"
+           label scenario)
+  | Some expected ->
+      let errors =
+        errors
+        |> require_string comparison [ "managedReferenceProvenance" ]
+             expected.provenance
+        |> require_string comparison [ "managedReferenceTrustStatus" ]
+             expected.trust_status
+        |> require_bool comparison [ "managedReferenceReleaseEligible" ] false
+        |> require_int comparison
+             [ "comparisonSummary"; "byteComparisonAvailableCount" ]
+             expected.byte_available_count
+        |> require_int comparison [ "comparisonSummary"; "byteComparisonMatchCount" ]
+             expected.byte_match_count
+        |> require_int comparison
+             [ "comparisonSummary"; "byteComparisonMismatchCount" ]
+             expected.byte_mismatch_count
+        |> require_int comparison
+             [ "comparisonSummary"; "releaseEligibleByteComparisonMatchCount" ]
+             expected.release_match_count
+        |> require_int comparison
+             [ "comparisonSummary"; "releaseIneligibleByteComparisonMatchCount" ]
+             expected.release_ineligible_match_count
+      in
+      let errors =
+        match list_path comparison [ "circuits" ] with
+        | Some [ circuit ] ->
+            errors
+            |> require_string circuit [ "comparisonState" ]
+                 expected.comparison_state
+            |> require_string circuit [ "comparisonResult" ]
+                 expected.comparison_result
+            |> require_string circuit [ "managedReferenceProvenance" ]
+                 expected.provenance
+            |> require_string circuit [ "managedReferenceTrustStatus" ]
+                 expected.trust_status
+        | Some circuits ->
+            add_error errors
+              (Printf.sprintf
+                 "%s.scenario %S expected one comparison circuit, got %d"
+                 label scenario (List.length circuits))
+        | None ->
+            add_error errors
+              (Printf.sprintf "%s.scenario %S expected comparison circuits"
+                 label scenario)
+      in
+      match expected.machine_code with
+      | None ->
+          let errors =
+            errors |> require_int comparison [ "machineDiagnosticCount" ] 0
+          in
+          (match list_path comparison [ "machineDiagnostics" ] with
+          | Some [] -> errors
+          | Some rows ->
+              add_error errors
+                (Printf.sprintf
+                   "%s.scenario %S expected no machineDiagnostics, got %d"
+                   label scenario (List.length rows))
+          | None ->
+              add_error errors
+                (Printf.sprintf
+                   "%s.scenario %S expected machineDiagnostics array" label
+                   scenario))
+      | Some code -> (
+          let errors =
+            errors |> require_int comparison [ "machineDiagnosticCount" ] 1
+          in
+          match list_path comparison [ "machineDiagnostics" ] with
+          | Some [ row ] ->
+              errors
+              |> require_string row [ "code" ] code
+              |> require_string row [ "location"; "comparisonState" ]
+                   expected.comparison_state
+              |> require_string row [ "location"; "comparisonResult" ]
+                   expected.comparison_result
+          | Some rows ->
+              add_error errors
+                (Printf.sprintf
+                   "%s.scenario %S expected one machineDiagnostic, got %d"
+                   label scenario (List.length rows))
+          | None ->
+              add_error errors
+                (Printf.sprintf
+                   "%s.scenario %S expected machineDiagnostics array" label
+                   scenario))
+
 let validate_direct_comparison_wrapper json =
   let errors =
     []
@@ -802,8 +1018,28 @@ let validate_direct_comparison_wrapper json =
     |> require_present json [ "manifest" ]
   in
   match value_path json [ "comparison" ] with
-  | Some comparison -> errors @ validate_direct_comparison_raw comparison
-  | None -> errors
+  | Some comparison ->
+      let errors = errors @ validate_direct_comparison_raw comparison in
+      let errors =
+        match value_path json [ "manifest" ] with
+        | Some manifest ->
+            errors
+            |> validate_direct_comparison_manifest_projection ~label:"manifest"
+                 comparison manifest
+            |> validate_direct_comparison_gate_projection ~label:"manifest"
+                 comparison manifest
+        | None -> errors
+      in
+      let errors =
+        match string_path json [ "scenario" ] with
+        | Some scenario ->
+            validate_direct_comparison_scenario_contract ~label:"wrapper"
+              scenario comparison errors
+        | None -> errors
+      in
+      let exact_replay = errors = [] in
+      (exact_replay, errors)
+  | None -> (false, errors)
 
 let classify json =
   match string_path json [ "format" ] with
@@ -825,7 +1061,8 @@ let validate_json json =
       (Proof_runner_wrapper, exact_replay, errors)
   | Proof_runner_raw -> (Proof_runner_raw, false, validate_proof_runner_raw json)
   | Direct_comparison_wrapper ->
-      (Direct_comparison_wrapper, false, validate_direct_comparison_wrapper json)
+      let exact_replay, errors = validate_direct_comparison_wrapper json in
+      (Direct_comparison_wrapper, exact_replay, errors)
   | Direct_comparison_raw ->
       (Direct_comparison_raw, false, validate_direct_comparison_raw json)
   | Unsupported -> (Unsupported, false, [])

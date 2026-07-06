@@ -9167,8 +9167,35 @@ One hundred-sixty-ninth implementation slice (2026-07-06):
   diagnostic rows. A tampered manifest projection is rejected.
 - This advances PBT-J/MZK-P production replay without invoking the
   generator, compiler, serializer, proof tool, proof runner, or Compact
-  fake toolchain. Exact direct-comparison production replay and broader
-  scenario/model/ABI/shrink replay remain open.
+  fake toolchain. Exact direct-comparison production replay remained the
+  next production replay step, and broader scenario/model/ABI/shrink
+  replay remained open.
+
+One hundred-seventieth implementation slice (2026-07-06):
+
+- Production `cabol replay` now exact-checks generated
+  direct-comparison wrapper files. A wrapper reports `exactReplay: true`
+  only when the wrapper scenario name matches the raw comparison
+  artifact's state/result/provenance/count contract, the embedded raw
+  `contract.direct-zkir-comparison.json` passes the stable
+  self-consistency validator, and
+  `manifest.directZkirComparisonStatus` exactly matches the backend
+  manifest-summary projection recomputed from that raw comparison
+  artifact, including status, raw-ZKIR emission flag, managed-reference
+  provenance/trust metadata, eligible/proof circuit lists, comparison
+  summary, machine diagnostic rows/counts, official comparison gate, and
+  per-circuit projected results. It also exact-checks the top-level
+  `manifest.officialDirectComparisonGate` against the recomputed gate
+  object.
+- The direct-comparison replay-file property now also invokes the
+  production replay validator on generated wrapper directories and
+  rejects a deliberately tampered
+  `manifest.directZkirComparisonStatus.machineDiagnosticCount`, a
+  tampered top-level gate status, and a tampered wrapper scenario name.
+- This advances PBT-J/MZK-P production replay without invoking the
+  generator, compiler, serializer, proof tool, proof runner, Compact, or
+  the fake Compact comparison harness. Broader exact
+  scenario/model/ABI/artifact replay and shrink replay remain open.
 
 Required work:
 

@@ -5496,7 +5496,18 @@ proof-runner wrapper projections too: wrapper files report
 embedded manifest/proof-index machine summaries agree on status, phase,
 code, outcome, diagnostic count, and diagnostic rows. The production
 replay validator also recomputes generated invalid-profile
-`replayPayload` SHA-256 digests and rejects tampered payload digests. The
+`replayPayload` SHA-256 digests and rejects tampered payload digests.
+Production `cabol replay` now exact-checks generated direct-comparison
+wrappers too: wrapper files report `exactReplay: true` only when the
+embedded raw `contract.direct-zkir-comparison.json` is self-consistent and
+`manifest.directZkirComparisonStatus` exactly matches the backend
+summary projection recomputed from that raw artifact, including machine
+diagnostics and per-circuit projected results. The validator also binds
+the wrapper scenario name to the raw comparison state/result/provenance
+contract and exact-checks the top-level
+`manifest.officialDirectComparisonGate`. It rejects tampered
+direct-comparison manifest projections, top-level gate projections, and
+scenario names. The
 typed generated model
 skeleton also exists for PBT-C,
 canonical model invariants exist for PBT-D, and the first PBT-E positive
