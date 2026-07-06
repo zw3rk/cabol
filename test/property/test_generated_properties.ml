@@ -63,6 +63,9 @@ type scenario =
 let property_midnight_replay_schema =
   "midnight-proof-runner-replay-schema"
 
+let property_midnight_replay_file =
+  "midnight-proof-runner-replay-file"
+
 let property_midnight_direct_comparison_machine_schema =
   "midnight-direct-comparison-machine-schema"
 
@@ -125,6 +128,7 @@ let usage () =
     ^ "[--property NAME] [--replay-output DIR] [--replay-input PATH]\n"
     ^ "properties:\n  "
     ^ property_midnight_replay_schema ^ "\n  "
+    ^ property_midnight_replay_file ^ "\n  "
     ^ property_midnight_direct_comparison_machine_schema ^ "\n  "
     ^ property_generated_model_skeleton ^ "\n  "
     ^ property_generated_model_invariants ^ "\n  "
@@ -1490,6 +1494,48 @@ let scenario_for_iteration seed iteration =
   | 31 -> Verified_boolean_value_constant_success
   | 32 -> Verified_bulletin_bundle_success
   | _ -> Verified_ledger_group_leaf_success
+
+let all_scenarios =
+  [
+    Static_readiness;
+    Successful_replay;
+    Verified_success;
+    Verified_byte_constant_success;
+    Verified_ledger_success;
+    Verified_ledger_bytes_success;
+    Verified_field_identity_success;
+    Ledger_snapshot_overflow;
+    Ledger_bytes_short_snapshot;
+    Field_identity_over_modulus;
+    Field_identity_wrong_domain;
+    Overwide_public_input;
+    Replay_invalid_json;
+    Replay_top_level_array;
+    Replay_missing_entry_arguments_section;
+    Verifier_reject;
+    Contract_reject;
+    Proof_output_circuit_mismatch;
+    Proof_output_not_object;
+    Verification_circuit_mismatch;
+    Verification_output_not_object;
+    Verification_success_conflict;
+    Verification_success_not_boolean;
+    Verified_disclosed_write_success;
+    Verified_disclosed_bytes_success;
+    Verified_disclosed_field_success;
+    Verified_witness_hash_disclose_success;
+    Verified_incomplete_replay_coverage;
+    Verified_boolean_identity_success;
+    Verified_boolean_identity_false_success;
+    Boolean_identity_wrong_domain;
+    Verified_boolean_value_constant_success;
+    Verified_bulletin_bundle_success;
+    Verified_ledger_group_leaf_success;
+  ]
+
+let scenario_of_name name =
+  all_scenarios
+  |> List.find_opt (fun scenario -> String.equal (scenario_name scenario) name)
 
 module Model = Generated_model
 
@@ -10790,6 +10836,271 @@ let assert_bulletin_bundle_manifest_and_proof_index scenario manifest_json
         manifest_json
   | _ -> ()
 
+type proof_runner_replay_file_result =
+  | Proof_runner_replay_exact
+  | Proof_runner_replay_generic
+  | Proof_runner_replay_unsupported
+
+type proof_runner_replay_file_counts = {
+  replay_file_count : int;
+  exact_replay_file_count : int;
+  generic_replay_file_count : int;
+  skipped_replay_file_count : int;
+}
+
+let empty_proof_runner_replay_file_counts =
+  {
+    replay_file_count = 0;
+    exact_replay_file_count = 0;
+    generic_replay_file_count = 0;
+    skipped_replay_file_count = 0;
+  }
+
+let add_proof_runner_replay_file_result counts = function
+  | Proof_runner_replay_exact ->
+      {
+        counts with
+        replay_file_count = counts.replay_file_count + 1;
+        exact_replay_file_count = counts.exact_replay_file_count + 1;
+      }
+  | Proof_runner_replay_generic ->
+      {
+        counts with
+        replay_file_count = counts.replay_file_count + 1;
+        generic_replay_file_count = counts.generic_replay_file_count + 1;
+      }
+  | Proof_runner_replay_unsupported ->
+      {
+        counts with
+        skipped_replay_file_count = counts.skipped_replay_file_count + 1;
+      }
+
+let scenario_matches_replay_artifact json scenario =
+  let status, phase, code, outcome, _proof_outputs_expected =
+    scenario_expectation scenario
+  in
+  json_string_path json [ "contract" ] = Some (scenario_contract scenario)
+  && json_string_path json [ "status" ] = Some status
+  && json_string_path json [ "machineStatus"; "phase" ] = Some phase
+  && json_string_path json [ "machineStatus"; "code" ] = Some code
+  && json_string_path json [ "machineStatus"; "status" ] = Some status
+  && json_string_path json [ "machineStatus"; "outcome" ] = Some outcome
+  && json_bool_path json [ "officialZkir" ]
+     = Some (scenario_official_success scenario)
+  && json_bool_path json [ "rawZkirEmitted" ]
+     = Some (scenario_official_success scenario)
+  && json_bool_path json [ "proofRunnerSuccessTrusted" ]
+     = Some (scenario_trusted_success scenario)
+  && json_string_path json [ "officialSuccessGateStatus" ]
+     = Some (scenario_gate_status scenario)
+  && json_string_path json [ "officialSuccessPromotionStatus" ]
+     = Some (scenario_promotion_status scenario)
+  &&
+  match scenario_replay_input_validation_status scenario with
+  | Some expected ->
+      json_string_path json [ "replayInputValidationStatus" ] = Some expected
+  | None -> true
+
+let replay_artifact_scenario_candidates json =
+  all_scenarios
+  |> List.filter (scenario_matches_replay_artifact json)
+
+let assert_replay_artifact_self_consistency label json =
+  assert_string [ "format" ] "cabol-official-proof-runner-replay-artifact" json;
+  assert_int [ "version" ] 1 json;
+  assert_string [ "target" ] target_name json;
+  assert_string [ "backendMode" ] backend_mode_name json;
+  assert_string [ "schemaContract"; "digestAlgorithm" ] "sha256" json;
+  assert_string [ "schemaContract"; "stability" ]
+    "stable-for-property-replay-v1" json;
+  let status = require_json_string label [ "status" ] json in
+  let phase = require_json_string label [ "machineStatus"; "phase" ] json in
+  let code = require_json_string label [ "machineStatus"; "code" ] json in
+  let outcome =
+    require_json_string label [ "machineStatus"; "outcome" ] json
+  in
+  assert_string [ "machineStatus"; "status" ] status json;
+  assert_string [ "propertyReplay"; "assertPhase" ] phase json;
+  assert_string [ "propertyReplay"; "assertCode" ] code json;
+  assert_string [ "propertyReplay"; "assertStatus" ] status json;
+  assert_string [ "propertyReplay"; "assertOutcome" ] outcome json;
+  assert_bool [ "propertyReplay"; "requiresRandomGenerator" ] false json;
+  assert_bool [ "propertyReplay"; "privatePayloadsRedacted" ] true json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.decisionStatus" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.selectedLedger" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.selectedProofToolContract" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.selectedProofRunnerContract" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "digestBinding.complete" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "digestBinding.missingDigestFields" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "digestBinding.digestAlgorithm" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "commandSummaries.versionProbe.kind" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "commandSummaries.proofRunnerInvocation.kind" json;
+  assert_string_list_not_contains [ "propertyReplay"; "stableFields" ]
+    "commandSummaries.versionProbe.commandDigest" json;
+  assert_string_list_not_contains [ "propertyReplay"; "stableFields" ]
+    "commandSummaries.proofRunnerInvocation.stdoutByteLength" json;
+  assert_string [ "digestBinding"; "digestAlgorithm" ] "sha256" json;
+  let missing_digest_fields =
+    require_json_list label [ "digestBinding"; "missingDigestFields" ] json
+  in
+  assert_bool [ "digestBinding"; "complete" ]
+    (missing_digest_fields = []) json;
+  let rows = require_json_list label [ "machineDiagnostics" ] json in
+  assert_int [ "machineDiagnosticCount" ] (List.length rows) json;
+  rows
+  |> List.iter (fun row ->
+         assert_string [ "target" ] target_name row;
+         assert_string [ "backendMode" ] backend_mode_name row;
+         assert_string [ "layer" ] "official-proof-runner-replay" row;
+         assert_string [ "locationKind" ]
+           "official-proof-runner-replay-artifact" row;
+         assert_string [ "location"; "kind" ]
+           "official-proof-runner-replay-artifact" row;
+         assert_string [ "location"; "artifact" ]
+           "contract.midnight-proof-runner-replay.json" row;
+         assert_string [ "redactionStatus" ]
+           "replay-input-payloads-and-runner-stdout-stderr-redacted" row);
+  assert_private_values_redacted label json
+
+let assert_raw_proof_runner_replay_file label json =
+  assert_replay_artifact_self_consistency label json;
+  match replay_artifact_scenario_candidates json with
+  | [ scenario ] ->
+      assert_replay_artifact scenario json;
+      Proof_runner_replay_exact
+  | [] -> Proof_runner_replay_generic
+  | _ambiguous -> Proof_runner_replay_generic
+
+let assert_wrapped_proof_runner_replay_file label json =
+  assert_string [ "format" ] "cabol-generated-proof-runner-replay-file" json;
+  assert_int [ "version" ] 1 json;
+  assert_string [ "sourceProperty" ] property_midnight_replay_schema json;
+  assert_string [ "target" ] target_name json;
+  assert_string [ "backendMode" ] backend_mode_name json;
+  let scenario_name = require_json_string label [ "scenario" ] json in
+  let scenario =
+    match scenario_of_name scenario_name with
+    | Some scenario -> scenario
+    | None ->
+        failwith
+          (Printf.sprintf "%s unknown proof-runner scenario %S" label
+             scenario_name)
+  in
+  let artifact = require_json_value label [ "artifact" ] json in
+  let manifest = require_json_value label [ "manifest" ] json in
+  let proof_index = require_json_value label [ "proofIndex" ] json in
+  assert_replay_artifact_self_consistency label artifact;
+  assert_replay_artifact scenario artifact;
+  assert_runner_machine_projection scenario artifact manifest proof_index;
+  assert_bulletin_bundle_manifest_and_proof_index scenario manifest proof_index;
+  Proof_runner_replay_exact
+
+let assert_proof_runner_replay_file_json label json =
+  match json_string_path json [ "format" ] with
+  | Some "cabol-generated-proof-runner-replay-file" ->
+      assert_wrapped_proof_runner_replay_file label json
+  | Some "cabol-official-proof-runner-replay-artifact" ->
+      assert_raw_proof_runner_replay_file label json
+  | _ -> Proof_runner_replay_unsupported
+
+let proof_runner_replay_input_files cfg =
+  let replay_input =
+    match cfg.replay_input_path with
+    | Some path -> path
+    | None ->
+        failwith
+          ("--replay-input PATH is required for " ^ property_midnight_replay_file)
+  in
+  if not (Sys.file_exists replay_input) then
+    failwith ("proof-runner replay input not found: " ^ replay_input)
+  else if Sys.is_directory replay_input then
+    let files =
+      Sys.readdir replay_input
+      |> Array.to_list
+      |> List.filter (String.ends_with ~suffix:".json")
+      |> List.sort String.compare
+      |> List.map (Filename.concat replay_input)
+    in
+    if files = [] then
+      failwith
+        ("proof-runner replay input directory has no JSON files: "
+       ^ replay_input)
+    else files
+  else [ replay_input ]
+
+let assert_proof_runner_replay_files cfg =
+  let files = proof_runner_replay_input_files cfg in
+  let counts =
+    files
+    |> List.fold_left
+         (fun counts path ->
+           let json =
+             try Yojson.Safe.from_file path
+             with exn ->
+               failwith
+                 (Printf.sprintf
+                    "proof-runner replay file %s failed to parse: %s" path
+                    (Printexc.to_string exn))
+           in
+           let result =
+             assert_proof_runner_replay_file_json
+               ("proof-runner replay file " ^ path)
+               json
+           in
+           add_proof_runner_replay_file_result counts result)
+         empty_proof_runner_replay_file_counts
+  in
+  if counts.replay_file_count = 0 then
+    failwith
+      (Printf.sprintf
+         "proof-runner replay input contained no supported replay files: %s"
+         (Option.value cfg.replay_input_path ~default:"<missing>"));
+  counts
+
+let write_proof_runner_replay_file cfg ~iteration ~scenario ~artifact_json
+    ~manifest_json ~proof_index_json =
+  match cfg.replay_output_dir with
+  | None -> None
+  | Some output_dir ->
+      ensure_dir output_dir;
+      let filename =
+        Printf.sprintf "%03d-%s-proof-runner-replay.json" iteration
+          (sanitize_filename (scenario_name scenario))
+      in
+      let path = Filename.concat output_dir filename in
+      let json =
+        `Assoc
+          [
+            ("format", `String "cabol-generated-proof-runner-replay-file");
+            ("version", `Int 1);
+            ("sourceProperty", `String property_midnight_replay_schema);
+            ("seed", `Int cfg.seed);
+            ("iteration", `Int iteration);
+            ("shrinkLimit", `Int cfg.shrink_limit);
+            ("target", `String target_name);
+            ("backendMode", `String backend_mode_name);
+            ("scenario", `String (scenario_name scenario));
+            ( "artifactName",
+              `String "contract.midnight-proof-runner-replay.json" );
+            ("artifact", artifact_json);
+            ("manifestName", `String "contract.midnight-artifacts.json");
+            ("manifest", manifest_json);
+            ("proofIndexName", `String "contract.proof-artifacts.json");
+            ("proofIndex", proof_index_json);
+          ]
+      in
+      write_text_file path (Yojson.Safe.pretty_to_string json ^ "\n");
+      Some path
+
 type direct_comparison_scenario =
   | Direct_comparison_missing_reference
   | Direct_comparison_byte_mismatch
@@ -11175,17 +11486,62 @@ let run_midnight_replay_schema_property cfg =
           proof_index_json;
         assert_bulletin_bundle_manifest_and_proof_index scenario manifest_json
           proof_index_json;
+        let replay_file_path =
+          write_proof_runner_replay_file cfg ~iteration ~scenario
+            ~artifact_json:json ~manifest_json ~proof_index_json
+        in
         Printf.printf
           "generated-property-ok property=%s seed=%d iteration=%d "
           property_midnight_replay_schema cfg.seed iteration;
-        Printf.printf "scenario=%s target=%s backend=%s shrinkLimit=%d\n%!"
-          (scenario_name scenario) target_name backend_mode_name cfg.shrink_limit
+        Printf.printf "scenario=%s target=%s backend=%s shrinkLimit=%d"
+          (scenario_name scenario) target_name backend_mode_name cfg.shrink_limit;
+        Option.iter
+          (fun path -> Printf.printf " replayOutput=%s" path)
+          replay_file_path;
+        Printf.printf "\n%!"
       with exn ->
         let message = Printexc.to_string exn in
         report_failure cfg ~property:property_midnight_replay_schema ~iteration
           ~scenario ~artifact_path:!artifact_path ~message;
         exit 1
     done)
+
+let run_midnight_replay_file_property cfg =
+  let target_matches =
+    match cfg.target_filter with
+    | None -> true
+    | Some value -> String.equal value target_name
+  in
+  let backend_matches =
+    match cfg.backend_mode_filter with
+    | None -> true
+    | Some value -> String.equal value backend_mode_name
+  in
+  if (not target_matches) || not backend_matches then
+    Printf.printf
+      "generated-property-skip property=%s seed=%d target=%s backend=%s reason=filter-mismatch\n%!"
+      property_midnight_replay_file cfg.seed target_name backend_mode_name
+  else
+    try
+      let counts = assert_proof_runner_replay_files cfg in
+      let replay_input =
+        Option.value cfg.replay_input_path ~default:"<missing>"
+      in
+      Printf.printf "generated-property-ok property=%s seed=%d iteration=0 "
+        property_midnight_replay_file cfg.seed;
+      Printf.printf "scenario=proof-runner-replay-file ";
+      Printf.printf "target=%s backend=%s shrinkLimit=%d "
+        target_name backend_mode_name cfg.shrink_limit;
+      Printf.printf
+        "replayCount=%d exactReplayCount=%d genericReplayCount=%d skippedJsonCount=%d replayInput=%s\n%!"
+        counts.replay_file_count counts.exact_replay_file_count
+        counts.generic_replay_file_count counts.skipped_replay_file_count
+        replay_input
+    with exn ->
+      report_model_failure cfg ~property:property_midnight_replay_file
+        ~code:"midnight-proof-runner-replay-file-invalid"
+        ~message:(Printexc.to_string exn);
+      exit 1
 
 let run_midnight_direct_comparison_machine_schema_property cfg =
   let target_matches =
@@ -11390,6 +11746,8 @@ let selected_properties cfg =
       ]
   | Some name when String.equal name property_midnight_replay_schema ->
       [ property_midnight_replay_schema ]
+  | Some name when String.equal name property_midnight_replay_file ->
+      [ property_midnight_replay_file ]
   | Some name
     when String.equal name property_midnight_direct_comparison_machine_schema ->
       [ property_midnight_direct_comparison_machine_schema ]
@@ -11428,6 +11786,8 @@ let () =
   |> List.iter (function
        | property when String.equal property property_midnight_replay_schema ->
            run_midnight_replay_schema_property cfg
+       | property when String.equal property property_midnight_replay_file ->
+           run_midnight_replay_file_property cfg
        | property
          when String.equal property
                 property_midnight_direct_comparison_machine_schema ->
