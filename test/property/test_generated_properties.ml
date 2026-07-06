@@ -8920,45 +8920,112 @@ let assert_no_phased_diagnostics label diagnostics =
       in
       failwith (label ^ " expected no input-adapter diagnostics, got " ^ codes)
 
-let map_component_wrong_domain_value = function
-  | "bytes" -> Cabol_midnight.Input_adapter.Integer 7
-  | "uint" -> Cabol_midnight.Input_adapter.Bytes (String.make 32 'u')
-  | "field" -> Cabol_midnight.Input_adapter.Bytes (String.make 32 'f')
+let map_component_wrong_domain_model_value replay_case component kind =
+  let value_id =
+    "model:value:midnight:map-replay:" ^ replay_case.replay_case_id ^ ":"
+    ^ component ^ ":wrong-domain"
+  in
+  match kind with
+  | "bytes" -> Model.Scenario_integer { value_id; value = 7 }
+  | "uint" ->
+      Model.Scenario_bytes_hex
+        {
+          value_id;
+          bytes_hex = map_replay_hex "75" 32;
+          semantic_domain = Model.Domain_byte_vector;
+          private_payload = false;
+        }
+  | "field" ->
+      Model.Scenario_bytes_hex
+        {
+          value_id;
+          bytes_hex = map_replay_hex "66" 32;
+          semantic_domain = Model.Domain_byte_vector;
+          private_payload = false;
+        }
   | kind -> failwith ("unsupported map component boundary kind " ^ kind)
 
-let map_component_range_value = function
-  | "uint" -> Some (Cabol_midnight.Input_adapter.Integer (-1))
-  | "field" -> Some (Cabol_midnight.Input_adapter.Field "")
-  | "bytes" -> None
-  | kind -> failwith ("unsupported map component boundary kind " ^ kind)
-
-let map_component_short_bytes_value label boundary =
+let map_component_short_bytes_model_value label replay_case component boundary
+    =
   match require_boundary_kind label ordinary_boundary_fields boundary with
   | "bytes" ->
       let exact =
         require_exact_byte_length label ordinary_boundary_fields boundary
       in
       Some
-        (Cabol_midnight.Input_adapter.Bytes
-           (String.make (max 0 (exact - 1)) 's'))
+        (Model.Scenario_bytes_hex
+           {
+             value_id =
+               "model:value:midnight:map-replay:" ^ replay_case.replay_case_id
+               ^ ":" ^ component ^ ":short-bytes";
+             bytes_hex = map_replay_hex "73" (max 0 (exact - 1));
+             semantic_domain = Model.Domain_byte_vector;
+             private_payload = false;
+           })
   | "uint" | "field" -> None
   | kind -> failwith ("unsupported map component boundary kind " ^ kind)
 
-let assert_generated_map_component_failure ~label ~abi ~entry_name ~map_name
-    ~case_name ~expected_code entries =
+let map_component_range_model_value replay_case component kind =
+  let value_id =
+    "model:value:midnight:map-replay:" ^ replay_case.replay_case_id ^ ":"
+    ^ component ^ ":bad-range"
+  in
+  match kind with
+  | "uint" -> Some (Model.Scenario_integer { value_id; value = -1 })
+  | "field" ->
+      Some
+        (Model.Scenario_bytes_hex
+           {
+             value_id;
+             bytes_hex = "";
+             semantic_domain = Model.Domain_field;
+             private_payload = false;
+           })
+  | "bytes" -> None
+  | kind -> failwith ("unsupported map component boundary kind " ^ kind)
+
+let assert_generated_map_component_scenario_failure ~label ~abi ~entry_name
+    ~map_name ~replay_case ~case_name ~expected_code entries =
+  let failure =
+    {
+      Model.failure_id =
+        "model:failure:midnight:map-replay:" ^ replay_case.replay_case_id
+        ^ ":" ^ case_name;
+      phase = Model.Phase_input_adapter;
+      diagnostic_code = expected_code;
+      source_construct =
+        "generated map replay " ^ case_name ^ " for "
+        ^ replay_case.replay_map_source_name;
+      private_data_must_be_redacted = false;
+    }
+  in
+  let input = generated_map_replay_input replay_case ~entries in
+  let scenario =
+    generated_map_replay_scenario replay_case input
+      ~expected_outcome:(Model.Expect_failure failure)
+  in
+  let scenario_label = label ^ " " ^ case_name in
+  assert_scenario_valid scenario_label scenario;
+  assert_expected_failure scenario_label "input-adapter" expected_code
+    scenario.expected_outcome;
+  let replay_value = scenario_value_replay_json input.value in
+  assert_string [ "kind" ] "mapEntries" replay_value;
+  assert_int [ "mapEntryCount" ] (List.length entries) replay_value;
+  let supplied =
+    [ (map_name, replay_boundary_value_of_json scenario_label replay_value) ]
+  in
   let diagnostics =
     Cabol_midnight.Input_adapter.validate_ledger_snapshots_from_abi_with_phase
-      abi ~entry_name
-      [ (map_name, Cabol_midnight.Input_adapter.MapEntries entries) ]
+      abi ~entry_name supplied
   in
-  assert_has_phased_diagnostic (label ^ " " ^ case_name)
+  assert_has_phased_diagnostic scenario_label
     Cabol_midnight.Input_adapter.Input_adapter expected_code diagnostics
 
 let assert_generated_map_boundary_invalid_components ~label ~abi ~entry_name
-    ~map_name ~key_boundary ~value_boundary valid_entries =
-  match valid_entries with
+    ~map_name ~replay_case ~key_boundary ~value_boundary =
+  match replay_case.replay_entries with
   | [] -> failwith (label ^ " expected at least one generated map entry")
-  | (valid_key, valid_value) :: remaining ->
+  | first :: remaining ->
       let key_kind =
         require_boundary_kind label ordinary_boundary_fields key_boundary
       in
@@ -8966,42 +9033,53 @@ let assert_generated_map_boundary_invalid_components ~label ~abi ~entry_name
         require_boundary_kind label ordinary_boundary_fields value_boundary
       in
       let invalid_key_entries invalid_key =
-        (invalid_key, valid_value) :: remaining
+        { first with key = invalid_key } :: remaining
       in
       let invalid_value_entries invalid_value =
-        (valid_key, invalid_value) :: remaining
+        { first with value = invalid_value } :: remaining
       in
-      assert_generated_map_component_failure ~label ~abi ~entry_name ~map_name
-        ~case_name:"wrong-key-domain" ~expected_code:"MIDNIGHT-INPUT-002"
-        (invalid_key_entries (map_component_wrong_domain_value key_kind));
-      assert_generated_map_component_failure ~label ~abi ~entry_name ~map_name
-        ~case_name:"wrong-value-domain" ~expected_code:"MIDNIGHT-INPUT-002"
-        (invalid_value_entries (map_component_wrong_domain_value value_kind));
-      (match map_component_short_bytes_value label key_boundary with
+      assert_generated_map_component_scenario_failure ~label ~abi ~entry_name
+        ~map_name ~replay_case ~case_name:"wrong-key-domain"
+        ~expected_code:"MIDNIGHT-INPUT-002"
+        (invalid_key_entries
+           (map_component_wrong_domain_model_value replay_case "key" key_kind));
+      assert_generated_map_component_scenario_failure ~label ~abi ~entry_name
+        ~map_name ~replay_case ~case_name:"wrong-value-domain"
+        ~expected_code:"MIDNIGHT-INPUT-002"
+        (invalid_value_entries
+           (map_component_wrong_domain_model_value replay_case "value"
+              value_kind));
+      (match
+         map_component_short_bytes_model_value label replay_case "key"
+           key_boundary
+       with
       | Some invalid_key ->
-          assert_generated_map_component_failure ~label ~abi ~entry_name
-            ~map_name ~case_name:"short-key-bytes"
+          assert_generated_map_component_scenario_failure ~label ~abi
+            ~entry_name ~map_name ~replay_case ~case_name:"short-key-bytes"
             ~expected_code:"MIDNIGHT-SIZE-001"
             (invalid_key_entries invalid_key)
       | None -> ());
-      (match map_component_short_bytes_value label value_boundary with
+      (match
+         map_component_short_bytes_model_value label replay_case "value"
+           value_boundary
+       with
       | Some invalid_value ->
-          assert_generated_map_component_failure ~label ~abi ~entry_name
-            ~map_name ~case_name:"short-value-bytes"
+          assert_generated_map_component_scenario_failure ~label ~abi
+            ~entry_name ~map_name ~replay_case ~case_name:"short-value-bytes"
             ~expected_code:"MIDNIGHT-SIZE-001"
             (invalid_value_entries invalid_value)
       | None -> ());
-      (match map_component_range_value key_kind with
+      (match map_component_range_model_value replay_case "key" key_kind with
       | Some invalid_key ->
-          assert_generated_map_component_failure ~label ~abi ~entry_name
-            ~map_name ~case_name:"bad-key-range"
+          assert_generated_map_component_scenario_failure ~label ~abi
+            ~entry_name ~map_name ~replay_case ~case_name:"bad-key-range"
             ~expected_code:"MIDNIGHT-INPUT-003"
             (invalid_key_entries invalid_key)
       | None -> ());
-      (match map_component_range_value value_kind with
+      (match map_component_range_model_value replay_case "value" value_kind with
       | Some invalid_value ->
-          assert_generated_map_component_failure ~label ~abi ~entry_name
-            ~map_name ~case_name:"bad-value-range"
+          assert_generated_map_component_scenario_failure ~label ~abi
+            ~entry_name ~map_name ~replay_case ~case_name:"bad-value-range"
             ~expected_code:"MIDNIGHT-INPUT-003"
             (invalid_value_entries invalid_value)
       | None -> ())
@@ -9053,18 +9131,13 @@ let assert_generated_map_boundary_replay_case replay_case =
         replay_boundary_value_of_json label value );
     ]
   in
-  let valid_entries =
-    match replay_boundary_value_of_json label value with
-    | Cabol_midnight.Input_adapter.MapEntries entries -> entries
-    | _ -> failwith (label ^ " expected generated map entries")
-  in
   Cabol_midnight.Input_adapter.validate_ledger_snapshots_from_abi_with_phase
     abi ~entry_name:replay_case.replay_entry_name supplied
   |> assert_no_phased_diagnostics label;
   assert_generated_map_boundary_invalid_components ~label ~abi
     ~entry_name:replay_case.replay_entry_name
-    ~map_name:replay_case.replay_map_compact_name ~key_boundary
-    ~value_boundary valid_entries;
+    ~map_name:replay_case.replay_map_compact_name ~replay_case ~key_boundary
+    ~value_boundary;
   let duplicate_failure =
     {
       Model.failure_id =

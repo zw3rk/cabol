@@ -3629,7 +3629,14 @@ verifier rejection, observed contract rejection, and incomplete
 proof-circuit replay coverage; the manifest and proof-index
 `officialDirectProofRunnerMachine.machineDiagnostics` projections must
 match the replay artifact rows exactly. The generated property harness
-now also includes `midnight-direct-comparison-machine-schema`, which
+now also owns ABI-derived map-boundary component failures as typed
+generated scenarios: wrong-domain, short-byte, and bad-range key/value
+mutations for the current `BYTESTRING`, `INTEGER`, and `DATA`
+`mapBoundary` families carry `input-adapter` expected outcomes, render
+through `scenario_value_replay_json` as `value.mapEntries`, and only then
+feed the ABI adapter validation path. This keeps map-boundary negative
+coverage model/replay-owned without promoting map lookup proof semantics.
+The harness also includes `midnight-direct-comparison-machine-schema`, which
 cycles a generated disclosed-ledger-write proof circuit through missing
 managed proof reference, managed `.zkir` byte mismatch, and copied byte
 match cases. It pins direct-comparison `phase: "comparison"` rows,
