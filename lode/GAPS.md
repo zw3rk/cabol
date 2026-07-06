@@ -1614,6 +1614,25 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > a smaller Bank-09 proof-shape boundary, not closure: the late datum
 > split is a trace-time multiplier, but the remaining work is still a
 > branch-local proof bridge or the mapped-input CEK continuation.
+> A follow-up at the same early indexed boundary used
+> `dsimp [applied_bank_09_twin_bank_double_satisfaction_defect.prop]`
+> before tracing. This still builds quickly
+> (`CabolBlaster.TheoremsIndexedTrace` in 16s) and exposes the same
+> `cabolRunDataListOpResidual 9776` / private
+> `txInfoInputsToListData.go✝` tail without the late datum split
+> (`/tmp/cabol-bank09-indexed-early-prop-dsimp-trace.log`). The matching
+> solver attempt timed out under 300s
+> (`/tmp/cabol-bank09-indexed-early-prop-dsimp-blaster.log`). A narrower
+> scratch then split only `inputDatum2` enough to normalize
+> `hSource8IndexedDatumField` from the stuck `cabolOutputInlineDatumField`
+> boolean match into a direct equality on the account input datum head,
+> matching the already-normalized output datum equality. That trace still
+> builds under the cap (`/tmp/cabol-bank09-indexed-input-datum-prop-trace.log`,
+> 29s), but the corresponding proof attempt still timed out under 300s
+> (`/tmp/cabol-bank09-indexed-input-datum-prop-blaster.log`). Do not
+> promote input-datum normalization alone as Bank-09 closure; the next
+> useful local bridge is likely redeemer-field helper extraction/rewrite
+> or a deeper mapped-input CEK continuation bridge.
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
 > scratch bounded-list splitting plus broad simplification also timed out.
