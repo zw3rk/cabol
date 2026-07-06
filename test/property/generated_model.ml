@@ -5611,6 +5611,39 @@ let midnight_runtime_string_delimiter_program () =
           };
     }
   in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:runtime-string:success";
+      scenario_name = "verified-runtime-string-delimiter-success";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "runtime-string-delimiter"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id = "model:input:midnight:runtime-string:delim:success";
+            compact_name = "delim";
+            value =
+              Scenario_bytes_hex
+                {
+                  value_id = "model:value:midnight:runtime-string:delim:success";
+                  bytes_hex = "2d";
+                  semantic_domain = Domain_byte_vector;
+                  private_payload = false;
+                };
+            declaration = midnight_runtime_string_delim_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:runtime-string:scenario";
+            return_value = Some "4142";
+            ledger_writes = [];
+          };
+    }
+  in
   {
     program_id = "model:program:midnight:runtime-string-delimiter";
     contract_name = "RUNTIME-STRING-DIRECT-HANDOFF";
@@ -5671,7 +5704,7 @@ let midnight_runtime_string_delimiter_program () =
         midnight_runtime_string_delim_declaration;
       ];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios = [ success_scenario ];
     expected_outcome =
       Expect_success
         {
@@ -5771,6 +5804,55 @@ let midnight_runtime_unstring_delimiter_program () =
           };
     }
   in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:runtime-unstring:success";
+      scenario_name = "verified-runtime-unstring-delimiter-success";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "runtime-unstring-delimiter"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:runtime-unstring:source-value:success";
+            compact_name = "source_value";
+            value =
+              Scenario_bytes_hex
+                {
+                  value_id =
+                    "model:value:midnight:runtime-unstring:source-value:success";
+                  bytes_hex = "41427c4344";
+                  semantic_domain = Domain_byte_vector;
+                  private_payload = false;
+                };
+            declaration = midnight_runtime_unstring_source_declaration;
+          };
+          {
+            input_id = "model:input:midnight:runtime-unstring:delim:success";
+            compact_name = "delim";
+            value =
+              Scenario_bytes_hex
+                {
+                  value_id =
+                    "model:value:midnight:runtime-unstring:delim:success";
+                  bytes_hex = "7c";
+                  semantic_domain = Domain_byte_vector;
+                  private_payload = false;
+                };
+            declaration = midnight_runtime_unstring_delim_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:runtime-unstring:scenario";
+            return_value = Some "41424344";
+            ledger_writes = [];
+          };
+    }
+  in
   {
     program_id = "model:program:midnight:runtime-unstring-delimiter";
     contract_name = "UNSTRING-DIRECT-HANDOFF";
@@ -5838,7 +5920,7 @@ let midnight_runtime_unstring_delimiter_program () =
         midnight_runtime_unstring_delim_declaration;
       ];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios = [ success_scenario ];
     expected_outcome =
       Expect_success
         {
@@ -5936,6 +6018,54 @@ let midnight_runtime_string_pointer_program () =
           };
     }
   in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:runtime-string-pointer:success";
+      scenario_name = "verified-runtime-string-pointer-success";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "runtime-string-pointer"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:runtime-string-pointer:delim:success";
+            compact_name = "delim";
+            value =
+              Scenario_bytes_hex
+                {
+                  value_id =
+                    "model:value:midnight:runtime-string-pointer:delim:success";
+                  bytes_hex = "2d";
+                  semantic_domain = Domain_byte_vector;
+                  private_payload = false;
+                };
+            declaration = midnight_runtime_string_delim_declaration;
+          };
+          {
+            input_id =
+              "model:input:midnight:runtime-string-pointer:input-ptr:success";
+            compact_name = "input_ptr";
+            value =
+              Scenario_integer
+                {
+                  value_id =
+                    "model:value:midnight:runtime-string-pointer:input-ptr:success";
+                  value = 3;
+                };
+            declaration = midnight_runtime_string_input_pointer_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:runtime-string-pointer:scenario";
+            return_value = Some "5758414251";
+            ledger_writes = [];
+          };
+    }
+  in
   {
     program_id = "model:program:midnight:runtime-string-pointer";
     contract_name = "STRING-POINTER-DIRECT-HANDOFF";
@@ -6006,7 +6136,7 @@ let midnight_runtime_string_pointer_program () =
         midnight_runtime_string_input_pointer_declaration;
       ];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios = [ success_scenario ];
     expected_outcome =
       Expect_success
         {
@@ -6132,6 +6262,40 @@ let midnight_runtime_unstring_pointer_program () =
           };
     }
   in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:runtime-unstring-pointer:success";
+      scenario_name = "verified-runtime-unstring-pointer-success";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "runtime-unstring-pointer"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:runtime-unstring-pointer:input-ptr:success";
+            compact_name = "input_ptr";
+            value =
+              Scenario_integer
+                {
+                  value_id =
+                    "model:value:midnight:runtime-unstring-pointer:input-ptr:success";
+                  value = 2;
+                };
+            declaration = midnight_runtime_unstring_input_pointer_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:runtime-unstring-pointer:scenario";
+            return_value = Some "424344";
+            ledger_writes = [];
+          };
+    }
+  in
   {
     program_id = "model:program:midnight:runtime-unstring-pointer";
     contract_name = "UNSTRING-POINTER-DIRECT-HANDOFF";
@@ -6202,7 +6366,7 @@ let midnight_runtime_unstring_pointer_program () =
         midnight_runtime_unstring_input_pointer_declaration;
       ];
     entry_points = [ entry ];
-    scenarios = [];
+    scenarios = [ success_scenario ];
     expected_outcome =
       Expect_success
         {

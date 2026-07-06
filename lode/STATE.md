@@ -6011,11 +6011,16 @@ same is now true for the exact `Bytes<32>` identity entry-argument
 success/short-input pair and the `Uint<64>` identity entry-argument
 success/negative/overflow trio: replay rows still select names, sections,
 and boundary kinds from `inputAdapterContract`, but payload values and
-expected local failure phases are typed scenario data. The model value
-domain now includes a decimal-text integer payload for cases such as the
-`Uint<64>` overflow string `18446744073709551616`, where using the host
-OCaml `int` would lose the actual boundary shape. Richer value generation
-and expected proof-output family breadth remain PBT-H work. Positive
+expected local failure phases are typed scenario data. The four
+straight-line runtime `STRING`/`UNSTRING` delimiter and pointer replay
+successes now follow that path as well: delimiter bytes, public sources,
+and pointer integers come from `Generated_model.scenario.inputs`, while
+the ABI contract remains authoritative for compact names, sections,
+types, and boundary kinds. The model value domain now includes a
+decimal-text integer payload for cases such as the `Uint<64>` overflow
+string `18446744073709551616`, where using the host OCaml `int` would
+lose the actual boundary shape. Richer value generation and expected
+proof-output family breadth remain PBT-H work. Positive
 proof-runner outputs for the current replay-schema matrix now derive
 required return and ledger-write rows from `proofPlan.localProofOutputs`,
 and replay

@@ -1471,15 +1471,19 @@ let model_program_for_replay_scenario = function
   | Verified_uint64_identity_success | Uint64_identity_negative
   | Uint64_identity_overflow ->
       Some (Generated_model.midnight_uint64_identity_program ())
+  | Verified_runtime_string_delimiter_success ->
+      Some (Generated_model.midnight_runtime_string_delimiter_program ())
+  | Verified_runtime_unstring_delimiter_success ->
+      Some (Generated_model.midnight_runtime_unstring_delimiter_program ())
+  | Verified_runtime_string_pointer_success ->
+      Some (Generated_model.midnight_runtime_string_pointer_program ())
+  | Verified_runtime_unstring_pointer_success ->
+      Some (Generated_model.midnight_runtime_unstring_pointer_program ())
   | Static_readiness | Successful_replay | Verified_success
   | Verified_disclosed_write_success | Verified_disclosed_bytes_success
   | Verified_disclosed_field_success | Verified_witness_hash_disclose_success
   | Witness_hash_short_return
   | Verified_byte_constant_success | Verified_string_fixed_byte_concat_success
-  | Verified_runtime_string_delimiter_success
-  | Verified_runtime_unstring_delimiter_success
-  | Verified_runtime_string_pointer_success
-  | Verified_runtime_unstring_pointer_success
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -2218,7 +2222,7 @@ let replay_boundary_kind_of_model_domain = function
 let assert_model_owned_ledger_replay_row scenario compact_name boundary_kind =
   match model_scenario_for_replay scenario with
   | None -> ()
-  | Some model_scenario -> (
+  | Some model_scenario ->
       let actual_boundary =
         Model.scenario_boundary_kind_name model_scenario.boundary
       in
@@ -2227,7 +2231,8 @@ let assert_model_owned_ledger_replay_row scenario compact_name boundary_kind =
           (Printf.sprintf
              "scenario %s expected model boundary ledger-snapshots, got %s"
              (scenario_name scenario) actual_boundary);
-      match model_scenario.inputs with
+      begin
+        match model_scenario.inputs with
       | [ input ] ->
           if not (String.equal input.compact_name compact_name) then
             failwith
@@ -2248,10 +2253,11 @@ let assert_model_owned_ledger_replay_row scenario compact_name boundary_kind =
               (Printf.sprintf
                  "scenario %s model input %s declaration/value domains drifted"
                  (scenario_name scenario) input.compact_name);
-          (match
-             replay_boundary_kind_of_model_domain
-               input.declaration.semantic_domain
-           with
+          begin
+            match
+              replay_boundary_kind_of_model_domain
+                input.declaration.semantic_domain
+            with
           | Some expected when String.equal expected boundary_kind -> ()
           | Some expected ->
               failwith
@@ -2264,12 +2270,14 @@ let assert_model_owned_ledger_replay_row scenario compact_name boundary_kind =
                    "scenario %s cannot map model domain %s to replay boundary kind"
                    (scenario_name scenario)
                    (Model.semantic_domain_name
-                      input.declaration.semantic_domain)))
+                      input.declaration.semantic_domain))
+          end
       | inputs ->
           failwith
             (Printf.sprintf
                "scenario %s expected one model ledger input, got %d"
-               (scenario_name scenario) (List.length inputs)))
+               (scenario_name scenario) (List.length inputs))
+      end
 
 let assert_ledger_replay_input_row scenario json =
   let compact_name, boundary_kind, compact_type, source_name, group_path =
@@ -2425,11 +2433,10 @@ let expected_entry_argument_replay_row = function
   | Verified_incomplete_replay_coverage | Verified_bulletin_bundle_success ->
       None
 
-let assert_model_owned_entry_argument_replay_row scenario compact_name
-    boundary_kind =
+let assert_model_owned_entry_argument_replay_rows scenario expected_rows =
   match model_scenario_for_replay scenario with
   | None -> ()
-  | Some model_scenario -> (
+  | Some model_scenario ->
       let actual_boundary =
         Model.scenario_boundary_kind_name model_scenario.boundary
       in
@@ -2438,13 +2445,34 @@ let assert_model_owned_entry_argument_replay_row scenario compact_name
           (Printf.sprintf
              "scenario %s expected model boundary entry-arguments, got %s"
              (scenario_name scenario) actual_boundary);
-      match model_scenario.inputs with
-      | [ input ] ->
-          if not (String.equal input.compact_name compact_name) then
+      let expected_count = List.length expected_rows in
+      let actual_count = List.length model_scenario.inputs in
+      if actual_count <> expected_count then
+        failwith
+          (Printf.sprintf
+             "scenario %s expected %d model entry inputs, got %d"
+             (scenario_name scenario) expected_count actual_count);
+      let find_input compact_name =
+        match
+          List.filter
+            (fun input -> String.equal input.Model.compact_name compact_name)
+            model_scenario.inputs
+        with
+        | [ input ] -> input
+        | [] ->
             failwith
               (Printf.sprintf
-                 "scenario %s expected replay compactName %s from model, got %s"
-                 (scenario_name scenario) input.compact_name compact_name);
+                 "scenario %s expected replay compactName %s from model"
+                 (scenario_name scenario) compact_name)
+        | _ :: _ :: _ ->
+            failwith
+              (Printf.sprintf
+                 "scenario %s has duplicate model input compactName %s"
+                 (scenario_name scenario) compact_name)
+      in
+      List.iter
+        (fun (compact_name, boundary_kind, _, _) ->
+          let input = find_input compact_name in
           if input.declaration.privacy_role <> Model.Public_entry_input
           then
             failwith
@@ -2459,10 +2487,11 @@ let assert_model_owned_entry_argument_replay_row scenario compact_name
               (Printf.sprintf
                  "scenario %s model input %s declaration/value domains drifted"
                  (scenario_name scenario) input.compact_name);
-          (match
-             replay_boundary_kind_of_model_domain
-               input.declaration.semantic_domain
-           with
+          begin
+            match
+              replay_boundary_kind_of_model_domain
+                input.declaration.semantic_domain
+            with
           | Some expected when String.equal expected boundary_kind -> ()
           | Some expected ->
               failwith
@@ -2475,12 +2504,14 @@ let assert_model_owned_entry_argument_replay_row scenario compact_name
                    "scenario %s cannot map model domain %s to replay boundary kind"
                    (scenario_name scenario)
                    (Model.semantic_domain_name
-                      input.declaration.semantic_domain)))
-      | inputs ->
-          failwith
-            (Printf.sprintf
-               "scenario %s expected one model entry input, got %d"
-               (scenario_name scenario) (List.length inputs)))
+                      input.declaration.semantic_domain))
+          end)
+        expected_rows
+
+let assert_model_owned_entry_argument_replay_row scenario compact_name
+    boundary_kind =
+  assert_model_owned_entry_argument_replay_rows scenario
+    [ (compact_name, boundary_kind, "", "") ]
 
 let assert_entry_argument_replay_input_row scenario json =
   let compact_name, boundary_kind, compact_type, payload_shape =
@@ -2585,6 +2616,7 @@ let assert_runtime_string_delimiter_replay_input_rows scenario json =
           ("scenario " ^ scenario_name scenario
          ^ " does not have runtime string delimiter replay rows")
   in
+  assert_model_owned_entry_argument_replay_rows scenario expected_rows;
   let rows =
     match
       json_list_path json
@@ -6160,6 +6192,25 @@ let assert_generated_model_skeleton () =
               failwith
                 (Printf.sprintf "%s scenario %s expected %d bytes, got %d"
                    label name expected_bytes actual_bytes)
+        | `Bytes_hex expected_hex,
+          Model.Scenario_bytes_hex
+            { bytes_hex; semantic_domain; private_payload; _ } ->
+            if semantic_domain <> Model.Domain_byte_vector then
+              failwith
+                (Printf.sprintf
+                   "%s scenario %s expected byte-vector payload" label name);
+            if private_payload then
+              failwith
+                (Printf.sprintf
+                   "%s scenario %s must not use a private payload" label name);
+            if
+              not
+                (String.equal (String.lowercase_ascii bytes_hex)
+                   (String.lowercase_ascii expected_hex))
+            then
+              failwith
+                (Printf.sprintf "%s scenario %s expected bytes %s, got %s"
+                   label name expected_hex bytes_hex)
         | _ ->
             failwith
               (Printf.sprintf "%s scenario %s has unexpected value shape"
@@ -6169,8 +6220,7 @@ let assert_generated_model_skeleton () =
           (Printf.sprintf "%s scenario %s expected one input, got %d" label
              name (List.length inputs))
   in
-  let assert_single_entry_scenario label program name compact_name
-      expected_value =
+  let assert_entry_scenario_inputs label program name expected_inputs =
     let scenario = find_program_scenario label program name in
     if
       not
@@ -6178,17 +6228,23 @@ let assert_generated_model_skeleton () =
            (Model.scenario_boundary_kind_name scenario.Model.boundary)
            "entry-arguments")
     then failwith (label ^ " scenario " ^ name ^ " must use entry arguments");
-    match scenario.inputs with
-    | [ input ] ->
-        if not (String.equal input.compact_name compact_name) then
+    let expected_count = List.length expected_inputs in
+    let actual_count = List.length scenario.inputs in
+    if actual_count <> expected_count then
+      failwith
+        (Printf.sprintf "%s scenario %s expected %d inputs, got %d" label name
+           expected_count actual_count);
+    List.iter2
+      (fun (compact_name, expected_value) input ->
+        if not (String.equal input.Model.compact_name compact_name) then
           failwith
             (Printf.sprintf "%s scenario %s expected input %s, got %s" label
-               name compact_name input.compact_name);
+               name compact_name input.Model.compact_name);
         if input.declaration.privacy_role <> Model.Public_entry_input
         then
           failwith
             (Printf.sprintf "%s scenario %s input %s is not an entry argument"
-               label name input.compact_name);
+               label name input.Model.compact_name);
         (match (expected_value, input.value) with
         | `Integer expected, Model.Scenario_integer { value; _ } ->
             if value <> expected then
@@ -6219,14 +6275,36 @@ let assert_generated_model_skeleton () =
               failwith
                 (Printf.sprintf "%s scenario %s expected %d bytes, got %d"
                    label name expected_bytes actual_bytes)
+        | `Bytes_hex expected_hex,
+          Model.Scenario_bytes_hex
+            { bytes_hex; semantic_domain; private_payload; _ } ->
+            if semantic_domain <> Model.Domain_byte_vector then
+              failwith
+                (Printf.sprintf
+                   "%s scenario %s expected byte-vector payload" label name);
+            if private_payload then
+              failwith
+                (Printf.sprintf
+                   "%s scenario %s must not use a private payload" label name);
+            if
+              not
+                (String.equal (String.lowercase_ascii bytes_hex)
+                   (String.lowercase_ascii expected_hex))
+            then
+              failwith
+                (Printf.sprintf "%s scenario %s expected bytes %s, got %s"
+                   label name expected_hex bytes_hex)
         | _ ->
             failwith
               (Printf.sprintf "%s scenario %s has unexpected value shape"
                  label name))
-    | inputs ->
-        failwith
-          (Printf.sprintf "%s scenario %s expected one input, got %d" label
-             name (List.length inputs))
+      )
+      expected_inputs scenario.inputs
+  in
+  let assert_single_entry_scenario label program name compact_name
+      expected_value =
+    assert_entry_scenario_inputs label program name
+      [ (compact_name, expected_value) ]
   in
   let cardano = Model.cardano_scalar_program () in
   assert_model_ids_nonempty "cardano scalar model" cardano;
@@ -6720,6 +6798,12 @@ let assert_generated_model_skeleton () =
   | _ ->
       failwith
         "midnight runtime STRING delimiter model must contain three declarations");
+  assert_model_scenario_names "midnight runtime STRING delimiter scenarios"
+    [ "verified-runtime-string-delimiter-success" ]
+    runtime_string;
+  assert_single_entry_scenario "midnight runtime STRING delimiter scenarios"
+    runtime_string "verified-runtime-string-delimiter-success" "delim"
+    (`Bytes_hex "2d");
   let runtime_unstring = Model.midnight_runtime_unstring_delimiter_program () in
   assert_model_ids_nonempty "midnight runtime UNSTRING delimiter model"
     runtime_unstring;
@@ -6771,6 +6855,16 @@ let assert_generated_model_skeleton () =
   | _ ->
       failwith
         "midnight runtime UNSTRING delimiter model must contain five declarations");
+  assert_model_scenario_names "midnight runtime UNSTRING delimiter scenarios"
+    [ "verified-runtime-unstring-delimiter-success" ]
+    runtime_unstring;
+  assert_entry_scenario_inputs
+    "midnight runtime UNSTRING delimiter scenarios" runtime_unstring
+    "verified-runtime-unstring-delimiter-success"
+    [
+      ("source_value", `Bytes_hex "41427c4344");
+      ("delim", `Bytes_hex "7c");
+    ];
   let runtime_string_pointer =
     Model.midnight_runtime_string_pointer_program ()
   in
@@ -6815,6 +6909,13 @@ let assert_generated_model_skeleton () =
   | _ ->
       failwith
         "midnight runtime STRING pointer model must contain five declarations");
+  assert_model_scenario_names "midnight runtime STRING pointer scenarios"
+    [ "verified-runtime-string-pointer-success" ]
+    runtime_string_pointer;
+  assert_entry_scenario_inputs
+    "midnight runtime STRING pointer scenarios" runtime_string_pointer
+    "verified-runtime-string-pointer-success"
+    [ ("delim", `Bytes_hex "2d"); ("input_ptr", `Integer 3) ];
   let runtime_unstring_pointer =
     Model.midnight_runtime_unstring_pointer_program ()
   in
@@ -6864,6 +6965,12 @@ let assert_generated_model_skeleton () =
   | _ ->
       failwith
         "midnight runtime UNSTRING pointer model must contain six declarations");
+  assert_model_scenario_names "midnight runtime UNSTRING pointer scenarios"
+    [ "verified-runtime-unstring-pointer-success" ]
+    runtime_unstring_pointer;
+  assert_single_entry_scenario "midnight runtime UNSTRING pointer scenarios"
+    runtime_unstring_pointer "verified-runtime-unstring-pointer-success"
+    "input_ptr" (`Integer 2);
   let fixed_byte_length = Model.midnight_fixed_byte_length_program () in
   assert_model_ids_nonempty "midnight fixed-byte LENGTH OF model"
     fixed_byte_length;
@@ -14252,45 +14359,13 @@ let abi_generated_single_replay_input scenario abi =
       generated_replay_input_json ~contract ~circuit:"join_bytes"
         ~entry_arguments:[ part_a; part_b ] ~ledger_snapshots:[]
         ~witness_returns:[]
-  | Verified_runtime_string_delimiter_success ->
-      let delim =
-        abi_entry_argument label abi ~entry_name:"run" ~name:"delim"
-          ~value:(replay_value_bytes_hex "2d")
-      in
-      generated_replay_input_json ~contract ~circuit:"run"
-        ~entry_arguments:[ delim ] ~ledger_snapshots:[] ~witness_returns:[]
-  | Verified_runtime_unstring_delimiter_success ->
-      let source_value =
-        abi_entry_argument label abi ~entry_name:"run" ~name:"source_value"
-          ~value:(replay_value_bytes_hex "41427c4344")
-      in
-      let delim =
-        abi_entry_argument label abi ~entry_name:"run" ~name:"delim"
-          ~value:(replay_value_bytes_hex "7c")
-      in
-      generated_replay_input_json ~contract ~circuit:"run"
-        ~entry_arguments:[ source_value; delim ] ~ledger_snapshots:[]
-        ~witness_returns:[]
-  | Verified_runtime_string_pointer_success ->
-      let delim =
-        abi_entry_argument label abi ~entry_name:"run" ~name:"delim"
-          ~value:(replay_value_bytes_hex "2d")
-      in
-      let input_ptr =
-        abi_entry_argument label abi ~entry_name:"run" ~name:"input_ptr"
-          ~value:(replay_value_integer "3")
-      in
-      generated_replay_input_json ~contract ~circuit:"run"
-        ~entry_arguments:[ delim; input_ptr ] ~ledger_snapshots:[]
-        ~witness_returns:[]
+  | Verified_runtime_string_delimiter_success
+  | Verified_runtime_unstring_delimiter_success
+  | Verified_runtime_string_pointer_success
   | Verified_runtime_unstring_pointer_success ->
-      let input_ptr =
-        abi_entry_argument label abi ~entry_name:"run" ~name:"input_ptr"
-          ~value:(replay_value_integer "2")
-      in
-      generated_replay_input_json ~contract ~circuit:"run"
-        ~entry_arguments:[ input_ptr ] ~ledger_snapshots:[]
-        ~witness_returns:[]
+      failwith
+        (scenario_name scenario
+       ^ " must be routed through a generated model replay scenario")
   | Verified_fixed_byte_length_success ->
       let source_value =
         abi_entry_argument label abi ~entry_name:"run" ~name:"source_value"

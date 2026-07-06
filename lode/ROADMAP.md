@@ -175,6 +175,10 @@ the `Uint<64>` identity entry-argument success/negative/overflow trio now
 follow the same model-owned replay path: scenario inputs carry payload
 values and expected local phases, while `inputAdapterContract` remains the
 source of row names, sections, compact types, and boundary kinds.
+The already-promoted straight-line runtime `STRING`/`UNSTRING` delimiter
+and bounded pointer successes now use the same model-owned path for their
+public delimiter, source, and pointer payloads, instead of relying on a
+scenario-name replay payload table.
 Normal generated replay-schema input rows are now emitted from the
 lowered `contract.midnight-abi.json` / `inputAdapterContract` rows for
 the current matrix, including entry arguments, ledger snapshots, witness

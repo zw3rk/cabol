@@ -9886,7 +9886,10 @@ One hundred-seventy-ninth/eightieth implementation slices (2026-07-06):
   same four intentional generic duplicate raw shapes,
   and the opt-in `midnight-proof-runner-replay-determinism` guard
   compares normalized wrapper/raw replay artifacts across two generated
-  runs.
+  runs. The runtime delimiter and pointer wrappers now build their public
+  delimiter, source, and pointer replay payloads from typed generated
+  scenario inputs, with `inputAdapterContract` still selecting compact
+  names, sections, types, and boundary kinds.
 - This advances MZK-P/PBT-B/C/E/G/H/J coverage for the already-promoted
   MZK-G/H/J fixed-byte `INSPECT ... REPLACING` ALL/FIRST/LEADING subset
   and the follow-up raw replay exactness rows for generated tallying and
