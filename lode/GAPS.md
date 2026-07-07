@@ -1532,6 +1532,24 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > confirms Bank-07 is not missing source Blasterization or generated
 > project preparation; it remains final theorem/proof-search work over
 > the indexed token-escape residual.
+> A follow-up Bank-07 scratch in the same preserved workspace copied the
+> theorem to `TheoremsBank07Trace` and
+> `TheoremsBank07ListNormTrace`. The raw trace leaves six prepared
+> `NullList`/data-list residual branches starting at
+> `cabolRunDataListOpResidual 9789`; explicitly unfolding the V3 input
+> and V2 output `txInfo*ToListData` mappers only moves those branches to
+> `cabolContinueValue 9789 ... Bool false`
+> (`/tmp/cabol-bank07-tail-trace.log`,
+> `/tmp/cabol-bank07-listnorm-trace.log`). A scratch `OptimizeApp`
+> variant that fed the `op = 2` nonempty branch through the existing
+> `cabolContinueValueSuccess` helper compiled
+> (`/tmp/cabol-bank07-null-op2-optapp.log`), but the matching
+> `TheoremsBank07ListNormBlaster` proof still produced no `.olean`
+> before a 300s cap
+> (`/tmp/cabol-bank07-null-op2-listnorm-blaster-300.log`). Do not
+> promote simple list-mapper unfolding or the narrow `NullList` nonempty
+> continuation step as Bank-07 closure; the next useful work is deeper
+> prepared CEK continuation stepping over the output-list/value checks.
 > Bank-04 and bank-05 now carry their account-balance transition
 > equation witnesses and also still time out in `CabolBlaster.Theorems`
 > after 300s. A later bank-04 source-pruning pass removed proof-only
