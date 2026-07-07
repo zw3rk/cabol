@@ -124,9 +124,9 @@ including recursive key/value checks, wrong-domain component rejection,
 short fixed-byte component rejection, bad integer/Field range rejection,
 and duplicate-key rejection. The generated invalid replay writer now
 persists those map-boundary component failures as standalone replay files:
-at `--count 56`, the invalid replay directory contains 115 files,
+at `--count 56`, the invalid replay directory contains 116 files,
 including 20 generated map-boundary key/value failure artifacts, the
-eight canonical map lookup fail-closed fixture classes, plus the eight
+nine canonical map lookup fail-closed fixture classes, plus the eight
 generated map-proof-output schema/event/key/value artifacts, that
 `generated-model-invalid-replay-file` can exact-check without rerunning
 the generator. The
@@ -678,9 +678,9 @@ surface, plus replay-supplied map proof-semantic spoofing of
 `derivedProofInputs`, `mapLookupEvidence`, `membershipProof`, and
 `selectedValueMembershipBinding`, plus missing-selected-key membership,
 omitted selected-key row, missing-snapshot, duplicate-normalized-key,
-missing selected-value boundary, and selected-value boundary mismatch
-map-lookup fail-closed
-paths; it shrink-locks the
+missing selected-value boundary, selected-value boundary mismatch, and a
+selected-value wrong-domain map snapshot payload in the map-lookup
+fail-closed paths; it shrink-locks the
 field/shape, spoof case, or fail-closed case while persisting only
 mutation recipes, redaction flags, and digests. The missing-snapshot
 generated replay omits the `ledgerSnapshots/balances` row, expects

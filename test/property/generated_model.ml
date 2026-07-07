@@ -417,6 +417,7 @@ type map_lookup_fail_closed_case =
   | Map_lookup_duplicate_normalized_key
   | Map_lookup_missing_selected_value_boundary
   | Map_lookup_selected_value_boundary_mismatch
+  | Map_lookup_selected_value_wrong_domain
 
 type map_lookup_fail_closed_fixture = {
   map_lookup_fixture_id : model_id;
@@ -1580,6 +1581,7 @@ let map_lookup_fail_closed_case_name = function
       "missing-selected-value-boundary"
   | Map_lookup_selected_value_boundary_mismatch ->
       "selected-value-boundary-mismatch"
+  | Map_lookup_selected_value_wrong_domain -> "selected-value-wrong-domain"
 
 let map_lookup_fail_closed_failure_code = function
   | Map_lookup_missing_selected_key ->
@@ -1598,6 +1600,8 @@ let map_lookup_fail_closed_failure_code = function
       "official-proof-runner-replay-map-lookup-selected-value-boundary-missing"
   | Map_lookup_selected_value_boundary_mismatch ->
       "official-proof-runner-replay-map-lookup-selected-value-boundary-mismatch"
+  | Map_lookup_selected_value_wrong_domain ->
+      "official-proof-runner-replay-missing-integer"
 
 let map_lookup_fail_closed_source_construct = function
   | Map_lookup_missing_selected_key -> "mapLookupEvidence.balances"
@@ -1612,6 +1616,7 @@ let map_lookup_fail_closed_source_construct = function
       "mapLookupEvidence.balances.selectedValueBoundary"
   | Map_lookup_selected_value_boundary_mismatch ->
       "mapLookupEvidence.balances.selectedValueBoundary"
+  | Map_lookup_selected_value_wrong_domain -> "ledgerSnapshots.balances.value1"
 
 let map_lookup_fail_closed_fixture case =
   let case_name = map_lookup_fail_closed_case_name case in
@@ -1647,6 +1652,7 @@ let map_lookup_fail_closed_fixtures () =
     Map_lookup_duplicate_normalized_key;
     Map_lookup_missing_selected_value_boundary;
     Map_lookup_selected_value_boundary_mismatch;
+    Map_lookup_selected_value_wrong_domain;
   ]
   |> List.map map_lookup_fail_closed_fixture
 

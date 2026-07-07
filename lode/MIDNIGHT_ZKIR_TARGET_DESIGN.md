@@ -1498,13 +1498,15 @@ evidence can land with the same patch.
    Touchpoints: generated map lookup fail-closed models, generated replay
    input construction, proof-runner replay assertions, and backend
    adapter/proof-setup diagnostics if existing codes are too coarse.
-   Work: continue beyond the shipped six-case matrix
-   (`missing-selected-key`, `missing-selected-key-row`, `missing-snapshot`,
-   `duplicate-normalized-key`, `missing-selected-value-boundary`, and
-   `selected-value-boundary-mismatch`) to additional replay failures such as
-   selected-entry material mismatch or wrong key/value domains when each can
-   be expressed at the ABI/proof-boundary layer without claiming membership
-   proof support.
+   Work: continue beyond the shipped nine-case matrix
+   (`missing-selected-key`, `missing-selected-key-row`,
+   `missing-selected-key-boundary`, `missing-map-boundary`,
+   `missing-snapshot`, `duplicate-normalized-key`,
+   `missing-selected-value-boundary`,
+   `selected-value-boundary-mismatch`, and
+   `selected-value-wrong-domain`) to additional replay failures such as
+   selected-entry material mismatch when each can be expressed at the
+   ABI/proof-boundary layer without claiming membership proof support.
    Acceptance: failures remain local to `input-adapter` or
    `proof-setup`, payloads remain redacted/digested, machine phase/code
    fields are stable, and no whole-map scalar proof input is introduced.
@@ -1911,8 +1913,12 @@ records a narrower verification reason.
 "Concrete Remaining Work Queue" above. The best first implementation
 slice from current HEAD is the narrow straight-line fixed-byte
 `INSPECT ... TALLYING` official-direct promotion, followed by broader
-map-lookup fail-closed replay coverage. The older grouped-ledger-read
-entry below is retained as shipped context, not as the next task.
+map-lookup fail-closed replay coverage. The first follow-up
+wrong-domain selected-value replay slice is now shipped; remaining work
+is narrower selected-entry material or proof-boundary shape coverage
+that does not claim successful map membership semantics. The older
+grouped-ledger-read entry below is retained as shipped context, not as
+the next task.
 
 1. **MZK-K.1: harden grouped ledger reads before map promotion.**
    Shipped at HEAD. A verified official-direct fixture for
@@ -4209,7 +4215,7 @@ semantics remain blocked by named IrSource/proof-output policies.
 | MZK-M | Partially implemented; witness private-input metadata, proof-setup validation, first verified witness-hash disclosure promotion, generated typed model/renderer/replay coverage including a short witness-return proof-setup failure, full generated bulletin-board source coverage for incomplete and complete bundle replay paths, bulletin `post_message` / `clear_message` IrSource candidate readiness, complete two-circuit replay bundle promotion under verified pins, and provenance-gated controlled comparison evidence are shipped; audited real Compact/direct comparison evidence remains open. | witness/private inputs | Keep witness callback returns private, validate witness shape in `proof-setup`, and continue promoting only witness values that reach supported ledger-output, return-output, or guard-assertion boundaries. The generated property harness renders and parses the full bulletin-board source for `POST-MESSAGE` / `CLEAR-MESSAGE` and uses it for both the incomplete replay-coverage scenario and the complete bundle replay scenario. `officialDirectComparisonGate` records factual two-circuit byte matches but classifies official-direct self-reference evidence as release-ineligible with `releaseGateSatisfied: false`. | Bad witness shape is `proof-setup`; witness-tainted public display/return/control-flow cases are rejected; unrelated witness callbacks are not promoted; the bulletin-board entry points are staged at IrSource candidate readiness, generated source replay, bundled replay validation, and release-ineligible controlled comparison evidence; audited Compact/direct comparison, comparison-gate enforcement, and public runner/tool compatibility are the next MZK-M privacy-flow fixtures. |
 | MZK-N | Partially shipped for direct-emitter unsupported rows, direct-boundary path-sensitive ledger-write classification rows, direct-comparison artifact rows, `diagnostics.json`, proof-runner replay input validation rows, standalone replay artifact rows, manifest/proof-index proof-runner machine summaries, generated proof-runner and direct-comparison machine-row properties, static contract-interface rejection rows, and stale official proof-artifact lifecycle rows. | machine failure semantics | Finish the stable failure vocabulary across remaining stale-artifact lifecycle variants, full external-tool lifecycle, CLI/LSP, and broader property expectation surfaces. The generated replay-schema property asserts row count, phase/code/redaction/location metadata, and exact manifest/proof-index projection for the current fifty-nine scenarios, including generated exact `Bytes<32>` and `Uint<64>` identity replay successes, generated scalar Field identity success/over-modulus/wrong-domain rows, generated Boolean identity true/false/wrong-domain rows, generated byte-vector/Boolean/scalar Field constant-return successes, generated source-level fixed-byte `STRING ... DELIMITED BY SIZE` / `bytes-concat` success, generated zero-input local constant fixed-byte `STRING ... DELIMITED BY SIZE` success, generated source-level exact `OCTET-VECTOR LENGTH 32` `LENGTH OF` / `length-property` success, generated source-level fixed-byte `SLICE-BYTES` / `slice-output` success, generated source-level fixed-byte indexed-read / `index-access-output` success, generated source-level fixed-byte `INSPECT ... REPLACING` ALL/FIRST/LEADING successes, generated source-level fixed-byte `INSPECT ... TALLYING` success, generated guard-pinned public `Uint<64> + 1` and `Uint<64> - 1` successes, generated straight-line runtime delimiter `STRING` and `UNSTRING` successes, generated bounded runtime `STRING ... WITH POINTER` and `UNSTRING ... WITH POINTER` successes, generated pure `EXIT-CIRCUIT` and bare `GOBACK` unit-completion successes, generated exact byte-vector short-input and `Uint<64>` negative/overflow input-adapter failures, and a generated witness-return proof-setup exact-width failure; the generated direct-comparison property asserts missing-reference, byte-mismatch, and copied byte-match row/provenance contracts. | Property replay and local proof tooling can classify every failure by machine fields. Adapter/proof-setup failures produce no proof or transaction artifacts; observed contract rejects are separated from verifier rejection and static declared rejection points. |
 | MZK-O | In progress; structured data-constr helper rows now stage fixed-width outputs as private proof inputs and fail closed with `official-irsource-data-constr-semantics-not-lowered`; raw `USAGE DATA` identity and raw Data return/ledger boundary rows now fail closed with `official-irsource-data-identity-semantics-not-lowered` / `official-irsource-data-boundary-semantics-not-lowered` instead of generic type or temporary-wire fallbacks; disclosed and non-disclosed `wire.map-insert` rows now fail closed with `official-irsource-map-insert-semantics-not-lowered`; public `wire.display` diagnostics now lower as local-only IrSource no-ops while staying in the official-text and raw diagnostic sidecars, and unskipped standalone `wire.reject` rows lower to unconditional false assertions; unknown serialized wire opcodes now keep `official-wire-opcode-unknown` typed-model classification and no longer emit the legacy `unsupported-wire-opcode:*` scope blocker or generic IrSource opcode fallback; opaque direct-plan compact-expression rows now use `unsupported-compact-expression-shape` / `MIDNIGHT-DIRECT-UNSUPPORTED-COMPACT-EXPRESSION-SHAPE` instead of the legacy `compact-expression-fallback` marker; wire-program validation now splits unsupported-opcode and unresolved-reference aggregate statuses with `direct-wire-unsupported-draft-opcode` / `direct-wire-unresolved-reference` failure codes; malformed direct-plan `Bytes[...]` component lists now stay `bytes-concat` shaped and use `unsupported-bytes-concat-component-shape` / `MIDNIGHT-DIRECT-UNSUPPORTED-BYTES-CONCAT-COMPONENT-SHAPE` instead of falling into the opaque compact-expression blocker; malformed or dynamic direct-plan `slice<N>(...)` rows now stay `slice` shaped and use `unsupported-slice-width-shape`, `unsupported-slice-dynamic-offset`, or related slice blockers instead of falling into the opaque compact-expression blocker; known crypto helper function-call rows, including BLS12-381 helper spellings, now fail closed with `official-irsource-crypto-helper-semantics-not-pinned:<name>` while arbitrary unknown calls keep the generic function-call blocker; ordinary `Uint<64>` arithmetic rows now fail closed with `official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:<op>` while the compiler-generated `OCCURS` subtract-one adapter, the source-level fixed-byte `INSPECT ... TALLYING` bounded `+ 1` counter path, and the guard-pinned small public `Uint<64> + 1` / `Uint<64> - 1` paths are promoted under explicit range tracking; source-shape blockers now force official IrSource candidate readiness false for bounded dynamic `PERFORM VARYING` / `PERFORM UNTIL` marker rows, dynamic nested `EXIT PERFORM`, dynamic-loop `STRING` delimiter/pointer, dynamic-loop `UNSTRING` delimiter/pointer, dynamic-loop `INSPECT` tallying/replacing, SEARCH dynamic table materialization, and mutable branch-local `WORKING-STORAGE` state joins except the narrow same-target non-disclosed `IF` assignment-select shape and compiler-generated fixed SEARCH working-selection trees now lowered with field-wise `cond_select`, without blocking already-promoted branch-return/reject, selected same-target ledger-write, vector, fixed-byte index, fixed-byte source-level `INSPECT ... TALLYING`, straight-line runtime `STRING`/`UNSTRING` including bounded pointer forms, fixed pure `SEARCH` / `SEARCH ALL` working-result selection, or local materialized `OCCURS` finite-conditional return shapes; broader lowerer gap closure remains blocked on supported-subset decisions | remaining lowerer gap closure | Classify maps, data-constr unpacking semantics, bounded dynamic loops, dynamic string/table/search forms, branch/state merge semantics, and nested exits as implemented, v1-rejected, or deferred behind named diagnostics. | No generic unsupported fallback remains for source shapes that can be diagnosed more precisely before official emission. |
-| MZK-P | Partially unblocked by PBT-B/PBT-C/PBT-D/PBT-E and the first deterministic PBT-F slices; generated harness, typed model/invariant/renderer layers, generated replay-schema coverage across static/untrusted/verified/malformed scenarios, typed scenario-owned pure-hash `passing_secret` payloads for successful, verified, and overwide public-input replay, typed scenario-owned zero-input constant/unit replay scenarios for fixed-byte, Boolean, Field, folded `Uint<64>` arithmetic, local constant byte concat, `EXIT-CIRCUIT`, and bare `GOBACK` successes, malformed proof/verifier/contract runner mutation scenarios that alias the generated pure-hash `verified-success` payload while keeping runner behavior harness-owned, generated witness-hash disclosure plus ABI-derived witness-return proof-setup failure, generated incomplete bulletin replay coverage, generated complete bulletin bundle replay coverage with typed scenario-owned `post_message` and `clear_message` replay row payloads, generated qualified group-leaf ledger replay coverage, generated source-level folded `Uint<64>` constant arithmetic replay coverage, generated source-level guard-pinned public `Uint<64> + 1` / `Uint<64> - 1` replay coverage, generated source-level fixed-byte `STRING ... DELIMITED BY SIZE` / `bytes-concat` replay coverage, generated zero-input local constant fixed-byte `STRING ... DELIMITED BY SIZE` replay coverage, generated source-level exact `OCTET-VECTOR LENGTH 32` `LENGTH OF` / `length-property` replay coverage, generated source-level fixed-byte `SLICE-BYTES` / `slice-output` replay coverage, generated source-level fixed-byte indexed-read / `index-access-output` replay coverage, generated source-level fixed-byte `INSPECT ... REPLACING` ALL/FIRST/LEADING replay coverage, generated source-level fixed-byte `INSPECT ... TALLYING` replay coverage, typed scenario-owned replay payloads for that source-level fixed-byte public-entry family, generated pure `EXIT-CIRCUIT` and bare `GOBACK` unit-completion replay coverage, generated exact byte-vector and `Uint<64>` identity replay successes plus ABI-derived byte-width/range replay-validation failures, generated scalar Field and Boolean identity replay successes plus typed scenario-owned wrong-domain/range replay-validation failures, generated replay input row construction from lowered `inputAdapterContract` rows, generated proof-output construction/assertions from `proofPlan.localProofOutputs` and `proofRunnerOutputContract` for the current positive matrix, generated validator preflights for structured map assignment/add/subtract `mapLedgerWrites` proof-output rows across declared key/value boundary families, generated ABI-derived two-entry `value.mapEntries` ledger snapshot replay preflights across `BYTESTRING`, `INTEGER`, and `DATA` key/value boundary families with typed generated scenario ownership for wrong-domain, short-byte, and bad-range component failures, generated invalid replay-file reload, generated proof-runner replay-file export/reload, generated normalized positive proof-runner replay determinism, generated direct-comparison replay-file export/reload, generated direct-comparison machine rows, the first public `cabol replay` validator, exact generated invalid source parser/validation/lowerer replay, exact generated map-evidence replay for map ABI contract mutations, forbidden proof-semantic spoofing, membership-miss, omitted selected-key-row, missing-snapshot, duplicate-normalized-key, missing-selected-value-boundary, and selected-value-boundary-mismatch artifacts, exact generated direct-emitter malformed-artifact replay, exact generated map-proof-output duplicate-key proof-output replay, generated duplicate `ENTRY-POINT` validation coverage, invalid-profile renderers/replays, direct-emitter artifact guards, and map lookup fail-closed replay evidence exist; broader ABI-driven value/output families, broader generated map output scenarios, exact scenario/model/ABI/artifact replay-runner support beyond the current source, map-evidence input-adapter, map-boundary component, direct-emitter artifact, and map-proof-output proof-output families, and shrink integration remain open. | property replay integration | Feed ABI sidecars, proof-plan rows, direct artifacts, source-reference maps, failure phases, and redaction metadata into generated property replay. The remaining gap is broader generated scenario values/output families, map output semantics, exact scenario/model/ABI/artifact replay and shrink replay beyond current generated source, map-evidence input-adapter, map-boundary component, direct-emitter artifact, and map-proof-output proof-output exact replays, broader source-name replay/proof-output row projection, broader ABI-derived value/output preflights, generic user-facing artifact validation, and shrink replay integration for the current generated matrix. | Minimized Midnight failures replay from disk with target, backend mode, phase, diagnostic code, source span, ABI artifact, and direct artifact digest. |
+| MZK-P | Partially unblocked by PBT-B/PBT-C/PBT-D/PBT-E and the first deterministic PBT-F slices; generated harness, typed model/invariant/renderer layers, generated replay-schema coverage across static/untrusted/verified/malformed scenarios, typed scenario-owned pure-hash `passing_secret` payloads for successful, verified, and overwide public-input replay, typed scenario-owned zero-input constant/unit replay scenarios for fixed-byte, Boolean, Field, folded `Uint<64>` arithmetic, local constant byte concat, `EXIT-CIRCUIT`, and bare `GOBACK` successes, malformed proof/verifier/contract runner mutation scenarios that alias the generated pure-hash `verified-success` payload while keeping runner behavior harness-owned, generated witness-hash disclosure plus ABI-derived witness-return proof-setup failure, generated incomplete bulletin replay coverage, generated complete bulletin bundle replay coverage with typed scenario-owned `post_message` and `clear_message` replay row payloads, generated qualified group-leaf ledger replay coverage, generated source-level folded `Uint<64>` constant arithmetic replay coverage, generated source-level guard-pinned public `Uint<64> + 1` / `Uint<64> - 1` replay coverage, generated source-level fixed-byte `STRING ... DELIMITED BY SIZE` / `bytes-concat` replay coverage, generated zero-input local constant fixed-byte `STRING ... DELIMITED BY SIZE` replay coverage, generated source-level exact `OCTET-VECTOR LENGTH 32` `LENGTH OF` / `length-property` replay coverage, generated source-level fixed-byte `SLICE-BYTES` / `slice-output` replay coverage, generated source-level fixed-byte indexed-read / `index-access-output` replay coverage, generated source-level fixed-byte `INSPECT ... REPLACING` ALL/FIRST/LEADING replay coverage, generated source-level fixed-byte `INSPECT ... TALLYING` replay coverage, typed scenario-owned replay payloads for that source-level fixed-byte public-entry family, generated pure `EXIT-CIRCUIT` and bare `GOBACK` unit-completion replay coverage, generated exact byte-vector and `Uint<64>` identity replay successes plus ABI-derived byte-width/range replay-validation failures, generated scalar Field and Boolean identity replay successes plus typed scenario-owned wrong-domain/range replay-validation failures, generated replay input row construction from lowered `inputAdapterContract` rows, generated proof-output construction/assertions from `proofPlan.localProofOutputs` and `proofRunnerOutputContract` for the current positive matrix, generated validator preflights for structured map assignment/add/subtract `mapLedgerWrites` proof-output rows across declared key/value boundary families, generated ABI-derived two-entry `value.mapEntries` ledger snapshot replay preflights across `BYTESTRING`, `INTEGER`, and `DATA` key/value boundary families with typed generated scenario ownership for wrong-domain, short-byte, and bad-range component failures, generated invalid replay-file reload, generated proof-runner replay-file export/reload, generated normalized positive proof-runner replay determinism, generated direct-comparison replay-file export/reload, generated direct-comparison machine rows, the first public `cabol replay` validator, exact generated invalid source parser/validation/lowerer replay, exact generated map-evidence replay for map ABI contract mutations, forbidden proof-semantic spoofing, membership-miss, omitted selected-key-row, missing-snapshot, duplicate-normalized-key, missing-selected-value-boundary, selected-value-boundary-mismatch, and selected-value-wrong-domain artifacts, exact generated direct-emitter malformed-artifact replay, exact generated map-proof-output duplicate-key proof-output replay, generated duplicate `ENTRY-POINT` validation coverage, invalid-profile renderers/replays, direct-emitter artifact guards, and map lookup fail-closed replay evidence exist; broader ABI-driven value/output families, broader generated map output scenarios, exact scenario/model/ABI/artifact replay-runner support beyond the current source, map-evidence input-adapter, map-boundary component, direct-emitter artifact, and map-proof-output proof-output families, and shrink integration remain open. | property replay integration | Feed ABI sidecars, proof-plan rows, direct artifacts, source-reference maps, failure phases, and redaction metadata into generated property replay. The remaining gap is broader generated scenario values/output families, map output semantics, exact scenario/model/ABI/artifact replay and shrink replay beyond current generated source, map-evidence input-adapter, map-boundary component, direct-emitter artifact, and map-proof-output proof-output exact replays, broader source-name replay/proof-output row projection, broader ABI-derived value/output preflights, generic user-facing artifact validation, and shrink replay integration for the current generated matrix. | Minimized Midnight failures replay from disk with target, backend mode, phase, diagnostic code, source span, ABI artifact, and direct artifact digest. |
 | MZK-Q | Partially implemented for current LSP previews, opt-in CLI JSON summaries, manifest/proof-index proof-file discovery, exact-name LSP `officialDirectProofArtifacts` preview parity, family-level `artifactStalenessSummary`, `officialDirectText.mapLookupEvidenceLoweringSummary` projection, and LSP `artifactNavigation` / preview `artifactStatus` parity; finished workflow blocked on official artifact lifecycle | CLI/LSP workflow completion | Finish remaining stale-artifact lifecycle variants, remaining additive official-workflow LSP preview fields, human-readable CLI summaries if needed, and strict target/backend gating for the finished official path. Current LSP previews already expose `midnightPreviewSummary` with ABI/proof/diagnostic/comparison navigation metadata and no-filesystem/no-toolchain status; `--midnight-summary-json` exposes compile/batch/watch artifact navigation plus `officialDirectProofRunnerMachine` paths without changing default CLI output; `proofFileDiscovery` maps managed/official proof file roles from manifests, proof indexes, CLI summaries, and no-write LSP previews; LSP `artifactNavigation` now matches the CLI path vocabulary while preview `artifactStatus` records no-write/no-tool state for the same artifact keys; LSP `officialDirectProofArtifacts` projects planned official artifact rows with no-write/no-scan/no-tool statuses; `artifactStalenessSummary` separates Compact-managed potential stale files, candidate direct digest mismatches, and official direct lifecycle stale files; and `officialDirectText.mapLookupEvidenceLoweringSummary` projects redacted map lookup candidate blockers and proof-boundary flags without promoting map lookup. | A user can locate every required proof artifact from the manifest, proof index, CLI summary, or LSP preview, and editor clients can preview the same ABI/boundary/diagnostic/staleness/map-evidence data without writing official proof artifacts. |
 | MZK-R | Final release gate | full-support acceptance gate | Close the release gate only after official `.zkir`, `.bzkir`, keys, source maps, manifest/proof index, ABI validation, proof input validation, private redaction, Compact comparison, property replay, and focused fixtures are all passing. | `STATE.md` records supported source subset, command names, artifact names, known gaps, and verification commands; this checklist is either complete or replaced by a maintenance checklist. |
 
@@ -4242,9 +4248,12 @@ blocked status, validation status, issue reasons, encoder-input digest,
 and artifact-json machine diagnostic row. For the current `--count 56`
 that slice's generated invalid replay corpus kept the file count at 108
 and raised production exact replay to 71 files, leaving 37 generic files.
-The map proof-output breadth follow-up raises the current count-56
-generated invalid corpus to 115 supported/valid files, 78 exact replays,
-and 37 generic replays. This is replay hardening only; it does not
+The map proof-output breadth follow-up raised that count-56 generated
+invalid corpus to 115 supported/valid files, 78 exact replays, and 37
+generic replays; the selected-value wrong-domain map fail-closed slice
+raises the current corpus to 116 supported/valid files, 79 exact
+replays, and 37 generic replays. This is replay hardening only; it does
+not
 promote new direct-emitter or map semantics.
 
 MZK-P direct-comparison matrix note, 2026-07-07: older inline text that
@@ -8286,9 +8295,10 @@ One hundred-thirteenth implementation slice (2026-07-05):
   shapes. Later replay hardening also adds a separate `map-proof-spoof`
   family for replay-supplied proof-semantic sections/fields and a
   `map-lookup-fail-closed` family for missing selected-key membership,
-  omitted selected-key row, missing-snapshot, duplicate-normalized-key,
-  missing-selected-value-boundary, and selected-value-boundary-mismatch
-  lookup evidence paths.
+  omitted selected-key row, missing selected-key boundary, missing map
+  boundary, missing-snapshot, duplicate-normalized-key,
+  missing-selected-value-boundary, selected-value-boundary-mismatch, and
+  selected-value-wrong-domain lookup evidence paths.
 - `generated-model-invalid-families` includes that family in the seeded
   rotation. `generated-model-invalid-shrinkers` rejects minimizations
   that change the ABI field, nested field, or malformed shape, even when
@@ -9250,6 +9260,12 @@ One hundred-fiftieth implementation slice (2026-07-06):
   `blocked-selected-value-boundary-missing` or
   `blocked-selected-value-boundary-mismatch` while requiring selected-entry
   and selected-value derived proof-input rows to stay absent.
+  The selected-value wrong-domain assertion keeps the selected key and
+  map snapshot present but emits the selected map entry value with a
+  bytes payload where the ABI expects `Uint<64>`, then requires the
+  adapter to fail at `ledgerSnapshots:balances.value1` before snapshot,
+  selected-entry, selected-value, membership, or selected-value-membership
+  derived rows are materialized.
 - Generated map ABI, proof-spoof, and map-lookup fail-closed replay
   files now also digest-bind the `ledger-map-lookup` Midnight ABI and
   official-direct `mapLookupEvidenceLowering` evidence text. This is
@@ -9273,7 +9289,16 @@ One hundred-sixty-seventh implementation slice (2026-07-07):
   asserts the companion selected-key-not-materialized backend failure,
   and pins `selectedKeyValuePresent: false` /
   `blockedBySelectedKeyValidation: true` while preserving redaction.
-- The same matrix now has eight canonical fixture classes. The new
+- The same matrix now has nine canonical fixture classes. The
+  `selected-value-wrong-domain` fixture keeps the selected key and map
+  snapshot rows present but serializes the selected map entry value with
+  a bytes payload where the ABI `mapBoundary.value` expects `Uint<64>`.
+  It fails locally in the adapter with
+  `official-proof-runner-replay-missing-integer` at
+  `input-adapter:ledgerSnapshots:balances.value1`, records
+  `blockedByMapValidation: true`, and proves that snapshot commitment,
+  selected-entry commitment, selected-value, membership, and
+  selected-value-membership derived rows are not materialized. The new
   `missing-map-boundary` fixture removes the
   `inputAdapterContract.ledgerSnapshots.balances` boundary row, expects
   `official-proof-runner-replay-map-lookup-boundary-not-found`, and
@@ -10159,8 +10184,11 @@ One hundred-eighty-first implementation slice (2026-07-07):
   map lookup fail-closed file was exact. The later map proof-output replay
   slice raised that `--count 56` invalid corpus to 108 supported/valid
   files, 66 exact replays, and 42 generic replays; the later
-  map-proof-output breadth slice raises the current count-56 corpus to
-  115 supported/valid files, 78 exact replays, and 37 generic replays.
+  map-proof-output breadth slice raises that count-56 corpus to
+  115 supported/valid files, 78 exact replays, and 37 generic replays;
+  the selected-value wrong-domain map fail-closed slice raises the
+  current corpus to 116 supported/valid files, 79 exact replays, and 37
+  generic replays.
 - This advances MZK-P/PBT-J replay hardening only. It does not promote
   map lookup to official ZKIR, implement in-circuit membership or
   non-membership proofs, or close the broader PBT-H ABI-driven scenario
@@ -10283,9 +10311,9 @@ One hundred-eighty-sixth implementation slice (2026-07-07):
   repaired. The malformed-map shrink invariant now distinguishes
   duplicate-key cases from component-shape failures while preserving the
   original phase/code/source-construct contract.
-- `generated-model-invalid-replays --count 56` writes 115 invalid replay
+- `generated-model-invalid-replays --count 56` writes 116 invalid replay
   files; `generated-model-invalid-replay-file` exact-checks those files,
-  including the 20 map-boundary component failures, the eight canonical
+  including the 20 map-boundary component failures, the nine canonical
   map lookup fail-closed fixture classes, and the eight generated
   map-proof-output schema/event/key/value artifacts; and
   `generated-model-invalid-replay-determinism --count 56` confirms the
@@ -10559,9 +10587,11 @@ One hundred-ninety-fifth implementation slice (2026-07-07):
   `generated-model-invalid-replay-determinism --count 56`. The current
   `--count 56` invalid replay corpus had 108 supported/valid files, 71
   exact replays, and 37 generic replays after the direct-emitter exact
-  replay slice; the map-proof-output breadth follow-up raises the
-  current corpus to 115 supported/valid files, 78 exact replays, and 37
-  generic replays.
+  replay slice; the map-proof-output breadth follow-up raised that
+  corpus to 115 supported/valid files, 78 exact replays, and 37 generic
+  replays; the selected-value wrong-domain map fail-closed slice raises
+  the current corpus to 116 supported/valid files, 79 exact replays, and
+  37 generic replays.
 - This advances MZK-L/MZK-P/PBT-F/PBT-J proof-output replay hardening
   only. It does not promote map lookup success, in-circuit map
   membership/non-membership proofs, honest map output semantics, or
@@ -10591,7 +10621,7 @@ One hundred-ninety-sixth implementation slice (2026-07-07):
   `generated-model-invalid-replays --count 56`,
   `generated-model-invalid-replay-file`, production `cabol replay`, and
   `generated-model-invalid-replay-determinism --count 56`. The current
-  count-56 invalid replay corpus has 115 supported/valid files, 78 exact
+  count-56 invalid replay corpus has 116 supported/valid files, 79 exact
   replays, and 37 generic replays.
 - This advances MZK-L/MZK-P/PBT-F/PBT-J replay hardening only. It does
   not promote map lookup success, in-circuit map membership or

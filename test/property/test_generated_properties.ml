@@ -10033,8 +10033,8 @@ let assert_generated_map_proof_spoof_fixtures () =
 
 let assert_generated_map_lookup_fail_closed_fixtures () =
   let fixtures = Model.map_lookup_fail_closed_fixtures () in
-  if List.length fixtures <> 8 then
-    failwith "generated map lookup fail-closed fixture matrix must have 8 cases";
+  if List.length fixtures <> 9 then
+    failwith "generated map lookup fail-closed fixture matrix must have 9 cases";
   fixtures
   |> List.iter (fun fixture ->
          assert_no_model_violations
@@ -11609,8 +11609,17 @@ let replay_exact_bytes_for_boundary boundary bytes_hex =
     in
     map_replay_hex fill exact
 
+let replay_wrong_domain_value_for_abi_boundary label boundary =
+  match replay_boundary_kind_value label boundary with
+  | "bytes" -> replay_value_integer "10"
+  | "uint" | "field" ->
+      replay_value_bytes_hex (map_replay_hex "75" 32)
+  | "boolean" -> replay_value_integer "1"
+  | kind -> failwith (label ^ " unsupported ABI boundary kind " ^ kind)
+
 let rec replay_value_for_abi_boundary label ?bytes_hex ?(integer = "10")
-    ?(duplicate_map_key = false) boundary =
+    ?(duplicate_map_key = false) ?(selected_map_value_wrong_domain = false)
+    boundary =
   match replay_boundary_kind_value label boundary with
   | "bytes" ->
       let bytes_hex =
@@ -11657,9 +11666,13 @@ let rec replay_value_for_abi_boundary label ?bytes_hex ?(integer = "10")
                         ~bytes_hex:selected_key_hex ~integer:"7" key_boundary
                     );
                     ( "value",
-                      replay_value_for_abi_boundary label
-                        ~bytes_hex:(map_replay_hex "41" 32) ~integer:"10"
-                        value_boundary );
+                      if selected_map_value_wrong_domain then
+                        replay_wrong_domain_value_for_abi_boundary label
+                          value_boundary
+                      else
+                        replay_value_for_abi_boundary label
+                          ~bytes_hex:(map_replay_hex "41" 32) ~integer:"10"
+                          value_boundary );
                   ];
                 `Assoc
                   [
@@ -11678,6 +11691,7 @@ let rec replay_value_for_abi_boundary label ?bytes_hex ?(integer = "10")
 let map_abi_contract_replay_input_for ?(extra_top_level_fields = "")
     ?(selected_key_hex = map_lookup_selected_key_hex) ?map_key_hex
     ?(duplicate_map_key = false)
+    ?(selected_map_value_wrong_domain = false)
     ?(include_selected_key = true) ?(include_ledger_snapshot = true)
     ~contract_name ~circuit_name ~map_name () =
   let map_key_hex = Option.value map_key_hex ~default:selected_key_hex in
@@ -11723,7 +11737,8 @@ let map_abi_contract_replay_input_for ?(extra_top_level_fields = "")
                      ("compactName", `String map_name);
                      ( "value",
                        replay_value_for_abi_boundary label ~bytes_hex:map_key_hex
-                         ~integer:"10" ~duplicate_map_key map_boundary );
+                         ~integer:"10" ~duplicate_map_key
+                         ~selected_map_value_wrong_domain map_boundary );
                    ];
                ]
            else `List [] );
@@ -12187,6 +12202,10 @@ let map_lookup_fail_closed_replay_input
   | Model.Map_lookup_selected_value_boundary_mismatch ->
       map_abi_contract_replay_input_for ~contract_name:fixture.contract_name
         ~circuit_name:fixture.circuit_name ~map_name:fixture.map_name ()
+  | Model.Map_lookup_selected_value_wrong_domain ->
+      map_abi_contract_replay_input_for ~contract_name:fixture.contract_name
+        ~circuit_name:fixture.circuit_name ~map_name:fixture.map_name
+        ~selected_map_value_wrong_domain:true ()
 
 let map_lookup_fail_closed_replay_payload
     (fixture : Model.map_lookup_fail_closed_fixture) =
@@ -12235,6 +12254,12 @@ let map_lookup_fail_closed_replay_payload
           `String
             (Cabol_midnight.Backend.sha256_hex map_lookup_selected_key_hex) )
     | Model.Map_lookup_selected_value_boundary_mismatch ->
+        ( true,
+          true,
+          true,
+          `String
+            (Cabol_midnight.Backend.sha256_hex map_lookup_selected_key_hex) )
+    | Model.Map_lookup_selected_value_wrong_domain ->
         ( true,
           true,
           true,
@@ -15227,6 +15252,9 @@ let assert_map_lookup_fail_closed_invalid_replay label (json : Yojson.Safe.t) =
     | "selected-value-boundary-mismatch" ->
         map_abi_contract_replay_input_for ~contract_name ~circuit_name ~map_name
           ()
+    | "selected-value-wrong-domain" ->
+        map_abi_contract_replay_input_for ~contract_name ~circuit_name ~map_name
+          ~selected_map_value_wrong_domain:true ()
     | _ ->
         failwith (label ^ " unsupported map lookup fail-closed case " ^ case_name)
   in
@@ -15293,9 +15321,14 @@ let assert_map_lookup_fail_closed_invalid_replay label (json : Yojson.Safe.t) =
     String.equal case_name "missing-selected-value-boundary"
     || String.equal case_name "selected-value-boundary-mismatch"
   in
+  let selected_value_wrong_domain_case =
+    String.equal case_name "selected-value-wrong-domain"
+  in
   let expected_failure_fragment =
     if duplicate_key_case then
       expected_code ^ ":input-adapter:ledgerSnapshots:" ^ map_name
+    else if selected_value_wrong_domain_case then
+      expected_code ^ ":input-adapter:ledgerSnapshots:" ^ map_name ^ ".value1"
     else if selected_value_boundary_case then
       expected_code ^ ":input-adapter:mapLookupEvidence:" ^ map_name
       ^ ".selectedValue"
@@ -15525,6 +15558,39 @@ let assert_map_lookup_fail_closed_invalid_replay label (json : Yojson.Safe.t) =
         validation_json;
       assert_not_contains_text label
         {|"derivationKind":"map-lookup-selected-value"|} validation_json
+  | "selected-value-wrong-domain" ->
+      assert_contains_text label {|"mapSnapshotPresent":true|} validation_json;
+      assert_contains_text label {|"selectedKeyValuePresent":true|}
+        validation_json;
+      assert_contains_text label {|"membershipMatched":false|} validation_json;
+      assert_contains_text label {|"selectedValuePresent":false|}
+        validation_json;
+      assert_contains_text label {|"blockedBySelectedKeyValidation":false|}
+        validation_json;
+      assert_contains_text label {|"blockedByMapValidation":true|}
+        validation_json;
+      assert_contains_text label {|"mapSnapshotCommitmentPresent":false|}
+        validation_json;
+      assert_contains_text label
+        {|"mapSnapshotCommitmentStatus":"blocked-map-snapshot-commitment-unavailable"|}
+        validation_json;
+      assert_contains_text label
+        {|"selectedEntryCommitmentMaterialPresent":false|}
+        validation_json;
+      assert_contains_text label
+        {|"selectedEntryCommitmentStatus":"blocked-selected-entry-membership-not-matched"|}
+        validation_json;
+      assert_contains_text label
+        {|"selectedValueBoundaryStatus":"selected-value-boundary-matches-map-value"|}
+        validation_json;
+      assert_not_contains_text label
+        {|"derivationKind":"map-lookup-snapshot-commitment"|}
+        validation_json;
+      assert_not_contains_text label
+        {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+        validation_json;
+      assert_not_contains_text label
+        {|"derivationKind":"map-lookup-selected-value"|} validation_json
   | _ ->
       failwith (label ^ " unsupported map lookup fail-closed case " ^ case_name));
   if not duplicate_key_case then (
@@ -15532,7 +15598,8 @@ let assert_map_lookup_fail_closed_invalid_replay label (json : Yojson.Safe.t) =
       validation_json;
     let expected_membership_status =
       match case_name with
-      | "missing-map-boundary" | "missing-snapshot" ->
+      | "missing-map-boundary" | "missing-snapshot"
+      | "selected-value-wrong-domain" ->
           "blocked-map-membership-proof-root-unavailable"
       | _ -> "blocked-map-membership-proof-selected-entry-unavailable"
     in
