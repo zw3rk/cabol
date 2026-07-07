@@ -309,6 +309,24 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > Bank-10 is still pre-SMT theorem optimizer/elaboration scale below the
 > compiled CEK/value-map continuation, not a source-level Blasterization
 > gap.
+> A follow-up generated-dependency scratch in the same Bank-10 workspace
+> changed `CardanoLedgerApi.Recursors` so `Recursor.map` elaborates to
+> `List.map` instead of a private local `go`. The trace-only
+> `CabolBlaster.TheoremsListMapTrace` module rebuilt successfully
+> (`/tmp/cabol-bank10-listmap-trace.log`) and moved the first residual
+> from `txInfoInputsToListData.go` to a concrete three-input argument:
+> `cabolRunDataListOpResidual 9790 ... 2
+> [CardanoLedgerApi.IsData.Class.IsData.toData input1, ...]`. The trace
+> still contains the native-asset `UnMapData` path and the branch-local
+> `hSource7Eq` / `hSource9Eq` equalities. The unmodified generated
+> theorem with the mapper-normalized dependency produced no
+> `Theorems.olean` before the 600s shell cap
+> (`/tmp/cabol-bank10-listmap-theorems-600.log`), and a property-unfolded
+> proof variant likewise produced no
+> `TheoremsListMapPropProof.olean` before 600s
+> (`/tmp/cabol-bank10-listmap-prop-proof-600.log`). Treat dependency-level
+> mapper normalization as useful residual-shape evidence only; Bank-10
+> still needs a native-asset/value-map continuation bridge.
 > A later scratch in the same preserved Bank-10 workspace copied the
 > traced theorem to `CabolBlaster.TheoremsCekBridgeProbe` and explicitly
 > unfolded `isSuccessful`, the prepared `.prop`, and the data-list /
