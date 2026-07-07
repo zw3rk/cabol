@@ -444,6 +444,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`/tmp/cabol-bank10-current-listnorm-blaster.log`). Keep Bank-10 on
 > prepared CEK/native-asset value-map continuation work, not mapper/list
 > normalization or source Blasterization.
+> A follow-up theorem-side equality-simp scratch in
+> `/tmp/cabol-bank10-valuemap-bridge-codex` added
+> `simp [hSource7Eq, hSource9Eq, PlutusCore.Data.equalsData]` ahead of
+> the final `blaster` call on that normalized theorem. It still stopped
+> after `Prepared` with no `TheoremsListNormBlaster.olean`; the initial
+> 300s run left no build artifact
+> (`/tmp/cabol-bank10-valuemap-bridge-simp-300.log`), and a warmed
+> pipefail-checked 60s replay records `EXIT:124`
+> (`/tmp/cabol-bank10-valuemap-bridge-simp-60.log`). Do not classify the
+> remaining blocker as a shallow source-equality rewrite.
 > A fresh 2026-07-04 Bank-00 run with the productized known-case
 > proof-fastpath kept the generated workdir at
 > `/tmp/cabol-bank00-current-strict`; warm `CabolBlaster.Prepared`
@@ -2448,6 +2458,13 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > private mapped-list op-2 shortcut as a Bank-10 fix either; the blocker
 > remains broader optimizer/proof-shape traversal below the native-asset
 > and value-map continuation.
+> A later theorem-side equality-simp scratch in
+> `/tmp/cabol-bank10-valuemap-bridge-codex` also failed to close the
+> current list-normalized theorem: adding `hSource7Eq` / `hSource9Eq`
+> simplification before `blaster` still timed out after `Prepared`
+> (`EXIT:124` under a warmed 60s cap, no `.olean`). Keep the next
+> Bank-10 helper on the whole prepared CEK/native-asset value-map
+> continuation, not another source-total equality bridge.
 > A later bank-11 source-pruning pass removed proof-only config,
 > victim-owner mirror, attacker-key mirror, and bank-continuation-lovelace
 > assumptions plus matching unused metadata. A later source pass kept the

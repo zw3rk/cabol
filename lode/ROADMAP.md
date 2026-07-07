@@ -4588,10 +4588,15 @@ dependencies.
   still leaves one `isSuccessful` branch below two `cabolContinueValue
   9790` anchors, four `UnMapData` occurrences, and the `hSource7Eq` /
   `hSource9Eq` value equalities; the matching normalized theorem times
-  out under a 300s cap after `Prepared` replay with no `.olean`. Keep the
-  next Bank-10 pass on the prepared CEK/native-asset value-map
-  continuation or a smaller semantic bridge, not mapper/list
-  normalization or source Blasterization. A later
+  out under a 300s cap after `Prepared` replay with no `.olean`. A
+  follow-up equality-simp scratch in
+  `/tmp/cabol-bank10-valuemap-bridge-codex` fed `hSource7Eq` /
+  `hSource9Eq` into the reduced tail before `blaster`, but it still
+  timed out after `Prepared` (`EXIT:124` under a warmed 60s cap, no
+  `.olean`; earlier 300s run also left no artifact). Keep the next
+  Bank-10 pass on the prepared CEK/native-asset value-map continuation or
+  a smaller semantic bridge, not mapper/list normalization, source
+  Blasterization, or a shallow source-total equality rewrite. A later
   bank-04
   source-pruning pass removed
   proof-only config-reference, attacker-signature, and owner-datum

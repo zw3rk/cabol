@@ -93,9 +93,13 @@
 > TxInfo list-normalization references, four `UnMapData` occurrences, and
 > the source value equalities `hSource7Eq` / `hSource9Eq` still present.
 > The matching normalized theorem times out under a 300s cap after
-> `Prepared` replay with no `.olean`; keep Bank-10 classified as
+> `Prepared` replay with no `.olean`; a follow-up theorem-side
+> equality-simp copy in `/tmp/cabol-bank10-valuemap-bridge-codex` that
+> feeds `hSource7Eq` / `hSource9Eq` into the reduced tail also times out
+> after `Prepared` (`EXIT:124` under a warmed 60s cap, with the earlier
+> 300s run producing no `.olean`). Keep Bank-10 classified as
 > native-asset/value-map continuation proof work, not missing source
-> Blasterization.
+> Blasterization or a shallow source-equality rewrite.
 
 **Snapshot:** 85 example contracts total, including 52 under
 `examples/complex/`; 355 unit/regression `.cabol` contracts under
@@ -2336,6 +2340,15 @@ no `TheoremsListNormBlaster.olean`
 (`/tmp/cabol-bank10-current-listnorm-blaster.log`). Do not spend the next
 Bank-10 pass on mapper/list normalization; target the prepared
 CEK/native-asset value-map continuation or a smaller semantic bridge.
+A follow-up theorem-side equality-simp copy in
+`/tmp/cabol-bank10-valuemap-bridge-codex` added
+`simp [hSource7Eq, hSource9Eq, PlutusCore.Data.equalsData]` before the
+final `blaster` call. It still replayed `Prepared` and timed out with no
+`TheoremsListNormBlaster.olean`; the first 300s run is captured at
+`/tmp/cabol-bank10-valuemap-bridge-simp-300.log`, and a warmed
+pipefail-checked 60s replay records `EXIT:124` in
+`/tmp/cabol-bank10-valuemap-bridge-simp-60.log`. Do not retry a shallow
+value-total equality simplification as Bank-10 closure.
 
 2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
 drops proof-only config reference-input, inflated/owner datum-field, and
