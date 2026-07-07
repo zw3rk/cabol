@@ -1802,6 +1802,131 @@ let render_midnight_string_fixed_byte_concat_program program =
             ~message:"Midnight STRING concat renderer expects one entry point";
         ]
 
+let render_midnight_constant_bytes_concat_program program =
+  match program.Model.entry_points with
+  | [ entry ] -> (
+      match (entry.public_arguments, entry.statements) with
+      | [], [ concat_statement; return_statement ] -> (
+          let source_declarations =
+            match concat_statement with
+            | Model.Stmt_string_delimited_by_size
+                {
+                  sources =
+                    [
+                      Model.Expr_variable left;
+                      Model.Expr_variable right;
+                    ];
+                  _;
+                } ->
+                ( find_declaration left.compact_name program,
+                  find_declaration right.compact_name program )
+            | _ -> (None, None)
+          in
+          match
+            ( render_string_delimited_by_size_statement program concat_statement,
+              render_return_statement program return_statement,
+              return_variable_declaration program return_statement,
+              source_declarations )
+          with
+          | Error errors, _, _, _ | _, Error errors, _, _ -> Error errors
+          | _, _, None, _ ->
+              Error
+                [
+                  render_error ~model_id:entry.entry_id
+                    ~code:"CABOL-RENDER-SHAPE"
+                    ~message:
+                      "Midnight constant STRING concat renderer expects a \
+                       bound return value";
+                ]
+          | _, _, _, (None, _) | _, _, _, (_, None) ->
+              Error
+                [
+                  render_error ~model_id:entry.entry_id
+                    ~code:"CABOL-RENDER-SHAPE"
+                    ~message:
+                      "Midnight constant STRING concat renderer expects two \
+                       bound local byte-vector sources";
+                ]
+          | Ok string_lines, Ok return_lines, Some target_declaration,
+            (Some left_declaration, Some right_declaration)
+            when left_declaration.privacy_role = Model.Local_scratch
+                 && right_declaration.privacy_role = Model.Local_scratch
+                 && target_declaration.privacy_role = Model.Local_scratch
+                 && left_declaration.semantic_domain = Model.Domain_byte_vector
+                 && right_declaration.semantic_domain = Model.Domain_byte_vector
+                 && target_declaration.semantic_domain = Model.Domain_byte_vector
+            -> (
+              match
+                ( render_declaration target_declaration,
+                  render_initialized_constant_declaration left_declaration,
+                  render_initialized_constant_declaration right_declaration )
+              with
+              | Ok target_line, Ok left_line, Ok right_line ->
+                  let source =
+                    concat_lines
+                      ([
+                         "IDENTIFICATION DIVISION.";
+                         Printf.sprintf "CONTRACT-ID. %s."
+                           program.contract_name;
+                         "";
+                         "ENVIRONMENT DIVISION.";
+                         "CONFIGURATION SECTION.";
+                         "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+                         "";
+                         "DATA DIVISION.";
+                         "WORKING-STORAGE SECTION.";
+                         target_line;
+                         left_line;
+                         right_line;
+                         "";
+                         "PROCEDURE DIVISION.";
+                         Printf.sprintf "ENTRY-POINT %s." entry.source_name;
+                       ]
+                      @ string_lines @ return_lines
+                      @ [
+                          "";
+                          Printf.sprintf "END CONTRACT %s."
+                            program.contract_name;
+                        ])
+                  in
+                  Ok
+                    {
+                      renderer_id = positive_renderer_id;
+                      program_id = program.program_id;
+                      contract_name = program.contract_name;
+                      target = program.target;
+                      source;
+                      source_model_ids = all_ids program;
+                    }
+              | Error error, _, _ | _, Error error, _ | _, _, Error error ->
+                  Error [ error ])
+          | Ok _, Ok _, Some _, (Some _, Some _) ->
+              Error
+                [
+                  render_error ~model_id:entry.entry_id
+                    ~code:"CABOL-RENDER-SHAPE"
+                    ~message:
+                      "Midnight constant STRING concat renderer expects two \
+                       local byte-vector sources and one local byte-vector \
+                       return";
+                ])
+      | _ ->
+          Error
+            [
+              render_error ~model_id:entry.entry_id ~code:"CABOL-RENDER-SHAPE"
+                ~message:
+                  "Midnight constant STRING concat renderer expects one \
+                   no-argument entry with one STRING statement and one return";
+            ])
+  | _ ->
+      Error
+        [
+          render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight constant STRING concat renderer expects one entry \
+               point";
+        ]
+
 let render_midnight_runtime_string_delimiter_program program =
   match program.Model.entry_points with
   | [ entry ] -> (
@@ -3428,6 +3553,10 @@ let render_midnight_program program =
     String.equal program.Model.program_id
       "model:program:midnight:string-fixed-byte-concat"
   then render_midnight_string_fixed_byte_concat_program program
+  else if
+    String.equal program.Model.program_id
+      "model:program:midnight:constant-bytes-concat"
+  then render_midnight_constant_bytes_concat_program program
   else if
     String.equal program.Model.program_id
       "model:program:midnight:runtime-string-delimiter"

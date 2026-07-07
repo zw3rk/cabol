@@ -2341,6 +2341,7 @@ let proof_runner_raw_expectations =
     proof_runner_verified "PURE-IDENTITY-OFFICIAL";
     proof_runner_verified "PURE-IDENTITY-UINT-OFFICIAL";
     proof_runner_verified "STRING-FIXED-BYTE-CONCAT-OFFICIAL";
+    proof_runner_verified "PURE-CONSTANT-CONCAT-OFFICIAL";
     proof_runner_verified "PURE-OCTET-LENGTH-OFFICIAL";
     proof_runner_verified "PURE-SLICE-OFFICIAL";
     proof_runner_verified "PURE-FIXED-BYTE-INDEX-OFFICIAL";

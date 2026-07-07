@@ -1272,6 +1272,21 @@ close Bank-00: the remaining bridge is still the CEK environment lookup
 and list-builtin reduction for the known three-output value, or an
 equivalent branch-local theorem over the projected output facts.
 
+2026-07-07 bank-00 output-list mapper helper productization: the generated
+`CabolBlaster.Spec` module now emits reusable
+`cabolTxInfoOutputsToListData_nil` and
+`cabolTxInfoOutputsToListData_cons` simp lemmas next to the existing
+signatory-list mapper lemmas. The focused generator assertions for
+`generated_spending_theorem_uses_v3_context` and
+`generated_bank00_theorem_projects_indexed_output_slots` pass, preserving
+Bank-00's no-broad-redeemer-split theorem shape. A fresh Bank-00 generated
+workspace in `/tmp/cabol-bank00-output-list-spec` built `CabolBlaster.Spec`
+and `CabolBlaster.Obligations` under `BLASTER_LAKE_PREP_CEK=1`; a direct
+300s `CabolBlaster.Theorems` attempt then built `Prepared` but produced no
+`Theorems.olean` (`/tmp/cabol-bank00-output-list-theorems-300.log`).
+Treat the mapper lemmas as reusable proof support, not Bank-00 closure; the
+remaining bridge is still the exact three-output output/data/value CEK tail.
+
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
 run used the current singular indexed-output theorem prelude, including
@@ -4191,13 +4206,15 @@ map-proof, map-lookup fail-closed, and direct-emitter invalid replay
 files. The generated proof-runner replay-schema property now also
 checks proof-runner `machineDiagnostics` rows by stable phase, code,
 redaction status, section/name location metadata, artifact location, and
-contract/status/outcome for every one of its fifty-seven scenarios. It
+contract/status/outcome for every one of its fifty-eight scenarios. It
 distinguishes zero-diagnostic verified successes, the two untrusted
 verification diagnostics for an unpinned runner, input-adapter
 validation failures including generated exact byte-vector short-input and
 `Uint<64>` negative/overflow identity replay rows, proof-setup validation
 for a generated short witness return, source-level fixed-byte
-`STRING ... DELIMITED BY SIZE` / `bytes-concat` success, source-level
+`STRING ... DELIMITED BY SIZE` / `bytes-concat` success, zero-input
+local constant fixed-byte `STRING ... DELIMITED BY SIZE` success,
+source-level
 exact `OCTET-VECTOR LENGTH 32` `LENGTH OF` / `length-property` success,
 source-level fixed-byte `SLICE-BYTES` / `slice-output` success,
 source-level fixed-byte `INSPECT ... TALLYING` success,
@@ -5760,7 +5777,7 @@ from its typed model and positive renderer: `WITNESS-STORAGE`,
 `FUNCTION PERSISTENT-HASH(...)` assignment, disclosed
 `AUTHOR-PUBLIC-KEY`, a redacted `witnessReturns` replay row, and an
 `author_public_key` ledger-write proof-output row are asserted in the
-fifty-seven-scenario replay-schema cycle. A generated short
+fifty-eight-scenario replay-schema cycle. A generated short
 `get_local_witness` replay row now also fails in `proof-setup` before
 proof-runner invocation, proving the same ABI-derived witness row path
 handles local witness boundary errors without exposing the private value.
@@ -5770,6 +5787,16 @@ ownership for `STRING-FIXED-BYTE-CONCAT-OFFICIAL`: the renderer, parser,
 lowerer, ABI-derived two-argument replay input, `wire.expr.bytes-concat`
 IrSource candidate, `bytes-concat-output` proof-output row, and
 `Bytes<5>` return are all asserted from the generated model.
+The same cycle now includes zero-input local constant fixed-byte
+`STRING PART-A DELIMITED BY SIZE PART-B DELIMITED BY SIZE INTO JOINED`
+ownership for `PURE-CONSTANT-CONCAT-OFFICIAL.join_values`: the renderer
+emits initialized local `PART-A VALUE "AB"` and `PART-B VALUE "CDE"`
+working-storage declarations, the parser/lowerer keep the concat intent,
+the ABI-derived replay input has no public rows, the fake proof runner
+derives the `4142434445` `Bytes<5>` return from
+`proofPlan.localProofOutputs`, and raw production replay exactness now
+recognizes the contract separately from the public-input
+`STRING-FIXED-BYTE-CONCAT-OFFICIAL` fixture.
 The same cycle now includes generated source-level fixed-byte
 `COMPUTE OUT-LENGTH = LENGTH OF SOURCE-VALUE` ownership for
 `PURE-OCTET-LENGTH-OFFICIAL`: the renderer, parser, lowerer,
@@ -6217,12 +6244,13 @@ comparison artifacts remain generic. Raw
 `contract.midnight-proof-runner-replay.json` artifacts from the generated
 proof-runner matrix now also report `exactReplay: true` when they are
 self-consistent and match exactly one known scenario contract. The full
-generated proof-runner replay directory contains 57 wrappers and 57 raw
-artifacts; production replay reports 110 exact files and keeps the four
+generated proof-runner replay directory contains 58 wrappers and 58 raw
+artifacts; production replay reports 112 exact files and keeps the four
 known duplicate raw shapes generic. Unambiguous raw exact recognition now
 includes generated source-level `INSPECT ... TALLYING`, the four
 straight-line runtime `STRING` / `UNSTRING` delimiter and pointer
-contracts, and `PURE-GUARDED-UINT-INCREMENT-OFFICIAL`. The production replay summary JSON now
+contracts, `PURE-GUARDED-UINT-INCREMENT-OFFICIAL`, and
+`PURE-CONSTANT-CONCAT-OFFICIAL`. The production replay summary JSON now
 also carries additive file-count aliases (`supportedFileCount`,
 `validFileCount`, `invalidFileCount`, `skippedFileCount`,
 `unsupportedFileCount`, and `totalFileCount`) plus `exactReplayCount` and

@@ -312,8 +312,8 @@ contract; the known duplicate Boolean identity and `Uint<64>`
 range-failure raw shapes stay valid generic replays. Raw proof-runner
 replay validation now rejects contradictory top-level versus
 `machineStatus` success, gate, and promotion fields. The current
-fifty-seven-scenario proof-runner replay-file pass has 114 supported
-wrapper/raw files, 110 exact replays, and four generic duplicate raw
+fifty-eight-scenario proof-runner replay-file pass has 116 supported
+wrapper/raw files, 112 exact replays, and four generic duplicate raw
 shapes, with raw exact recognition covering generated
 `INSPECT ... TALLYING`, straight-line runtime `STRING` / `UNSTRING`
 delimiter and pointer contracts, and
@@ -564,10 +564,11 @@ lower to explicit assertions, constant prefix/split slices emit
 `slice-output` bindings, byte-exact concat partitions are preserved, and
 verified official-direct replay covers delimiter-only prefix/split and
 bounded pointer fixtures. Generated property ownership now covers the
-two delimiter-only fixtures and the two pointer fixtures through typed
-models, positive rendering, parser/lowerer intent checks, ABI-derived
-replay rows, proof-output assertions, and the 57-scenario replay
-determinism guard. Dynamic-loop
+two delimiter-only fixtures, the two pointer fixtures, and the zero-input
+local constant byte-concat fixture through typed models, positive
+rendering, parser/lowerer intent checks, ABI-derived replay rows,
+proof-output assertions, and the 58-scenario replay determinism guard.
+Dynamic-loop
 delimiter/pointer forms keep their dynamic source-shape blockers until
 their guarded-loop semantics are pinned. The
 source-level dynamic `WORKING-STORAGE OCCURS` return shape is promoted

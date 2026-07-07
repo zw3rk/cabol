@@ -2765,6 +2765,45 @@ let midnight_concat_joined_declaration =
     boundary_phase = Phase_source_only;
   }
 
+let midnight_constant_concat_part_a_declaration =
+  {
+    declaration_id = "model:decl:midnight:constant-concat:part-a";
+    source_name = "PART-A";
+    compact_name = "part_a";
+    spelling = spelling "01 PART-A OCTET-VECTOR LENGTH 2 VALUE \"AB\".";
+    canonical_pic = Some "PIC X(2)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
+let midnight_constant_concat_part_b_declaration =
+  {
+    declaration_id = "model:decl:midnight:constant-concat:part-b";
+    source_name = "PART-B";
+    compact_name = "part_b";
+    spelling = spelling "01 PART-B OCTET-VECTOR LENGTH 3 VALUE \"CDE\".";
+    canonical_pic = Some "PIC X(3)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
+let midnight_constant_concat_joined_declaration =
+  {
+    declaration_id = "model:decl:midnight:constant-concat:joined";
+    source_name = "JOINED";
+    compact_name = "joined";
+    spelling = spelling "01 JOINED OCTET-VECTOR LENGTH 5.";
+    canonical_pic = Some "PIC X(5)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
 let midnight_runtime_string_source_declaration =
   {
     declaration_id = "model:decl:midnight:runtime-string:source-value";
@@ -6561,6 +6600,144 @@ let midnight_string_fixed_byte_concat_program () =
       Expect_success
         {
           outcome_id = "model:outcome:midnight:string-concat:program";
+          return_value = Some "4142434445";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_constant_bytes_concat_program () =
+  let part_a =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:constant-concat:part-a";
+        compact_name = "part_a";
+      }
+  in
+  let part_b =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:constant-concat:part-b";
+        compact_name = "part_b";
+      }
+  in
+  let joined =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:constant-concat:joined";
+        compact_name = "joined";
+      }
+  in
+  let concat =
+    Stmt_string_delimited_by_size
+      {
+        statement_id = "model:stmt:midnight:constant-concat:join";
+        target = joined;
+        sources = [ part_a; part_b ];
+        spelling =
+          spelling
+            "STRING PART-A DELIMITED BY SIZE PART-B DELIMITED BY SIZE INTO \
+             JOINED";
+      }
+  in
+  let return_value =
+    Stmt_return
+      {
+        statement_id = "model:stmt:midnight:constant-concat:return-joined";
+        value = joined;
+        spelling = spelling "GOBACK RETURNING JOINED.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:constant-concat:join-values";
+      source_name = "JOIN-VALUES";
+      compact_name = "join_values";
+      public_arguments = [];
+      statements = [ concat; return_value ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:constant-concat:success";
+            return_value = Some "4142434445";
+            ledger_writes = [];
+          };
+    }
+  in
+  let success_scenario =
+    zero_input_success_scenario
+      ~scenario_id:"model:scenario:midnight:constant-concat:success"
+      ~scenario_name:"verified-constant-bytes-concat-success"
+      ~entry_point:"join_values" ~abi_fixture_name:"constant-bytes-concat"
+      ~entry_name:"join_values"
+      ~outcome_id:"model:outcome:midnight:constant-concat:scenario"
+      ~return_value:"4142434445" ()
+  in
+  {
+    program_id = "model:program:midnight:constant-bytes-concat";
+    contract_name = "PURE-CONSTANT-CONCAT-OFFICIAL";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id = "model:division:midnight:constant-concat:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:constant-concat:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:constant-concat:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:constant-concat:working-storage";
+                section_kind = Working_storage_section;
+                declarations =
+                  [
+                    midnight_constant_concat_joined_declaration;
+                    midnight_constant_concat_part_a_declaration;
+                    midnight_constant_concat_part_b_declaration;
+                  ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:constant-concat:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id = "model:section:midnight:constant-concat:entry";
+                section_kind = Linkage_section;
+                declarations = [];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [
+        midnight_constant_concat_joined_declaration;
+        midnight_constant_concat_part_a_declaration;
+        midnight_constant_concat_part_b_declaration;
+      ];
+    entry_points = [ entry ];
+    scenarios = [ success_scenario ];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:constant-concat:program";
           return_value = Some "4142434445";
           ledger_writes = [];
         };
