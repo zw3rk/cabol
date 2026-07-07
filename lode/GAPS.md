@@ -197,6 +197,24 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > promote the specialized list-head encoder as Bank-10 closure; the
 > remaining blocker is still the larger native-asset/value-map
 > continuation or a branch-local theorem bridge.
+> A 2026-07-07 Codex Bank-10 probe rebuilt the trace-only theorem module
+> directly and preserved `/tmp/cabol-bank10-rewrite-trace-codex.log`.
+> The trace confirms the current residual is one spending branch with
+> `hSource7Eq` over `inputValue2/inputValue3`, `hSource9Eq` over
+> `outputValue2/outputValue3`, and the compiled
+> `isSuccessful (applied_bank_10_transfer_negative_second_output_defect.prop
+> ...)` goal. A scratch `#print` / unfold probe preserved
+> `/tmp/cabol-bank10-prop-shape-probe.log` and shows the prepared prop starts
+> as `cabolRunDataListOpResidual 9790 ... 2
+> (CardanoLedgerApi.V3.Contexts.txInfoInputsToListData.go ...
+> txInfoInputs)`. A verbose final-theorem probe with `blaster (timeout: 1)
+> (verbose: 2)` emitted only `Prepared` replay and mapped-list debug lines
+> before the 360s shell cap
+> (`/tmp/cabol-bank10-verbose-probe-codex.log`), with no SMT
+> `Valid` / `Undetermined` output. Treat this as fresh evidence that
+> Bank-10 is still pre-SMT theorem optimizer/elaboration scale below the
+> compiled CEK/value-map continuation, not a source-level Blasterization
+> gap.
 > A fresh 2026-07-04 Bank-00 run with the productized known-case
 > proof-fastpath kept the generated workdir at
 > `/tmp/cabol-bank00-current-strict`; warm `CabolBlaster.Prepared`

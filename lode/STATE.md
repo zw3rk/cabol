@@ -1773,6 +1773,25 @@ a local Blaster normalizer improvement, not Bank-10 strict closure. The
 remaining Bank-10 blocker is continuation/value-map CEK replay below the
 prepared residual.
 
+2026-07-07 bank-10 Codex pre-SMT probe: direct replay of
+`CabolBlaster.TheoremsRewriteTrace` in the preserved
+`/tmp/cabol-bank10-indexed-script-current/bank-10-transfer.blaster`
+workspace rebuilt successfully and saved
+`/tmp/cabol-bank10-rewrite-trace-codex.log`. The residual is still one
+spending branch with `hSource7Eq` / `hSource9Eq` over the two account
+input and output native-token sums plus the compiled
+`isSuccessful (applied_bank_10_transfer_negative_second_output_defect.prop
+...)` goal. A scratch prop-shape module saved
+`/tmp/cabol-bank10-prop-shape-probe.log` and showed the prepared prop
+starts at `cabolRunDataListOpResidual 9790 ... 2
+(txInfoInputsToListData.go ... txInfoInputs)`. A verbose final-theorem
+probe with `blaster (timeout: 1) (verbose: 2)` reached only `Prepared`
+replay and mapped-list debug output before the 360s shell cap
+(`/tmp/cabol-bank10-verbose-probe-codex.log`), with no solver
+`Valid` / `Undetermined` result. Keep Bank-10 classified as pre-SMT
+theorem optimizer/elaboration work below the compiled CEK/native-asset
+value-map continuation, not missing source Blasterization.
+
 2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
 drops proof-only config reference-input, inflated/owner datum-field, and
 zero-mint assumptions, keeps the exploit's negative-balance output plus
