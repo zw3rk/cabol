@@ -13538,6 +13538,14 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
                   "externalContractDecision.selectedZkirCrateVersion";
                   "externalContractDecision.selectedProofToolContract";
                   "externalContractDecision.selectedProofRunnerContract";
+                  "externalContractDecision.selectedContractEvidenceStatus";
+                  "externalContractDecision.selectedContractEvidence.contractKind";
+                  "externalContractDecision.selectedContractEvidence.evidenceKind";
+                  "externalContractDecision.selectedContractEvidence.evidenceSourceStatus";
+                  "externalContractDecision.selectedContractEvidence.contractName";
+                  "externalContractDecision.selectedContractEvidence.contractVersion";
+                  "externalContractDecision.selectedContractEvidence.binaryToolName";
+                  "externalContractDecision.observedNotSelectedEvidence.selectionStatus";
                   "machineStatus.phase";
                   "machineStatus.code";
                   "machineStatus.outcome";

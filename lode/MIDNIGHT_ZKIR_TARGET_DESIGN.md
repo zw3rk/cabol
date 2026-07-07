@@ -10680,6 +10680,24 @@ One hundred-ninety-ninth implementation slice (2026-07-07):
   requires the existing validated text, binary/key, replay, verifier,
   and verified-runner gates.
 
+Two hundredth implementation slice (2026-07-07):
+
+- The proof-runner replay artifact's generated `propertyReplay` schema
+  now lists the structured selected external-contract evidence fields as
+  stable replay fields: evidence status, row kind, evidence source
+  status, contract identity, binary tool, and observed-not-selected
+  pre-release selection status.
+- The generated replay-property helper now asserts the
+  `selectedContractEvidence` array for every generated replay artifact,
+  including the selected ledger package, serializer, proof-tool, and
+  proof-runner rows. The proof-runner row must remain
+  `public-runner-contract-evidence-unavailable`,
+  `not-release-eligible-without-audited-runner-evidence`, and
+  `test-harness-only`.
+- This is MZK-J/MZK-P replay-schema hardening for the MZK-F/I/J
+  evidence shape. It does not broaden official support or make
+  unavailable public runner evidence pass.
+
 Required work:
 
 - keep hardening the typed internal direct-emitter AST and v2

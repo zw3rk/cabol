@@ -102,7 +102,10 @@ serializer, and proof-tool rows are `public-source-backed`; the
 proof-runner row remains explicitly
 `public-runner-contract-evidence-unavailable`,
 `not-release-eligible-without-audited-runner-evidence`, and
-`test-harness-only`.
+`test-harness-only`. Generated replay artifacts now also mark those
+selected-evidence fields stable for property replay, and the generated
+replay-property helper asserts the row contract for every replay
+artifact it checks.
 Verified serializer, proof-tool, and proof-runner pins must now match the
 selected stable contract name/version and exact source URI/ref/digest
 before they can be trusted; they also must match the selected binary name

@@ -4661,7 +4661,11 @@ serializer, and proof-tool rows are marked `public-source-backed`; the
 proof-runner row is deliberately weaker, with
 `public-runner-contract-evidence-unavailable`,
 `not-release-eligible-without-audited-runner-evidence`, and
-`test-harness-only`. `ledger-v9` / ZKIR 2.2.0 is
+`test-harness-only`. Standalone proof-runner replay artifacts now list
+the structured selected-evidence fields in
+`propertyReplay.stableFields`, and the generated replay-property helper
+asserts the four selected evidence rows plus the unavailable-runner
+status for every generated replay artifact. `ledger-v9` / ZKIR 2.2.0 is
 recorded only as `observed-not-selected` pre-release evidence. CABOL
 mirrors this evidence as
 `publicZkirCrate`, `publicZkirCrateVersion`, `publicIrSourceTag`,

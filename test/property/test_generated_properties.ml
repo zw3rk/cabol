@@ -16843,6 +16843,98 @@ let assert_bulletin_bundle_replay_artifact json =
     false json;
   assert_bool [ "machineStatus"; "proofRunnerSucceeded" ] true json
 
+let require_external_contract_evidence_row label json contract_kind =
+  let rows =
+    require_json_list label
+      [ "externalContractDecision"; "selectedContractEvidence" ]
+      json
+  in
+  match
+    List.find_opt
+      (fun row ->
+        json_string_path row [ "contractKind" ] = Some contract_kind)
+      rows
+  with
+  | Some row -> row
+  | None ->
+      failwith
+        (Printf.sprintf
+           "%s expected selectedContractEvidence row with contractKind %S"
+           label contract_kind)
+
+let assert_external_contract_decision_evidence label json =
+  let module Official = Cabol_midnight.Official_external_contract in
+  assert_string [ "externalContractDecision"; "selectedContractEvidenceStatus" ]
+    "selected-public-contracts-structured-audited-execution-pending" json;
+  assert_list_length [ "externalContractDecision"; "selectedContractEvidence" ]
+    4 json;
+  let ledger =
+    require_external_contract_evidence_row label json "ledger-package"
+  in
+  assert_string [ "evidenceKind" ] "selected-ledger-package" ledger;
+  assert_string [ "evidenceSourceStatus" ] "public-source-backed" ledger;
+  assert_string [ "ledgerPackage" ] Official.selected_ledger_package ledger;
+  assert_string [ "ledgerPackageVersion" ]
+    Official.selected_ledger_package_version ledger;
+  let serializer =
+    require_external_contract_evidence_row label json "zkir-ir-serializer"
+  in
+  assert_string [ "evidenceKind" ] "selected-zkir-serializer-contract"
+    serializer;
+  assert_string [ "evidenceSourceStatus" ] "public-source-backed" serializer;
+  assert_string [ "contractName" ] Official.selected_serializer_contract
+    serializer;
+  assert_string [ "binaryToolName" ]
+    Official.selected_serializer_binary_tool_name serializer;
+  let proof_tool =
+    require_external_contract_evidence_row label json
+      "proof-artifact-compiler"
+  in
+  assert_string [ "evidenceKind" ] "selected-proof-tool-contract" proof_tool;
+  assert_string [ "evidenceSourceStatus" ] "public-source-backed" proof_tool;
+  assert_string [ "contractName" ] Official.selected_proof_tool_contract
+    proof_tool;
+  assert_string [ "binaryToolName" ]
+    Official.selected_proof_tool_binary_tool_name proof_tool;
+  let proof_runner =
+    require_external_contract_evidence_row label json "proof-runner-replay"
+  in
+  assert_string [ "evidenceKind" ] "selected-proof-runner-contract"
+    proof_runner;
+  assert_string [ "evidenceSourceStatus" ]
+    "public-runner-contract-evidence-unavailable" proof_runner;
+  assert_string [ "contractName" ] Official.selected_proof_runner_contract
+    proof_runner;
+  assert_string [ "binaryToolName" ]
+    Official.selected_proof_runner_binary_tool_name proof_runner;
+  assert_string [ "trustBoundary" ]
+    "pin-validation-only-until-audited-runner-evidence" proof_runner;
+  assert_string [ "releaseEligibility" ]
+    "not-release-eligible-without-audited-runner-evidence" proof_runner;
+  assert_string [ "currentHarnessStatus" ] "test-harness-only" proof_runner;
+  assert_list_length
+    [ "externalContractDecision"; "observedNotSelectedEvidence" ]
+    1 json;
+  assert_list_items_string
+    [ "externalContractDecision"; "observedNotSelectedEvidence" ]
+    "selectionStatus" Official.pre_release_selection_status json
+
+let assert_external_contract_decision_stable_fields json =
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.selectedContractEvidenceStatus" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.selectedContractEvidence.contractKind" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.selectedContractEvidence.evidenceSourceStatus"
+    json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.selectedContractEvidence.contractName" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.selectedContractEvidence.binaryToolName" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.observedNotSelectedEvidence.selectionStatus"
+    json
+
 let assert_replay_artifact scenario json =
   let status, phase, code, outcome, proof_outputs_expected =
     scenario_expectation scenario
@@ -16869,6 +16961,7 @@ let assert_replay_artifact scenario json =
   assert_string [ "externalContractDecision"; "selectedProofRunnerContract" ]
     Cabol_midnight.Official_external_contract.selected_proof_runner_contract
     json;
+  assert_external_contract_decision_evidence (scenario_name scenario) json;
   assert_string
     [ "externalContractDecision"; "preReleaseCandidate"; "selectionStatus" ]
     Cabol_midnight.Official_external_contract.pre_release_selection_status json;
@@ -16907,6 +17000,7 @@ let assert_replay_artifact scenario json =
     "externalContractDecision.selectedProofToolContract" json;
   assert_string_list_contains [ "propertyReplay"; "stableFields" ]
     "externalContractDecision.selectedProofRunnerContract" json;
+  assert_external_contract_decision_stable_fields json;
   assert_string_list_contains [ "propertyReplay"; "stableFields" ]
     "digestBinding.complete" json;
   assert_string_list_contains [ "propertyReplay"; "stableFields" ]
@@ -17542,6 +17636,8 @@ let assert_replay_artifact_self_consistency label json =
     "externalContractDecision.selectedProofToolContract" json;
   assert_string_list_contains [ "propertyReplay"; "stableFields" ]
     "externalContractDecision.selectedProofRunnerContract" json;
+  assert_external_contract_decision_evidence label json;
+  assert_external_contract_decision_stable_fields json;
   assert_string_list_contains [ "propertyReplay"; "stableFields" ]
     "digestBinding.complete" json;
   assert_string_list_contains [ "propertyReplay"; "stableFields" ]
