@@ -3876,7 +3876,8 @@ without exposing raw map keys, values, or malformed ABI payload strings.
 The generated invalid-profile harness now also carries
 `map-lookup-fail-closed` replay payloads for missing selected-key
 membership, omitted selected-key rows, missing map snapshot rows, and
-duplicate normalized map keys.
+duplicate normalized map keys, plus missing and semantically mismatched
+selected-value boundary contracts.
 The missing-selected-key case
 reconstructs a full `LEDGER-MAP-LOOKUP.lookup_balance` replay with
 distinct selected and ledger map keys, expects
@@ -3902,6 +3903,20 @@ The duplicate-normalized-key case emits two ABI-derived
 `official-proof-runner-replay-duplicate-map-key:input-adapter:ledgerSnapshots:balances`,
 and proves no snapshot, selected-entry, or selected-value derived proof
 inputs are materialized.
+The missing-selected-value-boundary and selected-value-boundary-mismatch
+cases keep a valid selected key and ledger snapshot, require
+`membershipMatched: true` / `selectedValuePresent: true`, then remove
+`mapLookupEvidence.balances.selectedValueBoundary` or make its semantic
+boundary fingerprint disagree with `mapBoundary.value`. They fail at
+`input-adapter:mapLookupEvidence:balances.selectedValue` with
+`official-proof-runner-replay-map-lookup-selected-value-boundary-missing`
+or
+`official-proof-runner-replay-map-lookup-selected-value-boundary-mismatch`,
+record `selectedValueBoundaryStatus` as
+`blocked-selected-value-boundary-missing` or
+`blocked-selected-value-boundary-mismatch`, keep the snapshot commitment
+proof input materialized, and prove no selected-entry commitment or
+selected-value derived proof input is materialized.
 Generated map ABI, proof-spoof, and fail-closed replay files now also
 digest-bind the `ledger-map-lookup` Midnight ABI plus the official-direct
 `mapLookupEvidenceLowering` evidence text.
@@ -4027,7 +4042,8 @@ ABI-boundary adapter/proof-setup failures, map proof ABI contract
 failures, replay-supplied map proof-semantic spoofing
 (`derivedProofInputs`, `mapLookupEvidence`, `membershipProof`, and
 `selectedValueMembershipBinding`), missing-selected-key membership,
-omitted selected-key row, missing-snapshot and duplicate-normalized-key
+omitted selected-key row, missing-snapshot, duplicate-normalized-key,
+missing-selected-value-boundary, and selected-value-boundary-mismatch
 map lookup fail-closed
 evidence, and malformed
 direct-emitter artifact failures.
@@ -6034,12 +6050,13 @@ machine diagnostic row and ABI/evidence digests.
 injects the forbidden proof-semantic section or field from the replay
 payload, and requires the adapter to reject it while keeping supplied
 proof material redacted. `payloadKind: "map-lookup-fail-closed"`
-remains exact for membership-miss, omitted selected-key-row, and
-missing-snapshot cases.
-The current generated invalid replay directory has 48 supported/valid
-files; production replay reports 37 exact files and 11 generic files,
-with all generated map ABI contract, map proof-spoof, and map lookup
-fail-closed files exact-checked.
+remains exact for membership-miss, omitted selected-key-row,
+missing-snapshot, duplicate-normalized-key, missing selected-value
+boundary, and selected-value boundary mismatch cases.
+The current `--count 56` generated invalid replay directory has 105
+supported/valid files; production replay reports 62 exact files and 43
+generic files, with all generated map ABI contract, map proof-spoof, and
+map lookup fail-closed files exact-checked.
 Production `cabol replay` now exact-checks generated direct-comparison
 wrappers too: wrapper files report `exactReplay: true` only when the
 embedded raw `contract.direct-zkir-comparison.json` is self-consistent and
@@ -6141,10 +6158,11 @@ duplicate selected keys are serialized as typed `value.mapEntries`
 ledger snapshots, validated against ABI `mapBoundary` rows, exact-checked
 by `generated-model-invalid-replay-file`, and byte-exact under
 `generated-model-invalid-replay-determinism`. The wider invalid replay
-directory now contains 102 replay files at `--count 56`, including these
-20 generated map-boundary component failures. This remains replay and
-input-adapter hardening only; it does not promote map lookup membership
-or map output semantics.
+directory now contains 105 replay files at `--count 56`, including these
+20 generated map-boundary component failures and the six canonical map
+lookup fail-closed fixture classes. This remains replay and input-adapter
+hardening only; it does not promote map lookup membership or map output
+semantics.
 It also covers the pure-hash public-entry replay payloads:
 `successful-replay` and `verified-success` carry the exact 32-byte
 `passing_secret`, and `overwide-public-input` carries the one-byte-long

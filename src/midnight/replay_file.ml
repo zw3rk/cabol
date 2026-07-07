@@ -1032,6 +1032,7 @@ let map_abi_nested_replacement label field nested_field =
   | "mapSnapshotCommitment", "digestAlgorithm" ->
       Ok (`String "wrong-map-digest")
   | "selectedEntryCommitment", "fieldByteWidths" -> Ok (`List [ `Int 32 ])
+  | "selectedValueBoundary", "compactType" -> Ok (`String "Uint<32>")
   | "membershipProof", "bindingKind" ->
       Ok (`String "wrong-membership-binding-kind")
   | "selectedValueMembershipBinding", "status" -> Ok (`String "pretend-promoted")
@@ -1629,6 +1630,10 @@ let generated_map_lookup_fail_closed_replay json payload =
       let duplicate_map_key =
         String.equal case_name "duplicate-normalized-key"
       in
+      let selected_value_boundary_case =
+        String.equal case_name "missing-selected-value-boundary"
+        || String.equal case_name "selected-value-boundary-mismatch"
+      in
       let include_selected_key =
         not (String.equal case_name "missing-selected-key-row")
       in
@@ -1670,9 +1675,39 @@ let generated_map_lookup_fail_closed_replay json payload =
                     replay_input
                 in
                 let validation =
+                  let midnight_abi_for_validation =
+                    if selected_value_boundary_case then
+                      match
+                        mutate_map_lookup_evidence_contract_field
+                          "map lookup fail-closed" "selectedValueBoundary"
+                          (if
+                             String.equal case_name
+                               "selected-value-boundary-mismatch"
+                           then "compactType"
+                           else "")
+                          (if
+                             String.equal case_name
+                               "selected-value-boundary-mismatch"
+                           then "malformed-nested-field"
+                           else "missing")
+                          midnight_abi
+                      with
+                      | Ok abi -> abi
+                      | Error errors ->
+                          `Assoc
+                            [
+                              ( "cabolReplayInternalMutationErrors",
+                                `List
+                                  (List.map
+                                     (fun error -> `String error)
+                                     errors) );
+                            ]
+                    else midnight_abi
+                  in
                   Backend.official_replay_input_validation_json
                     ~requested_official:true ~output_dir:dir
-                    ~midnight_abi ~proof_artifacts_file
+                    ~midnight_abi:midnight_abi_for_validation
+                    ~proof_artifacts_file
                     ~replay_input_path:(Some replay_input_path)
                 in
                 if validation.Backend.replay_input_valid then
@@ -1690,6 +1725,9 @@ let generated_map_lookup_fail_closed_replay json payload =
                   let expected_fragment =
                     if duplicate_key_case then
                       expected_code ^ ":input-adapter:ledgerSnapshots:" ^ map_name
+                    else if selected_value_boundary_case then
+                      expected_code ^ ":input-adapter:mapLookupEvidence:"
+                      ^ map_name ^ ".selectedValue"
                     else
                       expected_code ^ ":input-adapter:mapLookupEvidence:"
                       ^ map_name
@@ -1714,19 +1752,27 @@ let generated_map_lookup_fail_closed_replay json payload =
                     in
                     if duplicate_key_case then base
                     else
-                      base
-                      |> require_json_contains "map lookup fail-closed"
-                           {|"section":"mapLookupEvidence"|} validation_json
-                      |> require_json_contains "map lookup fail-closed"
-                           {|"membershipMatched":false|} validation_json
-                      |> require_json_contains "map lookup fail-closed"
-                           {|"membershipProofRequired":true|} validation_json
-                      |> require_json_contains "map lookup fail-closed"
-                           {|"membershipProofStatus":"blocked-official-map-membership-proof-not-lowered"|}
-                           validation_json
-                      |> require_json_contains "map lookup fail-closed"
-                           {|"selectedValueMembershipBindingStatus":"blocked-map-membership-proof-not-lowered"|}
-                           validation_json
+                      let base =
+                        base
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"section":"mapLookupEvidence"|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"membershipProofRequired":true|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"membershipProofStatus":"blocked-official-map-membership-proof-not-lowered"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedValueMembershipBindingStatus":"blocked-map-membership-proof-not-lowered"|}
+                             validation_json
+                      in
+                      if selected_value_boundary_case then
+                        base
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"membershipMatched":true|} validation_json
+                      else
+                        base
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"membershipMatched":false|} validation_json
                   in
                   let case_errors =
                     match case_name with
@@ -1830,6 +1876,82 @@ let generated_map_lookup_fail_closed_replay json payload =
                         |> require_json_contains "map lookup fail-closed"
                              {|"section":"ledgerSnapshots"|} validation_json
                         |> require_json_not_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-snapshot-commitment"|}
+                             validation_json
+                        |> require_json_not_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+                             validation_json
+                        |> require_json_not_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-selected-value"|}
+                             validation_json
+                    | "missing-selected-value-boundary" ->
+                        []
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotPresent":true|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedKeyValuePresent":true|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedValuePresent":true|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"blockedBySelectedKeyValidation":false|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"blockedByMapValidation":false|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotCommitmentPresent":true|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotCommitmentStatus":"adapter-snapshot-commitment-computed"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedEntryCommitmentMaterialPresent":false|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedEntryCommitmentStatus":"blocked-selected-entry-commitment-material-unavailable"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedValueBoundaryStatus":"blocked-selected-value-boundary-missing"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-snapshot-commitment"|}
+                             validation_json
+                        |> require_json_not_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+                             validation_json
+                        |> require_json_not_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-selected-value"|}
+                             validation_json
+                    | "selected-value-boundary-mismatch" ->
+                        []
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotPresent":true|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedKeyValuePresent":true|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedValuePresent":true|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"blockedBySelectedKeyValidation":false|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"blockedByMapValidation":false|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotCommitmentPresent":true|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotCommitmentStatus":"adapter-snapshot-commitment-computed"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedEntryCommitmentMaterialPresent":false|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedEntryCommitmentStatus":"blocked-selected-entry-commitment-material-unavailable"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedValueBoundaryStatus":"blocked-selected-value-boundary-mismatch"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
                              {|"derivationKind":"map-lookup-snapshot-commitment"|}
                              validation_json
                         |> require_json_not_contains "map lookup fail-closed"

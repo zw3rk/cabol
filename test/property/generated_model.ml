@@ -397,6 +397,8 @@ type map_lookup_fail_closed_case =
   | Map_lookup_missing_selected_key_row
   | Map_lookup_missing_snapshot
   | Map_lookup_duplicate_normalized_key
+  | Map_lookup_missing_selected_value_boundary
+  | Map_lookup_selected_value_boundary_mismatch
 
 type map_lookup_fail_closed_fixture = {
   map_lookup_fixture_id : model_id;
@@ -1510,6 +1512,10 @@ let map_lookup_fail_closed_case_name = function
   | Map_lookup_missing_selected_key_row -> "missing-selected-key-row"
   | Map_lookup_missing_snapshot -> "missing-snapshot"
   | Map_lookup_duplicate_normalized_key -> "duplicate-normalized-key"
+  | Map_lookup_missing_selected_value_boundary ->
+      "missing-selected-value-boundary"
+  | Map_lookup_selected_value_boundary_mismatch ->
+      "selected-value-boundary-mismatch"
 
 let map_lookup_fail_closed_failure_code = function
   | Map_lookup_missing_selected_key ->
@@ -1520,12 +1526,20 @@ let map_lookup_fail_closed_failure_code = function
       "official-proof-runner-replay-map-lookup-snapshot-not-found"
   | Map_lookup_duplicate_normalized_key ->
       "official-proof-runner-replay-duplicate-map-key"
+  | Map_lookup_missing_selected_value_boundary ->
+      "official-proof-runner-replay-map-lookup-selected-value-boundary-missing"
+  | Map_lookup_selected_value_boundary_mismatch ->
+      "official-proof-runner-replay-map-lookup-selected-value-boundary-mismatch"
 
 let map_lookup_fail_closed_source_construct = function
   | Map_lookup_missing_selected_key -> "mapLookupEvidence.balances"
   | Map_lookup_missing_selected_key_row -> "mapLookupEvidence.account_key"
   | Map_lookup_missing_snapshot -> "ledgerSnapshots.balances"
   | Map_lookup_duplicate_normalized_key -> "ledgerSnapshots.balances"
+  | Map_lookup_missing_selected_value_boundary ->
+      "mapLookupEvidence.balances.selectedValueBoundary"
+  | Map_lookup_selected_value_boundary_mismatch ->
+      "mapLookupEvidence.balances.selectedValueBoundary"
 
 let map_lookup_fail_closed_fixture case =
   let case_name = map_lookup_fail_closed_case_name case in
@@ -1557,6 +1571,8 @@ let map_lookup_fail_closed_fixtures () =
     Map_lookup_missing_selected_key_row;
     Map_lookup_missing_snapshot;
     Map_lookup_duplicate_normalized_key;
+    Map_lookup_missing_selected_value_boundary;
+    Map_lookup_selected_value_boundary_mismatch;
   ]
   |> List.map map_lookup_fail_closed_fixture
 

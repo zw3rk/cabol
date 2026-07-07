@@ -7210,6 +7210,52 @@ let map_lookup_evidence_selected_value_boundary evidence =
   | `Assoc _ as boundary -> Some boundary
   | _ -> None
 
+let rec map_lookup_boundary_semantic_fingerprint boundary =
+  let string_field name =
+    match assoc_string name boundary with
+    | Some value -> [ name ^ "=" ^ value ]
+    | None -> []
+  in
+  let int_field name =
+    match assoc name boundary with
+    | Some (`Int value) -> [ name ^ "=" ^ string_of_int value ]
+    | _ -> []
+  in
+  let bool_field name =
+    match assoc name boundary with
+    | Some (`Bool value) -> [ name ^ "=" ^ string_of_bool value ]
+    | _ -> []
+  in
+  let base =
+    string_field "boundaryKind" @ string_field "compactType"
+    @ string_field "byteLengthPolicy" @ string_field "vectorElementType"
+    @ string_field "vectorElementKind" @ int_field "exactByteLength"
+    @ int_field "maxByteLength" @ int_field "occursCount"
+    @ bool_field "required"
+  in
+  let map_fields =
+    match field_or_null "mapBoundary" boundary with
+    | `Assoc _ as map_boundary ->
+        let component_fingerprint name =
+          match assoc name map_boundary with
+          | Some (`Assoc _ as component) ->
+              [
+                "map." ^ name ^ "={"
+                ^ map_lookup_boundary_semantic_fingerprint component
+                ^ "}";
+              ]
+          | _ -> []
+        in
+        component_fingerprint "key" @ component_fingerprint "value"
+    | _ -> []
+  in
+  String.concat ";" (base @ map_fields)
+
+let map_lookup_boundaries_semantically_match left right =
+  String.equal
+    (map_lookup_boundary_semantic_fingerprint left)
+    (map_lookup_boundary_semantic_fingerprint right)
+
 type map_lookup_contract_expected_value =
   | Expected_string of string
   | Expected_bool of bool
@@ -9397,7 +9443,8 @@ let map_lookup_evidence_contract_failures ~map_name evidence =
 let redacted_map_lookup_evidence_row_json (evidence : Yojson.Safe.t) ~map_name
     ~selected_key_compact ~map_snapshot_present ~selected_key_present
     ~membership_matched ~selected_value_present ~blocked_by_map_validation
-    ~blocked_by_selected_key_validation ~map_snapshot_commitment
+    ~blocked_by_selected_key_validation ~selected_value_boundary_status
+    ~map_snapshot_commitment
     ~selected_entry_commitment_material =
   let commitment_digest, commitment_algorithm, commitment_entry_count =
     match map_snapshot_commitment with
@@ -9433,6 +9480,7 @@ let redacted_map_lookup_evidence_row_json (evidence : Yojson.Safe.t) ~map_name
       ("selectedKeyValuePresent", `Bool selected_key_present);
       ("membershipMatched", `Bool membership_matched);
       ("selectedValuePresent", `Bool selected_value_present);
+      ("selectedValueBoundaryStatus", `String selected_value_boundary_status);
       ( "mapSnapshotCommitmentContractPresent",
         `Bool (Option.is_some snapshot_commitment_contract) );
       ( "selectedEntryCommitmentContractPresent",
@@ -9640,32 +9688,62 @@ let replay_map_lookup_evidence_validation (adapter_row : Yojson.Safe.t)
          let selected_value_boundary =
            map_lookup_evidence_selected_value_boundary evidence
          in
-         let selected_value_failures =
-           match (matched_entry, selected_value_boundary) with
-           | Some (`Assoc _ as entry), Some value_boundary -> (
-               match assoc "value" entry with
-               | Some value_payload ->
-                   replay_value_validation_failures_named ~section
-                     ~name:(map_name ^ ".selectedValue")
-                     (replay_boundary_named (map_name ^ ".selectedValue")
-                        value_boundary)
-                     value_payload
-               | None ->
+         let map_value_boundary =
+           Option.bind map_boundary (fun boundary ->
+               map_component_boundary boundary "value")
+         in
+         let selected_value_boundary_status, selected_value_boundary_failures =
+           match (selected_value_boundary, map_value_boundary) with
+           | Some selected_boundary, Some map_value_boundary ->
+               if
+                 map_lookup_boundaries_semantically_match selected_boundary
+                   map_value_boundary
+               then ("selected-value-boundary-matches-map-value", [])
+               else
+                 ( "blocked-selected-value-boundary-mismatch",
                    [
                      fail (map_name ^ ".selectedValue")
-                       "official-proof-runner-replay-map-lookup-selected-value-missing";
-                   ])
+                       "official-proof-runner-replay-map-lookup-selected-value-boundary-mismatch";
+                   ] )
+           | None, _ when Option.is_some matched_entry ->
+               ("blocked-selected-value-boundary-missing", [])
+           | None, _ -> ("blocked-selected-value-boundary-unavailable", [])
            | Some _, None ->
-               [
-                 fail (map_name ^ ".selectedValue")
-                   "official-proof-runner-replay-map-lookup-selected-value-boundary-missing";
-               ]
-           | Some _, Some _ ->
-               [
-                 fail (map_name ^ ".selectedValue")
-                   "official-proof-runner-replay-map-lookup-selected-entry-invalid";
-               ]
-           | None, _ -> []
+               ( "blocked-map-value-boundary-unavailable",
+                 [
+                   fail (map_name ^ ".selectedValue")
+                     "official-proof-runner-replay-map-lookup-selected-value-boundary-mismatch";
+                 ] )
+         in
+         let selected_value_failures =
+           match selected_value_boundary_failures with
+           | _ :: _ as failures -> failures
+           | [] -> (
+               match (matched_entry, selected_value_boundary) with
+               | Some (`Assoc _ as entry), Some value_boundary -> (
+                   match assoc "value" entry with
+                   | Some value_payload ->
+                       replay_value_validation_failures_named ~section
+                         ~name:(map_name ^ ".selectedValue")
+                         (replay_boundary_named (map_name ^ ".selectedValue")
+                            value_boundary)
+                         value_payload
+                   | None ->
+                       [
+                         fail (map_name ^ ".selectedValue")
+                           "official-proof-runner-replay-map-lookup-selected-value-missing";
+                       ])
+               | Some _, None ->
+                   [
+                     fail (map_name ^ ".selectedValue")
+                       "official-proof-runner-replay-map-lookup-selected-value-boundary-missing";
+                   ]
+               | Some _, Some _ ->
+                   [
+                     fail (map_name ^ ".selectedValue")
+                       "official-proof-runner-replay-map-lookup-selected-entry-invalid";
+                   ]
+               | None, _ -> [])
          in
          let selected_entry_commitment_material =
            if selected_value_failures = [] then
@@ -9763,6 +9841,7 @@ let replay_map_lookup_evidence_validation (adapter_row : Yojson.Safe.t)
              ~selected_value_present
              ~blocked_by_map_validation:(map_validation_failures <> [])
              ~blocked_by_selected_key_validation:(selected_key_failures <> [])
+             ~selected_value_boundary_status
              ~map_snapshot_commitment
              ~selected_entry_commitment_material
          in

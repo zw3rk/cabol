@@ -106,8 +106,9 @@ including recursive key/value checks, wrong-domain component rejection,
 short fixed-byte component rejection, bad integer/Field range rejection,
 and duplicate-key rejection. The generated invalid replay writer now
 persists those map-boundary component failures as standalone replay files:
-at `--count 56`, the invalid replay directory contains 102 files,
-including 20 generated map-boundary key/value failure artifacts that
+at `--count 56`, the invalid replay directory contains 105 files,
+including 20 generated map-boundary key/value failure artifacts and the
+six canonical map lookup fail-closed fixture classes that
 `generated-model-invalid-replay-file` can exact-check without rerunning
 the generator. The
 generated replay-schema property also now derives and validates
@@ -287,7 +288,9 @@ canonical `LEDGER-MAP-LOOKUP` ABI/replay input and rerunning the adapter:
 `payloadKind: "map-abi-contract"` ABI contract mutations,
 `payloadKind: "map-proof-spoof"` forbidden proof-semantic replay
 fields/sections, and `payloadKind: "map-lookup-fail-closed"`
-membership-miss, omitted selected-key-row, and missing-snapshot fixtures.
+membership-miss, omitted selected-key-row, missing-snapshot,
+duplicate-normalized-key, missing selected-value boundary, and
+selected-value boundary mismatch fixtures.
 It now also exact-checks generated direct-comparison wrapper files against the
 embedded raw comparison artifact and
 `manifest.directZkirComparisonStatus`, rejecting tampered manifest
@@ -640,7 +643,8 @@ missing/non-object/nested-malformed shape matrix for that ABI contract
 surface, plus replay-supplied map proof-semantic spoofing of
 `derivedProofInputs`, `mapLookupEvidence`, `membershipProof`, and
 `selectedValueMembershipBinding`, plus missing-selected-key membership,
-omitted selected-key row, missing-snapshot, and duplicate-normalized-key
+omitted selected-key row, missing-snapshot, duplicate-normalized-key,
+missing selected-value boundary, and selected-value boundary mismatch
 map-lookup fail-closed
 paths; it shrink-locks the
 field/shape, spoof case, or fail-closed case while persisting only
@@ -652,7 +656,12 @@ proof inputs absent. The duplicate-normalized-key generated replay keeps
 the snapshot row present but emits two ABI-shaped `value.mapEntries`
 with the same normalized key, expects
 `official-proof-runner-replay-duplicate-map-key:input-adapter:ledgerSnapshots:balances`,
-and also proves no map-derived proof inputs materialize. Generated map
+and also proves no map-derived proof inputs materialize. The
+selected-value boundary cases keep membership matched and the selected
+value present, but fail closed if `selectedValueBoundary` is missing or
+semantically disagrees with `mapBoundary.value`; they record
+`selectedValueBoundaryStatus`, keep only the snapshot commitment proof
+input, and block selected-entry/selected-value proof inputs. Generated map
 replay files now also digest-bind the
 `ledger-map-lookup` Midnight ABI and official-direct
 `mapLookupEvidenceLowering` evidence text.

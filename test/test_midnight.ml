@@ -44321,6 +44321,9 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
     {|"membershipMatched":true|} valid_json;
   assert_contains "map replay validation confirms selected value binding"
     {|"selectedValuePresent":true|} valid_json;
+  assert_contains "map replay validation records selected value boundary match"
+    {|"selectedValueBoundaryStatus":"selected-value-boundary-matches-map-value"|}
+    valid_json;
   assert_contains "map replay validation records map commitment"
     {|"mapSnapshotCommitmentPresent":true|} valid_json;
   assert_contains "map replay validation records map commitment digest"
@@ -44499,6 +44502,122 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
     "selectedValueMembershipBinding"
     "official-proof-runner-replay-map-lookup-selected-value-membership-binding-contract-missing:input-adapter:mapLookupEvidence:balances"
     {|"selectedValueMembershipBindingStatus":"blocked-map-selected-value-membership-contract-missing"|};
+  let missing_selected_value_boundary_abi =
+    mutate_map_lookup_evidence_contract_field "selectedValueBoundary" None
+      midnight_abi
+  in
+  let missing_selected_value_boundary =
+    validate ~midnight_abi_json:missing_selected_value_boundary_abi
+      "abi_missing_selected_value_boundary" valid_ledger_snapshots
+  in
+  assert_bool "map replay missing selected-value boundary should fail validation"
+    (not
+       missing_selected_value_boundary
+         .Cabol_midnight.Backend.replay_input_valid);
+  let missing_selected_value_boundary_failures =
+    String.concat "\n"
+      missing_selected_value_boundary
+        .Cabol_midnight.Backend.replay_input_failures
+  in
+  assert_contains
+    "map replay missing selected-value boundary records selected value failure"
+    "official-proof-runner-replay-map-lookup-selected-value-boundary-missing:input-adapter:mapLookupEvidence:balances.selectedValue"
+    missing_selected_value_boundary_failures;
+  let missing_selected_value_boundary_json =
+    Yojson.Safe.to_string
+      missing_selected_value_boundary.Cabol_midnight.Backend.replay_input_json
+  in
+  assert_contains
+    "map replay missing selected-value boundary records evidence row"
+    {|"section":"mapLookupEvidence"|} missing_selected_value_boundary_json;
+  assert_contains
+    "map replay missing selected-value boundary keeps membership matched"
+    {|"membershipMatched":true|} missing_selected_value_boundary_json;
+  assert_contains
+    "map replay missing selected-value boundary records selected value present"
+    {|"selectedValuePresent":true|} missing_selected_value_boundary_json;
+  assert_contains
+    "map replay missing selected-value boundary records snapshot material"
+    {|"mapSnapshotCommitmentStatus":"adapter-snapshot-commitment-computed"|}
+    missing_selected_value_boundary_json;
+  assert_contains
+    "map replay missing selected-value boundary materializes snapshot proof input"
+    {|"derivationKind":"map-lookup-snapshot-commitment"|}
+    missing_selected_value_boundary_json;
+  assert_contains
+    "map replay missing selected-value boundary blocks selected-entry material"
+    {|"selectedEntryCommitmentMaterialPresent":false|}
+    missing_selected_value_boundary_json;
+  assert_contains
+    "map replay missing selected-value boundary records selected-entry unavailable"
+    {|"selectedEntryCommitmentStatus":"blocked-selected-entry-commitment-material-unavailable"|}
+    missing_selected_value_boundary_json;
+  assert_contains
+    "map replay missing selected-value boundary records boundary status"
+    {|"selectedValueBoundaryStatus":"blocked-selected-value-boundary-missing"|}
+    missing_selected_value_boundary_json;
+  assert_not_contains
+    "map replay missing selected-value boundary does not materialize selected-entry proof input"
+    {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+    missing_selected_value_boundary_json;
+  assert_not_contains
+    "map replay missing selected-value boundary does not materialize selected-value proof input"
+    {|"derivationKind":"map-lookup-selected-value"|}
+    missing_selected_value_boundary_json;
+  assert_not_contains
+    "map replay missing selected-value boundary does not echo selected key"
+    key_hex missing_selected_value_boundary_json;
+  let mismatched_selected_value_boundary_abi =
+    mutate_map_lookup_evidence_contract_nested_field "selectedValueBoundary"
+      "compactType" (Some (`String "Uint<32>")) midnight_abi
+  in
+  let mismatched_selected_value_boundary =
+    validate ~midnight_abi_json:mismatched_selected_value_boundary_abi
+      "abi_mismatched_selected_value_boundary" valid_ledger_snapshots
+  in
+  assert_bool
+    "map replay mismatched selected-value boundary should fail validation"
+    (not
+       mismatched_selected_value_boundary
+         .Cabol_midnight.Backend.replay_input_valid);
+  let mismatched_selected_value_boundary_failures =
+    String.concat "\n"
+      mismatched_selected_value_boundary
+        .Cabol_midnight.Backend.replay_input_failures
+  in
+  assert_contains
+    "map replay mismatched selected-value boundary records selected value failure"
+    "official-proof-runner-replay-map-lookup-selected-value-boundary-mismatch:input-adapter:mapLookupEvidence:balances.selectedValue"
+    mismatched_selected_value_boundary_failures;
+  let mismatched_selected_value_boundary_json =
+    Yojson.Safe.to_string
+      mismatched_selected_value_boundary.Cabol_midnight.Backend.replay_input_json
+  in
+  assert_contains
+    "map replay mismatched selected-value boundary keeps membership matched"
+    {|"membershipMatched":true|} mismatched_selected_value_boundary_json;
+  assert_contains
+    "map replay mismatched selected-value boundary records selected value present"
+    {|"selectedValuePresent":true|} mismatched_selected_value_boundary_json;
+  assert_contains
+    "map replay mismatched selected-value boundary records boundary mismatch"
+    {|"selectedValueBoundaryStatus":"blocked-selected-value-boundary-mismatch"|}
+    mismatched_selected_value_boundary_json;
+  assert_contains
+    "map replay mismatched selected-value boundary materializes snapshot proof input"
+    {|"derivationKind":"map-lookup-snapshot-commitment"|}
+    mismatched_selected_value_boundary_json;
+  assert_not_contains
+    "map replay mismatched selected-value boundary does not materialize selected-entry proof input"
+    {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+    mismatched_selected_value_boundary_json;
+  assert_not_contains
+    "map replay mismatched selected-value boundary does not materialize selected-value proof input"
+    {|"derivationKind":"map-lookup-selected-value"|}
+    mismatched_selected_value_boundary_json;
+  assert_not_contains
+    "map replay mismatched selected-value boundary does not echo selected key"
+    key_hex mismatched_selected_value_boundary_json;
   assert_tampered_abi_contract
     ~replacement:(`String "malformed-membership-proof-contract")
     "abi_malformed_membership_proof_contract" "membershipProof"

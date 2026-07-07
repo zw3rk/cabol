@@ -9676,8 +9676,8 @@ let assert_generated_map_proof_spoof_fixtures () =
 
 let assert_generated_map_lookup_fail_closed_fixtures () =
   let fixtures = Model.map_lookup_fail_closed_fixtures () in
-  if List.length fixtures <> 4 then
-    failwith "generated map lookup fail-closed fixture matrix must have 4 cases";
+  if List.length fixtures <> 6 then
+    failwith "generated map lookup fail-closed fixture matrix must have 6 cases";
   fixtures
   |> List.iter (fun fixture ->
          assert_no_model_violations
@@ -11522,6 +11522,12 @@ let map_lookup_fail_closed_replay_input
       map_abi_contract_replay_input_for ~contract_name:fixture.contract_name
         ~circuit_name:fixture.circuit_name ~map_name:fixture.map_name
         ~duplicate_map_key:true ()
+  | Model.Map_lookup_missing_selected_value_boundary ->
+      map_abi_contract_replay_input_for ~contract_name:fixture.contract_name
+        ~circuit_name:fixture.circuit_name ~map_name:fixture.map_name ()
+  | Model.Map_lookup_selected_value_boundary_mismatch ->
+      map_abi_contract_replay_input_for ~contract_name:fixture.contract_name
+        ~circuit_name:fixture.circuit_name ~map_name:fixture.map_name ()
 
 let map_lookup_fail_closed_replay_payload
     (fixture : Model.map_lookup_fail_closed_fixture) =
@@ -11546,6 +11552,18 @@ let map_lookup_fail_closed_replay_payload
             (Cabol_midnight.Backend.sha256_hex map_lookup_selected_key_hex) )
     | Model.Map_lookup_missing_snapshot -> (true, false, false, `Null)
     | Model.Map_lookup_duplicate_normalized_key ->
+        ( true,
+          true,
+          true,
+          `String
+            (Cabol_midnight.Backend.sha256_hex map_lookup_selected_key_hex) )
+    | Model.Map_lookup_missing_selected_value_boundary ->
+        ( true,
+          true,
+          true,
+          `String
+            (Cabol_midnight.Backend.sha256_hex map_lookup_selected_key_hex) )
+    | Model.Map_lookup_selected_value_boundary_mismatch ->
         ( true,
           true,
           true,
@@ -14033,6 +14051,7 @@ let map_abi_nested_replacement label field nested_field =
   | "mapSnapshotCommitment", "digestAlgorithm" ->
       `String "wrong-map-digest"
   | "selectedEntryCommitment", "fieldByteWidths" -> `List [ `Int 32 ]
+  | "selectedValueBoundary", "compactType" -> `String "Uint<32>"
   | "membershipProof", "bindingKind" ->
       `String "wrong-membership-binding-kind"
   | "selectedValueMembershipBinding", "status" ->
@@ -14349,6 +14368,12 @@ let assert_map_lookup_fail_closed_invalid_replay label (json : Yojson.Safe.t) =
     | "duplicate-normalized-key" ->
         map_abi_contract_replay_input_for ~contract_name ~circuit_name ~map_name
           ~duplicate_map_key:true ()
+    | "missing-selected-value-boundary" ->
+        map_abi_contract_replay_input_for ~contract_name ~circuit_name ~map_name
+          ()
+    | "selected-value-boundary-mismatch" ->
+        map_abi_contract_replay_input_for ~contract_name ~circuit_name ~map_name
+          ()
     | _ ->
         failwith (label ^ " unsupported map lookup fail-closed case " ^ case_name)
   in
@@ -14375,6 +14400,15 @@ let assert_map_lookup_fail_closed_invalid_replay label (json : Yojson.Safe.t) =
     json;
   assert_private_values_redacted label payload;
   let abi = replay_abi_json label abi_fixture in
+  let abi =
+    if String.equal case_name "missing-selected-value-boundary" then
+      mutate_map_lookup_evidence_contract_field label "selectedValueBoundary" ""
+        "missing" abi
+    else if String.equal case_name "selected-value-boundary-mismatch" then
+      mutate_map_lookup_evidence_contract_field label "selectedValueBoundary"
+        "compactType" "malformed-nested-field" abi
+    else abi
+  in
   let dir = make_temp_dir "cabol_generated_map_lookup_fail_closed_replay" in
   let proof_artifacts_file = Filename.concat dir "contract.proof-artifacts.json" in
   let replay_input_path =
@@ -14397,9 +14431,16 @@ let assert_map_lookup_fail_closed_invalid_replay label (json : Yojson.Safe.t) =
   let duplicate_key_case =
     String.equal case_name "duplicate-normalized-key"
   in
+  let selected_value_boundary_case =
+    String.equal case_name "missing-selected-value-boundary"
+    || String.equal case_name "selected-value-boundary-mismatch"
+  in
   let expected_failure_fragment =
     if duplicate_key_case then
       expected_code ^ ":input-adapter:ledgerSnapshots:" ^ map_name
+    else if selected_value_boundary_case then
+      expected_code ^ ":input-adapter:mapLookupEvidence:" ^ map_name
+      ^ ".selectedValue"
     else expected_code ^ ":input-adapter:mapLookupEvidence:" ^ map_name
   in
   assert_contains_text label expected_failure_fragment failures;
@@ -14408,7 +14449,10 @@ let assert_map_lookup_fail_closed_invalid_replay label (json : Yojson.Safe.t) =
   in
   if not duplicate_key_case then (
     assert_contains_text label {|"section":"mapLookupEvidence"|} validation_json;
-    assert_contains_text label {|"membershipMatched":false|} validation_json);
+    assert_contains_text label
+      (if selected_value_boundary_case then {|"membershipMatched":true|}
+       else {|"membershipMatched":false|})
+      validation_json);
   (match case_name with
   | "missing-selected-key" ->
       assert_contains_text label {|"mapSnapshotPresent":true|} validation_json;
@@ -14487,6 +14531,72 @@ let assert_map_lookup_fail_closed_invalid_replay label (json : Yojson.Safe.t) =
   | "duplicate-normalized-key" ->
       assert_contains_text label {|"section":"ledgerSnapshots"|} validation_json;
       assert_not_contains_text label
+        {|"derivationKind":"map-lookup-snapshot-commitment"|}
+        validation_json;
+      assert_not_contains_text label
+        {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+        validation_json;
+      assert_not_contains_text label
+        {|"derivationKind":"map-lookup-selected-value"|} validation_json
+  | "missing-selected-value-boundary" ->
+      assert_contains_text label {|"mapSnapshotPresent":true|} validation_json;
+      assert_contains_text label {|"selectedKeyValuePresent":true|}
+        validation_json;
+      assert_contains_text label {|"membershipMatched":true|} validation_json;
+      assert_contains_text label {|"selectedValuePresent":true|}
+        validation_json;
+      assert_contains_text label {|"blockedBySelectedKeyValidation":false|}
+        validation_json;
+      assert_contains_text label {|"blockedByMapValidation":false|}
+        validation_json;
+      assert_contains_text label {|"mapSnapshotCommitmentPresent":true|}
+        validation_json;
+      assert_contains_text label
+        {|"mapSnapshotCommitmentStatus":"adapter-snapshot-commitment-computed"|}
+        validation_json;
+      assert_contains_text label
+        {|"selectedEntryCommitmentMaterialPresent":false|}
+        validation_json;
+      assert_contains_text label
+        {|"selectedEntryCommitmentStatus":"blocked-selected-entry-commitment-material-unavailable"|}
+        validation_json;
+      assert_contains_text label
+        {|"selectedValueBoundaryStatus":"blocked-selected-value-boundary-missing"|}
+        validation_json;
+      assert_contains_text label
+        {|"derivationKind":"map-lookup-snapshot-commitment"|}
+        validation_json;
+      assert_not_contains_text label
+        {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+        validation_json;
+      assert_not_contains_text label
+        {|"derivationKind":"map-lookup-selected-value"|} validation_json
+  | "selected-value-boundary-mismatch" ->
+      assert_contains_text label {|"mapSnapshotPresent":true|} validation_json;
+      assert_contains_text label {|"selectedKeyValuePresent":true|}
+        validation_json;
+      assert_contains_text label {|"membershipMatched":true|} validation_json;
+      assert_contains_text label {|"selectedValuePresent":true|}
+        validation_json;
+      assert_contains_text label {|"blockedBySelectedKeyValidation":false|}
+        validation_json;
+      assert_contains_text label {|"blockedByMapValidation":false|}
+        validation_json;
+      assert_contains_text label {|"mapSnapshotCommitmentPresent":true|}
+        validation_json;
+      assert_contains_text label
+        {|"mapSnapshotCommitmentStatus":"adapter-snapshot-commitment-computed"|}
+        validation_json;
+      assert_contains_text label
+        {|"selectedEntryCommitmentMaterialPresent":false|}
+        validation_json;
+      assert_contains_text label
+        {|"selectedEntryCommitmentStatus":"blocked-selected-entry-commitment-material-unavailable"|}
+        validation_json;
+      assert_contains_text label
+        {|"selectedValueBoundaryStatus":"blocked-selected-value-boundary-mismatch"|}
+        validation_json;
+      assert_contains_text label
         {|"derivationKind":"map-lookup-snapshot-commitment"|}
         validation_json;
       assert_not_contains_text label
