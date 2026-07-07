@@ -2316,6 +2316,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `TxInfo` field serializers and V2/V3 pair-data mappers over TxInfo
 > projections. Bank-10 remains optimizer/proof-shape scale until the full
 > `ScriptContext` and CEK stack traversal is controlled.
+> A 2026-07-08 scratch replay in
+> `/tmp/cabol-bank10-current-codex/bank-10-transfer.blaster` applied the
+> same private mapped-TxInfo op-2 null-list shortcut tested on Bank-09.
+> The generated `Blaster.Optimize.Rewriting.OptimizeApp` module compiled,
+> and `Spec`, prep-CEK `Prepared`, and `Obligations` replayed, but the
+> pipefail-checked direct `CabolBlaster.Optimize` build still timed out
+> under the 300s shell cap with no `Optimize.olean`. Do not promote the
+> private mapped-list op-2 shortcut as a Bank-10 fix either; the blocker
+> remains broader optimizer/proof-shape traversal below the native-asset
+> and value-map continuation.
 > A later bank-11 source-pruning pass removed proof-only config,
 > victim-owner mirror, attacker-key mirror, and bank-continuation-lovelace
 > assumptions plus matching unused metadata. A later source pass kept the
