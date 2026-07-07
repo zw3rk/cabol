@@ -4263,6 +4263,18 @@ read as source, map-evidence input-adapter, map-boundary component,
 direct-emitter, and map-proof-output proof-output replay. Broader
 scenario/model/ABI/shrink replay remains open.
 
+MZK-P map lookup fail-closed replay note, 2026-07-08: production
+`cabol replay` now exact-checks that generated
+`payloadKind: "map-lookup-fail-closed"` artifacts cannot claim the new
+read-only map lookup adapter-complete status. Exact replay reruns the
+adapter validation from persisted metadata, requires
+`readOnlyLookupEvidenceComplete: false` and
+`adapter-read-only-map-lookup-evidence-incomplete` for map-evidence
+failure rows, and rejects any
+`adapter-read-only-map-lookup-evidence-complete` status in fail-closed
+artifacts. This is replay hardening only; it does not promote map
+lookup or lower official map membership semantics.
+
 MZK-P direct-emitter replay note, 2026-07-07: production
 `cabol replay` now exact-checks generated invalid
 `payloadKind: "direct-emitter"` artifacts by rerunning the official-direct

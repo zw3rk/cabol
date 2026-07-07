@@ -87,6 +87,10 @@ value, selected-entry commitment, and membership proof using
 `membershipProofBound` and `selectedValueMembershipBindingBound` remain
 false, and map lookup remains blocked on the official root/path
 membership and selected-value membership semantics.
+Production `cabol replay` exact checks now also preserve that boundary:
+generated map lookup fail-closed replay files must keep
+`readOnlyLookupEvidenceComplete: false` / incomplete adapter status and
+must not contain `adapter-read-only-map-lookup-evidence-complete`.
 
 2026-07-04 Midnight vector follow-up: `LINKAGE SECTION` elementary
 `OCCURS N TIMES` arguments now carry static vector metadata through the

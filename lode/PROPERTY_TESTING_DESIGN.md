@@ -2091,6 +2091,17 @@ wrapper scenario name disambiguates them.
 | PBT-M | Initial command surface shipped; CI grouping open | command and CI surface | Keep `make test-property`, `make test-property-pluc`, `make test-property-midnight`, and `make test-property-long` as the local command surface. `test-property-midnight` retains proof-runner, direct-comparison, and invalid replay artifacts; replay-only modes always consume a freshly generated replay directory; production `cabol replay` validates retained directories. | Fast deterministic generated-property runs are CI-safe, long runs retain artifacts on disk, logs point to replay files instead of dumping huge generated sources, and stale replay JSON is removed before retained replay generation. |
 | PBT-N | Last implementation slice | source-level declarations | Parse/typecheck `VERIFICATION DIVISION` / `PROPERTY-TESTING SECTION` forms only after generated replay and command surfaces exist. Normal compile must ignore these declarations for production artifacts. | A contract with property declarations compiles to the same production artifacts as the same contract without them, while property commands execute the declarations through the replay runner. |
 
+PBT-J addendum, 2026-07-08: production `cabol replay` exact-checks
+generated `map-lookup-fail-closed` replay files against the current
+map-evidence completion contract. The exact rerun now rejects any
+fail-closed validation JSON that claims
+`adapter-read-only-map-lookup-evidence-complete`, and for
+`mapLookupEvidence` rows it requires
+`readOnlyLookupEvidenceComplete: false` plus the incomplete adapter
+status. This keeps the generated replay-file layer aligned with the
+new MZK-K adapter-complete evidence without turning map lookup into an
+official success path.
+
 PBT-J addendum, 2026-07-06: production `cabol replay` now also
 validates generated invalid replay `artifactDigests.replayPayload`
 against the actual persisted payload JSON and reports the file invalid on

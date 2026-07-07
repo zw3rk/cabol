@@ -2042,6 +2042,12 @@ let generated_map_lookup_fail_closed_replay json payload =
                            {|"payloadRedacted":true|} validation_json
                       |> require_json_not_contains "map lookup fail-closed"
                            map_lookup_selected_key_hex validation_json
+                      |> require_json_not_contains "map lookup fail-closed"
+                           {|"readOnlyLookupEvidenceComplete":true|}
+                           validation_json
+                      |> require_json_not_contains "map lookup fail-closed"
+                           "adapter-read-only-map-lookup-evidence-complete"
+                           validation_json
                     in
                     if duplicate_key_case then base
                     else
@@ -2057,6 +2063,12 @@ let generated_map_lookup_fail_closed_replay json payload =
                         base
                         |> require_json_contains "map lookup fail-closed"
                              {|"section":"mapLookupEvidence"|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"readOnlyLookupEvidenceComplete":false|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"readOnlyLookupEvidenceStatus":"adapter-read-only-map-lookup-evidence-incomplete"|}
+                             validation_json
                         |> require_json_contains "map lookup fail-closed"
                              {|"membershipProofRequired":true|} validation_json
                         |> require_json_contains "map lookup fail-closed"

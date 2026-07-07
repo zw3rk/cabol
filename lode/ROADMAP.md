@@ -145,7 +145,10 @@ against the staged selected-value, selected-entry, and membership proof
 witnesses. This remains proof-boundary evidence only:
 `membershipProofBound` and `selectedValueMembershipBindingBound` stay
 false until MZK-K pins and lowers the official map root/path membership
-semantics. The staged
+semantics. Production `cabol replay` exact checks now preserve the same
+boundary for generated map lookup fail-closed replay files by requiring
+incomplete read-only evidence status and rejecting any adapter-complete
+status. The staged
 witness callback path now
 accepts `wire.host-call` in
 official-text candidates when the callback returns into
