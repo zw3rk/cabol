@@ -1821,6 +1821,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `Theorems.olean`; a final `simp [txInfoInputsToListData,
 > cabolRunDataListOpResidual]` trace also left the same six residuals.
 > Do not promote shallow mapper/list normalization as Bank-08 closure.
+> A 2026-07-08 explicit list-normalized trace in the same current-run
+> workspace guardedly unfolded the V3 input and V2 output mappers plus
+> `cabolRunDataListOpResidual`; it builds and confirms the output list is
+> already concrete, leaving six `isSuccessful` branches, zero direct
+> `cabolRunDataListOpResidual` terms, twelve `cabolContinueValue 9785`
+> anchors, thirty `txInfo*ToListData` anchors, and twelve `UnMapData`
+> occurrences in 26,821 lines. The matching normalized Blaster theorem
+> still timed out under a 300s shell cap after replaying prep-CEK
+> `Prepared`, with no `TheoremsListNormBlaster.olean`; keep Bank-08 on
+> the broader prepared CEK/value-output continuation tail shared with
+> Bank-07.
 > Bank-09, bank-10, and the bank-11..13 cheque fixtures now carry their
 > remaining obvious runtime-guard witnesses in source; bank-12
 > `Spec`/`Obligations` verifies the new owner-hash witness, but a

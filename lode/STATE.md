@@ -40,7 +40,14 @@
 > continuations; scratch one-step and delayed-`ifThenElse`
 > continuation bridges both compile but still time out under a 300s
 > theorem cap with no `.olean`, so Bank-07 remains deeper CEK
-> continuation/value proof work rather than source Blasterization;
+> continuation/value proof work rather than source Blasterization. A
+> matching Bank-08 list-normalized trace in
+> `/tmp/cabol-bank08-current-run` likewise removes direct
+> `cabolRunDataListOpResidual` terms but leaves six `isSuccessful`
+> branches below twelve `cabolContinueValue 9785` anchors and still
+> times out under a 300s normalized theorem cap with no `.olean`, so
+> Bank-08 is the same prepared CEK/value-tail class rather than mapper
+> or source Blasterization work;
 > Bank-09 is past source-witness work: exact `.prop` unfolding exposes
 > `cabolRunDataListOpResidual 9776`, the earlier residual-error proof is
 > now classified as a hand-isolated negative control, and a scratch
@@ -2885,6 +2892,23 @@ generated project rebuilt `CabolBlaster.Spec`, prep-CEK
 `Theorems.olean`. Treat this as reusable CEK proof support, not Bank-08
 closure; Bank-08 still needs a prepared-tail / branch-local acceptance
 bridge for the indexed token-escape residual.
+
+2026-07-08 bank-08 list-normalized continuation probe: reusing the
+preserved current-stack workspace at
+`/tmp/cabol-bank08-current-run/bank-08-self-collision.blaster`, a
+scratch `CabolBlaster.TheoremsListNormTrace` copied the exact `.prop`
+trace and guardedly unfolded the V3 input and V2 output list mappers
+plus `cabolRunDataListOpResidual` before `trace_state`. The trace builds
+successfully and confirms the V2 output list is already concrete: it
+leaves six `isSuccessful` branches, zero direct
+`cabolRunDataListOpResidual` terms, twelve `cabolContinueValue 9785`
+anchors, thirty `txInfo*ToListData` anchors, and twelve `UnMapData`
+occurrences in 26,821 log lines. An otherwise identical
+`CabolBlaster.TheoremsListNormBlaster` theorem still timed out under a
+300s shell cap after replaying prep-CEK `Prepared`, with no
+`TheoremsListNormBlaster.olean`. Do not promote explicit mapper/list
+normalization as Bank-08 closure; the remaining work is the broader
+prepared CEK/value-output continuation tail shared with Bank-07.
 
 2026-07-02 bank-02 follow-up: the source theorem keeps exact
 account-script input and account-script output counts, while the

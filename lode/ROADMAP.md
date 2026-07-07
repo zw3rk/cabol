@@ -3808,7 +3808,13 @@ dependencies.
   199,928-byte / 2,413-line / 341-builtin nonrecursive profile, but
   `CabolBlaster.Theorems` still timed out after 1200s with no
   `Theorems.olean`. Keep that patch as reusable CEK proof support, not
-  Bank 08 closure.
+  Bank 08 closure. A 2026-07-08 explicit list-normalized trace in the
+  current-run workspace removes direct `cabolRunDataListOpResidual`
+  terms but still leaves six `isSuccessful` branches below twelve
+  `cabolContinueValue 9785` anchors; the matching normalized theorem
+  timed out under a 300s cap with no `.olean`. Do not spend the next
+  Bank 08 pass on mapper/list normalization; target the broader prepared
+  CEK/value-output continuation tail shared with Bank 07.
   Bank 02 now keeps exact account input and account output counts while
   using lower-bound account datum-field hypotheses (`COUNT AT LEAST 1`).
   The exact account-output count is intentional because
