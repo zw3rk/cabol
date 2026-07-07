@@ -45,9 +45,12 @@
 > `/tmp/cabol-bank08-current-run` likewise removes direct
 > `cabolRunDataListOpResidual` terms but leaves six `isSuccessful`
 > branches below twelve `cabolContinueValue 9785` anchors and still
-> times out under a 300s normalized theorem cap with no `.olean`, so
-> Bank-08 is the same prepared CEK/value-tail class rather than mapper
-> or source Blasterization work;
+> times out under a 300s normalized theorem cap with no `.olean`. A
+> scratch op-2 nonempty residual success-proposition helper compiles in
+> `OptimizeApp`, but the copied theorem still times out under a 300s cap
+> after `Prepared` with no `.olean`, so Bank-08 is the same prepared
+> CEK/value-tail class rather than mapper, shallow null-list residual, or
+> source Blasterization work;
 > Bank-09 is past source-witness work: exact `.prop` unfolding exposes
 > `cabolRunDataListOpResidual 9776`, the earlier residual-error proof is
 > now classified as a hand-isolated negative control, and a scratch
@@ -2956,6 +2959,23 @@ occurrences in 26,821 log lines. An otherwise identical
 `TheoremsListNormBlaster.olean`. Do not promote explicit mapper/list
 normalization as Bank-08 closure; the remaining work is the broader
 prepared CEK/value-output continuation tail shared with Bank-07.
+
+2026-07-08 bank-08 op-2 residual success-proposition scratch: in the same
+preserved current-stack workspace, a generated-dependency scratch added
+`cabolResidualListCasesProp` to
+`Blaster.Optimize.Rewriting.OptimizeApp` and changed op-2 nonempty
+data-list / pair-data-list / const-list residual branches to call
+`cabolContinueValueSuccess` directly instead of returning a raw
+`cabolContinueValue` state. The patched optimizer module compiled
+(`/tmp/cabol-bank08-op2-success-optapp.log`), and a fresh copied theorem
+target `CabolBlaster.TheoremsOp2Success` rebuilt the patched Blaster
+stack plus `Spec`, `Obligations`, and prep-CEK `Prepared`. It still timed
+out under a 300s shell cap after `Prepared`, with no
+`TheoremsOp2Success.olean`
+(`/tmp/cabol-bank08-op2-success-theorem.log`). Do not promote the op-2
+nonempty residual success-proposition helper as Bank-08 closure; target
+the broader prepared CEK/value-output continuation tail or a smaller
+branch-local semantic bridge.
 
 2026-07-02 bank-02 follow-up: the source theorem keeps exact
 account-script input and account-script output counts, while the

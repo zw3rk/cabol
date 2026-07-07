@@ -3815,7 +3815,12 @@ dependencies.
   `cabolContinueValue 9785` anchors; the matching normalized theorem
   timed out under a 300s cap with no `.olean`. Do not spend the next
   Bank 08 pass on mapper/list normalization; target the broader prepared
-  CEK/value-output continuation tail shared with Bank 07.
+  CEK/value-output continuation tail shared with Bank 07. A same-workspace
+  op-2 nonempty residual success-proposition helper compiled in
+  `OptimizeApp`, but copied theorem target
+  `CabolBlaster.TheoremsOp2Success` still timed out under a 300s cap after
+  `Prepared` with no `.olean`, so do not promote that shallow residual
+  helper either.
   Bank 02 now keeps exact account input and account output counts while
   using lower-bound account datum-field hypotheses (`COUNT AT LEAST 1`).
   The exact account-output count is intentional because

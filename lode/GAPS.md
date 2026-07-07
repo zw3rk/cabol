@@ -1853,6 +1853,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `Prepared`, with no `TheoremsListNormBlaster.olean`; keep Bank-08 on
 > the broader prepared CEK/value-output continuation tail shared with
 > Bank-07.
+> A same-workspace op-2 residual success-proposition scratch added
+> `cabolResidualListCasesProp` to `OptimizeApp` and changed op-2 nonempty
+> data-list / pair-data-list / const-list residuals to feed
+> `cabolContinueValueSuccess` instead of returning a raw
+> `cabolContinueValue` state. The patched optimizer module compiled
+> (`/tmp/cabol-bank08-op2-success-optapp.log`), but a copied
+> `CabolBlaster.TheoremsOp2Success` theorem still timed out under a 300s
+> cap after `Prepared` with no `.olean`
+> (`/tmp/cabol-bank08-op2-success-theorem.log`). Do not promote the
+> shallow op-2 nonempty residual helper as Bank-08 closure; the remaining
+> useful target is still the broader prepared CEK/value-output continuation
+> tail or a smaller branch-local semantic bridge.
 > Bank-09, bank-10, and the bank-11..13 cheque fixtures now carry their
 > remaining obvious runtime-guard witnesses in source; bank-12
 > `Spec`/`Obligations` verifies the new owner-hash witness, but a
