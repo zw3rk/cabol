@@ -123,6 +123,22 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > signatory splitting or known-mapper null-list recognition as Bank-00
 > closure; the remaining useful target is below that null-list branch in the
 > exact output/data/value continuation.
+> A later current-workspace scratch replayed the preserved
+> signer/redeemer selector proof against
+> `/tmp/cabol-bank00-unique-lovelace/bank-00-core-invariant.blaster`
+> as `CabolBlaster.TheoremsSignerRedeemerSelectorProof`; it still timed
+> out under a 180s manifest-runner cap
+> (`/tmp/cabol-bank00-unique-lovelace-selector-proof.log`). A narrower
+> output-tail experiment copied the compact data-case trace to
+> `CabolBlaster.TheoremsUniqueLovOutputDataTailTrace` and tried to trace
+> only the first `PubKeyCredential` payout residual while admitting the
+> all-script residual, but that branch-local bullet split also timed out
+> before `trace_state` under 180s
+> (`/tmp/cabol-bank00-unique-lovelace-output-tail-trace.log`). Keep the
+> next Bank-00 attempt on a semantic helper for the exact `dbi_12`
+> three-output `txInfoOutputsToListData` continuation; do not repeat the
+> selector proof or branch-local output-tail trace split as standalone
+> closure paths.
 > A fresh 2026-07-07 Bank-10 replay with the same exact-one /
 > unique-lovelace lowering preserved
 > `/tmp/cabol-bank10-after-unique-lovelace/bank-10-transfer.blaster`,
