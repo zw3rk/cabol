@@ -231,6 +231,21 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > Bank-10 is still pre-SMT theorem optimizer/elaboration scale below the
 > compiled CEK/value-map continuation, not a source-level Blasterization
 > gap.
+> A later scratch in the same preserved Bank-10 workspace copied the
+> traced theorem to `CabolBlaster.TheoremsCekBridgeProbe` and explicitly
+> unfolded `isSuccessful`, the prepared `.prop`, and the data-list /
+> pair-list / unConstr / unMap / continue-value CEK residual helpers after
+> the branch-local source rewrites. That probe timed out before
+> `trace_state` under a 300s Nix/Lake cap
+> (`/tmp/cabol-bank10-cek-bridge-trace.log`), so a direct theorem-side
+> compiled-prop unfold is not the next closure path. A scratch-only
+> `OptimizeApp.lean` projection-spine normalizer compiled
+> (`/tmp/cabol-bank10-projection-spine-optimizeapp.log`) but
+> `CabolBlaster.Optimize` still timed out under 600s
+> (`/tmp/cabol-bank10-projection-spine-optimize.log`). Do not promote
+> projection-only mapper normalization for Bank-10; the remaining useful
+> target is a deeper compiled CEK/native-asset value-map continuation
+> bridge or a smaller semantic helper.
 > A fresh 2026-07-04 Bank-00 run with the productized known-case
 > proof-fastpath kept the generated workdir at
 > `/tmp/cabol-bank00-current-strict`; warm `CabolBlaster.Prepared`

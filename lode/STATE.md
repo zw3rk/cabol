@@ -1792,6 +1792,24 @@ replay and mapped-list debug output before the 360s shell cap
 theorem optimizer/elaboration work below the compiled CEK/native-asset
 value-map continuation, not missing source Blasterization.
 
+2026-07-07 bank-10 direct CEK bridge scratch: in the same preserved
+`/tmp/cabol-bank10-indexed-script-current/bank-10-transfer.blaster`
+workspace, `CabolBlaster.TheoremsCekBridgeProbe` copied the traced theorem
+and unfolded `isSuccessful`, the prepared `.prop`, and the data-list /
+pair-list / unConstr / unMap / continue-value CEK residual helpers after
+the branch-local source rewrites. The module timed out before
+`trace_state` under a 300s Nix/Lake cap
+(`/tmp/cabol-bank10-cek-bridge-trace.log`). A scratch-only local Blaster
+projection-spine normalizer then compiled
+`Blaster.Optimize.Rewriting.OptimizeApp`
+(`/tmp/cabol-bank10-projection-spine-optimizeapp.log`), but
+`CabolBlaster.Optimize` still timed out under a 600s cap
+(`/tmp/cabol-bank10-projection-spine-optimize.log`). This rules out both
+direct theorem-side compiled-prop unfolding and projection-only mapped-list
+normalization as Bank-10 closure paths; the next useful work remains a
+deeper compiled CEK/native-asset value-map continuation bridge or a smaller
+semantic helper.
+
 2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
 drops proof-only config reference-input, inflated/owner datum-field, and
 zero-mint assumptions, keeps the exploit's negative-balance output plus

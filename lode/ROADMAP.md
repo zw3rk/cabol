@@ -4396,7 +4396,17 @@ dependencies.
   `Data.Map value`, and the patched optimizer compiles, but the focused
   Bank-10 theorem still timed out under 300s. Continue with
   continuation/value-map CEK replay rather than source aggregate
-  theorem bridges. A later
+  theorem bridges. A later scratch direct CEK bridge copied the traced
+  theorem and unfolded the prepared `.prop` plus data-list, pair-list,
+  unConstr, unMap, and continue-value residual helpers after source
+  rewrites; it timed out before `trace_state` under 300s
+  (`/tmp/cabol-bank10-cek-bridge-trace.log`). A projection-spine-only
+  local Blaster normalizer compiled, but `CabolBlaster.Optimize` still
+  timed out under 600s
+  (`/tmp/cabol-bank10-projection-spine-optimize.log`). Do not promote
+  either path as Bank-10 closure; keep the next pass on a deeper
+  compiled CEK/native-asset value-map continuation bridge or a smaller
+  semantic helper. A later
   bank-04
   source-pruning pass removed
   proof-only config-reference, attacker-signature, and owner-datum
