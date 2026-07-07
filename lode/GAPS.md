@@ -180,6 +180,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > implementation target remains a branch-local bridge for the concrete
 > `dbi_12` output/data/value continuation, not source Blasterization or
 > optimizer-scale work.
+> A follow-up current-workspace signer split in the same
+> `/tmp/cabol-bank00-current-inspect/bank-00-core-invariant.blaster`
+> workspace also built successfully with only the intentional trace
+> `sorry` (`CabolBlaster.TheoremsCurrentSignerSplitTrace`,
+> `/tmp/cabol-bank00-current-signersplit-trace.log`). It still leaves the
+> same two `cabolRunDataListOpResidual 9762` branches over
+> `txInfoSignatoriesToListData.go✝ (head✝ :: tail✝)`, with the concrete
+> `dbi_12` output environment below the branch. This confirms the
+> current profile should not productize signatory splitting as closure;
+> the remaining Bank-00 proof work is the mapper residual or concrete
+> output/data/value continuation bridge.
 > A follow-up scratch `CabolBlaster.TheoremsOutputContinuationProbe` in
 > that same workspace added local `txInfoOutputsToListData` nil/cons simp
 > lemmas and built in 9.4s with only the intentional probe `sorry`
