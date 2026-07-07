@@ -1626,7 +1626,9 @@ let expression_emitter_kind ctx expr =
                                             ~expression_type literal )
                                     | None ->
                                         ( "compact-expression",
-                                          [ "compact-expression-fallback" ] )))))))))
+                                          [
+                                            "unsupported-compact-expression-shape";
+                                          ] )))))))))
   in
   match parse_persistent_hash compact with
   | Some (type_args, args) ->

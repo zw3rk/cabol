@@ -3042,6 +3042,10 @@ let assert_unsupported_direct_function_call_fixture_valid label fixture =
   assert_no_model_violations label
     (Model.validate_unsupported_direct_function_call_fixture fixture)
 
+let assert_unsupported_direct_compact_expression_fixture_valid label fixture =
+  assert_no_model_violations label
+    (Model.validate_unsupported_direct_compact_expression_fixture fixture)
+
 let assert_program_violation label expected_code program =
   let violations = Model.validate_program program in
   assert_model_violation label expected_code violations
@@ -7937,6 +7941,9 @@ let assert_generated_model_skeleton () =
   assert_unsupported_direct_function_call_fixture_valid
     "unsupported direct function-call fixture"
     (Model.unsupported_direct_function_call_fixture ());
+  assert_unsupported_direct_compact_expression_fixture_valid
+    "unsupported direct compact-expression fixture"
+    (Model.unsupported_direct_compact_expression_fixture ());
   assert_generated_map_boundary_model_cases "generated model skeleton"
 
 let assert_generated_model_invariants () =
@@ -8033,6 +8040,9 @@ let assert_generated_model_invariants () =
   assert_unsupported_direct_function_call_fixture_valid
     "unsupported direct function-call fixture"
     (Model.unsupported_direct_function_call_fixture ());
+  assert_unsupported_direct_compact_expression_fixture_valid
+    "unsupported direct compact-expression fixture"
+    (Model.unsupported_direct_compact_expression_fixture ());
   assert_generated_map_boundary_model_cases "generated model invariants";
   assert_program_violation "octet-vector-as-field model"
     "CABOL-MODEL-SUGAR-CANONICALIZATION"
@@ -9450,7 +9460,8 @@ let unsupported_direct_function_call_ir
   in
   let digest = decl M.Working "DIGEST" "digest" (bytes 32) in
   let assign target source =
-    M.Assign { target = expr target; source = expr source; disclosure = false; loc }
+    M.Assign
+      { target = expr target; source = expr source; disclosure = false; loc }
   in
   {
     M.contract_name = fixture.contract_name;
@@ -9470,6 +9481,76 @@ let unsupported_direct_function_call_ir
               assign "digest" fixture.compact_expression;
               M.Return
                 { value = expr "digest"; value_type = fixture.expression_type; loc };
+            ];
+          loc;
+        };
+      ];
+    diagnostics = [];
+  }
+
+let unsupported_direct_compact_expression_ir
+    (fixture : Model.unsupported_direct_compact_expression_fixture) =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc =
+    {
+      Ast.filename = "generated/unsupported_direct_compact_expression.cabol";
+      line_start = 17;
+      line_end = 17;
+      col_start = 9;
+      col_end = 45;
+    }
+  in
+  let value_type ?picture ?usage compact_type =
+    { M.picture; usage; compact_type }
+  in
+  let decl storage source_name compact_name value_type =
+    {
+      M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type;
+      map_of = None;
+      occurs = None;
+      value = None;
+      loc;
+    }
+  in
+  let expr compact = { M.source = compact; compact } in
+  let bytes width =
+    value_type ~picture:(Printf.sprintf "X(%d)" width)
+      (Printf.sprintf "Bytes<%d>" width)
+  in
+  let source_value =
+    decl M.Linkage "SOURCE-VALUE" "source_value" (bytes 32)
+  in
+  let digest = decl M.Working "DIGEST" "digest" (bytes 32) in
+  let assign target source =
+    M.Assign
+      { target = expr target; source = expr source; disclosure = false; loc }
+  in
+  {
+    M.contract_name = fixture.contract_name;
+    compact_name = "generated_unsupported_compact_expression";
+    synthetic_values = [];
+    declarations = [ source_value; digest ];
+    conditions = [];
+    circuits =
+      [
+        {
+          M.source_name = fixture.circuit_source_name;
+          compact_name = fixture.circuit_name;
+          public_args = [ source_value ];
+          return_type = fixture.expression_type;
+          body =
+            [
+              assign "digest" fixture.compact_expression;
+              M.Return
+                {
+                  value = expr "digest";
+                  value_type = fixture.expression_type;
+                  loc;
+                };
             ];
           loc;
         };
@@ -9546,6 +9627,47 @@ let assert_generated_unsupported_direct_function_call_fixture () =
   assert_contains_text label {|"rawZkirEmitted": false|} encoder_input;
   assert_not_contains_text label "compact-expression-fallback" encoder_input
 
+let assert_generated_unsupported_direct_compact_expression_fixture () =
+  let fixture = Model.unsupported_direct_compact_expression_fixture () in
+  let label = "unsupported direct compact-expression fixture" in
+  assert_unsupported_direct_compact_expression_fixture_valid label fixture;
+  let failure = fixture.Model.expected_failure in
+  assert_expected_failure label "emitter-unsupported" failure.diagnostic_code
+    (Model.Expect_failure failure);
+  if failure.private_data_must_be_redacted then
+    failwith (label ^ " should not require private payload disclosure");
+  let ir = unsupported_direct_compact_expression_ir fixture in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains_text label
+    {|"eligibleCircuits": [ "opaque_expression" ]|} direct_plan;
+  assert_contains_text label {|"emitterReadyCircuits": []|} direct_plan;
+  assert_contains_text label
+    {|"emitterBlockedCircuits": [ "opaque_expression" ]|} direct_plan;
+  assert_contains_text label {|"kind": "compact-expression"|} direct_plan;
+  assert_contains_text label
+    (Printf.sprintf {|"compact": "%s"|} fixture.compact_expression)
+    direct_plan;
+  assert_contains_text label fixture.expected_blocker direct_plan;
+  assert_contains_text label fixture.expected_diagnostic_code direct_plan;
+  assert_contains_text label {|"failurePhases": [ "emitter-unsupported" ]|}
+    direct_plan;
+  assert_contains_text label {|"allExpressionsSupported": false|} direct_plan;
+  assert_contains_text label {|"rawZkirEmitted": false|} direct_plan;
+  assert_not_contains_text label "compact-expression-fallback" direct_plan;
+  let encoder_input = Cabol_midnight.Direct_zkir_encoder_input.render ir in
+  assert_contains_text label {|"status": "no-encoder-input-circuits"|}
+    encoder_input;
+  assert_contains_text label {|"blockedEncoderInputAvailable": true|}
+    encoder_input;
+  assert_contains_text label fixture.expected_blocker encoder_input;
+  assert_contains_text label fixture.expected_diagnostic_code encoder_input;
+  assert_contains_text label {|"failurePhase": "emitter-unsupported"|}
+    encoder_input;
+  assert_contains_text label {|"backendMode": "experimental-direct-handoff"|}
+    encoder_input;
+  assert_contains_text label {|"rawZkirEmitted": false|} encoder_input;
+  assert_not_contains_text label "compact-expression-fallback" encoder_input
+
 let assert_generated_map_abi_contract_fixtures () =
   let fixtures = Model.map_abi_contract_fixtures () in
   if List.length fixtures <> 12 then
@@ -9610,7 +9732,8 @@ let assert_generated_model_invalid_renderers () =
   assert_generated_map_proof_spoof_fixtures ();
   assert_generated_map_lookup_fail_closed_fixtures ();
   assert_generated_malformed_direct_emitter_fixtures ();
-  assert_generated_unsupported_direct_function_call_fixture ()
+  assert_generated_unsupported_direct_function_call_fixture ();
+  assert_generated_unsupported_direct_compact_expression_fixture ()
 
 let assert_invalid_profile_family_case case =
   assert_no_model_violations

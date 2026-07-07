@@ -6928,7 +6928,15 @@ harness has a focused `poseidon_hash(source_value)` fixture that checks
 the structured `wire.expr.function-call` opcode, function name, argument
 expression/input-wire IDs, output wire ID/type, stable
 `MIDNIGHT-DIRECT-UNSUPPORTED-FUNCTION-CALL` diagnostic, absence of
-`compact-expression-fallback`, and `rawZkirEmitted: false`.
+`compact-expression-fallback`, and `rawZkirEmitted: false`. Opaque
+compact-expression rows that are not recognized as references, literals,
+function calls, map lookups, data-constr calls, byte operations, vector
+operations, conditionals, or binary/unary operators now fail closed under
+the named `unsupported-compact-expression-shape` blocker and stable
+`MIDNIGHT-DIRECT-UNSUPPORTED-COMPACT-EXPRESSION-SHAPE` diagnostic rather
+than recording a generic fallback marker; the focused
+`source_value::opaque` generated fixture asserts the plan and
+encoder-input projections.
 The full `sourceInstruction` debug body remains in the wire-program
 artifact; later handoff layers carry only the compact reference.
 It also records top-level and per-circuit `encoderInputValidation`

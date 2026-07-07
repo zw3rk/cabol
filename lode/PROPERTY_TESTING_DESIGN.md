@@ -241,15 +241,19 @@ unsupported generic Compact-style calls must remain structured
 argument input wires, and the `unsupported-function-call` readiness
 reason. A shrinker or artifact normalizer that collapses
 `sha_256(source_value)` or a similar future handoff candidate back into
-`compact-expression-fallback` has destroyed the information a later raw
-emitter promotion pass needs, even though the circuit remains blocked
-and `rawZkirEmitted` remains `false`. This is now enforced by a
-generated-property direct-emitter fixture: an unsupported
-`poseidon_hash(source_value)` assignment must preserve the structured
-plan node, encoder `wire.expr.function-call` opcode, argument
+an opaque `unsupported-compact-expression-shape` row has destroyed the
+information a later raw emitter promotion pass needs, even though the
+circuit remains blocked and `rawZkirEmitted` remains `false`. This is
+now enforced by generated-property direct-emitter fixtures: an
+unsupported `poseidon_hash(source_value)` assignment must preserve the
+structured plan node, encoder `wire.expr.function-call` opcode, argument
 expression/input-wire IDs, contextual `Bytes<32>` output type, stable
 `unsupported-function-call` / `MIDNIGHT-DIRECT-UNSUPPORTED-FUNCTION-CALL`
-diagnostic, and `rawZkirEmitted: false`.
+diagnostic, and `rawZkirEmitted: false`; a deliberately opaque
+`source_value::opaque` assignment must instead preserve
+`compact-expression`, `unsupported-compact-expression-shape`,
+`MIDNIGHT-DIRECT-UNSUPPORTED-COMPACT-EXPRESSION-SHAPE`, and no legacy
+fallback marker.
 
 ### Property Artifact Obligations
 

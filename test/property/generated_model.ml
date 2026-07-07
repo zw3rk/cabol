@@ -447,6 +447,21 @@ type unsupported_direct_function_call_fixture = {
   expected_failure : expected_failure;
 }
 
+type unsupported_direct_compact_expression_fixture = {
+  unsupported_compact_expression_fixture_id : model_id;
+  contract_name : string;
+  circuit_source_name : string;
+  circuit_name : string;
+  compact_expression : string;
+  output_wire_id : string;
+  expression_type : string;
+  target : compiler_target;
+  backend_mode : backend_mode;
+  expected_blocker : string;
+  expected_diagnostic_code : string;
+  expected_failure : expected_failure;
+}
+
 type program = {
   program_id : model_id;
   contract_name : string;
@@ -1619,6 +1634,33 @@ let unsupported_direct_function_call_fixture () =
       };
   }
 
+let unsupported_direct_compact_expression_fixture () =
+  {
+    unsupported_compact_expression_fixture_id =
+      "model:artifact:midnight:direct-emitter:unsupported-compact-expression";
+    contract_name = "GENERATED-UNSUPPORTED-COMPACT-EXPRESSION";
+    circuit_source_name = "OPAQUE-EXPRESSION";
+    circuit_name = "opaque_expression";
+    compact_expression = "source_value::opaque";
+    output_wire_id = "wire-0003";
+    expression_type = "Bytes<32>";
+    target = Midnight_zkir_v1;
+    backend_mode = Experimental_direct_handoff;
+    expected_blocker = "unsupported-compact-expression-shape";
+    expected_diagnostic_code =
+      "MIDNIGHT-DIRECT-UNSUPPORTED-COMPACT-EXPRESSION-SHAPE";
+    expected_failure =
+      {
+        failure_id =
+          "model:failure:midnight:direct-emitter:unsupported-compact-expression";
+        phase = Phase_emitter_unsupported;
+        diagnostic_code =
+          "MIDNIGHT-DIRECT-UNSUPPORTED-COMPACT-EXPRESSION-SHAPE";
+        source_construct = "wire.expr.compact-expression:source_value::opaque";
+        private_data_must_be_redacted = false;
+      };
+  }
+
 let validate_malformed_direct_emitter_fixture
     (fixture : malformed_direct_emitter_fixture) =
   let failure = fixture.expected_failure in
@@ -1732,7 +1774,8 @@ let validate_unsupported_direct_function_call_fixture
       ]
   in
   let code =
-    if String.equal failure.diagnostic_code fixture.expected_diagnostic_code then []
+    if String.equal failure.diagnostic_code fixture.expected_diagnostic_code then
+      []
     else
       [
         violation ~owner:fixture.unsupported_function_fixture_id
@@ -1759,6 +1802,68 @@ let validate_unsupported_direct_function_call_fixture
           ~message:
             "unsupported function-call fixtures must preserve name, arguments, \
              output wire, type, and blocker metadata";
+      ]
+  in
+  target @ backend @ phase @ code @ structure
+
+let validate_unsupported_direct_compact_expression_fixture
+    (fixture : unsupported_direct_compact_expression_fixture) =
+  let failure = fixture.expected_failure in
+  let owner = fixture.unsupported_compact_expression_fixture_id in
+  let target =
+    if fixture.target = Midnight_zkir_v1 then []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-UNSUPPORTED-EXPRESSION-TARGET"
+          ~message:
+            "unsupported compact-expression fixtures target MIDNIGHT-ZKIR-V1";
+      ]
+  in
+  let backend =
+    if fixture.backend_mode = Experimental_direct_handoff then []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-UNSUPPORTED-EXPRESSION-BACKEND"
+          ~message:
+            "unsupported compact-expression fixtures exercise the experimental \
+             direct handoff";
+      ]
+  in
+  let phase =
+    if failure.phase = Phase_emitter_unsupported then []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-UNSUPPORTED-EXPRESSION-PHASE"
+          ~message:
+            "unsupported compact-expression fixtures must fail in \
+             emitter-unsupported";
+      ]
+  in
+  let code =
+    if String.equal failure.diagnostic_code fixture.expected_diagnostic_code then
+      []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-UNSUPPORTED-EXPRESSION-DIAGNOSTIC"
+          ~message:
+            "unsupported compact-expression fixture expected failure must use \
+             its stable diagnostic code";
+      ]
+  in
+  let structure =
+    if
+      String.trim fixture.compact_expression <> ""
+      && String.trim fixture.output_wire_id <> ""
+      && String.trim fixture.expression_type <> ""
+      && String.trim fixture.expected_blocker <> ""
+      && not (contains_text "fallback" fixture.expected_blocker)
+    then []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-UNSUPPORTED-EXPRESSION-SHAPE"
+          ~message:
+            "unsupported compact-expression fixtures must preserve expression, \
+             output wire, type, and non-fallback blocker metadata";
       ]
   in
   target @ backend @ phase @ code @ structure
