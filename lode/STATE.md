@@ -49,9 +49,12 @@
 > rewrites indexed input/output script-hash projections into broad
 > script-hash aggregate source facts and simplifies selected script-hash
 > constants, pruning the Bank-10 trace to the residual exploit branch,
-> but a stronger source-equality probe still timed out under 600s; keep
-> Bank-10 classified as theorem/proof-shape scale, not missing source
-> Blasterization.
+> but a stronger source-equality probe still timed out under 600s. A
+> follow-up runner-side `UnMapData` / `cabolRunUnMapDataResidual`
+> fast path compiled and rebuilt `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, but a fresh optimize check still timed out after 1200s;
+> keep Bank-10 classified as theorem/proof-shape scale, not missing
+> source Blasterization.
 
 **Snapshot:** 85 example contracts total, including 52 under
 `examples/complex/`; 355 unit/regression `.cabol` contracts under
@@ -2018,6 +2021,20 @@ direct theorem-side compiled-prop unfolding and projection-only mapped-list
 normalization as Bank-10 closure paths; the next useful work remains a
 deeper compiled CEK/native-asset value-map continuation bridge or a smaller
 semantic helper.
+
+2026-07-07 bank-10 UnMapData residual fast-path follow-up: the
+runner-level proof-fastpath now reduces concrete `UnMapData` applications
+and `cabolRunUnMapDataResidual` states over `Data.Map xs` to
+`ConstPairDataList xs`, with manifest-runner coverage. A fresh focused
+Nix optimize run preserved
+`/tmp/cabol-bank10-unmap-fastpath/bank-10-transfer.blaster`; the patched
+`Blaster.Optimize.Rewriting.OptimizeApp` compiled, and the generated
+project rebuilt `CabolBlaster.Spec`, prep-CEK `CabolBlaster.Prepared`,
+and `CabolBlaster.Obligations`, but `CabolBlaster.Optimize` still timed
+out after the full 1200s Lake cap with no `Optimize.olean`. Treat this as
+reusable compiled CEK proof support, not Bank-10 closure; the next
+Bank-10 work must target the whole mapped-input/value-map continuation or
+a smaller branch-local proof bridge.
 
 2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
 drops proof-only config reference-input, inflated/owner datum-field, and

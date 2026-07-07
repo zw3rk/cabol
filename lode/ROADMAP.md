@@ -4422,7 +4422,14 @@ dependencies.
   (`/tmp/cabol-bank10-projection-spine-optimize.log`). Do not promote
   either path as Bank-10 closure; keep the next pass on a deeper
   compiled CEK/native-asset value-map continuation bridge or a smaller
-  semantic helper. A later
+  semantic helper. A later productized `UnMapData` /
+  `cabolRunUnMapDataResidual` proof-fastpath reduces concrete
+  `Data.Map xs` to `ConstPairDataList xs` and has manifest-runner
+  coverage, but a fresh focused optimize run in
+  `/tmp/cabol-bank10-unmap-fastpath/bank-10-transfer.blaster` still
+  timed out after 1200s after rebuilding `Spec`, prep-CEK `Prepared`,
+  and `Obligations`; treat that as reusable CEK proof support, not
+  Bank-10 closure. A later
   bank-04
   source-pruning pass removed
   proof-only config-reference, attacker-signature, and owner-datum
