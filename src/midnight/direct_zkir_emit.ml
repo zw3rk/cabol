@@ -3842,10 +3842,15 @@ let uint_range_add left right =
     uint_max = Z.add left.uint_max right.uint_max;
   }
 
+let uint_range_subtract_one range =
+  { uint_min = Z.pred range.uint_min; uint_max = Z.pred range.uint_max }
+
 let uint_range_is_exact value range =
   Z.equal range.uint_min value && Z.equal range.uint_max value
 
 let uint_range_is_uint64_safe range = Z.lt range.uint_max uint64_upper_bound
+
+let uint_range_min_at_least value range = Z.geq range.uint_min value
 
 let uint_range_cardinality_at_most limit range =
   let cardinality = Z.succ (Z.sub range.uint_max range.uint_min) in
@@ -7314,6 +7319,46 @@ let emit_bounded_uint64_increment ctx instruction ~source_index ~source_range =
                 match acc with Error _ as error -> error | Ok acc -> lower_value acc value)
               (Ok initial) rest)
 
+let emit_bounded_uint64_decrement ctx instruction ~source_index ~source_range =
+  let output_range = uint_range_subtract_one source_range in
+  if not (uint_range_min_at_least Z.one source_range) then
+    Error "official-irsource-binary-op-uint-arithmetic-bounded-decrement-underflow"
+  else if not (uint_range_is_uint64_safe output_range) then
+    Error "official-irsource-binary-op-uint-arithmetic-bounded-decrement-overflow"
+  else if not (uint_range_cardinality_at_most 256 source_range) then
+    Error "official-irsource-binary-op-uint-arithmetic-bounded-decrement-range-too-wide"
+  else
+    let values = uint_range_values source_range in
+    match values with
+    | [] -> Error "official-irsource-binary-op-uint-arithmetic-bounded-range-empty"
+    | first :: rest -> (
+        match
+          emit_uint64_z_imm ~source_instruction:instruction ctx
+            (Z.pred first)
+        with
+        | Error reason -> Error reason
+        | Ok initial ->
+            let lower_value acc value =
+              match
+                ( emit_uint64_z_imm ~source_instruction:instruction ctx value,
+                  emit_uint64_z_imm ~source_instruction:instruction ctx
+                    (Z.pred value) )
+              with
+              | Error reason, _ | _, Error reason -> Error reason
+              | Ok expected, Ok decremented ->
+                  let matches =
+                    emit_test_eq ~source_instruction:instruction ctx
+                      ~a:source_index ~b:expected
+                  in
+                  Ok
+                    (emit_cond_select ~source_instruction:instruction ctx
+                       ~bit:matches ~a:decremented ~b:acc)
+            in
+            List.fold_left
+              (fun acc value ->
+                match acc with Error _ as error -> error | Ok acc -> lower_value acc value)
+              (Ok initial) rest)
+
 let lower_bounded_uint64_increment_instruction ctx circuit instruction payload
     ~op ~left_wire_id ~right_wire_id ~output_wire_id =
   match uint_arithmetic_operator_canonical op with
@@ -7382,6 +7427,58 @@ let lower_bounded_uint64_increment_instruction ctx circuit instruction payload
         | _ -> false)
   | _ -> false
 
+let lower_bounded_uint64_decrement_instruction ctx circuit instruction payload
+    ~op ~left_wire_id ~right_wire_id ~output_wire_id =
+  match uint_arithmetic_operator_canonical op with
+  | Some "subtract" -> (
+      let left_type =
+        payload_type_or_wire_type payload "leftType" circuit left_wire_id
+      in
+      let right_type =
+        payload_type_or_wire_type payload "rightType" circuit right_wire_id
+      in
+      let output_type =
+        payload_type_or_wire_type payload "expressionType" circuit output_wire_id
+      in
+      if
+        left_type <> Some uint64_type
+        || right_type <> Some uint64_type
+        || output_type <> Some uint64_type
+      then false
+      else
+        match
+          ( wire_uint_range ctx left_wire_id,
+            wire_uint_range ctx right_wire_id,
+            scalar_wire_memory ctx left_wire_id,
+            scalar_wire_memory ctx right_wire_id,
+            wire_widths ctx circuit output_wire_id )
+        with
+        | Some left_range, Some right_range, Ok left_index, Ok _right_index,
+          Ok [ 8 ]
+          when uint_range_is_exact Z.one right_range
+               && uint_range_min_at_least Z.one left_range
+               && uint_range_is_uint64_safe left_range
+               && uint_range_cardinality_at_most 256 left_range -> (
+            match
+              emit_bounded_uint64_decrement ctx instruction
+                ~source_index:left_index ~source_range:left_range
+            with
+            | Error reason -> add_ir_source_blocker ctx reason
+            | Ok output_index ->
+                set_wire_memory ctx
+                  ~binding_kind:"binary-op-bounded-uint-decrement-output"
+                  circuit output_wire_id [ 8 ] [ output_index ];
+                set_wire_uint_range ctx output_wire_id
+                  (uint_range_subtract_one left_range));
+            true
+        | _, _, Error reason, _, _
+        | _, _, _, Error reason, _
+        | _, _, _, _, Error reason ->
+            add_ir_source_blocker_or_defer ctx reason;
+            true
+        | _ -> false)
+  | _ -> false
+
 let lower_binary_op_instruction ctx circuit instruction =
   match instruction.encoder_payload with
   | Some payload -> (
@@ -7425,6 +7522,11 @@ let lower_binary_op_instruction ctx circuit instruction =
               then ()
               else if
                 lower_bounded_uint64_increment_instruction ctx circuit
+                  instruction payload ~op ~left_wire_id ~right_wire_id
+                  ~output_wire_id
+              then ()
+              else if
+                lower_bounded_uint64_decrement_instruction ctx circuit
                   instruction payload ~op ~left_wire_id ~right_wire_id
                   ~output_wire_id
               then ()

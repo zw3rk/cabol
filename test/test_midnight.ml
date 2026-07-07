@@ -28514,6 +28514,130 @@ END CONTRACT OFFICIAL-IRSOURCE-WIDE-GUARDED-UINT-INCREMENT.
   assert_not_contains "wide guarded uint increment avoids unbound fallback"
     "official-irsource-wire-memory-unbound" official_text
 
+let test_midnight_official_irsource_lowers_guarded_uint_decrement _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-GUARDED-UINT-DECREMENT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 PREV-IDX PIC 9.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING IDX.
+    IF IDX IS LESS THAN 1 OR IDX IS GREATER THAN 3
+        REJECT-TRANSACTION
+            BECAUSE "IDX OUT OF RANGE"
+            CODE "IDX-RANGE"
+    END-IF.
+
+    COMPUTE PREV-IDX = IDX - 1.
+    GOBACK RETURNING PREV-IDX.
+
+END CONTRACT OFFICIAL-IRSOURCE-GUARDED-UINT-DECREMENT.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_guarded_uint_decrement.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "guarded uint decrement official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "guarded uint decrement irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "guarded uint decrement records one public input"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
+  assert_contains "guarded uint decrement records range guard disjunction"
+    {|"operatorKind": "or"|} official_text;
+  assert_contains "guarded uint decrement records lower bound comparison"
+    {|"operatorKind": "less-than"|} official_text;
+  assert_contains "guarded uint decrement records upper bound comparison"
+    {|"operatorKind": "greater-than"|} official_text;
+  assert_contains "guarded uint decrement emits branch assertion"
+    {|"op": "assert"|} official_text;
+  assert_contains "guarded uint decrement emits comparison constraints"
+    {|"op": "less_than"|} official_text;
+  assert_contains "guarded uint decrement emits inverted reject guard"
+    {|"op": "not"|} official_text;
+  assert_contains "guarded uint decrement records bounded decrement binding"
+    {|"bindingKind": "binary-op-bounded-uint-decrement-output"|}
+    official_text;
+  assert_not_contains "guarded uint decrement avoids subtract range policy"
+    "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:subtract"
+    official_text;
+  assert_not_contains "guarded uint decrement avoids unbound arithmetic"
+    "official-irsource-wire-memory-unbound" official_text
+
+let test_midnight_official_irsource_blocks_wide_guarded_uint_decrement _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-WIDE-GUARDED-UINT-DECREMENT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 PREV-IDX PIC 9.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING IDX.
+    IF IDX IS LESS THAN 1 OR IDX IS GREATER THAN 300
+        REJECT-TRANSACTION
+            BECAUSE "IDX OUT OF RANGE"
+            CODE "IDX-RANGE"
+    END-IF.
+
+    COMPUTE PREV-IDX = IDX - 1.
+    GOBACK RETURNING PREV-IDX.
+
+END CONTRACT OFFICIAL-IRSOURCE-WIDE-GUARDED-UINT-DECREMENT.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_wide_guarded_uint_decrement.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "wide guarded uint decrement official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "wide guarded uint decrement irsource remains blocked"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "wide guarded uint decrement records one public input"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
+  assert_contains "wide guarded uint decrement records upper guard"
+    {|"operatorKind": "greater-than"|} official_text;
+  assert_contains "wide guarded uint decrement keeps subtract policy blocker"
+    "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:subtract"
+    official_text;
+  assert_not_contains "wide guarded uint decrement does not emit bounded subtract"
+    {|"bindingKind": "binary-op-bounded-uint-decrement-output"|}
+    official_text;
+  assert_not_contains "wide guarded uint decrement avoids unbound fallback"
+    "official-irsource-wire-memory-unbound" official_text
+
 let test_midnight_official_irsource_blocks_constant_uint_arithmetic_bounds _ =
   let cases =
     [
@@ -61162,6 +61286,12 @@ let suite =
          "official irsource blocks wide guarded uint increment"
          >::
          test_midnight_official_irsource_blocks_wide_guarded_uint_increment;
+         "official irsource lowers guarded uint decrement"
+         >::
+         test_midnight_official_irsource_lowers_guarded_uint_decrement;
+         "official irsource blocks wide guarded uint decrement"
+         >::
+         test_midnight_official_irsource_blocks_wide_guarded_uint_decrement;
          "official irsource blocks constant uint arithmetic bounds"
          >::
          test_midnight_official_irsource_blocks_constant_uint_arithmetic_bounds;
