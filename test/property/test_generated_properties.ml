@@ -10379,8 +10379,8 @@ let assert_generated_map_proof_spoof_fixtures () =
 
 let assert_generated_map_lookup_fail_closed_fixtures () =
   let fixtures = Model.map_lookup_fail_closed_fixtures () in
-  if List.length fixtures <> 12 then
-    failwith "generated map lookup fail-closed fixture matrix must have 12 cases";
+  if List.length fixtures <> 13 then
+    failwith "generated map lookup fail-closed fixture matrix must have 13 cases";
   fixtures
   |> List.iter (fun fixture ->
          assert_no_model_violations
@@ -12562,6 +12562,9 @@ let map_lookup_fail_closed_replay_input
       map_abi_contract_replay_input_for ~contract_name:fixture.contract_name
         ~circuit_name:fixture.circuit_name ~map_name:fixture.map_name
         ~duplicate_map_key:true ()
+  | Model.Map_lookup_selected_key_unfingerprintable ->
+      map_abi_contract_replay_input_for ~contract_name:fixture.contract_name
+        ~circuit_name:fixture.circuit_name ~map_name:fixture.map_name ()
   | Model.Map_lookup_missing_map_value ->
       map_abi_contract_replay_input_for ~contract_name:fixture.contract_name
         ~circuit_name:fixture.circuit_name ~map_name:fixture.map_name
@@ -12622,6 +12625,12 @@ let map_lookup_fail_closed_replay_payload
             (Cabol_midnight.Backend.sha256_hex map_lookup_selected_key_hex) )
     | Model.Map_lookup_missing_snapshot -> (true, false, false, `Null)
     | Model.Map_lookup_duplicate_normalized_key ->
+        ( true,
+          true,
+          true,
+          `String
+            (Cabol_midnight.Backend.sha256_hex map_lookup_selected_key_hex) )
+    | Model.Map_lookup_selected_key_unfingerprintable ->
         ( true,
           true,
           true,
@@ -15358,6 +15367,7 @@ let assert_structured_blocked_map_lookup_replay_guard () =
 
 let map_abi_nested_replacement label field nested_field =
   match (field, nested_field) with
+  | "selectedKey", "boundaryKind" -> `String "opaque-selected-key"
   | "mapSnapshotCommitment", "digestAlgorithm" ->
       `String "wrong-map-digest"
   | "selectedEntryCommitment", "fieldByteWidths" -> `List [ `Int 32 ]
@@ -15740,6 +15750,9 @@ let assert_map_lookup_fail_closed_invalid_replay label (json : Yojson.Safe.t) =
     | "duplicate-normalized-key" ->
         map_abi_contract_replay_input_for ~contract_name ~circuit_name ~map_name
           ~duplicate_map_key:true ()
+    | "selected-key-unfingerprintable" ->
+        map_abi_contract_replay_input_for ~contract_name ~circuit_name ~map_name
+          ()
     | "missing-map-value" ->
         map_abi_contract_replay_input_for ~contract_name ~circuit_name ~map_name
           ~omit_selected_map_value:true ()
@@ -15792,6 +15805,9 @@ let assert_map_lookup_fail_closed_invalid_replay label (json : Yojson.Safe.t) =
         "missing" abi
     else if String.equal case_name "missing-map-boundary" then
       mutate_ledger_snapshot_map_boundary label map_name "missing" abi
+    else if String.equal case_name "selected-key-unfingerprintable" then
+      mutate_map_lookup_evidence_contract_field label "selectedKey"
+        "boundaryKind" "malformed-nested-field" abi
     else if String.equal case_name "missing-selected-value-boundary" then
       mutate_map_lookup_evidence_contract_field label "selectedValueBoundary" ""
         "missing" abi
@@ -16008,6 +16024,39 @@ let assert_map_lookup_fail_closed_invalid_replay label (json : Yojson.Safe.t) =
   | "duplicate-normalized-key" ->
       assert_contains_text label {|"section":"ledgerSnapshots"|} validation_json;
       assert_not_contains_text label
+        {|"derivationKind":"map-lookup-snapshot-commitment"|}
+        validation_json;
+      assert_not_contains_text label
+        {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+        validation_json;
+      assert_not_contains_text label
+        {|"derivationKind":"map-lookup-selected-value"|} validation_json
+  | "selected-key-unfingerprintable" ->
+      assert_contains_text label {|"mapSnapshotPresent":true|} validation_json;
+      assert_contains_text label {|"selectedKeyValuePresent":true|}
+        validation_json;
+      assert_contains_text label {|"membershipMatched":false|} validation_json;
+      assert_contains_text label {|"selectedValuePresent":false|}
+        validation_json;
+      assert_contains_text label {|"blockedBySelectedKeyValidation":false|}
+        validation_json;
+      assert_contains_text label {|"blockedByMapValidation":false|}
+        validation_json;
+      assert_contains_text label {|"mapSnapshotCommitmentPresent":true|}
+        validation_json;
+      assert_contains_text label
+        {|"mapSnapshotCommitmentStatus":"adapter-snapshot-commitment-computed"|}
+        validation_json;
+      assert_contains_text label
+        {|"selectedEntryCommitmentMaterialPresent":false|}
+        validation_json;
+      assert_contains_text label
+        {|"selectedEntryCommitmentStatus":"blocked-selected-entry-membership-not-matched"|}
+        validation_json;
+      assert_contains_text label
+        {|"selectedValueBoundaryStatus":"selected-value-boundary-matches-map-value"|}
+        validation_json;
+      assert_contains_text label
         {|"derivationKind":"map-lookup-snapshot-commitment"|}
         validation_json;
       assert_not_contains_text label

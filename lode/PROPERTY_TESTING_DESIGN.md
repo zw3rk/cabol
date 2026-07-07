@@ -614,10 +614,11 @@ framework work. The phase sections below remain the full specification.
    `map-proof-spoof` forbidden proof-semantic replay fields/sections,
    and `map-lookup-fail-closed` membership-miss, omitted selected-key-row,
    missing selected-key boundary, missing map boundary, missing-snapshot,
-   duplicate-normalized-key, missing selected-value boundary,
-   selected-value boundary mismatch, selected-value wrong-domain,
-   selected-entry material mismatch, missing map value, and malformed
-   membership proof contract cases. The replay-schema property also
+   duplicate-normalized-key, selected-key unfingerprintable evidence,
+   missing selected-value boundary, selected-value boundary mismatch,
+   selected-value wrong-domain, selected-entry material mismatch, missing
+   map value, and malformed membership proof contract cases. The
+   replay-schema property also
    runs the clean blocked map lookup evidence guard, proving that the
    adapter-complete row is present only for matched evidence while
    official map proof semantics remain blocked.
@@ -1175,8 +1176,8 @@ direction, privacy role, boundary phase, and expected diagnostic code.
    failures, replay-supplied map proof-semantic spoofing, and the
    map-lookup fail-closed cases for missing selected-key membership,
    omitted selected-key rows, missing map snapshots, duplicate normalized
-   keys, missing selected-value boundaries, and selected-value boundary
-   mismatches. The generated
+   keys, selected-key unfingerprintable evidence, missing selected-value
+   boundaries, and selected-value boundary mismatches. The generated
    proof-runner replay-schema
    preflight also models map-boundary wrong-domain, short-byte, and
    bad-range key/value failures as typed `Generated_model.scenario`
@@ -2106,6 +2107,14 @@ wrapper scenario name disambiguates them.
 | PBT-M | Initial command surface shipped; CI grouping open | command and CI surface | Keep `make test-property`, `make test-property-pluc`, `make test-property-midnight`, and `make test-property-long` as the local command surface. `test-property-midnight` retains proof-runner, direct-comparison, and invalid replay artifacts; replay-only modes always consume a freshly generated replay directory; production `cabol replay` validates retained directories. | Fast deterministic generated-property runs are CI-safe, long runs retain artifacts on disk, logs point to replay files instead of dumping huge generated sources, and stale replay JSON is removed before retained replay generation. |
 | PBT-N | Last implementation slice | source-level declarations | Parse/typecheck `VERIFICATION DIVISION` / `PROPERTY-TESTING SECTION` forms only after generated replay and command surfaces exist. Normal compile must ignore these declarations for production artifacts. | A contract with property declarations compiles to the same production artifacts as the same contract without them, while property commands execute the declarations through the replay runner. |
 
+PBT-F/PBT-H/PBT-J addendum, 2026-07-08: the canonical map lookup
+fail-closed matrix now has thirteen cases. The latest case is
+`selected-key-unfingerprintable`, which mutates
+`mapLookupEvidence.selectedKey.boundaryKind` so the selected key row is
+present but cannot be converted into a semantic fingerprint. The
+count-56 generated invalid replay directory now has 120 supported/valid
+files; production replay reports 83 exact files and 37 generic files.
+
 PBT-J addendum, 2026-07-08: production `cabol replay` exact-checks
 generated `map-lookup-fail-closed` replay files against the current
 map-evidence completion contract. The exact rerun now rejects any
@@ -2164,8 +2173,8 @@ production replays too: `cabol replay` reruns the official-direct emitter
 over the persisted encoder input, compares the blocked status,
 validation status, issue reasons, encoder-input digest, and artifact-json
 machine diagnostic row. The current `--count 56` generated invalid replay
-directory has 119 supported/valid files; production replay now reports
-82 exact files and 37 generic files.
+directory has 120 supported/valid files; production replay now reports
+83 exact files and 37 generic files.
 The opt-in `midnight-proof-runner-replay-determinism` property now
 complements those replay-file modes by generating the same positive
 proof-runner replay-schema matrix into two temporary directories and

@@ -1214,6 +1214,7 @@ let require_json_not_contains label text json errors =
 
 let map_abi_nested_replacement label field nested_field =
   match (field, nested_field) with
+  | "selectedKey", "boundaryKind" -> Ok (`String "opaque-selected-key")
   | "mapSnapshotCommitment", "digestAlgorithm" ->
       Ok (`String "wrong-map-digest")
   | "selectedEntryCommitment", "fieldByteWidths" -> Ok (`List [ `Int 32 ])
@@ -1908,6 +1909,9 @@ let generated_map_lookup_fail_closed_replay json payload =
       let duplicate_map_key =
         String.equal case_name "duplicate-normalized-key"
       in
+      let selected_key_unfingerprintable_case =
+        String.equal case_name "selected-key-unfingerprintable"
+      in
       let selected_value_boundary_case =
         String.equal case_name "missing-selected-value-boundary"
         || String.equal case_name "selected-value-boundary-mismatch"
@@ -1995,6 +1999,23 @@ let generated_map_lookup_fail_closed_replay json payload =
                       match
                         mutate_ledger_snapshot_map_boundary
                           "map lookup fail-closed" map_name "missing"
+                          midnight_abi
+                      with
+                      | Ok abi -> abi
+                      | Error errors ->
+                          `Assoc
+                            [
+                              ( "cabolReplayInternalMutationErrors",
+                                `List
+                                  (List.map
+                                     (fun error -> `String error)
+                                     errors) );
+                            ]
+                    else if selected_key_unfingerprintable_case then
+                      match
+                        mutate_map_lookup_evidence_contract_field
+                          "map lookup fail-closed" "selectedKey"
+                          "boundaryKind" "malformed-nested-field"
                           midnight_abi
                       with
                       | Ok abi -> abi
@@ -2357,6 +2378,47 @@ let generated_map_lookup_fail_closed_replay json payload =
                         |> require_json_contains "map lookup fail-closed"
                              {|"section":"ledgerSnapshots"|} validation_json
                         |> require_json_not_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-snapshot-commitment"|}
+                             validation_json
+                        |> require_json_not_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+                             validation_json
+                        |> require_json_not_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-selected-value"|}
+                             validation_json
+                    | "selected-key-unfingerprintable" ->
+                        []
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotPresent":true|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedKeyValuePresent":true|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"membershipMatched":false|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedValuePresent":false|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"blockedBySelectedKeyValidation":false|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"blockedByMapValidation":false|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotCommitmentPresent":true|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotCommitmentStatus":"adapter-snapshot-commitment-computed"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedEntryCommitmentMaterialPresent":false|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedEntryCommitmentStatus":"blocked-selected-entry-membership-not-matched"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedValueBoundaryStatus":"selected-value-boundary-matches-map-value"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
                              {|"derivationKind":"map-lookup-snapshot-commitment"|}
                              validation_json
                         |> require_json_not_contains "map lookup fail-closed"

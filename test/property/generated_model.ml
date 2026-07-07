@@ -415,6 +415,7 @@ type map_lookup_fail_closed_case =
   | Map_lookup_missing_map_boundary
   | Map_lookup_missing_snapshot
   | Map_lookup_duplicate_normalized_key
+  | Map_lookup_selected_key_unfingerprintable
   | Map_lookup_missing_map_value
   | Map_lookup_missing_selected_value_boundary
   | Map_lookup_selected_value_boundary_mismatch
@@ -1613,6 +1614,8 @@ let map_lookup_fail_closed_case_name = function
   | Map_lookup_missing_map_boundary -> "missing-map-boundary"
   | Map_lookup_missing_snapshot -> "missing-snapshot"
   | Map_lookup_duplicate_normalized_key -> "duplicate-normalized-key"
+  | Map_lookup_selected_key_unfingerprintable ->
+      "selected-key-unfingerprintable"
   | Map_lookup_missing_map_value -> "missing-map-value"
   | Map_lookup_missing_selected_value_boundary ->
       "missing-selected-value-boundary"
@@ -1637,6 +1640,8 @@ let map_lookup_fail_closed_failure_code = function
       "official-proof-runner-replay-map-lookup-snapshot-not-found"
   | Map_lookup_duplicate_normalized_key ->
       "official-proof-runner-replay-duplicate-map-key"
+  | Map_lookup_selected_key_unfingerprintable ->
+      "official-proof-runner-replay-map-lookup-selected-key-unfingerprintable"
   | Map_lookup_missing_map_value ->
       "official-proof-runner-replay-missing-map-value"
   | Map_lookup_missing_selected_value_boundary ->
@@ -1659,6 +1664,8 @@ let map_lookup_fail_closed_source_construct = function
       "inputAdapterContract.ledgerSnapshots.balances"
   | Map_lookup_missing_snapshot -> "ledgerSnapshots.balances"
   | Map_lookup_duplicate_normalized_key -> "ledgerSnapshots.balances"
+  | Map_lookup_selected_key_unfingerprintable ->
+      "mapLookupEvidence.balances.selectedKey.boundaryKind"
   | Map_lookup_missing_map_value -> "ledgerSnapshots.balances.entry1"
   | Map_lookup_missing_selected_value_boundary ->
       "mapLookupEvidence.balances.selectedValueBoundary"
@@ -1702,6 +1709,7 @@ let map_lookup_fail_closed_fixtures () =
     Map_lookup_missing_map_boundary;
     Map_lookup_missing_snapshot;
     Map_lookup_duplicate_normalized_key;
+    Map_lookup_selected_key_unfingerprintable;
     Map_lookup_missing_map_value;
     Map_lookup_missing_selected_value_boundary;
     Map_lookup_selected_value_boundary_mismatch;

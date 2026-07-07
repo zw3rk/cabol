@@ -124,9 +124,9 @@ including recursive key/value checks, wrong-domain component rejection,
 short fixed-byte component rejection, bad integer/Field range rejection,
 and duplicate-key rejection. The generated invalid replay writer now
 persists those map-boundary component failures as standalone replay files:
-at `--count 56`, the invalid replay directory contains 119 files,
+at `--count 56`, the invalid replay directory contains 120 files,
 including 20 generated map-boundary key/value failure artifacts, the
-twelve canonical map lookup fail-closed fixture classes, plus the eight
+thirteen canonical map lookup fail-closed fixture classes, plus the eight
 generated map-proof-output schema/event/key/value artifacts, that
 `generated-model-invalid-replay-file` can exact-check without rerunning
 the generator. The
@@ -331,8 +331,9 @@ fields/sections, and `payloadKind: "map-lookup-fail-closed"`
 membership-miss, omitted selected-key-row, missing selected-key boundary,
 missing map boundary, missing-snapshot, duplicate-normalized-key, missing
 selected-value boundary, selected-value boundary mismatch,
-selected-value wrong-domain, selected-entry material mismatch, missing
-map value, and malformed membership proof contract fixtures.
+selected-value wrong-domain, selected-entry material mismatch, selected
+key unfingerprintable, missing map value, and malformed membership proof
+contract fixtures.
 It now also exact-checks generated direct-comparison wrapper files against the
 embedded raw comparison artifact and
 `manifest.directZkirComparisonStatus`, rejecting tampered manifest
