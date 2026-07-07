@@ -9552,6 +9552,29 @@ let selected_entry_commitment_material ~map_name ~selected_key_fingerprint
       | None -> None)
   | _ -> None
 
+let replay_supplied_selected_entry_material_mismatch_failures ~map_name
+    ~selected_entry_commitment_material replay_json =
+  match selected_entry_commitment_material with
+  | None -> []
+  | Some (adapter_digest, _algorithm) ->
+      assoc_list "derivedProofInputs" replay_json
+      |> List.filter_map (fun row ->
+             match
+               ( assoc_string "derivationKind" row,
+                 assoc_string "mapName" row,
+                 assoc_string "selectedEntryCommitmentMaterialDigest" row )
+             with
+             | ( Some "map-lookup-selected-entry-commitment",
+                 Some replay_map_name,
+                 Some replay_digest )
+               when String.equal replay_map_name map_name
+                    && not (String.equal replay_digest adapter_digest) ->
+                 Some
+                   (replay_failure ~section:"derivedProofInputs"
+                      ~name:(map_name ^ ".selectedEntryCommitment")
+                      "official-proof-runner-replay-map-lookup-selected-entry-material-mismatch")
+             | _ -> None)
+
 let map_lookup_evidence_contract_failures ~map_name evidence =
   let section = "mapLookupEvidence" in
   let fail code = replay_failure ~section ~name:map_name code in
@@ -9614,10 +9637,14 @@ let redacted_map_lookup_evidence_row_json (evidence : Yojson.Safe.t) ~map_name
   let selected_value_membership_binding =
     map_lookup_selected_value_membership_binding_contract evidence
   in
+  let selected_entry_commitment_materialized =
+    Option.is_some selected_entry_commitment_contract
+    && Option.is_some selected_entry_commitment_material
+  in
   let membership_proof_materialized =
     Option.is_some membership_proof
     && Option.is_some map_snapshot_commitment
-    && Option.is_some selected_entry_commitment_material
+    && selected_entry_commitment_materialized
   in
   let selected_value_membership_binding_materialized =
     Option.is_some selected_value_membership_binding
@@ -9731,6 +9758,8 @@ let redacted_map_lookup_evidence_row_json (evidence : Yojson.Safe.t) ~map_name
           | None -> `String "blocked-map-membership-proof-contract-missing"
           | Some _ when Option.is_none map_snapshot_commitment ->
               `String "blocked-map-membership-proof-root-unavailable"
+          | Some _ when Option.is_none selected_entry_commitment_contract ->
+              `String "blocked-map-membership-proof-selected-entry-contract-unavailable"
           | Some _ when Option.is_none selected_entry_commitment_material ->
               `String "blocked-map-membership-proof-selected-entry-unavailable"
           | Some proof -> field_or_null "materializationStatus" proof );
@@ -9971,6 +10000,10 @@ let replay_map_lookup_evidence_validation ~proof_semantic_spoofed
                ~value_boundary:selected_value_boundary
            else None
          in
+         let selected_entry_material_mismatch_failures =
+           replay_supplied_selected_entry_material_mismatch_failures ~map_name
+             ~selected_entry_commitment_material replay_json
+         in
          let map_snapshot_commitment =
            match (map_boundary, map_snapshot, map_validation_failures) with
            | Some boundary, Some row, [] ->
@@ -10022,9 +10055,10 @@ let replay_map_lookup_evidence_validation ~proof_semantic_spoofed
            match
              ( map_lookup_membership_proof_contract evidence,
                map_snapshot_commitment,
-               selected_entry_commitment_material )
+               selected_entry_commitment_material,
+               selected_entry_proof_input_rows )
            with
-           | Some membership_proof, Some _, Some _ ->
+           | Some membership_proof, Some _, Some _, _ :: _ ->
                [
                  derived_map_lookup_membership_proof_input_row
                    ~membership_proof ~map_name ~selected_key_compact
@@ -10106,7 +10140,8 @@ let replay_map_lookup_evidence_validation ~proof_semantic_spoofed
          in
          ( selected_key_failures @ map_validation_failures @ map_lookup_failures
            @ key_fingerprint_failure @ membership_failures
-           @ selected_value_failures @ proof_contract_failures,
+           @ selected_value_failures @ selected_entry_material_mismatch_failures
+           @ proof_contract_failures,
            [ evidence_row ] @ snapshot_proof_input_rows
            @ selected_entry_proof_input_rows @ membership_proof_input_rows
            @ selected_value_proof_input_rows

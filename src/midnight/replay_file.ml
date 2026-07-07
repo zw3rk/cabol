@@ -566,6 +566,27 @@ let map_lookup_missing_selected_key_hex =
 let map_lookup_extra_key_hex =
   String.concat "" (List.init 32 (fun _ -> "7f"))
 
+let map_lookup_wrong_selected_entry_material_digest =
+  String.concat "" (List.init 32 (fun _ -> "ee"))
+
+let map_lookup_selected_entry_material_mismatch_fields map_name =
+  [
+    ( "derivedProofInputs",
+      `List
+        [
+          `Assoc
+            [
+              ( "derivationKind",
+                `String "map-lookup-selected-entry-commitment" );
+              ("mapName", `String map_name);
+              ( "selectedEntryCommitmentMaterialDigest",
+                `String map_lookup_wrong_selected_entry_material_digest );
+              ( "selectedEntryCommitmentMaterialDigestAlgorithm",
+                `String "sha256-adapter-selected-entry-material-v1" );
+            ];
+        ] );
+  ]
+
 let ledger_map_lookup_source =
   {|
 IDENTIFICATION DIVISION.
@@ -1888,15 +1909,24 @@ let generated_map_lookup_fail_closed_replay json payload =
       let selected_value_wrong_domain_case =
         String.equal case_name "selected-value-wrong-domain"
       in
+      let selected_entry_material_mismatch_case =
+        String.equal case_name "selected-entry-material-mismatch"
+      in
       let selected_key_boundary_case =
         String.equal case_name "missing-selected-key-boundary"
       in
       let include_selected_key =
         not (String.equal case_name "missing-selected-key-row")
       in
+      let extra_top_level_fields =
+        if selected_entry_material_mismatch_case then
+          map_lookup_selected_entry_material_mismatch_fields map_name
+        else []
+      in
       match
         map_lookup_fail_closed_replay_input_for ~include_ledger_snapshot
-          ~include_selected_key ?map_key_hex ~duplicate_map_key
+          ~include_selected_key ~extra_top_level_fields ?map_key_hex
+          ~duplicate_map_key
           ~selected_map_value_wrong_domain:selected_value_wrong_domain_case
           ~contract_name ~circuit_name ~map_name midnight_abi
       with
@@ -2021,6 +2051,9 @@ let generated_map_lookup_fail_closed_replay json payload =
                     else if selected_value_boundary_case then
                       expected_code ^ ":input-adapter:mapLookupEvidence:"
                       ^ map_name ^ ".selectedValue"
+                    else if selected_entry_material_mismatch_case then
+                      expected_code ^ ":input-adapter:derivedProofInputs:"
+                      ^ map_name ^ ".selectedEntryCommitment"
                     else
                       expected_code ^ ":input-adapter:mapLookupEvidence:"
                       ^ map_name
@@ -2056,6 +2089,8 @@ let generated_map_lookup_fail_closed_replay json payload =
                         | "missing-map-boundary" | "missing-snapshot"
                         | "selected-value-wrong-domain" ->
                             "blocked-map-membership-proof-root-unavailable"
+                        | "selected-entry-material-mismatch" ->
+                            "adapter-membership-proof-witness-input-materialized"
                         | _ ->
                             "blocked-map-membership-proof-selected-entry-unavailable"
                       in
@@ -2077,10 +2112,17 @@ let generated_map_lookup_fail_closed_replay json payload =
                                 expected_membership_status)
                              validation_json
                         |> require_json_contains "map lookup fail-closed"
-                             {|"selectedValueMembershipBindingStatus":"blocked-map-membership-proof-not-lowered"|}
+                             (if selected_entry_material_mismatch_case then
+                                {|"selectedValueMembershipBindingStatus":"adapter-selected-value-membership-binding-witness-input-materialized"|}
+                              else
+                                {|"selectedValueMembershipBindingStatus":"blocked-map-membership-proof-not-lowered"|}
+                             )
                              validation_json
                       in
-                      if selected_value_boundary_case then
+                      if
+                        selected_value_boundary_case
+                        || selected_entry_material_mismatch_case
+                      then
                         base
                         |> require_json_contains "map lookup fail-closed"
                              {|"membershipMatched":true|} validation_json
@@ -2399,6 +2441,71 @@ let generated_map_lookup_fail_closed_replay json payload =
                              validation_json
                         |> require_json_not_contains "map lookup fail-closed"
                              {|"derivationKind":"map-lookup-selected-value"|}
+                             validation_json
+                    | "selected-entry-material-mismatch" ->
+                        let spoof_failure =
+                          "official-proof-runner-replay-map-lookup-proof-semantic-section-not-allowed:input-adapter:derivedProofInputs"
+                        in
+                        let spoof_failure_errors =
+                          if string_contains failures spoof_failure then []
+                          else
+                            [
+                              Printf.sprintf
+                                "map lookup fail-closed exact replay expected proof-semantic spoof failure %S, got [%s]"
+                                spoof_failure failures;
+                            ]
+                        in
+                        spoof_failure_errors
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotPresent":true|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedKeyValuePresent":true|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"membershipMatched":true|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedValuePresent":true|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"blockedBySelectedKeyValidation":false|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"blockedByMapValidation":false|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"proofSemanticSpoofed":true|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotCommitmentPresent":true|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotCommitmentStatus":"adapter-snapshot-commitment-computed"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedEntryCommitmentContractPresent":true|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedEntryCommitmentMaterialPresent":true|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedEntryCommitmentStatus":"adapter-selected-entry-material-bound-as-redacted-proof-input"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedValueBoundaryStatus":"selected-value-boundary-matches-map-value"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-snapshot-commitment"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-selected-value"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-membership-proof"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-selected-value-membership-binding"|}
+                             validation_json
+                        |> require_json_not_contains "map lookup fail-closed"
+                             map_lookup_wrong_selected_entry_material_digest
                              validation_json
                     | _ ->
                         [

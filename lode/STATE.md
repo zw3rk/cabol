@@ -4383,6 +4383,17 @@ expects `official-proof-runner-replay-missing-integer` at
 `blockedByMapValidation: true`, and proves no snapshot commitment,
 selected-entry commitment, selected-value, membership, or
 selected-value-membership derived proof rows are materialized.
+The selected-entry material mismatch case keeps the selected public key,
+ledger snapshot, map membership, and selected-value boundary valid, but
+also injects a replay-supplied `derivedProofInputs` selected-entry
+material digest that disagrees with the adapter-derived selected-entry
+material. It expects
+`official-proof-runner-replay-map-lookup-selected-entry-material-mismatch`
+at `input-adapter:derivedProofInputs:balances.selectedEntryCommitment`,
+keeps the generic proof-semantic spoof rejection for top-level
+`derivedProofInputs`, records `proofSemanticSpoofed: true`, leaves
+`readOnlyLookupEvidenceComplete: false`, and does not echo the supplied
+mismatched digest or raw selected key/value payloads.
 Generated map ABI, proof-spoof, and fail-closed replay files now also
 digest-bind the `ledger-map-lookup` Midnight ABI plus the official-direct
 `mapLookupEvidenceLowering` evidence text.
@@ -4513,7 +4524,7 @@ failures, replay-supplied map proof-semantic spoofing
 `selectedValueMembershipBinding`), missing-selected-key membership,
 omitted selected-key row, missing-snapshot, duplicate-normalized-key,
 missing-selected-value-boundary, selected-value-boundary-mismatch, and
-selected-value-wrong-domain
+selected-value-wrong-domain, and selected-entry-material-mismatch
 map lookup fail-closed
 evidence, and malformed
 direct-emitter artifact failures.
@@ -6621,7 +6632,8 @@ proof material redacted. `payloadKind: "map-lookup-fail-closed"`
 remains exact for membership-miss, omitted selected-key-row,
 missing selected-key boundary, missing map boundary, missing-snapshot,
 duplicate-normalized-key, missing selected-value boundary, and
-selected-value boundary mismatch, and selected-value wrong-domain cases.
+selected-value boundary mismatch, selected-value wrong-domain, and
+selected-entry material mismatch cases.
 `payloadKind: "map-proof-output"` rebuilds the canonical
 `LEDGER-MAP-PROOF-OUTPUT` ABI, proof-runner output contract, and
 proof-output artifact, reruns proof-output validation, and compares the
@@ -6633,8 +6645,8 @@ numeric value payload, and duplicate normalized key.
 the persisted encoder input and compares the blocked status, validation
 status, issue reasons, encoder-input digest, and artifact-json machine
 diagnostic row.
-The current `--count 56` generated invalid replay directory has 116
-supported/valid files; production replay reports 79 exact files and 37
+The current `--count 56` generated invalid replay directory has 117
+supported/valid files; production replay reports 80 exact files and 37
 generic files, with all generated map ABI contract, map proof-spoof, map
 lookup fail-closed, direct-emitter, and map proof-output files
 exact-checked.
@@ -6747,8 +6759,8 @@ serialized as typed `value.mapEntries` ledger snapshots, validated
 against ABI `mapBoundary` rows, exact-checked by
 `generated-model-invalid-replay-file`, and byte-exact under
 `generated-model-invalid-replay-determinism`. The wider invalid replay
-directory now contains 116 replay files at `--count 56`, including these
-20 generated map-boundary component failures, the nine canonical map
+directory now contains 117 replay files at `--count 56`, including these
+20 generated map-boundary component failures, the ten canonical map
 lookup fail-closed fixture classes, and the eight generated
 map-proof-output schema/event/key/value artifacts. This remains replay
 and input-adapter/proof-output hardening only; it does not promote map
