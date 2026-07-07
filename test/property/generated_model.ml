@@ -2929,6 +2929,32 @@ let midnight_guarded_increment_next_declaration =
     boundary_phase = Phase_source_only;
   }
 
+let midnight_guarded_decrement_idx_declaration =
+  {
+    declaration_id = "model:decl:midnight:uint64-guarded-decrement:idx";
+    source_name = "IDX";
+    compact_name = "idx";
+    spelling = spelling "05 IDX PIC 9.";
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_guarded_decrement_prev_declaration =
+  {
+    declaration_id = "model:decl:midnight:uint64-guarded-decrement:prev-idx";
+    source_name = "PREV-IDX";
+    compact_name = "prev_idx";
+    spelling = spelling "01 PREV-IDX PIC 9.";
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
 let midnight_concat_part_a_declaration =
   {
     declaration_id = "model:decl:midnight:string-concat:part-a";
@@ -9295,6 +9321,204 @@ let midnight_uint64_guarded_increment_program () =
           outcome_id =
             "model:outcome:midnight:uint64-guarded-increment:program";
           return_value = Some "3";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_uint64_guarded_decrement_program () =
+  let idx =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:uint64-guarded-decrement:idx";
+        compact_name = "idx";
+      }
+  in
+  let prev_idx =
+    Expr_variable
+      {
+        expression_id =
+          "model:expr:midnight:uint64-guarded-decrement:prev-idx";
+        compact_name = "prev_idx";
+      }
+  in
+  let guard_failure =
+    {
+      failure_id =
+        "model:failure:midnight:uint64-guarded-decrement:idx-out-of-range";
+      phase = Phase_contract_reject;
+      diagnostic_code = "IDX-RANGE";
+      source_construct =
+        "IF IDX IS LESS THAN 1 OR IDX IS GREATER THAN 3 REJECT-TRANSACTION \
+         CODE \"IDX-RANGE\"";
+      private_data_must_be_redacted = false;
+    }
+  in
+  let guard =
+    Stmt_reject
+      {
+        statement_id =
+          "model:stmt:midnight:uint64-guarded-decrement:idx-range-guard";
+        failure = guard_failure;
+        spelling =
+          spelling
+            "IF IDX IS LESS THAN 1 OR IDX IS GREATER THAN 3 \
+             REJECT-TRANSACTION CODE \"IDX-RANGE\"";
+      }
+  in
+  let arithmetic =
+    Expr_binary_operation
+      {
+        expression_id =
+          "model:expr:midnight:uint64-guarded-decrement:idx-minus-one";
+        operator = Binary_subtract;
+        left = idx;
+        right =
+          Expr_integer
+            {
+              expression_id =
+                "model:expr:midnight:uint64-guarded-decrement:right-one";
+              value = 1;
+            };
+        semantic_domain = Domain_integer;
+      }
+  in
+  let assign =
+    Stmt_assign
+      {
+        statement_id =
+          "model:stmt:midnight:uint64-guarded-decrement:compute-prev";
+        target = prev_idx;
+        source = arithmetic;
+        spelling = spelling "COMPUTE PREV-IDX = IDX - 1.";
+      }
+  in
+  let return_value =
+    Stmt_return
+      {
+        statement_id =
+          "model:stmt:midnight:uint64-guarded-decrement:return-prev";
+        value = prev_idx;
+        spelling = spelling "GOBACK RETURNING PREV-IDX.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:uint64-guarded-decrement:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments = [ midnight_guarded_decrement_idx_declaration ];
+      statements = [ guard; assign; return_value ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:uint64-guarded-decrement:success";
+            return_value = Some "1";
+            ledger_writes = [];
+          };
+    }
+  in
+  let success_scenario =
+    {
+      scenario_id =
+        "model:scenario:midnight:uint64-guarded-decrement:success";
+      scenario_name = "verified-uint64-guarded-decrement-success";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "uint64-guarded-decrement"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:uint64-guarded-decrement:idx:success";
+            compact_name = "idx";
+            value =
+              Scenario_integer
+                {
+                  value_id =
+                    "model:value:midnight:uint64-guarded-decrement:idx:success";
+                  value = 2;
+                };
+            declaration = midnight_guarded_decrement_idx_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:uint64-guarded-decrement:scenario";
+            return_value = Some "1";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:uint64-guarded-decrement";
+    contract_name = "PURE-GUARDED-UINT-DECREMENT-OFFICIAL";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id =
+            "model:division:midnight:uint64-guarded-decrement:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:uint64-guarded-decrement:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id =
+            "model:division:midnight:uint64-guarded-decrement:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:uint64-guarded-decrement:working-storage";
+                section_kind = Working_storage_section;
+                declarations = [ midnight_guarded_decrement_prev_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id =
+            "model:division:midnight:uint64-guarded-decrement:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:uint64-guarded-decrement:entry";
+                section_kind = Linkage_section;
+                declarations = [ midnight_guarded_decrement_idx_declaration ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [
+        midnight_guarded_decrement_prev_declaration;
+        midnight_guarded_decrement_idx_declaration;
+      ];
+    entry_points = [ entry ];
+    scenarios = [ success_scenario ];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id =
+            "model:outcome:midnight:uint64-guarded-decrement:program";
+          return_value = Some "1";
           ledger_writes = [];
         };
   }
