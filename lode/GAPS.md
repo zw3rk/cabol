@@ -41,9 +41,12 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > residual exploit branch, but a stronger source-equality probe still
 > timed out under 600s. A follow-up runner-side `UnMapData` /
 > `cabolRunUnMapDataResidual` fast path compiled and rebuilt `Spec`,
-> prep-CEK `Prepared`, and `Obligations`, but a fresh optimize check
-> still timed out after 1200s; Bank-07 now uses fully indexed source
-> witnesses and still times out only in `CabolBlaster.Theorems`; the
+> prep-CEK `Prepared`, and `Obligations`. A fresh current-stack strict
+> replay in `/tmp/cabol-bank10-current-run/bank-10-transfer.blaster`
+> again rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then
+> timed out only in `CabolBlaster.Theorems` after the full 1200s Lake
+> cap; Bank-07 now uses fully indexed source witnesses and still times
+> out only in `CabolBlaster.Theorems`; the
 > other open bank fixtures remain strict proof-closure work over
 > generated nonrecursive profiles.
 > A fresh 2026-07-07 Bank-00 exact-one/unique-lovelace lowering run in
@@ -348,12 +351,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > manifest-runner coverage. A fresh focused Nix optimize run preserved
 > `/tmp/cabol-bank10-unmap-fastpath/bank-10-transfer.blaster`; patched
 > `Blaster.Optimize.Rewriting.OptimizeApp` compiled, and the generated
-> project rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, but
-> `CabolBlaster.Optimize` still timed out after the full 1200s Lake cap
-> with no `Optimize.olean`. Treat this as reusable compiled CEK proof
-> support, not Bank-10 closure; the remaining target is still the whole
-> mapped-input/value-map continuation or a smaller branch-local proof
-> bridge.
+> project rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`; an
+> earlier direct optimize replay still timed out after the full 1200s
+> Lake cap with no `Optimize.olean`. A fresh current-stack strict replay
+> in `/tmp/cabol-bank10-current-run/bank-10-transfer.blaster` now gets
+> past preparation and obligations, then times out only in
+> `CabolBlaster.Theorems` after the full 1200s Lake cap with no
+> `Theorems.olean`
+> (`/tmp/cabol-bank10-current-run.log`). Treat this as reusable compiled
+> CEK proof support and theorem/proof-shape progress, not Bank-10
+> closure; the remaining target is still the whole mapped-input/value-map
+> continuation or a smaller branch-local proof bridge.
 > A fresh 2026-07-04 Bank-00 run with the productized known-case
 > proof-fastpath kept the generated workdir at
 > `/tmp/cabol-bank00-current-strict`; warm `CabolBlaster.Prepared`

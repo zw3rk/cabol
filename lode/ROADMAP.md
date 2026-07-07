@@ -4459,11 +4459,14 @@ dependencies.
   semantic helper. A later productized `UnMapData` /
   `cabolRunUnMapDataResidual` proof-fastpath reduces concrete
   `Data.Map xs` to `ConstPairDataList xs` and has manifest-runner
-  coverage, but a fresh focused optimize run in
+  coverage. An earlier focused optimize run in
   `/tmp/cabol-bank10-unmap-fastpath/bank-10-transfer.blaster` still
   timed out after 1200s after rebuilding `Spec`, prep-CEK `Prepared`,
-  and `Obligations`; treat that as reusable CEK proof support, not
-  Bank-10 closure. A later
+  and `Obligations`, but a fresh current-stack strict replay in
+  `/tmp/cabol-bank10-current-run/bank-10-transfer.blaster` now reaches
+  `CabolBlaster.Theorems` and times out there after the full 1200s Lake
+  cap; treat that as reusable CEK proof support and theorem/proof-shape
+  progress, not Bank-10 closure. A later
   bank-04
   source-pruning pass removed
   proof-only config-reference, attacker-signature, and owner-datum
