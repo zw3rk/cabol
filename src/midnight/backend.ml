@@ -7340,6 +7340,9 @@ let map_lookup_membership_proof_expected_fields =
 
 let map_lookup_selected_value_membership_expected_fields =
   [
+    ("inputKind", Expected_string "map-selected-value-membership-binding");
+    ( "source",
+      Expected_string "selected-value-entry-and-membership-proof-inputs" );
     ("bindingKind", Expected_string "map-lookup-selected-value-membership-binding");
     ( "selectedValueBindingKind",
       Expected_string "map-lookup-selected-value-proof-input" );
@@ -7347,10 +7350,19 @@ let map_lookup_selected_value_membership_expected_fields =
       Expected_string "map-lookup-selected-entry-commitment-proof-input" );
     ( "membershipProofBindingKind",
       Expected_string "map-lookup-membership-proof" );
+    ("compactType", Expected_string "Bytes<32>");
+    ("fieldByteWidths", Expected_int_list [ 1; 31 ]);
+    ("visibility", Expected_string "proof-witness");
+    ("payloadRedacted", Expected_bool true);
+    ( "materializationStatus",
+      Expected_string
+        "adapter-derived-selected-value-membership-binding-witness-awaiting-replay"
+    );
     ("status", Expected_string "blocked-map-membership-proof-not-lowered");
     ( "failureCode",
       Expected_string
-        "official-irsource-map-lookup-selected-value-membership-binding-missing" );
+        "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered"
+    );
   ]
 
 let map_lookup_selected_entry_commitment_contract evidence =
@@ -7493,6 +7505,45 @@ let derived_map_lookup_membership_proof_input_row ~membership_proof ~map_name
       ("payloadRedacted", `Bool true);
     ]
 
+let derived_map_lookup_selected_value_membership_binding_input_row
+    ~selected_value_membership_binding ~map_name ~selected_key_compact
+    ~selected_value_proof_input_bound ~selected_entry_commitment_bound
+    ~membership_proof_input_bound ~status =
+  `Assoc
+    [
+      ("section", `String "derivedProofInputs");
+      ("failurePhase", `String "input-adapter");
+      ("sourceSection", `String "mapLookupEvidence");
+      ( "derivationKind",
+        `String "map-lookup-selected-value-membership-binding" );
+      ("inputKind", field_or_null "inputKind" selected_value_membership_binding);
+      ("mapName", `String map_name);
+      ("selectedKeyCompact", option_string_json selected_key_compact);
+      ("bindingKind", field_or_null "bindingKind" selected_value_membership_binding);
+      ( "selectedValueBindingKind",
+        field_or_null "selectedValueBindingKind"
+          selected_value_membership_binding );
+      ( "selectedEntryBindingKind",
+        field_or_null "selectedEntryBindingKind"
+          selected_value_membership_binding );
+      ( "membershipProofBindingKind",
+        field_or_null "membershipProofBindingKind"
+          selected_value_membership_binding );
+      ("compactType", field_or_null "compactType" selected_value_membership_binding);
+      ( "fieldByteWidths",
+        field_or_null "fieldByteWidths" selected_value_membership_binding );
+      ("visibility", field_or_null "visibility" selected_value_membership_binding);
+      ("replaySupplied", `Bool false);
+      ("adapterDerived", `Bool true);
+      ("proofRequired", `Bool true);
+      ("selectedValueProofInputBound", `Bool selected_value_proof_input_bound);
+      ( "selectedEntryCommitmentBound",
+        `Bool selected_entry_commitment_bound );
+      ("membershipProofInputBound", `Bool membership_proof_input_bound);
+      ("derivedProofInputStatus", `String status);
+      ("payloadRedacted", `Bool true);
+    ]
+
 let expected_map_lookup_derived_proof_inputs map_lookup_evidence =
   map_lookup_evidence
   |> List.concat_map (fun evidence ->
@@ -7562,8 +7613,24 @@ let expected_map_lookup_derived_proof_inputs map_lookup_evidence =
                      "adapter-derived-proof-input-awaiting-replay";
                ]
          in
+         let selected_value_membership_binding_rows =
+           match map_lookup_selected_value_membership_binding_contract evidence with
+           | None -> []
+           | Some selected_value_membership_binding ->
+               [
+                 derived_map_lookup_selected_value_membership_binding_input_row
+                   ~selected_value_membership_binding ~map_name
+                   ~selected_key_compact:
+                     (map_lookup_evidence_selected_key_compact evidence)
+                   ~selected_value_proof_input_bound:false
+                   ~selected_entry_commitment_bound:false
+                   ~membership_proof_input_bound:false
+                   ~status:
+                     "adapter-derived-proof-input-awaiting-replay";
+               ]
+         in
          snapshot_rows @ selected_entry_rows @ membership_rows
-         @ selected_value_rows)
+         @ selected_value_rows @ selected_value_membership_binding_rows)
 
 let official_proof_runner_input_contract_json midnight_abi =
   let input_adapter = field_or_null "inputAdapterContract" midnight_abi in
@@ -9540,6 +9607,13 @@ let redacted_map_lookup_evidence_row_json (evidence : Yojson.Safe.t) ~map_name
     && Option.is_some map_snapshot_commitment
     && Option.is_some selected_entry_commitment_material
   in
+  let selected_value_membership_binding_materialized =
+    Option.is_some selected_value_membership_binding
+    && membership_proof_materialized
+    && selected_value_present
+    && String.equal selected_value_boundary_status
+         "selected-value-boundary-matches-map-value"
+  in
   `Assoc
     [
       ("section", `String "mapLookupEvidence");
@@ -9625,13 +9699,41 @@ let redacted_map_lookup_evidence_row_json (evidence : Yojson.Safe.t) ~map_name
           | Some proof -> field_or_null "materializationStatus" proof );
       ( "selectedValueMembershipBindingRequired",
         `Bool (Option.is_some selected_value_membership_binding) );
-      ("selectedValueMembershipBindingMaterialized", `Bool false);
+      ( "selectedValueMembershipBindingMaterialized",
+        `Bool selected_value_membership_binding_materialized );
       ( "selectedValueMembershipBindingKind",
         match selected_value_membership_binding with
         | Some binding -> field_or_null "bindingKind" binding
         | None -> `Null );
-      ( "selectedValueMembershipBindingStatus",
+      ( "selectedValueMembershipBindingInputKind",
         match selected_value_membership_binding with
+        | Some binding -> field_or_null "inputKind" binding
+        | None -> `Null );
+      ( "selectedValueMembershipBindingInputType",
+        match selected_value_membership_binding with
+        | Some binding when selected_value_membership_binding_materialized ->
+            field_or_null "compactType" binding
+        | _ -> `Null );
+      ( "selectedValueMembershipBindingInputFieldByteWidths",
+        match selected_value_membership_binding with
+        | Some binding when selected_value_membership_binding_materialized ->
+            field_or_null "fieldByteWidths" binding
+        | _ -> `Null );
+      ( "selectedValueMembershipBindingVisibility",
+        match selected_value_membership_binding with
+        | Some binding -> field_or_null "visibility" binding
+        | None -> `Null );
+      ("selectedValueMembershipBindingBound", `Bool false);
+      ( "selectedValueMembershipBindingSemanticBindingStatus",
+        `String
+          "blocked-official-selected-value-membership-binding-constraints-not-lowered"
+      );
+      ( "selectedValueMembershipBindingStatus",
+        if selected_value_membership_binding_materialized then
+          `String
+            "adapter-selected-value-membership-binding-witness-input-materialized"
+        else
+          match selected_value_membership_binding with
         | Some binding -> field_or_null "status" binding
         | None ->
             `String "blocked-map-selected-value-membership-contract-missing"
@@ -9929,6 +10031,29 @@ let replay_map_lookup_evidence_validation (adapter_row : Yojson.Safe.t)
                ]
            | _ -> []
          in
+         let selected_value_membership_binding_input_rows =
+           match
+             ( map_lookup_selected_value_membership_binding_contract evidence,
+               membership_proof_input_rows,
+               selected_entry_proof_input_rows,
+               selected_value_proof_input_rows )
+           with
+           | ( Some selected_value_membership_binding,
+               _ :: _,
+               _ :: _,
+               _ :: _ ) ->
+               [
+                 derived_map_lookup_selected_value_membership_binding_input_row
+                   ~selected_value_membership_binding ~map_name
+                   ~selected_key_compact
+                   ~selected_value_proof_input_bound:true
+                   ~selected_entry_commitment_bound:true
+                   ~membership_proof_input_bound:true
+                   ~status:
+                     "adapter-selected-value-membership-binding-witness-input-materialized";
+               ]
+           | _ -> []
+         in
          let evidence_row =
            redacted_map_lookup_evidence_row_json evidence ~map_name
              ~selected_key_compact
@@ -9947,7 +10072,8 @@ let replay_map_lookup_evidence_validation (adapter_row : Yojson.Safe.t)
            @ selected_value_failures @ proof_contract_failures,
            [ evidence_row ] @ snapshot_proof_input_rows
            @ selected_entry_proof_input_rows @ membership_proof_input_rows
-           @ selected_value_proof_input_rows ))
+           @ selected_value_proof_input_rows
+           @ selected_value_membership_binding_input_rows ))
   |> List.split
   |> fun (failures, rows) -> (List.concat failures, List.concat rows)
 

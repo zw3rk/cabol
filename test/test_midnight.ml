@@ -2477,7 +2477,7 @@ let test_midnight_cli_summary_projects_map_lookup_evidence _ =
       "mapLookupEvidenceLoweringSummary";
       "candidateBlockers";
     ]
-    "official-irsource-map-lookup-selected-value-membership-binding-missing"
+    "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered"
     summary;
   let candidate_blockers =
     json_path
@@ -2530,11 +2530,20 @@ let test_midnight_cli_summary_projects_map_lookup_evidence _ =
     map_evidence_row;
   assert_json_string_path "CLI summary map evidence selected-value status"
     [ "selectedValueMembershipBindingStatus" ]
-    "blocked-map-membership-proof-not-lowered" map_evidence_row;
+    "adapter-selected-value-membership-binding-witness-input-materialized"
+    map_evidence_row;
+  assert_json_bool_path "CLI summary map evidence selected-value input bound"
+    [ "selectedValueMembershipBindingInputBound" ] true map_evidence_row;
+  assert_json_bool_path
+    "CLI summary map evidence selected-value witness materialized"
+    [ "selectedValueMembershipBindingWitnessInputMaterialized" ] true
+    map_evidence_row;
+  assert_json_bool_path "CLI summary map evidence selected-value semantics unbound"
+    [ "selectedValueMembershipBindingBound" ] false map_evidence_row;
   assert_json_string_path
     "CLI summary map evidence selected-value failure code"
     [ "selectedValueMembershipBindingFailureCode" ]
-    "official-irsource-map-lookup-selected-value-membership-binding-missing"
+    "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered"
     map_evidence_row;
   assert_json_bool_path "CLI summary map evidence selected value bound"
     [ "selectedValueProofInputBound" ] true map_evidence_row;
@@ -45072,19 +45081,38 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
     "map replay validation records selected value membership requirement"
     {|"selectedValueMembershipBindingRequired":true|} valid_json;
   assert_contains
-    "map replay validation keeps selected value membership unmaterialized"
-    {|"selectedValueMembershipBindingMaterialized":false|} valid_json;
+    "map replay validation materializes selected value membership binding"
+    {|"selectedValueMembershipBindingMaterialized":true|} valid_json;
   assert_contains
     "map replay validation records selected value membership binding kind"
     {|"selectedValueMembershipBindingKind":"map-lookup-selected-value-membership-binding"|}
     valid_json;
   assert_contains
-    "map replay validation records selected value membership gap"
-    {|"selectedValueMembershipBindingStatus":"blocked-map-membership-proof-not-lowered"|}
+    "map replay validation records selected value membership input kind"
+    {|"selectedValueMembershipBindingInputKind":"map-selected-value-membership-binding"|}
+    valid_json;
+  assert_contains
+    "map replay validation records selected value membership input type"
+    {|"selectedValueMembershipBindingInputType":"Bytes<32>"|}
+    valid_json;
+  assert_contains
+    "map replay validation records selected value membership input widths"
+    {|"selectedValueMembershipBindingInputFieldByteWidths":[1,31]|}
+    valid_json;
+  assert_contains
+    "map replay validation keeps selected value membership semantics unbound"
+    {|"selectedValueMembershipBindingBound":false|} valid_json;
+  assert_contains
+    "map replay validation records selected value membership semantic status"
+    {|"selectedValueMembershipBindingSemanticBindingStatus":"blocked-official-selected-value-membership-binding-constraints-not-lowered"|}
+    valid_json;
+  assert_contains
+    "map replay validation records selected value membership materialized status"
+    {|"selectedValueMembershipBindingStatus":"adapter-selected-value-membership-binding-witness-input-materialized"|}
     valid_json;
   assert_contains
     "map replay validation records selected value membership failure code"
-    {|"selectedValueMembershipBindingFailureCode":"official-irsource-map-lookup-selected-value-membership-binding-missing"|}
+    {|"selectedValueMembershipBindingFailureCode":"official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered"|}
     valid_json;
   assert_contains "map replay validation materializes derived proof input row"
     {|"section":"derivedProofInputs"|} valid_json;
@@ -45148,6 +45176,32 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
     {|"selectedValueDigestRedacted":true|} valid_json;
   assert_contains "map replay validation records selected-value derived status"
     {|"derivedProofInputStatus":"adapter-selected-value-bound-as-redacted-proof-input"|}
+    valid_json;
+  assert_contains
+    "map replay validation records selected-value membership binding derivation"
+    {|"derivationKind":"map-lookup-selected-value-membership-binding"|}
+    valid_json;
+  assert_contains
+    "map replay validation records selected-value membership binding input kind"
+    {|"inputKind":"map-selected-value-membership-binding"|} valid_json;
+  assert_contains
+    "map replay validation records selected-value membership binding witness"
+    {|"visibility":"proof-witness"|} valid_json;
+  assert_contains
+    "map replay validation records selected-value membership binding selected value dependency"
+    {|"selectedValueBindingKind":"map-lookup-selected-value-proof-input"|}
+    valid_json;
+  assert_contains
+    "map replay validation records selected-value membership binding selected entry dependency"
+    {|"selectedEntryBindingKind":"map-lookup-selected-entry-commitment-proof-input"|}
+    valid_json;
+  assert_contains
+    "map replay validation records selected-value membership binding membership dependency"
+    {|"membershipProofBindingKind":"map-lookup-membership-proof"|}
+    valid_json;
+  assert_contains
+    "map replay validation records selected-value membership binding derived status"
+    {|"derivedProofInputStatus":"adapter-selected-value-membership-binding-witness-input-materialized"|}
     valid_json;
   assert_not_contains "map replay validation does not echo map key"
     key_hex valid_json;
@@ -45266,6 +45320,10 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
     {|"derivationKind":"map-lookup-selected-value"|}
     missing_selected_value_boundary_json;
   assert_not_contains
+    "map replay missing selected-value boundary does not materialize selected-value membership binding"
+    {|"derivationKind":"map-lookup-selected-value-membership-binding"|}
+    missing_selected_value_boundary_json;
+  assert_not_contains
     "map replay missing selected-value boundary does not echo selected key"
     key_hex missing_selected_value_boundary_json;
   let mismatched_selected_value_boundary_abi =
@@ -45315,6 +45373,10 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
   assert_not_contains
     "map replay mismatched selected-value boundary does not materialize selected-value proof input"
     {|"derivationKind":"map-lookup-selected-value"|}
+    mismatched_selected_value_boundary_json;
+  assert_not_contains
+    "map replay mismatched selected-value boundary does not materialize selected-value membership binding"
+    {|"derivationKind":"map-lookup-selected-value-membership-binding"|}
     mismatched_selected_value_boundary_json;
   assert_not_contains
     "map replay mismatched selected-value boundary does not echo selected key"
@@ -45973,8 +46035,17 @@ let test_midnight_map_lookup_boundary_records_selected_evidence _ =
     direct_boundary;
   assert_contains "map lookup boundary records selected value membership contract"
     {|"selectedValueMembershipBinding": {|} direct_boundary;
+  assert_contains "map lookup boundary records selected value membership input kind"
+    {|"inputKind": "map-selected-value-membership-binding"|}
+    direct_boundary;
   assert_contains "map lookup boundary records selected value membership kind"
     {|"bindingKind": "map-lookup-selected-value-membership-binding"|}
+    direct_boundary;
+  assert_contains "map lookup boundary records selected value membership witness"
+    {|"visibility": "proof-witness"|} direct_boundary;
+  assert_contains
+    "map lookup boundary records selected value membership replay status"
+    {|"materializationStatus": "adapter-derived-selected-value-membership-binding-witness-awaiting-replay"|}
     direct_boundary;
   assert_contains "map lookup boundary records selected value membership status"
     {|"status": "blocked-map-membership-proof-not-lowered"|}
@@ -46017,9 +46088,9 @@ let test_midnight_map_lookup_boundary_records_selected_evidence _ =
   assert_contains "proof runner input contract carries derived proof inputs"
     {|"derivedProofInputs": [|} proof_runner_input_contract_text;
   assert_contains "proof runner input contract counts derived proof inputs"
-    {|"derivedProofInputCount": 4|} proof_runner_input_contract_text;
+    {|"derivedProofInputCount": 5|} proof_runner_input_contract_text;
   assert_contains "proof runner input contract counts adapter-derived proof inputs"
-    {|"adapterDerivedProofInputCount": 4|}
+    {|"adapterDerivedProofInputCount": 5|}
     proof_runner_input_contract_text;
   assert_contains "proof runner input contract records snapshot derivation"
     {|"derivationKind": "map-lookup-snapshot-commitment"|}
@@ -46055,13 +46126,28 @@ let test_midnight_map_lookup_boundary_records_selected_evidence _ =
   assert_contains "proof runner input contract records selected-value digest redaction"
     {|"selectedValueDigestPresent": false|}
     proof_runner_input_contract_text;
+  assert_contains
+    "proof runner input contract records selected-value membership derivation"
+    {|"derivationKind": "map-lookup-selected-value-membership-binding"|}
+    proof_runner_input_contract_text;
+  assert_contains
+    "proof runner input contract records selected-value membership input kind"
+    {|"inputKind": "map-selected-value-membership-binding"|}
+    proof_runner_input_contract_text;
+  assert_contains
+    "proof runner input contract records selected-value membership binding"
+    {|"bindingKind": "map-lookup-selected-value-membership-binding"|}
+    proof_runner_input_contract_text;
+  assert_contains
+    "proof runner input contract records selected-value membership witness"
+    {|"visibility": "proof-witness"|} proof_runner_input_contract_text;
   assert_contains "proof runner input contract keeps replay input count"
     {|"requiredReplayInputCount": 2|} proof_runner_input_contract_text;
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
   assert_contains "ledger map IrSource records lookup evidence lowering"
     {|"mapLookupEvidenceLowering": [|} official_text;
   assert_contains "ledger map IrSource counts selected-entry commitment proof input"
-    {|"officialIrSourceJsonCandidateNumInputs": 9|} official_text;
+    {|"officialIrSourceJsonCandidateNumInputs": 11|} official_text;
   assert_contains "ledger map IrSource keeps map input non-scalar"
     {|"scalarMapInput": false|} official_text;
   assert_contains "ledger map IrSource records map type"
@@ -46074,7 +46160,7 @@ let test_midnight_map_lookup_boundary_records_selected_evidence _ =
     {|"selectedValueProofInputBindingKind": "map-lookup-selected-value-proof-input"|}
     official_text;
   assert_contains "ledger map IrSource records selected value membership gap"
-    {|"selectedValueMembershipBindingStatus": "blocked-map-membership-proof-not-lowered"|}
+    {|"selectedValueMembershipBindingStatus": "adapter-selected-value-membership-binding-witness-input-materialized"|}
     official_text;
   assert_contains "ledger map IrSource binds duplicate key policy"
     {|"duplicateKeyPolicyBound": true|} official_text;
@@ -46192,6 +46278,33 @@ let test_midnight_map_lookup_boundary_records_selected_evidence _ =
   assert_contains "ledger map IrSource records selected value membership kind"
     {|"selectedValueMembershipBindingKind": "map-lookup-selected-value-membership-binding"|}
     official_text;
+  assert_contains "ledger map IrSource records selected value membership input bound"
+    {|"selectedValueMembershipBindingInputBound": true|} official_text;
+  assert_contains
+    "ledger map IrSource records selected value membership witness materialized"
+    {|"selectedValueMembershipBindingWitnessInputMaterialized": true|}
+    official_text;
+  assert_contains
+    "ledger map IrSource records selected value membership semantics unbound"
+    {|"selectedValueMembershipBindingBound": false|} official_text;
+  assert_contains "ledger map IrSource records selected value membership input type"
+    {|"selectedValueMembershipBindingInputType": "Bytes<32>"|}
+    official_text;
+  assert_contains "ledger map IrSource records selected value membership input widths"
+    {|"selectedValueMembershipBindingInputFieldByteWidths": [ 1, 31 ]|}
+    official_text;
+  assert_contains
+    "ledger map IrSource records selected value membership contract status"
+    {|"selectedValueMembershipBindingContractMaterializationStatus": "adapter-derived-selected-value-membership-binding-witness-awaiting-replay"|}
+    official_text;
+  assert_contains
+    "ledger map IrSource records selected value membership replay bridge"
+    {|"selectedValueMembershipBindingReplayMaterializationStatus": "replay-adapter-materializes-redacted-selected-value-membership-binding-witness-row-when-map-membership-matches"|}
+    official_text;
+  assert_contains
+    "ledger map IrSource records selected value membership semantic status"
+    {|"selectedValueMembershipBindingSemanticBindingStatus": "blocked-official-selected-value-membership-binding-constraints-not-lowered"|}
+    official_text;
   assert_contains "ledger map IrSource records selected value membership dependencies"
     {|"selectedValueMembershipBindingDependsOn": [|} official_text;
   assert_contains "ledger map IrSource records selected value root dependency"
@@ -46201,7 +46314,7 @@ let test_midnight_map_lookup_boundary_records_selected_evidence _ =
   assert_contains "ledger map IrSource records selected value membership dependency"
     {|"membership-proof"|} official_text;
   assert_contains "ledger map IrSource records selected value membership failure code"
-    {|"selectedValueMembershipBindingFailureCode": "official-irsource-map-lookup-selected-value-membership-binding-missing"|}
+    {|"selectedValueMembershipBindingFailureCode": "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered"|}
     official_text;
   assert_not_contains "ledger map IrSource no longer blocks map root binding"
     "official-irsource-map-lookup-root-binding-missing" official_text;
@@ -46214,8 +46327,12 @@ let test_midnight_map_lookup_boundary_records_selected_evidence _ =
     "official-irsource-map-lookup-map-wire-role-unsupported" official_text;
   assert_not_contains "ledger map IrSource duplicate policy is bound"
     "official-irsource-map-lookup-duplicate-key-policy-missing" official_text;
-  assert_contains "ledger map IrSource blocks selected value membership binding"
+  assert_not_contains
+    "ledger map IrSource no longer blocks missing selected value membership binding"
     "official-irsource-map-lookup-selected-value-membership-binding-missing"
+    official_text;
+  assert_contains "ledger map IrSource blocks selected value membership constraints"
+    "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered"
     official_text;
   assert_not_contains "ledger map IrSource output is not unbound"
     "official-irsource-map-lookup-output-unbound" official_text;
@@ -46939,7 +47056,7 @@ let test_midnight_linkage_map_lookup_is_pure_direct_ready _ =
   assert_contains "linkage map IrSource candidate stays blocked"
     {|"officialIrSourceJsonCandidateReady": false|} official_text;
   assert_contains "linkage map IrSource counts selected-entry commitment proof input"
-    {|"officialIrSourceJsonCandidateNumInputs": 9|} official_text;
+    {|"officialIrSourceJsonCandidateNumInputs": 11|} official_text;
   assert_contains "linkage map IrSource records map lookup evidence lowering"
     {|"mapLookupEvidenceLowering": [|} official_text;
   assert_contains "linkage map IrSource records evidence lowering kind"
@@ -46959,7 +47076,7 @@ let test_midnight_linkage_map_lookup_is_pure_direct_ready _ =
     {|"selectedValueProofInputBindingKind": "map-lookup-selected-value-proof-input"|}
     official_text;
   assert_contains "linkage map IrSource records selected value membership gap"
-    {|"selectedValueMembershipBindingStatus": "blocked-map-membership-proof-not-lowered"|}
+    {|"selectedValueMembershipBindingStatus": "adapter-selected-value-membership-binding-witness-input-materialized"|}
     official_text;
   assert_contains "linkage map IrSource binds duplicate key policy"
     {|"duplicateKeyPolicyBound": true|} official_text;
@@ -47077,6 +47194,33 @@ let test_midnight_linkage_map_lookup_is_pure_direct_ready _ =
   assert_contains "linkage map IrSource records selected value membership kind"
     {|"selectedValueMembershipBindingKind": "map-lookup-selected-value-membership-binding"|}
     official_text;
+  assert_contains "linkage map IrSource records selected value membership input bound"
+    {|"selectedValueMembershipBindingInputBound": true|} official_text;
+  assert_contains
+    "linkage map IrSource records selected value membership witness materialized"
+    {|"selectedValueMembershipBindingWitnessInputMaterialized": true|}
+    official_text;
+  assert_contains
+    "linkage map IrSource records selected value membership semantics unbound"
+    {|"selectedValueMembershipBindingBound": false|} official_text;
+  assert_contains "linkage map IrSource records selected value membership input type"
+    {|"selectedValueMembershipBindingInputType": "Bytes<32>"|}
+    official_text;
+  assert_contains "linkage map IrSource records selected value membership input widths"
+    {|"selectedValueMembershipBindingInputFieldByteWidths": [ 1, 31 ]|}
+    official_text;
+  assert_contains
+    "linkage map IrSource records selected value membership contract status"
+    {|"selectedValueMembershipBindingContractMaterializationStatus": "adapter-derived-selected-value-membership-binding-witness-awaiting-replay"|}
+    official_text;
+  assert_contains
+    "linkage map IrSource records selected value membership replay bridge"
+    {|"selectedValueMembershipBindingReplayMaterializationStatus": "replay-adapter-materializes-redacted-selected-value-membership-binding-witness-row-when-map-membership-matches"|}
+    official_text;
+  assert_contains
+    "linkage map IrSource records selected value membership semantic status"
+    {|"selectedValueMembershipBindingSemanticBindingStatus": "blocked-official-selected-value-membership-binding-constraints-not-lowered"|}
+    official_text;
   assert_contains "linkage map IrSource records selected value membership dependencies"
     {|"selectedValueMembershipBindingDependsOn": [|} official_text;
   assert_contains "linkage map IrSource records selected value root dependency"
@@ -47086,7 +47230,7 @@ let test_midnight_linkage_map_lookup_is_pure_direct_ready _ =
   assert_contains "linkage map IrSource records selected value membership dependency"
     {|"membership-proof"|} official_text;
   assert_contains "linkage map IrSource records selected value membership failure code"
-    {|"selectedValueMembershipBindingFailureCode": "official-irsource-map-lookup-selected-value-membership-binding-missing"|}
+    {|"selectedValueMembershipBindingFailureCode": "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered"|}
     official_text;
   assert_not_contains "linkage map IrSource no longer blocks missing root binding"
     "official-irsource-map-lookup-root-binding-missing" official_text;
@@ -47097,8 +47241,12 @@ let test_midnight_linkage_map_lookup_is_pure_direct_ready _ =
     official_text;
   assert_not_contains "linkage map IrSource duplicate policy is bound"
     "official-irsource-map-lookup-duplicate-key-policy-missing" official_text;
-  assert_contains "linkage map IrSource blocks missing selected value membership binding"
+  assert_not_contains
+    "linkage map IrSource no longer blocks missing selected value membership binding"
     "official-irsource-map-lookup-selected-value-membership-binding-missing"
+    official_text;
+  assert_contains "linkage map IrSource blocks selected value membership constraints"
+    "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered"
     official_text;
   assert_not_contains "linkage map IrSource output is not unbound"
     "official-irsource-map-lookup-output-unbound" official_text;

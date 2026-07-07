@@ -589,10 +589,29 @@ adapter-membership-proof-witness-input-materialized`, and remove
 map lookup candidate blockers. Map lookup still does not promote:
 official membership proof constraints remain blocked as
 `official-irsource-map-lookup-membership-proof-constraints-not-lowered`,
-`selectedValueMembershipBindingStatus` remains
+`selectedValueMembershipBindingStatus` remained
 `blocked-map-membership-proof-not-lowered`, and the selected-value
-membership blocker remains
-`official-irsource-map-lookup-selected-value-membership-binding-missing`.
+membership blocker remained
+`official-irsource-map-lookup-selected-value-membership-binding-missing`
+until the follow-up boundary slice below.
+
+2026-07-07 Midnight MZK-K selected-value membership binding boundary
+slice: valid map lookup replay now materializes a fifth redacted
+adapter-derived `derivedProofInputs` row with derivation kind
+`map-lookup-selected-value-membership-binding`. It is a proof-witness
+boundary row, not replay-supplied proof material, and is emitted only
+after selected-value proof input, selected-entry commitment, and
+membership-proof witness rows are all materialized. IrSource
+`mapLookupEvidenceLowering` rows now report
+`selectedValueMembershipBindingInputBound: true`,
+`selectedValueMembershipBindingWitnessInputMaterialized: true`, and
+`selectedValueMembershipBindingBound: false`; the old well-typed
+`official-irsource-map-lookup-selected-value-membership-binding-missing`
+blocker is replaced by
+`official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered`.
+Map lookup still does not promote: both official map membership proof
+constraints and selected-value membership binding constraints remain
+unlowered.
 
 2026-07-06 Midnight MZK-Q LSP artifact-navigation parity follow-up:
 `midnightPreviewSummary` now includes additive `artifactNavigation` and
@@ -5561,15 +5580,21 @@ input type `Bytes<32>` / `[1, 31]`, root binding kind
 `map-lookup-snapshot-commitment-proof-input`, selected-entry binding
 kind `map-lookup-selected-entry-commitment-proof-input`, status
 `adapter-membership-proof-witness-input-materialized`, and records the
-`map-lookup-selected-value-membership-binding` dependency set before
+`map-lookup-selected-value-membership-binding` dependency set. The
+selected-value membership boundary is now also materialized as a fifth
+redacted proof-witness row with input type `Bytes<32>` / `[1, 31]`;
+IrSource reports `selectedValueMembershipBindingInputBound: true`,
+`selectedValueMembershipBindingWitnessInputMaterialized: true`, and
+`selectedValueMembershipBindingBound: false` before
 replacing the
 generic `official-irsource-opcode-unsupported:wire.expr.map-lookup`
 failure with map-specific blockers for unlowered membership proof
 constraints and
-`official-irsource-map-lookup-selected-value-membership-binding-missing`.
-The duplicate-key policy and membership evidence are now reported as
-adapter-bound evidence; official membership constraints and
-selected-value membership binding remain open.
+`official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered`.
+The duplicate-key policy, membership evidence, and selected-value
+membership boundary are now reported as adapter-bound evidence; official
+membership constraints and selected-value membership constraints remain
+open.
 Replay input validation also rejects replay-supplied proof-semantic map
 fields before proof generation: top-level `derivedProofInputs` and
 `mapLookupEvidence` are rejected as proof-semantic sections, and

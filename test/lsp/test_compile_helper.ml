@@ -1056,7 +1056,7 @@ let midnight_preview_projects_map_lookup_evidence _ =
       (List.exists
          (( = )
             (`String
-              "official-irsource-map-lookup-selected-value-membership-binding-missing"))
+              "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered"))
          blockers);
     let row =
       match json_list_member "map lookup summary" "rows" map_summary with
@@ -1076,10 +1076,16 @@ let midnight_preview_projects_map_lookup_evidence _ =
       row;
     assert_json_string "map lookup summary row"
       "selectedValueMembershipBindingStatus"
-      "blocked-map-membership-proof-not-lowered" row;
+      "adapter-selected-value-membership-binding-witness-input-materialized" row;
+    assert_json_bool "map lookup summary row"
+      "selectedValueMembershipBindingInputBound" true row;
+    assert_json_bool "map lookup summary row"
+      "selectedValueMembershipBindingWitnessInputMaterialized" true row;
+    assert_json_bool "map lookup summary row"
+      "selectedValueMembershipBindingBound" false row;
     assert_json_string "map lookup summary row"
       "selectedValueMembershipBindingFailureCode"
-      "official-irsource-map-lookup-selected-value-membership-binding-missing"
+      "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered"
       row;
     assert_json_bool "map lookup summary row" "selectedValueProofInputBound"
       true row;

@@ -392,18 +392,29 @@ let map_lookup_evidence_json ir map_name key_compact loc =
       let selected_value_membership_binding =
         `Assoc
           [
+            ("inputKind", `String "map-selected-value-membership-binding");
+            ( "source",
+              `String
+                "selected-value-entry-and-membership-proof-inputs" );
             ("bindingKind", `String "map-lookup-selected-value-membership-binding");
             ( "selectedValueBindingKind",
               `String "map-lookup-selected-value-proof-input" );
             ( "selectedEntryBindingKind",
               `String "map-lookup-selected-entry-commitment-proof-input" );
             ("membershipProofBindingKind", `String "map-lookup-membership-proof");
+            ("compactType", `String "Bytes<32>");
+            ("fieldByteWidths", `List [ `Int 1; `Int 31 ]);
+            ("visibility", `String "proof-witness");
+            ("payloadRedacted", `Bool true);
+            ( "materializationStatus",
+              `String
+                "adapter-derived-selected-value-membership-binding-witness-awaiting-replay" );
             ( "status",
               `String
                 "blocked-map-membership-proof-not-lowered" );
             ( "failureCode",
               `String
-                "official-irsource-map-lookup-selected-value-membership-binding-missing"
+                "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered"
             );
           ]
       in

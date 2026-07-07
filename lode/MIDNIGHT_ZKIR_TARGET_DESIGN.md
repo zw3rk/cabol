@@ -2942,7 +2942,7 @@ Ninety-fourth implementation slice (2026-07-04):
   `selectedValueMembershipBinding` with binding kind
   `map-lookup-selected-value-membership-binding`, selected-value and
   selected-entry proof-input dependencies, membership-proof dependency,
-  status `blocked-map-membership-proof-not-lowered`, and the stable
+  status `blocked-map-membership-proof-not-lowered`, and the at-the-time
   failure code
   `official-irsource-map-lookup-selected-value-membership-binding-missing`.
 - Backend replay validation mirrors those contracts in the redacted
@@ -2953,11 +2953,15 @@ Ninety-fourth implementation slice (2026-07-04):
   `membershipProofMaterialized: true`,
   `selectedValueMembershipBindingRequired: true`, and
   `selectedValueMembershipBindingMaterialized: false`.
+  A later MZK-K boundary-hardening slice materializes that
+  selected-value membership binding as a fifth redacted proof-witness row
+  while keeping semantic binding blocked.
 - `mapLookupEvidenceLowering` rows now carry the same explicit
   membership-proof and selected-value-membership fields for public/linkage
   and ledger map lookup fixtures. The candidate blocker list deliberately
-  still includes
-  `official-irsource-map-lookup-selected-value-membership-binding-missing`.
+  still included the missing-binding blocker until the later witness-input
+  materialization slice replaced it with the constraints-not-lowered
+  blocker.
 - This is a contract-hardening slice, not promotion. A read-only map
   lookup remains blocked until an official map root/path or equivalent
   membership/non-membership schema is pinned and lowered into actual
@@ -6566,11 +6570,15 @@ Forty-seventh implementation slice (2026-07-03):
   `selectedValueProofInputBindingKind:
   map-lookup-selected-value-proof-input`, and
   `selectedValueMembershipBindingStatus:
-  blocked-map-membership-proof-not-lowered`. The remaining selected-value
-  blocker is now
+  blocked-map-membership-proof-not-lowered`. At that point the remaining
+  selected-value blocker was
   `official-irsource-map-lookup-selected-value-membership-binding-missing`,
   distinguishing "output is wired to the selected value proof input" from
   "that value is proven to be the value at the committed map entry".
+  Later MZK-K boundary hardening materializes the selected-value
+  membership binding witness input and replaces that well-typed blocker
+  with
+  `official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered`.
 - Focused Midnight tests now assert the selected-value proof input count,
   binding metadata, and absence of
   `official-irsource-map-lookup-output-unbound` /
@@ -7462,10 +7470,11 @@ Current implementation slice (2026-07-07):
   well-typed candidate blockers:
   `official-irsource-map-lookup-membership-proof-constraints-not-lowered`
   and
-  `official-irsource-map-lookup-selected-value-membership-binding-missing`.
-  The staged membership proof witness input is materialized, but its
-  official map path/root constraints are not lowered and it is not yet
-  sufficient for official map lookup promotion.
+  `official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered`.
+  The staged membership proof witness input and selected-value
+  membership binding witness input are materialized, but their official
+  map path/root and selected-value membership constraints are not lowered
+  and they are not yet sufficient for official map lookup promotion.
   `official-irsource-map-lookup-map-wire-role-unsupported` is retained as
   a malformed/reference-unresolved fallback, but no longer appears for
   valid reference-backed map receivers.
@@ -10598,12 +10607,46 @@ One hundred-ninety-seventh implementation slice (2026-07-07):
   selected-entry-unavailable when the selected entry cannot be
   materialized.
 - This still does not promote map lookup. The membership proof witness is
-  input materialization only; official membership proof constraints and
-  selected-value membership binding remain unlowered and keep
+  input materialization only; at that point official membership proof
+  constraints and selected-value membership binding remained unlowered and
+  kept
   `official-irsource-map-lookup-membership-proof-constraints-not-lowered`
   plus
   `official-irsource-map-lookup-selected-value-membership-binding-missing`
-  as the remaining well-typed map lookup proof-semantic blockers.
+  as the remaining well-typed map lookup proof-semantic blockers. The
+  next slice below materializes the selected-value membership binding
+  boundary and replaces the latter with a constraints-not-lowered blocker.
+
+One hundred-ninety-eighth implementation slice (2026-07-07):
+
+- Map lookup replay now materializes the staged
+  `selectedValueMembershipBinding` contract as a fifth redacted
+  adapter-derived `derivedProofInputs` row with derivation kind
+  `map-lookup-selected-value-membership-binding`, proof-witness
+  visibility, binding kind
+  `map-lookup-selected-value-membership-binding`, selected-value binding
+  kind `map-lookup-selected-value-proof-input`, selected-entry binding
+  kind `map-lookup-selected-entry-commitment-proof-input`, and
+  membership-proof binding kind `map-lookup-membership-proof`.
+- The row is emitted only after the replay adapter has already
+  materialized the selected-value proof input, selected-entry commitment,
+  and membership-proof witness rows. Replay-supplied
+  `selectedValueMembershipBinding` payloads remain rejected as
+  proof-semantic spoofing.
+- The official IrSource candidate now allocates the selected-value
+  membership binding as a private constrained proof input (`Bytes<32>`
+  split as `[1, 31]`), reports
+  `selectedValueMembershipBindingInputBound: true`,
+  `selectedValueMembershipBindingWitnessInputMaterialized: true`, and
+  `selectedValueMembershipBindingBound: false`, and removes
+  `official-irsource-map-lookup-selected-value-membership-binding-missing`
+  from well-typed map lookup candidate blockers. The honest semantic
+  blocker is now
+  `official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered`.
+- This still does not promote map lookup. The selected-value membership
+  binding witness is boundary materialization only; official membership
+  proof constraints and selected-value membership binding constraints
+  remain unlowered.
 
 Required work:
 
