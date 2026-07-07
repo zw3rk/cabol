@@ -6668,7 +6668,9 @@ also rechecks the required `literalWidth` payload against the output
 `Bytes[...]` concatenations are direct-ready only when every spread
 component has a fixed `Bytes<N>` type; empty `Bytes[]` remains ready,
 while malformed concatenations block with
-`unsupported-bytes-concat-component-type`.
+`unsupported-bytes-concat-component-shape` for non-spread component
+items or `unsupported-bytes-concat-component-type` for spread components
+whose type is not fixed bytes.
 When the concat result is checked against a fixed-width target, exactly
 one component may receive the remaining width from the target context.
 That component can be a direct `data_constr_field_bytes(...)` extraction

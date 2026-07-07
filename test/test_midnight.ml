@@ -35545,7 +35545,8 @@ let test_midnight_direct_plan_blocks_malformed_bytes_concat _ =
   let joined_decl = decl M.Working "JOINED" "joined" (bytes 2) in
   let expr compact = { M.source = compact; compact } in
   let assign target source =
-    M.Assign { target = expr target; source = expr source; disclosure = false; loc }
+    M.Assign
+      { target = expr target; source = expr source; disclosure = false; loc }
   in
   let ir =
     { M.contract_name = "DIRECT-BAD-BYTES-CONCAT-PLAN";
@@ -35591,7 +35592,67 @@ let test_midnight_direct_plan_blocks_malformed_bytes_concat _ =
   assert_contains "bad bytes concat encoder input records blocked handoff"
     {|"blockedEncoderInputAvailable": true|} direct_encoder_input;
   assert_contains "bad bytes concat encoder input keeps component type reason"
-    {|"unsupported-bytes-concat-component-type"|} direct_encoder_input
+    {|"unsupported-bytes-concat-component-type"|} direct_encoder_input;
+  let shape_ir =
+    { M.contract_name = "DIRECT-BAD-BYTES-CONCAT-SHAPE-PLAN";
+      compact_name = "direct_bad_bytes_concat_shape_plan";
+      synthetic_values = [];
+      declarations = [ source_decl; joined_decl ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "JOIN-VALUES";
+            compact_name = "join_values";
+            public_args = [ source_decl ];
+            return_type = "Bytes<2>";
+            body =
+              [
+                assign "joined" "Bytes[source_value, ...source_value]";
+                M.Return
+                  { value = expr "joined"; value_type = "Bytes<2>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let shape_plan = Cabol_midnight.Direct_zkir_plan.render shape_ir in
+  assert_contains "bad bytes concat shape keeps pure circuit eligible"
+    {|"eligibleCircuits": [ "join_values" ]|} shape_plan;
+  assert_contains "bad bytes concat shape records no emitter-ready circuits"
+    {|"emitterReadyCircuits": []|} shape_plan;
+  assert_contains "bad bytes concat shape records blocked circuit"
+    {|"emitterBlockedCircuits": [ "join_values" ]|} shape_plan;
+  assert_contains "bad bytes concat shape keeps concat node structured"
+    {|"kind": "bytes-concat"|} shape_plan;
+  assert_contains "bad bytes concat shape records compact text"
+    {|"compact": "Bytes[source_value, ...source_value]"|} shape_plan;
+  assert_contains "bad bytes concat shape records component types"
+    {|"componentTypes": [ "Bytes<2>", "Bytes<2>" ]|} shape_plan;
+  assert_contains "bad bytes concat shape reports component shape blocker"
+    {|"unsupported-bytes-concat-component-shape"|} shape_plan;
+  assert_contains "bad bytes concat shape reports stable diagnostic"
+    {|"MIDNIGHT-DIRECT-UNSUPPORTED-BYTES-CONCAT-COMPONENT-SHAPE"|}
+    shape_plan;
+  assert_contains "bad bytes concat shape marks expressions unsupported"
+    {|"allExpressionsSupported": false|} shape_plan;
+  assert_not_contains "bad bytes concat shape is not opaque"
+    "unsupported-compact-expression-shape" shape_plan;
+  assert_not_contains "bad bytes concat shape does not use legacy fallback"
+    "compact-expression-fallback" shape_plan;
+  let shape_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render shape_ir
+  in
+  assert_contains "bad bytes concat shape encoder input has no ready circuits"
+    {|"status": "no-encoder-input-circuits"|} shape_encoder_input;
+  assert_contains "bad bytes concat shape encoder input records blocked handoff"
+    {|"blockedEncoderInputAvailable": true|} shape_encoder_input;
+  assert_contains "bad bytes concat shape encoder input keeps shape reason"
+    {|"unsupported-bytes-concat-component-shape"|} shape_encoder_input;
+  assert_contains "bad bytes concat shape encoder input keeps diagnostic"
+    {|"MIDNIGHT-DIRECT-UNSUPPORTED-BYTES-CONCAT-COMPONENT-SHAPE"|}
+    shape_encoder_input;
+  assert_not_contains "bad bytes concat shape encoder input is not opaque"
+    "unsupported-compact-expression-shape" shape_encoder_input
 
 let test_midnight_direct_plan_structures_empty_bytes_concat _ =
   let module M = Cabol_midnight.Midnight_ir in

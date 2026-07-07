@@ -566,6 +566,11 @@ let strip_spread_prefix item =
     Some (String.sub item 3 (String.length item - 3) |> trim)
   else None
 
+type bytes_concat_parse = {
+  bytes_concat_components : string list;
+  bytes_concat_component_shapes_supported : bool;
+}
+
 let parse_bytes_concat compact =
   let compact = trim compact in
   let prefix = "Bytes[" in
@@ -580,10 +585,19 @@ let parse_bytes_concat compact =
         (String.length compact - prefix_len - 1)
     in
     let items = split_top_level_commas inner in
-    match List.map strip_spread_prefix items with
-    | components when List.for_all Option.is_some components ->
-        Some (List.filter_map Fun.id components)
-    | _ -> None
+    let components =
+      items
+      |> List.map (fun item ->
+             match strip_spread_prefix item with
+             | Some component -> (component, true)
+             | None -> (trim item, false))
+    in
+    Some
+      {
+        bytes_concat_components = List.map fst components;
+        bytes_concat_component_shapes_supported =
+          List.for_all snd components;
+      }
   else None
 
 let find_matching_angle text open_idx =
@@ -1268,10 +1282,20 @@ let slice_unsupported_reasons ~width ~offset ~source_type =
       else if offset + width <= source_width then []
       else [ "unsupported-slice-bounds" ]
 
-let bytes_concat_unsupported_reasons component_types =
-  if List.for_all (fun typ -> Option.is_some (bytes_width_of_type typ)) component_types
-  then []
-  else [ "unsupported-bytes-concat-component-type" ]
+let bytes_concat_unsupported_reasons parse component_types =
+  let shape_reasons =
+    if parse.bytes_concat_component_shapes_supported then []
+    else [ "unsupported-bytes-concat-component-shape" ]
+  in
+  let type_reasons =
+    if
+      List.for_all
+        (fun typ -> Option.is_some (bytes_width_of_type typ))
+        component_types
+    then []
+    else [ "unsupported-bytes-concat-component-type" ]
+  in
+  shape_reasons @ type_reasons
 
 let pad_bytes_unsupported_reasons ~width ~payload =
   (if width < 0 then [ "unsupported-pad-bytes-width" ] else [])
@@ -1429,8 +1453,8 @@ let rec expression_type ir expr =
                                             Printf.sprintf "Bytes<%d>" width
                                         | None -> (
                                             match parse_bytes_concat compact with
-                                            | Some components -> (
-                                                components
+                                            | Some parse -> (
+                                                parse.bytes_concat_components
                                                 |> List.map (fun compact ->
                                                        expression_type ir
                                                          { source = compact;
@@ -1661,10 +1685,11 @@ let expression_emitter_kind ctx expr =
                   ~source_type:(compact_type source) )
           | None -> (
               match parse_bytes_concat compact with
-              | Some components ->
+              | Some parse ->
+                  let components = parse.bytes_concat_components in
                   let component_types = List.map compact_type components in
                   ( "bytes-concat",
-                    bytes_concat_unsupported_reasons component_types )
+                    bytes_concat_unsupported_reasons parse component_types )
               | None -> fallback_basic ())))
 
 let emitter_unsupported_phase = "emitter-unsupported"
@@ -1810,8 +1835,9 @@ let rec add_type_hints_for_target_type ir hints expr typ =
       if target_typed_data_constr_bytes expr then add_type_hint hints expr typ
       else
         match parse_bytes_concat expr.compact with
-        | Some components ->
-            add_bytes_concat_type_hints ir hints expr typ target_width components
+        | Some parse ->
+            add_bytes_concat_type_hints ir hints expr typ target_width
+              parse.bytes_concat_components
         | None -> (
             match parse_conditional expr.compact with
             | Some (_condition, then_branch, else_branch) ->
@@ -1898,12 +1924,12 @@ and add_expression_internal_type_hints ir hints expr =
                           add_map_lookup_type_hints ir hints receiver key
                       | None -> (
                           match parse_bytes_concat expr.compact with
-                          | Some components ->
+                          | Some parse ->
                               List.iter
                                 (fun component ->
                                   add_expression_internal_type_hints ir hints
                                     (compact_expr component))
-                                components
+                                parse.bytes_concat_components
                           | None -> ())))))
       )
 
@@ -2252,7 +2278,10 @@ let rec expression_node_json ctx expr =
                                             ]
                                       | None -> (
                                           match parse_bytes_concat compact with
-                                          | Some components ->
+                                          | Some parse ->
+                                              let components =
+                                                parse.bytes_concat_components
+                                              in
                                               let component_exprs =
                                                 List.map compact_expr components
                                               in
@@ -2564,7 +2593,9 @@ and expression_json ctx expr =
                                     [ child_id source ]
                                 | None -> (
                                     match parse_bytes_concat expr.compact with
-                                    | Some components -> List.map child_id components
+                                    | Some parse ->
+                                        List.map child_id
+                                          parse.bytes_concat_components
                                     | None -> (
                                         match parse_top_level_binary expr.compact with
                                         | Some (left, _op, right) ->
