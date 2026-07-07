@@ -35673,6 +35673,9 @@ CONFIGURATION SECTION.
        COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
 
 DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SCRATCH-VALUE PIC 9 VALUE 0.
+
 LEDGER-STORAGE SECTION.
 01 CURRENT-LEFT PIC 9 VALUE 0.
 
@@ -35693,10 +35696,10 @@ ENTRY-POINT SET-SELECTED USING FIRST-SELECTOR FIRST-THEN FIRST-ELSE SECOND-SELEC
         MOVE FIRST-ELSE TO CURRENT-LEFT WITH DISCLOSURE
     END-IF.
     IF SECOND-SELECTOR EQUAL 1
-        DISPLAY "INVALID THEN ARM"
+        MOVE SECOND-THEN TO SCRATCH-VALUE
         MOVE SECOND-THEN TO CURRENT-LEFT WITH DISCLOSURE
     ELSE
-        DISPLAY "INVALID ELSE ARM"
+        MOVE SECOND-ELSE TO SCRATCH-VALUE
         MOVE SECOND-ELSE TO CURRENT-LEFT WITH DISCLOSURE
     END-IF.
     EXIT-CIRCUIT.
@@ -35771,11 +35774,11 @@ END CONTRACT REPEATED-SELECTED-BRANCH-TARGET.
     {|"duplicateLedgerWriteTargets": [ "current_left" ]|}
     proof_output_contract_text
 
-let test_midnight_branch_same_target_extra_statement_stays_path_sensitive _ =
+let test_midnight_branch_same_target_display_statement_promotes_selected_path _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. BRANCH-SAME-TARGET-EXTRA-STATEMENT.
+CONTRACT-ID. BRANCH-SAME-TARGET-DISPLAY-STATEMENT.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -35792,7 +35795,7 @@ LINKAGE SECTION.
    05 ELSE-VALUE  PIC 9.
 
 PROCEDURE DIVISION.
-ENTRY-POINT SET-SELECTED USING SELECTOR THEN-VALUE ELSE-VALUE.
+ENTRY-POINT RUN USING SELECTOR THEN-VALUE ELSE-VALUE.
     IF SELECTOR EQUAL 1
         DISPLAY "THEN ARM"
         MOVE THEN-VALUE TO CURRENT-VALUE WITH DISCLOSURE
@@ -35802,43 +35805,149 @@ ENTRY-POINT SET-SELECTED USING SELECTOR THEN-VALUE ELSE-VALUE.
     END-IF.
     EXIT-CIRCUIT.
 
-END CONTRACT BRANCH-SAME-TARGET-EXTRA-STATEMENT.
+END CONTRACT BRANCH-SAME-TARGET-DISPLAY-STATEMENT.
 |}
   in
   let program =
-    parse_source ~filename:"branch_same_target_extra_statement.cabol" source
+    parse_source ~filename:"branch_same_target_display_statement.cabol" source
+  in
+  let dir =
+    make_temp_dir "cabol_midnight_branch_same_target_display_statement"
+  in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~output_dir:dir program
+  in
+  assert_bool "branch display/write handoff should compile"
+    (not (Cabol_midnight.Backend.has_errors result));
+  let direct_boundary =
+    read_file (Filename.concat dir "contract.direct-zkir-boundary.json")
+  in
+  assert_contains "branch display path records proof statement count"
+    {|"branchArmStatementCount": 1|} direct_boundary;
+  assert_contains "branch display path direct boundary records selected status"
+    {|"ledgerWritePathBoundaryStatus": "path-sensitive-ledger-writes-selected"|}
+    direct_boundary;
+  assert_contains "branch display path direct boundary records policy phase"
+    {|"ledgerWritePathPolicyPhase": "direct-boundary"|} direct_boundary;
+  assert_contains
+    "branch display path direct boundary records selected classification"
+    {|"ledgerWritePathClassification": "selected"|} direct_boundary;
+  assert_contains "branch display path direct boundary records diagnostic status"
+    {|"ledgerWritePathDiagnosticStatus": "selected-branch-ledger-write-path"|}
+    direct_boundary;
+  assert_contains "branch display path direct boundary records null diagnostic phase"
+    {|"ledgerWritePathDiagnosticPhase": null|} direct_boundary;
+  assert_contains "branch display path direct boundary records null diagnostic"
+    {|"ledgerWritePathDiagnosticCode": null|} direct_boundary;
+  assert_contains "branch display path direct boundary records display"
+    {|"displayDiagnostics": [|} direct_boundary;
+  assert_contains "branch display path direct boundary counts selected events"
+    {|"selectedBranchLedgerWriteEventCount": 2|} direct_boundary;
+  assert_contains "branch display path direct boundary records selected target"
+    {|"selectedBranchLedgerWriteTargets": [ "current_value" ]|}
+    direct_boundary;
+  assert_contains "branch display path direct boundary has no ambiguous events"
+    {|"ambiguousLedgerWritePathEventCount": 0|} direct_boundary;
+  assert_contains "branch display path direct boundary counts selected targets"
+    {|"selectedBranchLedgerWriteTargetCount": 1|} direct_boundary;
+  let proof_index =
+    read_file (Filename.concat dir "contract.proof-artifacts.json")
+  in
+  assert_contains "branch display writes are selected targets"
+    {|"selectedBranchLedgerWriteTargets": [ "current_value" ]|} proof_index;
+  assert_contains "branch display writes are not path sensitive"
+    {|"pathSensitiveLedgerWriteTargets": []|} proof_index;
+  assert_contains "branch display writes keep selection policy"
+    {|"ledgerWritePathSelectionPolicy": "select-exhaustive-same-target-set-if-else-ledger-write-v1"|}
+    proof_index;
+  let ir_source =
+    read_file
+      (Filename.concat dir "direct-zkir/official-text/run.ir-source-v2.zkir")
+  in
+  assert_contains "branch display write emits selected branch cond_select"
+    {|"op": "cond_select"|} ir_source;
+  assert_contains "branch display write emits ledger output"
+    {|"op": "output"|} ir_source;
+  assert_not_contains "branch display is not emitted as a proof operation"
+    {|"op": "display"|} ir_source
+
+let test_midnight_branch_same_target_extra_assignment_stays_path_sensitive _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BRANCH-SAME-TARGET-EXTRA-ASSIGNMENT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SCRATCH-VALUE PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 CURRENT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 SELECTOR    PIC 9.
+   05 THEN-VALUE  PIC 9.
+   05 ELSE-VALUE  PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-SELECTED USING SELECTOR THEN-VALUE ELSE-VALUE.
+    IF SELECTOR EQUAL 1
+        MOVE THEN-VALUE TO SCRATCH-VALUE
+        MOVE THEN-VALUE TO CURRENT-VALUE WITH DISCLOSURE
+    ELSE
+        MOVE ELSE-VALUE TO SCRATCH-VALUE
+        MOVE ELSE-VALUE TO CURRENT-VALUE WITH DISCLOSURE
+    END-IF.
+    EXIT-CIRCUIT.
+
+END CONTRACT BRANCH-SAME-TARGET-EXTRA-ASSIGNMENT.
+|}
+  in
+  let program =
+    parse_source ~filename:"branch_same_target_extra_assignment.cabol" source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_equal [] ir.diagnostics;
   let direct_boundary = Cabol_midnight.Direct_zkir_boundary.render ir in
-  assert_contains "branch path records arm statement count"
+  assert_contains "branch extra assignment path records arm statement count"
     {|"branchArmStatementCount": 2|} direct_boundary;
-  assert_contains "branch path direct boundary records ambiguous status"
+  assert_contains "branch extra assignment direct boundary records ambiguous status"
     {|"ledgerWritePathBoundaryStatus": "path-sensitive-ledger-writes-blocked-ambiguous"|}
     direct_boundary;
-  assert_contains "branch path direct boundary records policy phase"
+  assert_contains "branch extra assignment direct boundary records policy phase"
     {|"ledgerWritePathPolicyPhase": "direct-boundary"|} direct_boundary;
-  assert_contains "branch path direct boundary records ambiguous classification"
+  assert_contains
+    "branch extra assignment direct boundary records ambiguous classification"
     {|"ledgerWritePathClassification": "ambiguous"|} direct_boundary;
-  assert_contains "branch path direct boundary records diagnostic status"
+  assert_contains
+    "branch extra assignment direct boundary records diagnostic status"
     {|"ledgerWritePathDiagnosticStatus": "ambiguous-ledger-write-path"|}
     direct_boundary;
-  assert_contains "branch path direct boundary records diagnostic phase"
+  assert_contains
+    "branch extra assignment direct boundary records diagnostic phase"
     {|"ledgerWritePathDiagnosticPhase": "direct-boundary"|} direct_boundary;
-  assert_contains "branch path direct boundary records diagnostic code"
+  assert_contains
+    "branch extra assignment direct boundary records diagnostic code"
     {|"ledgerWritePathDiagnosticCode": "MIDNIGHT-DIRECT-AMBIGUOUS-LEDGER-WRITE-PATH"|}
     direct_boundary;
-  assert_contains "branch path direct boundary records diagnostic code list"
-    {|"ledgerWritePathDiagnosticCodes": [|}
-    direct_boundary;
-  assert_contains "branch path direct boundary counts path events"
+  assert_contains
+    "branch extra assignment direct boundary records diagnostic code list"
+    {|"ledgerWritePathDiagnosticCodes": [|} direct_boundary;
+  assert_contains "branch extra assignment direct boundary counts path events"
     {|"pathSensitiveLedgerWriteEventCount": 2|} direct_boundary;
-  assert_contains "branch path direct boundary counts ambiguous path events"
+  assert_contains
+    "branch extra assignment direct boundary counts ambiguous path events"
     {|"ambiguousLedgerWritePathEventCount": 2|} direct_boundary;
-  assert_contains "branch path direct boundary records ambiguous target"
+  assert_contains "branch extra assignment direct boundary records ambiguous target"
     {|"ambiguousLedgerWritePathTargets": [ "current_value" ]|}
     direct_boundary;
-  assert_contains "branch path direct boundary counts ambiguous targets"
+  assert_contains "branch extra assignment direct boundary counts ambiguous targets"
     {|"ambiguousLedgerWritePathTargetCount": 1|} direct_boundary;
   let midnight_abi =
     Cabol_midnight.Backend.midnight_abi_json
@@ -35851,13 +35960,13 @@ END CONTRACT BRANCH-SAME-TARGET-EXTRA-STATEMENT.
   let proof_output_contract_text =
     Cabol_midnight.Midnight_ir.pp_json proof_output_contract
   in
-  assert_contains "extra arm statements are not selected branch targets"
+  assert_contains "extra assignment is not selected branch target"
     {|"selectedBranchLedgerWriteTargets": []|}
     proof_output_contract_text;
-  assert_contains "extra arm statements remain path sensitive"
+  assert_contains "extra assignment remains path sensitive"
     {|"pathSensitiveLedgerWriteTargets": [ "current_value" ]|}
     proof_output_contract_text;
-  assert_contains "extra arm statements still fail path-sensitive policy"
+  assert_contains "extra assignment still fails path-sensitive policy"
     {|"ledgerWritePathPolicyStatus": "blocked-branch-path-runtime-semantics-not-lowered"|}
     proof_output_contract_text
 
@@ -62243,9 +62352,12 @@ let suite =
          "repeated selected branch target remains duplicate"
          >::
          test_midnight_repeated_selected_branch_target_is_duplicate;
-         "same-target branch with extra statements remains path sensitive"
+         "same-target branch with display statement is selected"
          >::
-         test_midnight_branch_same_target_extra_statement_stays_path_sensitive;
+         test_midnight_branch_same_target_display_statement_promotes_selected_path;
+         "same-target branch with extra assignment remains path sensitive"
+         >::
+         test_midnight_branch_same_target_extra_assignment_stays_path_sensitive;
          "same-target branch field target is selected"
          >:: test_midnight_branch_same_target_field_is_selected_path;
          "same-target branch raw data field target remains path sensitive"

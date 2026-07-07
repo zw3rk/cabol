@@ -1126,6 +1126,12 @@ let display_json ir message loc =
       ("location", loc_to_yojson loc);
     ]
 
+let branch_path_statement_count statements =
+  statements
+  |> List.fold_left
+       (fun count -> function Display _ -> count | _ -> count + 1)
+       0
+
 let rec boundary_of_statement ?(path = []) ir ledger_names = function
   | Assign { target; source; disclosure; loc } ->
       let ledger_writes = ledger_write_for_expr ledger_names target in
@@ -1169,6 +1175,8 @@ let rec boundary_of_statement ?(path = []) ir ledger_names = function
         }
       else acc
   | If { condition; then_body; else_body; loc } ->
+      let then_statement_count = branch_path_statement_count then_body in
+      let else_statement_count = branch_path_statement_count else_body in
       let branch arm ordinal statement_count =
         {
           branch_kind = "if";
@@ -1184,12 +1192,12 @@ let rec boundary_of_statement ?(path = []) ir ledger_names = function
           [ acc_of_expr ir ledger_names loc condition ];
           List.map
             (boundary_of_statement
-               ~path:(branch "then" 1 (List.length then_body) :: path)
+               ~path:(branch "then" 1 then_statement_count :: path)
                ir ledger_names)
             then_body;
           List.map
             (boundary_of_statement
-               ~path:(branch "else" 2 (List.length else_body) :: path)
+               ~path:(branch "else" 2 else_statement_count :: path)
                ir ledger_names)
             else_body;
         ]

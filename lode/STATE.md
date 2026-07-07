@@ -5902,15 +5902,23 @@ proof constraints while validating structured Boolean proof-output
 payloads. Native scalar Field selected writes keep `compactType` =
 `"Field"`, `fieldPayloadKind` = `"scalar-field"`, and
 `fieldRangePolicy` = `"compact-v1-scalar-field"`. Missing targets, repeated
-targets, extra non-ledger arm statements, non-disclosed writes, raw
-`USAGE DATA` Field-shaped targets, group, and map targets still fail
-closed before proof-runner invocation under
+targets, extra non-ledger arm statements other than local-only
+`DISPLAY`, non-disclosed writes, raw `USAGE DATA` Field-shaped targets,
+group, and map targets still fail closed before proof-runner invocation under
 `block-path-sensitive-ledger-writes-v1` or a more specific write policy.
 Selected branch rows suppress path-sensitive failure only for their own
 branch-event identities; an invalid same-target branch under a different
 branch key still reports `pathSensitiveLedgerWriteTargets`, and repeated
 selected branches to the same target still trip `reject-repeated-targets-v1`
 as duplicate logical ledger writes.
+Local-only public `DISPLAY` statements inside an otherwise exhaustive
+same-target branch arm are now treated as proof-irrelevant diagnostics for
+this selection policy: the boundary path count uses proof-relevant branch
+statements, the direct emitter skips the display no-op while emitting
+`cond_select` plus `ledger-write` output for the disclosed assignment, and
+the display remains available through diagnostic sidecars rather than as
+an IrSource proof operation. A real extra branch statement such as a
+working-storage assignment remains ambiguous and fail-closed.
 Broader branch/path runtime write promotion semantics remain open.
 Disclosed ledger map inserts reach the
 gate through a ledger map wire plus a `wire.map-insert` payload marked

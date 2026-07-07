@@ -8891,6 +8891,22 @@ let branch_assignment_arms_for_operation_ids circuit operation_ids =
   in
   loop [] operation_ids
 
+let branch_assignment_arms_and_display_noops_for_operation_ids circuit
+    operation_ids =
+  let rec loop arms display_noops = function
+    | [] -> Some (List.rev arms, List.rev display_noops)
+    | operation_id :: rest -> (
+        match instruction_by_id circuit.instructions operation_id with
+        | Some instruction -> (
+            match branch_assignment_arm instruction with
+            | Some arm -> loop ((operation_id, arm) :: arms) display_noops rest
+            | None when instruction.opcode = Wire_display ->
+                loop arms (operation_id :: display_noops) rest
+            | None -> None)
+        | None -> None)
+  in
+  loop [] [] operation_ids
+
 let branch_assignment_pairs then_arms else_arms =
   let then_outputs = List.map branch_assignment_output_wire_id then_arms in
   let else_outputs = List.map branch_assignment_output_wire_id else_arms in
@@ -9704,13 +9720,14 @@ let lower_branch_ledger_write_instruction ctx circuit instruction =
           let then_ids = assoc_string_list "thenOperationIds" payload in
           let else_ids = assoc_string_list "elseOperationIds" payload in
           match
-            ( branch_assignment_arms_for_operation_ids circuit then_ids,
-              branch_assignment_arms_for_operation_ids circuit else_ids )
+            ( branch_assignment_arms_and_display_noops_for_operation_ids
+                circuit then_ids,
+              branch_assignment_arms_and_display_noops_for_operation_ids
+                circuit else_ids )
           with
-          | Some then_arms, Some else_arms -> (
-          match
-            branch_assignment_pairs then_arms else_arms
-          with
+          | Some (then_arms, then_display_noops),
+            Some (else_arms, else_display_noops) -> (
+              match branch_assignment_pairs then_arms else_arms with
               | Some pairs
                 when List.for_all
                        (branch_assignment_pair_is_disclosed_ledger_write
@@ -9779,6 +9796,8 @@ let lower_branch_ledger_write_instruction ctx circuit instruction =
                               mark_operation_skipped ctx
                                 pair.branch_assignment_else_operation_id)
                             selections;
+                          List.iter (mark_operation_skipped ctx)
+                            (then_display_noops @ else_display_noops);
                           true))
               | _ -> false)
           | _ -> false))

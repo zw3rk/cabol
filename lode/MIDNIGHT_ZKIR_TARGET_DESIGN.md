@@ -10860,6 +10860,26 @@ Two hundred-second implementation slice (2026-07-07):
   broaden map writes, non-exhaustive branches, branch bodies with extra
   non-ledger statements, or general branch/path write semantics.
 
+2026-07-08 follow-up:
+
+- The selected same-target branch ledger-write policy now permits
+  local-only `DISPLAY` statements in otherwise promotable branch arms.
+  Direct-boundary path metadata records the proof-relevant branch
+  statement count, excluding `DISPLAY`; the direct IrSource emitter pairs
+  the disclosed ledger assignments, lowers them with `cond_select`, emits
+  the structured `ledger-write` output, and marks the corresponding
+  `Wire_display` rows as skipped local diagnostics rather than proof
+  operations.
+- The positive fixture asserts `DISPLAY` plus one disclosed same-target
+  ledger write per arm is selected, has no path-sensitive proof-output
+  target, emits no `"op": "display"` in IrSource, and still preserves the
+  display diagnostic sidecar. A separate working-storage assignment
+  fixture keeps real extra branch statements ambiguous and fail-closed.
+- This is a narrow MZK-L.2 branch/path promotion refinement. It does not
+  permit arbitrary extra statements, nested branch effects, map writes,
+  group outputs beyond already-expanded leaf writes, or unresolved
+  read-modify/map-output semantics.
+
 Two hundred-third implementation slice (2026-07-08):
 
 - Valid read-only map lookup replay now exposes an adapter-complete
