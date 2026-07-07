@@ -185,9 +185,13 @@ now also use the native one-slot layout for `MOVE PASSING-FIELD TO
 CURRENT-FIELD WITH DISCLOSURE`, emit a v2 IrSource `ledger-write`
 `output` with `fieldByteWidths: [ 32 ]`, promote through verified
 official-direct replay, and reject negative or over-modulus scalar Field
-replay inputs before proof generation. Branch/path-sensitive Field
-ledger writes remain blocked under the path-sensitive ledger-write
-policy until their runtime selection semantics are pinned.
+replay inputs before proof generation. Selected same-target
+path-sensitive Field ledger writes now use the same native one-slot
+layout under `select-exhaustive-same-target-set-if-else-ledger-write-v1`:
+the branch emits a `cond_select`, writes one `ledger-write` output with
+`fieldByteWidths: [ 32 ]`, validates structured scalar Field proof
+outputs, and promotes through verified official-direct replay for both
+arms.
 
 2026-07-04 Midnight packed byte-split follow-up:
 `SLICE-BYTES(1, 1, SOURCE-VALUE)` over a fixed public `Bytes<N>` /
@@ -5779,23 +5783,27 @@ as selected, ambiguous, or unsupported before proof-output validation:
 selected branch events carry no direct-boundary failure code, ambiguous
 selectable-but-not-promoted events carry
 `MIDNIGHT-DIRECT-AMBIGUOUS-LEDGER-WRITE-PATH`, and non-selectable path
-events such as `Field` targets carry
+events such as raw `USAGE DATA` Field-shaped targets carry
 `MIDNIGHT-DIRECT-UNSUPPORTED-LEDGER-WRITE-PATH`. Per-circuit boundary
 rows expose selected/ambiguous/unsupported event and target counts.
 The exhaustive public `IF` shape where both arms contain only disclosed
 assignments to the same non-empty `Uint`/`Boolean` scalar or exact
-fixed-byte ledger target set, with each target written exactly once per
-arm, now promotes under
+fixed-byte/native scalar Field ledger target set, with each target
+written exactly once per arm, now promotes under
 `select-exhaustive-same-target-set-if-else-ledger-write-v1`. The direct
 emitter lowers each selected target with field-wise `cond_select`, and the
 same policy covers `MOVE CORRESPONDING ... WITH DISCLOSURE` after expansion
 to matching leaf writes. Focused parsed-CABOL lifecycle replay now covers
-the `PIC 9`, `PIC BOOLEAN`, and exact `OCTET-VECTOR LENGTH 32` variants:
-Boolean selected writes keep `compactType: "Boolean"`, one-byte storage
-width, and one-bit IrSource proof constraints while validating structured
-Boolean proof-output payloads. Missing targets, repeated targets, extra
-non-ledger arm statements, non-disclosed writes, `Field`, group, and map
-targets still fail closed before proof-runner invocation under
+the `PIC 9`, `PIC BOOLEAN`, scalar `ZK-FIELD-ELEMENT`, and exact
+`OCTET-VECTOR LENGTH 32` variants: Boolean selected writes keep
+`compactType: "Boolean"`, one-byte storage width, and one-bit IrSource
+proof constraints while validating structured Boolean proof-output
+payloads. Native scalar Field selected writes keep `compactType` =
+`"Field"`, `fieldPayloadKind` = `"scalar-field"`, and
+`fieldRangePolicy` = `"compact-v1-scalar-field"`. Missing targets, repeated
+targets, extra non-ledger arm statements, non-disclosed writes, raw
+`USAGE DATA` Field-shaped targets, group, and map targets still fail
+closed before proof-runner invocation under
 `block-path-sensitive-ledger-writes-v1` or a more specific write policy.
 Selected branch rows suppress path-sensitive failure only for their own
 branch-event identities; an invalid same-target branch under a different
@@ -7405,10 +7413,9 @@ real-Compact semantic comparison, branch/path runtime write semantics,
 and promoted map-output semantics remain MZK-L work, but path-sensitive
 non-map ledger writes now preserve branch-arm path metadata, selected
 same-target-set exhaustive public `IF` writes promote with field-wise
-`cond_select` ledger outputs for `Uint`/`Boolean` scalar and exact
-fixed-byte target sets, and
-unsupported path-sensitive non-map writes, including Field branch writes,
-fail closed under
+`cond_select` ledger outputs for `Uint`/`Boolean`/native scalar Field
+targets and exact fixed-byte target sets, and
+unsupported path-sensitive non-map writes fail closed under
 `block-path-sensitive-ledger-writes-v1` before proof-runner invocation.
 Disclosed
 `MAP-OF` insert events now have a structured

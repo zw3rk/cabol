@@ -3280,6 +3280,105 @@ let field_ledger_write_receiver circuit instruction wire_id =
       true
   | _ -> false
 
+let native_scalar_field_wire_id circuit wire_id =
+  match wire_by_id circuit.wires wire_id with
+  | Some wire -> wire.typ = Some "Field" && wire.usage = Some "COMPUTATIONAL-X"
+  | None -> false
+
+let selected_branch_ledger_write_target_supported circuit output_wire_id =
+  List.mem output_wire_id circuit.ledger_write_wire_ids
+  &&
+  match wire_by_id circuit.wires output_wire_id with
+  | Some { typ = Some "Boolean"; _ } -> true
+  | Some { typ = Some typ; _ } when String.starts_with ~prefix:"Uint<" typ ->
+      true
+  | Some wire when Option.is_some (bytes_width_of_type wire.typ) -> true
+  | Some _ -> native_scalar_field_wire_id circuit output_wire_id
+  | None -> false
+
+let disclosed_ledger_assignment_for_operation circuit operation_id =
+  match instruction_by_id circuit.instructions operation_id with
+  | Some instruction -> (
+      match assignment_source_and_output instruction with
+      | Some (source_wire_id, output_wire_id)
+        when List.mem output_wire_id circuit.ledger_write_wire_ids
+             && Option.value
+                  (Option.bind instruction.encoder_payload
+                     (json_bool_value "disclosure"))
+                  ~default:false ->
+          Some (source_wire_id, output_wire_id)
+      | _ -> None)
+  | None -> None
+
+let disclosed_ledger_assignments_for_operations circuit operation_ids =
+  let rec loop acc = function
+    | [] -> Some (List.rev acc)
+    | operation_id :: rest -> (
+        match disclosed_ledger_assignment_for_operation circuit operation_id with
+        | Some row -> loop (row :: acc) rest
+        | None -> None)
+  in
+  loop [] operation_ids
+
+let selected_branch_assignment_targets assignments =
+  List.map snd assignments
+
+let selected_branch_targets_unique targets =
+  List.length targets = List.length (List.sort_uniq String.compare targets)
+
+let selected_branch_ledger_write_shape_supports_operation circuit operation_id =
+  circuit.instructions
+  |> List.exists (fun (branch_instruction : instruction) ->
+         match (branch_instruction.opcode, branch_instruction.encoder_payload) with
+         | Wire_branch, Some payload -> (
+             let then_ids = assoc_string_list "thenOperationIds" payload in
+             let else_ids = assoc_string_list "elseOperationIds" payload in
+             if
+               not
+                 (List.exists (String.equal operation_id) (then_ids @ else_ids))
+             then false
+             else
+               match
+                 ( disclosed_ledger_assignments_for_operations circuit then_ids,
+                   disclosed_ledger_assignments_for_operations circuit else_ids )
+               with
+               | Some then_assignments, Some else_assignments ->
+                   let then_targets =
+                     selected_branch_assignment_targets then_assignments
+                   in
+                   let else_targets =
+                     selected_branch_assignment_targets else_assignments
+                   in
+                   then_targets <> []
+                   && List.length then_targets = List.length else_targets
+                   && selected_branch_targets_unique then_targets
+                   && selected_branch_targets_unique else_targets
+                   && List.sort String.compare then_targets
+                      = List.sort String.compare else_targets
+                   && List.for_all
+                        (selected_branch_ledger_write_target_supported circuit)
+                        then_targets
+               | _ -> false)
+         | _ -> false)
+
+let field_selected_branch_ledger_write_receiver circuit instruction wire_id =
+  match assignment_source_and_output instruction with
+  | Some (source_wire_id, output_wire_id)
+    when String.equal source_wire_id wire_id
+         && field_typed_wire circuit source_wire_id
+         && not (raw_data_wire_id circuit source_wire_id)
+         && native_scalar_field_wire_id circuit output_wire_id
+         && selected_branch_ledger_write_target_supported circuit output_wire_id
+         && Option.value
+              (Option.bind instruction.encoder_payload
+                 (json_bool_value "disclosure"))
+              ~default:false ->
+      let operation_id =
+        Option.value instruction.operation_id ~default:instruction.instruction_id
+      in
+      selected_branch_ledger_write_shape_supports_operation circuit operation_id
+  | _ -> false
+
 let field_scalar_equality_receiver circuit instruction wire_id =
   match (instruction.opcode, instruction.encoder_payload) with
   | Expr_binary_op, Some payload -> (
@@ -3377,6 +3476,8 @@ let rec field_wire_native_receiver_with_seen circuit seen wire_id =
             || field_branch_return_reject_receiver circuit instruction wire_id
             || field_return_receiver circuit instruction wire_id
             || field_ledger_write_receiver circuit instruction wire_id
+            || field_selected_branch_ledger_write_receiver circuit instruction
+                 wire_id
             || field_scalar_equality_receiver circuit instruction wire_id
             || field_vector_includes_needle_receiver circuit instruction wire_id
             || field_reference_native_only_with_seen circuit seen instruction
@@ -3393,6 +3494,8 @@ let rec field_wire_native_receiver_with_seen circuit seen wire_id =
                     wire_id
                || field_return_receiver circuit instruction wire_id
                || field_ledger_write_receiver circuit instruction wire_id
+               || field_selected_branch_ledger_write_receiver circuit
+                    instruction wire_id
                || field_scalar_equality_receiver circuit instruction wire_id
                || field_vector_includes_needle_receiver circuit instruction
                     wire_id
@@ -9018,6 +9121,13 @@ let validate_branch_ledger_write_selection ctx circuit pair =
   let output_wire_id =
     pair.branch_assignment_then_arm.branch_assignment_output_wire_id
   in
+  let selected_output_widths =
+    match wire_widths ctx circuit output_wire_id with
+    | Error "official-irsource-type-unsupported"
+      when native_scalar_field_wire_id circuit output_wire_id ->
+        Ok native_field_identity_byte_widths
+    | result -> result
+  in
   match wire_by_id circuit.wires output_wire_id with
   | None -> Error "official-irsource-wire-unresolved"
   | Some output_wire -> (
@@ -9030,7 +9140,7 @@ let validate_branch_ledger_write_selection ctx circuit pair =
             pair.branch_assignment_then_arm.branch_assignment_source_wire_id,
           wire_widths ctx circuit
             pair.branch_assignment_else_arm.branch_assignment_source_wire_id,
-          wire_widths ctx circuit output_wire_id )
+          selected_output_widths )
       with
       | Error reason, _, _, _, _
       | _, Error reason, _, _, _

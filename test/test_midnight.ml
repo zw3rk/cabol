@@ -7849,6 +7849,38 @@ ENTRY-POINT SET-FLAG-SELECTED USING SELECTOR THEN-FLAG ELSE-FLAG.
 END CONTRACT BRANCH-SAME-TARGET-LEDGER-BOOLEAN-OFFICIAL.
 |}
   in
+  let branch_same_target_ledger_field_program =
+    parse_source ~filename:"branch_same_target_ledger_field_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT VALUE 0.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 SELECTOR    PIC 9.
+   05 THEN-FIELD  PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+   05 ELSE-FIELD  PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-FIELD-SELECTED USING SELECTOR THEN-FIELD ELSE-FIELD.
+    IF SELECTOR EQUAL 1
+        MOVE THEN-FIELD TO CURRENT-FIELD WITH DISCLOSURE
+    ELSE
+        MOVE ELSE-FIELD TO CURRENT-FIELD WITH DISCLOSURE
+    END-IF.
+    EXIT-CIRCUIT.
+
+END CONTRACT BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL.
+|}
+  in
   let branch_same_target_ledger_bytes_program =
     parse_source ~filename:"branch_same_target_ledger_bytes_official.cabol"
       {|
@@ -8092,6 +8124,40 @@ END CONTRACT BRANCH-MULTI-TARGET-LEDGER-WRITE-OFFICIAL.
     \    { \"compactName\": \"selector\", \"value\": { \"integer\": \"0\" } },\n\
     \    { \"compactName\": \"then_flag\", \"value\": { \"boolean\": true } },\n\
     \    { \"compactName\": \"else_flag\", \"value\": { \"boolean\": false } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let branch_same_target_ledger_field_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"set_field_selected\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"selector\", \"value\": { \"integer\": \"1\" } },\n\
+    \    { \"compactName\": \"then_field\", \"value\": { \"integer\": \"42\" } },\n\
+    \    { \"compactName\": \"else_field\", \"value\": { \"integer\": \"77\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let branch_same_target_else_ledger_field_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"set_field_selected\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"selector\", \"value\": { \"integer\": \"0\" } },\n\
+    \    { \"compactName\": \"then_field\", \"value\": { \"integer\": \"42\" } },\n\
+    \    { \"compactName\": \"else_field\", \"value\": { \"integer\": \"77\" } }\n\
     \  ],\n\
     \  \"ledgerSnapshots\": [],\n\
     \  \"witnessReturns\": []\n\
@@ -9297,6 +9363,38 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"set_flag_selected\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_flag\",\"value\":{\"boolean\":false}}]}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"set_flag_selected\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let branch_same_target_ledger_field_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"set_field_selected\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_field\",\"value\":{\"integer\":\"42\"}}]}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_field_selected\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let branch_same_target_else_ledger_field_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"set_field_selected\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_field\",\"value\":{\"integer\":\"77\"}}]}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_field_selected\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -12005,6 +12103,117 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   in
   assert_contains "same-target branch boolean else proof output records else value"
     {|"boolean":false|} branch_same_target_else_boolean_proof_output;
+  let ( branch_same_target_field_dir,
+        branch_same_target_field_manifest,
+        branch_same_target_field_proof_index ) =
+    compile_with_scripts
+      ~program_override:branch_same_target_ledger_field_program
+      ~proof_runner_script:branch_same_target_ledger_field_runner_script
+      ~replay_input_text:branch_same_target_ledger_field_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_branch_same_target_ledger_field_success"
+      success_proof_script
+  in
+  assert_contains "same-target branch field write promotes official success"
+    {|"officialZkir": true|} branch_same_target_field_manifest;
+  assert_contains "same-target branch field write marks raw zkir"
+    {|"rawZkirEmitted": true|} branch_same_target_field_manifest;
+  assert_contains "same-target branch field write records verified runner"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    branch_same_target_field_manifest;
+  assert_contains "same-target branch field write output contract is valid"
+    {|"proofRunnerOutputContractStatus": "valid-for-proof-runner-output-validation"|}
+    branch_same_target_field_manifest;
+  assert_contains "same-target branch field write validates proof output"
+    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    branch_same_target_field_manifest;
+  assert_contains "same-target branch field write requires one ledger output"
+    {|"requiredLedgerWriteOutputCount": 1|}
+    branch_same_target_field_manifest;
+  assert_contains "same-target branch field write observes one ledger output"
+    {|"observedLedgerWriteOutputCount": 1|}
+    branch_same_target_field_manifest;
+  assert_contains "same-target branch field write records selection policy"
+    {|"ledgerWritePathSelectionPolicy": "select-exhaustive-same-target-set-if-else-ledger-write-v1"|}
+    branch_same_target_field_manifest;
+  assert_contains "same-target branch field write records selected target"
+    {|"selectedBranchLedgerWriteTargets": [ "current_field" ]|}
+    branch_same_target_field_manifest;
+  assert_contains "same-target branch field write has no blocked path targets"
+    {|"pathSensitiveLedgerWriteTargets": []|}
+    branch_same_target_field_manifest;
+  assert_contains "same-target branch field write records output type"
+    {|"compactType": "Field"|} branch_same_target_field_manifest;
+  assert_contains "same-target branch field write records scalar payload"
+    {|"fieldPayloadKind": "scalar-field"|} branch_same_target_field_manifest;
+  assert_contains "same-target branch field write records field policy"
+    {|"fieldRangePolicy": "compact-v1-scalar-field"|}
+    branch_same_target_field_manifest;
+  assert_contains "same-target branch field proof index marks official zkir"
+    {|"officialZkir": true|} branch_same_target_field_proof_index;
+  assert_contains "same-target branch field proof index records selected target"
+    {|"selectedBranchLedgerWriteTargets": [ "current_field" ]|}
+    branch_same_target_field_proof_index;
+  let branch_same_target_field_official_text =
+    read_file
+      (Filename.concat branch_same_target_field_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "same-target branch field official text records branch opcode"
+    {|"wireOpcode": "wire.branch"|} branch_same_target_field_official_text;
+  assert_contains "same-target branch field irsource emits selection"
+    {|"op": "cond_select"|} branch_same_target_field_official_text;
+  assert_contains "same-target branch field irsource emits ledger output"
+    {|"outputKind": "ledger-write"|} branch_same_target_field_official_text;
+  assert_contains "same-target branch field irsource records selected binding"
+    {|"bindingKind": "branch-selected-ledger-write-output"|}
+    branch_same_target_field_official_text;
+  assert_contains "same-target branch field irsource records native width"
+    {|"fieldByteWidths": [ 32 ]|} branch_same_target_field_official_text;
+  assert_contains "same-target branch field records no path failures"
+    {|"pathSensitiveLedgerWriteFailures": []|}
+    branch_same_target_field_manifest;
+  let branch_same_target_field_replay_artifact =
+    read_file
+      (Filename.concat branch_same_target_field_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "same-target branch field artifact allows official success"
+    {|"officialSuccessAllowed": true|}
+    branch_same_target_field_replay_artifact;
+  assert_contains "same-target branch field artifact validates output"
+    {|"status": "proof-output-valid"|}
+    branch_same_target_field_replay_artifact;
+  assert_contains "same-target branch field artifact records selected target"
+    {|"selectedBranchLedgerWriteTargets": [ "current_field" ]|}
+    branch_same_target_field_replay_artifact;
+  let branch_same_target_else_field_dir,
+      branch_same_target_else_field_manifest,
+      _ =
+    compile_with_scripts
+      ~program_override:branch_same_target_ledger_field_program
+      ~proof_runner_script:branch_same_target_else_ledger_field_runner_script
+      ~replay_input_text:branch_same_target_else_ledger_field_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_branch_same_target_ledger_field_else_success"
+      success_proof_script
+  in
+  assert_contains "same-target branch field else write records verified runner"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    branch_same_target_else_field_manifest;
+  assert_contains "same-target branch field else write records selection policy"
+    {|"ledgerWritePathSelectionPolicy": "select-exhaustive-same-target-set-if-else-ledger-write-v1"|}
+    branch_same_target_else_field_manifest;
+  assert_contains "same-target branch field else write validates proof output"
+    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    branch_same_target_else_field_manifest;
+  let branch_same_target_else_field_proof_output =
+    read_file
+      (Filename.concat branch_same_target_else_field_dir
+         "direct-zkir/official/set_field_selected.proof.json")
+  in
+  assert_contains "same-target branch field else proof output records else value"
+    {|"integer":"77"|} branch_same_target_else_field_proof_output;
   let ( branch_same_target_bytes_dir,
         branch_same_target_bytes_manifest,
         branch_same_target_bytes_proof_index ) =
@@ -35483,7 +35692,7 @@ END CONTRACT BRANCH-SAME-TARGET-EXTRA-STATEMENT.
     {|"ledgerWritePathPolicyStatus": "blocked-branch-path-runtime-semantics-not-lowered"|}
     proof_output_contract_text
 
-let test_midnight_branch_same_target_field_stays_path_sensitive _ =
+let test_midnight_branch_same_target_field_is_selected_path _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
@@ -35521,21 +35730,27 @@ END CONTRACT BRANCH-SAME-TARGET-FIELD.
   let direct_boundary = Cabol_midnight.Direct_zkir_boundary.render ir in
   assert_contains "field branch path records field boundary"
     {|"boundaryKind": "field"|} direct_boundary;
-  assert_contains "field branch direct boundary records unsupported status"
-    {|"ledgerWritePathBoundaryStatus": "path-sensitive-ledger-writes-blocked-unsupported"|}
+  assert_contains "field branch direct boundary records selected status"
+    {|"ledgerWritePathBoundaryStatus": "path-sensitive-ledger-writes-selected"|}
     direct_boundary;
-  assert_contains "field branch direct boundary records unsupported classification"
-    {|"ledgerWritePathClassification": "unsupported"|} direct_boundary;
-  assert_contains "field branch direct boundary records diagnostic status"
-    {|"ledgerWritePathDiagnosticStatus": "unsupported-ledger-write-path"|}
+  assert_contains "field branch direct boundary records selected classification"
+    {|"ledgerWritePathClassification": "selected"|} direct_boundary;
+  assert_contains "field branch direct boundary records selected diagnostic status"
+    {|"ledgerWritePathDiagnosticStatus": "selected-branch-ledger-write-path"|}
     direct_boundary;
-  assert_contains "field branch direct boundary records unsupported code"
-    {|"ledgerWritePathDiagnosticCode": "MIDNIGHT-DIRECT-UNSUPPORTED-LEDGER-WRITE-PATH"|}
+  assert_contains "field branch direct boundary records null diagnostic code"
+    {|"ledgerWritePathDiagnosticCode": null|} direct_boundary;
+  assert_contains "field branch direct boundary has no diagnostic codes"
+    {|"ledgerWritePathDiagnosticCodes": []|} direct_boundary;
+  assert_contains "field branch direct boundary counts selected path events"
+    {|"selectedBranchLedgerWriteEventCount": 2|} direct_boundary;
+  assert_contains "field branch direct boundary records selected target"
+    {|"selectedBranchLedgerWriteTargets": [ "current_field" ]|}
     direct_boundary;
-  assert_contains "field branch direct boundary counts unsupported path events"
-    {|"unsupportedLedgerWritePathEventCount": 2|} direct_boundary;
-  assert_contains "field branch direct boundary records unsupported target"
-    {|"unsupportedLedgerWritePathTargets": [ "current_field" ]|}
+  assert_contains "field branch direct boundary has no unsupported events"
+    {|"unsupportedLedgerWritePathEventCount": 0|} direct_boundary;
+  assert_contains "field branch direct boundary has no unsupported targets"
+    {|"unsupportedLedgerWritePathTargets": []|}
     direct_boundary;
   let midnight_abi =
     Cabol_midnight.Backend.midnight_abi_json
@@ -35548,13 +35763,92 @@ END CONTRACT BRANCH-SAME-TARGET-FIELD.
   let proof_output_contract_text =
     Cabol_midnight.Midnight_ir.pp_json proof_output_contract
   in
-  assert_contains "field branch writes are not selected targets"
+  assert_contains "field branch writes are selected targets"
+    {|"selectedBranchLedgerWriteTargets": [ "current_field" ]|}
+    proof_output_contract_text;
+  assert_contains "field branch writes no longer remain blocked"
+    {|"pathSensitiveLedgerWriteTargets": []|}
+    proof_output_contract_text;
+  assert_contains "field branch writes keep selection policy"
+    {|"ledgerWritePathSelectionPolicy": "select-exhaustive-same-target-set-if-else-ledger-write-v1"|}
+    proof_output_contract_text
+
+let test_midnight_branch_same_target_raw_data_field_stays_path_sensitive _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BRANCH-SAME-TARGET-RAW-DATA-FIELD.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-DATUM USAGE DATA.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 SELECTOR    PIC 9.
+   05 THEN-DATUM  USAGE DATA.
+   05 ELSE-DATUM  USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-SELECTED USING SELECTOR THEN-DATUM ELSE-DATUM.
+    IF SELECTOR EQUAL 1
+        MOVE THEN-DATUM TO CURRENT-DATUM WITH DISCLOSURE
+    ELSE
+        MOVE ELSE-DATUM TO CURRENT-DATUM WITH DISCLOSURE
+    END-IF.
+    EXIT-CIRCUIT.
+
+END CONTRACT BRANCH-SAME-TARGET-RAW-DATA-FIELD.
+|}
+  in
+  let program =
+    parse_source ~filename:"branch_same_target_raw_data_field.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let direct_boundary = Cabol_midnight.Direct_zkir_boundary.render ir in
+  assert_contains "raw data branch path records field boundary"
+    {|"boundaryKind": "field"|} direct_boundary;
+  assert_contains "raw data branch path records raw data payload"
+    {|"fieldPayloadKind": "raw-data"|} direct_boundary;
+  assert_contains "raw data branch path has no scalar field range policy"
+    {|"fieldRangePolicy": null|} direct_boundary;
+  assert_contains "raw data branch direct boundary records unsupported status"
+    {|"ledgerWritePathBoundaryStatus": "path-sensitive-ledger-writes-blocked-unsupported"|}
+    direct_boundary;
+  assert_contains
+    "raw data branch direct boundary records unsupported classification"
+    {|"ledgerWritePathClassification": "unsupported"|} direct_boundary;
+  assert_contains "raw data branch direct boundary records unsupported code"
+    {|"ledgerWritePathDiagnosticCode": "MIDNIGHT-DIRECT-UNSUPPORTED-LEDGER-WRITE-PATH"|}
+    direct_boundary;
+  assert_contains "raw data branch direct boundary has no selected targets"
+    {|"selectedBranchLedgerWriteTargets": []|} direct_boundary;
+  assert_contains "raw data branch direct boundary records unsupported target"
+    {|"unsupportedLedgerWritePathTargets": [ "current_datum" ]|}
+    direct_boundary;
+  let midnight_abi =
+    Cabol_midnight.Backend.midnight_abi_json
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir ir
+  in
+  let _, _, _, _, proof_output_contract =
+    Cabol_midnight.Backend.official_proof_runner_output_contract_json
+      midnight_abi
+  in
+  let proof_output_contract_text =
+    Cabol_midnight.Midnight_ir.pp_json proof_output_contract
+  in
+  assert_contains "raw data branch writes are not selected targets"
     {|"selectedBranchLedgerWriteTargets": []|}
     proof_output_contract_text;
-  assert_contains "field branch writes remain path sensitive"
-    {|"pathSensitiveLedgerWriteTargets": [ "current_field" ]|}
+  assert_contains "raw data branch writes remain path sensitive"
+    {|"pathSensitiveLedgerWriteTargets": [ "current_datum" ]|}
     proof_output_contract_text;
-  assert_contains "field branch writes still fail path-sensitive policy"
+  assert_contains "raw data branch writes still fail path-sensitive policy"
     {|"ledgerWritePathPolicyStatus": "blocked-branch-path-runtime-semantics-not-lowered"|}
     proof_output_contract_text
 
@@ -61658,8 +61952,10 @@ let suite =
          "same-target branch with extra statements remains path sensitive"
          >::
          test_midnight_branch_same_target_extra_statement_stays_path_sensitive;
-         "same-target branch field target remains path sensitive"
-         >:: test_midnight_branch_same_target_field_stays_path_sensitive;
+         "same-target branch field target is selected"
+         >:: test_midnight_branch_same_target_field_is_selected_path;
+         "same-target branch raw data field target remains path sensitive"
+         >:: test_midnight_branch_same_target_raw_data_field_stays_path_sensitive;
          "bulletin board matches golden"
          >:: test_midnight_bulletin_board_matches_golden;
          "pure hash commitment matches golden"

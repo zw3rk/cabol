@@ -680,11 +680,23 @@ let path_sensitive_ledger_write_events events =
 let ledger_write_event_disclosed row =
   match assoc "disclosure" row with Some (`Bool true) -> true | _ -> false
 
+let ledger_write_event_native_scalar_field_boundary boundary =
+  match
+    ( assoc_string "compactType" boundary,
+      assoc_string "fieldPayloadKind" boundary,
+      assoc_string "fieldRangePolicy" boundary )
+  with
+  | Some "Field", Some payload_kind, Some range_policy ->
+      String.equal payload_kind Field_policy.scalar_payload_kind
+      && String.equal range_policy Field_policy.range_policy
+  | _ -> false
+
 let ledger_write_event_selectable_branch_boundary row =
   match assoc "boundary" row with
   | Some (`Assoc _ as boundary) -> (
       match assoc_string "boundaryKind" boundary with
       | Some ("uint" | "boolean" | "bytes") -> true
+      | Some "field" -> ledger_write_event_native_scalar_field_boundary boundary
       | _ -> false)
   | _ -> false
 

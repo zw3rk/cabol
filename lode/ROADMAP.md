@@ -748,14 +748,15 @@ whose two arms contain only disclosed assignments to the same non-empty
 target set, with each target written exactly once per arm, promote under
 `select-exhaustive-same-target-set-if-else-ledger-write-v1`. The selected
 target set may contain `Uint`/`Boolean` scalar targets or exact fixed-byte
-targets; the direct emitter lowers each selected target with field-wise
-`cond_select` and also covers matching `MOVE CORRESPONDING ... WITH
-DISCLOSURE` leaves after expansion. Focused lifecycle replay now covers
-`PIC 9`, `PIC BOOLEAN`, and exact `OCTET-VECTOR LENGTH 32` selected
-branch writes, including structured Boolean proof-output validation and
-one-bit Boolean IrSource constraints. Missing targets, repeated targets,
-extra non-ledger arm statements, non-disclosed writes, branch/path
-`Field`, group, and map targets still fail closed under
+targets, plus native scalar Field targets; the direct emitter lowers
+each selected target with field-wise `cond_select` and also covers
+matching `MOVE CORRESPONDING ... WITH DISCLOSURE` leaves after expansion.
+Focused lifecycle replay now covers `PIC 9`, `PIC BOOLEAN`, scalar
+`ZK-FIELD-ELEMENT`, and exact `OCTET-VECTOR LENGTH 32` selected branch
+writes, including structured Boolean and scalar Field proof-output
+validation. Missing targets, repeated targets, extra non-ledger arm
+statements, non-disclosed writes, raw `USAGE DATA` Field-shaped targets,
+group, and map targets still fail closed under
 `block-path-sensitive-ledger-writes-v1` or their more specific write
 policy before proof-runner invocation.
 The narrow non-disclosed `WORKING-STORAGE` branch assignment-select shape
