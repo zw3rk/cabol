@@ -7368,6 +7368,19 @@ comparison preview uses the same top-level machine fields. Those rows use
 references, byte mismatches, direct readiness blockers, sidecar/payload
 digest integrity blockers, source-reference integrity blockers, and
 skipped ineligible circuits.
+The generated direct-comparison property now exercises the same
+comparison-state contract over the three already promoted disclosed-write
+fixture families: scalar `set_value/current_value`, exact
+`Bytes<32>` `set_key/ledger_key`, and scalar Field
+`set_field/current_field`. For each fixture it covers missing managed
+proof references, Compact-managed byte mismatches, and copied byte
+matches. Replay output includes both generated wrappers and raw
+`contract.direct-zkir-comparison.json` artifacts; production
+`cabol replay` exact-recognizes all 18 files by matching the wrapper
+scenario or raw circuit compact name plus the
+state/result/provenance/count contract.
+This remains comparison-plumbing evidence only: independent audited
+real-Compact semantic comparison is still open.
 The emitted `diagnostics.json` artifact now preserves the legacy
 `diagnostics` array and adds `machineDiagnostics` plus
 `machineDiagnosticCount` for non-info diagnostics. Compiler/lowerer

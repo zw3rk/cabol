@@ -42282,7 +42282,39 @@ END CONTRACT DISCLOSED-BYTES-COMPACT-COMPARISON.
       ~circuit:"set_key" ~ledger:"ledger_key"
   in
   assert_comparison "bytes disclosed write" "set_key" "ledger_key"
-    bytes_comparison bytes_manifest
+    bytes_comparison bytes_manifest;
+  let field_source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DISCLOSED-FIELD-COMPACT-COMPARISON.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT VALUE 0.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 PASSING-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-FIELD USING PASSING-FIELD.
+    MOVE PASSING-FIELD TO CURRENT-FIELD WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT DISCLOSED-FIELD-COMPACT-COMPARISON.
+|}
+  in
+  let _field_dir, field_comparison, field_manifest =
+    compile_with_reference ~label:"disclosed_field_comparison"
+      ~filename:"disclosed_field_comparison.cabol" ~source:field_source
+      ~circuit:"set_field" ~ledger:"current_field"
+  in
+  assert_comparison "Field disclosed write" "set_field" "current_field"
+    field_comparison field_manifest
 
 let assert_midnight_golden_matches name source_file =
   let dir = midnight_golden_dir name in

@@ -2679,6 +2679,7 @@ let validate_direct_comparison_gate_projection ~label comparison manifest errors
       add_error errors (label ^ ".officialDirectComparisonGate expected value")
 
 type direct_comparison_scenario_expectation = {
+  compact_name : string;
   comparison_state : string;
   comparison_result : string;
   provenance : string;
@@ -2691,10 +2692,12 @@ type direct_comparison_scenario_expectation = {
   release_ineligible_match_count : int;
 }
 
-let direct_comparison_scenario_expectation = function
+let direct_comparison_scenario_expectation_for_outcome compact_name outcome =
+  match outcome with
   | "missing-managed-proof-reference" ->
       Some
         {
+          compact_name;
           comparison_state = "waiting-for-managed-zkir-reference";
           comparison_result = "byte-comparison-unavailable";
           provenance = "managed-reference-unavailable-or-untrusted";
@@ -2710,6 +2713,7 @@ let direct_comparison_scenario_expectation = function
   | "managed-proof-byte-mismatch" ->
       Some
         {
+          compact_name;
           comparison_state = "ready-for-byte-comparison";
           comparison_result = "byte-mismatch";
           provenance = "compact-managed-toolchain-output";
@@ -2724,6 +2728,7 @@ let direct_comparison_scenario_expectation = function
   | "managed-proof-byte-match" ->
       Some
         {
+          compact_name;
           comparison_state = "ready-for-byte-comparison";
           comparison_result = "byte-match";
           provenance = "compact-managed-toolchain-output";
@@ -2737,14 +2742,58 @@ let direct_comparison_scenario_expectation = function
         }
   | _ -> None
 
+let direct_comparison_scenario_expectation = function
+  | "missing-managed-proof-reference" ->
+      direct_comparison_scenario_expectation_for_outcome "set_value"
+        "missing-managed-proof-reference"
+  | "managed-proof-byte-mismatch" ->
+      direct_comparison_scenario_expectation_for_outcome "set_value"
+        "managed-proof-byte-mismatch"
+  | "managed-proof-byte-match" ->
+      direct_comparison_scenario_expectation_for_outcome "set_value"
+        "managed-proof-byte-match"
+  | "disclosed-bytes-missing-managed-proof-reference" ->
+      direct_comparison_scenario_expectation_for_outcome "set_key"
+        "missing-managed-proof-reference"
+  | "disclosed-bytes-managed-proof-byte-mismatch" ->
+      direct_comparison_scenario_expectation_for_outcome "set_key"
+        "managed-proof-byte-mismatch"
+  | "disclosed-bytes-managed-proof-byte-match" ->
+      direct_comparison_scenario_expectation_for_outcome "set_key"
+        "managed-proof-byte-match"
+  | "disclosed-field-missing-managed-proof-reference" ->
+      direct_comparison_scenario_expectation_for_outcome "set_field"
+        "missing-managed-proof-reference"
+  | "disclosed-field-managed-proof-byte-mismatch" ->
+      direct_comparison_scenario_expectation_for_outcome "set_field"
+        "managed-proof-byte-mismatch"
+  | "disclosed-field-managed-proof-byte-match" ->
+      direct_comparison_scenario_expectation_for_outcome "set_field"
+        "managed-proof-byte-match"
+  | _ -> None
+
+let direct_comparison_known_scenarios =
+  [
+    "missing-managed-proof-reference";
+    "managed-proof-byte-mismatch";
+    "managed-proof-byte-match";
+    "disclosed-bytes-missing-managed-proof-reference";
+    "disclosed-bytes-managed-proof-byte-mismatch";
+    "disclosed-bytes-managed-proof-byte-match";
+    "disclosed-field-missing-managed-proof-reference";
+    "disclosed-field-managed-proof-byte-mismatch";
+    "disclosed-field-managed-proof-byte-match";
+  ]
+
 let validate_direct_comparison_scenario_contract ~label scenario comparison
     errors =
   match direct_comparison_scenario_expectation scenario with
   | None ->
       add_error errors
         (Printf.sprintf
-           "%s.scenario expected one of missing-managed-proof-reference, managed-proof-byte-mismatch, managed-proof-byte-match; got %S"
-           label scenario)
+           "%s.scenario expected one of %s; got %S" label
+           (String.concat ", " direct_comparison_known_scenarios)
+           scenario)
   | Some expected ->
       let errors =
         errors
@@ -2772,6 +2821,7 @@ let validate_direct_comparison_scenario_contract ~label scenario comparison
         match list_path comparison [ "circuits" ] with
         | Some [ circuit ] ->
             errors
+            |> require_string circuit [ "compactName" ] expected.compact_name
             |> require_string circuit [ "comparisonState" ]
                  expected.comparison_state
             |> require_string circuit [ "comparisonResult" ]
@@ -2815,6 +2865,8 @@ let validate_direct_comparison_scenario_contract ~label scenario comparison
           | Some [ row ] ->
               errors
               |> require_string row [ "code" ] code
+              |> require_string row [ "location"; "compactName" ]
+                   expected.compact_name
               |> require_string row [ "location"; "comparisonState" ]
                    expected.comparison_state
               |> require_string row [ "location"; "comparisonResult" ]
@@ -2829,13 +2881,6 @@ let validate_direct_comparison_scenario_contract ~label scenario comparison
                 (Printf.sprintf
                    "%s.scenario %S expected machineDiagnostics array" label
                    scenario))
-
-let direct_comparison_known_scenarios =
-  [
-    "missing-managed-proof-reference";
-    "managed-proof-byte-mismatch";
-    "managed-proof-byte-match";
-  ]
 
 let direct_comparison_exact_scenario_count comparison =
   direct_comparison_known_scenarios

@@ -16974,28 +16974,86 @@ let write_proof_runner_replay_file cfg ~iteration ~scenario ~artifact_json
       write_text_file path (Yojson.Safe.pretty_to_string json ^ "\n");
       Some path
 
-type direct_comparison_scenario =
+type direct_comparison_fixture =
+  | Direct_comparison_disclosed_scalar
+  | Direct_comparison_disclosed_bytes
+  | Direct_comparison_disclosed_field
+
+type direct_comparison_outcome =
   | Direct_comparison_missing_reference
   | Direct_comparison_byte_mismatch
   | Direct_comparison_byte_match
 
-let direct_comparison_scenario_for_iteration seed iteration =
-  match (seed + iteration) mod 3 with
-  | 0 -> Direct_comparison_missing_reference
-  | 1 -> Direct_comparison_byte_mismatch
-  | _ -> Direct_comparison_byte_match
+type direct_comparison_scenario = {
+  direct_comparison_fixture : direct_comparison_fixture;
+  direct_comparison_outcome : direct_comparison_outcome;
+}
 
-let direct_comparison_scenario_name = function
-  | Direct_comparison_missing_reference -> "missing-managed-proof-reference"
-  | Direct_comparison_byte_mismatch -> "managed-proof-byte-mismatch"
-  | Direct_comparison_byte_match -> "managed-proof-byte-match"
+let all_direct_comparison_fixtures =
+  [
+    Direct_comparison_disclosed_scalar;
+    Direct_comparison_disclosed_bytes;
+    Direct_comparison_disclosed_field;
+  ]
 
-let all_direct_comparison_scenarios =
+let all_direct_comparison_outcomes =
   [
     Direct_comparison_missing_reference;
     Direct_comparison_byte_mismatch;
     Direct_comparison_byte_match;
   ]
+
+let direct_comparison_fixture_slug = function
+  | Direct_comparison_disclosed_scalar -> "disclosed-scalar"
+  | Direct_comparison_disclosed_bytes -> "disclosed-bytes"
+  | Direct_comparison_disclosed_field -> "disclosed-field"
+
+let direct_comparison_fixture_circuit = function
+  | Direct_comparison_disclosed_scalar -> "set_value"
+  | Direct_comparison_disclosed_bytes -> "set_key"
+  | Direct_comparison_disclosed_field -> "set_field"
+
+let direct_comparison_fixture_ledger = function
+  | Direct_comparison_disclosed_scalar -> "current_value"
+  | Direct_comparison_disclosed_bytes -> "ledger_key"
+  | Direct_comparison_disclosed_field -> "current_field"
+
+let direct_comparison_fixture_program = function
+  | Direct_comparison_disclosed_scalar ->
+      Model.midnight_disclosed_ledger_write_program ()
+  | Direct_comparison_disclosed_bytes ->
+      Model.midnight_disclosed_ledger_bytes_program ()
+  | Direct_comparison_disclosed_field ->
+      Model.midnight_disclosed_ledger_field_program ()
+
+let direct_comparison_outcome_name = function
+  | Direct_comparison_missing_reference -> "missing-managed-proof-reference"
+  | Direct_comparison_byte_mismatch -> "managed-proof-byte-mismatch"
+  | Direct_comparison_byte_match -> "managed-proof-byte-match"
+
+let all_direct_comparison_scenarios =
+  all_direct_comparison_fixtures
+  |> List.concat_map (fun fixture ->
+         all_direct_comparison_outcomes
+         |> List.map (fun outcome ->
+                {
+                  direct_comparison_fixture = fixture;
+                  direct_comparison_outcome = outcome;
+                }))
+
+let direct_comparison_scenario_for_iteration seed iteration =
+  let index =
+    (seed + iteration) mod List.length all_direct_comparison_scenarios
+  in
+  List.nth all_direct_comparison_scenarios index
+
+let direct_comparison_scenario_name scenario =
+  let outcome_name =
+    direct_comparison_outcome_name scenario.direct_comparison_outcome
+  in
+  match scenario.direct_comparison_fixture with
+  | Direct_comparison_disclosed_scalar -> outcome_name
+  | fixture -> direct_comparison_fixture_slug fixture ^ "-" ^ outcome_name
 
 let direct_comparison_scenario_of_name name =
   all_direct_comparison_scenarios
@@ -17003,7 +17061,7 @@ let direct_comparison_scenario_of_name name =
          String.equal (direct_comparison_scenario_name scenario) name)
 
 let direct_comparison_expected scenario =
-  match scenario with
+  match scenario.direct_comparison_outcome with
   | Direct_comparison_missing_reference ->
       ( "waiting-for-managed-zkir-reference",
         "byte-comparison-unavailable",
@@ -17047,19 +17105,34 @@ let direct_comparison_expected scenario =
         1,
         [ "compact-managed-reference-audit-missing" ] )
 
-let direct_comparison_program () =
-  parse_rendered_source "direct comparison disclosed write model"
-    (render_positive_or_fail "direct comparison disclosed write model"
-       (Model.midnight_disclosed_ledger_write_program ()))
+let direct_comparison_program scenario =
+  let label =
+    "direct comparison "
+    ^ direct_comparison_fixture_slug scenario.direct_comparison_fixture
+    ^ " model"
+  in
+  parse_rendered_source label
+    (render_positive_or_fail label
+       (direct_comparison_fixture_program scenario.direct_comparison_fixture))
 
 let direct_comparison_fake_compact_script scenario =
+  let circuit =
+    direct_comparison_fixture_circuit scenario.direct_comparison_fixture
+  in
+  let ledger =
+    direct_comparison_fixture_ledger scenario.direct_comparison_fixture
+  in
   let managed_zkir_command =
-    match scenario with
+    match scenario.direct_comparison_outcome with
     | Direct_comparison_byte_match ->
-        "cp \"$out/direct-zkir/raw-artifact/set_value.zkir.experimental\" \
-         \"$out/zkir/set_value.zkir\""
+        Printf.sprintf
+          "cp \"$out/direct-zkir/raw-artifact/%s.zkir.experimental\" \
+           \"$out/zkir/%s.zkir\""
+          circuit circuit
     | Direct_comparison_byte_mismatch ->
-        "printf 'different-managed-zkir\\n' > \"$out/zkir/set_value.zkir\""
+        Printf.sprintf
+          "printf 'different-managed-zkir\\n' > \"$out/zkir/%s.zkir\""
+          circuit
     | Direct_comparison_missing_reference ->
         "printf 'unexpected missing-reference tool invocation\\n' >&2; exit 42"
   in
@@ -17089,24 +17162,24 @@ out="$3"
 mkdir -p "$out/compiler" "$out/contract" "$out/keys" "$out/zkir"
 cat > "$out/compiler/contract-info.json" <<'JSON'
 {
-  "circuits": ["set_value"],
+  "circuits": ["%s"],
   "witnesses": [],
-  "ledger": ["current_value"]
+  "ledger": ["%s"]
 }
 JSON
 printf 'export {}\n' > "$out/contract/index.js"
 printf 'export {}\n' > "$out/contract/index.d.ts"
 printf '{}\n' > "$out/contract/index.js.map"
-if [ ! -s "$out/direct-zkir/raw-artifact/set_value.zkir.experimental" ]; then
+if [ ! -s "$out/direct-zkir/raw-artifact/%s.zkir.experimental" ]; then
   exit 41
 fi
 %s
-printf 'fake-bzkir\n' > "$out/zkir/set_value.bzkir"
-printf 'fake-prover-key\n' > "$out/keys/set_value.prover"
-printf 'fake-verifier-key\n' > "$out/keys/set_value.verifier"
+printf 'fake-bzkir\n' > "$out/zkir/%s.bzkir"
+printf 'fake-prover-key\n' > "$out/keys/%s.prover"
+printf 'fake-verifier-key\n' > "$out/keys/%s.verifier"
 exit 0
 |}
-    managed_zkir_command
+    circuit ledger circuit managed_zkir_command circuit circuit circuit
 
 let compile_direct_comparison_scenario scenario iteration =
   let dir =
@@ -17115,9 +17188,9 @@ let compile_direct_comparison_scenario scenario iteration =
          (direct_comparison_scenario_name scenario)
          iteration)
   in
-  let program = direct_comparison_program () in
+  let program = direct_comparison_program scenario in
   let result =
-    match scenario with
+    match scenario.direct_comparison_outcome with
     | Direct_comparison_missing_reference ->
         Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
           ~output_dir:dir program
@@ -17156,6 +17229,9 @@ let assert_direct_comparison_machine_projection label comparison manifest =
 
 let assert_direct_comparison_machine_schema scenario comparison manifest =
   let label = direct_comparison_scenario_name scenario in
+  let expected_compact_name =
+    direct_comparison_fixture_circuit scenario.direct_comparison_fixture
+  in
   let comparison_state, comparison_result, provenance, trust_status,
       expected_code, gate_status, byte_gate_status, byte_available_count,
       byte_match_count, byte_mismatch_count, release_match_count,
@@ -17182,7 +17258,7 @@ let assert_direct_comparison_machine_schema scenario comparison manifest =
           (Printf.sprintf "%s expected one comparison circuit row, got %d"
              label (List.length rows))
   in
-  assert_string [ "compactName" ] "set_value" circuit;
+  assert_string [ "compactName" ] expected_compact_name circuit;
   assert_string [ "comparisonState" ] comparison_state circuit;
   assert_string [ "comparisonResult" ] comparison_result circuit;
   assert_string [ "comparisonKind" ] "proof-zkir-byte-reference" circuit;
@@ -17204,7 +17280,9 @@ let assert_direct_comparison_machine_schema scenario comparison manifest =
   assert_int [ "comparisonSummary"; "releaseIneligibleByteComparisonMatchCount" ]
     release_ineligible_match_count comparison;
   assert_int [ "comparisonSummary"; "compactManagedReferenceByteMatchCount" ]
-    (match scenario with Direct_comparison_byte_match -> 1 | _ -> 0)
+    (match scenario.direct_comparison_outcome with
+    | Direct_comparison_byte_match -> 1
+    | _ -> 0)
     comparison;
   assert_string [ "officialDirectComparisonGate"; "status" ] gate_status
     manifest;
@@ -17236,7 +17314,7 @@ let assert_direct_comparison_machine_schema scenario comparison manifest =
             row;
           assert_string [ "location"; "artifact" ]
             "contract.direct-zkir-comparison.json" row;
-          assert_string [ "location"; "compactName" ] "set_value" row;
+          assert_string [ "location"; "compactName" ] expected_compact_name row;
           assert_string [ "location"; "comparisonState" ] comparison_state row;
           assert_string [ "location"; "comparisonResult" ] comparison_result row;
           assert_bool [ "location"; "requiredForProof" ] true row
@@ -17287,7 +17365,8 @@ let add_direct_comparison_replay_file_result counts = function
           counts.direct_skipped_replay_file_count + 1;
       }
 
-let assert_direct_comparison_artifact_self_consistency label comparison =
+let assert_direct_comparison_artifact_self_consistency ?expected_compact_name
+    label comparison =
   assert_string [ "format" ] "cabol-direct-zkir-comparison" comparison;
   assert_string [ "target" ] target_name comparison;
   let rows = require_json_list label [ "machineDiagnostics" ] comparison in
@@ -17296,9 +17375,17 @@ let assert_direct_comparison_artifact_self_consistency label comparison =
     (List.length rows) comparison;
   let circuits = require_json_list label [ "circuits" ] comparison in
   assert_list_length [ "circuits" ] 1 comparison;
-  (match circuits with
+  let compact_name =
+    match circuits with
   | [ circuit ] ->
-      assert_string [ "compactName" ] "set_value" circuit;
+      let compact_name = require_json_string label [ "compactName" ] circuit in
+      Option.iter
+        (fun expected ->
+          if not (String.equal compact_name expected) then
+            failwith
+              (Printf.sprintf "%s expected compactName %S, got %S" label
+                 expected compact_name))
+        expected_compact_name;
       assert_string [ "comparisonKind" ] "proof-zkir-byte-reference" circuit;
       assert_string [ "managedReferenceKind" ] "proof-zkir" circuit;
       assert_bool [ "requiredForProof" ] true circuit;
@@ -17308,8 +17395,10 @@ let assert_direct_comparison_artifact_self_consistency label comparison =
         require_json_list label [ "machineDiagnostics" ] circuit
       in
       assert_int [ "machineDiagnosticCount" ] (List.length circuit_rows)
-        circuit
-  | _ -> failwith (label ^ " expected one direct comparison circuit"));
+        circuit;
+      compact_name
+  | _ -> failwith (label ^ " expected one direct comparison circuit")
+  in
   rows
   |> List.iter (fun row ->
          assert_string [ "target" ] target_name row;
@@ -17324,18 +17413,22 @@ let assert_direct_comparison_artifact_self_consistency label comparison =
            "direct-zkir-comparison-circuit" row;
          assert_string [ "location"; "artifact" ]
            "contract.direct-zkir-comparison.json" row;
-         assert_string [ "location"; "compactName" ] "set_value" row;
+         assert_string [ "location"; "compactName" ] compact_name row;
          assert_bool [ "location"; "requiredForProof" ] true row)
 
 let assert_direct_comparison_artifact_schema scenario comparison =
   let label = direct_comparison_scenario_name scenario in
+  let expected_compact_name =
+    direct_comparison_fixture_circuit scenario.direct_comparison_fixture
+  in
   let comparison_state, comparison_result, provenance, trust_status,
       expected_code, _gate_status, _byte_gate_status, byte_available_count,
       byte_match_count, byte_mismatch_count, release_match_count,
       release_ineligible_match_count, release_blockers =
     direct_comparison_expected scenario
   in
-  assert_direct_comparison_artifact_self_consistency label comparison;
+  assert_direct_comparison_artifact_self_consistency
+    ~expected_compact_name label comparison;
   assert_string [ "managedReferenceProvenance" ] provenance comparison;
   assert_string [ "managedReferenceTrustStatus" ] trust_status comparison;
   assert_bool [ "managedReferenceReleaseEligible" ] false comparison;
@@ -17365,7 +17458,9 @@ let assert_direct_comparison_artifact_schema scenario comparison =
   assert_int [ "comparisonSummary"; "releaseIneligibleByteComparisonMatchCount" ]
     release_ineligible_match_count comparison;
   assert_int [ "comparisonSummary"; "compactManagedReferenceByteMatchCount" ]
-    (match scenario with Direct_comparison_byte_match -> 1 | _ -> 0)
+    (match scenario.direct_comparison_outcome with
+    | Direct_comparison_byte_match -> 1
+    | _ -> 0)
     comparison;
   let rows = require_json_list label [ "machineDiagnostics" ] comparison in
   match expected_code with
@@ -17380,6 +17475,7 @@ let assert_direct_comparison_artifact_schema scenario comparison =
       match rows with
       | [ row ] ->
           assert_string [ "code" ] code row;
+          assert_string [ "location"; "compactName" ] expected_compact_name row;
           assert_string [ "location"; "comparisonState" ] comparison_state row;
           assert_string [ "location"; "comparisonResult" ] comparison_result
             row
@@ -17389,6 +17485,9 @@ let assert_direct_comparison_artifact_schema scenario comparison =
                (List.length rows)))
 
 let direct_comparison_scenario_matches_artifact comparison scenario =
+  let expected_compact_name =
+    direct_comparison_fixture_circuit scenario.direct_comparison_fixture
+  in
   let comparison_state, comparison_result, provenance, trust_status,
       expected_code, _gate_status, _byte_gate_status, byte_available_count,
       byte_match_count, byte_mismatch_count, release_match_count,
@@ -17430,7 +17529,7 @@ let direct_comparison_scenario_matches_artifact comparison scenario =
   &&
   match json_list_path comparison [ "circuits" ] with
   | Some [ circuit ] ->
-      json_string_path circuit [ "compactName" ] = Some "set_value"
+      json_string_path circuit [ "compactName" ] = Some expected_compact_name
       && json_string_path circuit [ "comparisonState" ] = Some comparison_state
       && json_string_path circuit [ "comparisonResult" ]
          = Some comparison_result
