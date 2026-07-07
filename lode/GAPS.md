@@ -45,7 +45,10 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > replay in `/tmp/cabol-bank10-current-run/bank-10-transfer.blaster`
 > again rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then
 > timed out only in `CabolBlaster.Theorems` after the full 1200s Lake
-> cap; Bank-07 now uses fully indexed source witnesses and still times
+> cap; fresh current-stack Bank-04 and Bank-09 strict replays likewise
+> rebuild `Spec`, prep-CEK `Prepared`, and `Obligations` before timing
+> out only in `CabolBlaster.Theorems` under the full 1200s cap; Bank-07
+> now uses fully indexed source witnesses and still times
 > out only in `CabolBlaster.Theorems`; the
 > other open bank fixtures remain strict proof-closure work over
 > generated nonrecursive profiles.
@@ -1576,6 +1579,13 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `hSource7`) and indexed datum/lovelace/output projections still
 > visible. Keep Bank-04 on prepared-residual/proof-shape work after
 > source-witness repair.
+> A fresh 2026-07-07 current-stack Bank-04 strict replay in
+> `/tmp/cabol-bank04-current-run/bank-04-lifecycle.blaster` rebuilt
+> generated source, prep-CEK `Prepared`, and `Obligations` for the
+> current nonrecursive 126,806-byte / 1,547-line / 220-builtin profile,
+> then timed out only in `CabolBlaster.Theorems` after the full 1200s
+> Lake cap. Keep Bank-04 classified as final theorem/proof-shape work;
+> the source theorem remains in-source Blasterized and nonrecursive.
 > A 2026-07-03 Bank-04 optimizer check rebuilt fresh non-theorem targets
 > in `/tmp/cabol-bank04-proof-scratch`; warmed `Prepared` replay
 > completed in 1.1s, but warmed raw `CabolBlaster.Optimize` timed out
@@ -1754,6 +1764,20 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `LessThanInteger` as reusable CEK proof support, not Bank-08 closure;
 > the next Bank-08 pass remains a branch-local prepared-tail acceptance
 > bridge.
+> A same-day fresh current-stack Bank-08 replay in
+> `/tmp/cabol-bank08-current-run/bank-08-self-collision.blaster` rebuilt
+> `Spec`, prep-CEK `Prepared`, and `Obligations` for the same
+> 199,928-byte / 2,413-line / 341-builtin nonrecursive profile, then
+> timed out in `CabolBlaster.Theorems` after the full 1200s Lake cap.
+> Exact `.prop` tracing exposes six
+> `cabolRunDataListOpResidual 9785 ... 2` goals over the V3
+> `txInfoInputsToListData.go✝` input mapper, while the output data-list
+> environment is already concrete (`dbi_12`). A scratch residual-list
+> argument normalizer compiled in `OptimizeApp` and rebuilt the generated
+> theorem dependencies, but a 300s theorem replay still produced no
+> `Theorems.olean`; a final `simp [txInfoInputsToListData,
+> cabolRunDataListOpResidual]` trace also left the same six residuals.
+> Do not promote shallow mapper/list normalization as Bank-08 closure.
 > Bank-09, bank-10, and the bank-11..13 cheque fixtures now carry their
 > remaining obvious runtime-guard witnesses in source; bank-12
 > `Spec`/`Obligations` verifies the new owner-hash witness, but a
@@ -2024,6 +2048,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > boundary evidence only, not Bank-09 closure; the next Bank-09 work is
 > still a full mapped-input CEK continuation bridge or a smaller
 > branch-local proof bridge.
+> A fresh 2026-07-07 current-stack Bank-09 strict replay in
+> `/tmp/cabol-bank09-current-run/bank-09-twin-bank.blaster` rebuilt
+> generated source, prep-CEK `Prepared`, and `Obligations` for the
+> current nonrecursive 187,522-byte / 2,263-line / 317-builtin aggregate
+> profile, then timed out only in `CabolBlaster.Theorems` after the full
+> 1200s Lake cap. This confirms the aggregate source theorem is still
+> past source Blasterization and preparation; the next useful Bank-09
+> work remains the mapped-input CEK continuation or a materially smaller
+> branch-local bridge, not another fresh full replay.
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
 > scratch bounded-list splitting plus broad simplification also timed out.
