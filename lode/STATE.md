@@ -190,6 +190,20 @@ proof-runner replay matrix is now sixty-two scenarios. A retained run
 validates 62 wrappers plus 62 embedded raw artifacts, with 124 exact
 replays and zero generic entries.
 
+2026-07-08 Midnight map proof-output model-ownership follow-up: the
+positive disclosed map assignment/add/subtract proof-output preflight is
+now typed-model owned. `Generated_model.map_write_proof_output_case`
+carries six stable case IDs/model IDs, target/backend mode, `MAP-OF`
+source declaration text, entry/linkage/rendering intent, operation and
+read-modify metadata, promoted-vs-blocked output policy, key/value
+semantic domains, boundary kinds, payload shapes, and redaction policy.
+The generated skeleton and invariant properties validate those rows
+before rendering; the existing replay-schema preflight still compiles the
+same CABOL fixtures and validates the derived `mapLedgerWrites` rows
+against `proofPlan.localProofOutputs` and `proofRunnerOutputContract`.
+This moves ownership from harness-local records to the typed generated
+model; it does not promote `ADD`/`SUBTRACT` read-modify map semantics.
+
 2026-07-08 Midnight generated replay identity-width follow-up: the
 generated property harness now includes `PURE-IDENTITY-BYTES5-OFFICIAL`,
 the first verified byte-vector `FUNCTION IDENTITY` replay that is not
@@ -7068,7 +7082,12 @@ and wrong-domain adapter payload profiles, and
 structured map proof-output row generation is now covered by a generated
 replay-schema preflight for disclosed map assignment, `ADD`, and
 `SUBTRACT` contracts across declared `BYTESTRING`, `INTEGER`, and `DATA`
-map key/value boundary families. That preflight derives
+map key/value boundary families. The six preflight rows are now
+`Generated_model.map_write_proof_output_case` fixtures, so their case IDs,
+target/backend mode, source declaration/rendering text, operation,
+read-modify status, promotion policy, key/value domains, boundary kinds,
+payload shapes, and redaction policy are validated before source is
+rendered. The preflight derives
 `mapLedgerWrites` rows from `proofPlan.localProofOutputs`, validates them
 against the standalone `proofRunnerOutputContract`, and asserts the
 operation/source-operation, read-modify flag, optional operator, declared

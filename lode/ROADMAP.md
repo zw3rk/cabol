@@ -134,11 +134,14 @@ generated replay-schema property also now derives and validates
 structured disclosed map assignment, `ADD`, and `SUBTRACT`
 `mapLedgerWrites` proof-output rows from `proofPlan.localProofOutputs`
 against the standalone `proofRunnerOutputContract` across declared
-`BYTESTRING`, `INTEGER`, and `DATA` key/value boundary families; this
-covers the proof-output row contract, declared payload shape, and
-read-modify metadata, including old-value/evidence status and the
-required lookup/membership evidence list, not map output semantic
-promotion. Valid read-only map lookup replay evidence now also has an
+`BYTESTRING`, `INTEGER`, and `DATA` key/value boundary families. Those
+rows are now typed `Generated_model.map_write_proof_output_case` fixtures
+with stable model IDs, operation/read-modify policy, key/value domains,
+payload shapes, and redaction policy; this covers the proof-output row
+contract, declared payload shape, and read-modify metadata, including
+old-value/evidence status and the required lookup/membership evidence
+list, not map output semantic promotion. Valid read-only map lookup replay
+evidence now also has an
 adapter-complete status for clean matched evidence, and the official
 IrSource candidate records a selected-value membership hash assertion
 against the staged selected-value, selected-entry, and membership proof
@@ -774,7 +777,9 @@ redacted proof-output validation rows. Plain assignment map inserts now
 promote under `promoted-map-output-insert-v1` /
 `accept-structured-map-insert-outputs-v1`, with generated
 `verified-map-insert-success` replay-file coverage for the
-`MAP-LEDGER-WRITE` assignment fixture; disclosed `ADD`/`SUBTRACT`
+`MAP-LEDGER-WRITE` assignment fixture. The assignment/add/subtract
+proof-output preflight rows now live in
+`Generated_model.map_write_proof_output_case`; disclosed `ADD`/`SUBTRACT`
 read-modify-write map updates remain blocked under
 `blocked-map-output-semantics-not-lowered` until update semantics are
 promoted. Path-sensitive non-map ledger writes now carry branch-arm path

@@ -322,167 +322,22 @@ ENTRY-POINT LOOKUP-BALANCE USING ACCOUNT-KEY.
 END CONTRACT LEDGER-MAP-LOOKUP.
 |}
 
-type generated_map_write_case = {
-  case_id : string;
-  contract_id : string;
-  map_declaration : string;
-  linkage_declarations : string;
-  entry_arguments : string;
-  source_statement : string;
-  expected_operation : string;
-  expected_source_operation : string;
-  expected_semantics : string;
-  expected_read_modify : bool;
-  expected_operator : string option;
-  expected_key_boundary_kind : string;
-  expected_key_payload_shape : string;
-  expected_value_boundary_kind : string;
-  expected_value_payload_shape : string;
-}
-
 let generated_map_write_cases =
-  [
-    {
-      case_id = "assign";
-      contract_id = "MAP-LEDGER-WRITE";
-      map_declaration = "01 BALANCES MAP-OF BYTESTRING TO INTEGER.";
-      linkage_declarations = "   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.";
-      entry_arguments = "ACCOUNT-KEY";
-      source_statement = "MOVE 1 TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.";
-      expected_operation = "insert";
-      expected_source_operation = "assign";
-      expected_semantics = "insert";
-      expected_read_modify = false;
-      expected_operator = None;
-      expected_key_boundary_kind = "bytes";
-      expected_key_payload_shape = "bytesHex";
-      expected_value_boundary_kind = "uint";
-      expected_value_payload_shape = "integer";
-    };
-    {
-      case_id = "add";
-      contract_id = "MAP-LEDGER-WRITE-ADD";
-      map_declaration = "01 BALANCES MAP-OF BYTESTRING TO INTEGER.";
-      linkage_declarations = "   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.";
-      entry_arguments = "ACCOUNT-KEY";
-      source_statement = "ADD 1 TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.";
-      expected_operation = "add";
-      expected_source_operation = "add";
-      expected_semantics = "read-modify-write";
-      expected_read_modify = true;
-      expected_operator = Some "+";
-      expected_key_boundary_kind = "bytes";
-      expected_key_payload_shape = "bytesHex";
-      expected_value_boundary_kind = "uint";
-      expected_value_payload_shape = "integer";
-    };
-    {
-      case_id = "subtract";
-      contract_id = "MAP-LEDGER-WRITE-SUBTRACT";
-      source_statement = "SUBTRACT 1 FROM BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.";
-      map_declaration = "01 BALANCES MAP-OF BYTESTRING TO INTEGER.";
-      linkage_declarations = "   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.";
-      entry_arguments = "ACCOUNT-KEY";
-      expected_operation = "subtract";
-      expected_source_operation = "subtract";
-      expected_semantics = "read-modify-write";
-      expected_read_modify = true;
-      expected_operator = Some "-";
-      expected_key_boundary_kind = "bytes";
-      expected_key_payload_shape = "bytesHex";
-      expected_value_boundary_kind = "uint";
-      expected_value_payload_shape = "integer";
-    };
-    {
-      case_id = "assign-uint-key-bytes-value";
-      contract_id = "MAP-LEDGER-WRITE-UINT-BYTES";
-      map_declaration = "01 MESSAGES MAP-OF INTEGER TO BYTESTRING.";
-      linkage_declarations =
-        "   05 ACCOUNT-ID PIC 9.\n\
-        \   05 PASSING-BYTES OCTET-VECTOR LENGTH 32.";
-      entry_arguments = "ACCOUNT-ID PASSING-BYTES";
-      source_statement =
-        "MOVE PASSING-BYTES TO MESSAGES(ACCOUNT-ID) WITH DISCLOSURE.";
-      expected_operation = "insert";
-      expected_source_operation = "assign";
-      expected_semantics = "insert";
-      expected_read_modify = false;
-      expected_operator = None;
-      expected_key_boundary_kind = "uint";
-      expected_key_payload_shape = "integer";
-      expected_value_boundary_kind = "bytes";
-      expected_value_payload_shape = "bytesHex";
-    };
-    {
-      case_id = "assign-field-key-uint-value";
-      contract_id = "MAP-LEDGER-WRITE-FIELD-KEY";
-      map_declaration = "01 FIELD-BALANCES MAP-OF DATA TO INTEGER.";
-      linkage_declarations =
-        "   05 ACCOUNT-FIELD PIC 9(78) USAGE IS COMPUTATIONAL-X.";
-      entry_arguments = "ACCOUNT-FIELD";
-      source_statement =
-        "MOVE 9 TO FIELD-BALANCES(ACCOUNT-FIELD) WITH DISCLOSURE.";
-      expected_operation = "insert";
-      expected_source_operation = "assign";
-      expected_semantics = "insert";
-      expected_read_modify = false;
-      expected_operator = None;
-      expected_key_boundary_kind = "field";
-      expected_key_payload_shape = "integer";
-      expected_value_boundary_kind = "uint";
-      expected_value_payload_shape = "integer";
-    };
-    {
-      case_id = "assign-bytes-key-field-value";
-      contract_id = "MAP-LEDGER-WRITE-FIELD-VALUE";
-      map_declaration = "01 FIELD-BY-KEY MAP-OF BYTESTRING TO DATA.";
-      linkage_declarations =
-        "   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.\n\
-        \   05 PASSING-FIELD PIC 9(78) USAGE IS COMPUTATIONAL-X.";
-      entry_arguments = "ACCOUNT-KEY PASSING-FIELD";
-      source_statement =
-        "MOVE PASSING-FIELD TO FIELD-BY-KEY(ACCOUNT-KEY) WITH DISCLOSURE.";
-      expected_operation = "insert";
-      expected_source_operation = "assign";
-      expected_semantics = "insert";
-      expected_read_modify = false;
-      expected_operator = None;
-      expected_key_boundary_kind = "bytes";
-      expected_key_payload_shape = "bytesHex";
-      expected_value_boundary_kind = "field";
-      expected_value_payload_shape = "integer";
-    };
-  ]
+  Generated_model.generated_map_write_proof_output_cases
 
 let generated_map_insert_case =
-  match
-    List.find_opt
-      (fun map_case -> String.equal map_case.case_id "assign")
-      generated_map_write_cases
-  with
-  | Some map_case -> map_case
-  | None -> failwith "generated map insert assignment case is not registered"
+  Generated_model.generated_map_insert_proof_output_case
 
-let map_output_semantics_promoted_status = "promoted-map-output-insert-v1"
+let expected_map_output_semantics_status
+    (map_case : Generated_model.map_write_proof_output_case) =
+  map_case.expected_output_semantics_status
 
-let map_output_semantics_blocked_status =
-  "blocked-map-output-semantics-not-lowered"
+let expected_map_ledger_write_output_policy
+    (map_case : Generated_model.map_write_proof_output_case) =
+  map_case.expected_output_policy
 
-let map_ledger_write_output_policy_promoted =
-  "accept-structured-map-insert-outputs-v1"
-
-let map_ledger_write_output_policy_blocked =
-  "structured-event-contract-blocked-before-map-output-promotion"
-
-let expected_map_output_semantics_status map_case =
-  if map_case.expected_read_modify then map_output_semantics_blocked_status
-  else map_output_semantics_promoted_status
-
-let expected_map_ledger_write_output_policy map_case =
-  if map_case.expected_read_modify then map_ledger_write_output_policy_blocked
-  else map_ledger_write_output_policy_promoted
-
-let parse_map_ledger_write_program map_case =
+let parse_map_ledger_write_program
+    (map_case : Generated_model.map_write_proof_output_case) =
   parse_source
     ~filename:("map_ledger_write_" ^ map_case.case_id ^ ".generated.cabol")
     (Printf.sprintf
@@ -503,15 +358,16 @@ LINKAGE SECTION.
 %s
 
 PROCEDURE DIVISION.
-ENTRY-POINT RUN USING %s.
+ENTRY-POINT %s USING %s.
     %s
     EXIT-CIRCUIT.
 
 END CONTRACT %s.
 |}
        map_case.contract_id map_case.map_declaration
-       map_case.linkage_declarations map_case.entry_arguments
-       map_case.source_statement map_case.contract_id)
+       map_case.linkage_declarations map_case.entry_name
+       map_case.entry_arguments map_case.source_statement
+       map_case.contract_id)
 
 let parse_map_proof_output_duplicate_program () =
   parse_source ~filename:"ledger_map_proof_output.generated.cabol"
@@ -3230,6 +3086,38 @@ let assert_scenario_valid label scenario =
 let assert_map_boundary_replay_case_valid label replay_case =
   assert_no_model_violations label
     (Model.validate_map_boundary_replay_case replay_case)
+
+let assert_map_write_proof_output_case_valid label map_case =
+  assert_no_model_violations label
+    (Model.validate_map_write_proof_output_case map_case)
+
+let assert_generated_map_write_proof_output_model_cases label =
+  let map_cases = Model.generated_map_write_proof_output_cases in
+  if List.length map_cases <> 6 then
+    failwith
+      (Printf.sprintf
+         "%s expected 6 map-write proof-output cases, got %d" label
+         (List.length map_cases));
+  let stable_case_ids = List.map (fun case -> case.Model.case_id) map_cases in
+  if List.length (List.sort_uniq String.compare stable_case_ids) <> 6 then
+    failwith (label ^ " map-write proof-output case IDs are not unique");
+  map_cases
+  |> List.iter (fun map_case ->
+         let case_label =
+           label ^ " map-write proof-output " ^ map_case.Model.case_id
+         in
+         assert_map_write_proof_output_case_valid case_label map_case;
+         if map_case.Model.target <> Model.Midnight_zkir_v1 then
+           failwith (case_label ^ " must target MIDNIGHT-ZKIR-V1");
+         if map_case.Model.backend_mode <> Model.Official_direct_zkir then
+           failwith (case_label ^ " must use official-direct-zkir");
+         if not map_case.Model.private_data_must_be_redacted then
+           failwith (case_label ^ " must require redacted proof payloads"));
+  if
+    not
+      (String.equal Model.generated_map_insert_proof_output_case.Model.case_id
+         "assign")
+  then failwith (label ^ " promoted map insert case must be assign")
 
 let assert_generated_map_boundary_model_cases label =
   let replay_cases = Model.generated_map_boundary_replay_cases in
@@ -8660,6 +8548,7 @@ let assert_generated_model_skeleton () =
   assert_structured_blocked_map_lookup_fixture_valid
     "structured blocked map-lookup fixture"
     (Model.structured_blocked_map_lookup_fixture ());
+  assert_generated_map_write_proof_output_model_cases "generated model skeleton";
   assert_generated_map_boundary_model_cases "generated model skeleton"
 
 let assert_generated_model_invariants () =
@@ -8770,6 +8659,8 @@ let assert_generated_model_invariants () =
   assert_structured_blocked_map_lookup_fixture_valid
     "structured blocked map-lookup fixture"
     (Model.structured_blocked_map_lookup_fixture ());
+  assert_generated_map_write_proof_output_model_cases
+    "generated model invariants";
   assert_generated_map_boundary_model_cases "generated model invariants";
   assert_program_violation "octet-vector-as-field model"
     "CABOL-MODEL-SUGAR-CANONICALIZATION"
@@ -13999,7 +13890,8 @@ let assert_redacted_map_proof_output_row_matches_contract label contract_row
   assert_digest_match_status [ "valueSemanticValueDigestMatchStatus" ] row;
   assert_bool [ "payloadRedacted" ] true row
 
-let assert_map_write_case_metadata label map_case contract_row row =
+let assert_map_write_case_metadata label
+    (map_case : Generated_model.map_write_proof_output_case) contract_row row =
   let assert_contract_boundary_kind field expected =
     let boundary = require_json_value label [ field ] contract_row in
     let actual = proof_output_boundary_kind label boundary in
@@ -14085,8 +13977,10 @@ let assert_map_write_case_metadata label map_case contract_row row =
   assert_string [ "valuePayloadShape" ] map_case.expected_value_payload_shape
     row
 
-let assert_generated_map_proof_output_case map_case =
+let assert_generated_map_proof_output_case
+    (map_case : Generated_model.map_write_proof_output_case) =
   let label = "generated map proof-output rows/" ^ map_case.case_id in
+  assert_map_write_proof_output_case_valid label map_case;
   let abi = midnight_abi_json (parse_map_ledger_write_program map_case) in
   let _required_count, ledger_count, map_count, return_count, output_contract =
     Cabol_midnight.Backend.official_proof_runner_output_contract_json abi

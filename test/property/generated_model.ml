@@ -294,6 +294,33 @@ type map_boundary_replay_case = {
   expected_value_boundary_kind : string;
 }
 
+type map_write_proof_output_case = {
+  case_model_id : model_id;
+  case_id : string;
+  contract_id : string;
+  target : compiler_target;
+  backend_mode : backend_mode;
+  map_declaration : string;
+  linkage_declarations : string;
+  entry_name : string;
+  entry_arguments : string;
+  source_statement : string;
+  expected_operation : string;
+  expected_source_operation : string;
+  expected_semantics : string;
+  expected_read_modify : bool;
+  expected_operator : string option;
+  expected_output_semantics_status : string;
+  expected_output_policy : string;
+  expected_key_domain : semantic_domain;
+  expected_key_boundary_kind : string;
+  expected_key_payload_shape : string;
+  expected_value_domain : semantic_domain;
+  expected_value_boundary_kind : string;
+  expected_value_payload_shape : string;
+  private_data_must_be_redacted : bool;
+}
+
 type scenario_input = {
   input_id : model_id;
   compact_name : string;
@@ -11166,6 +11193,164 @@ let generated_map_boundary_replay_cases =
     };
   ]
 
+let map_write_output_semantics_promoted_status =
+  "promoted-map-output-insert-v1"
+
+let map_write_output_semantics_blocked_status =
+  "blocked-map-output-semantics-not-lowered"
+
+let map_write_output_policy_promoted =
+  "accept-structured-map-insert-outputs-v1"
+
+let map_write_output_policy_blocked =
+  "structured-event-contract-blocked-before-map-output-promotion"
+
+let map_write_output_semantics_status case =
+  if case.expected_read_modify then map_write_output_semantics_blocked_status
+  else map_write_output_semantics_promoted_status
+
+let map_write_output_policy case =
+  if case.expected_read_modify then map_write_output_policy_blocked
+  else map_write_output_policy_promoted
+
+let map_write_payload_shape_for_boundary = function
+  | "bytes" -> "bytesHex"
+  | "uint" | "field" -> "integer"
+  | _ -> "<invalid>"
+
+let map_write_domain_for_boundary = function
+  | "bytes" -> Some Domain_byte_vector
+  | "uint" -> Some Domain_integer
+  | "field" -> Some Domain_field
+  | _ -> None
+
+let map_write_proof_output_case ?expected_operator ~case_id ~contract_id
+    ~map_declaration ~linkage_declarations ~entry_arguments ~source_statement
+    ~expected_operation ~expected_source_operation ~expected_semantics
+    ~expected_read_modify ~expected_key_boundary_kind
+    ~expected_value_boundary_kind () =
+  {
+    case_model_id =
+      "model:map-write-proof-output:midnight:" ^ case_id;
+    case_id;
+    contract_id;
+    target = Midnight_zkir_v1;
+    backend_mode = Official_direct_zkir;
+    map_declaration;
+    linkage_declarations;
+    entry_name = "RUN";
+    entry_arguments;
+    source_statement;
+    expected_operation;
+    expected_source_operation;
+    expected_semantics;
+    expected_read_modify;
+    expected_operator;
+    expected_output_semantics_status =
+      (if expected_read_modify then map_write_output_semantics_blocked_status
+       else map_write_output_semantics_promoted_status);
+    expected_output_policy =
+      (if expected_read_modify then map_write_output_policy_blocked
+       else map_write_output_policy_promoted);
+    expected_key_domain =
+      Option.value
+        (map_write_domain_for_boundary expected_key_boundary_kind)
+        ~default:Domain_invalid_profile;
+    expected_key_boundary_kind;
+    expected_key_payload_shape =
+      map_write_payload_shape_for_boundary expected_key_boundary_kind;
+    expected_value_domain =
+      Option.value
+        (map_write_domain_for_boundary expected_value_boundary_kind)
+        ~default:Domain_invalid_profile;
+    expected_value_boundary_kind;
+    expected_value_payload_shape =
+      map_write_payload_shape_for_boundary expected_value_boundary_kind;
+    private_data_must_be_redacted = true;
+  }
+
+let generated_map_write_proof_output_cases =
+  [
+    map_write_proof_output_case ~case_id:"assign"
+      ~contract_id:"MAP-LEDGER-WRITE"
+      ~map_declaration:"01 BALANCES MAP-OF BYTESTRING TO INTEGER."
+      ~linkage_declarations:"   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32."
+      ~entry_arguments:"ACCOUNT-KEY"
+      ~source_statement:"MOVE 1 TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE."
+      ~expected_operation:"insert" ~expected_source_operation:"assign"
+      ~expected_semantics:"insert" ~expected_read_modify:false
+      ~expected_key_boundary_kind:"bytes"
+      ~expected_value_boundary_kind:"uint" ();
+    map_write_proof_output_case ~case_id:"add"
+      ~contract_id:"MAP-LEDGER-WRITE-ADD"
+      ~map_declaration:"01 BALANCES MAP-OF BYTESTRING TO INTEGER."
+      ~linkage_declarations:"   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32."
+      ~entry_arguments:"ACCOUNT-KEY"
+      ~source_statement:"ADD 1 TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE."
+      ~expected_operation:"add" ~expected_source_operation:"add"
+      ~expected_semantics:"read-modify-write" ~expected_read_modify:true
+      ~expected_operator:"+" ~expected_key_boundary_kind:"bytes"
+      ~expected_value_boundary_kind:"uint" ();
+    map_write_proof_output_case ~case_id:"subtract"
+      ~contract_id:"MAP-LEDGER-WRITE-SUBTRACT"
+      ~map_declaration:"01 BALANCES MAP-OF BYTESTRING TO INTEGER."
+      ~linkage_declarations:"   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32."
+      ~entry_arguments:"ACCOUNT-KEY"
+      ~source_statement:
+        "SUBTRACT 1 FROM BALANCES(ACCOUNT-KEY) WITH DISCLOSURE."
+      ~expected_operation:"subtract" ~expected_source_operation:"subtract"
+      ~expected_semantics:"read-modify-write" ~expected_read_modify:true
+      ~expected_operator:"-" ~expected_key_boundary_kind:"bytes"
+      ~expected_value_boundary_kind:"uint" ();
+    map_write_proof_output_case ~case_id:"assign-uint-key-bytes-value"
+      ~contract_id:"MAP-LEDGER-WRITE-UINT-BYTES"
+      ~map_declaration:"01 MESSAGES MAP-OF INTEGER TO BYTESTRING."
+      ~linkage_declarations:
+        "   05 ACCOUNT-ID PIC 9.\n\
+        \   05 PASSING-BYTES OCTET-VECTOR LENGTH 32."
+      ~entry_arguments:"ACCOUNT-ID PASSING-BYTES"
+      ~source_statement:
+        "MOVE PASSING-BYTES TO MESSAGES(ACCOUNT-ID) WITH DISCLOSURE."
+      ~expected_operation:"insert" ~expected_source_operation:"assign"
+      ~expected_semantics:"insert" ~expected_read_modify:false
+      ~expected_key_boundary_kind:"uint"
+      ~expected_value_boundary_kind:"bytes" ();
+    map_write_proof_output_case ~case_id:"assign-field-key-uint-value"
+      ~contract_id:"MAP-LEDGER-WRITE-FIELD-KEY"
+      ~map_declaration:"01 FIELD-BALANCES MAP-OF DATA TO INTEGER."
+      ~linkage_declarations:
+        "   05 ACCOUNT-FIELD PIC 9(78) USAGE IS COMPUTATIONAL-X."
+      ~entry_arguments:"ACCOUNT-FIELD"
+      ~source_statement:
+        "MOVE 9 TO FIELD-BALANCES(ACCOUNT-FIELD) WITH DISCLOSURE."
+      ~expected_operation:"insert" ~expected_source_operation:"assign"
+      ~expected_semantics:"insert" ~expected_read_modify:false
+      ~expected_key_boundary_kind:"field"
+      ~expected_value_boundary_kind:"uint" ();
+    map_write_proof_output_case ~case_id:"assign-bytes-key-field-value"
+      ~contract_id:"MAP-LEDGER-WRITE-FIELD-VALUE"
+      ~map_declaration:"01 FIELD-BY-KEY MAP-OF BYTESTRING TO DATA."
+      ~linkage_declarations:
+        "   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.\n\
+        \   05 PASSING-FIELD PIC 9(78) USAGE IS COMPUTATIONAL-X."
+      ~entry_arguments:"ACCOUNT-KEY PASSING-FIELD"
+      ~source_statement:
+        "MOVE PASSING-FIELD TO FIELD-BY-KEY(ACCOUNT-KEY) WITH DISCLOSURE."
+      ~expected_operation:"insert" ~expected_source_operation:"assign"
+      ~expected_semantics:"insert" ~expected_read_modify:false
+      ~expected_key_boundary_kind:"bytes"
+      ~expected_value_boundary_kind:"field" ();
+  ]
+
+let generated_map_insert_proof_output_case =
+  match
+    List.find_opt
+      (fun map_case -> String.equal map_case.case_id "assign")
+      generated_map_write_proof_output_cases
+  with
+  | Some map_case -> map_case
+  | None -> failwith "generated map insert assignment case is not registered"
+
 let map_boundary_replay_declaration replay_case =
   {
     declaration_id =
@@ -11297,6 +11482,186 @@ let validate_map_boundary_replay_case replay_case =
   @ boundary_kind "expected_value_boundary_kind"
       replay_case.expected_value_boundary_kind
   @ map_declaration @ entry_count @ validate_scenario scenario
+
+let validate_map_write_proof_output_case map_case =
+  let owner = map_case.case_model_id in
+  let nonempty field_name value =
+    if String.trim value <> "" then []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-MAP-WRITE-PROOF-OUTPUT-FIELD"
+          ~message:
+            (Printf.sprintf
+               "generated map-write proof-output case must set %s" field_name);
+      ]
+  in
+  let target =
+    if map_case.target = Midnight_zkir_v1 then []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-MAP-WRITE-PROOF-OUTPUT-TARGET"
+          ~message:
+            "generated map-write proof-output cases must target \
+             MIDNIGHT-ZKIR-V1";
+      ]
+  in
+  let backend =
+    if map_case.backend_mode = Official_direct_zkir then []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-MAP-WRITE-PROOF-OUTPUT-BACKEND"
+          ~message:
+            "generated map-write proof-output cases must use \
+             official-direct-zkir";
+      ]
+  in
+  let model_id =
+    let expected = "model:map-write-proof-output:midnight:" ^ map_case.case_id in
+    if String.equal map_case.case_model_id expected then []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-MAP-WRITE-PROOF-OUTPUT-ID"
+          ~message:
+            "generated map-write proof-output case model ID must derive from \
+             its stable case ID";
+      ]
+  in
+  let map_declaration =
+    let normalized = String.uppercase_ascii map_case.map_declaration in
+    if contains_text "MAP-OF" normalized then []
+    else
+      [
+        violation ~owner
+          ~code:"CABOL-MODEL-MAP-WRITE-PROOF-OUTPUT-DECLARATION"
+          ~message:
+            "generated map-write proof-output case must own a MAP-OF \
+             declaration";
+      ]
+  in
+  let boundary_kind field_name value =
+    if List.mem value [ "bytes"; "uint"; "field" ] then []
+    else
+      [
+        violation ~owner
+          ~code:"CABOL-MODEL-MAP-WRITE-PROOF-OUTPUT-BOUNDARY"
+          ~message:
+            (Printf.sprintf
+               "generated map-write proof-output case %s must be bytes, uint, \
+                or field"
+               field_name);
+      ]
+  in
+  let boundary_domain field_name boundary_kind actual_domain =
+    match map_write_domain_for_boundary boundary_kind with
+    | Some expected when expected = actual_domain -> []
+    | Some expected ->
+        [
+          violation ~owner
+            ~code:"CABOL-MODEL-MAP-WRITE-PROOF-OUTPUT-DOMAIN"
+            ~message:
+              (Printf.sprintf
+                 "generated map-write proof-output case %s domain must be %s"
+                 field_name (semantic_domain_name expected));
+        ]
+    | None -> []
+  in
+  let payload_shape field_name boundary_kind actual_shape =
+    let expected = map_write_payload_shape_for_boundary boundary_kind in
+    if String.equal actual_shape expected then []
+    else
+      [
+        violation ~owner
+          ~code:"CABOL-MODEL-MAP-WRITE-PROOF-OUTPUT-PAYLOAD-SHAPE"
+          ~message:
+            (Printf.sprintf
+               "generated map-write proof-output case %s payload shape must be \
+                %s"
+               field_name expected);
+      ]
+  in
+  let operation =
+    match
+      ( map_case.expected_operation,
+        map_case.expected_source_operation,
+        map_case.expected_semantics,
+        map_case.expected_read_modify,
+        map_case.expected_operator )
+    with
+    | "insert", "assign", "insert", false, None -> []
+    | "add", "add", "read-modify-write", true, Some "+" -> []
+    | "subtract", "subtract", "read-modify-write", true, Some "-" -> []
+    | _ ->
+        [
+          violation ~owner
+            ~code:"CABOL-MODEL-MAP-WRITE-PROOF-OUTPUT-OPERATION"
+            ~message:
+              "generated map-write proof-output operation/read-modify metadata \
+               is inconsistent";
+        ]
+  in
+  let policy =
+    if
+      String.equal map_case.expected_output_semantics_status
+        (map_write_output_semantics_status map_case)
+      && String.equal map_case.expected_output_policy
+           (map_write_output_policy map_case)
+    then []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-MAP-WRITE-PROOF-OUTPUT-POLICY"
+          ~message:
+            "generated map-write proof-output policy must match read-modify \
+             promotion status";
+      ]
+  in
+  let disclosure =
+    let normalized = String.uppercase_ascii map_case.source_statement in
+    if contains_text "WITH DISCLOSURE" normalized then []
+    else
+      [
+        violation ~owner
+          ~code:"CABOL-MODEL-MAP-WRITE-PROOF-OUTPUT-DISCLOSURE"
+          ~message:
+            "generated map-write proof-output source must be an explicit \
+             disclosure write";
+      ]
+  in
+  let redaction =
+    if map_case.private_data_must_be_redacted then []
+    else
+      [
+        violation ~owner
+          ~code:"CABOL-MODEL-MAP-WRITE-PROOF-OUTPUT-REDACTION"
+          ~message:
+            "generated map-write proof-output cases must require payload \
+             redaction";
+      ]
+  in
+  nonempty "case_id" map_case.case_id
+  @ nonempty "contract_id" map_case.contract_id
+  @ nonempty "entry_name" map_case.entry_name
+  @ nonempty "entry_arguments" map_case.entry_arguments
+  @ nonempty "source_statement" map_case.source_statement
+  @ nonempty "expected_operation" map_case.expected_operation
+  @ nonempty "expected_source_operation" map_case.expected_source_operation
+  @ nonempty "expected_semantics" map_case.expected_semantics
+  @ nonempty "expected_output_semantics_status"
+      map_case.expected_output_semantics_status
+  @ nonempty "expected_output_policy" map_case.expected_output_policy
+  @ target @ backend @ model_id @ map_declaration
+  @ boundary_kind "expected_key_boundary_kind"
+      map_case.expected_key_boundary_kind
+  @ boundary_kind "expected_value_boundary_kind"
+      map_case.expected_value_boundary_kind
+  @ boundary_domain "key" map_case.expected_key_boundary_kind
+      map_case.expected_key_domain
+  @ boundary_domain "value" map_case.expected_value_boundary_kind
+      map_case.expected_value_domain
+  @ payload_shape "key" map_case.expected_key_boundary_kind
+      map_case.expected_key_payload_shape
+  @ payload_shape "value" map_case.expected_value_boundary_kind
+      map_case.expected_value_payload_shape
+  @ operation @ policy @ disclosure @ redaction
 
 let invalid_mixed_zk_storage_sugar_fixture_program () =
   let failure =
