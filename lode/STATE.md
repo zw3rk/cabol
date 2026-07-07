@@ -6223,10 +6223,14 @@ remains exact for membership-miss, omitted selected-key-row,
 missing selected-key boundary, missing map boundary, missing-snapshot,
 duplicate-normalized-key, missing selected-value boundary, and
 selected-value boundary mismatch cases.
-The current `--count 56` generated invalid replay directory has 107
-supported/valid files; production replay reports 64 exact files and 43
-generic files, with all generated map ABI contract, map proof-spoof, and
-map lookup fail-closed files exact-checked.
+`payloadKind: "map-proof-output"` rebuilds the canonical
+`LEDGER-MAP-PROOF-OUTPUT` ABI, proof-runner output contract, and
+duplicate-key proof-output artifact, reruns proof-output validation, and
+compares the persisted machine diagnostic row and artifact digests.
+The current `--count 56` generated invalid replay directory has 108
+supported/valid files; production replay reports 66 exact files and 42
+generic files, with all generated map ABI contract, map proof-spoof, map
+lookup fail-closed, and map proof-output files exact-checked.
 Production `cabol replay` now exact-checks generated direct-comparison
 wrappers too: wrapper files report `exactReplay: true` only when the
 embedded raw `contract.direct-zkir-comparison.json` is self-consistent and
@@ -6334,9 +6338,10 @@ serialized as typed `value.mapEntries` ledger snapshots, validated
 against ABI `mapBoundary` rows, exact-checked by
 `generated-model-invalid-replay-file`, and byte-exact under
 `generated-model-invalid-replay-determinism`. The wider invalid replay
-directory now contains 107 replay files at `--count 56`, including these
-20 generated map-boundary component failures and the eight canonical map
-lookup fail-closed fixture classes. This remains replay and input-adapter
+directory now contains 108 replay files at `--count 56`, including these
+20 generated map-boundary component failures, the eight canonical map
+lookup fail-closed fixture classes, and the generated map-proof-output
+duplicate-key artifact. This remains replay and input-adapter/proof-output
 hardening only; it does not promote map lookup membership or map output
 semantics.
 It also covers the pure-hash public-entry replay payloads:

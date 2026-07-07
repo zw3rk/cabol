@@ -590,16 +590,40 @@ ENTRY-POINT LOOKUP-BALANCE USING ACCOUNT-KEY.
 END CONTRACT LEDGER-MAP-LOOKUP.
 |}
 
-let ledger_map_lookup_ir () =
-  match
-    Cabol_parser.Parse.parse_string ~filename:"ledger_map_lookup.generated.cabol"
-      ledger_map_lookup_source
-  with
+let ledger_map_proof_output_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. LEDGER-MAP-PROOF-OUTPUT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+LINKAGE SECTION.
+01 SET-BALANCE-INPUTS.
+   05 ACCOUNT-KEY-A OCTET-VECTOR LENGTH 32.
+   05 ACCOUNT-KEY-B OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-BALANCE USING ACCOUNT-KEY-A ACCOUNT-KEY-B.
+    ADD 7 TO BALANCES(ACCOUNT-KEY-A) WITH DISCLOSURE.
+    ADD 9 TO BALANCES(ACCOUNT-KEY-B) WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT LEDGER-MAP-PROOF-OUTPUT.
+|}
+
+let replay_fixture_ir ~fixture_name ~filename source =
+  match Cabol_parser.Parse.parse_string ~filename source with
   | Cabol_parser.Parse.Error error ->
       Error
         [
-          Printf.sprintf
-            "ledger-map-lookup exact replay fixture failed to parse with %s"
+          Printf.sprintf "%s exact replay fixture failed to parse with %s"
+            fixture_name
             (Option.value error.diagnostic_code ~default:"<none>");
         ]
   | Cabol_parser.Parse.Ok program -> (
@@ -608,7 +632,8 @@ let ledger_map_lookup_ir () =
           Error
             [
               Printf.sprintf
-                "ledger-map-lookup exact replay fixture failed validation with [%s]"
+                "%s exact replay fixture failed validation with [%s]"
+                fixture_name
                 (errors
                 |> List.map
                      (fun
@@ -623,12 +648,22 @@ let ledger_map_lookup_ir () =
             Error
               [
                 Printf.sprintf
-                  "ledger-map-lookup exact replay fixture lowered with diagnostics [%s]"
+                  "%s exact replay fixture lowered with diagnostics [%s]"
+                  fixture_name
                   (ir.diagnostics
                   |> List.map (fun (diagnostic : Midnight_ir.diagnostic) ->
                          diagnostic.code)
                   |> String.concat ", ");
               ])
+
+let ledger_map_lookup_ir () =
+  replay_fixture_ir ~fixture_name:"ledger-map-lookup"
+    ~filename:"ledger_map_lookup.generated.cabol" ledger_map_lookup_source
+
+let ledger_map_proof_output_ir () =
+  replay_fixture_ir ~fixture_name:"ledger-map-proof-output"
+    ~filename:"ledger_map_proof_output.generated.cabol"
+    ledger_map_proof_output_source
 
 let ledger_map_lookup_artifacts () =
   match ledger_map_lookup_ir () with
@@ -639,6 +674,27 @@ let ledger_map_lookup_artifacts () =
       in
       let official_text = Direct_zkir_emit.render_official_text ir in
       Ok (midnight_abi, official_text)
+
+let ledger_map_proof_output_artifacts () =
+  match ledger_map_proof_output_ir () with
+  | Error errors -> Error errors
+  | Ok ir ->
+      let midnight_abi =
+        Backend.midnight_abi_json ~backend_mode:Backend.Official_direct_zkir ir
+      in
+      let required_count, ledger_count, map_count, return_count, output_contract =
+        Backend.official_proof_runner_output_contract_json midnight_abi
+      in
+      if required_count = 2 && ledger_count = 0 && map_count = 2
+         && return_count = 0
+      then Ok (midnight_abi, output_contract)
+      else
+        Error
+          [
+            Printf.sprintf
+              "ledger-map-proof-output exact replay expected proof-output counts 2/0/2/0, got %d/%d/%d/%d"
+              required_count ledger_count map_count return_count;
+          ]
 
 let replay_row_normalized_name row =
   match string_path row [ "compactName" ] with
@@ -995,6 +1051,47 @@ let map_lookup_fail_closed_machine_diagnostics json payload =
       Error
         [
           "map lookup fail-closed exact replay requires expected failure and payload metadata";
+        ]
+
+let map_proof_output_machine_diagnostics json payload =
+  match
+    ( string_path json [ "expectedFailure"; "phase" ],
+      string_path json [ "expectedFailure"; "code" ],
+      string_path json [ "expectedFailure"; "sourceConstruct" ],
+      string_path payload [ "abiFixture" ],
+      string_path payload [ "contractName" ],
+      string_path payload [ "circuitName" ],
+      string_path payload [ "mapName" ],
+      string_path payload [ "caseName" ] )
+  with
+  | ( Some phase,
+      Some code,
+      Some source_construct,
+      Some abi_fixture,
+      Some contract_name,
+      Some circuit_name,
+      Some map_name,
+      Some case_name ) ->
+      Ok
+        [
+          non_source_machine_diagnostic_json ~phase ~layer:"proof-output" ~code
+            ~location_kind:"map-proof-output"
+            ~location:
+              (`Assoc
+                [
+                  ("kind", `String "map-proof-output");
+                  ("abiFixture", `String abi_fixture);
+                  ("contractName", `String contract_name);
+                  ("circuitName", `String circuit_name);
+                  ("mapName", `String map_name);
+                  ("caseName", `String case_name);
+                ])
+            ~source_construct;
+        ]
+  | _ ->
+      Error
+        [
+          "map proof-output exact replay requires expected failure and payload metadata";
         ]
 
 let write_temp_text_file dir name content =
@@ -2185,6 +2282,327 @@ let generated_map_lookup_fail_closed_replay json payload =
           let errors = digest_errors @ machine_errors @ adapter_errors in
           (errors = [], errors)))
 
+let map_proof_output_duplicate_key_hex = map_lookup_selected_key_hex
+
+let map_proof_output_duplicate_key_variant_hex =
+  "0x" ^ String.uppercase_ascii map_proof_output_duplicate_key_hex
+
+let map_proof_output_text proof_output =
+  Yojson.Safe.to_string proof_output ^ "\n"
+
+let proof_output_replay_value_bytes_hex bytes_hex =
+  `Assoc [ ("bytesHex", `String bytes_hex) ]
+
+let proof_output_replay_value_integer integer =
+  `Assoc [ ("integer", `String integer) ]
+
+let replay_find_proof_output_contract_circuit label output_contract
+    circuit_name =
+  match list_path output_contract [ "circuits" ] with
+  | None -> Error [ label ^ " proof-output contract missing circuits" ]
+  | Some rows -> (
+      let wanted = Input_adapter.normalized_name circuit_name in
+      match
+        rows
+        |> List.filter (fun row ->
+               match string_path row [ "compactName" ] with
+               | Some name ->
+                   String.equal (Input_adapter.normalized_name name) wanted
+               | None -> false)
+      with
+      | [ row ] -> Ok row
+      | [] ->
+          Error
+            [ label ^ " proof-output contract circuit not found: " ^ circuit_name ]
+      | _ :: _ :: _ ->
+          Error
+            [
+              label ^ " proof-output contract circuit is ambiguous: "
+              ^ circuit_name;
+            ])
+
+let replay_map_output_row_name row =
+  match string_path row [ "mapName" ] with
+  | Some name -> Some name
+  | None -> string_path row [ "compactName" ]
+
+let replay_proof_output_contract_map_rows label output_contract ~circuit_name
+    ~map_name =
+  match replay_find_proof_output_contract_circuit label output_contract circuit_name with
+  | Error errors -> Error errors
+  | Ok circuit -> (
+      match list_path circuit [ "mapLedgerWrites" ] with
+      | None ->
+          Error
+            [
+              label ^ " proof-output contract circuit missing mapLedgerWrites";
+            ]
+      | Some rows -> (
+          let wanted = Input_adapter.normalized_name map_name in
+          let rows =
+            rows
+            |> List.filter (fun row ->
+                   match replay_map_output_row_name row with
+                   | Some name ->
+                       String.equal (Input_adapter.normalized_name name) wanted
+                   | None -> false)
+          in
+          match rows with
+          | [ _; _ ] -> Ok rows
+          | rows ->
+              Error
+                [
+                  Printf.sprintf
+                    "%s expected two mapLedgerWrites for %s, got %d" label
+                    map_name (List.length rows);
+                ]))
+
+let map_proof_output_duplicate_json label output_contract ~circuit_name
+    ~map_name =
+  match
+    replay_proof_output_contract_map_rows label output_contract ~circuit_name
+      ~map_name
+  with
+  | Error errors -> Error errors
+  | Ok rows ->
+      let rec build index acc = function
+        | [] ->
+            Ok
+              (`Assoc
+                [
+                  ("circuit", `String circuit_name);
+                  ("proof", `String "fake-proof");
+                  ("mapLedgerWrites", `List (List.rev acc));
+                ])
+        | row :: rest -> (
+            match string_path row [ "writeEventId" ] with
+            | None ->
+                Error
+                  [
+                    label
+                    ^ " proof-output contract mapLedgerWrites row missing writeEventId";
+                  ]
+            | Some write_event_id ->
+                let compact_name =
+                  Option.value (string_path row [ "compactName" ])
+                    ~default:map_name
+                in
+                let row_map_name =
+                  Option.value (string_path row [ "mapName" ])
+                    ~default:compact_name
+                in
+                let output_row =
+                  `Assoc
+                    [
+                      ("writeEventId", `String write_event_id);
+                      ("compactName", `String compact_name);
+                      ("mapName", `String row_map_name);
+                      ( "key",
+                        proof_output_replay_value_bytes_hex
+                          (if index = 0 then map_proof_output_duplicate_key_hex
+                           else map_proof_output_duplicate_key_variant_hex) );
+                      ( "value",
+                        proof_output_replay_value_integer
+                          (if index = 0 then "7" else "9") );
+                    ]
+                in
+                build (index + 1) (output_row :: acc) rest)
+      in
+      build 0 [] rows
+
+let generated_map_proof_output_replay json payload =
+  let persisted =
+    match list_path json [ "machineDiagnostics" ] with
+    | Some rows -> Ok rows
+    | None -> Error (missing_required_list [ "machineDiagnostics" ])
+  in
+  let exact_metadata =
+    match
+      ( string_path payload [ "abiFixture" ],
+        string_path payload [ "contractName" ],
+        string_path payload [ "circuitName" ],
+        string_path payload [ "mapName" ],
+        string_path payload [ "caseName" ],
+        string_path payload [ "duplicateKeyDigestAlgorithm" ],
+        string_path payload [ "fixtureId" ],
+        bool_path payload [ "duplicateKeyRedacted" ],
+        string_path json [ "expectedFailure"; "phase" ],
+        string_path json [ "expectedFailure"; "code" ],
+        string_path json [ "expectedFailure"; "sourceConstruct" ] )
+    with
+    | ( Some "ledger-map-proof-output",
+        Some "LEDGER-MAP-PROOF-OUTPUT",
+        Some "set_balance",
+        Some "balances",
+        Some "duplicate-normalized-key",
+        Some "sha256-normalized-proof-output-value-fingerprint-v1",
+        Some "model:artifact:midnight:map-proof-output:duplicate-normalized-key",
+        Some true,
+        Some "proof-output",
+        Some "official-proof-runner-output-duplicate-map-key",
+        Some "proofOutput.mapLedgerWrites.balances" ) ->
+        Ok
+          ( "set_balance",
+            "balances",
+            "official-proof-runner-output-duplicate-map-key" )
+    | _ ->
+        Error
+          [
+            "map proof-output exact replay supports canonical ledger-map-proof-output duplicate-normalized-key redacted proof-output fixtures only";
+          ]
+  in
+  match (persisted, exact_metadata, ledger_map_proof_output_artifacts ()) with
+  | Error err, _, _ -> (false, [ err ])
+  | _, Error errors, _ | _, _, Error errors -> (false, errors)
+  | Ok persisted, Ok (circuit_name, map_name, expected_code),
+    Ok (midnight_abi, output_contract) -> (
+      match
+        map_proof_output_duplicate_json "map proof-output" output_contract
+          ~circuit_name ~map_name
+      with
+      | Error errors -> (false, errors)
+      | Ok proof_output ->
+          let proof_output_text = map_proof_output_text proof_output in
+          let digest_errors =
+            compare_json "payload.proofOutputArtifact"
+              (sha256_status_json
+                 ~name:"map-proof-output-duplicate-normalized-key.proof.json"
+                 proof_output_text)
+              (Option.value
+                 (json_path payload [ "proofOutputArtifact" ])
+                 ~default:`Null)
+            @ compare_json "payload.proofRunnerOutputContractArtifact"
+                (json_sha256_status_json
+                   ~name:
+                     "map-proof-output.proof-runner-output-contract.json"
+                   output_contract)
+                (Option.value
+                   (json_path payload [ "proofRunnerOutputContractArtifact" ])
+                   ~default:`Null)
+            @ compare_json "payload.duplicateKeyDigest"
+                (`String
+                  (Backend.sha256_hex map_proof_output_duplicate_key_hex))
+                (Option.value
+                   (json_path payload [ "duplicateKeyDigest" ])
+                   ~default:`Null)
+            @ compare_json "artifactDigests.midnightAbi"
+                (json_sha256_status_json
+                   ~name:"map-proof-output.midnight-abi.json" midnight_abi)
+                (Option.value
+                   (json_path json [ "artifactDigests"; "midnightAbi" ])
+                   ~default:`Null)
+            @ compare_json "artifactDigests.proofRunnerOutputContract"
+                (json_sha256_status_json
+                   ~name:
+                     "map-proof-output.proof-runner-output-contract.json"
+                   output_contract)
+                (Option.value
+                   (json_path json
+                      [ "artifactDigests"; "proofRunnerOutputContract" ])
+                   ~default:`Null)
+            @ compare_json "artifactDigests.proofOutput"
+                (sha256_status_json
+                   ~name:
+                     "map-proof-output-duplicate-normalized-key.proof.json"
+                   proof_output_text)
+                (Option.value
+                   (json_path json [ "artifactDigests"; "proofOutput" ])
+                   ~default:`Null)
+          in
+          let machine_errors =
+            match map_proof_output_machine_diagnostics json payload with
+            | Error errors -> errors
+            | Ok rows ->
+                compare_json "map proof-output machine diagnostics"
+                  (`List persisted) (`List rows)
+          in
+          let raw_key_errors =
+            let wrapper_text = Yojson.Safe.to_string json in
+            let lower_unprefixed = map_proof_output_duplicate_key_hex in
+            let upper_unprefixed = String.uppercase_ascii lower_unprefixed in
+            let lower_prefixed = "0x" ^ lower_unprefixed in
+            let upper_prefixed = "0x" ^ upper_unprefixed in
+            [
+              ("lower-case prefixed", lower_prefixed);
+              ("upper-case prefixed", upper_prefixed);
+              ("lower-case unprefixed", lower_unprefixed);
+              ("upper-case unprefixed", upper_unprefixed);
+            ]
+            |> List.fold_left
+                 (fun errors (label, needle) ->
+                   if string_contains wrapper_text needle then
+                     ( "map proof-output exact replay leaked raw duplicate \
+                        key "
+                       ^ label )
+                     :: errors
+                   else errors)
+                 []
+          in
+          let validation_errors =
+            with_temp_replay_dir (fun dir ->
+                let proof_output_path =
+                  write_temp_text_file dir
+                    "map-proof-output-duplicate.proof.json"
+                    proof_output_text
+                in
+                let validation, failures =
+                  Backend.proof_output_validation_json
+                    ~expected_circuit:circuit_name ~output_contract
+                    ~proof_output:proof_output_path
+                    ~proof_output_file_failures:[]
+                in
+                if failures = [] then
+                  [ "map proof-output exact replay unexpectedly validated" ]
+                else
+                  let failure_text = String.concat "\n" failures in
+                  let expected_fragment =
+                    expected_code ^ ":proof-output:mapLedgerWrites:" ^ map_name
+                  in
+                  let failure_errors =
+                    if string_contains failure_text expected_fragment then []
+                    else
+                      [
+                        Printf.sprintf
+                          "map proof-output exact replay expected failure fragment %S, got [%s]"
+                          expected_fragment failure_text;
+                      ]
+                  in
+                  failure_errors
+                  |> require_json_contains "map proof-output"
+                       {|"status":"proof-output-schema-invalid"|} validation
+                  |> require_json_contains "map proof-output"
+                       {|"structuredMapLedgerWriteOutputsRequired":true|}
+                       validation
+                  |> require_json_contains "map proof-output"
+                       {|"expectedMapLedgerWriteOutputCount":2|} validation
+                  |> require_json_contains "map proof-output"
+                       {|"observedMapLedgerWriteOutputCount":2|} validation
+                  |> require_json_contains "map proof-output"
+                       {|"duplicateMapLedgerWriteKeyMaps":["balances"]|}
+                       validation
+                  |> require_json_contains "map proof-output"
+                       {|"duplicateMapLedgerWriteKeyMapCount":1|} validation
+                  |> require_json_contains "map proof-output"
+                       {|"mapLedgerWriteDuplicateKeyPolicy":"reject-duplicate-normalized-map-output-keys-v1"|}
+                       validation
+                  |> require_json_contains "map proof-output"
+                       {|"mapLedgerWriteDuplicateKeyPolicyPhase":"proof-output"|}
+                       validation
+                  |> require_json_contains "map proof-output"
+                       {|"mapLedgerWriteDuplicateKeyFailureCode":"official-proof-runner-output-duplicate-map-key"|}
+                       validation
+                  |> require_json_contains "map proof-output"
+                       {|"payloadRedacted":true|} validation
+                  |> require_json_not_contains "map proof-output"
+                       map_proof_output_duplicate_key_hex validation
+                      |> require_json_not_contains "map proof-output"
+                           map_proof_output_duplicate_key_variant_hex validation)
+          in
+          let errors =
+            digest_errors @ machine_errors @ raw_key_errors @ validation_errors
+          in
+          (errors = [], errors))
+
 let rec private_values_redacted = function
   | `Assoc fields ->
       let private_payload =
@@ -2306,6 +2724,16 @@ let validate_generated_invalid json =
       ( false,
         add_error errors
           "payload expected value for exact map lookup fail-closed replay" )
+  | Some "map-proof-output", Some payload ->
+      let exact_replay, exact_errors =
+        generated_map_proof_output_replay json payload
+      in
+      let errors = errors @ exact_errors in
+      (exact_replay && errors = [], errors)
+  | Some "map-proof-output", None ->
+      ( false,
+        add_error errors
+          "payload expected value for exact map proof-output replay" )
   | _ -> (false, errors)
 
 let validate_proof_runner_raw json =

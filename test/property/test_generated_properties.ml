@@ -497,6 +497,34 @@ END CONTRACT %s.
        map_case.linkage_declarations map_case.entry_arguments
        map_case.source_statement map_case.contract_id)
 
+let parse_map_proof_output_duplicate_program () =
+  parse_source ~filename:"ledger_map_proof_output.generated.cabol"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. LEDGER-MAP-PROOF-OUTPUT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+LINKAGE SECTION.
+01 SET-BALANCE-INPUTS.
+   05 ACCOUNT-KEY-A OCTET-VECTOR LENGTH 32.
+   05 ACCOUNT-KEY-B OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-BALANCE USING ACCOUNT-KEY-A ACCOUNT-KEY-B.
+    ADD 7 TO BALANCES(ACCOUNT-KEY-A) WITH DISCLOSURE.
+    ADD 9 TO BALANCES(ACCOUNT-KEY-B) WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT LEDGER-MAP-PROOF-OUTPUT.
+|}
+
 let map_replay_hex = Generated_model.map_boundary_replay_hex
 
 let generated_map_replay_cases =
@@ -9859,6 +9887,17 @@ let assert_generated_map_lookup_fail_closed_fixtures () =
            ^ fixture.Model.map_lookup_fixture_id)
            (Model.validate_map_lookup_fail_closed_fixture fixture))
 
+let assert_generated_map_proof_output_fixtures () =
+  let fixtures = Model.map_proof_output_fixtures () in
+  if List.length fixtures <> 1 then
+    failwith "generated map proof-output fixture matrix must have 1 case";
+  fixtures
+  |> List.iter (fun fixture ->
+         assert_no_model_violations
+           ("generated map proof-output fixture "
+           ^ fixture.Model.map_proof_output_fixture_id)
+           (Model.validate_map_proof_output_fixture fixture))
+
 let assert_generated_model_invalid_renderers () =
   [
     ("missing target fixture", Model.invalid_missing_target_program ());
@@ -9876,6 +9915,7 @@ let assert_generated_model_invalid_renderers () =
   assert_generated_map_abi_contract_fixtures ();
   assert_generated_map_proof_spoof_fixtures ();
   assert_generated_map_lookup_fail_closed_fixtures ();
+  assert_generated_map_proof_output_fixtures ();
   assert_generated_malformed_direct_emitter_fixtures ();
   assert_generated_unsupported_direct_function_call_fixture ();
   assert_generated_unsupported_direct_compact_expression_fixture ()
@@ -9911,6 +9951,11 @@ let assert_invalid_profile_family_case case =
         ("generated map lookup fail-closed fixture "
         ^ fixture.map_lookup_fixture_id)
         (Model.validate_map_lookup_fail_closed_fixture fixture)
+  | Model.Invalid_map_proof_output_payload fixture ->
+      assert_no_model_violations
+        ("generated map proof-output fixture "
+        ^ fixture.map_proof_output_fixture_id)
+        (Model.validate_map_proof_output_fixture fixture)
   | Model.Invalid_direct_emitter_payload fixture ->
       assert_generated_malformed_direct_emitter_fixture fixture
 
@@ -9930,6 +9975,7 @@ let assert_invalid_profile_family_coverage cases =
       Model.Invalid_family_map_abi_contract;
       Model.Invalid_family_map_proof_spoof;
       Model.Invalid_family_map_lookup_fail_closed;
+      Model.Invalid_family_map_proof_output;
       Model.Invalid_family_malformed_direct_emitter;
     ]
   in
@@ -9947,13 +9993,14 @@ let assert_generated_model_invalid_families cfg =
   in
   if cases = [] then failwith "generated invalid-profile family is empty";
   cases |> List.iter assert_invalid_profile_family_case;
-  if cfg.count >= 11 then assert_invalid_profile_family_coverage cases;
+  if cfg.count >= 12 then assert_invalid_profile_family_coverage cases;
   assert_generated_invalid_boundary_scenarios ();
   assert_duplicate_boundary_scenario ();
   assert_duplicate_map_key_scenario ();
   assert_generated_map_abi_contract_fixtures ();
   assert_generated_map_proof_spoof_fixtures ();
-  assert_generated_map_lookup_fail_closed_fixtures ()
+  assert_generated_map_lookup_fail_closed_fixtures ();
+  assert_generated_map_proof_output_fixtures ()
 
 let invalid_case ~family ?(seed = 0xCAB0) ?(iteration = 0) payload =
   Model.invalid_profile_case ~seed ~iteration ~family payload
@@ -10625,6 +10672,8 @@ let rec scenario_value_replay_json = function
 let replay_abi_json label = function
   | "privacy-bulletin-board" -> midnight_abi_json (parse_privacy_bulletin_board ())
   | "ledger-map-lookup" -> midnight_abi_json (parse_ledger_map_lookup_program ())
+  | "ledger-map-proof-output" ->
+      midnight_abi_json (parse_map_proof_output_duplicate_program ())
   | fixture
     when String.starts_with ~prefix:"generated-map-boundary-replay:" fixture -> (
       let prefix = "generated-map-boundary-replay:" in
@@ -11608,6 +11657,203 @@ let map_abi_contract_replay_payload
       ];
   }
 
+let map_proof_output_duplicate_key_hex = map_lookup_selected_key_hex
+
+let map_proof_output_duplicate_key_variant_hex =
+  "0x" ^ String.uppercase_ascii map_proof_output_duplicate_key_hex
+
+let map_proof_output_text proof_output =
+  Yojson.Safe.to_string proof_output ^ "\n"
+
+let map_proof_output_contract_circuit_row label circuit_name output_contract =
+  let rows = replay_json_list label [ "circuits" ] output_contract in
+  let wanted = Cabol_midnight.Input_adapter.normalized_name circuit_name in
+  match
+    rows
+    |> List.filter (fun row ->
+           match json_string_path row [ "compactName" ] with
+           | Some name ->
+               String.equal (Cabol_midnight.Input_adapter.normalized_name name)
+                 wanted
+           | None -> false)
+  with
+  | [ row ] -> row
+  | [] ->
+      failwith
+        (Printf.sprintf "%s proof-output contract row not found for %s" label
+           circuit_name)
+  | _ :: _ :: _ ->
+      failwith
+        (Printf.sprintf "%s proof-output contract row ambiguous for %s" label
+           circuit_name)
+
+let map_proof_output_contract_map_rows label
+    (fixture : Model.map_proof_output_fixture) output_contract =
+  let circuit =
+    map_proof_output_contract_circuit_row label fixture.Model.circuit_name
+      output_contract
+  in
+  let rows = replay_json_list label [ "mapLedgerWrites" ] circuit in
+  let wanted = Cabol_midnight.Input_adapter.normalized_name fixture.Model.map_name in
+  let rows =
+    rows
+    |> List.filter (fun row ->
+           let row_name =
+             match json_string_path row [ "mapName" ] with
+             | Some name -> Some name
+             | None -> json_string_path row [ "compactName" ]
+           in
+           match row_name with
+           | Some name ->
+               String.equal (Cabol_midnight.Input_adapter.normalized_name name)
+                 wanted
+           | None -> false)
+  in
+  match rows with
+  | [ _; _ ] -> rows
+  | rows ->
+      failwith
+        (Printf.sprintf
+           "%s expected two proof-output map ledger write rows for %s, got %d"
+           label fixture.map_name (List.length rows))
+
+let map_proof_output_duplicate_json label fixture output_contract =
+  let rows = map_proof_output_contract_map_rows label fixture output_contract in
+  let output_rows =
+    rows
+    |> List.mapi (fun index row ->
+           let write_event_id =
+             replay_json_string label [ "writeEventId" ] row
+           in
+           let compact_name =
+             match json_string_path row [ "compactName" ] with
+             | Some name -> name
+             | None -> replay_json_string label [ "mapName" ] row
+           in
+           let map_name =
+             match json_string_path row [ "mapName" ] with
+             | Some name -> name
+             | None -> compact_name
+           in
+           `Assoc
+             [
+               ("writeEventId", `String write_event_id);
+               ("compactName", `String compact_name);
+               ("mapName", `String map_name);
+               ( "key",
+                 replay_value_bytes_hex
+                   (if index = 0 then map_proof_output_duplicate_key_hex
+                    else map_proof_output_duplicate_key_variant_hex) );
+               ( "value",
+                 replay_value_integer (if index = 0 then "7" else "9") );
+             ])
+  in
+  `Assoc
+    [
+      ("circuit", `String fixture.Model.circuit_name);
+      ("proof", `String "fake-proof");
+      ("mapLedgerWrites", `List output_rows);
+    ]
+
+let map_proof_output_artifacts label fixture =
+  let abi = replay_abi_json label fixture.Model.abi_fixture_name in
+  let required_count, ledger_count, map_count, return_count, output_contract =
+    Cabol_midnight.Backend.official_proof_runner_output_contract_json abi
+  in
+  if
+    required_count <> 2 || ledger_count <> 0 || map_count <> 2
+    || return_count <> 0
+  then
+    failwith
+      (Printf.sprintf
+         "%s expected proof-output counts required/scalar/map/return 2/0/2/0, got %d/%d/%d/%d"
+         label required_count ledger_count map_count return_count);
+  let proof_output =
+    map_proof_output_duplicate_json label fixture output_contract
+  in
+  (abi, output_contract, proof_output, map_proof_output_text proof_output)
+
+let map_proof_output_replay_payload
+    (fixture : Model.map_proof_output_fixture) =
+  let label = "map proof-output replay payload " ^ fixture.map_proof_output_case_name in
+  let abi, output_contract, _proof_output, proof_output_text =
+    map_proof_output_artifacts label fixture
+  in
+  let payload_json =
+    `Assoc
+      [
+        ("fixtureId", `String fixture.Model.map_proof_output_fixture_id);
+        ("caseName", `String fixture.map_proof_output_case_name);
+        ("abiFixture", `String fixture.abi_fixture_name);
+        ("contractName", `String fixture.contract_name);
+        ("circuitName", `String fixture.circuit_name);
+        ("mapName", `String fixture.map_name);
+        ("duplicateKeyRedacted", `Bool true);
+        ( "duplicateKeyDigest",
+          `String
+            (Cabol_midnight.Backend.sha256_hex
+               map_proof_output_duplicate_key_hex) );
+        ( "duplicateKeyDigestAlgorithm",
+          `String fixture.duplicate_key_digest_algorithm );
+        ( "proofOutputArtifact",
+          sha256_status_json
+            ~name:
+              ("map-proof-output-" ^ fixture.map_proof_output_case_name
+             ^ ".proof.json")
+            proof_output_text );
+        ( "proofRunnerOutputContractArtifact",
+          json_sha256_status_json
+            ~name:"map-proof-output.proof-runner-output-contract.json"
+            output_contract );
+      ]
+  in
+  let machine_diagnostics =
+    [
+      non_source_machine_diagnostic_json
+        ~phase:(Model.failure_phase_name fixture.expected_failure.phase)
+        ~layer:"proof-output"
+        ~code:fixture.expected_failure.diagnostic_code
+        ~location_kind:"map-proof-output"
+        ~location:
+          (`Assoc
+            [
+              ("kind", `String "map-proof-output");
+              ("abiFixture", `String fixture.abi_fixture_name);
+              ("contractName", `String fixture.contract_name);
+              ("circuitName", `String fixture.circuit_name);
+              ("mapName", `String fixture.map_name);
+              ("caseName", `String fixture.map_proof_output_case_name);
+            ])
+        ~source_construct:fixture.expected_failure.source_construct;
+    ]
+  in
+  {
+    replay_payload_kind = "map-proof-output";
+    replay_kind = "proof-output";
+    replay_payload_json = payload_json;
+    replay_model_ids = [ fixture.map_proof_output_fixture_id ];
+    replay_declarations = [ Model.map_balances_declaration ];
+    replay_boundary_payloads = [];
+    replay_source_spans = [];
+    replay_machine_diagnostics = machine_diagnostics;
+    replay_artifact_digests =
+      [
+        ( "midnightAbi",
+          json_sha256_status_json
+            ~name:"map-proof-output.midnight-abi.json" abi );
+        ( "proofRunnerOutputContract",
+          json_sha256_status_json
+            ~name:"map-proof-output.proof-runner-output-contract.json"
+            output_contract );
+        ( "proofOutput",
+          sha256_status_json
+            ~name:
+              ("map-proof-output-" ^ fixture.map_proof_output_case_name
+             ^ ".proof.json")
+            proof_output_text );
+      ];
+  }
+
 let map_proof_spoof_replay_payload
     (fixture : Model.map_proof_spoof_fixture) =
   let replay_input =
@@ -11842,6 +12088,8 @@ let invalid_replay_payload label case =
       map_proof_spoof_replay_payload fixture
   | Model.Invalid_map_lookup_fail_closed_payload fixture ->
       map_lookup_fail_closed_replay_payload fixture
+  | Model.Invalid_map_proof_output_payload fixture ->
+      map_proof_output_replay_payload fixture
   | Model.Invalid_direct_emitter_payload fixture ->
       direct_emitter_replay_payload fixture
 
@@ -13611,6 +13859,7 @@ let scenario_machine_diagnostics_from_replay_json label json payload =
         (match require_json_string label [ "expectedFailure"; "phase" ] json with
         | "input-adapter" -> Model.Phase_input_adapter
         | "proof-setup" -> Model.Phase_proof_setup
+        | "proof-output" -> Model.Phase_proof_output
         | "compile" -> Model.Phase_compile
         | "artifact-lifecycle" -> Model.Phase_artifact_lifecycle
         | other -> failwith (label ^ " unsupported expected phase " ^ other));
@@ -13743,6 +13992,33 @@ let map_lookup_fail_closed_machine_diagnostics_from_replay_json label json
               `String
                 (require_json_string label [ "selectedKeyCompactName" ] payload)
             );
+            ( "caseName",
+              `String (require_json_string label [ "caseName" ] payload) );
+          ])
+      ~source_construct;
+  ]
+
+let map_proof_output_machine_diagnostics_from_replay_json label json payload =
+  let phase = require_json_string label [ "expectedFailure"; "phase" ] json in
+  let code = require_json_string label [ "expectedFailure"; "code" ] json in
+  let source_construct =
+    require_json_string label [ "expectedFailure"; "sourceConstruct" ] json
+  in
+  [
+    non_source_machine_diagnostic_json ~phase ~layer:"proof-output" ~code
+      ~location_kind:"map-proof-output"
+      ~location:
+        (`Assoc
+          [
+            ("kind", `String "map-proof-output");
+            ( "abiFixture",
+              `String (require_json_string label [ "abiFixture" ] payload) );
+            ( "contractName",
+              `String (require_json_string label [ "contractName" ] payload) );
+            ( "circuitName",
+              `String (require_json_string label [ "circuitName" ] payload) );
+            ( "mapName",
+              `String (require_json_string label [ "mapName" ] payload) );
             ( "caseName",
               `String (require_json_string label [ "caseName" ] payload) );
           ])
@@ -14905,6 +15181,117 @@ let assert_map_lookup_fail_closed_invalid_replay label (json : Yojson.Safe.t) =
     (map_lookup_fail_closed_machine_diagnostics_from_replay_json label json
        payload)
 
+let assert_map_proof_output_invalid_replay label (json : Yojson.Safe.t) =
+  let payload = require_json_value label [ "payload" ] json in
+  let fixture_id = require_json_string label [ "fixtureId" ] payload in
+  let case_name = require_json_string label [ "caseName" ] payload in
+  let abi_fixture = require_json_string label [ "abiFixture" ] payload in
+  let contract_name = require_json_string label [ "contractName" ] payload in
+  let circuit_name = require_json_string label [ "circuitName" ] payload in
+  let map_name = require_json_string label [ "mapName" ] payload in
+  let expected_phase =
+    require_json_string label [ "expectedFailure"; "phase" ] json
+  in
+  let expected_code =
+    require_json_string label [ "expectedFailure"; "code" ] json
+  in
+  if not (String.equal expected_phase "proof-output") then
+    failwith (label ^ " expected map proof-output replay to fail in proof-output");
+  let fixture =
+    match
+      Model.map_proof_output_fixtures ()
+      |> List.find_opt (fun fixture ->
+             String.equal fixture.Model.map_proof_output_fixture_id fixture_id)
+    with
+    | Some fixture -> fixture
+    | None -> failwith (label ^ " unknown map proof-output fixture " ^ fixture_id)
+  in
+  if
+    not
+      (String.equal case_name fixture.Model.map_proof_output_case_name
+      && String.equal abi_fixture fixture.abi_fixture_name
+      && String.equal contract_name fixture.contract_name
+      && String.equal circuit_name fixture.circuit_name
+      && String.equal map_name fixture.map_name)
+  then failwith (label ^ " map proof-output fixture payload metadata changed");
+  let _abi, output_contract, _proof_output, proof_output_text =
+    map_proof_output_artifacts label fixture
+  in
+  let expected_proof_output_artifact =
+    sha256_status_json
+      ~name:
+        ("map-proof-output-" ^ fixture.Model.map_proof_output_case_name
+       ^ ".proof.json")
+      proof_output_text
+  in
+  if
+    require_json_value label [ "proofOutputArtifact" ] payload
+    <> expected_proof_output_artifact
+  then failwith (label ^ " map proof-output artifact digest changed");
+  assert_non_null
+    [ "payload"; "proofRunnerOutputContractArtifact"; "contentDigest" ]
+    json;
+  assert_non_null [ "artifactDigests"; "proofOutput"; "contentDigest" ] json;
+  assert_bool [ "payload"; "duplicateKeyRedacted" ] true json;
+  assert_string [ "payload"; "duplicateKeyDigestAlgorithm" ]
+    fixture.duplicate_key_digest_algorithm json;
+  assert_private_values_redacted label payload;
+  let wrapper_text = Yojson.Safe.to_string json in
+  let lower_unprefixed = map_proof_output_duplicate_key_hex in
+  let upper_unprefixed = String.uppercase_ascii lower_unprefixed in
+  let lower_prefixed = "0x" ^ lower_unprefixed in
+  let upper_prefixed = "0x" ^ upper_unprefixed in
+  assert_not_contains_text label lower_prefixed wrapper_text;
+  assert_not_contains_text label upper_prefixed wrapper_text;
+  assert_not_contains_text label lower_unprefixed wrapper_text;
+  assert_not_contains_text label upper_unprefixed wrapper_text;
+  let dir = make_temp_dir "cabol_generated_map_proof_output_replay" in
+  let proof_output_path =
+    Filename.concat dir "map-proof-output-duplicate.proof.json"
+  in
+  write_text_file proof_output_path proof_output_text;
+  let validation, failures =
+    Cabol_midnight.Backend.proof_output_validation_json
+      ~expected_circuit:circuit_name ~output_contract
+      ~proof_output:proof_output_path ~proof_output_file_failures:[]
+  in
+  if failures = [] then
+    failwith (label ^ " map proof-output replay unexpectedly validated");
+  let expected_failure_fragment =
+    expected_code ^ ":proof-output:mapLedgerWrites:" ^ map_name
+  in
+  assert_contains_text label expected_failure_fragment
+    (String.concat "\n" failures);
+  assert_string [ "status" ] "proof-output-schema-invalid" validation;
+  assert_bool [ "structuredMapLedgerWriteOutputsRequired" ] true validation;
+  assert_int [ "expectedMapLedgerWriteOutputCount" ] 2 validation;
+  assert_int [ "observedMapLedgerWriteOutputCount" ] 2 validation;
+  assert_string [ "mapLedgerWriteDuplicateKeyPolicy" ]
+    "reject-duplicate-normalized-map-output-keys-v1" validation;
+  assert_string [ "mapLedgerWriteDuplicateKeyPolicyPhase" ] "proof-output"
+    validation;
+  assert_string [ "mapLedgerWriteDuplicateKeyPolicyStatus" ]
+    "proof-output-rejects-duplicate-normalized-map-keys-before-verifier"
+    validation;
+  assert_string [ "mapLedgerWriteDuplicateKeyFailureCode" ]
+    "official-proof-runner-output-duplicate-map-key" validation;
+  assert_int [ "duplicateMapLedgerWriteKeyMapCount" ] 1 validation;
+  (match require_json_list label [ "duplicateMapLedgerWriteKeyMaps" ] validation with
+  | [ `String actual ] when String.equal actual map_name -> ()
+  | maps ->
+      failwith
+        (Printf.sprintf
+           "%s expected duplicate map list [%s], got %s" label map_name
+           (Yojson.Safe.to_string (`List maps))));
+  assert_bool [ "payloadRedacted" ] true validation;
+  let validation_text = Yojson.Safe.to_string validation in
+  assert_not_contains_text label lower_prefixed validation_text;
+  assert_not_contains_text label upper_prefixed validation_text;
+  assert_not_contains_text label lower_unprefixed validation_text;
+  assert_not_contains_text label upper_unprefixed validation_text;
+  assert_machine_diagnostic_roundtrip label json
+    (map_proof_output_machine_diagnostics_from_replay_json label json payload)
+
 let assert_invalid_replay_json label (json : Yojson.Safe.t) =
   assert_string [ "format" ] "cabol-generated-invalid-profile-replay" json;
   assert_int [ "version" ] 1 json;
@@ -14954,6 +15341,7 @@ let assert_invalid_replay_json label (json : Yojson.Safe.t) =
   | "map-proof-spoof" -> assert_map_proof_spoof_invalid_replay label json
   | "map-lookup-fail-closed" ->
       assert_map_lookup_fail_closed_invalid_replay label json
+  | "map-proof-output" -> assert_map_proof_output_invalid_replay label json
   | "direct-emitter" -> assert_direct_emitter_invalid_replay label json
   | kind -> failwith (label ^ " unsupported invalid replay payload " ^ kind))
 
@@ -15002,6 +15390,13 @@ let invalid_replay_coverage_cases cfg =
              Model.Invalid_family_map_lookup_fail_closed
              (Model.Invalid_map_lookup_fail_closed_payload fixture))
   in
+  let map_proof_output_cases =
+    Model.map_proof_output_fixtures ()
+    |> List.mapi (fun index fixture ->
+           case ~iteration:(-450 - index)
+             Model.Invalid_family_map_proof_output
+             (Model.Invalid_map_proof_output_payload fixture))
+  in
   let map_boundary_replay_cases =
     generated_map_replay_cases
     |> List.mapi (fun case_index replay_case ->
@@ -15014,7 +15409,8 @@ let invalid_replay_coverage_cases cfg =
     |> List.concat
   in
   base_cases @ map_abi_cases @ map_spoof_cases
-  @ map_lookup_fail_closed_cases @ map_boundary_replay_cases
+  @ map_lookup_fail_closed_cases @ map_proof_output_cases
+  @ map_boundary_replay_cases
 
 let assert_replay_coverage labels =
   let has replay_kind =
@@ -15029,6 +15425,7 @@ let assert_replay_coverage labels =
     "lowerer";
     "input-adapter";
     "proof-setup";
+    "proof-output";
     "direct-emitter";
   ]
   |> List.iter (fun replay_kind ->
@@ -15131,6 +15528,7 @@ let assert_production_generated_invalid_replay_summary label output_dir
     "map-abi-contract";
     "map-proof-spoof";
     "map-lookup-fail-closed";
+    "map-proof-output";
   ]
   |> List.iter (fun payload_kind ->
          assert_payload_kind_production_exact label payload_kind result);
