@@ -38,7 +38,11 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > copy leaves six `cabolRunDataListOpResidual 9776` goals over V3
 > `txInfoInputsToListData.go`, zero output-mapper anchors, twelve
 > `UnMapData` occurrences, and the concrete output-list environment at
-> `dbi_13`, so Bank-09 remains proof-bridge work rather than source
+> `dbi_13`. A current-run explicit list-normalized trace removes the
+> direct residual terms but still leaves six `isSuccessful` branches
+> below twelve `cabolContinueValue 9776` anchors; the matching normalized
+> theorem times out under a 300s cap with no `.olean`, so Bank-09 remains
+> prepared-CEK/value continuation proof-bridge work rather than source
 > Blasterization; Bank-10 now has
 > exact-one output-count and unique-output lovelace lowering in generated
 > UPLC but still times out in `CabolBlaster.Theorems` after
@@ -2150,6 +2154,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > goals. Do not promote the private mapped-list op-2 shortcut or a
 > definitional-equality theorem-prelude change alone; Bank-09 still needs
 > a stronger branch-local proof or continuation bridge.
+> A same-day explicit list-normalized trace in
+> `/tmp/cabol-bank09-current-run/bank-09-twin-bank.blaster` guardedly
+> unfolded the V3 input and V2 output mappers plus
+> `cabolRunDataListOpResidual`; it builds and removes direct residual
+> terms, leaving six `isSuccessful` branches, twelve
+> `cabolContinueValue 9776` anchors, thirty `txInfo*ToListData` anchors,
+> and twelve `UnMapData` occurrences in 23,094 lines. The matching
+> normalized Blaster theorem still timed out under a 300s shell cap after
+> replaying prep-CEK `Prepared`, with no
+> `TheoremsListNormBlaster.olean`. Do not promote mapper/list
+> normalization as Bank-09 closure; the remaining work is the prepared
+> CEK/value continuation tail or a smaller branch-local proof.
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
 > scratch bounded-list splitting plus broad simplification also timed out.

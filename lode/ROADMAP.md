@@ -4398,7 +4398,13 @@ dependencies.
   `txInfoInputsToListData.go`, zero output-mapper anchors, twelve
   `UnMapData` occurrences, and concrete output data at `dbi_13`. Do not
   spend another cycle on a plain full Bank-09 replay; the next work is a
-  mapped-input CEK continuation bridge or smaller branch-local proof.
+  mapped-input CEK continuation bridge or smaller branch-local proof. A
+  same-day explicit list-normalized trace in the current-run workspace
+  removes direct `cabolRunDataListOpResidual` terms but still leaves six
+  `isSuccessful` branches below twelve `cabolContinueValue 9776`
+  anchors; the matching normalized theorem timed out under a 300s cap
+  with no `.olean`. Do not spend the next Bank-09 pass on mapper/list
+  normalization.
   A fresh post-witness bank-10
   generated-project run builds `Prepared`, `Obligations`, and
   `Diagnostics`, but warmed `CabolBlaster.Theorems` still times out after

@@ -60,9 +60,12 @@
 > `cabolRunDataListOpResidual 9776` goals over the V3
 > `txInfoInputsToListData.go` mapper, no output-mapper residual, twelve
 > `UnMapData` occurrences, and the concrete output-list environment
-> visible as `dbi_13`. The full indexed theorem still stops below the
-> mapped-input CEK continuation, so the next Bank-09 step is a
-> continuation/proof bridge rather than source Blasterization. Bank-10 now
+> visible as `dbi_13`. A later current-run list-normalized trace removes
+> the direct residual terms but still leaves six `isSuccessful` branches
+> below twelve `cabolContinueValue 9776` anchors and a normalized theorem
+> timeout under a 300s cap, so the next Bank-09 step is a
+> prepared-CEK/value continuation proof bridge rather than source
+> Blasterization. Bank-10 now
 > has the current exact-one output-count and unique-output lovelace
 > lowering in its generated UPLC, but a fresh strict prep-CEK run still
 > times out in `CabolBlaster.Theorems` after `Spec`, `Prepared`, and
@@ -1886,6 +1889,22 @@ in the preserved package and emits six `isSuccessful` branches, six
 anchors, twelve `UnMapData` occurrences, and the concrete output-list
 environment at `dbi_13`. This confirms Bank-09 is not missing source
 Blasterization; it remains a mapped-input CEK continuation/proof bridge.
+
+2026-07-08 bank-09 list-normalized continuation probe: reusing the
+current-stack workspace at
+`/tmp/cabol-bank09-current-run/bank-09-twin-bank.blaster`, a scratch
+`CabolBlaster.TheoremsListNormTrace` guardedly unfolded the V3 input and
+V2 output list mappers plus `cabolRunDataListOpResidual` after the same
+`.prop`/`dsimp` boundary. It builds successfully and moves Bank-09 to
+the same continuation class as Bank-07/08: six `isSuccessful` branches,
+zero direct `cabolRunDataListOpResidual` terms, twelve
+`cabolContinueValue 9776` anchors, thirty `txInfo*ToListData` anchors,
+and twelve `UnMapData` occurrences in 23,094 log lines. The matching
+`CabolBlaster.TheoremsListNormBlaster` theorem still timed out under a
+300s shell cap after replaying prep-CEK `Prepared`, with no
+`TheoremsListNormBlaster.olean`. Do not spend the next Bank-09 pass on
+mapper/list normalization; target the prepared CEK/value continuation
+tail or a smaller branch-local proof.
 
 2026-07-02 bank-10 focused follow-up: a fresh generated-project run
 after the bank-input lovelace witness rebuilds `CabolBlaster.Prepared`,
