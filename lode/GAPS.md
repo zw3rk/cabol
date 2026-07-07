@@ -454,6 +454,19 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > pipefail-checked 60s replay records `EXIT:124`
 > (`/tmp/cabol-bank10-valuemap-bridge-simp-60.log`). Do not classify the
 > remaining blocker as a shallow source-equality rewrite.
+> A fresh non-reused current-run replay in
+> `/tmp/cabol-bank10-current-prop-run/bank-10-transfer.blaster` confirms
+> the current op-2 success-proposition fastpath is not enough: `Spec`,
+> prep-CEK `Prepared`, and `Obligations` rebuild, then
+> `CabolBlaster.Theorems` times out after 1200s
+> (`/tmp/cabol-bank10-current-prop-run.log`). A scratch
+> `Frame.CaseScrutinee` continuation step in
+> `/tmp/cabol-bank10-case-scrutinee-codex` compiles
+> `Blaster.Optimize.Rewriting.OptimizeApp`, but the copied Bank-10
+> theorem still times out with no `Theorems.olean` under a warmed 1200s
+> cap (`/tmp/cabol-bank10-case-scrutinee-theorems-1200.log`). Do not
+> promote CaseScrutinee stepping alone; the blocker remains deeper in the
+> native-asset/value-map continuation.
 > A fresh 2026-07-04 Bank-00 run with the productized known-case
 > proof-fastpath kept the generated workdir at
 > `/tmp/cabol-bank00-current-strict`; warm `CabolBlaster.Prepared`
@@ -2465,6 +2478,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`EXIT:124` under a warmed 60s cap, no `.olean`). Keep the next
 > Bank-10 helper on the whole prepared CEK/native-asset value-map
 > continuation, not another source-total equality bridge.
+> A fresh current-run replay in
+> `/tmp/cabol-bank10-current-prop-run/bank-10-transfer.blaster` then
+> confirmed the latest op-2 proposition helper still leaves Bank-10 at a
+> full 1200s `CabolBlaster.Theorems` timeout after `Spec`, `Prepared`,
+> and `Obligations` build. A copied-workspace CaseScrutinee fastpath
+> compiled (`/tmp/cabol-bank10-case-scrutinee-optapp.log`) but the
+> warmed theorem replay also timed out after 1200s
+> (`/tmp/cabol-bank10-case-scrutinee-theorems-1200.log`). Keep
+> CaseScrutinee frame stepping as useful local evidence only, not a
+> promoted Bank-10 fix.
 > A later bank-11 source-pruning pass removed proof-only config,
 > victim-owner mirror, attacker-key mirror, and bank-continuation-lovelace
 > assumptions plus matching unused metadata. A later source pass kept the

@@ -97,9 +97,17 @@
 > equality-simp copy in `/tmp/cabol-bank10-valuemap-bridge-codex` that
 > feeds `hSource7Eq` / `hSource9Eq` into the reduced tail also times out
 > after `Prepared` (`EXIT:124` under a warmed 60s cap, with the earlier
-> 300s run producing no `.olean`). Keep Bank-10 classified as
+> 300s run producing no `.olean`). A fresh non-reused run with the
+> current op-2 success-proposition fastpath in
+> `/tmp/cabol-bank10-current-prop-run` still times out only in
+> `CabolBlaster.Theorems` after the full 1200s cap, and a scratch
+> `Frame.CaseScrutinee` continuation step in
+> `/tmp/cabol-bank10-case-scrutinee-codex` compiles
+> `Blaster.Optimize.Rewriting.OptimizeApp` but also times out after a
+> warmed 1200s theorem replay. Keep Bank-10 classified as
 > native-asset/value-map continuation proof work, not missing source
-> Blasterization or a shallow source-equality rewrite.
+> Blasterization, shallow source-equality rewriting, or a single
+> CaseScrutinee-frame step.
 
 **Snapshot:** 85 example contracts total, including 52 under
 `examples/complex/`; 355 unit/regression `.cabol` contracts under
@@ -2372,6 +2380,27 @@ final `blaster` call. It still replayed `Prepared` and timed out with no
 pipefail-checked 60s replay records `EXIT:124` in
 `/tmp/cabol-bank10-valuemap-bridge-simp-60.log`. Do not retry a shallow
 value-total equality simplification as Bank-10 closure.
+
+2026-07-08 bank-10 current op-2 / CaseScrutinee follow-up: a fresh
+non-reused focused run with the current runner's op-2
+`cabolResidualListCasesProp` path preserved
+`/tmp/cabol-bank10-current-prop-run/bank-10-transfer.blaster`. It
+rebuilt the patched Blaster stack, `Spec`, prep-CEK `Prepared`, and
+`Obligations`, then timed out only in `CabolBlaster.Theorems` after the
+full 1200s Lake cap with the same nonrecursive 121,957-byte /
+1,487-line / 203-builtin profile (`/tmp/cabol-bank10-current-prop-run.log`).
+A scratch runner-side `Frame.CaseScrutinee` continuation step in the
+copied workspace `/tmp/cabol-bank10-case-scrutinee-codex` added concrete
+branch selection for known boolean scrutinees (`false` branch 0, `true`
+branch 1) to `cabolContinueValueSuccess`. The patched
+`Blaster.Optimize.Rewriting.OptimizeApp` compiled
+(`/tmp/cabol-bank10-case-scrutinee-optapp.log`), but the generated
+Bank-10 theorem still timed out with no `Theorems.olean`; the first 300s
+run and warmed 1200s replay are preserved at
+`/tmp/cabol-bank10-case-scrutinee-theorems-300.log` and
+`/tmp/cabol-bank10-case-scrutinee-theorems-1200.log`. Do not promote the
+CaseScrutinee frame step as Bank-10 closure; the remaining bridge is
+deeper in the native-asset/value-map continuation.
 
 2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
 drops proof-only config reference-input, inflated/owner datum-field, and

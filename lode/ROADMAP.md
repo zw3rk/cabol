@@ -4597,10 +4597,17 @@ dependencies.
   `/tmp/cabol-bank10-valuemap-bridge-codex` fed `hSource7Eq` /
   `hSource9Eq` into the reduced tail before `blaster`, but it still
   timed out after `Prepared` (`EXIT:124` under a warmed 60s cap, no
-  `.olean`; earlier 300s run also left no artifact). Keep the next
-  Bank-10 pass on the prepared CEK/native-asset value-map continuation or
-  a smaller semantic bridge, not mapper/list normalization, source
-  Blasterization, or a shallow source-total equality rewrite. A later
+  `.olean`; earlier 300s run also left no artifact). A fresh current-run
+  replay with the latest op-2 success-proposition fastpath in
+  `/tmp/cabol-bank10-current-prop-run/bank-10-transfer.blaster` still
+  timed out in `CabolBlaster.Theorems` after the full 1200s cap, and a
+  scratch `Frame.CaseScrutinee` continuation step in
+  `/tmp/cabol-bank10-case-scrutinee-codex` compiled but also timed out
+  under a warmed 1200s theorem replay. Keep the next Bank-10 pass on the
+  prepared CEK/native-asset value-map continuation or a smaller semantic
+  bridge, not mapper/list normalization, source Blasterization, a
+  shallow source-total equality rewrite, op-2 proposition rewriting, or
+  CaseScrutinee stepping alone. A later
   bank-04
   source-pruning pass removed
   proof-only config-reference, attacker-signature, and owner-datum
