@@ -9686,6 +9686,16 @@ def cabolDataListContainsBounded : Nat -> Data -> List Data -> Bool
   CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData (head :: tail) =
     Data.B head :: CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData tail := rfl
 
+@[simp] theorem cabolTxInfoOutputsToListData_nil :
+  CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ([] : List TxOut) = [] := rfl
+
+@[simp] theorem cabolTxInfoOutputsToListData_cons
+    (head : TxOut)
+    (tail : List TxOut) :
+  CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData (head :: tail) =
+    CardanoLedgerApi.IsData.Class.IsData.toData head ::
+      CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData tail := rfl
+
 @[simp] theorem cabolTxInfoDataField_validRange (ctx : ScriptContext) :
   cabolTxInfoDataField 7 ctx = some ctx.scriptContextTxInfo.txInfoValidRange := by
   rfl

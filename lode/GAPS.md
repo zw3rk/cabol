@@ -17,9 +17,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > remaining hard fixtures are now classified past source Blasterization.
 > Bank-00 is theorem/SMT proof-search after fast warmed
 > `CabolBlaster.Optimize`, with fresh selector/output-continuation
-> replays confirming signer/redeemer splitting is only trace progress and
-> the remaining bridge is the concrete `dbi_12` output-list CEK
-> continuation; Bank-09's
+> replays plus known TxOut/V3 TxInInfo data-list head and guarded
+> CEK-success fastpaths for lambdas, applications, variables, force/delay,
+> and the Bank-00 list/pair/data/integer builtins. Fresh exact traces now
+> show the full theorem still stops at the
+> `cabolRunDataListOpResidual 9762` signatory-mapper branch before the
+> concrete `dbi_12` output-list continuation; simple signatory splitting
+> is ruled out as closure, so the remaining bridge is either that mapper
+> residual or the same concrete `dbi_12` output/data/value continuation;
+> Bank-09's
 > residual-error proof is now
 > classified as a hand-isolated negative control, and a scratch
 > direct-recursive V3 input-mapper probe removes the private `go✝`
@@ -533,6 +539,73 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > facts as standalone fixes. The next useful Bank-00 pass should target a
 > narrow prepared CEK/helper bridge for the exact three-output data/value tail
 > after those facts are already available.
+> A 2026-07-07 production follow-up moved the useful output-list mapper
+> support into generated `CabolBlaster.Spec` as
+> `cabolTxInfoOutputsToListData_nil` and
+> `cabolTxInfoOutputsToListData_cons`. Focused generator tests pass, a fresh
+> `/tmp/cabol-bank00-output-list-spec/bank-00-core-invariant.blaster`
+> workspace builds `CabolBlaster.Spec` and `CabolBlaster.Obligations` under
+> `BLASTER_LAKE_PREP_CEK=1`, and a direct 300s theorem attempt builds
+> `Prepared` but still leaves no `Theorems.olean`
+> (`/tmp/cabol-bank00-output-list-theorems-300.log`). The mapper helper is
+> therefore productized proof support, not closure; keep the open work on the
+> exact three-output CEK/Data/value tail.
+> A same-day runner follow-up productized the next narrow proof-fastpath:
+> known TxInfo data-list mapper heads now reduce generated `TxOut` values
+> to explicit `Data.Constr` values, and V3 `TxInInfo` heads recursively
+> reduce their resolved outputs the same way. Manifest-runner regression
+> coverage asserts `cabolKnownTxInfoDataListHead?` and its cons-site use;
+> focused runner/driver/validator/audit checks pass. A fresh
+> `/tmp/cabol-bank00-head-data-fastpath/bank-00-core-invariant.blaster`
+> run builds `CabolBlaster.Optimize` in 1.9s with `Undetermined`, but a
+> direct 300s `CabolBlaster.Theorems` attempt still rebuilds `Prepared`
+> and leaves no `Theorems.olean`
+> (`/tmp/cabol-bank00-head-data-fastpath-theorems-300.log`). This keeps
+> Bank-00 open on the output/data/value CEK tail or an equivalent
+> source-fact bridge; it does not reopen source Blasterization.
+> A further same-day runner follow-up also routes generic list-to-data and
+> V3 `TxInInfo` resolved-output conversion through that head reducer, and
+> adds a narrow success-state reducer for the Bank-00 `IfThenElse` CEK
+> branch-frame shape. The real patched Bank-00 workspace
+> `/tmp/cabol-bank00-branch-frame-fastpath2/bank-00-core-invariant.blaster`
+> builds `CabolBlaster.Optimize` in 2.0s with `Undetermined`, but a direct
+> 300s `CabolBlaster.Theorems` attempt still times out after `Prepared`
+> replay and leaves no `Theorems.olean`
+> (`/tmp/cabol-bank00-branch-frame-theorems-300.log`). Manifest-runner,
+> CTF driver, manifest validator, CTF audit, and diff whitespace checks
+> pass. Treat this as proof-support only; do not retry the same shallow
+> branch-frame reducer as Bank-00 closure.
+> A later same-day guarded CEK-success fastpath extended the runner-side
+> `OptimizeApp.lean` reducer to value-argument-only (`ArgV`) builtin
+> application, `Lam`/`VLam`, environment lookup, `Apply`, `Force`,
+> `Delay`, `Builtin expectedArgs`, and the Bank-00 tail builtins
+> `HeadList`, `TailList`, `NullList`, `FstPair`, `SndPair`,
+> `UnConstrData`, `EqualsData`, `EqualsInteger`, and
+> `LessThanEqualsInteger`. The manifest-runner regression asserts the
+> `ArgV` guard and lambda/application helper surface. A fresh non-reused
+> Bank-00 replay in
+> `/tmp/cabol-bank00-cek-eval-argv-fastpath/bank-00-core-invariant.blaster`
+> compiled the real patched `OptimizeApp`, rebuilt `Spec`, prep-CEK
+> `Prepared`, `Obligations`, and `CabolBlaster.Optimize` in 1.4s with
+> `Undetermined`, but direct `CabolBlaster.Theorems` still timed out under
+> a 300s shell cap after `Prepared` replay and `PlutusCore.Data.Lemmas`,
+> with no `Theorems.olean`
+> (`/tmp/cabol-bank00-cek-eval-argv-fastpath-theorems-300.log`). Exact
+> `.prop` tracing built quickly
+> (`/tmp/cabol-bank00-cek-eval-argv-fastpath-prop-trace.log`, 4,591
+> lines) and still leaves `cabolRunDataListOpResidual 9762 ... 2` over
+> `CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData.go✝
+> txInfoSignatories`; `dbi_12` is already the concrete three-output
+> `ConstDataList`. Splitting `txInfoSignatories` from the bounded
+> one-signatory source hypothesis changes the trace to
+> `go✝ (head :: tail)` but the corresponding real proof still timed out
+> under 300s with no olean
+> (`/tmp/cabol-bank00-cek-eval-argv-fastpath-signer-split-proof-300b.log`).
+> Treat the guarded CEK reducer as reusable proof support, not Bank-00
+> closure; do not promote simple signatory splitting. The next Bank-00
+> pass should bridge the signatory mapper/null-list residual from the
+> signed-owner source fact or consume the concrete `dbi_12`
+> output/data/value continuation directly.
 > A follow-up Bank-00 CEK-frame scratch added definitional
 > `runSteps` rewrite lemmas for `Return (LeftApplicationToTerm ...)`,
 > `Eval (Apply ...)`, and `Eval (Builtin ...)` in the same
