@@ -633,10 +633,12 @@ framework work. The phase sections below remain the full specification.
    old-value/evidence status, the required lookup/membership evidence
    list, and promotion/IrSource blockers on both generated output-contract
    rows and redacted validation rows.
-   Unambiguous raw `contract.midnight-proof-runner-replay.json`
-   artifacts from the generated scenario matrix also report
-   `exactReplay: true`, while duplicate raw scenario shapes stay generic.
-   The production raw proof-runner expectation list now includes
+   Generated raw `contract.midnight-proof-runner-replay.json`
+   artifacts now persist `propertyReplay.scenario` alongside the raw
+   replay self-consistency contract, so duplicate Boolean identity and
+   `Uint<64>` range-failure shapes can be disambiguated without the
+   wrapper.
+   The production raw proof-runner expectation list includes
    `INSPECT-TALLYING-DIRECT-HANDOFF`, `RUNTIME-STRING-DIRECT-HANDOFF`,
    `UNSTRING-DIRECT-HANDOFF`, `STRING-POINTER-DIRECT-HANDOFF`, and
    `UNSTRING-POINTER-DIRECT-HANDOFF` and
@@ -644,8 +646,11 @@ framework work. The phase sections below remain the full specification.
    `PURE-GUARDED-UINT-DECREMENT-OFFICIAL`,
    `BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL`, plus
    `PURE-CONSTANT-CONCAT-OFFICIAL`; the full sixty-scenario
-   proof-runner replay-file property reports 120 supported files, 116
-   exact replays, and four intentionally generic duplicate raw shapes.
+   proof-runner replay-file property reports 120 supported files, 120
+   exact replays, and zero generic raw shapes. Legacy raw proof-runner
+   artifacts without `propertyReplay.scenario` still fall back to
+   shape-only matching and may remain generic when redaction leaves the
+   scenario ambiguous.
    Raw proof-runner validation rejects contradictory top-level versus
    `machineStatus` success, gate, and promotion fields and inconsistent
    `digestBinding.complete` values.
@@ -2081,10 +2086,11 @@ determinism matrix now has sixty scenarios including
 `IDX-RANGE` guard intent, and
 `verified-constant-bytes-concat-success` for zero-input local
 `PART-A`/`PART-B` concatenation returning `4142434445`. Production
-`cabol replay` now exact-recognizes
-the unambiguous raw proof-runner artifacts for those four runtime
-contracts, while still leaving duplicate raw shapes generic unless a
-wrapper scenario name disambiguates them.
+`cabol replay` now exact-recognizes generated raw proof-runner artifacts
+for the full sixty-scenario matrix when the generated raw artifact
+carries `propertyReplay.scenario`; legacy raw artifacts without that
+marker still use shape-only matching and can remain generic when
+redaction leaves duplicate shapes.
 
 | Order | Status at HEAD | Slice | Build exactly this | Acceptance evidence |
 | --- | --- | --- | --- | --- |
@@ -2137,9 +2143,12 @@ artifact's status, phase, code, outcome, diagnostic count, and diagnostic
 rows. A tampered manifest projection is rejected by the production
 validator. Raw `contract.midnight-proof-runner-replay.json` artifacts now
 also report `exactReplay: true` when they pass the same self-consistency
-checks and match exactly one known generated proof-runner scenario
-contract; duplicate raw Boolean identity and `Uint<64>` range-failure
-shapes remain valid but generic. The replay-file property tampers a raw
+checks and, for generated raw files, their persisted
+`propertyReplay.scenario` matches the known proof-runner expectation.
+Older raw Boolean identity and `Uint<64>` range-failure artifacts without
+that generated scenario marker remain valid but generic because their
+redacted shapes are intentionally duplicated. The replay-file property
+tampers a raw
 `machineStatus.officialSuccessAllowed` flag and requires production
 replay to reject the contradiction. The production raw expectation list
 now also covers the generated `INSPECT-TALLYING-DIRECT-HANDOFF` and
@@ -2148,8 +2157,9 @@ contracts plus `PURE-GUARDED-UINT-INCREMENT-OFFICIAL`,
 `PURE-GUARDED-UINT-DECREMENT-OFFICIAL`, and
 `BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL`; the full
 sixty-scenario proof-runner replay directory has
-60 wrappers and 60 raw artifacts, with 116 exact replays and four valid
-generic duplicate raw shapes. Production replay summaries now also
+60 wrappers and 60 raw artifacts, with 120 exact replays and zero
+generic replay entries after generated raw artifacts started persisting
+`propertyReplay.scenario`. Production replay summaries now also
 publish additive file-count aliases plus `exactReplayCount` and
 `genericReplayCount`; the generated invalid, proof-runner, and
 direct-comparison replay-file properties assert those fields against the

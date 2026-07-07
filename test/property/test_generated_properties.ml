@@ -9593,6 +9593,17 @@ let replace_json_field name value = function
   | `Assoc fields -> `Assoc ((name, value) :: List.remove_assoc name fields)
   | _ -> failwith ("cannot replace JSON field " ^ name ^ " on non-object")
 
+let add_json_string_list_member value = function
+  | `List values as json
+    when List.exists
+           (function
+             | `String existing -> String.equal existing value
+             | _ -> false)
+           values ->
+      json
+  | `List values -> `List (values @ [ `String value ])
+  | _ -> failwith ("cannot add member to non-string-list JSON field")
+
 let direct_emitter_source_ref
     (fixture : Model.malformed_direct_emitter_fixture) instruction_id =
   `Assoc
@@ -17982,6 +17993,15 @@ let assert_replay_artifact scenario json =
   assert_string [ "propertyReplay"; "assertOutcome" ] outcome json;
   assert_bool [ "propertyReplay"; "requiresRandomGenerator" ] false json;
   assert_bool [ "propertyReplay"; "privatePayloadsRedacted" ] true json;
+  (match json_string_path json [ "propertyReplay"; "scenario" ] with
+  | Some replay_scenario when String.equal replay_scenario (scenario_name scenario) ->
+      assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+        "propertyReplay.scenario" json
+  | Some replay_scenario ->
+      failwith
+        (Printf.sprintf "scenario %s replay artifact scenario expected %S, got %S"
+           (scenario_name scenario) (scenario_name scenario) replay_scenario)
+  | None -> ());
   assert_string_list_contains [ "propertyReplay"; "stableFields" ]
     "externalContractDecision.decisionStatus" json;
   assert_string_list_contains [ "propertyReplay"; "stableFields" ]
@@ -18580,7 +18600,10 @@ let scenario_matches_replay_artifact json scenario =
   let status, phase, code, outcome, _proof_outputs_expected =
     scenario_expectation scenario
   in
-  json_string_path json [ "contract" ] = Some (scenario_contract scenario)
+  (match json_string_path json [ "propertyReplay"; "scenario" ] with
+  | Some replay_scenario -> String.equal replay_scenario (scenario_name scenario)
+  | None -> true)
+  && json_string_path json [ "contract" ] = Some (scenario_contract scenario)
   && json_string_path json [ "status" ] = Some status
   && json_string_path json [ "machineStatus"; "phase" ] = Some phase
   && json_string_path json [ "machineStatus"; "code" ] = Some code
@@ -18627,6 +18650,11 @@ let assert_replay_artifact_self_consistency label json =
   assert_string [ "propertyReplay"; "assertOutcome" ] outcome json;
   assert_bool [ "propertyReplay"; "requiresRandomGenerator" ] false json;
   assert_bool [ "propertyReplay"; "privatePayloadsRedacted" ] true json;
+  (match json_string_path json [ "propertyReplay"; "scenario" ] with
+  | Some _ ->
+      assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+        "propertyReplay.scenario" json
+  | None -> ());
   assert_string_list_contains [ "propertyReplay"; "stableFields" ]
     "externalContractDecision.decisionStatus" json;
   assert_string_list_contains [ "propertyReplay"; "stableFields" ]
@@ -18956,6 +18984,30 @@ let assert_proof_runner_replay_files cfg =
   assert_production_proof_runner_raw_replay_tamper files;
   counts
 
+let add_generated_proof_runner_replay_scenario scenario artifact_json =
+  let replay_scenario = scenario_name scenario in
+  let property_replay =
+    match json_path artifact_json [ "propertyReplay" ] with
+    | Some (`Assoc fields) ->
+        let stable_fields =
+          match List.assoc_opt "stableFields" fields with
+          | Some stable_fields ->
+              add_json_string_list_member "propertyReplay.scenario"
+                stable_fields
+          | None -> `List [ `String "propertyReplay.scenario" ]
+        in
+        `Assoc
+          (("scenario", `String replay_scenario)
+          :: ("stableFields", stable_fields)
+          :: (fields |> List.remove_assoc "scenario"
+             |> List.remove_assoc "stableFields"))
+    | Some _ ->
+        failwith "cannot add generated proof-runner scenario to non-object propertyReplay"
+    | None ->
+        failwith "cannot add generated proof-runner scenario without propertyReplay"
+  in
+  replace_json_field "propertyReplay" property_replay artifact_json
+
 let write_proof_runner_replay_file cfg ~iteration ~scenario ~artifact_json
     ~manifest_json ~proof_index_json =
   match cfg.replay_output_dir with
@@ -18972,6 +19024,9 @@ let write_proof_runner_replay_file cfg ~iteration ~scenario ~artifact_json
           iteration (sanitize_filename (scenario_name scenario))
       in
       let raw_path = Filename.concat output_dir raw_filename in
+      let artifact_json =
+        add_generated_proof_runner_replay_scenario scenario artifact_json
+      in
       let json =
         `Assoc
           [

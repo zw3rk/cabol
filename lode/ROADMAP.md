@@ -345,14 +345,15 @@ direct-comparison scenario matrix now also report `exactReplay: true`
 when they match exactly one known scenario contract. Raw
 `contract.midnight-proof-runner-replay.json` artifacts from the generated
 proof-runner matrix now likewise report `exactReplay: true` when they
-pass raw self-consistency checks and match exactly one known scenario
-contract; the known duplicate Boolean identity and `Uint<64>`
-range-failure raw shapes stay valid generic replays. Raw proof-runner
-replay validation now rejects contradictory top-level versus
-`machineStatus` success, gate, and promotion fields. The current
-sixty-scenario proof-runner replay-file pass has 120 supported
-wrapper/raw files, 116 exact replays, and four generic duplicate raw
-shapes, with raw exact recognition covering generated
+pass raw self-consistency checks and, for generated raw files, carry a
+`propertyReplay.scenario` marker that matches the known scenario
+expectation. Legacy raw artifacts without that marker still fall back to
+shape-only matching and can remain generic when redaction leaves
+duplicate shapes. Raw proof-runner replay validation now rejects
+contradictory top-level versus `machineStatus` success, gate, and
+promotion fields. The current sixty-scenario proof-runner replay-file
+pass has 120 supported wrapper/raw files, 120 exact replays, and zero
+generic replay entries, with raw exact recognition covering generated
 `INSPECT ... TALLYING`, straight-line runtime `STRING` / `UNSTRING`
 delimiter and pointer contracts, and
 `PURE-GUARDED-UINT-INCREMENT-OFFICIAL` /

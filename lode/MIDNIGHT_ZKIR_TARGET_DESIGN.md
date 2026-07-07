@@ -4265,11 +4265,13 @@ membership, and selected-value/membership-binding evidence they still lack.
 | MZK-R | Final release gate | full-support acceptance gate | Close the release gate only after official `.zkir`, `.bzkir`, keys, source maps, manifest/proof index, ABI validation, proof input validation, private redaction, Compact comparison, property replay, and focused fixtures are all passing. | `STATE.md` records supported source subset, command names, artifact names, known gaps, and verification commands; this checklist is either complete or replaced by a maintenance checklist. |
 
 MZK-P replay validator note, 2026-07-07: production `cabol replay`
-exact-recognizes unambiguous raw proof-runner artifacts for generated
-source-level `INSPECT ... TALLYING`, the straight-line runtime
-`STRING` / `UNSTRING` delimiter and pointer contracts, and
-`BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL`. This is still artifact
-validation against known generated raw shapes, not the broader
+exact-recognizes generated raw proof-runner artifacts for the current
+sixty-scenario matrix when the raw artifact is self-consistent and its
+`propertyReplay.scenario` marker matches the known scenario
+expectation. Legacy raw artifacts without the generated scenario marker
+still fall back to shape-only matching and can remain generic when
+redaction leaves duplicate shapes. This is still artifact validation
+against known generated raw shapes, not the broader
 scenario/model/ABI/shrink replay runner.
 
 MZK-P map proof-output replay note, 2026-07-07: production
@@ -4479,8 +4481,8 @@ contracts, `PURE-GUARDED-UINT-INCREMENT-OFFICIAL`,
 `PURE-CONSTANT-CONCAT-OFFICIAL`, plus
 `BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL`; the
 sixty-scenario proof-runner replay-file pass reports
-120 supported files, 116 exact replays, and four valid generic duplicate
-raw shapes. Dynamic-loop
+120 supported files, 120 exact replays, and zero generic raw shapes for
+generated replay files. Dynamic-loop
 delimiter/pointer forms keep their dynamic source-shape blockers.
 
 2026-07-04 MZK-G/H/I/J addendum: the first remaining scalar
@@ -9726,9 +9728,12 @@ One hundred-sixty-third implementation slice (2026-07-06):
   machine diagnostics. When the raw artifact uniquely identifies a
   generated scenario, the mode also reruns the exact scenario assertion;
   redacted ambiguous artifacts, such as Boolean identity true/false
-  success, intentionally remain generic unless supplied through the
-  wrapper. Direct-comparison replay files and shrink replay commands
-  remain open PBT-J work.
+  success, intentionally remained generic at this slice unless supplied
+  through the wrapper. Generated raw proof-runner artifacts now persist
+  `propertyReplay.scenario`, so the current replay-file mode can
+  disambiguate those duplicate raw shapes without the wrapper.
+  Direct-comparison replay files and shrink replay commands remain open
+  PBT-J work.
 
 One hundred-sixty-fourth implementation slice (2026-07-06):
 
@@ -9925,16 +9930,18 @@ One hundred-seventy-second implementation slice (2026-07-06):
   promotion fields and checks `digestBinding.complete` against
   `digestBinding.missingDigestFields`; the replay-file property also
   tampers a raw machine-status flag to guard this path. Duplicate
-  generated raw shapes remain valid but generic: the Boolean identity
-  true/false success artifacts and the `Uint<64>` negative/overflow
-  range-failure artifacts are intentionally ambiguous without the wrapper
-  scenario name.
+  generated raw shapes remained valid but generic at this slice: the
+  Boolean identity true/false success artifacts and the `Uint<64>`
+  negative/overflow range-failure artifacts were intentionally ambiguous
+  without a scenario marker. The current generated raw artifacts persist
+  `propertyReplay.scenario`, so those duplicate shapes now exact-replay
+  without the wrapper.
 - At that slice, the proof-runner replay-schema property wrote the raw
   artifact next to each generated wrapper replay file, and replay-file
   validation reported 88 supported proof-runner files: 44 wrappers, 44 raw
   artifacts, 84 exact replays, and 4 valid generic raw artifacts. The
   active matrix is now 120 supported proof-runner files: 60 wrappers, 60
-  raw artifacts, 116 exact replays, and 4 valid generic raw artifacts.
+  raw artifacts, 120 exact replays, and 0 generic raw artifacts.
   Replay still does not invoke the generator, compiler, serializer, proof
   tool, proof runner, or Compact.
 - The production replay summary JSON now also exposes additive
@@ -10224,8 +10231,9 @@ One hundred-seventy-ninth/eightieth implementation slices (2026-07-06):
   `PURE-CONSTANT-CONCAT-OFFICIAL`, plus
   `BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL`. The generated proof-runner replay
   directory contains 60 wrappers and 60 raw replay artifacts, production
-  replay reports 120 supported/valid files, 116 exact replays, and the
-  same four intentional generic duplicate raw shapes,
+  replay reports 120 supported/valid files, 120 exact replays, and zero
+  generic replay entries because generated raw artifacts persist
+  `propertyReplay.scenario`,
   and the opt-in `midnight-proof-runner-replay-determinism` guard
   compares normalized wrapper/raw replay artifacts across two generated
   runs. The runtime delimiter and pointer wrappers now build their public
@@ -10302,9 +10310,10 @@ One hundred-eighty-second implementation slice (2026-07-07):
   replay-determinism properties assert this ownership. The focused
   replay-schema cycle is now sixty scenarios wide and the replay
   directory reports 60 wrappers, 60 raw artifacts, 120 supported
-  replay entries, 116 exact entries, and the four known generic duplicate
-  raw shapes, with `BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL` included
-  in raw exact recognition.
+  replay entries, 120 exact entries, and zero generic entries, with
+  `BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL` included in raw exact
+  recognition and duplicate proof-runner shapes disambiguated by
+  `propertyReplay.scenario`.
 - This advances MZK-P/PBT-H replay ownership only. It does not broaden
   fixed-byte ZKIR semantics, promote private/local byte packing, add
   dynamic slice/index/replacement shapes, or implement standalone

@@ -3516,6 +3516,23 @@ let validate_proof_runner_raw json =
       ~artifact:"contract.midnight-proof-runner-replay.json" json errors
   in
   let errors =
+    match string_path json [ "propertyReplay"; "scenario" ] with
+    | Some _ -> (
+        match string_list_path json [ "propertyReplay"; "stableFields" ] with
+        | Some fields
+          when List.exists
+                 (String.equal "propertyReplay.scenario")
+                 fields ->
+            errors
+        | Some _ ->
+            add_error errors
+              "propertyReplay.stableFields expected propertyReplay.scenario when propertyReplay.scenario is present"
+        | None ->
+            add_error errors
+              "propertyReplay.stableFields expected string array when propertyReplay.scenario is present" )
+    | None -> errors
+  in
+  let errors =
     errors
     |> require_bool_paths_equal json [ "officialZkir" ] [ "rawZkirEmitted" ]
     |> require_bool_paths_equal json [ "officialZkir" ]
@@ -3551,6 +3568,7 @@ let validate_proof_runner_raw json =
   else add_error errors "private payload bytesHex was not redacted"
 
 type proof_runner_raw_expectation = {
+  scenario : string option;
   contract : string;
   status : string;
   phase : string;
@@ -3565,11 +3583,12 @@ type proof_runner_raw_expectation = {
   missing_digest_fields : string list;
 }
 
-let proof_runner_expectation ?(proof_runner_succeeded = false)
+let proof_runner_expectation ?scenario ?(proof_runner_succeeded = false)
     ?(missing_digest_fields = []) contract status phase code outcome
     official_success trusted_success gate_status promotion_status
     replay_input_validation_status =
   {
+    scenario;
     contract;
     status;
     phase;
@@ -3584,16 +3603,16 @@ let proof_runner_expectation ?(proof_runner_succeeded = false)
     missing_digest_fields;
   }
 
-let proof_runner_verified contract =
-  proof_runner_expectation ~proof_runner_succeeded:true contract
+let proof_runner_verified ?scenario contract =
+  proof_runner_expectation ?scenario ~proof_runner_succeeded:true contract
     "proof-runner-prove-and-verify-succeeded-verified"
     "verification"
     "proof-runner-prove-and-verify-succeeded-verified"
     "success-verified" true true "proof-runner-success-trusted"
     "promoted-official-direct-zkir" "replay-input-valid"
 
-let proof_runner_input_failure contract phase code replay_status =
-  proof_runner_expectation
+let proof_runner_input_failure ?scenario contract phase code replay_status =
+  proof_runner_expectation ?scenario
     ~missing_digest_fields:[ "proofOutputDigest"; "verificationOutputDigest" ]
     contract
     "proof-runner-replay-input-validation-failed" phase code
@@ -3601,8 +3620,8 @@ let proof_runner_input_failure contract phase code replay_status =
     "proof-runner-not-successful" "proof-runner-not-successful"
     replay_status
 
-let proof_runner_output_failure phase code =
-  proof_runner_expectation "PURE-HASH-COMMITMENT"
+let proof_runner_output_failure ?scenario phase code =
+  proof_runner_expectation ?scenario "PURE-HASH-COMMITMENT"
     "proof-runner-output-validation-failed" phase code "runner-failed" false
     false "proof-runner-not-successful" "proof-runner-not-successful"
     "replay-input-valid"
@@ -3610,6 +3629,7 @@ let proof_runner_output_failure phase code =
 let proof_runner_raw_expectations =
   [
     proof_runner_expectation
+      ~scenario:"static-readiness"
       ~missing_digest_fields:
         [ "replayInputDigest"; "proofOutputDigest"; "verificationOutputDigest" ]
       "PURE-HASH-COMMITMENT"
@@ -3617,73 +3637,100 @@ let proof_runner_raw_expectations =
       "official-proof-runner-replay-inputs-not-supplied"
       "blocked-before-runner-invocation" false false
       "proof-runner-not-successful" "proof-runner-not-successful" "not-run";
-    proof_runner_expectation ~proof_runner_succeeded:true "PURE-HASH-COMMITMENT"
+    proof_runner_expectation ~scenario:"successful-replay"
+      ~proof_runner_succeeded:true "PURE-HASH-COMMITMENT"
       "proof-runner-prove-and-verify-succeeded-untrusted" "verification"
       "proof-runner-prove-and-verify-succeeded-untrusted"
       "success-untrusted" false false
       "blocked-unverified-proof-runner-contract"
       "blocked-unverified-proof-runner-contract" "replay-input-valid";
-    proof_runner_verified "PURE-HASH-COMMITMENT";
-    proof_runner_verified "PURE-BYTE-CONSTANT-OFFICIAL";
-    proof_runner_verified "PURE-FIELD-CONSTANT-OFFICIAL";
-    proof_runner_verified "READ-ONLY-LEDGER-DIRECT";
-    proof_runner_verified "READ-ONLY-LEDGER-BYTES";
-    proof_runner_verified "FIELD-IDENTITY-OFFICIAL";
-    proof_runner_input_failure "READ-ONLY-LEDGER-DIRECT" "input-adapter"
+    proof_runner_verified ~scenario:"verified-success" "PURE-HASH-COMMITMENT";
+    proof_runner_verified ~scenario:"verified-byte-constant-success"
+      "PURE-BYTE-CONSTANT-OFFICIAL";
+    proof_runner_verified ~scenario:"verified-field-constant-success"
+      "PURE-FIELD-CONSTANT-OFFICIAL";
+    proof_runner_verified ~scenario:"verified-ledger-success"
+      "READ-ONLY-LEDGER-DIRECT";
+    proof_runner_verified ~scenario:"verified-ledger-bytes-success"
+      "READ-ONLY-LEDGER-BYTES";
+    proof_runner_verified ~scenario:"verified-field-identity-success"
+      "FIELD-IDENTITY-OFFICIAL";
+    proof_runner_input_failure ~scenario:"ledger-snapshot-overflow"
+      "READ-ONLY-LEDGER-DIRECT" "input-adapter"
       "official-proof-runner-replay-integer-out-of-range:input-adapter:ledgerSnapshots:current_value"
       "replay-input-validation-failed";
-    proof_runner_input_failure "READ-ONLY-LEDGER-BYTES" "input-adapter"
+    proof_runner_input_failure ~scenario:"ledger-bytes-short-snapshot"
+      "READ-ONLY-LEDGER-BYTES" "input-adapter"
       "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:ledgerSnapshots:ledger_key"
       "replay-input-validation-failed";
-    proof_runner_input_failure "FIELD-IDENTITY-OFFICIAL" "input-adapter"
+    proof_runner_input_failure ~scenario:"field-identity-over-modulus"
+      "FIELD-IDENTITY-OFFICIAL" "input-adapter"
       "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:source_field"
       "replay-input-validation-failed";
-    proof_runner_input_failure "FIELD-IDENTITY-OFFICIAL" "input-adapter"
+    proof_runner_input_failure ~scenario:"field-identity-wrong-domain"
+      "FIELD-IDENTITY-OFFICIAL" "input-adapter"
       "official-proof-runner-replay-missing-integer:input-adapter:entryArguments:source_field"
       "replay-input-validation-failed";
-    proof_runner_input_failure "PURE-HASH-COMMITMENT" "input-adapter"
+    proof_runner_input_failure ~scenario:"overwide-public-input"
+      "PURE-HASH-COMMITMENT" "input-adapter"
       "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:passing_secret"
       "replay-input-validation-failed";
-    proof_runner_input_failure "PURE-HASH-COMMITMENT" "input-adapter"
+    proof_runner_input_failure ~scenario:"replay-invalid-json"
+      "PURE-HASH-COMMITMENT" "input-adapter"
       "official-proof-runner-replay-input-invalid-json" "invalid-json";
-    proof_runner_input_failure "PURE-HASH-COMMITMENT" "input-adapter"
+    proof_runner_input_failure ~scenario:"replay-top-level-array"
+      "PURE-HASH-COMMITMENT" "input-adapter"
       "official-proof-runner-replay-top-level-not-object"
       "replay-input-validation-failed";
-    proof_runner_input_failure "PURE-HASH-COMMITMENT" "input-adapter"
+    proof_runner_input_failure ~scenario:"replay-missing-entry-arguments-section"
+      "PURE-HASH-COMMITMENT" "input-adapter"
       "official-proof-runner-replay-section-missing:input-adapter:entryArguments"
       "replay-input-validation-failed";
-    proof_runner_expectation "PURE-HASH-COMMITMENT"
+    proof_runner_expectation ~scenario:"verifier-reject" "PURE-HASH-COMMITMENT"
       "proof-runner-verifier-rejected" "verifier-reject"
       "official-proof-runner-verifier-rejected" "runner-failed" false false
       "proof-runner-not-successful" "proof-runner-not-successful"
       "replay-input-valid";
-    proof_runner_expectation "PURE-HASH-COMMITMENT"
+    proof_runner_expectation ~scenario:"contract-reject" "PURE-HASH-COMMITMENT"
       "proof-runner-contract-rejected" "contract-reject"
       "MIDNIGHT-CONTRACT-REJECT" "runner-failed" false false
       "proof-runner-not-successful" "proof-runner-not-successful"
       "replay-input-valid";
-    proof_runner_output_failure "proof-output"
+    proof_runner_output_failure ~scenario:"proof-output-circuit-mismatch"
+      "proof-output"
       "official-proof-runner-output-circuit-mismatch:proof-output:circuit";
-    proof_runner_output_failure "proof-output"
+    proof_runner_output_failure ~scenario:"proof-output-not-object"
+      "proof-output"
       "official-proof-runner-proof-output-not-object:proof-output:proofOutput";
-    proof_runner_output_failure "verification"
+    proof_runner_output_failure ~scenario:"verification-circuit-mismatch"
+      "verification"
       "official-proof-runner-verification-circuit-mismatch";
-    proof_runner_output_failure "verification"
+    proof_runner_output_failure ~scenario:"verification-output-not-object"
+      "verification"
       "official-proof-runner-verification-output-not-object";
-    proof_runner_output_failure "verification"
+    proof_runner_output_failure ~scenario:"verification-success-conflict"
+      "verification"
       "official-proof-runner-verification-success-flag-conflict";
-    proof_runner_output_failure "verification"
+    proof_runner_output_failure ~scenario:"verification-success-not-boolean"
+      "verification"
       "official-proof-runner-verification-success-flag-not-boolean";
-    proof_runner_verified "DISCLOSED-LEDGER-WRITE-OFFICIAL";
-    proof_runner_verified "DISCLOSED-LEDGER-BYTES-OFFICIAL";
-    proof_runner_verified "DISCLOSED-LEDGER-FIELD-OFFICIAL";
-    proof_runner_verified "BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL";
-    proof_runner_verified "WITNESS-HASH-DISCLOSE-OFFICIAL";
-    proof_runner_input_failure "WITNESS-HASH-DISCLOSE-OFFICIAL"
+    proof_runner_verified ~scenario:"verified-disclosed-write-success"
+      "DISCLOSED-LEDGER-WRITE-OFFICIAL";
+    proof_runner_verified ~scenario:"verified-disclosed-bytes-success"
+      "DISCLOSED-LEDGER-BYTES-OFFICIAL";
+    proof_runner_verified ~scenario:"verified-disclosed-field-success"
+      "DISCLOSED-LEDGER-FIELD-OFFICIAL";
+    proof_runner_verified ~scenario:"verified-branch-field-ledger-write-success"
+      "BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL";
+    proof_runner_verified ~scenario:"verified-witness-hash-disclose-success"
+      "WITNESS-HASH-DISCLOSE-OFFICIAL";
+    proof_runner_input_failure ~scenario:"witness-hash-short-return"
+      "WITNESS-HASH-DISCLOSE-OFFICIAL"
       "proof-setup"
       "official-proof-runner-replay-bytes-wrong-exact-width:proof-setup:witnessReturns:get_local_witness"
       "replay-input-validation-failed";
-    proof_runner_expectation ~proof_runner_succeeded:true
+    proof_runner_expectation ~scenario:"verified-incomplete-replay-coverage"
+      ~proof_runner_succeeded:true
       "PRIVACY-BULLETIN-BOARD"
       "proof-runner-prove-and-verify-succeeded-incomplete-replay-coverage"
       "replay-coverage"
@@ -3691,52 +3738,85 @@ let proof_runner_raw_expectations =
       "success-trusted-incomplete-replay-coverage" false true
       "blocked-incomplete-proof-circuit-replay-coverage"
       "blocked-incomplete-proof-circuit-replay-coverage" "replay-input-valid";
-    proof_runner_verified "BOOLEAN-IDENTITY-OFFICIAL";
-    proof_runner_verified "BOOLEAN-IDENTITY-OFFICIAL";
-    proof_runner_input_failure "BOOLEAN-IDENTITY-OFFICIAL" "input-adapter"
+    proof_runner_verified ~scenario:"verified-boolean-identity-success"
+      "BOOLEAN-IDENTITY-OFFICIAL";
+    proof_runner_verified ~scenario:"verified-boolean-identity-false-success"
+      "BOOLEAN-IDENTITY-OFFICIAL";
+    proof_runner_input_failure ~scenario:"boolean-identity-wrong-domain"
+      "BOOLEAN-IDENTITY-OFFICIAL" "input-adapter"
       "official-proof-runner-replay-missing-boolean:input-adapter:entryArguments:flag"
       "replay-input-validation-failed";
-    proof_runner_verified "PURE-BOOLEAN-VALUE-CONSTANT-OFFICIAL";
-    proof_runner_expectation ~proof_runner_succeeded:true
+    proof_runner_verified ~scenario:"verified-boolean-value-constant-success"
+      "PURE-BOOLEAN-VALUE-CONSTANT-OFFICIAL";
+    proof_runner_expectation ~scenario:"verified-bulletin-bundle-success"
+      ~proof_runner_succeeded:true
       "PRIVACY-BULLETIN-BOARD"
       "proof-runner-prove-and-verify-succeeded-verified" "verification"
       "proof-runner-prove-and-verify-succeeded-verified"
       "success-verified" true true "proof-runner-success-trusted"
       "promoted-official-direct-zkir" "replay-bundle-inputs-valid";
-    proof_runner_verified "READ-ONLY-LEDGER-GROUP-LEAF";
-    proof_runner_verified "PURE-CONSTANT-ARITHMETIC-OFFICIAL";
-    proof_runner_verified "PURE-UNIT-EXIT-OFFICIAL";
-    proof_runner_verified "PURE-UNIT-GOBACK-OFFICIAL";
-    proof_runner_verified "PURE-IDENTITY-OFFICIAL";
-    proof_runner_verified "PURE-IDENTITY-UINT-OFFICIAL";
-    proof_runner_verified "STRING-FIXED-BYTE-CONCAT-OFFICIAL";
-    proof_runner_verified "PURE-CONSTANT-CONCAT-OFFICIAL";
-    proof_runner_verified "PURE-OCTET-LENGTH-OFFICIAL";
-    proof_runner_verified "PURE-SLICE-OFFICIAL";
-    proof_runner_verified "PURE-FIXED-BYTE-INDEX-OFFICIAL";
-    proof_runner_verified "INSPECT-REPLACING-DIRECT-HANDOFF";
-    proof_runner_verified "INSPECT-REPLACING-FIRST-DIRECT-HANDOFF";
-    proof_runner_verified "INSPECT-REPLACING-LEADING-DIRECT-HANDOFF";
-    proof_runner_verified "INSPECT-TALLYING-DIRECT-HANDOFF";
-    proof_runner_verified "RUNTIME-STRING-DIRECT-HANDOFF";
-    proof_runner_verified "UNSTRING-DIRECT-HANDOFF";
-    proof_runner_verified "STRING-POINTER-DIRECT-HANDOFF";
-    proof_runner_verified "UNSTRING-POINTER-DIRECT-HANDOFF";
-    proof_runner_verified "PURE-GUARDED-UINT-INCREMENT-OFFICIAL";
-    proof_runner_verified "PURE-GUARDED-UINT-DECREMENT-OFFICIAL";
-    proof_runner_input_failure "PURE-IDENTITY-OFFICIAL" "input-adapter"
+    proof_runner_verified ~scenario:"verified-ledger-group-leaf-success"
+      "READ-ONLY-LEDGER-GROUP-LEAF";
+    proof_runner_verified ~scenario:"verified-uint64-constant-arithmetic-success"
+      "PURE-CONSTANT-ARITHMETIC-OFFICIAL";
+    proof_runner_verified ~scenario:"verified-unit-exit-success"
+      "PURE-UNIT-EXIT-OFFICIAL";
+    proof_runner_verified ~scenario:"verified-unit-goback-success"
+      "PURE-UNIT-GOBACK-OFFICIAL";
+    proof_runner_verified ~scenario:"verified-byte-identity-success"
+      "PURE-IDENTITY-OFFICIAL";
+    proof_runner_verified ~scenario:"verified-uint64-identity-success"
+      "PURE-IDENTITY-UINT-OFFICIAL";
+    proof_runner_verified ~scenario:"verified-string-fixed-byte-concat-success"
+      "STRING-FIXED-BYTE-CONCAT-OFFICIAL";
+    proof_runner_verified ~scenario:"verified-constant-bytes-concat-success"
+      "PURE-CONSTANT-CONCAT-OFFICIAL";
+    proof_runner_verified ~scenario:"verified-fixed-byte-length-success"
+      "PURE-OCTET-LENGTH-OFFICIAL";
+    proof_runner_verified ~scenario:"verified-fixed-byte-slice-success"
+      "PURE-SLICE-OFFICIAL";
+    proof_runner_verified ~scenario:"verified-fixed-byte-index-success"
+      "PURE-FIXED-BYTE-INDEX-OFFICIAL";
+    proof_runner_verified ~scenario:"verified-inspect-replacing-success"
+      "INSPECT-REPLACING-DIRECT-HANDOFF";
+    proof_runner_verified ~scenario:"verified-inspect-replacing-first-success"
+      "INSPECT-REPLACING-FIRST-DIRECT-HANDOFF";
+    proof_runner_verified ~scenario:"verified-inspect-replacing-leading-success"
+      "INSPECT-REPLACING-LEADING-DIRECT-HANDOFF";
+    proof_runner_verified ~scenario:"verified-inspect-tallying-success"
+      "INSPECT-TALLYING-DIRECT-HANDOFF";
+    proof_runner_verified ~scenario:"verified-runtime-string-delimiter-success"
+      "RUNTIME-STRING-DIRECT-HANDOFF";
+    proof_runner_verified ~scenario:"verified-runtime-unstring-delimiter-success"
+      "UNSTRING-DIRECT-HANDOFF";
+    proof_runner_verified ~scenario:"verified-runtime-string-pointer-success"
+      "STRING-POINTER-DIRECT-HANDOFF";
+    proof_runner_verified ~scenario:"verified-runtime-unstring-pointer-success"
+      "UNSTRING-POINTER-DIRECT-HANDOFF";
+    proof_runner_verified ~scenario:"verified-uint64-guarded-increment-success"
+      "PURE-GUARDED-UINT-INCREMENT-OFFICIAL";
+    proof_runner_verified ~scenario:"verified-uint64-guarded-decrement-success"
+      "PURE-GUARDED-UINT-DECREMENT-OFFICIAL";
+    proof_runner_input_failure ~scenario:"byte-identity-short-input"
+      "PURE-IDENTITY-OFFICIAL" "input-adapter"
       "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:source_value"
       "replay-input-validation-failed";
-    proof_runner_input_failure "PURE-IDENTITY-UINT-OFFICIAL" "input-adapter"
+    proof_runner_input_failure ~scenario:"uint64-identity-negative"
+      "PURE-IDENTITY-UINT-OFFICIAL" "input-adapter"
       "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:source_value"
       "replay-input-validation-failed";
-    proof_runner_input_failure "PURE-IDENTITY-UINT-OFFICIAL" "input-adapter"
+    proof_runner_input_failure ~scenario:"uint64-identity-overflow"
+      "PURE-IDENTITY-UINT-OFFICIAL" "input-adapter"
       "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:source_value"
       "replay-input-validation-failed";
   ]
 
 let proof_runner_raw_expectation_matches json expected =
-  string_path json [ "contract" ] = Some expected.contract
+  (match (string_path json [ "propertyReplay"; "scenario" ], expected.scenario) with
+  | Some actual, Some expected -> String.equal actual expected
+  | Some _, None -> false
+  | None, _ -> true)
+  && string_path json [ "contract" ] = Some expected.contract
   && string_path json [ "status" ] = Some expected.status
   && string_path json [ "machineStatus"; "phase" ] = Some expected.phase
   && string_path json [ "machineStatus"; "code" ] = Some expected.code

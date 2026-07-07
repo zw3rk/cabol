@@ -6794,10 +6794,13 @@ exactly one known comparison scenario; valid but unknown or ambiguous raw
 comparison artifacts remain generic. Raw
 `contract.midnight-proof-runner-replay.json` artifacts from the generated
 proof-runner matrix now also report `exactReplay: true` when they are
-self-consistent and match exactly one known scenario contract. The full
-generated proof-runner replay directory contains 60 wrappers and 60 raw
-artifacts; production replay reports 116 exact files and keeps the four
-known duplicate raw shapes generic. Unambiguous raw exact recognition now
+self-consistent and, for generated raw files, carry a
+`propertyReplay.scenario` marker that matches the known scenario
+expectation. The full generated proof-runner replay directory contains
+60 wrappers and 60 raw artifacts; production replay reports 120 exact
+files and zero generic entries. Raw artifacts without the generated
+scenario marker still use shape-only matching and can remain generic
+when redaction leaves duplicate shapes. Raw exact recognition now
 includes generated source-level `INSPECT ... TALLYING`, the four
 straight-line runtime `STRING` / `UNSTRING` delimiter and pointer
 contracts, `PURE-GUARDED-UINT-INCREMENT-OFFICIAL`,
