@@ -1022,7 +1022,7 @@ let midnight_preview_projects_map_lookup_evidence _ =
       "blockedRowCount" 1 map_summary;
     assert_json_int
       "midnightPreviewSummary.officialDirectText.mapLookupEvidenceLoweringSummary"
-      "candidateBlockerCount" 3 map_summary;
+      "candidateBlockerCount" 2 map_summary;
     assert_json_string
       "midnightPreviewSummary.officialDirectText.mapLookupEvidenceLoweringSummary"
       "promotionPolicy"
@@ -1038,11 +1038,13 @@ let midnight_preview_projects_map_lookup_evidence _ =
          (( = )
             (`String "official-irsource-map-lookup-membership-proof-missing"))
          blockers);
-    assert_bool "map lookup summary names map-role blocker"
-      (List.exists
-         (( = )
-            (`String "official-irsource-map-lookup-map-wire-role-unsupported"))
-         blockers);
+    assert_bool "map lookup summary no longer names map-role blocker"
+      (not
+         (List.exists
+            (( = )
+               (`String
+                 "official-irsource-map-lookup-map-wire-role-unsupported"))
+            blockers));
     assert_bool "map lookup summary names selected-value membership blocker"
       (List.exists
          (( = )

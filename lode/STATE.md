@@ -4711,8 +4711,12 @@ matched selected-entry commitments plus selected-value proof inputs as
 redacted `derivedProofInputs` rows without increasing
 `requiredReplayInputCount`. The IrSource path reports
 `mapRootProofInputBound: true` for this snapshot-root candidate path and
-blocks with map-specific proof obligations instead of the old generic
-unsupported opcode. Map lookup still needs actual IrSource/proof
+resolves `mapInputWireId` roles through reference-equivalent map wires,
+so a lookup whose receiver is a `wire.expr.reference` output inherits the
+underlying ledger/linkage/public map role instead of carrying a
+presemantic map-wire-role blocker. It still blocks with map-specific
+proof obligations instead of the old generic unsupported opcode. Map
+lookup still needs actual IrSource/proof
 semantics for membership/non-membership policy, selected-value
 membership binding beyond the public proof input, and generated
 proof-runner artifacts before it can be considered covered. The
@@ -4724,9 +4728,10 @@ The manifest/proof-index `officialDirectText` summary, opt-in CLI
 summary, and LSP preview now project those candidate
 `mapLookupEvidenceLowering` rows through a redacted
 `mapLookupEvidenceLoweringSummary`, including row counts, blocked-row
-counts, circuit names, blocker codes, bound/unbound proof flags, and the
-fail-closed promotion policy. This projection is navigation and review
-metadata only; it does not make map lookup official ZKIR.
+counts, circuit names, the two remaining semantic blocker codes,
+bound/unbound proof flags, and the fail-closed promotion policy. This
+projection is navigation and review metadata only; it does not make map
+lookup official ZKIR.
 Unverified runner success, verifier rejection, other bad
 replay inputs, stale artifacts, disclosed writes, whole-group ledger
 returns, actual map lookup ledger reads, witnesses, and the

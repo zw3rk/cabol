@@ -2049,8 +2049,11 @@ entry below is retained as shipped context, not as the next task.
    public proof input, marks that snapshot commitment as the bound
    snapshot-root proof input, binds a `Bytes<32>` selected-entry commitment proof
    input, emits an official v2 `assert` over folded selected key/value
-   hash-equality checks, and binds the selected value output to a
-   selected-value proof input. It still blocks on explicit
+   hash-equality checks, binds the selected value output to a
+   selected-value proof input, and resolves map input roles through
+   reference-equivalent map wires so `wire.expr.reference` lookup
+   receivers inherit the underlying ledger/linkage/public map role. It
+   still blocks on explicit
    membership-proof and selected-value membership-binding
    obligations. Replay artifacts now reject top-level replay-supplied
    `derivedProofInputs`, `mapLookupEvidence`, `membershipProof`, and
@@ -7327,6 +7330,25 @@ Seventy-fifth implementation slice (2026-07-03):
   selected-value membership binding still remain blockers, so this is
   still not official map lookup promotion; duplicate-key policy and
   selected-entry assertion were closed by later slices.
+
+Current implementation slice (2026-07-07):
+
+- Map lookup IrSource blocker analysis now resolves `mapInputWireId`
+  through reference-equivalent wires. A lookup receiver lowered through
+  `wire.expr.reference` is accepted when its source-equivalent map wire
+  has a ledger, ledger-read, public-input, public-argument, or linkage
+  role and a map-shaped type.
+- The CLI/LSP `mapLookupEvidenceLoweringSummary` for the well-typed
+  `LEDGER-MAP-LOOKUP.lookup_balance` path now reports two remaining
+  candidate blockers:
+  `official-irsource-map-lookup-membership-proof-missing` and
+  `official-irsource-map-lookup-selected-value-membership-binding-missing`.
+  `official-irsource-map-lookup-map-wire-role-unsupported` is retained as
+  a malformed/reference-unresolved fallback, but no longer appears for
+  valid reference-backed map receivers.
+- This remains a presemantic cleanup only. It does not promote map
+  lookup, does not scalarize whole maps, and does not claim membership or
+  selected-value membership proof support.
 
 Eighty-first implementation slice (2026-07-03):
 

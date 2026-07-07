@@ -616,8 +616,11 @@ for this candidate path, binds selected map values as explicit proof
 inputs, and binds a `Bytes<32>` selected-entry commitment proof input with an
 official v2 `assert` over the folded selected key/value hash-equality
 checks. The boundary, replay report, and `mapLookupEvidenceLowering` rows
-now also name the blocked `membershipProof` and
-`selectedValueMembershipBinding` contracts explicitly. Map lookup still
+now also resolve map input roles through reference-equivalent map wires
+and name the blocked `membershipProof` and
+`selectedValueMembershipBinding` contracts explicitly. The CLI/LSP
+`mapLookupEvidenceLoweringSummary` now reports only those two semantic
+blockers for the well-typed simple lookup path. Map lookup still
 needs in-circuit membership/non-membership and selected-value
 membership-binding semantics before it can produce generated
 proof-runner artifacts. Duplicate-key rejection is enforced as an

@@ -2496,6 +2496,37 @@ let json_int_value name json =
   | Some (`Intlit value) -> parse_int_opt value
   | _ -> None
 
+let reference_input_output_wire_ids instruction =
+  match (instruction.opcode, instruction.encoder_payload) with
+  | Expr_reference, Some payload -> (
+      match
+        ( json_string_value "sourceValueWireId" payload,
+          json_string_value "outputExpressionWireId" payload )
+      with
+      | Some source_wire_id, Some output_wire_id ->
+          Some (source_wire_id, output_wire_id)
+      | _ -> None)
+  | _ -> None
+
+let equivalent_reference_wire_ids circuit seed_wire_id =
+  let rec loop seen frontier =
+    match frontier with
+    | [] -> seen
+    | wire_id :: rest ->
+        if List.mem wire_id seen then loop seen rest
+        else
+          let next =
+            circuit.instructions
+            |> List.filter_map reference_input_output_wire_ids
+            |> List.filter_map (fun (source_wire_id, output_wire_id) ->
+                   if String.equal wire_id source_wire_id then Some output_wire_id
+                   else if String.equal wire_id output_wire_id then Some source_wire_id
+                   else None)
+          in
+          loop (wire_id :: seen) (rest @ next)
+  in
+  loop [] [ seed_wire_id ] |> unique_strings
+
 let length_property_static_vector_receiver instruction receiver_wire_id =
   match (instruction.opcode, instruction.encoder_payload) with
   | Expr_length_property, Some payload ->
@@ -7456,6 +7487,54 @@ let map_lookup_wire_role_supported = function
   | Some (Ledger | Ledger_read | Public_input | Public_argument | Linkage) -> true
   | _ -> false
 
+type map_lookup_wire_role_resolution =
+  | Map_lookup_wire_unresolved
+  | Map_lookup_wire_not_map
+  | Map_lookup_wire_role_unsupported of wire_role option
+  | Map_lookup_wire_role_supported of wire_role option
+
+let map_lookup_wire_role_resolution circuit wire_id =
+  match wire_by_id circuit.wires wire_id with
+  | None -> Map_lookup_wire_unresolved
+  | Some _ ->
+      let map_wires =
+        equivalent_reference_wire_ids circuit wire_id
+        |> List.filter_map (wire_by_id circuit.wires)
+        |> List.filter (fun (wire : wire) -> map_shaped_type wire.typ)
+      in
+      if map_wires = [] then Map_lookup_wire_not_map
+      else
+        match
+          List.find_opt
+            (fun (wire : wire) -> map_lookup_wire_role_supported wire.role)
+            map_wires
+        with
+        | Some wire -> Map_lookup_wire_role_supported wire.role
+        | None ->
+            let role =
+              match wire_by_id circuit.wires wire_id with
+              | Some wire when map_shaped_type wire.typ -> wire.role
+              | _ -> (List.hd map_wires).role
+            in
+            Map_lookup_wire_role_unsupported role
+
+let map_lookup_wire_blockers circuit wire_id =
+  match map_lookup_wire_role_resolution circuit wire_id with
+  | Map_lookup_wire_unresolved ->
+      [ "official-irsource-map-lookup-map-wire-unresolved" ]
+  | Map_lookup_wire_not_map ->
+      [ "official-irsource-map-lookup-map-wire-not-map" ]
+  | Map_lookup_wire_role_unsupported _ ->
+      [ "official-irsource-map-lookup-map-wire-role-unsupported" ]
+  | Map_lookup_wire_role_supported _ -> []
+
+let map_lookup_wire_resolved_role circuit wire_id =
+  match map_lookup_wire_role_resolution circuit wire_id with
+  | Map_lookup_wire_role_supported role
+  | Map_lookup_wire_role_unsupported role ->
+      role
+  | Map_lookup_wire_unresolved | Map_lookup_wire_not_map -> None
+
 let data_constr_extraction_input_bound circuit ~instruction_id ~output_wire_id =
   List.exists
     (fun
@@ -7669,13 +7748,7 @@ let lower_map_lookup_instruction ctx circuit instruction =
             | None -> [ "official-irsource-map-lookup-map-type-unsupported" ]
           in
           let map_wire_blockers =
-            match wire_by_id circuit.wires map_wire_id with
-            | None -> [ "official-irsource-map-lookup-map-wire-unresolved" ]
-            | Some wire when not (map_shaped_type wire.typ) ->
-                [ "official-irsource-map-lookup-map-wire-not-map" ]
-            | Some wire when not (map_lookup_wire_role_supported wire.role) ->
-                [ "official-irsource-map-lookup-map-wire-role-unsupported" ]
-            | Some _ -> []
+            map_lookup_wire_blockers circuit map_wire_id
           in
           let key_width_blockers =
             match key_type with
@@ -8259,37 +8332,6 @@ let uint_literal_wire_z circuit wire_id =
   | Some (Ok digits) -> z_of_uint_digits digits
   | Some (Error reason) -> Error reason
   | None -> Error "not-literal"
-
-let reference_input_output_wire_ids instruction =
-  match (instruction.opcode, instruction.encoder_payload) with
-  | Expr_reference, Some payload -> (
-      match
-        ( json_string_value "sourceValueWireId" payload,
-          json_string_value "outputExpressionWireId" payload )
-      with
-      | Some source_wire_id, Some output_wire_id ->
-          Some (source_wire_id, output_wire_id)
-      | _ -> None)
-  | _ -> None
-
-let equivalent_reference_wire_ids circuit seed_wire_id =
-  let rec loop seen frontier =
-    match frontier with
-    | [] -> seen
-    | wire_id :: rest ->
-        if List.mem wire_id seen then loop seen rest
-        else
-          let next =
-            circuit.instructions
-            |> List.filter_map reference_input_output_wire_ids
-            |> List.filter_map (fun (source_wire_id, output_wire_id) ->
-                   if String.equal wire_id source_wire_id then Some output_wire_id
-                   else if String.equal wire_id output_wire_id then Some source_wire_id
-                   else None)
-          in
-          loop (wire_id :: seen) (rest @ next)
-  in
-  loop [] [ seed_wire_id ] |> unique_strings
 
 let uint64_wire_id circuit wire_id =
   wire_type circuit wire_id = Some uint64_type
@@ -9139,13 +9181,7 @@ let map_lookup_static_blockers circuit instruction =
             | None -> [ "official-irsource-map-lookup-map-type-unsupported" ]
           in
           let map_wire_blockers =
-            match wire_by_id circuit.wires map_wire_id with
-            | None -> [ "official-irsource-map-lookup-map-wire-unresolved" ]
-            | Some wire when not (map_shaped_type wire.typ) ->
-                [ "official-irsource-map-lookup-map-wire-not-map" ]
-            | Some wire when not (map_lookup_wire_role_supported wire.role) ->
-                [ "official-irsource-map-lookup-map-wire-role-unsupported" ]
-            | Some _ -> []
+            map_lookup_wire_blockers circuit map_wire_id
           in
           let key_width_blockers =
             match key_type with
@@ -9252,7 +9288,7 @@ let map_lookup_lowering_evidence_json circuit =
              let map_role =
                match map_wire_id with
                | None -> None
-               | Some wire_id -> wire_role circuit wire_id
+               | Some wire_id -> map_lookup_wire_resolved_role circuit wire_id
              in
              let key_role =
                match key_wire_id with

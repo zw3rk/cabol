@@ -2298,7 +2298,7 @@ let test_midnight_cli_summary_projects_map_lookup_evidence _ =
       "mapLookupEvidenceLoweringSummary";
       "candidateBlockerCount";
     ]
-    3 summary;
+    2 summary;
   assert_json_string_path "CLI summary map evidence promotion policy"
     [
       "officialDirectText";
@@ -2319,14 +2319,6 @@ let test_midnight_cli_summary_projects_map_lookup_evidence _ =
     ]
     "official-irsource-map-lookup-membership-proof-missing" summary;
   assert_json_string_list_contains_path
-    "CLI summary map evidence map-role blockers"
-    [
-      "officialDirectText";
-      "mapLookupEvidenceLoweringSummary";
-      "candidateBlockers";
-    ]
-    "official-irsource-map-lookup-map-wire-role-unsupported" summary;
-  assert_json_string_list_contains_path
     "CLI summary map evidence selected-value blockers"
     [
       "officialDirectText";
@@ -2335,6 +2327,28 @@ let test_midnight_cli_summary_projects_map_lookup_evidence _ =
     ]
     "official-irsource-map-lookup-selected-value-membership-binding-missing"
     summary;
+  let candidate_blockers =
+    json_path
+      [
+        "officialDirectText";
+        "mapLookupEvidenceLoweringSummary";
+        "candidateBlockers";
+      ]
+      summary
+    |> function
+    | `List blockers -> blockers
+    | value ->
+        assert_failure
+          ("CLI summary map evidence candidateBlockers expected list, got "
+         ^ Yojson.Safe.to_string value)
+  in
+  assert_bool "CLI summary map evidence no longer has map-role blocker"
+    (not
+       (List.exists
+          (( = )
+             (`String
+               "official-irsource-map-lookup-map-wire-role-unsupported"))
+          candidate_blockers));
   let map_evidence_row =
     json_path
       [ "officialDirectText"; "mapLookupEvidenceLoweringSummary"; "rows" ]
@@ -45347,6 +45361,8 @@ let test_midnight_map_lookup_boundary_records_selected_evidence _ =
     "official-irsource-map-lookup-root-binding-missing" official_text;
   assert_contains "ledger map IrSource blocks membership proof"
     "official-irsource-map-lookup-membership-proof-missing" official_text;
+  assert_not_contains "ledger map IrSource resolves map wire role"
+    "official-irsource-map-lookup-map-wire-role-unsupported" official_text;
   assert_not_contains "ledger map IrSource duplicate policy is bound"
     "official-irsource-map-lookup-duplicate-key-policy-missing" official_text;
   assert_contains "ledger map IrSource blocks selected value membership binding"
