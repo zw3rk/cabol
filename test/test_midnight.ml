@@ -35955,7 +35955,8 @@ let test_midnight_direct_plan_blocks_malformed_slice _ =
   let target_decl = decl M.Working "LEFT-PART" "left_part" (bytes 2) in
   let expr compact = { M.source = compact; compact } in
   let assign target source =
-    M.Assign { target = expr target; source = expr source; disclosure = false; loc }
+    M.Assign
+      { target = expr target; source = expr source; disclosure = false; loc }
   in
   let ir =
     { M.contract_name = "DIRECT-BAD-SLICE-PLAN";
@@ -36012,7 +36013,114 @@ let test_midnight_direct_plan_blocks_malformed_slice _ =
   assert_contains "bad slice encoder input keeps source type reason"
     {|"unsupported-slice-source-type"|} direct_encoder_input;
   assert_contains "bad slice encoder input keeps bounds reason"
-    {|"unsupported-slice-bounds"|} direct_encoder_input
+    {|"unsupported-slice-bounds"|} direct_encoder_input;
+  let dynamic_offset_ir =
+    { M.contract_name = "DIRECT-DYNAMIC-SLICE-OFFSET-PLAN";
+      compact_name = "direct_dynamic_slice_offset_plan";
+      synthetic_values = [];
+      declarations = [ source_decl; count_decl; target_decl ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "SLICE-BYTES";
+            compact_name = "slice_bytes";
+            public_args = [ source_decl; count_decl ];
+            return_type = "Bytes<2>";
+            body =
+              [
+                assign "left_part" "slice<2>(source_value, count)";
+                M.Return
+                  { value = expr "left_part"; value_type = "Bytes<2>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let dynamic_offset_plan =
+    Cabol_midnight.Direct_zkir_plan.render dynamic_offset_ir
+  in
+  assert_contains "dynamic slice offset keeps slice node structured"
+    {|"kind": "slice"|} dynamic_offset_plan;
+  assert_contains "dynamic slice offset records compact text"
+    {|"compact": "slice<2>(source_value, count)"|} dynamic_offset_plan;
+  assert_contains "dynamic slice offset records literal width" {|"width": 2|}
+    dynamic_offset_plan;
+  assert_contains "dynamic slice offset records offset text"
+    {|"offsetText": "count"|} dynamic_offset_plan;
+  assert_contains "dynamic slice offset records source type"
+    {|"sourceType": "Bytes<5>"|} dynamic_offset_plan;
+  assert_contains "dynamic slice offset reports dynamic blocker"
+    {|"unsupported-slice-dynamic-offset"|} dynamic_offset_plan;
+  assert_contains "dynamic slice offset reports stable diagnostic"
+    {|"MIDNIGHT-DIRECT-UNSUPPORTED-SLICE-DYNAMIC-OFFSET"|}
+    dynamic_offset_plan;
+  assert_not_contains "dynamic slice offset is not opaque"
+    "unsupported-compact-expression-shape" dynamic_offset_plan;
+  assert_not_contains "dynamic slice offset does not use legacy fallback"
+    "compact-expression-fallback" dynamic_offset_plan;
+  let dynamic_offset_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render dynamic_offset_ir
+  in
+  assert_contains "dynamic slice offset encoder input keeps blocker"
+    {|"unsupported-slice-dynamic-offset"|} dynamic_offset_encoder_input;
+  assert_contains "dynamic slice offset encoder input keeps diagnostic"
+    {|"MIDNIGHT-DIRECT-UNSUPPORTED-SLICE-DYNAMIC-OFFSET"|}
+    dynamic_offset_encoder_input;
+  assert_not_contains "dynamic slice offset encoder input is not opaque"
+    "unsupported-compact-expression-shape" dynamic_offset_encoder_input;
+  let width_shape_ir =
+    { M.contract_name = "DIRECT-BAD-SLICE-WIDTH-SHAPE-PLAN";
+      compact_name = "direct_bad_slice_width_shape_plan";
+      synthetic_values = [];
+      declarations = [ source_decl; count_decl; target_decl ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "SLICE-BYTES";
+            compact_name = "slice_bytes";
+            public_args = [ source_decl; count_decl ];
+            return_type = "Bytes<2>";
+            body =
+              [
+                assign "left_part" "slice<count>(source_value, 0)";
+                M.Return
+                  { value = expr "left_part"; value_type = "Bytes<2>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let width_shape_plan =
+    Cabol_midnight.Direct_zkir_plan.render width_shape_ir
+  in
+  assert_contains "bad slice width shape keeps slice node structured"
+    {|"kind": "slice"|} width_shape_plan;
+  assert_contains "bad slice width shape records compact text"
+    {|"compact": "slice<count>(source_value, 0)"|} width_shape_plan;
+  assert_contains "bad slice width shape records width text"
+    {|"widthText": "count"|} width_shape_plan;
+  assert_contains "bad slice width shape records literal offset" {|"offset": 0|}
+    width_shape_plan;
+  assert_contains "bad slice width shape records source type"
+    {|"sourceType": "Bytes<5>"|} width_shape_plan;
+  assert_contains "bad slice width shape reports width blocker"
+    {|"unsupported-slice-width-shape"|} width_shape_plan;
+  assert_contains "bad slice width shape reports stable diagnostic"
+    {|"MIDNIGHT-DIRECT-UNSUPPORTED-SLICE-WIDTH-SHAPE"|} width_shape_plan;
+  assert_not_contains "bad slice width shape is not opaque"
+    "unsupported-compact-expression-shape" width_shape_plan;
+  assert_not_contains "bad slice width shape does not use legacy fallback"
+    "compact-expression-fallback" width_shape_plan;
+  let width_shape_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render width_shape_ir
+  in
+  assert_contains "bad slice width shape encoder input keeps blocker"
+    {|"unsupported-slice-width-shape"|} width_shape_encoder_input;
+  assert_contains "bad slice width shape encoder input keeps diagnostic"
+    {|"MIDNIGHT-DIRECT-UNSUPPORTED-SLICE-WIDTH-SHAPE"|}
+    width_shape_encoder_input;
+  assert_not_contains "bad slice width shape encoder input is not opaque"
+    "unsupported-compact-expression-shape" width_shape_encoder_input
 
 let test_midnight_direct_plan_structures_conditional_expression _ =
   let module M = Cabol_midnight.Midnight_ir in

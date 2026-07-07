@@ -1004,6 +1004,15 @@ let index_access_result_type_from_receiver receiver_type =
       if compact_type_is_bytes receiver_type then "Bytes<1>"
       else "Field"
 
+type slice_parse = {
+  slice_width_text : string option;
+  slice_width : int option;
+  slice_source : string option;
+  slice_offset_text : string option;
+  slice_offset : int option;
+  slice_call_shape_supported : bool;
+}
+
 let parse_slice compact =
   let compact = trim compact in
   let prefix = "slice<" in
@@ -1013,35 +1022,58 @@ let parse_slice compact =
     && String.sub compact 0 prefix_len = prefix
   then
     match find_matching_angle compact (prefix_len - 1) with
-    | None -> None
+    | None ->
+        Some
+          {
+            slice_width_text = None;
+            slice_width = None;
+            slice_source = None;
+            slice_offset_text = None;
+            slice_offset = None;
+            slice_call_shape_supported = false;
+          }
     | Some close_angle -> (
         let width_text =
           String.sub compact prefix_len (close_angle - prefix_len) |> trim
         in
-        match int_of_string_opt width_text with
-        | None -> None
-        | Some width ->
-            let paren_start = close_angle + 1 in
-            if
-              paren_start >= String.length compact
-              || compact.[paren_start] <> '('
-            then None
-            else
-              match find_matching_paren compact paren_start with
-              | Some close_paren
-                when close_paren = String.length compact - 1 -> (
-                  let args =
-                    String.sub compact (paren_start + 1)
-                      (close_paren - paren_start - 1)
-                    |> split_top_level_commas
-                  in
-                  match args with
-                  | [ source; offset_text ] -> (
-                      match int_of_string_opt (trim offset_text) with
-                      | Some offset -> Some (width, source, offset)
-                      | None -> None)
-                  | _ -> None)
-              | _ -> None)
+        let width = int_of_string_opt width_text in
+        let base =
+          {
+            slice_width_text = Some width_text;
+            slice_width = width;
+            slice_source = None;
+            slice_offset_text = None;
+            slice_offset = None;
+            slice_call_shape_supported = false;
+          }
+        in
+        let paren_start = close_angle + 1 in
+        if
+          paren_start >= String.length compact
+          || compact.[paren_start] <> '('
+        then Some base
+        else
+          match find_matching_paren compact paren_start with
+          | Some close_paren
+            when close_paren = String.length compact - 1 -> (
+              let args =
+                String.sub compact (paren_start + 1)
+                  (close_paren - paren_start - 1)
+                |> split_top_level_commas
+              in
+              match args with
+              | [ source; offset_text ] ->
+                  let offset_text = trim offset_text in
+                  Some
+                    {
+                      base with
+                      slice_source = Some (trim source);
+                      slice_offset_text = Some offset_text;
+                      slice_offset = int_of_string_opt offset_text;
+                      slice_call_shape_supported = true;
+                    }
+              | _ -> Some base)
+          | _ -> Some base)
   else None
 
 let parse_conditional compact =
@@ -1270,17 +1302,56 @@ let parse_top_level_binary compact =
   in
   loop 0 0 0 0 false false None
 
-let slice_unsupported_reasons ~width ~offset ~source_type =
-  let range_reasons =
-    (if width < 0 then [ "unsupported-slice-width" ] else [])
-    @ if offset < 0 then [ "unsupported-slice-offset" ] else []
+let compact_text_has_identifier text =
+  Compact_gen.identifiers_in_compact text <> []
+
+let slice_unsupported_reasons parse ~source_type =
+  let call_shape_reasons =
+    if parse.slice_call_shape_supported then []
+    else [ "unsupported-slice-call-shape" ]
   in
-  match bytes_width_of_type source_type with
-  | None -> range_reasons @ [ "unsupported-slice-source-type" ]
-  | Some source_width ->
-      if range_reasons <> [] then range_reasons
-      else if offset + width <= source_width then []
-      else [ "unsupported-slice-bounds" ]
+  let width_shape_reasons =
+    match (parse.slice_width, parse.slice_width_text) with
+    | Some _, _ -> []
+    | None, Some _ -> [ "unsupported-slice-width-shape" ]
+    | None, None -> []
+  in
+  let offset_shape_reasons =
+    match (parse.slice_offset, parse.slice_offset_text) with
+    | Some _, _ -> []
+    | None, Some text ->
+        if compact_text_has_identifier text then
+          [ "unsupported-slice-dynamic-offset" ]
+        else [ "unsupported-slice-offset-shape" ]
+    | None, None -> []
+  in
+  let range_reasons =
+    (match parse.slice_width with
+    | Some width when width < 0 -> [ "unsupported-slice-width" ]
+    | _ -> [])
+    @
+    match parse.slice_offset with
+    | Some offset when offset < 0 -> [ "unsupported-slice-offset" ]
+    | _ -> []
+  in
+  let source_reasons =
+    match source_type with
+    | Some source_type when Option.is_none (bytes_width_of_type source_type) ->
+        [ "unsupported-slice-source-type" ]
+    | _ -> []
+  in
+  let bounds_reasons =
+    match (source_type, parse.slice_width, parse.slice_offset) with
+    | Some source_type, Some width, Some offset -> (
+        match bytes_width_of_type source_type with
+        | Some source_width
+          when range_reasons = [] && offset + width > source_width ->
+            [ "unsupported-slice-bounds" ]
+        | _ -> [])
+    | _ -> []
+  in
+  call_shape_reasons @ width_shape_reasons @ offset_shape_reasons
+  @ range_reasons @ source_reasons @ bounds_reasons
 
 let bytes_concat_unsupported_reasons parse component_types =
   let shape_reasons =
@@ -1449,8 +1520,9 @@ let rec expression_type ir expr =
                                         else "Field"
                                     | None -> (
                                         match parse_slice compact with
-                                        | Some (width, _source, _offset) ->
+                                        | Some { slice_width = Some width; _ } ->
                                             Printf.sprintf "Bytes<%d>" width
+                                        | Some _ -> "Field"
                                         | None -> (
                                             match parse_bytes_concat compact with
                                             | Some parse -> (
@@ -1679,10 +1751,12 @@ let expression_emitter_kind ctx expr =
             @ data_constr_byte_width_context_reasons ~has_type_hint name )
       | None -> (
           match parse_slice compact with
-          | Some (width, source, offset) ->
+          | Some parse ->
+              let source_type =
+                Option.map compact_type parse.slice_source
+              in
               ( "slice",
-                slice_unsupported_reasons ~width ~offset
-                  ~source_type:(compact_type source) )
+                slice_unsupported_reasons parse ~source_type )
           | None -> (
               match parse_bytes_concat compact with
               | Some parse ->
@@ -2250,33 +2324,81 @@ let rec expression_node_json ctx expr =
                                           ( "elseBranch",
                                             expression_ref_json ctx else_expr );
                                         ]
-                                  | None -> (
-                                      match parse_slice compact with
-                                      | Some (width, source, offset) ->
-                                          let source_expr = compact_expr source in
-                                          let source_id =
-                                            expression_id ctx source_expr
-                                          in
-                                          let source_type =
-                                            expression_type_with_hints ctx source_expr
-                                          in
-                                          `Assoc
-                                            [
-                                              ("kind", `String "slice");
-                                              ("width", `Int width);
-                                              ("offset", `Int offset);
-                                              ( "resultType",
-                                                `String
-                                                  (expression_type_with_hints ctx expr)
-                                              );
-                                              ( "sourceExpressionId",
-                                                `String source_id );
-                                              ("sourceType", `String source_type);
-                                              ( "sourceExpression",
-                                                expression_ref_json ctx source_expr
-                                              );
-                                            ]
-                                      | None -> (
+                                          | None -> (
+                                              match parse_slice compact with
+                                              | Some parse ->
+                                                  let width_fields =
+                                                    match parse.slice_width with
+                                                    | Some width -> [ ("width", `Int width) ]
+                                                    | None -> []
+                                                  in
+                                                  let offset_fields =
+                                                    match parse.slice_offset with
+                                                    | Some offset ->
+                                                        [ ("offset", `Int offset) ]
+                                                    | None -> []
+                                                  in
+                                                  let width_text_fields =
+                                                    match parse.slice_width_text with
+                                                    | Some width_text ->
+                                                        [
+                                                          ( "widthText",
+                                                            `String width_text );
+                                                        ]
+                                                    | None -> []
+                                                  in
+                                                  let offset_text_fields =
+                                                    match parse.slice_offset_text with
+                                                    | Some offset_text ->
+                                                        [
+                                                          ( "offsetText",
+                                                            `String offset_text );
+                                                        ]
+                                                    | None -> []
+                                                  in
+                                                  let source_fields =
+                                                    match parse.slice_source with
+                                                    | Some source ->
+                                                        let source_expr =
+                                                          compact_expr source
+                                                        in
+                                                        let source_id =
+                                                          expression_id ctx
+                                                            source_expr
+                                                        in
+                                                        let source_type =
+                                                          expression_type_with_hints
+                                                            ctx source_expr
+                                                        in
+                                                        [
+                                                          ( "sourceExpressionId",
+                                                            `String source_id );
+                                                          ( "sourceType",
+                                                            `String source_type );
+                                                          ( "sourceExpression",
+                                                            expression_ref_json ctx
+                                                              source_expr );
+                                                        ]
+                                                    | None -> []
+                                                  in
+                                                  `Assoc
+                                                    ([
+                                                       ("kind", `String "slice");
+                                                       ( "resultType",
+                                                         `String
+                                                           (expression_type_with_hints
+                                                              ctx expr) );
+                                                       ( "callShapeSupported",
+                                                         `Bool
+                                                           parse
+                                                             .slice_call_shape_supported
+                                                       );
+                                                     ]
+                                                    @ width_fields @ offset_fields
+                                                    @ width_text_fields
+                                                    @ offset_text_fields
+                                                    @ source_fields)
+                                              | None -> (
                                           match parse_bytes_concat compact with
                                           | Some parse ->
                                               let components =
@@ -2587,11 +2709,12 @@ and expression_json ctx expr =
                                   child_id then_branch;
                                   child_id else_branch;
                                 ]
-                            | None -> (
-                                match parse_slice expr.compact with
-                                | Some (_width, source, _offset) ->
-                                    [ child_id source ]
-                                | None -> (
+                                    | None -> (
+                                        match parse_slice expr.compact with
+                                        | Some { slice_source = Some source; _ } ->
+                                            [ child_id source ]
+                                        | Some _ -> []
+                                        | None -> (
                                     match parse_bytes_concat expr.compact with
                                     | Some parse ->
                                         List.map child_id

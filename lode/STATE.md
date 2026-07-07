@@ -6681,7 +6681,9 @@ remaining width, or an expression that cannot prove the requested
 `Bytes<N>` type still block direct emission instead of guessing.
 Bounded slices are direct-ready only for fixed byte sources and
 non-negative literal ranges inside the source width; malformed slices
-stay structured but block with `unsupported-slice-source-type`,
+stay structured but block with `unsupported-slice-call-shape`,
+`unsupported-slice-width-shape`, `unsupported-slice-dynamic-offset`,
+`unsupported-slice-offset-shape`, `unsupported-slice-source-type`,
 `unsupported-slice-width`, `unsupported-slice-offset`, or
 `unsupported-slice-bounds`.
 Map lookups are direct-ready only when the receiver is a declared
