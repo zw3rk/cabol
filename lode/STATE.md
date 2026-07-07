@@ -104,10 +104,14 @@
 > `Frame.CaseScrutinee` continuation step in
 > `/tmp/cabol-bank10-case-scrutinee-codex` compiles
 > `Blaster.Optimize.Rewriting.OptimizeApp` but also times out after a
-> warmed 1200s theorem replay. Keep Bank-10 classified as
+> warmed 1200s theorem replay. CEK-level `AddInteger` / `SubtractInteger`
+> stepping in `/tmp/cabol-bank10-addinteger-codex`, and the combined
+> Add/Subtract plus CaseScrutinee helper in
+> `/tmp/cabol-bank10-case-add-codex`, also compile but time out under
+> warmed 1200s theorem replays. Keep Bank-10 classified as
 > native-asset/value-map continuation proof work, not missing source
 > Blasterization, shallow source-equality rewriting, or a single
-> CaseScrutinee-frame step.
+> CEK-frame/builtin step.
 
 **Snapshot:** 85 example contracts total, including 52 under
 `examples/complex/`; 355 unit/regression `.cabol` contracts under
@@ -2415,6 +2419,20 @@ run and warmed 1200s replay are preserved at
 `/tmp/cabol-bank10-case-scrutinee-theorems-1200.log`. Do not promote the
 CaseScrutinee frame step as Bank-10 closure; the remaining bridge is
 deeper in the native-asset/value-map continuation.
+A same-shape CEK arithmetic scratch in
+`/tmp/cabol-bank10-addinteger-codex` added `AddInteger` and
+`SubtractInteger` handling to `cabolEvalBuiltinSuccess?`. It compiled
+`Blaster.Optimize.Rewriting.OptimizeApp`
+(`/tmp/cabol-bank10-addinteger-optapp.log`), but the first 300s theorem
+run and a warmed 1200s replay still timed out with no `Theorems.olean`
+(`/tmp/cabol-bank10-addinteger-theorems-300.log`,
+`/tmp/cabol-bank10-addinteger-theorems-1200.log`). A combined scratch in
+`/tmp/cabol-bank10-case-add-codex` applied both the boolean
+CaseScrutinee step and Add/Subtract CEK builtin step; it also compiled
+(`/tmp/cabol-bank10-case-add-optapp.log`) and then timed out under the
+full theorem cap (`/tmp/cabol-bank10-case-add-theorems-1200.log`). Do not
+promote either arithmetic stepping alone or the combined helper as
+Bank-10 closure.
 
 2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
 drops proof-only config reference-input, inflated/owner datum-field, and

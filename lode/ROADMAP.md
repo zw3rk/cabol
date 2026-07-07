@@ -4608,11 +4608,16 @@ dependencies.
   timed out in `CabolBlaster.Theorems` after the full 1200s cap, and a
   scratch `Frame.CaseScrutinee` continuation step in
   `/tmp/cabol-bank10-case-scrutinee-codex` compiled but also timed out
-  under a warmed 1200s theorem replay. Keep the next Bank-10 pass on the
+  under a warmed 1200s theorem replay. A CEK `AddInteger` /
+  `SubtractInteger` helper in `/tmp/cabol-bank10-addinteger-codex`, and
+  the combined Add/Subtract plus CaseScrutinee helper in
+  `/tmp/cabol-bank10-case-add-codex`, also compile but time out under
+  warmed 1200s theorem replays. Keep the next Bank-10 pass on the
   prepared CEK/native-asset value-map continuation or a smaller semantic
   bridge, not mapper/list normalization, source Blasterization, a
-  shallow source-total equality rewrite, op-2 proposition rewriting, or
-  CaseScrutinee stepping alone. A later
+  shallow source-total equality rewrite, op-2 proposition rewriting,
+  CaseScrutinee stepping alone, CEK Add/Subtract stepping alone, or the
+  combined CaseScrutinee/AddInteger helper. A later
   bank-04
   source-pruning pass removed
   proof-only config-reference, attacker-signature, and owner-datum

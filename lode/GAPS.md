@@ -467,6 +467,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > cap (`/tmp/cabol-bank10-case-scrutinee-theorems-1200.log`). Do not
 > promote CaseScrutinee stepping alone; the blocker remains deeper in the
 > native-asset/value-map continuation.
+> A CEK arithmetic scratch in `/tmp/cabol-bank10-addinteger-codex` added
+> `AddInteger` / `SubtractInteger` handling to
+> `cabolEvalBuiltinSuccess?`; a combined scratch in
+> `/tmp/cabol-bank10-case-add-codex` layered that arithmetic step with
+> the boolean CaseScrutinee frame step. Both variants compiled
+> `Blaster.Optimize.Rewriting.OptimizeApp`, but both still timed out
+> under warmed 1200s theorem replays with no `Theorems.olean`
+> (`/tmp/cabol-bank10-addinteger-theorems-1200.log`,
+> `/tmp/cabol-bank10-case-add-theorems-1200.log`). The remaining bridge is
+> not a single CEK integer-builtin/frame step.
 > A fresh 2026-07-04 Bank-00 run with the productized known-case
 > proof-fastpath kept the generated workdir at
 > `/tmp/cabol-bank00-current-strict`; warm `CabolBlaster.Prepared`
@@ -2488,6 +2498,12 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`/tmp/cabol-bank10-case-scrutinee-theorems-1200.log`). Keep
 > CaseScrutinee frame stepping as useful local evidence only, not a
 > promoted Bank-10 fix.
+> Add/Subtract CEK builtin stepping alone and combined with the
+> CaseScrutinee step are likewise insufficient: both scratch workspaces
+> compile `OptimizeApp`, but warmed theorem replays still hit `EXIT:124`
+> after 1200s with no `.olean`
+> (`/tmp/cabol-bank10-addinteger-theorems-1200.log`,
+> `/tmp/cabol-bank10-case-add-theorems-1200.log`).
 > A later bank-11 source-pruning pass removed proof-only config,
 > victim-owner mirror, attacker-key mirror, and bank-continuation-lovelace
 > assumptions plus matching unused metadata. A later source pass kept the
