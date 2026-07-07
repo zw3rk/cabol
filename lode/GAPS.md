@@ -106,6 +106,23 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > useful Bank-00 helper needs to consume the exact three-output
 > output/data/value tail or bridge the generated count/value expression
 > from the already-derived data-level output facts.
+> A follow-up scratch in the preserved unique-lovelace workspace split
+> `txInfoSignatories` immediately before the final proof. The proof module
+> still timed out under a 300s cap
+> (`/tmp/cabol-bank00-unique-lovelace-signers-proof-300.log`). A trace-only
+> variant built in 26s and showed the split reaches
+> `signer :: signerRest`, but the goal still contains
+> `cabolRunDataListOpResidual 9762 ... 2
+> (txInfoSignatoriesToListData.go✝ (signer :: signerRest))`
+> (`/tmp/cabol-bank00-unique-lovelace-signers-trace.log`). A narrower local
+> Blaster hook that recognizes known mapped data-list `cons` for op-2
+> null-list residuals compiled
+> (`/tmp/cabol-bank00-known-mapper-null-optapp.log`), but the matching
+> branch-local proof still hit the 300s cap after reaching the theorem
+> (`/tmp/cabol-bank00-known-mapper-null-proof-hot-300.log`). Do not promote
+> signatory splitting or known-mapper null-list recognition as Bank-00
+> closure; the remaining useful target is below that null-list branch in the
+> exact output/data/value continuation.
 > A fresh 2026-07-07 Bank-10 replay with the same exact-one /
 > unique-lovelace lowering preserved
 > `/tmp/cabol-bank10-after-unique-lovelace/bank-10-transfer.blaster`,

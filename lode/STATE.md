@@ -16,10 +16,11 @@
 > Bank-00 is theorem/SMT proof-search over a lowered output/value CEK
 > tail after signer-membership and initial data/integer reductions; a
 > fresh `:olean` checkpoint audit shows the generated theorem prelude is
-> cheap, while a scratch-only small CEK continuation subset still leaves
-> `CabolBlaster.Theorems` timed out under a 600s cap, so the next helper
-> must target the exact three-output output/data/value tail rather than
-> generic frame stepping;
+> cheap, while scratch-only small CEK continuation and known-mapped
+> signatory null-list probes still leave the theorem timed out, so the next
+> helper must target the exact three-output output/data/value continuation
+> below that null-list branch rather than generic frame stepping or
+> signatory splitting;
 > Bank-07 now has fully indexed source witnesses, including indexed
 > asset-total predicates for the account input/output and attacker
 > output plus restored exact bank/account output counts, but fresh strict
@@ -1158,6 +1159,24 @@ small CEK subset or generic frame stepping as Bank-00 closure; the next
 useful helper should target the exact three-output output/data/value
 tail or bridge the generated count/value expression from the derived
 data-level output facts.
+
+2026-07-07 bank-00 signatory/null-list scratch follow-up: in the preserved
+`/tmp/cabol-bank00-unique-lovelace/bank-00-core-invariant.blaster`
+workspace, a branch-local generated proof split `txInfoSignatories` before
+the final proof. The proof still timed out under 300s
+(`/tmp/cabol-bank00-unique-lovelace-signers-proof-300.log`). A trace-only
+variant built in 26s and showed the cons branch still carries
+`cabolRunDataListOpResidual 9762 ... 2
+(txInfoSignatoriesToListData.go✝ (signer :: signerRest))`
+(`/tmp/cabol-bank00-unique-lovelace-signers-trace.log`). A narrower local
+Blaster hook recognizing known mapped data-list `cons` for op-2 null-list
+residuals compiled
+(`/tmp/cabol-bank00-known-mapper-null-optapp.log`), but the matching
+branch-local proof still hit the 300s cap after reaching the theorem
+(`/tmp/cabol-bank00-known-mapper-null-proof-hot-300.log`). Treat
+signatory splitting and known-mapper null-list recognition as ruled out for
+Bank-00 closure by themselves; the remaining target is the exact
+output/data/value continuation below that null-list branch.
 
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
