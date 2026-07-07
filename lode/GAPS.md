@@ -58,11 +58,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > replay in `/tmp/cabol-bank10-current-codex/bank-10-transfer.blaster`
 > again rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then
 > timed out only in `CabolBlaster.Theorems` after the full 1200s Lake
-> cap; a trace-only theorem copy leaves one
-> `cabolRunDataListOpResidual 9790 ... 2` over the V3
-> `txInfoInputsToListData.go` worker plus native-asset `UnMapData` and
-> value-total equality facts, so Bank-10 remains a value-map
-> continuation bridge rather than source Blasterization. Fresh
+> cap; a current-run explicit list-normalized theorem copy removes direct
+> `cabolRunDataListOpResidual` terms and leaves one `isSuccessful` branch
+> below two `cabolContinueValue 9790` anchors, five TxInfo
+> list-normalization references, four native-asset `UnMapData`
+> occurrences, and the value-total equality facts. The matching normalized
+> theorem still times out under 300s after `Prepared` replay with no
+> `.olean`, so Bank-10 remains a value-map continuation bridge rather than
+> source Blasterization. Fresh
 > current-stack Bank-04 and Bank-09 strict replays likewise
 > rebuild `Spec`, prep-CEK `Prepared`, and `Obligations` before timing
 > out only in `CabolBlaster.Theorems` under the full 1200s cap; Bank-07
@@ -399,6 +402,20 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > CEK proof support and theorem/proof-shape progress, not Bank-10
 > closure; the remaining target is still the whole mapped-input/value-map
 > continuation or a smaller branch-local proof bridge.
+> A 2026-07-08 current-run list-normalized continuation probe in
+> `/tmp/cabol-bank10-current-run/bank-10-transfer.blaster` built
+> `CabolBlaster.TheoremsListNormTrace` and removes the direct data-list
+> residual from the final trace
+> (`/tmp/cabol-bank10-current-listnorm-trace.log`), but still leaves one
+> `isSuccessful` branch below two `cabolContinueValue 9790` anchors, five
+> TxInfo input/output list-normalization references, four `UnMapData`
+> occurrences, and the `hSource7Eq` / `hSource9Eq` native-token equality
+> facts. The matching `CabolBlaster.TheoremsListNormBlaster` proof copy
+> timed out under a 300s wall-clock cap after prep-CEK `Prepared` replay
+> and produced no `TheoremsListNormBlaster.olean`
+> (`/tmp/cabol-bank10-current-listnorm-blaster.log`). Keep Bank-10 on
+> prepared CEK/native-asset value-map continuation work, not mapper/list
+> normalization or source Blasterization.
 > A fresh 2026-07-04 Bank-00 run with the productized known-case
 > proof-fastpath kept the generated workdir at
 > `/tmp/cabol-bank00-current-strict`; warm `CabolBlaster.Prepared`

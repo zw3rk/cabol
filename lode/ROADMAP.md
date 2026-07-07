@@ -4545,7 +4545,15 @@ dependencies.
   `/tmp/cabol-bank10-current-run/bank-10-transfer.blaster` now reaches
   `CabolBlaster.Theorems` and times out there after the full 1200s Lake
   cap; treat that as reusable CEK proof support and theorem/proof-shape
-  progress, not Bank-10 closure. A later
+  progress, not Bank-10 closure. A later current-run list-normalized
+  theorem trace removes direct `cabolRunDataListOpResidual` terms but
+  still leaves one `isSuccessful` branch below two `cabolContinueValue
+  9790` anchors, four `UnMapData` occurrences, and the `hSource7Eq` /
+  `hSource9Eq` value equalities; the matching normalized theorem times
+  out under a 300s cap after `Prepared` replay with no `.olean`. Keep the
+  next Bank-10 pass on the prepared CEK/native-asset value-map
+  continuation or a smaller semantic bridge, not mapper/list
+  normalization or source Blasterization. A later
   bank-04
   source-pruning pass removed
   proof-only config-reference, attacker-signature, and owner-datum

@@ -81,11 +81,14 @@
 > rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
 > only in `CabolBlaster.Theorems` after the full 1200s Lake cap with the
 > nonrecursive 121,957-byte / 1,487-line / 203-builtin profile. A
-> trace-only theorem copy reduced this to one final `isSuccessful` goal
-> with one `cabolRunDataListOpResidual 9790 ... 2` over the V3
-> `txInfoInputsToListData.go` worker, no output-list mapper worker, four
-> `UnMapData` occurrences, and the source value equalities
-> `hSource7Eq` / `hSource9Eq` still present; keep Bank-10 classified as
+> current-run explicit list-normalized theorem copy in
+> `/tmp/cabol-bank10-current-run/bank-10-transfer.blaster` now removes the
+> direct `cabolRunDataListOpResidual` term but leaves one final
+> `isSuccessful` branch below two `cabolContinueValue 9790` anchors, five
+> TxInfo list-normalization references, four `UnMapData` occurrences, and
+> the source value equalities `hSource7Eq` / `hSource9Eq` still present.
+> The matching normalized theorem times out under a 300s cap after
+> `Prepared` replay with no `.olean`; keep Bank-10 classified as
 > native-asset/value-map continuation proof work, not missing source
 > Blasterization.
 
@@ -2278,6 +2281,23 @@ reusable compiled CEK proof support and theorem/proof-shape progress, not
 Bank-10 closure; the next Bank-10 work must target the whole
 mapped-input/value-map continuation or a smaller branch-local proof
 bridge.
+
+2026-07-08 bank-10 current-run list-normalized continuation probe: in the
+fresh current-stack workspace
+`/tmp/cabol-bank10-current-run/bank-10-transfer.blaster`,
+`CabolBlaster.TheoremsListNormTrace` explicitly unfolds the final branch
+through `cabolRunDataListOpResidual` and builds. The saved trace
+(`/tmp/cabol-bank10-current-listnorm-trace.log`) has one `isSuccessful`
+goal, zero direct `cabolRunDataListOpResidual` terms, two
+`cabolContinueValue 9790` anchors, five TxInfo input/output list
+normalization references, four `UnMapData` occurrences, and surviving
+`hSource7Eq` / `hSource9Eq` value-total equalities. The matching
+`CabolBlaster.TheoremsListNormBlaster` copy with `blaster (timeout: 10)`
+times out under a 300s shell cap after replaying prep-CEK `Prepared`, with
+no `TheoremsListNormBlaster.olean`
+(`/tmp/cabol-bank10-current-listnorm-blaster.log`). Do not spend the next
+Bank-10 pass on mapper/list normalization; target the prepared
+CEK/native-asset value-map continuation or a smaller semantic bridge.
 
 2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
 drops proof-only config reference-input, inflated/owner datum-field, and
