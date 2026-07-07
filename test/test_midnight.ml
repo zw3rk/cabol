@@ -35223,6 +35223,114 @@ END CONTRACT PURE-ARITHMETIC-DIRECT-PLAN.
   assert_contains "direct encoder input validates binary payloads"
     {|"payloadsComplete": true|} direct_encoder_input
 
+let test_midnight_official_irsource_lowers_branch_working_assignment_merge _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BRANCH-WORKING-ASSIGNMENT-MERGE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 SELECTOR    PIC 9.
+   05 THEN-VALUE  PIC 9.
+   05 ELSE-VALUE  PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING SELECTOR THEN-VALUE ELSE-VALUE.
+    IF SELECTOR EQUAL 1
+        MOVE THEN-VALUE TO RESULT-VALUE
+    ELSE
+        MOVE ELSE-VALUE TO RESULT-VALUE
+    END-IF.
+    GOBACK RETURNING RESULT-VALUE.
+
+END CONTRACT BRANCH-WORKING-ASSIGNMENT-MERGE.
+|}
+  in
+  let program =
+    parse_source ~filename:"branch_working_assignment_merge.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "branch working merge direct plan records branch"
+    {|"op": "if"|} direct_plan;
+  assert_contains "branch working merge direct plan records then assignment"
+    {|"thenOperationIds": [ "op-0002" ]|} direct_plan;
+  assert_contains "branch working merge direct plan records else assignment"
+    {|"elseOperationIds": [ "op-0003" ]|} direct_plan;
+  let official_text =
+    Cabol_midnight.Direct_zkir_emit.render_official_text ir
+  in
+  assert_contains "branch working merge official text is IrSource-ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "branch working merge emits conditional selection"
+    {|"op": "cond_select"|} official_text;
+  assert_contains "branch working merge binds merged working value"
+    {|"bindingKind": "branch-selected-working-assignment-output"|}
+    official_text;
+  assert_contains "branch working merge returns selected value"
+    {|"outputKind": "return-value"|} official_text;
+  assert_not_contains "branch working merge no longer reports source blocker"
+    "official-irsource-source-mutable-branch-state-merge-not-lowered"
+    official_text;
+  assert_not_contains "branch working merge avoids branch arm blocker"
+    "official-irsource-branch-arm-shape-unsupported" official_text
+
+let test_midnight_official_irsource_blocks_branch_working_assignment_self_merge
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BRANCH-WORKING-ASSIGNMENT-SELF-MERGE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 SELECTOR    PIC 9.
+   05 ELSE-VALUE  PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING SELECTOR ELSE-VALUE.
+    IF SELECTOR EQUAL 1
+        MOVE RESULT-VALUE TO RESULT-VALUE
+    ELSE
+        MOVE ELSE-VALUE TO RESULT-VALUE
+    END-IF.
+    GOBACK RETURNING RESULT-VALUE.
+
+END CONTRACT BRANCH-WORKING-ASSIGNMENT-SELF-MERGE.
+|}
+  in
+  let program =
+    parse_source ~filename:"branch_working_assignment_self_merge.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text =
+    Cabol_midnight.Direct_zkir_emit.render_official_text ir
+  in
+  assert_contains "self-referential branch working merge stays blocked"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "self-referential branch working merge reports source blocker"
+    "official-irsource-source-mutable-branch-state-merge-not-lowered"
+    official_text
+
 let test_midnight_direct_plan_structures_unspaced_binary_nodes _ =
   let module M = Cabol_midnight.Midnight_ir in
   let loc = Cabol_common.Ast.dummy_loc in
@@ -60582,6 +60690,12 @@ let suite =
          >:: test_midnight_direct_handoff_allows_disclosed_ledger_write;
          "direct zkir plan structures binary nodes"
          >:: test_midnight_direct_plan_structures_binary_nodes;
+         "official irsource lowers branch working assignment merge"
+         >::
+         test_midnight_official_irsource_lowers_branch_working_assignment_merge;
+         "official irsource blocks branch working assignment self merge"
+         >::
+         test_midnight_official_irsource_blocks_branch_working_assignment_self_merge;
          "direct zkir plan structures unspaced binary nodes"
          >:: test_midnight_direct_plan_structures_unspaced_binary_nodes;
          "direct zkir plan structures pad byte literals"

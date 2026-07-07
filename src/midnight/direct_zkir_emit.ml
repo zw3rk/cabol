@@ -8157,6 +8157,13 @@ type branch_ledger_write_selection = {
   branch_selection_else_indices : int list;
 }
 
+type branch_assignment_merge_selection = {
+  branch_assignment_merge_pair : branch_assignment_pair;
+  branch_assignment_merge_output_widths : int list;
+  branch_assignment_merge_then_indices : int list;
+  branch_assignment_merge_else_indices : int list;
+}
+
 let branch_assignment_output_wire_id (_operation_id, arm) =
   arm.branch_assignment_output_wire_id
 
@@ -8494,6 +8501,24 @@ let branch_assignment_pair_is_disclosed_ledger_write circuit pair =
        pair.branch_assignment_then_arm.branch_assignment_output_wire_id
        circuit.ledger_write_wire_ids
 
+let branch_assignment_pair_is_working_merge circuit pair =
+  (not pair.branch_assignment_then_arm.branch_assignment_disclosure)
+  && (not pair.branch_assignment_else_arm.branch_assignment_disclosure)
+  && not
+       (List.mem
+          pair.branch_assignment_then_arm.branch_assignment_output_wire_id
+          circuit.ledger_write_wire_ids)
+  &&
+  match
+    wire_role circuit
+      pair.branch_assignment_then_arm.branch_assignment_output_wire_id
+  with
+  | Some (Working | Constant) -> true
+  | Some (Public_input | Public_argument | Ledger | Ledger_read | Ledger_write
+         | Linkage | Witness | Unknown_role _)
+  | None ->
+      false
+
 let validate_branch_ledger_write_selection ctx circuit pair =
   let output_wire_id =
     pair.branch_assignment_then_arm.branch_assignment_output_wire_id
@@ -8540,6 +8565,53 @@ let validate_branch_ledger_write_selections ctx circuit pairs =
     | [] -> Ok (List.rev acc)
     | pair :: rest -> (
         match validate_branch_ledger_write_selection ctx circuit pair with
+        | Ok selection -> loop (selection :: acc) rest
+        | Error reason -> Error reason)
+  in
+  loop [] pairs
+
+let validate_branch_assignment_merge_selection ctx circuit pair =
+  let output_wire_id =
+    pair.branch_assignment_then_arm.branch_assignment_output_wire_id
+  in
+  match
+    ( wire_memory ctx
+        pair.branch_assignment_then_arm.branch_assignment_source_wire_id,
+      wire_memory ctx
+        pair.branch_assignment_else_arm.branch_assignment_source_wire_id,
+      wire_widths ctx circuit
+        pair.branch_assignment_then_arm.branch_assignment_source_wire_id,
+      wire_widths ctx circuit
+        pair.branch_assignment_else_arm.branch_assignment_source_wire_id,
+      wire_widths ctx circuit output_wire_id )
+  with
+  | Error reason, _, _, _, _
+  | _, Error reason, _, _, _
+  | _, _, Error reason, _, _
+  | _, _, _, Error reason, _
+  | _, _, _, _, Error reason ->
+      Error reason
+  | Ok then_indices, Ok else_indices, Ok then_widths, Ok else_widths,
+    Ok output_widths ->
+      if
+        List.length then_indices <> List.length else_indices
+        || then_widths <> else_widths
+        || then_widths <> output_widths
+      then Error "official-irsource-branch-assignment-merge-width-mismatch"
+      else
+        Ok
+          {
+            branch_assignment_merge_pair = pair;
+            branch_assignment_merge_output_widths = output_widths;
+            branch_assignment_merge_then_indices = then_indices;
+            branch_assignment_merge_else_indices = else_indices;
+          }
+
+let validate_branch_assignment_merge_selections ctx circuit pairs =
+  let rec loop acc = function
+    | [] -> Ok (List.rev acc)
+    | pair :: rest -> (
+        match validate_branch_assignment_merge_selection ctx circuit pair with
         | Ok selection -> loop (selection :: acc) rest
         | Error reason -> Error reason)
   in
@@ -8625,6 +8697,79 @@ let lower_branch_ledger_write_instruction ctx circuit instruction =
                           List.iter
                             (fun selection ->
                               let pair = selection.branch_selection_pair in
+                              mark_operation_skipped ctx
+                                pair.branch_assignment_then_operation_id;
+                              mark_operation_skipped ctx
+                                pair.branch_assignment_else_operation_id)
+                            selections;
+                          true))
+              | _ -> false)
+          | _ -> false))
+
+let lower_branch_assignment_merge_instruction ctx circuit instruction =
+  match instruction.encoder_payload with
+  | None -> false
+  | Some payload -> (
+      match json_string_value "conditionExpressionInputWireId" payload with
+      | None -> false
+      | Some condition_wire_id -> (
+          let then_ids = assoc_string_list "thenOperationIds" payload in
+          let else_ids = assoc_string_list "elseOperationIds" payload in
+          match
+            ( branch_assignment_arms_for_operation_ids circuit then_ids,
+              branch_assignment_arms_for_operation_ids circuit else_ids )
+          with
+          | Some then_arms, Some else_arms -> (
+              match branch_assignment_pairs then_arms else_arms with
+              | Some pairs
+                when List.for_all
+                       (branch_assignment_pair_is_working_merge circuit)
+                       pairs -> (
+                  match scalar_wire_memory ctx condition_wire_id with
+                  | Error reason ->
+                      add_ir_source_blocker_or_defer ctx reason;
+                      true
+                  | Ok condition_index -> (
+                      match
+                        validate_branch_assignment_merge_selections ctx
+                          circuit pairs
+                      with
+                      | Error reason ->
+                          add_ir_source_blocker_or_defer ctx reason;
+                          true
+                      | Ok selections ->
+                          List.iter
+                            (fun selection ->
+                              let pair =
+                                selection.branch_assignment_merge_pair
+                              in
+                              let output_wire_id =
+                                pair.branch_assignment_then_arm
+                                  .branch_assignment_output_wire_id
+                              in
+                              let selected_indices =
+                                List.map2
+                                  (fun then_index else_index ->
+                                    emit_cond_select
+                                      ~source_instruction:instruction ctx
+                                      ~bit:condition_index ~a:then_index
+                                      ~b:else_index)
+                                  selection.branch_assignment_merge_then_indices
+                                  selection.branch_assignment_merge_else_indices
+                              in
+                              set_wire_memory ctx
+                                ~binding_kind:
+                                  "branch-selected-working-assignment-output"
+                                circuit output_wire_id
+                                selection
+                                  .branch_assignment_merge_output_widths
+                                selected_indices)
+                            selections;
+                          List.iter
+                            (fun selection ->
+                              let pair =
+                                selection.branch_assignment_merge_pair
+                              in
                               mark_operation_skipped ctx
                                 pair.branch_assignment_then_operation_id;
                               mark_operation_skipped ctx
@@ -8971,12 +9116,14 @@ let lower_ir_source_instruction ctx circuit instruction =
   | Wire_branch ->
       if not (lower_branch_ledger_write_instruction ctx circuit instruction)
       then
-        if not (lower_branch_reject_guard_instruction ctx circuit instruction)
+        if not (lower_branch_assignment_merge_instruction ctx circuit instruction)
         then
-          if
-            not
-              (lower_branch_return_reject_instruction ctx circuit instruction)
-          then lower_branch_return_instruction ctx circuit instruction
+          if not (lower_branch_reject_guard_instruction ctx circuit instruction)
+          then
+            if
+              not
+                (lower_branch_return_reject_instruction ctx circuit instruction)
+            then lower_branch_return_instruction ctx circuit instruction
   | Wire_assign -> lower_assign_instruction ctx circuit instruction
   | Wire_host_call -> lower_host_call_instruction ctx circuit instruction
   | Wire_map_insert ->
@@ -10502,6 +10649,50 @@ and branch_assigned_working_names_of_statements working_compacts statements =
   |> List.concat_map (branch_assigned_working_names_of_statement working_compacts)
   |> unique_strings
 
+let working_assignment_row working_compacts = function
+  | Midnight_ir.Assign { target; source; disclosure = false; _ } -> (
+      match working_target_name working_compacts target with
+      | Some target_name -> Some (target_name, source)
+      | None -> None)
+  | Midnight_ir.Assign { disclosure = true; _ }
+  | Midnight_ir.MapInsert _ | Midnight_ir.Reject _ | Midnight_ir.HostCall _
+  | Midnight_ir.Display _ | Midnight_ir.Return _ | Midnight_ir.ExitCircuit _
+  | Midnight_ir.If _ ->
+      None
+
+let working_assignment_rows working_compacts statements =
+  let rec loop acc = function
+    | [] -> Some (List.rev acc)
+    | statement :: rest -> (
+        match working_assignment_row working_compacts statement with
+        | Some row -> loop (row :: acc) rest
+        | None -> None)
+  in
+  loop [] statements
+
+let working_assignment_names rows =
+  rows |> List.map fst |> List.sort String.compare
+
+let supported_branch_working_merge_names working_compacts then_body else_body =
+  match
+    ( working_assignment_rows working_compacts then_body,
+      working_assignment_rows working_compacts else_body )
+  with
+  | Some (_ :: _ as then_rows), Some (_ :: _ as else_rows) ->
+      let then_names = working_assignment_names then_rows in
+      let else_names = working_assignment_names else_rows in
+      if
+        List.length then_rows = List.length else_rows
+        && not (string_list_has_duplicates then_names)
+        && not (string_list_has_duplicates else_names)
+        && then_names = else_names
+        && not
+             (expression_list_references_any_compact then_names
+                (List.map snd then_rows @ List.map snd else_rows))
+      then then_names
+      else []
+  | _ -> []
+
 let mutable_branch_state_merge_marker refs_merged =
   if refs_merged then [ "mutable-branch-state-merge" ] else []
 
@@ -10537,11 +10728,19 @@ let rec source_shape_markers_of_statement ~working_compacts
         branch_assigned_working_names_of_statements working_compacts
           (then_body @ else_body)
       in
+      let supported_branch_assigned =
+        supported_branch_working_merge_names working_compacts then_body else_body
+      in
+      let unsupported_branch_assigned =
+        branch_assigned
+        |> List.filter (fun name ->
+               not (string_list_contains name supported_branch_assigned))
+      in
       ( source_shape_markers_of_expression ~search_index_compacts condition
         @ mutable_branch_state_merge_marker
             (expression_references_any_compact merged_names condition)
         @ then_markers @ else_markers,
-        unique_strings (merged_names @ branch_assigned) )
+        unique_strings (merged_names @ unsupported_branch_assigned) )
   | Midnight_ir.Reject { code; reason; _ } ->
       (source_shape_markers_of_reject ~search_index_compacts code reason, merged_names)
   | Midnight_ir.HostCall { args; returning; _ } ->
