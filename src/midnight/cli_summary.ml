@@ -66,6 +66,16 @@ let artifact_navigation =
         `String "officialDirectProofRunnerMachine.machineDiagnostics" );
       ( "machineDiagnosticCountPath",
         `String "officialDirectProofRunnerMachine.machineDiagnosticCount" );
+      ( "externalContractDecisionPath",
+        `String "officialDirectBackendReadiness.externalContractDecision" );
+      ( "selectedContractEvidencePath",
+        `String
+          "officialDirectBackendReadiness.externalContractDecision.selectedContractEvidence"
+      );
+      ( "proofRunnerEvidencePath",
+        `String
+          "officialDirectBackendReadiness.externalContractDecision.selectedContractEvidence[contractKind=proof-runner-replay]"
+      );
     ]
 
 let summary_json (result : Backend.compile_result) =

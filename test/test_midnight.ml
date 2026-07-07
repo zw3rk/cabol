@@ -2346,6 +2346,24 @@ let test_midnight_cli_summary_projects_artifact_navigation _ =
   assert_json_string_path "CLI summary machine status navigation"
     [ "artifactNavigation"; "machineStatusPath" ]
     "officialDirectProofRunnerMachine.machineStatus" summary;
+  assert_json_string_path "CLI summary external contract navigation"
+    [ "artifactNavigation"; "externalContractDecisionPath" ]
+    "officialDirectBackendReadiness.externalContractDecision" summary;
+  assert_json_string_path "CLI summary selected evidence navigation"
+    [ "artifactNavigation"; "selectedContractEvidencePath" ]
+    "officialDirectBackendReadiness.externalContractDecision.selectedContractEvidence"
+    summary;
+  assert_json_string_path "CLI summary proof runner evidence navigation"
+    [ "artifactNavigation"; "proofRunnerEvidencePath" ]
+    "officialDirectBackendReadiness.externalContractDecision.selectedContractEvidence[contractKind=proof-runner-replay]"
+    summary;
+  assert_json_string_path "CLI summary selected evidence status"
+    [
+      "officialDirectBackendReadiness";
+      "externalContractDecision";
+      "selectedContractEvidenceStatus";
+    ]
+    "selected-public-contracts-structured-audited-execution-pending" summary;
   assert_json_bool_path "CLI summary manifest artifact is present"
     [ "artifactStatus"; "manifest"; "present" ] true summary;
   assert_json_string_path "CLI summary manifest artifact uses sha256"

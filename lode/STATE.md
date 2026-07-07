@@ -4665,7 +4665,13 @@ proof-runner row is deliberately weaker, with
 the structured selected-evidence fields in
 `propertyReplay.stableFields`, and the generated replay-property helper
 asserts the four selected evidence rows plus the unavailable-runner
-status for every generated replay artifact. `ledger-v9` / ZKIR 2.2.0 is
+status for every generated replay artifact. CLI summaries and LSP
+Midnight previews now also expose navigation paths for
+`officialDirectBackendReadiness.externalContractDecision`, its
+`selectedContractEvidence` row array, and the proof-runner evidence row,
+so editor/summary clients can locate the selected external-contract
+evidence without opening raw official text or replay artifacts.
+`ledger-v9` / ZKIR 2.2.0 is
 recorded only as `observed-not-selected` pre-release evidence. CABOL
 mirrors this evidence as
 `publicZkirCrate`, `publicZkirCrateVersion`, `publicIrSourceTag`,

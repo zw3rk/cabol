@@ -10698,6 +10698,20 @@ Two hundredth implementation slice (2026-07-07):
   evidence shape. It does not broaden official support or make
   unavailable public runner evidence pass.
 
+Two hundred-first implementation slice (2026-07-07):
+
+- The shared CLI/LSP `artifactNavigation` object now names the selected
+  external-contract evidence locations:
+  `officialDirectBackendReadiness.externalContractDecision`,
+  `officialDirectBackendReadiness.externalContractDecision.selectedContractEvidence`,
+  and the proof-runner evidence row selector
+  `selectedContractEvidence[contractKind=proof-runner-replay]`.
+- The CLI summary and LSP preview tests assert both the new navigation
+  paths and the structured selected-evidence status in backend
+  readiness. This advances MZK-Q only: it helps tools locate the
+  selected evidence rows, but does not run official tooling or claim
+  audited runner evidence.
+
 Required work:
 
 - keep hardening the typed internal direct-emitter AST and v2

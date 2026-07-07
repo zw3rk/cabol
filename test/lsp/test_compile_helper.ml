@@ -322,6 +322,31 @@ let midnight_preview_compiles _ =
     assert_json_string "midnightPreviewSummary.artifactNavigation"
       "machineStatusPath" "officialDirectProofRunnerMachine.machineStatus"
       artifact_navigation;
+    assert_json_string "midnightPreviewSummary.artifactNavigation"
+      "externalContractDecisionPath"
+      "officialDirectBackendReadiness.externalContractDecision"
+      artifact_navigation;
+    assert_json_string "midnightPreviewSummary.artifactNavigation"
+      "selectedContractEvidencePath"
+      "officialDirectBackendReadiness.externalContractDecision.selectedContractEvidence"
+      artifact_navigation;
+    assert_json_string "midnightPreviewSummary.artifactNavigation"
+      "proofRunnerEvidencePath"
+      "officialDirectBackendReadiness.externalContractDecision.selectedContractEvidence[contractKind=proof-runner-replay]"
+      artifact_navigation;
+    let backend_readiness =
+      json_member "midnightPreviewSummary" "backendReadiness"
+        midnight_preview_summary_json
+    in
+    let external_contract_decision =
+      json_member "midnightPreviewSummary.backendReadiness"
+        "externalContractDecision" backend_readiness
+    in
+    assert_json_string
+      "midnightPreviewSummary.backendReadiness.externalContractDecision"
+      "selectedContractEvidenceStatus"
+      "selected-public-contracts-structured-audited-execution-pending"
+      external_contract_decision;
     let artifact_status =
       json_member "midnightPreviewSummary" "artifactStatus"
         midnight_preview_summary_json

@@ -105,7 +105,10 @@ proof-runner row remains explicitly
 `test-harness-only`. Generated replay artifacts now also mark those
 selected-evidence fields stable for property replay, and the generated
 replay-property helper asserts the row contract for every replay
-artifact it checks.
+artifact it checks. CLI summaries and LSP Midnight previews now expose
+artifact-navigation paths for the selected external contract decision,
+selected evidence rows, and proof-runner evidence row under
+`officialDirectBackendReadiness.externalContractDecision`.
 Verified serializer, proof-tool, and proof-runner pins must now match the
 selected stable contract name/version and exact source URI/ref/digest
 before they can be trusted; they also must match the selected binary name
