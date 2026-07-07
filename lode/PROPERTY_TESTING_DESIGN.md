@@ -687,9 +687,10 @@ framework work. The phase sections below remain the full specification.
     determinism, then Compact-managed comparisons, then official-direct
     comparisons only after the ZKIR target phases produce real official
     artifacts.
-14. Execute PBT-M:
-    add `make test-property` for fast deterministic runs,
-    `make test-property-pluc` for tool-required Cardano execution,
+14. Preserve the PBT-M Makefile surface:
+    keep `make test-property` for fast deterministic runs,
+    `make test-property-pluc` for the tool-required Cardano structural
+    profile,
     `make test-property-midnight` for Midnight artifact/privacy checks,
     and `make test-property-long` for high-count or nightly runs. Every
     generated failure should print property name, seed, source span,
@@ -933,7 +934,7 @@ state. The default development loop for every slice is:
 | 8 | Versioned replay runner (`PBT-J-01`) | PBT-H and PBT-I | Continue from `generated-model-invalid-replay-file`, `midnight-proof-runner-replay-file`, `midnight-direct-comparison-replay-file`, the first production `cabol replay` artifact validator, exact parser/validation/lowerer replay for generated invalid source payloads, exact adapter replay for the current generated map-evidence invalid payloads, exact direct-emitter replay for malformed generated encoder-input artifacts, and exact proof-output replay for map-output schema/event/key/value failures. The property replay modes reload wrapper files written by their schema properties with `--replay-output DIR`, rerun exact scenario/projection assertions without recompiling, and also accept raw `contract.midnight-proof-runner-replay.json` or `contract.direct-zkir-comparison.json` artifacts with stable-field checks plus exact checks when the scenario is unambiguous. The public `cabol replay [--replay-input PATH] [--json|--replay-json]` command currently validates supported wrapper/raw replay JSON from a file or directory, checks stable schema/redaction/machine-diagnostic fields, reruns generated invalid `payloadKind: "source"` parser, frontend-validation, and lowerer diagnostics exactly from persisted source, reruns generated map ABI contract, map proof-spoof, and map lookup fail-closed adapter failures from persisted metadata, reruns generated direct-emitter artifact validation from persisted encoder input, reruns generated map-proof-output proof-output validation from persisted artifacts and digests, and exits nonzero for unsupported-only, invalid supported inputs, or changed source/adapter/direct-emitter/proof-output diagnostics without invoking the generator, serializer, proof tool, proof runner, or Compact fake toolchain. Broaden this into an exact replay runner that reloads normalized model intent, scenario values, expected result, artifact digests, tool versions, and redaction metadata, then reruns only the relevant phase. | Parser, validation, lowering, ABI adapter, proof-setup, proof-output, direct-emitter, proof-runner, and comparison failures reproduce from disk without random generation. |
 | 9 | Independent pure oracle (`PBT-K-01`) | PBT-J and positive parser-intent roundtrip | Add an evaluator for integers, booleans, fixed bytes, byte vectors, scalar fields, simple maps/vectors, conditionals, bounded loops, deterministic intrinsics, rejection codes, and local boundary checks. | Generated pure Cardano and Midnight cases can be checked before invoking `pluc`, Compact, or Midnight tools, and oracle disagreements name model IDs/source spans. |
 | 10 | Backend property layers (`PBT-L-01`) | PBT-J and PBT-K | Add parser/validation/lowering checks first, then Cardano `pluc`, Midnight privacy/artifact determinism, Compact-managed comparison, and official-direct comparison only for MZK-supported subsets. | Optional tools skip in default runs; strict tool-required runs fail with actionable missing-tool diagnostics; every backend mismatch preserves replay and artifact context. |
-| 11 | Command and CI surface (`PBT-M-01`) | Stable replay files and at least one useful generated-property layer | Add `make test-property`, `make test-property-pluc`, `make test-property-midnight`, and `make test-property-long`. | Fast deterministic runs are CI-safe, long runs retain artifacts, logs point to replay paths, and private payloads are never dumped. |
+| 11 | Command and CI surface (`PBT-M-01`) | Stable replay files and at least one useful generated-property layer | Keep the shipped `make test-property`, `make test-property-pluc`, `make test-property-midnight`, and `make test-property-long` targets. Wire CI profiles as a follow-up once the desired fast/strict/nightly grouping is chosen. | Fast deterministic runs are local/CI-safe, long runs retain artifacts, logs point to replay paths, private payloads are never dumped, and stale replay files cannot change replay counts. |
 | 12 | Source-level property declarations (`PBT-N-01`) | Replay, oracle, backend layers, and command surface | Parse and typecheck `VERIFICATION DIVISION` / `PROPERTY-TESTING SECTION` and connect them to the mature property runner. | Normal compilation ignores property declarations for production artifacts, while property commands execute them through replay; artifacts match the same contract with the property section removed. |
 
 #### Critical Review Of The Remaining Plan
@@ -1062,9 +1063,10 @@ commands or source-level `PROPERTY` syntax.
 10. **PBT-09: expose command and CI profiles.**
     Touchpoints: Makefile or equivalent command wrappers, dune aliases,
     CI documentation, and artifact retention directories.
-    Work: add `make test-property`, `make test-property-pluc`,
-    `make test-property-midnight`, and `make test-property-long` after
-    replay files are stable enough for users to act on failures.
+    Work: keep the shipped `make test-property`,
+    `make test-property-pluc`, `make test-property-midnight`, and
+    `make test-property-long` targets; add CI documentation/grouping once
+    the desired fast/strict/nightly profiles are chosen.
     Acceptance: fast runs are deterministic and CI-safe; long runs retain
     replay/artifact paths without dumping private payloads.
 11. **PBT-10: implement source-level property declarations last.**
@@ -1201,10 +1203,11 @@ direction, privacy role, boundary phase, and expected diagnostic code.
     default runs; tool-required runs fail with actionable missing-tool
     diagnostics.
 11. **PBT-M-01: command and CI surface.**
-    Add `make test-property`, `make test-property-pluc`,
-    `make test-property-midnight`, and `make test-property-long` after
-    replay files are stable. CI logs should print compact summaries and
-    replay paths, not giant generated sources or private payloads.
+    The initial local Makefile targets are shipped:
+    `make test-property`, `make test-property-pluc`,
+    `make test-property-midnight`, and `make test-property-long`.
+    Remaining work is CI grouping and any future strict external-tool
+    profile once the corresponding backend property layer is replayable.
 12. **PBT-N-01: source-level property declarations.**
     Parse and typecheck `VERIFICATION DIVISION` /
     `PROPERTY-TESTING SECTION` after generated replay, oracle, backend,
@@ -1313,11 +1316,12 @@ no truncating an overwide boundary value into success.
     that subset. Acceptance: optional tools skip cleanly in default runs
     and tool-required runs fail with actionable missing-tool diagnostics.
 11. **PBT-M.1: command and CI surface.**
-    Add `make test-property`, `make test-property-pluc`,
-    `make test-property-midnight`, and `make test-property-long` only
-    after replay files are stable. Acceptance: fast deterministic runs
-    are CI-safe, long runs retain artifacts, and logs point to replay
-    paths rather than dumping large generated sources.
+    Keep the shipped `make test-property`, `make test-property-pluc`,
+    `make test-property-midnight`, and `make test-property-long`
+    targets. Acceptance: fast deterministic runs are CI-safe, long runs
+    retain artifacts, stale replay JSON is cleaned before retained
+    replay generation, and logs point to replay paths rather than
+    dumping large generated sources.
 12. **PBT-N.1: source-level property declarations.**
     Parse and typecheck `VERIFICATION DIVISION` /
     `PROPERTY-TESTING SECTION` only after generated replay and command
@@ -1423,12 +1427,10 @@ generator from silently testing a different language than CABOL accepts.
     comparison for subsets whose MZK milestones have real official
     artifacts. Optional tools skip in default runs; strict tool-required
     runs fail with missing-tool diagnostics.
-12. **Add commands and CI only after replay is stable.**
-    `make test-property`, `make test-property-pluc`,
-    `make test-property-midnight`, and `make test-property-long` should
-    appear after replay files can preserve minimized failures. CI logs
-    should point to replay paths and compact summaries rather than
-    dumping large generated source or private payloads.
+12. **Keep command targets and add CI after replay is stable.**
+    The local Makefile targets now exist. CI logs should point to replay
+    paths and compact summaries rather than dumping large generated
+    source or private payloads.
 13. **Add source-level property declarations last.**
     `VERIFICATION DIVISION` / `PROPERTY-TESTING SECTION` should consume
     the mature generated replay/oracle/backend runner. Normal compile
@@ -1485,7 +1487,7 @@ Done when:
 
 Status: partially shipped. The generated property harness is a separate
 executable with generated-specific output and failure headers. Broader
-command wrappers and CI grouping remain PBT-M work.
+CI grouping remains PBT-M work.
 
 Next actions:
 
@@ -1868,20 +1870,30 @@ Done when:
 
 #### PBT-M: Add Commands, CI Profiles, And Reporting
 
-Status: blocked on replay files and at least one real generated-property
-layer.
+Status: initial Makefile command surface shipped; CI workflow wiring and
+future source-level property declarations remain open.
 
 Next actions:
 
-1. Add `make test-property` for fast deterministic generated runs.
-2. Add `make test-property-pluc` for Cardano execution properties that
-   require `pluc`.
-3. Add `make test-property-midnight` for Midnight artifact/privacy
-   checks.
-4. Add `make test-property-long` for high-count or nightly runs.
-5. Add flags for seed, count, target, backend mode, replay path,
-   artifact retention, shrink limit, and strict external-tool
-   requirements.
+1. Keep `make test-property` as the fast deterministic local profile:
+   corpus QCheck plus the generated harness with overridable seed,
+   count, target, backend mode, and shrink-limit flags.
+2. Keep `make test-property-pluc` as the explicit tool-required Cardano
+   structural profile. It fails early when `pluc` is unavailable and
+   validates golden UPLC parsing; full accept/reject execution remains in
+   the existing `test-pluc-integration` / `test-o3-correctness` targets
+   until PBT-L promotes a green backend execution layer.
+3. Keep `make test-property-midnight` as the full local Midnight
+   artifact/privacy profile. It writes retained proof-runner,
+   direct-comparison, and invalid replay directories under
+   `_build/property-replays`, cleans stale JSON before generation, reloads
+   replay-file modes, and validates the retained directories through
+   production `cabol replay`.
+4. Keep `make test-property-long` as the high-count local/nightly
+   profile with retained artifacts and replay determinism checks.
+5. Add CI workflow grouping and any future strict external-tool
+   requirements only after the corresponding backend property layer is
+   replayable.
 6. Keep long generated source and artifact bodies on disk, not in test
    logs.
 
@@ -2058,7 +2070,7 @@ wrapper scenario name disambiguates them.
 | PBT-K | Blocked on PBT-J | pure semantic oracle | Implement an independent evaluator for the first deterministic subset: integer/boolean/fixed-byte expressions, byte vectors, field values, simple maps/vectors, conditionals, bounded loops, deterministic intrinsics, rejection codes, and local boundary width checks. | Generated pure Cardano and Midnight cases can be checked against oracle results before any backend execution tool runs. Oracle disagreements name model IDs and source spans. |
 
 | PBT-L | Blocked on PBT-J/PBT-K | backend property layers | Add backend checks in strict order: parser/validation/lowering, Cardano `pluc`, Midnight privacy/artifact determinism, Compact-managed comparison, then official-direct comparison only after real official artifacts exist. | Optional external tools skip cleanly in default runs, strict tool-required runs fail clearly when unavailable, and every backend mismatch preserves replay, source, artifact, and diagnostic context. |
-| PBT-M | Blocked on replay stability | command and CI surface | Add `make test-property`, `make test-property-pluc`, `make test-property-midnight`, and `make test-property-long` only after replay files are stable enough for CI failures. | Fast deterministic generated-property runs are CI-safe, long runs retain artifacts on disk, and logs point to replay files instead of dumping huge generated sources. |
+| PBT-M | Initial command surface shipped; CI grouping open | command and CI surface | Keep `make test-property`, `make test-property-pluc`, `make test-property-midnight`, and `make test-property-long` as the local command surface. `test-property-midnight` retains proof-runner, direct-comparison, and invalid replay artifacts; replay-only modes always consume a freshly generated replay directory; production `cabol replay` validates retained directories. | Fast deterministic generated-property runs are CI-safe, long runs retain artifacts on disk, logs point to replay files instead of dumping huge generated sources, and stale replay JSON is removed before retained replay generation. |
 | PBT-N | Last implementation slice | source-level declarations | Parse/typecheck `VERIFICATION DIVISION` / `PROPERTY-TESTING SECTION` forms only after generated replay and command surfaces exist. Normal compile must ignore these declarations for production artifacts. | A contract with property declarations compiles to the same production artifacts as the same contract without them, while property commands execute the declarations through the replay runner. |
 
 PBT-J addendum, 2026-07-06: production `cabol replay` now also
@@ -2340,10 +2352,10 @@ PBT-12: Commands, CI, and reporting.
 - Depends on: PBT-09 and at least one real generated-property layer.
 - Touchpoints: `Makefile`, dune aliases/executables, CI profile docs.
 - Work:
-  add `make test-property`, `make test-property-pluc`,
-  `make test-property-midnight`, and `make test-property-long`; add seed,
-  count, target, backend mode, artifact-retention, replay-path, and
-  shrink-limit flags.
+  keep the shipped `make test-property`, `make test-property-pluc`,
+  `make test-property-midnight`, and `make test-property-long` targets;
+  add CI grouping and any future strict backend-tool profile when the
+  corresponding property layer is replayable.
 - Done when:
   CI has a fast deterministic generated-property profile, local
   developers can rerun one minimized failure, and long source/artifact
@@ -2767,14 +2779,16 @@ manual artifact inspection.
 
 Required work:
 
-- add `make test-property` for fast parser/validation/corpus/generated
+- keep `make test-property` for fast parser/validation/corpus/generated
   checks;
-- add `make test-property-pluc` for Cardano execution properties;
-- add `make test-property-midnight` for Midnight artifact and managed or
-  direct comparison properties;
-- add `make test-property-long` for high-count or nightly runs;
-- add flags for seed, count, target, backend mode, artifact retention,
-  replay path, and shrink limit;
+- keep `make test-property-pluc` for pluc-required Cardano structural
+  checks, while full accept/reject execution remains in the PBT-L
+  backend layer;
+- keep `make test-property-midnight` for local Midnight artifact,
+  replay-file, direct-comparison, and production `cabol replay` checks;
+- keep `make test-property-long` for high-count or nightly runs;
+- keep the Makefile flags for seed, fast/full/long counts, target,
+  backend mode, retained replay path, and shrink limit;
 - make default runs skip optional tools gracefully and tool-required
   runs fail strictly;
 - print concise failure summaries with property name, seed, source span,
@@ -4213,15 +4227,17 @@ reported as a transaction rejection.
 
 ## Test Commands
 
-The future Makefile surface should be:
+The current Makefile property surface is:
 
 - `make test-property` - fast generator, parser, validation, and corpus
   properties;
-- `make test-property-pluc` - Cardano execution properties requiring
-  `pluc`;
-- `make test-property-midnight` - Midnight artifact and managed-contract
-  properties requiring the Compact toolchain;
-- `make test-property-long` - high-count local or nightly run.
+- `make test-property-pluc` - Cardano structural checks requiring
+  `pluc`; full accept/reject execution remains a PBT-L backend layer;
+- `make test-property-midnight` - local Midnight proof-runner,
+  direct-comparison, invalid replay, and production `cabol replay`
+  checks with retained artifacts under `_build/property-replays`;
+- `make test-property-long` - high-count local or nightly run with
+  replay determinism checks.
 
 Optional tools should skip gracefully in the default test suite and fail
 strictly only in explicit tool-required targets.

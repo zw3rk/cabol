@@ -4439,8 +4439,20 @@ match cases. It pins direct-comparison `phase: "comparison"` rows,
 stable `MIDNIGHT-COMPARISON-*` codes, redaction/location fields,
 manifest `directZkirComparisonStatus.machineDiagnostics` projection,
 and release-ineligible provenance for controlled or unaudited managed
-references. Broader positive shapes, scenario/ABI generation, shrinkers,
-oracles, and source-level `PROPERTY-TESTING SECTION` syntax remain open.
+references.
+The Makefile now exposes the first PBT-M command surface. `make
+test-property` runs the corpus property executable plus the generated
+harness fast profile; `make test-property-pluc` is the explicit
+`pluc`-required Cardano structural profile; `make test-property-midnight`
+generates retained proof-runner, direct-comparison, and invalid replay
+directories under `_build/property-replays`, reloads their replay-file
+modes, and validates the retained directories through production
+`cabol replay`; and `make test-property-long` runs high-count local
+profiles plus replay determinism checks. The retained Midnight target
+cleans its replay subdirectories before generation, so stale JSON cannot
+change replay counts. CI workflow grouping remains open.
+Broader positive shapes, scenario/ABI generation, shrinkers, oracles, and
+source-level `PROPERTY-TESTING SECTION` syntax remain open.
 The latest lode clarification turns those choices into normalized
 compiler records: `PERSISTENT-HASH` is a pure intrinsic expression,
 `OCTET-VECTOR LENGTH N` is exact byte-vector metadata, `ZK-FIELD-ELEMENT`

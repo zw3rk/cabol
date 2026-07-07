@@ -11474,8 +11474,10 @@ Required work:
 - compare Cardano/UPLC with `pluc` where available;
 - compare Midnight Compact-managed and official direct artifacts where
   references exist;
-- add command surface, for example `make test-property`,
-  `make test-property-midnight`, and a CI-friendly fast profile.
+- keep the shipped Makefile command surface (`make test-property`,
+  `make test-property-pluc`, `make test-property-midnight`, and
+  `make test-property-long`) and wire CI-friendly fast/strict/nightly
+  profiles as a follow-up.
 
 Required properties:
 

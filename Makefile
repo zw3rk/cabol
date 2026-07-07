@@ -30,6 +30,58 @@ test: ## Run all tests (dune + compile-examples)
 	@dune test
 	@$(MAKE) --no-print-directory compile-examples
 
+.PHONY: test-property test-property-pluc test-property-midnight test-property-long
+
+PROPERTY_SEED ?= 0xCAB0
+PROPERTY_FAST_COUNT ?= 24
+PROPERTY_MIDNIGHT_COUNT ?= 59
+PROPERTY_DIRECT_COUNT ?= 9
+PROPERTY_INVALID_COUNT ?= 56
+PROPERTY_LONG_COUNT ?= 118
+PROPERTY_LONG_INVALID_COUNT ?= 112
+PROPERTY_TARGET ?= MIDNIGHT-ZKIR-V1
+PROPERTY_BACKEND ?= official-direct-zkir
+PROPERTY_SHRINK_LIMIT ?= 0
+PROPERTY_REPLAY_ROOT ?= $(CURDIR)/_build/property-replays
+PROPERTY_RUN_ID := $(shell date -u +%Y%m%dT%H%M%SZ)
+PROPERTY_REPLAY_DIR ?= $(PROPERTY_REPLAY_ROOT)/$(PROPERTY_RUN_ID)
+GENERATED_PROPERTY = dune exec test/property/test_generated_properties.exe --
+GENERATED_PROPERTY_BASE_FLAGS = --seed $(PROPERTY_SEED) --shrink-limit $(PROPERTY_SHRINK_LIMIT) --target $(PROPERTY_TARGET) --backend-mode $(PROPERTY_BACKEND)
+
+test-property: ## Run the fast deterministic property profile
+	@echo "Running fast property profile..."
+	@dune exec test/property/test_compiler_properties.exe
+	@$(GENERATED_PROPERTY) $(GENERATED_PROPERTY_BASE_FLAGS) --count $(PROPERTY_FAST_COUNT) --property all
+
+test-property-pluc: ## Run pluc-required Cardano structural checks
+	@if [ -z "$(PLUC)" ]; then echo "⚠  pluc not found — enter nix develop shell first"; exit 1; fi
+	@echo "Running pluc-backed property profile..."
+	@$(MAKE) --no-print-directory test-pluc-parse
+	@echo "Full pluc accept/reject integration remains in test-pluc-integration / test-o3-correctness."
+
+test-property-midnight: ## Run Midnight artifact/privacy property checks and retain replay files
+	@echo "Running Midnight property profile..."
+	@echo "Writing replay artifacts to $(PROPERTY_REPLAY_DIR)"
+	@rm -rf "$(PROPERTY_REPLAY_DIR)/proof-runner" "$(PROPERTY_REPLAY_DIR)/direct-comparison" "$(PROPERTY_REPLAY_DIR)/invalid"
+	@mkdir -p "$(PROPERTY_REPLAY_DIR)/proof-runner" "$(PROPERTY_REPLAY_DIR)/direct-comparison" "$(PROPERTY_REPLAY_DIR)/invalid"
+	@$(GENERATED_PROPERTY) $(GENERATED_PROPERTY_BASE_FLAGS) --count $(PROPERTY_MIDNIGHT_COUNT) --property midnight-proof-runner-replay-schema --replay-output "$(PROPERTY_REPLAY_DIR)/proof-runner"
+	@$(GENERATED_PROPERTY) $(GENERATED_PROPERTY_BASE_FLAGS) --property midnight-proof-runner-replay-file --replay-input "$(PROPERTY_REPLAY_DIR)/proof-runner"
+	@dune exec src/cabol.exe -- replay --replay-json "$(PROPERTY_REPLAY_DIR)/proof-runner"
+	@$(GENERATED_PROPERTY) $(GENERATED_PROPERTY_BASE_FLAGS) --count $(PROPERTY_DIRECT_COUNT) --property midnight-direct-comparison-machine-schema --replay-output "$(PROPERTY_REPLAY_DIR)/direct-comparison"
+	@$(GENERATED_PROPERTY) $(GENERATED_PROPERTY_BASE_FLAGS) --property midnight-direct-comparison-replay-file --replay-input "$(PROPERTY_REPLAY_DIR)/direct-comparison"
+	@dune exec src/cabol.exe -- replay --replay-json "$(PROPERTY_REPLAY_DIR)/direct-comparison"
+	@$(GENERATED_PROPERTY) $(GENERATED_PROPERTY_BASE_FLAGS) --count $(PROPERTY_INVALID_COUNT) --property generated-model-invalid-replays --replay-output "$(PROPERTY_REPLAY_DIR)/invalid"
+	@$(GENERATED_PROPERTY) $(GENERATED_PROPERTY_BASE_FLAGS) --property generated-model-invalid-replay-file --replay-input "$(PROPERTY_REPLAY_DIR)/invalid"
+	@dune exec src/cabol.exe -- replay --replay-json "$(PROPERTY_REPLAY_DIR)/invalid"
+
+test-property-long: ## Run the high-count local/nightly property profile and retain replay files
+	@echo "Running long property profile..."
+	@echo "Writing replay artifacts to $(PROPERTY_REPLAY_DIR)"
+	@$(MAKE) --no-print-directory test-property PROPERTY_FAST_COUNT=$(PROPERTY_LONG_COUNT)
+	@$(MAKE) --no-print-directory test-property-midnight PROPERTY_MIDNIGHT_COUNT=$(PROPERTY_LONG_COUNT) PROPERTY_INVALID_COUNT=$(PROPERTY_LONG_INVALID_COUNT) PROPERTY_REPLAY_DIR="$(PROPERTY_REPLAY_DIR)/midnight"
+	@$(GENERATED_PROPERTY) $(GENERATED_PROPERTY_BASE_FLAGS) --count $(PROPERTY_LONG_COUNT) --property midnight-proof-runner-replay-determinism
+	@$(GENERATED_PROPERTY) $(GENERATED_PROPERTY_BASE_FLAGS) --count $(PROPERTY_LONG_INVALID_COUNT) --property generated-model-invalid-replay-determinism
+
 compile-examples: ## Compile every contract under examples/ at -O 1 (CI gate)
 	@echo "Compiling examples/..."
 	@pass=0; fail=0; failures=""; \
