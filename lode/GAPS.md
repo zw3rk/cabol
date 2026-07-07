@@ -169,6 +169,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > no `.olean` before a 300s shell cap. Do not promote or retry selector
 > splitting as Bank-00 closure; the next useful helper must consume the
 > concrete `dbi_12` output/data/value continuation.
+> A fresh current-state 2026-07-07 Bank-00 replay in
+> `/tmp/cabol-bank00-current-inspect/bank-00-core-invariant.blaster`
+> rebuilt the nonrecursive 72,282-byte / 891-line / 111-builtin profile.
+> `CabolBlaster.Spec`, prep-CEK `CabolBlaster.Prepared`, and
+> `CabolBlaster.Obligations` build; `CabolBlaster.Optimize` also builds
+> in 2.3s with `Undetermined`. The strict `CabolBlaster.Theorems` target
+> still times out after the full 1200s cap with no `Theorems.olean`.
+> Keep Bank-00 classified as final theorem/proof-shape closure; the next
+> implementation target remains a branch-local bridge for the concrete
+> `dbi_12` output/data/value continuation, not source Blasterization or
+> optimizer-scale work.
 > A follow-up scratch `CabolBlaster.TheoremsOutputContinuationProbe` in
 > that same workspace added local `txInfoOutputsToListData` nil/cons simp
 > lemmas and built in 9.4s with only the intentional probe `sorry`
