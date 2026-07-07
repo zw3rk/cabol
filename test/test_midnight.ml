@@ -41905,12 +41905,31 @@ END CONTRACT PURE-DISPLAY-DIRECT-ARTIFACT.
     {|"wireOpcode": "wire.display"|} official_text;
   assert_contains "display official text carries message input wire"
     {|"messageExpressionInputWireId": "wire-|} official_text;
-  assert_contains "display IrSource stays blocked"
-    {|"officialIrSourceJsonCandidateReady": false|} official_text;
-  assert_contains "display names IrSource blocker"
+  assert_contains "display IrSource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "display IrSource has no blockers"
+    {|"officialIrSourceJsonCandidateBlockers": []|} official_text;
+  assert_not_contains "display avoids old IrSource blocker"
     "official-irsource-display-diagnostic-not-lowered" official_text;
   assert_not_contains "display avoids generic IrSource blocker"
     "official-irsource-opcode-unsupported:wire.display" official_text;
+  let official_ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  let official_ir_source_path, official_ir_source_content =
+    match official_ir_source_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one display IrSource sidecar, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/trace.ir-source-v2.zkir"
+    official_ir_source_path;
+  assert_contains "display IrSource still returns input value"
+    {|"op": "output"|} official_ir_source_content;
+  assert_not_contains "display IrSource omits local diagnostic opcode"
+    "wire.display" official_ir_source_content;
   let official_text_files =
     Cabol_midnight.Direct_zkir_emit.official_text_candidate_files ir
   in

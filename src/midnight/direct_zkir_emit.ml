@@ -9508,9 +9508,7 @@ let lower_ir_source_instruction ctx circuit instruction =
   | Wire_assign -> lower_assign_instruction ctx circuit instruction
   | Wire_host_call -> lower_host_call_instruction ctx circuit instruction
   | Wire_map_insert -> lower_map_insert_instruction ctx circuit instruction
-  | Wire_display ->
-      add_ir_source_blocker ctx
-        "official-irsource-display-diagnostic-not-lowered"
+  | Wire_display -> ()
   | Wire_reject -> lower_reject_instruction ctx instruction
   | Wire_return -> lower_return_instruction ctx circuit instruction
   | Wire_return_unit -> ()

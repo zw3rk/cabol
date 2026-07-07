@@ -291,7 +291,9 @@ disclosed and non-disclosed map insert operation rows failed closed with
 `official-irsource-map-insert-semantics-not-lowered`; the 2026-07-07
 assignment-insert slice supersedes that for straight-line disclosed
 assignment inserts. Public diagnostic
-`DISPLAY` rows fail with `official-irsource-display-diagnostic-not-lowered`.
+`DISPLAY` rows now remain in the official-text/raw diagnostic sidecars but
+lower as IrSource no-ops, so they no longer carry
+`official-irsource-display-diagnostic-not-lowered`.
 Branch-guard `REJECT-TRANSACTION` promotion remains the conditional
 assertion path, and unskipped standalone `REJECT-TRANSACTION` rows now
 lower to `load_imm "00"` plus `assert`, preserving `wire.reject` source-map
@@ -5548,7 +5550,10 @@ candidate validation on stale `literal` field names. The pure reject and
 display fixtures now reach `official-text-candidate-ready`, emit
 `wire.reject` / `wire.display` candidate text and map rows, and still
 keep `officialZkir: false`, `rawZkirEmitted: false`, and
-`officialFormatFinalized: false`.
+`officialFormatFinalized: false`. Public display rows are local-only
+diagnostic metadata at the IrSource layer: the executable candidate keeps
+the surrounding proof operations and omits a `wire.display` opcode, while
+the raw artifact and official-text maps retain the diagnostic row.
 Public/linkage `wire.expr.map-lookup` rows now also reach the
 AST-backed official-text candidate gate. The payload validator uses the
 concrete encoder-input map fields `mapExpressionId`, `mapType`,
