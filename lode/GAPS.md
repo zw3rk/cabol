@@ -26,9 +26,11 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > is ruled out as closure. A 2026-07-08 proof-local variant that also
 > simplified the source `cabolTxSignedByBounded` fact and prepared
 > signatory residual helpers before final `blaster` still timed out under a
-> 300s cap with no `.olean`, so the remaining bridge is either a materially
-> smaller mapper residual helper or the same concrete `dbi_12`
-> output/data/value continuation;
+> 300s cap with no `.olean`; a scratch optimizer-side normalizer for known
+> `txInfoSignatoriesToListData.go (head :: tail)` applications compiled and
+> kept `CabolBlaster.Optimize` fast, but the same signatory-split theorem
+> still timed out under 300s. The remaining bridge is the concrete `dbi_12`
+> output/data/value continuation or a materially deeper semantic helper;
 > Bank-09's
 > residual-error proof is now
 > classified as a hand-isolated negative control, and a scratch
@@ -123,6 +125,20 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > no theorem artifact, so source-signer simplification is not enough; move
 > Bank-00 to the post-signatory output/data/value continuation or a smaller
 > semantic helper.
+> A same-workspace optimizer-side scratch added a pure
+> `cabolNormalizeKnownSignatoryDataList?` helper that rewrites known
+> `txInfoSignatoriesToListData.go (head :: tail)` mapper applications to a
+> `Data.B head :: ...` list before op-2
+> `cabolRunDataListOpResidualSuccess?` handling. The patched
+> `Blaster.Optimize.Rewriting.OptimizeApp` compiled
+> (`/tmp/cabol-bank00-signatory-normalizer-optapp.log`) and
+> `CabolBlaster.Optimize` still built in 4.3s with `Undetermined`
+> (`/tmp/cabol-bank00-signatory-normalizer-optimize-180.log`), but
+> `CabolBlaster.TheoremsSignerSplitSimp` again timed out under a 300s cap
+> after replaying `Spec`, prep-CEK `Prepared`, and `Obligations`, with no
+> theorem `.olean`
+> (`/tmp/cabol-bank00-signatory-normalizer-simp-300.log`). Keep shallow
+> signatory mapper normalization ruled out as Bank-00 closure.
 > A follow-up scratch in the preserved unique-lovelace workdir split the
 > redeemer constructor/list spine through fields 0..4 and normalized the
 > Bank-00 source facts to field-level owner, attacker, negative-balance,

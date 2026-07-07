@@ -4095,7 +4095,14 @@ dependencies.
   simplified the source signer fact plus `cabolRunDataListOpResidual` /
   `cabolContinueValue` / `isSuccessful` helpers before final `blaster`;
   it still timed out under a 300s cap after prep-CEK `Prepared`, with no
-  theorem artifact. Treat
+  theorem artifact. A same-workspace scratch optimizer-side
+  `cabolNormalizeKnownSignatoryDataList?` helper that rewrites known
+  `txInfoSignatoriesToListData.go (head :: tail)` applications to
+  `Data.B head :: ...` also compiled, kept `CabolBlaster.Optimize` fast
+  at 4.3s with `Undetermined`, and still left
+  `CabolBlaster.TheoremsSignerSplitSimp` timing out under 300s after
+  `Spec`, prep-CEK `Prepared`, and `Obligations`, with no theorem
+  artifact. Treat
   the next Bank-00 step as the remaining solver-side branch proof or a
   materially deeper `cabolContinueValue` / `State.Return` continuation
   bridge: a scratch bounded CEK reducer for concrete lazy `IfThenElse`
@@ -4110,8 +4117,9 @@ dependencies.
   12.212s, `Optimize` completed in 7.391s with `Undetermined`, and
   warmed `Theorems` still timed out after 300.232s. Do not spend the
   next pass on another source pruning, residual-list reducer, signatory
-  emptiness split, signatory-mapper recognition, symbolic signatory
-  list-case splitting, shallow `IfThenElse` continuation reducer, generated
+  emptiness split, signatory-mapper recognition, shallow signatory mapper
+  normalization, symbolic signatory list-case splitting, shallow
+  `IfThenElse` continuation reducer, generated
   structural split pass, or prep-CEK termination RCA.
   A fresh 2026-07-03 `/tmp/cabol-bank00-theorem-scratch` current-HEAD
   rerun rebuilt non-theorem targets; warmed `Optimize` completed in 1.9s

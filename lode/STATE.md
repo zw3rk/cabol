@@ -26,9 +26,11 @@
 > builtins needed by the Bank-00 tail. Fresh theorem and scratch
 > signatory-split probes still stop at the signatory mapper
 > `cabolRunDataListOpResidual 9762` branch before the concrete `dbi_12`
-> output scan, so the next helper must bridge that mapper/residual or the
-> same output/data/value builtin chain rather than more source-fact
-> plumbing or simple signatory splitting;
+> output scan; a scratch optimizer-side signatory-list mapper normalizer
+> compiles and preserves the fast `CabolBlaster.Optimize` path, but the
+> signatory-split theorem still times out under 300s. The next helper must
+> bridge the concrete output/data/value builtin chain rather than more
+> source-fact plumbing or shallow signatory normalization;
 > Bank-07 now has fully indexed source witnesses, including indexed
 > asset-total predicates for the account input/output and attacker
 > output plus restored exact bank/account output counts, but fresh strict
@@ -1568,6 +1570,24 @@ prep-CEK `Prepared` but timed out under a 300s shell cap with no
 (`/tmp/cabol-bank00-current-signer-split-simp-300.log`). This rules out a
 pure source-signer simplification layer as Bank-00 closure; target the
 post-signatory output/data/value continuation or a smaller semantic helper.
+
+2026-07-08 bank-00 signatory-mapper normalizer scratch: the preserved
+current workspace patched generated Blaster
+`OptimizeApp.lean` with a pure `cabolNormalizeKnownSignatoryDataList?`
+helper that rewrites known
+`txInfoSignatoriesToListData.go (head :: tail)` applications into
+`Data.B head :: ...` before `cabolRunDataListOpResidualSuccess?` handles
+op-2 list cases. The patched optimizer module built successfully
+(`/tmp/cabol-bank00-signatory-normalizer-optapp.log`), and
+`CabolBlaster.Optimize` still built in 4.3s with `Undetermined`
+(`/tmp/cabol-bank00-signatory-normalizer-optimize-180.log`). The focused
+`CabolBlaster.TheoremsSignerSplitSimp` proof replayed through `Spec`,
+prep-CEK `Prepared`, and `Obligations` but timed out under a 300s shell
+cap with no theorem `.olean`; only the setup JSON was produced
+(`/tmp/cabol-bank00-signatory-normalizer-simp-300.log`). Treat shallow
+optimizer-side signatory mapper normalization as compatible support but
+not Bank-00 closure; the remaining useful target is the concrete
+post-signatory output/data/value continuation.
 
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
