@@ -39,7 +39,10 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > projections into broad input/output script-hash aggregate hypotheses
 > and simplifies selected script-hash constants, pruning the trace to the
 > residual exploit branch, but a stronger source-equality probe still
-> timed out under 600s; Bank-07 now uses fully indexed source
+> timed out under 600s. A follow-up runner-side `UnMapData` /
+> `cabolRunUnMapDataResidual` fast path compiled and rebuilt `Spec`,
+> prep-CEK `Prepared`, and `Obligations`, but a fresh optimize check
+> still timed out after 1200s; Bank-07 now uses fully indexed source
 > witnesses and still times out only in `CabolBlaster.Theorems`; the
 > other open bank fixtures remain strict proof-closure work over
 > generated nonrecursive profiles.
@@ -283,6 +286,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > projection-only mapper normalization for Bank-10; the remaining useful
 > target is a deeper compiled CEK/native-asset value-map continuation
 > bridge or a smaller semantic helper.
+> A productized Bank-10 `UnMapData` residual follow-up now reduces
+> concrete `UnMapData` applications and `cabolRunUnMapDataResidual`
+> states over `Data.Map xs` to `ConstPairDataList xs`, with
+> manifest-runner coverage. A fresh focused Nix optimize run preserved
+> `/tmp/cabol-bank10-unmap-fastpath/bank-10-transfer.blaster`; patched
+> `Blaster.Optimize.Rewriting.OptimizeApp` compiled, and the generated
+> project rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, but
+> `CabolBlaster.Optimize` still timed out after the full 1200s Lake cap
+> with no `Optimize.olean`. Treat this as reusable compiled CEK proof
+> support, not Bank-10 closure; the remaining target is still the whole
+> mapped-input/value-map continuation or a smaller branch-local proof
+> bridge.
 > A fresh 2026-07-04 Bank-00 run with the productized known-case
 > proof-fastpath kept the generated workdir at
 > `/tmp/cabol-bank00-current-strict`; warm `CabolBlaster.Prepared`

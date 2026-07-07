@@ -979,6 +979,7 @@ patch_proof_fastpath() {
 
   if grep -qF "def cabolOptimizeSuccessState?" "$opt_app" && \
      grep -qF "def cabolRunDataListOpResidualSuccess?" "$opt_app" && \
+     grep -qF "def cabolRunUnMapDataResidualSuccess?" "$opt_app" && \
      grep -qF "def cabolReduceKnownTxInfoPairDataListApp?" "$opt_app" && \
      grep -qF "def cabolKnownTxInfoDataListHead?" "$opt_app" && \
      grep -qF "def cabolKnownValueToData?" "$opt_app" && \
@@ -993,6 +994,7 @@ patch_proof_fastpath() {
   fi
   if grep -qF "def cabolOptimizeSuccessState?" "$opt_app" || \
      grep -qF "def cabolRunDataListOpResidualSuccess?" "$opt_app" || \
+     grep -qF "def cabolRunUnMapDataResidualSuccess?" "$opt_app" || \
      grep -qF "def cabolReduceKnownTxInfoPairDataListApp?" "$opt_app" || \
      grep -qF "def cabolKnownTxInfoDataListHead?" "$opt_app" || \
      grep -qF "def cabolKnownValueToData?" "$opt_app" || \
@@ -1316,6 +1318,9 @@ private def cabolBuiltinFunNullListName : Name :=
 private def cabolBuiltinFunUnConstrDataName : Name :=
   cabolName ["PlutusCore", "UPLC", "Term", "BuiltinFun", "UnConstrData"]
 
+private def cabolBuiltinFunUnMapDataName : Name :=
+  cabolName ["PlutusCore", "UPLC", "Term", "BuiltinFun", "UnMapData"]
+
 private def cabolBuiltinFunEqualsDataName : Name :=
   cabolName ["PlutusCore", "UPLC", "Term", "BuiltinFun", "EqualsData"]
 
@@ -1378,6 +1383,9 @@ private def cabolRunPairDataListOpResidualName : Name :=
 
 private def cabolRunConstListOpResidualName : Name :=
   cabolName ["PlutusCore", "UPLC", "PreProcess", "cabolRunConstListOpResidual"]
+
+private def cabolRunUnMapDataResidualName : Name :=
+  cabolName ["PlutusCore", "UPLC", "PreProcess", "cabolRunUnMapDataResidual"]
 
 private def cabolDataTypeName : Name :=
   cabolName ["PlutusCore", "Data", "PlutusCore", "DataInternal", "Data"]
@@ -2540,6 +2548,21 @@ private partial def cabolEvalBuiltinSuccess?
               none
         | none => none
     | _ => none
+  else if cabolHasHead b cabolBuiltinFunUnMapDataName then
+    match values with
+    | value :: [] =>
+        match cabolConstData? value with
+        | some d =>
+            if cabolHasHead d cabolDataMapName then
+              match d.getAppArgs[0]? with
+              | some xs =>
+                  some (cabolContinueValueSuccess remaining stack
+                    (cabolMkVCon (cabolMkConstPairDataList xs)))
+              | none => none
+            else
+              none
+        | none => none
+    | _ => none
   else if cabolHasHead b cabolBuiltinFunEqualsDataName then
     match values with
     | rhs :: lhs :: [] =>
@@ -2819,6 +2842,17 @@ private partial def cabolRunConstListOpResidualSuccess?
       some (cabolResidualListCasesSuccess cabolConstType xs nilCase consBody)
   | _ => none
 
+private partial def cabolRunUnMapDataResidualSuccess?
+    (remaining stack d : Expr) : Option Expr :=
+  if cabolHasHead d cabolDataMapName then
+    match d.getAppArgs[0]? with
+    | some xs =>
+        some (cabolContinueValueSuccess remaining stack
+          (cabolMkVCon (cabolMkConstPairDataList xs)))
+    | none => none
+  else
+    none
+
 private partial def cabolSuccessState? (state : Expr) : Option Expr :=
   if cabolHasHead state cabolStateErrorName then
     some (mkConst ``False)
@@ -2864,6 +2898,11 @@ private partial def cabolSuccessState? (state : Expr) : Option Expr :=
       | some remaining, some stack, some op, some xs =>
           cabolRunConstListOpResidualSuccess? remaining stack op xs
       | _, _, _, _ => none
+    else if cabolHasHead state cabolRunUnMapDataResidualName then
+      match args[0]?, args[1]?, args[2]? with
+      | some remaining, some stack, some d =>
+          cabolRunUnMapDataResidualSuccess? remaining stack d
+      | _, _, _ => none
     else if cabolHasHead state cabolDataListCaseStateName ||
             cabolHasHead state cabolPairDataListCaseStateName ||
             cabolHasHead state cabolConstListCaseStateName then
