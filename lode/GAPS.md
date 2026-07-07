@@ -1527,6 +1527,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > keeps Bank-01 in the structural optimizer/proof-shape class under the
 > current patch stack, not generated source, preparation, obligations,
 > source Blasterization, or final-SMT-only work.
+> A 2026-07-08 scratch broad structural compaction retry in the same
+> workspace added `cabolKeepStructuralAppCompact?` for inert constructor
+> heads and wired it before app-argument traversal. The patched
+> `OptimizeApp`/`Basic` modules compiled, but direct
+> `CabolBlaster.Optimize` still timed out under a 300s cap after rebuilding
+> `Spec`, prep-CEK `Prepared`, and `Obligations`, with no `Optimize.olean`.
+> The current `OfNat` literal handling avoids the older immediate
+> `mkCstLet` rejection, but broad early structural compaction still is not a
+> Bank-01 closure path; keep the next pass on narrower payload
+> normalization or representation-level structural sharing.
 > A bank-07 guard-aligned
 > theorem witness now carries the deposit-flow/account-balance runtime
 > guards and also still times out in `CabolBlaster.Theorems` after 300s.

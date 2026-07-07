@@ -2727,6 +2727,22 @@ structural optimizer/proof-shape scale under the current patch stack, not
 generated source, preparation, obligations, source Blasterization, or
 final-SMT-only work.
 
+2026-07-08 Bank-01 broad structural compaction retry: a scratch-only patch in
+the same preserved workspace added a `cabolKeepStructuralAppCompact?` helper for
+inert constructor heads (`List.cons`, Data constructors, CEK values,
+environments, frames, and UPLC constants) and wired it before normal
+application-argument traversal. The patched `Blaster.Optimize.Rewriting.OptimizeApp`
+and `Blaster.Optimize.Basic` modules compiled
+(`/tmp/cabol-bank01-struct-compact-build.log`), but a direct
+`CabolBlaster.Optimize` replay still timed out under a 300s shell cap after
+rebuilding the generated project through `Spec`, prep-CEK `Prepared`, and
+`Obligations`; no `CabolBlaster.Optimize` artifact was produced
+(`/tmp/cabol-bank01-struct-compact-optimize-300.log`). The current `OfNat`
+literal support avoids the old immediate `mkCstLet` rejection, but broad early
+structural compaction still does not close Bank-01. Do not promote that shape;
+the next pass needs narrower payload normalization or a representation-level
+structural sharing strategy.
+
 2026-07-05 Bank-01 indexed spent-input follow-up: Blaster theorem syntax
 now accepts `INPUT N AT SCRIPT-HASH ...` slot predicates for script-hash,
 datum-field equality, and lovelace total quantity. Bank-01 uses concrete

@@ -3693,6 +3693,16 @@ dependencies.
   the full 1200s Lake cap, and a warmed direct `Optimize` split timed out
   under 300s with no `.olean`. Do not spend the next Bank-01 pass on a
   plain fresh replay; target structural optimizer/proof-shape reduction.
+  A same-workspace 2026-07-08 retry of broad early structural compaction
+  under the current `OfNat` literal support compiled the patched
+  `OptimizeApp`/`Basic` modules, but direct `CabolBlaster.Optimize` still
+  timed out under a 300s cap after rebuilding through `Spec`, prep-CEK
+  `Prepared`, and `Obligations`, again with no `Optimize.olean`. The old
+  immediate `mkCstLet` rejection is gone, but the broad constructor-head
+  skip still is not enough; the next implementation pass should be narrower
+  than global structural app compaction or should introduce explicit
+  structural sharing/normalization that preserves downstream translator
+  expectations.
   Bank 07 now carries the corresponding deposit-flow/account-balance
   runtime guards in its theorem witness: bank input/output lovelace,
   non-negative bank delta, updated-account equality, and non-negative
