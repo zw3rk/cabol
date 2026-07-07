@@ -2327,6 +2327,9 @@ let map_proof_output_duplicate_key_hex = map_lookup_selected_key_hex
 let map_proof_output_duplicate_key_variant_hex =
   "0x" ^ String.uppercase_ascii map_proof_output_duplicate_key_hex
 
+let map_proof_output_distinct_key_hex =
+  "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e20"
+
 let map_proof_output_text proof_output =
   Yojson.Safe.to_string proof_output ^ "\n"
 
@@ -2335,6 +2338,9 @@ let proof_output_replay_value_bytes_hex bytes_hex =
 
 let proof_output_replay_value_integer integer =
   `Assoc [ ("integer", `String integer) ]
+
+let proof_output_replay_value_integer_number integer =
+  `Assoc [ ("integer", `Int integer) ]
 
 let replay_find_proof_output_contract_circuit label output_contract
     circuit_name =
@@ -2397,58 +2403,179 @@ let replay_proof_output_contract_map_rows label output_contract ~circuit_name
                     map_name (List.length rows);
                 ]))
 
-let map_proof_output_duplicate_json label output_contract ~circuit_name
+let map_proof_output_row_json label ?write_event_id ?(include_key = true)
+    ?(include_value = true) ?(numeric_value = false) ?key_hex ?value row
     ~map_name =
+  match
+    match write_event_id with
+    | Some value -> Ok value
+    | None -> (
+        match string_path row [ "writeEventId" ] with
+        | Some value -> Ok (Some value)
+        | None ->
+            Error
+              [
+                label
+                ^ " proof-output contract mapLedgerWrites row missing writeEventId";
+              ])
+  with
+  | Error errors -> Error errors
+  | Ok write_event_id ->
+      let compact_name =
+        Option.value (string_path row [ "compactName" ]) ~default:map_name
+      in
+      let row_map_name =
+        Option.value (string_path row [ "mapName" ]) ~default:compact_name
+      in
+      let key_hex =
+        Option.value key_hex ~default:map_proof_output_duplicate_key_hex
+      in
+      let value = Option.value value ~default:"7" in
+      let value_json =
+        if numeric_value then
+          proof_output_replay_value_integer_number (int_of_string value)
+        else proof_output_replay_value_integer value
+      in
+      let fields =
+        [
+          Some ("compactName", `String compact_name);
+          Some ("mapName", `String row_map_name);
+          (match write_event_id with
+          | Some value -> Some ("writeEventId", `String value)
+          | None -> None);
+          (if include_key then
+             Some ("key", proof_output_replay_value_bytes_hex key_hex)
+           else None);
+          (if include_value then Some ("value", value_json) else None);
+        ]
+        |> List.filter_map (fun field -> field)
+      in
+      Ok (`Assoc fields)
+
+let map_proof_output_case_json label output_contract ~circuit_name ~map_name
+    ~case_name =
   match
     replay_proof_output_contract_map_rows label output_contract ~circuit_name
       ~map_name
   with
   | Error errors -> Error errors
-  | Ok rows ->
-      let rec build index acc = function
-        | [] ->
-            Ok
-              (`Assoc
-                [
-                  ("circuit", `String circuit_name);
-                  ("proof", `String "fake-proof");
-                  ("mapLedgerWrites", `List (List.rev acc));
-                ])
-        | row :: rest -> (
-            match string_path row [ "writeEventId" ] with
+  | Ok [ first; second ] ->
+      let bind result f = match result with Ok value -> f value | Error _ as e -> e in
+      let valid_first () =
+        map_proof_output_row_json label
+          ~key_hex:map_proof_output_duplicate_key_hex ~value:"7" first
+          ~map_name
+      in
+      let valid_second () =
+        map_proof_output_row_json label
+          ~key_hex:map_proof_output_distinct_key_hex ~value:"9" second
+          ~map_name
+      in
+      let rows =
+        match case_name with
+        | "missing-map-ledger-writes" -> Ok None
+        | "missing-map-ledger-write" ->
+            bind (valid_first ()) (fun first -> Ok (Some [ first ]))
+        | "missing-write-event-id" ->
+            bind
+              (map_proof_output_row_json label ~write_event_id:None
+                 ~key_hex:map_proof_output_duplicate_key_hex ~value:"7" first
+                 ~map_name)
+              (fun first ->
+                bind (valid_second ()) (fun second -> Ok (Some [ first; second ])))
+        | "duplicate-write-event-id" -> (
+            match string_path first [ "writeEventId" ] with
             | None ->
                 Error
                   [
                     label
-                    ^ " proof-output contract mapLedgerWrites row missing writeEventId";
+                    ^ " proof-output contract first mapLedgerWrites row missing writeEventId";
                   ]
-            | Some write_event_id ->
-                let compact_name =
-                  Option.value (string_path row [ "compactName" ])
-                    ~default:map_name
-                in
-                let row_map_name =
-                  Option.value (string_path row [ "mapName" ])
-                    ~default:compact_name
-                in
-                let output_row =
-                  `Assoc
-                    [
-                      ("writeEventId", `String write_event_id);
-                      ("compactName", `String compact_name);
-                      ("mapName", `String row_map_name);
-                      ( "key",
-                        proof_output_replay_value_bytes_hex
-                          (if index = 0 then map_proof_output_duplicate_key_hex
-                           else map_proof_output_duplicate_key_variant_hex) );
-                      ( "value",
-                        proof_output_replay_value_integer
-                          (if index = 0 then "7" else "9") );
-                    ]
-                in
-                build (index + 1) (output_row :: acc) rest)
+            | Some event_id ->
+                bind (valid_first ()) (fun first ->
+                    bind
+                      (map_proof_output_row_json label
+                         ~write_event_id:(Some event_id)
+                         ~key_hex:map_proof_output_distinct_key_hex ~value:"9"
+                         second ~map_name)
+                      (fun second -> Ok (Some [ first; second ]))))
+        | "missing-key" ->
+            bind
+              (map_proof_output_row_json label ~include_key:false ~value:"7"
+                 first ~map_name)
+              (fun first ->
+                bind (valid_second ()) (fun second -> Ok (Some [ first; second ])))
+        | "missing-value" ->
+            bind
+              (map_proof_output_row_json label
+                 ~key_hex:map_proof_output_duplicate_key_hex
+                 ~include_value:false first ~map_name)
+              (fun first ->
+                bind (valid_second ()) (fun second -> Ok (Some [ first; second ])))
+        | "numeric-value" ->
+            bind
+              (map_proof_output_row_json label ~numeric_value:true
+                 ~key_hex:map_proof_output_duplicate_key_hex ~value:"7" first
+                 ~map_name)
+              (fun first ->
+                bind (valid_second ()) (fun second -> Ok (Some [ first; second ])))
+        | "duplicate-normalized-key" ->
+            bind (valid_first ()) (fun first ->
+                bind
+                  (map_proof_output_row_json label
+                     ~key_hex:map_proof_output_duplicate_key_variant_hex
+                     ~value:"9" second ~map_name)
+                  (fun second -> Ok (Some [ first; second ])))
+        | other ->
+            Error [ label ^ " unsupported map proof-output case " ^ other ]
       in
-      build 0 [] rows
+      bind rows (fun rows ->
+          let fields =
+            [
+              Some ("circuit", `String circuit_name);
+              Some ("proof", `String "fake-proof");
+              (match rows with
+              | Some rows -> Some ("mapLedgerWrites", `List rows)
+              | None -> None);
+            ]
+            |> List.filter_map (fun field -> field)
+          in
+          Ok (`Assoc fields))
+  | Ok _ -> Error [ label ^ " expected exactly two mapLedgerWrites rows" ]
+
+let map_proof_output_expected_code = function
+  | "missing-map-ledger-writes" ->
+      Some "official-proof-runner-output-map-ledger-writes-missing"
+  | "missing-map-ledger-write" ->
+      Some "official-proof-runner-output-missing-map-ledger-write"
+  | "missing-write-event-id" ->
+      Some "official-proof-runner-output-row-missing-write-event-id"
+  | "duplicate-write-event-id" ->
+      Some "official-proof-runner-output-duplicate-map-ledger-write"
+  | "missing-key" -> Some "official-proof-runner-output-missing-map-key"
+  | "missing-value" -> Some "official-proof-runner-output-missing-map-value"
+  | "numeric-value" -> Some "official-proof-runner-output-integer-not-string"
+  | "duplicate-normalized-key" ->
+      Some "official-proof-runner-output-duplicate-map-key"
+  | _ -> None
+
+let map_proof_output_expected_source_construct = function
+  | "missing-map-ledger-writes" -> Some "proofOutput.mapLedgerWrites"
+  | "missing-map-ledger-write" ->
+      Some "proofOutput.mapLedgerWrites.ledger-write-event:balances:2"
+  | "missing-write-event-id" ->
+      Some "proofOutput.mapLedgerWrites.writeEventId"
+  | "duplicate-write-event-id" ->
+      Some "proofOutput.mapLedgerWrites.writeEventId"
+  | "missing-key" ->
+      Some "proofOutput.mapLedgerWrites.ledger-write-event:balances:1.key"
+  | "missing-value" ->
+      Some "proofOutput.mapLedgerWrites.ledger-write-event:balances:1.value"
+  | "numeric-value" ->
+      Some "proofOutput.mapLedgerWrites.ledger-write-event:balances:1.value"
+  | "duplicate-normalized-key" ->
+      Some "proofOutput.mapLedgerWrites.balances"
+  | _ -> None
 
 let generated_map_proof_output_replay json payload =
   let persisted =
@@ -2465,7 +2592,7 @@ let generated_map_proof_output_replay json payload =
         string_path payload [ "caseName" ],
         string_path payload [ "duplicateKeyDigestAlgorithm" ],
         string_path payload [ "fixtureId" ],
-        bool_path payload [ "duplicateKeyRedacted" ],
+        bool_path payload [ "proofOutputPayloadRedacted" ],
         string_path json [ "expectedFailure"; "phase" ],
         string_path json [ "expectedFailure"; "code" ],
         string_path json [ "expectedFailure"; "sourceConstruct" ] )
@@ -2474,39 +2601,46 @@ let generated_map_proof_output_replay json payload =
         Some "LEDGER-MAP-PROOF-OUTPUT",
         Some "set_balance",
         Some "balances",
-        Some "duplicate-normalized-key",
+        Some case_name,
         Some "sha256-normalized-proof-output-value-fingerprint-v1",
-        Some "model:artifact:midnight:map-proof-output:duplicate-normalized-key",
+        Some fixture_id,
         Some true,
         Some "proof-output",
-        Some "official-proof-runner-output-duplicate-map-key",
-        Some "proofOutput.mapLedgerWrites.balances" ) ->
-        Ok
-          ( "set_balance",
-            "balances",
-            "official-proof-runner-output-duplicate-map-key" )
+        Some expected_code,
+        Some source_construct )
+        when String.equal fixture_id
+               ("model:artifact:midnight:map-proof-output:" ^ case_name)
+             && Option.equal String.equal
+                  (map_proof_output_expected_code case_name)
+                  (Some expected_code)
+             && Option.equal String.equal
+                  (map_proof_output_expected_source_construct case_name)
+                  (Some source_construct) ->
+        Ok ("set_balance", "balances", case_name, expected_code, source_construct)
     | _ ->
         Error
           [
-            "map proof-output exact replay supports canonical ledger-map-proof-output duplicate-normalized-key redacted proof-output fixtures only";
+            "map proof-output exact replay supports canonical ledger-map-proof-output redacted proof-output fixtures only";
           ]
   in
   match (persisted, exact_metadata, ledger_map_proof_output_artifacts ()) with
   | Error err, _, _ -> (false, [ err ])
   | _, Error errors, _ | _, _, Error errors -> (false, errors)
-  | Ok persisted, Ok (circuit_name, map_name, expected_code),
+  | Ok persisted, Ok (circuit_name, map_name, case_name, expected_code, _source_construct),
     Ok (midnight_abi, output_contract) -> (
       match
-        map_proof_output_duplicate_json "map proof-output" output_contract
-          ~circuit_name ~map_name
+        map_proof_output_case_json "map proof-output" output_contract
+          ~circuit_name ~map_name ~case_name
       with
       | Error errors -> (false, errors)
       | Ok proof_output ->
           let proof_output_text = map_proof_output_text proof_output in
+          let proof_output_artifact_name =
+            "map-proof-output-" ^ case_name ^ ".proof.json"
+          in
           let digest_errors =
             compare_json "payload.proofOutputArtifact"
-              (sha256_status_json
-                 ~name:"map-proof-output-duplicate-normalized-key.proof.json"
+              (sha256_status_json ~name:proof_output_artifact_name
                  proof_output_text)
               (Option.value
                  (json_path payload [ "proofOutputArtifact" ])
@@ -2541,9 +2675,7 @@ let generated_map_proof_output_replay json payload =
                       [ "artifactDigests"; "proofRunnerOutputContract" ])
                    ~default:`Null)
             @ compare_json "artifactDigests.proofOutput"
-                (sha256_status_json
-                   ~name:
-                     "map-proof-output-duplicate-normalized-key.proof.json"
+                (sha256_status_json ~name:proof_output_artifact_name
                    proof_output_text)
                 (Option.value
                    (json_path json [ "artifactDigests"; "proofOutput" ])
@@ -2562,11 +2694,21 @@ let generated_map_proof_output_replay json payload =
             let upper_unprefixed = String.uppercase_ascii lower_unprefixed in
             let lower_prefixed = "0x" ^ lower_unprefixed in
             let upper_prefixed = "0x" ^ upper_unprefixed in
+            let distinct_unprefixed = map_proof_output_distinct_key_hex in
+            let distinct_upper_unprefixed =
+              String.uppercase_ascii distinct_unprefixed
+            in
+            let distinct_prefixed = "0x" ^ distinct_unprefixed in
+            let distinct_upper_prefixed = "0x" ^ distinct_upper_unprefixed in
             [
               ("lower-case prefixed", lower_prefixed);
               ("upper-case prefixed", upper_prefixed);
               ("lower-case unprefixed", lower_unprefixed);
               ("upper-case unprefixed", upper_unprefixed);
+              ("distinct lower-case prefixed", distinct_prefixed);
+              ("distinct upper-case prefixed", distinct_upper_prefixed);
+              ("distinct lower-case unprefixed", distinct_unprefixed);
+              ("distinct upper-case unprefixed", distinct_upper_unprefixed);
             ]
             |> List.fold_left
                  (fun errors (label, needle) ->
@@ -2581,8 +2723,7 @@ let generated_map_proof_output_replay json payload =
           let validation_errors =
             with_temp_replay_dir (fun dir ->
                 let proof_output_path =
-                  write_temp_text_file dir
-                    "map-proof-output-duplicate.proof.json"
+                  write_temp_text_file dir proof_output_artifact_name
                     proof_output_text
                 in
                 let validation, failures =
@@ -2596,7 +2737,33 @@ let generated_map_proof_output_replay json payload =
                 else
                   let failure_text = String.concat "\n" failures in
                   let expected_fragment =
-                    expected_code ^ ":proof-output:mapLedgerWrites:" ^ map_name
+                    let suffix =
+                      match case_name with
+                      | "missing-map-ledger-writes" -> "mapLedgerWrites"
+                      | "missing-map-ledger-write" ->
+                          "mapLedgerWrites:ledger-write-event:balances:2"
+                      | "missing-write-event-id" -> "mapLedgerWrites:balances"
+                      | "duplicate-write-event-id" ->
+                          "mapLedgerWrites:ledger_write_event:balances:1"
+                      | "missing-key" ->
+                          "mapLedgerWrites:ledger-write-event:balances:1.key"
+                      | "missing-value" | "numeric-value" ->
+                          "mapLedgerWrites:ledger-write-event:balances:1.value"
+                      | "duplicate-normalized-key" ->
+                          "mapLedgerWrites:" ^ map_name
+                      | _ -> "mapLedgerWrites"
+                    in
+                    expected_code ^ ":proof-output:" ^ suffix
+                  in
+                  let observed_count =
+                    match case_name with
+                    | "missing-map-ledger-writes" -> 0
+                    | "missing-map-ledger-write" -> 1
+                    | _ -> 2
+                  in
+                  let duplicate_key_count =
+                    if String.equal case_name "duplicate-normalized-key" then 1
+                    else 0
                   in
                   let failure_errors =
                     if string_contains failure_text expected_fragment then []
@@ -2616,12 +2783,15 @@ let generated_map_proof_output_replay json payload =
                   |> require_json_contains "map proof-output"
                        {|"expectedMapLedgerWriteOutputCount":2|} validation
                   |> require_json_contains "map proof-output"
-                       {|"observedMapLedgerWriteOutputCount":2|} validation
-                  |> require_json_contains "map proof-output"
-                       {|"duplicateMapLedgerWriteKeyMaps":["balances"]|}
+                       (Printf.sprintf
+                          {|"observedMapLedgerWriteOutputCount":%d|}
+                          observed_count)
                        validation
                   |> require_json_contains "map proof-output"
-                       {|"duplicateMapLedgerWriteKeyMapCount":1|} validation
+                       (Printf.sprintf
+                          {|"duplicateMapLedgerWriteKeyMapCount":%d|}
+                          duplicate_key_count)
+                       validation
                   |> require_json_contains "map proof-output"
                        {|"mapLedgerWriteDuplicateKeyPolicy":"reject-duplicate-normalized-map-output-keys-v1"|}
                        validation
@@ -2635,8 +2805,10 @@ let generated_map_proof_output_replay json payload =
                        {|"payloadRedacted":true|} validation
                   |> require_json_not_contains "map proof-output"
                        map_proof_output_duplicate_key_hex validation
-                      |> require_json_not_contains "map proof-output"
-                           map_proof_output_duplicate_key_variant_hex validation)
+                  |> require_json_not_contains "map proof-output"
+                       map_proof_output_duplicate_key_variant_hex validation
+                  |> require_json_not_contains "map proof-output"
+                       map_proof_output_distinct_key_hex validation)
           in
           let errors =
             digest_errors @ machine_errors @ raw_key_errors @ validation_errors

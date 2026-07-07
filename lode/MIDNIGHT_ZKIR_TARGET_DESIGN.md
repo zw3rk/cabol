@@ -4201,11 +4201,14 @@ MZK-P map proof-output replay note, 2026-07-07: production
 `cabol replay` now exact-checks generated invalid
 `payloadKind: "map-proof-output"` artifacts by rebuilding the
 `LEDGER-MAP-PROOF-OUTPUT` source, regenerated ABI, proof-runner output
-contract, and duplicate-key proof-output JSON, then rerunning
-`proof_output_validation_json`. Older MZK-P shorthand that says exact
-replay is limited to source and map-evidence input-adapter families
-should now be read as source, map-evidence input-adapter, map-boundary
-component, and map-proof-output proof-output replay. Broader
+contract, and proof-output JSON, then rerunning
+`proof_output_validation_json`. The exact replay matrix now covers
+missing `mapLedgerWrites`, missing map write row, missing/duplicate
+`writeEventId`, missing key, missing value, numeric value payload, and
+duplicate normalized key. Older MZK-P shorthand that says exact replay is
+limited to source and map-evidence input-adapter families should now be
+read as source, map-evidence input-adapter, map-boundary component,
+direct-emitter, and map-proof-output proof-output replay. Broader
 scenario/model/ABI/shrink replay remains open.
 
 MZK-P direct-emitter replay note, 2026-07-07: production
@@ -4214,10 +4217,12 @@ MZK-P direct-emitter replay note, 2026-07-07: production
 emitter over the persisted encoder input, comparing the expected
 blocked status, validation status, issue reasons, encoder-input digest,
 and artifact-json machine diagnostic row. For the current `--count 56`
-generated invalid replay corpus this keeps the file count at 108 and
-raises production exact replay to 71 files, leaving 37 generic files.
-This is replay hardening only; it does not promote new direct-emitter or
-map semantics.
+that slice's generated invalid replay corpus kept the file count at 108
+and raised production exact replay to 71 files, leaving 37 generic files.
+The map proof-output breadth follow-up raises the current count-56
+generated invalid corpus to 115 supported/valid files, 78 exact replays,
+and 37 generic replays. This is replay hardening only; it does not
+promote new direct-emitter or map semantics.
 
 MZK-P direct-comparison matrix note, 2026-07-07: older inline text that
 summarizes the generated direct-comparison property as three scalar
@@ -10106,8 +10111,10 @@ One hundred-eighty-first implementation slice (2026-07-07):
   corpus reported 107 supported/valid files, 64 exact replays, and 43
   generic replays; every generated map ABI contract, map proof-spoof, and
   map lookup fail-closed file was exact. The later map proof-output replay
-  slice raises the current `--count 56` invalid corpus to 108
-  supported/valid files, 66 exact replays, and 42 generic replays.
+  slice raised that `--count 56` invalid corpus to 108 supported/valid
+  files, 66 exact replays, and 42 generic replays; the later
+  map-proof-output breadth slice raises the current count-56 corpus to
+  115 supported/valid files, 78 exact replays, and 37 generic replays.
 - This advances MZK-P/PBT-J replay hardening only. It does not promote
   map lookup to official ZKIR, implement in-circuit membership or
   non-membership proofs, or close the broader PBT-H ABI-driven scenario
@@ -10230,11 +10237,11 @@ One hundred-eighty-sixth implementation slice (2026-07-07):
   repaired. The malformed-map shrink invariant now distinguishes
   duplicate-key cases from component-shape failures while preserving the
   original phase/code/source-construct contract.
-- `generated-model-invalid-replays --count 56` writes 108 invalid replay
+- `generated-model-invalid-replays --count 56` writes 115 invalid replay
   files; `generated-model-invalid-replay-file` exact-checks those files,
   including the 20 map-boundary component failures, the eight canonical
-  map lookup fail-closed fixture classes, and the generated
-  map-proof-output duplicate-key artifact; and
+  map lookup fail-closed fixture classes, and the eight generated
+  map-proof-output schema/event/key/value artifacts; and
   `generated-model-invalid-replay-determinism --count 56` confirms the
   replay directory is byte-stable under the existing normalization.
 - This advances MZK-P/PBT-H/PBT-J replay hardening only. It does not
@@ -10504,13 +10511,46 @@ One hundred-ninety-fifth implementation slice (2026-07-07):
   `generated-model-invalid-replays --count 56`,
   `generated-model-invalid-replay-file`, production `cabol replay`, and
   `generated-model-invalid-replay-determinism --count 56`. The current
-  `--count 56` invalid replay corpus has 108 supported/valid files, 71
+  `--count 56` invalid replay corpus had 108 supported/valid files, 71
   exact replays, and 37 generic replays after the direct-emitter exact
-  replay slice.
+  replay slice; the map-proof-output breadth follow-up raises the
+  current corpus to 115 supported/valid files, 78 exact replays, and 37
+  generic replays.
 - This advances MZK-L/MZK-P/PBT-F/PBT-J proof-output replay hardening
   only. It does not promote map lookup success, in-circuit map
   membership/non-membership proofs, honest map output semantics, or
   standalone map scenario shrinking.
+
+One hundred-ninety-sixth implementation slice (2026-07-07):
+
+- The generated invalid `map-proof-output` family now covers eight
+  canonical proof-output failures for the
+  `LEDGER-MAP-PROOF-OUTPUT.set_balance` output contract:
+  missing `mapLedgerWrites`, missing map write row, missing
+  `writeEventId`, duplicate `writeEventId`, missing key, missing value,
+  numeric value payload, and duplicate normalized key.
+- The property harness regenerates each case-specific proof-output JSON,
+  redacts both duplicated and distinct raw keys from replay wrappers and
+  validation output, preserves stable proof-output machine diagnostics,
+  and asserts the case-specific observed row count and duplicate-key map
+  count.
+- Production `cabol replay` exact-checks all eight generated wrappers by
+  rebuilding the canonical source, ABI, output contract, proof-output
+  artifact, persisted artifact digests, and machine diagnostic row before
+  rerunning `proof_output_validation_json`.
+- Focused coverage passes for
+  `generated-model-invalid-renderers`,
+  `generated-model-invalid-families --count 24`,
+  `generated-model-invalid-shrinkers --count 24`,
+  `generated-model-invalid-replays --count 56`,
+  `generated-model-invalid-replay-file`, production `cabol replay`, and
+  `generated-model-invalid-replay-determinism --count 56`. The current
+  count-56 invalid replay corpus has 115 supported/valid files, 78 exact
+  replays, and 37 generic replays.
+- This advances MZK-L/MZK-P/PBT-F/PBT-J replay hardening only. It does
+  not promote map lookup success, in-circuit map membership or
+  non-membership proofs, honest map output semantics, or standalone map
+  scenario shrinking.
 
 Required work:
 

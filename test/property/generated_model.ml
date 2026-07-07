@@ -432,7 +432,15 @@ type map_lookup_fail_closed_fixture = {
   expected_failure : expected_failure;
 }
 
-type map_proof_output_case = Map_proof_output_duplicate_normalized_key
+type map_proof_output_case =
+  | Map_proof_output_missing_section
+  | Map_proof_output_missing_event
+  | Map_proof_output_missing_write_event_id
+  | Map_proof_output_duplicate_write_event_id
+  | Map_proof_output_missing_key
+  | Map_proof_output_missing_value
+  | Map_proof_output_numeric_value
+  | Map_proof_output_duplicate_normalized_key
 
 type map_proof_output_fixture = {
   map_proof_output_fixture_id : model_id;
@@ -1643,13 +1651,47 @@ let map_lookup_fail_closed_fixtures () =
   |> List.map map_lookup_fail_closed_fixture
 
 let map_proof_output_case_name = function
+  | Map_proof_output_missing_section -> "missing-map-ledger-writes"
+  | Map_proof_output_missing_event -> "missing-map-ledger-write"
+  | Map_proof_output_missing_write_event_id -> "missing-write-event-id"
+  | Map_proof_output_duplicate_write_event_id -> "duplicate-write-event-id"
+  | Map_proof_output_missing_key -> "missing-key"
+  | Map_proof_output_missing_value -> "missing-value"
+  | Map_proof_output_numeric_value -> "numeric-value"
   | Map_proof_output_duplicate_normalized_key -> "duplicate-normalized-key"
 
 let map_proof_output_failure_code = function
+  | Map_proof_output_missing_section ->
+      "official-proof-runner-output-map-ledger-writes-missing"
+  | Map_proof_output_missing_event ->
+      "official-proof-runner-output-missing-map-ledger-write"
+  | Map_proof_output_missing_write_event_id ->
+      "official-proof-runner-output-row-missing-write-event-id"
+  | Map_proof_output_duplicate_write_event_id ->
+      "official-proof-runner-output-duplicate-map-ledger-write"
+  | Map_proof_output_missing_key ->
+      "official-proof-runner-output-missing-map-key"
+  | Map_proof_output_missing_value ->
+      "official-proof-runner-output-missing-map-value"
+  | Map_proof_output_numeric_value ->
+      "official-proof-runner-output-integer-not-string"
   | Map_proof_output_duplicate_normalized_key ->
       "official-proof-runner-output-duplicate-map-key"
 
 let map_proof_output_source_construct = function
+  | Map_proof_output_missing_section -> "proofOutput.mapLedgerWrites"
+  | Map_proof_output_missing_event ->
+      "proofOutput.mapLedgerWrites.ledger-write-event:balances:2"
+  | Map_proof_output_missing_write_event_id ->
+      "proofOutput.mapLedgerWrites.writeEventId"
+  | Map_proof_output_duplicate_write_event_id ->
+      "proofOutput.mapLedgerWrites.writeEventId"
+  | Map_proof_output_missing_key ->
+      "proofOutput.mapLedgerWrites.ledger-write-event:balances:1.key"
+  | Map_proof_output_missing_value ->
+      "proofOutput.mapLedgerWrites.ledger-write-event:balances:1.value"
+  | Map_proof_output_numeric_value ->
+      "proofOutput.mapLedgerWrites.ledger-write-event:balances:1.value"
   | Map_proof_output_duplicate_normalized_key ->
       "proofOutput.mapLedgerWrites.balances"
 
@@ -1679,7 +1721,16 @@ let map_proof_output_fixture case =
   }
 
 let map_proof_output_fixtures () =
-  [ Map_proof_output_duplicate_normalized_key ]
+  [
+    Map_proof_output_missing_section;
+    Map_proof_output_missing_event;
+    Map_proof_output_missing_write_event_id;
+    Map_proof_output_duplicate_write_event_id;
+    Map_proof_output_missing_key;
+    Map_proof_output_missing_value;
+    Map_proof_output_numeric_value;
+    Map_proof_output_duplicate_normalized_key;
+  ]
   |> List.map map_proof_output_fixture
 
 let unsupported_direct_function_call_fixture () =

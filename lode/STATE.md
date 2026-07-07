@@ -6308,14 +6308,17 @@ duplicate-normalized-key, missing selected-value boundary, and
 selected-value boundary mismatch cases.
 `payloadKind: "map-proof-output"` rebuilds the canonical
 `LEDGER-MAP-PROOF-OUTPUT` ABI, proof-runner output contract, and
-duplicate-key proof-output artifact, reruns proof-output validation, and
-compares the persisted machine diagnostic row and artifact digests.
+proof-output artifact, reruns proof-output validation, and compares the
+persisted machine diagnostic row and artifact digests for all eight
+canonical map output failures: missing `mapLedgerWrites`, missing map
+write row, missing/duplicate `writeEventId`, missing key, missing value,
+numeric value payload, and duplicate normalized key.
 `payloadKind: "direct-emitter"` reruns the official-direct emitter over
 the persisted encoder input and compares the blocked status, validation
 status, issue reasons, encoder-input digest, and artifact-json machine
 diagnostic row.
-The current `--count 56` generated invalid replay directory has 108
-supported/valid files; production replay reports 71 exact files and 37
+The current `--count 56` generated invalid replay directory has 115
+supported/valid files; production replay reports 78 exact files and 37
 generic files, with all generated map ABI contract, map proof-spoof, map
 lookup fail-closed, direct-emitter, and map proof-output files
 exact-checked.
@@ -6426,12 +6429,12 @@ serialized as typed `value.mapEntries` ledger snapshots, validated
 against ABI `mapBoundary` rows, exact-checked by
 `generated-model-invalid-replay-file`, and byte-exact under
 `generated-model-invalid-replay-determinism`. The wider invalid replay
-directory now contains 108 replay files at `--count 56`, including these
+directory now contains 115 replay files at `--count 56`, including these
 20 generated map-boundary component failures, the eight canonical map
-lookup fail-closed fixture classes, and the generated map-proof-output
-duplicate-key artifact. This remains replay and input-adapter/proof-output
-hardening only; it does not promote map lookup membership or map output
-semantics.
+lookup fail-closed fixture classes, and the eight generated
+map-proof-output schema/event/key/value artifacts. This remains replay
+and input-adapter/proof-output hardening only; it does not promote map
+lookup membership or map output semantics.
 It also covers the pure-hash public-entry replay payloads:
 `successful-replay` and `verified-success` carry the exact 32-byte
 `passing_secret`, and `overwide-public-input` carries the one-byte-long

@@ -9889,8 +9889,8 @@ let assert_generated_map_lookup_fail_closed_fixtures () =
 
 let assert_generated_map_proof_output_fixtures () =
   let fixtures = Model.map_proof_output_fixtures () in
-  if List.length fixtures <> 1 then
-    failwith "generated map proof-output fixture matrix must have 1 case";
+  if List.length fixtures <> 8 then
+    failwith "generated map proof-output fixture matrix must have 8 cases";
   fixtures
   |> List.iter (fun fixture ->
          assert_no_model_violations
@@ -11662,6 +11662,9 @@ let map_proof_output_duplicate_key_hex = map_lookup_selected_key_hex
 let map_proof_output_duplicate_key_variant_hex =
   "0x" ^ String.uppercase_ascii map_proof_output_duplicate_key_hex
 
+let map_proof_output_distinct_key_hex =
+  "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e20"
+
 let map_proof_output_text proof_output =
   Yojson.Safe.to_string proof_output ^ "\n"
 
@@ -11717,43 +11720,119 @@ let map_proof_output_contract_map_rows label
            "%s expected two proof-output map ledger write rows for %s, got %d"
            label fixture.map_name (List.length rows))
 
-let map_proof_output_duplicate_json label fixture output_contract =
-  let rows = map_proof_output_contract_map_rows label fixture output_contract in
-  let output_rows =
-    rows
-    |> List.mapi (fun index row ->
-           let write_event_id =
-             replay_json_string label [ "writeEventId" ] row
-           in
-           let compact_name =
-             match json_string_path row [ "compactName" ] with
-             | Some name -> name
-             | None -> replay_json_string label [ "mapName" ] row
-           in
-           let map_name =
-             match json_string_path row [ "mapName" ] with
-             | Some name -> name
-             | None -> compact_name
-           in
-           `Assoc
-             [
-               ("writeEventId", `String write_event_id);
-               ("compactName", `String compact_name);
-               ("mapName", `String map_name);
-               ( "key",
-                 replay_value_bytes_hex
-                   (if index = 0 then map_proof_output_duplicate_key_hex
-                    else map_proof_output_duplicate_key_variant_hex) );
-               ( "value",
-                 replay_value_integer (if index = 0 then "7" else "9") );
-             ])
+let map_proof_output_row_json label ?write_event_id ?(include_key = true)
+    ?(include_value = true) ?(numeric_value = false) ?key_hex ?value row =
+  let write_event_id =
+    match write_event_id with
+    | Some None -> None
+    | Some (Some value) -> Some value
+    | None -> Some (replay_json_string label [ "writeEventId" ] row)
   in
-  `Assoc
+  let compact_name =
+    match json_string_path row [ "compactName" ] with
+    | Some name -> name
+    | None -> replay_json_string label [ "mapName" ] row
+  in
+  let map_name =
+    match json_string_path row [ "mapName" ] with
+    | Some name -> name
+    | None -> compact_name
+  in
+  let key_hex = Option.value key_hex ~default:map_proof_output_duplicate_key_hex in
+  let value = Option.value value ~default:"7" in
+  let value_json =
+    if numeric_value then `Assoc [ ("integer", `Int (int_of_string value)) ]
+    else replay_value_integer value
+  in
+  let fields =
     [
-      ("circuit", `String fixture.Model.circuit_name);
-      ("proof", `String "fake-proof");
-      ("mapLedgerWrites", `List output_rows);
+      Some ("compactName", `String compact_name);
+      Some ("mapName", `String map_name);
+      (match write_event_id with
+      | Some value -> Some ("writeEventId", `String value)
+      | None -> None);
+      (if include_key then Some ("key", replay_value_bytes_hex key_hex)
+       else None);
+      (if include_value then Some ("value", value_json) else None);
     ]
+    |> List.filter_map (fun field -> field)
+  in
+  `Assoc fields
+
+let map_proof_output_json label fixture output_contract =
+  let rows = map_proof_output_contract_map_rows label fixture output_contract in
+  let first = List.nth rows 0 in
+  let second = List.nth rows 1 in
+  let valid_first () =
+    map_proof_output_row_json label ~key_hex:map_proof_output_duplicate_key_hex
+      ~value:"7" first
+  in
+  let valid_second () =
+    map_proof_output_row_json label ~key_hex:map_proof_output_distinct_key_hex
+      ~value:"9" second
+  in
+  let map_rows =
+    match fixture.Model.map_proof_output_case with
+    | Model.Map_proof_output_missing_section -> None
+    | Model.Map_proof_output_missing_event -> Some [ valid_first () ]
+    | Model.Map_proof_output_missing_write_event_id ->
+        Some
+          [
+            map_proof_output_row_json label ~write_event_id:None
+              ~key_hex:map_proof_output_duplicate_key_hex ~value:"7" first;
+            valid_second ();
+          ]
+    | Model.Map_proof_output_duplicate_write_event_id ->
+        let event_id = replay_json_string label [ "writeEventId" ] first in
+        Some
+          [
+            valid_first ();
+            map_proof_output_row_json label
+              ~write_event_id:(Some event_id)
+              ~key_hex:map_proof_output_distinct_key_hex ~value:"9" second;
+          ]
+    | Model.Map_proof_output_missing_key ->
+        Some
+          [
+            map_proof_output_row_json label ~include_key:false ~value:"7"
+              first;
+            valid_second ();
+          ]
+    | Model.Map_proof_output_missing_value ->
+        Some
+          [
+            map_proof_output_row_json label
+              ~key_hex:map_proof_output_duplicate_key_hex ~include_value:false
+              first;
+            valid_second ();
+          ]
+    | Model.Map_proof_output_numeric_value ->
+        Some
+          [
+            map_proof_output_row_json label ~numeric_value:true
+              ~key_hex:map_proof_output_duplicate_key_hex ~value:"7" first;
+            valid_second ();
+          ]
+    | Model.Map_proof_output_duplicate_normalized_key ->
+        Some
+          [
+            valid_first ();
+            map_proof_output_row_json label
+              ~key_hex:map_proof_output_duplicate_key_variant_hex ~value:"9"
+              second;
+          ]
+  in
+  let fields =
+    [
+      Some ("circuit", `String fixture.Model.circuit_name);
+      Some ("proof", `String "fake-proof");
+      (match map_rows with
+      | Some rows -> Some ("mapLedgerWrites", `List rows)
+      | None -> None);
+    ]
+    |> List.filter_map (fun field -> field)
+  in
+  `Assoc fields
 
 let map_proof_output_artifacts label fixture =
   let abi = replay_abi_json label fixture.Model.abi_fixture_name in
@@ -11768,9 +11847,7 @@ let map_proof_output_artifacts label fixture =
       (Printf.sprintf
          "%s expected proof-output counts required/scalar/map/return 2/0/2/0, got %d/%d/%d/%d"
          label required_count ledger_count map_count return_count);
-  let proof_output =
-    map_proof_output_duplicate_json label fixture output_contract
-  in
+  let proof_output = map_proof_output_json label fixture output_contract in
   (abi, output_contract, proof_output, map_proof_output_text proof_output)
 
 let map_proof_output_replay_payload
@@ -11788,7 +11865,7 @@ let map_proof_output_replay_payload
         ("contractName", `String fixture.contract_name);
         ("circuitName", `String fixture.circuit_name);
         ("mapName", `String fixture.map_name);
-        ("duplicateKeyRedacted", `Bool true);
+        ("proofOutputPayloadRedacted", `Bool true);
         ( "duplicateKeyDigest",
           `String
             (Cabol_midnight.Backend.sha256_hex
@@ -14025,6 +14102,51 @@ let map_proof_output_machine_diagnostics_from_replay_json label json payload =
       ~source_construct;
   ]
 
+let map_proof_output_expected_failure_fragment fixture expected_code =
+  let suffix =
+    match fixture.Model.map_proof_output_case with
+    | Model.Map_proof_output_missing_section -> "mapLedgerWrites"
+    | Model.Map_proof_output_missing_event ->
+        "mapLedgerWrites:ledger-write-event:balances:2"
+    | Model.Map_proof_output_missing_write_event_id ->
+        "mapLedgerWrites:balances"
+    | Model.Map_proof_output_duplicate_write_event_id ->
+        "mapLedgerWrites:ledger_write_event:balances:1"
+    | Model.Map_proof_output_missing_key ->
+        "mapLedgerWrites:ledger-write-event:balances:1.key"
+    | Model.Map_proof_output_missing_value ->
+        "mapLedgerWrites:ledger-write-event:balances:1.value"
+    | Model.Map_proof_output_numeric_value ->
+        "mapLedgerWrites:ledger-write-event:balances:1.value"
+    | Model.Map_proof_output_duplicate_normalized_key ->
+        "mapLedgerWrites:" ^ fixture.Model.map_name
+  in
+  expected_code ^ ":proof-output:" ^ suffix
+
+let map_proof_output_expected_observed_count fixture =
+  match fixture.Model.map_proof_output_case with
+  | Model.Map_proof_output_missing_section -> 0
+  | Model.Map_proof_output_missing_event -> 1
+  | Model.Map_proof_output_missing_write_event_id
+  | Model.Map_proof_output_duplicate_write_event_id
+  | Model.Map_proof_output_missing_key
+  | Model.Map_proof_output_missing_value
+  | Model.Map_proof_output_numeric_value
+  | Model.Map_proof_output_duplicate_normalized_key ->
+      2
+
+let map_proof_output_expected_duplicate_key_count fixture =
+  match fixture.Model.map_proof_output_case with
+  | Model.Map_proof_output_duplicate_normalized_key -> 1
+  | Model.Map_proof_output_missing_section
+  | Model.Map_proof_output_missing_event
+  | Model.Map_proof_output_missing_write_event_id
+  | Model.Map_proof_output_duplicate_write_event_id
+  | Model.Map_proof_output_missing_key
+  | Model.Map_proof_output_missing_value
+  | Model.Map_proof_output_numeric_value ->
+      0
+
 let source_replay_filename label payload =
   require_json_string label [ "contractName" ] payload
   ^ ".invalid.generated.cabol"
@@ -15232,7 +15354,7 @@ let assert_map_proof_output_invalid_replay label (json : Yojson.Safe.t) =
     [ "payload"; "proofRunnerOutputContractArtifact"; "contentDigest" ]
     json;
   assert_non_null [ "artifactDigests"; "proofOutput"; "contentDigest" ] json;
-  assert_bool [ "payload"; "duplicateKeyRedacted" ] true json;
+  assert_bool [ "payload"; "proofOutputPayloadRedacted" ] true json;
   assert_string [ "payload"; "duplicateKeyDigestAlgorithm" ]
     fixture.duplicate_key_digest_algorithm json;
   assert_private_values_redacted label payload;
@@ -15241,14 +15363,20 @@ let assert_map_proof_output_invalid_replay label (json : Yojson.Safe.t) =
   let upper_unprefixed = String.uppercase_ascii lower_unprefixed in
   let lower_prefixed = "0x" ^ lower_unprefixed in
   let upper_prefixed = "0x" ^ upper_unprefixed in
+  let distinct_unprefixed = map_proof_output_distinct_key_hex in
+  let distinct_upper_unprefixed = String.uppercase_ascii distinct_unprefixed in
+  let distinct_prefixed = "0x" ^ distinct_unprefixed in
+  let distinct_upper_prefixed = "0x" ^ distinct_upper_unprefixed in
   assert_not_contains_text label lower_prefixed wrapper_text;
   assert_not_contains_text label upper_prefixed wrapper_text;
   assert_not_contains_text label lower_unprefixed wrapper_text;
   assert_not_contains_text label upper_unprefixed wrapper_text;
+  assert_not_contains_text label distinct_prefixed wrapper_text;
+  assert_not_contains_text label distinct_upper_prefixed wrapper_text;
+  assert_not_contains_text label distinct_unprefixed wrapper_text;
+  assert_not_contains_text label distinct_upper_unprefixed wrapper_text;
   let dir = make_temp_dir "cabol_generated_map_proof_output_replay" in
-  let proof_output_path =
-    Filename.concat dir "map-proof-output-duplicate.proof.json"
-  in
+  let proof_output_path = Filename.concat dir "map-proof-output.proof.json" in
   write_text_file proof_output_path proof_output_text;
   let validation, failures =
     Cabol_midnight.Backend.proof_output_validation_json
@@ -15258,14 +15386,16 @@ let assert_map_proof_output_invalid_replay label (json : Yojson.Safe.t) =
   if failures = [] then
     failwith (label ^ " map proof-output replay unexpectedly validated");
   let expected_failure_fragment =
-    expected_code ^ ":proof-output:mapLedgerWrites:" ^ map_name
+    map_proof_output_expected_failure_fragment fixture expected_code
   in
   assert_contains_text label expected_failure_fragment
     (String.concat "\n" failures);
   assert_string [ "status" ] "proof-output-schema-invalid" validation;
   assert_bool [ "structuredMapLedgerWriteOutputsRequired" ] true validation;
   assert_int [ "expectedMapLedgerWriteOutputCount" ] 2 validation;
-  assert_int [ "observedMapLedgerWriteOutputCount" ] 2 validation;
+  assert_int [ "observedMapLedgerWriteOutputCount" ]
+    (map_proof_output_expected_observed_count fixture)
+    validation;
   assert_string [ "mapLedgerWriteDuplicateKeyPolicy" ]
     "reject-duplicate-normalized-map-output-keys-v1" validation;
   assert_string [ "mapLedgerWriteDuplicateKeyPolicyPhase" ] "proof-output"
@@ -15275,20 +15405,32 @@ let assert_map_proof_output_invalid_replay label (json : Yojson.Safe.t) =
     validation;
   assert_string [ "mapLedgerWriteDuplicateKeyFailureCode" ]
     "official-proof-runner-output-duplicate-map-key" validation;
-  assert_int [ "duplicateMapLedgerWriteKeyMapCount" ] 1 validation;
-  (match require_json_list label [ "duplicateMapLedgerWriteKeyMaps" ] validation with
-  | [ `String actual ] when String.equal actual map_name -> ()
-  | maps ->
+  let duplicate_key_count =
+    map_proof_output_expected_duplicate_key_count fixture
+  in
+  assert_int [ "duplicateMapLedgerWriteKeyMapCount" ] duplicate_key_count
+    validation;
+  (match
+     ( duplicate_key_count,
+       require_json_list label [ "duplicateMapLedgerWriteKeyMaps" ] validation
+     )
+   with
+  | 0, [] -> ()
+  | 1, [ `String actual ] when String.equal actual map_name -> ()
+  | _, maps ->
       failwith
-        (Printf.sprintf
-           "%s expected duplicate map list [%s], got %s" label map_name
-           (Yojson.Safe.to_string (`List maps))));
+        (Printf.sprintf "%s expected duplicate map count %d, got %s" label
+           duplicate_key_count (Yojson.Safe.to_string (`List maps))));
   assert_bool [ "payloadRedacted" ] true validation;
   let validation_text = Yojson.Safe.to_string validation in
   assert_not_contains_text label lower_prefixed validation_text;
   assert_not_contains_text label upper_prefixed validation_text;
   assert_not_contains_text label lower_unprefixed validation_text;
   assert_not_contains_text label upper_unprefixed validation_text;
+  assert_not_contains_text label distinct_prefixed validation_text;
+  assert_not_contains_text label distinct_upper_prefixed validation_text;
+  assert_not_contains_text label distinct_unprefixed validation_text;
+  assert_not_contains_text label distinct_upper_unprefixed validation_text;
   assert_machine_diagnostic_roundtrip label json
     (map_proof_output_machine_diagnostics_from_replay_json label json payload)
 

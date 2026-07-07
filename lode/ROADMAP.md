@@ -106,10 +106,10 @@ including recursive key/value checks, wrong-domain component rejection,
 short fixed-byte component rejection, bad integer/Field range rejection,
 and duplicate-key rejection. The generated invalid replay writer now
 persists those map-boundary component failures as standalone replay files:
-at `--count 56`, the invalid replay directory contains 108 files,
-including 20 generated map-boundary key/value failure artifacts and the
-eight canonical map lookup fail-closed fixture classes, plus the
-generated map-proof-output duplicate-key artifact, that
+at `--count 56`, the invalid replay directory contains 115 files,
+including 20 generated map-boundary key/value failure artifacts, the
+eight canonical map lookup fail-closed fixture classes, plus the eight
+generated map-proof-output schema/event/key/value artifacts, that
 `generated-model-invalid-replay-file` can exact-check without rerunning
 the generator. The
 generated replay-schema property also now derives and validates
