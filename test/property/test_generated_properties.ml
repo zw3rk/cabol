@@ -17373,14 +17373,45 @@ let assert_external_contract_decision_stable_fields json =
   assert_string_list_contains [ "propertyReplay"; "stableFields" ]
     "externalContractDecision.selectedContractEvidenceStatus" json;
   assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.selectedContractEvidence.selectionStatus" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.selectedContractEvidence.channel" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.selectedContractEvidence.ledger" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.selectedContractEvidence.authority" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.selectedContractEvidence.sourceRepository" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.selectedContractEvidence.sourceUri" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.selectedContractEvidence.sourceRepositoryRef"
+    json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.selectedContractEvidence.contentDigest" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.selectedContractEvidence.publicExecutionEvidenceStatus"
+    json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
     "externalContractDecision.selectedContractEvidence.contractKind" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.selectedContractEvidence.evidenceKind" json;
   assert_string_list_contains [ "propertyReplay"; "stableFields" ]
     "externalContractDecision.selectedContractEvidence.evidenceSourceStatus"
     json;
   assert_string_list_contains [ "propertyReplay"; "stableFields" ]
     "externalContractDecision.selectedContractEvidence.contractName" json;
   assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.selectedContractEvidence.contractVersion" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
     "externalContractDecision.selectedContractEvidence.binaryToolName" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.selectedContractEvidence.trustBoundary" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.selectedContractEvidence.releaseEligibility" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.selectedContractEvidence.currentHarnessStatus"
+    json;
   assert_string_list_contains [ "propertyReplay"; "stableFields" ]
     "externalContractDecision.observedNotSelectedEvidence.selectionStatus"
     json

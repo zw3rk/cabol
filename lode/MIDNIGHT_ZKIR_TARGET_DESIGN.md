@@ -10796,6 +10796,27 @@ Two hundredth implementation slice (2026-07-07):
   evidence shape. It does not broaden official support or make
   unavailable public runner evidence pass.
 
+2026-07-08 follow-up:
+
+- The proof-runner replay artifact now treats the complete selected
+  evidence row contract as stable generated-property surface. In
+  addition to evidence status, row kind, evidence source status, contract
+  identity, binary tool, and observed-not-selected pre-release selection
+  status, `propertyReplay.stableFields` now names the shared
+  selection/channel/ledger/authority/source URI/ref/digest fields,
+  `publicExecutionEvidenceStatus`, row `trustBoundary`,
+  `releaseEligibility`, and `currentHarnessStatus`.
+- The generated replay-property assertions now pin those stable-field
+  declarations. This keeps release-critical proof-runner facts visible to
+  replay-property tooling: the proof-runner row must remain
+  `public-runner-contract-evidence-unavailable`,
+  `not-release-eligible-without-audited-runner-evidence`, and
+  `test-harness-only` until audited public runner/tool evidence replaces
+  the current harness.
+- This is still MZK-F/I/J evidence-shape hardening only. It does not
+  lower new IrSource, run new official tools, or turn verified test
+  runner success into release-grade public runner evidence.
+
 Two hundred-first implementation slice (2026-07-07):
 
 - The shared CLI/LSP `artifactNavigation` object now names the selected
