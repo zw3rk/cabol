@@ -36265,6 +36265,67 @@ let test_midnight_official_irsource_lowers_branch_working_assignment_merge _ =
   assert_not_contains "branch working merge avoids branch arm blocker"
     "official-irsource-branch-arm-shape-unsupported" official_text
 
+let test_midnight_official_irsource_lowers_branch_working_assignment_merge_with_display
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BRANCH-WORKING-ASSIGNMENT-MERGE-WITH-DISPLAY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 SELECTOR    PIC 9.
+   05 THEN-VALUE  PIC 9.
+   05 ELSE-VALUE  PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING SELECTOR THEN-VALUE ELSE-VALUE.
+    IF SELECTOR EQUAL 1
+        DISPLAY "THEN ARM"
+        MOVE THEN-VALUE TO RESULT-VALUE
+    ELSE
+        DISPLAY "ELSE ARM"
+        MOVE ELSE-VALUE TO RESULT-VALUE
+    END-IF.
+    GOBACK RETURNING RESULT-VALUE.
+
+END CONTRACT BRANCH-WORKING-ASSIGNMENT-MERGE-WITH-DISPLAY.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"branch_working_assignment_merge_with_display.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text =
+    Cabol_midnight.Direct_zkir_emit.render_official_text ir
+  in
+  assert_contains "branch working merge with display is IrSource-ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "branch working merge with display emits selection"
+    {|"op": "cond_select"|} official_text;
+  assert_contains "branch working merge with display binds merged value"
+    {|"bindingKind": "branch-selected-working-assignment-output"|}
+    official_text;
+  assert_contains "branch working merge with display returns selected value"
+    {|"outputKind": "return-value"|} official_text;
+  assert_not_contains "branch working merge with display has no proof display op"
+    {|"op": "display"|} official_text;
+  assert_not_contains "branch working merge with display avoids source blocker"
+    "official-irsource-source-mutable-branch-state-merge-not-lowered"
+    official_text;
+  assert_not_contains "branch working merge with display avoids branch arm blocker"
+    "official-irsource-branch-arm-shape-unsupported" official_text
+
 let test_midnight_official_irsource_lowers_branch_working_assignment_self_merge
     _ =
   let source =
@@ -62179,6 +62240,9 @@ let suite =
          "official irsource lowers branch working assignment merge"
          >::
          test_midnight_official_irsource_lowers_branch_working_assignment_merge;
+         "official irsource lowers branch working assignment merge with display"
+         >::
+         test_midnight_official_irsource_lowers_branch_working_assignment_merge_with_display;
          "official irsource lowers branch working assignment self merge"
          >::
          test_midnight_official_irsource_lowers_branch_working_assignment_self_merge;

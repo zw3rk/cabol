@@ -9812,10 +9812,13 @@ let lower_branch_assignment_merge_instruction ctx circuit instruction =
           let then_ids = assoc_string_list "thenOperationIds" payload in
           let else_ids = assoc_string_list "elseOperationIds" payload in
           match
-            ( branch_assignment_arms_for_operation_ids circuit then_ids,
-              branch_assignment_arms_for_operation_ids circuit else_ids )
+            ( branch_assignment_arms_and_display_noops_for_operation_ids
+                circuit then_ids,
+              branch_assignment_arms_and_display_noops_for_operation_ids
+                circuit else_ids )
           with
-          | Some then_arms, Some else_arms -> (
+          | Some (then_arms, then_display_noops),
+            Some (else_arms, else_display_noops) -> (
               match branch_assignment_pairs then_arms else_arms with
               | Some pairs
                 when List.for_all
@@ -9871,6 +9874,8 @@ let lower_branch_assignment_merge_instruction ctx circuit instruction =
                               mark_operation_skipped ctx
                                 pair.branch_assignment_else_operation_id)
                             selections;
+                          List.iter (mark_operation_skipped ctx)
+                            (then_display_noops @ else_display_noops);
                           true))
               | _ -> false)
           | _ -> false))
@@ -11993,6 +11998,7 @@ let working_assignment_row working_compacts = function
 let working_assignment_rows working_compacts statements =
   let rec loop acc = function
     | [] -> Some (List.rev acc)
+    | Midnight_ir.Display _ :: rest -> loop acc rest
     | statement :: rest -> (
         match working_assignment_row working_compacts statement with
         | Some row -> loop (row :: acc) rest

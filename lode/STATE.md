@@ -5682,6 +5682,11 @@ official IrSource subset. The narrow exception is the same-target,
 non-disclosed `IF` assignment-select shape, which now lowers to
 field-wise `cond_select` before the post-branch return, including
 self-target source reads that select the target's pre-branch value.
+Local-only public `DISPLAY` statements in those otherwise exhaustive
+same-target branch arms are now skipped as diagnostics by the simple
+assignment-select lowerer too: the executable IrSource still emits only
+`cond_select` plus the later return/output operation, while a `DISPLAY`
+proof opcode is not emitted.
 Broader mutable local state-join source shapes remain fail-closed with
 `official-irsource-source-mutable-branch-state-merge-not-lowered`;
 non-Boolean binary operands are likewise rejected before official

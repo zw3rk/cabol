@@ -10606,6 +10606,21 @@ One hundred-ninety-fourth implementation slice (2026-07-07):
   general SSA conversion, does not promote `EVALUATE` mutable joins, and
   does not change branch/path ledger-write policy.
 
+2026-07-08 follow-up:
+
+- The simple branch-local working assignment-select lowerer now permits
+  local-only `DISPLAY` statements in otherwise promotable arms. It pairs
+  the same-target non-disclosed assignments, emits the existing
+  field-wise `cond_select` / `branch-selected-working-assignment-output`
+  binding, marks `Wire_display` rows skipped, and leaves the later
+  return/output path unchanged.
+- Focused coverage asserts a parsed CABOL branch with `DISPLAY` plus one
+  same-target working assignment per arm reaches
+  `officialIrSourceJsonCandidateReady: true`, emits no proof
+  `"op": "display"`, and avoids both the mutable-branch and branch-arm
+  shape blockers. Cross-target working joins and real extra branch
+  effects remain blocked by the existing source-shape policy.
+
 One hundred-ninety-fifth implementation slice (2026-07-07):
 
 - The generated invalid model now includes a `map-proof-output` family
