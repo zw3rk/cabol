@@ -136,7 +136,9 @@ structured disclosed map assignment, `ADD`, and `SUBTRACT`
 against the standalone `proofRunnerOutputContract` across declared
 `BYTESTRING`, `INTEGER`, and `DATA` key/value boundary families; this
 covers the proof-output row contract, declared payload shape, and
-read-modify metadata, not map output semantic promotion. The staged
+read-modify metadata, including old-value/evidence status and the
+required lookup/membership evidence list, not map output semantic
+promotion. The staged
 witness callback path now
 accepts `wire.host-call` in
 official-text candidates when the callback returns into
@@ -738,7 +740,11 @@ counts map writes separately from scalar `ledgerWrites`, and keeps scalar
 duplicate-target rejection scoped away from map-key policy. Those rows
 now also classify plain assignment versus disclosed `ADD`/`SUBTRACT`
 read-modify-write map operations and fail closed for duplicate normalized
-map output keys. Plain assignment map inserts now promote under
+map output keys. Disclosed read-modify rows now preserve
+`mapReadModifyEvidenceStatus`,
+`mapReadModifyOldValueStatus`, required lookup/membership evidence, and
+promotion/IrSource blockers through manifests, proof indexes, and
+redacted proof-output validation rows. Plain assignment map inserts now promote under
 `promoted-map-output-insert-v1` /
 `accept-structured-map-insert-outputs-v1`; disclosed `ADD`/`SUBTRACT`
 read-modify-write map updates remain blocked under

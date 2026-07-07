@@ -11250,6 +11250,16 @@ let redacted_proof_output_map_ledger_write_json ~section expected output_row =
       ("mapWriteSemantics", field_or_null "mapWriteSemantics" expected);
       ("mapReadModifyWrite", field_or_null "mapReadModifyWrite" expected);
       ("mapReadModifyOperator", field_or_null "mapReadModifyOperator" expected);
+      ( "mapReadModifyEvidenceStatus",
+        field_or_null "mapReadModifyEvidenceStatus" expected );
+      ( "mapReadModifyOldValueStatus",
+        field_or_null "mapReadModifyOldValueStatus" expected );
+      ( "mapReadModifyRequiredEvidence",
+        field_or_null "mapReadModifyRequiredEvidence" expected );
+      ( "mapReadModifyPromotionBlocker",
+        field_or_null "mapReadModifyPromotionBlocker" expected );
+      ( "mapReadModifyIrSourceBlocker",
+        field_or_null "mapReadModifyIrSourceBlocker" expected );
       ( "mapLedgerWriteDuplicateKeyPolicy",
         `String map_ledger_write_duplicate_key_policy );
       ("mapOutputSemanticsStatus", field_or_null "mapOutputSemanticsStatus" expected);

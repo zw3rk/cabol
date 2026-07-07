@@ -345,9 +345,17 @@ single `mapLedgerWrites` proof-output row. Boundary and proof-output
 contract rows for non-read-modify map assignment now use
 `promoted-map-output-insert-v1` plus
 `accept-structured-map-insert-outputs-v1`; disclosed `ADD` / `SUBTRACT`
-read-modify map updates remain blocked under
+read-modify map updates now carry explicit
+`mapReadModifyEvidenceStatus`,
+`mapReadModifyOldValueStatus`, required-evidence, promotion-blocker, and
+IrSource-blocker metadata while remaining blocked under
 `blocked-map-output-semantics-not-lowered` and
 `official-irsource-map-insert-read-modify-semantics-not-lowered`.
+The required-evidence list is `mapLookupEvidence`,
+`map-lookup-selected-value-proof-input`, `map-lookup-membership-proof`,
+and `map-lookup-selected-value-membership-binding`; this documents the
+old-value/membership proof obligations without pretending those
+obligations are lowered yet.
 Non-disclosed or non-ledger map insert rows now fail closed with precise
 IrSource blockers such as
 `official-irsource-map-insert-disclosure-required` and
@@ -5840,7 +5848,12 @@ keeps `reject-repeated-targets-v1` scoped to scalar ledger-field writes.
 Plain assignment, disclosed `ADD`, and disclosed `SUBTRACT` map writes
 now carry explicit operation/source-operation, read-modify, and operator
 metadata through the direct handoff artifacts, ABI rows, and redacted
-proof-output validation rows.
+proof-output validation rows. Read-modify rows also expose
+`mapReadModifyEvidenceStatus`,
+`mapReadModifyOldValueStatus`, their required lookup/membership evidence
+list, and the promotion/IrSource blockers so generated manifests and
+proof indexes can distinguish "structured event present" from "old value
+not proven".
 Observed duplicate normalized map output keys now fail closed during
 proof-output validation under
 `reject-duplicate-normalized-map-output-keys-v1`; validation reports only
@@ -5849,7 +5862,11 @@ Plain assignment insert rows now promote under
 `promoted-map-output-insert-v1` and
 `accept-structured-map-insert-outputs-v1`; disclosed `ADD` / `SUBTRACT`
 read-modify-write map updates remain blocked under
-`blocked-map-output-semantics-not-lowered`. Broader map update semantics
+`blocked-map-output-semantics-not-lowered` with explicit
+`mapReadModifyEvidenceStatus:
+"blocked-map-read-modify-evidence-not-lowered"` and
+`mapReadModifyOldValueStatus:
+"blocked-map-read-modify-old-value-not-bound"` metadata. Broader map update semantics
 and branch/path selected-output write semantics beyond the selected
 same-target-set `IF` shape remain open.
 The emitter now exposes
@@ -6664,7 +6681,10 @@ operation/source-operation, read-modify flag, optional operator, declared
 key/value boundary kind, redacted payload shape, blocked map-output
 semantics, duplicate-key policy, and semantic digest metadata. Read-modify
 map rows now type their expected proof-output value by the declared map
-element type instead of the intermediate arithmetic expression fallback.
+element type instead of the intermediate arithmetic expression fallback,
+and the generated preflight asserts the old-value/evidence status,
+required lookup/membership evidence list, promotion blocker, and IrSource
+blocker on both the output contract row and the redacted validation row.
 Broader map proof-output scenario generation, map lookup/update proof
 semantics, exact generated scenario/model/ABI/artifact replay beyond
 `cabol replay` source diagnostics and the current map-evidence
@@ -7443,7 +7463,10 @@ now validates the `mapLedgerWrites` section by `writeEventId` plus
 key/value payload shape while keeping map writes separate from scalar
 `ledgerWrites`. The rows now also classify plain assignment versus
 disclosed `ADD`/`SUBTRACT` read-modify-write operations and fail closed
-for duplicate normalized map output keys. Plain assignment insert rows now
+for duplicate normalized map output keys. Read-modify rows carry explicit
+old-value/evidence requirements and blockers for `mapLookupEvidence`,
+`map-lookup-selected-value-proof-input`, `map-lookup-membership-proof`,
+and `map-lookup-selected-value-membership-binding`. Plain assignment insert rows now
 use `promoted-map-output-insert-v1` and
 `accept-structured-map-insert-outputs-v1`; read-modify-write map updates
 still fail closed under `blocked-map-output-semantics-not-lowered` rather

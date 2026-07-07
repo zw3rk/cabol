@@ -1386,6 +1386,13 @@ updates and broader map update semantics remain open.
 
 #### Critical Review Of The Remaining Plan
 
+- The MZK-L.2 table row above is superseded for the narrow straight-line
+  disclosed assignment insert shape, which now promotes under
+  `promoted-map-output-insert-v1`. Disclosed read-modify
+  `ADD`/`SUBTRACT` map updates remain blocked, but their artifacts now
+  carry explicit old-value/evidence status plus the required map lookup,
+  selected-value, membership, and selected-value/membership-binding
+  evidence list needed before promotion.
 - Do not conflate the three success gates. A validated `.zkir` text/map
   candidate, a delegated `.bzkir`/key artifact set, and verified
   proof-runner replay are separate claims. `officialZkir: true` and
@@ -1784,7 +1791,11 @@ official support before its prerequisites are complete.
    `ADD`/`SUBTRACT` map updates now also carry explicit
    `mapWriteOperation`, `mapWriteSourceOperation`, read-modify flag, and
    optional operator metadata through the direct handoff artifacts and
-   redacted proof-output validation rows. Observed duplicate normalized
+   redacted proof-output validation rows. Disclosed read-modify rows also
+   carry `mapReadModifyEvidenceStatus`,
+   `mapReadModifyOldValueStatus`, required lookup/membership evidence,
+   and promotion/IrSource blocker fields so the artifacts state exactly
+   which old-value proof obligations are not lowered. Observed duplicate normalized
    map output keys now fail closed during proof-output validation under
    `reject-duplicate-normalized-map-output-keys-v1`; same keys in
    different maps and distinct keys in the same map remain valid. The
@@ -1794,7 +1805,8 @@ official support before its prerequisites are complete.
    `INTEGER`, and `DATA` key/value boundary families, validates them
    through the backend proof-output validator, and asserts the redacted
    map row/count/policy, operation metadata, read-modify flag, optional
-   operator, declared boundary kind, and payload shape against the
+   operator, declared boundary kind, payload shape, old-value/evidence
+   status, required lookup/membership evidence, and blocker fields against the
    standalone `proofRunnerOutputContract`. Read-modify map rows now type
    the expected proof-output value by the declared map element type
    instead of the intermediate arithmetic expression fallback. Plain
@@ -3059,7 +3071,12 @@ key/value payload shape, and map writes are counted separately from
 scalar `ledgerWrites`. Plain assignment, disclosed `ADD`, and disclosed
 `SUBTRACT` map writes now carry explicit operation/source-operation,
 read-modify, and operator metadata through the direct handoff artifacts
-and redacted proof-output validation rows. Observed duplicate normalized
+and redacted proof-output validation rows. Read-modify rows additionally
+record `mapReadModifyEvidenceStatus`,
+`mapReadModifyOldValueStatus`, the required
+`mapLookupEvidence` / selected-value proof-input / membership-proof /
+selected-value membership-binding evidence list, and the map-output and
+IrSource blockers. Observed duplicate normalized
 map output keys now fail closed in proof-output validation under
 `reject-duplicate-normalized-map-output-keys-v1`, while duplicate keys
 across different maps and distinct keys in the same map remain valid.
@@ -3506,8 +3523,11 @@ Ninety-eighth implementation slice (2026-07-04):
   `map-insert` / `wire.map-insert`; the new fields classify the source
   operation without claiming official promoted map-update semantics.
 - Proof-output validation preserves the expected operation metadata in
-  redacted `mapLedgerWrites` validation rows. Actual map-root update
-  semantics, map-key duplicate policy, branch/path runtime semantics, and
+  redacted `mapLedgerWrites` validation rows. Later artifact rows also
+  preserve the read-modify old-value/evidence status, required
+  lookup/membership evidence list, and promotion/IrSource blockers for
+  disclosed `ADD`/`SUBTRACT` map updates without promoting them. Actual
+  map-root update semantics, map-key duplicate policy, branch/path runtime semantics, and
   Compact/official comparison evidence remain open.
 
 Ninety-ninth implementation slice (2026-07-04):
@@ -4196,7 +4216,9 @@ promotion is entirely blocked, read that as superseded for the narrow
 straight-line disclosed assignment insert shape. That shape now promotes
 with `promoted-map-output-insert-v1`; read-modify `ADD`/`SUBTRACT`,
 non-disclosed map writes, non-ledger map writes, and broader map update
-semantics remain blocked by named IrSource/proof-output policies.
+semantics remain blocked by named IrSource/proof-output policies. Current
+read-modify rows explicitly list the required map lookup, selected-value,
+membership, and selected-value/membership-binding evidence they still lack.
 
 | Order | Status at HEAD | Slice | Build exactly this | Acceptance evidence |
 | --- | --- | --- | --- | --- |
@@ -5469,7 +5491,14 @@ Map assignment insert promotion slice (2026-07-07):
 - Disclosed `ADD` / `SUBTRACT ... WITH DISCLOSURE` over integer
   `MAP-OF` targets still carry read-modify metadata but remain blocked
   under `blocked-map-output-semantics-not-lowered` and
-  `official-irsource-map-insert-read-modify-semantics-not-lowered`.
+  `official-irsource-map-insert-read-modify-semantics-not-lowered`. Their
+  boundary, `mapWrite`, manifest, proof-index, and redacted validation
+  rows now expose `mapReadModifyEvidenceStatus`,
+  `mapReadModifyOldValueStatus`, the required `mapLookupEvidence`,
+  `map-lookup-selected-value-proof-input`,
+  `map-lookup-membership-proof`, and
+  `map-lookup-selected-value-membership-binding` evidence list, plus the
+  promotion/IrSource blocker fields.
   Non-disclosed or non-ledger map inserts fail closed with precise
   disclosure/ledger-write blockers rather than the old catch-all
   `official-irsource-map-insert-semantics-not-lowered`.

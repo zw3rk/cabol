@@ -538,6 +538,14 @@ let map_write_operation_boundary_fields operation =
   @ optional_string_field "mapReadModifyOperator"
       (map_write_operation_operator operation)
 
+let map_read_modify_required_evidence =
+  [
+    "mapLookupEvidence";
+    "map-lookup-selected-value-proof-input";
+    "map-lookup-membership-proof";
+    "map-lookup-selected-value-membership-binding";
+  ]
+
 let map_output_semantics_promoted_status = "promoted-map-output-insert-v1"
 
 let map_output_semantics_blocked_status =
@@ -548,6 +556,27 @@ let map_output_semantics_status operation =
     map_output_semantics_blocked_status
   else map_output_semantics_promoted_status
 
+let map_read_modify_evidence_fields operation =
+  if map_write_operation_is_read_modify operation then
+    [
+      ( "mapReadModifyEvidenceStatus",
+        `String "blocked-map-read-modify-evidence-not-lowered" );
+      ( "mapReadModifyOldValueStatus",
+        `String "blocked-map-read-modify-old-value-not-bound" );
+      ( "mapReadModifyRequiredEvidence",
+        string_list_json map_read_modify_required_evidence );
+      ("mapReadModifyPromotionBlocker", `String map_output_semantics_blocked_status);
+      ( "mapReadModifyIrSourceBlocker",
+        `String "official-irsource-map-insert-read-modify-semantics-not-lowered"
+      );
+    ]
+  else
+    [
+      ("mapReadModifyEvidenceStatus", `String "not-required");
+      ("mapReadModifyOldValueStatus", `String "not-required");
+      ("mapReadModifyRequiredEvidence", `List []);
+    ]
+
 let map_disclosure_json ir map_name key value operation loc =
   `Assoc
     ([
@@ -557,7 +586,8 @@ let map_disclosure_json ir map_name key value operation loc =
       ("value", expression_boundary_json ir value);
       ("location", loc_to_yojson loc);
     ]
-    @ map_write_operation_boundary_fields operation)
+    @ map_write_operation_boundary_fields operation
+    @ map_read_modify_evidence_fields operation)
 
 let ledger_write_path_step_id step =
   Printf.sprintf "%s:%d:%d:%s" step.branch_kind step.branch_loc.line_start
@@ -1065,6 +1095,7 @@ let map_ledger_write_event_json ir path map_name key value operation loc =
       ( "mapWrite",
         `Assoc
           (map_write_operation_json_fields operation
+          @ map_read_modify_evidence_fields operation
           @ [
             ("mapName", `String map_name);
             ("keyBoundaryField", `String "key");
@@ -1077,6 +1108,7 @@ let map_ledger_write_event_json ir path map_name key value operation loc =
       ("location", loc_to_yojson loc);
     ]
     @ map_write_operation_boundary_fields operation
+    @ map_read_modify_evidence_fields operation
     @ ledger_write_path_fields ir path)
 
 let rejection_json code reason loc =

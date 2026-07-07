@@ -32128,6 +32128,137 @@ let test_midnight_direct_handoff_allows_disclosed_map_insert _ =
     "promoted-map-output-insert-v1"
     (json_string_field "mapOutputSemanticsStatus" runner_map_write)
 
+let test_midnight_map_read_modify_artifacts_remain_fail_closed _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-READ-MODIFY-ARTIFACTS.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+LINKAGE SECTION.
+01 QUERY.
+   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ACCOUNT-KEY.
+    ADD 1 TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT MAP-READ-MODIFY-ARTIFACTS.
+|}
+  in
+  let expected_evidence =
+    [
+      "mapLookupEvidence";
+      "map-lookup-selected-value-proof-input";
+      "map-lookup-membership-proof";
+      "map-lookup-selected-value-membership-binding";
+    ]
+  in
+  let assert_string_list_equal label expected rows =
+    let actual =
+      rows
+      |> List.map (function
+           | `String value -> value
+           | _ -> assert_failure (label ^ " expected string list"))
+    in
+    assert_equal ~msg:label ~printer:(String.concat ", ") expected actual
+  in
+  let assert_rmw_map_write label row =
+    assert_equal ~msg:(label ^ " operation") "add"
+      (json_string_field "mapWriteOperation" row);
+    assert_equal ~msg:(label ^ " source operation") "add"
+      (json_string_field "mapWriteSourceOperation" row);
+    assert_equal ~msg:(label ^ " semantics") "read-modify-write"
+      (json_string_field "mapWriteSemantics" row);
+    assert_equal ~msg:(label ^ " read-modify flag") true
+      (json_bool_field "mapReadModifyWrite" row);
+    assert_equal ~msg:(label ^ " operator") "+"
+      (json_string_field "mapReadModifyOperator" row);
+    assert_equal ~msg:(label ^ " evidence status")
+      "blocked-map-read-modify-evidence-not-lowered"
+      (json_string_field "mapReadModifyEvidenceStatus" row);
+    assert_equal ~msg:(label ^ " old-value status")
+      "blocked-map-read-modify-old-value-not-bound"
+      (json_string_field "mapReadModifyOldValueStatus" row);
+    assert_string_list_equal (label ^ " required evidence") expected_evidence
+      (json_list_field "mapReadModifyRequiredEvidence" row);
+    assert_equal ~msg:(label ^ " promotion blocker")
+      "blocked-map-output-semantics-not-lowered"
+      (json_string_field "mapReadModifyPromotionBlocker" row);
+    assert_equal ~msg:(label ^ " IrSource blocker")
+      "official-irsource-map-insert-read-modify-semantics-not-lowered"
+      (json_string_field "mapReadModifyIrSourceBlocker" row);
+    assert_equal ~msg:(label ^ " output semantics")
+      "blocked-map-output-semantics-not-lowered"
+      (json_string_field "mapOutputSemanticsStatus" row)
+  in
+  let program =
+    parse_source ~filename:"map_read_modify_artifacts.cabol" source
+  in
+  let dir = make_temp_dir "cabol_midnight_map_read_modify_artifacts" in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~output_dir:dir program
+  in
+  assert_bool "map read-modify artifact compile should not have errors"
+    (not (Cabol_midnight.Backend.has_errors result));
+  let read_json name =
+    read_file (Filename.concat dir name) |> Yojson.Safe.from_string
+  in
+  let manifest = read_json "contract.midnight-artifacts.json" in
+  let manifest_circuit =
+    manifest |> json_field "proofPlan" |> json_list_field "circuits"
+    |> only_json "manifest proofPlan.circuits"
+  in
+  let manifest_map_write =
+    manifest_circuit |> json_field "localProofOutputs"
+    |> json_list_field "mapLedgerWrites"
+    |> only_json "manifest localProofOutputs.mapLedgerWrites"
+  in
+  assert_rmw_map_write "manifest local proof map write" manifest_map_write;
+  let proof_index = read_json "contract.proof-artifacts.json" in
+  let proof_plan_circuit =
+    proof_index |> json_field "proofPlan" |> json_list_field "circuits"
+    |> only_json "proof index proofPlan.circuits"
+  in
+  let proof_plan_map_write =
+    proof_plan_circuit |> json_field "localProofOutputs"
+    |> json_list_field "mapLedgerWrites"
+    |> only_json "proof index localProofOutputs.mapLedgerWrites"
+  in
+  assert_rmw_map_write "proof index local proof map write"
+    proof_plan_map_write;
+  let runner_output_circuit =
+    proof_index |> json_field "officialDirectProofRunner"
+    |> json_field "proofRunnerOutputContract"
+    |> json_list_field "circuits"
+    |> only_json "proofRunnerOutputContract.circuits"
+  in
+  assert_equal ~msg:"runner map RMW output policy stays blocked"
+    "structured-event-contract-blocked-before-map-output-promotion"
+    (json_string_field "mapLedgerWriteOutputPolicy" runner_output_circuit);
+  let runner_map_write =
+    runner_output_circuit |> json_list_field "mapLedgerWrites"
+    |> only_json "runner mapLedgerWrites"
+  in
+  assert_rmw_map_write "runner output contract map write" runner_map_write;
+  let official_text =
+    read_file (Filename.concat dir "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "map RMW official text stays blocked"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "map RMW official text names RMW blocker"
+    "official-irsource-map-insert-read-modify-semantics-not-lowered"
+    official_text
+
 let test_midnight_direct_raw_artifact_promotes_non_disclosure_map_insert _ =
   let module M = Cabol_midnight.Midnight_ir in
   let loc = Cabol_common.Ast.dummy_loc in
@@ -48253,6 +48384,24 @@ END CONTRACT MAP-ADD-DISCLOSURE.
     {|"mapReadModifyWrite": true|} direct_boundary;
   assert_contains "map add boundary records operator"
     {|"mapReadModifyOperator": "+"|} direct_boundary;
+  assert_contains "map add boundary records RMW evidence status"
+    {|"mapReadModifyEvidenceStatus": "blocked-map-read-modify-evidence-not-lowered"|}
+    direct_boundary;
+  assert_contains "map add boundary records old-value status"
+    {|"mapReadModifyOldValueStatus": "blocked-map-read-modify-old-value-not-bound"|}
+    direct_boundary;
+  assert_contains "map add boundary records selected value evidence"
+    {|"map-lookup-selected-value-proof-input"|} direct_boundary;
+  assert_contains "map add boundary records membership proof evidence"
+    {|"map-lookup-membership-proof"|} direct_boundary;
+  assert_contains "map add boundary records selected-value membership evidence"
+    {|"map-lookup-selected-value-membership-binding"|} direct_boundary;
+  assert_contains "map add boundary records RMW promotion blocker"
+    {|"mapReadModifyPromotionBlocker": "blocked-map-output-semantics-not-lowered"|}
+    direct_boundary;
+  assert_contains "map add boundary records RMW IrSource blocker"
+    {|"mapReadModifyIrSourceBlocker": "official-irsource-map-insert-read-modify-semantics-not-lowered"|}
+    direct_boundary;
   assert_contains "map add boundary keeps output semantics blocked"
     {|"mapOutputSemanticsStatus": "blocked-map-output-semantics-not-lowered"|}
     direct_boundary;
@@ -48416,6 +48565,24 @@ END CONTRACT MAP-SUBTRACT-DISCLOSURE.
     {|"mapReadModifyWrite": true|} direct_boundary;
   assert_contains "map subtract boundary records operator"
     {|"mapReadModifyOperator": "-"|} direct_boundary;
+  assert_contains "map subtract boundary records RMW evidence status"
+    {|"mapReadModifyEvidenceStatus": "blocked-map-read-modify-evidence-not-lowered"|}
+    direct_boundary;
+  assert_contains "map subtract boundary records old-value status"
+    {|"mapReadModifyOldValueStatus": "blocked-map-read-modify-old-value-not-bound"|}
+    direct_boundary;
+  assert_contains "map subtract boundary records selected value evidence"
+    {|"map-lookup-selected-value-proof-input"|} direct_boundary;
+  assert_contains "map subtract boundary records membership proof evidence"
+    {|"map-lookup-membership-proof"|} direct_boundary;
+  assert_contains "map subtract boundary records selected-value membership evidence"
+    {|"map-lookup-selected-value-membership-binding"|} direct_boundary;
+  assert_contains "map subtract boundary records RMW promotion blocker"
+    {|"mapReadModifyPromotionBlocker": "blocked-map-output-semantics-not-lowered"|}
+    direct_boundary;
+  assert_contains "map subtract boundary records RMW IrSource blocker"
+    {|"mapReadModifyIrSourceBlocker": "official-irsource-map-insert-read-modify-semantics-not-lowered"|}
+    direct_boundary;
   assert_contains "map subtract boundary keeps output semantics blocked"
     {|"mapOutputSemanticsStatus": "blocked-map-output-semantics-not-lowered"|}
     direct_boundary;
@@ -61759,6 +61926,8 @@ let suite =
          >:: test_midnight_manifest_records_map_boundary_metadata;
          "direct handoff allows disclosed map insert"
          >:: test_midnight_direct_handoff_allows_disclosed_map_insert;
+         "map read-modify artifacts remain fail closed"
+         >:: test_midnight_map_read_modify_artifacts_remain_fail_closed;
          "direct raw artifact promotes non-disclosure map insert"
          >:: test_midnight_direct_raw_artifact_promotes_non_disclosure_map_insert;
          "manifest classifies witness-only runtime"

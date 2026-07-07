@@ -621,6 +621,10 @@ framework work. The phase sections below remain the full specification.
    `map-proof-output` cases: missing `mapLedgerWrites`, missing map write
    row, missing/duplicate `writeEventId`, missing key, missing value,
    numeric value payload, and duplicate-normalized `mapLedgerWrites` key.
+   The positive map proof-output preflight also asserts read-modify
+   old-value/evidence status, the required lookup/membership evidence
+   list, and promotion/IrSource blockers on both generated output-contract
+   rows and redacted validation rows.
    Unambiguous raw `contract.midnight-proof-runner-replay.json`
    artifacts from the generated scenario matrix also report
    `exactReplay: true`, while duplicate raw scenario shapes stay generic.

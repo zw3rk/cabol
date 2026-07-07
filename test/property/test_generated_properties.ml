@@ -13354,10 +13354,55 @@ let assert_map_write_case_metadata label map_case contract_row row =
   (match map_case.expected_operator with
   | Some expected ->
       assert_string [ "mapReadModifyOperator" ] expected contract_row;
-      assert_string [ "mapReadModifyOperator" ] expected row
+      assert_string [ "mapReadModifyOperator" ] expected row;
+      assert_string [ "mapReadModifyEvidenceStatus" ]
+        "blocked-map-read-modify-evidence-not-lowered" contract_row;
+      assert_string [ "mapReadModifyEvidenceStatus" ]
+        "blocked-map-read-modify-evidence-not-lowered" row;
+      assert_string [ "mapReadModifyOldValueStatus" ]
+        "blocked-map-read-modify-old-value-not-bound" contract_row;
+      assert_string [ "mapReadModifyOldValueStatus" ]
+        "blocked-map-read-modify-old-value-not-bound" row;
+      assert_string_list [ "mapReadModifyRequiredEvidence" ]
+        [
+          "mapLookupEvidence";
+          "map-lookup-selected-value-proof-input";
+          "map-lookup-membership-proof";
+          "map-lookup-selected-value-membership-binding";
+        ]
+        contract_row;
+      assert_string_list [ "mapReadModifyRequiredEvidence" ]
+        [
+          "mapLookupEvidence";
+          "map-lookup-selected-value-proof-input";
+          "map-lookup-membership-proof";
+          "map-lookup-selected-value-membership-binding";
+        ]
+        row;
+      assert_string [ "mapReadModifyPromotionBlocker" ]
+        "blocked-map-output-semantics-not-lowered" contract_row;
+      assert_string [ "mapReadModifyPromotionBlocker" ]
+        "blocked-map-output-semantics-not-lowered" row;
+      assert_string [ "mapReadModifyIrSourceBlocker" ]
+        "official-irsource-map-insert-read-modify-semantics-not-lowered"
+        contract_row;
+      assert_string [ "mapReadModifyIrSourceBlocker" ]
+        "official-irsource-map-insert-read-modify-semantics-not-lowered" row
   | None ->
       assert_null_or_absent [ "mapReadModifyOperator" ] contract_row;
-      assert_null [ "mapReadModifyOperator" ] row);
+      assert_null [ "mapReadModifyOperator" ] row;
+      assert_string [ "mapReadModifyEvidenceStatus" ] "not-required"
+        contract_row;
+      assert_string [ "mapReadModifyEvidenceStatus" ] "not-required" row;
+      assert_string [ "mapReadModifyOldValueStatus" ] "not-required"
+        contract_row;
+      assert_string [ "mapReadModifyOldValueStatus" ] "not-required" row;
+      assert_string_list [ "mapReadModifyRequiredEvidence" ] [] contract_row;
+      assert_string_list [ "mapReadModifyRequiredEvidence" ] [] row;
+      assert_null_or_absent [ "mapReadModifyPromotionBlocker" ] contract_row;
+      assert_null [ "mapReadModifyPromotionBlocker" ] row;
+      assert_null_or_absent [ "mapReadModifyIrSourceBlocker" ] contract_row;
+      assert_null [ "mapReadModifyIrSourceBlocker" ] row);
   assert_contract_boundary_kind "key" map_case.expected_key_boundary_kind;
   assert_contract_boundary_kind "value" map_case.expected_value_boundary_kind;
   assert_string [ "keyPayloadShape" ] map_case.expected_key_payload_shape row;
