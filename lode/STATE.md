@@ -6936,8 +6936,8 @@ serialized as typed `value.mapEntries` ledger snapshots, validated
 against ABI `mapBoundary` rows, exact-checked by
 `generated-model-invalid-replay-file`, and byte-exact under
 `generated-model-invalid-replay-determinism`. The wider invalid replay
-directory now contains 120 replay files at `--count 56`, including these
-20 generated map-boundary component failures, the thirteen canonical map
+directory now contains 121 replay files at `--count 56`, including these
+20 generated map-boundary component failures, the fourteen canonical map
 lookup fail-closed fixture classes, and the eight generated
 map-proof-output schema/event/key/value artifacts. This remains replay
 and input-adapter/proof-output hardening only; it does not promote map

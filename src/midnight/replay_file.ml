@@ -1926,6 +1926,10 @@ let generated_map_lookup_fail_closed_replay json payload =
       let membership_proof_contract_case =
         String.equal case_name "malformed-membership-proof-contract"
       in
+      let selected_value_membership_contract_case =
+        String.equal case_name
+          "malformed-selected-value-membership-binding-contract"
+      in
       let selected_key_boundary_case =
         String.equal case_name "missing-selected-key-boundary"
       in
@@ -2071,6 +2075,23 @@ let generated_map_lookup_fail_closed_replay json payload =
                                      (fun error -> `String error)
                                      errors) );
                             ]
+                    else if selected_value_membership_contract_case then
+                      match
+                        mutate_map_lookup_evidence_contract_field
+                          "map lookup fail-closed"
+                          "selectedValueMembershipBinding" "status"
+                          "malformed-nested-field" midnight_abi
+                      with
+                      | Ok abi -> abi
+                      | Error errors ->
+                          `Assoc
+                            [
+                              ( "cabolReplayInternalMutationErrors",
+                                `List
+                                  (List.map
+                                     (fun error -> `String error)
+                                     errors) );
+                            ]
                     else midnight_abi
                   in
                   Backend.official_replay_input_validation_json
@@ -2146,6 +2167,9 @@ let generated_map_lookup_fail_closed_replay json payload =
                             "adapter-membership-proof-witness-input-materialized"
                         | "malformed-membership-proof-contract" ->
                             "blocked-map-membership-proof-contract-missing"
+                        | "malformed-selected-value-membership-binding-contract"
+                          ->
+                            "adapter-membership-proof-witness-input-materialized"
                         | _ ->
                             "blocked-map-membership-proof-selected-entry-unavailable"
                       in
@@ -2172,6 +2196,10 @@ let generated_map_lookup_fail_closed_replay json payload =
                         |> require_json_contains "map lookup fail-closed"
                              (if selected_entry_material_mismatch_case then
                                 {|"selectedValueMembershipBindingStatus":"adapter-selected-value-membership-binding-witness-input-materialized"|}
+                              else if
+                                selected_value_membership_contract_case
+                              then
+                                {|"selectedValueMembershipBindingStatus":"blocked-map-selected-value-membership-contract-missing"|}
                               else
                                 {|"selectedValueMembershipBindingStatus":"blocked-map-membership-proof-not-lowered"|}
                              )
@@ -2181,6 +2209,7 @@ let generated_map_lookup_fail_closed_replay json payload =
                         selected_value_boundary_case
                         || selected_entry_material_mismatch_case
                         || membership_proof_contract_case
+                        || selected_value_membership_contract_case
                       then
                         base
                         |> require_json_contains "map lookup fail-closed"
@@ -2707,6 +2736,75 @@ let generated_map_lookup_fail_closed_replay json payload =
                         |> require_json_not_contains "map lookup fail-closed"
                              {|"derivationKind":"map-lookup-selected-value-membership-binding"|}
                              validation_json
+                    | "malformed-selected-value-membership-binding-contract" ->
+                        []
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotPresent":true|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedKeyValuePresent":true|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"membershipMatched":true|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedValuePresent":true|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"blockedBySelectedKeyValidation":false|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"blockedByMapValidation":false|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotCommitmentPresent":true|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotCommitmentStatus":"adapter-snapshot-commitment-computed"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedEntryCommitmentContractPresent":true|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedEntryCommitmentMaterialPresent":true|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedEntryCommitmentStatus":"adapter-selected-entry-material-bound-as-redacted-proof-input"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"membershipProofRequired":true|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"membershipProofMaterialized":true|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"membershipProofStatus":"adapter-membership-proof-witness-input-materialized"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedValueMembershipBindingRequired":false|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedValueMembershipBindingMaterialized":false|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedValueMembershipBindingStatus":"blocked-map-selected-value-membership-contract-missing"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedValueBoundaryStatus":"selected-value-boundary-matches-map-value"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-snapshot-commitment"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-membership-proof"|}
+                             validation_json
+                        |> require_json_not_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-selected-value"|}
+                             validation_json
+                        |> require_json_not_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-selected-value-membership-binding"|}
+                             validation_json
+                        |> require_json_not_contains "map lookup fail-closed"
+                             "pretend-promoted" validation_json
                     | _ ->
                         [
                           "map lookup fail-closed exact replay unsupported case "

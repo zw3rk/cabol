@@ -429,6 +429,7 @@ type map_lookup_fail_closed_case =
   | Map_lookup_selected_value_wrong_domain
   | Map_lookup_selected_entry_material_mismatch
   | Map_lookup_malformed_membership_proof_contract
+  | Map_lookup_malformed_selected_value_membership_binding_contract
 
 type map_lookup_fail_closed_fixture = {
   map_lookup_fixture_id : model_id;
@@ -1633,6 +1634,8 @@ let map_lookup_fail_closed_case_name = function
       "selected-entry-material-mismatch"
   | Map_lookup_malformed_membership_proof_contract ->
       "malformed-membership-proof-contract"
+  | Map_lookup_malformed_selected_value_membership_binding_contract ->
+      "malformed-selected-value-membership-binding-contract"
 
 let map_lookup_fail_closed_failure_code = function
   | Map_lookup_missing_selected_key ->
@@ -1661,6 +1664,8 @@ let map_lookup_fail_closed_failure_code = function
       "official-proof-runner-replay-map-lookup-selected-entry-material-mismatch"
   | Map_lookup_malformed_membership_proof_contract ->
       "official-proof-runner-replay-map-lookup-membership-proof-contract-malformed"
+  | Map_lookup_malformed_selected_value_membership_binding_contract ->
+      "official-proof-runner-replay-map-lookup-selected-value-membership-binding-contract-malformed"
 
 let map_lookup_fail_closed_source_construct = function
   | Map_lookup_missing_selected_key -> "mapLookupEvidence.balances"
@@ -1683,6 +1688,8 @@ let map_lookup_fail_closed_source_construct = function
       "derivedProofInputs.map-lookup-selected-entry-commitment.selectedEntryCommitmentMaterialDigest"
   | Map_lookup_malformed_membership_proof_contract ->
       "mapLookupEvidence.balances.membershipProof"
+  | Map_lookup_malformed_selected_value_membership_binding_contract ->
+      "mapLookupEvidence.balances.selectedValueMembershipBinding"
 
 let map_lookup_fail_closed_fixture case =
   let case_name = map_lookup_fail_closed_case_name case in
@@ -1723,6 +1730,7 @@ let map_lookup_fail_closed_fixtures () =
     Map_lookup_selected_value_wrong_domain;
     Map_lookup_selected_entry_material_mismatch;
     Map_lookup_malformed_membership_proof_contract;
+    Map_lookup_malformed_selected_value_membership_binding_contract;
   ]
   |> List.map map_lookup_fail_closed_fixture
 
