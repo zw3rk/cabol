@@ -3897,6 +3897,14 @@ let proof_runner_raw_expectations =
       "PURE-GUARDED-UINT-INCREMENT-OFFICIAL";
     proof_runner_verified ~scenario:"verified-uint64-guarded-decrement-success"
       "PURE-GUARDED-UINT-DECREMENT-OFFICIAL";
+    proof_runner_verified ~scenario:"verified-uint64-guarded-add-delta-success"
+      "PURE-GUARDED-UINT-ADD-DELTA-OFFICIAL";
+    proof_runner_verified
+      ~scenario:"verified-uint64-guarded-reversed-add-delta-success"
+      "PURE-GUARDED-UINT-REVERSED-ADD-DELTA-OFFICIAL";
+    proof_runner_verified
+      ~scenario:"verified-uint64-guarded-subtract-delta-success"
+      "PURE-GUARDED-UINT-SUBTRACT-DELTA-OFFICIAL";
     proof_runner_verified ~scenario:"verified-map-insert-success"
       "MAP-LEDGER-WRITE";
     proof_runner_input_failure ~scenario:"byte-identity-short-input"

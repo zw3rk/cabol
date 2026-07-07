@@ -189,10 +189,10 @@ entry argument from the lowered `inputAdapterContract`, emits one
 `mapLedgerWrites` proof output from `proofPlan.localProofOutputs`,
 validates the redacted map proof-output row against
 `proofRunnerOutputContract`, and is exact-recognized by production
-`cabol replay` for both wrapper and raw artifacts. The default
-proof-runner replay matrix is now sixty-two scenarios. A retained run
-validates 62 wrappers plus 62 embedded raw artifacts, with 124 exact
-replays and zero generic entries.
+`cabol replay` for both wrapper and raw artifacts. The later guarded
+delta follow-up extends the default proof-runner replay matrix to
+sixty-five scenarios. A retained run validates 65 wrappers plus 65
+embedded raw artifacts, with 130 exact replays and zero generic entries.
 
 2026-07-08 Midnight map proof-output model-ownership follow-up: the
 positive disclosed map assignment/add/subtract proof-output preflight is
@@ -226,8 +226,8 @@ the first verified byte-vector `FUNCTION IDENTITY` replay that is not
 `OCTET-VECTOR LENGTH 5`, preserves the intrinsic-function source form,
 owns the `0102030405` public entry-argument scenario, and projects the
 return proof-output as `Bytes<5>`. The default proof-runner replay
-matrix is now sixty-two scenarios after the map-insert follow-up above,
-with 124 exact retained replay entries.
+matrix is now sixty-five scenarios after the guarded delta follow-up,
+with 130 exact retained replay entries.
 
 2026-07-04 Midnight vector follow-up: `LINKAGE SECTION` elementary
 `OCCURS N TIMES` arguments now carry static vector metadata through the
@@ -4765,8 +4765,8 @@ ALL/FIRST/LEADING returns, Midnight Boolean value constant return, Midnight
 scalar Field constant return, Midnight exact byte-vector
 and `Uint<64>` identity returns,
 Midnight source-level constant-only `Uint<64>` arithmetic return,
-Midnight source-level guard-pinned public `Uint<64> + 1` / `Uint<64> - 1`
-return,
+Midnight source-level guard-pinned public `Uint<64> + 1` /
+`Uint<64> - 1` / `IDX + 2` / `2 + IDX` / `IDX - 2` returns,
 Midnight witness-backed hash-disclosure, and Midnight two-entry privacy
 bulletin-board models, uses the v1 Midnight
 hash/identity/disclosure, condition-name guard/reject branches,
@@ -4788,8 +4788,8 @@ witness-backed hash-disclosure success scenario and the zero-input
 Boolean value constant return success scenario, plus the zero-input
 scalar Field constant return success scenario, plus the zero-input
 source-level constant-only `Uint<64>` arithmetic success scenario, plus
-the source-level guard-pinned public `Uint<64> + 1` and `Uint<64> - 1`
-success scenarios,
+the source-level guard-pinned public `Uint<64> + 1`, `Uint<64> - 1`,
+`IDX + 2`, `2 + IDX`, and `IDX - 2` success scenarios,
 from generated models rather than hand-written source strings. The incomplete replay-coverage
 bulletin-board scenario now also compiles the generated two-entry
 `PRIVACY-BULLETIN-BOARD` source while keeping the deliberate
@@ -4809,7 +4809,8 @@ disclosed-write, scalar/byte-vector ledger-read, exact byte-vector,
 `Uint<64>`, scalar Field, and Boolean identity assignment-return,
 fixed-byte constant, Boolean value constant, scalar Field constant,
 source-level constant-only
-`Uint<64>` arithmetic, guard-pinned public `Uint<64> + 1` / `Uint<64> - 1`,
+`Uint<64>` arithmetic, guard-pinned public `Uint<64> + 1` /
+`Uint<64> - 1` / `IDX + 2` / `2 + IDX` / `IDX - 2`,
 and witness-backed hash-disclosure broadening
 cases. PBT-G.2 generated
 invalid replay now
@@ -4843,7 +4844,7 @@ map-proof, map-lookup fail-closed, and direct-emitter invalid replay
 files. The generated proof-runner replay-schema property now also
 checks proof-runner `machineDiagnostics` rows by stable phase, code,
 redaction status, section/name location metadata, artifact location, and
-contract/status/outcome for every one of its sixty-two scenarios. It
+contract/status/outcome for every one of its sixty-five scenarios. It
 distinguishes zero-diagnostic verified successes, the two untrusted
 verification diagnostics for an unpinned runner, input-adapter
 validation failures including generated exact byte-vector short-input and
@@ -4855,7 +4856,8 @@ source-level
 exact `OCTET-VECTOR LENGTH 32` `LENGTH OF` / `length-property` success,
 source-level fixed-byte `SLICE-BYTES` / `slice-output` success,
 source-level fixed-byte `INSPECT ... TALLYING` success,
-source-level guard-pinned public `Uint<64> + 1` / `Uint<64> - 1` success,
+source-level guard-pinned public `Uint<64> + 1` / `Uint<64> - 1` /
+`IDX + 2` / `2 + IDX` / `IDX - 2` success,
 source-level fixed-byte indexed-read / `index-access-output` success,
 source-level fixed-byte `INSPECT ... REPLACING` ALL/FIRST/LEADING
 successes,
@@ -6487,7 +6489,7 @@ from its typed model and positive renderer: `WITNESS-STORAGE`,
 `FUNCTION PERSISTENT-HASH(...)` assignment, disclosed
 `AUTHOR-PUBLIC-KEY`, a redacted `witnessReturns` replay row, and an
 `author_public_key` ledger-write proof-output row are asserted in the
-sixty-two-scenario replay-schema cycle. A generated short
+sixty-five-scenario replay-schema cycle. A generated short
 `get_local_witness` replay row now also fails in `proof-setup` before
 proof-runner invocation, proving the same ABI-derived witness row path
 handles local witness boundary errors without exposing the private value.
@@ -6972,7 +6974,7 @@ proof-runner matrix now also report `exactReplay: true` when they are
 self-consistent and, for generated raw files, carry a
 `propertyReplay.scenario` marker that matches the known scenario
 expectation. The full generated proof-runner replay directory contains
-62 wrappers and 62 raw artifacts; production replay reports 124 exact
+65 wrappers and 65 raw artifacts; production replay reports 130 exact
 files and zero generic entries. Raw artifacts without the generated
 scenario marker still use shape-only matching and can remain generic
 when redaction leaves duplicate shapes. Production replay rejects
@@ -6981,7 +6983,10 @@ them to valid generic replays. Raw exact recognition now includes
 generated source-level `INSPECT ... TALLYING`, the four
 straight-line runtime `STRING` / `UNSTRING` delimiter and pointer
 contracts, `PURE-GUARDED-UINT-INCREMENT-OFFICIAL`,
-`PURE-GUARDED-UINT-DECREMENT-OFFICIAL`, and
+`PURE-GUARDED-UINT-DECREMENT-OFFICIAL`,
+`PURE-GUARDED-UINT-ADD-DELTA-OFFICIAL`,
+`PURE-GUARDED-UINT-REVERSED-ADD-DELTA-OFFICIAL`,
+`PURE-GUARDED-UINT-SUBTRACT-DELTA-OFFICIAL`, and
 `PURE-CONSTANT-CONCAT-OFFICIAL`, plus
 `BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL`. The production replay
 summary JSON now also carries additive file-count aliases (`supportedFileCount`,
@@ -7708,10 +7713,15 @@ replay coverage for `IDX-RANGE` / `idx=2` returning `1`, plus focused
 Midnight source coverage for `idx` constrained to `1..3` returning
 `idx - 1` and a wide-range fail-closed fixture. A focused 2026-07-08
 emitter follow-up generalizes the same finite mux to positive literal
-deltas, with source coverage for `IDX + 2`, `2 + IDX`, and `IDX - 2`
-under `idx` constrained to `2..4`; generated scenario ownership for
-those wider deltas remains open. Broader bounded unsigned overflow/range
-semantics remain unpinned. The
+deltas, with source and generated replay coverage for `IDX + 2`,
+`2 + IDX`, and `IDX - 2` under `idx` constrained to `2..4`. The generated
+property matrix owns `PURE-GUARDED-UINT-ADD-DELTA-OFFICIAL` and
+`PURE-GUARDED-UINT-REVERSED-ADD-DELTA-OFFICIAL` with `idx=4` returning
+`6`, plus `PURE-GUARDED-UINT-SUBTRACT-DELTA-OFFICIAL` with `idx=2`
+returning `0`, including ABI-derived public `idx : Uint<64>` replay
+rows, proof-output return rows, replay determinism, and production
+wrapper/raw exactness. Broader bounded unsigned overflow/range semantics
+remain unpinned. The
 compiler-generated `(index - 1)` shape for source `OCCURS` reads remains
 a separately admitted subtract adapter; ordinary runtime subtraction is
 limited to that adapter and the guard-pinned positive literal-delta shape.

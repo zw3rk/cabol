@@ -10291,6 +10291,289 @@ let midnight_uint64_guarded_decrement_program () =
         };
   }
 
+let guarded_uint_delta_declaration ~slug ~source_name ~compact_name
+    ~privacy_role ~boundary_phase =
+  {
+    declaration_id =
+      Printf.sprintf "model:decl:midnight:uint64-guarded-%s:%s" slug
+        compact_name;
+    source_name;
+    compact_name;
+    spelling = spelling (Printf.sprintf "01 %s PIC 9." source_name);
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
+    privacy_role;
+    boundary_phase;
+  }
+
+let midnight_uint64_guarded_delta_program ~slug ~contract_name
+    ~scenario_name ~result_source_name ~result_compact_name ~operator
+    ~left_is_delta ~delta ~scenario_idx ~return_value =
+  let idx_declaration =
+    {
+      (guarded_uint_delta_declaration ~slug ~source_name:"IDX"
+         ~compact_name:"idx" ~privacy_role:Public_entry_input
+         ~boundary_phase:Phase_input_adapter)
+      with
+      spelling = spelling "05 IDX PIC 9.";
+    }
+  in
+  let result_declaration =
+    guarded_uint_delta_declaration ~slug ~source_name:result_source_name
+      ~compact_name:result_compact_name ~privacy_role:Local_scratch
+      ~boundary_phase:Phase_source_only
+  in
+  let idx =
+    Expr_variable
+      {
+        expression_id =
+          Printf.sprintf "model:expr:midnight:uint64-guarded-%s:idx" slug;
+        compact_name = "idx";
+      }
+  in
+  let result =
+    Expr_variable
+      {
+        expression_id =
+          Printf.sprintf "model:expr:midnight:uint64-guarded-%s:result" slug;
+        compact_name = result_compact_name;
+      }
+  in
+  let delta_expr side =
+    Expr_integer
+      {
+        expression_id =
+          Printf.sprintf "model:expr:midnight:uint64-guarded-%s:%s-delta"
+            slug side;
+        value = delta;
+      }
+  in
+  let op_text =
+    match operator with
+    | Binary_add -> "+"
+    | Binary_subtract -> "-"
+    | Binary_multiply -> "*"
+    | Binary_divide -> "/"
+  in
+  let expression_text =
+    if left_is_delta then Printf.sprintf "%d %s IDX" delta op_text
+    else Printf.sprintf "IDX %s %d" op_text delta
+  in
+  let guard_failure =
+    {
+      failure_id =
+        Printf.sprintf
+          "model:failure:midnight:uint64-guarded-%s:idx-out-of-range" slug;
+      phase = Phase_contract_reject;
+      diagnostic_code = "IDX-RANGE";
+      source_construct =
+        "IF IDX IS LESS THAN 2 OR IDX IS GREATER THAN 4 REJECT-TRANSACTION \
+         CODE \"IDX-RANGE\"";
+      private_data_must_be_redacted = false;
+    }
+  in
+  let guard =
+    Stmt_reject
+      {
+        statement_id =
+          Printf.sprintf
+            "model:stmt:midnight:uint64-guarded-%s:idx-range-guard" slug;
+        failure = guard_failure;
+        spelling =
+          spelling
+            "IF IDX IS LESS THAN 2 OR IDX IS GREATER THAN 4 \
+             REJECT-TRANSACTION CODE \"IDX-RANGE\"";
+      }
+  in
+  let arithmetic =
+    Expr_binary_operation
+      {
+        expression_id =
+          Printf.sprintf "model:expr:midnight:uint64-guarded-%s:arithmetic"
+            slug;
+        operator;
+        left = (if left_is_delta then delta_expr "left" else idx);
+        right = (if left_is_delta then idx else delta_expr "right");
+        semantic_domain = Domain_integer;
+      }
+  in
+  let assign =
+    Stmt_assign
+      {
+        statement_id =
+          Printf.sprintf "model:stmt:midnight:uint64-guarded-%s:compute" slug;
+        target = result;
+        source = arithmetic;
+        spelling =
+          spelling
+            (Printf.sprintf "COMPUTE %s = %s." result_source_name
+               expression_text);
+      }
+  in
+  let return_stmt =
+    Stmt_return
+      {
+        statement_id =
+          Printf.sprintf "model:stmt:midnight:uint64-guarded-%s:return" slug;
+        value = result;
+        spelling =
+          spelling (Printf.sprintf "GOBACK RETURNING %s." result_source_name);
+      }
+  in
+  let outcome_id suffix =
+    Printf.sprintf "model:outcome:midnight:uint64-guarded-%s:%s" slug suffix
+  in
+  let entry =
+    {
+      entry_id =
+        Printf.sprintf "model:entry:midnight:uint64-guarded-%s:run" slug;
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments = [ idx_declaration ];
+      statements = [ guard; assign; return_stmt ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = outcome_id "success";
+            return_value = Some return_value;
+            ledger_writes = [];
+          };
+    }
+  in
+  let success_scenario =
+    {
+      scenario_id =
+        Printf.sprintf "model:scenario:midnight:uint64-guarded-%s:success"
+          slug;
+      scenario_name;
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          {
+            abi_fixture_name = "uint64-guarded-" ^ slug;
+            entry_name = "run";
+          };
+      inputs =
+        [
+          {
+            input_id =
+              Printf.sprintf
+                "model:input:midnight:uint64-guarded-%s:idx:success" slug;
+            compact_name = "idx";
+            value =
+              Scenario_integer
+                {
+                  value_id =
+                    Printf.sprintf
+                      "model:value:midnight:uint64-guarded-%s:idx:success"
+                      slug;
+                  value = scenario_idx;
+                };
+            declaration = idx_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = outcome_id "scenario";
+            return_value = Some return_value;
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:uint64-guarded-" ^ slug;
+    contract_name;
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id =
+            "model:division:midnight:uint64-guarded-" ^ slug
+            ^ ":environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:uint64-guarded-" ^ slug
+                  ^ ":configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id =
+            "model:division:midnight:uint64-guarded-" ^ slug ^ ":data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:uint64-guarded-" ^ slug
+                  ^ ":working-storage";
+                section_kind = Working_storage_section;
+                declarations = [ result_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id =
+            "model:division:midnight:uint64-guarded-" ^ slug ^ ":procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:uint64-guarded-" ^ slug ^ ":entry";
+                section_kind = Linkage_section;
+                declarations = [ idx_declaration ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations = [ result_declaration; idx_declaration ];
+    entry_points = [ entry ];
+    scenarios = [ success_scenario ];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = outcome_id "program";
+          return_value = Some return_value;
+          ledger_writes = [];
+        };
+  }
+
+let midnight_uint64_guarded_add_delta_program () =
+  midnight_uint64_guarded_delta_program ~slug:"add-delta"
+    ~contract_name:"PURE-GUARDED-UINT-ADD-DELTA-OFFICIAL"
+    ~scenario_name:"verified-uint64-guarded-add-delta-success"
+    ~result_source_name:"NEXT-IDX" ~result_compact_name:"next_idx"
+    ~operator:Binary_add ~left_is_delta:false ~delta:2 ~scenario_idx:4
+    ~return_value:"6"
+
+let midnight_uint64_guarded_reversed_add_delta_program () =
+  midnight_uint64_guarded_delta_program ~slug:"reversed-add-delta"
+    ~contract_name:"PURE-GUARDED-UINT-REVERSED-ADD-DELTA-OFFICIAL"
+    ~scenario_name:"verified-uint64-guarded-reversed-add-delta-success"
+    ~result_source_name:"NEXT-IDX" ~result_compact_name:"next_idx"
+    ~operator:Binary_add ~left_is_delta:true ~delta:2 ~scenario_idx:4
+    ~return_value:"6"
+
+let midnight_uint64_guarded_subtract_delta_program () =
+  midnight_uint64_guarded_delta_program ~slug:"subtract-delta"
+    ~contract_name:"PURE-GUARDED-UINT-SUBTRACT-DELTA-OFFICIAL"
+    ~scenario_name:"verified-uint64-guarded-subtract-delta-success"
+    ~result_source_name:"PREV-IDX" ~result_compact_name:"prev_idx"
+    ~operator:Binary_subtract ~left_is_delta:false ~delta:2 ~scenario_idx:2
+    ~return_value:"0"
+
 let midnight_unit_exit_program () =
   let exit_circuit =
     Stmt_exit_circuit

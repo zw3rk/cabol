@@ -3832,6 +3832,140 @@ let render_midnight_uint64_guarded_decrement_program program =
                point";
         ]
 
+let render_midnight_uint64_guarded_delta_program (program : Model.program) =
+  let render_operator = function
+    | Model.Binary_add -> "+"
+    | Model.Binary_subtract -> "-"
+    | Model.Binary_multiply -> "*"
+    | Model.Binary_divide -> "/"
+  in
+  let expression_text operator left right =
+    match (left, right) with
+    | ( Model.Expr_variable { compact_name = "idx"; _ },
+        Model.Expr_integer { value; _ } ) ->
+        Ok (Printf.sprintf "IDX %s %d" (render_operator operator) value)
+    | ( Model.Expr_integer { value; _ },
+        Model.Expr_variable { compact_name = "idx"; _ } )
+      when operator = Model.Binary_add ->
+        Ok (Printf.sprintf "%d + IDX" value)
+    | _ ->
+        Error
+          (render_error ~model_id:program.program_id
+             ~code:"CABOL-RENDER-SHAPE"
+             ~message:
+               "Midnight guarded Uint<64> delta renderer expects IDX +/- \
+                literal or literal + IDX")
+  in
+  match program.Model.entry_points with
+  | [ entry ] -> (
+      match (entry.public_arguments, entry.statements) with
+      | ( [ idx_declaration ],
+          [
+            Model.Stmt_reject { failure; _ };
+            Model.Stmt_assign
+              {
+                target =
+                  Model.Expr_variable { compact_name = target_compact; _ };
+                source =
+                  Model.Expr_binary_operation
+                    {
+                      operator;
+                      left;
+                      right;
+                      semantic_domain = Model.Domain_integer;
+                      _;
+                    };
+                _;
+              };
+            Model.Stmt_return
+              { value = Model.Expr_variable { compact_name = returned; _ }; _ };
+          ] )
+        when String.equal idx_declaration.compact_name "idx"
+             && String.equal target_compact returned
+             && String.equal failure.diagnostic_code "IDX-RANGE" -> (
+          match
+            ( find_declaration target_compact program,
+              render_declaration ~level:"    05" idx_declaration,
+              expression_text operator left right )
+          with
+          | Some result_declaration, Ok idx_line, Ok expression -> (
+              match render_declaration result_declaration with
+              | Ok result_line ->
+                  let source =
+                    concat_lines
+                      [
+                        "IDENTIFICATION DIVISION.";
+                        Printf.sprintf "CONTRACT-ID. %s."
+                          program.contract_name;
+                        "";
+                        "ENVIRONMENT DIVISION.";
+                        "CONFIGURATION SECTION.";
+                        "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+                        "";
+                        "DATA DIVISION.";
+                        "WORKING-STORAGE SECTION.";
+                        result_line;
+                        "";
+                        "LINKAGE SECTION.";
+                        "01 RUN-INPUTS.";
+                        idx_line;
+                        "";
+                        "PROCEDURE DIVISION.";
+                        Printf.sprintf "ENTRY-POINT %s USING IDX."
+                          entry.source_name;
+                        "    IF IDX IS LESS THAN 2 OR IDX IS GREATER THAN 4";
+                        "        REJECT-TRANSACTION";
+                        "            BECAUSE \"IDX OUT OF RANGE\"";
+                        "            CODE \"IDX-RANGE\"";
+                        "    END-IF.";
+                        "";
+                        Printf.sprintf "    COMPUTE %s = %s."
+                          result_declaration.source_name expression;
+                        Printf.sprintf "    GOBACK RETURNING %s."
+                          result_declaration.source_name;
+                        "";
+                        Printf.sprintf "END CONTRACT %s."
+                          program.contract_name;
+                      ]
+                  in
+                  Ok
+                    {
+                      renderer_id = positive_renderer_id;
+                      program_id = program.program_id;
+                      contract_name = program.contract_name;
+                      target = program.target;
+                      source;
+                      source_model_ids = all_ids program;
+                    }
+              | Error error -> Error [ error ])
+          | None, _, _ ->
+              Error
+                [
+                  render_error ~model_id:program.program_id
+                    ~code:"CABOL-RENDER-UNBOUND-VARIABLE"
+                    ~message:
+                      "Midnight guarded Uint<64> delta renderer expects a \
+                       declared result field";
+                ]
+          | _, Error error, _ | _, _, Error error -> Error [ error ])
+      | _ ->
+          Error
+            [
+              render_error ~model_id:entry.entry_id ~code:"CABOL-RENDER-SHAPE"
+                ~message:
+                  "Midnight guarded Uint<64> delta renderer expects IDX guard, \
+                   one COMPUTE, and return";
+            ])
+  | _ ->
+      Error
+        [
+          render_error ~model_id:program.Model.program_id
+            ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight guarded Uint<64> delta renderer expects one entry \
+               point";
+        ]
+
 let render_midnight_unit_exit_program program =
   match program.Model.entry_points with
   | [ entry ] -> (
@@ -3998,6 +4132,14 @@ let render_midnight_program program =
     String.equal program.Model.program_id
       "model:program:midnight:uint64-guarded-decrement"
   then render_midnight_uint64_guarded_decrement_program program
+  else if
+    String.equal program.Model.program_id
+      "model:program:midnight:uint64-guarded-add-delta"
+    || String.equal program.Model.program_id
+         "model:program:midnight:uint64-guarded-reversed-add-delta"
+    || String.equal program.Model.program_id
+         "model:program:midnight:uint64-guarded-subtract-delta"
+  then render_midnight_uint64_guarded_delta_program program
   else if
     String.equal program.Model.program_id "model:program:midnight:unit-exit"
   then render_midnight_unit_exit_program program

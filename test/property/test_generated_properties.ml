@@ -53,6 +53,9 @@ type scenario =
   | Verified_uint64_constant_arithmetic_success
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
+  | Verified_uint64_guarded_add_delta_success
+  | Verified_uint64_guarded_reversed_add_delta_success
+  | Verified_uint64_guarded_subtract_delta_success
   | Verified_unit_exit_success
   | Verified_unit_goback_success
   | Verified_byte_identity_success
@@ -153,7 +156,7 @@ let field_constant_contract_name =
 let ledger_group_leaf_contract_name =
   (Generated_model.midnight_read_only_ledger_group_leaf_program ()).contract_name
 
-let scenario_count = 62
+let scenario_count = 65
 
 let default_config =
   {
@@ -804,6 +807,12 @@ let scenario_name = function
       "verified-uint64-guarded-increment-success"
   | Verified_uint64_guarded_decrement_success ->
       "verified-uint64-guarded-decrement-success"
+  | Verified_uint64_guarded_add_delta_success ->
+      "verified-uint64-guarded-add-delta-success"
+  | Verified_uint64_guarded_reversed_add_delta_success ->
+      "verified-uint64-guarded-reversed-add-delta-success"
+  | Verified_uint64_guarded_subtract_delta_success ->
+      "verified-uint64-guarded-subtract-delta-success"
   | Verified_unit_exit_success -> "verified-unit-exit-success"
   | Verified_unit_goback_success -> "verified-unit-goback-success"
   | Verified_byte_identity_success -> "verified-byte-identity-success"
@@ -867,6 +876,9 @@ let scenario_trusted_success = function
   | Verified_uint64_constant_arithmetic_success
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
+  | Verified_uint64_guarded_add_delta_success
+  | Verified_uint64_guarded_reversed_add_delta_success
+  | Verified_uint64_guarded_subtract_delta_success
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
@@ -915,6 +927,9 @@ let scenario_gate_status = function
   | Verified_uint64_constant_arithmetic_success
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
+  | Verified_uint64_guarded_add_delta_success
+  | Verified_uint64_guarded_reversed_add_delta_success
+  | Verified_uint64_guarded_subtract_delta_success
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
@@ -961,6 +976,9 @@ let scenario_promotion_status = function
   | Verified_uint64_constant_arithmetic_success
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
+  | Verified_uint64_guarded_add_delta_success
+  | Verified_uint64_guarded_reversed_add_delta_success
+  | Verified_uint64_guarded_subtract_delta_success
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
@@ -996,6 +1014,9 @@ let scenario_official_success = function
   | Verified_uint64_constant_arithmetic_success
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
+  | Verified_uint64_guarded_add_delta_success
+  | Verified_uint64_guarded_reversed_add_delta_success
+  | Verified_uint64_guarded_subtract_delta_success
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
@@ -1042,6 +1063,9 @@ let scenario_proof_runner_succeeded = function
   | Verified_uint64_constant_arithmetic_success
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
+  | Verified_uint64_guarded_add_delta_success
+  | Verified_uint64_guarded_reversed_add_delta_success
+  | Verified_uint64_guarded_subtract_delta_success
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
@@ -1118,6 +1142,9 @@ let scenario_replay_input_validation_status = function
   | Verified_uint64_constant_arithmetic_success
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
+  | Verified_uint64_guarded_add_delta_success
+  | Verified_uint64_guarded_reversed_add_delta_success
+  | Verified_uint64_guarded_subtract_delta_success
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
@@ -1169,6 +1196,9 @@ let scenario_replay_input_top_level_shape_status = function
   | Verified_uint64_constant_arithmetic_success
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
+  | Verified_uint64_guarded_add_delta_success
+  | Verified_uint64_guarded_reversed_add_delta_success
+  | Verified_uint64_guarded_subtract_delta_success
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
@@ -1214,6 +1244,9 @@ let scenario_replay_input_section_shape_status = function
   | Verified_uint64_constant_arithmetic_success
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
+  | Verified_uint64_guarded_add_delta_success
+  | Verified_uint64_guarded_reversed_add_delta_success
+  | Verified_uint64_guarded_subtract_delta_success
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
@@ -1270,6 +1303,12 @@ let scenario_contract = function
       "PURE-GUARDED-UINT-INCREMENT-OFFICIAL"
   | Verified_uint64_guarded_decrement_success ->
       "PURE-GUARDED-UINT-DECREMENT-OFFICIAL"
+  | Verified_uint64_guarded_add_delta_success ->
+      "PURE-GUARDED-UINT-ADD-DELTA-OFFICIAL"
+  | Verified_uint64_guarded_reversed_add_delta_success ->
+      "PURE-GUARDED-UINT-REVERSED-ADD-DELTA-OFFICIAL"
+  | Verified_uint64_guarded_subtract_delta_success ->
+      "PURE-GUARDED-UINT-SUBTRACT-DELTA-OFFICIAL"
   | Verified_unit_exit_success -> "PURE-UNIT-EXIT-OFFICIAL"
   | Verified_unit_goback_success -> "PURE-UNIT-GOBACK-OFFICIAL"
   | Verified_byte_identity_success | Byte_identity_short_input ->
@@ -1384,6 +1423,13 @@ let model_program_for_replay_scenario = function
       Some (Generated_model.midnight_uint64_guarded_increment_program ())
   | Verified_uint64_guarded_decrement_success ->
       Some (Generated_model.midnight_uint64_guarded_decrement_program ())
+  | Verified_uint64_guarded_add_delta_success ->
+      Some (Generated_model.midnight_uint64_guarded_add_delta_program ())
+  | Verified_uint64_guarded_reversed_add_delta_success ->
+      Some
+        (Generated_model.midnight_uint64_guarded_reversed_add_delta_program ())
+  | Verified_uint64_guarded_subtract_delta_success ->
+      Some (Generated_model.midnight_uint64_guarded_subtract_delta_program ())
   | Verified_unit_exit_success ->
       Some (Generated_model.midnight_unit_exit_program ())
   | Verified_unit_goback_success ->
@@ -1468,6 +1514,9 @@ let scenario_expectation = function
   | Verified_uint64_constant_arithmetic_success
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
+  | Verified_uint64_guarded_add_delta_success
+  | Verified_uint64_guarded_reversed_add_delta_success
+  | Verified_uint64_guarded_subtract_delta_success
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
@@ -1643,6 +1692,9 @@ let scenario_missing_digest_fields = function
   | Verified_uint64_constant_arithmetic_success
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
+  | Verified_uint64_guarded_add_delta_success
+  | Verified_uint64_guarded_reversed_add_delta_success
+  | Verified_uint64_guarded_subtract_delta_success
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
@@ -1714,6 +1766,9 @@ let scenario_expected_machine_diagnostics scenario =
   | Verified_uint64_constant_arithmetic_success
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
+  | Verified_uint64_guarded_add_delta_success
+  | Verified_uint64_guarded_reversed_add_delta_success
+  | Verified_uint64_guarded_subtract_delta_success
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
@@ -1815,7 +1870,10 @@ let scenario_for_iteration seed iteration =
   | 58 -> Verified_runtime_unstring_pointer_success
   | 59 -> Verified_uint64_guarded_increment_success
   | 60 -> Verified_uint64_guarded_decrement_success
-  | 61 -> Verified_map_insert_success
+  | 61 -> Verified_uint64_guarded_add_delta_success
+  | 62 -> Verified_uint64_guarded_reversed_add_delta_success
+  | 63 -> Verified_uint64_guarded_subtract_delta_success
+  | 64 -> Verified_map_insert_success
   | _ -> failwith "scenario_for_iteration index outside scenario_count"
 
 let all_scenarios =
@@ -1859,6 +1917,9 @@ let all_scenarios =
     Verified_uint64_constant_arithmetic_success;
     Verified_uint64_guarded_increment_success;
     Verified_uint64_guarded_decrement_success;
+    Verified_uint64_guarded_add_delta_success;
+    Verified_uint64_guarded_reversed_add_delta_success;
+    Verified_uint64_guarded_subtract_delta_success;
     Verified_byte_identity_success;
     Verified_byte5_identity_success;
     Verified_uint64_identity_success;
@@ -2132,6 +2193,9 @@ let expected_ledger_replay_row = function
   | Verified_uint64_constant_arithmetic_success
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
+  | Verified_uint64_guarded_add_delta_success
+  | Verified_uint64_guarded_reversed_add_delta_success
+  | Verified_uint64_guarded_subtract_delta_success
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
@@ -2442,9 +2506,11 @@ let expected_entry_argument_replay_row = function
   | Verified_uint64_identity_success | Uint64_identity_negative
   | Uint64_identity_overflow ->
       Some ("source_value", "uint", "Uint<64>", "integer")
-  | Verified_uint64_guarded_increment_success ->
-      Some ("idx", "uint", "Uint<64>", "integer")
-  | Verified_uint64_guarded_decrement_success ->
+  | Verified_uint64_guarded_increment_success
+  | Verified_uint64_guarded_decrement_success
+  | Verified_uint64_guarded_add_delta_success
+  | Verified_uint64_guarded_reversed_add_delta_success
+  | Verified_uint64_guarded_subtract_delta_success ->
       Some ("idx", "uint", "Uint<64>", "integer")
   | Verified_map_insert_success ->
       Some ("account_key", "bytes", "Bytes<32>", "bytesHex")
@@ -5240,7 +5306,8 @@ let assert_midnight_uint64_constant_arithmetic_ir label model_program
           value")
   | _ -> failwith (label ^ " expected assignment and return model")
 
-let assert_midnight_uint64_guarded_arithmetic_ir label ~operator parsed =
+let assert_midnight_uint64_guarded_arithmetic_ir label ~operator
+    ~binding_kind ~description parsed =
   let program = Cabol_midnight.Midnight_ir.lower_program parsed in
   if program.diagnostics <> [] then
     failwith
@@ -5264,16 +5331,10 @@ let assert_midnight_uint64_guarded_arithmetic_ir label ~operator parsed =
     {|"operatorKind": "less-than"|} official_text;
   assert_contains_text (label ^ " emits upper-bound comparison")
     {|"operatorKind": "greater-than"|} official_text;
-  let binding_kind, policy_op, description =
+  let policy_op =
     match operator with
-    | Model.Binary_add ->
-        ( "binary-op-bounded-uint-increment-output",
-          "add",
-          "bounded increment" )
-    | Model.Binary_subtract ->
-        ( "binary-op-bounded-uint-decrement-output",
-          "subtract",
-          "bounded decrement" )
+    | Model.Binary_add -> "add"
+    | Model.Binary_subtract -> "subtract"
     | _ ->
         failwith
           (label ^ " expected guarded Uint<64> increment or decrement operator")
@@ -6239,20 +6300,57 @@ let assert_midnight_positive_intent label model_program (parsed : Ast.program) =
               (Model.Stmt_assign
                 {
                   source =
-                    Model.Expr_binary_operation { operator = guarded_op; _ };
+                    Model.Expr_binary_operation
+                      { operator = guarded_op; left; right; _ };
                   _;
                 } as model_assign);
               model_return;
             ],
             [ parsed_guard; parsed_assign; parsed_return ] ) ->
-            assert_guard_reject label "(IDX < 1 OR IDX > 3)"
+            let expected_guard_condition =
+              match model_program.program_id with
+              | "model:program:midnight:uint64-guarded-add-delta"
+              | "model:program:midnight:uint64-guarded-reversed-add-delta"
+              | "model:program:midnight:uint64-guarded-subtract-delta" ->
+                  "(IDX < 2 OR IDX > 4)"
+              | _ -> "(IDX < 1 OR IDX > 3)"
+            in
+            assert_guard_reject label expected_guard_condition
               failure.diagnostic_code parsed_guard;
             assert_midnight_constant_arithmetic_statement_intent label
               model_program model_assign parsed_assign;
             assert_midnight_return_statement_intent label model_program
               model_return parsed_return;
+            let guarded_delta =
+              match (left, right) with
+              | ( Model.Expr_variable { compact_name = "idx"; _ },
+                  Model.Expr_integer { value; _ } )
+              | ( Model.Expr_integer { value; _ },
+                  Model.Expr_variable { compact_name = "idx"; _ } ) ->
+                  value
+              | _ -> failwith (label ^ " guarded Uint<64> operands drifted")
+            in
+            let binding_kind, description =
+              match (guarded_op, guarded_delta) with
+              | Model.Binary_add, 1 ->
+                  ( "binary-op-bounded-uint-increment-output",
+                    "bounded increment" )
+              | Model.Binary_add, _ ->
+                  ( "binary-op-bounded-uint-add-delta-output",
+                    "bounded add delta" )
+              | Model.Binary_subtract, 1 ->
+                  ( "binary-op-bounded-uint-decrement-output",
+                    "bounded decrement" )
+              | Model.Binary_subtract, _ ->
+                  ( "binary-op-bounded-uint-subtract-delta-output",
+                    "bounded subtract delta" )
+              | _ ->
+                  failwith
+                    (label
+                   ^ " expected guarded Uint<64> increment/decrement operator")
+            in
             assert_midnight_uint64_guarded_arithmetic_ir label
-              ~operator:guarded_op parsed
+              ~operator:guarded_op ~binding_kind ~description parsed
         | [ model_assign; model_return ], [ parsed_assign; parsed_return ] ->
             (match model_assign with
             | Model.Stmt_assign { source = Model.Expr_length_of _; _ } ->
@@ -8481,6 +8579,113 @@ let assert_generated_model_skeleton () =
     "midnight Uint64 guarded decrement scenarios"
     uint64_guarded_decrement "verified-uint64-guarded-decrement-success"
     [ ("idx", `Integer 2) ];
+  let assert_uint64_guarded_delta_model label program ~scenario_name
+      ~result_compact ~result_source ~operator ~left_is_delta ~delta
+      ~scenario_idx =
+    assert_model_ids_nonempty label program;
+    assert_target label "MIDNIGHT-ZKIR-V1" program;
+    assert_backend label "official-direct-zkir" program;
+    if program_contains_intrinsic "PERSISTENT-HASH" program then
+      failwith (label ^ " must not contain hash intent");
+    if program_contains_intrinsic "IDENTITY" program then
+      failwith (label ^ " must not contain identity intent");
+    (match program.declarations with
+    | [ result; idx ] ->
+        if result.compact_name <> result_compact then
+          failwith (label ^ " result compact name drifted");
+        if result.source_name <> result_source then
+          failwith (label ^ " result source name drifted");
+        if result.semantic_domain <> Model.Domain_integer then
+          failwith (label ^ " result must preserve integer domain");
+        if result.privacy_role <> Model.Local_scratch then
+          failwith (label ^ " result must be local scratch");
+        if idx.compact_name <> "idx" then
+          failwith (label ^ " IDX compact name drifted");
+        if idx.semantic_domain <> Model.Domain_integer then
+          failwith (label ^ " IDX must preserve integer domain");
+        if idx.privacy_role <> Model.Public_entry_input then
+          failwith (label ^ " IDX must be public")
+    | _ -> failwith (label ^ " must contain result and IDX declarations"));
+    (match program.entry_points with
+    | [
+     {
+       public_arguments = [ { compact_name = "idx"; _ } ];
+       statements =
+         [
+           Model.Stmt_reject
+             { failure = { diagnostic_code = "IDX-RANGE"; _ }; _ };
+           Model.Stmt_assign
+             {
+               target =
+                 Model.Expr_variable { compact_name = target_compact; _ };
+               source =
+                 Model.Expr_binary_operation
+                   {
+                     operator = actual_operator;
+                     left;
+                     right;
+                     semantic_domain = Model.Domain_integer;
+                     _;
+                   };
+               _;
+             };
+           Model.Stmt_return
+             {
+               value =
+                 Model.Expr_variable { compact_name = return_compact; _ };
+               _;
+             };
+         ];
+       _;
+     };
+    ] ->
+        if actual_operator <> operator then
+          failwith (label ^ " arithmetic operator drifted");
+        if target_compact <> result_compact || return_compact <> result_compact
+        then
+          failwith (label ^ " must assign and return the result field");
+        let check_operand_shape () =
+          match (left_is_delta, left, right) with
+          | ( false,
+              Model.Expr_variable { compact_name = "idx"; _ },
+              Model.Expr_integer { value; _ } )
+            when value = delta ->
+              ()
+          | ( true,
+              Model.Expr_integer { value; _ },
+              Model.Expr_variable { compact_name = "idx"; _ } )
+            when value = delta ->
+              ()
+          | _ -> failwith (label ^ " arithmetic operands drifted")
+        in
+        check_operand_shape ()
+    | _ ->
+        failwith
+          (label ^ " must guard IDX, compute the delta expression, and return"))
+    ;
+    assert_model_scenario_names (label ^ " scenarios") [ scenario_name ] program;
+    assert_entry_scenario_inputs (label ^ " scenarios") program scenario_name
+      [ ("idx", `Integer scenario_idx) ]
+  in
+  assert_uint64_guarded_delta_model
+    "midnight Uint64 guarded add-delta model"
+    (Model.midnight_uint64_guarded_add_delta_program ())
+    ~scenario_name:"verified-uint64-guarded-add-delta-success"
+    ~result_compact:"next_idx" ~result_source:"NEXT-IDX"
+    ~operator:Model.Binary_add ~left_is_delta:false ~delta:2 ~scenario_idx:4;
+  assert_uint64_guarded_delta_model
+    "midnight Uint64 guarded reversed add-delta model"
+    (Model.midnight_uint64_guarded_reversed_add_delta_program ())
+    ~scenario_name:"verified-uint64-guarded-reversed-add-delta-success"
+    ~result_compact:"next_idx" ~result_source:"NEXT-IDX"
+    ~operator:Model.Binary_add ~left_is_delta:true ~delta:2 ~scenario_idx:4;
+  assert_uint64_guarded_delta_model
+    "midnight Uint64 guarded subtract-delta model"
+    (Model.midnight_uint64_guarded_subtract_delta_program ())
+    ~scenario_name:"verified-uint64-guarded-subtract-delta-success"
+    ~result_compact:"prev_idx" ~result_source:"PREV-IDX"
+    ~operator:Model.Binary_subtract ~left_is_delta:false ~delta:2
+    ~scenario_idx:2;
   let unit_exit = Model.midnight_unit_exit_program () in
   assert_model_ids_nonempty "midnight unit EXIT-CIRCUIT model" unit_exit;
   assert_target "midnight unit EXIT-CIRCUIT model" "MIDNIGHT-ZKIR-V1"
@@ -8651,6 +8856,12 @@ let assert_generated_model_invariants () =
     (Model.midnight_uint64_guarded_increment_program ());
   assert_program_valid "midnight Uint64 guarded decrement model"
     (Model.midnight_uint64_guarded_decrement_program ());
+  assert_program_valid "midnight Uint64 guarded add-delta model"
+    (Model.midnight_uint64_guarded_add_delta_program ());
+  assert_program_valid "midnight Uint64 guarded reversed add-delta model"
+    (Model.midnight_uint64_guarded_reversed_add_delta_program ());
+  assert_program_valid "midnight Uint64 guarded subtract-delta model"
+    (Model.midnight_uint64_guarded_subtract_delta_program ());
   assert_program_valid "midnight Uint64 constant arithmetic model"
     (Model.midnight_uint64_constant_arithmetic_program ());
   assert_program_valid "midnight unit EXIT-CIRCUIT model"
@@ -9669,6 +9880,44 @@ let assert_generated_model_positive_renderers () =
     "MIDNIGHT-ZKIR-V1" uint64_guarded_decrement;
   assert_positive_parser_intent "midnight Uint64 guarded decrement renderer"
     uint64_guarded_decrement_model uint64_guarded_decrement;
+  let assert_uint64_guarded_delta_renderer label model ~result_line
+      ~compute_line ~return_line =
+    let rendered = render_positive_or_fail label model in
+    assert_contains_text label "COMPILER-TARGET. MIDNIGHT-ZKIR-V1."
+      rendered.source;
+    assert_contains_text label "WORKING-STORAGE SECTION." rendered.source;
+    assert_contains_text label result_line rendered.source;
+    assert_contains_text label "LINKAGE SECTION." rendered.source;
+    assert_contains_text label "05  IDX PIC 9." rendered.source;
+    assert_contains_text label "ENTRY-POINT RUN USING IDX." rendered.source;
+    assert_contains_text label
+      "IF IDX IS LESS THAN 2 OR IDX IS GREATER THAN 4" rendered.source;
+    assert_contains_text label "CODE \"IDX-RANGE\"" rendered.source;
+    assert_contains_text label compute_line rendered.source;
+    assert_contains_text label return_line rendered.source;
+    assert_not_contains_text label "ON SIZE ERROR" rendered.source;
+    assert_not_contains_text label "PERSISTENT-HASH" rendered.source;
+    assert_rendered_target label "MIDNIGHT-ZKIR-V1" rendered;
+    assert_positive_parser_intent label model rendered
+  in
+  assert_uint64_guarded_delta_renderer
+    "midnight Uint64 guarded add-delta renderer"
+    (Model.midnight_uint64_guarded_add_delta_program ())
+    ~result_line:"01  NEXT-IDX PIC 9."
+    ~compute_line:"COMPUTE NEXT-IDX = IDX + 2."
+    ~return_line:"GOBACK RETURNING NEXT-IDX.";
+  assert_uint64_guarded_delta_renderer
+    "midnight Uint64 guarded reversed add-delta renderer"
+    (Model.midnight_uint64_guarded_reversed_add_delta_program ())
+    ~result_line:"01  NEXT-IDX PIC 9."
+    ~compute_line:"COMPUTE NEXT-IDX = 2 + IDX."
+    ~return_line:"GOBACK RETURNING NEXT-IDX.";
+  assert_uint64_guarded_delta_renderer
+    "midnight Uint64 guarded subtract-delta renderer"
+    (Model.midnight_uint64_guarded_subtract_delta_program ())
+    ~result_line:"01  PREV-IDX PIC 9."
+    ~compute_line:"COMPUTE PREV-IDX = IDX - 2."
+    ~return_line:"GOBACK RETURNING PREV-IDX.";
   let unit_exit_model = Model.midnight_unit_exit_program () in
   let unit_exit =
     render_positive_or_fail "midnight unit EXIT-CIRCUIT model"
@@ -13516,6 +13765,13 @@ let generated_proof_output_value label scenario ~section ~circuit ~index row =
   | "returnValue", "run", "uint"
     when scenario = Verified_uint64_guarded_decrement_success ->
       replay_value_integer "1"
+  | "returnValue", "run", "uint"
+    when scenario = Verified_uint64_guarded_add_delta_success
+         || scenario = Verified_uint64_guarded_reversed_add_delta_success ->
+      replay_value_integer "6"
+  | "returnValue", "run", "uint"
+    when scenario = Verified_uint64_guarded_subtract_delta_success ->
+      replay_value_integer "0"
   | "returnValue", "run", ("field" | "uint") -> replay_value_integer "42"
   | "returnValue", "run", "bytes" ->
       replay_value_bytes_hex (bytes_by_length ~default:base_secret_hex)
@@ -13674,8 +13930,12 @@ let generated_proof_runner_circuits_for_scenario = function
   | Verified_ledger_bytes_success -> [ "read_key" ]
   | Verified_ledger_group_leaf_success -> [ "read_nonce" ]
   | Verified_uint64_constant_arithmetic_success -> [ "constant_arithmetic" ]
-  | Verified_uint64_guarded_increment_success -> [ "run" ]
-  | Verified_uint64_guarded_decrement_success -> [ "run" ]
+  | Verified_uint64_guarded_increment_success
+  | Verified_uint64_guarded_decrement_success
+  | Verified_uint64_guarded_add_delta_success
+  | Verified_uint64_guarded_reversed_add_delta_success
+  | Verified_uint64_guarded_subtract_delta_success ->
+      [ "run" ]
   | Verified_unit_exit_success | Verified_unit_goback_success -> [ "run" ]
   | Verified_string_fixed_byte_concat_success -> [ "join_bytes" ]
   | Verified_constant_bytes_concat_success -> [ "join_values" ]
@@ -17538,6 +17798,20 @@ let replay_program_for_scenario = function
       parse_rendered_source "verified Uint64 guarded decrement model"
         (render_positive_or_fail "verified Uint64 guarded decrement model"
            (Model.midnight_uint64_guarded_decrement_program ()))
+  | Verified_uint64_guarded_add_delta_success ->
+      parse_rendered_source "verified Uint64 guarded add-delta model"
+        (render_positive_or_fail "verified Uint64 guarded add-delta model"
+           (Model.midnight_uint64_guarded_add_delta_program ()))
+  | Verified_uint64_guarded_reversed_add_delta_success ->
+      parse_rendered_source "verified Uint64 guarded reversed add-delta model"
+        (render_positive_or_fail
+           "verified Uint64 guarded reversed add-delta model"
+           (Model.midnight_uint64_guarded_reversed_add_delta_program ()))
+  | Verified_uint64_guarded_subtract_delta_success ->
+      parse_rendered_source "verified Uint64 guarded subtract-delta model"
+        (render_positive_or_fail
+           "verified Uint64 guarded subtract-delta model"
+           (Model.midnight_uint64_guarded_subtract_delta_program ()))
   | Verified_unit_exit_success ->
       parse_rendered_source "verified unit EXIT-CIRCUIT model"
         (render_positive_or_fail "verified unit EXIT-CIRCUIT model"
@@ -17779,6 +18053,9 @@ let abi_generated_single_replay_input scenario abi =
   | Verified_uint64_constant_arithmetic_success
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
+  | Verified_uint64_guarded_add_delta_success
+  | Verified_uint64_guarded_reversed_add_delta_success
+  | Verified_uint64_guarded_subtract_delta_success
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_map_insert_success ->
       failwith
@@ -17912,6 +18189,12 @@ let compile_midnight_replay_scenario scenario iteration =
         generated_proof_runner_script scenario abi
     | Verified_uint64_guarded_decrement_success ->
         generated_proof_runner_script scenario abi
+    | Verified_uint64_guarded_add_delta_success ->
+        generated_proof_runner_script scenario abi
+    | Verified_uint64_guarded_reversed_add_delta_success ->
+        generated_proof_runner_script scenario abi
+    | Verified_uint64_guarded_subtract_delta_success ->
+        generated_proof_runner_script scenario abi
     | Verified_unit_exit_success ->
         generated_proof_runner_script scenario abi
     | Verified_unit_goback_success ->
@@ -17982,6 +18265,9 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verified_uint64_constant_arithmetic_success
     | Verified_uint64_guarded_increment_success
     | Verified_uint64_guarded_decrement_success
+    | Verified_uint64_guarded_add_delta_success
+    | Verified_uint64_guarded_reversed_add_delta_success
+    | Verified_uint64_guarded_subtract_delta_success
     | Verified_unit_exit_success | Verified_unit_goback_success
     | Verified_byte_identity_success | Verified_byte5_identity_success
     | Verified_uint64_identity_success
@@ -18523,6 +18809,9 @@ let assert_replay_artifact scenario json =
   | Successful_replay | Verified_success | Overwide_public_input
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
+  | Verified_uint64_guarded_add_delta_success
+  | Verified_uint64_guarded_reversed_add_delta_success
+  | Verified_uint64_guarded_subtract_delta_success
   | Proof_output_circuit_mismatch | Proof_output_not_object
   | Verification_circuit_mismatch | Verification_output_not_object
   | Verification_success_conflict | Verification_success_not_boolean
@@ -18585,6 +18874,9 @@ let assert_replay_artifact scenario json =
   | Verified_uint64_constant_arithmetic_success
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
+  | Verified_uint64_guarded_add_delta_success
+  | Verified_uint64_guarded_reversed_add_delta_success
+  | Verified_uint64_guarded_subtract_delta_success
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
@@ -18692,6 +18984,9 @@ let assert_replay_artifact scenario json =
   | Verified_uint64_constant_arithmetic_success
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
+  | Verified_uint64_guarded_add_delta_success
+  | Verified_uint64_guarded_reversed_add_delta_success
+  | Verified_uint64_guarded_subtract_delta_success
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
