@@ -87,6 +87,25 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`/tmp/cabol-bank00-unique-lovelace-data-case-proof.log`). This
 > confirms the next Bank-00 helper should target the list-operation CEK
 > residual itself, not the outer data-case dispatch.
+> A fresh current-project `:olean` audit in
+> `/tmp/cabol-bank00-current-probe/bank-00-core-invariant.blaster`
+> rebuilt the 72,282-byte / 891-line / 111-builtin nonrecursive profile
+> and showed the generated theorem prelude is cheap: direct checkpoint
+> modules through source extraction, output/address/datum splitting, and
+> the complete pre-`blaster` prelude all build in seconds, while
+> unchanged `CabolBlaster.Theorems:olean` still times out under a 300s
+> direct shell cap with no `Theorems.olean`. Exact `.prop` unfolding
+> leaves two `cabolRunDataListOpResidual 9762` goals over the signatory
+> mapper and the concrete three-output data environment. A scratch-only
+> `OptimizeApp.lean` continuation subset that added environment lookup
+> plus `Apply`/`Force`/`IfThenElse`/`NullList`/integer comparison
+> handling compiled, rebuilt `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, but `CabolBlaster.Theorems:olean` still hit a 600s cap
+> (`/tmp/cabol-bank00-cekscratch-theorems-600.log`). Do not promote that
+> small CEK subset or retry generic frame stepping as closure; the next
+> useful Bank-00 helper needs to consume the exact three-output
+> output/data/value tail or bridge the generated count/value expression
+> from the already-derived data-level output facts.
 > A fresh 2026-07-07 Bank-10 replay with the same exact-one /
 > unique-lovelace lowering preserved
 > `/tmp/cabol-bank10-after-unique-lovelace/bank-10-transfer.blaster`,

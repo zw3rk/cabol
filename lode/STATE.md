@@ -14,7 +14,12 @@
 > bank-07..10 still need strict proof closure. No mapped CTF or bank item
 > is missing source-level Blasterization. Current 2026-07-07 splits:
 > Bank-00 is theorem/SMT proof-search over a lowered output/value CEK
-> tail after signer-membership and initial data/integer reductions;
+> tail after signer-membership and initial data/integer reductions; a
+> fresh `:olean` checkpoint audit shows the generated theorem prelude is
+> cheap, while a scratch-only small CEK continuation subset still leaves
+> `CabolBlaster.Theorems` timed out under a 600s cap, so the next helper
+> must target the exact three-output output/data/value tail rather than
+> generic frame stepping;
 > Bank-07 now has fully indexed source witnesses, including indexed
 > asset-total predicates for the account input/output and attacker
 > output plus restored exact bank/account output counts, but fresh strict
@@ -1129,6 +1134,27 @@ lines, but the corresponding real solver
 180s direct Lean cap. Keep Bank-00 focused on the output/data-count CEK
 equality itself, not more generic final simplification or payout-fact
 plumbing.
+
+2026-07-07 bank-00 current-project `:olean` audit: a fresh preserved
+`/tmp/cabol-bank00-current-probe/bank-00-core-invariant.blaster`
+workspace rebuilt the current 72,282-byte / 891-line / 111-builtin
+nonrecursive profile. Direct theorem checkpoint modules show the prelude
+is not the blocker: source extraction, output/address/datum splitting,
+and the full pre-`blaster` prelude each build in seconds when the final
+solver call is replaced by `admit`; unchanged
+`CabolBlaster.Theorems:olean` still times out under a 300s direct shell
+cap and leaves no `Theorems.olean`. Exact `.prop` unfolding leaves two
+`cabolRunDataListOpResidual 9762` goals over the signatory mapper and
+the concrete three-output data environment. A scratch-only local
+`OptimizeApp.lean` continuation subset that added environment lookup plus
+`Apply`/`Force`/`IfThenElse`/`NullList`/integer comparison handling
+compiled and rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, but
+`CabolBlaster.Theorems:olean` still hit a 600s cap
+(`/tmp/cabol-bank00-cekscratch-theorems-600.log`). Do not promote that
+small CEK subset or generic frame stepping as Bank-00 closure; the next
+useful helper should target the exact three-output output/data/value
+tail or bridge the generated count/value expression from the derived
+data-level output facts.
 
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
