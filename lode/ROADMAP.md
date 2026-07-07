@@ -729,6 +729,13 @@ extra non-ledger arm statements, non-disclosed writes, branch/path
 `Field`, group, and map targets still fail closed under
 `block-path-sensitive-ledger-writes-v1` or their more specific write
 policy before proof-runner invocation.
+The narrow non-disclosed `WORKING-STORAGE` branch assignment-select shape
+now also has verified official-direct replay promotion: an exhaustive
+`IF` with the same non-empty working target set in both arms lowers to
+`cond_select`, validates public selector/then/else replay inputs, and
+returns the selected value. Broader mutable joins, `EVALUATE` /
+`EVALUATE MATCHING`, self-referential assignments, and ledger path
+semantics remain governed by their existing blockers.
 Full MZK-L still needs
 independent real-Compact semantic comparison, branch path/runtime write
 promotion semantics beyond that selected same-target-set `IF` shape,

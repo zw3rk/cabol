@@ -3856,7 +3856,11 @@ only non-disclosed assignments to the same non-empty working target set
 and whose assignment sources do not read those targets. That promoted
 shape lowers each scalarized target field with `cond_select` and binds
 the merged target as
-`branch-selected-working-assignment-output`. Broader mutable joins remain
+`branch-selected-working-assignment-output`. Verified official-direct
+proof-runner replay now covers that exact `IF` assignment-select source
+shape with public selector/then/else entry arguments, one structured
+return output, promoted official text, generated binary/key artifacts,
+and proof/verifier output validation. Broader mutable joins remain
 deferred: already-promoted branch-return/reject, selected same-target
 ledger-write, vector, fixed-byte index, and local materialized `OCCURS`
 return paths remain outside this blocker when they do not depend on
@@ -10421,9 +10425,17 @@ One hundred-ninety-fourth implementation slice (2026-07-07):
   `cond_select`, and returns the selected working value, while the
   self-referential merge remains blocked. Existing branch-return/reject
   and selected-ledger-write path regressions remain green.
-- This advances MZK-O lowerer gap closure only. It is not a general SSA
-  conversion, does not promote `EVALUATE` mutable joins, and does not
-  change branch/path ledger-write policy.
+- Verified official-direct lifecycle replay now covers the same parsed
+  source shape end-to-end. The replay validates three public
+  `entryArguments`, observes one structured return output, records
+  `officialZkir: true` / `rawZkirEmitted: true`, emits generated
+  `.bzkir` / prover / verifier / proof / verification artifacts, and
+  keeps the mutable-branch source blocker absent from the promoted
+  official text.
+- This advances MZK-O lowerer gap closure plus MZK-G/H/I/J promotion
+  evidence for one narrow mutable-local selection shape. It is not a
+  general SSA conversion, does not promote `EVALUATE` mutable joins, and
+  does not change branch/path ledger-write policy.
 
 Required work:
 

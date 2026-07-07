@@ -81,6 +81,37 @@ ENTRY-POINT CLEAR-MESSAGE.
 END CONTRACT PRIVACY-BULLETIN-BOARD.
 |}
 
+let branch_working_assignment_merge_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BRANCH-WORKING-ASSIGNMENT-MERGE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 SELECTOR    PIC 9.
+   05 THEN-VALUE  PIC 9.
+   05 ELSE-VALUE  PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING SELECTOR THEN-VALUE ELSE-VALUE.
+    IF SELECTOR EQUAL 1
+        MOVE THEN-VALUE TO RESULT-VALUE
+    ELSE
+        MOVE ELSE-VALUE TO RESULT-VALUE
+    END-IF.
+    GOBACK RETURNING RESULT-VALUE.
+
+END CONTRACT BRANCH-WORKING-ASSIGNMENT-MERGE.
+|}
+
 let parse_source ~filename source =
   match Cabol_parser.Parse.parse_string ~filename source with
   | Ok program -> program
@@ -88,6 +119,10 @@ let parse_source ~filename source =
 
 let parse_bulletin_board () =
   parse_source ~filename:"privacy_bulletin_board.cabol" bulletin_board_source
+
+let parse_branch_working_assignment_merge () =
+  parse_source ~filename:"branch_working_assignment_merge.cabol"
+    branch_working_assignment_merge_source
 
 let midnight_golden_dir name =
   Filename.concat "test/golden/midnight" name
@@ -7933,6 +7968,26 @@ END CONTRACT BRANCH-MULTI-TARGET-LEDGER-WRITE-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let branch_working_assignment_merge_program =
+    parse_branch_working_assignment_merge ()
+  in
+  let branch_working_assignment_merge_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"BRANCH-WORKING-ASSIGNMENT-MERGE\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"selector\", \"value\": { \"integer\": \"1\" } },\n\
+    \    { \"compactName\": \"then_value\", \"value\": { \"integer\": \"42\" } },\n\
+    \    { \"compactName\": \"else_value\", \"value\": { \"integer\": \"9\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let branch_same_target_ledger_boolean_replay_input =
     "{\n\
     \  \"format\": \"cabol-midnight-replay-input\",\n\
@@ -13346,6 +13401,85 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     (Sys.file_exists
        (Filename.concat pure_source_constant_arithmetic_dir
           "direct-zkir/official/constant_arithmetic.proof.json"));
+  let ( branch_working_assignment_merge_dir,
+        branch_working_assignment_merge_manifest,
+        branch_working_assignment_merge_proof_index ) =
+    compile_with_scripts
+      ~program_override:branch_working_assignment_merge_program
+      ~proof_runner_script:run_circuit_runner_script
+      ~replay_input_text:branch_working_assignment_merge_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_branch_working_assignment_merge_success"
+      success_proof_script
+  in
+  assert_contains "verified branch working merge replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    branch_working_assignment_merge_manifest;
+  assert_contains "verified branch working merge records three inputs"
+    {|"requiredReplayInputCount": 3|}
+    branch_working_assignment_merge_manifest;
+  assert_contains "verified branch working merge records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    branch_working_assignment_merge_manifest;
+  assert_contains "verified branch working merge promotes official success"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    branch_working_assignment_merge_manifest;
+  assert_contains "verified branch working merge marks official zkir true"
+    {|"officialZkir": true|} branch_working_assignment_merge_manifest;
+  assert_contains "verified branch working merge marks raw zkir true"
+    {|"rawZkirEmitted": true|} branch_working_assignment_merge_manifest;
+  assert_contains "verified branch working merge validates proof output"
+    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    branch_working_assignment_merge_manifest;
+  assert_contains "verified branch working merge expects return output"
+    {|"expectedReturnOutputCount": 1|}
+    branch_working_assignment_merge_manifest;
+  assert_contains "verified branch working merge observes return output"
+    {|"observedReturnOutputCount": 1|}
+    branch_working_assignment_merge_manifest;
+  assert_contains "verified branch working merge proof index marks official zkir"
+    {|"officialZkir": true|} branch_working_assignment_merge_proof_index;
+  let branch_working_assignment_merge_official_text =
+    read_file
+      (Filename.concat branch_working_assignment_merge_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "branch working merge official text is ready"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    branch_working_assignment_merge_official_text;
+  assert_contains "branch working merge official text records branch opcode"
+    {|"wireOpcode": "wire.branch"|}
+    branch_working_assignment_merge_official_text;
+  assert_contains "branch working merge irsource emits selection"
+    {|"op": "cond_select"|} branch_working_assignment_merge_official_text;
+  assert_contains "branch working merge records selected working binding"
+    {|"bindingKind": "branch-selected-working-assignment-output"|}
+    branch_working_assignment_merge_official_text;
+  assert_contains "branch working merge emits return output"
+    {|"outputKind": "return-value"|}
+    branch_working_assignment_merge_official_text;
+  assert_not_contains "branch working merge avoids mutable source blocker"
+    "official-irsource-source-mutable-branch-state-merge-not-lowered"
+    branch_working_assignment_merge_official_text;
+  let branch_working_assignment_merge_replay_artifact =
+    read_file
+      (Filename.concat branch_working_assignment_merge_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "branch working merge replay artifact allows success"
+    {|"officialSuccessAllowed": true|}
+    branch_working_assignment_merge_replay_artifact;
+  assert_contains "branch working merge replay artifact validates output"
+    {|"status": "proof-output-valid"|}
+    branch_working_assignment_merge_replay_artifact;
+  assert_bool "branch working merge writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat branch_working_assignment_merge_dir
+          "direct-zkir/official/run.bzkir"));
+  assert_bool "branch working merge writes proof output"
+    (Sys.file_exists
+       (Filename.concat branch_working_assignment_merge_dir
+          "direct-zkir/official/run.proof.json"));
   assert_verified_unit_replay
     ~label:"runner_replay_verified_pure_unit_exit_success"
     ~description:"pure unit EXIT-CIRCUIT"
@@ -35268,40 +35402,7 @@ END CONTRACT PURE-ARITHMETIC-DIRECT-PLAN.
     {|"payloadsComplete": true|} direct_encoder_input
 
 let test_midnight_official_irsource_lowers_branch_working_assignment_merge _ =
-  let source =
-    {|
-IDENTIFICATION DIVISION.
-CONTRACT-ID. BRANCH-WORKING-ASSIGNMENT-MERGE.
-
-ENVIRONMENT DIVISION.
-CONFIGURATION SECTION.
-       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
-
-DATA DIVISION.
-WORKING-STORAGE SECTION.
-01 RESULT-VALUE PIC 9 VALUE 0.
-
-LINKAGE SECTION.
-01 RUN-INPUTS.
-   05 SELECTOR    PIC 9.
-   05 THEN-VALUE  PIC 9.
-   05 ELSE-VALUE  PIC 9.
-
-PROCEDURE DIVISION.
-ENTRY-POINT RUN USING SELECTOR THEN-VALUE ELSE-VALUE.
-    IF SELECTOR EQUAL 1
-        MOVE THEN-VALUE TO RESULT-VALUE
-    ELSE
-        MOVE ELSE-VALUE TO RESULT-VALUE
-    END-IF.
-    GOBACK RETURNING RESULT-VALUE.
-
-END CONTRACT BRANCH-WORKING-ASSIGNMENT-MERGE.
-|}
-  in
-  let program =
-    parse_source ~filename:"branch_working_assignment_merge.cabol" source
-  in
+  let program = parse_branch_working_assignment_merge () in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_equal [] ir.diagnostics;
   let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in

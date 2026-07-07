@@ -410,10 +410,18 @@ contain only non-disclosed assignments to the same non-empty
 `WORKING-STORAGE` target set and whose assignment sources do not read
 those targets. That promoted shape lowers each scalarized field with
 `cond_select` and records
-`bindingKind: "branch-selected-working-assignment-output"`. This does not
-block already-promoted branch-return/reject, selected same-target
-ledger-write, vector, fixed-byte index, or local materialized `OCCURS`
-return shapes that do not rely on broader mutable local state joins.
+`bindingKind: "branch-selected-working-assignment-output"`. A
+2026-07-07 follow-up promotes that exact source shape through the
+verified official-direct proof-runner lifecycle: the replay supplies the
+public selector and two public `Uint<64>` branch values, validates one
+structured return output, emits `.zkir` / `.bzkir` / key / proof /
+verification artifacts, and keeps the mutable-branch source blocker
+absent. This does not block already-promoted branch-return/reject,
+selected same-target ledger-write, vector, fixed-byte index, or local
+materialized `OCCURS` return shapes that do not rely on broader mutable
+local state joins. It also does not promote `EVALUATE` joins,
+self-referential working assignments, path-sensitive ledger writes, or
+generic SSA conversion.
 
 2026-07-05 Midnight MZK-N contract-reject follow-up: the versioned
 `contractInterface` object now projects declared
