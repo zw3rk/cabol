@@ -703,8 +703,11 @@ counts map writes separately from scalar `ledgerWrites`, and keeps scalar
 duplicate-target rejection scoped away from map-key policy. Those rows
 now also classify plain assignment versus disclosed `ADD`/`SUBTRACT`
 read-modify-write map operations and fail closed for duplicate normalized
-map output keys, but remain blocked under
-`blocked-map-output-semantics-not-lowered` until map output semantics are
+map output keys. Plain assignment map inserts now promote under
+`promoted-map-output-insert-v1` /
+`accept-structured-map-insert-outputs-v1`; disclosed `ADD`/`SUBTRACT`
+read-modify-write map updates remain blocked under
+`blocked-map-output-semantics-not-lowered` until update semantics are
 promoted. Path-sensitive non-map ledger writes now carry branch-arm path
 metadata, including arm statement counts; exhaustive public `IF` writes
 whose two arms contain only disclosed assignments to the same non-empty
@@ -724,8 +727,7 @@ policy before proof-runner invocation.
 Full MZK-L still needs
 independent real-Compact semantic comparison, branch path/runtime write
 promotion semantics beyond that selected same-target-set `IF` shape,
-promoted map insert/update semantics, and read-modify-write map output
-semantics.
+broader map update semantics, and read-modify-write map output semantics.
 Repeated scalar writes to the same ledger field now fail closed
 under `reject-repeated-targets-v1` before proof-runner invocation; branch
 path writes either use the selected same-target-set scalar or fixed-byte

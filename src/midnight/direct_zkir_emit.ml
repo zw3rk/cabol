@@ -3976,7 +3976,8 @@ let wire_widths_for_scalarized_vector_element_output ctx circuit wire_id
   | other -> other
 
 let add_ir_source_instruction ?source_instruction ?output_kind ?output_wire_id
-    ?output_value_name ?output_source_name ?output_type ctx instruction =
+    ?output_value_name ?output_source_name ?output_type
+    ?(mapping_fields = []) ctx instruction =
   ctx.sequence <- ctx.sequence + 1;
   ctx.instructions_rev <- instruction :: ctx.instructions_rev;
   let source_instruction_id, wire_opcode, source_ref =
@@ -4002,6 +4003,7 @@ let add_ir_source_instruction ?source_instruction ?output_kind ?output_wire_id
       @ opt_field "outputValueName" output_value_name
       @ opt_field "outputSourceName" output_source_name
       @ opt_field "outputType" output_type
+      @ mapping_fields
       @ [ ("irSourceInstruction", instruction) ])
     :: ctx.instruction_mappings_rev
 
@@ -4134,9 +4136,10 @@ let emit_persistent_hash ?source_instruction ctx ~alignment ~inputs
   outputs
 
 let emit_output ?source_instruction ?output_kind ?output_wire_id
-    ?output_value_name ?output_source_name ?output_type ctx var =
+    ?output_value_name ?output_source_name ?output_type ?mapping_fields ctx
+    var =
   add_ir_source_instruction ?source_instruction ?output_kind ?output_wire_id
-    ?output_value_name ?output_source_name ?output_type ctx
+    ?output_value_name ?output_source_name ?output_type ?mapping_fields ctx
     (`Assoc [ ("op", `String "output"); ("var", `Int var) ])
 
 let emit_output_for_wire ?source_instruction ~output_kind ctx (wire : wire) var
@@ -7813,6 +7816,232 @@ let lower_map_lookup_instruction ctx circuit instruction =
                (presemantic_blockers
                @ (map_lookup_semantic_blockers ~snapshot_commitment_bound))))
 
+let map_insert_promoted_status = "promoted-map-output-insert-v1"
+
+let map_insert_structured_output_policy =
+  "adapter-groups-key-value-output-fields-by-map-write-instruction-v1"
+
+let map_insert_map_wire circuit instruction map_name =
+  let output_candidates =
+    instruction.output_wire_ids
+    |> List.filter_map (wire_by_id circuit.wires)
+  in
+  match
+    output_candidates |> List.find_opt (fun wire -> map_shaped_type wire.typ)
+  with
+  | Some _ as wire -> wire
+  | None ->
+      circuit.wires
+      |> List.find_opt (fun wire ->
+             map_shaped_type wire.typ
+             &&
+             (wire.value_name = Some map_name || wire.source_name = Some map_name))
+
+let map_insert_map_wire_id circuit instruction map_name =
+  map_insert_map_wire circuit instruction map_name
+  |> Option.map (fun (wire : wire) -> wire.wire_id)
+
+let map_insert_map_wire_ledger_write circuit wire_id =
+  List.mem wire_id circuit.ledger_write_wire_ids
+  ||
+  match wire_by_id circuit.wires wire_id with
+  | Some { role = Some Ledger_write; _ } -> true
+  | _ -> false
+
+let map_insert_payload_value_type payload circuit value_wire_id =
+  match json_string_value "valueType" payload with
+  | Some _ as typ -> typ
+  | None -> (
+      match json_string_value "mapValueType" payload with
+      | Some _ as typ -> typ
+      | None -> wire_type circuit value_wire_id)
+
+let map_insert_declared_types circuit instruction payload ~map_name
+    ~key_wire_id ~value_wire_id =
+  match map_insert_map_wire circuit instruction map_name with
+  | Some wire -> (
+      match map_type_parts wire.typ with
+      | Some (key_type, value_type) -> (Some key_type, Some value_type)
+      | None ->
+          ( wire_type circuit key_wire_id,
+            map_insert_payload_value_type payload circuit value_wire_id ))
+  | None ->
+      ( wire_type circuit key_wire_id,
+        map_insert_payload_value_type payload circuit value_wire_id )
+
+let map_insert_type_width_blocker ~field = function
+  | None -> [ "official-irsource-map-insert-" ^ field ^ "-type-missing" ]
+  | Some typ -> (
+      match field_byte_widths_for_type (Some typ) with
+      | Ok _ -> []
+      | Error _ ->
+          [ "official-irsource-map-insert-" ^ field ^ "-type-unsupported" ])
+
+let map_insert_type_widths ~field = function
+  | None -> Error ("official-irsource-map-insert-" ^ field ^ "-type-missing")
+  | Some typ -> (
+      match field_byte_widths_for_type (Some typ) with
+      | Ok widths -> Ok widths
+      | Error _ ->
+          Error ("official-irsource-map-insert-" ^ field ^ "-type-unsupported"))
+
+let map_insert_supported_shape_blockers circuit instruction payload =
+  match
+    ( json_string_value "mapName" payload,
+      json_string_value "keyExpressionInputWireId" payload,
+      json_string_value "valueExpressionInputWireId" payload )
+  with
+  | None, _, _ -> [ "official-irsource-map-insert-map-name-missing" ]
+  | _, None, _ -> [ "official-irsource-map-insert-key-input-missing" ]
+  | _, _, None -> [ "official-irsource-map-insert-value-input-missing" ]
+  | Some map_name, Some key_wire_id, Some value_wire_id ->
+      let disclosure =
+        Option.value (json_bool_value "disclosure" payload) ~default:false
+      in
+      let operation = json_string_value "mapWriteOperation" payload in
+      let semantics = json_string_value "mapWriteSemantics" payload in
+      let read_modify =
+        Option.value (json_bool_value "mapReadModifyWrite" payload)
+          ~default:true
+      in
+      let map_wire_id =
+        map_insert_map_wire_id circuit instruction map_name
+      in
+      let key_type, value_type =
+        map_insert_declared_types circuit instruction payload ~map_name
+          ~key_wire_id ~value_wire_id
+      in
+      let key_wire_type = wire_type circuit key_wire_id in
+      let value_wire_type = wire_type circuit value_wire_id in
+      unique_strings
+        ((if disclosure then []
+          else [ "official-irsource-map-insert-disclosure-required" ])
+        @
+        (if
+           operation = Some "insert" && semantics = Some "insert"
+           && not read_modify
+         then []
+         else [ "official-irsource-map-insert-read-modify-semantics-not-lowered" ])
+        @
+        (match map_wire_id with
+        | None -> [ "official-irsource-map-insert-map-output-missing" ]
+        | Some wire_id ->
+            (match wire_by_id circuit.wires wire_id with
+            | Some wire when map_shaped_type wire.typ -> []
+            | Some _ -> [ "official-irsource-map-insert-map-wire-not-map" ]
+            | None -> [ "official-irsource-map-insert-map-output-unresolved" ])
+            @
+            if map_insert_map_wire_ledger_write circuit wire_id then []
+            else [ "official-irsource-map-insert-ledger-write-required" ])
+        @ (match (key_type, key_wire_type) with
+          | Some expected, Some actual when not (String.equal expected actual) ->
+              [ "official-irsource-map-insert-key-type-mismatch" ]
+          | _ -> [])
+        @ (match (value_type, value_wire_type) with
+          | Some expected, Some actual when not (String.equal expected actual) ->
+              [ "official-irsource-map-insert-value-type-mismatch" ]
+          | _ -> [])
+        @ map_insert_type_width_blocker ~field:"key" key_type
+        @ map_insert_type_width_blocker ~field:"value" value_type)
+
+let emit_map_insert_field_outputs ctx instruction ~map_name ~wire_id ~typ
+    ~field ~operation ~source_operation ~semantics ~widths ~indices =
+  if List.length widths <> List.length indices then
+    add_ir_source_blocker ctx
+      ("official-irsource-map-insert-" ^ field ^ "-width-mismatch")
+  else
+    List.combine indices widths
+    |> List.iteri (fun field_index (var, width) ->
+           emit_output ~source_instruction:instruction
+             ~output_kind:("map-ledger-write-" ^ field)
+             ~output_wire_id:wire_id ?output_type:typ
+             ~mapping_fields:
+               [
+                 ("mapOutputField", `String field);
+                 ("mapOutputFieldIndex", `Int field_index);
+                 ("mapOutputFieldByteWidth", `Int width);
+                 ("mapName", `String map_name);
+                 ("mapWriteInstructionId", `String instruction.instruction_id);
+                 ("mapWriteOperation", `String operation);
+                 ("mapWriteSourceOperation", `String source_operation);
+                 ("mapWriteSemantics", `String semantics);
+                 ("mapOutputSemanticsStatus", `String map_insert_promoted_status);
+                 ( "mapStructuredOutputPolicy",
+                   `String map_insert_structured_output_policy );
+               ]
+             ctx var)
+
+let lower_map_insert_instruction ctx circuit instruction =
+  match instruction.encoder_payload with
+  | None ->
+      add_ir_source_blocker ctx "official-irsource-map-insert-payload-missing"
+  | Some payload -> (
+      let shape_blockers =
+        map_insert_supported_shape_blockers circuit instruction payload
+      in
+      if shape_blockers <> [] then
+        List.iter (add_ir_source_blocker ctx) shape_blockers
+      else
+        match
+          ( json_string_value "mapName" payload,
+            json_string_value "keyExpressionInputWireId" payload,
+            json_string_value "valueExpressionInputWireId" payload,
+            json_string_value "mapWriteOperation" payload,
+            json_string_value "mapWriteSourceOperation" payload,
+            json_string_value "mapWriteSemantics" payload )
+        with
+        | ( Some map_name,
+            Some key_wire_id,
+            Some value_wire_id,
+            Some operation,
+            Some source_operation,
+            Some semantics ) -> (
+            let key_type, value_type =
+              map_insert_declared_types circuit instruction payload ~map_name
+                ~key_wire_id ~value_wire_id
+            in
+            match
+              ( map_insert_type_widths ~field:"key" key_type,
+                map_insert_type_widths ~field:"value" value_type,
+                wire_widths ctx circuit key_wire_id,
+                wire_widths ctx circuit value_wire_id,
+                wire_memory ctx key_wire_id,
+                wire_memory ctx value_wire_id )
+            with
+            | Error reason, _, _, _, _, _
+            | _, Error reason, _, _, _, _
+            | _, _, Error reason, _, _, _
+            | _, _, _, Error reason, _, _ ->
+                add_ir_source_blocker_or_defer ctx reason
+            | _, _, _, _, Error reason, _
+            | _, _, _, _, _, Error reason ->
+                add_ir_source_blocker_or_defer ctx reason
+            | ( Ok key_widths,
+                Ok value_widths,
+                Ok key_memory_widths,
+                Ok value_memory_widths,
+                Ok key_indices,
+                Ok value_indices ) ->
+                if key_widths <> key_memory_widths then
+                  add_ir_source_blocker ctx
+                    "official-irsource-map-insert-key-width-mismatch";
+                if value_widths <> value_memory_widths then
+                  add_ir_source_blocker ctx
+                    "official-irsource-map-insert-value-width-mismatch";
+                if key_widths = key_memory_widths then
+                  emit_map_insert_field_outputs ctx instruction ~map_name
+                    ~wire_id:key_wire_id ~typ:key_type ~field:"key"
+                    ~operation ~source_operation ~semantics ~widths:key_widths
+                    ~indices:key_indices;
+                if value_widths = value_memory_widths then
+                  emit_map_insert_field_outputs ctx instruction ~map_name
+                    ~wire_id:value_wire_id ~typ:value_type ~field:"value"
+                    ~operation ~source_operation ~semantics
+                    ~widths:value_widths ~indices:value_indices)
+        | _ ->
+            add_ir_source_blocker ctx
+              "official-irsource-map-insert-payload-incomplete")
+
 let literal_value payload = assoc "literalValue" payload
 
 let decimal_literal_value = parse_uint_literal_digits
@@ -9126,9 +9355,7 @@ let lower_ir_source_instruction ctx circuit instruction =
             then lower_branch_return_instruction ctx circuit instruction
   | Wire_assign -> lower_assign_instruction ctx circuit instruction
   | Wire_host_call -> lower_host_call_instruction ctx circuit instruction
-  | Wire_map_insert ->
-      add_ir_source_blocker ctx
-        "official-irsource-map-insert-semantics-not-lowered"
+  | Wire_map_insert -> lower_map_insert_instruction ctx circuit instruction
   | Wire_display ->
       add_ir_source_blocker ctx
         "official-irsource-display-diagnostic-not-lowered"

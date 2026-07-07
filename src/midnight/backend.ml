@@ -7937,6 +7937,24 @@ let map_ledger_write_duplicate_key_failure_code =
 let map_ledger_write_unfingerprintable_key_failure_code =
   "official-proof-runner-output-map-key-unfingerprintable"
 
+let map_ledger_write_promoted_insert_status = "promoted-map-output-insert-v1"
+
+let map_ledger_write_output_policy_promoted =
+  "accept-structured-map-insert-outputs-v1"
+
+let map_ledger_write_output_policy_blocked =
+  "structured-event-contract-blocked-before-map-output-promotion"
+
+let map_ledger_write_row_promoted row =
+  match assoc_string "mapOutputSemanticsStatus" row with
+  | Some status -> String.equal status map_ledger_write_promoted_insert_status
+  | None -> false
+
+let map_ledger_write_output_policy_for_rows rows =
+  if rows <> [] && List.for_all map_ledger_write_row_promoted rows then
+    map_ledger_write_output_policy_promoted
+  else map_ledger_write_output_policy_blocked
+
 let official_proof_runner_output_contract_json midnight_abi =
   let proof_plan = field_or_null "proofPlan" midnight_abi in
   let circuits = assoc_list "circuits" proof_plan in
@@ -7972,6 +7990,9 @@ let official_proof_runner_output_contract_json midnight_abi =
            let return_output_count = if return_value_present then 1 else 0 in
            let ledger_write_output_count = List.length ledger_writes in
            let map_ledger_write_output_count = List.length map_ledger_writes in
+           let map_ledger_write_output_policy =
+             map_ledger_write_output_policy_for_rows map_ledger_writes
+           in
            `Assoc
              [
                ("compactName", field_or_null "compactName" row);
@@ -7984,9 +8005,7 @@ let official_proof_runner_output_contract_json midnight_abi =
                ( "mapLedgerWriteOutputCount",
                  `Int map_ledger_write_output_count );
                ( "mapLedgerWriteOutputPolicy",
-                 `String
-                   "structured-event-contract-blocked-before-map-output-promotion"
-               );
+                 `String map_ledger_write_output_policy );
                ( "mapLedgerWriteDuplicateKeyPolicy",
                  `String map_ledger_write_duplicate_key_policy );
                ( "mapLedgerWriteDuplicateKeyPolicyPhase",
@@ -8040,6 +8059,11 @@ let official_proof_runner_output_contract_json midnight_abi =
   in
   let ledger_write_output_count = sum_field "ledgerWriteOutputCount" in
   let map_ledger_write_output_count = sum_field "mapLedgerWriteOutputCount" in
+  let map_ledger_write_output_policy =
+    circuit_rows
+    |> List.concat_map (fun row -> assoc_list "mapLedgerWrites" row)
+    |> map_ledger_write_output_policy_for_rows
+  in
   let duplicate_ledger_write_target_count =
     sum_field "duplicateLedgerWriteTargetCount"
   in
@@ -8070,8 +8094,7 @@ let official_proof_runner_output_contract_json midnight_abi =
         ("ledgerWriteOutputCount", `Int ledger_write_output_count);
         ("mapLedgerWriteOutputCount", `Int map_ledger_write_output_count);
         ( "mapLedgerWriteOutputPolicy",
-          `String
-            "structured-event-contract-blocked-before-map-output-promotion" );
+          `String map_ledger_write_output_policy );
         ( "mapLedgerWriteDuplicateKeyPolicy",
           `String map_ledger_write_duplicate_key_policy );
         ( "mapLedgerWriteDuplicateKeyPolicyPhase",

@@ -277,9 +277,11 @@ open.
 2026-07-05 Midnight MZK-O diagnostic follow-up: official-text staging
 for `wire.map-insert`, `wire.display`, and `wire.reject` no longer falls
 through the generic IrSource opcode blocker when those operation rows are
-not part of an already-lowered assertion/write shape. Disclosed and
-non-disclosed map insert operation rows now fail closed with
-`official-irsource-map-insert-semantics-not-lowered`; public diagnostic
+not part of an already-lowered assertion/write shape. At that point,
+disclosed and non-disclosed map insert operation rows failed closed with
+`official-irsource-map-insert-semantics-not-lowered`; the 2026-07-07
+assignment-insert slice supersedes that for straight-line disclosed
+assignment inserts. Public diagnostic
 `DISPLAY` rows fail with `official-irsource-display-diagnostic-not-lowered`;
 and unskipped standalone `REJECT-TRANSACTION` rows fail with
 `official-irsource-reject-standalone-not-lowered`. Branch-guard reject
@@ -303,6 +305,27 @@ return/ledger boundary flows report
 `official-irsource-data-boundary-semantics-not-lowered`. Staged
 `CALL "data-constr-*"` extraction remains governed by the existing
 `official-irsource-data-constr-*` blockers and proof-input staging rows.
+
+2026-07-07 Midnight disclosed `MAP-OF` assignment insert follow-up:
+straight-line `MOVE value TO MAP-NAME(KEY) WITH DISCLOSURE` rows now
+promote beyond the map-output semantic blocker. The direct IrSource
+candidate lowers the key and value expression wires as ordinary v2
+`output` instructions, labels them `map-ledger-write-key` /
+`map-ledger-write-value` in the source map, and records map grouping
+metadata (`mapName`, map operation/source/semantics, promoted status, and
+the structured-output policy) so downstream tooling can reassemble the
+single `mapLedgerWrites` proof-output row. Boundary and proof-output
+contract rows for non-read-modify map assignment now use
+`promoted-map-output-insert-v1` plus
+`accept-structured-map-insert-outputs-v1`; disclosed `ADD` / `SUBTRACT`
+read-modify map updates remain blocked under
+`blocked-map-output-semantics-not-lowered` and
+`official-irsource-map-insert-read-modify-semantics-not-lowered`.
+Non-disclosed or non-ledger map insert rows now fail closed with precise
+IrSource blockers such as
+`official-irsource-map-insert-disclosure-required` and
+`official-irsource-map-insert-ledger-write-required` rather than the old
+catch-all map-insert blocker.
 
 2026-07-05 Midnight MZK-G/O unit-completion follow-up: pure
 `EXIT-CIRCUIT` / bare `GOBACK` circuits with return type `[]` now
@@ -5515,11 +5538,13 @@ Observed duplicate normalized map output keys now fail closed during
 proof-output validation under
 `reject-duplicate-normalized-map-output-keys-v1`; validation reports only
 duplicate map names/counts and keeps raw keys redacted.
-Those rows are still blocked under
-`blocked-map-output-semantics-not-lowered`; map insert/update promotion,
-read-modify-write map output semantics, and branch/path selected-output
-write semantics beyond the selected same-target-set `IF` shape
-remain open.
+Plain assignment insert rows now promote under
+`promoted-map-output-insert-v1` and
+`accept-structured-map-insert-outputs-v1`; disclosed `ADD` / `SUBTRACT`
+read-modify-write map updates remain blocked under
+`blocked-map-output-semantics-not-lowered`. Broader map update semantics
+and branch/path selected-output write semantics beyond the selected
+same-target-set `IF` shape remain open.
 The emitter now exposes
 `deterministicBoundaryCandidate` /
 `deterministicBoundaryCandidateCircuits` fields while keeping the older
@@ -7072,10 +7097,11 @@ now validates the `mapLedgerWrites` section by `writeEventId` plus
 key/value payload shape while keeping map writes separate from scalar
 `ledgerWrites`. The rows now also classify plain assignment versus
 disclosed `ADD`/`SUBTRACT` read-modify-write operations and fail closed
-for duplicate normalized map output keys. The contract is still blocked
-under
-`blocked-map-output-semantics-not-lowered` rather than promoted to
-official map update semantics.
+for duplicate normalized map output keys. Plain assignment insert rows now
+use `promoted-map-output-insert-v1` and
+`accept-structured-map-insert-outputs-v1`; read-modify-write map updates
+still fail closed under `blocked-map-output-semantics-not-lowered` rather
+than promoted to official map update semantics.
 Straight-line distinct-leaf `MOVE CORRESPONDING ... WITH DISCLOSURE`
 group writes now have verified official-direct promotion evidence beyond
 the earlier direct-handoff ordering checks: the proof-output contract and

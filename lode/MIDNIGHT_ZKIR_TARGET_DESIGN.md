@@ -1359,6 +1359,11 @@ may be preserved, and constant conditional arms may be canonicalized.
 Dynamic-loop forms and true byte packing remain outside the promoted
 subset.
 
+2026-07-07 milestone note: the MZK-L.2 row below predates the
+assignment-insert promotion slice. Straight-line disclosed map assignment
+inserts now use promoted map-output status and policy; read-modify map
+updates and broader map update semantics remain open.
+
 | Order | Open item | Depends on | Immediate next action | Done when |
 | --- | --- | --- | --- | --- |
 | 0 | Baseline guard | Current HEAD | Run the Midnight, LSP, property, full build, and `git diff --check` guard before and after every slice. | Existing Cardano, Compact-managed Midnight, experimental direct handoff, official-direct fail-closed behavior, source maps, and generated-property harness all stay green. |
@@ -1782,8 +1787,10 @@ official support before its prerequisites are complete.
    operator, declared boundary kind, and payload shape against the
    standalone `proofRunnerOutputContract`. Read-modify map rows now type
    the expected proof-output value by the declared map element type
-   instead of the intermediate arithmetic expression fallback. Map writes
-   still remain blocked under `blocked-map-output-semantics-not-lowered`.
+   instead of the intermediate arithmetic expression fallback. Plain
+   assignment map inserts now promote under
+   `promoted-map-output-insert-v1`; read-modify map updates still remain
+   blocked under `blocked-map-output-semantics-not-lowered`.
    Path-sensitive non-map
    ledger write events now carry `ledgerWritePath` branch-arm metadata,
    including arm statement counts. The promoted branch shape is an
@@ -3420,19 +3427,20 @@ Ninety-sixth implementation slice (2026-07-04):
   values and structured metadata: `proofOutputKind: "map-ledger-write"`,
   `proofOutputSection: "ledgerWriteEvents"`,
   `requiresStructuredProofOutput: true`, and
-  `mapOutputSemanticsStatus:
-  "blocked-map-output-semantics-not-lowered"`.
+  map-output semantic status. The original event contract shipped
+  blocked under `blocked-map-output-semantics-not-lowered`; the later
+  assignment-insert slice promotes non-read-modify rows under
+  `promoted-map-output-insert-v1`.
 - The boundary/proof-plan/local-output path exposes a compact `mapWrite`
   contract with operation, map name, key/value/boundary field references,
   map boundary, redaction state, and the same blocked semantics status.
   `localProofOutputs` now includes `mapLedgerWrites` plus a count, and
   the proof-runner output contract mirrors those rows with aggregate and
   per-circuit `mapLedgerWriteOutputCount` fields.
-- This is not map-output promotion. Compatibility `ledgerWrites` still
-  names the map target, and actual map insert/update outputs,
-  read-modify-write semantics, duplicate map-key policy, branch/path
-  runtime semantics, and Compact/official comparison evidence remain
-  open.
+- Compatibility `ledgerWrites` still names the map target. Actual
+  read-modify-write update semantics, broader map update outputs,
+  branch/path runtime semantics, and Compact/official comparison evidence
+  remain open.
 
 Ninety-seventh implementation slice (2026-07-04):
 
@@ -4145,6 +4153,13 @@ evidence, and rejects a short `no_value` branch input before proof-runner
 invocation. General arithmetic, `Field` scalarization, maps, private
 data, and broader source-level ternary syntax remain outside this
 promotion.
+
+2026-07-07 table note: where older MZK-L/MZK-O rows below say map-output
+promotion is entirely blocked, read that as superseded for the narrow
+straight-line disclosed assignment insert shape. That shape now promotes
+with `promoted-map-output-insert-v1`; read-modify `ADD`/`SUBTRACT`,
+non-disclosed map writes, non-ledger map writes, and broader map update
+semantics remain blocked by named IrSource/proof-output policies.
 
 | Order | Status at HEAD | Slice | Build exactly this | Acceptance evidence |
 | --- | --- | --- | --- | --- |
@@ -5355,6 +5370,28 @@ Eleventh implementation slice (2026-07-02):
   opcodes, unresolved wires, malformed rows, missing payload fields, and
   invalid privacy flows still fail before candidate text can be treated
   as ready.
+
+Map assignment insert promotion slice (2026-07-07):
+
+- Straight-line `MOVE value TO MAP-NAME(KEY) WITH DISCLOSURE` now
+  promotes beyond the map-output semantic blocker for direct IrSource
+  candidates. The lowerer emits ordinary v2 `output` instructions for
+  the already-lowered key and value expression wires, then records
+  `map-ledger-write-key` / `map-ledger-write-value` source-map metadata
+  with `mapName`, operation/source/semantics fields, the promoted status,
+  and the structured-output grouping policy. No synthetic IrSource
+  `map_insert` opcode is invented.
+- Boundary and proof-runner output-contract rows for non-read-modify
+  map assignment inserts now use `promoted-map-output-insert-v1` and
+  `accept-structured-map-insert-outputs-v1`. The ABI golden
+  `map_insert_abi` pins the promoted status.
+- Disclosed `ADD` / `SUBTRACT ... WITH DISCLOSURE` over integer
+  `MAP-OF` targets still carry read-modify metadata but remain blocked
+  under `blocked-map-output-semantics-not-lowered` and
+  `official-irsource-map-insert-read-modify-semantics-not-lowered`.
+  Non-disclosed or non-ledger map inserts fail closed with precise
+  disclosure/ledger-write blockers rather than the old catch-all
+  `official-irsource-map-insert-semantics-not-lowered`.
 
 Twelfth implementation slice (2026-07-02):
 
@@ -10801,8 +10838,9 @@ Step-by-step execution order:
 2. Emit disclosed scalar and fixed-byte writes first.
 3. Add deterministic expansion for group `MOVE CORRESPONDING ... WITH
    DISCLOSURE`.
-4. Promote map insert/update output rows beyond the current structured
-   `mapLedgerWrites` event contract, with explicit key/value domains.
+4. Extend the promoted map assignment-insert output row contract to
+   read-modify update semantics and broader map output domains, with
+   explicit key/value domains.
 5. Keep repeated scalar same-field writes rejected under
    `reject-repeated-targets-v1`; define and test map-key duplicate
    handling plus branch/path runtime write semantics before enabling

@@ -526,6 +526,16 @@ let map_write_operation_boundary_fields operation =
   @ optional_string_field "mapReadModifyOperator"
       (map_write_operation_operator operation)
 
+let map_output_semantics_promoted_status = "promoted-map-output-insert-v1"
+
+let map_output_semantics_blocked_status =
+  "blocked-map-output-semantics-not-lowered"
+
+let map_output_semantics_status operation =
+  if map_write_operation_is_read_modify operation then
+    map_output_semantics_blocked_status
+  else map_output_semantics_promoted_status
+
 let map_disclosure_json ir map_name key value operation loc =
   `Assoc
     ([
@@ -1006,6 +1016,7 @@ let assignment_ledger_write_event_json ir path target source disclosure loc =
 
 let map_ledger_write_event_json ir path map_name key value operation loc =
   let boundary = declaration_boundary_or_name_json ir "ledger-write" map_name in
+  let semantics_status = map_output_semantics_status operation in
   let key_boundary, value_boundary =
     match find_decl_by_compact ir map_name with
     | Some { map_of = Some map_decl; _ } ->
@@ -1021,9 +1032,8 @@ let map_ledger_write_event_json ir path map_name key value operation loc =
       ("proofOutputSection", `String "ledgerWriteEvents");
       ("requiresStructuredProofOutput", `Bool true);
       ("compactName", `String map_name);
-      ("promotionStatus", `String "blocked-map-output-semantics-not-lowered");
-      ( "mapOutputSemanticsStatus",
-        `String "blocked-map-output-semantics-not-lowered" );
+      ("promotionStatus", `String semantics_status);
+      ("mapOutputSemanticsStatus", `String semantics_status);
       ("mapName", `String map_name);
       ("key", key_boundary);
       ("value", value_boundary);
@@ -1038,8 +1048,7 @@ let map_ledger_write_event_json ir path map_name key value operation loc =
             ("ledgerBoundaryField", `String "boundary");
             ("mapBoundary", field_or_null "mapBoundary" boundary);
             ("payloadRedacted", `Bool true);
-            ( "semanticsStatus",
-              `String "blocked-map-output-semantics-not-lowered" );
+            ("semanticsStatus", `String semantics_status);
           ]) );
       ("location", loc_to_yojson loc);
     ]

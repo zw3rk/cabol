@@ -165,8 +165,8 @@
             "proofOutputSection": "ledgerWriteEvents",
             "requiresStructuredProofOutput": true,
             "compactName": "balances",
-            "promotionStatus": "blocked-map-output-semantics-not-lowered",
-            "mapOutputSemanticsStatus": "blocked-map-output-semantics-not-lowered",
+            "promotionStatus": "promoted-map-output-insert-v1",
+            "mapOutputSemanticsStatus": "promoted-map-output-insert-v1",
             "mapName": "balances",
             "key": {
               "source": "ACCOUNT-KEY",
@@ -271,7 +271,7 @@
                 }
               },
               "payloadRedacted": true,
-              "semanticsStatus": "blocked-map-output-semantics-not-lowered"
+              "semanticsStatus": "promoted-map-output-insert-v1"
             },
             "location": {
               "filename": "test/golden/midnight/map_insert_abi/map_insert_abi.cabol",
@@ -700,8 +700,8 @@
             "proofOutputSection": "ledgerWriteEvents",
             "requiresStructuredProofOutput": true,
             "compactName": "balances",
-            "promotionStatus": "blocked-map-output-semantics-not-lowered",
-            "mapOutputSemanticsStatus": "blocked-map-output-semantics-not-lowered",
+            "promotionStatus": "promoted-map-output-insert-v1",
+            "mapOutputSemanticsStatus": "promoted-map-output-insert-v1",
             "mapName": "balances",
             "key": {
               "source": "ACCOUNT-KEY",
@@ -806,7 +806,7 @@
                 }
               },
               "payloadRedacted": true,
-              "semanticsStatus": "blocked-map-output-semantics-not-lowered"
+              "semanticsStatus": "promoted-map-output-insert-v1"
             },
             "location": {
               "filename": "test/golden/midnight/map_insert_abi/map_insert_abi.cabol",
@@ -1028,8 +1028,8 @@
               "proofOutputSection": "ledgerWriteEvents",
               "requiresStructuredProofOutput": true,
               "compactName": "balances",
-              "promotionStatus": "blocked-map-output-semantics-not-lowered",
-              "mapOutputSemanticsStatus": "blocked-map-output-semantics-not-lowered",
+              "promotionStatus": "promoted-map-output-insert-v1",
+              "mapOutputSemanticsStatus": "promoted-map-output-insert-v1",
               "mapName": "balances",
               "key": {
                 "source": "ACCOUNT-KEY",
@@ -1137,7 +1137,7 @@
                   }
                 },
                 "payloadRedacted": true,
-                "semanticsStatus": "blocked-map-output-semantics-not-lowered"
+                "semanticsStatus": "promoted-map-output-insert-v1"
               },
               "location": {
                 "filename": "test/golden/midnight/map_insert_abi/map_insert_abi.cabol",
@@ -1162,8 +1162,8 @@
               "proofOutputSection": "ledgerWriteEvents",
               "requiresStructuredProofOutput": true,
               "compactName": "balances",
-              "promotionStatus": "blocked-map-output-semantics-not-lowered",
-              "mapOutputSemanticsStatus": "blocked-map-output-semantics-not-lowered",
+              "promotionStatus": "promoted-map-output-insert-v1",
+              "mapOutputSemanticsStatus": "promoted-map-output-insert-v1",
               "mapName": "balances",
               "key": {
                 "source": "ACCOUNT-KEY",
@@ -1271,7 +1271,7 @@
                   }
                 },
                 "payloadRedacted": true,
-                "semanticsStatus": "blocked-map-output-semantics-not-lowered"
+                "semanticsStatus": "promoted-map-output-insert-v1"
               },
               "location": {
                 "filename": "test/golden/midnight/map_insert_abi/map_insert_abi.cabol",

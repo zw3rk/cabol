@@ -31275,8 +31275,8 @@ let test_midnight_direct_handoff_allows_disclosed_map_insert _ =
     {|"writeEventId": "ledger-write-event:balances:1"|} direct_boundary;
   assert_contains "direct boundary records map proof output kind"
     {|"proofOutputKind": "map-ledger-write"|} direct_boundary;
-  assert_contains "direct boundary records map output policy"
-    {|"mapOutputSemanticsStatus": "blocked-map-output-semantics-not-lowered"|}
+  assert_contains "direct boundary promotes assignment map output policy"
+    {|"mapOutputSemanticsStatus": "promoted-map-output-insert-v1"|}
     direct_boundary;
   let direct_boundary_json = Yojson.Safe.from_string direct_boundary in
   let boundary_circuit =
@@ -31397,10 +31397,25 @@ let test_midnight_direct_handoff_allows_disclosed_map_insert _ =
     "official-map-insert-deferred" official_text;
   assert_not_contains "disclosed map official text no longer defers ledger write"
     "official-ledger-write-deferred" official_text;
-  assert_contains "disclosed map IrSource stays blocked"
-    {|"officialIrSourceJsonCandidateReady": false|} official_text;
-  assert_contains "disclosed map names IrSource blocker"
+  assert_contains "disclosed map IrSource is promoted"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "disclosed map IrSource has no blockers"
+    {|"officialIrSourceJsonCandidateBlockers": []|} official_text;
+  assert_contains "disclosed map IrSource emits key output fields"
+    {|"outputKind": "map-ledger-write-key"|} official_text;
+  assert_contains "disclosed map IrSource emits value output fields"
+    {|"outputKind": "map-ledger-write-value"|} official_text;
+  assert_contains "disclosed map IrSource groups map write outputs"
+    {|"mapStructuredOutputPolicy": "adapter-groups-key-value-output-fields-by-map-write-instruction-v1"|}
+    official_text;
+  assert_contains "disclosed map IrSource records promoted map output"
+    {|"mapOutputSemanticsStatus": "promoted-map-output-insert-v1"|}
+    official_text;
+  assert_not_contains "disclosed map no longer names IrSource blocker"
     "official-irsource-map-insert-semantics-not-lowered" official_text;
+  assert_not_contains "disclosed map does not use read-modify blocker"
+    "official-irsource-map-insert-read-modify-semantics-not-lowered"
+    official_text;
   assert_not_contains "disclosed map avoids generic IrSource blocker"
     "official-irsource-opcode-unsupported:wire.map-insert" official_text;
   let direct_raw_artifact =
@@ -31453,7 +31468,7 @@ let test_midnight_direct_handoff_allows_disclosed_map_insert _ =
   assert_equal ~msg:"map proof output circuit required count" 1
     (json_int_field "requiredProofOutputCount" proof_output_circuit);
   assert_equal ~msg:"map proof output policy"
-    "structured-event-contract-blocked-before-map-output-promotion"
+    "accept-structured-map-insert-outputs-v1"
     (json_string_field "mapLedgerWriteOutputPolicy" proof_output_circuit);
   assert_equal ~msg:"map proof output duplicate-key policy"
     "reject-duplicate-normalized-map-output-keys-v1"
@@ -31478,8 +31493,8 @@ let test_midnight_direct_handoff_allows_disclosed_map_insert _ =
     (json_string_field "writeEventId" runner_map_write);
   assert_equal ~msg:"runner map ledger write proof kind" "map-ledger-write"
     (json_string_field "proofOutputKind" runner_map_write);
-  assert_equal ~msg:"runner map ledger write output remains blocked"
-    "blocked-map-output-semantics-not-lowered"
+  assert_equal ~msg:"runner map ledger write output is promoted"
+    "promoted-map-output-insert-v1"
     (json_string_field "mapOutputSemanticsStatus" runner_map_write)
 
 let test_midnight_direct_raw_artifact_promotes_non_disclosure_map_insert _ =
@@ -31617,7 +31632,11 @@ let test_midnight_direct_raw_artifact_promotes_non_disclosure_map_insert _ =
     {|"disclosure": false|} official_text;
   assert_contains "non-disclosure map-insert IrSource stays blocked"
     {|"officialIrSourceJsonCandidateReady": false|} official_text;
-  assert_contains "non-disclosure map-insert names IrSource blocker"
+  assert_contains "non-disclosure map-insert names disclosure blocker"
+    "official-irsource-map-insert-disclosure-required" official_text;
+  assert_contains "non-disclosure map-insert names ledger-write blocker"
+    "official-irsource-map-insert-ledger-write-required" official_text;
+  assert_not_contains "non-disclosure map-insert avoids legacy catch-all blocker"
     "official-irsource-map-insert-semantics-not-lowered" official_text;
   assert_not_contains "non-disclosure map-insert avoids generic IrSource blocker"
     "official-irsource-opcode-unsupported:wire.map-insert" official_text;
@@ -47266,7 +47285,18 @@ END CONTRACT MAP-ADD-DISCLOSURE.
   assert_contains "map add boundary records read-modify flag"
     {|"mapReadModifyWrite": true|} direct_boundary;
   assert_contains "map add boundary records operator"
-    {|"mapReadModifyOperator": "+"|} direct_boundary
+    {|"mapReadModifyOperator": "+"|} direct_boundary;
+  assert_contains "map add boundary keeps output semantics blocked"
+    {|"mapOutputSemanticsStatus": "blocked-map-output-semantics-not-lowered"|}
+    direct_boundary;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "map add IrSource stays blocked"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "map add names read-modify IrSource blocker"
+    "official-irsource-map-insert-read-modify-semantics-not-lowered"
+    official_text;
+  assert_not_contains "map add avoids legacy catch-all map blocker"
+    "official-irsource-map-insert-semantics-not-lowered" official_text
 
 let test_midnight_map_add_occurs_key_lowers _ =
   let source =
@@ -47418,7 +47448,18 @@ END CONTRACT MAP-SUBTRACT-DISCLOSURE.
   assert_contains "map subtract boundary records read-modify flag"
     {|"mapReadModifyWrite": true|} direct_boundary;
   assert_contains "map subtract boundary records operator"
-    {|"mapReadModifyOperator": "-"|} direct_boundary
+    {|"mapReadModifyOperator": "-"|} direct_boundary;
+  assert_contains "map subtract boundary keeps output semantics blocked"
+    {|"mapOutputSemanticsStatus": "blocked-map-output-semantics-not-lowered"|}
+    direct_boundary;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "map subtract IrSource stays blocked"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "map subtract names read-modify IrSource blocker"
+    "official-irsource-map-insert-read-modify-semantics-not-lowered"
+    official_text;
+  assert_not_contains "map subtract avoids legacy catch-all map blocker"
+    "official-irsource-map-insert-semantics-not-lowered" official_text
 
 let test_midnight_map_arithmetic_data_value_is_diagnostic _ =
   let source =

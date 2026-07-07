@@ -446,6 +446,25 @@ let generated_map_write_cases =
     };
   ]
 
+let map_output_semantics_promoted_status = "promoted-map-output-insert-v1"
+
+let map_output_semantics_blocked_status =
+  "blocked-map-output-semantics-not-lowered"
+
+let map_ledger_write_output_policy_promoted =
+  "accept-structured-map-insert-outputs-v1"
+
+let map_ledger_write_output_policy_blocked =
+  "structured-event-contract-blocked-before-map-output-promotion"
+
+let expected_map_output_semantics_status map_case =
+  if map_case.expected_read_modify then map_output_semantics_blocked_status
+  else map_output_semantics_promoted_status
+
+let expected_map_ledger_write_output_policy map_case =
+  if map_case.expected_read_modify then map_ledger_write_output_policy_blocked
+  else map_ledger_write_output_policy_promoted
+
 let parse_map_ledger_write_program map_case =
   parse_source
     ~filename:("map_ledger_write_" ^ map_case.case_id ^ ".generated.cabol")
@@ -12485,7 +12504,8 @@ let assert_redacted_map_proof_output_row_matches_contract label contract_row
   | Some expected -> assert_string [ "mapReadModifyOperator" ] expected row
   | None -> assert_null [ "mapReadModifyOperator" ] row);
   assert_string [ "mapOutputSemanticsStatus" ]
-    "blocked-map-output-semantics-not-lowered" row;
+    (require_json_string label [ "mapOutputSemanticsStatus" ] contract_row)
+    row;
   assert_string [ "mapLedgerWriteDuplicateKeyPolicy" ]
     "reject-duplicate-normalized-map-output-keys-v1" row;
   assert_bool [ "keyPresent" ] true row;
@@ -12524,6 +12544,12 @@ let assert_map_write_case_metadata label map_case contract_row row =
   assert_bool [ "mapReadModifyWrite" ] map_case.expected_read_modify
     contract_row;
   assert_bool [ "mapReadModifyWrite" ] map_case.expected_read_modify row;
+  assert_string [ "mapOutputSemanticsStatus" ]
+    (expected_map_output_semantics_status map_case)
+    contract_row;
+  assert_string [ "mapOutputSemanticsStatus" ]
+    (expected_map_output_semantics_status map_case)
+    row;
   (match map_case.expected_operator with
   | Some expected ->
       assert_string [ "mapReadModifyOperator" ] expected contract_row;
@@ -12575,7 +12601,7 @@ let assert_generated_map_proof_output_case map_case =
   assert_int [ "expectedReturnOutputCount" ] 0 validation;
   assert_int [ "observedReturnOutputCount" ] 0 validation;
   assert_string [ "mapLedgerWriteOutputPolicy" ]
-    "structured-event-contract-blocked-before-map-output-promotion"
+    (expected_map_ledger_write_output_policy map_case)
     validation;
   assert_string [ "mapLedgerWriteDuplicateKeyPolicy" ]
     "reject-duplicate-normalized-map-output-keys-v1" validation;
