@@ -1387,6 +1387,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > timed out after the full 1200s cap with no `Optimize.olean`, so Bank-01
 > is not missing indexed spent-input Blasterization; the remaining
 > blocker is still structural optimizer/proof-shape scale.
+> A 2026-07-07 runner-side data-list residual normalizer probe rewrote
+> the `xs` argument of top-level `cabolRunDataListOpResidual` states
+> through known TxInfo data-list mapper reductions before
+> `cabolOptimizeSuccessState?`. A fresh
+> `/tmp/cabol-bank01-datalist-residual/bank-01-deposit.blaster`
+> optimize run compiled the patched `Blaster.Optimize.Rewriting.OptimizeApp`
+> and built `Spec`, prep-CEK `Prepared`, and `Obligations`, but
+> `CabolBlaster.Optimize` still timed out after the full 1200s cap with
+> no `Optimize.olean`. The patch was reverted as scratch-only evidence:
+> Bank-01 is not missing another data-list mapper residual bridge; keep
+> the next pass on the structural `List.cons` / CEK environment /
+> `Data.Constr` optimizer traversal class.
 > A bank-07 guard-aligned
 > theorem witness now carries the deposit-flow/account-balance runtime
 > guards and also still times out in `CabolBlaster.Theorems` after 300s.
