@@ -291,10 +291,13 @@ disclosed and non-disclosed map insert operation rows failed closed with
 `official-irsource-map-insert-semantics-not-lowered`; the 2026-07-07
 assignment-insert slice supersedes that for straight-line disclosed
 assignment inserts. Public diagnostic
-`DISPLAY` rows fail with `official-irsource-display-diagnostic-not-lowered`;
-and unskipped standalone `REJECT-TRANSACTION` rows fail with
-`official-irsource-reject-standalone-not-lowered`. Branch-guard reject
-promotion remains the supported IrSource assertion path. Unknown serialized
+`DISPLAY` rows fail with `official-irsource-display-diagnostic-not-lowered`.
+Branch-guard `REJECT-TRANSACTION` promotion remains the conditional
+assertion path, and unskipped standalone `REJECT-TRANSACTION` rows now
+lower to `load_imm "00"` plus `assert`, preserving `wire.reject` source-map
+provenance. Malformed reject rows still fail before lowering through the
+payload validator (`official-encoder-payload-missing` /
+`official-payload-field-missing`). Unknown serialized
 wire opcodes now keep the typed-model `official-wire-opcode-unknown`
 classification, preserve the observed opcode in the scope blocker, and no
 longer report the legacy `unsupported-wire-opcode:*` or generic IrSource

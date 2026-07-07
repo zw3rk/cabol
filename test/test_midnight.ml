@@ -24648,7 +24648,14 @@ let test_midnight_official_irsource_blocks_bls_function_calls_as_crypto_helpers
         ir_source_validation)
     cases
 
-let standalone_reject_encoder_input () =
+let standalone_reject_encoder_input
+    ?(reject_payload =
+      `Assoc
+        [
+          ("code", `String "ALWAYS-REJECT-001");
+          ("reason", `String "ALWAYS REJECT");
+        ])
+    () =
   let source_ref =
     `Assoc
       [
@@ -24689,12 +24696,7 @@ let standalone_reject_encoder_input () =
                           ("wireOpcode", `String "wire.reject");
                           ("inputWireIds", `List []);
                           ("outputWireIds", `List []);
-                          ( "encoderPayload",
-                            `Assoc
-                              [
-                                ("code", `String "ALWAYS-REJECT-001");
-                                ("reason", `String "ALWAYS REJECT");
-                              ] );
+                          ("encoderPayload", reject_payload);
                           ("sourceInstructionRef", source_ref);
                         ];
                     ] );
@@ -24702,7 +24704,7 @@ let standalone_reject_encoder_input () =
           ] );
     ]
 
-let test_midnight_official_irsource_classifies_standalone_reject_row _ =
+let test_midnight_official_irsource_lowers_standalone_reject_row _ =
   let encoder_input = standalone_reject_encoder_input () in
   let emitter =
     Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
@@ -24710,15 +24712,59 @@ let test_midnight_official_irsource_classifies_standalone_reject_row _ =
   in
   assert_contains "standalone reject row keeps typed model valid"
     {|"typedModelValid": true|} emitter;
-  let ir_source_validation =
-    ir_source_validation_for_encoder_input encoder_input
+  let circuit, ir_source_result =
+    ir_source_candidate_for_encoder_input encoder_input
   in
-  assert_contains "standalone reject row blocks irsource"
-    {|"internalShapeReady": false|} ir_source_validation;
-  assert_contains "standalone reject row names lowering blocker"
+  let ir_source_validation =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_validation_json
+      ~circuit ir_source_result
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "standalone reject row lowers irsource"
+    {|"internalShapeReady": true|} ir_source_validation;
+  assert_contains "standalone reject row has no blockers"
+    {|"blockers": []|} ir_source_validation;
+  assert_contains "standalone reject row emits false literal"
+    {|"op": "load_imm", "imm": "00"|} ir_source_result.ir_source_text;
+  assert_contains "standalone reject row asserts false"
+    {|"op": "assert"|} ir_source_result.ir_source_text;
+  let ir_source_map_content =
+    match ir_source_result.ir_source_map with
+    | Some map -> Cabol_midnight.Midnight_ir.pp_json map
+    | None -> assert_failure "expected standalone reject irsource map"
+  in
+  assert_contains "standalone reject row maps false literal to reject"
+    {|"wireOpcode": "wire.reject"|} ir_source_map_content;
+  assert_contains "standalone reject row map records assertion"
+    {|"op": "assert"|} ir_source_map_content;
+  assert_not_contains "standalone reject row avoids old lowering blocker"
     "official-irsource-reject-standalone-not-lowered" ir_source_validation;
   assert_not_contains "standalone reject row avoids generic opcode blocker"
     "official-irsource-opcode-unsupported:wire.reject" ir_source_validation
+
+let test_midnight_official_irsource_blocks_malformed_standalone_reject_row _ =
+  let encoder_input =
+    standalone_reject_encoder_input
+      ~reject_payload:(`Assoc [ ("code", `String "ALWAYS-REJECT-001") ])
+      ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "malformed standalone reject row is invalid"
+    {|"typedModelValid": false|} emitter;
+  assert_contains "malformed standalone reject row names payload blocker"
+    {|"official-payload-field-missing"|} emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "malformed standalone reject row blocks irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "malformed standalone reject row keeps payload blocker"
+    {|"official-payload-field-missing"|} ir_source_validation;
+  assert_not_contains "malformed standalone reject row avoids old lowering blocker"
+    "official-irsource-reject-standalone-not-lowered" ir_source_validation
 
 let test_midnight_official_irsource_blocks_source_shape_dynamic_markers _ =
   let module M = Cabol_midnight.Midnight_ir in
@@ -24780,7 +24826,7 @@ let test_midnight_official_irsource_blocks_source_shape_dynamic_markers _ =
       "official-irsource-source-dynamic-inspect-replacing-not-lowered";
     ]
     official_text;
-  assert_contains "source-shape blockers keep standalone reject blocker"
+  assert_not_contains "source-shape blockers avoid standalone reject blocker"
     "official-irsource-reject-standalone-not-lowered" official_text;
   assert_not_contains "source-shape blockers avoid generic opcode fallback"
     "official-irsource-opcode-unsupported" official_text
@@ -24821,9 +24867,9 @@ let test_midnight_official_irsource_classifies_source_shape_runtime_string_marke
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
   assert_contains "runtime string source-shape circuit builds official text"
     {|"officialTextCandidateReady": true|} official_text;
-  assert_contains "standalone runtime string rejects still block irsource"
-    {|"officialIrSourceJsonCandidateReady": false|} official_text;
-  assert_contains "standalone runtime string reject blocker remains named"
+  assert_contains "standalone runtime string rejects lower irsource"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_not_contains "standalone runtime string rejects avoid old blocker"
     "official-irsource-reject-standalone-not-lowered" official_text;
   assert_not_contains "runtime string pointer source-shape no longer blocks"
     "official-irsource-source-string-pointer-not-lowered" official_text;
@@ -60921,9 +60967,12 @@ let suite =
          "official irsource blocks malformed data-constr call row"
          >::
          test_midnight_official_irsource_blocks_malformed_data_constr_call_row;
-         "official irsource classifies standalone reject row"
+         "official irsource lowers standalone reject row"
          >::
-         test_midnight_official_irsource_classifies_standalone_reject_row;
+         test_midnight_official_irsource_lowers_standalone_reject_row;
+         "official irsource blocks malformed standalone reject row"
+         >::
+         test_midnight_official_irsource_blocks_malformed_standalone_reject_row;
          "official irsource blocks source-shape dynamic markers"
          >::
          test_midnight_official_irsource_blocks_source_shape_dynamic_markers;

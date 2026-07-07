@@ -9202,6 +9202,10 @@ let lower_host_call_instruction ctx circuit instruction =
           List.iter (add_ir_source_blocker ctx)
             (unique_strings (argument_blockers @ return_memory_blockers))))
 
+let lower_reject_instruction ctx instruction =
+  let false_index = emit_load_imm ~source_instruction:instruction ctx "00" in
+  emit_assert ~source_instruction:instruction ctx false_index
+
 type branch_return_reject_arm = {
   branch_return_reject_return_operation_id : string;
   branch_return_reject_reject_operation_id : string;
@@ -9507,9 +9511,7 @@ let lower_ir_source_instruction ctx circuit instruction =
   | Wire_display ->
       add_ir_source_blocker ctx
         "official-irsource-display-diagnostic-not-lowered"
-  | Wire_reject ->
-      add_ir_source_blocker ctx
-        "official-irsource-reject-standalone-not-lowered"
+  | Wire_reject -> lower_reject_instruction ctx instruction
   | Wire_return -> lower_return_instruction ctx circuit instruction
   | Wire_return_unit -> ()
   | Unsupported_opcode value ->
