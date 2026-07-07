@@ -14900,6 +14900,11 @@ let assert_ledger_map_lookup_evidence_replay label ~contract_name ~circuit_name
   assert_bool [ "selectedValueMembershipBindingMaterialized" ] true
     evidence_row;
   assert_bool [ "selectedValueMembershipBindingBound" ] false evidence_row;
+  assert_bool [ "readOnlyLookupEvidenceComplete" ] true evidence_row;
+  assert_string [ "readOnlyLookupEvidenceStatus" ]
+    "adapter-read-only-map-lookup-evidence-complete" evidence_row;
+  assert_string [ "readOnlyLookupEvidencePromotionStatus" ]
+    "blocked-official-map-membership-proof-not-lowered" evidence_row;
   assert_bool [ "payloadRedacted" ] true evidence_row;
   let selected_value_row =
     find_input_row "derivedProofInputs" (fun row ->
@@ -15036,6 +15041,18 @@ let assert_ledger_map_lookup_evidence_replay label ~contract_name ~circuit_name
     official_text;
   assert_contains_text label
     {|"selectedValueMembershipBindingBound": false|}
+    official_text;
+  assert_contains_text label
+    {|"selectedValueMembershipBindingHashAssertionBound": true|}
+    official_text;
+  assert_contains_text label
+    {|"selectedValueMembershipBindingHashAssertionOpcode": "assert"|}
+    official_text;
+  assert_contains_text label
+    {|"selectedValueMembershipBindingHashAlgorithm": "persistent-hash-selected-value-entry-membership-v1"|}
+    official_text;
+  assert_contains_text label
+    {|"selectedValueMembershipBindingHashBindingStatus": "selected-value-entry-membership-hash-asserted-against-binding-witness"|}
     official_text;
   assert_contains_text label
     {|"selectedValueMembershipBindingSemanticBindingStatus": "blocked-official-selected-value-membership-binding-constraints-not-lowered"|}
@@ -15800,6 +15817,8 @@ let assert_map_lookup_fail_closed_invalid_replay label (json : Yojson.Safe.t) =
     assert_contains_text label
       {|"selectedValueMembershipBindingStatus":"blocked-map-membership-proof-not-lowered"|}
       validation_json);
+  assert_not_contains_text label
+    "adapter-read-only-map-lookup-evidence-complete" validation_json;
   assert_not_contains_text label
     {|"derivationKind":"map-lookup-selected-value-membership-binding"|}
     validation_json;

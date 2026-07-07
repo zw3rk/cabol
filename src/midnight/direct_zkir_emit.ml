@@ -3978,6 +3978,9 @@ type ir_source_emit_context = {
   wire_uint_ranges : (string, uint_range) Hashtbl.t;
   wire_byte_constants : (string, string) Hashtbl.t;
   map_lookup_selected_entry_commitment_indices : (string, int list) Hashtbl.t;
+  map_lookup_membership_proof_indices : (string, int list) Hashtbl.t;
+  map_lookup_selected_value_membership_binding_indices :
+    (string, int list) Hashtbl.t;
   search_index_compacts : string list;
   mutable working_branch_selection_lowered : bool;
   mutable blockers : string list;
@@ -3998,6 +4001,8 @@ let make_ir_source_context ~num_inputs ~search_index_compacts =
     wire_uint_ranges = Hashtbl.create 32;
     wire_byte_constants = Hashtbl.create 32;
     map_lookup_selected_entry_commitment_indices = Hashtbl.create 8;
+    map_lookup_membership_proof_indices = Hashtbl.create 8;
+    map_lookup_selected_value_membership_binding_indices = Hashtbl.create 8;
     search_index_compacts;
     working_branch_selection_lowered = false;
     blockers = [];
@@ -4344,6 +4349,15 @@ let map_selected_value_membership_binding_semantic_blocker =
 
 let map_selected_value_membership_binding_semantic_status =
   "blocked-official-selected-value-membership-binding-constraints-not-lowered"
+
+let map_selected_value_membership_binding_hash_algorithm =
+  "persistent-hash-selected-value-entry-membership-v1"
+
+let map_selected_value_membership_binding_hash_status =
+  "selected-value-entry-membership-hash-asserted-against-binding-witness"
+
+let map_selected_value_membership_binding_assertion_failure_code =
+  "official-irsource-map-lookup-selected-value-membership-binding-assertion-failed"
 
 let map_selected_value_membership_binding_type = "Bytes<32>"
 
@@ -4796,23 +4810,28 @@ let initialize_proof_inputs ctx circuit =
     public_input_indices := !public_input_indices @ indices
   in
   let initialize_map_lookup_membership_proof
-      ( _instruction_id,
+      ( instruction_id,
         _map_wire_id,
         _key_wire_id,
         _output_wire_id,
         widths ) =
     let indices = allocate_input_indices widths in
+    Hashtbl.replace ctx.map_lookup_membership_proof_indices instruction_id
+      indices;
     List.iter2
       (fun index width -> emit_constrain_bits ctx index (width * 8))
       indices widths
   in
   let initialize_map_lookup_selected_value_membership_binding
-      ( _instruction_id,
+      ( instruction_id,
         _map_wire_id,
         _key_wire_id,
         _output_wire_id,
         widths ) =
     let indices = allocate_input_indices widths in
+    Hashtbl.replace
+      ctx.map_lookup_selected_value_membership_binding_indices
+      instruction_id indices;
     List.iter2
       (fun index width -> emit_constrain_bits ctx index (width * 8))
       indices widths
@@ -8060,6 +8079,80 @@ let emit_map_lookup_selected_entry_commitment_assertion ctx
       add_ir_source_blocker ctx
         "official-irsource-map-lookup-selected-entry-commitment-hash-alignment-unsupported"
 
+let emit_map_lookup_selected_value_membership_binding_assertion ctx
+    (instruction : instruction) ~output_wire_id ~value_type =
+  match
+    ( wire_memory ctx output_wire_id,
+      Hashtbl.find_opt ctx.map_lookup_selected_entry_commitment_indices
+        instruction.instruction_id,
+      Hashtbl.find_opt ctx.map_lookup_membership_proof_indices
+        instruction.instruction_id,
+      Hashtbl.find_opt
+        ctx.map_lookup_selected_value_membership_binding_indices
+        instruction.instruction_id,
+      hash_alignment_json_for_type value_type,
+      hash_alignment_json_for_type (Some map_selected_entry_commitment_type),
+      hash_alignment_json_for_type (Some map_membership_proof_type) )
+  with
+  | ( Ok value_indices,
+      Some selected_entry_indices,
+      Some membership_proof_indices,
+      Some binding_indices,
+      Ok value_alignment,
+      Ok selected_entry_alignment,
+      Ok membership_proof_alignment ) ->
+      if binding_indices = [] then (
+        add_ir_source_blocker ctx
+          "official-irsource-map-lookup-selected-value-membership-binding-proof-input-empty";
+        false)
+      else
+        let hash_indices =
+          emit_persistent_hash ~source_instruction:instruction ctx
+            ~alignment:
+              [ value_alignment; selected_entry_alignment; membership_proof_alignment ]
+            ~inputs:
+              (value_indices @ selected_entry_indices @ membership_proof_indices)
+            ~output_count:(List.length binding_indices)
+        in
+        let equality_indices =
+          List.map2
+            (fun a b -> emit_test_eq ~source_instruction:instruction ctx ~a ~b)
+            hash_indices binding_indices
+        in
+        let assertion_result =
+          emit_boolean_and ~source_instruction:instruction ctx equality_indices
+        in
+        (match assertion_result with
+        | Error reason ->
+            add_ir_source_blocker ctx reason;
+            false
+        | Ok assertion_index ->
+            emit_assert ~source_instruction:instruction ctx assertion_index;
+            true)
+  | Error "official-irsource-wire-memory-unbound", _, _, _, _, _, _ ->
+      raise Ir_source_deferred
+  | Error reason, _, _, _, _, _, _ ->
+      add_ir_source_blocker ctx reason;
+      false
+  | _, None, _, _, _, _, _ ->
+      add_ir_source_blocker ctx
+        "official-irsource-map-lookup-selected-entry-commitment-proof-input-unbound";
+      false
+  | _, _, None, _, _, _, _ ->
+      add_ir_source_blocker ctx
+        "official-irsource-map-lookup-membership-proof-input-unbound";
+      false
+  | _, _, _, None, _, _, _ ->
+      add_ir_source_blocker ctx
+        "official-irsource-map-lookup-selected-value-membership-binding-proof-input-unbound";
+      false
+  | _, _, _, _, Error _, _, _
+  | _, _, _, _, _, Error _, _
+  | _, _, _, _, _, _, Error _ ->
+      add_ir_source_blocker ctx
+        "official-irsource-map-lookup-selected-value-membership-binding-hash-alignment-unsupported";
+      false
+
 let lower_map_lookup_instruction ctx circuit instruction =
   match instruction.encoder_payload with
   | None ->
@@ -8166,6 +8259,17 @@ let lower_map_lookup_instruction ctx circuit instruction =
           if presemantic_blockers = [] then
             emit_map_lookup_selected_entry_commitment_assertion ctx instruction
               ~key_wire_id ~output_wire_id ~key_type ~value_type:expression_type;
+          let selected_value_membership_binding_hash_asserted =
+            presemantic_blockers = [] && membership_proof_input_bound
+            && selected_value_membership_binding_input_bound
+            &&
+            match expression_type with
+            | None -> false
+            | Some _ ->
+                emit_map_lookup_selected_value_membership_binding_assertion ctx
+                  instruction ~output_wire_id ~value_type:expression_type
+          in
+          ignore selected_value_membership_binding_hash_asserted;
           List.iter (add_ir_source_blocker ctx)
             (unique_strings
                (presemantic_blockers
@@ -10528,6 +10632,21 @@ let map_lookup_lowering_evidence_json circuit =
                && membership_proof_input_bound
                && selected_value_membership_binding_input_bound
              in
+             let selected_value_membership_binding_hash_alignment_supported =
+               match
+                 ( hash_alignment_json_for_type value_type,
+                   hash_alignment_json_for_type
+                     (Some map_selected_entry_commitment_type),
+                   hash_alignment_json_for_type
+                     (Some map_membership_proof_type) )
+               with
+               | Ok _, Ok _, Ok _ -> true
+               | _ -> false
+             in
+             let selected_value_membership_binding_hash_assertion_bound =
+               selected_value_membership_binding_input_materialized
+               && selected_value_membership_binding_hash_alignment_supported
+             in
              let membership_proof_bound = false in
              let selected_value_membership_binding_bound = false in
              Some
@@ -10748,6 +10867,54 @@ let map_lookup_lowering_evidence_json circuit =
                          "selected-entry-commitment";
                          "membership-proof";
                        ] );
+                   ( "selectedValueMembershipBindingHashAssertionBound",
+                     `Bool
+                       selected_value_membership_binding_hash_assertion_bound
+                   );
+                   ( "selectedValueMembershipBindingHashAssertionOpcode",
+                     if
+                       selected_value_membership_binding_hash_assertion_bound
+                     then `String "assert"
+                     else `Null );
+                   ( "selectedValueMembershipBindingHashAlgorithm",
+                     if
+                       selected_value_membership_binding_hash_assertion_bound
+                     then
+                       `String
+                         map_selected_value_membership_binding_hash_algorithm
+                     else `Null );
+                   ( "selectedValueMembershipBindingHashBindingStatus",
+                     `String
+                       (if
+                          selected_value_membership_binding_hash_assertion_bound
+                        then
+                          map_selected_value_membership_binding_hash_status
+                        else
+                          "blocked-selected-value-membership-binding-hash-assertion-not-lowered")
+                   );
+                   ( "selectedValueMembershipBindingHashAlignmentStatus",
+                     `String
+                       (if
+                          selected_value_membership_binding_hash_alignment_supported
+                        then
+                          "selected-value-entry-membership-hash-alignment-supported"
+                        else
+                          "blocked-selected-value-membership-binding-hash-alignment-unsupported")
+                   );
+                   ( "selectedValueMembershipBindingHashDependsOn",
+                     string_list_json
+                       [
+                         "selected-value-proof-input";
+                         "selected-entry-commitment";
+                         "membership-proof";
+                       ] );
+                   ( "selectedValueMembershipBindingAssertionFailureCode",
+                     if
+                       selected_value_membership_binding_hash_assertion_bound
+                     then
+                       `String
+                         map_selected_value_membership_binding_assertion_failure_code
+                     else `Null );
                    ( "selectedValueMembershipBindingStatus",
                      `String
                        (if
@@ -12249,6 +12416,20 @@ let map_lookup_evidence_lowering_summary_json text =
         ( "selectedValueMembershipBindingReplayMaterializationStatus",
           field_or_null "selectedValueMembershipBindingReplayMaterializationStatus"
             row );
+        ( "selectedValueMembershipBindingHashAssertionBound",
+          field_or_null "selectedValueMembershipBindingHashAssertionBound" row );
+        ( "selectedValueMembershipBindingHashAssertionOpcode",
+          field_or_null "selectedValueMembershipBindingHashAssertionOpcode" row );
+        ( "selectedValueMembershipBindingHashAlgorithm",
+          field_or_null "selectedValueMembershipBindingHashAlgorithm" row );
+        ( "selectedValueMembershipBindingHashBindingStatus",
+          field_or_null "selectedValueMembershipBindingHashBindingStatus" row );
+        ( "selectedValueMembershipBindingHashAlignmentStatus",
+          field_or_null "selectedValueMembershipBindingHashAlignmentStatus" row );
+        ( "selectedValueMembershipBindingHashDependsOn",
+          field_or_null "selectedValueMembershipBindingHashDependsOn" row );
+        ( "selectedValueMembershipBindingAssertionFailureCode",
+          field_or_null "selectedValueMembershipBindingAssertionFailureCode" row );
         ( "selectedValueMembershipBindingFailureCode",
           field_or_null "selectedValueMembershipBindingFailureCode" row );
         ("duplicateKeyPolicyBound", field_or_null "duplicateKeyPolicyBound" row);

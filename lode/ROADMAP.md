@@ -1,6 +1,6 @@
 # CABOL Implementation Roadmap
 
-> Last updated: 2026-07-07
+> Last updated: 2026-07-08
 
 ## Status
 
@@ -138,7 +138,14 @@ against the standalone `proofRunnerOutputContract` across declared
 covers the proof-output row contract, declared payload shape, and
 read-modify metadata, including old-value/evidence status and the
 required lookup/membership evidence list, not map output semantic
-promotion. The staged
+promotion. Valid read-only map lookup replay evidence now also has an
+adapter-complete status for clean matched evidence, and the official
+IrSource candidate records a selected-value membership hash assertion
+against the staged selected-value, selected-entry, and membership proof
+witnesses. This remains proof-boundary evidence only:
+`membershipProofBound` and `selectedValueMembershipBindingBound` stay
+false until MZK-K pins and lowers the official map root/path membership
+semantics. The staged
 witness callback path now
 accepts `wire.host-call` in
 official-text candidates when the callback returns into

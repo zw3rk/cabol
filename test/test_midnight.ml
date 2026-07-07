@@ -2558,6 +2558,22 @@ let test_midnight_cli_summary_projects_map_lookup_evidence _ =
     map_evidence_row;
   assert_json_bool_path "CLI summary map evidence selected-value semantics unbound"
     [ "selectedValueMembershipBindingBound" ] false map_evidence_row;
+  assert_json_bool_path "CLI summary map evidence selected-value hash asserted"
+    [ "selectedValueMembershipBindingHashAssertionBound" ] true
+    map_evidence_row;
+  assert_json_string_path
+    "CLI summary map evidence selected-value hash assertion opcode"
+    [ "selectedValueMembershipBindingHashAssertionOpcode" ] "assert"
+    map_evidence_row;
+  assert_json_string_path
+    "CLI summary map evidence selected-value hash binding status"
+    [ "selectedValueMembershipBindingHashBindingStatus" ]
+    "selected-value-entry-membership-hash-asserted-against-binding-witness"
+    map_evidence_row;
+  assert_json_string_path
+    "CLI summary map evidence selected-value hash algorithm"
+    [ "selectedValueMembershipBindingHashAlgorithm" ]
+    "persistent-hash-selected-value-entry-membership-v1" map_evidence_row;
   assert_json_string_path
     "CLI summary map evidence selected-value failure code"
     [ "selectedValueMembershipBindingFailureCode" ]
@@ -45756,6 +45772,14 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
   assert_contains "map replay validation records selected value boundary match"
     {|"selectedValueBoundaryStatus":"selected-value-boundary-matches-map-value"|}
     valid_json;
+  assert_contains "map replay validation records read-only evidence completion"
+    {|"readOnlyLookupEvidenceComplete":true|} valid_json;
+  assert_contains "map replay validation records read-only complete status"
+    {|"readOnlyLookupEvidenceStatus":"adapter-read-only-map-lookup-evidence-complete"|}
+    valid_json;
+  assert_contains "map replay validation keeps official membership blocked"
+    {|"readOnlyLookupEvidencePromotionStatus":"blocked-official-map-membership-proof-not-lowered"|}
+    valid_json;
   assert_contains "map replay validation records map commitment"
     {|"mapSnapshotCommitmentPresent":true|} valid_json;
   assert_contains "map replay validation records map commitment digest"
@@ -45971,6 +45995,12 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
     assert_contains
       ("map replay " ^ label ^ " records redacted contract status")
       expected_redacted_fragment validation_json;
+    assert_contains
+      ("map replay " ^ label ^ " records incomplete read-only evidence")
+      {|"readOnlyLookupEvidenceComplete":false|} validation_json;
+    assert_not_contains
+      ("map replay " ^ label ^ " does not claim complete read-only evidence")
+      "adapter-read-only-map-lookup-evidence-complete" validation_json;
     assert_not_contains ("map replay " ^ label ^ " does not echo map key")
       key_hex validation_json;
     match replacement with
@@ -46051,6 +46081,14 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
     "map replay missing selected-value boundary records boundary status"
     {|"selectedValueBoundaryStatus":"blocked-selected-value-boundary-missing"|}
     missing_selected_value_boundary_json;
+  assert_contains
+    "map replay missing selected-value boundary records incomplete read-only evidence"
+    {|"readOnlyLookupEvidenceComplete":false|}
+    missing_selected_value_boundary_json;
+  assert_not_contains
+    "map replay missing selected-value boundary does not claim complete evidence"
+    "adapter-read-only-map-lookup-evidence-complete"
+    missing_selected_value_boundary_json;
   assert_not_contains
     "map replay missing selected-value boundary does not materialize selected-entry proof input"
     {|"derivationKind":"map-lookup-selected-entry-commitment"|}
@@ -46101,6 +46139,14 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
   assert_contains
     "map replay mismatched selected-value boundary records boundary mismatch"
     {|"selectedValueBoundaryStatus":"blocked-selected-value-boundary-mismatch"|}
+    mismatched_selected_value_boundary_json;
+  assert_contains
+    "map replay mismatched selected-value boundary records incomplete read-only evidence"
+    {|"readOnlyLookupEvidenceComplete":false|}
+    mismatched_selected_value_boundary_json;
+  assert_not_contains
+    "map replay mismatched selected-value boundary does not claim complete evidence"
+    "adapter-read-only-map-lookup-evidence-complete"
     mismatched_selected_value_boundary_json;
   assert_contains
     "map replay mismatched selected-value boundary materializes snapshot proof input"
@@ -46154,6 +46200,12 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
     assert_contains
       ("map replay " ^ label ^ " records redacted contract status")
       expected_redacted_fragment validation_json;
+    assert_contains
+      ("map replay " ^ label ^ " records incomplete read-only evidence")
+      {|"readOnlyLookupEvidenceComplete":false|} validation_json;
+    assert_not_contains
+      ("map replay " ^ label ^ " does not claim complete read-only evidence")
+      "adapter-read-only-map-lookup-evidence-complete" validation_json;
     assert_not_contains ("map replay " ^ label ^ " does not echo map key")
       key_hex validation_json;
     match raw_fragment with
@@ -46233,6 +46285,9 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
       {|"replaySupplied":true|} validation_json;
     assert_contains ("map replay " ^ label ^ " keeps payload redacted")
       {|"payloadRedacted":true|} validation_json;
+    assert_not_contains
+      ("map replay " ^ label ^ " does not claim complete read-only evidence")
+      "adapter-read-only-map-lookup-evidence-complete" validation_json;
     (match raw_fragment with
     | Some fragment ->
         assert_not_contains
@@ -46299,6 +46354,9 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
     in
     assert_contains ("map replay " ^ label ^ " redacts payload")
       {|"payloadRedacted":true|} validation_json;
+    assert_not_contains
+      ("map replay " ^ label ^ " does not claim complete read-only evidence")
+      "adapter-read-only-map-lookup-evidence-complete" validation_json;
     assert_not_contains ("map replay " ^ label ^ " does not echo key")
       key_hex validation_json
   in
@@ -46350,6 +46408,13 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
   assert_contains
     "map replay missing selected key keeps selected value membership blocked"
     {|"selectedValueMembershipBindingStatus":"blocked-map-membership-proof-not-lowered"|}
+    missing_selected_key_json;
+  assert_contains
+    "map replay missing selected key records incomplete read-only evidence"
+    {|"readOnlyLookupEvidenceComplete":false|} missing_selected_key_json;
+  assert_not_contains
+    "map replay missing selected key does not claim complete evidence"
+    "adapter-read-only-map-lookup-evidence-complete"
     missing_selected_key_json;
   assert_contains
     "map replay missing selected key still materializes snapshot proof input"
@@ -47027,6 +47092,25 @@ let test_midnight_map_lookup_boundary_records_selected_evidence _ =
   assert_contains
     "ledger map IrSource records selected value membership semantics unbound"
     {|"selectedValueMembershipBindingBound": false|} official_text;
+  assert_contains "ledger map IrSource asserts selected value membership hash"
+    {|"selectedValueMembershipBindingHashAssertionBound": true|}
+    official_text;
+  assert_contains
+    "ledger map IrSource records selected value membership hash opcode"
+    {|"selectedValueMembershipBindingHashAssertionOpcode": "assert"|}
+    official_text;
+  assert_contains
+    "ledger map IrSource records selected value membership hash algorithm"
+    {|"selectedValueMembershipBindingHashAlgorithm": "persistent-hash-selected-value-entry-membership-v1"|}
+    official_text;
+  assert_contains
+    "ledger map IrSource records selected value membership hash status"
+    {|"selectedValueMembershipBindingHashBindingStatus": "selected-value-entry-membership-hash-asserted-against-binding-witness"|}
+    official_text;
+  assert_contains
+    "ledger map IrSource records selected value membership hash failure code"
+    {|"selectedValueMembershipBindingAssertionFailureCode": "official-irsource-map-lookup-selected-value-membership-binding-assertion-failed"|}
+    official_text;
   assert_contains "ledger map IrSource records selected value membership input type"
     {|"selectedValueMembershipBindingInputType": "Bytes<32>"|}
     official_text;
@@ -47943,6 +48027,25 @@ let test_midnight_linkage_map_lookup_is_pure_direct_ready _ =
   assert_contains
     "linkage map IrSource records selected value membership semantics unbound"
     {|"selectedValueMembershipBindingBound": false|} official_text;
+  assert_contains "linkage map IrSource asserts selected value membership hash"
+    {|"selectedValueMembershipBindingHashAssertionBound": true|}
+    official_text;
+  assert_contains
+    "linkage map IrSource records selected value membership hash opcode"
+    {|"selectedValueMembershipBindingHashAssertionOpcode": "assert"|}
+    official_text;
+  assert_contains
+    "linkage map IrSource records selected value membership hash algorithm"
+    {|"selectedValueMembershipBindingHashAlgorithm": "persistent-hash-selected-value-entry-membership-v1"|}
+    official_text;
+  assert_contains
+    "linkage map IrSource records selected value membership hash status"
+    {|"selectedValueMembershipBindingHashBindingStatus": "selected-value-entry-membership-hash-asserted-against-binding-witness"|}
+    official_text;
+  assert_contains
+    "linkage map IrSource records selected value membership hash failure code"
+    {|"selectedValueMembershipBindingAssertionFailureCode": "official-irsource-map-lookup-selected-value-membership-binding-assertion-failed"|}
+    official_text;
   assert_contains "linkage map IrSource records selected value membership input type"
     {|"selectedValueMembershipBindingInputType": "Bytes<32>"|}
     official_text;

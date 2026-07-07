@@ -1,6 +1,6 @@
 # CABOL Implementation State
 
-> Last updated: 2026-07-07. CABOL is a mature Cardano UPLC compiler with
+> Last updated: 2026-07-08. CABOL is a mature Cardano UPLC compiler with
 > parser, CPS/desugaring, UPLC/source-map, LSP, Blaster proof-generation,
 > and experimental Midnight/ZKIR paths. All six Cardano V3 script purposes
 > are wired end-to-end. The active high-leverage proof status is now:
@@ -70,6 +70,23 @@ property tests pass** (determinism / O1-O3 optimized-compilation
 determinism / corpus totality). A 2026-07-02 full
 `dune build @runtest` rerun passes after the bounded Blaster
 theorem-function operand lowering.
+
+2026-07-08 Midnight map-lookup follow-up: valid read-only map lookup
+replay evidence now reports
+`readOnlyLookupEvidenceComplete: true` and
+`adapter-read-only-map-lookup-evidence-complete` only when the ABI
+proof contracts, snapshot commitment, selected-entry material,
+membership-proof witness, selected-value proof input, and
+selected-value membership binding witness all materialize without
+proof-semantic spoofing. The official IrSource candidate also records a
+lowerer-side selected-value membership hash assertion over the selected
+value, selected-entry commitment, and membership proof using
+`persistent-hash-selected-value-entry-membership-v1`, with
+`selectedValueMembershipBindingHashAssertionBound: true` and opcode
+`assert`. This is still not official map lookup promotion:
+`membershipProofBound` and `selectedValueMembershipBindingBound` remain
+false, and map lookup remains blocked on the official root/path
+membership and selected-value membership semantics.
 
 2026-07-04 Midnight vector follow-up: `LINKAGE SECTION` elementary
 `OCCURS N TIMES` arguments now carry static vector metadata through the

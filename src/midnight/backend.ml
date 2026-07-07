@@ -9591,7 +9591,7 @@ let redacted_map_lookup_evidence_row_json (evidence : Yojson.Safe.t) ~map_name
     ~selected_key_compact ~map_snapshot_present ~selected_key_present
     ~membership_matched ~selected_value_present ~blocked_by_map_validation
     ~blocked_by_selected_key_validation ~selected_value_boundary_status
-    ~map_snapshot_commitment
+    ~proof_semantic_spoofed ~map_snapshot_commitment
     ~selected_entry_commitment_material =
   let commitment_digest, commitment_algorithm, commitment_entry_count =
     match map_snapshot_commitment with
@@ -9626,6 +9626,21 @@ let redacted_map_lookup_evidence_row_json (evidence : Yojson.Safe.t) ~map_name
     && String.equal selected_value_boundary_status
          "selected-value-boundary-matches-map-value"
   in
+  let read_only_lookup_evidence_complete =
+    map_snapshot_present && selected_key_present && membership_matched
+    && selected_value_present
+    && not proof_semantic_spoofed
+    && not blocked_by_map_validation
+    && not blocked_by_selected_key_validation
+    && String.equal selected_value_boundary_status
+         "selected-value-boundary-matches-map-value"
+    && Option.is_some snapshot_commitment_contract
+    && Option.is_some map_snapshot_commitment
+    && Option.is_some selected_entry_commitment_contract
+    && Option.is_some selected_entry_commitment_material
+    && membership_proof_materialized
+    && selected_value_membership_binding_materialized
+  in
   `Assoc
     [
       ("section", `String "mapLookupEvidence");
@@ -9640,6 +9655,16 @@ let redacted_map_lookup_evidence_row_json (evidence : Yojson.Safe.t) ~map_name
       ("membershipMatched", `Bool membership_matched);
       ("selectedValuePresent", `Bool selected_value_present);
       ("selectedValueBoundaryStatus", `String selected_value_boundary_status);
+      ("proofSemanticSpoofed", `Bool proof_semantic_spoofed);
+      ( "readOnlyLookupEvidenceComplete",
+        `Bool read_only_lookup_evidence_complete );
+      ( "readOnlyLookupEvidenceStatus",
+        `String
+          (if read_only_lookup_evidence_complete then
+             "adapter-read-only-map-lookup-evidence-complete"
+           else "adapter-read-only-map-lookup-evidence-incomplete") );
+      ( "readOnlyLookupEvidencePromotionStatus",
+        `String "blocked-official-map-membership-proof-not-lowered" );
       ( "mapSnapshotCommitmentContractPresent",
         `Bool (Option.is_some snapshot_commitment_contract) );
       ( "selectedEntryCommitmentContractPresent",
@@ -9761,8 +9786,8 @@ let redacted_map_lookup_evidence_row_json (evidence : Yojson.Safe.t) ~map_name
       ("payloadRedacted", `Bool true);
     ]
 
-let replay_map_lookup_evidence_validation (adapter_row : Yojson.Safe.t)
-    (replay_json : Yojson.Safe.t) =
+let replay_map_lookup_evidence_validation ~proof_semantic_spoofed
+    (adapter_row : Yojson.Safe.t) (replay_json : Yojson.Safe.t) =
   let section = "mapLookupEvidence" in
   let fail name code = replay_failure ~section ~name code in
   let entry_rows = assoc_list "entryArguments" replay_json in
@@ -10075,7 +10100,7 @@ let replay_map_lookup_evidence_validation (adapter_row : Yojson.Safe.t)
              ~selected_value_present
              ~blocked_by_map_validation:(map_validation_failures <> [])
              ~blocked_by_selected_key_validation:(selected_key_failures <> [])
-             ~selected_value_boundary_status
+             ~selected_value_boundary_status ~proof_semantic_spoofed
              ~map_snapshot_commitment
              ~selected_entry_commitment_material
          in
@@ -10491,7 +10516,10 @@ let official_replay_input_validation_json ~requested_official ~output_dir
                         replay_rows_for_section "ledgerSnapshots" )
                     with
                     | ([], _), ([], _) ->
-                        replay_map_lookup_evidence_validation row replay_json
+                        replay_map_lookup_evidence_validation
+                          ~proof_semantic_spoofed:
+                            (proof_semantic_spoof_failures <> [])
+                          row replay_json
                     | _ -> ([], [])
                   in
                   let witness_failures, witness_rows = validate "witnessReturns" in

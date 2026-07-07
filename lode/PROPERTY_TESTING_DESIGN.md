@@ -1,6 +1,6 @@
 # CABOL Property-Based Testing Design
 
-> Last updated: 2026-07-07
+> Last updated: 2026-07-08
 
 This document specifies the intended property-based testing framework
 for CABOL. It extends the existing QCheck corpus properties into a
@@ -1984,8 +1984,19 @@ coverage through ABI `mapBoundary` metadata and redacted
 property now includes ABI-derived map-boundary preflights for current
 key/value families. This still does not generate official map lookup
 proof artifacts: map lookup success remains blocked until MZK-K has
-honest membership/non-membership proof semantics. PBT-C is implemented
-as the typed generated model skeleton plus construction property. PBT-D is
+honest membership/non-membership proof semantics.
+The 2026-07-08 map lookup replay helper now also asserts the clean
+adapter completion row for matched read-only map lookup evidence
+(`adapter-read-only-map-lookup-evidence-complete`) and the official-text
+selected-value membership hash assertion fields
+(`selectedValueMembershipBindingHashAssertionBound`, opcode `assert`,
+and `persistent-hash-selected-value-entry-membership-v1`). Generated
+invalid replay coverage guards that fail-closed map lookup artifacts do
+not claim adapter-complete evidence. This remains replay/evidence
+coverage only; generated map lookup success still waits for official
+membership and selected-value membership proof semantics.
+PBT-C is implemented as the typed generated model skeleton plus
+construction property. PBT-D is
 implemented as the generated-model invariant validator plus property.
 PBT-E is implemented for the first positive renderer/parser-roundtrip
 slice plus scalar/exact byte/scalar Field disclosed-write, scalar Field
