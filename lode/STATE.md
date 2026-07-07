@@ -432,8 +432,9 @@ while blocking official IrSource readiness with
 for the narrow exhaustive value-select shapes whose arms contain only
 non-disclosed assignments, generated nested fixed-SEARCH branch trees, or
 local display no-ops over the same non-empty `WORKING-STORAGE` target
-set and whose assignment sources do not read those targets. Those
-promoted shapes lower each scalarized field with `cond_select` and record
+set and whose assignment sources either avoid that target set or read
+only their own target's pre-branch value. Those promoted shapes lower
+each scalarized field with `cond_select` and record
 `bindingKind: "branch-selected-working-assignment-output"`. A
 2026-07-07 follow-up promotes that exact source shape through the
 verified official-direct proof-runner lifecycle: the replay supplies the
@@ -444,8 +445,8 @@ absent. This does not block already-promoted branch-return/reject,
 selected same-target ledger-write, vector, fixed-byte index, or local
 materialized `OCCURS` return shapes that do not rely on broader mutable
 local state joins. It also does not promote `EVALUATE` joins,
-self-referential working assignments, path-sensitive ledger writes, or
-generic SSA conversion.
+cross-target working-assignment dataflow, path-sensitive ledger writes,
+or generic SSA conversion.
 
 2026-07-05 Midnight MZK-N contract-reject follow-up: the versioned
 `contractInterface` object now projects declared
@@ -5568,14 +5569,15 @@ for either side in the input adapter before proof-runner invocation.
 Pure unit completion (`EXIT-CIRCUIT` / bare `GOBACK`) is now in the
 verified proof-runner promoted subset as a zero-input,
 zero-instruction program with zero proof/return outputs.
-General mutable state merge across branch arms, self-referential
+General mutable state merge across branch arms, cross-target
 branch-local assignments followed by a post-branch return,
 private-tainted conditions, non-return branch arms, arithmetic
 expressions, and non-Boolean unary operands remain outside the supported
 official IrSource subset. The narrow exception is the same-target,
 non-disclosed `IF` assignment-select shape, which now lowers to
-field-wise `cond_select` before the post-branch return. Broader mutable
-local state-join source shapes remain fail-closed with
+field-wise `cond_select` before the post-branch return, including
+self-target source reads that select the target's pre-branch value.
+Broader mutable local state-join source shapes remain fail-closed with
 `official-irsource-source-mutable-branch-state-merge-not-lowered`;
 non-Boolean binary operands are likewise rejected before official
 promotion.

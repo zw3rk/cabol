@@ -35693,7 +35693,7 @@ let test_midnight_official_irsource_lowers_branch_working_assignment_merge _ =
   assert_not_contains "branch working merge avoids branch arm blocker"
     "official-irsource-branch-arm-shape-unsupported" official_text
 
-let test_midnight_official_irsource_blocks_branch_working_assignment_self_merge
+let test_midnight_official_irsource_lowers_branch_working_assignment_self_merge
     _ =
   let source =
     {|
@@ -35733,9 +35733,66 @@ END CONTRACT BRANCH-WORKING-ASSIGNMENT-SELF-MERGE.
   let official_text =
     Cabol_midnight.Direct_zkir_emit.render_official_text ir
   in
-  assert_contains "self-referential branch working merge stays blocked"
+  assert_contains "self-referential branch working merge is IrSource-ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "self-referential branch working merge emits selection"
+    {|"op": "cond_select"|} official_text;
+  assert_contains "self-referential branch working merge binds merged value"
+    {|"bindingKind": "branch-selected-working-assignment-output"|}
+    official_text;
+  assert_contains "self-referential branch working merge returns selected value"
+    {|"outputKind": "return-value"|} official_text;
+  assert_not_contains "self-referential branch working merge avoids blocker"
+    "official-irsource-source-mutable-branch-state-merge-not-lowered"
+    official_text
+
+let test_midnight_official_irsource_blocks_branch_working_assignment_cross_merge
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BRANCH-WORKING-ASSIGNMENT-CROSS-MERGE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT-A PIC 9 VALUE 0.
+01 RESULT-B PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 SELECTOR    PIC 9.
+   05 THEN-VALUE  PIC 9.
+   05 ELSE-VALUE  PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING SELECTOR THEN-VALUE ELSE-VALUE.
+    IF SELECTOR EQUAL 1
+        MOVE RESULT-B TO RESULT-A
+        MOVE THEN-VALUE TO RESULT-B
+    ELSE
+        MOVE ELSE-VALUE TO RESULT-A
+        MOVE RESULT-A TO RESULT-B
+    END-IF.
+    GOBACK RETURNING RESULT-A.
+
+END CONTRACT BRANCH-WORKING-ASSIGNMENT-CROSS-MERGE.
+|}
+  in
+  let program =
+    parse_source ~filename:"branch_working_assignment_cross_merge.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text =
+    Cabol_midnight.Direct_zkir_emit.render_official_text ir
+  in
+  assert_contains "cross-target branch working merge stays blocked"
     {|"officialIrSourceJsonCandidateReady": false|} official_text;
-  assert_contains "self-referential branch working merge reports source blocker"
+  assert_contains "cross-target branch working merge reports source blocker"
     "official-irsource-source-mutable-branch-state-merge-not-lowered"
     official_text
 
@@ -61425,9 +61482,12 @@ let suite =
          "official irsource lowers branch working assignment merge"
          >::
          test_midnight_official_irsource_lowers_branch_working_assignment_merge;
-         "official irsource blocks branch working assignment self merge"
+         "official irsource lowers branch working assignment self merge"
          >::
-         test_midnight_official_irsource_blocks_branch_working_assignment_self_merge;
+         test_midnight_official_irsource_lowers_branch_working_assignment_self_merge;
+         "official irsource blocks branch working assignment cross merge"
+         >::
+         test_midnight_official_irsource_blocks_branch_working_assignment_cross_merge;
          "direct zkir plan structures unspaced binary nodes"
          >:: test_midnight_direct_plan_structures_unspaced_binary_nodes;
          "direct zkir plan structures pad byte literals"

@@ -11707,6 +11707,16 @@ let working_assignment_rows working_compacts statements =
 let working_assignment_names rows =
   rows |> List.map fst |> List.sort String.compare
 
+let expression_references_other_branch_targets branch_targets target_name source =
+  let other_targets = remove_string target_name branch_targets in
+  expression_references_any_compact other_targets source
+
+let working_assignment_sources_cross_reference_targets branch_targets rows =
+  rows
+  |> List.exists (fun (target_name, source) ->
+         expression_references_other_branch_targets branch_targets target_name
+           source)
+
 let supported_branch_working_merge_names working_compacts then_body else_body =
   match
     ( working_assignment_rows working_compacts then_body,
@@ -11721,8 +11731,8 @@ let supported_branch_working_merge_names working_compacts then_body else_body =
         && not (string_list_has_duplicates else_names)
         && then_names = else_names
         && not
-             (expression_list_references_any_compact then_names
-                (List.map snd then_rows @ List.map snd else_rows))
+             (working_assignment_sources_cross_reference_targets then_names
+                (then_rows @ else_rows))
       then then_names
       else []
   | _ -> []
