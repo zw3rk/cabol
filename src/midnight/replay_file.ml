@@ -719,7 +719,7 @@ let replay_exact_bytes_for_boundary boundary bytes_hex =
     String.concat "" (List.init exact (fun _ -> fill))
 
 let rec replay_value_for_abi_boundary label ?bytes_hex ?(integer = "10")
-    boundary =
+    ?(duplicate_map_key = false) boundary =
   match replay_boundary_kind_value label boundary with
   | Error errors -> Error errors
   | Ok "bytes" ->
@@ -749,7 +749,8 @@ let rec replay_value_for_abi_boundary label ?bytes_hex ?(integer = "10")
                 Option.value bytes_hex ~default:map_lookup_selected_key_hex
               in
               let other_key_hex =
-                if String.equal selected_key_hex map_lookup_extra_key_hex then
+                if duplicate_map_key then String.uppercase_ascii selected_key_hex
+                else if String.equal selected_key_hex map_lookup_extra_key_hex then
                   String.concat "" (List.init 32 (fun _ -> "8f"))
                 else map_lookup_extra_key_hex
               in
@@ -797,7 +798,7 @@ let rec replay_value_for_abi_boundary label ?bytes_hex ?(integer = "10")
 let map_lookup_fail_closed_replay_input_for ?(include_ledger_snapshot = true)
     ?(include_selected_key = true) ?(extra_top_level_fields = [])
     ?(selected_key_hex = map_lookup_selected_key_hex) ?map_key_hex
-    ~contract_name ~circuit_name ~map_name abi =
+    ?(duplicate_map_key = false) ~contract_name ~circuit_name ~map_name abi =
   let label = "map lookup fail-closed replay input " ^ circuit_name in
   match replay_find_circuit_row label abi circuit_name with
   | Error errors -> Error errors
@@ -817,7 +818,7 @@ let map_lookup_fail_closed_replay_input_for ?(include_ledger_snapshot = true)
                 ( replay_value_for_abi_boundary label ~bytes_hex:selected_key_hex
                     ~integer:"7" selected_key_boundary,
                   replay_value_for_abi_boundary label ~bytes_hex:map_key_hex
-                    ~integer:"10" map_boundary )
+                    ~integer:"10" ~duplicate_map_key map_boundary )
               with
               | Error errors, _ | _, Error errors -> Error errors
               | Ok selected_key_value, Ok map_value ->
@@ -1622,15 +1623,19 @@ let generated_map_lookup_fail_closed_replay json payload =
             (true, Some map_lookup_missing_selected_key_hex)
         | "missing-selected-key-row" -> (true, None)
         | "missing-snapshot" -> (false, None)
+        | "duplicate-normalized-key" -> (true, None)
         | _ -> (true, None)
+      in
+      let duplicate_map_key =
+        String.equal case_name "duplicate-normalized-key"
       in
       let include_selected_key =
         not (String.equal case_name "missing-selected-key-row")
       in
       match
         map_lookup_fail_closed_replay_input_for ~include_ledger_snapshot
-          ~include_selected_key ?map_key_hex ~contract_name ~circuit_name
-          ~map_name midnight_abi
+          ~include_selected_key ?map_key_hex ~duplicate_map_key ~contract_name
+          ~circuit_name ~map_name midnight_abi
       with
       | Error errors -> (false, errors)
       | Ok replay_input -> (
@@ -1679,9 +1684,15 @@ let generated_map_lookup_fail_closed_replay json payload =
                     String.concat "\n"
                       validation.Backend.replay_input_failures
                   in
+                  let duplicate_key_case =
+                    String.equal case_name "duplicate-normalized-key"
+                  in
                   let expected_fragment =
-                    expected_code ^ ":input-adapter:mapLookupEvidence:"
-                    ^ map_name
+                    if duplicate_key_case then
+                      expected_code ^ ":input-adapter:ledgerSnapshots:" ^ map_name
+                    else
+                      expected_code ^ ":input-adapter:mapLookupEvidence:"
+                      ^ map_name
                   in
                   let failure_errors =
                     if string_contains failures expected_fragment then []
@@ -1694,23 +1705,28 @@ let generated_map_lookup_fail_closed_replay json payload =
                   in
                   let validation_json = validation.Backend.replay_input_json in
                   let common_errors =
-                    []
-                    |> require_json_contains "map lookup fail-closed"
-                         {|"section":"mapLookupEvidence"|} validation_json
-                    |> require_json_contains "map lookup fail-closed"
-                         {|"membershipMatched":false|} validation_json
-                    |> require_json_contains "map lookup fail-closed"
-                         {|"membershipProofRequired":true|} validation_json
-                    |> require_json_contains "map lookup fail-closed"
-                         {|"membershipProofStatus":"blocked-official-map-membership-proof-not-lowered"|}
-                         validation_json
-                    |> require_json_contains "map lookup fail-closed"
-                         {|"selectedValueMembershipBindingStatus":"blocked-map-membership-proof-not-lowered"|}
-                         validation_json
-                    |> require_json_contains "map lookup fail-closed"
-                         {|"payloadRedacted":true|} validation_json
-                    |> require_json_not_contains "map lookup fail-closed"
-                         map_lookup_selected_key_hex validation_json
+                    let base =
+                      []
+                      |> require_json_contains "map lookup fail-closed"
+                           {|"payloadRedacted":true|} validation_json
+                      |> require_json_not_contains "map lookup fail-closed"
+                           map_lookup_selected_key_hex validation_json
+                    in
+                    if duplicate_key_case then base
+                    else
+                      base
+                      |> require_json_contains "map lookup fail-closed"
+                           {|"section":"mapLookupEvidence"|} validation_json
+                      |> require_json_contains "map lookup fail-closed"
+                           {|"membershipMatched":false|} validation_json
+                      |> require_json_contains "map lookup fail-closed"
+                           {|"membershipProofRequired":true|} validation_json
+                      |> require_json_contains "map lookup fail-closed"
+                           {|"membershipProofStatus":"blocked-official-map-membership-proof-not-lowered"|}
+                           validation_json
+                      |> require_json_contains "map lookup fail-closed"
+                           {|"selectedValueMembershipBindingStatus":"blocked-map-membership-proof-not-lowered"|}
+                           validation_json
                   in
                   let case_errors =
                     match case_name with
@@ -1808,6 +1824,19 @@ let generated_map_lookup_fail_closed_replay json payload =
                              validation_json
                         |> require_json_not_contains "map lookup fail-closed"
                              {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+                             validation_json
+                    | "duplicate-normalized-key" ->
+                        []
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"section":"ledgerSnapshots"|} validation_json
+                        |> require_json_not_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-snapshot-commitment"|}
+                             validation_json
+                        |> require_json_not_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+                             validation_json
+                        |> require_json_not_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-selected-value"|}
                              validation_json
                     | _ ->
                         [

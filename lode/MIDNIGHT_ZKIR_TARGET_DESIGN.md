@@ -1485,11 +1485,11 @@ evidence can land with the same patch.
    input construction, proof-runner replay assertions, and backend
    adapter/proof-setup diagnostics if existing codes are too coarse.
    Work: extend the shipped missing-selected-key membership, omitted
-   selected-key row, and missing-snapshot cases to additional replay
-   failures such as selected-entry material mismatch, selected-value
-   mismatch, duplicate normalized keys, or wrong key/value domains when
-   each can be expressed at the ABI/proof-boundary layer without claiming
-   membership proof support.
+   selected-key row, missing-snapshot, and duplicate-normalized-key cases
+   to additional replay failures such as selected-entry material mismatch,
+   selected-value mismatch, or wrong key/value domains when each can be
+   expressed at the ABI/proof-boundary layer without claiming membership
+   proof support.
    Acceptance: failures remain local to `input-adapter` or
    `proof-setup`, payloads remain redacted/digested, machine phase/code
    fields are stable, and no whole-map scalar proof input is introduced.

@@ -396,6 +396,7 @@ type map_lookup_fail_closed_case =
   | Map_lookup_missing_selected_key
   | Map_lookup_missing_selected_key_row
   | Map_lookup_missing_snapshot
+  | Map_lookup_duplicate_normalized_key
 
 type map_lookup_fail_closed_fixture = {
   map_lookup_fixture_id : model_id;
@@ -1508,6 +1509,7 @@ let map_lookup_fail_closed_case_name = function
   | Map_lookup_missing_selected_key -> "missing-selected-key"
   | Map_lookup_missing_selected_key_row -> "missing-selected-key-row"
   | Map_lookup_missing_snapshot -> "missing-snapshot"
+  | Map_lookup_duplicate_normalized_key -> "duplicate-normalized-key"
 
 let map_lookup_fail_closed_failure_code = function
   | Map_lookup_missing_selected_key ->
@@ -1516,11 +1518,14 @@ let map_lookup_fail_closed_failure_code = function
       "official-proof-runner-replay-map-lookup-selected-key-not-found"
   | Map_lookup_missing_snapshot ->
       "official-proof-runner-replay-map-lookup-snapshot-not-found"
+  | Map_lookup_duplicate_normalized_key ->
+      "official-proof-runner-replay-duplicate-map-key"
 
 let map_lookup_fail_closed_source_construct = function
   | Map_lookup_missing_selected_key -> "mapLookupEvidence.balances"
   | Map_lookup_missing_selected_key_row -> "mapLookupEvidence.account_key"
   | Map_lookup_missing_snapshot -> "ledgerSnapshots.balances"
+  | Map_lookup_duplicate_normalized_key -> "ledgerSnapshots.balances"
 
 let map_lookup_fail_closed_fixture case =
   let case_name = map_lookup_fail_closed_case_name case in
@@ -1551,6 +1556,7 @@ let map_lookup_fail_closed_fixtures () =
     Map_lookup_missing_selected_key;
     Map_lookup_missing_selected_key_row;
     Map_lookup_missing_snapshot;
+    Map_lookup_duplicate_normalized_key;
   ]
   |> List.map map_lookup_fail_closed_fixture
 

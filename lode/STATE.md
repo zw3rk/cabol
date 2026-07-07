@@ -3856,7 +3856,8 @@ trusted ABI contract, and re-runs
 without exposing raw map keys, values, or malformed ABI payload strings.
 The generated invalid-profile harness now also carries
 `map-lookup-fail-closed` replay payloads for missing selected-key
-membership, omitted selected-key rows, and missing map snapshot rows.
+membership, omitted selected-key rows, missing map snapshot rows, and
+duplicate normalized map keys.
 The missing-selected-key case
 reconstructs a full `LEDGER-MAP-LOOKUP.lookup_balance` replay with
 distinct selected and ledger map keys, expects
@@ -3877,6 +3878,11 @@ material stays redacted. The missing-snapshot case omits the
 `official-proof-runner-replay-map-lookup-snapshot-not-found`, keeps the
 selected public key row redacted/digest-only, and proves no snapshot,
 selected-entry, or selected-value derived proof inputs are materialized.
+The duplicate-normalized-key case emits two ABI-derived
+`value.mapEntries` rows with the same normalized map key, expects
+`official-proof-runner-replay-duplicate-map-key:input-adapter:ledgerSnapshots:balances`,
+and proves no snapshot, selected-entry, or selected-value derived proof
+inputs are materialized.
 Generated map ABI, proof-spoof, and fail-closed replay files now also
 digest-bind the `ledger-map-lookup` Midnight ABI plus the official-direct
 `mapLookupEvidenceLowering` evidence text.
@@ -4002,7 +4008,8 @@ ABI-boundary adapter/proof-setup failures, map proof ABI contract
 failures, replay-supplied map proof-semantic spoofing
 (`derivedProofInputs`, `mapLookupEvidence`, `membershipProof`, and
 `selectedValueMembershipBinding`), missing-selected-key membership,
-omitted selected-key row, missing-snapshot map lookup fail-closed
+omitted selected-key row, missing-snapshot and duplicate-normalized-key
+map lookup fail-closed
 evidence, and malformed
 direct-emitter artifact failures.
 The generated map ABI matrix now covers missing, non-object,

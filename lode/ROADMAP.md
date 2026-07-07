@@ -637,14 +637,20 @@ missing/non-object/nested-malformed shape matrix for that ABI contract
 surface, plus replay-supplied map proof-semantic spoofing of
 `derivedProofInputs`, `mapLookupEvidence`, `membershipProof`, and
 `selectedValueMembershipBinding`, plus missing-selected-key membership,
-omitted selected-key row, and missing-snapshot map-lookup fail-closed
+omitted selected-key row, missing-snapshot, and duplicate-normalized-key
+map-lookup fail-closed
 paths; it shrink-locks the
 field/shape, spoof case, or fail-closed case while persisting only
 mutation recipes, redaction flags, and digests. The missing-snapshot
 generated replay omits the `ledgerSnapshots/balances` row, expects
 `official-proof-runner-replay-map-lookup-snapshot-not-found`, and proves
 the adapter leaves snapshot, selected-entry, and selected-value derived
-proof inputs absent. Generated map replay files now also digest-bind the
+proof inputs absent. The duplicate-normalized-key generated replay keeps
+the snapshot row present but emits two ABI-shaped `value.mapEntries`
+with the same normalized key, expects
+`official-proof-runner-replay-duplicate-map-key:input-adapter:ledgerSnapshots:balances`,
+and also proves no map-derived proof inputs materialize. Generated map
+replay files now also digest-bind the
 `ledger-map-lookup` Midnight ABI and official-direct
 `mapLookupEvidenceLowering` evidence text.
 Simple scalar, exact fixed-byte, and straight-line scalar Field
