@@ -208,6 +208,13 @@ type statement =
       target : expression;
       spelling : source_spelling;
     }
+  | Stmt_if of {
+      statement_id : model_id;
+      condition : expression;
+      then_statements : statement list;
+      else_statements : statement list;
+      spelling : source_spelling;
+    }
   | Stmt_reject of {
       statement_id : model_id;
       failure : expected_failure;
@@ -2681,7 +2688,7 @@ let rec expression_ids expression =
       self @ List.concat_map expression_ids arguments
   | Expr_integer _ | Expr_bytes_hex _ | Expr_variable _ -> self
 
-let statement_ids = function
+let rec statement_ids = function
   | Stmt_assign { statement_id; target; source; _ }
   | Stmt_disclose { statement_id; source; target; _ } ->
       statement_id :: expression_ids target @ expression_ids source
@@ -2710,6 +2717,17 @@ let statement_ids = function
       @ Option.value (Option.map expression_ids returning) ~default:[]
   | Stmt_reject { statement_id; failure; _ } ->
       [ statement_id; failure.failure_id ]
+  | Stmt_if
+      {
+        statement_id;
+        condition;
+        then_statements;
+        else_statements;
+        _;
+      } ->
+      statement_id :: expression_ids condition
+      @ List.concat_map statement_ids then_statements
+      @ List.concat_map statement_ids else_statements
   | Stmt_return { statement_id; value; _ } ->
       statement_id :: expression_ids value
   | Stmt_exit_circuit { statement_id } -> [ statement_id ]
@@ -3033,6 +3051,51 @@ let midnight_current_field_output_declaration =
     semantic_domain = Domain_field;
     privacy_role = Public_ledger_output;
     boundary_phase = Phase_artifact_lifecycle;
+  }
+
+let midnight_branch_current_field_output_declaration =
+  {
+    midnight_current_field_output_declaration with
+    declaration_id = "model:decl:midnight:branch:current-field-output";
+  }
+
+let midnight_branch_selector_declaration =
+  {
+    declaration_id = "model:decl:midnight:branch:selector";
+    source_name = "SELECTOR";
+    compact_name = "selector";
+    spelling = spelling "05 SELECTOR PIC 9.";
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_branch_then_field_declaration =
+  {
+    declaration_id = "model:decl:midnight:branch:then-field";
+    source_name = "THEN-FIELD";
+    compact_name = "then_field";
+    spelling = spelling "05 THEN-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.";
+    canonical_pic = Some "PIC 9(78)";
+    canonical_usage = Usage_computational_x;
+    semantic_domain = Domain_field;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_branch_else_field_declaration =
+  {
+    declaration_id = "model:decl:midnight:branch:else-field";
+    source_name = "ELSE-FIELD";
+    compact_name = "else_field";
+    spelling = spelling "05 ELSE-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.";
+    canonical_pic = Some "PIC 9(78)";
+    canonical_usage = Usage_computational_x;
+    semantic_domain = Domain_field;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
   }
 
 let midnight_identity_source_field_declaration =
@@ -4545,6 +4608,254 @@ let midnight_disclosed_ledger_field_program () =
         {
           outcome_id =
             "model:outcome:midnight:disclosed-ledger-field:program";
+          return_value = None;
+          ledger_writes = [ "current_field" ];
+        };
+  }
+
+let midnight_branch_same_target_ledger_field_program () =
+  let selector =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:branch:selector";
+        compact_name = "selector";
+      }
+  in
+  let selector_equals_one =
+    Expr_intrinsic_call
+      {
+        expression_id = "model:expr:midnight:branch:selector-equals-one";
+        spelling = spelling "SELECTOR EQUAL 1";
+        intrinsic_name = "EQUAL";
+        arguments =
+          [
+            selector;
+            Expr_integer
+              {
+                expression_id = "model:expr:midnight:branch:selector-one";
+                value = 1;
+              };
+          ];
+        semantic_domain = Domain_boolean;
+      }
+  in
+  let then_field =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:branch:then-field";
+        compact_name = "then_field";
+      }
+  in
+  let else_field =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:branch:else-field";
+        compact_name = "else_field";
+      }
+  in
+  let then_current_field =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:branch:then-current-field";
+        compact_name = "current_field";
+      }
+  in
+  let else_current_field =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:branch:else-current-field";
+        compact_name = "current_field";
+      }
+  in
+  let then_disclose =
+    Stmt_disclose
+      {
+        statement_id = "model:stmt:midnight:branch:then-disclose-current-field";
+        source = then_field;
+        target = then_current_field;
+        spelling =
+          spelling "MOVE THEN-FIELD TO CURRENT-FIELD WITH DISCLOSURE";
+      }
+  in
+  let else_disclose =
+    Stmt_disclose
+      {
+        statement_id = "model:stmt:midnight:branch:else-disclose-current-field";
+        source = else_field;
+        target = else_current_field;
+        spelling =
+          spelling "MOVE ELSE-FIELD TO CURRENT-FIELD WITH DISCLOSURE";
+      }
+  in
+  let branch =
+    Stmt_if
+      {
+        statement_id = "model:stmt:midnight:branch:selector-if";
+        condition = selector_equals_one;
+        then_statements = [ then_disclose ];
+        else_statements = [ else_disclose ];
+        spelling = spelling "IF SELECTOR EQUAL 1";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:set-field-selected";
+      source_name = "SET-FIELD-SELECTED";
+      compact_name = "set_field_selected";
+      public_arguments =
+        [
+          midnight_branch_selector_declaration;
+          midnight_branch_then_field_declaration;
+          midnight_branch_else_field_declaration;
+        ];
+      statements =
+        [
+          branch;
+          Stmt_exit_circuit
+            { statement_id = "model:stmt:midnight:branch:exit" };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:branch:set-field-selected:success";
+            return_value = None;
+            ledger_writes = [ "current_field" ];
+          };
+    }
+  in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:branch-field-ledger-write:success";
+      scenario_name = "verified-branch-field-ledger-write-success";
+      entry_point = "set_field_selected";
+      boundary =
+        Boundary_entry_arguments
+          {
+            abi_fixture_name = "branch-field-ledger-write";
+            entry_name = "SET-FIELD-SELECTED";
+          };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:branch-field-ledger-write:selector";
+            compact_name = "selector";
+            value =
+              Scenario_integer
+                {
+                  value_id =
+                    "model:value:midnight:branch-field-ledger-write:selector";
+                  value = 1;
+                };
+            declaration = midnight_branch_selector_declaration;
+          };
+          {
+            input_id =
+              "model:input:midnight:branch-field-ledger-write:then-field";
+            compact_name = "then_field";
+            value =
+              Scenario_field_integer_text
+                {
+                  value_id =
+                    "model:value:midnight:branch-field-ledger-write:then-field";
+                  integer_text = "42";
+                };
+            declaration = midnight_branch_then_field_declaration;
+          };
+          {
+            input_id =
+              "model:input:midnight:branch-field-ledger-write:else-field";
+            compact_name = "else_field";
+            value =
+              Scenario_field_integer_text
+                {
+                  value_id =
+                    "model:value:midnight:branch-field-ledger-write:else-field";
+                  integer_text = "77";
+                };
+            declaration = midnight_branch_else_field_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:branch-field-ledger-write:scenario:success";
+            return_value = None;
+            ledger_writes = [ "current_field" ];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:branch-field-ledger-write";
+    contract_name = "BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id = "model:division:midnight:branch-field:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:branch-field:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:branch-field:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:branch-field:ledger-storage";
+                section_kind = Ledger_storage_section;
+                declarations =
+                  [ midnight_branch_current_field_output_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:branch-field:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id = "model:section:midnight:branch-field:entry";
+                section_kind = Linkage_section;
+                declarations =
+                  [
+                    midnight_branch_selector_declaration;
+                    midnight_branch_then_field_declaration;
+                    midnight_branch_else_field_declaration;
+                  ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [
+        midnight_branch_current_field_output_declaration;
+        midnight_branch_selector_declaration;
+        midnight_branch_then_field_declaration;
+        midnight_branch_else_field_declaration;
+      ];
+    entry_points = [ entry ];
+    scenarios = [ success_scenario ];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id =
+            "model:outcome:midnight:branch-field-ledger-write:program";
           return_value = None;
           ledger_writes = [ "current_field" ];
         };

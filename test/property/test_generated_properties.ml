@@ -317,38 +317,6 @@ ENTRY-POINT LOOKUP-BALANCE USING ACCOUNT-KEY.
 END CONTRACT LEDGER-MAP-LOOKUP.
 |}
 
-let parse_branch_same_target_ledger_field_program () =
-  parse_source ~filename:"branch_same_target_ledger_field.generated.cabol"
-    {|
-IDENTIFICATION DIVISION.
-CONTRACT-ID. BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL.
-
-ENVIRONMENT DIVISION.
-CONFIGURATION SECTION.
-       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
-
-DATA DIVISION.
-LEDGER-STORAGE SECTION.
-01 CURRENT-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT VALUE 0.
-
-LINKAGE SECTION.
-01 SET-INPUTS.
-   05 SELECTOR    PIC 9.
-   05 THEN-FIELD  PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
-   05 ELSE-FIELD  PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
-
-PROCEDURE DIVISION.
-ENTRY-POINT SET-FIELD-SELECTED USING SELECTOR THEN-FIELD ELSE-FIELD.
-    IF SELECTOR EQUAL 1
-        MOVE THEN-FIELD TO CURRENT-FIELD WITH DISCLOSURE
-    ELSE
-        MOVE ELSE-FIELD TO CURRENT-FIELD WITH DISCLOSURE
-    END-IF.
-    EXIT-CIRCUIT.
-
-END CONTRACT BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL.
-|}
-
 type generated_map_write_case = {
   case_id : string;
   contract_id : string;
@@ -1508,6 +1476,8 @@ let model_program_for_replay_scenario = function
       Some (Generated_model.midnight_disclosed_ledger_bytes_program ())
   | Verified_disclosed_field_success ->
       Some (Generated_model.midnight_disclosed_ledger_field_program ())
+  | Verified_branch_field_ledger_write_success ->
+      Some (Generated_model.midnight_branch_same_target_ledger_field_program ())
   | Verified_byte_constant_success ->
       Some (Generated_model.midnight_fixed_byte_constant_program ())
   | Verified_boolean_value_constant_success ->
@@ -1527,7 +1497,6 @@ let model_program_for_replay_scenario = function
   | Static_readiness
   | Replay_invalid_json | Replay_top_level_array
   | Replay_missing_entry_arguments_section
-  | Verified_branch_field_ledger_write_success
   | Verified_incomplete_replay_coverage | Verified_bulletin_bundle_success ->
       None
 
@@ -2749,6 +2718,8 @@ let assert_branch_field_ledger_write_replay_input_rows json =
       ("else_field", "field", "Field", "integer");
     ]
   in
+  assert_model_owned_entry_argument_replay_rows
+    Verified_branch_field_ledger_write_success expected_rows;
   let rows =
     match
       json_list_path json
@@ -4649,6 +4620,142 @@ let assert_midnight_disclosed_write_ir label model_program model_statement ir
       failwith (label ^ " expected variable disclosure model")
   | _ -> failwith (label ^ " expected disclosure model")
 
+let assert_selector_equals_one_condition label model_program condition
+    parsed_condition =
+  match (condition, parsed_condition.Ast.node) with
+  | ( Model.Expr_intrinsic_call
+        {
+          intrinsic_name = "EQUAL";
+          arguments =
+            [
+              Model.Expr_variable selector;
+              Model.Expr_integer { value = 1; _ };
+            ];
+          semantic_domain = Model.Domain_boolean;
+          _;
+        },
+      Ast.CondCompare
+        ( { node = Ast.AEOperand (Ast.OpIdentifier actual_selector); _ },
+          Ast.Equal,
+          { node = Ast.AEOperand (Ast.OpInteger 1); _ } ) ) ->
+      assert_string_equal (label ^ " branch selector")
+        (model_source_name_by_compact label model_program selector.compact_name)
+        actual_selector
+  | Model.Expr_intrinsic_call _, Ast.CondCompare _ ->
+      failwith (label ^ " expected SELECTOR EQUAL 1 parsed condition")
+  | Model.Expr_intrinsic_call _, _ ->
+      failwith (label ^ " expected parsed IF comparison condition")
+  | _, _ -> failwith (label ^ " expected modeled branch condition")
+
+let assert_midnight_branch_if_statement_intent label model_program
+    model_statement parsed_statement =
+  match (model_statement, parsed_statement.Ast.node) with
+  | ( Model.Stmt_if
+        {
+          condition;
+          then_statements = [ then_statement ];
+          else_statements = [ else_statement ];
+          _;
+        },
+      Ast.IfStmt
+        {
+          condition = parsed_condition;
+          then_stmts = [ parsed_then ];
+          else_stmts = Some [ parsed_else ];
+        } ) ->
+      assert_selector_equals_one_condition label model_program condition
+        parsed_condition;
+      assert_midnight_disclosure_statement_intent (label ^ " THEN branch")
+        model_program then_statement parsed_then;
+      assert_midnight_disclosure_statement_intent (label ^ " ELSE branch")
+        model_program else_statement parsed_else
+  | Model.Stmt_if _, Ast.IfStmt _ ->
+      failwith
+        (label
+       ^ " expected IF with one THEN disclosure and one ELSE disclosure")
+  | Model.Stmt_if _, _ ->
+      failwith (label ^ " expected parsed IF statement")
+  | _, _ -> failwith (label ^ " expected model IF statement")
+
+let assert_midnight_branch_arm_ir label model_program model_statement body =
+  match (model_statement, body) with
+  | ( Model.Stmt_disclose
+        {
+          source = Model.Expr_variable { compact_name = expected_source; _ };
+          target = Model.Expr_variable { compact_name = expected_target; _ };
+          _;
+        },
+      [
+        Cabol_midnight.Midnight_ir.Assign
+          { source; target; disclosure = true; _ };
+      ] ) ->
+      assert_string_equal (label ^ " disclosed source")
+        (model_source_name_by_compact label model_program expected_source)
+        source.source;
+      assert_string_equal (label ^ " disclosed source compact")
+        expected_source source.compact;
+      assert_string_equal (label ^ " disclosed target")
+        (model_source_name_by_compact label model_program expected_target)
+        target.source;
+      assert_string_equal (label ^ " disclosed target compact")
+        expected_target target.compact
+  | Model.Stmt_disclose _, [ Cabol_midnight.Midnight_ir.Assign _ ] ->
+      failwith (label ^ " expected disclosed ledger assignment")
+  | Model.Stmt_disclose _, body ->
+      failwith
+        (Printf.sprintf "%s expected one disclosed branch assignment, got %d"
+           label (List.length body))
+  | _ -> failwith (label ^ " expected disclosure branch model")
+
+let assert_midnight_branch_field_ledger_write_ir label model_program
+    model_entry model_statement parsed =
+  let ir, circuit = assert_midnight_lowering label model_entry parsed in
+  let matching_declarations =
+    ir.Cabol_midnight.Midnight_ir.declarations
+    |> List.filter
+         (fun (declaration : Cabol_midnight.Midnight_ir.declaration) ->
+           String.equal declaration.compact_name "current_field")
+  in
+  (match matching_declarations with
+  | [ declaration ]
+    when declaration.storage = Cabol_midnight.Midnight_ir.Ledger ->
+      ()
+  | [ declaration ] ->
+      failwith
+        (Printf.sprintf
+           "%s expected current_field to lower as ledger storage, got %s"
+           label
+           (Cabol_midnight.Midnight_ir.storage_to_string declaration.storage))
+  | declarations ->
+      failwith
+        (Printf.sprintf "%s expected one lowered current_field, got %d" label
+           (List.length declarations)));
+  match (model_statement, circuit.Cabol_midnight.Midnight_ir.body) with
+  | ( Model.Stmt_if
+        {
+          then_statements = [ then_statement ];
+          else_statements = [ else_statement ];
+          _;
+        },
+      [
+        Cabol_midnight.Midnight_ir.If
+          { condition; then_body; else_body; _ };
+        Cabol_midnight.Midnight_ir.ExitCircuit _;
+      ] ) ->
+      assert_string_equal (label ^ " lowered branch condition compact")
+        "selector == 1" condition.compact;
+      assert_midnight_branch_arm_ir (label ^ " lowered THEN branch")
+        model_program then_statement then_body;
+      assert_midnight_branch_arm_ir (label ^ " lowered ELSE branch")
+        model_program else_statement else_body
+  | Model.Stmt_if _, body ->
+      failwith
+        (Printf.sprintf
+           "%s expected one lowered IF followed by EXIT-CIRCUIT, got %d \
+            statements"
+           label (List.length body))
+  | _ -> failwith (label ^ " expected model IF statement")
+
 let assert_midnight_witness_hash_ir label _model_program model_entry call_statement
     assign_statement disclose_statement parsed =
   let _ir, circuit = assert_midnight_lowering label model_entry parsed in
@@ -6042,6 +6149,15 @@ let assert_midnight_positive_intent label model_program (parsed : Ast.program) =
                   (label ^ " expected EXIT-CIRCUIT after witness disclosure"));
             assert_midnight_witness_hash_ir label model_program model_entry
               model_call model_assign model_disclosure parsed
+        | [ (Model.Stmt_if _ as model_branch); Model.Stmt_exit_circuit _ ],
+          [ parsed_branch; parsed_exit ] ->
+            assert_midnight_branch_if_statement_intent label model_program
+              model_branch parsed_branch;
+            (match parsed_exit.Ast.node with
+            | Ast.ExitCircuitStmt -> ()
+            | _ -> failwith (label ^ " expected EXIT-CIRCUIT after branch"));
+            assert_midnight_branch_field_ledger_write_ir label model_program
+              model_entry model_branch parsed
         | [ model_disclosure; Model.Stmt_exit_circuit _ ],
           [ parsed_disclosure; parsed_exit ] ->
             assert_midnight_disclosure_statement_intent label model_program
@@ -6532,7 +6648,7 @@ let rec expression_contains_intrinsic intrinsic_name = function
   | Model.Expr_integer _ | Model.Expr_bytes_hex _ | Model.Expr_variable _ ->
       false
 
-let statement_contains_intrinsic intrinsic_name = function
+let rec statement_contains_intrinsic intrinsic_name = function
   | Model.Stmt_assign { target; source; _ }
   | Model.Stmt_disclose { source; target; _ } ->
       expression_contains_intrinsic intrinsic_name source
@@ -6565,6 +6681,12 @@ let statement_contains_intrinsic intrinsic_name = function
            ~default:false
   | Model.Stmt_return { value; _ } ->
       expression_contains_intrinsic intrinsic_name value
+  | Model.Stmt_if { condition; then_statements; else_statements; _ } ->
+      expression_contains_intrinsic intrinsic_name condition
+      || List.exists (statement_contains_intrinsic intrinsic_name)
+           then_statements
+      || List.exists (statement_contains_intrinsic intrinsic_name)
+           else_statements
   | Model.Stmt_reject _ | Model.Stmt_exit_circuit _ | Model.Stmt_goback _ ->
       false
 
@@ -6908,6 +7030,114 @@ let assert_generated_model_skeleton () =
   assert_single_entry_scenario "midnight disclosed Field ledger write model"
     disclosed_field "verified-disclosed-field-success" "passing_field"
     (`Field_text "42");
+  let branch_field =
+    Model.midnight_branch_same_target_ledger_field_program ()
+  in
+  assert_model_ids_nonempty "midnight branch Field ledger write model"
+    branch_field;
+  assert_target "midnight branch Field ledger write model" "MIDNIGHT-ZKIR-V1"
+    branch_field;
+  assert_backend "midnight branch Field ledger write model"
+    "official-direct-zkir" branch_field;
+  if program_contains_intrinsic "PERSISTENT-HASH" branch_field then
+    failwith
+      "midnight branch Field ledger write model must not contain hash intent";
+  (match branch_field.declarations with
+  | [ ledger_output; selector; then_field; else_field ] ->
+      if ledger_output.semantic_domain <> Model.Domain_field then
+        failwith
+          "midnight branch Field ledger write output must preserve Field domain";
+      if ledger_output.privacy_role <> Model.Public_ledger_output then
+        failwith
+          "midnight branch Field ledger write output must be a public ledger output";
+      if selector.semantic_domain <> Model.Domain_integer then
+        failwith
+          "midnight branch Field ledger write selector must preserve integer domain";
+      if selector.privacy_role <> Model.Public_entry_input then
+        failwith
+          "midnight branch Field ledger write selector must be a public entry input";
+      if then_field.semantic_domain <> Model.Domain_field then
+        failwith
+          "midnight branch Field ledger write THEN-FIELD must preserve Field domain";
+      if else_field.semantic_domain <> Model.Domain_field then
+        failwith
+          "midnight branch Field ledger write ELSE-FIELD must preserve Field domain";
+      if then_field.privacy_role <> Model.Public_entry_input then
+        failwith
+          "midnight branch Field ledger write THEN-FIELD must be a public entry input";
+      if else_field.privacy_role <> Model.Public_entry_input then
+        failwith
+          "midnight branch Field ledger write ELSE-FIELD must be a public entry input"
+  | _ ->
+      failwith
+        "midnight branch Field ledger write model must contain four declarations");
+  (match branch_field.entry_points with
+  | [
+   {
+     public_arguments =
+       [
+         { compact_name = "selector"; _ };
+         { compact_name = "then_field"; _ };
+         { compact_name = "else_field"; _ };
+       ];
+     statements =
+       [
+         Model.Stmt_if
+           {
+             condition =
+               Model.Expr_intrinsic_call
+                 {
+                   intrinsic_name = "EQUAL";
+                   semantic_domain = Model.Domain_boolean;
+                   arguments =
+                     [
+                       Model.Expr_variable { compact_name = "selector"; _ };
+                       Model.Expr_integer { value = 1; _ };
+                     ];
+                   _;
+                 };
+             then_statements =
+               [
+                 Model.Stmt_disclose
+                   {
+                     source =
+                       Model.Expr_variable { compact_name = "then_field"; _ };
+                     target =
+                       Model.Expr_variable { compact_name = "current_field"; _ };
+                     _;
+                   };
+               ];
+             else_statements =
+               [
+                 Model.Stmt_disclose
+                   {
+                     source =
+                       Model.Expr_variable { compact_name = "else_field"; _ };
+                     target =
+                       Model.Expr_variable { compact_name = "current_field"; _ };
+                     _;
+                   };
+               ];
+             _;
+           };
+         Model.Stmt_exit_circuit _;
+       ];
+     _;
+   };
+  ] ->
+      ()
+  | _ ->
+      failwith
+        "midnight branch Field ledger write model must branch selector=1 and disclose both arms to CURRENT-FIELD");
+  assert_model_scenario_names "midnight branch Field ledger write scenarios"
+    [ "verified-branch-field-ledger-write-success" ] branch_field;
+  assert_entry_scenario_inputs "midnight branch Field ledger write scenarios"
+    branch_field "verified-branch-field-ledger-write-success"
+    [
+      ("selector", `Integer 1);
+      ("then_field", `Field_text "42");
+      ("else_field", `Field_text "77");
+    ];
   let byte_identity = Model.midnight_byte_identity_program () in
   assert_model_ids_nonempty "midnight byte identity model" byte_identity;
     assert_target "midnight byte identity model" "MIDNIGHT-ZKIR-V1"
@@ -8351,6 +8581,8 @@ let assert_generated_model_invariants () =
       (Model.midnight_disclosed_ledger_bytes_program ());
     assert_program_valid "midnight disclosed Field ledger write model"
       (Model.midnight_disclosed_ledger_field_program ());
+    assert_program_valid "midnight branch Field ledger write model"
+      (Model.midnight_branch_same_target_ledger_field_program ());
     assert_program_valid "midnight Field identity model"
       (Model.midnight_field_identity_program ());
     assert_program_valid "midnight byte identity model"
@@ -8564,6 +8796,41 @@ let assert_generated_model_positive_renderers () =
       "MIDNIGHT-ZKIR-V1" disclosed_field;
     assert_positive_parser_intent "midnight disclosed Field ledger write renderer"
       disclosed_field_model disclosed_field;
+    let branch_field_model =
+      Model.midnight_branch_same_target_ledger_field_program ()
+    in
+    let branch_field =
+      render_positive_or_fail "midnight branch Field ledger write model"
+        branch_field_model
+    in
+    assert_contains_text "midnight branch Field ledger write renderer"
+      "COMPILER-TARGET. MIDNIGHT-ZKIR-V1." branch_field.source;
+    assert_contains_text "midnight branch Field ledger write renderer"
+      "LEDGER-STORAGE SECTION." branch_field.source;
+    assert_contains_text "midnight branch Field ledger write renderer"
+      "01  CURRENT-FIELD PIC 9(78) USAGE IS COMPUTATIONAL-X."
+      branch_field.source;
+    assert_contains_text "midnight branch Field ledger write renderer"
+      "05  SELECTOR PIC 9." branch_field.source;
+    assert_contains_text "midnight branch Field ledger write renderer"
+      "05  THEN-FIELD PIC 9(78) USAGE IS COMPUTATIONAL-X."
+      branch_field.source;
+    assert_contains_text "midnight branch Field ledger write renderer"
+      "05  ELSE-FIELD PIC 9(78) USAGE IS COMPUTATIONAL-X."
+      branch_field.source;
+    assert_contains_text "midnight branch Field ledger write renderer"
+      "ENTRY-POINT SET-FIELD-SELECTED USING SELECTOR THEN-FIELD ELSE-FIELD."
+      branch_field.source;
+    assert_contains_text "midnight branch Field ledger write renderer"
+      "IF SELECTOR EQUAL 1" branch_field.source;
+    assert_contains_text "midnight branch Field ledger write renderer"
+      "MOVE THEN-FIELD TO CURRENT-FIELD WITH DISCLOSURE" branch_field.source;
+    assert_contains_text "midnight branch Field ledger write renderer"
+      "MOVE ELSE-FIELD TO CURRENT-FIELD WITH DISCLOSURE" branch_field.source;
+    assert_rendered_target "midnight branch Field ledger write renderer"
+      "MIDNIGHT-ZKIR-V1" branch_field;
+    assert_positive_parser_intent "midnight branch Field ledger write renderer"
+      branch_field_model branch_field;
     let byte_identity_model = Model.midnight_byte_identity_program () in
     let byte_identity =
       render_positive_or_fail "midnight byte identity model"
@@ -13015,30 +13282,6 @@ let generated_replay_input_json ~contract ~circuit ~entry_arguments
       ("witnessReturns", `List witness_returns);
     ]
 
-let branch_field_ledger_write_replay_input_json () =
-  generated_replay_input_json
-    ~contract:"BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL"
-    ~circuit:"set_field_selected"
-    ~entry_arguments:
-      [
-        `Assoc
-          [
-            ("compactName", `String "selector");
-            ("value", replay_value_integer "1");
-          ];
-        `Assoc
-          [
-            ("compactName", `String "then_field");
-            ("value", replay_value_integer "42");
-          ];
-        `Assoc
-          [
-            ("compactName", `String "else_field");
-            ("value", replay_value_integer "77");
-          ];
-      ]
-    ~ledger_snapshots:[] ~witness_returns:[]
-
 let generated_replay_input_string json =
   Cabol_midnight.Midnight_ir.pp_json json ^ "\n"
 
@@ -16998,7 +17241,9 @@ let replay_program_for_scenario = function
         (render_positive_or_fail "verified disclosed Field ledger write model"
            (Model.midnight_disclosed_ledger_field_program ()))
   | Verified_branch_field_ledger_write_success ->
-      parse_branch_same_target_ledger_field_program ()
+      parse_rendered_source "verified branch Field ledger write model"
+        (render_positive_or_fail "verified branch Field ledger write model"
+           (Model.midnight_branch_same_target_ledger_field_program ()))
   | Verified_witness_hash_disclose_success | Witness_hash_short_return ->
       parse_rendered_source "verified witness hash disclosure model"
         (render_positive_or_fail "verified witness hash disclosure model"
@@ -17288,7 +17533,9 @@ let abi_generated_single_replay_input scenario abi =
         (scenario_name scenario
        ^ " must be routed through a generated model replay scenario")
   | Verified_branch_field_ledger_write_success ->
-      branch_field_ledger_write_replay_input_json ()
+      failwith
+        (scenario_name scenario
+       ^ " must be routed through a generated model replay scenario")
   | Verified_witness_hash_disclose_success | Witness_hash_short_return ->
       failwith
         (scenario_name scenario

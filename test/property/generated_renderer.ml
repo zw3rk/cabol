@@ -288,6 +288,7 @@ let render_persistent_hash_statement program = function
         ]
   | Model.Stmt_assign { statement_id; _ }
   | Model.Stmt_call { statement_id; _ }
+  | Model.Stmt_if { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_string_delimited_by_operand { statement_id; _ }
   | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
@@ -416,6 +417,7 @@ let render_variable_disclosure_statement program = function
         ]
   | Model.Stmt_assign { statement_id; _ }
   | Model.Stmt_call { statement_id; _ }
+  | Model.Stmt_if { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_string_delimited_by_operand { statement_id; _ }
   | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
@@ -473,6 +475,7 @@ let disclosure_variable_declarations program = function
         ]
   | Model.Stmt_assign { statement_id; _ }
   | Model.Stmt_call { statement_id; _ }
+  | Model.Stmt_if { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_string_delimited_by_operand { statement_id; _ }
   | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
@@ -577,6 +580,265 @@ let render_midnight_disclosed_ledger_write_program program =
               "Midnight disclosed-write renderer expects one entry point";
         ]
 
+let render_branch_condition program = function
+  | Model.Expr_intrinsic_call
+      {
+        intrinsic_name = "EQUAL";
+        arguments =
+          [
+            Model.Expr_variable selector;
+            Model.Expr_integer { value = 1; _ };
+          ];
+        semantic_domain = Model.Domain_boolean;
+        _;
+      } -> (
+      match expression_variable_source program selector.compact_name with
+      | Ok selector_name ->
+          Ok (Printf.sprintf "%s EQUAL 1" selector_name)
+      | Error error -> Error [ error ])
+  | expression ->
+      Error
+        [
+          render_error ~model_id:(Model.id_of_expression expression)
+            ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight branch ledger-write renderer expects SELECTOR EQUAL \
+               1 condition";
+        ]
+
+let render_nested_variable_disclosure_statement ~indent program = function
+  | Model.Stmt_disclose
+      {
+        source = Model.Expr_variable source;
+        target = Model.Expr_variable target;
+        _;
+      } -> (
+      match
+        ( expression_variable_source program source.compact_name,
+          expression_variable_source program target.compact_name )
+      with
+      | Ok source_name, Ok target_name ->
+          Ok
+            (Printf.sprintf "%sMOVE %s TO %s WITH DISCLOSURE" indent
+               source_name target_name)
+      | Error error, _ | _, Error error -> Error [ error ])
+  | Model.Stmt_disclose { statement_id; _ } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight branch ledger-write renderer expects variable \
+               disclosure branches";
+        ]
+  | Model.Stmt_assign { statement_id; _ }
+  | Model.Stmt_call { statement_id; _ }
+  | Model.Stmt_if { statement_id; _ }
+  | Model.Stmt_string_delimited_by_size { statement_id; _ }
+  | Model.Stmt_string_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_inspect_replacing { statement_id; _ }
+  | Model.Stmt_inspect_tallying { statement_id; _ }
+  | Model.Stmt_reject { statement_id; _ }
+  | Model.Stmt_return { statement_id; _ }
+  | Model.Stmt_exit_circuit { statement_id }
+  | Model.Stmt_goback { statement_id } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight branch ledger-write renderer expected disclosure in \
+               branch body";
+        ]
+
+let branch_disclosure_compacts = function
+  | Model.Stmt_disclose
+      {
+        source = Model.Expr_variable source;
+        target = Model.Expr_variable target;
+        _;
+      } ->
+      Some (source.compact_name, target.compact_name)
+  | _ -> None
+
+let render_branch_if_statement program = function
+  | Model.Stmt_if
+      {
+        condition;
+        then_statements = [ then_disclosure ];
+        else_statements = [ else_disclosure ];
+        _;
+      } -> (
+      match
+        ( render_branch_condition program condition,
+          render_nested_variable_disclosure_statement ~indent:"        " program
+            then_disclosure,
+          render_nested_variable_disclosure_statement ~indent:"        " program
+            else_disclosure,
+          branch_disclosure_compacts then_disclosure,
+          branch_disclosure_compacts else_disclosure )
+      with
+      | ( Ok condition_source,
+          Ok then_line,
+          Ok else_line,
+          Some ("then_field", then_target),
+          Some ("else_field", else_target) )
+        when String.equal then_target "current_field"
+             && String.equal else_target "current_field" ->
+          Ok
+            [
+              Printf.sprintf "    IF %s" condition_source;
+              then_line;
+              "    ELSE";
+              else_line;
+              "    END-IF.";
+            ]
+      | Error errors, _, _, _, _
+      | _, Error errors, _, _, _
+      | _, _, Error errors, _, _ ->
+          Error errors
+      | _ ->
+          Error
+            [
+              render_error ~model_id:program.Model.program_id
+                ~code:"CABOL-RENDER-SHAPE"
+                ~message:
+                  "Midnight branch ledger-write renderer expects THEN-FIELD \
+                   and ELSE-FIELD disclosed to CURRENT-FIELD";
+            ])
+  | Model.Stmt_if { statement_id; _ } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight branch ledger-write renderer expects one disclosure \
+               in each branch";
+        ]
+  | Model.Stmt_assign { statement_id; _ }
+  | Model.Stmt_call { statement_id; _ }
+  | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_string_delimited_by_size { statement_id; _ }
+  | Model.Stmt_string_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_inspect_replacing { statement_id; _ }
+  | Model.Stmt_inspect_tallying { statement_id; _ }
+  | Model.Stmt_reject { statement_id; _ }
+  | Model.Stmt_return { statement_id; _ }
+  | Model.Stmt_exit_circuit { statement_id }
+  | Model.Stmt_goback { statement_id } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight branch ledger-write renderer expected IF before \
+               EXIT-CIRCUIT";
+        ]
+
+let render_midnight_branch_same_target_ledger_field_program program =
+  match program.Model.entry_points with
+  | [ entry ] -> (
+      match (entry.public_arguments, entry.statements) with
+      | ( [ selector; then_field; else_field ],
+          [ branch; Model.Stmt_exit_circuit _ ] ) -> (
+          let ledger_outputs =
+            program.declarations
+            |> List.filter (fun declaration ->
+                   declaration.Model.privacy_role = Model.Public_ledger_output)
+          in
+          match
+            ( ledger_outputs,
+              render_declaration_list render_declaration ledger_outputs,
+              render_declaration ~level:"    05" selector,
+              render_declaration ~level:"    05" then_field,
+              render_declaration ~level:"    05" else_field,
+              render_branch_if_statement program branch )
+          with
+          | ( [ ledger_output ],
+              Ok [ ledger_line ],
+              Ok selector_line,
+              Ok then_line,
+              Ok else_line,
+              Ok branch_lines )
+            when String.equal ledger_output.compact_name "current_field"
+                 && String.equal selector.compact_name "selector"
+                 && String.equal then_field.compact_name "then_field"
+                 && String.equal else_field.compact_name "else_field" ->
+              let source =
+                concat_lines
+                  ([
+                     "IDENTIFICATION DIVISION.";
+                     Printf.sprintf "CONTRACT-ID. %s."
+                       program.contract_name;
+                     "";
+                     "ENVIRONMENT DIVISION.";
+                     "CONFIGURATION SECTION.";
+                     "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+                     "";
+                     "DATA DIVISION.";
+                     "LEDGER-STORAGE SECTION.";
+                     ledger_line;
+                     "";
+                     "LINKAGE SECTION.";
+                     Printf.sprintf "01  %s-INPUTS." entry.source_name;
+                     selector_line;
+                     then_line;
+                     else_line;
+                     "";
+                     "PROCEDURE DIVISION.";
+                     Printf.sprintf
+                       "ENTRY-POINT %s USING SELECTOR THEN-FIELD ELSE-FIELD."
+                       entry.source_name;
+                   ]
+                  @ branch_lines
+                  @ [
+                      "    EXIT-CIRCUIT.";
+                      "";
+                      Printf.sprintf "END CONTRACT %s."
+                        program.contract_name;
+                    ])
+              in
+              Ok
+                {
+                  renderer_id = positive_renderer_id;
+                  program_id = program.program_id;
+                  contract_name = program.contract_name;
+                  target = program.target;
+                  source;
+                  source_model_ids = all_ids program;
+                }
+          | _, Error errors, _, _, _, _ ->
+              Error errors
+          | _, _, Error error, _, _, _
+          | _, _, _, Error error, _, _
+          | _, _, _, _, Error error, _ ->
+              Error [ error ]
+          | _, _, _, _, _, Error errors ->
+              Error errors
+          | _ ->
+              Error
+                [
+                  render_error ~model_id:entry.entry_id
+                    ~code:"CABOL-RENDER-SHAPE"
+                    ~message:
+                      "Midnight branch ledger-write renderer expects one \
+                       CURRENT-FIELD ledger output and selector/then/else \
+                       public arguments";
+                ])
+      | _ ->
+          Error
+            [
+              render_error ~model_id:entry.entry_id ~code:"CABOL-RENDER-SHAPE"
+                ~message:
+                  "Midnight branch ledger-write renderer expects IF followed \
+                   by EXIT-CIRCUIT";
+            ])
+  | _ ->
+      Error
+        [
+          render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight branch ledger-write renderer expects one entry point";
+        ]
+
 let render_initialized_constant_declaration declaration =
   let source_text = String.trim declaration.Model.spelling.source_text in
   if source_text = "" then render_declaration declaration
@@ -610,6 +872,7 @@ let render_witness_call_statement program = function
         ]
   | Model.Stmt_assign { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_if { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_string_delimited_by_operand { statement_id; _ }
   | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
@@ -667,6 +930,7 @@ let render_persistent_hash_assignment_statement program = function
         ]
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_if { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_string_delimited_by_operand { statement_id; _ }
   | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
@@ -911,6 +1175,7 @@ let render_return_statement program = function
   | Model.Stmt_assign { statement_id; _ }
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_if { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_string_delimited_by_operand { statement_id; _ }
   | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
@@ -966,6 +1231,7 @@ let render_string_delimited_by_size_statement program = function
   | Model.Stmt_assign { statement_id; _ }
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_if { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
@@ -1033,6 +1299,7 @@ let render_string_delimited_by_operand_statement program = function
   | Model.Stmt_assign { statement_id; _ }
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_if { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
@@ -1111,6 +1378,7 @@ let render_unstring_delimited_by_operand_statement program = function
   | Model.Stmt_assign { statement_id; _ }
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_if { statement_id; _ }
   | Model.Stmt_inspect_replacing { statement_id; _ }
   | Model.Stmt_inspect_tallying { statement_id; _ }
   | Model.Stmt_reject { statement_id; _ }
@@ -1186,6 +1454,7 @@ let render_constant_arithmetic_assignment_statement program = function
         ]
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_if { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_string_delimited_by_operand { statement_id; _ }
   | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
@@ -1244,6 +1513,7 @@ let render_identity_assignment_statement program = function
         ]
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_if { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_string_delimited_by_operand { statement_id; _ }
   | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
@@ -1308,6 +1578,7 @@ let identity_assignment_declarations program = function
         ]
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_if { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_string_delimited_by_operand { statement_id; _ }
   | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
@@ -2180,6 +2451,7 @@ let render_runtime_pointer_move_statement program = function
         ]
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_if { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_string_delimited_by_operand { statement_id; _ }
   | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
@@ -2467,6 +2739,7 @@ let render_length_of_assignment_statement program = function
         ]
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_if { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_string_delimited_by_operand { statement_id; _ }
   | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
@@ -2620,6 +2893,7 @@ let render_slice_bytes_assignment_statement program = function
         ]
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_if { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_string_delimited_by_operand { statement_id; _ }
   | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
@@ -2769,6 +3043,7 @@ let render_index_access_assignment_statement program = function
         ]
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_if { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_string_delimited_by_operand { statement_id; _ }
   | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
@@ -2911,6 +3186,7 @@ let render_variable_move_statement program = function
         ]
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_if { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_string_delimited_by_operand { statement_id; _ }
   | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
@@ -2964,6 +3240,7 @@ let render_inspect_replacing_statement program = function
   | Model.Stmt_assign { statement_id; _ }
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_if { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_string_delimited_by_operand { statement_id; _ }
   | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
@@ -3011,6 +3288,7 @@ let render_inspect_tallying_statement program = function
   | Model.Stmt_assign { statement_id; _ }
   | Model.Stmt_call { statement_id; _ }
   | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_if { statement_id; _ }
   | Model.Stmt_string_delimited_by_size { statement_id; _ }
   | Model.Stmt_string_delimited_by_operand { statement_id; _ }
   | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
@@ -3660,6 +3938,10 @@ let render_midnight_program program =
     String.equal program.Model.program_id
       "model:program:midnight:read-only-ledger-group-leaf"
   then render_midnight_read_only_ledger_group_leaf_program program
+  else if
+    String.equal program.Model.program_id
+      "model:program:midnight:branch-field-ledger-write"
+  then render_midnight_branch_same_target_ledger_field_program program
   else if
     String.equal program.Model.program_id
       "model:program:midnight:string-fixed-byte-concat"
