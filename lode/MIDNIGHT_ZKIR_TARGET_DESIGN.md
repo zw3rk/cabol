@@ -11880,7 +11880,12 @@ expression IDs, receiver/index operand types, and nested receiver/index
 expression nodes. The result type is derived from the receiver expression
 type, not only from declared receiver names, so nested supported byte
 expressions such as `slice<3>(source_value, 1)[input_idx]` type as
-`Bytes<1>` and can remain direct-handoff ready. Collection and byte
+`Bytes<1>` and can remain direct-handoff ready. Expression precedence is
+part of this contract: a complete
+`slice<N>(...)` call must yield to an enclosing `[...]` suffix or
+top-level binary operator, so delimiter guards such as
+`slice<1>(source_value, 0) == delim` remain `binary-op` rows with typed
+slice children instead of malformed slice rows. Collection and byte
 expression nodes preserve the
 operand type metadata needed by later raw lowering: map/key types for
 `map.lookup`, receiver/needle types for `.length`, `.includes`, and

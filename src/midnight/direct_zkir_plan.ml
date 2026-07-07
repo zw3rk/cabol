@@ -1017,6 +1017,24 @@ let parse_slice compact =
   let compact = trim compact in
   let prefix = "slice<" in
   let prefix_len = String.length prefix in
+  let rec next_non_space_idx idx =
+    if idx >= String.length compact then None
+    else
+      match compact.[idx] with
+      | ' ' | '\t' | '\r' | '\n' -> next_non_space_idx (idx + 1)
+      | _ -> Some idx
+  in
+  let trailing_starts_with_operator idx =
+    let operators =
+      [ "||"; "&&"; "=="; "!="; ">="; "<="; "+"; "-"; "*"; "/"; "<"; ">" ]
+    in
+    List.exists
+      (fun op ->
+        let len = String.length op in
+        idx + len <= String.length compact
+        && String.sub compact idx len = op)
+      operators
+  in
   if
     String.length compact > prefix_len
     && String.sub compact 0 prefix_len = prefix
@@ -1072,6 +1090,17 @@ let parse_slice compact =
                       slice_offset = int_of_string_opt offset_text;
                       slice_call_shape_supported = true;
                     }
+              | _ -> Some base)
+          | Some close_paren -> (
+              match next_non_space_idx (close_paren + 1) with
+              | Some bracket_start when compact.[bracket_start] = '[' -> (
+                  match find_matching_bracket compact bracket_start with
+                  | Some close_bracket
+                    when close_bracket = String.length compact - 1 ->
+                      None
+                  | _ -> Some base)
+              | Some op_start when trailing_starts_with_operator op_start ->
+                  None
               | _ -> Some base)
           | _ -> Some base)
   else None

@@ -36255,6 +36255,8 @@ let test_midnight_direct_plan_types_indexed_slice_receiver _ =
     "unsupported-assignment-type" direct_plan;
   assert_not_contains "indexed slice plan has no index receiver blocker"
     "unsupported-index-access-receiver-type" direct_plan;
+  assert_not_contains "indexed slice plan has no slice shape blocker"
+    "unsupported-slice-call-shape" direct_plan;
   assert_not_contains "indexed slice plan has no compact fallback"
     "compact-expression-fallback" direct_plan;
   let direct_raw_artifact =

@@ -374,6 +374,13 @@ blocked.
 Straight-line fixed-width runtime `STRING` and `UNSTRING` source shapes,
 including bounded `WITH POINTER` forms, now promote for the first narrow
 official IrSource subset.
+The direct-plan expression parser now treats `slice<N>(...)` as a child
+when it is followed by an enclosing indexed read or binary operator. This
+keeps nested shapes such as `slice<3>(source_value, 1)[input_idx]` and
+runtime delimiter guards such as `slice<1>(source_value, 0) == delim`
+typed as `index-access` / `binary-op` parent nodes with structured slice
+children, instead of misclassifying the whole expression as a malformed
+slice and blocking direct handoff readiness.
 The emitter tracks fixed byte constants through local references and
 byte bindings, falls back to declaration constants when necessary, emits
 constant `slice-output` chunks for delimiter-selected prefixes, and
@@ -6784,7 +6791,9 @@ stay structured but block with `unsupported-slice-call-shape`,
 `unsupported-slice-width-shape`, `unsupported-slice-dynamic-offset`,
 `unsupported-slice-offset-shape`, `unsupported-slice-source-type`,
 `unsupported-slice-width`, `unsupported-slice-offset`, or
-`unsupported-slice-bounds`.
+`unsupported-slice-bounds`. A syntactically complete slice call followed
+by an outer index or binary operator is not itself malformed; the parent
+expression owns the outer shape and the slice remains a typed child.
 Map lookups are direct-ready only when the receiver is a declared
 `MAP-OF` value and the key type matches the declared map key type;
 otherwise they stay structured but block with
