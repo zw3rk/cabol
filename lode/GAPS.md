@@ -2057,6 +2057,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > past source Blasterization and preparation; the next useful Bank-09
 > work remains the mapped-input CEK continuation or a materially smaller
 > branch-local bridge, not another fresh full replay.
+> A follow-up local proof-fastpath patch now sends nonempty
+> `cabolRunDataListOpResidual` operation-2 branches through
+> `cabolContinueValueSuccess`, matching the nil branch instead of leaving
+> a raw `cabolContinueValue` state. The generated patch shape is covered
+> by `make test-blaster-manifest-runner`, and the patched
+> `Blaster.Optimize.Rewriting.OptimizeApp` module built in the preserved
+> `/tmp/cabol-bank09-indexed-turn/bank-09-twin-bank.blaster` workspace.
+> This did not close Bank-09: after stale theorem artifacts were removed,
+> a clean direct `CabolBlaster.TheoremsIndexedTrace` rebuild still timed
+> out under 420s with no fresh `.olean`, and direct
+> `CabolBlaster.Optimize` still timed out under 180s. Keep Bank-09 open
+> on a deeper mapped-input CEK continuation bridge.
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
 > scratch bounded-list splitting plus broad simplification also timed out.

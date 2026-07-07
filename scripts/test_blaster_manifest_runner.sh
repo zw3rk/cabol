@@ -935,6 +935,8 @@ assert_contains "$proof_fastpath_opt_app" "def cabolOptimizeSuccessStateSimplifi
 assert_contains "$proof_fastpath_opt_app" "private partial def cabolEvalTermSuccess"
 assert_contains "$proof_fastpath_opt_app" "private partial def cabolApplyBuiltinSuccess?"
 assert_contains "$proof_fastpath_opt_app" "private partial def cabolContinueValueSuccess"
+assert_contains "$proof_fastpath_opt_app" "private partial def cabolResidualListCasesProp"
+assert_contains "$proof_fastpath_opt_app" "some (cabolResidualListCasesProp cabolDataType xs nilCase consProp)"
 assert_contains "$proof_fastpath_opt_app" "cabolHasHead b cabolBuiltinFunIfThenElseName"
 assert_contains "$proof_fastpath_opt_app" "cabolHasHead frame cabolFrameRightApplicationOfValueName"
 assert_contains "$proof_fastpath_opt_app" "cabolExpectedArgsNeedsQuote? eta"

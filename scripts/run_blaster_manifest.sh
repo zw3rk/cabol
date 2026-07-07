@@ -2761,6 +2761,24 @@ private partial def cabolResidualListCasesSuccess
     mkAppN (mkConst ``List.casesOn [levelOne, levelZero])
       #[elem, motive, xs, nilCase, consCase]
 
+private partial def cabolResidualListCasesProp
+    (elem xs nilCase consProp : Expr) : Expr :=
+  if cabolHasHead xs ``List.nil then
+    nilCase
+  else if cabolHasHead xs ``List.cons then
+    match xs.getAppArgs[1]?, xs.getAppArgs[2]? with
+    | some head, some tail =>
+        (consProp.instantiate1 tail).instantiate1 head
+    | _, _ => nilCase
+  else
+    let listType := cabolListType elem
+    let motive := cabolPropMotive listType
+    let consCase :=
+      mkLambda `head BinderInfo.default elem
+        (mkLambda `tail BinderInfo.default listType consProp)
+    mkAppN (mkConst ``List.casesOn [levelOne, levelZero])
+      #[elem, motive, xs, nilCase, consCase]
+
 private partial def cabolRunDataListOpResidualSuccess?
     (remaining stack op xs : Expr) : Option Expr :=
   match cabolNatLit? op with
@@ -2784,12 +2802,12 @@ private partial def cabolRunDataListOpResidualSuccess?
       let nilCase :=
         cabolContinueValueSuccess remaining stack
           (cabolMkVCon (cabolMkConstBool true))
-      let consBody :=
-        cabolMkContinueValueState
+      let consProp :=
+        cabolContinueValueSuccess
           (cabolUnderBinders remaining 2)
           (cabolUnderBinders stack 2)
           (cabolMkVCon (cabolMkConstBool false))
-      some (cabolResidualListCasesSuccess cabolDataType xs nilCase consBody)
+      some (cabolResidualListCasesProp cabolDataType xs nilCase consProp)
   | _ => none
 
 private partial def cabolRunPairDataListOpResidualSuccess?
@@ -2818,12 +2836,12 @@ private partial def cabolRunPairDataListOpResidualSuccess?
       let nilCase :=
         cabolContinueValueSuccess remaining stack
           (cabolMkVCon (cabolMkConstBool true))
-      let consBody :=
-        cabolMkContinueValueState
+      let consProp :=
+        cabolContinueValueSuccess
           (cabolUnderBinders remaining 2)
           (cabolUnderBinders stack 2)
           (cabolMkVCon (cabolMkConstBool false))
-      some (cabolResidualListCasesSuccess elem xs nilCase consBody)
+      some (cabolResidualListCasesProp elem xs nilCase consProp)
   | _ => none
 
 private partial def cabolRunConstListOpResidualSuccess?
@@ -2849,12 +2867,12 @@ private partial def cabolRunConstListOpResidualSuccess?
       let nilCase :=
         cabolContinueValueSuccess remaining stack
           (cabolMkVCon (cabolMkConstBool true))
-      let consBody :=
-        cabolMkContinueValueState
+      let consProp :=
+        cabolContinueValueSuccess
           (cabolUnderBinders remaining 2)
           (cabolUnderBinders stack 2)
           (cabolMkVCon (cabolMkConstBool false))
-      some (cabolResidualListCasesSuccess cabolConstType xs nilCase consBody)
+      some (cabolResidualListCasesProp cabolConstType xs nilCase consProp)
   | _ => none
 
 private partial def cabolRunUnMapDataResidualSuccess?

@@ -4304,6 +4304,16 @@ dependencies.
   leaves the same private `txInfoInputsToListData.go✝` residual. The next
   Bank-09 step is therefore to resolve the theorem/source/compiled-branch
   alignment before retrying strict proof closure.
+  A later proof-fastpath follow-up made operation-2 nonempty
+  `cabolRunDataListOpResidual` branches recurse through
+  `cabolContinueValueSuccess`, matching the nil-branch behavior and
+  covered by `make test-blaster-manifest-runner`. The patched
+  `OptimizeApp` module built in the preserved indexed Bank-09 workspace,
+  but a clean `CabolBlaster.TheoremsIndexedTrace` rebuild still timed out
+  under 420s with no fresh theorem artifact, and direct
+  `CabolBlaster.Optimize` still timed out under 180s. Treat this as
+  support progress only; Bank-09 still needs a deeper mapped-input CEK
+  continuation bridge or smaller branch-local proof.
   A follow-up fresh non-reused Bank-09 run in
   `/tmp/cabol-bank09-normalized-residual/bank-09-twin-bank.blaster`
   rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, but strict

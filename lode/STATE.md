@@ -1755,6 +1755,22 @@ the same scratch dependency patch still leaves two
 longer appears in that trace scan, but the theorem remains open below
 the full mapped-input CEK continuation.
 
+2026-07-07 bank-09 op-2 residual continuation follow-up: the local
+proof-fastpath patch now reduces the nonempty branch of
+`cabolRunDataListOpResidual` operation 2 through
+`cabolContinueValueSuccess`, matching the existing nil-branch treatment
+instead of re-wrapping a raw `cabolContinueValue` state. The generated
+patch shape is covered by `make test-blaster-manifest-runner`, and the
+patched `Blaster.Optimize.Rewriting.OptimizeApp` module built in the
+preserved `/tmp/cabol-bank09-indexed-turn/bank-09-twin-bank.blaster`
+workspace. This is support progress, not Bank-09 closure: after deleting
+the stale `TheoremsIndexedTrace` artifacts, a clean direct
+`CabolBlaster.TheoremsIndexedTrace` rebuild still timed out under a
+420s shell cap with no fresh `.olean`, and a direct
+`CabolBlaster.Optimize` replay in the same workspace timed out under
+180s. Keep the remaining Bank-09 work on a deeper mapped-input CEK
+continuation bridge or a smaller branch-local proof.
+
 2026-07-02 bank-10 focused follow-up: a fresh generated-project run
 after the bank-input lovelace witness rebuilds `CabolBlaster.Prepared`,
 `Obligations`, and `Diagnostics` for the nonrecursive 116,917-byte /
