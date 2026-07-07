@@ -90,7 +90,19 @@ official text, manifests, proof indexes, proof-tool/proof-runner
 lifecycle reports, backend readiness, and standalone replay artifacts.
 That decision now also records the selected serializer/proof-tool binary
 name (`zkir`) and selected proof-runner binary name
-(`midnight-proof-runner`).
+(`midnight-proof-runner`). It also includes structured
+`selectedContractEvidence` rows for the selected ledger package,
+serializer, proof-tool, and proof-runner contracts, plus an
+`observedNotSelectedEvidence` row for the ledger-v9 / ZKIR 2.2
+pre-release line. The selected rows intentionally keep
+`publicExecutionEvidenceStatus:
+pending-audited-real-tool-contract`; they are synchronized pin-contract
+evidence, not audited real-runner proof. The ledger package,
+serializer, and proof-tool rows are `public-source-backed`; the
+proof-runner row remains explicitly
+`public-runner-contract-evidence-unavailable`,
+`not-release-eligible-without-audited-runner-evidence`, and
+`test-harness-only`.
 Verified serializer, proof-tool, and proof-runner pins must now match the
 selected stable contract name/version and exact source URI/ref/digest
 before they can be trusted; they also must match the selected binary name

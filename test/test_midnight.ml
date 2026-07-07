@@ -2702,6 +2702,31 @@ let test_midnight_backend_mode_selection_is_explicit _ =
   assert_contains "official readiness records selected proof runner binary"
     {|"selectedProofRunnerBinaryToolName": "midnight-proof-runner"|}
     official_manifest;
+  assert_contains
+    "official readiness records structured selected contract evidence"
+    {|"selectedContractEvidence": [|} official_manifest;
+  assert_contains "official readiness records structured evidence status"
+    {|"selectedContractEvidenceStatus": "selected-public-contracts-structured-audited-execution-pending"|}
+    official_manifest;
+  assert_contains "official readiness records ledger package evidence"
+    {|"evidenceKind": "selected-ledger-package"|} official_manifest;
+  assert_contains "official readiness records serializer evidence row"
+    {|"contractKind": "zkir-ir-serializer"|} official_manifest;
+  assert_contains "official readiness records proof tool evidence row"
+    {|"contractKind": "proof-artifact-compiler"|} official_manifest;
+  assert_contains "official readiness records proof runner evidence row"
+    {|"contractKind": "proof-runner-replay"|} official_manifest;
+  assert_contains "official readiness keeps audited execution pending"
+    {|"publicExecutionEvidenceStatus": "pending-audited-real-tool-contract"|}
+    official_manifest;
+  assert_contains "official readiness records source-backed evidence rows"
+    {|"evidenceSourceStatus": "public-source-backed"|} official_manifest;
+  assert_contains "official readiness records runner evidence unavailable"
+    {|"evidenceSourceStatus": "public-runner-contract-evidence-unavailable"|}
+    official_manifest;
+  assert_contains "official readiness records runner release blocker"
+    {|"releaseEligibility": "not-release-eligible-without-audited-runner-evidence"|}
+    official_manifest;
   assert_contains "official readiness records prerelease ledger-v9"
     {|"ledger": "ledger-v9"|} official_manifest;
   assert_contains "official readiness records prerelease zkir 2.2.0"
@@ -2827,6 +2852,14 @@ let test_midnight_backend_mode_selection_is_explicit _ =
     official_proof_index;
   assert_contains "official proof index records selected proof runner binary"
     {|"selectedProofRunnerBinaryToolName": "midnight-proof-runner"|}
+    official_proof_index;
+  assert_contains
+    "official proof index records structured selected contract evidence"
+    {|"selectedContractEvidence": [|} official_proof_index;
+  assert_contains "official proof index records proof runner evidence row"
+    {|"contractKind": "proof-runner-replay"|} official_proof_index;
+  assert_contains "official proof index records runner evidence unavailable"
+    {|"evidenceSourceStatus": "public-runner-contract-evidence-unavailable"|}
     official_proof_index;
   assert_contains "official proof index records backend consistency"
     {|"backendModeConsistency": {|} official_proof_index;
@@ -12637,6 +12670,24 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"rawZkirEmitted": true|} verified_replay_artifact;
   assert_contains "verified standalone replay artifact records external decision"
     {|"externalContractDecision": {|} verified_replay_artifact;
+  assert_contains
+    "verified standalone replay artifact records structured selected contract evidence"
+    {|"selectedContractEvidence": [|} verified_replay_artifact;
+  assert_contains
+    "verified standalone replay artifact records proof runner evidence row"
+    {|"contractKind": "proof-runner-replay"|} verified_replay_artifact;
+  assert_contains
+    "verified standalone replay artifact records audited runner evidence pending"
+    {|"trustBoundary": "pin-validation-only-until-audited-runner-evidence"|}
+    verified_replay_artifact;
+  assert_contains
+    "verified standalone replay artifact records public runner evidence unavailable"
+    {|"evidenceSourceStatus": "public-runner-contract-evidence-unavailable"|}
+    verified_replay_artifact;
+  assert_contains
+    "verified standalone replay artifact records runner harness status"
+    {|"currentHarnessStatus": "test-harness-only"|}
+    verified_replay_artifact;
   assert_contains "verified standalone replay artifact records stable ledger"
     {|"selectedLedger": "ledger-v8"|} verified_replay_artifact;
   assert_contains "verified standalone replay artifact records selected proof runner"

@@ -4650,7 +4650,18 @@ stable `ledger-v8`, `@midnight-ntwrk/ledger-v8` 8.0.3, `midnight-zkir`
 `midnight-zkir-proof-artifact-compile-v1`, and
 `midnight-zkir-proof-runner-replay-v1`; it also selects `zkir` as the
 serializer/proof-tool binary and `midnight-proof-runner` as the replay
-binary. `ledger-v9` / ZKIR 2.2.0 is
+binary. It now also carries a structured `selectedContractEvidence`
+array with one row each for the selected ledger package, ZKIR IrSource
+serializer, proof-artifact compiler, and proof-runner replay contract.
+Those rows repeat the selected authority, URI/ref/digest evidence,
+contract identity, binary/tool surface, accepted input suffixes, and
+generated output suffixes, while marking public execution evidence as
+pending audited real-tool/runner evidence. The ledger package,
+serializer, and proof-tool rows are marked `public-source-backed`; the
+proof-runner row is deliberately weaker, with
+`public-runner-contract-evidence-unavailable`,
+`not-release-eligible-without-audited-runner-evidence`, and
+`test-harness-only`. `ledger-v9` / ZKIR 2.2.0 is
 recorded only as `observed-not-selected` pre-release evidence. CABOL
 mirrors this evidence as
 `publicZkirCrate`, `publicZkirCrateVersion`, `publicIrSourceTag`,
