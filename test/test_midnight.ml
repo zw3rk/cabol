@@ -4260,6 +4260,7 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
   let runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'probe\\n' >> \"$0.version-count\"\n\
      \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
      \  exit 0\n\
      fi\n\
@@ -4272,6 +4273,14 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
      fi\n\
      printf 'proof runner replay should not run during compile\\n' >&2\n\
      exit 41\n"
+  in
+  let runner_version_probe_count dir =
+    let path = Filename.concat dir "fake-midnight-proof-runner.version-count" in
+    if Sys.file_exists path then
+      read_file path |> String.split_on_char '\n'
+      |> List.filter (fun line -> String.trim line <> "")
+      |> List.length
+    else 0
   in
   let pure_hash_replay_input ?version_field ?(extra_top_level_fields = "")
       ?entry_arguments_section ?ledger_snapshots_section ?witness_returns_section
@@ -10038,8 +10047,14 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     success_manifest;
   assert_contains "proof runner contract records version probe success"
     {|"versionProbeStatus": "version-probe-succeeded"|} success_manifest;
+  assert_contains "proof runner contract records fresh version probe"
+    {|"versionProbeReuseStatus": "fresh-version-probe"|} success_manifest;
+  assert_contains "proof runner contract records version probe was not reused"
+    {|"versionProbeReused": false|} success_manifest;
   assert_contains "proof runner contract records version output"
     {|"toolVersion": "fake-midnight-proof-runner 1.0"|} success_manifest;
+  assert_equal ~msg:"preflight without replay probes runner once" 1
+    (runner_version_probe_count success_dir);
   assert_contains "proof runner contract records ready status"
     {|"status": "proof-runner-contract-ready-runtime-inputs-required"|}
     success_manifest;
@@ -12446,6 +12461,13 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_contains "verified proof runner records official success policy"
     {|"officialSuccessPolicy": "pinning-alone-never-produces-official-success; text, binary/key, replay, verifier, and verified runner gates must all pass"|}
     verified_replay_manifest;
+  assert_contains "verified proof runner replay reuses preflight version probe"
+    {|"versionProbeReuseStatus": "reused-preflight-version-probe"|}
+    verified_replay_manifest;
+  assert_contains "verified proof runner replay marks reused version probe"
+    {|"versionProbeReused": true|} verified_replay_manifest;
+  assert_equal ~msg:"verified replay reuses preflight runner probe" 1
+    (runner_version_probe_count verified_replay_dir);
   assert_contains "verified proof runner contract records pinned authority"
     {|"pinnedOfficialProofRunnerAuthority": "midnight-official"|}
     verified_replay_manifest;
@@ -12521,6 +12543,9 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     {|"proofRunnerSuccessTrusted": true|} verified_replay_artifact;
   assert_contains "verified standalone replay artifact records gate"
     {|"officialSuccessGateStatus": "proof-runner-success-trusted"|}
+    verified_replay_artifact;
+  assert_contains "verified standalone replay artifact records reused probe"
+    {|"versionProbeReuseStatus": "reused-preflight-version-probe"|}
     verified_replay_artifact;
   assert_contains "verified standalone replay artifact records promotion gate"
     {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}

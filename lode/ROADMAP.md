@@ -271,6 +271,11 @@ shape. Observed contract rejection is reported as
 stable `MIDNIGHT-CONTRACT-REJECT` code, the authored
 `contractRejectCode`, and explicit `observedFailure: true`, keeping it
 separate from verifier rejection and static declared rejection points.
+Replay compiles now reuse the same-compile proof-runner preflight version
+probe when the command and version argument are unchanged, and the
+proof-runner contract / standalone replay artifact expose
+`versionProbeReuseStatus` plus `versionProbeReused` so cached replay
+execution is machine-visible.
 The manifest and proof index now also carry an additive
 `officialDirectProofRunnerMachine` summary with the proof-runner replay
 artifact name, `machineStatus`, `machineDiagnostics`, and

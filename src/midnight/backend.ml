@@ -2967,9 +2967,17 @@ type official_proof_tool_lifecycle_result = {
   proof_lifecycle_json : Yojson.Safe.t;
 }
 
+type captured_command_result = {
+  captured_command : string;
+  captured_exit_code : int;
+  captured_stdout : string;
+  captured_stderr : string;
+}
+
 type official_proof_runner_contract_result = {
   proof_runner_status : string;
   proof_runner_version_probe_status : string;
+  proof_runner_version_probe_result : captured_command_result option;
   proof_runner_tool_version : string option;
   proof_runner_ready_for_replay : bool;
   proof_runner_invoked : bool;
@@ -3997,13 +4005,6 @@ let official_fake_serializer_lifecycle_disabled_json =
       ("rawZkirEmitted", `Bool false);
       ("failures", `List []);
     ]
-
-type captured_command_result = {
-  captured_command : string;
-  captured_exit_code : int;
-  captured_stdout : string;
-  captured_stderr : string;
-}
 
 let read_file_if_exists path =
   if Sys.file_exists path then
@@ -11504,9 +11505,10 @@ let proof_output_validation_json ~expected_circuit ~output_contract
       in
       (base_fields ~status:"proof-output-invalid-json" ~failures (), failures)
 
-let official_proof_runner_contract_result ?proof_artifacts_file ~requested_official
-    ~output_dir ~official_proof_runner_config ~official_proof_tool_lifecycle
-    ~midnight_abi () =
+let official_proof_runner_contract_result ?proof_artifacts_file
+    ?preflight_version_probe_result ~requested_official ~output_dir
+    ~official_proof_runner_config ~official_proof_tool_lifecycle ~midnight_abi
+    () =
   let runner_command = official_proof_runner_config.runner_command in
   let replay_input_path =
     official_proof_runner_config.runner_replay_input_path
@@ -11682,8 +11684,9 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
       ?(verifier_result = verifier_result_json ~status:"not-run" ())
       ?(proof_output_validation = `Null)
       ?(output_validation_status = "not-run") ~status ~version_probe_status
-      ?(extra_fields = []) ~tool_version ~version_probe ~ready_for_replay
-      ~failures ~message () =
+      ?(version_probe_result = None)
+      ?(version_probe_reuse_status = "not-run") ?(extra_fields = [])
+      ~tool_version ~version_probe ~ready_for_replay ~failures ~message () =
     let replay_coverage_status =
       match replay_coverage_status with
       | Some status -> status
@@ -11733,6 +11736,11 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
             `String
               "probe-after-current-official-proof-artifacts-before-replay" );
           ("versionProbeStatus", `String version_probe_status);
+          ("versionProbeReuseStatus", `String version_probe_reuse_status);
+          ( "versionProbeReused",
+            `Bool
+              (String.equal version_probe_reuse_status
+                 "reused-preflight-version-probe") );
           ("versionProbe", version_probe);
           ("toolVersion", option_string_json tool_version);
           ( "replayInputEnvVar",
@@ -11914,6 +11922,7 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
     {
       proof_runner_status = status;
       proof_runner_version_probe_status = version_probe_status;
+      proof_runner_version_probe_result = version_probe_result;
       proof_runner_tool_version = tool_version;
       proof_runner_ready_for_replay = ready_for_replay;
       proof_runner_invoked = proof_generation_invoked;
@@ -11985,7 +11994,17 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
           Printf.sprintf "%s %s" (Filename.quote command)
             (Filename.quote version_arg)
         in
-        let version_probe = run_captured_shell_command version_command in
+        let version_probe, version_probe_reuse_status =
+          match preflight_version_probe_result with
+          | Some result
+            when String.equal result.captured_command version_command ->
+              (result, "reused-preflight-version-probe")
+          | _ -> (run_captured_shell_command version_command, "fresh-version-probe")
+        in
+        let not_run =
+          not_run ~version_probe_result:(Some version_probe)
+            ~version_probe_reuse_status
+        in
         let version_stdout = String.trim version_probe.captured_stdout in
         if version_probe.captured_exit_code <> 0 || version_stdout = "" then
           not_run ~status:"proof-runner-version-probe-failed"
@@ -15978,6 +15997,9 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
     if replay_input_requested then
       official_proof_runner_contract_result
         ~proof_artifacts_file
+        ?preflight_version_probe_result:
+          official_proof_runner_preflight_contract
+            .proof_runner_version_probe_result
         ~requested_official:(backend_mode = Official_direct_zkir)
         ~output_dir
         ~official_proof_runner_config

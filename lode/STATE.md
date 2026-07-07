@@ -456,6 +456,16 @@ stale official proof/source-map artifact lifecycle rows. Generated
 replay-schema properties now assert manifest/proof-index projection
 parity across the full deterministic replay scenario set.
 
+2026-07-07 Midnight external proof-runner lifecycle hardening:
+official-direct replay compiles now reuse the same-compile
+proof-runner preflight version probe when the runner command and version
+argument are unchanged. The proof-runner contract and standalone
+`contract.midnight-proof-runner-replay.json` artifact expose
+`versionProbeReuseStatus` and `versionProbeReused`, distinguishing fresh
+preflight probes from replay passes that reuse that exact probe result.
+The focused external lifecycle test covers both the fresh preflight state
+and verified replay reuse state.
+
 2026-07-05 Midnight MZK-Q LSP proof-runner navigation follow-up:
 `cabol.compileToMidnight` in-memory previews keep filesystem writes and
 official toolchain invocation disabled, but `midnightPreviewSummary` now
