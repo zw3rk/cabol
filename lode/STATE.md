@@ -168,6 +168,20 @@ the proof-runner row remains
 `test-harness-only`, and CABOL still cannot claim release-grade
 official success from test-harness runner evidence.
 
+2026-07-08 Midnight generated map-insert replay follow-up: the generated
+property harness now includes `verified-map-insert-success`, the first
+positive proof-runner replay scenario for a promoted disclosed
+`MAP-OF BYTESTRING TO INTEGER` assignment insert. The scenario compiles
+the existing `MAP-LEDGER-WRITE` fixture, derives the `account_key`
+entry argument from the lowered `inputAdapterContract`, emits one
+`mapLedgerWrites` proof output from `proofPlan.localProofOutputs`,
+validates the redacted map proof-output row against
+`proofRunnerOutputContract`, and is exact-recognized by production
+`cabol replay` for both wrapper and raw artifacts. The default
+proof-runner replay matrix is now sixty-two scenarios. A retained run
+validates 62 wrappers plus 62 embedded raw artifacts, with 124 exact
+replays and zero generic entries.
+
 2026-07-08 Midnight generated replay identity-width follow-up: the
 generated property harness now includes `PURE-IDENTITY-BYTES5-OFFICIAL`,
 the first verified byte-vector `FUNCTION IDENTITY` replay that is not
@@ -175,9 +189,8 @@ the first verified byte-vector `FUNCTION IDENTITY` replay that is not
 `OCTET-VECTOR LENGTH 5`, preserves the intrinsic-function source form,
 owns the `0102030405` public entry-argument scenario, and projects the
 return proof-output as `Bytes<5>`. The default proof-runner replay
-matrix is now sixty-one scenarios. A retained run validates 61 wrappers
-plus 61 embedded raw artifacts through production `cabol replay`, with
-122 exact replays and zero generic entries.
+matrix is now sixty-two scenarios after the map-insert follow-up above,
+with 124 exact retained replay entries.
 
 2026-07-04 Midnight vector follow-up: `LINKAGE SECTION` elementary
 `OCCURS N TIMES` arguments now carry static vector metadata through the
@@ -4757,7 +4770,7 @@ map-proof, map-lookup fail-closed, and direct-emitter invalid replay
 files. The generated proof-runner replay-schema property now also
 checks proof-runner `machineDiagnostics` rows by stable phase, code,
 redaction status, section/name location metadata, artifact location, and
-contract/status/outcome for every one of its sixty-one scenarios. It
+contract/status/outcome for every one of its sixty-two scenarios. It
 distinguishes zero-diagnostic verified successes, the two untrusted
 verification diagnostics for an unpinned runner, input-adapter
 validation failures including generated exact byte-vector short-input and
@@ -6401,7 +6414,7 @@ from its typed model and positive renderer: `WITNESS-STORAGE`,
 `FUNCTION PERSISTENT-HASH(...)` assignment, disclosed
 `AUTHOR-PUBLIC-KEY`, a redacted `witnessReturns` replay row, and an
 `author_public_key` ledger-write proof-output row are asserted in the
-sixty-one-scenario replay-schema cycle. A generated short
+sixty-two-scenario replay-schema cycle. A generated short
 `get_local_witness` replay row now also fails in `proof-setup` before
 proof-runner invocation, proving the same ABI-derived witness row path
 handles local witness boundary errors without exposing the private value.
@@ -6886,7 +6899,7 @@ proof-runner matrix now also report `exactReplay: true` when they are
 self-consistent and, for generated raw files, carry a
 `propertyReplay.scenario` marker that matches the known scenario
 expectation. The full generated proof-runner replay directory contains
-61 wrappers and 61 raw artifacts; production replay reports 122 exact
+62 wrappers and 62 raw artifacts; production replay reports 124 exact
 files and zero generic entries. Raw artifacts without the generated
 scenario marker still use shape-only matching and can remain generic
 when redaction leaves duplicate shapes. Production replay rejects
@@ -6986,7 +6999,7 @@ directory now contains 121 replay files at `--count 56`, including these
 lookup fail-closed fixture classes, and the eight generated
 map-proof-output schema/event/key/value artifacts. This remains replay
 and input-adapter/proof-output hardening only; it does not promote map
-lookup membership or map output semantics.
+lookup membership or read-modify map output semantics.
 It also covers the pure-hash public-entry replay payloads:
 `successful-replay` and `verified-success` carry the exact 32-byte
 `passing_secret`, and `overwide-public-input` carries the one-byte-long

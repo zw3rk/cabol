@@ -353,14 +353,15 @@ shape-only matching and can remain generic when redaction leaves
 duplicate shapes. Raw proof-runner replay validation now rejects
 contradictory wrapper/raw scenario markers and contradictory top-level
 versus `machineStatus` success, gate, and promotion fields. The current
-sixty-one-scenario proof-runner replay-file pass has 122 supported
-wrapper/raw files, 122 exact replays, and zero generic replay entries,
+sixty-two-scenario proof-runner replay-file pass has 124 supported
+wrapper/raw files, 124 exact replays, and zero generic replay entries,
 with raw exact recognition covering generated
 `INSPECT ... TALLYING`, straight-line runtime `STRING` / `UNSTRING`
 delimiter and pointer contracts, and
 `PURE-GUARDED-UINT-INCREMENT-OFFICIAL` /
 `PURE-GUARDED-UINT-DECREMENT-OFFICIAL`, plus
-`BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL`.
+`BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL` and
+`MAP-LEDGER-WRITE`.
 The CLI now exposes an opt-in `--midnight-summary-json` surface for
 `cabol compile`, `cabol batch`, and watch-triggered batch commands. The
 summary is derived from the canonical manifest, prints to stdout, keeps
@@ -615,7 +616,7 @@ bounded pointer fixtures. Generated property ownership now covers the
 two delimiter-only fixtures, the two pointer fixtures, and the zero-input
 local constant byte-concat fixture through typed models, positive
 rendering, parser/lowerer intent checks, ABI-derived replay rows,
-proof-output assertions, and the 61-scenario replay determinism guard.
+proof-output assertions, and the 62-scenario replay determinism guard.
 Dynamic-loop
 delimiter/pointer forms keep their dynamic source-shape blockers until
 their guarded-loop semantics are pinned. The
@@ -769,9 +770,11 @@ map output keys. Disclosed read-modify rows now preserve
 `mapReadModifyEvidenceStatus`,
 `mapReadModifyOldValueStatus`, required lookup/membership evidence, and
 promotion/IrSource blockers through manifests, proof indexes, and
-redacted proof-output validation rows. Plain assignment map inserts now promote under
-`promoted-map-output-insert-v1` /
-`accept-structured-map-insert-outputs-v1`; disclosed `ADD`/`SUBTRACT`
+redacted proof-output validation rows. Plain assignment map inserts now
+promote under `promoted-map-output-insert-v1` /
+`accept-structured-map-insert-outputs-v1`, with generated
+`verified-map-insert-success` replay-file coverage for the
+`MAP-LEDGER-WRITE` assignment fixture; disclosed `ADD`/`SUBTRACT`
 read-modify-write map updates remain blocked under
 `blocked-map-output-semantics-not-lowered` until update semantics are
 promoted. Path-sensitive non-map ledger writes now carry branch-arm path

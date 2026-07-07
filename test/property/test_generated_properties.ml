@@ -58,6 +58,7 @@ type scenario =
   | Verified_byte_identity_success
   | Verified_byte5_identity_success
   | Verified_uint64_identity_success
+  | Verified_map_insert_success
   | Byte_identity_short_input
   | Uint64_identity_negative
   | Uint64_identity_overflow
@@ -152,7 +153,7 @@ let field_constant_contract_name =
 let ledger_group_leaf_contract_name =
   (Generated_model.midnight_read_only_ledger_group_leaf_program ()).contract_name
 
-let scenario_count = 61
+let scenario_count = 62
 
 let default_config =
   {
@@ -452,6 +453,15 @@ let generated_map_write_cases =
       expected_value_payload_shape = "integer";
     };
   ]
+
+let generated_map_insert_case =
+  match
+    List.find_opt
+      (fun map_case -> String.equal map_case.case_id "assign")
+      generated_map_write_cases
+  with
+  | Some map_case -> map_case
+  | None -> failwith "generated map insert assignment case is not registered"
 
 let map_output_semantics_promoted_status = "promoted-map-output-insert-v1"
 
@@ -943,6 +953,7 @@ let scenario_name = function
   | Verified_byte_identity_success -> "verified-byte-identity-success"
   | Verified_byte5_identity_success -> "verified-byte5-identity-success"
   | Verified_uint64_identity_success -> "verified-uint64-identity-success"
+  | Verified_map_insert_success -> "verified-map-insert-success"
   | Byte_identity_short_input -> "byte-identity-short-input"
   | Uint64_identity_negative -> "uint64-identity-negative"
   | Uint64_identity_overflow -> "uint64-identity-overflow"
@@ -1003,6 +1014,7 @@ let scenario_trusted_success = function
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
+  | Verified_map_insert_success
   | Verified_incomplete_replay_coverage
   | Verified_bulletin_bundle_success ->
       true
@@ -1050,6 +1062,7 @@ let scenario_gate_status = function
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
+  | Verified_map_insert_success
   | Verified_bulletin_bundle_success ->
       "proof-runner-success-trusted"
   | Verified_incomplete_replay_coverage ->
@@ -1095,6 +1108,7 @@ let scenario_promotion_status = function
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
+  | Verified_map_insert_success
   | Verified_bulletin_bundle_success ->
       "promoted-official-direct-zkir"
   | Verified_incomplete_replay_coverage ->
@@ -1129,6 +1143,7 @@ let scenario_official_success = function
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
+  | Verified_map_insert_success
   | Verified_bulletin_bundle_success ->
       true
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
@@ -1174,6 +1189,7 @@ let scenario_proof_runner_succeeded = function
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
+  | Verified_map_insert_success
   | Verified_incomplete_replay_coverage
   | Verified_bulletin_bundle_success ->
       true
@@ -1249,6 +1265,7 @@ let scenario_replay_input_validation_status = function
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
+  | Verified_map_insert_success
   | Proof_output_circuit_mismatch
   | Proof_output_not_object
   | Verification_circuit_mismatch | Verification_output_not_object
@@ -1299,6 +1316,7 @@ let scenario_replay_input_top_level_shape_status = function
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
+  | Verified_map_insert_success
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
@@ -1343,6 +1361,7 @@ let scenario_replay_input_section_shape_status = function
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
+  | Verified_map_insert_success
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
@@ -1423,6 +1442,8 @@ let scenario_contract = function
   | Verified_boolean_identity_success | Verified_boolean_identity_false_success
   | Boolean_identity_wrong_domain ->
       boolean_identity_contract_name
+  | Verified_map_insert_success ->
+      generated_map_insert_case.contract_id
   | Verified_incomplete_replay_coverage | Verified_bulletin_bundle_success ->
       "PRIVACY-BULLETIN-BOARD"
   | Static_readiness | Successful_replay | Verified_success
@@ -1514,6 +1535,7 @@ let model_program_for_replay_scenario = function
   | Static_readiness
   | Replay_invalid_json | Replay_top_level_array
   | Replay_missing_entry_arguments_section
+  | Verified_map_insert_success
   | Verified_incomplete_replay_coverage | Verified_bulletin_bundle_success ->
       None
 
@@ -1589,6 +1611,7 @@ let scenario_expectation = function
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
+  | Verified_map_insert_success
   | Verified_bulletin_bundle_success ->
       ( "proof-runner-prove-and-verify-succeeded-verified",
         "verification",
@@ -1763,6 +1786,7 @@ let scenario_missing_digest_fields = function
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
+  | Verified_map_insert_success
   | Proof_output_circuit_mismatch
   | Proof_output_not_object
   | Verification_circuit_mismatch | Verification_output_not_object
@@ -1833,6 +1857,7 @@ let scenario_expected_machine_diagnostics scenario =
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
+  | Verified_map_insert_success
   | Verified_bulletin_bundle_success ->
       []
   | Static_readiness | Replay_invalid_json | Replay_top_level_array
@@ -1930,6 +1955,7 @@ let scenario_for_iteration seed iteration =
   | 58 -> Verified_runtime_unstring_pointer_success
   | 59 -> Verified_uint64_guarded_increment_success
   | 60 -> Verified_uint64_guarded_decrement_success
+  | 61 -> Verified_map_insert_success
   | _ -> failwith "scenario_for_iteration index outside scenario_count"
 
 let all_scenarios =
@@ -1995,6 +2021,7 @@ let all_scenarios =
     Verified_inspect_tallying_success;
     Verified_unit_exit_success;
     Verified_unit_goback_success;
+    Verified_map_insert_success;
   ]
 
 let scenario_of_name name =
@@ -2248,6 +2275,7 @@ let expected_ledger_replay_row = function
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
+  | Verified_map_insert_success
   | Byte_identity_short_input | Uint64_identity_negative
   | Uint64_identity_overflow
   | Verified_field_identity_success | Field_identity_over_modulus
@@ -2558,6 +2586,8 @@ let expected_entry_argument_replay_row = function
       Some ("idx", "uint", "Uint<64>", "integer")
   | Verified_uint64_guarded_decrement_success ->
       Some ("idx", "uint", "Uint<64>", "integer")
+  | Verified_map_insert_success ->
+      Some ("account_key", "bytes", "Bytes<32>", "bytesHex")
   | Static_readiness
   | Verified_branch_field_ledger_write_success
   | Verified_witness_hash_disclose_success | Witness_hash_short_return
@@ -13725,7 +13755,8 @@ let generated_proof_runner_circuits_for_scenario = function
   | Verified_inspect_tallying_success
   | Verified_boolean_value_constant_success | Verified_field_constant_success
   | Verified_boolean_identity_success
-  | Verified_boolean_identity_false_success ->
+  | Verified_boolean_identity_false_success
+  | Verified_map_insert_success ->
       [ "run" ]
   | Verified_incomplete_replay_coverage -> [ "post_message" ]
   | Verified_bulletin_bundle_success -> [ "post_message"; "clear_message" ]
@@ -14176,10 +14207,15 @@ let assert_proof_output_validation_matches_contract
     expected_return_count validation_owner;
   assert_int (path @ [ "observedReturnOutputCount" ])
     expected_return_count validation_owner;
-  if expected_map_count <> 0 then
-    failwith
-      (label
-     ^ " map proof-output rows should stay out of the generated positive replay matrix");
+  let map_ledger_writes =
+    match json_list_path contract_row [ "mapLedgerWrites" ] with
+    | Some rows -> rows
+    | None when expected_map_count = 0 -> []
+    | None ->
+        failwith
+          (label
+         ^ " proof output contract mapLedgerWrites missing despite positive count")
+  in
   let redacted_ledger_rows =
     require_json_list label (path @ [ "ledgerWrites" ]) validation_owner
   in
@@ -14200,6 +14236,33 @@ let assert_proof_output_validation_matches_contract
       assert_redacted_proof_output_row_matches_contract label artifact
         ~section:"ledgerWrites" ~compact_name contract_row row)
     ledger_writes;
+  if List.length map_ledger_writes <> expected_map_count then
+    failwith
+      (Printf.sprintf
+         "%s proof output contract mapLedgerWrites length %d did not match \
+          count %d"
+         label (List.length map_ledger_writes) expected_map_count);
+  let redacted_map_rows =
+    match json_list_path validation_owner (path @ [ "mapLedgerWrites" ]) with
+    | Some rows -> rows
+    | None when expected_map_count = 0 -> []
+    | None ->
+        failwith
+          (label
+         ^ " proof output validation mapLedgerWrites missing despite positive count")
+  in
+  List.iter
+    (fun contract_row ->
+      let write_event_id =
+        require_json_string label [ "writeEventId" ] contract_row
+      in
+      let row =
+        find_redacted_map_proof_output_row label ~write_event_id
+          redacted_map_rows
+      in
+      assert_redacted_map_proof_output_row_matches_contract label contract_row
+        row)
+    map_ledger_writes;
   let return_contract =
     require_json_value label [ "returnValue" ] contract_row
   in
@@ -17536,6 +17599,8 @@ let replay_program_for_scenario = function
       parse_rendered_source "verified unit GOBACK model"
         (render_positive_or_fail "verified unit GOBACK model"
            (Model.midnight_unit_goback_program ()))
+  | Verified_map_insert_success ->
+      parse_map_ledger_write_program generated_map_insert_case
   | Verified_incomplete_replay_coverage | Verified_bulletin_bundle_success ->
       parse_rendered_source "verified privacy bulletin board model"
         (render_positive_or_fail "verified privacy bulletin board model"
@@ -17682,6 +17747,46 @@ let abi_generated_bulletin_replay_input scenario abi ~circuit =
   generated_replay_input_json ~contract ~circuit ~entry_arguments
     ~ledger_snapshots ~witness_returns
 
+let abi_generated_map_insert_replay_input scenario abi =
+  let label =
+    "ABI/map-insert-derived replay input " ^ scenario_name scenario
+  in
+  let circuit = "run" in
+  let adapter_kind = "entry-arguments" in
+  let adapter_circuit = find_input_adapter_circuit label abi circuit in
+  let contract_rows =
+    require_adapter_section_rows label "entryArguments" adapter_circuit
+  in
+  let account_key_contract_row =
+    find_named_contract_row label "entryArguments" "account_key" contract_rows
+  in
+  let actual_boundary_kind =
+    require_json_string label [ "boundaryKind" ] account_key_contract_row
+  in
+  if
+    not
+      (String.equal actual_boundary_kind
+         generated_map_insert_case.expected_key_boundary_kind)
+  then
+    failwith
+      (Printf.sprintf "%s expected account_key boundary %s, got %s" label
+         generated_map_insert_case.expected_key_boundary_kind
+         actual_boundary_kind);
+  let compact_name =
+    abi_row_compact_name ~adapter_kind "account_key" account_key_contract_row
+  in
+  let entry_arguments =
+    [
+      `Assoc
+        [
+          ("compactName", `String compact_name);
+          ("value", replay_value_bytes_hex base_secret_hex);
+        ];
+    ]
+  in
+  generated_replay_input_json ~contract:(scenario_contract scenario) ~circuit
+    ~entry_arguments ~ledger_snapshots:[] ~witness_returns:[]
+
 let abi_generated_single_replay_input scenario abi =
   match model_scenario_for_replay scenario with
   | Some model_scenario ->
@@ -17771,6 +17876,8 @@ let abi_generated_single_replay_input scenario abi =
       failwith
         (scenario_name scenario
        ^ " must be routed through a generated model replay scenario")
+  | Verified_map_insert_success ->
+      abi_generated_map_insert_replay_input scenario abi
   | Verified_incomplete_replay_coverage ->
       abi_generated_bulletin_replay_input scenario abi
         ~circuit:"post_message"
@@ -17903,6 +18010,8 @@ let compile_midnight_replay_scenario scenario iteration =
         generated_proof_runner_script scenario abi
     | Verified_unit_goback_success ->
         generated_proof_runner_script scenario abi
+    | Verified_map_insert_success ->
+        generated_proof_runner_script scenario abi
     | Verified_byte_identity_success ->
         generated_proof_runner_script scenario abi
     | Verified_byte5_identity_success ->
@@ -17965,11 +18074,12 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verified_boolean_value_constant_success
     | Verified_field_constant_success
     | Verified_uint64_constant_arithmetic_success
-  | Verified_uint64_guarded_increment_success
-  | Verified_uint64_guarded_decrement_success
+    | Verified_uint64_guarded_increment_success
+    | Verified_uint64_guarded_decrement_success
     | Verified_unit_exit_success | Verified_unit_goback_success
     | Verified_byte_identity_success | Verified_byte5_identity_success
-  | Verified_uint64_identity_success
+    | Verified_uint64_identity_success
+    | Verified_map_insert_success
     | Byte_identity_short_input | Uint64_identity_negative
     | Uint64_identity_overflow
     | Ledger_snapshot_overflow
@@ -18503,6 +18613,7 @@ let assert_replay_artifact scenario json =
   | Byte_identity_short_input
   | Uint64_identity_negative | Uint64_identity_overflow
   | Verified_fixed_byte_length_success | Verified_fixed_byte_slice_success
+  | Verified_map_insert_success
   | Successful_replay | Verified_success | Overwide_public_input
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
@@ -18571,6 +18682,7 @@ let assert_replay_artifact scenario json =
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
+  | Verified_map_insert_success
   | Verified_incomplete_replay_coverage ->
       let circuit =
         match generated_proof_runner_circuits_for_scenario scenario with
@@ -18677,6 +18789,7 @@ let assert_replay_artifact scenario json =
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_byte_identity_success | Verified_byte5_identity_success
   | Verified_uint64_identity_success
+  | Verified_map_insert_success
   | Byte_identity_short_input | Uint64_identity_negative
   | Uint64_identity_overflow
   | Witness_hash_short_return
