@@ -9850,8 +9850,8 @@ let assert_generated_map_proof_spoof_fixtures () =
 
 let assert_generated_map_lookup_fail_closed_fixtures () =
   let fixtures = Model.map_lookup_fail_closed_fixtures () in
-  if List.length fixtures <> 7 then
-    failwith "generated map lookup fail-closed fixture matrix must have 7 cases";
+  if List.length fixtures <> 8 then
+    failwith "generated map lookup fail-closed fixture matrix must have 8 cases";
   fixtures
   |> List.iter (fun fixture ->
          assert_no_model_violations
@@ -11692,6 +11692,9 @@ let map_lookup_fail_closed_replay_input
   | Model.Map_lookup_missing_selected_key_boundary ->
       map_abi_contract_replay_input_for ~contract_name:fixture.contract_name
         ~circuit_name:fixture.circuit_name ~map_name:fixture.map_name ()
+  | Model.Map_lookup_missing_map_boundary ->
+      map_abi_contract_replay_input_for ~contract_name:fixture.contract_name
+        ~circuit_name:fixture.circuit_name ~map_name:fixture.map_name ()
   | Model.Map_lookup_missing_snapshot ->
       map_abi_contract_replay_input_for ~contract_name:fixture.contract_name
         ~circuit_name:fixture.circuit_name ~map_name:fixture.map_name
@@ -11729,6 +11732,12 @@ let map_lookup_fail_closed_replay_payload
           `String
             (Cabol_midnight.Backend.sha256_hex map_lookup_selected_key_hex) )
     | Model.Map_lookup_missing_selected_key_boundary ->
+        ( true,
+          true,
+          true,
+          `String
+            (Cabol_midnight.Backend.sha256_hex map_lookup_selected_key_hex) )
+    | Model.Map_lookup_missing_map_boundary ->
         ( true,
           true,
           true,
@@ -14303,6 +14312,62 @@ let mutate_map_lookup_evidence_contract_field label field nested_field
     failwith (label ^ " mapLookupEvidence contract field not found: " ^ field);
   rewritten
 
+let mutate_ledger_snapshot_map_boundary label map_name mutation_kind abi =
+  (match mutation_kind with
+  | "missing" -> ()
+  | other -> failwith (label ^ " unsupported map boundary mutation " ^ other));
+  let mutated = ref false in
+  let row_matches fields =
+    match List.assoc_opt "compactName" fields with
+    | Some (`String compact_name) -> String.equal compact_name map_name
+    | _ -> false
+  in
+  let rewrite_ledger_row = function
+    | `Assoc fields when row_matches fields ->
+        mutated := true;
+        None
+    | row -> Some row
+  in
+  let rewrite_circuit = function
+    | `Assoc fields ->
+        `Assoc
+          (fields
+          |> List.map (fun (name, value) ->
+                 if String.equal name "ledgerSnapshots" then
+                   match value with
+                   | `List rows ->
+                       (name, `List (List.filter_map rewrite_ledger_row rows))
+                   | _ -> (name, value)
+                 else (name, value)))
+    | row -> row
+  in
+  let rewrite_input_adapter = function
+    | `Assoc fields ->
+        `Assoc
+          (fields
+          |> List.map (fun (name, value) ->
+                 if String.equal name "circuits" then
+                   match value with
+                   | `List rows -> (name, `List (List.map rewrite_circuit rows))
+                   | _ -> (name, value)
+                 else (name, value)))
+    | row -> row
+  in
+  let rewritten =
+    match abi with
+    | `Assoc fields ->
+        `Assoc
+          (fields
+          |> List.map (fun (name, value) ->
+                 if String.equal name "inputAdapterContract" then
+                   (name, rewrite_input_adapter value)
+                 else (name, value)))
+    | _ -> failwith (label ^ " Midnight ABI JSON is not an object")
+  in
+  if not !mutated then
+    failwith (label ^ " ledgerSnapshots mapBoundary not found: " ^ map_name);
+  rewritten
+
 let assert_map_abi_contract_invalid_replay label (json : Yojson.Safe.t) =
   let payload = require_json_value label [ "payload" ] json in
   let _fixture_id = require_json_string label [ "fixtureId" ] payload in
@@ -14510,6 +14575,9 @@ let assert_map_lookup_fail_closed_invalid_replay label (json : Yojson.Safe.t) =
     | "missing-selected-key-boundary" ->
         map_abi_contract_replay_input_for ~contract_name ~circuit_name ~map_name
           ()
+    | "missing-map-boundary" ->
+        map_abi_contract_replay_input_for ~contract_name ~circuit_name ~map_name
+          ()
     | "missing-snapshot" ->
         map_abi_contract_replay_input_for ~contract_name ~circuit_name ~map_name
           ~include_ledger_snapshot:false ()
@@ -14552,6 +14620,8 @@ let assert_map_lookup_fail_closed_invalid_replay label (json : Yojson.Safe.t) =
     if String.equal case_name "missing-selected-key-boundary" then
       mutate_map_lookup_evidence_contract_field label "selectedKey" ""
         "missing" abi
+    else if String.equal case_name "missing-map-boundary" then
+      mutate_ledger_snapshot_map_boundary label map_name "missing" abi
     else if String.equal case_name "missing-selected-value-boundary" then
       mutate_map_lookup_evidence_contract_field label "selectedValueBoundary" ""
         "missing" abi
@@ -14675,6 +14745,43 @@ let assert_map_lookup_fail_closed_invalid_replay label (json : Yojson.Safe.t) =
         {|"selectedEntryCommitmentStatus":"blocked-selected-entry-membership-not-matched"|}
         validation_json;
       assert_contains_text label
+        {|"derivationKind":"map-lookup-snapshot-commitment"|}
+        validation_json;
+      assert_not_contains_text label
+        {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+        validation_json;
+      assert_not_contains_text label
+        {|"derivationKind":"map-lookup-selected-value"|} validation_json
+  | "missing-map-boundary" ->
+      assert_contains_text label {|"mapSnapshotPresent":true|} validation_json;
+      assert_contains_text label {|"selectedKeyValuePresent":true|}
+        validation_json;
+      assert_contains_text label {|"membershipMatched":false|} validation_json;
+      assert_contains_text label {|"selectedValuePresent":false|}
+        validation_json;
+      assert_contains_text label {|"blockedBySelectedKeyValidation":false|}
+        validation_json;
+      assert_contains_text label {|"blockedByMapValidation":false|}
+        validation_json;
+      assert_contains_text label {|"mapSnapshotCommitmentPresent":false|}
+        validation_json;
+      assert_contains_text label
+        {|"mapSnapshotCommitmentStatus":"blocked-map-snapshot-commitment-unavailable"|}
+        validation_json;
+      assert_contains_text label
+        {|"selectedEntryCommitmentMaterialPresent":false|}
+        validation_json;
+      assert_contains_text label
+        {|"selectedEntryCommitmentStatus":"blocked-selected-entry-membership-not-matched"|}
+        validation_json;
+      assert_contains_text label
+        {|"selectedValueBoundaryStatus":"blocked-map-value-boundary-unavailable"|}
+        validation_json;
+      assert_contains_text label
+        ("official-proof-runner-replay-map-lookup-selected-value-boundary-mismatch:input-adapter:mapLookupEvidence:"
+        ^ map_name ^ ".selectedValue")
+        failures;
+      assert_not_contains_text label
         {|"derivationKind":"map-lookup-snapshot-commitment"|}
         validation_json;
       assert_not_contains_text label

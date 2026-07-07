@@ -411,6 +411,7 @@ type map_lookup_fail_closed_case =
   | Map_lookup_missing_selected_key
   | Map_lookup_missing_selected_key_row
   | Map_lookup_missing_selected_key_boundary
+  | Map_lookup_missing_map_boundary
   | Map_lookup_missing_snapshot
   | Map_lookup_duplicate_normalized_key
   | Map_lookup_missing_selected_value_boundary
@@ -1543,6 +1544,7 @@ let map_lookup_fail_closed_case_name = function
   | Map_lookup_missing_selected_key_row -> "missing-selected-key-row"
   | Map_lookup_missing_selected_key_boundary ->
       "missing-selected-key-boundary"
+  | Map_lookup_missing_map_boundary -> "missing-map-boundary"
   | Map_lookup_missing_snapshot -> "missing-snapshot"
   | Map_lookup_duplicate_normalized_key -> "duplicate-normalized-key"
   | Map_lookup_missing_selected_value_boundary ->
@@ -1557,6 +1559,8 @@ let map_lookup_fail_closed_failure_code = function
       "official-proof-runner-replay-map-lookup-selected-key-not-found"
   | Map_lookup_missing_selected_key_boundary ->
       "official-proof-runner-replay-map-lookup-selected-key-boundary-missing"
+  | Map_lookup_missing_map_boundary ->
+      "official-proof-runner-replay-map-lookup-boundary-not-found"
   | Map_lookup_missing_snapshot ->
       "official-proof-runner-replay-map-lookup-snapshot-not-found"
   | Map_lookup_duplicate_normalized_key ->
@@ -1571,6 +1575,8 @@ let map_lookup_fail_closed_source_construct = function
   | Map_lookup_missing_selected_key_row -> "mapLookupEvidence.account_key"
   | Map_lookup_missing_selected_key_boundary ->
       "mapLookupEvidence.balances.selectedKey"
+  | Map_lookup_missing_map_boundary ->
+      "inputAdapterContract.ledgerSnapshots.balances"
   | Map_lookup_missing_snapshot -> "ledgerSnapshots.balances"
   | Map_lookup_duplicate_normalized_key -> "ledgerSnapshots.balances"
   | Map_lookup_missing_selected_value_boundary ->
@@ -1607,6 +1613,7 @@ let map_lookup_fail_closed_fixtures () =
     Map_lookup_missing_selected_key;
     Map_lookup_missing_selected_key_row;
     Map_lookup_missing_selected_key_boundary;
+    Map_lookup_missing_map_boundary;
     Map_lookup_missing_snapshot;
     Map_lookup_duplicate_normalized_key;
     Map_lookup_missing_selected_value_boundary;

@@ -9204,7 +9204,13 @@ One hundred-sixty-seventh implementation slice (2026-07-07):
   asserts the companion selected-key-not-materialized backend failure,
   and pins `selectedKeyValuePresent: false` /
   `blockedBySelectedKeyValidation: true` while preserving redaction.
-- The same matrix now has seven canonical fixture classes. The new
+- The same matrix now has eight canonical fixture classes. The new
+  `missing-map-boundary` fixture removes the
+  `inputAdapterContract.ledgerSnapshots.balances` boundary row, expects
+  `official-proof-runner-replay-map-lookup-boundary-not-found`, and
+  proves that snapshot commitment, selected-entry commitment, and
+  selected-value derived proof inputs are not materialized when the
+  map boundary contract disappears. The existing
   `missing-selected-key-boundary` fixture mutates
   `mapLookupEvidence.balances.selectedKey`, expects
   `official-proof-runner-replay-map-lookup-selected-key-boundary-missing`,
@@ -10075,7 +10081,7 @@ One hundred-eighty-first implementation slice (2026-07-07):
 - The generated invalid replay-file property now requires production
   replay exactness for all three map-evidence invalid families. A focused
   production replay over the current `--count 56` generated invalid corpus
-  reports 106 supported/valid files, 63 exact replays, and 43 generic
+  reports 107 supported/valid files, 64 exact replays, and 43 generic
   replays; every generated map ABI contract, map proof-spoof, and map
   lookup fail-closed file is exact.
 - This advances MZK-P/PBT-J replay hardening only. It does not promote
@@ -10200,9 +10206,9 @@ One hundred-eighty-sixth implementation slice (2026-07-07):
   repaired. The malformed-map shrink invariant now distinguishes
   duplicate-key cases from component-shape failures while preserving the
   original phase/code/source-construct contract.
-- `generated-model-invalid-replays --count 56` writes 106 invalid replay
+- `generated-model-invalid-replays --count 56` writes 107 invalid replay
   files; `generated-model-invalid-replay-file` exact-checks those files,
-  including the 20 map-boundary component failures and the seven canonical
+  including the 20 map-boundary component failures and the eight canonical
   map lookup fail-closed fixture classes; and
   `generated-model-invalid-replay-determinism --count 56` confirms the
   replay directory is byte-stable under the existing normalization.

@@ -1184,6 +1184,97 @@ let mutate_map_lookup_evidence_contract_field label field nested_field
                 label ^ " mapLookupEvidence contract field not found: " ^ field;
               ]))
 
+let mutate_ledger_snapshot_map_boundary label map_name mutation_kind abi =
+  let bind result f = match result with Ok value -> f value | Error _ as e -> e in
+  let mutation =
+    match mutation_kind with
+    | "missing" -> Ok ()
+    | other -> Error [ label ^ " unsupported map boundary mutation " ^ other ]
+  in
+  bind mutation (fun () ->
+      let mutated = ref false in
+      let row_matches fields =
+        match List.assoc_opt "compactName" fields with
+        | Some (`String compact_name) -> String.equal compact_name map_name
+        | _ -> false
+      in
+      let rewrite_ledger_row = function
+        | `Assoc fields when row_matches fields ->
+            mutated := true;
+            Ok None
+        | row -> Ok (Some row)
+      in
+      let rewrite_circuit = function
+        | `Assoc fields ->
+            let rec rewrite acc = function
+              | [] -> Ok (`Assoc (List.rev acc))
+              | (name, value) :: rest ->
+                  if String.equal name "ledgerSnapshots" then
+                    match value with
+                    | `List rows ->
+                        let rec rewrite_rows rows_acc = function
+                          | [] ->
+                              rewrite
+                                ((name, `List (List.rev rows_acc)) :: acc)
+                                rest
+                          | row :: rows ->
+                              bind (rewrite_ledger_row row) (function
+                                | Some row -> rewrite_rows (row :: rows_acc) rows
+                                | None -> rewrite_rows rows_acc rows)
+                        in
+                        rewrite_rows [] rows
+                    | _ -> rewrite ((name, value) :: acc) rest
+                  else rewrite ((name, value) :: acc) rest
+            in
+            rewrite [] fields
+        | row -> Ok row
+      in
+      let rewrite_input_adapter = function
+        | `Assoc fields ->
+            let rec rewrite acc = function
+              | [] -> Ok (`Assoc (List.rev acc))
+              | (name, value) :: rest ->
+                  if String.equal name "circuits" then
+                    match value with
+                    | `List rows ->
+                        let rec rewrite_rows rows_acc = function
+                          | [] ->
+                              rewrite
+                                ((name, `List (List.rev rows_acc)) :: acc)
+                                rest
+                          | row :: rows ->
+                              bind (rewrite_circuit row) (fun row ->
+                                  rewrite_rows (row :: rows_acc) rows)
+                        in
+                        rewrite_rows [] rows
+                    | _ -> rewrite ((name, value) :: acc) rest
+                  else rewrite ((name, value) :: acc) rest
+            in
+            rewrite [] fields
+        | row -> Ok row
+      in
+      let rewritten =
+        match abi with
+        | `Assoc fields ->
+            let rec rewrite acc = function
+              | [] -> Ok (`Assoc (List.rev acc))
+              | (name, value) :: rest ->
+                  if String.equal name "inputAdapterContract" then
+                    bind (rewrite_input_adapter value) (fun rewritten ->
+                        rewrite ((name, rewritten) :: acc) rest)
+                  else rewrite ((name, value) :: acc) rest
+            in
+            rewrite [] fields
+        | _ -> Error [ label ^ " Midnight ABI JSON is not an object" ]
+      in
+      bind rewritten (fun rewritten ->
+          if !mutated then Ok rewritten
+          else
+            Error
+              [
+                label ^ " ledgerSnapshots mapBoundary not found: " ^ map_name;
+              ]))
+
 let map_proof_spoof_extra_top_level_fields label map_name case_name =
   match case_name with
   | "derived-proof-inputs-section" ->
@@ -1624,6 +1715,7 @@ let generated_map_lookup_fail_closed_replay json payload =
             (true, Some map_lookup_missing_selected_key_hex)
         | "missing-selected-key-row" -> (true, None)
         | "missing-selected-key-boundary" -> (true, None)
+        | "missing-map-boundary" -> (true, None)
         | "missing-snapshot" -> (false, None)
         | "duplicate-normalized-key" -> (true, None)
         | _ -> (true, None)
@@ -1684,6 +1776,22 @@ let generated_map_lookup_fail_closed_replay json payload =
                       match
                         mutate_map_lookup_evidence_contract_field
                           "map lookup fail-closed" "selectedKey" "" "missing"
+                          midnight_abi
+                      with
+                      | Ok abi -> abi
+                      | Error errors ->
+                          `Assoc
+                            [
+                              ( "cabolReplayInternalMutationErrors",
+                                `List
+                                  (List.map
+                                     (fun error -> `String error)
+                                     errors) );
+                            ]
+                    else if String.equal case_name "missing-map-boundary" then
+                      match
+                        mutate_ledger_snapshot_map_boundary
+                          "map lookup fail-closed" map_name "missing"
                           midnight_abi
                       with
                       | Ok abi -> abi
@@ -1888,6 +1996,60 @@ let generated_map_lookup_fail_closed_replay json payload =
                              {|"selectedEntryCommitmentStatus":"blocked-selected-entry-membership-not-matched"|}
                              validation_json
                         |> require_json_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-snapshot-commitment"|}
+                             validation_json
+                        |> require_json_not_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+                             validation_json
+                        |> require_json_not_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-selected-value"|}
+                             validation_json
+                    | "missing-map-boundary" ->
+                        let secondary_failure =
+                          "official-proof-runner-replay-map-lookup-selected-value-boundary-mismatch:input-adapter:mapLookupEvidence:"
+                          ^ map_name ^ ".selectedValue"
+                        in
+                        let secondary_failure_errors =
+                          if string_contains failures secondary_failure then []
+                          else
+                            [
+                              Printf.sprintf
+                                "map lookup fail-closed exact replay expected secondary failure fragment %S, got [%s]"
+                                secondary_failure failures;
+                            ]
+                        in
+                        secondary_failure_errors
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotPresent":true|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedKeyValuePresent":true|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"membershipMatched":false|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedValuePresent":false|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"blockedBySelectedKeyValidation":false|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"blockedByMapValidation":false|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotCommitmentPresent":false|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotCommitmentStatus":"blocked-map-snapshot-commitment-unavailable"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedEntryCommitmentMaterialPresent":false|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedEntryCommitmentStatus":"blocked-selected-entry-membership-not-matched"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedValueBoundaryStatus":"blocked-map-value-boundary-unavailable"|}
+                             validation_json
+                        |> require_json_not_contains "map lookup fail-closed"
                              {|"derivationKind":"map-lookup-snapshot-commitment"|}
                              validation_json
                         |> require_json_not_contains "map lookup fail-closed"
