@@ -9850,8 +9850,8 @@ let assert_generated_map_proof_spoof_fixtures () =
 
 let assert_generated_map_lookup_fail_closed_fixtures () =
   let fixtures = Model.map_lookup_fail_closed_fixtures () in
-  if List.length fixtures <> 6 then
-    failwith "generated map lookup fail-closed fixture matrix must have 6 cases";
+  if List.length fixtures <> 7 then
+    failwith "generated map lookup fail-closed fixture matrix must have 7 cases";
   fixtures
   |> List.iter (fun fixture ->
          assert_no_model_violations
@@ -11689,6 +11689,9 @@ let map_lookup_fail_closed_replay_input
       map_abi_contract_replay_input_for ~contract_name:fixture.contract_name
         ~circuit_name:fixture.circuit_name ~map_name:fixture.map_name
         ~include_selected_key:false ()
+  | Model.Map_lookup_missing_selected_key_boundary ->
+      map_abi_contract_replay_input_for ~contract_name:fixture.contract_name
+        ~circuit_name:fixture.circuit_name ~map_name:fixture.map_name ()
   | Model.Map_lookup_missing_snapshot ->
       map_abi_contract_replay_input_for ~contract_name:fixture.contract_name
         ~circuit_name:fixture.circuit_name ~map_name:fixture.map_name
@@ -11721,6 +11724,12 @@ let map_lookup_fail_closed_replay_payload
                map_lookup_missing_selected_key_hex) )
     | Model.Map_lookup_missing_selected_key_row ->
         ( false,
+          true,
+          true,
+          `String
+            (Cabol_midnight.Backend.sha256_hex map_lookup_selected_key_hex) )
+    | Model.Map_lookup_missing_selected_key_boundary ->
+        ( true,
           true,
           true,
           `String
@@ -14498,6 +14507,9 @@ let assert_map_lookup_fail_closed_invalid_replay label (json : Yojson.Safe.t) =
     | "missing-selected-key-row" ->
         map_abi_contract_replay_input_for ~contract_name ~circuit_name ~map_name
           ~include_selected_key:false ()
+    | "missing-selected-key-boundary" ->
+        map_abi_contract_replay_input_for ~contract_name ~circuit_name ~map_name
+          ()
     | "missing-snapshot" ->
         map_abi_contract_replay_input_for ~contract_name ~circuit_name ~map_name
           ~include_ledger_snapshot:false ()
@@ -14537,7 +14549,10 @@ let assert_map_lookup_fail_closed_invalid_replay label (json : Yojson.Safe.t) =
   assert_private_values_redacted label payload;
   let abi = replay_abi_json label abi_fixture in
   let abi =
-    if String.equal case_name "missing-selected-value-boundary" then
+    if String.equal case_name "missing-selected-key-boundary" then
+      mutate_map_lookup_evidence_contract_field label "selectedKey" ""
+        "missing" abi
+    else if String.equal case_name "missing-selected-value-boundary" then
       mutate_map_lookup_evidence_contract_field label "selectedValueBoundary" ""
         "missing" abi
     else if String.equal case_name "selected-value-boundary-mismatch" then
@@ -14641,6 +14656,32 @@ let assert_map_lookup_fail_closed_invalid_replay label (json : Yojson.Safe.t) =
       assert_not_contains_text label
         {|"derivationKind":"map-lookup-selected-entry-commitment"|}
         validation_json
+  | "missing-selected-key-boundary" ->
+      assert_contains_text label {|"mapSnapshotPresent":true|} validation_json;
+      assert_contains_text label {|"selectedKeyCompact":null|} validation_json;
+      assert_contains_text label {|"selectedKeyValuePresent":false|}
+        validation_json;
+      assert_contains_text label {|"blockedBySelectedKeyValidation":true|}
+        validation_json;
+      assert_contains_text label {|"mapSnapshotCommitmentPresent":true|}
+        validation_json;
+      assert_contains_text label
+        {|"mapSnapshotCommitmentStatus":"adapter-snapshot-commitment-computed"|}
+        validation_json;
+      assert_contains_text label
+        {|"selectedEntryCommitmentMaterialPresent":false|}
+        validation_json;
+      assert_contains_text label
+        {|"selectedEntryCommitmentStatus":"blocked-selected-entry-membership-not-matched"|}
+        validation_json;
+      assert_contains_text label
+        {|"derivationKind":"map-lookup-snapshot-commitment"|}
+        validation_json;
+      assert_not_contains_text label
+        {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+        validation_json;
+      assert_not_contains_text label
+        {|"derivationKind":"map-lookup-selected-value"|} validation_json
   | "missing-snapshot" ->
       assert_contains_text label {|"mapSnapshotPresent":false|} validation_json;
       assert_contains_text label {|"selectedKeyValuePresent":true|}

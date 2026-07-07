@@ -1623,6 +1623,7 @@ let generated_map_lookup_fail_closed_replay json payload =
         | "missing-selected-key" ->
             (true, Some map_lookup_missing_selected_key_hex)
         | "missing-selected-key-row" -> (true, None)
+        | "missing-selected-key-boundary" -> (true, None)
         | "missing-snapshot" -> (false, None)
         | "duplicate-normalized-key" -> (true, None)
         | _ -> (true, None)
@@ -1633,6 +1634,9 @@ let generated_map_lookup_fail_closed_replay json payload =
       let selected_value_boundary_case =
         String.equal case_name "missing-selected-value-boundary"
         || String.equal case_name "selected-value-boundary-mismatch"
+      in
+      let selected_key_boundary_case =
+        String.equal case_name "missing-selected-key-boundary"
       in
       let include_selected_key =
         not (String.equal case_name "missing-selected-key-row")
@@ -1676,7 +1680,23 @@ let generated_map_lookup_fail_closed_replay json payload =
                 in
                 let validation =
                   let midnight_abi_for_validation =
-                    if selected_value_boundary_case then
+                    if selected_key_boundary_case then
+                      match
+                        mutate_map_lookup_evidence_contract_field
+                          "map lookup fail-closed" "selectedKey" "" "missing"
+                          midnight_abi
+                      with
+                      | Ok abi -> abi
+                      | Error errors ->
+                          `Assoc
+                            [
+                              ( "cabolReplayInternalMutationErrors",
+                                `List
+                                  (List.map
+                                     (fun error -> `String error)
+                                     errors) );
+                            ]
+                    else if selected_value_boundary_case then
                       match
                         mutate_map_lookup_evidence_contract_field
                           "map lookup fail-closed" "selectedValueBoundary"
@@ -1843,6 +1863,38 @@ let generated_map_lookup_fail_closed_replay json payload =
                              validation_json
                         |> require_json_not_contains "map lookup fail-closed"
                              {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+                             validation_json
+                    | "missing-selected-key-boundary" ->
+                        []
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotPresent":true|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedKeyCompact":null|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedKeyValuePresent":false|} validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"blockedBySelectedKeyValidation":true|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotCommitmentPresent":true|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"mapSnapshotCommitmentStatus":"adapter-snapshot-commitment-computed"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedEntryCommitmentMaterialPresent":false|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"selectedEntryCommitmentStatus":"blocked-selected-entry-membership-not-matched"|}
+                             validation_json
+                        |> require_json_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-snapshot-commitment"|}
+                             validation_json
+                        |> require_json_not_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-selected-entry-commitment"|}
+                             validation_json
+                        |> require_json_not_contains "map lookup fail-closed"
+                             {|"derivationKind":"map-lookup-selected-value"|}
                              validation_json
                     | "missing-snapshot" ->
                         []

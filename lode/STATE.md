@@ -6220,10 +6220,11 @@ injects the forbidden proof-semantic section or field from the replay
 payload, and requires the adapter to reject it while keeping supplied
 proof material redacted. `payloadKind: "map-lookup-fail-closed"`
 remains exact for membership-miss, omitted selected-key-row,
-missing-snapshot, duplicate-normalized-key, missing selected-value
-boundary, and selected-value boundary mismatch cases.
-The current `--count 56` generated invalid replay directory has 105
-supported/valid files; production replay reports 62 exact files and 43
+missing selected-key boundary, missing-snapshot, duplicate-normalized-key,
+missing selected-value boundary, and selected-value boundary mismatch
+cases.
+The current `--count 56` generated invalid replay directory has 106
+supported/valid files; production replay reports 63 exact files and 43
 generic files, with all generated map ABI contract, map proof-spoof, and
 map lookup fail-closed files exact-checked.
 Production `cabol replay` now exact-checks generated direct-comparison
@@ -6333,8 +6334,8 @@ serialized as typed `value.mapEntries` ledger snapshots, validated
 against ABI `mapBoundary` rows, exact-checked by
 `generated-model-invalid-replay-file`, and byte-exact under
 `generated-model-invalid-replay-determinism`. The wider invalid replay
-directory now contains 105 replay files at `--count 56`, including these
-20 generated map-boundary component failures and the six canonical map
+directory now contains 106 replay files at `--count 56`, including these
+20 generated map-boundary component failures and the seven canonical map
 lookup fail-closed fixture classes. This remains replay and input-adapter
 hardening only; it does not promote map lookup membership or map output
 semantics.
