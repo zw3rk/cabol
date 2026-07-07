@@ -3753,31 +3753,45 @@ let midnight_inspect_tallying_counter_declaration =
     boundary_phase = Phase_source_only;
   }
 
-let midnight_identity_source_bytes_declaration =
+let midnight_identity_source_bytes_declaration_with_width ~profile ~width =
   {
-    declaration_id = "model:decl:midnight:byte-identity:source-value";
+    declaration_id =
+      "model:decl:midnight:" ^ profile ^ ":source-value";
     source_name = "SOURCE-VALUE";
     compact_name = "source_value";
-    spelling = spelling "05 SOURCE-VALUE OCTET-VECTOR LENGTH 32.";
-    canonical_pic = Some "PIC X(32)";
+    spelling =
+      spelling
+        (Printf.sprintf "05 SOURCE-VALUE OCTET-VECTOR LENGTH %d." width);
+    canonical_pic = Some (Printf.sprintf "PIC X(%d)" width);
     canonical_usage = Usage_octet_vector;
     semantic_domain = Domain_byte_vector;
     privacy_role = Public_entry_input;
     boundary_phase = Phase_input_adapter;
   }
 
-let midnight_identity_output_bytes_declaration =
+let midnight_identity_source_bytes_declaration =
+  midnight_identity_source_bytes_declaration_with_width
+    ~profile:"byte-identity" ~width:32
+
+let midnight_identity_output_bytes_declaration_with_width ~profile ~width =
   {
-    declaration_id = "model:decl:midnight:byte-identity:output-value";
+    declaration_id =
+      "model:decl:midnight:" ^ profile ^ ":output-value";
     source_name = "OUTPUT-VALUE";
     compact_name = "output_value";
-    spelling = spelling "01 OUTPUT-VALUE OCTET-VECTOR LENGTH 32.";
-    canonical_pic = Some "PIC X(32)";
+    spelling =
+      spelling
+        (Printf.sprintf "01 OUTPUT-VALUE OCTET-VECTOR LENGTH %d." width);
+    canonical_pic = Some (Printf.sprintf "PIC X(%d)" width);
     canonical_usage = Usage_octet_vector;
     semantic_domain = Domain_byte_vector;
     privacy_role = Local_scratch;
     boundary_phase = Phase_source_only;
   }
+
+let midnight_identity_output_bytes_declaration =
+  midnight_identity_output_bytes_declaration_with_width
+    ~profile:"byte-identity" ~width:32
 
 let midnight_identity_source_uint64_declaration =
   {
@@ -5066,6 +5080,172 @@ let midnight_byte_identity_program () =
       Expect_success
         {
           outcome_id = "model:outcome:midnight:byte-identity:program";
+          return_value = Some "output_value";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_byte5_identity_program () =
+  let source_declaration =
+    midnight_identity_source_bytes_declaration_with_width
+      ~profile:"byte5-identity" ~width:5
+  in
+  let output_declaration =
+    midnight_identity_output_bytes_declaration_with_width
+      ~profile:"byte5-identity" ~width:5
+  in
+  let source_value =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:byte5-identity:source-value";
+        compact_name = "source_value";
+      }
+  in
+  let output_value =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:byte5-identity:output-value";
+        compact_name = "output_value";
+      }
+  in
+  let identity =
+    Expr_intrinsic_call
+      {
+        expression_id = "model:expr:midnight:byte5-identity:identity";
+        spelling = spelling "FUNCTION IDENTITY(SOURCE-VALUE)";
+        intrinsic_name = "IDENTITY";
+        arguments = [ source_value ];
+        semantic_domain = Domain_byte_vector;
+      }
+  in
+  let assign =
+    Stmt_assign
+      {
+        statement_id =
+          "model:stmt:midnight:byte5-identity:assign-output-value";
+        target = output_value;
+        source = identity;
+        spelling =
+          spelling "MOVE FUNCTION IDENTITY(SOURCE-VALUE) TO OUTPUT-VALUE";
+      }
+  in
+  let return =
+    Stmt_return
+      {
+        statement_id =
+          "model:stmt:midnight:byte5-identity:return-output-value";
+        value = output_value;
+        spelling = spelling "GOBACK RETURNING OUTPUT-VALUE.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:byte5-identity:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments = [ source_declaration ];
+      statements = [ assign; return ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:byte5-identity:run:success";
+            return_value = Some "output_value";
+            ledger_writes = [];
+          };
+    }
+  in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:byte5-identity:success";
+      scenario_name = "verified-byte5-identity-success";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "byte5-identity"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:byte5-identity:source-value:success";
+            compact_name = "source_value";
+            value =
+              Scenario_bytes_hex
+                {
+                  value_id =
+                    "model:value:midnight:byte5-identity:source-value:success";
+                  bytes_hex = "0102030405";
+                  semantic_domain = Domain_byte_vector;
+                  private_payload = false;
+                };
+            declaration = source_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:byte5-identity:scenario:success";
+            return_value = Some "output_value";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:byte5-identity";
+    contract_name = "PURE-IDENTITY-BYTES5-OFFICIAL";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id = "model:division:midnight:byte5-identity:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:byte5-identity:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:byte5-identity:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:byte5-identity:working-storage";
+                section_kind = Working_storage_section;
+                declarations = [ output_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:byte5-identity:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id = "model:section:midnight:byte5-identity:entry";
+                section_kind = Linkage_section;
+                declarations = [ source_declaration ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations = [ output_declaration; source_declaration ];
+    entry_points = [ entry ];
+    scenarios = [ success_scenario ];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:byte5-identity:program";
           return_value = Some "output_value";
           ledger_writes = [];
         };

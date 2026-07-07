@@ -168,6 +168,17 @@ the proof-runner row remains
 `test-harness-only`, and CABOL still cannot claim release-grade
 official success from test-harness runner evidence.
 
+2026-07-08 Midnight generated replay identity-width follow-up: the
+generated property harness now includes `PURE-IDENTITY-BYTES5-OFFICIAL`,
+the first verified byte-vector `FUNCTION IDENTITY` replay that is not
+`Bytes<32>`. Its model renders `SOURCE-VALUE` and `OUTPUT-VALUE` as
+`OCTET-VECTOR LENGTH 5`, preserves the intrinsic-function source form,
+owns the `0102030405` public entry-argument scenario, and projects the
+return proof-output as `Bytes<5>`. The default proof-runner replay
+matrix is now sixty-one scenarios. A retained run validates 61 wrappers
+plus 61 embedded raw artifacts through production `cabol replay`, with
+122 exact replays and zero generic entries.
+
 2026-07-04 Midnight vector follow-up: `LINKAGE SECTION` elementary
 `OCCURS N TIMES` arguments now carry static vector metadata through the
 direct ZKIR handoff and the official IrSource writer. `LENGTH OF` over
@@ -4687,8 +4698,8 @@ byte-vector read-only ledger success and exact-width failure scenarios,
 the scalar Field identity success plus over-modulus and wrong-domain
 replay-validation scenarios, the scalar Boolean identity true/false
 success and wrong-domain replay-validation scenarios, the exact
-`Bytes<32>` identity success scenario, the `Uint<64>` identity success
-scenario, plus the
+`Bytes<32>` identity success scenario, the exact `Bytes<5>` identity
+success scenario, the `Uint<64>` identity success scenario, plus the
 witness-backed hash-disclosure success scenario and the zero-input
 Boolean value constant return success scenario, plus the zero-input
 scalar Field constant return success scenario, plus the zero-input
@@ -4747,7 +4758,7 @@ map-proof, map-lookup fail-closed, and direct-emitter invalid replay
 files. The generated proof-runner replay-schema property now also
 checks proof-runner `machineDiagnostics` rows by stable phase, code,
 redaction status, section/name location metadata, artifact location, and
-contract/status/outcome for every one of its sixty scenarios. It
+contract/status/outcome for every one of its sixty-one scenarios. It
 distinguishes zero-diagnostic verified successes, the two untrusted
 verification diagnostics for an unpinned runner, input-adapter
 validation failures including generated exact byte-vector short-input and
@@ -6391,7 +6402,7 @@ from its typed model and positive renderer: `WITNESS-STORAGE`,
 `FUNCTION PERSISTENT-HASH(...)` assignment, disclosed
 `AUTHOR-PUBLIC-KEY`, a redacted `witnessReturns` replay row, and an
 `author_public_key` ledger-write proof-output row are asserted in the
-sixty-scenario replay-schema cycle. A generated short
+sixty-one-scenario replay-schema cycle. A generated short
 `get_local_witness` replay row now also fails in `proof-setup` before
 proof-runner invocation, proving the same ABI-derived witness row path
 handles local witness boundary errors without exposing the private value.
@@ -6793,8 +6804,9 @@ verified fixed-byte constant replay, verified Boolean value constant
 replay, verified scalar Field constant replay, verified source-level
 constant-only `Uint<64>` arithmetic replay,
 verified exact `Bytes<32>` identity replay generated from
-`PURE-IDENTITY-OFFICIAL`, verified `Uint<64>` identity replay generated
-from `PURE-IDENTITY-UINT-OFFICIAL`,
+`PURE-IDENTITY-OFFICIAL`, verified exact `Bytes<5>` identity replay
+generated from `PURE-IDENTITY-BYTES5-OFFICIAL`, verified `Uint<64>`
+identity replay generated from `PURE-IDENTITY-UINT-OFFICIAL`,
 verified scalar Field identity replay generated from
 `FIELD-IDENTITY-OFFICIAL`, verified scalar Boolean identity true/false
 replay generated from `BOOLEAN-IDENTITY-OFFICIAL`, scalar ledger snapshot
@@ -6875,7 +6887,7 @@ proof-runner matrix now also report `exactReplay: true` when they are
 self-consistent and, for generated raw files, carry a
 `propertyReplay.scenario` marker that matches the known scenario
 expectation. The full generated proof-runner replay directory contains
-60 wrappers and 60 raw artifacts; production replay reports 120 exact
+61 wrappers and 61 raw artifacts; production replay reports 122 exact
 files and zero generic entries. Raw artifacts without the generated
 scenario marker still use shape-only matching and can remain generic
 when redaction leaves duplicate shapes. Production replay rejects
@@ -6941,7 +6953,8 @@ scalar `passing_value = 7`, exact byte-vector `passing_key`
 names, entry sections, compact types, boundary kinds, and proof-output
 ledger-write rows. The
 same is now true for the exact `Bytes<32>` identity entry-argument
-success/short-input pair, the `Uint<64>` identity entry-argument
+success/short-input pair, the exact `Bytes<5>` identity entry-argument
+success, the `Uint<64>` identity entry-argument
 success/negative/overflow trio, the scalar Field identity
 success/over-modulus/wrong-domain trio, and the Boolean identity
 true/false/wrong-domain trio: replay rows still select names, sections,

@@ -3863,6 +3863,8 @@ let proof_runner_raw_expectations =
       "PURE-UNIT-GOBACK-OFFICIAL";
     proof_runner_verified ~scenario:"verified-byte-identity-success"
       "PURE-IDENTITY-OFFICIAL";
+    proof_runner_verified ~scenario:"verified-byte5-identity-success"
+      "PURE-IDENTITY-BYTES5-OFFICIAL";
     proof_runner_verified ~scenario:"verified-uint64-identity-success"
       "PURE-IDENTITY-UINT-OFFICIAL";
     proof_runner_verified ~scenario:"verified-string-fixed-byte-concat-success"

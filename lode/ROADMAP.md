@@ -213,8 +213,9 @@ generator can describe `18446744073709551616` without forcing it through the
 host OCaml `int`; proof-runner replay rows for those five cases are now
 constructed from the typed scenario inputs plus the ABI row contract, not a
 scenario-name payload table.
-The exact `Bytes<32>` identity entry-argument success/short-input pair, the
-`Uint<64>` identity entry-argument success/negative/overflow trio, the
+The exact `Bytes<32>` identity entry-argument success/short-input pair,
+the exact `Bytes<5>` identity entry-argument success, the `Uint<64>`
+identity entry-argument success/negative/overflow trio, the
 scalar Field identity success/over-modulus/wrong-domain trio, and the
 Boolean identity true/false/wrong-domain trio now follow the same
 model-owned replay path: scenario inputs carry payload values and expected
@@ -352,8 +353,8 @@ shape-only matching and can remain generic when redaction leaves
 duplicate shapes. Raw proof-runner replay validation now rejects
 contradictory wrapper/raw scenario markers and contradictory top-level
 versus `machineStatus` success, gate, and promotion fields. The current
-sixty-scenario proof-runner replay-file pass has 120 supported
-wrapper/raw files, 120 exact replays, and zero generic replay entries,
+sixty-one-scenario proof-runner replay-file pass has 122 supported
+wrapper/raw files, 122 exact replays, and zero generic replay entries,
 with raw exact recognition covering generated
 `INSPECT ... TALLYING`, straight-line runtime `STRING` / `UNSTRING`
 delimiter and pointer contracts, and
@@ -614,7 +615,7 @@ bounded pointer fixtures. Generated property ownership now covers the
 two delimiter-only fixtures, the two pointer fixtures, and the zero-input
 local constant byte-concat fixture through typed models, positive
 rendering, parser/lowerer intent checks, ABI-derived replay rows,
-proof-output assertions, and the 60-scenario replay determinism guard.
+proof-output assertions, and the 61-scenario replay determinism guard.
 Dynamic-loop
 delimiter/pointer forms keep their dynamic source-shape blockers until
 their guarded-loop semantics are pinned. The

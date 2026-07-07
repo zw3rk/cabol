@@ -56,6 +56,7 @@ type scenario =
   | Verified_unit_exit_success
   | Verified_unit_goback_success
   | Verified_byte_identity_success
+  | Verified_byte5_identity_success
   | Verified_uint64_identity_success
   | Byte_identity_short_input
   | Uint64_identity_negative
@@ -139,6 +140,9 @@ let boolean_identity_contract_name =
 let byte_identity_contract_name =
   (Generated_model.midnight_byte_identity_program ()).contract_name
 
+let byte5_identity_contract_name =
+  (Generated_model.midnight_byte5_identity_program ()).contract_name
+
 let uint64_identity_contract_name =
   (Generated_model.midnight_uint64_identity_program ()).contract_name
 
@@ -148,7 +152,7 @@ let field_constant_contract_name =
 let ledger_group_leaf_contract_name =
   (Generated_model.midnight_read_only_ledger_group_leaf_program ()).contract_name
 
-let scenario_count = 60
+let scenario_count = 61
 
 let default_config =
   {
@@ -937,6 +941,7 @@ let scenario_name = function
   | Verified_unit_exit_success -> "verified-unit-exit-success"
   | Verified_unit_goback_success -> "verified-unit-goback-success"
   | Verified_byte_identity_success -> "verified-byte-identity-success"
+  | Verified_byte5_identity_success -> "verified-byte5-identity-success"
   | Verified_uint64_identity_success -> "verified-uint64-identity-success"
   | Byte_identity_short_input -> "byte-identity-short-input"
   | Uint64_identity_negative -> "uint64-identity-negative"
@@ -996,7 +1001,8 @@ let scenario_trusted_success = function
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
   | Verified_unit_exit_success | Verified_unit_goback_success
-  | Verified_byte_identity_success | Verified_uint64_identity_success
+  | Verified_byte_identity_success | Verified_byte5_identity_success
+  | Verified_uint64_identity_success
   | Verified_incomplete_replay_coverage
   | Verified_bulletin_bundle_success ->
       true
@@ -1042,7 +1048,8 @@ let scenario_gate_status = function
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
   | Verified_unit_exit_success | Verified_unit_goback_success
-  | Verified_byte_identity_success | Verified_uint64_identity_success
+  | Verified_byte_identity_success | Verified_byte5_identity_success
+  | Verified_uint64_identity_success
   | Verified_bulletin_bundle_success ->
       "proof-runner-success-trusted"
   | Verified_incomplete_replay_coverage ->
@@ -1086,7 +1093,8 @@ let scenario_promotion_status = function
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
   | Verified_unit_exit_success | Verified_unit_goback_success
-  | Verified_byte_identity_success | Verified_uint64_identity_success
+  | Verified_byte_identity_success | Verified_byte5_identity_success
+  | Verified_uint64_identity_success
   | Verified_bulletin_bundle_success ->
       "promoted-official-direct-zkir"
   | Verified_incomplete_replay_coverage ->
@@ -1119,7 +1127,8 @@ let scenario_official_success = function
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
   | Verified_unit_exit_success | Verified_unit_goback_success
-  | Verified_byte_identity_success | Verified_uint64_identity_success
+  | Verified_byte_identity_success | Verified_byte5_identity_success
+  | Verified_uint64_identity_success
   | Verified_bulletin_bundle_success ->
       true
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
@@ -1163,7 +1172,8 @@ let scenario_proof_runner_succeeded = function
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
   | Verified_unit_exit_success | Verified_unit_goback_success
-  | Verified_byte_identity_success | Verified_uint64_identity_success
+  | Verified_byte_identity_success | Verified_byte5_identity_success
+  | Verified_uint64_identity_success
   | Verified_incomplete_replay_coverage
   | Verified_bulletin_bundle_success ->
       true
@@ -1237,7 +1247,8 @@ let scenario_replay_input_validation_status = function
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
   | Verified_unit_exit_success | Verified_unit_goback_success
-  | Verified_byte_identity_success | Verified_uint64_identity_success
+  | Verified_byte_identity_success | Verified_byte5_identity_success
+  | Verified_uint64_identity_success
   | Proof_output_circuit_mismatch
   | Proof_output_not_object
   | Verification_circuit_mismatch | Verification_output_not_object
@@ -1286,7 +1297,8 @@ let scenario_replay_input_top_level_shape_status = function
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
   | Verified_unit_exit_success | Verified_unit_goback_success
-  | Verified_byte_identity_success | Verified_uint64_identity_success
+  | Verified_byte_identity_success | Verified_byte5_identity_success
+  | Verified_uint64_identity_success
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
@@ -1329,7 +1341,8 @@ let scenario_replay_input_section_shape_status = function
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
   | Verified_unit_exit_success | Verified_unit_goback_success
-  | Verified_byte_identity_success | Verified_uint64_identity_success
+  | Verified_byte_identity_success | Verified_byte5_identity_success
+  | Verified_uint64_identity_success
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
@@ -1386,6 +1399,8 @@ let scenario_contract = function
   | Verified_unit_goback_success -> "PURE-UNIT-GOBACK-OFFICIAL"
   | Verified_byte_identity_success | Byte_identity_short_input ->
       byte_identity_contract_name
+  | Verified_byte5_identity_success ->
+      byte5_identity_contract_name
   | Verified_uint64_identity_success | Uint64_identity_negative
   | Uint64_identity_overflow ->
       uint64_identity_contract_name
@@ -1433,6 +1448,8 @@ let model_program_for_replay_scenario = function
       Some (Generated_model.midnight_read_only_ledger_group_leaf_program ())
   | Verified_byte_identity_success | Byte_identity_short_input ->
       Some (Generated_model.midnight_byte_identity_program ())
+  | Verified_byte5_identity_success ->
+      Some (Generated_model.midnight_byte5_identity_program ())
   | Verified_uint64_identity_success | Uint64_identity_negative
   | Uint64_identity_overflow ->
       Some (Generated_model.midnight_uint64_identity_program ())
@@ -1570,7 +1587,8 @@ let scenario_expectation = function
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
   | Verified_unit_exit_success | Verified_unit_goback_success
-  | Verified_byte_identity_success | Verified_uint64_identity_success
+  | Verified_byte_identity_success | Verified_byte5_identity_success
+  | Verified_uint64_identity_success
   | Verified_bulletin_bundle_success ->
       ( "proof-runner-prove-and-verify-succeeded-verified",
         "verification",
@@ -1743,7 +1761,8 @@ let scenario_missing_digest_fields = function
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
   | Verified_unit_exit_success | Verified_unit_goback_success
-  | Verified_byte_identity_success | Verified_uint64_identity_success
+  | Verified_byte_identity_success | Verified_byte5_identity_success
+  | Verified_uint64_identity_success
   | Proof_output_circuit_mismatch
   | Proof_output_not_object
   | Verification_circuit_mismatch | Verification_output_not_object
@@ -1812,7 +1831,8 @@ let scenario_expected_machine_diagnostics scenario =
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
   | Verified_unit_exit_success | Verified_unit_goback_success
-  | Verified_byte_identity_success | Verified_uint64_identity_success
+  | Verified_byte_identity_success | Verified_byte5_identity_success
+  | Verified_uint64_identity_success
   | Verified_bulletin_bundle_success ->
       []
   | Static_readiness | Replay_invalid_json | Replay_top_level_array
@@ -1887,28 +1907,29 @@ let scenario_for_iteration seed iteration =
   | 35 -> Verified_ledger_group_leaf_success
   | 36 -> Verified_uint64_constant_arithmetic_success
   | 37 -> Verified_byte_identity_success
-  | 38 -> Verified_uint64_identity_success
-  | 39 -> Byte_identity_short_input
-  | 40 -> Uint64_identity_negative
-  | 41 -> Uint64_identity_overflow
-  | 42 -> Verified_string_fixed_byte_concat_success
-  | 43 -> Verified_constant_bytes_concat_success
-  | 44 -> Verified_fixed_byte_length_success
-  | 45 -> Verified_field_constant_success
-  | 46 -> Verified_fixed_byte_slice_success
-  | 47 -> Verified_fixed_byte_index_success
-  | 48 -> Verified_inspect_replacing_success
-  | 49 -> Verified_inspect_replacing_first_success
-  | 50 -> Verified_inspect_replacing_leading_success
-  | 51 -> Verified_inspect_tallying_success
-  | 52 -> Verified_unit_exit_success
-  | 53 -> Verified_unit_goback_success
-  | 54 -> Verified_runtime_string_delimiter_success
-  | 55 -> Verified_runtime_unstring_delimiter_success
-  | 56 -> Verified_runtime_string_pointer_success
-  | 57 -> Verified_runtime_unstring_pointer_success
-  | 58 -> Verified_uint64_guarded_increment_success
-  | 59 -> Verified_uint64_guarded_decrement_success
+  | 38 -> Verified_byte5_identity_success
+  | 39 -> Verified_uint64_identity_success
+  | 40 -> Byte_identity_short_input
+  | 41 -> Uint64_identity_negative
+  | 42 -> Uint64_identity_overflow
+  | 43 -> Verified_string_fixed_byte_concat_success
+  | 44 -> Verified_constant_bytes_concat_success
+  | 45 -> Verified_fixed_byte_length_success
+  | 46 -> Verified_field_constant_success
+  | 47 -> Verified_fixed_byte_slice_success
+  | 48 -> Verified_fixed_byte_index_success
+  | 49 -> Verified_inspect_replacing_success
+  | 50 -> Verified_inspect_replacing_first_success
+  | 51 -> Verified_inspect_replacing_leading_success
+  | 52 -> Verified_inspect_tallying_success
+  | 53 -> Verified_unit_exit_success
+  | 54 -> Verified_unit_goback_success
+  | 55 -> Verified_runtime_string_delimiter_success
+  | 56 -> Verified_runtime_unstring_delimiter_success
+  | 57 -> Verified_runtime_string_pointer_success
+  | 58 -> Verified_runtime_unstring_pointer_success
+  | 59 -> Verified_uint64_guarded_increment_success
+  | 60 -> Verified_uint64_guarded_decrement_success
   | _ -> failwith "scenario_for_iteration index outside scenario_count"
 
 let all_scenarios =
@@ -1953,6 +1974,7 @@ let all_scenarios =
     Verified_uint64_guarded_increment_success;
     Verified_uint64_guarded_decrement_success;
     Verified_byte_identity_success;
+    Verified_byte5_identity_success;
     Verified_uint64_identity_success;
     Byte_identity_short_input;
     Uint64_identity_negative;
@@ -2224,7 +2246,8 @@ let expected_ledger_replay_row = function
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
   | Verified_unit_exit_success | Verified_unit_goback_success
-  | Verified_byte_identity_success | Verified_uint64_identity_success
+  | Verified_byte_identity_success | Verified_byte5_identity_success
+  | Verified_uint64_identity_success
   | Byte_identity_short_input | Uint64_identity_negative
   | Uint64_identity_overflow
   | Verified_field_identity_success | Field_identity_over_modulus
@@ -2524,6 +2547,8 @@ let expected_entry_argument_replay_row = function
       Some ("passing_field", "field", "Field", "integer")
   | Verified_byte_identity_success | Byte_identity_short_input ->
       Some ("source_value", "bytes", "Bytes<32>", "bytesHex")
+  | Verified_byte5_identity_success ->
+      Some ("source_value", "bytes", "Bytes<5>", "bytesHex")
   | Verified_fixed_byte_length_success | Verified_fixed_byte_slice_success ->
       Some ("source_value", "bytes", "Bytes<32>", "bytesHex")
   | Verified_uint64_identity_success | Uint64_identity_negative
@@ -7170,6 +7195,42 @@ let assert_generated_model_skeleton () =
       (`Bytes 32);
     assert_single_entry_scenario "midnight byte identity scenarios"
       byte_identity "byte-identity-short-input" "source_value" (`Bytes 31);
+    let byte5_identity = Model.midnight_byte5_identity_program () in
+    assert_model_ids_nonempty "midnight Bytes<5> identity model"
+      byte5_identity;
+    assert_target "midnight Bytes<5> identity model" "MIDNIGHT-ZKIR-V1"
+      byte5_identity;
+    assert_backend "midnight Bytes<5> identity model" "official-direct-zkir"
+      byte5_identity;
+    if not (program_contains_intrinsic "IDENTITY" byte5_identity) then
+      failwith "midnight Bytes<5> identity model must preserve identity intent";
+    if program_contains_intrinsic "PERSISTENT-HASH" byte5_identity then
+      failwith "midnight Bytes<5> identity model must not contain hash intent";
+    (match byte5_identity.declarations with
+    | [ local_output; entry_input ] ->
+        if local_output.semantic_domain <> Model.Domain_byte_vector then
+          failwith
+            "midnight Bytes<5> identity output must preserve byte-vector domain";
+        if local_output.canonical_pic <> Some "PIC X(5)" then
+          failwith "midnight Bytes<5> identity output must preserve PIC X(5)";
+        if local_output.privacy_role <> Model.Local_scratch then
+          failwith "midnight Bytes<5> identity output must be local scratch";
+        if entry_input.semantic_domain <> Model.Domain_byte_vector then
+          failwith
+            "midnight Bytes<5> identity input must preserve byte-vector domain";
+        if entry_input.canonical_pic <> Some "PIC X(5)" then
+          failwith "midnight Bytes<5> identity input must preserve PIC X(5)";
+        if entry_input.privacy_role <> Model.Public_entry_input then
+          failwith
+            "midnight Bytes<5> identity input must be a public entry input"
+    | _ ->
+        failwith
+          "midnight Bytes<5> identity model must contain two declarations");
+    assert_model_scenario_names "midnight Bytes<5> identity scenarios"
+      [ "verified-byte5-identity-success" ] byte5_identity;
+    assert_single_entry_scenario "midnight Bytes<5> identity scenarios"
+      byte5_identity "verified-byte5-identity-success" "source_value"
+      (`Bytes 5);
     let uint64_identity = Model.midnight_uint64_identity_program () in
     assert_model_ids_nonempty "midnight Uint64 identity model" uint64_identity;
     assert_target "midnight Uint64 identity model" "MIDNIGHT-ZKIR-V1"
@@ -8587,6 +8648,8 @@ let assert_generated_model_invariants () =
       (Model.midnight_field_identity_program ());
     assert_program_valid "midnight byte identity model"
       (Model.midnight_byte_identity_program ());
+    assert_program_valid "midnight Bytes<5> identity model"
+      (Model.midnight_byte5_identity_program ());
     assert_program_valid "midnight Uint64 identity model"
       (Model.midnight_uint64_identity_program ());
     assert_program_valid "midnight Boolean identity model"
@@ -8858,6 +8921,33 @@ let assert_generated_model_positive_renderers () =
       "MIDNIGHT-ZKIR-V1" byte_identity;
     assert_positive_parser_intent "midnight byte identity renderer"
       byte_identity_model byte_identity;
+    let byte5_identity_model = Model.midnight_byte5_identity_program () in
+    let byte5_identity =
+      render_positive_or_fail "midnight Bytes<5> identity model"
+        byte5_identity_model
+    in
+    assert_contains_text "midnight Bytes<5> identity renderer"
+      "COMPILER-TARGET. MIDNIGHT-ZKIR-V1." byte5_identity.source;
+    assert_contains_text "midnight Bytes<5> identity renderer"
+      "WORKING-STORAGE SECTION." byte5_identity.source;
+    assert_contains_text "midnight Bytes<5> identity renderer"
+      "01  OUTPUT-VALUE OCTET-VECTOR LENGTH 5." byte5_identity.source;
+    assert_contains_text "midnight Bytes<5> identity renderer"
+      "05  SOURCE-VALUE OCTET-VECTOR LENGTH 5." byte5_identity.source;
+    assert_contains_text "midnight Bytes<5> identity renderer"
+      "ENTRY-POINT RUN USING SOURCE-VALUE." byte5_identity.source;
+    assert_contains_text "midnight Bytes<5> identity renderer"
+      "MOVE FUNCTION IDENTITY(SOURCE-VALUE)" byte5_identity.source;
+    assert_contains_text "midnight Bytes<5> identity renderer"
+      "TO OUTPUT-VALUE." byte5_identity.source;
+    assert_contains_text "midnight Bytes<5> identity renderer"
+      "GOBACK RETURNING OUTPUT-VALUE." byte5_identity.source;
+    assert_not_contains_text "midnight Bytes<5> identity renderer"
+      "PERSISTENT-HASH" byte5_identity.source;
+    assert_rendered_target "midnight Bytes<5> identity renderer"
+      "MIDNIGHT-ZKIR-V1" byte5_identity;
+    assert_positive_parser_intent "midnight Bytes<5> identity renderer"
+      byte5_identity_model byte5_identity;
     let uint64_identity_model = Model.midnight_uint64_identity_program () in
     let uint64_identity =
       render_positive_or_fail "midnight Uint64 identity model"
@@ -13625,6 +13715,7 @@ let generated_proof_runner_circuits_for_scenario = function
   | Verified_runtime_unstring_pointer_success ->
       [ "run" ]
   | Verified_field_identity_success | Verified_byte_identity_success
+  | Verified_byte5_identity_success
   | Verified_uint64_identity_success | Verified_byte_constant_success
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_index_success
@@ -17352,6 +17443,10 @@ let replay_program_for_scenario = function
       parse_rendered_source "verified byte identity model"
         (render_positive_or_fail "verified byte identity model"
            (Model.midnight_byte_identity_program ()))
+  | Verified_byte5_identity_success ->
+      parse_rendered_source "verified Bytes<5> identity model"
+        (render_positive_or_fail "verified Bytes<5> identity model"
+           (Model.midnight_byte5_identity_program ()))
   | Verified_uint64_identity_success | Uint64_identity_negative
   | Uint64_identity_overflow ->
       parse_rendered_source "verified Uint64 identity model"
@@ -17634,7 +17729,8 @@ let abi_generated_single_replay_input scenario abi =
       failwith
         (scenario_name scenario
        ^ " must be routed through a generated model replay scenario")
-  | Verified_byte_identity_success | Byte_identity_short_input
+  | Verified_byte_identity_success | Verified_byte5_identity_success
+  | Byte_identity_short_input
   | Verified_uint64_identity_success | Uint64_identity_negative
   | Uint64_identity_overflow ->
       failwith
@@ -17809,6 +17905,8 @@ let compile_midnight_replay_scenario scenario iteration =
         generated_proof_runner_script scenario abi
     | Verified_byte_identity_success ->
         generated_proof_runner_script scenario abi
+    | Verified_byte5_identity_success ->
+        generated_proof_runner_script scenario abi
     | Verified_uint64_identity_success ->
         generated_proof_runner_script scenario abi
     | Successful_replay | Verified_success ->
@@ -17870,7 +17968,8 @@ let compile_midnight_replay_scenario scenario iteration =
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
     | Verified_unit_exit_success | Verified_unit_goback_success
-    | Verified_byte_identity_success | Verified_uint64_identity_success
+    | Verified_byte_identity_success | Verified_byte5_identity_success
+  | Verified_uint64_identity_success
     | Byte_identity_short_input | Uint64_identity_negative
     | Uint64_identity_overflow
     | Ledger_snapshot_overflow
@@ -18400,7 +18499,8 @@ let assert_replay_artifact scenario json =
       assert_ledger_replay_input_row scenario json
   | Verified_disclosed_write_success | Verified_disclosed_bytes_success
   | Verified_disclosed_field_success | Verified_byte_identity_success
-  | Verified_uint64_identity_success | Byte_identity_short_input
+  | Verified_byte5_identity_success | Verified_uint64_identity_success
+  | Byte_identity_short_input
   | Uint64_identity_negative | Uint64_identity_overflow
   | Verified_fixed_byte_length_success | Verified_fixed_byte_slice_success
   | Successful_replay | Verified_success | Overwide_public_input
@@ -18469,7 +18569,8 @@ let assert_replay_artifact scenario json =
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
   | Verified_unit_exit_success | Verified_unit_goback_success
-  | Verified_byte_identity_success | Verified_uint64_identity_success
+  | Verified_byte_identity_success | Verified_byte5_identity_success
+  | Verified_uint64_identity_success
   | Verified_incomplete_replay_coverage ->
       let circuit =
         match generated_proof_runner_circuits_for_scenario scenario with
@@ -18574,7 +18675,8 @@ let assert_replay_artifact scenario json =
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
   | Verified_unit_exit_success | Verified_unit_goback_success
-  | Verified_byte_identity_success | Verified_uint64_identity_success
+  | Verified_byte_identity_success | Verified_byte5_identity_success
+  | Verified_uint64_identity_success
   | Byte_identity_short_input | Uint64_identity_negative
   | Uint64_identity_overflow
   | Witness_hash_short_return
