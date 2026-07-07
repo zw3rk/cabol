@@ -12,7 +12,7 @@
 > bank-12, and bank-13 have strict focused/Nix Blaster evidence for
 > `Valid` and focused Make gates, while bank-00..01, bank-04..05, and
 > bank-07..10 still need strict proof closure. No mapped CTF or bank item
-> is missing source-level Blasterization. Current 2026-07-07 splits:
+> is missing source-level Blasterization. Current 2026-07-08 splits:
 > Bank-00 is theorem/SMT proof-search over a lowered output/value CEK
 > tail after signer-membership and initial data/integer reductions; a
 > fresh non-reused optimize replay confirms `Spec`, prep-CEK
@@ -38,10 +38,17 @@
 > `cabolRunDataListOpResidual 9776`, the earlier residual-error proof is
 > now classified as a hand-isolated negative control, and a scratch
 > direct-recursive V3 input-mapper probe removes the private `go✝`
-> boundary only for the isolated three-input mapper case; the full
-> indexed theorem still stops below the mapped-input CEK continuation, so
-> the next Bank-09 step is a continuation/proof bridge rather than source
-> Blasterization. Bank-10 now
+> boundary only for the isolated three-input mapper case; a fresh
+> non-reused 2026-07-08 replay in `/tmp/cabol-bank09-next-bridge` still
+> rebuilds `Spec`, prep-CEK `Prepared`, and `Obligations`, then times out
+> only in `CabolBlaster.Theorems` after the full 1200s Lake cap. Its
+> trace copy leaves six `isSuccessful` branches, six
+> `cabolRunDataListOpResidual 9776` goals over the V3
+> `txInfoInputsToListData.go` mapper, no output-mapper residual, twelve
+> `UnMapData` occurrences, and the concrete output-list environment
+> visible as `dbi_13`. The full indexed theorem still stops below the
+> mapped-input CEK continuation, so the next Bank-09 step is a
+> continuation/proof bridge rather than source Blasterization. Bank-10 now
 > has the current exact-one output-count and unique-output lovelace
 > lowering in its generated UPLC, but a fresh strict prep-CEK run still
 > times out in `CabolBlaster.Theorems` after `Spec`, `Prepared`, and
@@ -1840,6 +1847,21 @@ the stale `TheoremsIndexedTrace` artifacts, a clean direct
 `CabolBlaster.Optimize` replay in the same workspace timed out under
 180s. Keep the remaining Bank-09 work on a deeper mapped-input CEK
 continuation bridge or a smaller branch-local proof.
+
+2026-07-08 bank-09 fresh current-stack trace: a non-reused
+`BLASTER_LAKE_PREP_CEK=1` run in `/tmp/cabol-bank09-next-bridge`
+rebuilt generated source, prep-CEK `Prepared`, and `Obligations` for the
+same nonrecursive 187,522-byte / 2,263-line / 317-builtin profile, then
+timed out only in `CabolBlaster.Theorems` after the full 1200s Lake
+wrapper. The generated `Theorems.lean` is 277 lines, `Spec.lean` is
+1,559 lines, `Prepared.lean` is 22 lines, and `Obligations.lean` is 342
+lines. A trace-only `CabolBlaster.TheoremsPropTrace` scratch copy builds
+in the preserved package and emits six `isSuccessful` branches, six
+`cabolRunDataListOpResidual 9776` goals over the V3
+`txInfoInputsToListData.go` mapper, zero `txInfoOutputsToListData.go`
+anchors, twelve `UnMapData` occurrences, and the concrete output-list
+environment at `dbi_13`. This confirms Bank-09 is not missing source
+Blasterization; it remains a mapped-input CEK continuation/proof bridge.
 
 2026-07-02 bank-10 focused follow-up: a fresh generated-project run
 after the bank-input lovelace witness rebuilds `CabolBlaster.Prepared`,

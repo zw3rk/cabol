@@ -4358,6 +4358,16 @@ dependencies.
   under 300s. The scratch source rewrite was reverted, so do not spend the
   next Bank-09 pass on the current indexed-slot rewrite unless paired with
   a materially different private-continuation bridge.
+  A fresh 2026-07-08 non-reused Bank-09 run in
+  `/tmp/cabol-bank09-next-bridge/bank-09-twin-bank.blaster` again rebuilt
+  `Spec`, prep-CEK `Prepared`, and `Obligations` for the 187,522-byte /
+  2,263-line / 317-builtin nonrecursive profile, then timed out only in
+  `CabolBlaster.Theorems` after the 1200s Lake cap. Trace-only replay
+  shows six `cabolRunDataListOpResidual 9776` branches over V3
+  `txInfoInputsToListData.go`, zero output-mapper anchors, twelve
+  `UnMapData` occurrences, and concrete output data at `dbi_13`. Do not
+  spend another cycle on a plain full Bank-09 replay; the next work is a
+  mapped-input CEK continuation bridge or smaller branch-local proof.
   A fresh post-witness bank-10
   generated-project run builds `Prepared`, `Obligations`, and
   `Diagnostics`, but warmed `CabolBlaster.Theorems` still times out after

@@ -6,7 +6,7 @@ experimental Midnight/ZKIR target or the generated property-testing
 framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 `lode/PROPERTY_TESTING_DESIGN.md` for those remaining-work checklists.
 
-> Last updated: 2026-07-07. No open CRITICAL/HIGH/MEDIUM compiler
+> Last updated: 2026-07-08. No open CRITICAL/HIGH/MEDIUM compiler
 > correctness gaps are known. CTF-06, CTF-07, and CTF-09 now have
 > focused Nix-backed Blaster proof gates reporting `Valid` under the
 > local `BLASTER_LAKE_PREP_CEK=1` generated-project patch profile. The
@@ -30,7 +30,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > classified as a hand-isolated negative control, and a scratch
 > direct-recursive V3 input-mapper probe removes the private `go✝`
 > boundary only for the isolated three-input mapper case, leaving the full
-> theorem open below the mapped-input CEK continuation; Bank-10 now has
+> theorem open below the mapped-input CEK continuation. A fresh
+> non-reused 2026-07-08 Bank-09 replay in
+> `/tmp/cabol-bank09-next-bridge` still rebuilds `Spec`, prep-CEK
+> `Prepared`, and `Obligations`, then times out only in
+> `CabolBlaster.Theorems` after the 1200s Lake cap; a trace-only scratch
+> copy leaves six `cabolRunDataListOpResidual 9776` goals over V3
+> `txInfoInputsToListData.go`, zero output-mapper anchors, twelve
+> `UnMapData` occurrences, and the concrete output-list environment at
+> `dbi_13`, so Bank-09 remains proof-bridge work rather than source
+> Blasterization; Bank-10 now has
 > exact-one output-count and unique-output lovelace lowering in generated
 > UPLC but still times out in `CabolBlaster.Theorems` after
 > preparation/obligations, with the
@@ -2085,6 +2094,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > out under 420s with no fresh `.olean`, and direct
 > `CabolBlaster.Optimize` still timed out under 180s. Keep Bank-09 open
 > on a deeper mapped-input CEK continuation bridge.
+> A fresh 2026-07-08 current-stack Bank-09 replay in
+> `/tmp/cabol-bank09-next-bridge/bank-09-twin-bank.blaster` rebuilt
+> generated source, prep-CEK `Prepared`, and `Obligations` for the same
+> 187,522-byte / 2,263-line / 317-builtin nonrecursive profile, then
+> timed out only in `CabolBlaster.Theorems` after the full 1200s Lake
+> cap. The generated theorem remains compact at 277 lines. A trace-only
+> `TheoremsPropTrace` scratch copy builds and exposes six `isSuccessful`
+> branches, six `cabolRunDataListOpResidual 9776` goals over the V3
+> `txInfoInputsToListData.go` mapper, no `txInfoOutputsToListData.go`
+> residuals, twelve `UnMapData` occurrences, and the concrete output-list
+> environment at `dbi_13`. Keep Bank-09 classified as mapped-input CEK
+> continuation/proof-bridge work, not missing source Blasterization.
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
 > scratch bounded-list splitting plus broad simplification also timed out.
