@@ -6800,8 +6800,10 @@ expectation. The full generated proof-runner replay directory contains
 60 wrappers and 60 raw artifacts; production replay reports 120 exact
 files and zero generic entries. Raw artifacts without the generated
 scenario marker still use shape-only matching and can remain generic
-when redaction leaves duplicate shapes. Raw exact recognition now
-includes generated source-level `INSPECT ... TALLYING`, the four
+when redaction leaves duplicate shapes. Production replay rejects
+tampered generated wrapper/raw scenario markers instead of downgrading
+them to valid generic replays. Raw exact recognition now includes
+generated source-level `INSPECT ... TALLYING`, the four
 straight-line runtime `STRING` / `UNSTRING` delimiter and pointer
 contracts, `PURE-GUARDED-UINT-INCREMENT-OFFICIAL`,
 `PURE-GUARDED-UINT-DECREMENT-OFFICIAL`, and

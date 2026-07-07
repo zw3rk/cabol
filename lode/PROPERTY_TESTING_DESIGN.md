@@ -651,6 +651,10 @@ framework work. The phase sections below remain the full specification.
    artifacts without `propertyReplay.scenario` still fall back to
    shape-only matching and may remain generic when redaction leaves the
    scenario ambiguous.
+   Generated wrapper and raw scenario markers are now enforced rather
+   than advisory: production replay rejects a wrapper whose top-level
+   scenario disagrees with the embedded raw artifact marker, and rejects
+   a raw marker that does not match the artifact contract.
    Raw proof-runner validation rejects contradictory top-level versus
    `machineStatus` success, gate, and promotion fields and inconsistent
    `digestBinding.complete` values.
@@ -2148,10 +2152,11 @@ checks and, for generated raw files, their persisted
 Older raw Boolean identity and `Uint<64>` range-failure artifacts without
 that generated scenario marker remain valid but generic because their
 redacted shapes are intentionally duplicated. The replay-file property
-tampers a raw
-`machineStatus.officialSuccessAllowed` flag and requires production
-replay to reject the contradiction. The production raw expectation list
-now also covers the generated `INSPECT-TALLYING-DIRECT-HANDOFF` and
+tampers a wrapper scenario name, a raw `propertyReplay.scenario` marker,
+and a raw `machineStatus.officialSuccessAllowed` flag and requires
+production replay to reject each contradiction. The production raw
+expectation list now also covers the generated
+`INSPECT-TALLYING-DIRECT-HANDOFF` and
 straight-line runtime `STRING` / `UNSTRING` delimiter and pointer
 contracts plus `PURE-GUARDED-UINT-INCREMENT-OFFICIAL`,
 `PURE-GUARDED-UINT-DECREMENT-OFFICIAL`, and

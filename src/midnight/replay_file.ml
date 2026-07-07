@@ -3855,6 +3855,44 @@ let proof_runner_raw_exact_scenario_count json =
          else count)
        0
 
+let proof_runner_known_scenario scenario =
+  proof_runner_raw_expectations
+  |> List.exists (fun expected ->
+         match expected.scenario with
+         | Some expected_scenario -> String.equal expected_scenario scenario
+         | None -> false)
+
+let proof_runner_raw_scenario_match_count scenario json =
+  proof_runner_raw_expectations
+  |> List.fold_left
+       (fun count expected ->
+         match expected.scenario with
+         | Some expected_scenario
+           when String.equal expected_scenario scenario
+                && proof_runner_raw_expectation_matches json expected ->
+             count + 1
+         | _ -> count)
+       0
+
+let validate_proof_runner_raw_scenario_marker json errors =
+  match string_path json [ "propertyReplay"; "scenario" ] with
+  | None -> errors
+  | Some scenario ->
+      let errors =
+        if proof_runner_known_scenario scenario then errors
+        else
+          add_error errors
+            (Printf.sprintf "propertyReplay.scenario unknown proof-runner scenario %S"
+               scenario)
+      in
+      let matching_count = proof_runner_raw_scenario_match_count scenario json in
+      if matching_count = 1 then errors
+      else
+        add_error errors
+          (Printf.sprintf
+             "propertyReplay.scenario %S did not match the proof-runner replay artifact"
+             scenario)
+
 let require_json_equal label path expected actual errors =
   if actual = expected then errors
   else
@@ -3979,6 +4017,38 @@ let validate_proof_runner_wrapper json =
   match value_path json [ "artifact" ] with
   | Some artifact ->
       let errors = errors @ validate_proof_runner_raw artifact in
+      let errors = validate_proof_runner_raw_scenario_marker artifact errors in
+      let errors =
+        match string_path json [ "scenario" ] with
+        | Some scenario ->
+            let errors =
+              if proof_runner_known_scenario scenario then errors
+              else
+                add_error errors
+                  (Printf.sprintf
+                     "scenario unknown proof-runner scenario %S" scenario)
+            in
+            let errors =
+              if proof_runner_raw_scenario_match_count scenario artifact = 1 then
+                errors
+              else
+                add_error errors
+                  (Printf.sprintf
+                     "scenario %S did not match the proof-runner replay artifact"
+                     scenario)
+            in
+            (match string_path artifact [ "propertyReplay"; "scenario" ] with
+            | Some artifact_scenario
+              when String.equal scenario artifact_scenario ->
+                errors
+            | Some artifact_scenario ->
+                add_error errors
+                  (Printf.sprintf
+                     "scenario %S did not match artifact.propertyReplay.scenario %S"
+                     scenario artifact_scenario)
+            | None -> errors)
+        | None -> errors
+      in
       let errors =
         match value_path json [ "manifest" ] with
         | Some manifest ->
@@ -4401,7 +4471,10 @@ let validate_json json =
       let exact_replay, errors = validate_proof_runner_wrapper json in
       (Proof_runner_wrapper, exact_replay, errors)
   | Proof_runner_raw ->
-      let errors = validate_proof_runner_raw json in
+      let errors =
+        validate_proof_runner_raw json
+        |> validate_proof_runner_raw_scenario_marker json
+      in
       let exact_replay =
         errors = [] && proof_runner_raw_exact_scenario_count json = 1
       in

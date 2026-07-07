@@ -18883,6 +18883,30 @@ let tamper_proof_runner_manifest_projection label json =
   in
   replace_json_field "manifest" tampered_manifest json
 
+let alternate_proof_runner_scenario_name current =
+  if String.equal current "verified-success" then "successful-replay"
+  else "verified-success"
+
+let tamper_proof_runner_wrapper_scenario label json =
+  let current = require_json_string label [ "scenario" ] json in
+  replace_json_field "scenario"
+    (`String (alternate_proof_runner_scenario_name current))
+    json
+
+let tamper_proof_runner_raw_scenario label json =
+  let property_replay =
+    require_json_value label [ "propertyReplay" ] json
+  in
+  let current =
+    require_json_string label [ "propertyReplay"; "scenario" ] json
+  in
+  let tampered_property_replay =
+    replace_json_field "scenario"
+      (`String (alternate_proof_runner_scenario_name current))
+      property_replay
+  in
+  replace_json_field "propertyReplay" tampered_property_replay json
+
 let tamper_proof_runner_raw_machine_status label json =
   let machine_status = require_json_value label [ "machineStatus" ] json in
   let official_success_allowed =
@@ -18924,7 +18948,35 @@ let assert_production_proof_runner_replay_tamper files =
         |> String.concat "\n"
       in
       assert_contains_text label
-        "manifest.officialDirectProofRunnerMachine.machineStatus.code" errors
+        "manifest.officialDirectProofRunnerMachine.machineStatus.code" errors;
+      let scenario_label = "production proof-runner replay scenario tamper" in
+      let scenario_tampered_path =
+        Filename.concat dir
+          ("tampered-scenario-" ^ sanitize_filename (Filename.basename path))
+      in
+      let scenario_tampered =
+        tamper_proof_runner_wrapper_scenario scenario_label json
+      in
+      write_text_file scenario_tampered_path
+        (Yojson.Safe.pretty_to_string scenario_tampered ^ "\n");
+      let scenario_result =
+        Cabol_midnight.Replay_file.replay_path scenario_tampered_path
+      in
+      if
+        scenario_result.invalid_count <> 1
+        || not (Cabol_midnight.Replay_file.has_errors scenario_result)
+      then
+        failwith
+          (Printf.sprintf
+             "production proof-runner replay tampered scenario unexpectedly passed: %s"
+             (Cabol_midnight.Replay_file.human_summary scenario_result));
+      let scenario_errors =
+        scenario_result.files
+        |> List.concat_map (fun file -> file.Cabol_midnight.Replay_file.errors)
+        |> String.concat "\n"
+      in
+      assert_contains_text scenario_label "propertyReplay.scenario"
+        scenario_errors
 
 let assert_production_proof_runner_raw_replay_tamper files =
   match first_raw_proof_runner_replay_file files with
@@ -18950,7 +19002,35 @@ let assert_production_proof_runner_raw_replay_tamper files =
         |> List.concat_map (fun file -> file.Cabol_midnight.Replay_file.errors)
         |> String.concat "\n"
       in
-      assert_contains_text label "machineStatus.officialSuccessAllowed" errors
+      assert_contains_text label "machineStatus.officialSuccessAllowed" errors;
+      let scenario_label = "production proof-runner raw replay scenario tamper" in
+      let scenario_tampered_path =
+        Filename.concat dir
+          ("tampered-scenario-" ^ sanitize_filename (Filename.basename path))
+      in
+      let scenario_tampered =
+        tamper_proof_runner_raw_scenario scenario_label json
+      in
+      write_text_file scenario_tampered_path
+        (Yojson.Safe.pretty_to_string scenario_tampered ^ "\n");
+      let scenario_result =
+        Cabol_midnight.Replay_file.replay_path scenario_tampered_path
+      in
+      if
+        scenario_result.invalid_count <> 1
+        || not (Cabol_midnight.Replay_file.has_errors scenario_result)
+      then
+        failwith
+          (Printf.sprintf
+             "production proof-runner raw replay tampered scenario unexpectedly passed: %s"
+             (Cabol_midnight.Replay_file.human_summary scenario_result));
+      let scenario_errors =
+        scenario_result.files
+        |> List.concat_map (fun file -> file.Cabol_midnight.Replay_file.errors)
+        |> String.concat "\n"
+      in
+      assert_contains_text scenario_label "propertyReplay.scenario"
+        scenario_errors
 
 let assert_proof_runner_replay_files cfg =
   let files = proof_runner_replay_input_files cfg in

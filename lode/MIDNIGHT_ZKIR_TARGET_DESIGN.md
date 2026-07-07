@@ -4270,8 +4270,10 @@ sixty-scenario matrix when the raw artifact is self-consistent and its
 `propertyReplay.scenario` marker matches the known scenario
 expectation. Legacy raw artifacts without the generated scenario marker
 still fall back to shape-only matching and can remain generic when
-redaction leaves duplicate shapes. This is still artifact validation
-against known generated raw shapes, not the broader
+redaction leaves duplicate shapes. Tampered generated wrapper/raw
+scenario markers are invalid replay artifacts, not valid generic
+replays. This is still artifact validation against known generated raw
+shapes, not the broader
 scenario/model/ABI/shrink replay runner.
 
 MZK-P map proof-output replay note, 2026-07-07: production
@@ -9935,7 +9937,8 @@ One hundred-seventy-second implementation slice (2026-07-06):
   negative/overflow range-failure artifacts were intentionally ambiguous
   without a scenario marker. The current generated raw artifacts persist
   `propertyReplay.scenario`, so those duplicate shapes now exact-replay
-  without the wrapper.
+  without the wrapper, and wrapper/raw scenario-marker tampering is
+  rejected by production replay.
 - At that slice, the proof-runner replay-schema property wrote the raw
   artifact next to each generated wrapper replay file, and replay-file
   validation reported 88 supported proof-runner files: 44 wrappers, 44 raw
