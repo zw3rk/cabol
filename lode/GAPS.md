@@ -1297,6 +1297,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > pass on theorem-prelude count projection, generic accessor unfolding, or
 > indexed-script `rw at *`; the remaining work is a smaller
 > prepared-residual/acceptance bridge for the `isSuccessful` tail.
+> A fresh current-HEAD 2026-07-07 strict Bank-07 run in
+> `/tmp/cabol-bank07-codex-20260707` rebuilt the generated project from
+> scratch with `BLASTER_LAKE_REUSE=0`, prep-CEK enabled, and a 1200s Lake
+> cap. `Spec`, prep-CEK `Prepared`, and `Obligations` built for the
+> nonrecursive 142,939-byte / 1,736-line / 247-builtin profile, but
+> `CabolBlaster.Theorems` timed out after the full 1200s cap. This
+> confirms Bank-07 is not missing source Blasterization or generated
+> project preparation; it remains final theorem/proof-search work over
+> the indexed token-escape residual.
 > Bank-04 and bank-05 now carry their account-balance transition
 > equation witnesses and also still time out in `CabolBlaster.Theorems`
 > after 300s. A later bank-04 source-pruning pass removed proof-only
