@@ -23,8 +23,12 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > show the full theorem still stops at the
 > `cabolRunDataListOpResidual 9762` signatory-mapper branch before the
 > concrete `dbi_12` output-list continuation; simple signatory splitting
-> is ruled out as closure, so the remaining bridge is either that mapper
-> residual or the same concrete `dbi_12` output/data/value continuation;
+> is ruled out as closure. A 2026-07-08 proof-local variant that also
+> simplified the source `cabolTxSignedByBounded` fact and prepared
+> signatory residual helpers before final `blaster` still timed out under a
+> 300s cap with no `.olean`, so the remaining bridge is either a materially
+> smaller mapper residual helper or the same concrete `dbi_12`
+> output/data/value continuation;
 > Bank-09's
 > residual-error proof is now
 > classified as a hand-isolated negative control, and a scratch
@@ -111,6 +115,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > proof timed out under 300s. Keep signatory splitting ruled out as
 > closure; the remaining Bank-00 gap is the mapper residual or concrete
 > output/data/value continuation bridge.
+> A follow-up `TheoremsSignerSplitSimp` scratch in the same workspace
+> simplified `hSource1` and the goal with the bounded signer predicate,
+> signatory list-data encoding, `cabolRunDataListOpResidual`,
+> `cabolContinueValue`, `isSuccessful`, and `isHaltState` before final
+> `blaster`. It replayed prep-CEK `Prepared` and timed out under 300s with
+> no theorem artifact, so source-signer simplification is not enough; move
+> Bank-00 to the post-signatory output/data/value continuation or a smaller
+> semantic helper.
 > A follow-up scratch in the preserved unique-lovelace workdir split the
 > redeemer constructor/list spine through fields 0..4 and normalized the
 > Bank-00 source facts to field-level owner, attacker, negative-balance,

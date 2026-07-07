@@ -4090,7 +4090,12 @@ dependencies.
   after 300s, and a branch-local generated-theorem output split under
   the same reducer also timed out after 300s. Adding an explicit
   signatory-list split from the `cabolTxSignedByBounded 1` source
-  hypothesis before that output split also timed out after 300s. Treat
+  hypothesis before that output split also timed out after 300s. A
+  current-stack 2026-07-08 `TheoremsSignerSplitSimp` scratch then
+  simplified the source signer fact plus `cabolRunDataListOpResidual` /
+  `cabolContinueValue` / `isSuccessful` helpers before final `blaster`;
+  it still timed out under a 300s cap after prep-CEK `Prepared`, with no
+  theorem artifact. Treat
   the next Bank-00 step as the remaining solver-side branch proof or a
   materially deeper `cabolContinueValue` / `State.Return` continuation
   bridge: a scratch bounded CEK reducer for concrete lazy `IfThenElse`

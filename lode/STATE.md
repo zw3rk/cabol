@@ -1555,6 +1555,20 @@ signer-split proof timed out under a 300s cap, so do not productize
 signatory splitting as Bank-00 closure; the remaining work is still the
 mapper residual or the concrete output/data/value continuation bridge.
 
+2026-07-08 bank-00 signer-source simplification probe: the same current
+workspace copied `CabolBlaster.TheoremsSignerSplitProbe` to
+`CabolBlaster.TheoremsSignerSplitSimp` and, after the explicit
+`txInfoSignatories` split, simplified `hSource1` and the goal with
+`cabolTxSignedByBounded`, `cabolBoolHolds`,
+`cabolDataListContainsBounded`, `txInfoSignatoriesToListData`,
+`cabolRunDataListOpResidual`, `cabolContinueValue`, `isSuccessful`, and
+`isHaltState` before the final `blaster`. The theorem copy replayed
+prep-CEK `Prepared` but timed out under a 300s shell cap with no
+`TheoremsSignerSplitSimp.olean`; only the setup JSON was produced
+(`/tmp/cabol-bank00-current-signer-split-simp-300.log`). This rules out a
+pure source-signer simplification layer as Bank-00 closure; target the
+post-signatory output/data/value continuation or a smaller semantic helper.
+
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
 run used the current singular indexed-output theorem prelude, including
