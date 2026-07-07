@@ -1372,7 +1372,7 @@ updates and broader map update semantics remain open.
 | --- | --- | --- | --- | --- |
 | 0 | Baseline guard | Current HEAD | Run the Midnight, LSP, property, full build, and `git diff --check` guard before and after every slice. | Existing Cardano, Compact-managed Midnight, experimental direct handoff, official-direct fail-closed behavior, source maps, and generated-property harness all stay green. |
 | 1 | Real official ZKIR/proof contract pin (`MZK-F/I/J`) | Closed MZK-C/D/E metadata and fake-tool lifecycle; stable ledger-v8 / `midnight-zkir` 2.1 is now selected in a machine-readable external contract decision; ledger-v9 / ZKIR 2.2 is recorded as observed-not-selected pre-release evidence; the decision now also records the selected serializer/proof-tool/proof-runner binary names and structured `selectedContractEvidence` rows for the ledger package, serializer, proof-tool, and proof-runner contracts; those rows repeat the selected authority, source URI/ref/digest, contract identity, binary/tool surface, accepted inputs, and generated outputs while explicitly keeping audited real-tool execution evidence pending; the ledger, serializer, and proof-tool rows are `public-source-backed`, while the proof-runner row remains `public-runner-contract-evidence-unavailable`, `not-release-eligible-without-audited-runner-evidence`, and `test-harness-only`; serializer/proof-tool/proof-runner pins now validate shape/authority, exact selected source URI/ref/digest evidence, selected contract identity, selected binary name, and command-template binary binding before trust; proof-tool/proof-runner version probes must name the declared binary and use `--version`; serializer command/library pins additionally bind the selected crate name/version, IrSource format, and instruction-set version; serializer/proof-tool/proof-runner command/library pins also reject command-surface mismatches for declared `mock-compile`, `compile`, and `prove-and-verify` placeholders, subcommands, trusted input suffixes, and generated output suffixes; all three library-interface pin kinds have direct focused validation coverage | Replace the remaining pending structured evidence statuses and test-harness execution evidence with audited public runner/tool contract evidence for the selected stable contracts; keep authority, URI/ref, version probe, command/library entry points, suffixes, schemas, digest policy, and proof-runner replay evidence synchronized with the selected external contract decision. | No-pin, invalid-pin, selected-name mismatch, selected-evidence mismatch, unverified-pin, verified-but-tool-missing, validation-failed, stale-output, untrusted generation, untrusted replay success, and verified-current states are machine-distinct, and pinning alone cannot produce official success. |
-| 2 | Broaden pure IrSource by closed semantics only (`MZK-G/O`) | Existing first pure official-success subset | Add one small pure operation at a time to `src/midnight/direct_zkir_emit.ml` only when the IrSource semantics are explicit. The `wire.expr.function-call` / `identity<T>` checked-copy and `wire.expr.conditional` candidate slices are shipped for scalarized public `Boolean`, `Uint<N>`, and `Bytes<N>` values, plus the narrow source-level `identity<Field>` native-scalar copy and native scalar `Field` conditional copy/select path, fixed `Bytes<N>.length` now lowers to an exact `Uint<64>` constant, fixed byte equality now covers both single-field and the first multi-field `Bytes<32>` branch fixture, field-aligned fixed byte concat lowers when component field widths exactly match output field widths, byte-exact component partitions can be preserved without repacking, and packed public byte-split concat lowers when all public components and the result remain one-byte fields, field-aligned fixed byte slice now lowers only when the requested range selects whole scalarized fields, packed public-input byte-split slice paths now scalarize fixed public `Bytes<N>` into one proof input per byte for the one-byte `SLICE-BYTES(1, 1, SOURCE-VALUE)` fixture and the first multi-byte `SLICE-BYTES(2, 2, SOURCE-VALUE)` fixture, public fixed-byte `Bytes<N>[Uint<64>]` one-byte indexed reads now use the same byte-split receiver layout, source-level fixed byte-length returns over `PIC X(5)` and exact `OCTET-VECTOR LENGTH 32`, source-level `FUNCTION IDENTITY(...)` byte-vector, `Uint<64>`, and scalar `ZK-FIELD-ELEMENT` checked-copy returns, straight source-level public scalar `ZK-FIELD-ELEMENT` returns, source-level public scalar `ZK-FIELD-ELEMENT` return/reject authorization branches, source-level field-aligned `FUNCTION SLICE-BYTES(1, 31, SOURCE-VALUE)` return, source-level packed byte-split `FUNCTION SLICE-BYTES` returns for the one-byte and first multi-byte fixtures, source-level fixed-byte indexed read return, source-level `GOBACK RETURNING TRUE` / `FALSE` Boolean literal returns, static vector length, static `Vector<Bytes<N>>.includes(Bytes<N>)`, `Vector<Uint<64>>.includes(Uint<64>)`, `Vector<Field>.includes(Field)`, and source-level `PIC BOOLEAN` `Vector<Boolean>.includes(Boolean)`, vector membership authorization branches, static `Vector<Bytes<N>>[Uint<64>]`, `Vector<Uint<64>>[Uint<64>]`, `Vector<Field>[Uint<64>]`, and source-level `PIC BOOLEAN` `Vector<Boolean>[Uint<64>]` indexed reads, direct static public `Vector<Bytes<N>>`, `Vector<Uint<64>>`, `Vector<Field>`, and source-level `PIC BOOLEAN` `Vector<Boolean>` returns, and local materialized `WORKING-STORAGE OCCURS` finite-conditional returns have focused official-success coverage; vector length/membership/indexed-read, straight static public vector returns, local `OCCURS` return, packed public byte-split concat, packed byte-split slice, fixed-byte indexed-read, scalar Field identity, straight scalar Field return, scalar Field return/reject authorization, native scalar Field equality/inequality, and native scalar Field conditional cases are promoted through verified proof-runner replay; Boolean, `Uint<N>`, and native scalar `Field` constant wires now initialize directly; Field-targeted decimal literals also lower through the native 32-byte scalar Field path. General `Field` / Data scalarization beyond the native scalar copy/select/return/equality shapes, raw `USAGE DATA` identity, generic function calls beyond the explicitly typed pure intrinsics, crypto helper calls without pinned IrSource builtin semantics, Data vector collection/returns, nested vector elements, broader vector returns, general vector scalarization, broader dynamic/private packed/intra-field byte slices, true byte packing, private/local/literal packed concat that requires repacking, runtime/nonconstant arithmetic outside literal-fold and guard-pinned bounded `+ 1` / `- 1` exceptions, broader mutable merges beyond the same-target working assignment-select shape, maps, disclosure, and private data stay blocked. Literal-only `Uint<64>` arithmetic rows may fold to exact immediates only when both operands are compile-time uint literals and the result stays within range; underflow, overflow, and divide-by-zero remain fail-closed with named constant-arithmetic blockers. The next pure slice must choose another closed-semantics family without relying on unresolved assertion, runtime arithmetic overflow, or proof-output policy. | Each new operation has a positive fixture, malformed-row fixture, source-map and memory-layout assertions, validator evidence, and verified proof-runner replay before joining the official success subset. |
+| 2 | Broaden pure IrSource by closed semantics only (`MZK-G/O`) | Existing first pure official-success subset | Add one small pure operation at a time to `src/midnight/direct_zkir_emit.ml` only when the IrSource semantics are explicit. The `wire.expr.function-call` / `identity<T>` checked-copy and `wire.expr.conditional` candidate slices are shipped for scalarized public `Boolean`, `Uint<N>`, and `Bytes<N>` values, plus the narrow source-level `identity<Field>` native-scalar copy and native scalar `Field` conditional copy/select path, fixed `Bytes<N>.length` now lowers to an exact `Uint<64>` constant, fixed byte equality now covers both single-field and the first multi-field `Bytes<32>` branch fixture, field-aligned fixed byte concat lowers when component field widths exactly match output field widths, byte-exact component partitions can be preserved without repacking, and packed public byte-split concat lowers when all public components and the result remain one-byte fields, field-aligned fixed byte slice now lowers only when the requested range selects whole scalarized fields, packed public-input byte-split slice paths now scalarize fixed public `Bytes<N>` into one proof input per byte for the one-byte `SLICE-BYTES(1, 1, SOURCE-VALUE)` fixture and the first multi-byte `SLICE-BYTES(2, 2, SOURCE-VALUE)` fixture, public fixed-byte `Bytes<N>[Uint<64>]` one-byte indexed reads now use the same byte-split receiver layout, source-level fixed byte-length returns over `PIC X(5)` and exact `OCTET-VECTOR LENGTH 32`, source-level `FUNCTION IDENTITY(...)` byte-vector, `Uint<64>`, and scalar `ZK-FIELD-ELEMENT` checked-copy returns, straight source-level public scalar `ZK-FIELD-ELEMENT` returns, source-level public scalar `ZK-FIELD-ELEMENT` return/reject authorization branches, source-level field-aligned `FUNCTION SLICE-BYTES(1, 31, SOURCE-VALUE)` return, source-level packed byte-split `FUNCTION SLICE-BYTES` returns for the one-byte and first multi-byte fixtures, source-level fixed-byte indexed read return, source-level `GOBACK RETURNING TRUE` / `FALSE` Boolean literal returns, static vector length, static `Vector<Bytes<N>>.includes(Bytes<N>)`, `Vector<Uint<64>>.includes(Uint<64>)`, `Vector<Field>.includes(Field)`, and source-level `PIC BOOLEAN` `Vector<Boolean>.includes(Boolean)`, vector membership authorization branches, static `Vector<Bytes<N>>[Uint<64>]`, `Vector<Uint<64>>[Uint<64>]`, `Vector<Field>[Uint<64>]`, and source-level `PIC BOOLEAN` `Vector<Boolean>[Uint<64>]` indexed reads, direct static public `Vector<Bytes<N>>`, `Vector<Uint<64>>`, `Vector<Field>`, and source-level `PIC BOOLEAN` `Vector<Boolean>` returns, and local materialized `WORKING-STORAGE OCCURS` finite-conditional returns have focused official-success coverage; vector length/membership/indexed-read, straight static public vector returns, local `OCCURS` return, packed public byte-split concat, packed byte-split slice, fixed-byte indexed-read, scalar Field identity, straight scalar Field return, scalar Field return/reject authorization, native scalar Field equality/inequality, and native scalar Field conditional cases are promoted through verified proof-runner replay; Boolean, `Uint<N>`, and native scalar `Field` constant wires now initialize directly; Field-targeted decimal literals also lower through the native 32-byte scalar Field path. General `Field` / Data scalarization beyond the native scalar copy/select/return/equality shapes, raw `USAGE DATA` identity, generic function calls beyond the explicitly typed pure intrinsics, crypto helper calls without pinned IrSource builtin semantics, Data vector collection/returns, nested vector elements, broader vector returns, general vector scalarization, broader dynamic/private packed/intra-field byte slices, true byte packing, private/local/literal packed concat that requires repacking, runtime/nonconstant arithmetic outside literal-fold and guard-pinned bounded positive literal-delta add/subtract exceptions, broader mutable merges beyond the same-target working assignment-select shape, maps, disclosure, and private data stay blocked. Literal-only `Uint<64>` arithmetic rows may fold to exact immediates only when both operands are compile-time uint literals and the result stays within range; underflow, overflow, and divide-by-zero remain fail-closed with named constant-arithmetic blockers. Guard-pinned public `Uint<64>` add/subtract now admits exact positive literal deltas under the same finite range cap; generated replay ownership still covers only the current `+1` and `-1` cases. The next pure slice must choose another closed-semantics family without relying on unresolved assertion, runtime arithmetic overflow, or proof-output policy. | Each new operation has a positive fixture, malformed-row fixture, source-map and memory-layout assertions, validator evidence, and verified proof-runner replay before joining the official success subset. |
 | 3 | Freeze replay input and verifier output schemas (`MZK-J`) | Current replay artifact contract, fake-runner coverage, generated replay-schema coverage for public inputs, ledger snapshots, witness returns, structured ledger writes, verifier outputs, and the first witness-backed hash-disclosure success case; proof-runner replay artifacts now record whether the replay pass reused the same-compile preflight version probe | Finalize versioned replay JSON fields for public inputs, ledger snapshots, witness returns, proof artifacts, command summaries, proof output, verifier output, runner status, digests, and redaction. | Stale ABI/proof-index digests, wrong circuit, malformed command outputs, missing success flags, schema-valid verifier rejection, untrusted success, malformed witness returns, and malformed ledger-write proof outputs all fail by machine phase/code. |
 | 4 | True read-only map lookup promotion (`MZK-K`) | Shipped `mapLookupEvidence`, map replay validation, snapshot-root derived proof input, selected-value proof-input staging plus replay materialization, selected-entry commitment staging, selected-entry hash assertion, adapter-bound duplicate-key policy metadata, `selectedValueBoundaryStatus` reporting for match/missing/mismatch/unavailable states, fail-closed selected-value boundary consistency checks against `mapBoundary.value`, materialized redacted `membershipProof` and `selectedValueMembershipBinding` proof-witness boundaries, adapter read-only evidence-complete status for clean matched replay, lowerer-side selected-value membership hash assertion over selected value, selected-entry commitment, and membership proof, and a generated-property guard proving `LEDGER-MAP-LOOKUP.lookup_balance` stays structured but blocked with `rawZkirEmitted: false` and no promoted/release-ready status. `membershipProofBound` and `selectedValueMembershipBindingBound` remain false. | Lower official map root/path membership semantics and selected-value membership binding into IrSource/proof semantics once an official map root/path schema is pinned; until then keep duplicate-key and selected-value-boundary rejection fail-closed before proof-runner invocation and keep map lookup promotion blocked. | A verified official-direct map lookup fixture succeeds, bad map replay rows fail before verifier submission, and no whole-map scalarization path exists. |
 | 5 | Disclosed scalar and byte-vector writes (`MZK-L.1`) | Scalar, exact fixed-byte, and straight-line scalar Field `MOVE ... WITH DISCLOSURE` assignments now emit v2 IrSource `output` rows for ledger-write wires, the IrSource map labels those rows as `outputKind: ledger-write` with target metadata, and the proof runner carries a `proofRunnerOutputContract` plus scoped structured `ledgerWrites` validation for scalar, exact `Bytes<32>`, and scalar Field disclosed-write fixtures. The `DISCLOSE source TO target` alias normalizes to the same disclosure node and now has scalar and exact `Bytes<32>` direct-handoff coverage. Configured fake-Compact byte-reference comparison fixtures now cover scalar, exact `Bytes<32>`, and scalar Field disclosed writes as comparison-plumbing evidence across missing-reference, byte-mismatch, and copied-byte-match outcomes. Verified official-direct promotion evidence now covers the canonical scalar, exact `Bytes<32>`, and straight-line scalar Field `MOVE ... WITH DISCLOSURE` fixtures, and generated replay payloads for all three are now typed scenario-owned while ABI/proof-plan rows remain lowered-artifact-owned; independent real-Compact semantic comparison remains open. | Add independent semantic comparison for the simple disclosed-write subset and keep ledger-write outputs separate from return outputs as later group/map/branch shapes are added. | Scalar, byte-vector, and straight-line scalar Field write fixtures have independent semantic comparison or verified official-direct promotion evidence, and ABI/proof-plan/source-map/manifest rows name each ledger target precisely. |
@@ -1487,12 +1487,14 @@ evidence can land with the same patch.
    variants beyond the shipped public `2 + 3 -> 5` packed case,
    additional byte-split slices/indexing, vector scalarization, raw Data
    identity, or crypto helpers only after each has an explicit encoding and replay
-   contract. The first guarded-decrement follow-up admits only public
-   `Uint<64> - 1` when the same input/reference family is branch-guarded
-   to a small finite range with minimum at least one; wide guarded ranges
-   still hit the range-policy blocker. Do not promote generic runtime
-   arithmetic outside the explicit literal-fold and guard-pinned bounded
-   `+ 1` / `- 1` exceptions, Data
+   contract. The guarded-delta follow-ups admit only public `Uint<64>`
+   add/subtract with an exact positive literal delta when the same
+   input/reference family is branch-guarded to a small finite range; the
+   current focused source cases cover `IDX + 1`, `IDX - 1`, `IDX + 2`,
+   `2 + IDX`, and `IDX - 2`. Wide guarded ranges still hit the
+   range-policy blocker. Do not promote generic runtime arithmetic
+   outside the explicit literal-fold and guard-pinned bounded
+   positive-literal-delta exceptions, Data
    scalarization, broader mutable merges beyond the same-target working
    assignment-select shape, maps, disclosure, or private data under this
    item.
@@ -4434,7 +4436,7 @@ source and `Bytes<1>` delimiter replay inputs, asserts the delimiter
 split, and returns reconstructed `Bytes<4>`.
 This does not change the policy for broader runtime/nonconstant
 `Uint<64>` arithmetic, which remains fail-closed outside the explicit
-guard-pinned small `+ 1` / `- 1` exceptions until overflow/range
+guard-pinned small positive literal-delta exceptions until overflow/range
 semantics are pinned.
 
 2026-07-06 replay determinism addendum: the generated-property
@@ -4456,10 +4458,25 @@ official IrSource for the narrow straight-line shape. The writer tracks
 the local counter range, emits finite byte equality tests and
 `cond_select`-based `Uint<64>` `+ 1` increments, rejects overflow outside
 the bounded range, and keeps generic runtime `Uint<64>` arithmetic
-blocked outside the later guard-pinned small `+ 1` / `- 1` exceptions with
+blocked outside the later guard-pinned small positive literal-delta
+exceptions with
 `official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:*`.
 Dynamic-loop tallying still keeps
 `official-irsource-source-dynamic-inspect-tallying-not-lowered`.
+
+2026-07-08 MZK-G/O guarded uint literal-delta addendum: the direct
+official IrSource emitter now generalizes the prior guard-pinned
+`Uint<64> + 1` / `Uint<64> - 1` source support to exact positive literal
+deltas under the same finite public range cap. Focused source tests cover
+`IDX + 2`, reversed `2 + IDX`, and `IDX - 2`, proving parser/lowerer
+range refinement and emitter lowering cooperate for both operand orders
+without enabling generic runtime arithmetic. The emitted value remains a
+finite `test_eq` / `cond_select` mux over the guarded range; wide guarded
+ranges and unguarded arithmetic still fail closed under
+`official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:*`.
+Generated proof-runner replay ownership still covers only the current
+`+1` and `-1` scenarios until a later PBT-H/PBT-J slice adds model-owned
+delta replay cases.
 
 2026-07-07 MZK-G/O runtime delimiter promotion addendum:
 straight-line fixed-width delimiter-only `STRING` and `UNSTRING` source
@@ -8622,12 +8639,13 @@ One hundred-twenty-second implementation slice (2026-07-05):
   for `add` / `+`, `subtract` / `-`, `multiply` / `*`, and `divide` /
   `/` when both operands and the output are unsigned integer scalars.
 - This was diagnostic hardening, not arithmetic promotion. Later slices
-  add literal-only constant folding and the first guard-pinned public
-  `Uint<64> + 1` bounded-increment shape plus the sibling guarded
-  `Uint<64> - 1` bounded-decrement shape; broader runtime/nonconstant
-  arithmetic still does not emit arithmetic instructions until CABOL pins
-  bounded unsigned overflow/range semantics instead of relying on raw
-  field arithmetic.
+  add literal-only constant folding, the first guard-pinned public
+  `Uint<64> + 1` bounded-increment shape, the sibling guarded
+  `Uint<64> - 1` bounded-decrement shape, and then exact positive
+  literal-delta `+N` / `-N` finite muxes for the same guarded public
+  range class; broader runtime/nonconstant arithmetic still does not
+  emit arithmetic instructions until CABOL pins bounded unsigned
+  overflow/range semantics instead of relying on raw field arithmetic.
 - Deferred consumers of arithmetic-policy-blocked outputs inherit the
   same named blocker instead of adding
   `official-irsource-wire-memory-unbound`. The compiler-generated
@@ -8838,9 +8856,9 @@ One hundred-thirty-second implementation slice (2026-07-05):
   witness, selected-vector, and otherwise runtime arithmetic still
   fails closed with
   `official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:<op>`
-  except for the later guard-pinned small public `Uint<64> + 1` and
-  `Uint<64> - 1` bounded-successor/predecessor shapes; broader bounded
-  unsigned overflow/range semantics remain unpinned for official IrSource.
+  except for the later guard-pinned small public positive literal-delta
+  `Uint<64>` add/subtract shapes; broader bounded unsigned overflow/range
+  semantics remain unpinned for official IrSource.
 - Constant arithmetic underflow, overflow, and divide-by-zero fail with
   dedicated blockers:
   `official-irsource-binary-op-uint-arithmetic-constant-underflow`,
@@ -9039,8 +9057,7 @@ One hundred-thirty-eighth implementation slice (2026-07-06):
   broad arithmetic: public-input, ledger, witness, selected-vector, and
   otherwise nonconstant `Uint<64>` arithmetic still reports
   `official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:<op>`
-  unless it is the later guard-pinned small `+ 1` / `- 1`
-  bounded-successor/predecessor shape. Full official unsigned
+  unless it is a later guard-pinned small positive literal-delta add/subtract shape. Full official unsigned
   overflow/range semantics remain unpinned.
 
 One hundred-thirty-ninth implementation slice (2026-07-06):
@@ -9865,8 +9882,7 @@ One hundred-sixty-eighth implementation slice (2026-07-06):
   The generated witness short-return scenario reuses the ABI-derived
   `witnessReturns/get_local_witness` row and fails in local `proof-setup`.
   Runtime/nonconstant `Uint<64>` arithmetic remains fail-closed under the
-  existing range-policy blocker outside the narrow guard-pinned small
-  `+ 1` / `- 1` bounded-successor/predecessor shapes.
+  existing range-policy blocker outside the narrow guard-pinned small positive literal-delta add/subtract shapes.
 
 One hundred-sixty-ninth implementation slice (2026-07-06):
 

@@ -562,8 +562,8 @@ ABI-derived public-input replay rows, typed scenario-owned success and
 wrong-domain payloads, and verified replay-schema scenarios.
 Runtime/nonconstant
 `Uint<64>` arithmetic remains policy-blocked outside literal folds,
-compiler-known counters, and the guard-pinned small public `+ 1` / `- 1`
-paths.
+compiler-known counters, and the guard-pinned small public positive
+literal-delta paths.
 Invalid Midnight
 replay-file generation now also has a
 determinism guard: repeated same-seed generated runs compare replay
@@ -601,8 +601,8 @@ merge/indexing shapes remain open. Straight-line source-level fixed-byte
 `INSPECT ... TALLYING` over public bytes now promotes through official
 IrSource by byte-splitting the public `PIC X(5)` input and lowering the
 bounded local `Uint<64>` count with finite equality/select increments;
-generic runtime arithmetic outside the guard-pinned small `+ 1` / `- 1`
-exceptions and dynamic-loop tallying remain blocked.
+generic runtime arithmetic outside the guard-pinned small positive
+literal-delta exceptions and dynamic-loop tallying remain blocked.
 Dynamic-loop tallying keeps its dynamic source-shape blocker.
 Straight-line fixed-width runtime `STRING`/`UNSTRING` forms, including
 bounded runtime pointer forms, now promote through the official IrSource

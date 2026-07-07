@@ -3945,11 +3945,19 @@ let uint_range_add left right =
     uint_max = Z.add left.uint_max right.uint_max;
   }
 
-let uint_range_subtract_one range =
-  { uint_min = Z.pred range.uint_min; uint_max = Z.pred range.uint_max }
+let uint_range_add_delta range delta =
+  { uint_min = Z.add range.uint_min delta; uint_max = Z.add range.uint_max delta }
 
-let uint_range_is_exact value range =
-  Z.equal range.uint_min value && Z.equal range.uint_max value
+let uint_range_subtract_delta range delta =
+  { uint_min = Z.sub range.uint_min delta; uint_max = Z.sub range.uint_max delta }
+
+let uint_range_subtract_one range =
+  uint_range_subtract_delta range Z.one
+
+let uint_range_positive_exact range =
+  if Z.equal range.uint_min range.uint_max && Z.gt range.uint_min Z.zero then
+    Some range.uint_min
+  else None
 
 let uint_range_is_uint64_safe range = Z.lt range.uint_max uint64_upper_bound
 
@@ -5936,6 +5944,14 @@ let uint_literal_wire_digits circuit wire_id =
              Some (parse_uint_literal_digits (assoc "literalValue" payload))
          | _ -> None)
 
+let uint_positive_literal_delta circuit wire_id range =
+  match (uint_range_positive_exact range, uint_literal_wire_digits circuit wire_id) with
+  | Some delta, Some (Ok digits) -> (
+      match (try Some (Z.of_string digits) with Invalid_argument _ -> None) with
+      | Some literal when Z.equal literal delta -> Some delta
+      | _ -> None)
+  | _ -> None
+
 let binary_subtract_one_index_adapter circuit instruction payload
     ~left_wire_id ~right_wire_id ~output_wire_id =
   let op =
@@ -7405,14 +7421,51 @@ let uint_arithmetic_policy_blocker payload circuit ~op ~left_wire_id
           ^ canonical )
       else None
 
-let emit_bounded_uint64_increment ctx instruction ~source_index ~source_range =
-  let output_range =
-    uint_range_add source_range (uint_range_exact Z.one)
-  in
+let uint_add_delta_overflow_blocker delta =
+  if Z.equal delta Z.one then
+    "official-irsource-binary-op-uint-arithmetic-bounded-increment-overflow"
+  else
+    "official-irsource-binary-op-uint-arithmetic-bounded-add-delta-overflow"
+
+let uint_add_delta_range_too_wide_blocker delta =
+  if Z.equal delta Z.one then
+    "official-irsource-binary-op-uint-arithmetic-bounded-increment-range-too-wide"
+  else
+    "official-irsource-binary-op-uint-arithmetic-bounded-add-delta-range-too-wide"
+
+let uint_subtract_delta_underflow_blocker delta =
+  if Z.equal delta Z.one then
+    "official-irsource-binary-op-uint-arithmetic-bounded-decrement-underflow"
+  else
+    "official-irsource-binary-op-uint-arithmetic-bounded-subtract-delta-underflow"
+
+let uint_subtract_delta_overflow_blocker delta =
+  if Z.equal delta Z.one then
+    "official-irsource-binary-op-uint-arithmetic-bounded-decrement-overflow"
+  else
+    "official-irsource-binary-op-uint-arithmetic-bounded-subtract-delta-overflow"
+
+let uint_subtract_delta_range_too_wide_blocker delta =
+  if Z.equal delta Z.one then
+    "official-irsource-binary-op-uint-arithmetic-bounded-decrement-range-too-wide"
+  else
+    "official-irsource-binary-op-uint-arithmetic-bounded-subtract-delta-range-too-wide"
+
+let uint_add_delta_binding_kind delta =
+  if Z.equal delta Z.one then "binary-op-bounded-uint-increment-output"
+  else "binary-op-bounded-uint-add-delta-output"
+
+let uint_subtract_delta_binding_kind delta =
+  if Z.equal delta Z.one then "binary-op-bounded-uint-decrement-output"
+  else "binary-op-bounded-uint-subtract-delta-output"
+
+let emit_bounded_uint64_add_delta ctx instruction ~source_index ~source_range
+    ~delta =
+  let output_range = uint_range_add_delta source_range delta in
   if not (uint_range_is_uint64_safe output_range) then
-    Error "official-irsource-binary-op-uint-arithmetic-bounded-increment-overflow"
+    Error (uint_add_delta_overflow_blocker delta)
   else if not (uint_range_cardinality_at_most 256 source_range) then
-    Error "official-irsource-binary-op-uint-arithmetic-bounded-increment-range-too-wide"
+    Error (uint_add_delta_range_too_wide_blocker delta)
   else
     let values = uint_range_values source_range in
     match values with
@@ -7420,7 +7473,7 @@ let emit_bounded_uint64_increment ctx instruction ~source_index ~source_range =
     | first :: rest -> (
         match
           emit_uint64_z_imm ~source_instruction:instruction ctx
-            (Z.succ first)
+            (Z.add first delta)
         with
         | Error reason -> Error reason
         | Ok initial ->
@@ -7428,7 +7481,7 @@ let emit_bounded_uint64_increment ctx instruction ~source_index ~source_range =
               match
                 ( emit_uint64_z_imm ~source_instruction:instruction ctx value,
                   emit_uint64_z_imm ~source_instruction:instruction ctx
-                    (Z.succ value) )
+                    (Z.add value delta) )
               with
               | Error reason, _ | _, Error reason -> Error reason
               | Ok expected, Ok incremented ->
@@ -7445,14 +7498,15 @@ let emit_bounded_uint64_increment ctx instruction ~source_index ~source_range =
                 match acc with Error _ as error -> error | Ok acc -> lower_value acc value)
               (Ok initial) rest)
 
-let emit_bounded_uint64_decrement ctx instruction ~source_index ~source_range =
-  let output_range = uint_range_subtract_one source_range in
-  if not (uint_range_min_at_least Z.one source_range) then
-    Error "official-irsource-binary-op-uint-arithmetic-bounded-decrement-underflow"
+let emit_bounded_uint64_subtract_delta ctx instruction ~source_index
+    ~source_range ~delta =
+  let output_range = uint_range_subtract_delta source_range delta in
+  if not (uint_range_min_at_least delta source_range) then
+    Error (uint_subtract_delta_underflow_blocker delta)
   else if not (uint_range_is_uint64_safe output_range) then
-    Error "official-irsource-binary-op-uint-arithmetic-bounded-decrement-overflow"
+    Error (uint_subtract_delta_overflow_blocker delta)
   else if not (uint_range_cardinality_at_most 256 source_range) then
-    Error "official-irsource-binary-op-uint-arithmetic-bounded-decrement-range-too-wide"
+    Error (uint_subtract_delta_range_too_wide_blocker delta)
   else
     let values = uint_range_values source_range in
     match values with
@@ -7460,7 +7514,7 @@ let emit_bounded_uint64_decrement ctx instruction ~source_index ~source_range =
     | first :: rest -> (
         match
           emit_uint64_z_imm ~source_instruction:instruction ctx
-            (Z.pred first)
+            (Z.sub first delta)
         with
         | Error reason -> Error reason
         | Ok initial ->
@@ -7468,7 +7522,7 @@ let emit_bounded_uint64_decrement ctx instruction ~source_index ~source_range =
               match
                 ( emit_uint64_z_imm ~source_instruction:instruction ctx value,
                   emit_uint64_z_imm ~source_instruction:instruction ctx
-                    (Z.pred value) )
+                    (Z.sub value delta) )
               with
               | Error reason, _ | _, Error reason -> Error reason
               | Ok expected, Ok decremented ->
@@ -7485,7 +7539,7 @@ let emit_bounded_uint64_decrement ctx instruction ~source_index ~source_range =
                 match acc with Error _ as error -> error | Ok acc -> lower_value acc value)
               (Ok initial) rest)
 
-let lower_bounded_uint64_increment_instruction ctx circuit instruction payload
+let lower_bounded_uint64_add_delta_instruction ctx circuit instruction payload
     ~op ~left_wire_id ~right_wire_id ~output_wire_id =
   match uint_arithmetic_operator_canonical op with
   | Some "add" -> (
@@ -7511,40 +7565,43 @@ let lower_bounded_uint64_increment_instruction ctx circuit instruction payload
             scalar_wire_memory ctx right_wire_id,
             wire_widths ctx circuit output_wire_id )
         with
-        | Some left_range, Some right_range, Ok _left_index, Ok right_index,
-          Ok [ 8 ]
-          when uint_range_is_exact Z.one left_range
-               && uint_range_is_uint64_safe right_range
-               && uint_range_cardinality_at_most 256 right_range -> (
+        | Some left_range, Some right_range, Ok left_index, Ok right_index,
+          Ok [ 8 ] -> (
             match
-              emit_bounded_uint64_increment ctx instruction
-                ~source_index:right_index ~source_range:right_range
+              ( uint_positive_literal_delta circuit left_wire_id left_range,
+                uint_positive_literal_delta circuit right_wire_id right_range )
             with
-            | Error reason -> add_ir_source_blocker ctx reason
-            | Ok output_index ->
-                set_wire_memory ctx
-                  ~binding_kind:"binary-op-bounded-uint-increment-output"
-                  circuit output_wire_id [ 8 ] [ output_index ];
-                set_wire_uint_range ctx output_wire_id
-                  (uint_range_add right_range left_range));
-            true
-        | Some left_range, Some right_range, Ok left_index, Ok _right_index,
-          Ok [ 8 ]
-          when uint_range_is_exact Z.one right_range
-               && uint_range_is_uint64_safe left_range
-               && uint_range_cardinality_at_most 256 left_range -> (
-            match
-              emit_bounded_uint64_increment ctx instruction
-                ~source_index:left_index ~source_range:left_range
-            with
-            | Error reason -> add_ir_source_blocker ctx reason
-            | Ok output_index ->
-                set_wire_memory ctx
-                  ~binding_kind:"binary-op-bounded-uint-increment-output"
-                  circuit output_wire_id [ 8 ] [ output_index ];
-                set_wire_uint_range ctx output_wire_id
-                  (uint_range_add left_range right_range));
-            true
+            | Some delta, _
+              when uint_range_is_uint64_safe right_range
+                   && uint_range_cardinality_at_most 256 right_range -> (
+                let output_range = uint_range_add_delta right_range delta in
+                match
+                  emit_bounded_uint64_add_delta ctx instruction
+                    ~source_index:right_index ~source_range:right_range ~delta
+                with
+                | Error reason -> add_ir_source_blocker ctx reason
+                | Ok output_index ->
+                    set_wire_memory ctx
+                      ~binding_kind:(uint_add_delta_binding_kind delta)
+                      circuit output_wire_id [ 8 ] [ output_index ];
+                    set_wire_uint_range ctx output_wire_id output_range);
+                true
+            | _, Some delta
+              when uint_range_is_uint64_safe left_range
+                   && uint_range_cardinality_at_most 256 left_range -> (
+                let output_range = uint_range_add_delta left_range delta in
+                match
+                  emit_bounded_uint64_add_delta ctx instruction
+                    ~source_index:left_index ~source_range:left_range ~delta
+                with
+                | Error reason -> add_ir_source_blocker ctx reason
+                | Ok output_index ->
+                    set_wire_memory ctx
+                      ~binding_kind:(uint_add_delta_binding_kind delta)
+                      circuit output_wire_id [ 8 ] [ output_index ];
+                    set_wire_uint_range ctx output_wire_id output_range);
+                true
+            | _ -> false)
         | _, _, Error reason, _, _
         | _, _, _, Error reason, _
         | _, _, _, _, Error reason ->
@@ -7553,7 +7610,7 @@ let lower_bounded_uint64_increment_instruction ctx circuit instruction payload
         | _ -> false)
   | _ -> false
 
-let lower_bounded_uint64_decrement_instruction ctx circuit instruction payload
+let lower_bounded_uint64_subtract_delta_instruction ctx circuit instruction payload
     ~op ~left_wire_id ~right_wire_id ~output_wire_id =
   match uint_arithmetic_operator_canonical op with
   | Some "subtract" -> (
@@ -7580,23 +7637,24 @@ let lower_bounded_uint64_decrement_instruction ctx circuit instruction payload
             wire_widths ctx circuit output_wire_id )
         with
         | Some left_range, Some right_range, Ok left_index, Ok _right_index,
-          Ok [ 8 ]
-          when uint_range_is_exact Z.one right_range
-               && uint_range_min_at_least Z.one left_range
-               && uint_range_is_uint64_safe left_range
-               && uint_range_cardinality_at_most 256 left_range -> (
-            match
-              emit_bounded_uint64_decrement ctx instruction
-                ~source_index:left_index ~source_range:left_range
-            with
-            | Error reason -> add_ir_source_blocker ctx reason
-            | Ok output_index ->
-                set_wire_memory ctx
-                  ~binding_kind:"binary-op-bounded-uint-decrement-output"
-                  circuit output_wire_id [ 8 ] [ output_index ];
-                set_wire_uint_range ctx output_wire_id
-                  (uint_range_subtract_one left_range));
-            true
+          Ok [ 8 ] -> (
+            match uint_positive_literal_delta circuit right_wire_id right_range with
+            | Some delta
+              when uint_range_is_uint64_safe left_range
+                   && uint_range_cardinality_at_most 256 left_range -> (
+                let output_range = uint_range_subtract_delta left_range delta in
+                match
+                  emit_bounded_uint64_subtract_delta ctx instruction
+                    ~source_index:left_index ~source_range:left_range ~delta
+                with
+                | Error reason -> add_ir_source_blocker ctx reason
+                | Ok output_index ->
+                    set_wire_memory ctx
+                      ~binding_kind:(uint_subtract_delta_binding_kind delta)
+                      circuit output_wire_id [ 8 ] [ output_index ];
+                    set_wire_uint_range ctx output_wire_id output_range);
+                true
+            | _ -> false)
         | _, _, Error reason, _, _
         | _, _, _, Error reason, _
         | _, _, _, _, Error reason ->
@@ -7647,12 +7705,12 @@ let lower_binary_op_instruction ctx circuit instruction =
                   ~output_wire_id
               then ()
               else if
-                lower_bounded_uint64_increment_instruction ctx circuit
+                lower_bounded_uint64_add_delta_instruction ctx circuit
                   instruction payload ~op ~left_wire_id ~right_wire_id
                   ~output_wire_id
               then ()
               else if
-                lower_bounded_uint64_decrement_instruction ctx circuit
+                lower_bounded_uint64_subtract_delta_instruction ctx circuit
                   instruction payload ~op ~left_wire_id ~right_wire_id
                   ~output_wire_id
               then ()

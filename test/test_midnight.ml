@@ -28974,6 +28974,108 @@ END CONTRACT OFFICIAL-IRSOURCE-GUARDED-UINT-DECREMENT.
   assert_not_contains "guarded uint decrement avoids unbound arithmetic"
     "official-irsource-wire-memory-unbound" official_text
 
+let guarded_uint_delta_source ~contract ~result_name ~expression =
+  Printf.sprintf
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. %s.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 %s PIC 9.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING IDX.
+    IF IDX IS LESS THAN 2 OR IDX IS GREATER THAN 4
+        REJECT-TRANSACTION
+            BECAUSE "IDX OUT OF RANGE"
+            CODE "IDX-RANGE"
+    END-IF.
+
+    COMPUTE %s = %s.
+    GOBACK RETURNING %s.
+
+END CONTRACT %s.
+|}
+    contract result_name result_name expression result_name contract
+
+let assert_guarded_uint_delta_source_lowers ~label ~filename ~source
+    ~binding_kind ~policy_blocker ~expected_hex =
+  let program = parse_source ~filename source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains (label ^ " official text candidate is ready")
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains (label ^ " irsource candidate is ready")
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains (label ^ " records one public input")
+    {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
+  assert_contains (label ^ " emits branch assertion")
+    {|"op": "assert"|} official_text;
+  assert_contains (label ^ " emits finite value selection")
+    {|"op": "cond_select"|} official_text;
+  assert_contains (label ^ " emits expected bounded result immediate")
+    (Printf.sprintf {|"op": "load_imm", "imm": "%s"|} expected_hex)
+    official_text;
+  assert_contains (label ^ " records bounded delta binding")
+    (Printf.sprintf {|"bindingKind": "%s"|} binding_kind)
+    official_text;
+  assert_not_contains (label ^ " avoids runtime arithmetic policy")
+    policy_blocker official_text;
+  assert_not_contains (label ^ " avoids unbound arithmetic")
+    "official-irsource-wire-memory-unbound" official_text
+
+let test_midnight_official_irsource_lowers_guarded_uint_add_delta _ =
+  let source =
+    guarded_uint_delta_source
+      ~contract:"OFFICIAL-IRSOURCE-GUARDED-UINT-ADD-DELTA"
+      ~result_name:"NEXT-IDX" ~expression:"IDX + 2"
+  in
+  assert_guarded_uint_delta_source_lowers
+    ~label:"guarded uint add delta"
+    ~filename:"official_irsource_guarded_uint_add_delta.cabol" ~source
+    ~binding_kind:"binary-op-bounded-uint-add-delta-output"
+    ~policy_blocker:
+      "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:add"
+    ~expected_hex:"0000000000000006"
+
+let test_midnight_official_irsource_lowers_guarded_uint_reversed_add_delta _ =
+  let source =
+    guarded_uint_delta_source
+      ~contract:"OFFICIAL-IRSOURCE-GUARDED-UINT-REVERSED-ADD-DELTA"
+      ~result_name:"NEXT-IDX" ~expression:"2 + IDX"
+  in
+  assert_guarded_uint_delta_source_lowers
+    ~label:"guarded uint reversed add delta"
+    ~filename:"official_irsource_guarded_uint_reversed_add_delta.cabol" ~source
+    ~binding_kind:"binary-op-bounded-uint-add-delta-output"
+    ~policy_blocker:
+      "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:add"
+    ~expected_hex:"0000000000000006"
+
+let test_midnight_official_irsource_lowers_guarded_uint_subtract_delta _ =
+  let source =
+    guarded_uint_delta_source
+      ~contract:"OFFICIAL-IRSOURCE-GUARDED-UINT-SUBTRACT-DELTA"
+      ~result_name:"PREV-IDX" ~expression:"IDX - 2"
+  in
+  assert_guarded_uint_delta_source_lowers
+    ~label:"guarded uint subtract delta"
+    ~filename:"official_irsource_guarded_uint_subtract_delta.cabol" ~source
+    ~binding_kind:"binary-op-bounded-uint-subtract-delta-output"
+    ~policy_blocker:
+      "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:subtract"
+    ~expected_hex:"0000000000000000"
+
 let test_midnight_official_irsource_blocks_wide_guarded_uint_decrement _ =
   let source =
     {|
@@ -62455,12 +62557,21 @@ let suite =
          "official irsource lowers guarded uint increment"
          >::
          test_midnight_official_irsource_lowers_guarded_uint_increment;
+         "official irsource lowers guarded uint add delta"
+         >::
+         test_midnight_official_irsource_lowers_guarded_uint_add_delta;
+         "official irsource lowers guarded uint reversed add delta"
+         >::
+         test_midnight_official_irsource_lowers_guarded_uint_reversed_add_delta;
          "official irsource blocks wide guarded uint increment"
          >::
          test_midnight_official_irsource_blocks_wide_guarded_uint_increment;
          "official irsource lowers guarded uint decrement"
          >::
          test_midnight_official_irsource_lowers_guarded_uint_decrement;
+         "official irsource lowers guarded uint subtract delta"
+         >::
+         test_midnight_official_irsource_lowers_guarded_uint_subtract_delta;
          "official irsource blocks wide guarded uint decrement"
          >::
          test_midnight_official_irsource_blocks_wide_guarded_uint_decrement;

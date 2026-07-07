@@ -355,24 +355,23 @@ IrSource success subset: the emitter byte-splits the public `PIC X(5)`
 text into five one-byte proof fields, uses finite `test_eq` /
 `cond_select` chains for the bounded counter increments, returns the
 counter as `Uint<64>`, and promotes through verified proof-runner replay
-plus generated replay-schema coverage. Public `Uint<64> + 1` and
-`Uint<64> - 1` now also have narrow source-level IrSource paths when a
+plus generated replay-schema coverage. Public `Uint<64>` guarded
+arithmetic now also has narrow source-level IrSource paths when a
 preceding `REJECT-TRANSACTION` guard pins the same public input/reference
-family to a small finite range, such as rejecting `IDX < 1 OR IDX > 3`
-before `COMPUTE NEXT-IDX = IDX + 1` or rejecting `IDX < 1 OR IDX > 3`
-before `COMPUTE PREV-IDX = IDX - 1`. The emitter lowers in operation
-order, emits the guard assertion first, infers the range, and uses finite
-`test_eq` / `cond_select` muxes for the bounded successor/predecessor
-value. The generated-property harness owns both shapes through
+family to a small finite range. The generated-property harness owns the
+`IDX + 1` and `IDX - 1` shapes through
 `PURE-GUARDED-UINT-INCREMENT-OFFICIAL`,
 `verified-uint64-guarded-increment-success`, `idx=2`, return `3`, plus
 `PURE-GUARDED-UINT-DECREMENT-OFFICIAL`,
 `verified-uint64-guarded-decrement-success`, `idx=2`, return `1`, and a
 shared `IDX-RANGE` guard assertion. The decrement twin also keeps focused
-Midnight positive and wide-range blocker coverage. Wide guarded ranges
-such as `IDX <= 300` and other runtime arithmetic still fail closed with
-the unsigned arithmetic range-policy blocker. Dynamic-loop tallying keeps
-the separate
+Midnight positive and wide-range blocker coverage. The direct emitter now
+also accepts positive literal deltas such as `IDX + 2`, `2 + IDX`, and
+`IDX - 2` under the same finite-range cap, lowering the guard assertion
+first and using finite `test_eq` / `cond_select` muxes for the bounded
+add/subtract-delta value. Wide guarded ranges such as `IDX <= 300` and
+other runtime arithmetic still fail closed with the unsigned arithmetic
+range-policy blocker. Dynamic-loop tallying keeps the separate
 `official-irsource-source-dynamic-inspect-tallying-not-lowered` blocker.
 
 2026-07-04 Midnight replay/proof schema follow-up: replay and
@@ -7608,7 +7607,7 @@ Runtime/nonconstant
 `Uint<64>` arithmetic still fails closed with
 `official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:<op>`
 instead of the generic binary-op fallback outside the narrow
-guard-pinned small `+ 1` and `- 1` bounded-successor/predecessor paths.
+guard-pinned small positive literal-delta add/subtract paths.
 The increment path now has generated model, positive-renderer,
 parser/lowerer-intent, replay-schema, replay-file, and replay-determinism
 coverage for `IDX-RANGE` / `idx=2` returning `3`; the decrement path now
@@ -7616,13 +7615,17 @@ has the same generated model, positive-renderer, parser/lowerer-intent,
 replay-schema, replay-file, replay-determinism, and production exact raw
 replay coverage for `IDX-RANGE` / `idx=2` returning `1`, plus focused
 Midnight source coverage for `idx` constrained to `1..3` returning
-`idx - 1` and a wide-range fail-closed fixture. Broader bounded unsigned
-overflow/range semantics remain unpinned. The
+`idx - 1` and a wide-range fail-closed fixture. A focused 2026-07-08
+emitter follow-up generalizes the same finite mux to positive literal
+deltas, with source coverage for `IDX + 2`, `2 + IDX`, and `IDX - 2`
+under `idx` constrained to `2..4`; generated scenario ownership for
+those wider deltas remains open. Broader bounded unsigned overflow/range
+semantics remain unpinned. The
 compiler-generated `(index - 1)` shape for source `OCCURS` reads remains
 a separately admitted subtract adapter; ordinary runtime subtraction is
-limited to that adapter and the guard-pinned small public `- 1` shape.
+limited to that adapter and the guard-pinned positive literal-delta shape.
 Bounded increment promotion is limited to compiler-known counters and the
-guard-pinned small public `+ 1` shape.
+guard-pinned positive literal-delta shape.
 Internal target-typing hints now recurse through already-supported
 operator nodes before readiness is checked. A fixed-width byte equality
 such as `data_constr_field_bytes(raw, 0) != expected` therefore keeps
