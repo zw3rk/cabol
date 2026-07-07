@@ -331,13 +331,14 @@ contract; the known duplicate Boolean identity and `Uint<64>`
 range-failure raw shapes stay valid generic replays. Raw proof-runner
 replay validation now rejects contradictory top-level versus
 `machineStatus` success, gate, and promotion fields. The current
-fifty-nine-scenario proof-runner replay-file pass has 118 supported
-wrapper/raw files, 114 exact replays, and four generic duplicate raw
+sixty-scenario proof-runner replay-file pass has 120 supported
+wrapper/raw files, 116 exact replays, and four generic duplicate raw
 shapes, with raw exact recognition covering generated
 `INSPECT ... TALLYING`, straight-line runtime `STRING` / `UNSTRING`
 delimiter and pointer contracts, and
 `PURE-GUARDED-UINT-INCREMENT-OFFICIAL` /
-`PURE-GUARDED-UINT-DECREMENT-OFFICIAL`.
+`PURE-GUARDED-UINT-DECREMENT-OFFICIAL`, plus
+`BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL`.
 The CLI now exposes an opt-in `--midnight-summary-json` surface for
 `cabol compile`, `cabol batch`, and watch-triggered batch commands. The
 summary is derived from the canonical manifest, prints to stdout, keeps
@@ -592,7 +593,7 @@ bounded pointer fixtures. Generated property ownership now covers the
 two delimiter-only fixtures, the two pointer fixtures, and the zero-input
 local constant byte-concat fixture through typed models, positive
 rendering, parser/lowerer intent checks, ABI-derived replay rows,
-proof-output assertions, and the 59-scenario replay determinism guard.
+proof-output assertions, and the 60-scenario replay determinism guard.
 Dynamic-loop
 delimiter/pointer forms keep their dynamic source-shape blockers until
 their guarded-loop semantics are pinned. The

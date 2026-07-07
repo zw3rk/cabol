@@ -31,6 +31,7 @@ type scenario =
   | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success
   | Verified_disclosed_field_success
+  | Verified_branch_field_ledger_write_success
   | Verified_witness_hash_disclose_success
   | Witness_hash_short_return
   | Verified_byte_constant_success
@@ -147,7 +148,7 @@ let field_constant_contract_name =
 let ledger_group_leaf_contract_name =
   (Generated_model.midnight_read_only_ledger_group_leaf_program ()).contract_name
 
-let scenario_count = 59
+let scenario_count = 60
 
 let default_config =
   {
@@ -314,6 +315,38 @@ ENTRY-POINT LOOKUP-BALANCE USING ACCOUNT-KEY.
     GOBACK RETURNING BALANCES(ACCOUNT-KEY).
 
 END CONTRACT LEDGER-MAP-LOOKUP.
+|}
+
+let parse_branch_same_target_ledger_field_program () =
+  parse_source ~filename:"branch_same_target_ledger_field.generated.cabol"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT VALUE 0.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 SELECTOR    PIC 9.
+   05 THEN-FIELD  PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+   05 ELSE-FIELD  PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-FIELD-SELECTED USING SELECTOR THEN-FIELD ELSE-FIELD.
+    IF SELECTOR EQUAL 1
+        MOVE THEN-FIELD TO CURRENT-FIELD WITH DISCLOSURE
+    ELSE
+        MOVE ELSE-FIELD TO CURRENT-FIELD WITH DISCLOSURE
+    END-IF.
+    EXIT-CIRCUIT.
+
+END CONTRACT BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL.
 |}
 
 type generated_map_write_case = {
@@ -894,6 +927,8 @@ let scenario_name = function
   | Verified_disclosed_write_success -> "verified-disclosed-write-success"
   | Verified_disclosed_bytes_success -> "verified-disclosed-bytes-success"
   | Verified_disclosed_field_success -> "verified-disclosed-field-success"
+  | Verified_branch_field_ledger_write_success ->
+      "verified-branch-field-ledger-write-success"
   | Verified_witness_hash_disclose_success ->
       "verified-witness-hash-disclose-success"
   | Witness_hash_short_return -> "witness-hash-short-return"
@@ -970,6 +1005,7 @@ let scenario_name = function
 let scenario_trusted_success = function
   | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
+  | Verified_branch_field_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
@@ -1015,6 +1051,7 @@ let scenario_gate_status = function
   | Successful_replay -> "blocked-unverified-proof-runner-contract"
   | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
+  | Verified_branch_field_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
@@ -1058,6 +1095,7 @@ let scenario_gate_status = function
 let scenario_promotion_status = function
   | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
+  | Verified_branch_field_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
@@ -1090,6 +1128,7 @@ let scenario_promotion_status = function
 let scenario_official_success = function
   | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
+  | Verified_branch_field_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
@@ -1133,6 +1172,7 @@ let scenario_official_success = function
 let scenario_proof_runner_succeeded = function
   | Successful_replay | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
+  | Verified_branch_field_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
@@ -1206,6 +1246,7 @@ let scenario_replay_input_validation_status = function
   | Verified_bulletin_bundle_success -> Some "replay-bundle-inputs-valid"
   | Successful_replay | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
+  | Verified_branch_field_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
@@ -1254,6 +1295,7 @@ let scenario_replay_input_top_level_shape_status = function
   | Replay_top_level_array -> Some "replay-top-level-not-object"
   | Successful_replay | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
+  | Verified_branch_field_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
@@ -1296,6 +1338,7 @@ let scenario_replay_input_top_level_shape_status = function
 let scenario_replay_input_section_shape_status = function
   | Successful_replay | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
+  | Verified_branch_field_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
@@ -1381,6 +1424,8 @@ let scenario_contract = function
   | Verified_disclosed_write_success -> "DISCLOSED-LEDGER-WRITE-OFFICIAL"
   | Verified_disclosed_bytes_success -> "DISCLOSED-LEDGER-BYTES-OFFICIAL"
   | Verified_disclosed_field_success -> "DISCLOSED-LEDGER-FIELD-OFFICIAL"
+  | Verified_branch_field_ledger_write_success ->
+      "BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL"
   | Verified_witness_hash_disclose_success | Witness_hash_short_return ->
       "WITNESS-HASH-DISCLOSE-OFFICIAL"
   | Verified_ledger_success | Ledger_snapshot_overflow ->
@@ -1482,6 +1527,7 @@ let model_program_for_replay_scenario = function
   | Static_readiness
   | Replay_invalid_json | Replay_top_level_array
   | Replay_missing_entry_arguments_section
+  | Verified_branch_field_ledger_write_success
   | Verified_incomplete_replay_coverage | Verified_bulletin_bundle_success ->
       None
 
@@ -1532,6 +1578,7 @@ let scenario_expectation = function
         true )
   | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
+  | Verified_branch_field_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
@@ -1704,6 +1751,7 @@ let scenario_missing_digest_fields = function
       [ "proofOutputDigest"; "verificationOutputDigest" ]
   | Successful_replay | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
+  | Verified_branch_field_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
@@ -1772,6 +1820,7 @@ let scenario_expected_machine_diagnostics scenario =
       ]
   | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
+  | Verified_branch_field_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
@@ -1857,39 +1906,40 @@ let scenario_for_iteration seed iteration =
   | 23 -> Verified_disclosed_write_success
   | 24 -> Verified_disclosed_bytes_success
   | 25 -> Verified_disclosed_field_success
-  | 26 -> Verified_witness_hash_disclose_success
-  | 27 -> Witness_hash_short_return
-  | 28 -> Verified_incomplete_replay_coverage
-  | 29 -> Verified_boolean_identity_success
-  | 30 -> Verified_boolean_identity_false_success
-  | 31 -> Boolean_identity_wrong_domain
-  | 32 -> Verified_boolean_value_constant_success
-  | 33 -> Verified_bulletin_bundle_success
-  | 34 -> Verified_ledger_group_leaf_success
-  | 35 -> Verified_uint64_constant_arithmetic_success
-  | 36 -> Verified_byte_identity_success
-  | 37 -> Verified_uint64_identity_success
-  | 38 -> Byte_identity_short_input
-  | 39 -> Uint64_identity_negative
-  | 40 -> Uint64_identity_overflow
-  | 41 -> Verified_string_fixed_byte_concat_success
-  | 42 -> Verified_constant_bytes_concat_success
-  | 43 -> Verified_fixed_byte_length_success
-  | 44 -> Verified_field_constant_success
-  | 45 -> Verified_fixed_byte_slice_success
-  | 46 -> Verified_fixed_byte_index_success
-  | 47 -> Verified_inspect_replacing_success
-  | 48 -> Verified_inspect_replacing_first_success
-  | 49 -> Verified_inspect_replacing_leading_success
-  | 50 -> Verified_inspect_tallying_success
-  | 51 -> Verified_unit_exit_success
-  | 52 -> Verified_unit_goback_success
-  | 53 -> Verified_runtime_string_delimiter_success
-  | 54 -> Verified_runtime_unstring_delimiter_success
-  | 55 -> Verified_runtime_string_pointer_success
-  | 56 -> Verified_runtime_unstring_pointer_success
-  | 57 -> Verified_uint64_guarded_increment_success
-  | 58 -> Verified_uint64_guarded_decrement_success
+  | 26 -> Verified_branch_field_ledger_write_success
+  | 27 -> Verified_witness_hash_disclose_success
+  | 28 -> Witness_hash_short_return
+  | 29 -> Verified_incomplete_replay_coverage
+  | 30 -> Verified_boolean_identity_success
+  | 31 -> Verified_boolean_identity_false_success
+  | 32 -> Boolean_identity_wrong_domain
+  | 33 -> Verified_boolean_value_constant_success
+  | 34 -> Verified_bulletin_bundle_success
+  | 35 -> Verified_ledger_group_leaf_success
+  | 36 -> Verified_uint64_constant_arithmetic_success
+  | 37 -> Verified_byte_identity_success
+  | 38 -> Verified_uint64_identity_success
+  | 39 -> Byte_identity_short_input
+  | 40 -> Uint64_identity_negative
+  | 41 -> Uint64_identity_overflow
+  | 42 -> Verified_string_fixed_byte_concat_success
+  | 43 -> Verified_constant_bytes_concat_success
+  | 44 -> Verified_fixed_byte_length_success
+  | 45 -> Verified_field_constant_success
+  | 46 -> Verified_fixed_byte_slice_success
+  | 47 -> Verified_fixed_byte_index_success
+  | 48 -> Verified_inspect_replacing_success
+  | 49 -> Verified_inspect_replacing_first_success
+  | 50 -> Verified_inspect_replacing_leading_success
+  | 51 -> Verified_inspect_tallying_success
+  | 52 -> Verified_unit_exit_success
+  | 53 -> Verified_unit_goback_success
+  | 54 -> Verified_runtime_string_delimiter_success
+  | 55 -> Verified_runtime_unstring_delimiter_success
+  | 56 -> Verified_runtime_string_pointer_success
+  | 57 -> Verified_runtime_unstring_pointer_success
+  | 58 -> Verified_uint64_guarded_increment_success
+  | 59 -> Verified_uint64_guarded_decrement_success
   | _ -> failwith "scenario_for_iteration index outside scenario_count"
 
 let all_scenarios =
@@ -1920,6 +1970,7 @@ let all_scenarios =
     Verified_disclosed_write_success;
     Verified_disclosed_bytes_success;
     Verified_disclosed_field_success;
+    Verified_branch_field_ledger_write_success;
     Verified_witness_hash_disclose_success;
     Witness_hash_short_return;
     Verified_incomplete_replay_coverage;
@@ -2183,6 +2234,7 @@ let expected_ledger_replay_row = function
   | Static_readiness | Successful_replay | Verified_success
   | Verified_disclosed_write_success | Verified_disclosed_bytes_success
   | Verified_disclosed_field_success | Verified_witness_hash_disclose_success
+  | Verified_branch_field_ledger_write_success
   | Witness_hash_short_return
   | Verified_byte_constant_success | Verified_string_fixed_byte_concat_success
   | Verified_constant_bytes_concat_success
@@ -2513,6 +2565,7 @@ let expected_entry_argument_replay_row = function
   | Verified_uint64_guarded_decrement_success ->
       Some ("idx", "uint", "Uint<64>", "integer")
   | Static_readiness
+  | Verified_branch_field_ledger_write_success
   | Verified_witness_hash_disclose_success | Witness_hash_short_return
   | Verified_byte_constant_success | Verified_string_fixed_byte_concat_success
   | Verified_constant_bytes_concat_success
@@ -2687,6 +2740,72 @@ let assert_entry_argument_replay_input_row scenario json =
     assert_scalar_field_boundary_metadata
       ("entryArguments/" ^ compact_name ^ " replay artifact")
       json
+
+let assert_branch_field_ledger_write_replay_input_rows json =
+  let expected_rows =
+    [
+      ("selector", "uint", "Uint<64>", "integer");
+      ("then_field", "field", "Field", "integer");
+      ("else_field", "field", "Field", "integer");
+    ]
+  in
+  let rows =
+    match
+      json_list_path json
+        [
+          "officialDirectProofRunner";
+          "replayInputValidation";
+          "replayInputPayload";
+          "inputRows";
+        ]
+    with
+    | Some rows -> rows
+    | None ->
+        failwith
+          "officialDirectProofRunner.replayInputValidation.replayInputPayload.inputRows expected list"
+  in
+  let row_matches compact_name boundary_kind compact_type payload_shape row =
+    json_string_path row [ "section" ] = Some "entryArguments"
+    && json_string_path row [ "compactName" ] = Some compact_name
+    && json_string_path row [ "failurePhase" ] = Some "input-adapter"
+    && json_string_path row [ "boundaryKind" ] = Some boundary_kind
+    && json_string_path row [ "compactType" ] = Some compact_type
+    && json_string_path row [ "payloadShape" ] = Some payload_shape
+    && json_bool_path row [ "payloadRedacted" ] = Some true
+  in
+  List.iter
+    (fun (compact_name, boundary_kind, compact_type, payload_shape) ->
+      if
+        not
+          (List.exists
+             (row_matches compact_name boundary_kind compact_type payload_shape)
+             rows)
+      then
+        failwith
+          (Printf.sprintf
+             "branch Field ledger write expected redacted entryArguments/%s %s replay input row"
+             compact_name compact_type))
+    expected_rows;
+  assert_scalar_field_boundary_metadata
+    "branch Field ledger write replay artifact" json;
+  assert_int [ "officialDirectProofRunner"; "requiredReplayInputCount" ] 3 json
+
+let assert_branch_field_ledger_write_replay_artifact json =
+  assert_string
+    [
+      "officialDirectProofRunner";
+      "proofRunnerOutputValidation";
+      "ledgerWritePathSelectionPolicy";
+    ]
+    "select-exhaustive-same-target-set-if-else-ledger-write-v1"
+    json;
+  assert_string_list
+    [
+      "officialDirectProofRunner";
+      "proofRunnerOutputValidation";
+      "selectedBranchLedgerWriteTargets";
+    ]
+    [ "current_field" ] json
 
 let assert_string_concat_replay_input_rows scenario json =
   let expected_rows =
@@ -12597,6 +12716,30 @@ let generated_replay_input_json ~contract ~circuit ~entry_arguments
       ("witnessReturns", `List witness_returns);
     ]
 
+let branch_field_ledger_write_replay_input_json () =
+  generated_replay_input_json
+    ~contract:"BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL"
+    ~circuit:"set_field_selected"
+    ~entry_arguments:
+      [
+        `Assoc
+          [
+            ("compactName", `String "selector");
+            ("value", replay_value_integer "1");
+          ];
+        `Assoc
+          [
+            ("compactName", `String "then_field");
+            ("value", replay_value_integer "42");
+          ];
+        `Assoc
+          [
+            ("compactName", `String "else_field");
+            ("value", replay_value_integer "77");
+          ];
+      ]
+    ~ledger_snapshots:[] ~witness_returns:[]
+
 let generated_replay_input_string json =
   Cabol_midnight.Midnight_ir.pp_json json ^ "\n"
 
@@ -12772,7 +12915,8 @@ let generated_proof_output_value label scenario ~section ~circuit ~index row =
   | "ledgerWrites", "set_value", "uint" -> replay_value_integer "7"
   | "ledgerWrites", "set_key", "bytes" ->
       replay_value_bytes_hex base_secret_hex
-  | "ledgerWrites", "set_field", "field" -> replay_value_integer "42"
+  | "ledgerWrites", ("set_field" | "set_field_selected"), "field" ->
+      replay_value_integer "42"
   | "ledgerWrites", "post", "bytes" ->
       replay_value_bytes_hex bulletin_author_hex
   | "ledgerWrites", "post_message", "uint" -> replay_value_integer "1"
@@ -12912,6 +13056,7 @@ let generated_proof_runner_circuits_for_scenario = function
   | Verified_disclosed_write_success -> [ "set_value" ]
   | Verified_disclosed_bytes_success -> [ "set_key" ]
   | Verified_disclosed_field_success -> [ "set_field" ]
+  | Verified_branch_field_ledger_write_success -> [ "set_field_selected" ]
   | Verified_witness_hash_disclose_success -> [ "post" ]
   | Verified_ledger_success -> [ "read_value" ]
   | Verified_ledger_bytes_success -> [ "read_key" ]
@@ -16268,6 +16413,8 @@ let replay_program_for_scenario = function
       parse_rendered_source "verified disclosed Field ledger write model"
         (render_positive_or_fail "verified disclosed Field ledger write model"
            (Model.midnight_disclosed_ledger_field_program ()))
+  | Verified_branch_field_ledger_write_success ->
+      parse_branch_same_target_ledger_field_program ()
   | Verified_witness_hash_disclose_success | Witness_hash_short_return ->
       parse_rendered_source "verified witness hash disclosure model"
         (render_positive_or_fail "verified witness hash disclosure model"
@@ -16556,6 +16703,8 @@ let abi_generated_single_replay_input scenario abi =
       failwith
         (scenario_name scenario
        ^ " must be routed through a generated model replay scenario")
+  | Verified_branch_field_ledger_write_success ->
+      branch_field_ledger_write_replay_input_json ()
   | Verified_witness_hash_disclose_success | Witness_hash_short_return ->
       failwith
         (scenario_name scenario
@@ -16689,6 +16838,8 @@ let compile_midnight_replay_scenario scenario iteration =
         generated_proof_runner_script scenario abi
     | Verified_disclosed_field_success ->
         generated_proof_runner_script scenario abi
+    | Verified_branch_field_ledger_write_success ->
+        generated_proof_runner_script scenario abi
     | Verified_witness_hash_disclose_success ->
         generated_proof_runner_script scenario abi
     | Verified_ledger_success -> generated_proof_runner_script scenario abi
@@ -16781,6 +16932,7 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verifier_reject | Contract_reject | Verified_incomplete_replay_coverage
     | Verified_bulletin_bundle_success | Verified_disclosed_write_success
     | Verified_disclosed_bytes_success | Verified_disclosed_field_success
+    | Verified_branch_field_ledger_write_success
     | Verified_witness_hash_disclose_success | Witness_hash_short_return
     | Verified_ledger_success
     | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
@@ -17306,6 +17458,8 @@ let assert_replay_artifact scenario json =
   | Verification_success_conflict | Verification_success_not_boolean
   | Verifier_reject | Contract_reject ->
       assert_entry_argument_replay_input_row scenario json
+  | Verified_branch_field_ledger_write_success ->
+      assert_branch_field_ledger_write_replay_input_rows json
   | Verified_string_fixed_byte_concat_success ->
       assert_string_concat_replay_input_rows scenario json
   | Verified_runtime_string_delimiter_success
@@ -17338,6 +17492,7 @@ let assert_replay_artifact scenario json =
   (match scenario with
   | Successful_replay | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
+  | Verified_branch_field_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
@@ -17402,6 +17557,8 @@ let assert_replay_artifact scenario json =
           "official-proof-runner-replay-incomplete-proof-circuit-coverage";
         ]
         json
+  | Verified_branch_field_ledger_write_success ->
+      assert_branch_field_ledger_write_replay_artifact json
   | Verified_bulletin_bundle_success ->
       assert_bulletin_bundle_replay_artifact json
   | _ -> ());
@@ -17440,6 +17597,7 @@ let assert_replay_artifact scenario json =
       assert_bool [ "sourceArtifactStatuses"; "preReplayProofArtifactIndex"; "present" ] false json
   | Successful_replay | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
+  | Verified_branch_field_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_byte_constant_success

@@ -3358,6 +3358,7 @@ let proof_runner_raw_expectations =
     proof_runner_verified "DISCLOSED-LEDGER-WRITE-OFFICIAL";
     proof_runner_verified "DISCLOSED-LEDGER-BYTES-OFFICIAL";
     proof_runner_verified "DISCLOSED-LEDGER-FIELD-OFFICIAL";
+    proof_runner_verified "BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL";
     proof_runner_verified "WITNESS-HASH-DISCLOSE-OFFICIAL";
     proof_runner_input_failure "WITNESS-HASH-DISCLOSE-OFFICIAL"
       "proof-setup"

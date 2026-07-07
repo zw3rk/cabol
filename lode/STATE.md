@@ -4404,7 +4404,7 @@ map-proof, map-lookup fail-closed, and direct-emitter invalid replay
 files. The generated proof-runner replay-schema property now also
 checks proof-runner `machineDiagnostics` rows by stable phase, code,
 redaction status, section/name location metadata, artifact location, and
-contract/status/outcome for every one of its fifty-nine scenarios. It
+contract/status/outcome for every one of its sixty scenarios. It
 distinguishes zero-diagnostic verified successes, the two untrusted
 verification diagnostics for an unpinned runner, input-adapter
 validation failures including generated exact byte-vector short-input and
@@ -6026,7 +6026,7 @@ from its typed model and positive renderer: `WITNESS-STORAGE`,
 `FUNCTION PERSISTENT-HASH(...)` assignment, disclosed
 `AUTHOR-PUBLIC-KEY`, a redacted `witnessReturns` replay row, and an
 `author_public_key` ledger-write proof-output row are asserted in the
-fifty-nine-scenario replay-schema cycle. A generated short
+sixty-scenario replay-schema cycle. A generated short
 `get_local_witness` replay row now also fails in `proof-setup` before
 proof-runner invocation, proving the same ABI-derived witness row path
 handles local witness boundary errors without exposing the private value.
@@ -6506,15 +6506,16 @@ comparison artifacts remain generic. Raw
 `contract.midnight-proof-runner-replay.json` artifacts from the generated
 proof-runner matrix now also report `exactReplay: true` when they are
 self-consistent and match exactly one known scenario contract. The full
-generated proof-runner replay directory contains 59 wrappers and 59 raw
-artifacts; production replay reports 114 exact files and keeps the four
+generated proof-runner replay directory contains 60 wrappers and 60 raw
+artifacts; production replay reports 116 exact files and keeps the four
 known duplicate raw shapes generic. Unambiguous raw exact recognition now
 includes generated source-level `INSPECT ... TALLYING`, the four
 straight-line runtime `STRING` / `UNSTRING` delimiter and pointer
 contracts, `PURE-GUARDED-UINT-INCREMENT-OFFICIAL`,
 `PURE-GUARDED-UINT-DECREMENT-OFFICIAL`, and
-`PURE-CONSTANT-CONCAT-OFFICIAL`. The production replay summary JSON now
-also carries additive file-count aliases (`supportedFileCount`,
+`PURE-CONSTANT-CONCAT-OFFICIAL`, plus
+`BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL`. The production replay
+summary JSON now also carries additive file-count aliases (`supportedFileCount`,
 `validFileCount`, `invalidFileCount`, `skippedFileCount`,
 `unsupportedFileCount`, and `totalFileCount`) plus `exactReplayCount` and
 `genericReplayCount`, so CI and tooling can consume exact/generic replay
