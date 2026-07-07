@@ -242,6 +242,9 @@
               "sourceOperation": "assign",
               "operationSemantics": "insert",
               "readModifyWrite": false,
+              "mapReadModifyEvidenceStatus": "not-required",
+              "mapReadModifyOldValueStatus": "not-required",
+              "mapReadModifyRequiredEvidence": [],
               "mapName": "balances",
               "keyBoundaryField": "key",
               "valueBoundaryField": "value",
@@ -283,7 +286,10 @@
             "mapWriteOperation": "insert",
             "mapWriteSourceOperation": "assign",
             "mapWriteSemantics": "insert",
-            "mapReadModifyWrite": false
+            "mapReadModifyWrite": false,
+            "mapReadModifyEvidenceStatus": "not-required",
+            "mapReadModifyOldValueStatus": "not-required",
+            "mapReadModifyRequiredEvidence": []
           }
         ],
         "witnessCallbacks": [],
@@ -777,6 +783,9 @@
               "sourceOperation": "assign",
               "operationSemantics": "insert",
               "readModifyWrite": false,
+              "mapReadModifyEvidenceStatus": "not-required",
+              "mapReadModifyOldValueStatus": "not-required",
+              "mapReadModifyRequiredEvidence": [],
               "mapName": "balances",
               "keyBoundaryField": "key",
               "valueBoundaryField": "value",
@@ -818,7 +827,10 @@
             "mapWriteOperation": "insert",
             "mapWriteSourceOperation": "assign",
             "mapWriteSemantics": "insert",
-            "mapReadModifyWrite": false
+            "mapReadModifyWrite": false,
+            "mapReadModifyEvidenceStatus": "not-required",
+            "mapReadModifyOldValueStatus": "not-required",
+            "mapReadModifyRequiredEvidence": []
           }
         ],
         "returnType": "[]",
@@ -1108,6 +1120,9 @@
                 "sourceOperation": "assign",
                 "operationSemantics": "insert",
                 "readModifyWrite": false,
+                "mapReadModifyEvidenceStatus": "not-required",
+                "mapReadModifyOldValueStatus": "not-required",
+                "mapReadModifyRequiredEvidence": [],
                 "mapName": "balances",
                 "keyBoundaryField": "key",
                 "valueBoundaryField": "value",
@@ -1149,7 +1164,10 @@
               "mapWriteOperation": "insert",
               "mapWriteSourceOperation": "assign",
               "mapWriteSemantics": "insert",
-              "mapReadModifyWrite": false
+              "mapReadModifyWrite": false,
+              "mapReadModifyEvidenceStatus": "not-required",
+              "mapReadModifyOldValueStatus": "not-required",
+              "mapReadModifyRequiredEvidence": []
             }
           ],
           "mapLedgerWrites": [
@@ -1242,6 +1260,9 @@
                 "sourceOperation": "assign",
                 "operationSemantics": "insert",
                 "readModifyWrite": false,
+                "mapReadModifyEvidenceStatus": "not-required",
+                "mapReadModifyOldValueStatus": "not-required",
+                "mapReadModifyRequiredEvidence": [],
                 "mapName": "balances",
                 "keyBoundaryField": "key",
                 "valueBoundaryField": "value",
@@ -1283,7 +1304,10 @@
               "mapWriteOperation": "insert",
               "mapWriteSourceOperation": "assign",
               "mapWriteSemantics": "insert",
-              "mapReadModifyWrite": false
+              "mapReadModifyWrite": false,
+              "mapReadModifyEvidenceStatus": "not-required",
+              "mapReadModifyOldValueStatus": "not-required",
+              "mapReadModifyRequiredEvidence": []
             }
           ],
           "mapLedgerWriteOutputCount": 1,

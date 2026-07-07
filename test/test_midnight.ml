@@ -2575,6 +2575,28 @@ let test_midnight_cli_summary_projects_map_lookup_evidence _ =
     [ "selectedValueMembershipBindingHashAlgorithm" ]
     "persistent-hash-selected-value-entry-membership-v1" map_evidence_row;
   assert_json_string_path
+    "CLI summary map evidence selected-value hash alignment status"
+    [ "selectedValueMembershipBindingHashAlignmentStatus" ]
+    "selected-value-entry-membership-hash-alignment-supported"
+    map_evidence_row;
+  assert_json_string_list_contains_path
+    "CLI summary map evidence selected-value hash selected-value dependency"
+    [ "selectedValueMembershipBindingHashDependsOn" ]
+    "selected-value-proof-input" map_evidence_row;
+  assert_json_string_list_contains_path
+    "CLI summary map evidence selected-value hash selected-entry dependency"
+    [ "selectedValueMembershipBindingHashDependsOn" ]
+    "selected-entry-commitment" map_evidence_row;
+  assert_json_string_list_contains_path
+    "CLI summary map evidence selected-value hash membership dependency"
+    [ "selectedValueMembershipBindingHashDependsOn" ] "membership-proof"
+    map_evidence_row;
+  assert_json_string_path
+    "CLI summary map evidence selected-value assertion failure code"
+    [ "selectedValueMembershipBindingAssertionFailureCode" ]
+    "official-irsource-map-lookup-selected-value-membership-binding-assertion-failed"
+    map_evidence_row;
+  assert_json_string_path
     "CLI summary map evidence selected-value failure code"
     [ "selectedValueMembershipBindingFailureCode" ]
     "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered"

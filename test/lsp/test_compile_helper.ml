@@ -1108,6 +1108,36 @@ let midnight_preview_projects_map_lookup_evidence _ =
       "selectedValueMembershipBindingWitnessInputMaterialized" true row;
     assert_json_bool "map lookup summary row"
       "selectedValueMembershipBindingBound" false row;
+    assert_json_bool "map lookup summary row"
+      "selectedValueMembershipBindingHashAssertionBound" true row;
+    assert_json_string "map lookup summary row"
+      "selectedValueMembershipBindingHashAssertionOpcode" "assert" row;
+    assert_json_string "map lookup summary row"
+      "selectedValueMembershipBindingHashAlgorithm"
+      "persistent-hash-selected-value-entry-membership-v1" row;
+    assert_json_string "map lookup summary row"
+      "selectedValueMembershipBindingHashBindingStatus"
+      "selected-value-entry-membership-hash-asserted-against-binding-witness"
+      row;
+    assert_json_string "map lookup summary row"
+      "selectedValueMembershipBindingHashAlignmentStatus"
+      "selected-value-entry-membership-hash-alignment-supported" row;
+    let hash_depends_on =
+      json_list_member "map lookup summary row"
+        "selectedValueMembershipBindingHashDependsOn" row
+    in
+    assert_bool "map lookup summary row hash depends on selected value"
+      (List.exists (( = ) (`String "selected-value-proof-input"))
+         hash_depends_on);
+    assert_bool "map lookup summary row hash depends on selected entry"
+      (List.exists (( = ) (`String "selected-entry-commitment"))
+         hash_depends_on);
+    assert_bool "map lookup summary row hash depends on membership proof"
+      (List.exists (( = ) (`String "membership-proof")) hash_depends_on);
+    assert_json_string "map lookup summary row"
+      "selectedValueMembershipBindingAssertionFailureCode"
+      "official-irsource-map-lookup-selected-value-membership-binding-assertion-failed"
+      row;
     assert_json_string "map lookup summary row"
       "selectedValueMembershipBindingFailureCode"
       "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered"

@@ -91,6 +91,12 @@ Production `cabol replay` exact checks now also preserve that boundary:
 generated map lookup fail-closed replay files must keep
 `readOnlyLookupEvidenceComplete: false` / incomplete adapter status and
 must not contain `adapter-read-only-map-lookup-evidence-complete`.
+The CLI summary and LSP `midnightPreviewSummary.officialDirectText`
+projection now have focused parity coverage for the same lowerer-side
+selected-value membership hash assertion fields, including the assertion
+opcode, algorithm, dependency list, alignment status, and failure code,
+so users and editor clients can inspect the staged proof-boundary
+evidence without opening the raw official-text sidecar.
 
 2026-07-04 Midnight vector follow-up: `LINKAGE SECTION` elementary
 `OCCURS N TIMES` arguments now carry static vector metadata through the
@@ -7973,9 +7979,19 @@ The same preview summary now also carries
 `officialDirectText.mapLookupEvidenceLoweringSummary` when map lookup
 candidate evidence exists, matching the manifest/proof-index and CLI
 summary projection while keeping replay payloads and map entries
-redacted. It also now carries CLI-parity `artifactNavigation` plus
-preview-only `artifactStatus` rows, so editor clients can use the same
-top-level artifact keys as the CLI summary while still seeing explicit
+redacted. A 2026-07-08 parity guard now pins the newly staged
+selected-value membership hash assertion fields in both the CLI and LSP
+summaries:
+`selectedValueMembershipBindingHashAssertionBound`,
+`selectedValueMembershipBindingHashAssertionOpcode`,
+`selectedValueMembershipBindingHashAlgorithm`,
+`selectedValueMembershipBindingHashBindingStatus`,
+`selectedValueMembershipBindingHashAlignmentStatus`,
+`selectedValueMembershipBindingHashDependsOn`, and
+`selectedValueMembershipBindingAssertionFailureCode`. It also now
+carries CLI-parity `artifactNavigation` plus preview-only
+`artifactStatus` rows, so editor clients can use the same top-level
+artifact keys as the CLI summary while still seeing explicit
 no-write/no-tool status.
 The `contractInterface` object embedded in the standalone ABI, manifest,
 and proof artifact index now also carries contract-reject
