@@ -4772,8 +4772,9 @@ cases. PBT-G.2 generated
 invalid replay now
 persists and roundtrips machine diagnostics for both source and current
 non-source invalid locations: parser/frontend-validation/Midnight-lowerer
-source spans, including generated duplicate `ENTRY-POINT` `TARGET015`,
-ABI-boundary adapter/proof-setup failures, map proof ABI contract
+source spans, including generated duplicate `ENTRY-POINT` `TARGET015` and
+duplicate `ENTRY-POINT ... USING` `TARGET017`, ABI-boundary
+adapter/proof-setup failures, map proof ABI contract
 failures, replay-supplied map proof-semantic spoofing
 (`derivedProofInputs`, `mapLookupEvidence`, `membershipProof`, and
 `selectedValueMembershipBinding`), missing-selected-key membership,
@@ -6903,8 +6904,8 @@ numeric value payload, and duplicate normalized key.
 the persisted encoder input and compares the blocked status, validation
 status, issue reasons, encoder-input digest, and artifact-json machine
 diagnostic row.
-The current `--count 56` generated invalid replay directory has 120
-supported/valid files; production replay reports 83 exact files and 37
+The current `--count 56` generated invalid replay directory has 122
+supported/valid files; production replay reports 86 exact files and 36
 generic files, with all generated map ABI contract, map proof-spoof, map
 lookup fail-closed, direct-emitter, and map proof-output files
 exact-checked.
@@ -7023,7 +7024,7 @@ serialized as typed `value.mapEntries` ledger snapshots, validated
 against ABI `mapBoundary` rows, exact-checked by
 `generated-model-invalid-replay-file`, and byte-exact under
 `generated-model-invalid-replay-determinism`. The wider invalid replay
-directory now contains 121 replay files at `--count 56`, including these
+directory now contains 122 replay files at `--count 56`, including these
 20 generated map-boundary component failures, the fourteen canonical map
 lookup fail-closed fixture classes, and the eight generated
 map-proof-output schema/event/key/value artifacts. This remains replay

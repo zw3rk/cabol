@@ -4296,6 +4296,29 @@ let render_invalid_duplicate_entry_point program failure =
          Printf.sprintf "END CONTRACT %s." program.contract_name;
        ])
 
+let render_invalid_duplicate_entry_argument program failure =
+  invalid_source program failure
+    (concat_lines
+       [
+         "IDENTIFICATION DIVISION.";
+         Printf.sprintf "CONTRACT-ID. %s." program.Model.contract_name;
+         "";
+         "ENVIRONMENT DIVISION.";
+         "CONFIGURATION SECTION.";
+         "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+         "";
+         "DATA DIVISION.";
+         "LINKAGE SECTION.";
+         "01 RUN-INPUTS.";
+         "    05 PASSING-MESSAGE PIC X(64).";
+         "";
+         "PROCEDURE DIVISION.";
+         "ENTRY-POINT RUN USING PASSING-MESSAGE PASSING-MESSAGE.";
+         "    EXIT-CIRCUIT.";
+         "";
+         Printf.sprintf "END CONTRACT %s." program.contract_name;
+       ])
+
 let render_invalid_mixed_zk_storage_sugar program failure =
   invalid_source program failure
     ~expected_lowerer_diagnostic_codes:
@@ -4340,6 +4363,8 @@ let render_invalid_profile_program program =
           render_invalid_reversed_disclosure program failure
       | "model:program:invalid:duplicate-entry-point" ->
           render_invalid_duplicate_entry_point program failure
+      | "model:program:invalid:duplicate-entry-argument" ->
+          render_invalid_duplicate_entry_argument program failure
       | "model:program:invalid:mixed-zk-storage-sugar" ->
           render_invalid_mixed_zk_storage_sugar program failure
       | _ ->

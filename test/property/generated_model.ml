@@ -553,6 +553,7 @@ type invalid_profile_family =
   | Invalid_family_byte_scalar_type
   | Invalid_family_overwide_boundary
   | Invalid_family_duplicate_entry_point
+  | Invalid_family_duplicate_entry_argument
   | Invalid_family_duplicate_boundary
   | Invalid_family_malformed_map_payload
   | Invalid_family_map_abi_contract
@@ -653,6 +654,7 @@ let invalid_profile_family_name = function
   | Invalid_family_byte_scalar_type -> "byte-scalar-type"
   | Invalid_family_overwide_boundary -> "overwide-boundary"
   | Invalid_family_duplicate_entry_point -> "duplicate-entry-point"
+  | Invalid_family_duplicate_entry_argument -> "duplicate-entry-argument"
   | Invalid_family_duplicate_boundary -> "duplicate-boundary"
   | Invalid_family_malformed_map_payload -> "malformed-map-payload"
   | Invalid_family_map_abi_contract -> "map-abi-contract"
@@ -10684,6 +10686,42 @@ let invalid_duplicate_entry_point_program () =
     expected_outcome = Expect_failure failure;
   }
 
+let invalid_duplicate_entry_argument_program () =
+  let passing_message =
+    {
+      declaration_id = "model:decl:invalid:duplicate-entry-argument:message";
+      source_name = "PASSING-MESSAGE";
+      compact_name = "passing_message";
+      spelling = spelling "05 PASSING-MESSAGE PIC X(64).";
+      canonical_pic = Some "PIC X(64)";
+      canonical_usage = Usage_display;
+      semantic_domain = Domain_bytes;
+      privacy_role = Public_entry_input;
+      boundary_phase = Phase_input_adapter;
+    }
+  in
+  let failure =
+    {
+      failure_id = "model:failure:invalid:duplicate-entry-argument";
+      phase = Phase_compile;
+      diagnostic_code = "TARGET017";
+      source_construct =
+        "ENTRY-POINT RUN USING PASSING-MESSAGE PASSING-MESSAGE";
+      private_data_must_be_redacted = false;
+    }
+  in
+  {
+    program_id = "model:program:invalid:duplicate-entry-argument";
+    contract_name = "INVALID-DUPLICATE-ENTRY-ARGUMENT";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions = [];
+    declarations = [ passing_message ];
+    entry_points = [];
+    scenarios = [];
+    expected_outcome = Expect_failure failure;
+  }
+
 let overwide_message_declaration =
   {
     declaration_id = "model:decl:midnight:message";
@@ -11565,6 +11603,8 @@ let invalid_profile_payload_for_family seed iteration family =
            ])
   | Invalid_family_duplicate_entry_point ->
       Invalid_program_payload (invalid_duplicate_entry_point_program ())
+  | Invalid_family_duplicate_entry_argument ->
+      Invalid_program_payload (invalid_duplicate_entry_argument_program ())
   | Invalid_family_duplicate_boundary ->
       Invalid_scenario_payload (duplicate_boundary_entry_scenario ())
   | Invalid_family_malformed_map_payload ->
@@ -11586,18 +11626,19 @@ let invalid_profile_payload_for_family seed iteration family =
         (select_index seed iteration (malformed_direct_emitter_fixtures ()))
 
 let invalid_profile_family_for_iteration seed iteration =
-  match abs (seed + iteration) mod 12 with
+  match abs (seed + iteration) mod 13 with
   | 0 -> Invalid_family_target
   | 1 -> Invalid_family_old_midnight_syntax
   | 2 -> Invalid_family_byte_scalar_type
   | 3 -> Invalid_family_overwide_boundary
   | 4 -> Invalid_family_duplicate_entry_point
-  | 5 -> Invalid_family_duplicate_boundary
-  | 6 -> Invalid_family_malformed_map_payload
-  | 7 -> Invalid_family_map_abi_contract
-  | 8 -> Invalid_family_map_proof_spoof
-  | 9 -> Invalid_family_map_lookup_fail_closed
-  | 10 -> Invalid_family_map_proof_output
+  | 5 -> Invalid_family_duplicate_entry_argument
+  | 6 -> Invalid_family_duplicate_boundary
+  | 7 -> Invalid_family_malformed_map_payload
+  | 8 -> Invalid_family_map_abi_contract
+  | 9 -> Invalid_family_map_proof_spoof
+  | 10 -> Invalid_family_map_lookup_fail_closed
+  | 11 -> Invalid_family_map_proof_output
   | _ -> Invalid_family_malformed_direct_emitter
 
 let generated_invalid_profile_cases ~seed ~count =

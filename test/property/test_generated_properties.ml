@@ -10805,6 +10805,8 @@ let assert_generated_model_invalid_renderers () =
     ("old hash CALL fixture", Model.invalid_old_hash_call_program ());
     ("witness USING fixture", Model.invalid_witness_using_program ());
     ("reversed disclosure fixture", Model.invalid_reversed_disclosure_program ());
+    ( "duplicate entry argument fixture",
+      Model.invalid_duplicate_entry_argument_program () );
     ( "mixed ZK storage sugar fixture",
       Model.invalid_mixed_zk_storage_sugar_fixture_program () );
   ]
@@ -10870,6 +10872,7 @@ let assert_invalid_profile_family_coverage cases =
       Model.Invalid_family_byte_scalar_type;
       Model.Invalid_family_overwide_boundary;
       Model.Invalid_family_duplicate_entry_point;
+      Model.Invalid_family_duplicate_entry_argument;
       Model.Invalid_family_duplicate_boundary;
       Model.Invalid_family_malformed_map_payload;
       Model.Invalid_family_map_abi_contract;
@@ -10893,7 +10896,7 @@ let assert_generated_model_invalid_families cfg =
   in
   if cases = [] then failwith "generated invalid-profile family is empty";
   cases |> List.iter assert_invalid_profile_family_case;
-  if cfg.count >= 12 then assert_invalid_profile_family_coverage cases;
+  if cfg.count >= 13 then assert_invalid_profile_family_coverage cases;
   assert_generated_invalid_boundary_scenarios ();
   assert_duplicate_boundary_scenario ();
   assert_duplicate_map_key_scenario ();
@@ -17017,24 +17020,27 @@ let invalid_replay_coverage_cases cfg =
   in
   let base_cases =
     [
-    case ~iteration:(-101) Model.Invalid_family_target
-      (Model.Invalid_program_payload (Model.invalid_target_program ()));
-    case ~iteration:(-102) Model.Invalid_family_old_midnight_syntax
-      (Model.Invalid_program_payload (Model.invalid_old_hash_call_program ()));
-    case ~iteration:(-103) Model.Invalid_family_byte_scalar_type
-      (Model.Invalid_program_payload
-         (Model.invalid_mixed_zk_storage_sugar_fixture_program ()));
-    case ~iteration:(-104) Model.Invalid_family_duplicate_entry_point
-      (Model.Invalid_program_payload
-         (Model.invalid_duplicate_entry_point_program ()));
-    case ~iteration:(-105) Model.Invalid_family_overwide_boundary
-      (Model.Invalid_scenario_payload (Model.overwide_boundary_scenario ()));
-    case ~iteration:(-106) Model.Invalid_family_overwide_boundary
-      (Model.Invalid_scenario_payload
-         (Model.overwide_witness_return_scenario ()));
-    case ~iteration:(-107) Model.Invalid_family_malformed_direct_emitter
-      (Model.Invalid_direct_emitter_payload
-         (List.hd (Model.malformed_direct_emitter_fixtures ())));
+      case ~iteration:(-101) Model.Invalid_family_target
+        (Model.Invalid_program_payload (Model.invalid_target_program ()));
+      case ~iteration:(-102) Model.Invalid_family_old_midnight_syntax
+        (Model.Invalid_program_payload (Model.invalid_old_hash_call_program ()));
+      case ~iteration:(-103) Model.Invalid_family_byte_scalar_type
+        (Model.Invalid_program_payload
+           (Model.invalid_mixed_zk_storage_sugar_fixture_program ()));
+      case ~iteration:(-104) Model.Invalid_family_duplicate_entry_point
+        (Model.Invalid_program_payload
+           (Model.invalid_duplicate_entry_point_program ()));
+      case ~iteration:(-105) Model.Invalid_family_duplicate_entry_argument
+        (Model.Invalid_program_payload
+           (Model.invalid_duplicate_entry_argument_program ()));
+      case ~iteration:(-106) Model.Invalid_family_overwide_boundary
+        (Model.Invalid_scenario_payload (Model.overwide_boundary_scenario ()));
+      case ~iteration:(-107) Model.Invalid_family_overwide_boundary
+        (Model.Invalid_scenario_payload
+           (Model.overwide_witness_return_scenario ()));
+      case ~iteration:(-108) Model.Invalid_family_malformed_direct_emitter
+        (Model.Invalid_direct_emitter_payload
+           (List.hd (Model.malformed_direct_emitter_fixtures ())));
     ]
   in
   let map_abi_cases =
