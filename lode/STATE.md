@@ -53,10 +53,16 @@
 > follow-up runner-side `UnMapData` / `cabolRunUnMapDataResidual`
 > fast path compiled and rebuilt `Spec`, prep-CEK `Prepared`, and
 > `Obligations`. A fresh current-stack strict replay in
-> `/tmp/cabol-bank10-current-run/bank-10-transfer.blaster` again rebuilt
-> `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out only in
-> `CabolBlaster.Theorems` after the full 1200s Lake cap; keep Bank-10
-> classified as theorem/proof-shape scale, not missing source
+> `/tmp/cabol-bank10-current-codex/bank-10-transfer.blaster` again
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
+> only in `CabolBlaster.Theorems` after the full 1200s Lake cap with the
+> nonrecursive 121,957-byte / 1,487-line / 203-builtin profile. A
+> trace-only theorem copy reduced this to one final `isSuccessful` goal
+> with one `cabolRunDataListOpResidual 9790 ... 2` over the V3
+> `txInfoInputsToListData.go` worker, no output-list mapper worker, four
+> `UnMapData` occurrences, and the source value equalities
+> `hSource7Eq` / `hSource9Eq` still present; keep Bank-10 classified as
+> native-asset/value-map continuation proof work, not missing source
 > Blasterization.
 
 **Snapshot:** 85 example contracts total, including 52 under
@@ -97,6 +103,21 @@ selected-value membership hash assertion fields, including the assertion
 opcode, algorithm, dependency list, alignment status, and failure code,
 so users and editor clients can inspect the staged proof-boundary
 evidence without opening the raw official-text sidecar.
+
+2026-07-08 Midnight external-contract evidence follow-up: standalone
+proof-runner replay artifacts now list the full selected-evidence row
+contract in `propertyReplay.stableFields`, including stable
+selection/channel/ledger/authority/source URI/ref/digest fields,
+`publicExecutionEvidenceStatus`, `trustBoundary`,
+`releaseEligibility`, and `currentHarnessStatus`. The generated
+replay-property helper asserts those stable-field declarations alongside
+the existing selected ledger package, serializer, proof-tool, and
+proof-runner row checks. This is MZK-F/I/J evidence-shape hardening only:
+the proof-runner row remains
+`public-runner-contract-evidence-unavailable`,
+`not-release-eligible-without-audited-runner-evidence`, and
+`test-harness-only`, and CABOL still cannot claim release-grade
+official success from test-harness runner evidence.
 
 2026-07-04 Midnight vector follow-up: `LINKAGE SECTION` elementary
 `OCCURS N TIMES` arguments now carry static vector metadata through the
@@ -1472,6 +1493,20 @@ simple signatory split; Bank-00 remains open on a mapper/residual bridge
 or a semantic bridge from the signed-owner fact into the concrete
 output/data/value continuation.
 
+2026-07-07 bank-00 current-stack confirmation: a fresh non-reused
+strict replay in
+`/tmp/cabol-bank00-current-codex/bank-00-core-invariant.blaster` rebuilt
+`Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out only in
+`CabolBlaster.Theorems` after the full 1200s Lake cap for the
+nonrecursive 72,282-byte / 891-line / 111-builtin profile. A scratch
+signer-split trace in the same generated package built quickly with only
+the intentional `sorry` and still leaves two
+`cabolRunDataListOpResidual 9762 ... 2` branches over
+`txInfoSignatoriesToListData.go (head :: tail)`. The matching
+signer-split proof timed out under a 300s cap, so do not productize
+signatory splitting as Bank-00 closure; the remaining work is still the
+mapper residual or the concrete output/data/value continuation bridge.
+
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
 run used the current singular indexed-output theorem prelude, including
@@ -1816,6 +1851,21 @@ before the final proof still timed out after 240s; a residual-inspection
 probe with `simp_all` before a forced failure timed out after 60s. Keep
 bank-10 classified as theorem/simplification scale over the finite
 profile, not missing source Blasterization.
+
+2026-07-07 bank-10 current-stack confirmation: a fresh non-reused
+strict replay in
+`/tmp/cabol-bank10-current-codex/bank-10-transfer.blaster` rebuilt
+`Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out only in
+`CabolBlaster.Theorems` after the full 1200s Lake cap for the
+nonrecursive 121,957-byte / 1,487-line / 203-builtin profile. A
+trace-only theorem copy built in the same package and reduced the final
+shape to one `isSuccessful` goal with one
+`cabolRunDataListOpResidual 9790 ... 2` over the V3
+`txInfoInputsToListData.go` worker, no `txInfoOutputsToListData` worker,
+four `UnMapData` occurrences, and the value-total source equalities
+`hSource7Eq` / `hSource9Eq` still in scope. Keep Bank-10 on the
+native-asset/value-map continuation bridge path, not source
+Blasterization or a plain mapper-normalization rewrite.
 
 2026-07-05 bank-10 indexed-slot follow-up: the theorem now uses concrete
 slot witnesses for the bank output lovelace (`OUTPUT 0`), bank input
