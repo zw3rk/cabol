@@ -191,6 +191,22 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > current profile should not productize signatory splitting as closure;
 > the remaining Bank-00 proof work is the mapper residual or concrete
 > output/data/value continuation bridge.
+> A follow-up generated-dependency scratch changed
+> `CardanoLedgerApi.Recursors` so `Recursor.map` elaborates to
+> `List.map` rather than a private local `go`. In the same current
+> workspace, `CabolBlaster.TheoremsCurrentSignerUnfoldTrace` rebuilt
+> after the dependency change and removed the private
+> `txInfoSignatoriesToListData.go✝` head from the signer branch, leaving
+> `cabolRunDataListOpResidual 9762 ... 2 (Data.B head✝ :: List.map
+> (fun x => Data.B x) tail✝)` with the same concrete `dbi_12` output
+> environment visible
+> (`/tmp/cabol-bank00-current-listmap-signerunfold-trace.log`). The
+> matching proof variant with signer split, property unfold, and the
+> `List.map` mapper shape still produced no
+> `TheoremsCurrentSignerUnfoldProof.olean` before the 600s shell cap
+> (`/tmp/cabol-bank00-current-listmap-signerunfold-proof.log`). Treat
+> dependency-level mapper normalization as useful support only, not
+> Bank-00 closure.
 > A follow-up scratch `CabolBlaster.TheoremsOutputContinuationProbe` in
 > that same workspace added local `txInfoOutputsToListData` nil/cons simp
 > lemmas and built in 9.4s with only the intentional probe `sorry`
