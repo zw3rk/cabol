@@ -245,6 +245,31 @@ let wire_program_ready wire_program =
   | Some json -> bool_field_or_false "readyForEncoder" json
   | None -> false
 
+let wire_validation_blocked_statuses =
+  [
+    "blocked-by-wire-unsupported-opcodes-and-unresolved-references";
+    "blocked-by-wire-unsupported-opcodes";
+    "blocked-by-wire-unresolved-references";
+    "blocked-by-wire-validation";
+  ]
+
+let wire_program_validation_status wire_program =
+  match wire_program with
+  | Some json -> (
+      match assoc "wireValidation" json with
+      | Some validation -> (
+          match assoc_string "validationStatus" validation with
+          | Some status -> status
+          | None ->
+              if bool_field_or_false "readyForEncoder" json then
+                "wire-validation-ready"
+              else "blocked-by-wire-validation")
+      | None ->
+          if bool_field_or_false "readyForEncoder" json then
+            "wire-validation-ready"
+          else "blocked-by-wire-validation")
+  | None -> "blocked-by-wire-validation"
+
 let raw_preview_ready raw_preview =
   match raw_preview with
   | Some json -> bool_field_or_false "readyForRawPreview" json
@@ -529,7 +554,11 @@ let comparison_machine_code_and_message ~comparison_state ~comparison_result =
       Some
         ( "MIDNIGHT-COMPARISON-DRAFT-NOT-READY",
           "Direct ZKIR draft readiness blocked comparison for this circuit." )
-  | "blocked-by-wire-validation", _ ->
+  | ( "blocked-by-wire-unsupported-opcodes-and-unresolved-references"
+    | "blocked-by-wire-unsupported-opcodes"
+    | "blocked-by-wire-unresolved-references"
+    | "blocked-by-wire-validation" ),
+    _ ->
       Some
         ( "MIDNIGHT-COMPARISON-WIRE-PROGRAM-NOT-READY",
           "Direct ZKIR wire-program validation blocked comparison for this \
@@ -754,13 +783,14 @@ let source_instruction_ref_sequences_match sequences =
   | first :: rest -> first <> [] && List.for_all (( = ) first) rest
 
 let comparison_state ~eligible ~draft_ready ~wire_program_ready
+    ~wire_program_validation_status
     ~raw_preview_ready ~raw_encoder_ready ~raw_text_candidate_ready
     ~raw_artifact_ready ~direct_sidecars_match_digests
     ~direct_payload_digest_integrity ~direct_source_instruction_ref_integrity
     ~reference_available ~required_for_proof =
   if not eligible then "skipped-ineligible"
   else if not draft_ready then "blocked-by-draft-readiness"
-  else if not wire_program_ready then "blocked-by-wire-validation"
+  else if not wire_program_ready then wire_program_validation_status
   else if not raw_preview_ready then "blocked-by-raw-preview-readiness"
   else if not raw_encoder_ready then "blocked-by-raw-encoder-readiness"
   else if not raw_text_candidate_ready then
@@ -794,6 +824,9 @@ let eligible_circuit_json ~output_dir ~managed_reference_root
   let draft_ready = draft_ready draft in
   let wire_program = find_lookup wire_program_lookup compact_name in
   let wire_program_ready = wire_program_ready wire_program in
+  let wire_program_validation_status =
+    wire_program_validation_status wire_program
+  in
   let encoder_input = find_lookup encoder_input_lookup compact_name in
   let raw_preview = find_lookup raw_preview_lookup compact_name in
   let raw_preview_ready = raw_preview_ready raw_preview in
@@ -1174,6 +1207,7 @@ let eligible_circuit_json ~output_dir ~managed_reference_root
   in
   let comparison_state =
     comparison_state ~eligible:true ~draft_ready ~wire_program_ready
+      ~wire_program_validation_status
       ~raw_preview_ready ~raw_encoder_ready ~raw_text_candidate_ready
       ~raw_artifact_ready ~direct_sidecars_match_digests
       ~direct_payload_digest_integrity ~direct_source_instruction_ref_integrity
@@ -1658,8 +1692,13 @@ let top_status circuit_rows eligible_names =
          | `Assoc fields -> (
              match List.assoc_opt "comparisonState" fields with
              | Some (`String state) -> Some state
-             | _ -> None)
          | _ -> None)
+         | _ -> None)
+  in
+  let first_matching_state candidates =
+    List.find_opt
+      (fun status -> List.exists (String.equal status) states)
+      candidates
   in
   if eligible_names = [] then "no-direct-eligible-circuits"
   else if List.exists (String.equal "ready-for-byte-comparison") states then
@@ -1668,41 +1707,43 @@ let top_status circuit_rows eligible_names =
     "ready-for-runtime-comparison"
   else if List.exists (String.equal "blocked-by-draft-readiness") states then
     "blocked-by-draft-readiness"
-  else if List.exists (String.equal "blocked-by-wire-validation") states then
-    "blocked-by-wire-validation"
-  else if
-    List.exists (String.equal "blocked-by-raw-preview-readiness") states
-  then "blocked-by-raw-preview-readiness"
-  else if
-    List.exists (String.equal "blocked-by-raw-encoder-readiness") states
-  then "blocked-by-raw-encoder-readiness"
-  else if
-    List.exists
-      (String.equal "blocked-by-raw-text-candidate-readiness")
-      states
-  then "blocked-by-raw-text-candidate-readiness"
-  else if
-    List.exists
-      (String.equal "blocked-by-direct-raw-artifact-readiness")
-      states
-  then "blocked-by-direct-raw-artifact-readiness"
-  else if
-    List.exists (String.equal "blocked-by-direct-sidecar-integrity") states
-  then "blocked-by-direct-sidecar-integrity"
-  else if
-    List.exists
-      (String.equal "blocked-by-direct-payload-digest-integrity")
-      states
-  then "blocked-by-direct-payload-digest-integrity"
-  else if
-    List.exists
-      (String.equal "blocked-by-direct-source-instruction-ref-integrity")
-      states
-  then "blocked-by-direct-source-instruction-ref-integrity"
-  else if
-    List.exists (String.equal "waiting-for-managed-zkir-reference") states
-  then "waiting-for-managed-zkir-reference"
-  else "waiting-for-managed-runtime-reference"
+  else
+    match first_matching_state wire_validation_blocked_statuses with
+    | Some status -> status
+    | None ->
+        if
+          List.exists (String.equal "blocked-by-raw-preview-readiness") states
+        then "blocked-by-raw-preview-readiness"
+        else if
+          List.exists (String.equal "blocked-by-raw-encoder-readiness") states
+        then "blocked-by-raw-encoder-readiness"
+        else if
+          List.exists
+            (String.equal "blocked-by-raw-text-candidate-readiness")
+            states
+        then "blocked-by-raw-text-candidate-readiness"
+        else if
+          List.exists
+            (String.equal "blocked-by-direct-raw-artifact-readiness")
+            states
+        then "blocked-by-direct-raw-artifact-readiness"
+        else if
+          List.exists (String.equal "blocked-by-direct-sidecar-integrity") states
+        then "blocked-by-direct-sidecar-integrity"
+        else if
+          List.exists
+            (String.equal "blocked-by-direct-payload-digest-integrity")
+            states
+        then "blocked-by-direct-payload-digest-integrity"
+        else if
+          List.exists
+            (String.equal "blocked-by-direct-source-instruction-ref-integrity")
+            states
+        then "blocked-by-direct-source-instruction-ref-integrity"
+        else if
+          List.exists (String.equal "waiting-for-managed-zkir-reference") states
+        then "waiting-for-managed-zkir-reference"
+        else "waiting-for-managed-runtime-reference"
 
 let row_bool_field name = function
   | `Assoc fields -> (

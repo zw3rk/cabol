@@ -3183,8 +3183,12 @@ Every failing property should print enough information to reproduce it:
   `directRawTextCandidate` diagnostics,
   `blockedDirectRawArtifactAvailable` and skipped-row
   `directRawArtifact` diagnostics,
-  `blocked-by-wire-validation` state when the internal
-  wire program is not encoder-ready, and
+  `blocked-by-wire-unsupported-opcodes`,
+  `blocked-by-wire-unresolved-references`, or
+  `blocked-by-wire-unsupported-opcodes-and-unresolved-references` states
+  when the internal wire program is not encoder-ready for one of those
+  known validation buckets, with `blocked-by-wire-validation` retained
+  only for unclassified validation failures, and
   `blocked-by-raw-preview-readiness` state when the encoder input cannot
   produce deterministic preview text, and
   `blocked-by-raw-encoder-readiness` state when preview rows cannot be

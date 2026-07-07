@@ -264,18 +264,50 @@ let unknown_wire_rows instructions =
            instruction_id ^ ":" ^ field ^ ":" ^ wire_id
        | _ -> "")
 
+let wire_validation_failure_status ~unsupported_opcodes ~unknown_wires
+    ~ready_for_encoder =
+  if ready_for_encoder then "wire-validation-ready"
+  else
+    match (unsupported_opcodes <> [], unknown_wires <> []) with
+    | true, true ->
+        "blocked-by-wire-unsupported-opcodes-and-unresolved-references"
+    | true, false -> "blocked-by-wire-unsupported-opcodes"
+    | false, true -> "blocked-by-wire-unresolved-references"
+    | false, false -> "blocked-by-wire-validation"
+
+let wire_validation_failure_codes ~unsupported_opcodes ~unknown_wires =
+  (if unsupported_opcodes = [] then []
+   else [ "direct-wire-unsupported-draft-opcode" ])
+  @
+  if unknown_wires = [] then []
+  else [ "direct-wire-unresolved-reference" ]
+
 let wire_validation_json expression_program operation_program =
   let instructions = expression_program @ operation_program in
   let unsupported_opcodes = unsupported_opcode_rows instructions in
   let unknown_wires = unknown_wire_rows instructions in
+  let ready_for_encoder = unsupported_opcodes = [] && unknown_wires = [] in
+  let validation_status =
+    wire_validation_failure_status ~unsupported_opcodes ~unknown_wires
+      ~ready_for_encoder
+  in
+  let validation_failure_codes =
+    wire_validation_failure_codes ~unsupported_opcodes ~unknown_wires
+  in
   `Assoc
     [
-      ("readyForEncoder", `Bool (unsupported_opcodes = [] && unknown_wires = []));
+      ("readyForEncoder", `Bool ready_for_encoder);
+      ("validationStatus", `String validation_status);
+      ("validationFailureCodes", string_list_json validation_failure_codes);
       ("supportedWireOpcodes", `Bool (unsupported_opcodes = []));
       ("resolvedWireReferences", `Bool (unknown_wires = []));
       ("instructionCount", `Int (List.length instructions));
       ("expressionInstructionCount", `Int (List.length expression_program));
       ("operationInstructionCount", `Int (List.length operation_program));
+      ( "unsupportedWireOpcodeCount",
+        `Int (List.length unsupported_opcodes) );
+      ( "unknownWireReferenceCount",
+        `Int (List.length unknown_wires) );
       ("unsupportedWireOpcodes", `List unsupported_opcodes);
       ("unknownWireReferences", `List unknown_wires);
     ]
@@ -405,13 +437,37 @@ let circuit_ready_for_encoder = function
       | _ -> false)
   | _ -> false
 
+let circuit_validation_list field = function
+  | `Assoc fields -> (
+      match List.assoc_opt "wireValidation" fields with
+      | Some validation -> assoc_list field validation
+      | None -> [])
+  | _ -> []
+
 let top_level_validation circuit_rows =
   let ready_for_encoder =
     circuit_rows <> [] && List.for_all circuit_ready_for_encoder circuit_rows
   in
+  let unsupported_opcodes =
+    circuit_rows
+    |> List.concat_map (circuit_validation_list "unsupportedWireOpcodes")
+  in
+  let unknown_wires =
+    circuit_rows
+    |> List.concat_map (circuit_validation_list "unknownWireReferences")
+  in
+  let validation_failure_status =
+    wire_validation_failure_status ~unsupported_opcodes ~unknown_wires
+      ~ready_for_encoder
+  in
+  let validation_failure_codes =
+    wire_validation_failure_codes ~unsupported_opcodes ~unknown_wires
+  in
   `Assoc
     [
       ("readyForEncoder", `Bool ready_for_encoder);
+      ("validationStatus", `String validation_failure_status);
+      ("validationFailureCodes", string_list_json validation_failure_codes);
       ("validatedCircuitCount", `Int (List.length circuit_rows));
       ( "blockedCircuitCount",
         `Int
@@ -419,7 +475,19 @@ let top_level_validation circuit_rows =
              (List.filter
                 (fun row -> not (circuit_ready_for_encoder row))
                 circuit_rows)) );
+      ( "unsupportedWireOpcodeCount",
+        `Int (List.length unsupported_opcodes) );
+      ( "unknownWireReferenceCount",
+        `Int (List.length unknown_wires) );
     ]
+
+let wire_program_status ~emitted_names ~ready_for_encoder validation =
+  if emitted_names = [] then "no-wire-program-circuits"
+  else if not ready_for_encoder then
+    Option.value
+      (assoc_string "validationStatus" validation)
+      ~default:"blocked-by-wire-validation"
+  else "wire-program-ready"
 
 let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
     ?(source_draft = "contract.direct-zkir-draft.json")
@@ -442,9 +510,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
     | None -> false
   in
   let status =
-    if emitted_names = [] then "no-wire-program-circuits"
-    else if not ready_for_encoder then "blocked-by-wire-validation"
-    else "wire-program-ready"
+    wire_program_status ~emitted_names ~ready_for_encoder validation
   in
   `Assoc
     [

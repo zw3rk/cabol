@@ -670,6 +670,122 @@ ENTRY-POINT POST-MESSAGE USING PASSING-MESSAGE.
 END CONTRACT UNDECLARED-ENTRY-ARG.
 |}
 
+let test_midnight_direct_wire_program_validation_statuses _ =
+  let open Cabol_midnight.Direct_zkir_wire_program in
+  let unsupported_opcode_row =
+    `Assoc
+      [
+        ("wireOpcode", `String "wire.unsupported:draft.future-op");
+        ("draftOpcode", `String "draft.future-op");
+      ]
+  in
+  let unknown_wire_row =
+    `Assoc
+      [
+        ("instructionId", `String "instr-0001");
+        ("field", `String "inputWireIds");
+        ("wireId", `String "wire-unknown:missing_value");
+      ]
+  in
+  let circuit_row ?(unsupported = []) ?(unknown = []) () =
+    `Assoc
+      [
+        ("readyForEncoder", `Bool false);
+        ( "wireValidation",
+          `Assoc
+            [
+              ("unsupportedWireOpcodes", `List unsupported);
+              ("unknownWireReferences", `List unknown);
+            ] );
+      ]
+  in
+  let assert_validation label expected_status expected_codes
+      expected_unsupported_count expected_unknown_count row =
+    let validation = top_level_validation [ row ] in
+    let rendered = Cabol_midnight.Midnight_ir.pp_json validation in
+    assert_contains (label ^ " records validation status")
+      (Printf.sprintf {|"validationStatus": "%s"|} expected_status)
+      rendered;
+    assert_contains (label ^ " records unsupported opcode count")
+      (Printf.sprintf {|"unsupportedWireOpcodeCount": %d|}
+         expected_unsupported_count)
+      rendered;
+    assert_contains (label ^ " records unknown wire count")
+      (Printf.sprintf {|"unknownWireReferenceCount": %d|}
+         expected_unknown_count)
+      rendered;
+    List.iter
+      (fun code ->
+        assert_contains
+          (label ^ " records validation failure code " ^ code)
+          code rendered)
+      expected_codes;
+    assert_equal ~msg:(label ^ " selects top-level wire status")
+      expected_status
+      (wire_program_status ~emitted_names:[ "bad_circuit" ]
+         ~ready_for_encoder:false validation)
+  in
+  assert_validation "unsupported opcode wire validation"
+    "blocked-by-wire-unsupported-opcodes"
+    [ "direct-wire-unsupported-draft-opcode" ]
+    1 0
+    (circuit_row ~unsupported:[ unsupported_opcode_row ] ());
+  assert_validation "unresolved wire validation"
+    "blocked-by-wire-unresolved-references"
+    [ "direct-wire-unresolved-reference" ]
+    0 1
+    (circuit_row ~unknown:[ unknown_wire_row ] ());
+  assert_validation "mixed wire validation"
+    "blocked-by-wire-unsupported-opcodes-and-unresolved-references"
+    [
+      "direct-wire-unsupported-draft-opcode";
+      "direct-wire-unresolved-reference";
+    ]
+    1 1
+    (circuit_row ~unsupported:[ unsupported_opcode_row ]
+       ~unknown:[ unknown_wire_row ] ());
+  let detected_validation =
+    wire_validation_json
+      [
+        `Assoc
+          [
+            ("sourceInstructionId", `String "expr-instr-0001");
+            ("wireOpcode", `String "wire.unsupported:draft.future-op");
+            ("draftOpcode", `String "draft.future-op");
+            ( "inputWireIds",
+              `List [ `String "wire-unknown:missing_value" ] );
+            ("outputWireIds", `List []);
+          ];
+      ]
+      []
+  in
+  let detected_rendered =
+    Cabol_midnight.Midnight_ir.pp_json detected_validation
+  in
+  assert_contains "detected wire validation records mixed status"
+    {|"validationStatus": "blocked-by-wire-unsupported-opcodes-and-unresolved-references"|}
+    detected_rendered;
+  assert_contains "detected wire validation records unsupported count"
+    {|"unsupportedWireOpcodeCount": 1|} detected_rendered;
+  assert_contains "detected wire validation records unknown count"
+    {|"unknownWireReferenceCount": 1|} detected_rendered;
+  assert_contains "detected wire validation records unsupported code"
+    "direct-wire-unsupported-draft-opcode" detected_rendered;
+  assert_contains "detected wire validation records unresolved code"
+    "direct-wire-unresolved-reference" detected_rendered;
+  let ready_validation =
+    top_level_validation [ `Assoc [ ("readyForEncoder", `Bool true) ] ]
+  in
+  let ready_rendered = Cabol_midnight.Midnight_ir.pp_json ready_validation in
+  assert_contains "ready wire validation records ready status"
+    {|"validationStatus": "wire-validation-ready"|} ready_rendered;
+  assert_contains "ready wire validation records no failure codes"
+    {|"validationFailureCodes": []|} ready_rendered;
+  assert_equal ~msg:"ready wire validation selects ready top-level status"
+    "wire-program-ready"
+    (wire_program_status ~emitted_names:[ "ready_circuit" ]
+       ~ready_for_encoder:true ready_validation)
+
 let test_midnight_bulletin_board_lowers _ =
   let program = parse_bulletin_board () in
   (match Cabol_validation.Validator.validate_program program with
@@ -60058,6 +60174,8 @@ let suite =
          >:: test_midnight_official_direct_artifact_lifecycle_flags_stale_outputs;
          "official direct proof tool contract metadata"
          >:: test_midnight_official_direct_proof_tool_contract_metadata;
+         "direct wire program validation status splits blockers"
+         >:: test_midnight_direct_wire_program_validation_statuses;
          "official direct fake proof tool lifecycle"
          >:: test_midnight_official_direct_fake_proof_tool_lifecycle;
          "official direct serializer tool contract metadata"

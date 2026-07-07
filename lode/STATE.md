@@ -6906,8 +6906,16 @@ top-level and per-circuit `wireValidation` objects with
 `readyForEncoder`, `supportedWireOpcodes`, `resolvedWireReferences`,
 instruction counts, `unsupportedWireOpcodes`, and
 `unknownWireReferences`; a draft-ready circuit with any
-`wire.unsupported:*` opcode or `wire-unknown:*` reference reports
-`blocked-by-wire-validation`. This moves CABOL closer to a direct
+`wire.unsupported:*` opcode or `wire-unknown:*` reference now reports
+the specific aggregate status
+`blocked-by-wire-unsupported-opcodes`,
+`blocked-by-wire-unresolved-references`, or
+`blocked-by-wire-unsupported-opcodes-and-unresolved-references`, with
+`direct-wire-unsupported-draft-opcode` /
+`direct-wire-unresolved-reference` failure codes and top-level row
+counts. `blocked-by-wire-validation` remains only the fallback status
+for a blocked validation state without one of those known row families.
+This moves CABOL closer to a direct
 emitter without claiming official Midnight ZKIR or replacing
 Compact-generated `.zkir` / `.bzkir` artifacts. CABOL
 also writes
@@ -7342,9 +7350,12 @@ expected/count/complete/sequence fields plus
 `directSourceInstructionRefsMatchWireProgram`, and
 `directSourceInstructionRefIntegrity`; the top-level summary counts
 digest and source-ref completeness, cross-stage match, wire-program
-match, and integrity rows. It will report
-`blocked-by-wire-validation` before comparing managed references if the
-wire program is not encoder-ready, or
+match, and integrity rows. It will report a wire-validation status before
+comparing managed references if the wire program is not encoder-ready:
+`blocked-by-wire-unsupported-opcodes`,
+`blocked-by-wire-unresolved-references`,
+`blocked-by-wire-unsupported-opcodes-and-unresolved-references`, or the
+fallback `blocked-by-wire-validation`; otherwise it reports
 `blocked-by-raw-preview-readiness` if the validated encoder input cannot
 produce preview text, or `blocked-by-raw-encoder-readiness` if preview
 rows cannot be canonicalized for the raw encoder, or
@@ -7398,6 +7409,9 @@ claiming byte equality against JavaScript runtime output. Its states are
 `no-direct-eligible-circuits`,
 `waiting-for-managed-runtime-reference`,
 `waiting-for-managed-zkir-reference`, `blocked-by-draft-readiness`,
+`blocked-by-wire-unsupported-opcodes`,
+`blocked-by-wire-unresolved-references`,
+`blocked-by-wire-unsupported-opcodes-and-unresolved-references`,
 `blocked-by-wire-validation`, `blocked-by-raw-preview-readiness`,
 `blocked-by-raw-encoder-readiness`,
 `blocked-by-raw-text-candidate-readiness`,
