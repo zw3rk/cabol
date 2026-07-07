@@ -304,11 +304,12 @@ contract; the known duplicate Boolean identity and `Uint<64>`
 range-failure raw shapes stay valid generic replays. Raw proof-runner
 replay validation now rejects contradictory top-level versus
 `machineStatus` success, gate, and promotion fields. The current
-fifty-six-scenario proof-runner replay-file pass has 112 supported
-wrapper/raw files, 108 exact replays, and four generic duplicate raw
+fifty-seven-scenario proof-runner replay-file pass has 114 supported
+wrapper/raw files, 110 exact replays, and four generic duplicate raw
 shapes, with raw exact recognition covering generated
-`INSPECT ... TALLYING` and straight-line runtime `STRING` / `UNSTRING`
-delimiter and pointer contracts.
+`INSPECT ... TALLYING`, straight-line runtime `STRING` / `UNSTRING`
+delimiter and pointer contracts, and
+`PURE-GUARDED-UINT-INCREMENT-OFFICIAL`.
 The CLI now exposes an opt-in `--midnight-summary-json` surface for
 `cabol compile`, `cabol batch`, and watch-triggered batch commands. The
 summary is derived from the canonical manifest, prints to stdout, keeps
@@ -497,7 +498,9 @@ model, positive renderer/parser roundtrip, and verified replay-schema
 scenario. It also now carries the source-level constant-only
 `COMPUTE RESULT-VALUE = 1 + 2` `Uint<64>` return as a typed model,
 positive renderer/parser/lowerer roundtrip, and verified replay-schema
-scenario. The same generated-property path now owns exact `Bytes<32>`,
+scenario. It also owns the guard-pinned public
+`COMPUTE NEXT-IDX = IDX + 1` shape guarded by `IDX < 1 OR IDX > 3`, with
+typed `idx=2` replay and return `3`. The same generated-property path now owns exact `Bytes<32>`,
 `Uint<64>`, scalar Field, and Boolean `FUNCTION IDENTITY`
 assignment-return models, positive renderer/parser/lowerer roundtrips,
 ABI-derived public-input replay rows, typed scenario-owned success and
@@ -555,7 +558,7 @@ verified official-direct replay covers delimiter-only prefix/split and
 bounded pointer fixtures. Generated property ownership now covers the
 two delimiter-only fixtures and the two pointer fixtures through typed
 models, positive rendering, parser/lowerer intent checks, ABI-derived
-replay rows, proof-output assertions, and the 56-scenario replay
+replay rows, proof-output assertions, and the 57-scenario replay
 determinism guard. Dynamic-loop
 delimiter/pointer forms keep their dynamic source-shape blockers until
 their guarded-loop semantics are pinned. The
@@ -584,9 +587,12 @@ source-level nonconstant public `Uint<64> + 1` shape when a preceding
 branch/reject guard pins the same input/reference family to a small
 finite range; `IF IDX < 1 OR IDX > 3 REJECT-TRANSACTION ...` followed
 by `COMPUTE NEXT-IDX = IDX + 1` lowers in operation order to guard
-assertions plus the existing bounded increment mux. Wide guarded ranges
-and all broader runtime arithmetic remain open until unsigned
-overflow/range semantics are pinned. The backend replay
+assertions plus the existing bounded increment mux. The generated
+property harness now owns that source shape through typed model,
+positive renderer, parser/lowerer intent, replay-schema, replay-file,
+and replay-determinism coverage. Wide guarded ranges and all broader
+runtime arithmetic remain open until unsigned overflow/range semantics
+are pinned. The backend replay
 adapter also consumes
 `mapLookupEvidence` for simple
 public selected-key membership checks and, for valid map snapshots,

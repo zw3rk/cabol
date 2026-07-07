@@ -231,9 +231,12 @@ has a narrow source-level IrSource path when a preceding
 to a small finite range, such as rejecting `IDX < 1 OR IDX > 3` before
 `COMPUTE NEXT-IDX = IDX + 1`; the emitter lowers in operation order,
 emits the guard assertion first, infers the range, and reuses the
-bounded increment mux. Wide guarded ranges such as `IDX <= 300` and
-other runtime arithmetic still fail closed with the unsigned arithmetic
-range-policy blocker. Dynamic-loop tallying keeps the separate
+bounded increment mux. The generated-property harness now owns the same
+shape through `PURE-GUARDED-UINT-INCREMENT-OFFICIAL`,
+`verified-uint64-guarded-increment-success`, `idx=2`, return `3`, and an
+`IDX-RANGE` guard assertion. Wide guarded ranges such as `IDX <= 300`
+and other runtime arithmetic still fail closed with the unsigned
+arithmetic range-policy blocker. Dynamic-loop tallying keeps the separate
 `official-irsource-source-dynamic-inspect-tallying-not-lowered` blocker.
 
 2026-07-04 Midnight replay/proof schema follow-up: replay and
@@ -3928,6 +3931,7 @@ ALL/FIRST/LEADING returns, Midnight Boolean value constant return, Midnight
 scalar Field constant return, Midnight exact byte-vector
 and `Uint<64>` identity returns,
 Midnight source-level constant-only `Uint<64>` arithmetic return,
+Midnight source-level guard-pinned public `Uint<64> + 1` return,
 Midnight witness-backed hash-disclosure, and Midnight two-entry privacy
 bulletin-board models, uses the v1 Midnight
 hash/identity/disclosure, condition-name guard/reject branches,
@@ -3948,8 +3952,9 @@ scenario, plus the
 witness-backed hash-disclosure success scenario and the zero-input
 Boolean value constant return success scenario, plus the zero-input
 scalar Field constant return success scenario, plus the zero-input
-source-level constant-only `Uint<64>` arithmetic success scenario, from
-generated models rather than hand-written source strings. The incomplete replay-coverage
+source-level constant-only `Uint<64>` arithmetic success scenario, plus
+the source-level guard-pinned public `Uint<64> + 1` success scenario,
+from generated models rather than hand-written source strings. The incomplete replay-coverage
 bulletin-board scenario now also compiles the generated two-entry
 `PRIVACY-BULLETIN-BOARD` source while keeping the deliberate
 single-`post_message` replay input, and the complete bulletin-board
@@ -3996,7 +4001,7 @@ map-proof, map-lookup fail-closed, and direct-emitter invalid replay
 files. The generated proof-runner replay-schema property now also
 checks proof-runner `machineDiagnostics` rows by stable phase, code,
 redaction status, section/name location metadata, artifact location, and
-contract/status/outcome for every one of its fifty-six scenarios. It
+contract/status/outcome for every one of its fifty-seven scenarios. It
 distinguishes zero-diagnostic verified successes, the two untrusted
 verification diagnostics for an unpinned runner, input-adapter
 validation failures including generated exact byte-vector short-input and
@@ -4006,6 +4011,7 @@ for a generated short witness return, source-level fixed-byte
 exact `OCTET-VECTOR LENGTH 32` `LENGTH OF` / `length-property` success,
 source-level fixed-byte `SLICE-BYTES` / `slice-output` success,
 source-level fixed-byte `INSPECT ... TALLYING` success,
+source-level guard-pinned public `Uint<64> + 1` success,
 source-level fixed-byte indexed-read / `index-access-output` success,
 source-level fixed-byte `INSPECT ... REPLACING` ALL/FIRST/LEADING
 successes,
@@ -5546,7 +5552,7 @@ from its typed model and positive renderer: `WITNESS-STORAGE`,
 `FUNCTION PERSISTENT-HASH(...)` assignment, disclosed
 `AUTHOR-PUBLIC-KEY`, a redacted `witnessReturns` replay row, and an
 `author_public_key` ledger-write proof-output row are asserted in the
-fifty-six-scenario replay-schema cycle. A generated short
+fifty-seven-scenario replay-schema cycle. A generated short
 `get_local_witness` replay row now also fails in `proof-setup` before
 proof-runner invocation, proving the same ABI-derived witness row path
 handles local witness boundary errors without exposing the private value.
@@ -6002,12 +6008,12 @@ comparison artifacts remain generic. Raw
 `contract.midnight-proof-runner-replay.json` artifacts from the generated
 proof-runner matrix now also report `exactReplay: true` when they are
 self-consistent and match exactly one known scenario contract. The full
-generated proof-runner replay directory contains 56 wrappers and 56 raw
-artifacts; production replay reports 108 exact files and keeps the four
+generated proof-runner replay directory contains 57 wrappers and 57 raw
+artifacts; production replay reports 110 exact files and keeps the four
 known duplicate raw shapes generic. Unambiguous raw exact recognition now
-includes generated source-level `INSPECT ... TALLYING` and the four
+includes generated source-level `INSPECT ... TALLYING`, the four
 straight-line runtime `STRING` / `UNSTRING` delimiter and pointer
-contracts. The production replay summary JSON now
+contracts, and `PURE-GUARDED-UINT-INCREMENT-OFFICIAL`. The production replay summary JSON now
 also carries additive file-count aliases (`supportedFileCount`,
 `validFileCount`, `invalidFileCount`, `skippedFileCount`,
 `unsupportedFileCount`, and `totalFileCount`) plus `exactReplayCount` and
@@ -6696,8 +6702,11 @@ Runtime/nonconstant
 `Uint<64>` arithmetic still fails closed with
 `official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:<op>`
 instead of the generic binary-op fallback outside the narrow
-guard-pinned small `+ 1` bounded-increment path, until CABOL pins
-broader bounded unsigned overflow/range semantics. The compiler-generated
+guard-pinned small `+ 1` bounded-increment path. That path now has
+generated model, positive-renderer, parser/lowerer-intent, replay-schema,
+replay-file, and replay-determinism coverage for `IDX-RANGE` / `idx=2`
+returning `3`; broader bounded unsigned overflow/range semantics remain
+unpinned. The compiler-generated
 `(index - 1)` shape for source `OCCURS` reads remains the only promoted
 runtime subtraction path; bounded increment promotion is limited to
 compiler-known counters and the guard-pinned small public `+ 1` shape.

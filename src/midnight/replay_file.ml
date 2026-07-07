@@ -2201,6 +2201,7 @@ let proof_runner_raw_expectations =
     proof_runner_verified "UNSTRING-DIRECT-HANDOFF";
     proof_runner_verified "STRING-POINTER-DIRECT-HANDOFF";
     proof_runner_verified "UNSTRING-POINTER-DIRECT-HANDOFF";
+    proof_runner_verified "PURE-GUARDED-UINT-INCREMENT-OFFICIAL";
     proof_runner_input_failure "PURE-IDENTITY-OFFICIAL" "input-adapter"
       "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:source_value"
       "replay-input-validation-failed";

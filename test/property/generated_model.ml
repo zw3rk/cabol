@@ -2558,6 +2558,32 @@ let midnight_result_value_declaration =
     boundary_phase = Phase_source_only;
   }
 
+let midnight_guarded_increment_idx_declaration =
+  {
+    declaration_id = "model:decl:midnight:uint64-guarded-increment:idx";
+    source_name = "IDX";
+    compact_name = "idx";
+    spelling = spelling "05 IDX PIC 9.";
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_guarded_increment_next_declaration =
+  {
+    declaration_id = "model:decl:midnight:uint64-guarded-increment:next-idx";
+    source_name = "NEXT-IDX";
+    compact_name = "next_idx";
+    spelling = spelling "01 NEXT-IDX PIC 9.";
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
 let midnight_concat_part_a_declaration =
   {
     declaration_id = "model:decl:midnight:string-concat:part-a";
@@ -8548,6 +8574,204 @@ let midnight_uint64_constant_arithmetic_program () =
         {
           outcome_id =
             "model:outcome:midnight:uint64-constant-arithmetic:program";
+          return_value = Some "3";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_uint64_guarded_increment_program () =
+  let idx =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:uint64-guarded-increment:idx";
+        compact_name = "idx";
+      }
+  in
+  let next_idx =
+    Expr_variable
+      {
+        expression_id =
+          "model:expr:midnight:uint64-guarded-increment:next-idx";
+        compact_name = "next_idx";
+      }
+  in
+  let guard_failure =
+    {
+      failure_id =
+        "model:failure:midnight:uint64-guarded-increment:idx-out-of-range";
+      phase = Phase_contract_reject;
+      diagnostic_code = "IDX-RANGE";
+      source_construct =
+        "IF IDX IS LESS THAN 1 OR IDX IS GREATER THAN 3 REJECT-TRANSACTION \
+         CODE \"IDX-RANGE\"";
+      private_data_must_be_redacted = false;
+    }
+  in
+  let guard =
+    Stmt_reject
+      {
+        statement_id =
+          "model:stmt:midnight:uint64-guarded-increment:idx-range-guard";
+        failure = guard_failure;
+        spelling =
+          spelling
+            "IF IDX IS LESS THAN 1 OR IDX IS GREATER THAN 3 \
+             REJECT-TRANSACTION CODE \"IDX-RANGE\"";
+      }
+  in
+  let arithmetic =
+    Expr_binary_operation
+      {
+        expression_id =
+          "model:expr:midnight:uint64-guarded-increment:idx-plus-one";
+        operator = Binary_add;
+        left = idx;
+        right =
+          Expr_integer
+            {
+              expression_id =
+                "model:expr:midnight:uint64-guarded-increment:right-one";
+              value = 1;
+            };
+        semantic_domain = Domain_integer;
+      }
+  in
+  let assign =
+    Stmt_assign
+      {
+        statement_id =
+          "model:stmt:midnight:uint64-guarded-increment:compute-next";
+        target = next_idx;
+        source = arithmetic;
+        spelling = spelling "COMPUTE NEXT-IDX = IDX + 1.";
+      }
+  in
+  let return_value =
+    Stmt_return
+      {
+        statement_id =
+          "model:stmt:midnight:uint64-guarded-increment:return-next";
+        value = next_idx;
+        spelling = spelling "GOBACK RETURNING NEXT-IDX.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:uint64-guarded-increment:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments = [ midnight_guarded_increment_idx_declaration ];
+      statements = [ guard; assign; return_value ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:uint64-guarded-increment:success";
+            return_value = Some "3";
+            ledger_writes = [];
+          };
+    }
+  in
+  let success_scenario =
+    {
+      scenario_id =
+        "model:scenario:midnight:uint64-guarded-increment:success";
+      scenario_name = "verified-uint64-guarded-increment-success";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "uint64-guarded-increment"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:uint64-guarded-increment:idx:success";
+            compact_name = "idx";
+            value =
+              Scenario_integer
+                {
+                  value_id =
+                    "model:value:midnight:uint64-guarded-increment:idx:success";
+                  value = 2;
+                };
+            declaration = midnight_guarded_increment_idx_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:uint64-guarded-increment:scenario";
+            return_value = Some "3";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:uint64-guarded-increment";
+    contract_name = "PURE-GUARDED-UINT-INCREMENT-OFFICIAL";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id =
+            "model:division:midnight:uint64-guarded-increment:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:uint64-guarded-increment:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id =
+            "model:division:midnight:uint64-guarded-increment:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:uint64-guarded-increment:working-storage";
+                section_kind = Working_storage_section;
+                declarations = [ midnight_guarded_increment_next_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id =
+            "model:division:midnight:uint64-guarded-increment:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:uint64-guarded-increment:entry";
+                section_kind = Linkage_section;
+                declarations = [ midnight_guarded_increment_idx_declaration ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [
+        midnight_guarded_increment_next_declaration;
+        midnight_guarded_increment_idx_declaration;
+      ];
+    entry_points = [ entry ];
+    scenarios = [ success_scenario ];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id =
+            "model:outcome:midnight:uint64-guarded-increment:program";
           return_value = Some "3";
           ledger_writes = [];
         };

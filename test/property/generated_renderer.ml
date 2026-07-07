@@ -3207,6 +3207,117 @@ let render_midnight_uint64_constant_arithmetic_program program =
                entry point";
         ]
 
+let render_midnight_uint64_guarded_increment_program program =
+  match program.Model.entry_points with
+  | [ entry ] -> (
+      match (entry.public_arguments, entry.statements) with
+      | ( [ idx_declaration ],
+          [
+            Model.Stmt_reject { failure; _ };
+            Model.Stmt_assign
+              {
+                target =
+                  Model.Expr_variable { compact_name = target_compact; _ };
+                source =
+                  Model.Expr_binary_operation
+                    {
+                      operator = Model.Binary_add;
+                      left =
+                        Model.Expr_variable { compact_name = left_compact; _ };
+                      right = Model.Expr_integer { value = 1; _ };
+                      semantic_domain = Model.Domain_integer;
+                      _;
+                    };
+                _;
+              };
+            Model.Stmt_return
+              { value = Model.Expr_variable { compact_name = returned; _ }; _ };
+          ] )
+        when String.equal idx_declaration.compact_name "idx"
+             && String.equal target_compact "next_idx"
+             && String.equal left_compact "idx"
+             && String.equal returned "next_idx"
+             && String.equal failure.diagnostic_code "IDX-RANGE" -> (
+          match
+            ( find_declaration "next_idx" program,
+              render_declaration ~level:"    05" idx_declaration )
+          with
+          | Some next_declaration, Ok idx_line -> (
+              match render_declaration next_declaration with
+              | Ok next_line ->
+                  let source =
+                    concat_lines
+                      [
+                        "IDENTIFICATION DIVISION.";
+                        Printf.sprintf "CONTRACT-ID. %s."
+                          program.contract_name;
+                        "";
+                        "ENVIRONMENT DIVISION.";
+                        "CONFIGURATION SECTION.";
+                        "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+                        "";
+                        "DATA DIVISION.";
+                        "WORKING-STORAGE SECTION.";
+                        next_line;
+                        "";
+                        "LINKAGE SECTION.";
+                        "01 RUN-INPUTS.";
+                        idx_line;
+                        "";
+                        "PROCEDURE DIVISION.";
+                        Printf.sprintf "ENTRY-POINT %s USING IDX."
+                          entry.source_name;
+                        "    IF IDX IS LESS THAN 1 OR IDX IS GREATER THAN 3";
+                        "        REJECT-TRANSACTION";
+                        "            BECAUSE \"IDX OUT OF RANGE\"";
+                        "            CODE \"IDX-RANGE\"";
+                        "    END-IF.";
+                        "";
+                        "    COMPUTE NEXT-IDX = IDX + 1.";
+                        "    GOBACK RETURNING NEXT-IDX.";
+                        "";
+                        Printf.sprintf "END CONTRACT %s."
+                          program.contract_name;
+                      ]
+                  in
+                  Ok
+                    {
+                      renderer_id = positive_renderer_id;
+                      program_id = program.program_id;
+                      contract_name = program.contract_name;
+                      target = program.target;
+                      source;
+                      source_model_ids = all_ids program;
+                    }
+              | Error error -> Error [ error ])
+          | None, _ ->
+              Error
+                [
+                  render_error ~model_id:program.program_id
+                    ~code:"CABOL-RENDER-UNBOUND-VARIABLE"
+                    ~message:
+                      "Midnight guarded Uint<64> increment renderer expects \
+                       NEXT-IDX";
+                ]
+          | _, Error error -> Error [ error ])
+      | _ ->
+          Error
+            [
+              render_error ~model_id:entry.entry_id ~code:"CABOL-RENDER-SHAPE"
+                ~message:
+                  "Midnight guarded Uint<64> increment renderer expects IDX \
+                   guard, NEXT-IDX = IDX + 1, and return";
+            ])
+  | _ ->
+      Error
+        [
+          render_error ~model_id:program.Model.program_id
+            ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight guarded Uint<64> increment renderer expects one entry \
+               point";
+        ]
+
 let render_midnight_unit_exit_program program =
   match program.Model.entry_points with
   | [ entry ] -> (
@@ -3357,6 +3468,10 @@ let render_midnight_program program =
     String.equal program.Model.program_id
       "model:program:midnight:inspect-tallying"
   then render_midnight_inspect_tallying_program program
+  else if
+    String.equal program.Model.program_id
+      "model:program:midnight:uint64-guarded-increment"
+  then render_midnight_uint64_guarded_increment_program program
   else if
     String.equal program.Model.program_id "model:program:midnight:unit-exit"
   then render_midnight_unit_exit_program program
