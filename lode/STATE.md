@@ -6150,13 +6150,18 @@ straight-line runtime `STRING`/`UNSTRING` delimiter and pointer replay
 successes now follow that path as well: delimiter bytes, public sources,
 and pointer integers come from `Generated_model.scenario.inputs`, while
 the ABI contract remains authoritative for compact names, sections,
-types, and boundary kinds. The same model-owned replay discipline
-now covers generated map-boundary failure artifacts for the current
-`MAP-OF` replay families. Wrong-domain key/value components,
-short fixed-byte key/value components, bad integer/Field ranges, and
-duplicate selected keys are serialized as typed `value.mapEntries`
-ledger snapshots, validated against ABI `mapBoundary` rows, exact-checked
-by `generated-model-invalid-replay-file`, and byte-exact under
+types, and boundary kinds. The same model-owned replay discipline now
+covers the four current generated map-boundary replay preflight cases and
+their generated map-boundary failure artifacts for the current `MAP-OF`
+replay families. `Generated_model.map_boundary_replay_case` owns the
+source declaration, compact map name, expected key/value boundary kinds,
+and canonical two-entry public ledger-snapshot scenario; the harness
+still derives the ABI `mapBoundary` rows and runs the adapter checks.
+Wrong-domain key/value components, short fixed-byte key/value
+components, bad integer/Field ranges, and duplicate selected keys are
+serialized as typed `value.mapEntries` ledger snapshots, validated
+against ABI `mapBoundary` rows, exact-checked by
+`generated-model-invalid-replay-file`, and byte-exact under
 `generated-model-invalid-replay-determinism`. The wider invalid replay
 directory now contains 105 replay files at `--count 56`, including these
 20 generated map-boundary component failures and the six canonical map

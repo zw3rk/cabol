@@ -10172,6 +10172,33 @@ One hundred-eighty-seventh implementation slice (2026-07-07):
   Compact-managed comparison-plumbing evidence and does not close the
   audited real-Compact semantic comparison gate.
 
+One hundred-eighty-eighth implementation slice (2026-07-07):
+
+- The four ABI-derived map-boundary replay preflight cases now live in
+  `Generated_model` as first-class `map_boundary_replay_case` data
+  instead of as local harness fixtures. The model layer owns each case's
+  source `MAP-OF` declaration, linkage declaration, entry point, lookup
+  expression, source/compact map names, expected key/value boundary
+  kinds, and canonical two-entry public map snapshot.
+- `Generated_model.map_boundary_replay_input`,
+  `map_boundary_replay_scenario`, and
+  `validate_map_boundary_replay_case` construct and validate the
+  corresponding public ledger-snapshot scenario. The
+  `generated-model-skeleton` and `generated-model-invariants` properties
+  assert the four-case family, model IDs, `Domain_map` declaration,
+  `Public_ledger_snapshot` role, expected boundary-kind metadata, and
+  two-entry `value.mapEntries` shape.
+- The property harness now aliases that model-owned case matrix and keeps
+  only ABI-derived runtime checks local: generating the temporary CABOL
+  lookup source, reading `inputAdapterContract.mapBoundary`, verifying
+  key/value boundary kinds, running adapter validation, and deriving the
+  existing wrong-domain, short-byte, bad-range, and duplicate-key failure
+  scenarios.
+- This advances MZK-P/PBT-C/PBT-D/PBT-H ownership for map-boundary
+  replay data only. It does not promote map lookup success, map
+  membership/non-membership proof semantics, selected-value proof
+  semantics, map output semantics, or standalone map scenario shrinking.
+
 Required work:
 
 - keep hardening the typed internal direct-emitter AST and v2

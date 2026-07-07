@@ -271,6 +271,21 @@ and scenario_map_entry = {
   value : scenario_value;
 }
 
+type map_boundary_replay_case = {
+  replay_case_id : model_id;
+  replay_contract_id : string;
+  replay_map_declaration : string;
+  replay_linkage_declarations : string;
+  replay_entry_name : string;
+  replay_entry_arguments : string;
+  replay_return_expression : string;
+  replay_map_source_name : string;
+  replay_map_compact_name : string;
+  replay_entries : scenario_map_entry list;
+  expected_key_boundary_kind : string;
+  expected_value_boundary_kind : string;
+}
+
 type scenario_input = {
   input_id : model_id;
   compact_name : string;
@@ -9517,6 +9532,285 @@ let duplicate_map_key_scenario () =
       ];
     expected_outcome = Expect_failure failure;
   }
+
+let map_boundary_replay_hex byte count =
+  String.concat "" (List.init count (fun _index -> byte))
+
+let map_boundary_replay_integer case_id entry_id value =
+  Scenario_integer
+    {
+      value_id =
+        Printf.sprintf "model:value:midnight:map-replay:%s:%s" case_id
+          entry_id;
+      value;
+    }
+
+let map_boundary_replay_bytes case_id entry_id byte =
+  Scenario_bytes_hex
+    {
+      value_id =
+        Printf.sprintf "model:value:midnight:map-replay:%s:%s" case_id
+          entry_id;
+      bytes_hex = map_boundary_replay_hex byte 32;
+      semantic_domain = Domain_byte_vector;
+      private_payload = false;
+    }
+
+let map_boundary_replay_field case_id entry_id byte =
+  Scenario_bytes_hex
+    {
+      value_id =
+        Printf.sprintf "model:value:midnight:map-replay:%s:%s" case_id
+          entry_id;
+      bytes_hex = map_boundary_replay_hex byte 1;
+      semantic_domain = Domain_field;
+      private_payload = false;
+    }
+
+let map_boundary_replay_entry case_id entry_id key value =
+  {
+    map_entry_id =
+      Printf.sprintf "model:map-entry:midnight:map-replay:%s:%s" case_id
+        entry_id;
+    key;
+    value;
+  }
+
+let generated_map_boundary_replay_cases =
+  [
+    {
+      replay_case_id = "lookup-bytes-uint";
+      replay_contract_id = "LEDGER-MAP-LOOKUP-BYTES-UINT";
+      replay_map_declaration = "01 BALANCES MAP-OF BYTESTRING TO INTEGER.";
+      replay_linkage_declarations = "   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.";
+      replay_entry_name = "LOOKUP-BALANCE";
+      replay_entry_arguments = "ACCOUNT-KEY";
+      replay_return_expression = "BALANCES(ACCOUNT-KEY)";
+      replay_map_source_name = "BALANCES";
+      replay_map_compact_name = "balances";
+      replay_entries =
+        [
+          map_boundary_replay_entry "lookup-bytes-uint" "selected"
+            (map_boundary_replay_bytes "lookup-bytes-uint" "selected-key" "6b")
+            (map_boundary_replay_integer "lookup-bytes-uint" "selected-value"
+               10);
+          map_boundary_replay_entry "lookup-bytes-uint" "other"
+            (map_boundary_replay_bytes "lookup-bytes-uint" "other-key" "7a")
+            (map_boundary_replay_integer "lookup-bytes-uint" "other-value"
+               11);
+        ];
+      expected_key_boundary_kind = "bytes";
+      expected_value_boundary_kind = "uint";
+    };
+    {
+      replay_case_id = "lookup-uint-bytes";
+      replay_contract_id = "LEDGER-MAP-LOOKUP-UINT-BYTES";
+      replay_map_declaration = "01 MESSAGES MAP-OF INTEGER TO BYTESTRING.";
+      replay_linkage_declarations = "   05 ACCOUNT-ID PIC 9.";
+      replay_entry_name = "LOOKUP-MESSAGE";
+      replay_entry_arguments = "ACCOUNT-ID";
+      replay_return_expression = "MESSAGES(ACCOUNT-ID)";
+      replay_map_source_name = "MESSAGES";
+      replay_map_compact_name = "messages";
+      replay_entries =
+        [
+          map_boundary_replay_entry "lookup-uint-bytes" "selected"
+            (map_boundary_replay_integer "lookup-uint-bytes" "selected-key" 7)
+            (map_boundary_replay_bytes "lookup-uint-bytes" "selected-value"
+               "41");
+          map_boundary_replay_entry "lookup-uint-bytes" "other"
+            (map_boundary_replay_integer "lookup-uint-bytes" "other-key" 8)
+            (map_boundary_replay_bytes "lookup-uint-bytes" "other-value" "42");
+        ];
+      expected_key_boundary_kind = "uint";
+      expected_value_boundary_kind = "bytes";
+    };
+    {
+      replay_case_id = "lookup-field-key-uint";
+      replay_contract_id = "LEDGER-MAP-LOOKUP-FIELD-KEY";
+      replay_map_declaration = "01 FIELD-BALANCES MAP-OF DATA TO INTEGER.";
+      replay_linkage_declarations =
+        "   05 ACCOUNT-FIELD PIC 9(78) USAGE IS COMPUTATIONAL-X.";
+      replay_entry_name = "LOOKUP-FIELD-BALANCE";
+      replay_entry_arguments = "ACCOUNT-FIELD";
+      replay_return_expression = "FIELD-BALANCES(ACCOUNT-FIELD)";
+      replay_map_source_name = "FIELD-BALANCES";
+      replay_map_compact_name = "field_balances";
+      replay_entries =
+        [
+          map_boundary_replay_entry "lookup-field-key-uint" "selected"
+            (map_boundary_replay_field "lookup-field-key-uint" "selected-key"
+               "0a")
+            (map_boundary_replay_integer "lookup-field-key-uint"
+               "selected-value" 10);
+          map_boundary_replay_entry "lookup-field-key-uint" "other"
+            (map_boundary_replay_field "lookup-field-key-uint" "other-key"
+               "0b")
+            (map_boundary_replay_integer "lookup-field-key-uint" "other-value"
+               11);
+        ];
+      expected_key_boundary_kind = "field";
+      expected_value_boundary_kind = "uint";
+    };
+    {
+      replay_case_id = "lookup-bytes-field-value";
+      replay_contract_id = "LEDGER-MAP-LOOKUP-FIELD-VALUE";
+      replay_map_declaration = "01 FIELD-BY-KEY MAP-OF BYTESTRING TO DATA.";
+      replay_linkage_declarations = "   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.";
+      replay_entry_name = "LOOKUP-FIELD";
+      replay_entry_arguments = "ACCOUNT-KEY";
+      replay_return_expression = "FIELD-BY-KEY(ACCOUNT-KEY)";
+      replay_map_source_name = "FIELD-BY-KEY";
+      replay_map_compact_name = "field_by_key";
+      replay_entries =
+        [
+          map_boundary_replay_entry "lookup-bytes-field-value" "selected"
+            (map_boundary_replay_bytes "lookup-bytes-field-value"
+               "selected-key" "6b")
+            (map_boundary_replay_field "lookup-bytes-field-value"
+               "selected-value" "0c");
+          map_boundary_replay_entry "lookup-bytes-field-value" "other"
+            (map_boundary_replay_bytes "lookup-bytes-field-value" "other-key"
+               "7a")
+            (map_boundary_replay_field "lookup-bytes-field-value" "other-value"
+               "0d");
+        ];
+      expected_key_boundary_kind = "bytes";
+      expected_value_boundary_kind = "field";
+    };
+  ]
+
+let map_boundary_replay_declaration replay_case =
+  {
+    declaration_id =
+      "model:decl:midnight:map-replay:" ^ replay_case.replay_case_id;
+    source_name = replay_case.replay_map_source_name;
+    compact_name = replay_case.replay_map_compact_name;
+    spelling = spelling replay_case.replay_map_declaration;
+    canonical_pic = None;
+    canonical_usage = Usage_data;
+    semantic_domain = Domain_map;
+    privacy_role = Public_ledger_snapshot;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let map_boundary_replay_input ?entries replay_case =
+  let entries = Option.value entries ~default:replay_case.replay_entries in
+  {
+    input_id = "model:input:midnight:map-replay:" ^ replay_case.replay_case_id;
+    compact_name = replay_case.replay_map_compact_name;
+    declaration = map_boundary_replay_declaration replay_case;
+    value =
+      Scenario_map_entries
+        {
+          value_id =
+            "model:value:midnight:map-replay:" ^ replay_case.replay_case_id
+            ^ ":entries";
+          private_payload = false;
+          entries;
+        };
+  }
+
+let map_boundary_replay_scenario ?expected_outcome replay_case input =
+  let expected_outcome =
+    Option.value expected_outcome
+      ~default:
+        (Expect_success
+           {
+             outcome_id =
+               "model:outcome:midnight:map-replay:"
+               ^ replay_case.replay_case_id;
+             return_value = None;
+             ledger_writes = [];
+           })
+  in
+  {
+    scenario_id =
+      "model:scenario:midnight:map-replay:" ^ replay_case.replay_case_id;
+    scenario_name = "map-boundary-replay-" ^ replay_case.replay_case_id;
+    entry_point = replay_case.replay_entry_name;
+    boundary =
+      Boundary_ledger_snapshots
+        {
+          abi_fixture_name =
+            "generated-map-boundary-replay:" ^ replay_case.replay_case_id;
+          entry_name = replay_case.replay_entry_name;
+        };
+    inputs = [ input ];
+    expected_outcome;
+  }
+
+let validate_map_boundary_replay_case replay_case =
+  let owner =
+    "model:map-boundary-replay-case:" ^ replay_case.replay_case_id
+  in
+  let nonempty field_name value =
+    if String.trim value <> "" then []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-MAP-REPLAY-FIELD"
+          ~message:
+            (Printf.sprintf
+               "generated map-boundary replay case must set %s" field_name);
+      ]
+  in
+  let boundary_kind field_name value =
+    if List.mem value [ "bytes"; "uint"; "field" ] then []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-MAP-REPLAY-BOUNDARY-KIND"
+          ~message:
+            (Printf.sprintf
+               "generated map-boundary replay case %s must be bytes, uint, or field"
+               field_name);
+      ]
+  in
+  let map_declaration =
+    let normalized =
+      String.uppercase_ascii replay_case.replay_map_declaration
+    in
+    if
+      contains_text "MAP-OF" normalized
+      && contains_text
+           (String.uppercase_ascii replay_case.replay_map_source_name)
+           normalized
+    then []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-MAP-REPLAY-DECLARATION"
+          ~message:
+            "generated map-boundary replay case must own a MAP-OF declaration \
+             for its source name";
+      ]
+  in
+  let entry_count =
+    if List.length replay_case.replay_entries = 2 then []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-MAP-REPLAY-ENTRY-COUNT"
+          ~message:
+            "generated map-boundary replay case must carry the canonical \
+             selected/other two-entry snapshot";
+      ]
+  in
+  let scenario =
+    map_boundary_replay_scenario replay_case
+      (map_boundary_replay_input replay_case)
+  in
+  nonempty "replay_case_id" replay_case.replay_case_id
+  @ nonempty "replay_contract_id" replay_case.replay_contract_id
+  @ nonempty "replay_linkage_declarations"
+      replay_case.replay_linkage_declarations
+  @ nonempty "replay_entry_name" replay_case.replay_entry_name
+  @ nonempty "replay_entry_arguments" replay_case.replay_entry_arguments
+  @ nonempty "replay_return_expression" replay_case.replay_return_expression
+  @ nonempty "replay_map_source_name" replay_case.replay_map_source_name
+  @ nonempty "replay_map_compact_name" replay_case.replay_map_compact_name
+  @ boundary_kind "expected_key_boundary_kind"
+      replay_case.expected_key_boundary_kind
+  @ boundary_kind "expected_value_boundary_kind"
+      replay_case.expected_value_boundary_kind
+  @ map_declaration @ entry_count @ validate_scenario scenario
 
 let invalid_mixed_zk_storage_sugar_fixture_program () =
   let failure =

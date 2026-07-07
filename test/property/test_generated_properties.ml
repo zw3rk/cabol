@@ -477,160 +477,17 @@ END CONTRACT %s.
        map_case.linkage_declarations map_case.entry_arguments
        map_case.source_statement map_case.contract_id)
 
-type generated_map_replay_case = {
-  replay_case_id : string;
-  replay_contract_id : string;
-  replay_map_declaration : string;
-  replay_linkage_declarations : string;
-  replay_entry_name : string;
-  replay_entry_arguments : string;
-  replay_return_expression : string;
-  replay_map_source_name : string;
-  replay_map_compact_name : string;
-  replay_entries : Generated_model.scenario_map_entry list;
-  expected_key_boundary_kind : string;
-  expected_value_boundary_kind : string;
-}
-
-let map_replay_hex byte count =
-  String.concat "" (List.init count (fun _index -> byte))
-
-let map_replay_integer case_id entry_id value =
-  Generated_model.Scenario_integer
-    {
-      value_id =
-        Printf.sprintf "model:value:midnight:map-replay:%s:%s" case_id
-          entry_id;
-      value;
-    }
-
-let map_replay_bytes case_id entry_id byte =
-  Generated_model.Scenario_bytes_hex
-    {
-      value_id =
-        Printf.sprintf "model:value:midnight:map-replay:%s:%s" case_id
-          entry_id;
-      bytes_hex = map_replay_hex byte 32;
-      semantic_domain = Generated_model.Domain_byte_vector;
-      private_payload = false;
-    }
-
-let map_replay_field case_id entry_id byte =
-  Generated_model.Scenario_bytes_hex
-    {
-      value_id =
-        Printf.sprintf "model:value:midnight:map-replay:%s:%s" case_id
-          entry_id;
-      bytes_hex = map_replay_hex byte 1;
-      semantic_domain = Generated_model.Domain_field;
-      private_payload = false;
-    }
-
-let map_replay_entry case_id entry_id key value =
-  {
-    Generated_model.map_entry_id =
-      Printf.sprintf "model:map-entry:midnight:map-replay:%s:%s" case_id
-        entry_id;
-    key;
-    value;
-  }
+let map_replay_hex = Generated_model.map_boundary_replay_hex
 
 let generated_map_replay_cases =
-  [
-    {
-      replay_case_id = "lookup-bytes-uint";
-      replay_contract_id = "LEDGER-MAP-LOOKUP-BYTES-UINT";
-      replay_map_declaration = "01 BALANCES MAP-OF BYTESTRING TO INTEGER.";
-      replay_linkage_declarations = "   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.";
-      replay_entry_name = "LOOKUP-BALANCE";
-      replay_entry_arguments = "ACCOUNT-KEY";
-      replay_return_expression = "BALANCES(ACCOUNT-KEY)";
-      replay_map_source_name = "BALANCES";
-      replay_map_compact_name = "balances";
-      replay_entries =
-        [
-          map_replay_entry "lookup-bytes-uint" "selected"
-            (map_replay_bytes "lookup-bytes-uint" "selected-key" "6b")
-            (map_replay_integer "lookup-bytes-uint" "selected-value" 10);
-          map_replay_entry "lookup-bytes-uint" "other"
-            (map_replay_bytes "lookup-bytes-uint" "other-key" "7a")
-            (map_replay_integer "lookup-bytes-uint" "other-value" 11);
-        ];
-      expected_key_boundary_kind = "bytes";
-      expected_value_boundary_kind = "uint";
-    };
-    {
-      replay_case_id = "lookup-uint-bytes";
-      replay_contract_id = "LEDGER-MAP-LOOKUP-UINT-BYTES";
-      replay_map_declaration = "01 MESSAGES MAP-OF INTEGER TO BYTESTRING.";
-      replay_linkage_declarations = "   05 ACCOUNT-ID PIC 9.";
-      replay_entry_name = "LOOKUP-MESSAGE";
-      replay_entry_arguments = "ACCOUNT-ID";
-      replay_return_expression = "MESSAGES(ACCOUNT-ID)";
-      replay_map_source_name = "MESSAGES";
-      replay_map_compact_name = "messages";
-      replay_entries =
-        [
-          map_replay_entry "lookup-uint-bytes" "selected"
-            (map_replay_integer "lookup-uint-bytes" "selected-key" 7)
-            (map_replay_bytes "lookup-uint-bytes" "selected-value" "41");
-          map_replay_entry "lookup-uint-bytes" "other"
-            (map_replay_integer "lookup-uint-bytes" "other-key" 8)
-            (map_replay_bytes "lookup-uint-bytes" "other-value" "42");
-        ];
-      expected_key_boundary_kind = "uint";
-      expected_value_boundary_kind = "bytes";
-    };
-    {
-      replay_case_id = "lookup-field-key-uint";
-      replay_contract_id = "LEDGER-MAP-LOOKUP-FIELD-KEY";
-      replay_map_declaration = "01 FIELD-BALANCES MAP-OF DATA TO INTEGER.";
-      replay_linkage_declarations =
-        "   05 ACCOUNT-FIELD PIC 9(78) USAGE IS COMPUTATIONAL-X.";
-      replay_entry_name = "LOOKUP-FIELD-BALANCE";
-      replay_entry_arguments = "ACCOUNT-FIELD";
-      replay_return_expression = "FIELD-BALANCES(ACCOUNT-FIELD)";
-      replay_map_source_name = "FIELD-BALANCES";
-      replay_map_compact_name = "field_balances";
-      replay_entries =
-        [
-          map_replay_entry "lookup-field-key-uint" "selected"
-            (map_replay_field "lookup-field-key-uint" "selected-key" "0a")
-            (map_replay_integer "lookup-field-key-uint" "selected-value" 10);
-          map_replay_entry "lookup-field-key-uint" "other"
-            (map_replay_field "lookup-field-key-uint" "other-key" "0b")
-            (map_replay_integer "lookup-field-key-uint" "other-value" 11);
-        ];
-      expected_key_boundary_kind = "field";
-      expected_value_boundary_kind = "uint";
-    };
-    {
-      replay_case_id = "lookup-bytes-field-value";
-      replay_contract_id = "LEDGER-MAP-LOOKUP-FIELD-VALUE";
-      replay_map_declaration = "01 FIELD-BY-KEY MAP-OF BYTESTRING TO DATA.";
-      replay_linkage_declarations = "   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.";
-      replay_entry_name = "LOOKUP-FIELD";
-      replay_entry_arguments = "ACCOUNT-KEY";
-      replay_return_expression = "FIELD-BY-KEY(ACCOUNT-KEY)";
-      replay_map_source_name = "FIELD-BY-KEY";
-      replay_map_compact_name = "field_by_key";
-      replay_entries =
-        [
-          map_replay_entry "lookup-bytes-field-value" "selected"
-            (map_replay_bytes "lookup-bytes-field-value" "selected-key" "6b")
-            (map_replay_field "lookup-bytes-field-value" "selected-value" "0c");
-          map_replay_entry "lookup-bytes-field-value" "other"
-            (map_replay_bytes "lookup-bytes-field-value" "other-key" "7a")
-            (map_replay_field "lookup-bytes-field-value" "other-value" "0d");
-        ];
-      expected_key_boundary_kind = "bytes";
-      expected_value_boundary_kind = "field";
-    };
-  ]
+  Generated_model.generated_map_boundary_replay_cases
 
 let parse_map_replay_lookup_program replay_case =
   parse_source
-    ~filename:("map_replay_lookup_" ^ replay_case.replay_case_id ^ ".generated.cabol")
+    ~filename:
+      ( "map_replay_lookup_"
+      ^ replay_case.Generated_model.replay_case_id
+      ^ ".generated.cabol" )
     (Printf.sprintf
        {|
 IDENTIFICATION DIVISION.
@@ -654,10 +511,13 @@ ENTRY-POINT %s USING %s.
 
 END CONTRACT %s.
 |}
-       replay_case.replay_contract_id replay_case.replay_map_declaration
-       replay_case.replay_linkage_declarations replay_case.replay_entry_name
-       replay_case.replay_entry_arguments replay_case.replay_return_expression
-       replay_case.replay_contract_id)
+       replay_case.Generated_model.replay_contract_id
+       replay_case.Generated_model.replay_map_declaration
+       replay_case.Generated_model.replay_linkage_declarations
+       replay_case.Generated_model.replay_entry_name
+       replay_case.Generated_model.replay_entry_arguments
+       replay_case.Generated_model.replay_return_expression
+       replay_case.Generated_model.replay_contract_id)
 
 let midnight_abi_json program =
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
@@ -3128,6 +2988,51 @@ let assert_program_valid label program =
 
 let assert_scenario_valid label scenario =
   assert_no_model_violations label (Model.validate_scenario scenario)
+
+let assert_map_boundary_replay_case_valid label replay_case =
+  assert_no_model_violations label
+    (Model.validate_map_boundary_replay_case replay_case)
+
+let assert_generated_map_boundary_model_cases label =
+  let replay_cases = Model.generated_map_boundary_replay_cases in
+  if List.length replay_cases <> 4 then
+    failwith
+      (Printf.sprintf "%s expected 4 map-boundary replay cases, got %d" label
+         (List.length replay_cases));
+  replay_cases
+  |> List.iter (fun replay_case ->
+         let case_label =
+           label ^ " map-boundary replay " ^ replay_case.Model.replay_case_id
+         in
+         assert_map_boundary_replay_case_valid case_label replay_case;
+         let input = Model.map_boundary_replay_input replay_case in
+         let scenario =
+           Model.map_boundary_replay_scenario replay_case input
+         in
+         assert_scenario_valid (case_label ^ " scenario") scenario;
+         if
+           not
+             (String.equal input.Model.compact_name
+                replay_case.Model.replay_map_compact_name)
+         then
+           failwith (case_label ^ " input compact name changed");
+         if input.Model.declaration.Model.semantic_domain <> Model.Domain_map then
+           failwith (case_label ^ " declaration must use map domain");
+         if
+           input.Model.declaration.Model.privacy_role
+           <> Model.Public_ledger_snapshot
+         then
+           failwith (case_label ^ " declaration must be a ledger snapshot");
+         match input.Model.value with
+         | Model.Scenario_map_entries { entries; private_payload; _ } ->
+             if private_payload then
+               failwith (case_label ^ " map snapshot must be public");
+             if List.length entries <> 2 then
+               failwith (case_label ^ " expected a two-entry map snapshot")
+         | Model.Scenario_integer _ | Model.Scenario_integer_text _
+         | Model.Scenario_boolean _ | Model.Scenario_field_integer_text _
+         | Model.Scenario_bytes_hex _ ->
+             failwith (case_label ^ " input must be map entries"))
 
 let assert_malformed_direct_emitter_fixture_valid label fixture =
   assert_no_model_violations label
@@ -8031,7 +7936,8 @@ let assert_generated_model_skeleton () =
            fixture);
   assert_unsupported_direct_function_call_fixture_valid
     "unsupported direct function-call fixture"
-    (Model.unsupported_direct_function_call_fixture ())
+    (Model.unsupported_direct_function_call_fixture ());
+  assert_generated_map_boundary_model_cases "generated model skeleton"
 
 let assert_generated_model_invariants () =
   assert_program_valid "cardano scalar model" (Model.cardano_scalar_program ());
@@ -8127,6 +8033,7 @@ let assert_generated_model_invariants () =
   assert_unsupported_direct_function_call_fixture_valid
     "unsupported direct function-call fixture"
     (Model.unsupported_direct_function_call_fixture ());
+  assert_generated_map_boundary_model_cases "generated model invariants";
   assert_program_violation "octet-vector-as-field model"
     "CABOL-MODEL-SUGAR-CANONICALIZATION"
     (Model.invalid_octet_vector_reinterpreted_as_field_program ());
@@ -10460,7 +10367,7 @@ let replay_abi_json label = function
       match
         generated_map_replay_cases
         |> List.find_opt (fun replay_case ->
-               String.equal replay_case.replay_case_id replay_case_id)
+               String.equal replay_case.Model.replay_case_id replay_case_id)
       with
       | Some replay_case ->
           midnight_abi_json (parse_map_replay_lookup_program replay_case)
@@ -12992,65 +12899,14 @@ let assert_scenario_values_follow_abi label adapter_kind expected_code
       assert_abi_value_failure label
         "duplicate-boundary scenario did not preserve an ABI duplicate"
 
-let generated_map_replay_declaration replay_case =
-  {
-    Model.map_balances_declaration with
-    declaration_id =
-      "model:decl:midnight:map-replay:" ^ replay_case.replay_case_id;
-    source_name = replay_case.replay_map_source_name;
-    compact_name = replay_case.replay_map_compact_name;
-    spelling = Model.spelling replay_case.replay_map_declaration;
-  }
-
 let generated_map_replay_input ?entries replay_case =
-  let entries = Option.value entries ~default:replay_case.replay_entries in
-  {
-    Model.input_id =
-      "model:input:midnight:map-replay:" ^ replay_case.replay_case_id;
-    compact_name = replay_case.replay_map_compact_name;
-    declaration = generated_map_replay_declaration replay_case;
-    value =
-      Model.Scenario_map_entries
-        {
-          value_id =
-            "model:value:midnight:map-replay:" ^ replay_case.replay_case_id
-            ^ ":entries";
-          private_payload = false;
-          entries;
-        };
-  }
+  Model.map_boundary_replay_input ?entries replay_case
 
 let generated_map_replay_scenario ?expected_outcome replay_case input =
-  let expected_outcome =
-    Option.value expected_outcome
-      ~default:
-        (Model.Expect_success
-           {
-             outcome_id =
-               "model:outcome:midnight:map-replay:"
-               ^ replay_case.replay_case_id;
-             return_value = None;
-             ledger_writes = [];
-           })
-  in
-  {
-    Model.scenario_id =
-      "model:scenario:midnight:map-replay:" ^ replay_case.replay_case_id;
-    scenario_name = "map-boundary-replay-" ^ replay_case.replay_case_id;
-    entry_point = replay_case.replay_entry_name;
-    boundary =
-      Model.Boundary_ledger_snapshots
-        {
-          abi_fixture_name =
-            "generated-map-boundary-replay:" ^ replay_case.replay_case_id;
-          entry_name = replay_case.replay_entry_name;
-        };
-    inputs = [ input ];
-    expected_outcome;
-  }
+  Model.map_boundary_replay_scenario ?expected_outcome replay_case input
 
 let duplicate_entries_for_map_replay replay_case =
-  match replay_case.replay_entries with
+  match replay_case.Model.replay_entries with
   | first :: second :: _ ->
       [
         first;
@@ -13058,14 +12914,14 @@ let duplicate_entries_for_map_replay replay_case =
           second with
           Model.map_entry_id =
             "model:map-entry:midnight:map-replay:"
-            ^ replay_case.replay_case_id ^ ":duplicate";
+            ^ replay_case.Model.replay_case_id ^ ":duplicate";
           key = first.Model.key;
         };
       ]
   | _ ->
       failwith
         ("generated map replay case needs at least two entries: "
-       ^ replay_case.replay_case_id)
+       ^ replay_case.Model.replay_case_id)
 
 let assert_no_phased_diagnostics label diagnostics =
   match diagnostics with
@@ -13081,8 +12937,8 @@ let assert_no_phased_diagnostics label diagnostics =
 
 let map_component_wrong_domain_model_value replay_case component kind =
   let value_id =
-    "model:value:midnight:map-replay:" ^ replay_case.replay_case_id ^ ":"
-    ^ component ^ ":wrong-domain"
+    "model:value:midnight:map-replay:" ^ replay_case.Model.replay_case_id
+    ^ ":" ^ component ^ ":wrong-domain"
   in
   match kind with
   | "bytes" -> Model.Scenario_integer { value_id; value = 7 }
@@ -13115,8 +12971,9 @@ let map_component_short_bytes_model_value label replay_case component boundary
         (Model.Scenario_bytes_hex
            {
              value_id =
-               "model:value:midnight:map-replay:" ^ replay_case.replay_case_id
-               ^ ":" ^ component ^ ":short-bytes";
+               "model:value:midnight:map-replay:"
+               ^ replay_case.Model.replay_case_id ^ ":" ^ component
+               ^ ":short-bytes";
              bytes_hex = map_replay_hex "73" (max 0 (exact - 1));
              semantic_domain = Model.Domain_byte_vector;
              private_payload = false;
@@ -13126,8 +12983,8 @@ let map_component_short_bytes_model_value label replay_case component boundary
 
 let map_component_range_model_value replay_case component kind =
   let value_id =
-    "model:value:midnight:map-replay:" ^ replay_case.replay_case_id ^ ":"
-    ^ component ^ ":bad-range"
+    "model:value:midnight:map-replay:" ^ replay_case.Model.replay_case_id
+    ^ ":" ^ component ^ ":bad-range"
   in
   match kind with
   | "uint" -> Some (Model.Scenario_integer { value_id; value = -1 })
@@ -13148,13 +13005,14 @@ let generated_map_boundary_failure_scenario ~replay_case ~case_name
   let failure =
     {
       Model.failure_id =
-        "model:failure:midnight:map-replay:" ^ replay_case.replay_case_id
+        "model:failure:midnight:map-replay:"
+        ^ replay_case.Model.replay_case_id
         ^ ":" ^ case_name;
       phase = Model.Phase_input_adapter;
       diagnostic_code = expected_code;
       source_construct =
         "generated map replay " ^ case_name ^ " for "
-        ^ replay_case.replay_map_source_name;
+        ^ replay_case.Model.replay_map_source_name;
       private_data_must_be_redacted = false;
     }
   in
@@ -13192,7 +13050,7 @@ let assert_generated_map_boundary_scenario_failure ~label ~abi ~entry_name
 
 let assert_generated_map_boundary_invalid_components ~label ~abi ~entry_name
     ~map_name ~replay_case ~key_boundary ~value_boundary =
-  match replay_case.replay_entries with
+  match replay_case.Model.replay_entries with
   | [] -> failwith (label ^ " expected at least one generated map entry")
   | first :: remaining ->
       let key_kind =
@@ -13255,21 +13113,21 @@ let assert_generated_map_boundary_invalid_components ~label ~abi ~entry_name
 
 let generated_map_boundary_invalid_scenarios replay_case =
   let label =
-    "generated map boundary replay " ^ replay_case.replay_case_id
+    "generated map boundary replay " ^ replay_case.Model.replay_case_id
   in
   let abi = midnight_abi_json (parse_map_replay_lookup_program replay_case) in
   let circuit =
-    find_input_adapter_circuit label abi replay_case.replay_entry_name
+    find_input_adapter_circuit label abi replay_case.Model.replay_entry_name
   in
   let ledger_rows = require_adapter_section_rows label "ledgerSnapshots" circuit in
   let row =
     find_named_contract_row label "ledgerSnapshots"
-      replay_case.replay_map_compact_name ledger_rows
+      replay_case.Model.replay_map_compact_name ledger_rows
   in
   let map_boundary = require_json_value label [ "mapBoundary" ] row in
   let key_boundary = require_json_value label [ "key" ] map_boundary in
   let value_boundary = require_json_value label [ "value" ] map_boundary in
-  match replay_case.replay_entries with
+  match replay_case.Model.replay_entries with
   | [] -> failwith (label ^ " expected at least one generated map entry")
   | first :: remaining ->
       let key_kind =
@@ -13347,16 +13205,16 @@ let generated_map_boundary_invalid_scenarios replay_case =
 
 let assert_generated_map_boundary_replay_case replay_case =
   let label =
-    "generated map boundary replay " ^ replay_case.replay_case_id
+    "generated map boundary replay " ^ replay_case.Model.replay_case_id
   in
   let abi = midnight_abi_json (parse_map_replay_lookup_program replay_case) in
   let circuit =
-    find_input_adapter_circuit label abi replay_case.replay_entry_name
+    find_input_adapter_circuit label abi replay_case.Model.replay_entry_name
   in
   let ledger_rows = require_adapter_section_rows label "ledgerSnapshots" circuit in
   let row =
     find_named_contract_row label "ledgerSnapshots"
-      replay_case.replay_map_compact_name ledger_rows
+      replay_case.Model.replay_map_compact_name ledger_rows
   in
   if not (String.equal (require_boundary_kind label ordinary_boundary_fields row) "map")
   then assert_abi_value_failure label "ledger snapshot row is not a map boundary";
@@ -13367,14 +13225,14 @@ let assert_generated_map_boundary_replay_case replay_case =
     not
       (String.equal
          (require_boundary_kind label ordinary_boundary_fields key_boundary)
-         replay_case.expected_key_boundary_kind)
+         replay_case.Model.expected_key_boundary_kind)
   then
     assert_abi_value_failure label "ABI map key boundary kind changed";
   if
     not
       (String.equal
          (require_boundary_kind label ordinary_boundary_fields value_boundary)
-         replay_case.expected_value_boundary_kind)
+         replay_case.Model.expected_value_boundary_kind)
   then
     assert_abi_value_failure label "ABI map value boundary kind changed";
   let input = generated_map_replay_input replay_case in
@@ -13388,20 +13246,20 @@ let assert_generated_map_boundary_replay_case replay_case =
     failwith (label ^ " expected a two-entry generated map replay value");
   let supplied =
     [
-      ( replay_case.replay_map_compact_name,
+      ( replay_case.Model.replay_map_compact_name,
         replay_boundary_value_of_json label value );
     ]
   in
   Cabol_midnight.Input_adapter.validate_ledger_snapshots_from_abi_with_phase
-    abi ~entry_name:replay_case.replay_entry_name supplied
+    abi ~entry_name:replay_case.Model.replay_entry_name supplied
   |> assert_no_phased_diagnostics label;
   assert_generated_map_boundary_invalid_components ~label ~abi
-    ~entry_name:replay_case.replay_entry_name
-    ~map_name:replay_case.replay_map_compact_name ~replay_case ~key_boundary
-    ~value_boundary;
+    ~entry_name:replay_case.Model.replay_entry_name
+    ~map_name:replay_case.Model.replay_map_compact_name ~replay_case
+    ~key_boundary ~value_boundary;
   assert_generated_map_boundary_scenario_failure ~label ~abi
-    ~entry_name:replay_case.replay_entry_name
-    ~map_name:replay_case.replay_map_compact_name ~replay_case
+    ~entry_name:replay_case.Model.replay_entry_name
+    ~map_name:replay_case.Model.replay_map_compact_name ~replay_case
     ~case_name:"duplicate-key" ~expected_code:"MIDNIGHT-INPUT-004"
     (duplicate_entries_for_map_replay replay_case)
 
