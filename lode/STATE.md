@@ -15,12 +15,14 @@
 > is missing source-level Blasterization. Current 2026-07-07 splits:
 > Bank-00 is theorem/SMT proof-search over a lowered output/value CEK
 > tail after signer-membership and initial data/integer reductions; a
-> fresh `:olean` checkpoint audit shows the generated theorem prelude is
-> cheap, while scratch-only small CEK continuation and known-mapped
-> signatory null-list probes still leave the theorem timed out, so the next
-> helper must target the exact three-output output/data/value continuation
-> below that null-list branch rather than generic frame stepping or
-> signatory splitting;
+> fresh non-reused optimize replay confirms `Spec`, prep-CEK
+> `Prepared`, `Obligations`, and `CabolBlaster.Optimize` build, while
+> fresh trace/proof probes show signer/redeemer splitting reaches the
+> lower post-signature residual and an output-continuation trace reaches
+> the concrete `dbi_12` output-list scan, but both stop short of a real
+> theorem, so the next helper must reduce that known environment/list
+> builtin chain rather than generic frame stepping or more signatory
+> splitting;
 > Bank-07 now has fully indexed source witnesses, including indexed
 > asset-total predicates for the account input/output and attacker
 > output plus restored exact bank/account output counts, but fresh strict
@@ -1185,6 +1187,42 @@ branch-local proof still hit the 300s cap after reaching the theorem
 signatory splitting and known-mapper null-list recognition as ruled out for
 Bank-00 closure by themselves; the remaining target is the exact
 output/data/value continuation below that null-list branch.
+
+2026-07-07 bank-00 fresh optimize/selector replay: a non-reused
+prep-CEK optimize classification in
+`/tmp/cabol-bank00-opt-current-turn/bank-00-core-invariant.blaster`
+rebuilt `Spec`, specialized `Prepared`, `Obligations`, and
+`CabolBlaster.Optimize`; the optimize diagnostic completed in 1.8s with
+`Undetermined` (`/tmp/cabol-bank00-opt-current-turn.log`). A fresh trace
+copy then built in 3.2s and leaves two residual branches at
+`cabolRunDataListOpResidual 9762` over
+`CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData.go✝
+txInfoSignatories`, with the concrete three-output
+`CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData` environment
+present as `dbi_12` (`/tmp/cabol-bank00-opt-current-trace.log`, 4,592
+lines). Replaying the older signer/redeemer selector scratch against
+the fresh workspace built in 6.5s and reached the lower post-signature
+residual with `signerHead :: signerTail`, `hSource1 : ... = signerHead`,
+and the projected output facts visible, but replacing the trace with the
+real `blaster (timeout: 10)` proof produced no proof artifact before a
+300s shell cap (`/tmp/cabol-bank00-opt-current-signer-selector-proof.log`).
+Keep Bank-00 classified as a theorem/proof-shape bridge below the
+signature null-list branch, not source Blasterization or optimizer
+scale; the next useful helper should consume the concrete `dbi_12`
+three-output output/data/value continuation.
+
+2026-07-07 bank-00 output-continuation probe: a scratch
+`CabolBlaster.TheoremsOutputContinuationProbe` copy in the same fresh
+workspace added local `txInfoOutputsToListData` nil/cons simp lemmas and
+built in 9.4s with only the intentional probe `sorry`
+(`/tmp/cabol-bank00-output-continuation-probe-outputmap-rerun.log`, 2,218
+lines). The trace advances past the signer equality/null-list split and
+enters the concrete output scan over `dbi_12`, starting from
+`NullList dbi_12` and nested `HeadList` / `UnConstrData` / `EqualsData
+... dbi_8` checks. The mapper lemmas are useful trace support but do not
+close Bank-00: the remaining bridge is still the CEK environment lookup
+and list-builtin reduction for the known three-output value, or an
+equivalent branch-local theorem over the projected output facts.
 
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`

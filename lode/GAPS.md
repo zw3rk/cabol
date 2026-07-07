@@ -16,7 +16,11 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > bank-04..05, and bank-07..10 still need strict proof closure. The
 > remaining hard fixtures are now classified past source Blasterization.
 > Bank-00 is theorem/SMT proof-search after fast warmed
-> `CabolBlaster.Optimize`; Bank-09's residual-error proof is now
+> `CabolBlaster.Optimize`, with fresh selector/output-continuation
+> replays confirming signer/redeemer splitting is only trace progress and
+> the remaining bridge is the concrete `dbi_12` output-list CEK
+> continuation; Bank-09's
+> residual-error proof is now
 > classified as a hand-isolated negative control, and a scratch
 > direct-recursive V3 input-mapper probe removes the private `go✝`
 > boundary only for the isolated three-input mapper case, leaving the full
@@ -141,6 +145,31 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > three-output `txInfoOutputsToListData` continuation; do not repeat the
 > selector proof or branch-local output-tail trace split as standalone
 > closure paths.
+> A fresh non-reused 2026-07-07 Bank-00 optimize replay in
+> `/tmp/cabol-bank00-opt-current-turn/bank-00-core-invariant.blaster`
+> rebuilt `Spec`, prep-CEK `Prepared`, `Obligations`, and
+> `CabolBlaster.Optimize`; optimize completed in 1.8s with
+> `Undetermined`, so the preserved-workspace `Optimize` timeout was not
+> authoritative. The fresh `TheoremsCurrentTrace` copy builds in 3.2s and
+> leaves two `cabolRunDataListOpResidual 9762` branches at the
+> `txInfoSignatoriesToListData.go✝ txInfoSignatories` boundary, with the
+> concrete three-output `txInfoOutputsToListData` value still visible as
+> `dbi_12`. Replaying the older signer/redeemer selector scratch in the
+> fresh workspace builds in 6.5s and reaches the lower post-signature
+> residual, but the matching real `blaster (timeout: 10)` proof produced
+> no `.olean` before a 300s shell cap. Do not promote or retry selector
+> splitting as Bank-00 closure; the next useful helper must consume the
+> concrete `dbi_12` output/data/value continuation.
+> A follow-up scratch `CabolBlaster.TheoremsOutputContinuationProbe` in
+> that same workspace added local `txInfoOutputsToListData` nil/cons simp
+> lemmas and built in 9.4s with only the intentional probe `sorry`
+> (`/tmp/cabol-bank00-output-continuation-probe-outputmap-rerun.log`,
+> 2,218 lines). It advances past the signer equality into the output-list
+> scan over `dbi_12`, beginning with `NullList dbi_12` and nested
+> `HeadList` / `UnConstrData` / `EqualsData ... dbi_8` checks. Those
+> mapper lemmas are trace support, not closure; the next helper must
+> reduce the known CEK environment/list-builtin chain or prove the same
+> branch-local output scan from the projected output facts.
 > A fresh 2026-07-07 Bank-10 replay with the same exact-one /
 > unique-lovelace lowering preserved
 > `/tmp/cabol-bank10-after-unique-lovelace/bank-10-transfer.blaster`,
