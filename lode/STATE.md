@@ -496,22 +496,27 @@ Source `IF` / `EVALUATE` / `EVALUATE MATCHING` shapes that assign
 write that branch-merged value now also keep direct/raw handoff readiness
 while blocking official IrSource readiness with
 `official-irsource-source-mutable-branch-state-merge-not-lowered`, except
-for the narrow exhaustive value-select shapes whose arms contain only
-non-disclosed assignments, generated nested fixed-SEARCH branch trees, or
-local display no-ops over the same non-empty `WORKING-STORAGE` target
-set and whose assignment sources either avoid that target set or read
-only their own target's pre-branch value. Those promoted shapes lower
-each scalarized field with `cond_select` and record
-`bindingKind: "branch-selected-working-assignment-output"`. A
-2026-07-07 follow-up promotes that exact source shape through the
-verified official-direct proof-runner lifecycle: the replay supplies the
-public selector and two public `Uint<64>` branch values, validates one
-structured return output, emits `.zkir` / `.bzkir` / key / proof /
-verification artifacts, and keeps the mutable-branch source blocker
-absent. This does not block already-promoted branch-return/reject,
-selected same-target ledger-write, vector, fixed-byte index, or local
-materialized `OCCURS` return shapes that do not rely on broader mutable
-local state joins. It also does not promote `EVALUATE` joins,
+for the narrow value-select shapes whose arms contain only non-disclosed
+assignments, generated nested fixed-SEARCH branch trees, or local display
+no-ops over compatible `WORKING-STORAGE` target sets and whose assignment
+sources either avoid that target set or read only their own target's
+pre-branch value. Ordinary public `EVALUATE` joins now use the same
+recursive selection lowerer, including `WHEN OTHER` and non-exhaustive
+forms where a missing arm preserves the target's pre-branch working
+value. Those promoted shapes lower each scalarized field with
+`cond_select` and record
+`bindingKind: "branch-selected-working-assignment-output"`. Verified
+official-direct proof-runner replay now covers both the original
+same-target `IF` selection and the ordinary `EVALUATE` selection: the
+EVALUATE replay supplies `MODE-IN = 3`, validates one structured return
+output, emits `.zkir` / `.bzkir` / key / proof / verification artifacts,
+and keeps the mutable-branch source blocker absent. Mixed regression
+coverage proves a promoted EVALUATE cannot hide an unrelated unsupported
+mutable branch join or unrelated dynamic SEARCH materialization blockers.
+This does not block already-promoted branch-return/reject, selected
+same-target ledger-write, vector, fixed-byte index, or local materialized
+`OCCURS` return shapes that do not rely on broader mutable local state
+joins. It also does not promote `EVALUATE MATCHING` mutable joins,
 cross-target working-assignment dataflow, path-sensitive ledger writes,
 or generic SSA conversion.
 

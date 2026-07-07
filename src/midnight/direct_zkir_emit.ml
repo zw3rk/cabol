@@ -3983,6 +3983,8 @@ type ir_source_emit_context = {
     (string, int list) Hashtbl.t;
   search_index_compacts : string list;
   mutable working_branch_selection_lowered : bool;
+  mutable working_branch_search_selection_lowered : bool;
+  mutable working_branch_unlowered_mutable_selection_seen : bool;
   mutable blockers : string list;
 }
 
@@ -4005,6 +4007,8 @@ let make_ir_source_context ~num_inputs ~search_index_compacts =
     map_lookup_selected_value_membership_binding_indices = Hashtbl.create 8;
     search_index_compacts;
     working_branch_selection_lowered = false;
+    working_branch_search_selection_lowered = false;
+    working_branch_unlowered_mutable_selection_seen = false;
     blockers = [];
   }
 
@@ -8949,6 +8953,16 @@ let operation_id_is_reject circuit operation_id =
   | Some { opcode = Wire_reject; _ } -> true
   | _ -> false
 
+let operation_id_is_branch_arm circuit operation_id =
+  circuit.instructions
+  |> List.exists (fun (instruction : instruction) ->
+         match (instruction.opcode, instruction.encoder_payload) with
+         | Wire_branch, Some payload ->
+             List.mem operation_id
+               (assoc_string_list "thenOperationIds" payload
+              @ assoc_string_list "elseOperationIds" payload)
+         | _ -> false)
+
 let branch_reject_guard_condition_wire_ids circuit =
   circuit.instructions
   |> List.filter_map (fun (instruction : instruction) ->
@@ -9364,6 +9378,121 @@ let branch_working_target_is_search_index ctx circuit wire_id =
       string_list_contains value_name ctx.search_index_compacts
   | Some _ | None -> false
 
+let branch_working_expression_dependency_wire_ids circuit seed_wire_id =
+  let rec loop seen frontier =
+    match frontier with
+    | [] -> unique_strings seen
+    | wire_id :: rest ->
+        if List.mem wire_id seen then loop seen rest
+        else
+          let producer_inputs =
+            circuit.instructions
+            |> List.find_opt (fun instruction ->
+                   List.mem wire_id instruction.output_wire_ids)
+            |> Option.map (fun instruction -> instruction.input_wire_ids)
+            |> Option.value ~default:[]
+          in
+          let reference_inputs = equivalent_reference_wire_ids circuit wire_id in
+          loop (wire_id :: seen) (rest @ producer_inputs @ reference_inputs)
+  in
+  loop [] [ seed_wire_id ]
+
+let branch_working_source_references_target circuit source_wire_id target_id =
+  branch_working_expression_dependency_wire_ids circuit source_wire_id
+  |> string_list_contains target_id
+
+let branch_working_assignment_cross_references_targets circuit target_ids arm =
+  target_ids
+  |> List.exists (fun target_id ->
+         (not (String.equal target_id arm.branch_assignment_output_wire_id))
+         && branch_working_source_references_target circuit
+              arm.branch_assignment_source_wire_id target_id)
+
+let rec branch_working_target_ids_for_operation_sequence circuit operation_ids =
+  operation_ids
+  |> List.concat_map (fun operation_id ->
+         match instruction_by_id circuit.instructions operation_id with
+         | Some instruction -> (
+             match (instruction.opcode, instruction.encoder_payload) with
+             | Wire_assign, _ -> (
+                 match branch_assignment_arm instruction with
+                 | Some arm -> [ arm.branch_assignment_output_wire_id ]
+                 | None -> [])
+             | Wire_branch, Some payload ->
+                 branch_working_target_ids_for_operation_sequence circuit
+                   (assoc_string_list "thenOperationIds" payload
+                  @ assoc_string_list "elseOperationIds" payload)
+             | _ -> [])
+         | None -> [])
+  |> unique_strings
+
+let rec branch_working_operation_sequence_has_cross_target_source circuit
+    target_ids operation_ids =
+  operation_ids
+  |> List.exists (fun operation_id ->
+         match instruction_by_id circuit.instructions operation_id with
+         | Some instruction -> (
+             match (instruction.opcode, instruction.encoder_payload) with
+             | Wire_assign, _ -> (
+                 match branch_assignment_arm instruction with
+                 | Some arm ->
+                     branch_working_assignment_cross_references_targets
+                       circuit target_ids arm
+                 | None -> false)
+             | Wire_branch, Some payload ->
+                 let nested_ids =
+                   assoc_string_list "thenOperationIds" payload
+                   @ assoc_string_list "elseOperationIds" payload
+                 in
+                 branch_working_operation_sequence_has_cross_target_source
+                   circuit target_ids nested_ids
+             | _ -> false)
+         | None -> false)
+
+let branch_working_branch_has_cross_target_source circuit payload =
+  let operation_ids =
+    assoc_string_list "thenOperationIds" payload
+    @ assoc_string_list "elseOperationIds" payload
+  in
+  let target_ids =
+    branch_working_target_ids_for_operation_sequence circuit operation_ids
+  in
+  branch_working_operation_sequence_has_cross_target_source circuit
+    target_ids operation_ids
+
+let rec branch_working_operation_sequence_has_working_effect circuit operation_ids =
+  operation_ids
+  |> List.exists (fun operation_id ->
+         match instruction_by_id circuit.instructions operation_id with
+         | Some instruction -> (
+             match (instruction.opcode, instruction.encoder_payload) with
+             | Wire_assign, _ -> (
+                 match branch_assignment_arm instruction with
+                 | Some arm ->
+                     branch_working_target_supported circuit
+                       arm.branch_assignment_output_wire_id
+                 | None -> false)
+             | Wire_host_call, Some payload -> (
+                 match json_string_value "returningValueOutputWireId" payload with
+                 | Some output_wire_id ->
+                     branch_working_target_supported circuit output_wire_id
+                 | None -> false)
+             | Wire_branch, Some payload ->
+                 branch_working_operation_sequence_has_working_effect circuit
+                   (assoc_string_list "thenOperationIds" payload
+                  @ assoc_string_list "elseOperationIds" payload)
+             | _ -> false)
+         | None -> false)
+
+let branch_working_branch_has_working_effect circuit payload =
+  branch_working_operation_sequence_has_working_effect circuit
+    (assoc_string_list "thenOperationIds" payload
+   @ assoc_string_list "elseOperationIds" payload)
+
+let mark_unlowered_mutable_branch_selection ctx circuit payload =
+  if branch_working_branch_has_working_effect circuit payload then
+    ctx.working_branch_unlowered_mutable_selection_seen <- true
+
 let rec branch_working_operation_sequence_has_search_index_assignment ctx
     circuit operation_ids =
   operation_ids
@@ -9646,69 +9775,63 @@ let lower_branch_working_tree_merge_instruction ctx circuit instruction =
   match instruction.encoder_payload with
   | None -> false
   | Some payload ->
-      if
-        not
-          (branch_working_branch_has_search_index_assignment ctx circuit
-             payload)
-      then false
+      if branch_working_branch_has_cross_target_source circuit payload then (
+        mark_unlowered_mutable_branch_selection ctx circuit payload;
+        false)
       else
-        let next_index = ctx.next_index in
-        let sequence = ctx.sequence in
-        let instructions_rev = ctx.instructions_rev in
-        let instruction_mappings_rev = ctx.instruction_mappings_rev in
-        let restore () =
-          restore_ir_source_instruction_state ctx ~next_index ~sequence
-            ~instructions_rev ~instruction_mappings_rev
-        in
-        match branch_working_eval_branch ctx circuit [] instruction with
-        | Error "official-irsource-branch-arm-shape-unsupported" ->
+      let next_index = ctx.next_index in
+      let sequence = ctx.sequence in
+      let instructions_rev = ctx.instructions_rev in
+      let instruction_mappings_rev = ctx.instruction_mappings_rev in
+      let restore () =
+        restore_ir_source_instruction_state ctx ~next_index ~sequence
+          ~instructions_rev ~instruction_mappings_rev
+      in
+      match branch_working_eval_branch ctx circuit [] instruction with
+      | Error "official-irsource-branch-arm-shape-unsupported" ->
+          restore ();
+          mark_unlowered_mutable_branch_selection ctx circuit payload;
+          false
+      | Error reason ->
+          restore ();
+          add_ir_source_blocker_or_defer ctx reason;
+          true
+      | Ok result ->
+          let selected_targets =
+            unique_strings result.branch_working_selected_targets
+          in
+          if selected_targets = [] then (
             restore ();
-            false
-        | Error reason ->
-            restore ();
-            add_ir_source_blocker_or_defer ctx reason;
-            true
-        | Ok result ->
-            let selected_targets =
-              unique_strings result.branch_working_selected_targets
+            false)
+          else
+            let rec bindings acc = function
+              | [] -> Ok (List.rev acc)
+              | target_id :: rest -> (
+                  match branch_working_env_find result.branch_working_env target_id
+                  with
+                  | None -> Error "official-irsource-wire-memory-unbound"
+                  | Some binding -> bindings ((target_id, binding) :: acc) rest)
             in
-            if
-              selected_targets = []
-              || not result.branch_working_search_index_assigned
-            then (
+            match bindings [] selected_targets with
+            | Error reason ->
                 restore ();
-                false)
-            else
-              let rec bindings acc = function
-                | [] -> Ok (List.rev acc)
-                | target_id :: rest -> (
-                    match
-                      branch_working_env_find result.branch_working_env
-                        target_id
-                    with
-                    | None ->
-                        Error "official-irsource-wire-memory-unbound"
-                    | Some binding ->
-                        bindings ((target_id, binding) :: acc) rest)
-              in
-              match bindings [] selected_targets with
-              | Error reason ->
-                  restore ();
-                  add_ir_source_blocker_or_defer ctx reason;
-                  true
-              | Ok selected_bindings ->
-                  List.iter
-                    (fun (target_id, binding) ->
-                      set_wire_memory ctx
-                        ~binding_kind:
-                          "branch-selected-working-assignment-output"
-                        circuit target_id binding.branch_working_widths
-                        binding.branch_working_indices)
-                    selected_bindings;
-                  List.iter (mark_operation_skipped ctx)
-                    result.branch_working_skipped_operation_ids;
-                  ctx.working_branch_selection_lowered <- true;
-                  true
+                add_ir_source_blocker_or_defer ctx reason;
+                true
+            | Ok selected_bindings ->
+                List.iter
+                  (fun (target_id, binding) ->
+                    set_wire_memory ctx
+                      ~binding_kind:
+                        "branch-selected-working-assignment-output"
+                      circuit target_id binding.branch_working_widths
+                      binding.branch_working_indices)
+                  selected_bindings;
+                List.iter (mark_operation_skipped ctx)
+                  result.branch_working_skipped_operation_ids;
+                ctx.working_branch_selection_lowered <- true;
+                if result.branch_working_search_index_assigned then
+                  ctx.working_branch_search_selection_lowered <- true;
+                true
 
 let lower_branch_ledger_write_instruction ctx circuit instruction =
   match instruction.encoder_payload with
@@ -9717,6 +9840,10 @@ let lower_branch_ledger_write_instruction ctx circuit instruction =
       match json_string_value "conditionExpressionInputWireId" payload with
       | None -> false
       | Some condition_wire_id -> (
+          if branch_working_branch_has_cross_target_source circuit payload then (
+            mark_unlowered_mutable_branch_selection ctx circuit payload;
+            false)
+          else
           let then_ids = assoc_string_list "thenOperationIds" payload in
           let else_ids = assoc_string_list "elseOperationIds" payload in
           match
@@ -10242,7 +10369,11 @@ let lower_ir_source_instruction ctx circuit instruction =
   | Wire_host_call -> lower_host_call_instruction ctx circuit instruction
   | Wire_map_insert -> lower_map_insert_instruction ctx circuit instruction
   | Wire_display -> ()
-  | Wire_reject -> lower_reject_instruction ctx instruction
+  | Wire_reject -> (
+      match instruction.operation_id with
+      | Some operation_id when operation_id_is_branch_arm circuit operation_id ->
+          mark_operation_skipped ctx operation_id
+      | _ -> lower_reject_instruction ctx instruction)
   | Wire_return -> lower_return_instruction ctx circuit instruction
   | Wire_return_unit -> ()
   | Unsupported_opcode value ->
@@ -10250,14 +10381,18 @@ let lower_ir_source_instruction ctx circuit instruction =
         ("official-irsource-wire-opcode-unknown:" ^ value)
 
 let source_shape_blocker_promoted_by_working_branch_selection ctx blocker =
-  ctx.working_branch_selection_lowered
-  &&
   match blocker with
-  | "official-irsource-source-search-unrolled-control-not-lowered"
   | "official-irsource-source-mutable-branch-state-merge-not-lowered" ->
-      not
-        (string_list_contains "official-irsource-branch-arm-shape-unsupported"
-           ctx.blockers)
+      ctx.working_branch_selection_lowered
+      && not ctx.working_branch_unlowered_mutable_selection_seen
+      && not
+           (string_list_contains "official-irsource-branch-arm-shape-unsupported"
+              ctx.blockers)
+  | "official-irsource-source-search-unrolled-control-not-lowered" ->
+      ctx.working_branch_search_selection_lowered
+      && not
+           (string_list_contains "official-irsource-branch-arm-shape-unsupported"
+              ctx.blockers)
   | _ -> false
 
 let filter_promoted_source_shape_blockers ctx blockers =

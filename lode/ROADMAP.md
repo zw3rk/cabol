@@ -783,10 +783,14 @@ now also has verified official-direct replay promotion: an exhaustive
 returns the selected value; same-target self reads select the target's
 pre-branch value, while cross-target working-assignment dataflow remains
 blocked. The same IrSource selection mechanism now covers
-compiler-generated fixed `SEARCH` / `SEARCH ALL` branch trees that only
-select working assignment results. Broader mutable joins, `EVALUATE` /
-`EVALUATE MATCHING`, dynamic SEARCH table materialization, and ledger
-path semantics remain governed by their existing blockers.
+ordinary public `EVALUATE` working-selection trees, including missing-arm
+pre-branch value preservation, and compiler-generated fixed `SEARCH` /
+`SEARCH ALL` branch trees that only select working assignment results.
+Verified replay now covers the ordinary `EVALUATE MODE-IN` selection
+path with `MODE-IN = 3` and one structured return output. Broader
+mutable joins, `EVALUATE MATCHING`, cross-target working-assignment
+dataflow, dynamic SEARCH table materialization, and ledger path semantics
+remain governed by their existing blockers.
 Full MZK-L still needs
 independent real-Compact semantic comparison, branch path/runtime write
 promotion semantics beyond that selected same-target-set `IF` shape,

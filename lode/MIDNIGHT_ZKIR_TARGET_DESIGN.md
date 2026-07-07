@@ -3900,20 +3900,28 @@ more branch arms and later return, display, or write a value derived from
 that branch-assigned local now report
 `official-irsource-source-mutable-branch-state-merge-not-lowered`
 instead of relying on the generic branch-arm shape fallback, except for
-the narrow exhaustive `IF` assignment-select shape whose arms contain
-only non-disclosed assignments to the same non-empty working target set
-and whose assignment sources either avoid that target set or read only
-their own target's pre-branch value. That promoted shape lowers each
-scalarized target field with `cond_select` and binds the merged target as
+the narrow working-selection shapes whose arms contain only non-disclosed
+assignments to compatible working target sets, local display no-ops, and
+generated nested fixed-SEARCH branch trees, and whose assignment sources
+either avoid that target set or read only their own target's pre-branch
+value. Ordinary public `EVALUATE` branch trees now share that recursive
+selection lowerer; `WHEN OTHER` and non-exhaustive forms are both
+covered, with a missing arm preserving the target's pre-branch working
+value. Promoted shapes lower each scalarized target field with
+`cond_select` and bind the merged target as
 `branch-selected-working-assignment-output`. Verified official-direct
-proof-runner replay now covers that exact `IF` assignment-select source
-shape with public selector/then/else entry arguments, one structured
+proof-runner replay now covers the original `IF` assignment-select source
+shape with public selector/then/else entry arguments and an ordinary
+`EVALUATE MODE-IN` selection with `MODE-IN = 3`, each with one structured
 return output, promoted official text, generated binary/key artifacts,
 and proof/verifier output validation. Broader mutable joins remain
-deferred: already-promoted branch-return/reject, selected same-target
-ledger-write, vector, fixed-byte index, and local materialized `OCCURS`
-return paths remain outside this blocker when they do not depend on
-mutable local state joins.
+deferred, including cross-target working-assignment dataflow,
+`EVALUATE MATCHING` mutable joins, path-sensitive ledger writes, and
+dynamic SEARCH table materialization: already-promoted
+branch-return/reject, selected same-target ledger-write, vector,
+fixed-byte index, and local materialized `OCCURS` return paths remain
+outside this blocker when they do not depend on mutable local state
+joins.
 
 Next actions:
 
@@ -10603,8 +10611,9 @@ One hundred-ninety-fourth implementation slice (2026-07-07):
   official text.
 - This advances MZK-O lowerer gap closure plus MZK-G/H/I/J promotion
   evidence for one narrow mutable-local selection shape. It is not a
-  general SSA conversion, does not promote `EVALUATE` mutable joins, and
-  does not change branch/path ledger-write policy.
+  general SSA conversion, does not promote `EVALUATE MATCHING` mutable
+  joins or cross-target working-assignment dataflow, and does not change
+  branch/path ledger-write policy.
 
 2026-07-08 follow-up:
 
@@ -10620,6 +10629,32 @@ One hundred-ninety-fourth implementation slice (2026-07-07):
   `"op": "display"`, and avoids both the mutable-branch and branch-arm
   shape blockers. Cross-target working joins and real extra branch
   effects remain blocked by the existing source-shape policy.
+- The recursive working-branch selection lowerer now also promotes
+  ordinary public `EVALUATE` branch trees whose arms only select
+  compatible non-disclosed working assignments. This removes the old
+  SEARCH-index gate from the recursive branch evaluator while splitting
+  the emitter state so only actual SEARCH-index selections can discharge
+  `official-irsource-source-search-unrolled-control-not-lowered`.
+  Ordinary EVALUATE joins can discharge
+  `official-irsource-source-mutable-branch-state-merge-not-lowered` only
+  when no other mutable working branch selection was declined in the same
+  circuit.
+- Focused coverage now proves an ordinary `EVALUATE MODE-IN` with
+  literal, range, comparison, and `WHEN OTHER` arms reaches
+  `officialIrSourceJsonCandidateReady: true`, emits `wire.branch` /
+  `cond_select`, binds
+  `branch-selected-working-assignment-output`, and returns the selected
+  working value. A non-exhaustive EVALUATE fixture proves missing arms
+  preserve the target's pre-branch value. Verified official-direct replay
+  covers the same contract with `MODE-IN = 3` and a fake runner return of
+  `20`, promoting `officialZkir: true` after replay and proof-output
+  validation.
+- Mixed regressions keep the boundary honest: a promoted EVALUATE cannot
+  hide a separate unsupported cross-target working merge, and it cannot
+  hide unrelated dynamic SEARCH materialization blockers. Cross-target
+  working-assignment dataflow, `EVALUATE MATCHING` mutable joins, dynamic
+  SEARCH table materialization, and path-sensitive ledger writes remain
+  outside the promoted subset.
 
 One hundred-ninety-fifth implementation slice (2026-07-07):
 
@@ -13935,6 +13970,12 @@ Backend tests:
   literal `WHEN`, `WHEN ... THRU ...` range, comparison `WHEN`, and
   `WHEN OTHER` branches represented as branch operations and
   precedence-aware `binary-op` expression rows;
+- ordinary public `EVALUATE` branch trees whose arms only select
+  compatible non-disclosed `WORKING-STORAGE` assignment results now also
+  reach official IrSource through field-wise `cond_select`; missing arms
+  preserve the target's pre-branch working value, while cross-target
+  assignment dataflow and `EVALUATE MATCHING` mutable joins remain
+  blocked;
 - source-level statically bounded `PERFORM VARYING` over public/local
   integer state reaches the experimental direct raw-artifact handoff for
   pure circuits after Compact unrolling, preserving local assignment,

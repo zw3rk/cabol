@@ -112,6 +112,40 @@ ENTRY-POINT RUN USING SELECTOR THEN-VALUE ELSE-VALUE.
 END CONTRACT BRANCH-WORKING-ASSIGNMENT-MERGE.
 |}
 
+let evaluate_direct_handoff_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. EVALUATE-DIRECT-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+    05 MODE-IN PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING MODE-IN.
+    EVALUATE MODE-IN
+        WHEN 1
+            MOVE 10 TO RESULT-VALUE
+        WHEN 2 THRU 4
+            MOVE 20 TO RESULT-VALUE
+        WHEN MODE-IN IS GREATER THAN 4
+            MOVE 30 TO RESULT-VALUE
+        WHEN OTHER
+            MOVE 40 TO RESULT-VALUE
+    END-EVALUATE.
+    GOBACK RETURNING RESULT-VALUE.
+
+END CONTRACT EVALUATE-DIRECT-HANDOFF.
+|}
+
 let parse_source ~filename source =
   match Cabol_parser.Parse.parse_string ~filename source with
   | Ok program -> program
@@ -123,6 +157,10 @@ let parse_bulletin_board () =
 let parse_branch_working_assignment_merge () =
   parse_source ~filename:"branch_working_assignment_merge.cabol"
     branch_working_assignment_merge_source
+
+let parse_evaluate_direct_handoff () =
+  parse_source ~filename:"evaluate_direct_handoff.cabol"
+    evaluate_direct_handoff_source
 
 let midnight_golden_dir name =
   Filename.concat "test/golden/midnight" name
@@ -8133,6 +8171,22 @@ END CONTRACT BRANCH-MULTI-TARGET-LEDGER-WRITE-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let evaluate_direct_handoff_program = parse_evaluate_direct_handoff () in
+  let evaluate_direct_handoff_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"EVALUATE-DIRECT-HANDOFF\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"mode_in\", \"value\": { \"integer\": \"3\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let branch_same_target_ledger_boolean_replay_input =
     "{\n\
     \  \"format\": \"cabol-midnight-replay-input\",\n\
@@ -8666,6 +8720,22 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"42\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let run_evaluate_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"20\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
@@ -13819,6 +13889,82 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
   assert_bool "branch working merge writes proof output"
     (Sys.file_exists
        (Filename.concat branch_working_assignment_merge_dir
+          "direct-zkir/official/run.proof.json"));
+  let ( evaluate_direct_handoff_dir,
+        evaluate_direct_handoff_manifest,
+        evaluate_direct_handoff_proof_index ) =
+    compile_with_scripts ~program_override:evaluate_direct_handoff_program
+      ~proof_runner_script:run_evaluate_runner_script
+      ~replay_input_text:evaluate_direct_handoff_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_evaluate_direct_handoff_success"
+      success_proof_script
+  in
+  assert_contains "verified EVALUATE replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    evaluate_direct_handoff_manifest;
+  assert_contains "verified EVALUATE replay records one input"
+    {|"requiredReplayInputCount": 1|} evaluate_direct_handoff_manifest;
+  assert_contains "verified EVALUATE replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    evaluate_direct_handoff_manifest;
+  assert_contains "verified EVALUATE replay promotes official success"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    evaluate_direct_handoff_manifest;
+  assert_contains "verified EVALUATE replay marks official zkir true"
+    {|"officialZkir": true|} evaluate_direct_handoff_manifest;
+  assert_contains "verified EVALUATE proof index marks official zkir"
+    {|"officialZkir": true|} evaluate_direct_handoff_proof_index;
+  assert_contains "verified EVALUATE replay expects return output"
+    {|"expectedReturnOutputCount": 1|} evaluate_direct_handoff_manifest;
+  assert_contains "verified EVALUATE replay observes return output"
+    {|"observedReturnOutputCount": 1|} evaluate_direct_handoff_manifest;
+  let evaluate_direct_handoff_official_text =
+    read_file
+      (Filename.concat evaluate_direct_handoff_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "EVALUATE official text is ready"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    evaluate_direct_handoff_official_text;
+  assert_contains "EVALUATE official text records branch opcode"
+    {|"wireOpcode": "wire.branch"|}
+    evaluate_direct_handoff_official_text;
+  assert_contains "EVALUATE irsource emits selection"
+    {|"op": "cond_select"|} evaluate_direct_handoff_official_text;
+  assert_contains "EVALUATE records selected working binding"
+    {|"bindingKind": "branch-selected-working-assignment-output"|}
+    evaluate_direct_handoff_official_text;
+  assert_contains "EVALUATE emits return output"
+    {|"outputKind": "return-value"|} evaluate_direct_handoff_official_text;
+  assert_not_contains "EVALUATE avoids mutable source blocker"
+    "official-irsource-source-mutable-branch-state-merge-not-lowered"
+    evaluate_direct_handoff_official_text;
+  let evaluate_direct_handoff_replay_artifact =
+    read_file
+      (Filename.concat evaluate_direct_handoff_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "EVALUATE replay artifact allows success"
+    {|"officialSuccessAllowed": true|}
+    evaluate_direct_handoff_replay_artifact;
+  assert_contains "EVALUATE replay artifact validates output"
+    {|"status": "proof-output-valid"|}
+    evaluate_direct_handoff_replay_artifact;
+  let evaluate_direct_handoff_proof_output =
+    read_file
+      (Filename.concat evaluate_direct_handoff_dir
+         "direct-zkir/official/run.proof.json")
+  in
+  assert_contains "EVALUATE fake runner returns selected range value"
+    {|"integer":"20"|} evaluate_direct_handoff_proof_output;
+  assert_bool "EVALUATE writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat evaluate_direct_handoff_dir
+          "direct-zkir/official/run.bzkir"));
+  assert_bool "EVALUATE writes proof output"
+    (Sys.file_exists
+       (Filename.concat evaluate_direct_handoff_dir
           "direct-zkir/official/run.proof.json"));
   assert_verified_unit_replay
     ~label:"runner_replay_verified_pure_unit_exit_success"
@@ -49768,41 +49914,7 @@ END CONTRACT EVALUATE-LOWERS.
     "current_count = disclose(40);" compact
 
 let test_midnight_source_evaluate_lowers_to_direct_handoff _ =
-  let source =
-    {|
-IDENTIFICATION DIVISION.
-CONTRACT-ID. EVALUATE-DIRECT-HANDOFF.
-
-ENVIRONMENT DIVISION.
-CONFIGURATION SECTION.
-       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
-
-DATA DIVISION.
-WORKING-STORAGE SECTION.
-01 RESULT-VALUE PIC 9 VALUE 0.
-
-LINKAGE SECTION.
-01 RUN-INPUTS.
-    05 MODE-IN PIC 9.
-
-PROCEDURE DIVISION.
-ENTRY-POINT RUN USING MODE-IN.
-    EVALUATE MODE-IN
-        WHEN 1
-            MOVE 10 TO RESULT-VALUE
-        WHEN 2 THRU 4
-            MOVE 20 TO RESULT-VALUE
-        WHEN MODE-IN IS GREATER THAN 4
-            MOVE 30 TO RESULT-VALUE
-        WHEN OTHER
-            MOVE 40 TO RESULT-VALUE
-    END-EVALUATE.
-    GOBACK RETURNING RESULT-VALUE.
-
-END CONTRACT EVALUATE-DIRECT-HANDOFF.
-|}
-  in
-  let program = parse_source ~filename:"evaluate_direct_handoff.cabol" source in
+  let program = parse_evaluate_direct_handoff () in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_equal [] ir.diagnostics;
   let compact = Cabol_midnight.Compact_gen.render ir in
@@ -49835,12 +49947,194 @@ END CONTRACT EVALUATE-DIRECT-HANDOFF.
   assert_contains "source EVALUATE raw artifact keeps binary opcode"
     "encode.expr.binary-op" direct_raw_artifact;
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
-  assert_contains "source EVALUATE IrSource stays blocked"
-    {|"officialIrSourceJsonCandidateReady": false|} official_text;
-  assert_contains "source EVALUATE names mutable branch merge blocker"
+  assert_contains "source EVALUATE IrSource is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source EVALUATE IrSource keeps branch opcode"
+    {|"wireOpcode": "wire.branch"|} official_text;
+  assert_contains "source EVALUATE IrSource emits conditional selection"
+    {|"op": "cond_select"|} official_text;
+  assert_contains "source EVALUATE binds merged working value"
+    {|"bindingKind": "branch-selected-working-assignment-output"|}
+    official_text;
+  assert_contains "source EVALUATE returns selected working value"
+    {|"outputKind": "return-value"|} official_text;
+  assert_not_contains "source EVALUATE no longer names mutable blocker"
     "official-irsource-source-mutable-branch-state-merge-not-lowered"
     official_text;
+  assert_not_contains "source EVALUATE avoids branch arm blocker"
+    "official-irsource-branch-arm-shape-unsupported" official_text;
+  assert_not_contains "source EVALUATE does not suppress SEARCH blockers"
+    "official-irsource-source-search-unrolled-control-not-lowered"
+    official_text;
   assert_not_contains "source EVALUATE avoids generic opcode fallback"
+    "official-irsource-opcode-unsupported" official_text
+
+let test_midnight_source_evaluate_missing_other_preserves_working_value _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. EVALUATE-MISSING-OTHER-DIRECT-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT-VALUE PIC 9 VALUE 7.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+    05 MODE-IN PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING MODE-IN.
+    EVALUATE MODE-IN
+        WHEN 1
+            MOVE 10 TO RESULT-VALUE
+    END-EVALUATE.
+    GOBACK RETURNING RESULT-VALUE.
+
+END CONTRACT EVALUATE-MISSING-OTHER-DIRECT-HANDOFF.
+|}
+  in
+  let program =
+    parse_source ~filename:"evaluate_missing_other_direct_handoff.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text =
+    Cabol_midnight.Direct_zkir_emit.render_official_text ir
+  in
+  assert_contains "source EVALUATE missing OTHER is IrSource-ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source EVALUATE missing OTHER emits branch selection"
+    {|"op": "cond_select"|} official_text;
+  assert_contains "source EVALUATE missing OTHER binds selected working result"
+    {|"bindingKind": "branch-selected-working-assignment-output"|}
+    official_text;
+  assert_contains "source EVALUATE missing OTHER returns selected result"
+    {|"outputKind": "return-value"|} official_text;
+  assert_not_contains "source EVALUATE missing OTHER avoids mutable blocker"
+    "official-irsource-source-mutable-branch-state-merge-not-lowered"
+    official_text;
+  assert_not_contains "source EVALUATE missing OTHER avoids branch arm blocker"
+    "official-irsource-branch-arm-shape-unsupported" official_text
+
+let test_midnight_source_evaluate_cross_target_working_merge_stays_blocked _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. EVALUATE-CROSS-TARGET-WORKING-MERGE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT-A PIC 9 VALUE 0.
+01 RESULT-B PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+    05 MODE-IN PIC 9.
+    05 THEN-VALUE PIC 9.
+    05 ELSE-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING MODE-IN THEN-VALUE ELSE-VALUE.
+    EVALUATE MODE-IN
+        WHEN 1
+            MOVE RESULT-B TO RESULT-A
+            MOVE THEN-VALUE TO RESULT-B
+        WHEN OTHER
+            MOVE ELSE-VALUE TO RESULT-A
+            MOVE RESULT-A TO RESULT-B
+    END-EVALUATE.
+    GOBACK RETURNING RESULT-A.
+
+END CONTRACT EVALUATE-CROSS-TARGET-WORKING-MERGE.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"evaluate_cross_target_working_merge.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text =
+    Cabol_midnight.Direct_zkir_emit.render_official_text ir
+  in
+  assert_contains "source EVALUATE cross-target merge stays blocked"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "source EVALUATE cross-target merge keeps source blocker"
+    "official-irsource-source-mutable-branch-state-merge-not-lowered"
+    official_text;
+  assert_not_contains
+    "source EVALUATE cross-target merge avoids generic opcode fallback"
+    "official-irsource-opcode-unsupported" official_text
+
+let test_midnight_source_evaluate_does_not_hide_unsupported_branch_merge _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. EVALUATE-MIXED-UNSUPPORTED-BRANCH.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SELECTED-VALUE PIC 9 VALUE 0.
+01 RESULT-A PIC 9 VALUE 0.
+01 RESULT-B PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+    05 MODE-IN PIC 9.
+    05 SELECTOR PIC 9.
+    05 THEN-VALUE PIC 9.
+    05 ELSE-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING MODE-IN SELECTOR THEN-VALUE ELSE-VALUE.
+    EVALUATE MODE-IN
+        WHEN 1
+            MOVE 10 TO SELECTED-VALUE
+        WHEN OTHER
+            MOVE 20 TO SELECTED-VALUE
+    END-EVALUATE.
+    IF SELECTOR EQUAL 1
+        MOVE RESULT-B TO RESULT-A
+        MOVE THEN-VALUE TO RESULT-B
+    ELSE
+        MOVE ELSE-VALUE TO RESULT-A
+        MOVE RESULT-A TO RESULT-B
+    END-IF.
+    GOBACK RETURNING RESULT-A.
+
+END CONTRACT EVALUATE-MIXED-UNSUPPORTED-BRANCH.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"evaluate_mixed_unsupported_branch.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text =
+    Cabol_midnight.Direct_zkir_emit.render_official_text ir
+  in
+  assert_contains "mixed supported/unsupported branch stays blocked"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "unsupported mutable branch still names blocker"
+    "official-irsource-source-mutable-branch-state-merge-not-lowered"
+    official_text;
+  assert_not_contains
+    "mixed supported/unsupported branch avoids generic opcode fallback"
     "official-irsource-opcode-unsupported" official_text
 
 let test_midnight_evaluate_matching_lowers_to_tag_dispatch _ =
@@ -56635,6 +56929,71 @@ END CONTRACT SEARCH-DYNAMIC-TABLE-VALUE-MATERIALIZED.
     "official-irsource-source-search-dynamic-table-materialization-not-lowered"
     official_text
 
+let test_midnight_source_evaluate_does_not_hide_dynamic_search_blockers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. EVALUATE-MIXED-DYNAMIC-SEARCH.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES INDEXED BY IDX.
+01 RESULT-VALUE PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 EVAL-OUT PIC 9 VALUE 0.
+01 SEARCH-OUT PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-IDX PIC 9.
+   05 MODE-IN PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-IDX MODE-IN.
+    EVALUATE MODE-IN
+        WHEN 1
+            MOVE 10 TO RESULT-VALUE
+        WHEN OTHER
+            MOVE 20 TO RESULT-VALUE
+    END-EVALUATE.
+    MOVE RESULT-VALUE TO EVAL-OUT WITH DISCLOSURE.
+    MOVE 5 TO NUMS(1).
+    MOVE 8 TO NUMS(2).
+    MOVE 13 TO NUMS(3).
+    SEARCH NUMS VARYING IDX
+        WHEN NUMS(INPUT-IDX) = IDX
+            MOVE NUMS(INPUT-IDX) TO SEARCH-OUT WITH DISCLOSURE
+    END-SEARCH.
+    EXIT-CIRCUIT.
+
+END CONTRACT EVALUATE-MIXED-DYNAMIC-SEARCH.
+|}
+  in
+  let program =
+    parse_source ~filename:"evaluate_mixed_dynamic_search.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text =
+    Cabol_midnight.Direct_zkir_emit.render_official_text ir
+  in
+  assert_contains "mixed SEARCH/EVALUATE remains blocked"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "mixed SEARCH keeps unrolled control blocker"
+    "official-irsource-source-search-unrolled-control-not-lowered"
+    official_text;
+  assert_contains "mixed SEARCH keeps dynamic materialization blocker"
+    "official-irsource-source-search-dynamic-table-materialization-not-lowered"
+    official_text;
+  assert_not_contains "mixed EVALUATE merge is discharged"
+    "official-irsource-source-mutable-branch-state-merge-not-lowered"
+    official_text
+
 let test_midnight_search_dynamic_field_table_materialization_lowers _ =
   let source =
     {|
@@ -62602,6 +62961,13 @@ let suite =
          >:: test_midnight_evaluate_lowers_to_nested_ifs;
          "source evaluate lowers to direct handoff"
          >:: test_midnight_source_evaluate_lowers_to_direct_handoff;
+         "source evaluate missing other preserves working value"
+         >:: test_midnight_source_evaluate_missing_other_preserves_working_value;
+         "source evaluate cross-target working merge stays blocked"
+         >:: test_midnight_source_evaluate_cross_target_working_merge_stays_blocked;
+         "source evaluate does not hide unsupported branch merge"
+         >::
+         test_midnight_source_evaluate_does_not_hide_unsupported_branch_merge;
          "evaluate matching lowers to tag dispatch"
          >:: test_midnight_evaluate_matching_lowers_to_tag_dispatch;
          "source evaluate matching lowers to direct handoff"
@@ -62911,6 +63277,9 @@ let suite =
          >:: test_midnight_search_table_value_ledger_materialized_lowers;
          "search dynamic table value lowers when materialized"
          >:: test_midnight_search_dynamic_table_value_lowers_when_materialized;
+         "source evaluate does not hide dynamic search blockers"
+         >::
+         test_midnight_source_evaluate_does_not_hide_dynamic_search_blockers;
          "search dynamic field table materialization lowers"
          >:: test_midnight_search_dynamic_field_table_materialization_lowers;
          "occurs transitive runtime materialization lowers"
