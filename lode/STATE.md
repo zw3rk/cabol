@@ -370,15 +370,16 @@ explicitly promoted. This does not block the already-promoted
 source-level local materialized `WORKING-STORAGE OCCURS` finite
 conditional return path, which has verified official-direct replay
 evidence and does not rely on dynamic `PERFORM` marker rows.
-Lowered source `SEARCH` now gets the same IrSource-only fail-closed
-treatment: circuits that reference SEARCH-generated synthetic
-`OCCURS` indexes keep direct/raw handoff readiness while reporting
-`official-irsource-source-search-unrolled-control-not-lowered`, and
-SEARCH table reads that were materialized through finite dynamic
-conditionals additionally report
+Fixed source `SEARCH` / `SEARCH ALL` over statically counted local
+`OCCURS` tables now promotes through official IrSource when the unrolled
+branch tree only selects non-disclosed `WORKING-STORAGE` assignment
+results and then returns the selected value. The recursive branch
+selection lowerer emits field-wise `cond_select` rows, records
+`bindingKind: "branch-selected-working-assignment-output"`, and removes
+the generic search-unrolled and mutable-branch source blockers for that
+closed shape. SEARCH table reads materialized through finite dynamic
+conditionals still fail closed with
 `official-irsource-source-search-dynamic-table-materialization-not-lowered`.
-No official success is claimed for SEARCH until its unrolled control and
-table-materialization semantics are explicitly promoted.
 Straight-line source-level fixed-byte `INSPECT ... TALLYING` now promotes
 through official IrSource when the count is a compiler-bounded public
 byte scan with a local `Uint<64>` counter. The lowering uses byte-split
@@ -419,11 +420,11 @@ Source `IF` / `EVALUATE` / `EVALUATE MATCHING` shapes that assign
 write that branch-merged value now also keep direct/raw handoff readiness
 while blocking official IrSource readiness with
 `official-irsource-source-mutable-branch-state-merge-not-lowered`, except
-for the narrow exhaustive `IF` value-select shape whose then/else arms
-contain only non-disclosed assignments to the same non-empty
-`WORKING-STORAGE` target set and whose assignment sources do not read
-those targets. That promoted shape lowers each scalarized field with
-`cond_select` and records
+for the narrow exhaustive value-select shapes whose arms contain only
+non-disclosed assignments, generated nested fixed-SEARCH branch trees, or
+local display no-ops over the same non-empty `WORKING-STORAGE` target
+set and whose assignment sources do not read those targets. Those
+promoted shapes lower each scalarized field with `cond_select` and record
 `bindingKind: "branch-selected-working-assignment-output"`. A
 2026-07-07 follow-up promotes that exact source shape through the
 verified official-direct proof-runner lifecycle: the replay supplies the
@@ -6880,6 +6881,10 @@ Compact array access. The Midnight IR now records source-level synthetic
 search indexes, and the direct plan models explicit `SEARCH ... VARYING
 name`, declared `INDEXED BY` names, and compiler-default `<table>-IDX`
 names as synthetic `occurs-index` working `Uint<64>` values.
+The fixed pure branch-selection subset for those SEARCH shapes now also
+reaches official IrSource readiness by recursively lowering nested branch
+trees into `cond_select` rows for selected working assignment results;
+dynamic SEARCH table materialization remains source-shape blocked.
 Source-level `LENGTH OF` over fixed public bytes also reaches the
 experimental direct raw-artifact stage as a typed `length-property`
 expression with the receiver's exact `Bytes<N>` type. Source-level

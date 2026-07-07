@@ -54319,11 +54319,25 @@ END CONTRACT SEARCH-DIRECT-HANDOFF.
   assert_contains "source SEARCH raw artifact keeps binary opcode"
     "encode.expr.binary-op" direct_raw_artifact;
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
-  assert_contains "source SEARCH blocks irsource promotion"
-    {|"officialIrSourceJsonCandidateReady": false|} official_text;
-  assert_contains "source SEARCH names unrolled control blocker"
+  assert_contains "source SEARCH is IrSource-ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "source SEARCH emits equality checks"
+    {|"op": "test_eq"|} official_text;
+  assert_contains "source SEARCH emits branch selection"
+    {|"op": "cond_select"|} official_text;
+  assert_contains "source SEARCH binds selected working result"
+    {|"bindingKind": "branch-selected-working-assignment-output"|}
+    official_text;
+  assert_contains "source SEARCH returns selected result"
+    {|"outputKind": "return-value"|} official_text;
+  assert_not_contains "source SEARCH no longer names unrolled control blocker"
     "official-irsource-source-search-unrolled-control-not-lowered"
     official_text;
+  assert_not_contains "source SEARCH no longer names mutable branch blocker"
+    "official-irsource-source-mutable-branch-state-merge-not-lowered"
+    official_text;
+  assert_not_contains "source SEARCH avoids branch arm blocker"
+    "official-irsource-branch-arm-shape-unsupported" official_text;
   assert_not_contains "source SEARCH does not claim dynamic table materialization"
     "official-irsource-source-search-dynamic-table-materialization-not-lowered"
     official_text
@@ -54378,7 +54392,33 @@ END CONTRACT SEARCH-EXPLICIT-VARYING-HANDOFF.
     Cabol_midnight.Direct_zkir_raw_artifact.render ir
   in
   assert_contains "explicit VARYING raw artifact is ready"
-    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "explicit VARYING SEARCH is IrSource-ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "explicit VARYING SEARCH emits equality checks"
+    {|"op": "test_eq"|} official_text;
+  assert_contains "explicit VARYING SEARCH emits branch selection"
+    {|"op": "cond_select"|} official_text;
+  assert_contains "explicit VARYING SEARCH binds selected working result"
+    {|"bindingKind": "branch-selected-working-assignment-output"|}
+    official_text;
+  assert_contains "explicit VARYING SEARCH returns selected result"
+    {|"outputKind": "return-value"|} official_text;
+  assert_not_contains
+    "explicit VARYING SEARCH no longer names unrolled control blocker"
+    "official-irsource-source-search-unrolled-control-not-lowered"
+    official_text;
+  assert_not_contains
+    "explicit VARYING SEARCH no longer names mutable branch blocker"
+    "official-irsource-source-mutable-branch-state-merge-not-lowered"
+    official_text;
+  assert_not_contains "explicit VARYING SEARCH avoids branch arm blocker"
+    "official-irsource-branch-arm-shape-unsupported" official_text;
+  assert_not_contains
+    "explicit VARYING SEARCH does not claim dynamic table materialization"
+    "official-irsource-source-search-dynamic-table-materialization-not-lowered"
+    official_text
 
 let test_midnight_source_search_all_default_index_lowers_to_direct_handoff _ =
   let source =
@@ -54451,7 +54491,33 @@ END CONTRACT SEARCH-ALL-DEFAULT-INDEX-HANDOFF.
   assert_contains "source SEARCH ALL raw artifact keeps branch opcode"
     "encode.branch" direct_raw_artifact;
   assert_contains "source SEARCH ALL raw artifact keeps assignment opcode"
-    "encode.assign" direct_raw_artifact
+    "encode.assign" direct_raw_artifact;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "SEARCH ALL default index is IrSource-ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "SEARCH ALL default index emits equality checks"
+    {|"op": "test_eq"|} official_text;
+  assert_contains "SEARCH ALL default index emits branch selection"
+    {|"op": "cond_select"|} official_text;
+  assert_contains "SEARCH ALL default index binds selected working result"
+    {|"bindingKind": "branch-selected-working-assignment-output"|}
+    official_text;
+  assert_contains "SEARCH ALL default index returns selected result"
+    {|"outputKind": "return-value"|} official_text;
+  assert_not_contains
+    "SEARCH ALL default index no longer names unrolled control blocker"
+    "official-irsource-source-search-unrolled-control-not-lowered"
+    official_text;
+  assert_not_contains
+    "SEARCH ALL default index no longer names mutable branch blocker"
+    "official-irsource-source-mutable-branch-state-merge-not-lowered"
+    official_text;
+  assert_not_contains "SEARCH ALL default index avoids branch arm blocker"
+    "official-irsource-branch-arm-shape-unsupported" official_text;
+  assert_not_contains
+    "SEARCH ALL default index does not claim dynamic table materialization"
+    "official-irsource-source-search-dynamic-table-materialization-not-lowered"
+    official_text
 
 let test_midnight_search_static_table_value_lowers _ =
   let source =

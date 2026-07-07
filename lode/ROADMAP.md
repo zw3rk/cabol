@@ -753,9 +753,12 @@ The narrow non-disclosed `WORKING-STORAGE` branch assignment-select shape
 now also has verified official-direct replay promotion: an exhaustive
 `IF` with the same non-empty working target set in both arms lowers to
 `cond_select`, validates public selector/then/else replay inputs, and
-returns the selected value. Broader mutable joins, `EVALUATE` /
-`EVALUATE MATCHING`, self-referential assignments, and ledger path
-semantics remain governed by their existing blockers.
+returns the selected value. The same IrSource selection mechanism now
+covers compiler-generated fixed `SEARCH` / `SEARCH ALL` branch trees
+that only select working assignment results. Broader mutable joins,
+`EVALUATE` / `EVALUATE MATCHING`, self-referential assignments, dynamic
+SEARCH table materialization, and ledger path semantics remain governed
+by their existing blockers.
 Full MZK-L still needs
 independent real-Compact semantic comparison, branch path/runtime write
 promotion semantics beyond that selected same-target-set `IF` shape,
