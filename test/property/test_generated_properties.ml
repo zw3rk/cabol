@@ -32,6 +32,8 @@ type scenario =
   | Verified_disclosed_bytes_success
   | Verified_disclosed_field_success
   | Verified_branch_field_ledger_write_success
+  | Verified_branch_boolean_ledger_write_success
+  | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success
   | Witness_hash_short_return
   | Verified_byte_constant_success
@@ -156,7 +158,7 @@ let field_constant_contract_name =
 let ledger_group_leaf_contract_name =
   (Generated_model.midnight_read_only_ledger_group_leaf_program ()).contract_name
 
-let scenario_count = 65
+let scenario_count = 67
 
 let default_config =
   {
@@ -770,6 +772,10 @@ let scenario_name = function
   | Verified_disclosed_field_success -> "verified-disclosed-field-success"
   | Verified_branch_field_ledger_write_success ->
       "verified-branch-field-ledger-write-success"
+  | Verified_branch_boolean_ledger_write_success ->
+      "verified-branch-boolean-ledger-write-success"
+  | Verified_branch_bytes_ledger_write_success ->
+      "verified-branch-bytes-ledger-write-success"
   | Verified_witness_hash_disclose_success ->
       "verified-witness-hash-disclose-success"
   | Witness_hash_short_return -> "witness-hash-short-return"
@@ -855,6 +861,8 @@ let scenario_trusted_success = function
   | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_branch_field_ledger_write_success
+  | Verified_branch_boolean_ledger_write_success
+  | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
@@ -906,6 +914,8 @@ let scenario_gate_status = function
   | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_branch_field_ledger_write_success
+  | Verified_branch_boolean_ledger_write_success
+  | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
@@ -955,6 +965,8 @@ let scenario_promotion_status = function
   | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_branch_field_ledger_write_success
+  | Verified_branch_boolean_ledger_write_success
+  | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
@@ -993,6 +1005,8 @@ let scenario_official_success = function
   | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_branch_field_ledger_write_success
+  | Verified_branch_boolean_ledger_write_success
+  | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
@@ -1042,6 +1056,8 @@ let scenario_proof_runner_succeeded = function
   | Successful_replay | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_branch_field_ledger_write_success
+  | Verified_branch_boolean_ledger_write_success
+  | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
@@ -1121,6 +1137,8 @@ let scenario_replay_input_validation_status = function
   | Successful_replay | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_branch_field_ledger_write_success
+  | Verified_branch_boolean_ledger_write_success
+  | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
@@ -1175,6 +1193,8 @@ let scenario_replay_input_top_level_shape_status = function
   | Successful_replay | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_branch_field_ledger_write_success
+  | Verified_branch_boolean_ledger_write_success
+  | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
@@ -1223,6 +1243,8 @@ let scenario_replay_input_section_shape_status = function
   | Successful_replay | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_branch_field_ledger_write_success
+  | Verified_branch_boolean_ledger_write_success
+  | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
@@ -1323,6 +1345,10 @@ let scenario_contract = function
   | Verified_disclosed_field_success -> "DISCLOSED-LEDGER-FIELD-OFFICIAL"
   | Verified_branch_field_ledger_write_success ->
       "BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL"
+  | Verified_branch_boolean_ledger_write_success ->
+      "BRANCH-SAME-TARGET-LEDGER-BOOLEAN-OFFICIAL"
+  | Verified_branch_bytes_ledger_write_success ->
+      "BRANCH-SAME-TARGET-LEDGER-BYTES-OFFICIAL"
   | Verified_witness_hash_disclose_success | Witness_hash_short_return ->
       "WITNESS-HASH-DISCLOSE-OFFICIAL"
   | Verified_ledger_success | Ledger_snapshot_overflow ->
@@ -1411,6 +1437,11 @@ let model_program_for_replay_scenario = function
       Some (Generated_model.midnight_disclosed_ledger_field_program ())
   | Verified_branch_field_ledger_write_success ->
       Some (Generated_model.midnight_branch_same_target_ledger_field_program ())
+  | Verified_branch_boolean_ledger_write_success ->
+      Some
+        (Generated_model.midnight_branch_same_target_ledger_boolean_program ())
+  | Verified_branch_bytes_ledger_write_success ->
+      Some (Generated_model.midnight_branch_same_target_ledger_bytes_program ())
   | Verified_byte_constant_success ->
       Some (Generated_model.midnight_fixed_byte_constant_program ())
   | Verified_boolean_value_constant_success ->
@@ -1493,6 +1524,8 @@ let scenario_expectation = function
   | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_branch_field_ledger_write_success
+  | Verified_branch_boolean_ledger_write_success
+  | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
@@ -1671,6 +1704,8 @@ let scenario_missing_digest_fields = function
   | Successful_replay | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_branch_field_ledger_write_success
+  | Verified_branch_boolean_ledger_write_success
+  | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
@@ -1745,6 +1780,8 @@ let scenario_expected_machine_diagnostics scenario =
   | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_branch_field_ledger_write_success
+  | Verified_branch_boolean_ledger_write_success
+  | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
@@ -1874,6 +1911,8 @@ let scenario_for_iteration seed iteration =
   | 62 -> Verified_uint64_guarded_reversed_add_delta_success
   | 63 -> Verified_uint64_guarded_subtract_delta_success
   | 64 -> Verified_map_insert_success
+  | 65 -> Verified_branch_boolean_ledger_write_success
+  | 66 -> Verified_branch_bytes_ledger_write_success
   | _ -> failwith "scenario_for_iteration index outside scenario_count"
 
 let all_scenarios =
@@ -1905,6 +1944,8 @@ let all_scenarios =
     Verified_disclosed_bytes_success;
     Verified_disclosed_field_success;
     Verified_branch_field_ledger_write_success;
+    Verified_branch_boolean_ledger_write_success;
+    Verified_branch_bytes_ledger_write_success;
     Verified_witness_hash_disclose_success;
     Witness_hash_short_return;
     Verified_incomplete_replay_coverage;
@@ -2174,6 +2215,8 @@ let expected_ledger_replay_row = function
   | Verified_disclosed_write_success | Verified_disclosed_bytes_success
   | Verified_disclosed_field_success | Verified_witness_hash_disclose_success
   | Verified_branch_field_ledger_write_success
+  | Verified_branch_boolean_ledger_write_success
+  | Verified_branch_bytes_ledger_write_success
   | Witness_hash_short_return
   | Verified_byte_constant_success | Verified_string_fixed_byte_concat_success
   | Verified_constant_bytes_concat_success
@@ -2516,6 +2559,8 @@ let expected_entry_argument_replay_row = function
       Some ("account_key", "bytes", "Bytes<32>", "bytesHex")
   | Static_readiness
   | Verified_branch_field_ledger_write_success
+  | Verified_branch_boolean_ledger_write_success
+  | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success | Witness_hash_short_return
   | Verified_byte_constant_success | Verified_string_fixed_byte_concat_success
   | Verified_constant_bytes_concat_success
@@ -2691,16 +2736,42 @@ let assert_entry_argument_replay_input_row scenario json =
       ("entryArguments/" ^ compact_name ^ " replay artifact")
       json
 
-let assert_branch_field_ledger_write_replay_input_rows json =
-  let expected_rows =
-    [
-      ("selector", "uint", "Uint<64>", "integer");
-      ("then_field", "field", "Field", "integer");
-      ("else_field", "field", "Field", "integer");
-    ]
-  in
-  assert_model_owned_entry_argument_replay_rows
-    Verified_branch_field_ledger_write_success expected_rows;
+let branch_ledger_write_expected_rows = function
+  | Verified_branch_field_ledger_write_success ->
+      [
+        ("selector", "uint", "Uint<64>", "integer");
+        ("then_field", "field", "Field", "integer");
+        ("else_field", "field", "Field", "integer");
+      ]
+  | Verified_branch_boolean_ledger_write_success ->
+      [
+        ("selector", "uint", "Uint<64>", "integer");
+        ("then_flag", "boolean", "Boolean", "boolean");
+        ("else_flag", "boolean", "Boolean", "boolean");
+      ]
+  | Verified_branch_bytes_ledger_write_success ->
+      [
+        ("selector", "uint", "Uint<64>", "integer");
+        ("then_key", "bytes", "Bytes<32>", "bytesHex");
+        ("else_key", "bytes", "Bytes<32>", "bytesHex");
+      ]
+  | scenario ->
+      failwith
+        ("scenario " ^ scenario_name scenario
+       ^ " is not a selected branch ledger-write scenario")
+
+let branch_ledger_write_selected_target = function
+  | Verified_branch_field_ledger_write_success -> "current_field"
+  | Verified_branch_boolean_ledger_write_success -> "current_flag"
+  | Verified_branch_bytes_ledger_write_success -> "current_key"
+  | scenario ->
+      failwith
+        ("scenario " ^ scenario_name scenario
+       ^ " is not a selected branch ledger-write scenario")
+
+let assert_branch_ledger_write_replay_input_rows scenario json =
+  let expected_rows = branch_ledger_write_expected_rows scenario in
+  assert_model_owned_entry_argument_replay_rows scenario expected_rows;
   let rows =
     match
       json_list_path json
@@ -2738,11 +2809,12 @@ let assert_branch_field_ledger_write_replay_input_rows json =
              "branch Field ledger write expected redacted entryArguments/%s %s replay input row"
              compact_name compact_type))
     expected_rows;
-  assert_scalar_field_boundary_metadata
-    "branch Field ledger write replay artifact" json;
+  if scenario = Verified_branch_field_ledger_write_success then
+    assert_scalar_field_boundary_metadata
+      "branch Field ledger write replay artifact" json;
   assert_int [ "officialDirectProofRunner"; "requiredReplayInputCount" ] 3 json
 
-let assert_branch_field_ledger_write_replay_artifact json =
+let assert_branch_ledger_write_replay_artifact scenario json =
   assert_string
     [
       "officialDirectProofRunner";
@@ -2757,7 +2829,7 @@ let assert_branch_field_ledger_write_replay_artifact json =
       "proofRunnerOutputValidation";
       "selectedBranchLedgerWriteTargets";
     ]
-    [ "current_field" ] json
+    [ branch_ledger_write_selected_target scenario ] json
 
 let assert_string_concat_replay_input_rows scenario json =
   let expected_rows =
@@ -4751,11 +4823,25 @@ let assert_midnight_branch_arm_ir label model_program model_statement body =
 let assert_midnight_branch_field_ledger_write_ir label model_program
     model_entry model_statement parsed =
   let ir, circuit = assert_midnight_lowering label model_entry parsed in
+  let expected_target =
+    match
+      List.filter
+        (fun (declaration : Model.declaration) ->
+          declaration.privacy_role = Model.Public_ledger_output)
+        model_program.Model.declarations
+    with
+    | [ declaration ] -> declaration.compact_name
+    | declarations ->
+        failwith
+          (Printf.sprintf
+             "%s expected one model public ledger output, got %d" label
+             (List.length declarations))
+  in
   let matching_declarations =
     ir.Cabol_midnight.Midnight_ir.declarations
     |> List.filter
          (fun (declaration : Cabol_midnight.Midnight_ir.declaration) ->
-           String.equal declaration.compact_name "current_field")
+           String.equal declaration.compact_name expected_target)
   in
   (match matching_declarations with
   | [ declaration ]
@@ -4764,13 +4850,13 @@ let assert_midnight_branch_field_ledger_write_ir label model_program
   | [ declaration ] ->
       failwith
         (Printf.sprintf
-           "%s expected current_field to lower as ledger storage, got %s"
-           label
+           "%s expected %s to lower as ledger storage, got %s" label
+           expected_target
            (Cabol_midnight.Midnight_ir.storage_to_string declaration.storage))
   | declarations ->
       failwith
-        (Printf.sprintf "%s expected one lowered current_field, got %d" label
-           (List.length declarations)));
+        (Printf.sprintf "%s expected one lowered %s, got %d" label
+           expected_target (List.length declarations)));
   match (model_statement, circuit.Cabol_midnight.Midnight_ir.body) with
   | ( Model.Stmt_if
         {
@@ -7211,6 +7297,82 @@ let assert_generated_model_skeleton () =
       ("then_field", `Field_text "42");
       ("else_field", `Field_text "77");
     ];
+  let branch_boolean =
+    Model.midnight_branch_same_target_ledger_boolean_program ()
+  in
+  assert_model_ids_nonempty "midnight branch Boolean ledger write model"
+    branch_boolean;
+  assert_target "midnight branch Boolean ledger write model"
+    "MIDNIGHT-ZKIR-V1" branch_boolean;
+  assert_backend "midnight branch Boolean ledger write model"
+    "official-direct-zkir" branch_boolean;
+  (match branch_boolean.declarations with
+  | [ ledger_output; selector; then_flag; else_flag ] ->
+      if ledger_output.semantic_domain <> Model.Domain_boolean then
+        failwith
+          "midnight branch Boolean ledger write output must preserve Boolean domain";
+      if ledger_output.privacy_role <> Model.Public_ledger_output then
+        failwith
+          "midnight branch Boolean ledger write output must be a public ledger output";
+      if selector.semantic_domain <> Model.Domain_integer then
+        failwith
+          "midnight branch Boolean ledger write selector must preserve integer domain";
+      if then_flag.semantic_domain <> Model.Domain_boolean then
+        failwith
+          "midnight branch Boolean ledger write THEN-FLAG must preserve Boolean domain";
+      if else_flag.semantic_domain <> Model.Domain_boolean then
+        failwith
+          "midnight branch Boolean ledger write ELSE-FLAG must preserve Boolean domain"
+  | _ ->
+      failwith
+        "midnight branch Boolean ledger write model must contain four declarations");
+  assert_model_scenario_names "midnight branch Boolean ledger write scenarios"
+    [ "verified-branch-boolean-ledger-write-success" ] branch_boolean;
+  assert_entry_scenario_inputs "midnight branch Boolean ledger write scenarios"
+    branch_boolean "verified-branch-boolean-ledger-write-success"
+    [
+      ("selector", `Integer 1);
+      ("then_flag", `Boolean true);
+      ("else_flag", `Boolean false);
+    ];
+  let branch_bytes =
+    Model.midnight_branch_same_target_ledger_bytes_program ()
+  in
+  assert_model_ids_nonempty "midnight branch bytes ledger write model"
+    branch_bytes;
+  assert_target "midnight branch bytes ledger write model" "MIDNIGHT-ZKIR-V1"
+    branch_bytes;
+  assert_backend "midnight branch bytes ledger write model"
+    "official-direct-zkir" branch_bytes;
+  (match branch_bytes.declarations with
+  | [ ledger_output; selector; then_key; else_key ] ->
+      if ledger_output.semantic_domain <> Model.Domain_byte_vector then
+        failwith
+          "midnight branch bytes ledger write output must preserve byte-vector domain";
+      if ledger_output.privacy_role <> Model.Public_ledger_output then
+        failwith
+          "midnight branch bytes ledger write output must be a public ledger output";
+      if selector.semantic_domain <> Model.Domain_integer then
+        failwith
+          "midnight branch bytes ledger write selector must preserve integer domain";
+      if then_key.semantic_domain <> Model.Domain_byte_vector then
+        failwith
+          "midnight branch bytes ledger write THEN-KEY must preserve byte-vector domain";
+      if else_key.semantic_domain <> Model.Domain_byte_vector then
+        failwith
+          "midnight branch bytes ledger write ELSE-KEY must preserve byte-vector domain"
+  | _ ->
+      failwith
+        "midnight branch bytes ledger write model must contain four declarations");
+  assert_model_scenario_names "midnight branch bytes ledger write scenarios"
+    [ "verified-branch-bytes-ledger-write-success" ] branch_bytes;
+  assert_entry_scenario_inputs "midnight branch bytes ledger write scenarios"
+    branch_bytes "verified-branch-bytes-ledger-write-success"
+    [
+      ("selector", `Integer 1);
+      ("then_key", `Bytes_hex Model.midnight_branch_then_key_hex);
+      ("else_key", `Bytes_hex Model.midnight_branch_else_key_hex);
+    ];
   let byte_identity = Model.midnight_byte_identity_program () in
   assert_model_ids_nonempty "midnight byte identity model" byte_identity;
     assert_target "midnight byte identity model" "MIDNIGHT-ZKIR-V1"
@@ -8800,6 +8962,10 @@ let assert_generated_model_invariants () =
       (Model.midnight_disclosed_ledger_field_program ());
     assert_program_valid "midnight branch Field ledger write model"
       (Model.midnight_branch_same_target_ledger_field_program ());
+    assert_program_valid "midnight branch Boolean ledger write model"
+      (Model.midnight_branch_same_target_ledger_boolean_program ());
+    assert_program_valid "midnight branch bytes ledger write model"
+      (Model.midnight_branch_same_target_ledger_bytes_program ());
     assert_program_valid "midnight Field identity model"
       (Model.midnight_field_identity_program ());
     assert_program_valid "midnight byte identity model"
@@ -9058,6 +9224,54 @@ let assert_generated_model_positive_renderers () =
       "MIDNIGHT-ZKIR-V1" branch_field;
     assert_positive_parser_intent "midnight branch Field ledger write renderer"
       branch_field_model branch_field;
+    let branch_boolean_model =
+      Model.midnight_branch_same_target_ledger_boolean_program ()
+    in
+    let branch_boolean =
+      render_positive_or_fail "midnight branch Boolean ledger write model"
+        branch_boolean_model
+    in
+    assert_contains_text "midnight branch Boolean ledger write renderer"
+      "01  CURRENT-FLAG PIC BOOLEAN." branch_boolean.source;
+    assert_contains_text "midnight branch Boolean ledger write renderer"
+      "05  THEN-FLAG PIC BOOLEAN." branch_boolean.source;
+    assert_contains_text "midnight branch Boolean ledger write renderer"
+      "05  ELSE-FLAG PIC BOOLEAN." branch_boolean.source;
+    assert_contains_text "midnight branch Boolean ledger write renderer"
+      "ENTRY-POINT SET-FLAG-SELECTED USING SELECTOR THEN-FLAG ELSE-FLAG."
+      branch_boolean.source;
+    assert_contains_text "midnight branch Boolean ledger write renderer"
+      "MOVE THEN-FLAG TO CURRENT-FLAG WITH DISCLOSURE" branch_boolean.source;
+    assert_contains_text "midnight branch Boolean ledger write renderer"
+      "MOVE ELSE-FLAG TO CURRENT-FLAG WITH DISCLOSURE" branch_boolean.source;
+    assert_rendered_target "midnight branch Boolean ledger write renderer"
+      "MIDNIGHT-ZKIR-V1" branch_boolean;
+    assert_positive_parser_intent "midnight branch Boolean ledger write renderer"
+      branch_boolean_model branch_boolean;
+    let branch_bytes_model =
+      Model.midnight_branch_same_target_ledger_bytes_program ()
+    in
+    let branch_bytes =
+      render_positive_or_fail "midnight branch bytes ledger write model"
+        branch_bytes_model
+    in
+    assert_contains_text "midnight branch bytes ledger write renderer"
+      "01  CURRENT-KEY OCTET-VECTOR LENGTH 32." branch_bytes.source;
+    assert_contains_text "midnight branch bytes ledger write renderer"
+      "05  THEN-KEY OCTET-VECTOR LENGTH 32." branch_bytes.source;
+    assert_contains_text "midnight branch bytes ledger write renderer"
+      "05  ELSE-KEY OCTET-VECTOR LENGTH 32." branch_bytes.source;
+    assert_contains_text "midnight branch bytes ledger write renderer"
+      "ENTRY-POINT SET-KEY-SELECTED USING SELECTOR THEN-KEY ELSE-KEY."
+      branch_bytes.source;
+    assert_contains_text "midnight branch bytes ledger write renderer"
+      "MOVE THEN-KEY TO CURRENT-KEY WITH DISCLOSURE" branch_bytes.source;
+    assert_contains_text "midnight branch bytes ledger write renderer"
+      "MOVE ELSE-KEY TO CURRENT-KEY WITH DISCLOSURE" branch_bytes.source;
+    assert_rendered_target "midnight branch bytes ledger write renderer"
+      "MIDNIGHT-ZKIR-V1" branch_bytes;
+    assert_positive_parser_intent "midnight branch bytes ledger write renderer"
+      branch_bytes_model branch_bytes;
     let byte_identity_model = Model.midnight_byte_identity_program () in
     let byte_identity =
       render_positive_or_fail "midnight byte identity model"
@@ -13785,6 +13999,10 @@ let generated_proof_output_value label scenario ~section ~circuit ~index row =
       replay_value_bytes_hex base_secret_hex
   | "ledgerWrites", ("set_field" | "set_field_selected"), "field" ->
       replay_value_integer "42"
+  | "ledgerWrites", "set_flag_selected", "boolean" ->
+      replay_value_boolean true
+  | "ledgerWrites", "set_key_selected", "bytes" ->
+      replay_value_bytes_hex Model.midnight_branch_then_key_hex
   | "ledgerWrites", "post", "bytes" ->
       replay_value_bytes_hex bulletin_author_hex
   | "ledgerWrites", "post_message", "uint" -> replay_value_integer "1"
@@ -13925,6 +14143,8 @@ let generated_proof_runner_circuits_for_scenario = function
   | Verified_disclosed_bytes_success -> [ "set_key" ]
   | Verified_disclosed_field_success -> [ "set_field" ]
   | Verified_branch_field_ledger_write_success -> [ "set_field_selected" ]
+  | Verified_branch_boolean_ledger_write_success -> [ "set_flag_selected" ]
+  | Verified_branch_bytes_ledger_write_success -> [ "set_key_selected" ]
   | Verified_witness_hash_disclose_success -> [ "post" ]
   | Verified_ledger_success -> [ "read_value" ]
   | Verified_ledger_bytes_success -> [ "read_key" ]
@@ -17687,6 +17907,14 @@ let replay_program_for_scenario = function
       parse_rendered_source "verified branch Field ledger write model"
         (render_positive_or_fail "verified branch Field ledger write model"
            (Model.midnight_branch_same_target_ledger_field_program ()))
+  | Verified_branch_boolean_ledger_write_success ->
+      parse_rendered_source "verified branch Boolean ledger write model"
+        (render_positive_or_fail "verified branch Boolean ledger write model"
+           (Model.midnight_branch_same_target_ledger_boolean_program ()))
+  | Verified_branch_bytes_ledger_write_success ->
+      parse_rendered_source "verified branch bytes ledger write model"
+        (render_positive_or_fail "verified branch bytes ledger write model"
+           (Model.midnight_branch_same_target_ledger_bytes_program ()))
   | Verified_witness_hash_disclose_success | Witness_hash_short_return ->
       parse_rendered_source "verified witness hash disclosure model"
         (render_positive_or_fail "verified witness hash disclosure model"
@@ -17999,6 +18227,14 @@ let abi_generated_single_replay_input scenario abi =
       failwith
         (scenario_name scenario
        ^ " must be routed through a generated model replay scenario")
+  | Verified_branch_boolean_ledger_write_success ->
+      failwith
+        (scenario_name scenario
+       ^ " must be routed through a generated model replay scenario")
+  | Verified_branch_bytes_ledger_write_success ->
+      failwith
+        (scenario_name scenario
+       ^ " must be routed through a generated model replay scenario")
   | Verified_witness_hash_disclose_success | Witness_hash_short_return ->
       failwith
         (scenario_name scenario
@@ -18139,6 +18375,10 @@ let compile_midnight_replay_scenario scenario iteration =
         generated_proof_runner_script scenario abi
     | Verified_branch_field_ledger_write_success ->
         generated_proof_runner_script scenario abi
+    | Verified_branch_boolean_ledger_write_success ->
+        generated_proof_runner_script scenario abi
+    | Verified_branch_bytes_ledger_write_success ->
+        generated_proof_runner_script scenario abi
     | Verified_witness_hash_disclose_success ->
         generated_proof_runner_script scenario abi
     | Verified_ledger_success -> generated_proof_runner_script scenario abi
@@ -18242,6 +18482,8 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verified_bulletin_bundle_success | Verified_disclosed_write_success
     | Verified_disclosed_bytes_success | Verified_disclosed_field_success
     | Verified_branch_field_ledger_write_success
+    | Verified_branch_boolean_ledger_write_success
+    | Verified_branch_bytes_ledger_write_success
     | Verified_witness_hash_disclose_success | Witness_hash_short_return
     | Verified_ledger_success
     | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
@@ -18817,8 +19059,10 @@ let assert_replay_artifact scenario json =
   | Verification_success_conflict | Verification_success_not_boolean
   | Verifier_reject | Contract_reject ->
       assert_entry_argument_replay_input_row scenario json
-  | Verified_branch_field_ledger_write_success ->
-      assert_branch_field_ledger_write_replay_input_rows json
+  | Verified_branch_field_ledger_write_success
+  | Verified_branch_boolean_ledger_write_success
+  | Verified_branch_bytes_ledger_write_success ->
+      assert_branch_ledger_write_replay_input_rows scenario json
   | Verified_string_fixed_byte_concat_success ->
       assert_string_concat_replay_input_rows scenario json
   | Verified_runtime_string_delimiter_success
@@ -18852,6 +19096,8 @@ let assert_replay_artifact scenario json =
   | Successful_replay | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_branch_field_ledger_write_success
+  | Verified_branch_boolean_ledger_write_success
+  | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
@@ -18921,8 +19167,10 @@ let assert_replay_artifact scenario json =
           "official-proof-runner-replay-incomplete-proof-circuit-coverage";
         ]
         json
-  | Verified_branch_field_ledger_write_success ->
-      assert_branch_field_ledger_write_replay_artifact json
+  | Verified_branch_field_ledger_write_success
+  | Verified_branch_boolean_ledger_write_success
+  | Verified_branch_bytes_ledger_write_success ->
+      assert_branch_ledger_write_replay_artifact scenario json
   | Verified_bulletin_bundle_success ->
       assert_bulletin_bundle_replay_artifact json
   | _ -> ());
@@ -18962,6 +19210,8 @@ let assert_replay_artifact scenario json =
   | Successful_replay | Verified_success | Verified_disclosed_write_success
   | Verified_disclosed_bytes_success | Verified_disclosed_field_success
   | Verified_branch_field_ledger_write_success
+  | Verified_branch_boolean_ledger_write_success
+  | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_byte_constant_success

@@ -3135,6 +3135,90 @@ let midnight_branch_else_field_declaration =
     boundary_phase = Phase_input_adapter;
   }
 
+let midnight_branch_current_boolean_output_declaration =
+  {
+    declaration_id = "model:decl:midnight:branch:boolean:current-flag-output";
+    source_name = "CURRENT-FLAG";
+    compact_name = "current_flag";
+    spelling = spelling "01 CURRENT-FLAG PIC BOOLEAN.";
+    canonical_pic = Some "PIC BOOLEAN";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_boolean;
+    privacy_role = Public_ledger_output;
+    boundary_phase = Phase_artifact_lifecycle;
+  }
+
+let midnight_branch_then_boolean_declaration =
+  {
+    declaration_id = "model:decl:midnight:branch:boolean:then-flag";
+    source_name = "THEN-FLAG";
+    compact_name = "then_flag";
+    spelling = spelling "05 THEN-FLAG PIC BOOLEAN.";
+    canonical_pic = Some "PIC BOOLEAN";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_boolean;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_branch_else_boolean_declaration =
+  {
+    declaration_id = "model:decl:midnight:branch:boolean:else-flag";
+    source_name = "ELSE-FLAG";
+    compact_name = "else_flag";
+    spelling = spelling "05 ELSE-FLAG PIC BOOLEAN.";
+    canonical_pic = Some "PIC BOOLEAN";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_boolean;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_branch_current_bytes_output_declaration =
+  {
+    declaration_id = "model:decl:midnight:branch:bytes:current-key-output";
+    source_name = "CURRENT-KEY";
+    compact_name = "current_key";
+    spelling = spelling "01 CURRENT-KEY OCTET-VECTOR LENGTH 32.";
+    canonical_pic = Some "PIC X(32)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Public_ledger_output;
+    boundary_phase = Phase_artifact_lifecycle;
+  }
+
+let midnight_branch_then_bytes_declaration =
+  {
+    declaration_id = "model:decl:midnight:branch:bytes:then-key";
+    source_name = "THEN-KEY";
+    compact_name = "then_key";
+    spelling = spelling "05 THEN-KEY OCTET-VECTOR LENGTH 32.";
+    canonical_pic = Some "PIC X(32)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_branch_else_bytes_declaration =
+  {
+    declaration_id = "model:decl:midnight:branch:bytes:else-key";
+    source_name = "ELSE-KEY";
+    compact_name = "else_key";
+    spelling = spelling "05 ELSE-KEY OCTET-VECTOR LENGTH 32.";
+    canonical_pic = Some "PIC X(32)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_branch_then_key_hex =
+  "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+
+let midnight_branch_else_key_hex =
+  "f0e1d2c3b4a5968778695a4b3c2d1e0f102132435465768798a9bacbdcedfe0f"
+
 let midnight_identity_source_field_declaration =
   {
     declaration_id = "model:decl:midnight:field-identity:source-field";
@@ -4911,6 +4995,320 @@ let midnight_branch_same_target_ledger_field_program () =
           ledger_writes = [ "current_field" ];
         };
   }
+
+let midnight_branch_same_target_ledger_variant_program ~kind ~program_id
+    ~contract_name ~entry_id ~entry_source_name ~entry_compact_name
+    ~abi_fixture_name ~(ledger_output : declaration)
+    ~(then_declaration : declaration) ~(else_declaration : declaration)
+    ~scenario_name ~then_value ~else_value =
+  let selector =
+    Expr_variable
+      {
+        expression_id =
+          Printf.sprintf "model:expr:midnight:branch:%s:selector" kind;
+        compact_name = "selector";
+      }
+  in
+  let selector_equals_one =
+    Expr_intrinsic_call
+      {
+        expression_id =
+          Printf.sprintf "model:expr:midnight:branch:%s:selector-equals-one"
+            kind;
+        spelling = spelling "SELECTOR EQUAL 1";
+        intrinsic_name = "EQUAL";
+        arguments =
+          [
+            selector;
+            Expr_integer
+              {
+                expression_id =
+                  Printf.sprintf
+                    "model:expr:midnight:branch:%s:selector-one" kind;
+                value = 1;
+              };
+          ];
+        semantic_domain = Domain_boolean;
+      }
+  in
+  let then_source =
+    Expr_variable
+      {
+        expression_id =
+          Printf.sprintf "model:expr:midnight:branch:%s:%s" kind
+            then_declaration.compact_name;
+        compact_name = then_declaration.compact_name;
+      }
+  in
+  let else_source =
+    Expr_variable
+      {
+        expression_id =
+          Printf.sprintf "model:expr:midnight:branch:%s:%s" kind
+            else_declaration.compact_name;
+        compact_name = else_declaration.compact_name;
+      }
+  in
+  let current_target arm =
+    Expr_variable
+      {
+        expression_id =
+          Printf.sprintf "model:expr:midnight:branch:%s:%s-%s" kind arm
+            ledger_output.compact_name;
+        compact_name = ledger_output.compact_name;
+      }
+  in
+  let then_disclose =
+    Stmt_disclose
+      {
+        statement_id =
+          Printf.sprintf "model:stmt:midnight:branch:%s:then-disclose" kind;
+        source = then_source;
+        target = current_target "then";
+        spelling =
+          spelling
+            (Printf.sprintf "MOVE %s TO %s WITH DISCLOSURE"
+               then_declaration.source_name ledger_output.source_name);
+      }
+  in
+  let else_disclose =
+    Stmt_disclose
+      {
+        statement_id =
+          Printf.sprintf "model:stmt:midnight:branch:%s:else-disclose" kind;
+        source = else_source;
+        target = current_target "else";
+        spelling =
+          spelling
+            (Printf.sprintf "MOVE %s TO %s WITH DISCLOSURE"
+               else_declaration.source_name ledger_output.source_name);
+      }
+  in
+  let branch =
+    Stmt_if
+      {
+        statement_id =
+          Printf.sprintf "model:stmt:midnight:branch:%s:selector-if" kind;
+        condition = selector_equals_one;
+        then_statements = [ then_disclose ];
+        else_statements = [ else_disclose ];
+        spelling = spelling "IF SELECTOR EQUAL 1";
+      }
+  in
+  let success_outcome suffix =
+    Expect_success
+      {
+        outcome_id =
+          Printf.sprintf "model:outcome:midnight:branch-%s:%s" kind suffix;
+        return_value = None;
+        ledger_writes = [ ledger_output.compact_name ];
+      }
+  in
+  let entry =
+    {
+      entry_id;
+      source_name = entry_source_name;
+      compact_name = entry_compact_name;
+      public_arguments =
+        [
+          midnight_branch_selector_declaration;
+          then_declaration;
+          else_declaration;
+        ];
+      statements =
+        [
+          branch;
+          Stmt_exit_circuit
+            {
+              statement_id =
+                Printf.sprintf "model:stmt:midnight:branch:%s:exit" kind;
+            };
+        ];
+      expected_outcome = success_outcome "entry:success";
+    }
+  in
+  let success_scenario =
+    {
+      scenario_id =
+        Printf.sprintf "model:scenario:midnight:branch-%s-ledger-write:success"
+          kind;
+      scenario_name;
+      entry_point = entry_compact_name;
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name; entry_name = entry_source_name };
+      inputs =
+        [
+          {
+            input_id =
+              Printf.sprintf
+                "model:input:midnight:branch-%s-ledger-write:selector" kind;
+            compact_name = "selector";
+            value =
+              Scenario_integer
+                {
+                  value_id =
+                    Printf.sprintf
+                      "model:value:midnight:branch-%s-ledger-write:selector"
+                      kind;
+                  value = 1;
+                };
+            declaration = midnight_branch_selector_declaration;
+          };
+          {
+            input_id =
+              Printf.sprintf
+                "model:input:midnight:branch-%s-ledger-write:%s" kind
+                then_declaration.compact_name;
+            compact_name = then_declaration.compact_name;
+            value = then_value;
+            declaration = then_declaration;
+          };
+          {
+            input_id =
+              Printf.sprintf
+                "model:input:midnight:branch-%s-ledger-write:%s" kind
+                else_declaration.compact_name;
+            compact_name = else_declaration.compact_name;
+            value = else_value;
+            declaration = else_declaration;
+          };
+        ];
+      expected_outcome = success_outcome "scenario:success";
+    }
+  in
+  {
+    program_id;
+    contract_name;
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id =
+            Printf.sprintf "model:division:midnight:branch-%s:environment"
+              kind;
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  Printf.sprintf
+                    "model:section:midnight:branch-%s:configuration" kind;
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id =
+            Printf.sprintf "model:division:midnight:branch-%s:data" kind;
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  Printf.sprintf
+                    "model:section:midnight:branch-%s:ledger-storage" kind;
+                section_kind = Ledger_storage_section;
+                declarations = [ ledger_output ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id =
+            Printf.sprintf "model:division:midnight:branch-%s:procedure"
+              kind;
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id =
+                  Printf.sprintf "model:section:midnight:branch-%s:entry"
+                    kind;
+                section_kind = Linkage_section;
+                declarations =
+                  [
+                    midnight_branch_selector_declaration;
+                    then_declaration;
+                    else_declaration;
+                  ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [
+        ledger_output;
+        midnight_branch_selector_declaration;
+        then_declaration;
+        else_declaration;
+      ];
+    entry_points = [ entry ];
+    scenarios = [ success_scenario ];
+    expected_outcome = success_outcome "program";
+  }
+
+let midnight_branch_same_target_ledger_boolean_program () =
+  midnight_branch_same_target_ledger_variant_program ~kind:"boolean"
+    ~program_id:"model:program:midnight:branch-boolean-ledger-write"
+    ~contract_name:"BRANCH-SAME-TARGET-LEDGER-BOOLEAN-OFFICIAL"
+    ~entry_id:"model:entry:midnight:set-flag-selected"
+    ~entry_source_name:"SET-FLAG-SELECTED"
+    ~entry_compact_name:"set_flag_selected"
+    ~abi_fixture_name:"branch-boolean-ledger-write"
+    ~ledger_output:midnight_branch_current_boolean_output_declaration
+    ~then_declaration:midnight_branch_then_boolean_declaration
+    ~else_declaration:midnight_branch_else_boolean_declaration
+    ~scenario_name:"verified-branch-boolean-ledger-write-success"
+    ~then_value:
+      (Scenario_boolean
+         {
+           value_id =
+             "model:value:midnight:branch-boolean-ledger-write:then-flag";
+           value = true;
+         })
+    ~else_value:
+      (Scenario_boolean
+         {
+           value_id =
+             "model:value:midnight:branch-boolean-ledger-write:else-flag";
+           value = false;
+         })
+
+let midnight_branch_same_target_ledger_bytes_program () =
+  midnight_branch_same_target_ledger_variant_program ~kind:"bytes"
+    ~program_id:"model:program:midnight:branch-bytes-ledger-write"
+    ~contract_name:"BRANCH-SAME-TARGET-LEDGER-BYTES-OFFICIAL"
+    ~entry_id:"model:entry:midnight:set-key-selected"
+    ~entry_source_name:"SET-KEY-SELECTED"
+    ~entry_compact_name:"set_key_selected"
+    ~abi_fixture_name:"branch-bytes-ledger-write"
+    ~ledger_output:midnight_branch_current_bytes_output_declaration
+    ~then_declaration:midnight_branch_then_bytes_declaration
+    ~else_declaration:midnight_branch_else_bytes_declaration
+    ~scenario_name:"verified-branch-bytes-ledger-write-success"
+    ~then_value:
+      (Scenario_bytes_hex
+         {
+           value_id =
+             "model:value:midnight:branch-bytes-ledger-write:then-key";
+           bytes_hex = midnight_branch_then_key_hex;
+           semantic_domain = Domain_byte_vector;
+           private_payload = false;
+         })
+    ~else_value:
+      (Scenario_bytes_hex
+         {
+           value_id =
+             "model:value:midnight:branch-bytes-ledger-write:else-key";
+           bytes_hex = midnight_branch_else_key_hex;
+           semantic_domain = Domain_byte_vector;
+           private_payload = false;
+         })
 
 let midnight_byte_identity_program () =
   let source_value =

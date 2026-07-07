@@ -3820,6 +3820,12 @@ let proof_runner_raw_expectations =
       "DISCLOSED-LEDGER-FIELD-OFFICIAL";
     proof_runner_verified ~scenario:"verified-branch-field-ledger-write-success"
       "BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL";
+    proof_runner_verified
+      ~scenario:"verified-branch-boolean-ledger-write-success"
+      "BRANCH-SAME-TARGET-LEDGER-BOOLEAN-OFFICIAL";
+    proof_runner_verified
+      ~scenario:"verified-branch-bytes-ledger-write-success"
+      "BRANCH-SAME-TARGET-LEDGER-BYTES-OFFICIAL";
     proof_runner_verified ~scenario:"verified-witness-hash-disclose-success"
       "WITNESS-HASH-DISCLOSE-OFFICIAL";
     proof_runner_input_failure ~scenario:"witness-hash-short-return"

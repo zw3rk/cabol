@@ -660,7 +660,8 @@ let branch_disclosure_compacts = function
       Some (source.compact_name, target.compact_name)
   | _ -> None
 
-let render_branch_if_statement program = function
+let render_branch_if_statement ~then_compact ~else_compact ~target_compact
+    program = function
   | Model.Stmt_if
       {
         condition;
@@ -680,10 +681,12 @@ let render_branch_if_statement program = function
       | ( Ok condition_source,
           Ok then_line,
           Ok else_line,
-          Some ("then_field", then_target),
-          Some ("else_field", else_target) )
-        when String.equal then_target "current_field"
-             && String.equal else_target "current_field" ->
+          Some (then_source, then_target),
+          Some (else_source, else_target) )
+        when String.equal then_source then_compact
+             && String.equal else_source else_compact
+             && String.equal then_target target_compact
+             && String.equal else_target target_compact ->
           Ok
             [
               Printf.sprintf "    IF %s" condition_source;
@@ -702,8 +705,9 @@ let render_branch_if_statement program = function
               render_error ~model_id:program.Model.program_id
                 ~code:"CABOL-RENDER-SHAPE"
                 ~message:
-                  "Midnight branch ledger-write renderer expects THEN-FIELD \
-                   and ELSE-FIELD disclosed to CURRENT-FIELD";
+                  "Midnight branch ledger-write renderer expects both branch \
+                   arms to disclose their selected source to the same ledger \
+                   target";
             ])
   | Model.Stmt_if { statement_id; _ } ->
       Error
@@ -733,11 +737,11 @@ let render_branch_if_statement program = function
                EXIT-CIRCUIT";
         ]
 
-let render_midnight_branch_same_target_ledger_field_program program =
+let render_midnight_branch_same_target_ledger_program program =
   match program.Model.entry_points with
   | [ entry ] -> (
       match (entry.public_arguments, entry.statements) with
-      | ( [ selector; then_field; else_field ],
+      | ( [ selector; then_argument; else_argument ],
           [ branch; Model.Stmt_exit_circuit _ ] ) -> (
           let ledger_outputs =
             program.declarations
@@ -748,20 +752,31 @@ let render_midnight_branch_same_target_ledger_field_program program =
             ( ledger_outputs,
               render_declaration_list render_declaration ledger_outputs,
               render_declaration ~level:"    05" selector,
-              render_declaration ~level:"    05" then_field,
-              render_declaration ~level:"    05" else_field,
-              render_branch_if_statement program branch )
+              render_declaration ~level:"    05" then_argument,
+              render_declaration ~level:"    05" else_argument,
+              match ledger_outputs with
+              | [ ledger_output ] ->
+                  render_branch_if_statement
+                    ~then_compact:then_argument.compact_name
+                    ~else_compact:else_argument.compact_name
+                    ~target_compact:ledger_output.compact_name program branch
+              | _ ->
+                  Error
+                    [
+                      render_error ~model_id:program.Model.program_id
+                        ~code:"CABOL-RENDER-SHAPE"
+                        ~message:
+                          "Midnight branch ledger-write renderer expects one \
+                           public ledger output target";
+                    ] )
           with
-          | ( [ ledger_output ],
+          | ( [ _ledger_output ],
               Ok [ ledger_line ],
               Ok selector_line,
               Ok then_line,
               Ok else_line,
               Ok branch_lines )
-            when String.equal ledger_output.compact_name "current_field"
-                 && String.equal selector.compact_name "selector"
-                 && String.equal then_field.compact_name "then_field"
-                 && String.equal else_field.compact_name "else_field" ->
+            when String.equal selector.compact_name "selector" ->
               let source =
                 concat_lines
                   ([
@@ -785,8 +800,9 @@ let render_midnight_branch_same_target_ledger_field_program program =
                      "";
                      "PROCEDURE DIVISION.";
                      Printf.sprintf
-                       "ENTRY-POINT %s USING SELECTOR THEN-FIELD ELSE-FIELD."
-                       entry.source_name;
+                       "ENTRY-POINT %s USING %s %s %s." entry.source_name
+                       selector.source_name then_argument.source_name
+                       else_argument.source_name;
                    ]
                   @ branch_lines
                   @ [
@@ -4075,7 +4091,11 @@ let render_midnight_program program =
   else if
     String.equal program.Model.program_id
       "model:program:midnight:branch-field-ledger-write"
-  then render_midnight_branch_same_target_ledger_field_program program
+    || String.equal program.Model.program_id
+         "model:program:midnight:branch-boolean-ledger-write"
+    || String.equal program.Model.program_id
+         "model:program:midnight:branch-bytes-ledger-write"
+  then render_midnight_branch_same_target_ledger_program program
   else if
     String.equal program.Model.program_id
       "model:program:midnight:string-fixed-byte-concat"

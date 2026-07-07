@@ -190,9 +190,10 @@ entry argument from the lowered `inputAdapterContract`, emits one
 validates the redacted map proof-output row against
 `proofRunnerOutputContract`, and is exact-recognized by production
 `cabol replay` for both wrapper and raw artifacts. The later guarded
-delta follow-up extends the default proof-runner replay matrix to
-sixty-five scenarios. A retained run validates 65 wrappers plus 65
-embedded raw artifacts, with 130 exact replays and zero generic entries.
+delta and selected branch follow-ups extend the default proof-runner
+replay matrix to sixty-seven scenarios. A retained run validates 67
+wrappers plus 67 embedded raw artifacts, with 134 exact replays and zero
+generic entries.
 
 2026-07-08 Midnight map proof-output model-ownership follow-up: the
 positive disclosed map assignment/add/subtract proof-output preflight is
@@ -226,8 +227,8 @@ the first verified byte-vector `FUNCTION IDENTITY` replay that is not
 `OCTET-VECTOR LENGTH 5`, preserves the intrinsic-function source form,
 owns the `0102030405` public entry-argument scenario, and projects the
 return proof-output as `Bytes<5>`. The default proof-runner replay
-matrix is now sixty-five scenarios after the guarded delta follow-up,
-with 130 exact retained replay entries.
+matrix is now sixty-seven scenarios after the guarded delta and selected
+branch follow-ups, with 134 exact retained replay entries.
 
 2026-07-04 Midnight vector follow-up: `LINKAGE SECTION` elementary
 `OCCURS N TIMES` arguments now carry static vector metadata through the
@@ -350,6 +351,20 @@ the branch emits a `cond_select`, writes one `ledger-write` output with
 `fieldByteWidths: [ 32 ]`, validates structured scalar Field proof
 outputs, and promotes through verified official-direct replay for both
 arms.
+
+2026-07-08 Midnight selected branch replay-ownership follow-up:
+generated proof-runner replay now owns the already-promoted selected
+same-target ledger-write Boolean and exact `Bytes<32>` cases.
+`BRANCH-SAME-TARGET-LEDGER-BOOLEAN-OFFICIAL` renders `PIC BOOLEAN`
+`CURRENT-FLAG` / `THEN-FLAG` / `ELSE-FLAG`, uses `selector=1`, and
+validates a structured Boolean `ledgerWrites/current_flag` proof output.
+`BRANCH-SAME-TARGET-LEDGER-BYTES-OFFICIAL` renders
+`OCTET-VECTOR LENGTH 32` `CURRENT-KEY` / `THEN-KEY` / `ELSE-KEY`,
+preserves byte-vector semantic domains in typed scenario values, and
+validates the exact `Bytes<32>` branch proof output. The default
+proof-runner replay matrix is now 67 scenarios; retained replay-file and
+production `cabol replay` validation cover 67 wrappers plus 67 raw
+artifacts, with 134 exact replays and zero generic entries.
 
 2026-07-04 Midnight packed byte-split follow-up:
 `SLICE-BYTES(1, 1, SOURCE-VALUE)` over a fixed public `Bytes<N>` /
@@ -4844,7 +4859,7 @@ map-proof, map-lookup fail-closed, and direct-emitter invalid replay
 files. The generated proof-runner replay-schema property now also
 checks proof-runner `machineDiagnostics` rows by stable phase, code,
 redaction status, section/name location metadata, artifact location, and
-contract/status/outcome for every one of its sixty-five scenarios. It
+contract/status/outcome for every one of its sixty-seven scenarios. It
 distinguishes zero-diagnostic verified successes, the two untrusted
 verification diagnostics for an unpinned runner, input-adapter
 validation failures including generated exact byte-vector short-input and
@@ -6489,7 +6504,7 @@ from its typed model and positive renderer: `WITNESS-STORAGE`,
 `FUNCTION PERSISTENT-HASH(...)` assignment, disclosed
 `AUTHOR-PUBLIC-KEY`, a redacted `witnessReturns` replay row, and an
 `author_public_key` ledger-write proof-output row are asserted in the
-sixty-five-scenario replay-schema cycle. A generated short
+sixty-seven-scenario replay-schema cycle. A generated short
 `get_local_witness` replay row now also fails in `proof-setup` before
 proof-runner invocation, proving the same ABI-derived witness row path
 handles local witness boundary errors without exposing the private value.
@@ -6974,7 +6989,7 @@ proof-runner matrix now also report `exactReplay: true` when they are
 self-consistent and, for generated raw files, carry a
 `propertyReplay.scenario` marker that matches the known scenario
 expectation. The full generated proof-runner replay directory contains
-65 wrappers and 65 raw artifacts; production replay reports 130 exact
+67 wrappers and 67 raw artifacts; production replay reports 134 exact
 files and zero generic entries. Raw artifacts without the generated
 scenario marker still use shape-only matching and can remain generic
 when redaction leaves duplicate shapes. Production replay rejects
@@ -6988,7 +7003,10 @@ contracts, `PURE-GUARDED-UINT-INCREMENT-OFFICIAL`,
 `PURE-GUARDED-UINT-REVERSED-ADD-DELTA-OFFICIAL`,
 `PURE-GUARDED-UINT-SUBTRACT-DELTA-OFFICIAL`, and
 `PURE-CONSTANT-CONCAT-OFFICIAL`, plus
-`BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL`. The production replay
+`BRANCH-SAME-TARGET-LEDGER-FIELD-OFFICIAL`,
+`BRANCH-SAME-TARGET-LEDGER-BOOLEAN-OFFICIAL`,
+`BRANCH-SAME-TARGET-LEDGER-BYTES-OFFICIAL`, and
+`MAP-LEDGER-WRITE`. The production replay
 summary JSON now also carries additive file-count aliases (`supportedFileCount`,
 `validFileCount`, `invalidFileCount`, `skippedFileCount`,
 `unsupportedFileCount`, and `totalFileCount`) plus `exactReplayCount` and
