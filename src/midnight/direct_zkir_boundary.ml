@@ -385,7 +385,8 @@ let map_lookup_evidence_json ir map_name key_compact loc =
             ("visibility", `String "proof-witness");
             ("payloadRedacted", `Bool true);
             ( "materializationStatus",
-              `String "blocked-official-map-membership-proof-not-lowered" );
+              `String
+                "adapter-derived-membership-proof-witness-awaiting-replay" );
           ]
       in
       let selected_value_membership_binding =

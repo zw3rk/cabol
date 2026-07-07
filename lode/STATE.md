@@ -559,7 +559,8 @@ circuits, candidate blocker codes, a fixed
 `fail-closed-until-official-map-membership-semantics` promotion policy,
 and per-row proof-boundary flags such as selected-value proof input,
 snapshot-root proof input, selected-entry commitment assertion,
-duplicate-key adapter policy, and still-unbound membership proof status.
+duplicate-key adapter policy, and the staged membership proof witness
+binding.
 It deliberately does not echo replay payloads, map entries, selected key
 bytes, selected values, witness data, or generated proof artifacts. The
 CLI summary now forwards `officialDirectTextArtifact` /
@@ -568,6 +569,30 @@ CLI summary now forwards `officialDirectTextArtifact` /
 `artifactStatus.officialDirectText` SHA-256 status row; LSP Midnight
 previews expose the same summary in-memory without filesystem writes or
 official toolchain invocation.
+
+2026-07-07 Midnight MZK-K membership proof materialization slice:
+valid map lookup replay now materializes a fourth adapter-derived
+`derivedProofInputs` row with derivation kind
+`map-lookup-membership-proof`. The row is a redacted proof witness, not
+a replay-supplied public payload, and is materialized only when the
+replay adapter has both a valid snapshot-root commitment and selected-entry
+commitment material. Replay-supplied `derivedProofInputs`,
+`mapLookupEvidence`, `membershipProof`, and
+`selectedValueMembershipBinding` payloads remain rejected as
+proof-semantic spoofing. IrSource `mapLookupEvidenceLowering` rows now
+report `membershipProofInputBound: true`,
+`membershipProofWitnessInputMaterialized: true`,
+`membershipProofBound: false`,
+`membershipProofStatus:
+adapter-membership-proof-witness-input-materialized`, and remove
+`official-irsource-map-lookup-membership-proof-missing` from well-typed
+map lookup candidate blockers. Map lookup still does not promote:
+official membership proof constraints remain blocked as
+`official-irsource-map-lookup-membership-proof-constraints-not-lowered`,
+`selectedValueMembershipBindingStatus` remains
+`blocked-map-membership-proof-not-lowered`, and the selected-value
+membership blocker remains
+`official-irsource-map-lookup-selected-value-membership-binding-missing`.
 
 2026-07-06 Midnight MZK-Q LSP artifact-navigation parity follow-up:
 `midnightPreviewSummary` now includes additive `artifactNavigation` and
@@ -4081,12 +4106,12 @@ snapshot commitment as the bound snapshot-root proof input. It also records
 duplicate-key rejection an explicit adapter-bound fail-closed proof
 boundary rule rather than a missing IrSource blocker. The boundary,
 ABI, replay report, and IrSource evidence rows now also name the
-still-missing `membershipProof` and
-`selectedValueMembershipBinding` contracts explicitly: membership proof
-is required, not materialized, rooted in the snapshot-commitment proof
-input, tied to the selected-entry commitment proof input, and blocked as
-`blocked-official-map-membership-proof-not-lowered`; selected-value
-membership remains blocked as
+`membershipProof` and `selectedValueMembershipBinding` contracts
+explicitly: membership proof is required and now materialized as a
+redacted adapter-derived proof-witness row when the snapshot-root and
+selected-entry commitments are both available; missing root or
+selected-entry material records the corresponding unavailable status.
+Selected-value membership remains blocked as
 `blocked-map-membership-proof-not-lowered`.
 Replay validation now also treats the ABI-side map proof contract
 objects as required adapter contracts: missing or non-object
@@ -5514,19 +5539,23 @@ binds a `Bytes<32>` / `[1, 31]`
 selected-key-value-hash-asserted-against-selected-entry-commitment`,
 records `selectedEntryCommitmentAssertionOpcode: assert`, records
 `selectedEntryCommitmentReplayMaterializationStatus` for the replay
-adapter bridge, records `membershipProofBound: false` with binding kind
-`map-lookup-membership-proof`, root binding kind
+adapter bridge, records `membershipProofInputBound: true` and
+`membershipProofWitnessInputMaterialized: true` while keeping
+`membershipProofBound: false` until official map path constraints are
+lowered. The row carries binding kind `map-lookup-membership-proof`,
+input type `Bytes<32>` / `[1, 31]`, root binding kind
 `map-lookup-snapshot-commitment-proof-input`, selected-entry binding
 kind `map-lookup-selected-entry-commitment-proof-input`, status
-`blocked-official-map-membership-proof-not-lowered`, and records the
+`adapter-membership-proof-witness-input-materialized`, and records the
 `map-lookup-selected-value-membership-binding` dependency set before
 replacing the
 generic `official-irsource-opcode-unsupported:wire.expr.map-lookup`
-failure with map-specific blockers:
-`official-irsource-map-lookup-membership-proof-missing`,
+failure with map-specific blockers for unlowered membership proof
+constraints and
 `official-irsource-map-lookup-selected-value-membership-binding-missing`.
-The duplicate-key policy is now bound to the replay adapter's normalized
-map-key rejection rule and is reported as `adapterBoundEvidence`.
+The duplicate-key policy and membership evidence are now reported as
+adapter-bound evidence; official membership constraints and
+selected-value membership binding remain open.
 Replay input validation also rejects replay-supplied proof-semantic map
 fields before proof generation: top-level `derivedProofInputs` and
 `mapLookupEvidence` are rejected as proof-semantic sections, and

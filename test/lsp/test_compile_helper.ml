@@ -1033,10 +1033,17 @@ let midnight_preview_projects_map_lookup_evidence _ =
     let blockers =
       json_list_member "map lookup summary" "candidateBlockers" map_summary
     in
-    assert_bool "map lookup summary names membership proof blocker"
+    assert_bool "map lookup summary no longer names membership proof blocker"
+      (not
+         (List.exists
+            (( = )
+               (`String "official-irsource-map-lookup-membership-proof-missing"))
+            blockers));
+    assert_bool "map lookup summary names membership proof constraints blocker"
       (List.exists
          (( = )
-            (`String "official-irsource-map-lookup-membership-proof-missing"))
+            (`String
+              "official-irsource-map-lookup-membership-proof-constraints-not-lowered"))
          blockers);
     assert_bool "map lookup summary no longer names map-role blocker"
       (not
@@ -1062,7 +1069,11 @@ let midnight_preview_projects_map_lookup_evidence _ =
     assert_json_string "map lookup summary row" "loweringStatus"
       "blocked-map-proof-semantics-not-lowered" row;
     assert_json_string "map lookup summary row" "membershipProofStatus"
-      "blocked-official-map-membership-proof-not-lowered" row;
+      "adapter-membership-proof-witness-input-materialized" row;
+    assert_json_string "map lookup summary row"
+      "membershipProofSemanticBindingStatus"
+      "blocked-official-map-membership-proof-constraints-not-lowered"
+      row;
     assert_json_string "map lookup summary row"
       "selectedValueMembershipBindingStatus"
       "blocked-map-membership-proof-not-lowered" row;
@@ -1078,6 +1089,9 @@ let midnight_preview_projects_map_lookup_evidence _ =
     assert_json_bool "map lookup summary row"
       "selectedEntryCommitmentAssertionBound" true row;
     assert_json_bool "map lookup summary row" "duplicateKeyPolicyBound" true row;
+    assert_json_bool "map lookup summary row" "membershipProofInputBound" true row;
+    assert_json_bool "map lookup summary row"
+      "membershipProofWitnessInputMaterialized" true row;
     assert_json_bool "map lookup summary row" "membershipProofBound" false row
   | Error _ -> assert_failure "expected Midnight map lookup preview Ok"
 

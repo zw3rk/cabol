@@ -2017,6 +2017,13 @@ let generated_map_lookup_fail_closed_replay json payload =
                     in
                     if duplicate_key_case then base
                     else
+                      let expected_membership_status =
+                        match case_name with
+                        | "missing-map-boundary" | "missing-snapshot" ->
+                            "blocked-map-membership-proof-root-unavailable"
+                        | _ ->
+                            "blocked-map-membership-proof-selected-entry-unavailable"
+                      in
                       let base =
                         base
                         |> require_json_contains "map lookup fail-closed"
@@ -2024,7 +2031,9 @@ let generated_map_lookup_fail_closed_replay json payload =
                         |> require_json_contains "map lookup fail-closed"
                              {|"membershipProofRequired":true|} validation_json
                         |> require_json_contains "map lookup fail-closed"
-                             {|"membershipProofStatus":"blocked-official-map-membership-proof-not-lowered"|}
+                             (Printf.sprintf
+                                {|"membershipProofStatus":"%s"|}
+                                expected_membership_status)
                              validation_json
                         |> require_json_contains "map lookup fail-closed"
                              {|"selectedValueMembershipBindingStatus":"blocked-map-membership-proof-not-lowered"|}

@@ -4203,7 +4203,20 @@ let map_selected_entry_commitment_widths = [ 1; 31 ]
 let map_membership_proof_binding_kind = "map-lookup-membership-proof"
 
 let map_membership_proof_status =
-  "blocked-official-map-membership-proof-not-lowered"
+  "adapter-membership-proof-witness-input-materialized"
+
+let map_membership_proof_semantic_blocker =
+  "official-irsource-map-lookup-membership-proof-constraints-not-lowered"
+
+let map_membership_proof_semantic_status =
+  "blocked-official-map-membership-proof-constraints-not-lowered"
+
+let map_membership_proof_contract_status =
+  "adapter-derived-membership-proof-witness-awaiting-replay"
+
+let map_membership_proof_type = "Bytes<32>"
+
+let map_membership_proof_widths = [ 1; 31 ]
 
 let map_selected_value_membership_binding_kind =
   "map-lookup-selected-value-membership-binding"
@@ -4491,6 +4504,26 @@ let map_lookup_selected_entry_commitment_inputs circuit =
              | _ -> None)
          | _ -> None)
 
+let map_lookup_membership_proof_inputs circuit =
+  map_lookup_selected_entry_commitment_inputs circuit
+  |> List.map
+       (fun
+         ( instruction_id,
+           map_wire_id,
+           key_wire_id,
+           output_wire_id,
+           _key_type,
+           _value_type,
+           _key_widths,
+           _value_widths,
+           _commitment_widths )
+       ->
+       ( instruction_id,
+         map_wire_id,
+         key_wire_id,
+         output_wire_id,
+         map_membership_proof_widths ))
+
 let initialize_proof_inputs ctx circuit =
   let next_input_index = ref 0 in
   let public_input_indices = ref [] in
@@ -4617,6 +4650,17 @@ let initialize_proof_inputs ctx circuit =
       indices widths;
     public_input_indices := !public_input_indices @ indices
   in
+  let initialize_map_lookup_membership_proof
+      ( _instruction_id,
+        _map_wire_id,
+        _key_wire_id,
+        _output_wire_id,
+        widths ) =
+    let indices = allocate_input_indices widths in
+    List.iter2
+      (fun index width -> emit_constrain_bits ctx index (width * 8))
+      indices widths
+  in
   List.iter
     (initialize_wire ~binding_kind:"public-input" ~public:true)
     circuit.public_input_wire_ids;
@@ -4633,6 +4677,8 @@ let initialize_proof_inputs ctx circuit =
     (map_lookup_snapshot_commitment_inputs circuit);
   List.iter initialize_map_lookup_selected_entry_commitment
     (map_lookup_selected_entry_commitment_inputs circuit);
+  List.iter initialize_map_lookup_membership_proof
+    (map_lookup_membership_proof_inputs circuit);
   if !public_input_indices <> [] then (
     let guard = emit_load_imm ctx "01" in
     List.iter (fun index -> emit_declare_pub_input ctx index) !public_input_indices;
@@ -7464,13 +7510,15 @@ let wire_role circuit wire_id =
   | None -> None
   | Some wire -> wire.role
 
-let map_lookup_semantic_blockers ~snapshot_commitment_bound =
+let map_lookup_semantic_blockers ~snapshot_commitment_bound
+    ~membership_proof_input_bound =
   (if snapshot_commitment_bound then []
    else [ "official-irsource-map-lookup-root-binding-missing" ])
-  @ [
-      "official-irsource-map-lookup-membership-proof-missing";
-      "official-irsource-map-lookup-selected-value-membership-binding-missing";
-    ]
+  @
+  (if membership_proof_input_bound then
+     [ map_membership_proof_semantic_blocker ]
+   else [ "official-irsource-map-lookup-membership-proof-missing" ])
+  @ [ "official-irsource-map-lookup-selected-value-membership-binding-missing" ]
 
 let map_lookup_duplicate_key_policy =
   "replay-adapter-rejects-duplicate-normalized-map-keys-v1"
@@ -7665,6 +7713,28 @@ let map_lookup_snapshot_commitment_bound circuit ~instruction_id ~map_wire_id =
       && String.equal commitment_map_wire_id map_wire_id)
     (map_lookup_snapshot_commitment_inputs circuit)
 
+let map_lookup_membership_proof_input_bound circuit ~instruction_id
+    ~map_wire_id ~key_wire_id ~output_wire_id =
+  List.exists
+    (fun
+      ( candidate_instruction_id,
+        candidate_map_wire_id,
+        candidate_key_wire_id,
+        candidate_output_wire_id,
+        _widths )
+    ->
+      String.equal candidate_instruction_id instruction_id
+      && String.equal candidate_map_wire_id map_wire_id
+      && String.equal candidate_key_wire_id key_wire_id
+      && String.equal candidate_output_wire_id output_wire_id)
+    (map_lookup_membership_proof_inputs circuit)
+
+let map_lookup_membership_proof_bound circuit ~instruction_id ~map_wire_id
+    ~key_wire_id ~output_wire_id =
+  map_lookup_snapshot_commitment_bound circuit ~instruction_id ~map_wire_id
+  && map_lookup_membership_proof_input_bound circuit ~instruction_id
+       ~map_wire_id ~key_wire_id ~output_wire_id
+
 let emit_map_lookup_selected_entry_commitment_assertion ctx
     (instruction : instruction) ~key_wire_id ~output_wire_id ~key_type
     ~value_type =
@@ -7802,6 +7872,11 @@ let lower_map_lookup_instruction ctx circuit instruction =
             map_lookup_snapshot_commitment_bound circuit
               ~instruction_id:instruction.instruction_id ~map_wire_id
           in
+          let membership_proof_input_bound =
+            map_lookup_membership_proof_bound circuit
+              ~instruction_id:instruction.instruction_id ~map_wire_id
+              ~key_wire_id ~output_wire_id
+          in
           let presemantic_blockers =
             unique_strings
               (map_type_blockers @ map_wire_blockers @ key_width_blockers
@@ -7814,7 +7889,8 @@ let lower_map_lookup_instruction ctx circuit instruction =
           List.iter (add_ir_source_blocker ctx)
             (unique_strings
                (presemantic_blockers
-               @ (map_lookup_semantic_blockers ~snapshot_commitment_bound))))
+               @ (map_lookup_semantic_blockers ~snapshot_commitment_bound
+                    ~membership_proof_input_bound))))
 
 let map_insert_promoted_status = "promoted-map-output-insert-v1"
 
@@ -9614,11 +9690,17 @@ let map_lookup_static_blockers circuit instruction =
             map_lookup_snapshot_commitment_bound circuit
               ~instruction_id:instruction.instruction_id ~map_wire_id
           in
+          let membership_proof_input_bound =
+            map_lookup_membership_proof_bound circuit
+              ~instruction_id:instruction.instruction_id ~map_wire_id
+              ~key_wire_id ~output_wire_id
+          in
           unique_strings
             (map_type_blockers @ map_wire_blockers @ key_width_blockers
            @ output_width_blockers @ selected_value_input_blockers
            @ selected_entry_commitment_input_blockers
-           @ (map_lookup_semantic_blockers ~snapshot_commitment_bound)))
+           @ (map_lookup_semantic_blockers ~snapshot_commitment_bound
+                ~membership_proof_input_bound)))
 
 let field_widths_json typ =
   match field_byte_widths_for_type typ with
@@ -9718,6 +9800,20 @@ let map_lookup_lowering_evidence_json circuit =
                      (map_lookup_selected_entry_commitment_inputs circuit)
                | _ -> false
              in
+             let membership_proof_input_bound =
+               match (map_wire_id, key_wire_id, output_wire_id) with
+               | Some map_wire_id, Some key_wire_id, Some output_wire_id ->
+                   map_lookup_membership_proof_input_bound circuit
+                     ~instruction_id:instruction.instruction_id ~map_wire_id
+                     ~key_wire_id ~output_wire_id
+               | _ -> false
+             in
+             let membership_proof_input_materialized =
+               snapshot_commitment_proof_input_bound
+               && selected_entry_commitment_proof_input_bound
+               && membership_proof_input_bound
+             in
+             let membership_proof_bound = false in
              Some
                (`Assoc
                  [
@@ -9829,20 +9925,49 @@ let map_lookup_lowering_evidence_json circuit =
                    ( "mapRootBindingStatus",
                      `String
                        (if snapshot_commitment_proof_input_bound then
-                          "snapshot-root-proof-input-bound-membership-proof-not-lowered"
+                          "snapshot-root-proof-input-bound"
                         else "blocked-map-root-proof-input-not-lowered") );
-                   ("membershipProofBound", `Bool false);
+                   ( "membershipProofInputBound",
+                     `Bool membership_proof_input_bound );
+                   ( "membershipProofWitnessInputMaterialized",
+                     `Bool membership_proof_input_materialized );
+                   ("membershipProofBound", `Bool membership_proof_bound);
                    ( "membershipProofBindingKind",
                      `String map_membership_proof_binding_kind );
                    ( "membershipProofRootBindingKind",
                      `String map_snapshot_commitment_binding_kind );
                    ( "membershipProofSelectedEntryBindingKind",
                      `String map_selected_entry_commitment_binding_kind );
-                   ( "membershipProofStatus",
-                     `String map_membership_proof_status );
-                   ( "membershipProofFailureCode",
+                   ( "membershipProofInputType",
+                     if membership_proof_input_materialized then
+                       `String map_membership_proof_type
+                     else `Null );
+                   ( "membershipProofInputFieldByteWidths",
+                     if membership_proof_input_materialized then
+                       json_int_list map_membership_proof_widths
+                     else `Null );
+                   ( "membershipProofContractMaterializationStatus",
+                     `String map_membership_proof_contract_status );
+                   ( "membershipProofReplayMaterializationStatus",
                      `String
-                       "official-irsource-map-lookup-membership-proof-missing" );
+                       (if membership_proof_input_materialized then
+                          "replay-adapter-materializes-redacted-proof-witness-row-when-map-membership-matches"
+                        else
+                          "blocked-map-membership-proof-witness-not-lowered")
+                   );
+                   ( "membershipProofSemanticBindingStatus",
+                     `String map_membership_proof_semantic_status );
+                   ( "membershipProofStatus",
+                     `String
+                       (if membership_proof_input_materialized then
+                          map_membership_proof_status
+                        else map_membership_proof_contract_status) );
+                   ( "membershipProofFailureCode",
+                     if membership_proof_input_materialized then
+                       `String map_membership_proof_semantic_blocker
+                     else
+                       `String
+                         "official-irsource-map-lookup-membership-proof-missing" );
                    ("mapInputWireId", opt_string_json map_wire_id);
                    ("mapWireRole", role_json map_role);
                    ("mapType", opt_string_json map_type);
@@ -9887,7 +10012,13 @@ let map_lookup_lowering_evidence_json circuit =
                    ( "duplicateKeyPolicyFailureCode",
                      `String "official-proof-runner-replay-duplicate-map-key" );
                    ( "adapterBoundEvidence",
-                     string_list_json [ "duplicate-key-rejection" ] );
+                     string_list_json
+                       (if membership_proof_input_materialized then
+                          [
+                            "duplicate-key-rejection";
+                            "membership-evidence";
+                          ]
+                        else [ "duplicate-key-rejection" ]) );
                    ( "requiredEvidence",
                      string_list_json map_lookup_required_evidence );
                    ( "candidateBlockers",
@@ -10241,6 +10372,15 @@ let official_ir_source_candidate_json ~contract
                  _value_type,
                  _key_widths,
                  _value_widths,
+                 widths )
+             -> widths))
+      @ (map_lookup_membership_proof_inputs circuit
+        |> List.map
+             (fun
+               ( _instruction_id,
+                 _map_wire_id,
+                 _key_wire_id,
+                 _output_wire_id,
                  widths )
              -> widths))
     in
@@ -11285,8 +11425,18 @@ let map_lookup_evidence_lowering_summary_json text =
         ( "selectedEntryCommitmentAssertionBound",
           field_or_null "selectedEntryCommitmentAssertionBound" row );
         ("mapRootProofInputBound", field_or_null "mapRootProofInputBound" row);
+        ("membershipProofInputBound", field_or_null "membershipProofInputBound" row);
+        ( "membershipProofWitnessInputMaterialized",
+          field_or_null "membershipProofWitnessInputMaterialized" row );
         ("membershipProofBound", field_or_null "membershipProofBound" row);
+        ("membershipProofInputType", field_or_null "membershipProofInputType" row);
+        ( "membershipProofInputFieldByteWidths",
+          field_or_null "membershipProofInputFieldByteWidths" row );
         ("membershipProofStatus", field_or_null "membershipProofStatus" row);
+        ( "membershipProofSemanticBindingStatus",
+          field_or_null "membershipProofSemanticBindingStatus" row );
+        ( "membershipProofReplayMaterializationStatus",
+          field_or_null "membershipProofReplayMaterializationStatus" row );
         ( "membershipProofFailureCode",
           field_or_null "membershipProofFailureCode" row );
         ( "selectedValueMembershipBindingStatus",

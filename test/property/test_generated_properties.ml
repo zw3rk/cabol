@@ -14518,7 +14518,8 @@ let assert_ledger_map_lookup_evidence_replay label ~contract_name ~circuit_name
   in
   assert_int [ "mapSnapshotEntryCount" ] 2 evidence_row;
   assert_string [ "membershipProofStatus" ]
-    "blocked-official-map-membership-proof-not-lowered" evidence_row;
+    "adapter-membership-proof-witness-input-materialized" evidence_row;
+  assert_bool [ "membershipProofMaterialized" ] true evidence_row;
   assert_string [ "selectedValueMembershipBindingStatus" ]
     "blocked-map-membership-proof-not-lowered" evidence_row;
   assert_bool [ "payloadRedacted" ] true evidence_row;
@@ -14542,6 +14543,26 @@ let assert_ledger_map_lookup_evidence_replay label ~contract_name ~circuit_name
   assert_string [ "derivedProofInputStatus" ]
     "adapter-selected-value-bound-as-redacted-proof-input" selected_value_row;
   assert_bool [ "payloadRedacted" ] true selected_value_row;
+  let membership_row =
+    find_input_row "derivedProofInputs" (fun row ->
+        json_string_path row [ "derivationKind" ]
+        = Some "map-lookup-membership-proof")
+  in
+  assert_string [ "inputKind" ] "map-membership-proof" membership_row;
+  assert_string [ "bindingKind" ] "map-lookup-membership-proof" membership_row;
+  assert_string [ "rootBindingKind" ]
+    "map-lookup-snapshot-commitment-proof-input" membership_row;
+  assert_string [ "selectedEntryBindingKind" ]
+    "map-lookup-selected-entry-commitment-proof-input" membership_row;
+  assert_string [ "visibility" ] "proof-witness" membership_row;
+  assert_bool [ "adapterDerived" ] true membership_row;
+  assert_bool [ "replaySupplied" ] false membership_row;
+  assert_bool [ "proofRequired" ] true membership_row;
+  assert_bool [ "snapshotCommitmentBound" ] true membership_row;
+  assert_bool [ "selectedEntryCommitmentBound" ] true membership_row;
+  assert_string [ "derivedProofInputStatus" ]
+    "adapter-membership-proof-witness-input-materialized" membership_row;
+  assert_bool [ "payloadRedacted" ] true membership_row;
   assert_contains_text label {|"section":"mapLookupEvidence"|} validation_json;
   assert_contains_text label
     (Printf.sprintf {|"mapName":"%s"|} map_name)
@@ -14559,7 +14580,7 @@ let assert_ledger_map_lookup_evidence_replay label ~contract_name ~circuit_name
     {|"derivedProofInputStatus":"adapter-selected-value-bound-as-redacted-proof-input"|}
     validation_json;
   assert_contains_text label
-    {|"membershipProofStatus":"blocked-official-map-membership-proof-not-lowered"|}
+    {|"membershipProofStatus":"adapter-membership-proof-witness-input-materialized"|}
     validation_json;
   assert_contains_text label
     {|"selectedValueMembershipBindingStatus":"blocked-map-membership-proof-not-lowered"|}
@@ -14583,14 +14604,25 @@ let assert_ledger_map_lookup_evidence_replay label ~contract_name ~circuit_name
   assert_contains_text label {|"selectedEntryCommitmentAssertionBound": true|}
     official_text;
   assert_contains_text label {|"duplicateKeyPolicyBound": true|} official_text;
+  assert_contains_text label {|"membershipProofInputBound": true|}
+    official_text;
+  assert_contains_text label {|"membershipProofWitnessInputMaterialized": true|}
+    official_text;
   assert_contains_text label {|"membershipProofBound": false|} official_text;
   assert_contains_text label
-    {|"membershipProofStatus": "blocked-official-map-membership-proof-not-lowered"|}
+    {|"membershipProofStatus": "adapter-membership-proof-witness-input-materialized"|}
+    official_text;
+  assert_contains_text label
+    {|"membershipProofSemanticBindingStatus": "blocked-official-map-membership-proof-constraints-not-lowered"|}
     official_text;
   assert_contains_text label
     {|"selectedValueMembershipBindingStatus": "blocked-map-membership-proof-not-lowered"|}
     official_text;
-  assert_contains_text label "official-irsource-map-lookup-membership-proof-missing"
+  assert_not_contains_text label
+    "official-irsource-map-lookup-membership-proof-missing"
+    official_text;
+  assert_contains_text label
+    "official-irsource-map-lookup-membership-proof-constraints-not-lowered"
     official_text;
   assert_contains_text label
     "official-irsource-map-lookup-selected-value-membership-binding-missing"
@@ -15291,8 +15323,15 @@ let assert_map_lookup_fail_closed_invalid_replay label (json : Yojson.Safe.t) =
   if not duplicate_key_case then (
     assert_contains_text label {|"membershipProofRequired":true|}
       validation_json;
+    let expected_membership_status =
+      match case_name with
+      | "missing-map-boundary" | "missing-snapshot" ->
+          "blocked-map-membership-proof-root-unavailable"
+      | _ -> "blocked-map-membership-proof-selected-entry-unavailable"
+    in
     assert_contains_text label
-      {|"membershipProofStatus":"blocked-official-map-membership-proof-not-lowered"|}
+      (Printf.sprintf {|"membershipProofStatus":"%s"|}
+         expected_membership_status)
       validation_json;
     assert_contains_text label
       {|"selectedValueMembershipBindingStatus":"blocked-map-membership-proof-not-lowered"|}
