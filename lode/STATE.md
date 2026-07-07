@@ -2712,6 +2712,21 @@ left no `Optimize.olean`, so Bank-01 remains structural optimizer /
 proof-shape scale after preparation, not generated source, preparation,
 or final-SMT-only work.
 
+2026-07-08 Bank-01 current-stack strict/optimizer split: a fresh
+non-reused focused run preserved
+`/tmp/cabol-bank01-current-20260708/bank-01-deposit.blaster` and rebuilt
+the current nonrecursive 86,899-byte / 1,069-line / 157-builtin profile.
+`CabolBlaster.Spec`, prep-CEK `CabolBlaster.Prepared`, and
+`CabolBlaster.Obligations` built; strict `CabolBlaster.Theorems` then
+timed out after the full 1200s Lake cap with no `Theorems.olean`
+(`/tmp/cabol-bank01-current-20260708.log`). A warmed direct
+`CabolBlaster.Optimize` split in the same workspace also timed out under a
+300s shell cap after replaying `Prepared`, with no `Optimize.olean`
+(`/tmp/cabol-bank01-current-optimize-300.log`). Keep Bank-01 classified as
+structural optimizer/proof-shape scale under the current patch stack, not
+generated source, preparation, obligations, source Blasterization, or
+final-SMT-only work.
+
 2026-07-05 Bank-01 indexed spent-input follow-up: Blaster theorem syntax
 now accepts `INPUT N AT SCRIPT-HASH ...` slot predicates for script-hash,
 datum-field equality, and lovelace total quantity. Bank-01 uses concrete

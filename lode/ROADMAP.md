@@ -3685,7 +3685,14 @@ dependencies.
   direct warmed `CabolBlaster.Optimize` timed out under a 900s shell cap
   with no `Optimize.olean`. Keep Bank-01 on structural optimizer /
   proof-shape scale after preparation, not generated source,
-  CEK-preparation, or final-SMT-only work.
+  CEK-preparation, or final-SMT-only work. A fresh 2026-07-08
+  current-stack focused run in
+  `/tmp/cabol-bank01-current-20260708/bank-01-deposit.blaster` rebuilt the
+  86,899-byte / 1,069-line / 157-builtin profile through `Spec`, prep-CEK
+  `Prepared`, and `Obligations`; strict `Theorems` still timed out after
+  the full 1200s Lake cap, and a warmed direct `Optimize` split timed out
+  under 300s with no `.olean`. Do not spend the next Bank-01 pass on a
+  plain fresh replay; target structural optimizer/proof-shape reduction.
   Bank 07 now carries the corresponding deposit-flow/account-balance
   runtime guards in its theorem witness: bank input/output lovelace,
   non-negative bank delta, updated-account equality, and non-negative

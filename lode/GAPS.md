@@ -1517,6 +1517,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > Bank-01 is not missing another data-list mapper residual bridge; keep
 > the next pass on the structural `List.cons` / CEK environment /
 > `Data.Constr` optimizer traversal class.
+> A fresh 2026-07-08 current-stack Bank-01 focused run in
+> `/tmp/cabol-bank01-current-20260708/bank-01-deposit.blaster` rebuilt the
+> nonrecursive 86,899-byte / 1,069-line / 157-builtin profile through
+> `Spec`, prep-CEK `Prepared`, and `Obligations`; strict
+> `CabolBlaster.Theorems` timed out after the full 1200s Lake cap with no
+> `Theorems.olean`. A warmed direct `CabolBlaster.Optimize` split in the
+> same workspace also timed out under 300s with no `Optimize.olean`. This
+> keeps Bank-01 in the structural optimizer/proof-shape class under the
+> current patch stack, not generated source, preparation, obligations,
+> source Blasterization, or final-SMT-only work.
 > A bank-07 guard-aligned
 > theorem witness now carries the deposit-flow/account-balance runtime
 > guards and also still times out in `CabolBlaster.Theorems` after 300s.
