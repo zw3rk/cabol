@@ -10,6 +10,12 @@ let assoc name = function
 let assoc_string name json =
   match assoc name json with Some (`String value) -> Some value | _ -> None
 
+let assoc_list name json =
+  match assoc name json with Some (`List values) -> values | _ -> []
+
+let assoc_int_opt name json =
+  match assoc name json with Some (`Int value) -> Some value | _ -> None
+
 let field_or_null name row =
   Option.value (assoc name row) ~default:`Null
 
@@ -550,6 +556,42 @@ let ledger_write_path_step_json ir depth step =
       ("location", loc_to_yojson step.branch_loc);
     ]
 
+let ledger_write_path_policy = "block-path-sensitive-ledger-writes-v1"
+
+let ledger_write_path_boundary_phase = "direct-boundary"
+
+let ledger_write_path_status =
+  "blocked-branch-path-runtime-semantics-not-lowered"
+
+let ledger_write_path_selected_status =
+  "selected-branch-ledger-write-path"
+
+let ledger_write_path_ambiguous_status =
+  "ambiguous-ledger-write-path"
+
+let ledger_write_path_unsupported_status =
+  "unsupported-ledger-write-path"
+
+let ledger_write_path_ambiguous_code =
+  "MIDNIGHT-DIRECT-AMBIGUOUS-LEDGER-WRITE-PATH"
+
+let ledger_write_path_unsupported_code =
+  "MIDNIGHT-DIRECT-UNSUPPORTED-LEDGER-WRITE-PATH"
+
+let ledger_write_path_selected_boundary_status =
+  "path-sensitive-ledger-writes-selected"
+
+let ledger_write_path_ambiguous_boundary_status =
+  "path-sensitive-ledger-writes-blocked-ambiguous"
+
+let ledger_write_path_unsupported_boundary_status =
+  "path-sensitive-ledger-writes-blocked-unsupported"
+
+let ledger_write_path_mixed_boundary_status =
+  "path-sensitive-ledger-writes-blocked-unsupported-and-ambiguous"
+
+let ledger_write_path_ready_status = "no-path-sensitive-ledger-writes"
+
 let ledger_write_path_fields ir path =
   match path with
   | [] -> []
@@ -558,9 +600,11 @@ let ledger_write_path_fields ir path =
       [
         ("pathSensitiveWrite", `Bool true);
         ( "ledgerWritePathPolicy",
-          `String "block-path-sensitive-ledger-writes-v1" );
+          `String ledger_write_path_policy );
+        ( "ledgerWritePathPolicyPhase",
+          `String ledger_write_path_boundary_phase );
         ( "ledgerWritePathStatus",
-          `String "blocked-branch-path-runtime-semantics-not-lowered" );
+          `String ledger_write_path_status );
         ("ledgerWritePathDepth", `Int (List.length ordered_path));
         ( "ledgerWritePath",
           `List
@@ -603,8 +647,340 @@ let ledger_write_event_with_ordinal index event =
           ("event", event);
         ]
 
+let ledger_write_event_path_sensitive event =
+  match assoc "pathSensitiveWrite" event with
+  | Some (`Bool true) -> true
+  | Some (`Bool false) | None | Some _ -> false
+
+let path_sensitive_ledger_write_events events =
+  List.filter ledger_write_event_path_sensitive events
+
+let ledger_write_event_disclosed row =
+  match assoc "disclosure" row with Some (`Bool true) -> true | _ -> false
+
+let ledger_write_event_selectable_branch_boundary row =
+  match assoc "boundary" row with
+  | Some (`Assoc _ as boundary) -> (
+      match assoc_string "boundaryKind" boundary with
+      | Some ("uint" | "boolean" | "bytes") -> true
+      | _ -> false)
+  | _ -> false
+
+let ledger_write_path_step row =
+  match assoc_list "ledgerWritePath" row with [ step ] -> Some step | _ -> None
+
+let ledger_write_path_step_string field step = assoc_string field step
+
+let ledger_write_path_step_int field step = assoc_int_opt field step
+
+let ledger_write_path_step_location_key step =
+  match assoc "location" step with
+  | Some (`Assoc _ as loc) -> (
+      match
+        ( assoc_int_opt "line_start" loc,
+          assoc_int_opt "col_start" loc,
+          assoc_int_opt "line_end" loc,
+          assoc_int_opt "col_end" loc )
+      with
+      | Some line_start, Some col_start, Some line_end, Some col_end ->
+          Some
+            (Printf.sprintf "%d:%d:%d:%d" line_start col_start line_end col_end)
+      | _ -> None)
+  | _ -> None
+
+let ledger_write_path_step_condition_key step =
+  match assoc "condition" step with
+  | Some condition -> assoc_string "compact" condition
+  | None -> None
+
+let ledger_write_path_step_branch_key step =
+  match
+    ( ledger_write_path_step_string "branchKind" step,
+      ledger_write_path_step_location_key step,
+      ledger_write_path_step_condition_key step )
+  with
+  | Some branch_kind, Some loc_key, Some condition_key ->
+      Some (branch_kind ^ ":" ^ loc_key ^ ":" ^ condition_key)
+  | _ -> None
+
+type branch_ledger_write_event = {
+  branch_ledger_write_event_id : string option;
+  branch_ledger_write_target : string;
+  branch_ledger_write_key : string;
+  branch_ledger_write_arm : string;
+  branch_ledger_write_arm_ordinal : int;
+  branch_ledger_write_arm_statement_count : int;
+}
+
+let branch_ledger_write_event_of_row row =
+  if
+    ledger_write_event_disclosed row
+    && ledger_write_event_selectable_branch_boundary row
+  then
+    match ledger_write_path_step row with
+    | Some step -> (
+        match
+          ( ledger_write_path_step_string "branchKind" step,
+            ledger_write_path_step_branch_key step,
+            ledger_write_path_step_string "branchArm" step,
+            ledger_write_path_step_int "branchArmOrdinal" step,
+            ledger_write_path_step_int "branchArmStatementCount" step )
+        with
+        | ( Some "if",
+            Some branch_key,
+            Some arm,
+            Some arm_ordinal,
+            Some statement_count ) ->
+            Some
+              {
+                branch_ledger_write_event_id =
+                  assoc_string "writeEventId" row;
+                branch_ledger_write_target = ledger_write_event_name row;
+                branch_ledger_write_key = branch_key;
+                branch_ledger_write_arm = arm;
+                branch_ledger_write_arm_ordinal = arm_ordinal;
+                branch_ledger_write_arm_statement_count = statement_count;
+              }
+        | _ -> None)
+    | None -> None
+  else None
+
+let branch_ledger_write_event_groups rows =
+  let groups = Hashtbl.create 16 in
+  rows
+  |> List.iter (fun row ->
+         match branch_ledger_write_event_of_row row with
+         | None -> ()
+         | Some event ->
+             let current =
+               Option.value
+                 (Hashtbl.find_opt groups event.branch_ledger_write_key)
+                 ~default:[]
+             in
+             Hashtbl.replace groups event.branch_ledger_write_key
+               (event :: current));
+  Hashtbl.fold
+    (fun branch_key rows acc -> (branch_key, List.rev rows) :: acc)
+    groups []
+
+let string_list_has_duplicates values =
+  let sorted = List.sort String.compare values in
+  let rec loop = function
+    | first :: second :: _ when String.equal first second -> true
+    | _ :: rest -> loop rest
+    | [] -> false
+  in
+  loop sorted
+
+let branch_arm_target_set events =
+  events
+  |> List.map (fun event -> event.branch_ledger_write_target)
+  |> List.sort String.compare
+
+let branch_arm_is_exhaustive_write_set events =
+  match events with
+  | [] -> false
+  | _ :: _ ->
+      let event_count = List.length events in
+      List.for_all
+        (fun event ->
+          event.branch_ledger_write_arm_statement_count = event_count)
+        events
+      && not (string_list_has_duplicates (branch_arm_target_set events))
+
+let selected_branch_ledger_write_targets_for_group events =
+  let then_events =
+    events
+    |> List.filter (fun event ->
+           String.equal event.branch_ledger_write_arm "then"
+           && event.branch_ledger_write_arm_ordinal = 1)
+  in
+  let else_events =
+    events
+    |> List.filter (fun event ->
+           String.equal event.branch_ledger_write_arm "else"
+           && event.branch_ledger_write_arm_ordinal = 2)
+  in
+  let all_arm_event_count = List.length then_events + List.length else_events in
+  let then_targets = branch_arm_target_set then_events in
+  let else_targets = branch_arm_target_set else_events in
+  if
+    List.length events = all_arm_event_count
+    && branch_arm_is_exhaustive_write_set then_events
+    && branch_arm_is_exhaustive_write_set else_events
+    && then_targets = else_targets
+  then then_targets
+  else []
+
+let selected_branch_ledger_write_events_for_group events =
+  match selected_branch_ledger_write_targets_for_group events with
+  | [] -> []
+  | _ :: _ -> events
+
+let branch_ledger_write_event_identity event =
+  match event.branch_ledger_write_event_id with
+  | Some event_id -> "write-event-id:" ^ event_id
+  | None ->
+      String.concat ":"
+        [
+          "branch-write";
+          event.branch_ledger_write_key;
+          event.branch_ledger_write_arm;
+          string_of_int event.branch_ledger_write_arm_ordinal;
+          event.branch_ledger_write_target;
+        ]
+
+let selected_branch_ledger_write_event_identities rows =
+  rows
+  |> path_sensitive_ledger_write_events
+  |> branch_ledger_write_event_groups
+  |> List.concat_map (fun (_, events) ->
+         selected_branch_ledger_write_events_for_group events)
+  |> List.map branch_ledger_write_event_identity
+  |> List.sort_uniq String.compare
+
+let ledger_write_row_selected_branch_event selected_identities row =
+  match branch_ledger_write_event_of_row row with
+  | None -> false
+  | Some event ->
+      List.exists
+        (String.equal (branch_ledger_write_event_identity event))
+        selected_identities
+
+let ledger_write_path_diagnostic_fields selected_identities row =
+  if not (ledger_write_event_path_sensitive row) then []
+  else
+    let classification, status, code =
+      if ledger_write_row_selected_branch_event selected_identities row then
+        ( "selected",
+          ledger_write_path_selected_status,
+          None )
+      else
+        match branch_ledger_write_event_of_row row with
+        | Some _ ->
+            ( "ambiguous",
+              ledger_write_path_ambiguous_status,
+              Some ledger_write_path_ambiguous_code )
+        | None ->
+            ( "unsupported",
+              ledger_write_path_unsupported_status,
+              Some ledger_write_path_unsupported_code )
+    in
+    [
+      ("ledgerWritePathClassification", `String classification);
+      ("ledgerWritePathDiagnosticStatus", `String status);
+      ( "ledgerWritePathDiagnosticPhase",
+        match code with
+        | Some _ -> `String ledger_write_path_boundary_phase
+        | None -> `Null );
+      ( "ledgerWritePathDiagnosticCode",
+        match code with Some code -> `String code | None -> `Null );
+      ( "ledgerWritePathDiagnosticCodes",
+        string_list_json (Option.to_list code) );
+    ]
+
+let annotate_ledger_write_event selected_identities = function
+  | `Assoc fields as row ->
+      `Assoc (fields @ ledger_write_path_diagnostic_fields selected_identities row)
+  | row -> row
+
 let ledger_write_events_with_ordinals events =
-  List.mapi ledger_write_event_with_ordinal events
+  let events_with_ordinals = List.mapi ledger_write_event_with_ordinal events in
+  let selected_identities =
+    selected_branch_ledger_write_event_identities events_with_ordinals
+  in
+  List.map (annotate_ledger_write_event selected_identities) events_with_ordinals
+
+let ledger_write_path_event_status status events =
+  events
+  |> List.filter (fun event ->
+         match assoc_string "ledgerWritePathDiagnosticStatus" event with
+         | Some actual -> String.equal actual status
+         | None -> false)
+
+let string_list_field name row =
+  assoc_list name row
+  |> List.filter_map (function `String value -> Some value | _ -> None)
+
+let unique_sorted_event_targets events =
+  events
+  |> List.map ledger_write_event_name
+  |> unique_strings
+  |> List.sort String.compare
+
+let ledger_write_path_diagnostic_codes events =
+  events
+  |> List.concat_map (string_list_field "ledgerWritePathDiagnosticCodes")
+  |> unique_strings
+  |> List.sort String.compare
+
+let ledger_write_path_summary_fields ledger_write_events =
+  let path_sensitive_events =
+    path_sensitive_ledger_write_events ledger_write_events
+  in
+  let selected_events =
+    ledger_write_path_event_status ledger_write_path_selected_status
+      path_sensitive_events
+  in
+  let ambiguous_events =
+    ledger_write_path_event_status ledger_write_path_ambiguous_status
+      path_sensitive_events
+  in
+  let unsupported_events =
+    ledger_write_path_event_status ledger_write_path_unsupported_status
+      path_sensitive_events
+  in
+  let path_sensitive_event_count = List.length path_sensitive_events in
+  let has_path_sensitive_events = path_sensitive_event_count > 0 in
+  let has_ambiguous_events = ambiguous_events <> [] in
+  let has_unsupported_events = unsupported_events <> [] in
+  let path_sensitive_targets =
+    unique_sorted_event_targets path_sensitive_events
+  in
+  let selected_targets = unique_sorted_event_targets selected_events in
+  let ambiguous_targets = unique_sorted_event_targets ambiguous_events in
+  let unsupported_targets = unique_sorted_event_targets unsupported_events in
+  let boundary_status =
+    if not has_path_sensitive_events then ledger_write_path_ready_status
+    else if has_ambiguous_events && has_unsupported_events then
+      ledger_write_path_mixed_boundary_status
+    else if has_ambiguous_events then ledger_write_path_ambiguous_boundary_status
+    else if has_unsupported_events then
+      ledger_write_path_unsupported_boundary_status
+    else ledger_write_path_selected_boundary_status
+  in
+  [
+    ("ledgerWritePathPolicy", `String ledger_write_path_policy);
+    ("ledgerWritePathPolicyPhase", `String ledger_write_path_boundary_phase);
+    ("ledgerWritePathBoundaryStatus", `String boundary_status);
+    ( "ledgerWritePathDiagnosticCodes",
+      string_list_json
+        (ledger_write_path_diagnostic_codes path_sensitive_events) );
+    ( "pathSensitiveLedgerWriteEventCount",
+      `Int path_sensitive_event_count );
+    ( "pathSensitiveLedgerWriteEventTargets",
+      string_list_json path_sensitive_targets );
+    ( "pathSensitiveLedgerWriteEventTargetCount",
+      `Int (List.length path_sensitive_targets) );
+    ( "selectedBranchLedgerWriteEventCount",
+      `Int (List.length selected_events) );
+    ( "selectedBranchLedgerWriteTargets",
+      string_list_json selected_targets );
+    ( "selectedBranchLedgerWriteTargetCount",
+      `Int (List.length selected_targets) );
+    ( "ambiguousLedgerWritePathEventCount",
+      `Int (List.length ambiguous_events) );
+    ( "ambiguousLedgerWritePathTargets",
+      string_list_json ambiguous_targets );
+    ( "ambiguousLedgerWritePathTargetCount",
+      `Int (List.length ambiguous_targets) );
+    ( "unsupportedLedgerWritePathEventCount",
+      `Int (List.length unsupported_events) );
+    ( "unsupportedLedgerWritePathTargets",
+      string_list_json unsupported_targets );
+    ( "unsupportedLedgerWritePathTargetCount",
+      `Int (List.length unsupported_targets) );
+  ]
 
 let map_ledger_write_events events =
   events
@@ -1069,6 +1445,9 @@ let circuit_boundary_json ir ledger_names witness_names circuit =
     @ [
         ("ledgerWrites", string_list_json boundary.ledger_writes);
         ("ledgerWriteBoundaries", `List ledger_write_boundaries);
+      ]
+    @ ledger_write_path_summary_fields ledger_write_events
+    @ [
         ("ledgerWriteEvents", `List ledger_write_events);
         ("witnessCallbacks", `List witness_callback_boundaries);
         ("disclosureMoves", `List boundary.disclosure_moves);

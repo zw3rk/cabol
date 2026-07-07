@@ -5422,10 +5422,18 @@ deduplicated. Repeated scalar writes to the same ledger field now fail
 closed before proof-runner invocation under
 `reject-repeated-targets-v1`. Path-sensitive non-map ledger writes now
 retain redacted `ledgerWritePath` branch-arm metadata, including arm
-statement counts. The exhaustive public `IF` shape where both arms contain
-only disclosed assignments to the same non-empty `Uint`/`Boolean` scalar or
-exact fixed-byte ledger target set, with each target written exactly once
-per arm, now promotes under
+statement counts. The direct-boundary artifact classifies those events
+as selected, ambiguous, or unsupported before proof-output validation:
+selected branch events carry no direct-boundary failure code, ambiguous
+selectable-but-not-promoted events carry
+`MIDNIGHT-DIRECT-AMBIGUOUS-LEDGER-WRITE-PATH`, and non-selectable path
+events such as `Field` targets carry
+`MIDNIGHT-DIRECT-UNSUPPORTED-LEDGER-WRITE-PATH`. Per-circuit boundary
+rows expose selected/ambiguous/unsupported event and target counts.
+The exhaustive public `IF` shape where both arms contain only disclosed
+assignments to the same non-empty `Uint`/`Boolean` scalar or exact
+fixed-byte ledger target set, with each target written exactly once per
+arm, now promotes under
 `select-exhaustive-same-target-set-if-else-ledger-write-v1`. The direct
 emitter lowers each selected target with field-wise `cond_select`, and the
 same policy covers `MOVE CORRESPONDING ... WITH DISCLOSURE` after expansion

@@ -11610,6 +11610,20 @@ END CONTRACT WITNESS-HASH-DISCLOSE-OFFICIAL.
     branch_manifest;
   assert_contains "branch write output contract counts path targets"
     {|"pathSensitiveLedgerWriteTargetCount": 2|} branch_manifest;
+  let branch_direct_boundary =
+    read_file (Filename.concat branch_dir "contract.direct-zkir-boundary.json")
+  in
+  assert_contains "branch write direct boundary classifies different targets ambiguous"
+    {|"ledgerWritePathBoundaryStatus": "path-sensitive-ledger-writes-blocked-ambiguous"|}
+    branch_direct_boundary;
+  assert_contains "branch write direct boundary records ambiguous code"
+    "MIDNIGHT-DIRECT-AMBIGUOUS-LEDGER-WRITE-PATH"
+    branch_direct_boundary;
+  assert_contains "branch write direct boundary records ambiguous targets"
+    {|"ambiguousLedgerWritePathTargets": [ "active_value", "fallback_value" ]|}
+    branch_direct_boundary;
+  assert_not_contains "branch write direct boundary is not unsupported"
+    "MIDNIGHT-DIRECT-UNSUPPORTED-LEDGER-WRITE-PATH" branch_direct_boundary;
   assert_contains "branch write output contract records active stable code"
     "official-proof-runner-output-path-sensitive-expected-ledger-write:proof-output:ledgerWriteEvents:active_value"
     branch_manifest;
@@ -34432,6 +34446,20 @@ END CONTRACT GROUP-DISCLOSURE-ORDER-DIRECT.
     assert_equal ~msg:label ~printer:(String.concat ", ") expected actual
   in
   let boundary_circuit = only_circuit "contract.direct-zkir-boundary.json" in
+  assert_equal
+    ~msg:"straight-line boundary records no path-sensitive write status"
+    "no-path-sensitive-ledger-writes"
+    (json_string_field "ledgerWritePathBoundaryStatus" boundary_circuit);
+  assert_equal
+    ~msg:"straight-line boundary records zero path-sensitive write events"
+    ~printer:string_of_int 0
+    (json_int_field "pathSensitiveLedgerWriteEventCount" boundary_circuit);
+  assert_equal
+    ~msg:"straight-line boundary records no path-sensitive diagnostic codes"
+    ~printer:string_of_int 0
+    (boundary_circuit
+    |> json_list_field "ledgerWritePathDiagnosticCodes"
+    |> List.length);
   assert_names "boundary ledger writes preserve group leaf order"
     (boundary_circuit |> json_list_field "ledgerWriteBoundaries"
     |> compact_names);
@@ -34654,6 +34682,31 @@ END CONTRACT BRANCH-MOVE-CORRESPONDING-MULTI-TARGET.
   in
   assert_bool "branch MOVE CORRESPONDING multi-target handoff should compile"
     (not (Cabol_midnight.Backend.has_errors result));
+  let direct_boundary =
+    read_file (Filename.concat dir "contract.direct-zkir-boundary.json")
+  in
+  assert_contains "branch MOVE CORRESPONDING direct boundary marks selected path"
+    {|"ledgerWritePathBoundaryStatus": "path-sensitive-ledger-writes-selected"|}
+    direct_boundary;
+  assert_contains "branch MOVE CORRESPONDING direct boundary records selected target field"
+    {|"selectedBranchLedgerWriteTargets": [|}
+    direct_boundary;
+  assert_contains "branch MOVE CORRESPONDING direct boundary records left selected target"
+    {|"ledger_dst_left_value"|} direct_boundary;
+  assert_contains "branch MOVE CORRESPONDING direct boundary records right selected target"
+    {|"ledger_dst_right_value"|} direct_boundary;
+  assert_contains "branch MOVE CORRESPONDING direct boundary counts selected targets"
+    {|"selectedBranchLedgerWriteTargetCount": 2|} direct_boundary;
+  assert_contains "branch MOVE CORRESPONDING direct boundary has no ambiguous paths"
+    {|"ambiguousLedgerWritePathEventCount": 0|}
+    direct_boundary;
+  assert_contains "branch MOVE CORRESPONDING direct boundary has no unsupported paths"
+    {|"unsupportedLedgerWritePathEventCount": 0|}
+    direct_boundary;
+  assert_not_contains "selected branch has no ambiguous boundary diagnostic"
+    "MIDNIGHT-DIRECT-AMBIGUOUS-LEDGER-WRITE-PATH" direct_boundary;
+  assert_not_contains "selected branch has no unsupported boundary diagnostic"
+    "MIDNIGHT-DIRECT-UNSUPPORTED-LEDGER-WRITE-PATH" direct_boundary;
   let proof_index =
     read_file (Filename.concat dir "contract.proof-artifacts.json")
   in
@@ -34941,6 +34994,33 @@ END CONTRACT BRANCH-SAME-TARGET-EXTRA-STATEMENT.
   let direct_boundary = Cabol_midnight.Direct_zkir_boundary.render ir in
   assert_contains "branch path records arm statement count"
     {|"branchArmStatementCount": 2|} direct_boundary;
+  assert_contains "branch path direct boundary records ambiguous status"
+    {|"ledgerWritePathBoundaryStatus": "path-sensitive-ledger-writes-blocked-ambiguous"|}
+    direct_boundary;
+  assert_contains "branch path direct boundary records policy phase"
+    {|"ledgerWritePathPolicyPhase": "direct-boundary"|} direct_boundary;
+  assert_contains "branch path direct boundary records ambiguous classification"
+    {|"ledgerWritePathClassification": "ambiguous"|} direct_boundary;
+  assert_contains "branch path direct boundary records diagnostic status"
+    {|"ledgerWritePathDiagnosticStatus": "ambiguous-ledger-write-path"|}
+    direct_boundary;
+  assert_contains "branch path direct boundary records diagnostic phase"
+    {|"ledgerWritePathDiagnosticPhase": "direct-boundary"|} direct_boundary;
+  assert_contains "branch path direct boundary records diagnostic code"
+    {|"ledgerWritePathDiagnosticCode": "MIDNIGHT-DIRECT-AMBIGUOUS-LEDGER-WRITE-PATH"|}
+    direct_boundary;
+  assert_contains "branch path direct boundary records diagnostic code list"
+    {|"ledgerWritePathDiagnosticCodes": [|}
+    direct_boundary;
+  assert_contains "branch path direct boundary counts path events"
+    {|"pathSensitiveLedgerWriteEventCount": 2|} direct_boundary;
+  assert_contains "branch path direct boundary counts ambiguous path events"
+    {|"ambiguousLedgerWritePathEventCount": 2|} direct_boundary;
+  assert_contains "branch path direct boundary records ambiguous target"
+    {|"ambiguousLedgerWritePathTargets": [ "current_value" ]|}
+    direct_boundary;
+  assert_contains "branch path direct boundary counts ambiguous targets"
+    {|"ambiguousLedgerWritePathTargetCount": 1|} direct_boundary;
   let midnight_abi =
     Cabol_midnight.Backend.midnight_abi_json
       ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir ir
@@ -35000,6 +35080,22 @@ END CONTRACT BRANCH-SAME-TARGET-FIELD.
   let direct_boundary = Cabol_midnight.Direct_zkir_boundary.render ir in
   assert_contains "field branch path records field boundary"
     {|"boundaryKind": "field"|} direct_boundary;
+  assert_contains "field branch direct boundary records unsupported status"
+    {|"ledgerWritePathBoundaryStatus": "path-sensitive-ledger-writes-blocked-unsupported"|}
+    direct_boundary;
+  assert_contains "field branch direct boundary records unsupported classification"
+    {|"ledgerWritePathClassification": "unsupported"|} direct_boundary;
+  assert_contains "field branch direct boundary records diagnostic status"
+    {|"ledgerWritePathDiagnosticStatus": "unsupported-ledger-write-path"|}
+    direct_boundary;
+  assert_contains "field branch direct boundary records unsupported code"
+    {|"ledgerWritePathDiagnosticCode": "MIDNIGHT-DIRECT-UNSUPPORTED-LEDGER-WRITE-PATH"|}
+    direct_boundary;
+  assert_contains "field branch direct boundary counts unsupported path events"
+    {|"unsupportedLedgerWritePathEventCount": 2|} direct_boundary;
+  assert_contains "field branch direct boundary records unsupported target"
+    {|"unsupportedLedgerWritePathTargets": [ "current_field" ]|}
+    direct_boundary;
   let midnight_abi =
     Cabol_midnight.Backend.midnight_abi_json
       ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir ir
