@@ -42,10 +42,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > timed out under 600s. A follow-up runner-side `UnMapData` /
 > `cabolRunUnMapDataResidual` fast path compiled and rebuilt `Spec`,
 > prep-CEK `Prepared`, and `Obligations`. A fresh current-stack strict
-> replay in `/tmp/cabol-bank10-current-run/bank-10-transfer.blaster`
+> replay in `/tmp/cabol-bank10-current-codex/bank-10-transfer.blaster`
 > again rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then
 > timed out only in `CabolBlaster.Theorems` after the full 1200s Lake
-> cap; fresh current-stack Bank-04 and Bank-09 strict replays likewise
+> cap; a trace-only theorem copy leaves one
+> `cabolRunDataListOpResidual 9790 ... 2` over the V3
+> `txInfoInputsToListData.go` worker plus native-asset `UnMapData` and
+> value-total equality facts, so Bank-10 remains a value-map
+> continuation bridge rather than source Blasterization. Fresh
+> current-stack Bank-04 and Bank-09 strict replays likewise
 > rebuild `Spec`, prep-CEK `Prepared`, and `Obligations` before timing
 > out only in `CabolBlaster.Theorems` under the full 1200s cap; Bank-07
 > now uses fully indexed source witnesses and still times
@@ -74,6 +79,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > source Blasterization; the next useful probe remains a branch-local
 > bridge for the `sov_lov_one_*` unique-output lovelace path rather than
 > another aggregate output-count or broad script-hash rewrite pass.
+> A fresh current-stack Bank-00 replay in
+> `/tmp/cabol-bank00-current-codex/bank-00-core-invariant.blaster` again
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
+> only in `CabolBlaster.Theorems` after the full 1200s Lake cap for the
+> nonrecursive 72,282-byte / 891-line / 111-builtin profile. A
+> signer-split trace in that package still leaves two
+> `cabolRunDataListOpResidual 9762 ... 2` branches over
+> `txInfoSignatoriesToListData.go (head :: tail)`, and the matching
+> proof timed out under 300s. Keep signatory splitting ruled out as
+> closure; the remaining Bank-00 gap is the mapper residual or concrete
+> output/data/value continuation bridge.
 > A follow-up scratch in the preserved unique-lovelace workdir split the
 > redeemer constructor/list spine through fields 0..4 and normalized the
 > Bank-00 source facts to field-level owner, attacker, negative-balance,
