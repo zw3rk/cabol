@@ -2666,6 +2666,20 @@ indexed output facts, but the real final theorem still timed out under a
 prepared-residual/acceptance-bridge work after source-witness repair, not
 missing Blasterization or theorem-prelude count projection.
 
+2026-07-07 bank-08 LessThanInteger CEK fast-path follow-up: the
+runner-level proof-fastpath now reduces concrete `LessThanInteger`
+builtin applications through the same CEK continuation path as
+`EqualsInteger` and `LessThanEqualsInteger`, with manifest-runner
+coverage. A fresh non-reused Bank-08 run preserved
+`/tmp/cabol-bank08-less-than-fastpath/bank-08-self-collision.blaster`;
+the patched `Blaster.Optimize.Rewriting.OptimizeApp` compiled and the
+generated project rebuilt `CabolBlaster.Spec`, prep-CEK
+`CabolBlaster.Prepared`, and `CabolBlaster.Obligations`, but
+`CabolBlaster.Theorems` still timed out after the full 1200s cap with no
+`Theorems.olean`. Treat this as reusable CEK proof support, not Bank-08
+closure; Bank-08 still needs a prepared-tail / branch-local acceptance
+bridge for the indexed token-escape residual.
+
 2026-07-02 bank-02 follow-up: the source theorem keeps exact
 account-script input and account-script output counts, while the
 account datum-field predicates stay lower-bound (`COUNT AT LEAST 1`).

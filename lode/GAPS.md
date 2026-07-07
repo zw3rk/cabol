@@ -1650,6 +1650,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > scratch also timed out under 300s. Treat Bank-08 like Bank-07:
 > prepared-residual/acceptance-bridge work after source-witness repair,
 > not missing Blasterization or another theorem-prelude count projection.
+> A fresh 2026-07-07 Bank-08 run with a productized `LessThanInteger`
+> CEK builtin fast path preserved
+> `/tmp/cabol-bank08-less-than-fastpath/bank-08-self-collision.blaster`.
+> The patched `OptimizeApp` compiled, and `Spec`, prep-CEK `Prepared`,
+> and `Obligations` rebuilt for the 199,928-byte / 2,413-line /
+> 341-builtin nonrecursive profile, but `CabolBlaster.Theorems` still
+> timed out after the full 1200s cap with no `Theorems.olean`. Keep
+> `LessThanInteger` as reusable CEK proof support, not Bank-08 closure;
+> the next Bank-08 pass remains a branch-local prepared-tail acceptance
+> bridge.
 > Bank-09, bank-10, and the bank-11..13 cheque fixtures now carry their
 > remaining obvious runtime-guard witnesses in source; bank-12
 > `Spec`/`Obligations` verifies the new owner-hash witness, but a

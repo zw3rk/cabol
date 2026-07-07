@@ -3727,7 +3727,14 @@ dependencies.
   count-projection scratch also timed out under 300s. Treat Bank 08 like
   Bank 07: prepared-residual/acceptance-bridge work after source-witness
   repair, not missing Blasterization or another theorem-prelude count
-  projection.
+  projection. A later productized `LessThanInteger` CEK builtin fast path
+  compiled in the generated Blaster checkout, and a fresh
+  `/tmp/cabol-bank08-less-than-fastpath/bank-08-self-collision.blaster`
+  run rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations` for the
+  199,928-byte / 2,413-line / 341-builtin nonrecursive profile, but
+  `CabolBlaster.Theorems` still timed out after 1200s with no
+  `Theorems.olean`. Keep that patch as reusable CEK proof support, not
+  Bank 08 closure.
   Bank 02 now keeps exact account input and account output counts while
   using lower-bound account datum-field hypotheses (`COUNT AT LEAST 1`).
   The exact account-output count is intentional because

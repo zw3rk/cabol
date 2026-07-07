@@ -983,6 +983,7 @@ patch_proof_fastpath() {
      grep -qF "def cabolReduceKnownTxInfoPairDataListApp?" "$opt_app" && \
      grep -qF "def cabolKnownTxInfoDataListHead?" "$opt_app" && \
      grep -qF "def cabolKnownValueToData?" "$opt_app" && \
+     grep -qF "def cabolBuiltinFunLessThanIntegerName" "$opt_app" && \
      grep -qF "def cabolReducePlutusIntegerBuiltin?" "$opt_app" && \
      grep -qF "cabolIsOfNatLiteral" "$normalize_match" && \
      grep -qF "def rewriteUsingEqualityMap?" "$hypotheses" && \
@@ -998,6 +999,7 @@ patch_proof_fastpath() {
      grep -qF "def cabolReduceKnownTxInfoPairDataListApp?" "$opt_app" || \
      grep -qF "def cabolKnownTxInfoDataListHead?" "$opt_app" || \
      grep -qF "def cabolKnownValueToData?" "$opt_app" || \
+     grep -qF "def cabolBuiltinFunLessThanIntegerName" "$opt_app" || \
      grep -qF "def cabolReducePlutusIntegerBuiltin?" "$opt_app" || \
      grep -qF "cabolIsOfNatLiteral" "$normalize_match" || \
      grep -qF "def rewriteUsingEqualityMap?" "$hypotheses" || \
@@ -1326,6 +1328,9 @@ private def cabolBuiltinFunEqualsDataName : Name :=
 
 private def cabolBuiltinFunEqualsIntegerName : Name :=
   cabolName ["PlutusCore", "UPLC", "Term", "BuiltinFun", "EqualsInteger"]
+
+private def cabolBuiltinFunLessThanIntegerName : Name :=
+  cabolName ["PlutusCore", "UPLC", "Term", "BuiltinFun", "LessThanInteger"]
 
 private def cabolBuiltinFunLessThanEqualsIntegerName : Name :=
   cabolName ["PlutusCore", "UPLC", "Term", "BuiltinFun", "LessThanEqualsInteger"]
@@ -2587,6 +2592,16 @@ private partial def cabolEvalBuiltinSuccess?
                 cabolTrueExpr
               else
                 mkApp2 (mkConst cabolEqualsIntegerName) lhsInt rhsInt
+            some (cabolContinueValueSuccess remaining stack
+              (cabolMkVCon (mkApp (mkConst cabolTermConstBoolName) cond)))
+        | _, _ => none
+    | _ => none
+  else if cabolHasHead b cabolBuiltinFunLessThanIntegerName then
+    match values with
+    | rhs :: lhs :: [] =>
+        match cabolConstInteger? lhs, cabolConstInteger? rhs with
+        | some lhsInt, some rhsInt =>
+            let cond := mkApp2 (mkConst cabolLessThanIntegerName) lhsInt rhsInt
             some (cabolContinueValueSuccess remaining stack
               (cabolMkVCon (mkApp (mkConst cabolTermConstBoolName) cond)))
         | _, _ => none
