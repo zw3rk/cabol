@@ -208,6 +208,17 @@ against `proofPlan.localProofOutputs` and `proofRunnerOutputContract`.
 This moves ownership from harness-local records to the typed generated
 model; it does not promote `ADD`/`SUBTRACT` read-modify map semantics.
 
+2026-07-08 Midnight map-insert replay ownership follow-up: the
+`verified-map-insert-success` replay entry argument is now typed-model
+owned as `Generated_model.generated_map_insert_replay_scenario`. The
+model owns the `account_key` declaration, exact 32-byte value, ABI
+fixture name `generated-map-write-proof-output:assign`, entry boundary,
+expected ledger write, and stable model IDs. The proof-runner replay
+writer now routes the scenario through the shared ABI/model row adapter
+instead of a map-insert-specific harness builder. This is replay
+ownership only; map lookup and read-modify map writes remain blocked as
+described below.
+
 2026-07-08 Midnight generated replay identity-width follow-up: the
 generated property harness now includes `PURE-IDENTITY-BYTES5-OFFICIAL`,
 the first verified byte-vector `FUNCTION IDENTITY` replay that is not

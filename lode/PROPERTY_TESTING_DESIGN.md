@@ -408,7 +408,9 @@ framework work. The phase sections below remain the full specification.
    generated `FIELD-IDENTITY-OFFICIAL` source plus over-modulus and
    wrong-domain replay-validation failures, verified disclosed
    `MAP-OF BYTESTRING TO INTEGER` assignment insert replay from
-   `MAP-LEDGER-WRITE`, witness-hash replay plus
+   `MAP-LEDGER-WRITE` with its `account_key` entry argument now owned by
+   `Generated_model.generated_map_insert_replay_scenario`, witness-hash
+   replay plus
    witness-return exact-width proof-setup rejection, Boolean
    identity/domain replay from generated `BOOLEAN-IDENTITY-OFFICIAL`
    source, source-level scalar Field constant-return
@@ -643,7 +645,10 @@ framework work. The phase sections below remain the full specification.
    policy. The preflight also asserts read-modify old-value/evidence
    status, the required lookup/membership evidence list, and
    promotion/IrSource blockers on both generated output-contract rows and
-   redacted validation rows.
+   redacted validation rows. The promoted assignment-insert proof-runner
+   replay input row now also uses the typed model scenario and shared
+   ABI/model row adapter instead of a map-insert-specific harness
+   builder.
    Generated raw `contract.midnight-proof-runner-replay.json`
    artifacts now persist `propertyReplay.scenario` alongside the raw
    replay self-consistency contract, so duplicate Boolean identity and
@@ -931,9 +936,13 @@ broaden positive renderer families, extend PBT-G.2 machine diagnostics to
 proof-runner/comparison failures and future generated invalid families,
 add narrow invalid-family breadth with stable phase/code expectations,
 or continue PBT-H by constructing richer scenario values directly from
-ABI/proof-plan sidecars, including broader map-boundary/output scenarios
-beyond the structured assignment/add/subtract key/value boundary
-preflight. Full PBT-H through PBT-N remain open in dependency order.
+ABI/proof-plan sidecars. The next bounded MZK/PBT-H replay-ownership
+slice should add generated replay cases for the already-lowered
+guard-pinned `Uint<64>` delta shapes `IDX + 2`, `2 + IDX`, and
+`IDX - 2`, without treating that as generic runtime arithmetic. Broader
+map-boundary/output scenarios beyond the structured
+assignment/add/subtract key/value boundary preflight remain open. Full
+PBT-H through PBT-N remain open in dependency order.
 
 #### Authoritative Open TODO At HEAD
 
@@ -969,7 +978,7 @@ state. The default development loop for every slice is:
 | 3 | Preserve invalid replay files (`PBT-F-03` shipped guard) | PBT-F-02 | Keep `generated-model-invalid-replays` writing and reloading minimized invalid replay JSON. Extend the schema only compatibly until the standalone PBT-J runner is ready. | The harness replay path continues to reproduce parser, frontend validation, target/lowerer/type, adapter, proof-setup, proof-output, malformed-artifact, map ABI proof-contract, and duplicate map proof-output failures without `pluc`, Compact, official Midnight tools, or the random generator, while persisting source, model IDs, seed, shrink path, target, backend mode, expected phase/code, source spans, canonical PIC/USAGE/domain records, typed ABI-boundary descriptors, boundary payload lengths, ABI mutation recipes, SHA-256 digests, and redaction status. Invalid scenario replays prove their adapter kind and entry/callback identifier against `inputAdapterContract`, not source-name heuristics; they construct replay input rows from the selected ABI rows and re-verify payload domains/widths/redaction/ranges/map keys against those rows. |
 | 4 | Preserve positive parser-intent roundtrip (`PBT-G-01` initial guard shipped) | PBT-F replay protection | Keep `generated-model-positive-renderers` comparing current positive rendered sources to parsed and lowered intent. The current positive layer now includes the full two-entry privacy bulletin-board source shape and the source-level fixed-byte `STRING ... DELIMITED BY SIZE` concat shape; broaden next to map-boundary and scenario-backed generated families, gated by matching MZK support state. | Current guard checks target directive, contract names, storage declarations, canonical PIC/USAGE metadata, Midnight `ENTRY-POINT`, `FUNCTION PERSISTENT-HASH`, `FUNCTION IDENTITY`, disclosure direction, public boundary names, scalar, exact byte-vector, and scalar Field disclosed ledger-write assignment lowering, exact byte-vector, `Uint<64>`, scalar Field, and Boolean identity assignment-return lowering, scalar and byte-vector read-only ledger `GOBACK RETURNING` over `LEDGER-STORAGE`, local fixed-byte/Boolean/scalar Field constant `GOBACK RETURNING` over initialized `WORKING-STORAGE`, local handler-free constant-only `COMPUTE` folding for `Uint<64>`, source-level fixed-byte `STRING ... DELIMITED BY SIZE` lowering to `bytes-concat`, host `CALL "GET-LOCAL-WITNESS" RETURNING target`, private `WITNESS-STORAGE`, witness-hash local assignment, disclosed `author_public_key` ledger-write lowering, two-entry bulletin-board guard/reject/disclosure shape, and no-diagnostic Midnight lowering. Done when broadened families also preserve divisions, storage sections, entry boundaries, canonical type/domain metadata, richer host-call rows, disclosure direction, privacy roles, model IDs, and source spans. |
 | 5 | Invalid diagnostic roundtrip (`PBT-G-02`) | PBT-F replay protection and representative diagnostics | Preserve the current source-span, ABI-boundary, map-ABI-contract, map-proof-output, and artifact-JSON machine rows, then extend invalid checks to proof-runner/comparison failures and future generated invalid families by stable phase/code/location fields instead of human message text. | Parser, target, type, privacy, adapter, proof-setup, proof-output, direct-emitter, artifact-lifecycle, proof-runner, and comparison failures are checked by machine fields. |
-| 6 | ABI-driven scenario generators (`PBT-H-01`) | PBT-G and stable ABI sidecars | Continue from the shipped invalid-replay ABI-row construction guard, generated replay-schema ABI-row writer, proof-plan/output-contract proof-output bridge, model-owned generated validator preflights for structured map assignment/add/subtract `mapLedgerWrites` proof-output rows across declared key/value boundary families, and ABI-derived two-entry map snapshot replay preflights for `BYTESTRING`, `INTEGER`, and `DATA` map key/value boundary families. The positive map write preflight rows now live in `Generated_model.map_write_proof_output_case`; the map-boundary preflights include typed generated scenario ownership for wrong-domain, short-byte, bad-range, and duplicate-key failures before conversion to replay `value.mapEntries`. Next broaden generated entry arguments, ledger snapshots, witness returns, expected returns, expected ledger writes, richer generated map scenarios, and expected failure phases from `contract.midnight-abi.json`, `inputAdapterContract`, and proof-plan/output-contract rows. The remaining gap is full standalone scenario generation, broader/read-modify output semantics beyond promoted assignment inserts, standalone replay, and shrink integration, not basic row-name/section/output projection for the current positive matrix or ABI-derived map-boundary replay/output row contracts. | Pure, scalar ledger, byte ledger, group-leaf ledger, map-boundary-negative, witness, and bulletin-board scenario models replay from ABI metadata alone; expected returns/writes are generated from proof contracts; map lookup success remains blocked until MZK-K has proof semantics. |
+| 6 | ABI-driven scenario generators (`PBT-H-01`) | PBT-G and stable ABI sidecars | Continue from the shipped invalid-replay ABI-row construction guard, generated replay-schema ABI-row writer, proof-plan/output-contract proof-output bridge, model-owned generated validator preflights for structured map assignment/add/subtract `mapLedgerWrites` proof-output rows across declared key/value boundary families, model-owned promoted map-insert entry-argument replay through `Generated_model.generated_map_insert_replay_scenario`, and ABI-derived two-entry map snapshot replay preflights for `BYTESTRING`, `INTEGER`, and `DATA` map key/value boundary families. The positive map write preflight rows now live in `Generated_model.map_write_proof_output_case`; the map-boundary preflights include typed generated scenario ownership for wrong-domain, short-byte, bad-range, and duplicate-key failures before conversion to replay `value.mapEntries`. Next broaden generated entry arguments, ledger snapshots, witness returns, expected returns, expected ledger writes, richer generated map scenarios, and expected failure phases from `contract.midnight-abi.json`, `inputAdapterContract`, and proof-plan/output-contract rows. The immediate bounded replay-ownership slice is the already-lowered guard-pinned `Uint<64>` delta trio `IDX + 2`, `2 + IDX`, and `IDX - 2`. The remaining gap is full standalone scenario generation, broader/read-modify output semantics beyond promoted assignment inserts, standalone replay, and shrink integration, not basic row-name/section/output projection for the current positive matrix or ABI-derived map-boundary replay/output row contracts. | Pure, scalar ledger, byte ledger, group-leaf ledger, map-boundary-negative, witness, and bulletin-board scenario models replay from ABI metadata alone; expected returns/writes are generated from proof contracts; map lookup success remains blocked until MZK-K has proof semantics. |
 | 7 | Full intent-preserving shrinkers (`PBT-I-01`) | PBT-H | Shrink program shape, declarations, expressions, statements, scenarios, and expected outcomes while holding target, spelling class, canonical type record, semantic domain, privacy role, disclosure order, boundary phase, and diagnostic code fixed. | Shrink traces are stored in replay files, and every minimized case still passes `Generated_model.validate_program` and `validate_scenario`. |
 | 8 | Versioned replay runner (`PBT-J-01`) | PBT-H and PBT-I | Continue from `generated-model-invalid-replay-file`, `midnight-proof-runner-replay-file`, `midnight-direct-comparison-replay-file`, the first production `cabol replay` artifact validator, exact parser/validation/lowerer replay for generated invalid source payloads, exact adapter replay for the current generated map-evidence invalid payloads, exact direct-emitter replay for malformed generated encoder-input artifacts, and exact proof-output replay for map-output schema/event/key/value failures. The property replay modes reload wrapper files written by their schema properties with `--replay-output DIR`, rerun exact scenario/projection assertions without recompiling, and also accept raw `contract.midnight-proof-runner-replay.json` or `contract.direct-zkir-comparison.json` artifacts with stable-field checks plus exact checks when the scenario is unambiguous. The public `cabol replay [--replay-input PATH] [--json|--replay-json]` command currently validates supported wrapper/raw replay JSON from a file or directory, checks stable schema/redaction/machine-diagnostic fields, reruns generated invalid `payloadKind: "source"` parser, frontend-validation, and lowerer diagnostics exactly from persisted source, reruns generated map ABI contract, map proof-spoof, and map lookup fail-closed adapter failures from persisted metadata, reruns generated direct-emitter artifact validation from persisted encoder input, reruns generated map-proof-output proof-output validation from persisted artifacts and digests, and exits nonzero for unsupported-only, invalid supported inputs, or changed source/adapter/direct-emitter/proof-output diagnostics without invoking the generator, serializer, proof tool, proof runner, or Compact fake toolchain. Broaden this into an exact replay runner that reloads normalized model intent, scenario values, expected result, artifact digests, tool versions, and redaction metadata, then reruns only the relevant phase. | Parser, validation, lowering, ABI adapter, proof-setup, proof-output, direct-emitter, proof-runner, and comparison failures reproduce from disk without random generation. |
 | 9 | Independent pure oracle (`PBT-K-01`) | PBT-J and positive parser-intent roundtrip | Add an evaluator for integers, booleans, fixed bytes, byte vectors, scalar fields, simple maps/vectors, conditionals, bounded loops, deterministic intrinsics, rejection codes, and local boundary checks. | Generated pure Cardano and Midnight cases can be checked before invoking `pluc`, Compact, or Midnight tools, and oracle disagreements name model IDs/source spans. |
@@ -4341,6 +4350,24 @@ reported as a transaction rejection.
   are malformed top-level/section replay shape fixtures and runner fault
   injections whose semantic payload intentionally aliases generated
   pure-hash success.
+
+## 2026-07-08 Map Insert Replay Ownership Follow-Up
+
+- The promoted disclosed `MAP-OF BYTESTRING TO INTEGER` assignment
+  replay now owns its entry-argument scenario in `Generated_model`.
+  `Generated_model.generated_map_insert_replay_scenario` carries the
+  `ACCOUNT-KEY` declaration, `account_key` compact name, exact 32-byte
+  public value, ABI fixture name, entry boundary, expected ledger write,
+  and stable model IDs.
+- `verified-map-insert-success` replay JSON now flows through the shared
+  ABI/model row adapter. The old harness-local map-insert replay builder
+  is removed, so the lowered `inputAdapterContract` remains the single
+  source for the row compact name and boundary kind while the typed model
+  owns the semantic scenario value.
+- The next bounded replay-ownership slice is generated coverage for the
+  already-lowered guarded `Uint<64>` deltas `IDX + 2`, `2 + IDX`, and
+  `IDX - 2`. That should not be treated as generic runtime arithmetic or
+  as permission to broaden map lookup/read-modify semantics.
 
 ## Test Commands
 

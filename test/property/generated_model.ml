@@ -11351,6 +11351,64 @@ let generated_map_insert_proof_output_case =
   | Some map_case -> map_case
   | None -> failwith "generated map insert assignment case is not registered"
 
+let map_insert_account_key_declaration =
+  {
+    declaration_id =
+      "model:decl:midnight:map-write-proof-output:assign:account-key";
+    source_name = "ACCOUNT-KEY";
+    compact_name = "account_key";
+    spelling = spelling "05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.";
+    canonical_pic = Some "PIC X(32)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let map_insert_account_key_hex =
+  "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+
+let map_insert_entry_argument_input () =
+  {
+    input_id =
+      "model:input:midnight:map-write-proof-output:assign:account-key";
+    compact_name = "account_key";
+    declaration = map_insert_account_key_declaration;
+    value =
+      Scenario_bytes_hex
+        {
+          value_id =
+            "model:value:midnight:map-write-proof-output:assign:account-key";
+          bytes_hex = map_insert_account_key_hex;
+          semantic_domain = Domain_byte_vector;
+          private_payload = false;
+        };
+  }
+
+let generated_map_insert_replay_scenario () =
+  let map_case = generated_map_insert_proof_output_case in
+  {
+    scenario_id =
+      "model:scenario:midnight:map-write-proof-output:assign:entry-arguments";
+    scenario_name = "verified-map-insert-success";
+    entry_point = "run";
+    boundary =
+      Boundary_entry_arguments
+        {
+          abi_fixture_name = "generated-map-write-proof-output:assign";
+          entry_name = map_case.entry_name;
+        };
+    inputs = [ map_insert_entry_argument_input () ];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id =
+            "model:outcome:midnight:map-write-proof-output:assign:scenario";
+          return_value = None;
+          ledger_writes = [ "balances[account_key] = 1" ];
+        };
+  }
+
 let map_boundary_replay_declaration replay_case =
   {
     declaration_id =

@@ -1424,8 +1424,12 @@ let find_model_replay_scenario harness_scenario
            expected_name program.contract_name)
 
 let model_scenario_for_replay scenario =
-  model_program_for_replay_scenario scenario
-  |> Option.map (find_model_replay_scenario scenario)
+  match scenario with
+  | Verified_map_insert_success ->
+      Some (Generated_model.generated_map_insert_replay_scenario ())
+  | _ ->
+      model_program_for_replay_scenario scenario
+      |> Option.map (find_model_replay_scenario scenario)
 
 let scenario_expectation = function
   | Static_readiness ->
@@ -3117,7 +3121,35 @@ let assert_generated_map_write_proof_output_model_cases label =
     not
       (String.equal Model.generated_map_insert_proof_output_case.Model.case_id
          "assign")
-  then failwith (label ^ " promoted map insert case must be assign")
+  then failwith (label ^ " promoted map insert case must be assign");
+  let scenario = Model.generated_map_insert_replay_scenario () in
+  assert_scenario_valid (label ^ " map insert replay scenario") scenario;
+  if not (String.equal scenario.Model.scenario_name "verified-map-insert-success")
+  then failwith (label ^ " map insert replay scenario name changed");
+  begin
+    match scenario.boundary with
+    | Model.Boundary_entry_arguments { abi_fixture_name; entry_name } ->
+        if
+          not
+            (String.equal abi_fixture_name
+               "generated-map-write-proof-output:assign")
+        then failwith (label ^ " map insert replay ABI fixture changed");
+        if not (String.equal entry_name "RUN") then
+          failwith (label ^ " map insert replay entry name changed")
+    | Model.Boundary_ledger_snapshots _
+    | Model.Boundary_witness_return _ ->
+        failwith (label ^ " map insert replay must use entry arguments")
+  end;
+  match scenario.inputs with
+  | [ input ] ->
+      if not (String.equal input.Model.compact_name "account_key") then
+        failwith (label ^ " map insert replay input compact name changed");
+      if input.declaration.Model.privacy_role <> Model.Public_entry_input then
+        failwith (label ^ " map insert replay input must be public entry input")
+  | inputs ->
+      failwith
+        (Printf.sprintf "%s map insert replay expected one input, got %d"
+           label (List.length inputs))
 
 let assert_generated_map_boundary_model_cases label =
   let replay_cases = Model.generated_map_boundary_replay_cases in
@@ -11469,6 +11501,21 @@ let replay_abi_json label = function
   | "ledger-map-proof-output" ->
       midnight_abi_json (parse_map_proof_output_duplicate_program ())
   | fixture
+    when String.starts_with ~prefix:"generated-map-write-proof-output:" fixture -> (
+      let prefix = "generated-map-write-proof-output:" in
+      let case_id =
+        String.sub fixture (String.length prefix)
+          (String.length fixture - String.length prefix)
+      in
+      match
+        generated_map_write_cases
+        |> List.find_opt (fun map_case ->
+               String.equal map_case.Model.case_id case_id)
+      with
+      | Some map_case ->
+          midnight_abi_json (parse_map_ledger_write_program map_case)
+      | None -> failwith (label ^ " unknown generated ABI fixture " ^ fixture))
+  | fixture
     when String.starts_with ~prefix:"generated-map-boundary-replay:" fixture -> (
       let prefix = "generated-map-boundary-replay:" in
       let replay_case_id =
@@ -17647,46 +17694,6 @@ let abi_generated_bulletin_replay_input scenario abi ~circuit =
   generated_replay_input_json ~contract ~circuit ~entry_arguments
     ~ledger_snapshots ~witness_returns
 
-let abi_generated_map_insert_replay_input scenario abi =
-  let label =
-    "ABI/map-insert-derived replay input " ^ scenario_name scenario
-  in
-  let circuit = "run" in
-  let adapter_kind = "entry-arguments" in
-  let adapter_circuit = find_input_adapter_circuit label abi circuit in
-  let contract_rows =
-    require_adapter_section_rows label "entryArguments" adapter_circuit
-  in
-  let account_key_contract_row =
-    find_named_contract_row label "entryArguments" "account_key" contract_rows
-  in
-  let actual_boundary_kind =
-    require_json_string label [ "boundaryKind" ] account_key_contract_row
-  in
-  if
-    not
-      (String.equal actual_boundary_kind
-         generated_map_insert_case.expected_key_boundary_kind)
-  then
-    failwith
-      (Printf.sprintf "%s expected account_key boundary %s, got %s" label
-         generated_map_insert_case.expected_key_boundary_kind
-         actual_boundary_kind);
-  let compact_name =
-    abi_row_compact_name ~adapter_kind "account_key" account_key_contract_row
-  in
-  let entry_arguments =
-    [
-      `Assoc
-        [
-          ("compactName", `String compact_name);
-          ("value", replay_value_bytes_hex base_secret_hex);
-        ];
-    ]
-  in
-  generated_replay_input_json ~contract:(scenario_contract scenario) ~circuit
-    ~entry_arguments ~ledger_snapshots:[] ~witness_returns:[]
-
 let abi_generated_single_replay_input scenario abi =
   match model_scenario_for_replay scenario with
   | Some model_scenario ->
@@ -17772,12 +17779,11 @@ let abi_generated_single_replay_input scenario abi =
   | Verified_uint64_constant_arithmetic_success
   | Verified_uint64_guarded_increment_success
   | Verified_uint64_guarded_decrement_success
-  | Verified_unit_exit_success | Verified_unit_goback_success ->
+  | Verified_unit_exit_success | Verified_unit_goback_success
+  | Verified_map_insert_success ->
       failwith
         (scenario_name scenario
        ^ " must be routed through a generated model replay scenario")
-  | Verified_map_insert_success ->
-      abi_generated_map_insert_replay_input scenario abi
   | Verified_incomplete_replay_coverage ->
       abi_generated_bulletin_replay_input scenario abi
         ~circuit:"post_message"

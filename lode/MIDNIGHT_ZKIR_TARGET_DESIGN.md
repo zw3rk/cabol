@@ -11058,6 +11058,23 @@ Two hundred-second implementation slice (2026-07-07):
   selected Field branch fixture. It does not broaden branch promotion
   semantics, broader map output semantics beyond the promoted assignment insert, or generated shrink replay.
 
+2026-07-08 property follow-up:
+
+- The promoted `MAP-LEDGER-WRITE` assignment insert replay now owns its
+  entry-argument payload in `Generated_model`. The
+  `generated_map_insert_replay_scenario` row records the `ACCOUNT-KEY`
+  declaration, exact 32-byte `account_key` value, entry boundary, ABI
+  fixture `generated-map-write-proof-output:assign`, expected ledger
+  write, and stable model IDs.
+- The proof-runner replay writer now derives `verified-map-insert-success`
+  through the shared ABI/model row adapter instead of the former
+  map-insert-specific harness builder. The lowered ABI remains
+  authoritative for row names and boundary contracts; the typed model now
+  owns the scenario value.
+- This advances MZK-P/PBT-H replay ownership only. It does not promote
+  map lookup, read-modify `ADD`/`SUBTRACT` map writes, or broader map
+  output semantics.
+
 Two hundred-third implementation slice (2026-07-08):
 
 - Valid read-only map lookup replay now exposes an adapter-complete
@@ -14542,7 +14559,10 @@ Backend tests:
   additionally requires minimum at least one. Generated property coverage
   now owns `PURE-GUARDED-UINT-INCREMENT-OFFICIAL` replay coverage for
   `idx=2` returning `3` and `PURE-GUARDED-UINT-DECREMENT-OFFICIAL` replay
-  coverage for `idx=2` returning `1`;
+  coverage for `idx=2` returning `1`. The next bounded generated replay
+  coverage gap is the already-lowered guarded delta trio `IDX + 2`,
+  `2 + IDX`, and `IDX - 2`; that remains a narrow finite-range replay
+  ownership slice, not generic runtime arithmetic;
   wide guarded ranges, generic runtime arithmetic, and dynamic-loop
   tallying remain blocked;
 - statically counted `SEARCH` and `SEARCH ALL` lower to nested `if`
