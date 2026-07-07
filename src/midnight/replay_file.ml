@@ -1094,6 +1094,46 @@ let map_proof_output_machine_diagnostics json payload =
           "map proof-output exact replay requires expected failure and payload metadata";
         ]
 
+let direct_emitter_machine_diagnostics json payload =
+  match
+    ( string_path json [ "expectedFailure"; "phase" ],
+      string_path json [ "expectedFailure"; "code" ],
+      string_path json [ "expectedFailure"; "sourceConstruct" ],
+      string_path payload [ "sourceEncoderInput" ],
+      string_path payload [ "contractName" ],
+      string_path payload [ "circuitName" ],
+      string_path payload [ "caseName" ] )
+  with
+  | ( Some phase,
+      Some code,
+      Some source_construct,
+      Some source_encoder_input,
+      Some contract_name,
+      Some circuit_name,
+      Some case_name ) ->
+      Ok
+        [
+          non_source_machine_diagnostic_json ~phase ~layer:"direct-emitter"
+            ~code ~location_kind:"artifact-json"
+            ~location:
+              (`Assoc
+                [
+                  ("kind", `String "artifact-json");
+                  ("artifact", `String source_encoder_input);
+                  ("contractName", `String contract_name);
+                  ("circuitName", `String circuit_name);
+                  ("caseName", `String case_name);
+                  ( "jsonPointer",
+                    `String "/officialEmitterValidation/issueReasons" );
+                ])
+            ~source_construct;
+        ]
+  | _ ->
+      Error
+        [
+          "direct-emitter exact replay requires expected failure and payload metadata";
+        ]
+
 let write_temp_text_file dir name content =
   let path = Filename.concat dir name in
   Backend.write_file path content;
@@ -2603,6 +2643,114 @@ let generated_map_proof_output_replay json payload =
           in
           (errors = [], errors))
 
+let string_list_json values =
+  `List (List.map (fun value -> `String value) values)
+
+let generated_direct_emitter_replay json payload =
+  let persisted =
+    match list_path json [ "machineDiagnostics" ] with
+    | Some rows -> Ok rows
+    | None -> Error (missing_required_list [ "machineDiagnostics" ])
+  in
+  let exact_metadata =
+    match
+      ( string_path payload [ "sourceEncoderInput" ],
+        value_path payload [ "encoderInput" ],
+        string_path payload [ "expectedStatus" ],
+        string_path payload [ "expectedValidationStatus" ],
+        string_list_path payload [ "expectedIssueReasons" ],
+        string_path json [ "expectedFailure"; "code" ] )
+    with
+    | ( Some source_encoder_input,
+        Some encoder_input,
+        Some expected_status,
+        Some expected_validation_status,
+        Some expected_issue_reasons,
+        Some expected_code ) ->
+        Ok
+          ( source_encoder_input,
+            encoder_input,
+            expected_status,
+            expected_validation_status,
+            expected_issue_reasons,
+            expected_code )
+    | _ ->
+        Error
+          [
+            "direct-emitter exact replay requires source encoder input, encoderInput, expected status, expected validation status, expected issue reasons, and expected failure code";
+          ]
+  in
+  match (persisted, exact_metadata) with
+  | Error err, _ -> (false, [ err ])
+  | _, Error errors -> (false, errors)
+  | ( Ok persisted,
+      Ok
+        ( source_encoder_input,
+          encoder_input,
+          expected_status,
+          expected_validation_status,
+          expected_issue_reasons,
+          expected_code ) ) ->
+      let emitter =
+        Direct_zkir_emit.to_yojson_from_encoder_input ~source_encoder_input
+          encoder_input
+      in
+      let digest_errors =
+        compare_json "artifactDigests.directEmitterEncoderInput"
+          (json_sha256_status_json ~name:source_encoder_input encoder_input)
+          (Option.value
+             (json_path json [ "artifactDigests"; "directEmitterEncoderInput" ])
+             ~default:`Null)
+      in
+      let machine_errors =
+        match direct_emitter_machine_diagnostics json payload with
+        | Error errors -> errors
+        | Ok rows ->
+            compare_json "direct-emitter machine diagnostics" (`List persisted)
+              (`List rows)
+      in
+      let status_errors =
+        compare_json "direct-emitter status" (`String expected_status)
+          (Option.value (json_path emitter [ "status" ]) ~default:`Null)
+        @ compare_json "direct-emitter validation status"
+            (`String expected_validation_status)
+            (Option.value
+               (json_path emitter [ "officialEmitterValidation"; "status" ])
+               ~default:`Null)
+        @ compare_json "direct-emitter issue reasons"
+            (string_list_json expected_issue_reasons)
+            (Option.value
+               (json_path emitter
+                  [ "officialEmitterValidation"; "issueReasons" ])
+               ~default:`Null)
+      in
+      let expected_code_errors =
+        if List.exists (String.equal expected_code) expected_issue_reasons then []
+        else
+          [
+            Printf.sprintf
+              "direct-emitter expectedIssueReasons did not include expected failure code %S"
+              expected_code;
+          ]
+      in
+      let shape_errors =
+        []
+        |> require_json_contains "direct-emitter"
+             {|"status":"blocked-by-malformed-typed-model"|} emitter
+        |> require_json_contains "direct-emitter"
+             {|"officialEmitterValidationStatus":"blocked-by-malformed-typed-model"|}
+             emitter
+        |> require_json_contains "direct-emitter"
+             {|"officialZkir":false|} emitter
+        |> require_json_contains "direct-emitter" {|"rawZkirEmitted":false|}
+             emitter
+      in
+      let errors =
+        digest_errors @ machine_errors @ status_errors @ expected_code_errors
+        @ shape_errors
+      in
+      (errors = [], errors)
+
 let rec private_values_redacted = function
   | `Assoc fields ->
       let private_payload =
@@ -2734,6 +2882,16 @@ let validate_generated_invalid json =
       ( false,
         add_error errors
           "payload expected value for exact map proof-output replay" )
+  | Some "direct-emitter", Some payload ->
+      let exact_replay, exact_errors =
+        generated_direct_emitter_replay json payload
+      in
+      let errors = errors @ exact_errors in
+      (exact_replay && errors = [], errors)
+  | Some "direct-emitter", None ->
+      ( false,
+        add_error errors
+          "payload expected value for exact direct-emitter replay" )
   | _ -> (false, errors)
 
 let validate_proof_runner_raw json =

@@ -15525,6 +15525,7 @@ let assert_production_generated_invalid_replay_summary label output_dir
     failwith
       (label ^ " production replay should exact-rerun generated source files");
   [
+    "direct-emitter";
     "map-abi-contract";
     "map-proof-spoof";
     "map-lookup-fail-closed";

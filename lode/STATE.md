@@ -6310,10 +6310,15 @@ selected-value boundary mismatch cases.
 `LEDGER-MAP-PROOF-OUTPUT` ABI, proof-runner output contract, and
 duplicate-key proof-output artifact, reruns proof-output validation, and
 compares the persisted machine diagnostic row and artifact digests.
+`payloadKind: "direct-emitter"` reruns the official-direct emitter over
+the persisted encoder input and compares the blocked status, validation
+status, issue reasons, encoder-input digest, and artifact-json machine
+diagnostic row.
 The current `--count 56` generated invalid replay directory has 108
-supported/valid files; production replay reports 66 exact files and 42
+supported/valid files; production replay reports 71 exact files and 37
 generic files, with all generated map ABI contract, map proof-spoof, map
-lookup fail-closed, and map proof-output files exact-checked.
+lookup fail-closed, direct-emitter, and map proof-output files
+exact-checked.
 Production `cabol replay` now exact-checks generated direct-comparison
 wrappers too: wrapper files report `exactReplay: true` only when the
 embedded raw `contract.direct-zkir-comparison.json` is self-consistent and
