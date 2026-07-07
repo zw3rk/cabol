@@ -220,9 +220,15 @@ IrSource success subset: the emitter byte-splits the public `PIC X(5)`
 text into five one-byte proof fields, uses finite `test_eq` /
 `cond_select` chains for the bounded counter increments, returns the
 counter as `Uint<64>`, and promotes through verified proof-runner replay
-plus generated replay-schema coverage. Generic runtime `Uint<64>`
-arithmetic remains blocked; this promotion is limited to compiler-known
-bounded `+ 1` counter ranges. Dynamic-loop tallying keeps the separate
+plus generated replay-schema coverage. Public `Uint<64> + 1` now also
+has a narrow source-level IrSource path when a preceding
+`REJECT-TRANSACTION` guard pins the same public input/reference family
+to a small finite range, such as rejecting `IDX < 1 OR IDX > 3` before
+`COMPUTE NEXT-IDX = IDX + 1`; the emitter lowers in operation order,
+emits the guard assertion first, infers the range, and reuses the
+bounded increment mux. Wide guarded ranges such as `IDX <= 300` and
+other runtime arithmetic still fail closed with the unsigned arithmetic
+range-policy blocker. Dynamic-loop tallying keeps the separate
 `official-irsource-source-dynamic-inspect-tallying-not-lowered` blocker.
 
 2026-07-04 Midnight replay/proof schema follow-up: replay and
@@ -6663,10 +6669,12 @@ resulting `load_imm` return.
 Runtime/nonconstant
 `Uint<64>` arithmetic still fails closed with
 `official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:<op>`
-instead of the generic binary-op fallback until CABOL pins bounded
-unsigned overflow/range semantics. The compiler-generated
+instead of the generic binary-op fallback outside the narrow
+guard-pinned small `+ 1` bounded-increment path, until CABOL pins
+broader bounded unsigned overflow/range semantics. The compiler-generated
 `(index - 1)` shape for source `OCCURS` reads remains the only promoted
-runtime subtraction path.
+runtime subtraction path; bounded increment promotion is limited to
+compiler-known counters and the guard-pinned small public `+ 1` shape.
 Internal target-typing hints now recurse through already-supported
 operator nodes before readiness is checked. A fixed-width byte equality
 such as `data_constr_field_bytes(raw, 0) != expected` therefore keeps

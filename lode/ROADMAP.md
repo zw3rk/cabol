@@ -503,7 +503,9 @@ assignment-return models, positive renderer/parser/lowerer roundtrips,
 ABI-derived public-input replay rows, typed scenario-owned success and
 wrong-domain payloads, and verified replay-schema scenarios.
 Runtime/nonconstant
-`Uint<64>` arithmetic remains policy-blocked. Invalid Midnight
+`Uint<64>` arithmetic remains policy-blocked outside literal folds,
+compiler-known counters, and the guard-pinned small public `+ 1` path.
+Invalid Midnight
 replay-file generation now also has a
 determinism guard: repeated same-seed generated runs compare replay
 filenames and JSON bytes exactly. Positive Midnight proof-runner replay
@@ -540,7 +542,8 @@ merge/indexing shapes remain open. Straight-line source-level fixed-byte
 `INSPECT ... TALLYING` over public bytes now promotes through official
 IrSource by byte-splitting the public `PIC X(5)` input and lowering the
 bounded local `Uint<64>` count with finite equality/select increments;
-generic runtime arithmetic and dynamic-loop tallying remain blocked.
+generic runtime arithmetic outside the guard-pinned small `+ 1`
+exception and dynamic-loop tallying remain blocked.
 Dynamic-loop tallying keeps its dynamic source-shape blocker.
 Straight-line fixed-width runtime `STRING`/`UNSTRING` forms, including
 bounded runtime pointer forms, now promote through the official IrSource
@@ -576,8 +579,14 @@ through verified official-direct replay with a zero-input folded
 `load_imm` return, while parsed source-level
 `COMPUTE RESULT-VALUE = 1 + 2` folds before direct emission to a
 zero-input `wire.expr.uint-literal` path and now has verified replay
-evidence. Runtime/nonconstant arithmetic
-remains open until unsigned overflow/range semantics are pinned. The backend replay
+evidence. The official IrSource subset now also admits the first
+source-level nonconstant public `Uint<64> + 1` shape when a preceding
+branch/reject guard pins the same input/reference family to a small
+finite range; `IF IDX < 1 OR IDX > 3 REJECT-TRANSACTION ...` followed
+by `COMPUTE NEXT-IDX = IDX + 1` lowers in operation order to guard
+assertions plus the existing bounded increment mux. Wide guarded ranges
+and all broader runtime arithmetic remain open until unsigned
+overflow/range semantics are pinned. The backend replay
 adapter also consumes
 `mapLookupEvidence` for simple
 public selected-key membership checks and, for valid map snapshots,

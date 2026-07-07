@@ -27948,6 +27948,130 @@ END CONTRACT OFFICIAL-IRSOURCE-SOURCE-CONSTANT-ARITHMETIC.
   assert_not_contains "source constant arithmetic avoids unbound result"
     "official-irsource-wire-memory-unbound" official_text
 
+let test_midnight_official_irsource_lowers_guarded_uint_increment _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-GUARDED-UINT-INCREMENT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NEXT-IDX PIC 9.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING IDX.
+    IF IDX IS LESS THAN 1 OR IDX IS GREATER THAN 3
+        REJECT-TRANSACTION
+            BECAUSE "IDX OUT OF RANGE"
+            CODE "IDX-RANGE"
+    END-IF.
+
+    COMPUTE NEXT-IDX = IDX + 1.
+    GOBACK RETURNING NEXT-IDX.
+
+END CONTRACT OFFICIAL-IRSOURCE-GUARDED-UINT-INCREMENT.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_guarded_uint_increment.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "guarded uint increment official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "guarded uint increment irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "guarded uint increment records one public input"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
+  assert_contains "guarded uint increment records range guard disjunction"
+    {|"operatorKind": "or"|} official_text;
+  assert_contains "guarded uint increment records lower bound comparison"
+    {|"operatorKind": "less-than"|} official_text;
+  assert_contains "guarded uint increment records upper bound comparison"
+    {|"operatorKind": "greater-than"|} official_text;
+  assert_contains "guarded uint increment emits branch assertion"
+    {|"op": "assert"|} official_text;
+  assert_contains "guarded uint increment emits comparison constraints"
+    {|"op": "less_than"|} official_text;
+  assert_contains "guarded uint increment emits inverted reject guard"
+    {|"op": "not"|} official_text;
+  assert_contains "guarded uint increment records bounded increment binding"
+    {|"bindingKind": "binary-op-bounded-uint-increment-output"|}
+    official_text;
+  assert_not_contains "guarded uint increment avoids add range policy"
+    "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:add"
+    official_text;
+  assert_not_contains "guarded uint increment avoids unbound arithmetic"
+    "official-irsource-wire-memory-unbound" official_text
+
+let test_midnight_official_irsource_blocks_wide_guarded_uint_increment _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-WIDE-GUARDED-UINT-INCREMENT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NEXT-IDX PIC 9.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING IDX.
+    IF IDX IS GREATER THAN 300
+        REJECT-TRANSACTION
+            BECAUSE "IDX OUT OF RANGE"
+            CODE "IDX-RANGE"
+    END-IF.
+
+    COMPUTE NEXT-IDX = IDX + 1.
+    GOBACK RETURNING NEXT-IDX.
+
+END CONTRACT OFFICIAL-IRSOURCE-WIDE-GUARDED-UINT-INCREMENT.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_wide_guarded_uint_increment.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "wide guarded uint increment official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "wide guarded uint increment irsource remains blocked"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "wide guarded uint increment records one public input"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
+  assert_contains "wide guarded uint increment records upper guard"
+    {|"operatorKind": "greater-than"|} official_text;
+  assert_contains "wide guarded uint increment keeps add policy blocker"
+    "official-irsource-binary-op-uint-arithmetic-range-policy-not-pinned:add"
+    official_text;
+  assert_not_contains "wide guarded uint increment does not emit bounded add"
+    {|"bindingKind": "binary-op-bounded-uint-increment-output"|}
+    official_text;
+  assert_not_contains "wide guarded uint increment avoids unbound fallback"
+    "official-irsource-wire-memory-unbound" official_text
+
 let test_midnight_official_irsource_blocks_constant_uint_arithmetic_bounds _ =
   let cases =
     [
@@ -59772,6 +59896,12 @@ let suite =
          "official irsource lowers source constant uint arithmetic"
          >::
          test_midnight_official_irsource_lowers_source_constant_uint_arithmetic;
+         "official irsource lowers guarded uint increment"
+         >::
+         test_midnight_official_irsource_lowers_guarded_uint_increment;
+         "official irsource blocks wide guarded uint increment"
+         >::
+         test_midnight_official_irsource_blocks_wide_guarded_uint_increment;
          "official irsource blocks constant uint arithmetic bounds"
          >::
          test_midnight_official_irsource_blocks_constant_uint_arithmetic_bounds;

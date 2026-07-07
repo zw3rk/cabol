@@ -3800,6 +3800,11 @@ let uint_range_select left right =
     uint_max = Z.max left.uint_max right.uint_max;
   }
 
+let uint_range_intersect left right =
+  let uint_min = Z.max left.uint_min right.uint_min in
+  let uint_max = Z.min left.uint_max right.uint_max in
+  if Z.gt uint_min uint_max then None else Some { uint_min; uint_max }
+
 let uint_range_add left right =
   {
     uint_min = Z.add left.uint_min right.uint_min;
@@ -8168,6 +8173,241 @@ let branch_reject_guard_condition_wire_ids circuit =
          | _ -> None)
   |> unique_strings
 
+let uint_range_refinement_operator = function
+  | "less-than" | "<" -> Some `Less_than
+  | "less-or-equal" | "<=" -> Some `Less_or_equal
+  | "greater-than" | ">" -> Some `Greater_than
+  | "greater-or-equal" | ">=" -> Some `Greater_or_equal
+  | "equal" | "==" -> Some `Equal
+  | "not-equal" | "!=" -> Some `Not_equal
+  | _ -> None
+
+type uint_range_constraint = {
+  uint_lower_bound : Z.t option;
+  uint_upper_bound : Z.t option;
+}
+
+let uint_constraint_lower value =
+  { uint_lower_bound = Some value; uint_upper_bound = None }
+
+let uint_constraint_upper value =
+  { uint_lower_bound = None; uint_upper_bound = Some value }
+
+let uint_constraint_exact value =
+  { uint_lower_bound = Some value; uint_upper_bound = Some value }
+
+let uint_constraint_intersect left right =
+  let lower =
+    match (left.uint_lower_bound, right.uint_lower_bound) with
+    | None, bound | bound, None -> bound
+    | Some left_bound, Some right_bound ->
+        Some (Z.max left_bound right_bound)
+  in
+  let upper =
+    match (left.uint_upper_bound, right.uint_upper_bound) with
+    | None, bound | bound, None -> bound
+    | Some left_bound, Some right_bound ->
+        Some (Z.min left_bound right_bound)
+  in
+  { uint_lower_bound = lower; uint_upper_bound = upper }
+
+let uint_range_of_constraint constraint_ =
+  match constraint_.uint_upper_bound with
+  | None -> None
+  | Some upper ->
+      let lower =
+        Option.value constraint_.uint_lower_bound ~default:Z.zero
+      in
+      if Z.lt lower Z.zero || Z.gt lower upper
+         || not (Z.lt upper uint64_upper_bound)
+      then None
+      else Some { uint_min = lower; uint_max = upper }
+
+let uint_guard_constraint_for_var_left ~assertion_value op literal =
+  match (assertion_value, op) with
+  | true, `Less_than -> Some (uint_constraint_upper (Z.pred literal))
+  | false, `Less_than -> Some (uint_constraint_lower literal)
+  | true, `Less_or_equal -> Some (uint_constraint_upper literal)
+  | false, `Less_or_equal -> Some (uint_constraint_lower (Z.succ literal))
+  | true, `Greater_than -> Some (uint_constraint_lower (Z.succ literal))
+  | false, `Greater_than -> Some (uint_constraint_upper literal)
+  | true, `Greater_or_equal -> Some (uint_constraint_lower literal)
+  | false, `Greater_or_equal -> Some (uint_constraint_upper (Z.pred literal))
+  | true, `Equal | false, `Not_equal -> Some (uint_constraint_exact literal)
+  | _ -> None
+
+let uint_guard_constraint_for_var_right ~assertion_value op literal =
+  match (assertion_value, op) with
+  | true, `Less_than -> Some (uint_constraint_lower (Z.succ literal))
+  | false, `Less_than -> Some (uint_constraint_upper literal)
+  | true, `Less_or_equal -> Some (uint_constraint_lower literal)
+  | false, `Less_or_equal -> Some (uint_constraint_upper (Z.pred literal))
+  | true, `Greater_than -> Some (uint_constraint_upper (Z.pred literal))
+  | false, `Greater_than -> Some (uint_constraint_lower literal)
+  | true, `Greater_or_equal -> Some (uint_constraint_upper literal)
+  | false, `Greater_or_equal -> Some (uint_constraint_lower (Z.succ literal))
+  | true, `Equal | false, `Not_equal -> Some (uint_constraint_exact literal)
+  | _ -> None
+
+let uint_guard_boolean_operator = function
+  | "and" | "&&" -> Some `And
+  | "or" | "||" -> Some `Or
+  | _ -> None
+
+let uint_literal_wire_z circuit wire_id =
+  match uint_literal_wire_digits circuit wire_id with
+  | Some (Ok digits) -> z_of_uint_digits digits
+  | Some (Error reason) -> Error reason
+  | None -> Error "not-literal"
+
+let reference_input_output_wire_ids instruction =
+  match (instruction.opcode, instruction.encoder_payload) with
+  | Expr_reference, Some payload -> (
+      match
+        ( json_string_value "sourceValueWireId" payload,
+          json_string_value "outputExpressionWireId" payload )
+      with
+      | Some source_wire_id, Some output_wire_id ->
+          Some (source_wire_id, output_wire_id)
+      | _ -> None)
+  | _ -> None
+
+let equivalent_reference_wire_ids circuit seed_wire_id =
+  let rec loop seen frontier =
+    match frontier with
+    | [] -> seen
+    | wire_id :: rest ->
+        if List.mem wire_id seen then loop seen rest
+        else
+          let next =
+            circuit.instructions
+            |> List.filter_map reference_input_output_wire_ids
+            |> List.filter_map (fun (source_wire_id, output_wire_id) ->
+                   if String.equal wire_id source_wire_id then Some output_wire_id
+                   else if String.equal wire_id output_wire_id then Some source_wire_id
+                   else None)
+          in
+          loop (wire_id :: seen) (rest @ next)
+  in
+  loop [] [ seed_wire_id ] |> unique_strings
+
+let uint64_wire_id circuit wire_id =
+  wire_type circuit wire_id = Some uint64_type
+
+let same_uint_wire_family circuit left_wire_id right_wire_id =
+  String.equal left_wire_id right_wire_id
+  || List.mem right_wire_id (equivalent_reference_wire_ids circuit left_wire_id)
+
+let combine_uint_guard_refinements circuit
+    (left_wire_id, left_constraint)
+    (right_wire_id, right_constraint) =
+  if same_uint_wire_family circuit left_wire_id right_wire_id then
+    Some
+      ( left_wire_id,
+        uint_constraint_intersect left_constraint right_constraint )
+  else None
+
+let refine_uint_wire_range ctx circuit wire_id range =
+  equivalent_reference_wire_ids circuit wire_id
+  |> List.iter (fun candidate_wire_id ->
+         if uint64_wire_id circuit candidate_wire_id then
+           let narrowed =
+             match wire_uint_range ctx candidate_wire_id with
+             | None -> Some range
+             | Some existing -> uint_range_intersect existing range
+           in
+           match narrowed with
+           | None -> ()
+           | Some narrowed -> set_wire_uint_range ctx candidate_wire_id narrowed)
+
+let uint_guard_comparison_refinement circuit ~assertion_value op left_wire_id
+    right_wire_id =
+  let from_left =
+    match uint_literal_wire_z circuit right_wire_id with
+    | Ok literal ->
+        uint_guard_constraint_for_var_left ~assertion_value op literal
+        |> Option.map (fun constraint_ -> (left_wire_id, constraint_))
+    | Error _ -> None
+  in
+  let from_right =
+    match uint_literal_wire_z circuit left_wire_id with
+    | Ok literal ->
+        uint_guard_constraint_for_var_right ~assertion_value op literal
+        |> Option.map (fun constraint_ -> (right_wire_id, constraint_))
+    | Error _ -> None
+  in
+  match (from_left, from_right) with
+  | Some refinement, _ when uint64_wire_id circuit (fst refinement) ->
+      Some refinement
+  | _, Some refinement when uint64_wire_id circuit (fst refinement) ->
+      Some refinement
+  | _ -> None
+
+let rec uint_guard_refinement_from_condition circuit condition_wire_id
+    ~assertion_value =
+  match instruction_outputs_wire circuit.instructions condition_wire_id with
+  | [
+   {
+     opcode = Expr_binary_op;
+     encoder_payload = Some payload;
+     _;
+   };
+  ] -> (
+      match
+        ( json_string_value "operatorKind" payload,
+          json_string_value "operator" payload,
+          json_string_value "leftInputWireId" payload,
+          json_string_value "rightInputWireId" payload )
+      with
+      | operator_kind, operator, Some left_wire_id, Some right_wire_id -> (
+          let op_text =
+            match operator_kind with
+            | Some value -> value
+            | None -> Option.value operator ~default:""
+          in
+          match uint_guard_boolean_operator op_text with
+          | Some `And when assertion_value -> (
+              match
+                ( uint_guard_refinement_from_condition circuit left_wire_id
+                    ~assertion_value:true,
+                  uint_guard_refinement_from_condition circuit right_wire_id
+                    ~assertion_value:true )
+              with
+              | Some left, Some right ->
+                  combine_uint_guard_refinements circuit left right
+              | _ -> None)
+          | Some `Or when not assertion_value -> (
+              match
+                ( uint_guard_refinement_from_condition circuit left_wire_id
+                    ~assertion_value:false,
+                  uint_guard_refinement_from_condition circuit right_wire_id
+                    ~assertion_value:false )
+              with
+              | Some left, Some right ->
+                  combine_uint_guard_refinements circuit left right
+              | _ -> None)
+          | Some _ -> None
+          | None -> (
+              match uint_range_refinement_operator op_text with
+              | None -> None
+              | Some op ->
+                  uint_guard_comparison_refinement circuit ~assertion_value op
+                    left_wire_id right_wire_id))
+      | _ -> None)
+  | _ -> None
+
+let refine_uint_range_from_branch_reject_guard ctx circuit condition_wire_id
+    ~assertion_matches_condition =
+  match
+    uint_guard_refinement_from_condition circuit condition_wire_id
+      ~assertion_value:assertion_matches_condition
+  with
+  | None -> ()
+  | Some (wire_id, constraint_) -> (
+      match uint_range_of_constraint constraint_ with
+      | None -> ()
+      | Some range -> refine_uint_wire_range ctx circuit wire_id range)
+
 let lower_branch_reject_guard_instruction ctx circuit instruction =
   match instruction.encoder_payload with
   | None -> false
@@ -8201,6 +8441,8 @@ let lower_branch_reject_guard_instruction ctx circuit instruction =
                         ~a:condition_index
                   in
                   emit_assert ~source_instruction:instruction ctx assertion_index;
+                  refine_uint_range_from_branch_reject_guard ctx circuit
+                    condition_wire_id ~assertion_matches_condition;
                   true)))
 
 let branch_assignment_pair_is_disclosed_ledger_write circuit pair =
@@ -8786,6 +9028,16 @@ let lower_ir_source_operation ctx circuit instruction =
       if List.length ctx.blockers > blocker_count then ()
       else raise Ir_source_deferred)
 
+let branch_reject_guard_has_uint_range_refinement circuit =
+  branch_reject_guard_condition_wire_ids circuit
+  |> List.exists (fun condition_wire_id ->
+         Option.is_some
+           (uint_guard_refinement_from_condition circuit condition_wire_id
+              ~assertion_value:true)
+         || Option.is_some
+              (uint_guard_refinement_from_condition circuit condition_wire_id
+                 ~assertion_value:false))
+
 let requires_operation_scoped_expression_lowering circuit =
   let has_opcode opcode =
     List.exists
@@ -8796,9 +9048,10 @@ let requires_operation_scoped_expression_lowering circuit =
     duplicate_strings (all_instruction_output_wire_ids circuit.instructions)
     |> List.exists (sequential_internal_assignment_duplicate_output_wire circuit)
   in
-  has_sequential_internal_assignment
+  (has_sequential_internal_assignment
   && has_opcode Expr_slice && has_opcode Expr_bytes_concat
-  && has_opcode Expr_conditional
+  && has_opcode Expr_conditional)
+  || branch_reject_guard_has_uint_range_refinement circuit
 
 let lower_ir_source_instructions ctx circuit instructions =
   let operation_scoped =
