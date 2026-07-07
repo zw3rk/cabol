@@ -33,7 +33,14 @@
 > asset-total predicates for the account input/output and attacker
 > output plus restored exact bank/account output counts, but fresh strict
 > and scratch theorem-prelude runs still reach only the final
-> `CabolBlaster.Theorems` timeout;
+> `CabolBlaster.Theorems` timeout. A current list-normalized trace in
+> `/tmp/cabol-bank07-codex-20260707` removes the direct
+> `cabolRunDataListOpResidual` term but leaves six `isSuccessful`
+> branches and twelve `cabolContinueValue 9789 ... Bool false`
+> continuations; scratch one-step and delayed-`ifThenElse`
+> continuation bridges both compile but still time out under a 300s
+> theorem cap with no `.olean`, so Bank-07 remains deeper CEK
+> continuation/value proof work rather than source Blasterization;
 > Bank-09 is past source-witness work: exact `.prop` unfolding exposes
 > `cabolRunDataListOpResidual 9776`, the earlier residual-error proof is
 > now classified as a hand-isolated negative control, and a scratch
@@ -2758,6 +2765,27 @@ through the goal and hypotheses. Do not promote these theorem-prelude
 variants as the Bank-07 fix; the next useful pass needs a smaller
 prepared-residual/acceptance bridge for the remaining `isSuccessful`
 tail.
+
+2026-07-08 bank-07 continuation bridge probe: reusing the preserved
+current-stack workspace at
+`/tmp/cabol-bank07-codex-20260707/bank-07-no-mint-no-problem.blaster`,
+`CabolBlaster.TheoremsBank07ListNormTrace` rebuilds successfully. The
+list-normalized trace leaves six `isSuccessful` branches, no direct
+`cabolRunDataListOpResidual` terms, twelve `cabolContinueValue 9789`
+anchors, and forty-two `UnMapData` occurrences. The first branch is the
+known nonempty V3 input-list null test feeding `Bool false` into an
+`ifThenElse` continuation with the concrete V2 output-list environment
+still present. An otherwise identical short Blaster theorem still timed
+out under a 300s shell cap with no
+`CabolBlaster.TheoremsBank07ListNormBlasterShort.olean`. Two scratch
+generated-package `OptimizeApp` bridges also compiled: first a one-step
+`cabolContinueValue` success rewrite for `RightApplicationOfValue` with
+an `ArgV` builtin frame, then a deeper delayed-`ifThenElse` bridge over
+`LeftApplicationToTerm (Delay ...)` and concrete final `Bool` selection.
+Both rebuilt the theorem stack through `Spec`, prep-CEK `Prepared`, and
+`Obligations`, then still timed out under the 300s cap with no theorem
+artifact. Do not promote either bridge as closure; the next Bank-07 work
+needs a broader prepared CEK/value-output continuation proof strategy.
 
 2026-07-02 bank-08 follow-up: the self-collision token-escape theorem
 now carries the same account-balance transition witnesses: bank input

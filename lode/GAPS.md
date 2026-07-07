@@ -62,8 +62,13 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > current-stack Bank-04 and Bank-09 strict replays likewise
 > rebuild `Spec`, prep-CEK `Prepared`, and `Obligations` before timing
 > out only in `CabolBlaster.Theorems` under the full 1200s cap; Bank-07
-> now uses fully indexed source witnesses and still times
-> out only in `CabolBlaster.Theorems`; the
+> now uses fully indexed source witnesses and a list-normalized trace
+> removes direct `cabolRunDataListOpResidual` terms, but six
+> `isSuccessful` branches still sit below twelve
+> `cabolContinueValue 9789 ... Bool false` continuations. Scratch
+> one-step and delayed-`ifThenElse` CEK continuation bridges compile but
+> still time out under a 300s theorem cap with no `.olean`, so Bank-07
+> remains deeper prepared-CEK/value continuation work; the
 > other open bank fixtures remain strict proof-closure work over
 > generated nonrecursive profiles.
 > A fresh 2026-07-07 Bank-00 exact-one/unique-lovelace lowering run in
@@ -1578,6 +1583,19 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > promote simple list-mapper unfolding or the narrow `NullList` nonempty
 > continuation step as Bank-07 closure; the next useful work is deeper
 > prepared CEK continuation stepping over the output-list/value checks.
+> A 2026-07-08 follow-up in the same workspace rebuilt
+> `CabolBlaster.TheoremsBank07ListNormTrace`; the normalized trace has
+> six `isSuccessful` branches, zero direct `cabolRunDataListOpResidual`
+> terms, twelve `cabolContinueValue 9789` anchors, and forty-two
+> `UnMapData` occurrences. The short theorem copy still timed out under
+> a 300s cap with no `.olean`; two scratch `OptimizeApp` variants, first
+> for one `RightApplicationOfValue` / `ArgV` continuation step and then
+> for delayed-`ifThenElse` branch selection over concrete `Bool`, both
+> compiled and rebuilt through `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, but timed out in the theorem target with no artifact.
+> Treat those continuation shortcuts as ruled out for closure; the
+> remaining Bank-07 blocker is a broader prepared CEK/value-output tail
+> proof strategy.
 > Bank-04 and bank-05 now carry their account-balance transition
 > equation witnesses and also still time out in `CabolBlaster.Theorems`
 > after 300s. A later bank-04 source-pruning pass removed proof-only

@@ -3731,7 +3731,17 @@ dependencies.
   but all real theorem attempts still timed out under 300s. Do not
   promote those theorem-prelude variants; the next Bank 07 step should be
   a prepared-residual/acceptance bridge for the remaining `isSuccessful`
-  tail.
+  tail. A 2026-07-08 list-normalized trace in
+  `/tmp/cabol-bank07-codex-20260707` removed direct
+  `cabolRunDataListOpResidual` terms but still leaves six
+  `isSuccessful` branches below twelve
+  `cabolContinueValue 9789 ... Bool false` continuations. Scratch
+  one-step `RightApplicationOfValue` and delayed-`ifThenElse`
+  continuation bridges both compiled, rebuilt through `Spec`,
+  prep-CEK `Prepared`, and `Obligations`, and still timed out under a
+  300s theorem cap with no `.olean`; do not spend the next Bank 07 pass
+  on shallow continuation-frame stepping. Target the broader prepared
+  CEK/value-output tail instead.
   Bank 08 now carries bank input lovelace, updated-account equality, and
   non-negative account balance in its theorem witness. Its fresh
   non-theorem targets build with a nonrecursive profile, but warmed
