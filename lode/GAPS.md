@@ -16,12 +16,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > bank-04..05, and bank-07..10 still need strict proof closure. The
 > remaining hard fixtures are now classified past source Blasterization.
 > Bank-00 is theorem/SMT proof-search after fast warmed
-> `CabolBlaster.Optimize`; Bank-09 now has a scratch residual-error proof
-> showing the exposed three-input `.prop` CEK tail reduces to
-> `State.Error`, so it needs theorem/source/compiled-branch alignment
-> before more strict proof work; Bank-10 now has exact-one output-count
-> and unique-output lovelace lowering in generated UPLC but still times
-> out in `CabolBlaster.Theorems` after preparation/obligations, with the
+> `CabolBlaster.Optimize`; Bank-09's residual-error proof is now
+> classified as a hand-isolated negative control, and a scratch
+> direct-recursive V3 input-mapper probe removes the private `go✝`
+> boundary only for the isolated three-input mapper case, leaving the full
+> theorem open below the mapped-input CEK continuation; Bank-10 now has
+> exact-one output-count and unique-output lovelace lowering in generated
+> UPLC but still times out in `CabolBlaster.Theorems` after
+> preparation/obligations, with the
 > current pair-data mapper fast path ruled out as closure. A follow-up
 > Bank-10 generated-theorem normalization rewrites indexed script-hash
 > projections into broad input/output script-hash aggregate hypotheses
@@ -1789,6 +1791,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > witness / generated proof-tail normalization as Bank-09 closure; it
 > confirms the remaining blocker is still the mapped-input CEK
 > continuation or a materially smaller branch-local proof bridge.
+> A 2026-07-07 scratch mapper-boundary probe in
+> `/tmp/cabol-bank09-indexed-turn/bank-09-twin-bank.blaster` showed the
+> isolated V3 `txInfoInputsToListData [i1, i2, i3]` three-element proof is
+> blocked by the private `go✝` introduced by the `Recursor.map` helper.
+> Editing the generated CardanoLedgerApi dependency scratch-only to direct
+> structural recursion makes `CabolBlaster.Bank09MapperProbe` build, but
+> the full indexed theorem did not close quickly and a direct trace-only
+> build still leaves two `cabolRunDataListOpResidual 9776` goals over
+> `Contexts.txInfoInputsToListData`. Treat that mapper rewrite as
+> boundary evidence only, not Bank-09 closure; the next Bank-09 work is
+> still a full mapped-input CEK continuation bridge or a smaller
+> branch-local proof bridge.
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
 > scratch bounded-list splitting plus broad simplification also timed out.

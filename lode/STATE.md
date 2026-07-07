@@ -27,10 +27,13 @@
 > and scratch theorem-prelude runs still reach only the final
 > `CabolBlaster.Theorems` timeout;
 > Bank-09 is past source-witness work: exact `.prop` unfolding exposes
-> `cabolRunDataListOpResidual 9776`, and a scratch residual-error probe
-> now proves the exposed three-input `IfThenElse` stack reduces to
-> `State.Error`; the next Bank-09 step is theorem/source/compiled-branch
-> alignment rather than another shallow CEK success bridge. Bank-10 now
+> `cabolRunDataListOpResidual 9776`, the earlier residual-error proof is
+> now classified as a hand-isolated negative control, and a scratch
+> direct-recursive V3 input-mapper probe removes the private `go✝`
+> boundary only for the isolated three-input mapper case; the full
+> indexed theorem still stops below the mapped-input CEK continuation, so
+> the next Bank-09 step is a continuation/proof bridge rather than source
+> Blasterization. Bank-10 now
 > has the current exact-one output-count and unique-output lovelace
 > lowering in its generated UPLC, but a fresh strict prep-CEK run still
 > times out in `CabolBlaster.Theorems` after `Spec`, `Prepared`, and
@@ -1478,6 +1481,23 @@ also timed out before reaching the trace under a 300s cap
 (`/tmp/cabol-bank09-indexed-trace.log`). The source rewrite was reverted.
 Do not promote the current indexed-slot rewrite as Bank-09 closure; it
 does not yet attack the private mapped-input CEK continuation.
+
+2026-07-07 bank-09 mapped-input boundary probe: in the preserved indexed
+workspace at `/tmp/cabol-bank09-indexed-turn/bank-09-twin-bank.blaster`,
+an isolated `txInfoInputsToListData [i1, i2, i3]` proof reproduced the
+private `go✝` boundary from the `Recursor.map`-based V3 helper. A
+scratch-only edit of the generated CardanoLedgerApi dependency to make
+`txInfoInputsToListData` structurally recursive let
+`CabolBlaster.Bank09MapperProbe` build directly
+(`/tmp/cabol-bank09-direct-workdir-mapper-probe.log`). That mapper
+rewrite was not promoted: a direct full indexed theorem replay was
+manually interrupted after no quick closure, and a trace-only replay with
+the same scratch dependency patch still leaves two
+`cabolRunDataListOpResidual 9776` goals over
+`Contexts.txInfoInputsToListData`
+(`/tmp/cabol-bank09-direct-mapper-trace.log`). The private `go✝` no
+longer appears in that trace scan, but the theorem remains open below
+the full mapped-input CEK continuation.
 
 2026-07-02 bank-10 focused follow-up: a fresh generated-project run
 after the bank-input lovelace witness rebuilds `CabolBlaster.Prepared`,
