@@ -2106,6 +2106,21 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > residuals, twelve `UnMapData` occurrences, and the concrete output-list
 > environment at `dbi_13`. Keep Bank-09 classified as mapped-input CEK
 > continuation/proof-bridge work, not missing source Blasterization.
+> A same-day scratch helper in
+> `/tmp/cabol-bank09-next-bridge/bank-09-twin-bank.blaster` added a
+> private mapped-TxInfo list-shape detector to
+> `cabolRunDataListOpResidualSuccess?` so op-2 null checks over known
+> nonempty `txInfoInputsToListData.go` spines can feed `Bool false`
+> directly without materializing every `TxInInfo` as `Data`. The patched
+> generated `Blaster.Optimize.Rewriting.OptimizeApp` compiled, but a
+> pipefail-checked direct `CabolBlaster.Optimize` rebuild still timed out
+> under the 300s shell cap with no `Optimize.olean`. A separate
+> theorem-prelude `change` probe built as
+> `CabolBlaster.TheoremsChangeTrace` and also left all six
+> `cabolRunDataListOpResidual 9776` / V3 `txInfoInputsToListData.go`
+> goals. Do not promote the private mapped-list op-2 shortcut or a
+> definitional-equality theorem-prelude change alone; Bank-09 still needs
+> a stronger branch-local proof or continuation bridge.
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
 > scratch bounded-list splitting plus broad simplification also timed out.
