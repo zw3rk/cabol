@@ -111,6 +111,11 @@ Production `cabol replay` exact checks now also preserve that boundary:
 generated map lookup fail-closed replay files must keep
 `readOnlyLookupEvidenceComplete: false` / incomplete adapter status and
 must not contain `adapter-read-only-map-lookup-evidence-complete`.
+Generated properties now pin the clean blocked
+`LEDGER-MAP-LOOKUP.lookup_balance` contract as well: the direct plan and
+encoder input keep a structured `wire.expr.map-lookup` row, replay
+evidence is complete for matched read-only evidence, official/raw ZKIR
+emission stays false, and promoted/release-ready statuses are rejected.
 The CLI summary and LSP `midnightPreviewSummary.officialDirectText`
 projection now have focused parity coverage for the same lowerer-side
 selected-value membership hash assertion fields, including the assertion
@@ -4267,8 +4272,8 @@ reuse the generated `verified-success` payload while keeping their
 mutated runner behavior harness-owned. The remaining hand-authored replay
 payloads are malformed top-level/section replay shape fixtures.
 Map-shaped ledger snapshot replay
-validation is now covered by focused Midnight backend tests instead of
-the generated replay-schema property: ABI/proof-boundary rows expose
+validation is now covered by focused Midnight backend tests and generated
+properties: ABI/proof-boundary rows expose
 `mapBoundary.key` / `mapBoundary.value`, replay rows use
 `value.mapEntries`, key and value payloads are recursively validated,
 duplicate normalized keys fail in `input-adapter`, and raw map payloads
@@ -4326,8 +4331,9 @@ explicitly: membership proof is required and now materialized as a
 redacted adapter-derived proof-witness row when the snapshot-root and
 selected-entry commitments are both available; missing root or
 selected-entry material records the corresponding unavailable status.
-Selected-value membership remains blocked as
-`blocked-map-membership-proof-not-lowered`.
+Selected-value membership witness materialization is now present for the
+clean matched case, but semantic binding remains blocked as
+`blocked-official-selected-value-membership-binding-constraints-not-lowered`.
 Replay validation now also treats the ABI-side map proof contract
 objects as required adapter contracts: missing or non-object
 `mapSnapshotCommitment`, `selectedEntryCommitment`, `membershipProof`,
@@ -4550,8 +4556,9 @@ ABI-boundary adapter/proof-setup failures, map proof ABI contract
 failures, replay-supplied map proof-semantic spoofing
 (`derivedProofInputs`, `mapLookupEvidence`, `membershipProof`, and
 `selectedValueMembershipBinding`), missing-selected-key membership,
-omitted selected-key row, missing-snapshot, duplicate-normalized-key,
-missing-selected-value-boundary, selected-value-boundary-mismatch, and
+omitted selected-key row, missing selected-key boundary, missing map
+boundary, missing-snapshot, duplicate-normalized-key,
+missing-selected-value-boundary, selected-value-boundary-mismatch,
 selected-value-wrong-domain, and selected-entry-material-mismatch
 map lookup fail-closed
 evidence, and malformed

@@ -3258,6 +3258,22 @@ let assert_unsupported_direct_compact_expression_fixture_valid label fixture =
   assert_no_model_violations label
     (Model.validate_unsupported_direct_compact_expression_fixture fixture)
 
+let assert_structured_blocked_map_lookup_fixture_valid label fixture =
+  assert_no_model_violations label
+    (Model.validate_structured_blocked_map_lookup_fixture fixture)
+
+let json_list_at label path json =
+  match json_list_path json path with
+  | Some rows -> rows
+  | None -> failwith (label ^ " expected list at " ^ String.concat "." path)
+
+let find_single_json_row label path predicate json =
+  match List.filter predicate (json_list_at label path json) with
+  | [ row ] -> row
+  | [] -> failwith (label ^ " expected row at " ^ String.concat "." path)
+  | _ :: _ :: _ ->
+      failwith (label ^ " expected exactly one row at " ^ String.concat "." path)
+
 let assert_program_violation label expected_code program =
   let violations = Model.validate_program program in
   assert_model_violation label expected_code violations
@@ -8320,6 +8336,9 @@ let assert_generated_model_skeleton () =
   assert_unsupported_direct_compact_expression_fixture_valid
     "unsupported direct compact-expression fixture"
     (Model.unsupported_direct_compact_expression_fixture ());
+  assert_structured_blocked_map_lookup_fixture_valid
+    "structured blocked map-lookup fixture"
+    (Model.structured_blocked_map_lookup_fixture ());
   assert_generated_map_boundary_model_cases "generated model skeleton"
 
 let assert_generated_model_invariants () =
@@ -8423,6 +8442,9 @@ let assert_generated_model_invariants () =
   assert_unsupported_direct_compact_expression_fixture_valid
     "unsupported direct compact-expression fixture"
     (Model.unsupported_direct_compact_expression_fixture ());
+  assert_structured_blocked_map_lookup_fixture_valid
+    "structured blocked map-lookup fixture"
+    (Model.structured_blocked_map_lookup_fixture ());
   assert_generated_map_boundary_model_cases "generated model invariants";
   assert_program_violation "octet-vector-as-field model"
     "CABOL-MODEL-SUGAR-CANONICALIZATION"
@@ -10115,6 +10137,211 @@ let assert_generated_unsupported_direct_compact_expression_fixture () =
   assert_contains_text label {|"rawZkirEmitted": false|} encoder_input;
   assert_not_contains_text label "compact-expression-fallback" encoder_input
 
+let structured_blocked_map_lookup_ir label
+    (fixture : Model.structured_blocked_map_lookup_fixture) =
+  let ir =
+    parse_ledger_map_lookup_program ()
+    |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  if ir.Cabol_midnight.Midnight_ir.diagnostics <> [] then
+    failwith
+      (Printf.sprintf "%s lowered with diagnostics: %s" label
+         (ir.diagnostics
+         |> List.map
+              (fun (diagnostic : Cabol_midnight.Midnight_ir.diagnostic) ->
+                diagnostic.code)
+         |> String.concat ", "));
+  if not (String.equal ir.contract_name fixture.contract_name) then
+    failwith
+      (Printf.sprintf "%s expected contract %s, got %s" label
+         fixture.contract_name ir.contract_name);
+  ir
+
+let assert_generated_structured_blocked_map_lookup_fixture () =
+  let fixture = Model.structured_blocked_map_lookup_fixture () in
+  let label = "structured blocked map-lookup fixture" in
+  assert_structured_blocked_map_lookup_fixture_valid label fixture;
+  let ir = structured_blocked_map_lookup_ir label fixture in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.to_yojson ir in
+  assert_string [ "status" ] fixture.expected_plan_status direct_plan;
+  assert_bool [ "rawZkirEmitted" ] fixture.expected_raw_zkir_emitted direct_plan;
+  assert_string_list [ "eligibleCircuits" ] [ fixture.circuit_name ]
+    direct_plan;
+  assert_string_list [ "emitterReadyCircuits" ] [ fixture.circuit_name ]
+    direct_plan;
+  assert_string_list [ "emitterBlockedCircuits" ] [] direct_plan;
+  let direct_circuit =
+    find_single_json_row label [ "circuits" ]
+      (fun row ->
+        json_string_path row [ "compactName" ] = Some fixture.circuit_name)
+      direct_plan
+  in
+  assert_bool [ "eligible" ] true direct_circuit;
+  assert_bool [ "emitterReadiness"; "allExpressionsSupported" ] true
+    direct_circuit;
+  assert_bool [ "emitterReadiness"; "allOperationsSupported" ] true
+    direct_circuit;
+  assert_string_list [ "emitterReadiness"; "unsupportedExpressions" ] []
+    direct_circuit;
+  assert_string_list [ "emitterReadiness"; "unsupportedOperations" ] []
+    direct_circuit;
+  let map_expression =
+    find_single_json_row label [ "expressions" ]
+      (fun row ->
+        json_string_path row [ "node"; "kind" ] = Some "map-lookup"
+        && json_string_path row [ "compact" ] = Some fixture.compact_expression)
+      direct_circuit
+  in
+  assert_string [ "source" ] fixture.direct_source_expression map_expression;
+  assert_string [ "compact" ] fixture.compact_expression map_expression;
+  assert_string [ "type" ] fixture.value_type map_expression;
+  assert_string [ "emitterSupport"; "emitterKind" ] "map-lookup"
+    map_expression;
+  assert_bool [ "emitterSupport"; "supported" ] true map_expression;
+  assert_string_list [ "emitterSupport"; "unsupportedReasons" ] []
+    map_expression;
+  assert_string [ "node"; "kind" ] "map-lookup" map_expression;
+  assert_string [ "node"; "resultType" ] fixture.value_type map_expression;
+  assert_string [ "node"; "mapType" ] fixture.map_type map_expression;
+  assert_string [ "node"; "keyType" ] fixture.key_type map_expression;
+  assert_non_null [ "node"; "mapExpressionId" ] map_expression;
+  assert_non_null [ "node"; "keyExpressionId" ] map_expression;
+  assert_string [ "node"; "map"; "compact" ] fixture.map_name map_expression;
+  assert_string [ "node"; "key"; "compact" ] fixture.key_compact_name
+    map_expression;
+  let encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.to_yojson ir
+  in
+  assert_string [ "status" ] fixture.expected_encoder_status encoder_input;
+  assert_bool [ "officialZkir" ] fixture.expected_official_zkir encoder_input;
+  assert_bool [ "rawZkirEmitted" ] fixture.expected_raw_zkir_emitted
+    encoder_input;
+  assert_bool [ "readyForRawEncoder" ] true encoder_input;
+  assert_string_list [ "encoderInputCircuits" ] [ fixture.circuit_name ]
+    encoder_input;
+  let encoder_circuit =
+    find_single_json_row label [ "circuits" ]
+      (fun row ->
+        json_string_path row [ "compactName" ] = Some fixture.circuit_name)
+      encoder_input
+  in
+  assert_bool [ "readyForEncoder" ] true encoder_circuit;
+  assert_bool [ "encoderInputValidation"; "readyForRawEncoder" ] true
+    encoder_circuit;
+  assert_bool [ "encoderInputValidation"; "payloadsComplete" ] true
+    encoder_circuit;
+  let map_instruction =
+    find_single_json_row label [ "instructions" ]
+      (fun row ->
+        json_string_path row [ "wireOpcode" ] = Some "wire.expr.map-lookup")
+      encoder_circuit
+  in
+  assert_string [ "expressionKind" ] "map-lookup" map_instruction;
+  assert_string [ "encoderPayload"; "mapType" ] fixture.map_type
+    map_instruction;
+  assert_string [ "encoderPayload"; "keyType" ] fixture.key_type
+    map_instruction;
+  assert_string [ "encoderPayload"; "expressionType" ] fixture.value_type
+    map_instruction;
+  assert_non_null [ "encoderPayload"; "mapExpressionId" ] map_instruction;
+  assert_non_null [ "encoderPayload"; "mapInputWireId" ] map_instruction;
+  assert_non_null [ "encoderPayload"; "keyExpressionId" ] map_instruction;
+  assert_non_null [ "encoderPayload"; "keyInputWireId" ] map_instruction;
+  assert_non_null [ "encoderPayload"; "outputExpressionWireId" ]
+    map_instruction;
+  let official_text = Cabol_midnight.Direct_zkir_emit.official_text_json ir in
+  assert_string [ "status" ] fixture.expected_official_text_status
+    official_text;
+  assert_bool [ "officialZkir" ] fixture.expected_official_zkir official_text;
+  assert_bool [ "rawZkirEmitted" ] fixture.expected_raw_zkir_emitted
+    official_text;
+  assert_string_list [ "officialTextCandidateCircuits" ]
+    [ fixture.circuit_name ] official_text;
+  assert_string_list [ "officialIrSourceJsonCandidateCircuits" ] []
+    official_text;
+  let official_circuit =
+    find_single_json_row label [ "circuits" ]
+      (fun row ->
+        json_string_path row [ "compactName" ] = Some fixture.circuit_name)
+      official_text
+  in
+  assert_bool [ "officialTextCandidateReady" ] true official_circuit;
+  assert_bool [ "officialZkir" ] fixture.expected_official_zkir
+    official_circuit;
+  assert_bool [ "rawZkirEmitted" ] fixture.expected_raw_zkir_emitted
+    official_circuit;
+  assert_bool [ "officialIrSourceJsonCandidateReady" ]
+    fixture.expected_official_ir_source_ready official_circuit;
+  assert_bool
+    [ "officialTextCandidateValidation"; "readyForOfficialTextCandidate" ]
+    true official_circuit;
+  assert_bool [ "officialTextCandidateValidation"; "supportedOfficialTextOpcodes" ]
+    true official_circuit;
+  assert_string_list
+    [ "officialTextCandidateValidation"; "unsupportedOfficialTextOpcodes" ]
+    [] official_circuit;
+  let evidence_row =
+    find_single_json_row label
+      [ "officialIrSourceJsonCandidateValidation"; "mapLookupEvidenceLowering" ]
+      (fun row ->
+        json_string_path row [ "loweringKind" ]
+        = Some "map-lookup-evidence")
+      official_circuit
+  in
+  assert_string [ "wireOpcode" ] "wire.expr.map-lookup" evidence_row;
+  assert_string [ "loweringStatus" ] fixture.expected_lowering_status
+    evidence_row;
+  assert_bool [ "scalarMapInput" ] false evidence_row;
+  assert_string [ "proofInputPolicy" ] "map-boundary-is-non-scalar-evidence"
+    evidence_row;
+  assert_string [ "mapType" ] fixture.map_type evidence_row;
+  assert_string [ "declaredKeyType" ] fixture.key_type evidence_row;
+  assert_string [ "declaredValueType" ] fixture.value_type evidence_row;
+  assert_string [ "keyType" ] fixture.key_type evidence_row;
+  assert_string [ "valueType" ] fixture.value_type evidence_row;
+  assert_non_null [ "mapInputWireId" ] evidence_row;
+  assert_non_null [ "keyInputWireId" ] evidence_row;
+  assert_non_null [ "outputExpressionWireId" ] evidence_row;
+  assert_bool [ "selectedValueProofInputBound" ] true evidence_row;
+  assert_bool [ "mapSnapshotCommitmentProofInputBound" ] true evidence_row;
+  assert_bool [ "selectedEntryCommitmentProofInputBound" ] true evidence_row;
+  assert_bool [ "selectedEntryCommitmentAssertionBound" ] true evidence_row;
+  assert_bool [ "duplicateKeyPolicyBound" ] true evidence_row;
+  assert_bool [ "membershipProofInputBound" ] true evidence_row;
+  assert_bool [ "membershipProofWitnessInputMaterialized" ] true evidence_row;
+  assert_bool [ "membershipProofBound" ] false evidence_row;
+  assert_string [ "membershipProofStatus" ]
+    fixture.expected_membership_proof_status evidence_row;
+  assert_string [ "membershipProofSemanticBindingStatus" ]
+    fixture.expected_membership_proof_semantic_binding_status evidence_row;
+  assert_bool [ "selectedValueMembershipBindingInputBound" ] true
+    evidence_row;
+  assert_bool [ "selectedValueMembershipBindingWitnessInputMaterialized" ] true
+    evidence_row;
+  assert_bool [ "selectedValueMembershipBindingBound" ] false evidence_row;
+  assert_bool [ "selectedValueMembershipBindingHashAssertionBound" ] true
+    evidence_row;
+  assert_string [ "selectedValueMembershipBindingStatus" ]
+    fixture.expected_selected_value_membership_binding_status evidence_row;
+  assert_string [ "selectedValueMembershipBindingSemanticBindingStatus" ]
+    fixture.expected_selected_value_membership_binding_semantic_binding_status
+    evidence_row;
+  fixture.expected_ir_source_blockers
+  |> List.iter (fun blocker ->
+         assert_string_list_contains [ "candidateBlockers" ] blocker
+           evidence_row);
+  let rendered_artifacts =
+    [
+      Yojson.Safe.to_string direct_plan;
+      Yojson.Safe.to_string encoder_input;
+      Yojson.Safe.to_string official_text;
+    ]
+    |> String.concat "\n"
+  in
+  fixture.forbidden_status_fragments
+  |> List.iter (fun fragment ->
+         assert_not_contains_text label fragment rendered_artifacts)
+
 let assert_generated_map_abi_contract_fixtures () =
   let fixtures = Model.map_abi_contract_fixtures () in
   if List.length fixtures <> 12 then
@@ -10192,7 +10419,8 @@ let assert_generated_model_invalid_renderers () =
   assert_generated_map_proof_output_fixtures ();
   assert_generated_malformed_direct_emitter_fixtures ();
   assert_generated_unsupported_direct_function_call_fixture ();
-  assert_generated_unsupported_direct_compact_expression_fixture ()
+  assert_generated_unsupported_direct_compact_expression_fixture ();
+  assert_generated_structured_blocked_map_lookup_fixture ()
 
 let assert_invalid_profile_family_case case =
   assert_no_model_violations
@@ -15093,6 +15321,14 @@ let assert_ledger_map_lookup_evidence_replay label ~contract_name ~circuit_name
   assert_not_contains_text label "official-irsource-map-lookup-output-unbound"
     official_text
 
+let assert_structured_blocked_map_lookup_replay_guard () =
+  let fixture = Model.structured_blocked_map_lookup_fixture () in
+  let label = "structured blocked map-lookup replay guard" in
+  assert_structured_blocked_map_lookup_fixture_valid label fixture;
+  assert_ledger_map_lookup_evidence_replay label
+    ~contract_name:fixture.contract_name ~circuit_name:fixture.circuit_name
+    ~map_name:fixture.map_name
+
 let map_abi_nested_replacement label field nested_field =
   match (field, nested_field) with
   | "mapSnapshotCommitment", "digestAlgorithm" ->
@@ -19576,6 +19812,12 @@ let run_midnight_replay_schema_property cfg =
      with exn ->
        report_model_failure cfg ~property:property_midnight_replay_schema
          ~code:"midnight-generated-map-boundary-replay-invalid"
+         ~message:(Printexc.to_string exn);
+       exit 1);
+    (try assert_structured_blocked_map_lookup_replay_guard ()
+     with exn ->
+       report_model_failure cfg ~property:property_midnight_replay_schema
+         ~code:"midnight-structured-blocked-map-lookup-replay-invalid"
          ~message:(Printexc.to_string exn);
        exit 1);
     for iteration = 0 to cfg.count - 1 do

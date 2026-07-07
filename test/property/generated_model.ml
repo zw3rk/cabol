@@ -491,6 +491,39 @@ type unsupported_direct_compact_expression_fixture = {
   expected_failure : expected_failure;
 }
 
+type structured_blocked_map_lookup_fixture = {
+  structured_map_lookup_fixture_id : model_id;
+  contract_name : string;
+  circuit_source_name : string;
+  circuit_name : string;
+  source_expression : string;
+  direct_source_expression : string;
+  compact_expression : string;
+  map_name : string;
+  map_type : string;
+  key_source_name : string;
+  key_compact_name : string;
+  key_type : string;
+  value_type : string;
+  target : compiler_target;
+  backend_mode : backend_mode;
+  expected_plan_status : string;
+  expected_encoder_status : string;
+  expected_official_text_status : string;
+  expected_raw_zkir_emitted : bool;
+  expected_official_zkir : bool;
+  expected_official_ir_source_ready : bool;
+  expected_lowering_status : string;
+  expected_read_only_lookup_evidence_status : string;
+  expected_read_only_lookup_evidence_promotion_status : string;
+  expected_membership_proof_status : string;
+  expected_membership_proof_semantic_binding_status : string;
+  expected_selected_value_membership_binding_status : string;
+  expected_selected_value_membership_binding_semantic_binding_status : string;
+  expected_ir_source_blockers : string list;
+  forbidden_status_fragments : string list;
+}
+
 type program = {
   program_id : model_id;
   contract_name : string;
@@ -1802,6 +1835,52 @@ let unsupported_direct_compact_expression_fixture () =
       };
   }
 
+let structured_blocked_map_lookup_fixture () =
+  {
+    structured_map_lookup_fixture_id =
+      "model:artifact:midnight:direct-emitter:structured-blocked-map-lookup";
+    contract_name = "LEDGER-MAP-LOOKUP";
+    circuit_source_name = "LOOKUP-BALANCE";
+    circuit_name = "lookup_balance";
+    source_expression = "BALANCES(ACCOUNT-KEY)";
+    direct_source_expression = "balances(ACCOUNT-KEY)";
+    compact_expression = "balances.lookup(account_key)";
+    map_name = "balances";
+    map_type = "Map<Bytes<32>, Uint<64>>";
+    key_source_name = "ACCOUNT-KEY";
+    key_compact_name = "account_key";
+    key_type = "Bytes<32>";
+    value_type = "Uint<64>";
+    target = Midnight_zkir_v1;
+    backend_mode = Official_direct_zkir;
+    expected_plan_status = "plan-only";
+    expected_encoder_status = "encoder-input-ready";
+    expected_official_text_status = "official-text-candidate-ready";
+    expected_raw_zkir_emitted = false;
+    expected_official_zkir = false;
+    expected_official_ir_source_ready = false;
+    expected_lowering_status = "blocked-map-proof-semantics-not-lowered";
+    expected_read_only_lookup_evidence_status =
+      "adapter-read-only-map-lookup-evidence-complete";
+    expected_read_only_lookup_evidence_promotion_status =
+      "blocked-official-map-membership-proof-not-lowered";
+    expected_membership_proof_status =
+      "adapter-membership-proof-witness-input-materialized";
+    expected_membership_proof_semantic_binding_status =
+      "blocked-official-map-membership-proof-constraints-not-lowered";
+    expected_selected_value_membership_binding_status =
+      "adapter-selected-value-membership-binding-witness-input-materialized";
+    expected_selected_value_membership_binding_semantic_binding_status =
+      "blocked-official-selected-value-membership-binding-constraints-not-lowered";
+    expected_ir_source_blockers =
+      [
+        "official-irsource-map-lookup-membership-proof-constraints-not-lowered";
+        "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered";
+      ];
+    forbidden_status_fragments =
+      [ "pretend-promoted"; "release-ready"; "officialZkirPromoted\": true" ];
+  }
+
 let validate_malformed_direct_emitter_fixture
     (fixture : malformed_direct_emitter_fixture) =
   let failure = fixture.expected_failure in
@@ -2008,6 +2087,131 @@ let validate_unsupported_direct_compact_expression_fixture
       ]
   in
   target @ backend @ phase @ code @ structure
+
+let validate_structured_blocked_map_lookup_fixture
+    (fixture : structured_blocked_map_lookup_fixture) =
+  let owner = fixture.structured_map_lookup_fixture_id in
+  let target =
+    if fixture.target = Midnight_zkir_v1 then []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-MAP-LOOKUP-TARGET"
+          ~message:"structured map-lookup fixtures target MIDNIGHT-ZKIR-V1";
+      ]
+  in
+  let backend =
+    if fixture.backend_mode = Official_direct_zkir then []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-MAP-LOOKUP-BACKEND"
+          ~message:
+            "structured map-lookup fixtures exercise official-direct-zkir \
+             evidence handoff";
+      ]
+  in
+  let identity =
+    if
+      String.equal fixture.contract_name "LEDGER-MAP-LOOKUP"
+      && String.equal fixture.circuit_name "lookup_balance"
+      && String.equal fixture.map_name "balances"
+      && String.equal fixture.key_compact_name "account_key"
+    then []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-MAP-LOOKUP-IDENTITY"
+          ~message:
+            "structured map-lookup fixture must identify \
+             LEDGER-MAP-LOOKUP.lookup_balance and BALANCES(ACCOUNT-KEY)";
+      ]
+  in
+  let shape =
+    if
+      String.equal fixture.source_expression "BALANCES(ACCOUNT-KEY)"
+      && String.equal fixture.direct_source_expression "balances(ACCOUNT-KEY)"
+      && String.equal fixture.compact_expression "balances.lookup(account_key)"
+      && String.equal fixture.map_type "Map<Bytes<32>, Uint<64>>"
+      && String.equal fixture.key_type "Bytes<32>"
+      && String.equal fixture.value_type "Uint<64>"
+    then []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-MAP-LOOKUP-SHAPE"
+          ~message:
+            "structured map-lookup fixture must preserve source expression, \
+             Compact expression, map type, key type, and value type";
+      ]
+  in
+  let readiness =
+    if
+      String.equal fixture.expected_plan_status "plan-only"
+      && String.equal fixture.expected_encoder_status "encoder-input-ready"
+      && String.equal fixture.expected_official_text_status
+           "official-text-candidate-ready"
+      && not fixture.expected_raw_zkir_emitted
+      && not fixture.expected_official_zkir
+      && not fixture.expected_official_ir_source_ready
+    then []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-MAP-LOOKUP-READINESS"
+          ~message:
+            "structured map-lookup fixture must keep plan/encoder structured \
+             while official ZKIR and raw ZKIR remain blocked";
+      ]
+  in
+  let evidence =
+    if
+      String.equal fixture.expected_lowering_status
+        "blocked-map-proof-semantics-not-lowered"
+      && String.equal fixture.expected_read_only_lookup_evidence_status
+           "adapter-read-only-map-lookup-evidence-complete"
+      && String.equal
+           fixture.expected_read_only_lookup_evidence_promotion_status
+           "blocked-official-map-membership-proof-not-lowered"
+      && String.equal fixture.expected_membership_proof_status
+           "adapter-membership-proof-witness-input-materialized"
+      && String.equal fixture.expected_membership_proof_semantic_binding_status
+           "blocked-official-map-membership-proof-constraints-not-lowered"
+      && String.equal fixture.expected_selected_value_membership_binding_status
+           "adapter-selected-value-membership-binding-witness-input-materialized"
+      && String.equal
+           fixture
+             .expected_selected_value_membership_binding_semantic_binding_status
+           "blocked-official-selected-value-membership-binding-constraints-not-lowered"
+      && fixture.expected_ir_source_blockers
+         = [
+             "official-irsource-map-lookup-membership-proof-constraints-not-lowered";
+             "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered";
+           ]
+    then []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-MAP-LOOKUP-EVIDENCE"
+          ~message:
+            "structured map-lookup fixture must model complete adapter \
+             evidence and blocked official membership semantics";
+      ]
+  in
+  let forbidden =
+    if
+      fixture.forbidden_status_fragments <> []
+      && not
+           (List.exists
+              (fun fragment ->
+                contains_text "promoted" fragment
+                && not (contains_text "pretend-promoted" fragment)
+                && not (contains_text "officialZkirPromoted" fragment))
+              fixture.forbidden_status_fragments)
+    then []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-MAP-LOOKUP-FORBIDDEN-STATUS"
+          ~message:
+            "structured map-lookup fixture must forbid accidental promoted or \
+             release-ready statuses";
+      ]
+  in
+  target @ backend @ identity @ shape @ readiness @ evidence @ forbidden
 
 let validate_map_abi_contract_fixture (fixture : map_abi_contract_fixture) =
   let failure = fixture.expected_failure in

@@ -148,7 +148,11 @@ false until MZK-K pins and lowers the official map root/path membership
 semantics. Production `cabol replay` exact checks now preserve the same
 boundary for generated map lookup fail-closed replay files by requiring
 incomplete read-only evidence status and rejecting any adapter-complete
-status. The staged
+status. Generated properties now also pin the clean structured-blocked
+`LEDGER-MAP-LOOKUP.lookup_balance` path across direct plan, encoder
+input, replay evidence, and official IrSource evidence: `rawZkirEmitted`
+and `officialZkir` remain false, and promoted/release-ready statuses are
+rejected until real map proof semantics land. The staged
 witness callback path now
 accepts `wire.host-call` in
 official-text candidates when the callback returns into
@@ -324,9 +328,11 @@ canonical `LEDGER-MAP-LOOKUP` ABI/replay input and rerunning the adapter:
 `payloadKind: "map-abi-contract"` ABI contract mutations,
 `payloadKind: "map-proof-spoof"` forbidden proof-semantic replay
 fields/sections, and `payloadKind: "map-lookup-fail-closed"`
-membership-miss, omitted selected-key-row, missing-snapshot,
-duplicate-normalized-key, missing selected-value boundary, and
-selected-value boundary mismatch fixtures.
+membership-miss, omitted selected-key-row, missing selected-key boundary,
+missing map boundary, missing-snapshot, duplicate-normalized-key, missing
+selected-value boundary, selected-value boundary mismatch,
+selected-value wrong-domain, and selected-entry material mismatch
+fixtures.
 It now also exact-checks generated direct-comparison wrapper files against the
 embedded raw comparison artifact and
 `manifest.directZkirComparisonStatus`, rejecting tampered manifest
@@ -666,14 +672,17 @@ for this candidate path, binds selected map values as explicit proof
 inputs, and binds a `Bytes<32>` selected-entry commitment proof input with an
 official v2 `assert` over the folded selected key/value hash-equality
 checks. The boundary, replay report, and `mapLookupEvidenceLowering` rows
-now also resolve map input roles through reference-equivalent map wires
-and name the blocked `membershipProof` and
-`selectedValueMembershipBinding` contracts explicitly. The CLI/LSP
-`mapLookupEvidenceLoweringSummary` now reports only those two semantic
-blockers for the well-typed simple lookup path. Map lookup still
-needs in-circuit membership/non-membership and selected-value
-membership-binding semantics before it can produce generated
-proof-runner artifacts. Duplicate-key rejection is enforced as an
+now also resolve map input roles through reference-equivalent map wires,
+materialize membership-proof and selected-value membership witnesses for
+the clean matched case, and name the blocked `membershipProof` and
+`selectedValueMembershipBinding` semantic contracts explicitly. Generated
+properties assert that complete read-only evidence remains structured but
+blocked, with `rawZkirEmitted: false` and no promoted/release-ready
+status. The CLI/LSP `mapLookupEvidenceLoweringSummary` now reports only
+those two semantic blockers for the well-typed simple lookup path. Map
+lookup still needs in-circuit membership/non-membership and
+selected-value membership-binding semantics before it can produce
+generated proof-runner artifacts. Duplicate-key rejection is enforced as an
 adapter-bound fail-closed policy over normalized map keys before
 proof-runner invocation; it is not a membership proof. Replay validation
 also rejects missing or non-object ABI-side map proof contracts
@@ -690,9 +699,10 @@ missing/non-object/nested-malformed shape matrix for that ABI contract
 surface, plus replay-supplied map proof-semantic spoofing of
 `derivedProofInputs`, `mapLookupEvidence`, `membershipProof`, and
 `selectedValueMembershipBinding`, plus missing-selected-key membership,
-omitted selected-key row, missing-snapshot, duplicate-normalized-key,
-missing selected-value boundary, selected-value boundary mismatch, and a
-selected-value wrong-domain map snapshot payload, plus a replay-supplied
+omitted selected-key row, missing selected-key boundary, missing map
+boundary, missing-snapshot, duplicate-normalized-key, missing
+selected-value boundary, selected-value boundary mismatch, a
+selected-value wrong-domain map snapshot payload, and a replay-supplied
 selected-entry material digest mismatch in the map-lookup fail-closed
 paths; it shrink-locks the
 field/shape, spoof case, or fail-closed case while persisting only
