@@ -121,6 +121,13 @@ Production `cabol replay` exact checks now also preserve that boundary:
 generated map lookup fail-closed replay files must keep
 `readOnlyLookupEvidenceComplete: false` / incomplete adapter status and
 must not contain `adapter-read-only-map-lookup-evidence-complete`.
+The fail-closed matrix now also covers two additional pre-membership
+boundaries: a selected map entry whose `value` is missing from
+`value.mapEntries`, and a malformed
+`mapLookupEvidence.membershipProof` contract. Both fail in the local
+input adapter, keep payloads redacted, and prevent membership-proof or
+selected-value-membership witness materialization from being mistaken for
+official map proof semantics.
 Generated properties now pin the clean blocked
 `LEDGER-MAP-LOOKUP.lookup_balance` contract as well: the direct plan and
 encoder input keep a structured `wire.expr.map-lookup` row, replay
@@ -6709,9 +6716,10 @@ payload, and requires the adapter to reject it while keeping supplied
 proof material redacted. `payloadKind: "map-lookup-fail-closed"`
 remains exact for membership-miss, omitted selected-key-row,
 missing selected-key boundary, missing map boundary, missing-snapshot,
-duplicate-normalized-key, missing selected-value boundary, and
-selected-value boundary mismatch, selected-value wrong-domain, and
-selected-entry material mismatch cases.
+duplicate-normalized-key, missing map value, missing selected-value
+boundary, selected-value boundary mismatch, selected-value wrong-domain,
+selected-entry material mismatch, and malformed membership proof contract
+cases.
 `payloadKind: "map-proof-output"` rebuilds the canonical
 `LEDGER-MAP-PROOF-OUTPUT` ABI, proof-runner output contract, and
 proof-output artifact, reruns proof-output validation, and compares the
@@ -6723,8 +6731,8 @@ numeric value payload, and duplicate normalized key.
 the persisted encoder input and compares the blocked status, validation
 status, issue reasons, encoder-input digest, and artifact-json machine
 diagnostic row.
-The current `--count 56` generated invalid replay directory has 117
-supported/valid files; production replay reports 80 exact files and 37
+The current `--count 56` generated invalid replay directory has 119
+supported/valid files; production replay reports 82 exact files and 37
 generic files, with all generated map ABI contract, map proof-spoof, map
 lookup fail-closed, direct-emitter, and map proof-output files
 exact-checked.
@@ -6837,8 +6845,8 @@ serialized as typed `value.mapEntries` ledger snapshots, validated
 against ABI `mapBoundary` rows, exact-checked by
 `generated-model-invalid-replay-file`, and byte-exact under
 `generated-model-invalid-replay-determinism`. The wider invalid replay
-directory now contains 117 replay files at `--count 56`, including these
-20 generated map-boundary component failures, the ten canonical map
+directory now contains 119 replay files at `--count 56`, including these
+20 generated map-boundary component failures, the twelve canonical map
 lookup fail-closed fixture classes, and the eight generated
 map-proof-output schema/event/key/value artifacts. This remains replay
 and input-adapter/proof-output hardening only; it does not promote map

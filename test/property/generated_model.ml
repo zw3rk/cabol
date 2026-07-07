@@ -415,10 +415,12 @@ type map_lookup_fail_closed_case =
   | Map_lookup_missing_map_boundary
   | Map_lookup_missing_snapshot
   | Map_lookup_duplicate_normalized_key
+  | Map_lookup_missing_map_value
   | Map_lookup_missing_selected_value_boundary
   | Map_lookup_selected_value_boundary_mismatch
   | Map_lookup_selected_value_wrong_domain
   | Map_lookup_selected_entry_material_mismatch
+  | Map_lookup_malformed_membership_proof_contract
 
 type map_lookup_fail_closed_fixture = {
   map_lookup_fixture_id : model_id;
@@ -1611,6 +1613,7 @@ let map_lookup_fail_closed_case_name = function
   | Map_lookup_missing_map_boundary -> "missing-map-boundary"
   | Map_lookup_missing_snapshot -> "missing-snapshot"
   | Map_lookup_duplicate_normalized_key -> "duplicate-normalized-key"
+  | Map_lookup_missing_map_value -> "missing-map-value"
   | Map_lookup_missing_selected_value_boundary ->
       "missing-selected-value-boundary"
   | Map_lookup_selected_value_boundary_mismatch ->
@@ -1618,6 +1621,8 @@ let map_lookup_fail_closed_case_name = function
   | Map_lookup_selected_value_wrong_domain -> "selected-value-wrong-domain"
   | Map_lookup_selected_entry_material_mismatch ->
       "selected-entry-material-mismatch"
+  | Map_lookup_malformed_membership_proof_contract ->
+      "malformed-membership-proof-contract"
 
 let map_lookup_fail_closed_failure_code = function
   | Map_lookup_missing_selected_key ->
@@ -1632,6 +1637,8 @@ let map_lookup_fail_closed_failure_code = function
       "official-proof-runner-replay-map-lookup-snapshot-not-found"
   | Map_lookup_duplicate_normalized_key ->
       "official-proof-runner-replay-duplicate-map-key"
+  | Map_lookup_missing_map_value ->
+      "official-proof-runner-replay-missing-map-value"
   | Map_lookup_missing_selected_value_boundary ->
       "official-proof-runner-replay-map-lookup-selected-value-boundary-missing"
   | Map_lookup_selected_value_boundary_mismatch ->
@@ -1640,6 +1647,8 @@ let map_lookup_fail_closed_failure_code = function
       "official-proof-runner-replay-missing-integer"
   | Map_lookup_selected_entry_material_mismatch ->
       "official-proof-runner-replay-map-lookup-selected-entry-material-mismatch"
+  | Map_lookup_malformed_membership_proof_contract ->
+      "official-proof-runner-replay-map-lookup-membership-proof-contract-malformed"
 
 let map_lookup_fail_closed_source_construct = function
   | Map_lookup_missing_selected_key -> "mapLookupEvidence.balances"
@@ -1650,6 +1659,7 @@ let map_lookup_fail_closed_source_construct = function
       "inputAdapterContract.ledgerSnapshots.balances"
   | Map_lookup_missing_snapshot -> "ledgerSnapshots.balances"
   | Map_lookup_duplicate_normalized_key -> "ledgerSnapshots.balances"
+  | Map_lookup_missing_map_value -> "ledgerSnapshots.balances.entry1"
   | Map_lookup_missing_selected_value_boundary ->
       "mapLookupEvidence.balances.selectedValueBoundary"
   | Map_lookup_selected_value_boundary_mismatch ->
@@ -1657,6 +1667,8 @@ let map_lookup_fail_closed_source_construct = function
   | Map_lookup_selected_value_wrong_domain -> "ledgerSnapshots.balances.value1"
   | Map_lookup_selected_entry_material_mismatch ->
       "derivedProofInputs.map-lookup-selected-entry-commitment.selectedEntryCommitmentMaterialDigest"
+  | Map_lookup_malformed_membership_proof_contract ->
+      "mapLookupEvidence.balances.membershipProof"
 
 let map_lookup_fail_closed_fixture case =
   let case_name = map_lookup_fail_closed_case_name case in
@@ -1690,10 +1702,12 @@ let map_lookup_fail_closed_fixtures () =
     Map_lookup_missing_map_boundary;
     Map_lookup_missing_snapshot;
     Map_lookup_duplicate_normalized_key;
+    Map_lookup_missing_map_value;
     Map_lookup_missing_selected_value_boundary;
     Map_lookup_selected_value_boundary_mismatch;
     Map_lookup_selected_value_wrong_domain;
     Map_lookup_selected_entry_material_mismatch;
+    Map_lookup_malformed_membership_proof_contract;
   ]
   |> List.map map_lookup_fail_closed_fixture
 

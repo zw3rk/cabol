@@ -1505,14 +1505,16 @@ evidence can land with the same patch.
    Touchpoints: generated map lookup fail-closed models, generated replay
    input construction, proof-runner replay assertions, and backend
    adapter/proof-setup diagnostics if existing codes are too coarse.
-   Work: continue beyond the shipped ten-case matrix
+   Work: continue beyond the shipped twelve-case matrix
    (`missing-selected-key`, `missing-selected-key-row`,
    `missing-selected-key-boundary`, `missing-map-boundary`,
    `missing-snapshot`, `duplicate-normalized-key`,
+   `missing-map-value`,
    `missing-selected-value-boundary`,
-   `selected-value-boundary-mismatch`, and
-   `selected-value-wrong-domain`, and
-   `selected-entry-material-mismatch`) to additional replay failures
+   `selected-value-boundary-mismatch`,
+   `selected-value-wrong-domain`,
+   `selected-entry-material-mismatch`, and
+   `malformed-membership-proof-contract`) to additional replay failures
    when each can be expressed at the ABI/proof-boundary layer without
    claiming membership proof support.
    Acceptance: failures remain local to `input-adapter` or
@@ -4292,8 +4294,12 @@ adapter validation from persisted metadata, requires
 `adapter-read-only-map-lookup-evidence-incomplete` for map-evidence
 failure rows, and rejects any
 `adapter-read-only-map-lookup-evidence-complete` status in fail-closed
-artifacts. This is replay hardening only; it does not promote map
-lookup or lower official map membership semantics.
+artifacts. The current matrix also exact-checks `missing-map-value` and
+`malformed-membership-proof-contract`: both fail in `input-adapter`,
+keep payloads redacted, and prevent incomplete proof-boundary evidence
+from being reported as official map membership semantics. This is replay
+hardening only; it does not promote map lookup or lower official map
+membership semantics.
 
 MZK-P direct-emitter replay note, 2026-07-07: production
 `cabol replay` now exact-checks generated invalid
@@ -4309,8 +4315,11 @@ generic replays; the selected-value wrong-domain map fail-closed slice
 raises the current corpus to 116 supported/valid files, 79 exact
 replays, and 37 generic replays; the selected-entry material mismatch
 fail-closed slice raises it to 117 supported/valid files, 80 exact
-replays, and 37 generic replays. This is replay hardening only; it does
-not promote new direct-emitter or map semantics.
+replays, and 37 generic replays; the missing-map-value plus malformed
+membership-proof-contract fail-closed slice raises it to 119
+supported/valid files, 82 exact replays, and 37 generic replays. This is
+replay hardening only; it does not promote new direct-emitter or map
+semantics.
 
 MZK-P direct-comparison matrix note, 2026-07-07: older inline text that
 summarizes the generated direct-comparison property as three scalar
@@ -10257,7 +10266,9 @@ One hundred-eighty-first implementation slice (2026-07-07):
   current corpus to 116 supported/valid files, 79 exact replays, and 37
   generic replays; the selected-entry material mismatch fail-closed
   slice raises it to 117 supported/valid files, 80 exact replays, and 37
-  generic replays.
+  generic replays; the missing-map-value plus malformed
+  membership-proof-contract slice raises it to 119 supported/valid
+  files, 82 exact replays, and 37 generic replays.
 - This advances MZK-P/PBT-J replay hardening only. It does not promote
   map lookup to official ZKIR, implement in-circuit membership or
   non-membership proofs, or close the broader PBT-H ABI-driven scenario
@@ -10381,9 +10392,9 @@ One hundred-eighty-sixth implementation slice (2026-07-07):
   repaired. The malformed-map shrink invariant now distinguishes
   duplicate-key cases from component-shape failures while preserving the
   original phase/code/source-construct contract.
-- `generated-model-invalid-replays --count 56` writes 117 invalid replay
+- `generated-model-invalid-replays --count 56` writes 119 invalid replay
   files; `generated-model-invalid-replay-file` exact-checks those files,
-  including the 20 map-boundary component failures, the ten canonical
+  including the 20 map-boundary component failures, the twelve canonical
   map lookup fail-closed fixture classes, and the eight generated
   map-proof-output schema/event/key/value artifacts; and
   `generated-model-invalid-replay-determinism --count 56` confirms the
@@ -10706,7 +10717,9 @@ One hundred-ninety-fifth implementation slice (2026-07-07):
   the current corpus to 116 supported/valid files, 79 exact replays, and
   37 generic replays; the selected-entry material mismatch fail-closed
   slice raises it to 117 supported/valid files, 80 exact replays, and 37
-  generic replays.
+  generic replays; the missing-map-value plus malformed
+  membership-proof-contract slice raises it to 119 supported/valid
+  files, 82 exact replays, and 37 generic replays.
 - This advances MZK-L/MZK-P/PBT-F/PBT-J proof-output replay hardening
   only. It does not promote map lookup success, in-circuit map
   membership/non-membership proofs, honest map output semantics, or
@@ -10736,7 +10749,7 @@ One hundred-ninety-sixth implementation slice (2026-07-07):
   `generated-model-invalid-replays --count 56`,
   `generated-model-invalid-replay-file`, production `cabol replay`, and
   `generated-model-invalid-replay-determinism --count 56`. The current
-  count-56 invalid replay corpus has 117 supported/valid files, 80 exact
+  count-56 invalid replay corpus has 119 supported/valid files, 82 exact
   replays, and 37 generic replays.
 - This advances MZK-L/MZK-P/PBT-F/PBT-J replay hardening only. It does
   not promote map lookup success, in-circuit map membership or
@@ -11008,11 +11021,15 @@ Two hundred-fourth implementation slice (2026-07-08):
 2026-07-08 follow-up:
 
 - The map lookup fail-closed matrix now includes
-  `selected-entry-material-mismatch` as its tenth canonical case. The
-  replay keeps the selected public key, ledger snapshot, membership
-  match, and selected-value boundary valid, but supplies a top-level
-  `derivedProofInputs` selected-entry material digest that disagrees with
-  the adapter-derived selected-entry material.
+  `selected-entry-material-mismatch`, `missing-map-value`, and
+  `malformed-membership-proof-contract` as canonical pre-membership
+  cases. The selected-entry mismatch replay keeps the selected public
+  key, ledger snapshot, membership match, and selected-value boundary
+  valid, but supplies a top-level `derivedProofInputs` selected-entry
+  material digest that disagrees with the adapter-derived selected-entry
+  material. The missing-value replay omits the first selected map entry
+  value from `value.mapEntries`; the malformed-contract replay mutates
+  `mapLookupEvidence.membershipProof.bindingKind`.
 - Backend replay validation now compares replay-supplied selected-entry
   material digests against the adapter-derived material and emits
   `official-proof-runner-replay-map-lookup-selected-entry-material-mismatch`
@@ -11025,14 +11042,19 @@ Two hundred-fourth implementation slice (2026-07-08):
   Membership proof witness materialization now also requires the
   selected-entry commitment proof-input contract to be valid, so malformed
   selected-entry commitment ABI contracts cannot over-report downstream
-  membership materialization.
+  membership materialization. Missing selected map values and malformed
+  membership proof contracts likewise keep
+  `readOnlyLookupEvidenceComplete: false` and stop before proof-runner
+  submission.
 - Focused verification passed for
-  `generated-model-invalid-families --count 56`,
+  `generated-model-invalid-families --count 24`,
   `generated-model-invalid-replays --count 56`,
   `generated-model-invalid-replay-file`, and production
-  `cabol replay` over the generated invalid directory. The current
-  `--count 56` invalid replay corpus has 117 supported/valid files,
-  80 exact replays, and 37 generic replays.
+  `cabol replay` over the generated invalid directory, with
+  `generated-model-invalid-replay-determinism --count 56` confirming
+  stable replay output. The current `--count 56` invalid replay corpus
+  has 119 supported/valid files, 82 exact replays, and 37 generic
+  replays.
 - This is MZK-04/MZK-P replay hardening only. It does not promote map
   lookup, claim official map membership semantics, or accept
   replay-supplied proof semantics.
