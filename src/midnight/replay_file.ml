@@ -3913,6 +3913,8 @@ let proof_runner_raw_expectations =
       "PURE-GUARDED-UINT-SUBTRACT-DELTA-OFFICIAL";
     proof_runner_verified ~scenario:"verified-map-insert-success"
       "MAP-LEDGER-WRITE";
+    proof_runner_verified ~scenario:"verified-boolean-binary-success"
+      "PURE-BOOLEAN-BINARY-OFFICIAL";
     proof_runner_input_failure ~scenario:"byte-identity-short-input"
       "PURE-IDENTITY-OFFICIAL" "input-adapter"
       "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:source_value"

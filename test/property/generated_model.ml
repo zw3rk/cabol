@@ -3219,6 +3219,43 @@ let midnight_branch_then_key_hex =
 let midnight_branch_else_key_hex =
   "f0e1d2c3b4a5968778695a4b3c2d1e0f102132435465768798a9bacbdcedfe0f"
 
+let midnight_boolean_binary_input_declaration ~slug ~source_name ~compact_name =
+  {
+    declaration_id = "model:decl:midnight:boolean-binary:" ^ slug;
+    source_name;
+    compact_name;
+    spelling = spelling (Printf.sprintf "05 %s PIC 9." source_name);
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_boolean_binary_left_value_declaration =
+  midnight_boolean_binary_input_declaration ~slug:"left-value"
+    ~source_name:"LEFT-VALUE" ~compact_name:"left_value"
+
+let midnight_boolean_binary_right_value_declaration =
+  midnight_boolean_binary_input_declaration ~slug:"right-value"
+    ~source_name:"RIGHT-VALUE" ~compact_name:"right_value"
+
+let midnight_boolean_binary_check_value_declaration =
+  midnight_boolean_binary_input_declaration ~slug:"check-value"
+    ~source_name:"CHECK-VALUE" ~compact_name:"check_value"
+
+let midnight_boolean_binary_floor_value_declaration =
+  midnight_boolean_binary_input_declaration ~slug:"floor-value"
+    ~source_name:"FLOOR-VALUE" ~compact_name:"floor_value"
+
+let midnight_boolean_binary_backup_value_declaration =
+  midnight_boolean_binary_input_declaration ~slug:"backup-value"
+    ~source_name:"BACKUP-VALUE" ~compact_name:"backup_value"
+
+let midnight_boolean_binary_backup_match_declaration =
+  midnight_boolean_binary_input_declaration ~slug:"backup-match"
+    ~source_name:"BACKUP-MATCH" ~compact_name:"backup_match"
+
 let midnight_identity_source_field_declaration =
   {
     declaration_id = "model:decl:midnight:field-identity:source-field";
@@ -11126,6 +11163,250 @@ let midnight_unit_goback_program () =
         {
           outcome_id = "model:outcome:midnight:unit-goback:program";
           return_value = None;
+          ledger_writes = [];
+        };
+  }
+
+let midnight_boolean_binary_program () =
+  let variable expression_id compact_name =
+    Expr_variable { expression_id; compact_name }
+  in
+  let left_condition =
+    variable "model:expr:midnight:boolean-binary:left-value:condition"
+      "left_value"
+  in
+  let right_condition =
+    variable "model:expr:midnight:boolean-binary:right-value:condition"
+      "right_value"
+  in
+  let check_condition =
+    variable "model:expr:midnight:boolean-binary:check-value:condition"
+      "check_value"
+  in
+  let floor_condition =
+    variable "model:expr:midnight:boolean-binary:floor-value:condition"
+      "floor_value"
+  in
+  let backup_condition =
+    variable "model:expr:midnight:boolean-binary:backup-value:condition"
+      "backup_value"
+  in
+  let backup_match_condition =
+    variable "model:expr:midnight:boolean-binary:backup-match:condition"
+      "backup_match"
+  in
+  let left_equals_right =
+    Expr_intrinsic_call
+      {
+        expression_id =
+          "model:expr:midnight:boolean-binary:left-equals-right";
+        spelling = spelling "LEFT-VALUE EQUAL RIGHT-VALUE";
+        intrinsic_name = "EQUAL";
+        arguments = [ left_condition; right_condition ];
+        semantic_domain = Domain_boolean;
+      }
+  in
+  let check_greater_than_floor =
+    Expr_intrinsic_call
+      {
+        expression_id =
+          "model:expr:midnight:boolean-binary:check-greater-than-floor";
+        spelling = spelling "CHECK-VALUE IS GREATER THAN FLOOR-VALUE";
+        intrinsic_name = "GREATER-THAN";
+        arguments = [ check_condition; floor_condition ];
+        semantic_domain = Domain_boolean;
+      }
+  in
+  let backup_equals_match =
+    Expr_intrinsic_call
+      {
+        expression_id =
+          "model:expr:midnight:boolean-binary:backup-equals-match";
+        spelling = spelling "BACKUP-VALUE EQUAL BACKUP-MATCH";
+        intrinsic_name = "EQUAL";
+        arguments = [ backup_condition; backup_match_condition ];
+        semantic_domain = Domain_boolean;
+      }
+  in
+  let fallback_ok =
+    Expr_intrinsic_call
+      {
+        expression_id = "model:expr:midnight:boolean-binary:fallback-ok";
+        spelling =
+          spelling
+            "(CHECK-VALUE IS GREATER THAN FLOOR-VALUE) OR (BACKUP-VALUE EQUAL BACKUP-MATCH)";
+        intrinsic_name = "OR";
+        arguments = [ check_greater_than_floor; backup_equals_match ];
+        semantic_domain = Domain_boolean;
+      }
+  in
+  let condition =
+    Expr_intrinsic_call
+      {
+        expression_id = "model:expr:midnight:boolean-binary:condition";
+        spelling =
+          spelling
+            "((LEFT-VALUE EQUAL RIGHT-VALUE) AND ((CHECK-VALUE IS GREATER THAN FLOOR-VALUE) OR (BACKUP-VALUE EQUAL BACKUP-MATCH)))";
+        intrinsic_name = "AND";
+        arguments = [ left_equals_right; fallback_ok ];
+        semantic_domain = Domain_boolean;
+      }
+  in
+  let then_return =
+    Stmt_return
+      {
+        statement_id = "model:stmt:midnight:boolean-binary:return-left";
+        value =
+          variable "model:expr:midnight:boolean-binary:left-value:return"
+            "left_value";
+        spelling = spelling "GOBACK RETURNING LEFT-VALUE.";
+      }
+  in
+  let else_return =
+    Stmt_return
+      {
+        statement_id = "model:stmt:midnight:boolean-binary:return-floor";
+        value =
+          variable "model:expr:midnight:boolean-binary:floor-value:return"
+            "floor_value";
+        spelling = spelling "GOBACK RETURNING FLOOR-VALUE.";
+      }
+  in
+  let branch =
+    Stmt_if
+      {
+        statement_id = "model:stmt:midnight:boolean-binary:if";
+        condition;
+        then_statements = [ then_return ];
+        else_statements = [ else_return ];
+        spelling =
+          spelling
+            "IF ((LEFT-VALUE EQUAL RIGHT-VALUE) AND ((CHECK-VALUE IS GREATER THAN FLOOR-VALUE) OR (BACKUP-VALUE EQUAL BACKUP-MATCH)))";
+      }
+  in
+  let arguments =
+    [
+      midnight_boolean_binary_left_value_declaration;
+      midnight_boolean_binary_right_value_declaration;
+      midnight_boolean_binary_check_value_declaration;
+      midnight_boolean_binary_floor_value_declaration;
+      midnight_boolean_binary_backup_value_declaration;
+      midnight_boolean_binary_backup_match_declaration;
+    ]
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:boolean-binary:choose-logic";
+      source_name = "CHOOSE-LOGIC";
+      compact_name = "choose_logic";
+      public_arguments = arguments;
+      statements = [ branch ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:boolean-binary:choose-logic:success";
+            return_value = Some "left_value";
+            ledger_writes = [];
+          };
+    }
+  in
+  let scenario_input (decl : declaration) value =
+    {
+      input_id =
+        Printf.sprintf "model:input:midnight:boolean-binary:%s"
+          decl.compact_name;
+      compact_name = decl.compact_name;
+      value =
+        Scenario_integer
+          {
+            value_id =
+              Printf.sprintf "model:value:midnight:boolean-binary:%s"
+                decl.compact_name;
+            value;
+          };
+      declaration = decl;
+    }
+  in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:boolean-binary:success";
+      scenario_name = "verified-boolean-binary-success";
+      entry_point = "choose_logic";
+      boundary =
+        Boundary_entry_arguments
+          {
+            abi_fixture_name = "boolean-binary";
+            entry_name = "CHOOSE-LOGIC";
+          };
+      inputs =
+        [
+          scenario_input midnight_boolean_binary_left_value_declaration 7;
+          scenario_input midnight_boolean_binary_right_value_declaration 7;
+          scenario_input midnight_boolean_binary_check_value_declaration 1;
+          scenario_input midnight_boolean_binary_floor_value_declaration 4;
+          scenario_input midnight_boolean_binary_backup_value_declaration 9;
+          scenario_input midnight_boolean_binary_backup_match_declaration 9;
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:boolean-binary:scenario:success";
+            return_value = Some "7";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:boolean-binary";
+    contract_name = "PURE-BOOLEAN-BINARY-OFFICIAL";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id = "model:division:midnight:boolean-binary:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:boolean-binary:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:boolean-binary:data";
+          division_kind = Data_division;
+          sections = [];
+        };
+        {
+          division_id = "model:division:midnight:boolean-binary:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:boolean-binary:entry";
+                section_kind = Linkage_section;
+                declarations = arguments;
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations = arguments;
+    entry_points = [ entry ];
+    scenarios = [ success_scenario ];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:boolean-binary:program";
+          return_value = Some "left_value";
           ledger_writes = [];
         };
   }

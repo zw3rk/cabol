@@ -606,6 +606,115 @@ let render_branch_condition program = function
                1 condition";
         ]
 
+let render_scalar_operand program = function
+  | Model.Expr_variable variable ->
+      expression_variable_source program variable.compact_name
+  | Model.Expr_integer { value; _ } -> Ok (string_of_int value)
+  | expression ->
+      Error
+        (render_error ~model_id:(Model.id_of_expression expression)
+           ~code:"CABOL-RENDER-SHAPE"
+           ~message:
+             "Midnight Boolean branch renderer expects scalar variable or \
+              integer operands")
+
+let rec render_boolean_condition program = function
+  | Model.Expr_intrinsic_call
+      {
+        intrinsic_name = "EQUAL";
+        arguments = [ left; right ];
+        semantic_domain = Model.Domain_boolean;
+        _;
+      } -> (
+      match
+        (render_scalar_operand program left, render_scalar_operand program right)
+      with
+      | Ok left_source, Ok right_source ->
+          Ok (Printf.sprintf "%s EQUAL %s" left_source right_source)
+      | Error error, _ | _, Error error -> Error [ error ])
+  | Model.Expr_intrinsic_call
+      {
+        intrinsic_name = "GREATER-THAN";
+        arguments = [ left; right ];
+        semantic_domain = Model.Domain_boolean;
+        _;
+      } -> (
+      match
+        (render_scalar_operand program left, render_scalar_operand program right)
+      with
+      | Ok left_source, Ok right_source ->
+          Ok
+            (Printf.sprintf "%s IS GREATER THAN %s" left_source right_source)
+      | Error error, _ | _, Error error -> Error [ error ])
+  | Model.Expr_intrinsic_call
+      {
+        intrinsic_name = ("AND" | "OR" as intrinsic_name);
+        arguments = [ left; right ];
+        semantic_domain = Model.Domain_boolean;
+        _;
+      } -> (
+      match
+        ( render_boolean_condition program left,
+          render_boolean_condition program right )
+      with
+      | Ok left_source, Ok right_source ->
+          Ok
+            (Printf.sprintf "((%s) %s (%s))" left_source intrinsic_name
+               right_source)
+      | Error errors, _ | _, Error errors -> Error errors)
+  | Model.Expr_intrinsic_call { expression_id; intrinsic_name; _ } ->
+      Error
+        [
+          render_error ~model_id:expression_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              (Printf.sprintf
+                 "Midnight Boolean branch renderer does not support \
+                  intrinsic %s"
+                 intrinsic_name);
+        ]
+  | expression ->
+      Error
+        [
+          render_error ~model_id:(Model.id_of_expression expression)
+            ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight Boolean branch renderer expects an intrinsic Boolean \
+               condition";
+        ]
+
+let render_variable_return_statement ~indent program = function
+  | Model.Stmt_return { value = Model.Expr_variable variable; _ } -> (
+      match expression_variable_source program variable.compact_name with
+      | Ok source_name ->
+          Ok (Printf.sprintf "%sGOBACK RETURNING %s" indent source_name)
+      | Error error -> Error [ error ])
+  | Model.Stmt_return { statement_id; _ } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight Boolean branch renderer expects variable return arms";
+        ]
+  | Model.Stmt_assign { statement_id; _ }
+  | Model.Stmt_call { statement_id; _ }
+  | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_if { statement_id; _ }
+  | Model.Stmt_string_delimited_by_size { statement_id; _ }
+  | Model.Stmt_string_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_inspect_replacing { statement_id; _ }
+  | Model.Stmt_inspect_tallying { statement_id; _ }
+  | Model.Stmt_reject { statement_id; _ }
+  | Model.Stmt_exit_circuit { statement_id }
+  | Model.Stmt_goback { statement_id } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight Boolean branch renderer expected GOBACK RETURNING in \
+               branch body";
+        ]
+
 let render_nested_variable_disclosure_statement ~indent program = function
   | Model.Stmt_disclose
       {
@@ -853,6 +962,152 @@ let render_midnight_branch_same_target_ledger_program program =
           render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
             ~message:
               "Midnight branch ledger-write renderer expects one entry point";
+        ]
+
+let render_boolean_binary_if_statement program = function
+  | Model.Stmt_if
+      {
+        condition;
+        then_statements = [ then_statement ];
+        else_statements = [ else_statement ];
+        _;
+      } -> (
+      match
+        ( render_boolean_condition program condition,
+          render_variable_return_statement ~indent:"        " program
+            then_statement,
+          render_variable_return_statement ~indent:"        " program
+            else_statement )
+      with
+      | Ok condition_source, Ok then_line, Ok else_line ->
+          Ok
+            [
+              Printf.sprintf "    IF %s" condition_source;
+              then_line;
+              "    ELSE";
+              else_line;
+              "    END-IF.";
+            ]
+      | Error errors, _, _ | _, Error errors, _ | _, _, Error errors ->
+          Error errors)
+  | Model.Stmt_if { statement_id; _ } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight Boolean branch renderer expects one return statement \
+               in each branch";
+        ]
+  | Model.Stmt_assign { statement_id; _ }
+  | Model.Stmt_call { statement_id; _ }
+  | Model.Stmt_disclose { statement_id; _ }
+  | Model.Stmt_string_delimited_by_size { statement_id; _ }
+  | Model.Stmt_string_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_unstring_delimited_by_operand { statement_id; _ }
+  | Model.Stmt_inspect_replacing { statement_id; _ }
+  | Model.Stmt_inspect_tallying { statement_id; _ }
+  | Model.Stmt_reject { statement_id; _ }
+  | Model.Stmt_return { statement_id; _ }
+  | Model.Stmt_exit_circuit { statement_id }
+  | Model.Stmt_goback { statement_id } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight Boolean branch renderer expected IF branch-return \
+               statement";
+        ]
+
+let render_midnight_boolean_binary_program program =
+  match program.Model.entry_points with
+  | [ entry ] -> (
+      match (entry.public_arguments, entry.statements) with
+      | ( [ left_value; right_value; check_value; floor_value; backup_value;
+            backup_match ],
+          [ branch ] ) -> (
+          match
+            ( render_declaration ~level:"    05" left_value,
+              render_declaration ~level:"    05" right_value,
+              render_declaration ~level:"    05" check_value,
+              render_declaration ~level:"    05" floor_value,
+              render_declaration ~level:"    05" backup_value,
+              render_declaration ~level:"    05" backup_match,
+              render_boolean_binary_if_statement program branch )
+          with
+          | ( Ok left_line,
+              Ok right_line,
+              Ok check_line,
+              Ok floor_line,
+              Ok backup_line,
+              Ok backup_match_line,
+              Ok branch_lines ) ->
+              let source =
+                concat_lines
+                  ([
+                     "IDENTIFICATION DIVISION.";
+                     Printf.sprintf "CONTRACT-ID. %s."
+                       program.contract_name;
+                     "";
+                     "ENVIRONMENT DIVISION.";
+                     "CONFIGURATION SECTION.";
+                     "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+                     "";
+                     "DATA DIVISION.";
+                     "LINKAGE SECTION.";
+                     Printf.sprintf "01  %s-INPUTS." entry.source_name;
+                     left_line;
+                     right_line;
+                     check_line;
+                     floor_line;
+                     backup_line;
+                     backup_match_line;
+                     "";
+                     "PROCEDURE DIVISION.";
+                     Printf.sprintf
+                       "ENTRY-POINT %s USING %s %s %s %s %s %s."
+                       entry.source_name left_value.source_name
+                       right_value.source_name check_value.source_name
+                       floor_value.source_name backup_value.source_name
+                       backup_match.source_name;
+                   ]
+                  @ branch_lines
+                  @ [
+                      "";
+                      Printf.sprintf "END CONTRACT %s."
+                        program.contract_name;
+                    ])
+              in
+              Ok
+                {
+                  renderer_id = positive_renderer_id;
+                  program_id = program.program_id;
+                  contract_name = program.contract_name;
+                  target = program.target;
+                  source;
+                  source_model_ids = all_ids program;
+                }
+          | Error error, _, _, _, _, _, _
+          | _, Error error, _, _, _, _, _
+          | _, _, Error error, _, _, _, _
+          | _, _, _, Error error, _, _, _
+          | _, _, _, _, Error error, _, _
+          | _, _, _, _, _, Error error, _ ->
+              Error [ error ]
+          | _, _, _, _, _, _, Error errors -> Error errors)
+      | _ ->
+          Error
+            [
+              render_error ~model_id:entry.entry_id ~code:"CABOL-RENDER-SHAPE"
+                ~message:
+                  "Midnight Boolean branch renderer expects six public \
+                   integer arguments and one IF branch";
+            ])
+  | _ ->
+      Error
+        [
+          render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight Boolean branch renderer expects one entry point";
         ]
 
 let render_initialized_constant_declaration declaration =
@@ -4088,6 +4343,10 @@ let render_midnight_program program =
     String.equal program.Model.program_id
       "model:program:midnight:read-only-ledger-group-leaf"
   then render_midnight_read_only_ledger_group_leaf_program program
+  else if
+    String.equal program.Model.program_id
+      "model:program:midnight:boolean-binary"
+  then render_midnight_boolean_binary_program program
   else if
     String.equal program.Model.program_id
       "model:program:midnight:branch-field-ledger-write"
