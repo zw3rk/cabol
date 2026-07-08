@@ -4482,6 +4482,18 @@ let proof_runner_raw_expectations =
       "PURE-VECTOR-LENGTH-OFFICIAL";
     proof_runner_verified ~scenario:"verified-vector-return-success"
       "PURE-VECTOR-RETURN-OFFICIAL";
+    proof_runner_input_failure ~scenario:"vector-return-count-mismatch"
+      "PURE-VECTOR-RETURN-OFFICIAL" "input-adapter"
+      "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:allowed_keys"
+      "replay-input-validation-failed";
+    proof_runner_input_failure ~scenario:"vector-return-short-element"
+      "PURE-VECTOR-RETURN-OFFICIAL" "input-adapter"
+      "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:allowed_keys.element2"
+      "replay-input-validation-failed";
+    proof_runner_input_failure ~scenario:"vector-return-wrong-domain"
+      "PURE-VECTOR-RETURN-OFFICIAL" "input-adapter"
+      "official-proof-runner-replay-missing-bytes-hex:input-adapter:entryArguments:allowed_keys.element2"
+      "replay-input-validation-failed";
     proof_runner_verified ~scenario:"verified-uint-vector-return-success"
       "PURE-UINT-VECTOR-RETURN-GENERATED";
     proof_runner_input_failure ~scenario:"uint-vector-return-count-mismatch"

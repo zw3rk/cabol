@@ -46,6 +46,9 @@ type scenario =
   | Verified_fixed_byte_length_success
   | Verified_vector_length_success
   | Verified_vector_return_success
+  | Vector_return_count_mismatch
+  | Vector_return_short_element
+  | Vector_return_wrong_domain
   | Verified_uint_vector_return_success
   | Uint_vector_return_count_mismatch
   | Uint_vector_return_negative
@@ -229,7 +232,7 @@ let ledger_group_leaf_contract_name =
 let ledger_vector_contract_name =
   (Generated_model.midnight_read_only_ledger_vector_program ()).contract_name
 
-let scenario_count = 93
+let scenario_count = 96
 
 let default_config =
   {
@@ -867,6 +870,9 @@ let scenario_name = function
       "verified-fixed-byte-length-success"
   | Verified_vector_length_success -> "verified-vector-length-success"
   | Verified_vector_return_success -> "verified-vector-return-success"
+  | Vector_return_count_mismatch -> "vector-return-count-mismatch"
+  | Vector_return_short_element -> "vector-return-short-element"
+  | Vector_return_wrong_domain -> "vector-return-wrong-domain"
   | Verified_uint_vector_return_success ->
       "verified-uint-vector-return-success"
   | Uint_vector_return_count_mismatch -> "uint-vector-return-count-mismatch"
@@ -1021,6 +1027,9 @@ let scenario_trusted_success = function
       true
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot | Ledger_vector_count_mismatch
+  | Vector_return_count_mismatch
+  | Vector_return_short_element
+  | Vector_return_wrong_domain
   | Uint_vector_return_count_mismatch
   | Uint_vector_return_negative
   | Uint_vector_return_overflow
@@ -1101,6 +1110,9 @@ let scenario_gate_status = function
       "blocked-incomplete-proof-circuit-replay-coverage"
   | Static_readiness | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Ledger_vector_count_mismatch | Field_identity_over_modulus
+  | Vector_return_count_mismatch
+  | Vector_return_short_element
+  | Vector_return_wrong_domain
   | Uint_vector_return_count_mismatch
   | Uint_vector_return_negative
   | Uint_vector_return_overflow
@@ -1232,6 +1244,9 @@ let scenario_official_success = function
       true
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot | Ledger_vector_count_mismatch
+  | Vector_return_count_mismatch
+  | Vector_return_short_element
+  | Vector_return_wrong_domain
   | Uint_vector_return_count_mismatch
   | Uint_vector_return_negative
   | Uint_vector_return_overflow
@@ -1310,6 +1325,9 @@ let scenario_proof_runner_succeeded = function
       true
   | Static_readiness | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Ledger_vector_count_mismatch | Field_identity_over_modulus
+  | Vector_return_count_mismatch
+  | Vector_return_short_element
+  | Vector_return_wrong_domain
   | Uint_vector_return_count_mismatch
   | Uint_vector_return_negative
   | Uint_vector_return_overflow
@@ -1422,6 +1440,10 @@ let scenario_replay_input_validation_status = function
   | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Ledger_vector_count_mismatch ->
       Some "replay-input-validation-failed"
+  | Vector_return_count_mismatch
+  | Vector_return_short_element
+  | Vector_return_wrong_domain ->
+      Some "replay-input-validation-failed"
   | Uint_vector_return_count_mismatch
   | Uint_vector_return_negative
   | Uint_vector_return_overflow
@@ -1500,6 +1522,9 @@ let scenario_replay_input_top_level_shape_status = function
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Ledger_vector_count_mismatch
+  | Vector_return_count_mismatch
+  | Vector_return_short_element
+  | Vector_return_wrong_domain
   | Uint_vector_return_count_mismatch
   | Uint_vector_return_negative
   | Uint_vector_return_overflow
@@ -1576,6 +1601,9 @@ let scenario_replay_input_section_shape_status = function
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Ledger_vector_count_mismatch
+  | Vector_return_count_mismatch
+  | Vector_return_short_element
+  | Vector_return_wrong_domain
   | Uint_vector_return_count_mismatch
   | Uint_vector_return_negative
   | Uint_vector_return_overflow
@@ -1618,7 +1646,11 @@ let scenario_contract = function
       "UNSTRING-POINTER-DIRECT-HANDOFF"
   | Verified_fixed_byte_length_success -> "PURE-OCTET-LENGTH-OFFICIAL"
   | Verified_vector_length_success -> vector_length_contract_name
-  | Verified_vector_return_success -> vector_return_contract_name
+  | Verified_vector_return_success
+  | Vector_return_count_mismatch
+  | Vector_return_short_element
+  | Vector_return_wrong_domain ->
+      vector_return_contract_name
   | Verified_uint_vector_return_success
   | Uint_vector_return_count_mismatch
   | Uint_vector_return_negative
@@ -1757,7 +1789,10 @@ let model_program_for_replay_scenario = function
       Some (Generated_model.midnight_fixed_byte_length_program ())
   | Verified_vector_length_success ->
       Some (Generated_model.midnight_vector_length_program ())
-  | Verified_vector_return_success ->
+  | Verified_vector_return_success
+  | Vector_return_count_mismatch
+  | Vector_return_short_element
+  | Vector_return_wrong_domain ->
       Some (Generated_model.midnight_vector_return_program ())
   | Verified_uint_vector_return_success ->
       Some (Generated_model.midnight_uint_vector_return_program ())
@@ -1981,6 +2016,24 @@ let scenario_expectation = function
         "official-proof-runner-replay-vector-count-mismatch:input-adapter:ledgerSnapshots:ledger_keys",
         "blocked-before-runner-invocation",
         false )
+  | Vector_return_count_mismatch ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:allowed_keys",
+        "blocked-before-runner-invocation",
+        false )
+  | Vector_return_short_element ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:allowed_keys.element2",
+        "blocked-before-runner-invocation",
+        false )
+  | Vector_return_wrong_domain ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-missing-bytes-hex:input-adapter:entryArguments:allowed_keys.element2",
+        "blocked-before-runner-invocation",
+        false )
   | Uint_vector_return_count_mismatch ->
       ( "proof-runner-replay-input-validation-failed",
         "input-adapter",
@@ -2151,6 +2204,9 @@ let scenario_missing_digest_fields = function
       [ "replayInputDigest"; "proofOutputDigest"; "verificationOutputDigest" ]
   | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Ledger_vector_count_mismatch
+  | Vector_return_count_mismatch
+  | Vector_return_short_element
+  | Vector_return_wrong_domain
   | Uint_vector_return_count_mismatch
   | Uint_vector_return_negative
   | Uint_vector_return_overflow
@@ -2327,6 +2383,10 @@ let scenario_expected_machine_diagnostics scenario =
       default ~section:"ledgerSnapshots" ~name:"ledger_key" ()
   | Ledger_vector_count_mismatch ->
       default ~section:"ledgerSnapshots" ~name:"ledger_keys" ()
+  | Vector_return_count_mismatch ->
+      default ~section:"entryArguments" ~name:"allowed_keys" ()
+  | Vector_return_short_element | Vector_return_wrong_domain ->
+      default ~section:"entryArguments" ~name:"allowed_keys.element2" ()
   | Uint_vector_return_count_mismatch ->
       default ~section:"entryArguments" ~name:"numbers" ()
   | Uint_vector_return_negative | Uint_vector_return_overflow
@@ -2453,6 +2513,9 @@ let scenario_for_iteration seed iteration =
   | 90 -> Uint_vector_return_wrong_domain
   | 91 -> Boolean_vector_return_count_mismatch
   | 92 -> Boolean_vector_return_wrong_domain
+  | 93 -> Vector_return_count_mismatch
+  | 94 -> Vector_return_short_element
+  | 95 -> Vector_return_wrong_domain
   | _ -> failwith "scenario_for_iteration index outside scenario_count"
 
 let all_scenarios =
@@ -2518,6 +2581,9 @@ let all_scenarios =
     Verified_fixed_byte_length_success;
     Verified_vector_length_success;
     Verified_vector_return_success;
+    Vector_return_count_mismatch;
+    Vector_return_short_element;
+    Vector_return_wrong_domain;
     Verified_uint_vector_return_success;
     Uint_vector_return_count_mismatch;
     Uint_vector_return_negative;
@@ -2795,6 +2861,9 @@ let expected_ledger_replay_row = function
   | Verified_fixed_byte_length_success
   | Verified_vector_length_success
   | Verified_vector_return_success
+  | Vector_return_count_mismatch
+  | Vector_return_short_element
+  | Vector_return_wrong_domain
   | Verified_uint_vector_return_success
   | Uint_vector_return_count_mismatch
   | Uint_vector_return_negative
@@ -3153,7 +3222,10 @@ let expected_entry_argument_replay_row = function
   | Verified_fixed_byte_length_success
   | Verified_fixed_byte_slice_success ->
       Some ("source_value", "bytes", "Bytes<32>", "bytesHex")
-  | Verified_vector_length_success | Verified_vector_return_success ->
+  | Verified_vector_length_success | Verified_vector_return_success
+  | Vector_return_count_mismatch
+  | Vector_return_short_element
+  | Vector_return_wrong_domain ->
       Some ("allowed_keys", "vector", "Vector<Bytes<32>>", "vectorElements")
   | Verified_uint_vector_return_success
   | Uint_vector_return_count_mismatch
@@ -3798,7 +3870,10 @@ let assert_fixed_byte_index_replay_input_rows scenario json =
 let assert_vector_return_replay_input_rows scenario json =
   let expected_row, vector_row =
     match scenario with
-    | Verified_vector_return_success ->
+    | Verified_vector_return_success
+    | Vector_return_count_mismatch
+    | Vector_return_short_element
+    | Vector_return_wrong_domain ->
         ( ("allowed_keys", "vector", "Vector<Bytes<32>>", "vectorElements"),
           ("allowed_keys", "Vector<Bytes<32>>", "Bytes<32>", "bytes") )
     | Verified_uint_vector_return_success
@@ -9771,9 +9846,24 @@ let assert_generated_model_skeleton () =
         failwith "midnight vector return input must preserve OCCURS 3 TIMES"
   | _ -> failwith "midnight vector return model must contain one declaration");
   assert_model_scenario_names "midnight vector return scenarios"
-    [ "verified-vector-return-success" ] vector_return;
+    [
+      "verified-vector-return-success";
+      "vector-return-count-mismatch";
+      "vector-return-short-element";
+      "vector-return-wrong-domain";
+    ]
+    vector_return;
   assert_entry_scenario_inputs "midnight vector return scenarios"
     vector_return "verified-vector-return-success"
+    [ ("allowed_keys", `Vector_count 3) ];
+  assert_entry_scenario_inputs "midnight vector return scenarios" vector_return
+    "vector-return-count-mismatch"
+    [ ("allowed_keys", `Vector_count 2) ];
+  assert_entry_scenario_inputs "midnight vector return scenarios" vector_return
+    "vector-return-short-element"
+    [ ("allowed_keys", `Vector_count 3) ];
+  assert_entry_scenario_inputs "midnight vector return scenarios" vector_return
+    "vector-return-wrong-domain"
     [ ("allowed_keys", `Vector_count 3) ];
   let uint_vector_return = Model.midnight_uint_vector_return_program () in
   assert_model_ids_nonempty "midnight uint vector return model"
@@ -21340,6 +21430,12 @@ let replay_program_for_scenario = function
       parse_rendered_source "verified vector return model"
         (render_positive_or_fail "verified vector return model"
            (Model.midnight_vector_return_program ()))
+  | Vector_return_count_mismatch
+  | Vector_return_short_element
+  | Vector_return_wrong_domain ->
+      parse_rendered_source "malformed vector return model"
+        (render_positive_or_fail "malformed vector return model"
+           (Model.midnight_vector_return_program ()))
   | Verified_uint_vector_return_success ->
       parse_rendered_source "verified uint vector return model"
         (render_positive_or_fail "verified uint vector return model"
@@ -21657,6 +21753,9 @@ let abi_generated_single_replay_input scenario abi =
        ^ " must be routed through a generated model replay scenario")
   | Verified_fixed_byte_length_success | Verified_vector_length_success
   | Verified_vector_return_success
+  | Vector_return_count_mismatch
+  | Vector_return_short_element
+  | Vector_return_wrong_domain
   | Verified_uint_vector_return_success
   | Uint_vector_return_count_mismatch
   | Uint_vector_return_negative
@@ -21883,6 +21982,9 @@ let compile_midnight_replay_scenario scenario iteration =
         generated_proof_runner_script scenario abi
     | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
     | Ledger_vector_count_mismatch
+    | Vector_return_count_mismatch
+    | Vector_return_short_element
+    | Vector_return_wrong_domain
     | Uint_vector_return_count_mismatch
     | Uint_vector_return_negative
     | Uint_vector_return_overflow
@@ -21976,6 +22078,9 @@ let compile_midnight_replay_scenario scenario iteration =
     | Uint64_identity_overflow
     | Ledger_snapshot_overflow
     | Ledger_bytes_short_snapshot | Ledger_vector_count_mismatch
+    | Vector_return_count_mismatch
+    | Vector_return_short_element
+    | Vector_return_wrong_domain
     | Uint_vector_return_count_mismatch
     | Uint_vector_return_negative
     | Uint_vector_return_overflow
@@ -22544,7 +22649,11 @@ let assert_replay_artifact scenario json =
   | Verified_runtime_string_pointer_success
   | Verified_runtime_unstring_pointer_success ->
       assert_runtime_string_delimiter_replay_input_rows scenario json
-  | Verified_vector_return_success | Verified_uint_vector_return_success
+  | Verified_vector_return_success
+  | Vector_return_count_mismatch
+  | Vector_return_short_element
+  | Vector_return_wrong_domain
+  | Verified_uint_vector_return_success
   | Uint_vector_return_count_mismatch
   | Uint_vector_return_negative
   | Uint_vector_return_overflow
@@ -22773,6 +22882,9 @@ let assert_replay_artifact scenario json =
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Ledger_vector_count_mismatch
+  | Vector_return_count_mismatch
+  | Vector_return_short_element
+  | Vector_return_wrong_domain
   | Uint_vector_return_count_mismatch
   | Uint_vector_return_negative
   | Uint_vector_return_overflow
