@@ -10710,6 +10710,28 @@ One hundred-eighty-sixth implementation slice follow-up (2026-07-08):
   lookup success, implement map membership/non-membership proof semantics,
   or close generic privacy-bulletin/base-scenario exact replay.
 
+One hundred-eighty-sixth implementation slice second follow-up (2026-07-08):
+
+- Production `cabol replay` now exact-reruns the remaining current
+  generated invalid scenario payloads as well. The production replay
+  fixture registry includes `privacy-bulletin-board` and
+  `ledger-map-lookup` ABIs in addition to
+  `generated-map-boundary-replay:*`, and the scenario branch dispatches
+  to entry-argument, ledger-snapshot, or witness-return adapter
+  validation from the persisted replay values.
+- Redacted witness-return replay remains privacy-preserving: when a
+  private `bytesHex` is absent, replay synthesizes zero bytes from the
+  persisted byte length, preserving the width failure without recovering
+  or logging the original private payload.
+- The retained 144-file invalid replay corpus now reports 144
+  supported/valid files, 144 exact replays, and zero generic replays.
+  This closes production exact replay for the current invalid scenario
+  corpus; broader future scenario fixture families still need ABI fixture
+  registration before they can be exact-replayed.
+- This advances MZK-P/PBT-J replay hardening only. It does not promote map
+  lookup success or implement map membership/non-membership proof
+  semantics.
+
 One hundred-eighty-seventh implementation slice (2026-07-07):
 
 - The generated direct-comparison property now runs the existing three

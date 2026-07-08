@@ -611,6 +611,87 @@ ENTRY-POINT LOOKUP-BALANCE USING ACCOUNT-KEY.
 END CONTRACT LEDGER-MAP-LOOKUP.
 |}
 
+let privacy_bulletin_board_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PRIVACY-BULLETIN-BOARD.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+
+WORKING-STORAGE SECTION.
+01  DOMAIN-SEPARATOR      OCTET-VECTOR LENGTH 10
+                           VALUE "bboard:pk:".
+
+LEDGER-STORAGE SECTION.
+01  BOARD-PUBLIC-STATE.
+    05  BOARD-STATUS        PIC 9 VALUE 0.
+        88  STATUS-VACANT   VALUE 0.
+        88  STATUS-OCCUPIED VALUE 1.
+    05  CURRENT-MESSAGE     PIC X(64) VALUE SPACES.
+    05  AUTHOR-PUBLIC-KEY   OCTET-VECTOR LENGTH 32 VALUE LOW-VALUES.
+
+WITNESS-STORAGE SECTION.
+01  LOCAL-USER-SECRETS.
+    05  SECRET-KEY          OCTET-VECTOR LENGTH 32.
+    05  DERIVED-KEY         OCTET-VECTOR LENGTH 32.
+
+LINKAGE SECTION.
+01  POST-INPUTS.
+    05  PASSING-MESSAGE     PIC X(64).
+
+PROCEDURE DIVISION.
+
+ENTRY-POINT POST-MESSAGE USING PASSING-MESSAGE.
+    IF NOT STATUS-VACANT
+        REJECT-TRANSACTION
+            BECAUSE "BOARD IS OCCUPIED"
+            CODE "BB-POST-001"
+    END-IF.
+
+    CALL "GET-LOCAL-WITNESS"
+        RETURNING SECRET-KEY.
+
+    MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)
+        TO DERIVED-KEY.
+
+    MOVE 1 TO BOARD-STATUS WITH DISCLOSURE.
+    MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE.
+    MOVE DERIVED-KEY TO AUTHOR-PUBLIC-KEY WITH DISCLOSURE.
+
+    EXIT-CIRCUIT.
+
+ENTRY-POINT CLEAR-MESSAGE.
+    IF NOT STATUS-OCCUPIED
+        REJECT-TRANSACTION
+            BECAUSE "BOARD IS VACANT"
+            CODE "BB-CLEAR-001"
+    END-IF.
+
+    CALL "GET-LOCAL-WITNESS"
+        RETURNING SECRET-KEY.
+
+    MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)
+        TO DERIVED-KEY.
+
+    IF DERIVED-KEY NOT EQUAL AUTHOR-PUBLIC-KEY
+        REJECT-TRANSACTION
+            BECAUSE "NOT THE AUTHOR"
+            CODE "BB-AUTH-001"
+    END-IF.
+
+    MOVE 0 TO BOARD-STATUS WITH DISCLOSURE.
+    MOVE SPACES TO CURRENT-MESSAGE WITH DISCLOSURE.
+    MOVE LOW-VALUES TO AUTHOR-PUBLIC-KEY WITH DISCLOSURE.
+
+    EXIT-CIRCUIT.
+
+END CONTRACT PRIVACY-BULLETIN-BOARD.
+|}
+
 let ledger_map_proof_output_source =
   {|
 IDENTIFICATION DIVISION.
@@ -681,28 +762,37 @@ let ledger_map_lookup_ir () =
   replay_fixture_ir ~fixture_name:"ledger-map-lookup"
     ~filename:"ledger_map_lookup.generated.cabol" ledger_map_lookup_source
 
+let privacy_bulletin_board_ir () =
+  replay_fixture_ir ~fixture_name:"privacy-bulletin-board"
+    ~filename:"privacy_bulletin_board.generated.cabol"
+    privacy_bulletin_board_source
+
 let ledger_map_proof_output_ir () =
   replay_fixture_ir ~fixture_name:"ledger-map-proof-output"
     ~filename:"ledger_map_proof_output.generated.cabol"
     ledger_map_proof_output_source
 
+let midnight_abi_of_ir ir =
+  Backend.midnight_abi_json ~backend_mode:Backend.Official_direct_zkir ir
+
 let ledger_map_lookup_artifacts () =
   match ledger_map_lookup_ir () with
   | Error errors -> Error errors
   | Ok ir ->
-      let midnight_abi =
-        Backend.midnight_abi_json ~backend_mode:Backend.Official_direct_zkir ir
-      in
+      let midnight_abi = midnight_abi_of_ir ir in
       let official_text = Direct_zkir_emit.render_official_text ir in
       Ok (midnight_abi, official_text)
+
+let privacy_bulletin_board_abi () =
+  match privacy_bulletin_board_ir () with
+  | Error errors -> Error errors
+  | Ok ir -> Ok (midnight_abi_of_ir ir)
 
 let ledger_map_proof_output_artifacts () =
   match ledger_map_proof_output_ir () with
   | Error errors -> Error errors
   | Ok ir ->
-      let midnight_abi =
-        Backend.midnight_abi_json ~backend_mode:Backend.Official_direct_zkir ir
-      in
+      let midnight_abi = midnight_abi_of_ir ir in
       let required_count, ledger_count, map_count, return_count, output_contract =
         Backend.official_proof_runner_output_contract_json midnight_abi
       in
@@ -3538,6 +3628,25 @@ let generated_map_boundary_replay_abi fixture =
   | Ok ir ->
       Ok (Backend.midnight_abi_json ~backend_mode:Backend.Official_direct_zkir ir)
 
+let scenario_abi_for_fixture abi_fixture =
+  match generated_map_boundary_fixture_of_abi_fixture abi_fixture with
+  | Error errors -> Error errors
+  | Ok (Some fixture) -> (
+      match generated_map_boundary_replay_abi fixture with
+      | Error errors -> Error errors
+      | Ok abi -> Ok (Some abi))
+  | Ok None -> (
+      match abi_fixture with
+      | "ledger-map-lookup" -> (
+          match ledger_map_lookup_artifacts () with
+          | Error errors -> Error errors
+          | Ok (abi, _official_text) -> Ok (Some abi))
+      | "privacy-bulletin-board" -> (
+          match privacy_bulletin_board_abi () with
+          | Error errors -> Error errors
+          | Ok abi -> Ok (Some abi))
+      | _ -> Ok None)
+
 let scenario_replay_error label path expected =
   Printf.sprintf "%s expected %s at %s" label expected (String.concat "." path)
 
@@ -3726,18 +3835,47 @@ let generated_scenario_machine_diagnostics json payload =
           "scenario exact replay requires expected failure, adapter, and input metadata";
         ]
 
-let generated_scenario_exact_adapter_errors label abi payload expected_phase
-    expected_code supplied =
+let scenario_exact_adapter_diagnostics label abi payload supplied =
   match
     ( string_path payload [ "adapter"; "adapterKind" ],
       string_path payload [ "adapter"; "entryName" ],
       string_path payload [ "adapter"; "callbackName" ] )
   with
+  | Some "entry-arguments", Some entry_name, _ ->
+      Ok
+        (Input_adapter.validate_entry_arguments_from_abi_with_phase abi
+           ~entry_name supplied)
   | Some "ledger-snapshots", Some entry_name, _ ->
-      let diagnostics =
-        Input_adapter.validate_ledger_snapshots_from_abi_with_phase abi
-          ~entry_name supplied
-      in
+      Ok
+        (Input_adapter.validate_ledger_snapshots_from_abi_with_phase abi
+           ~entry_name supplied)
+  | Some "witness-return", _, Some callback_name -> (
+      match supplied with
+      | [ (_name, value) ] ->
+          Ok
+            (Input_adapter.validate_witness_return_from_abi_with_phase abi
+               ~callback_name value)
+      | _ ->
+          Error
+            [
+              Printf.sprintf
+                "%s scenario exact replay witness-return expected one supplied value, got %d"
+                label (List.length supplied);
+            ])
+  | Some adapter_kind, _, _ ->
+      Error
+        [
+          Printf.sprintf
+            "%s scenario exact replay unsupported adapterKind %S" label
+            adapter_kind;
+        ]
+  | None, _, _ -> Error [ label ^ " scenario exact replay missing adapterKind" ]
+
+let scenario_exact_adapter_errors label abi payload expected_phase expected_code
+    supplied =
+  match scenario_exact_adapter_diagnostics label abi payload supplied with
+  | Error errors -> errors
+  | Ok diagnostics ->
       if
         List.exists
           (fun (diagnostic : Input_adapter.phased_diagnostic) ->
@@ -3758,13 +3896,6 @@ let generated_scenario_exact_adapter_errors label abi payload expected_phase
                    ^ "/" ^ diagnostic.diagnostic.code)
             |> String.concat ", ");
         ]
-  | Some adapter_kind, _, _ ->
-      [
-        Printf.sprintf
-          "%s scenario exact replay supports generated map-boundary ledger-snapshots only, got %S"
-          label adapter_kind;
-      ]
-  | None, _, _ -> [ label ^ " scenario exact replay missing adapterKind" ]
 
 let generated_scenario_replay json payload =
   let label =
@@ -3774,10 +3905,10 @@ let generated_scenario_replay json payload =
   match string_path payload [ "adapter"; "abiFixture" ] with
   | None -> (false, [])
   | Some abi_fixture -> (
-      match generated_map_boundary_fixture_of_abi_fixture abi_fixture with
+      match scenario_abi_for_fixture abi_fixture with
       | Error errors -> (false, errors)
       | Ok None -> (false, [])
-      | Ok (Some fixture) ->
+      | Ok (Some abi) ->
           let persisted =
             match list_path json [ "machineDiagnostics" ] with
             | Some rows -> Ok rows
@@ -3789,29 +3920,24 @@ let generated_scenario_replay json payload =
                 string_path json [ "expectedFailure"; "code" ],
                 string_path payload [ "adapter"; "adapterKind" ] )
             with
-            | Some expected_phase, Some expected_code, Some "ledger-snapshots" ->
+            | Some expected_phase, Some expected_code, Some _adapter_kind ->
                 Ok (expected_phase, expected_code)
             | _ ->
                 Error
-                  [
-                    "scenario exact replay supports generated map-boundary ledger-snapshots only";
-                  ]
+                  [ "scenario exact replay requires expected failure and adapter kind" ]
           in
           match
             ( persisted,
               exact_metadata,
-              generated_map_boundary_replay_abi fixture,
               scenario_supplied_values label payload,
               generated_scenario_machine_diagnostics json payload )
           with
-          | Error err, _, _, _, _ -> (false, [ err ])
-          | _, Error errors, _, _, _
-          | _, _, Error errors, _, _
-          | _, _, _, Error errors, _
-          | _, _, _, _, Error errors ->
+          | Error err, _, _, _ -> (false, [ err ])
+          | _, Error errors, _, _
+          | _, _, Error errors, _
+          | _, _, _, Error errors ->
               (false, errors)
-          | Ok persisted, Ok (expected_phase, expected_code), Ok abi, Ok supplied,
-            Ok rows ->
+          | Ok persisted, Ok (expected_phase, expected_code), Ok supplied, Ok rows ->
               let digest_errors =
                 compare_json "artifactDigests.scenarioPayload"
                   (json_sha256_status_json ~name:"scenario" payload)
@@ -3824,8 +3950,8 @@ let generated_scenario_replay json payload =
                   (`List rows)
               in
               let adapter_errors =
-                generated_scenario_exact_adapter_errors label abi payload
-                  expected_phase expected_code supplied
+                scenario_exact_adapter_errors label abi payload expected_phase
+                  expected_code supplied
               in
               let boundary_errors =
                 match list_path json [ "boundaryPayloads" ] with

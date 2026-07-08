@@ -19599,37 +19599,6 @@ let assert_payload_kind_production_exact label payload_kind
                 "%s production replay did not exact-check %s file %s" label
                 payload_kind file.Cabol_midnight.Replay_file.path))
 
-let assert_generated_map_boundary_scenario_production_exact label
-    (result : Cabol_midnight.Replay_file.result) =
-  let matched_files =
-    result.files
-    |> List.filter_map (fun file ->
-           match Yojson.Safe.from_file file.Cabol_midnight.Replay_file.path with
-           | json
-             when json_string_path json [ "payloadKind" ] = Some "scenario"
-                  && (match
-                        json_string_path json
-                          [ "payload"; "adapter"; "abiFixture" ]
-                      with
-                     | Some fixture ->
-                         String.starts_with
-                           ~prefix:"generated-map-boundary-replay:" fixture
-                     | None -> false) ->
-               Some file
-           | _ -> None)
-  in
-  if matched_files = [] then
-    failwith
-      (label
-     ^ " production replay should include generated map-boundary scenario files");
-  matched_files
-  |> List.iter (fun file ->
-         if not file.Cabol_midnight.Replay_file.exact_replay then
-           failwith
-             (Printf.sprintf
-                "%s production replay did not exact-check generated map-boundary scenario file %s"
-                label file.Cabol_midnight.Replay_file.path))
-
 let assert_production_replay_summary_fields label result ~supported ~valid
     ~invalid ~skipped ~exact ~generic =
   let summary = Cabol_midnight.Replay_file.to_yojson result in
@@ -19694,10 +19663,10 @@ let assert_production_generated_invalid_replay_summary label output_dir
     "map-proof-spoof";
     "map-lookup-fail-closed";
     "map-proof-output";
+    "scenario";
   ]
   |> List.iter (fun payload_kind ->
          assert_payload_kind_production_exact label payload_kind result);
-  assert_generated_map_boundary_scenario_production_exact label result;
   let exact_count = invalid_replay_file_exact_count result in
   assert_production_replay_summary_fields label result ~supported:expected_count
     ~valid:expected_count ~invalid:0 ~skipped:0

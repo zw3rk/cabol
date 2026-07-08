@@ -220,9 +220,18 @@ generated map lookup ABIs, parses persisted `value.mapEntries` payloads
 into `Input_adapter.boundary_value`, reruns the ledger-snapshot adapter,
 and compares the regenerated ABI-boundary diagnostic with the persisted
 machine row. A retained 144-file invalid replay corpus reports 144
-supported/valid files, 124 exact replays, and 20 generic replays; the
-remaining generic files are non-generated scenario payloads still waiting
-for broader standalone scenario replay.
+supported/valid files, 124 exact replays, and 20 generic replays.
+
+2026-07-08 Midnight remaining invalid scenario exact replay follow-up:
+production `cabol replay` now also exact-reruns the remaining current
+generated invalid scenario payloads by reconstructing
+`privacy-bulletin-board` and `ledger-map-lookup` ABIs. The scenario branch
+dispatches persisted boundary values to entry-argument, ledger-snapshot,
+or witness-return adapter validation; redacted private witness bytes are
+replayed as zero bytes with the persisted byte length, preserving
+proof-setup width failures without exposing private payloads. The retained
+144-file invalid replay corpus now reports 144 supported/valid files, 144
+exact replays, and zero generic replays.
 
 2026-07-08 Midnight map proof-output model-ownership follow-up: the
 positive disclosed map assignment/add/subtract proof-output preflight is
