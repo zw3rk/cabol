@@ -3875,6 +3875,21 @@ let midnight_vector_length_output_declaration =
     boundary_phase = Phase_source_only;
   }
 
+let midnight_vector_return_source_declaration =
+  {
+    declaration_id = "model:decl:midnight:vector-return:allowed-keys";
+    source_name = "ALLOWED-KEYS";
+    compact_name = "allowed_keys";
+    spelling =
+      spelling
+        "05 ALLOWED-KEYS PIC X(32) USAGE IS OCTET-VECTOR OCCURS 3 TIMES.";
+    canonical_pic = Some "PIC X(32)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
 let midnight_vector_includes_source_declaration =
   {
     declaration_id = "model:decl:midnight:vector-includes:allowed-keys";
@@ -9593,6 +9608,139 @@ let midnight_vector_length_program () =
         {
           outcome_id = "model:outcome:midnight:vector-length:program";
           return_value = Some "3";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_vector_return_program () =
+  let allowed_keys =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:vector-return:allowed-keys";
+        compact_name = "allowed_keys";
+      }
+  in
+  let return_value =
+    Stmt_return
+      {
+        statement_id = "model:stmt:midnight:vector-return:return";
+        value = allowed_keys;
+        spelling = spelling "GOBACK RETURNING ALLOWED-KEYS.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:vector-return:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments = [ midnight_vector_return_source_declaration ];
+      statements = [ return_value ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:vector-return:success";
+            return_value = Some "vectorElements";
+            ledger_writes = [];
+          };
+    }
+  in
+  let element element_id bytes_hex =
+    Scenario_bytes_hex
+      {
+        value_id =
+          Printf.sprintf
+            "model:value:midnight:vector-return:allowed-keys:%s" element_id;
+        bytes_hex;
+        semantic_domain = Domain_byte_vector;
+        private_payload = false;
+      }
+  in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:vector-return:success";
+      scenario_name = "verified-vector-return-success";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "vector-return"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:vector-return:allowed-keys:success";
+            compact_name = "allowed_keys";
+            value =
+              Scenario_vector_elements
+                {
+                  value_id =
+                    "model:value:midnight:vector-return:allowed-keys:success";
+                  elements =
+                    [
+                      element "0"
+                        "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+                      element "1"
+                        "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f";
+                      element "2"
+                        "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f";
+                    ];
+                  element_semantic_domain = Domain_byte_vector;
+                  private_payload = false;
+                };
+            declaration = midnight_vector_return_source_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:vector-return:scenario";
+            return_value = Some "vectorElements";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:vector-return";
+    contract_name = "PURE-VECTOR-RETURN-OFFICIAL";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id = "model:division:midnight:vector-return:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:vector-return:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:vector-return:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id = "model:section:midnight:vector-return:entry";
+                section_kind = Linkage_section;
+                declarations = [ midnight_vector_return_source_declaration ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations = [ midnight_vector_return_source_declaration ];
+    entry_points = [ entry ];
+    scenarios = [ success_scenario ];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:vector-return:program";
+          return_value = Some "vectorElements";
           ledger_writes = [];
         };
   }

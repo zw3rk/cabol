@@ -1627,6 +1627,94 @@ let return_variable_declaration program = function
       find_declaration value.compact_name program
   | _ -> None
 
+let render_midnight_vector_return_program program =
+  match program.Model.entry_points with
+  | [ entry ] -> (
+      match (entry.public_arguments, entry.statements) with
+      | [ argument ], [ return_statement ] -> (
+          match
+            ( render_return_statement program return_statement,
+              return_variable_declaration program return_statement )
+          with
+          | Error errors, _ -> Error errors
+          | _, None ->
+              Error
+                [
+                  render_error ~model_id:entry.entry_id
+                    ~code:"CABOL-RENDER-SHAPE"
+                    ~message:
+                      "Midnight vector return renderer expects a bound return \
+                       value";
+                ]
+          | Ok return_lines, Some return_declaration
+            when argument.privacy_role = Model.Public_entry_input
+                 && return_declaration.privacy_role = Model.Public_entry_input
+                 && String.equal argument.compact_name
+                      return_declaration.compact_name
+                 && String.equal argument.source_name return_declaration.source_name
+                 && argument.semantic_domain = Model.Domain_byte_vector
+                 && argument.canonical_usage = Model.Usage_octet_vector ->
+              let argument_line =
+                "    " ^ String.trim argument.Model.spelling.source_text
+              in
+              let source =
+                concat_lines
+                  ([
+                     "IDENTIFICATION DIVISION.";
+                     Printf.sprintf "CONTRACT-ID. %s." program.contract_name;
+                     "";
+                     "ENVIRONMENT DIVISION.";
+                     "CONFIGURATION SECTION.";
+                     "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+                     "";
+                     "DATA DIVISION.";
+                     "LINKAGE SECTION.";
+                     Printf.sprintf "01  %s-INPUTS." entry.source_name;
+                     argument_line;
+                     "";
+                     "PROCEDURE DIVISION.";
+                     Printf.sprintf "ENTRY-POINT %s USING %s."
+                       entry.source_name argument.source_name;
+                   ]
+                  @ return_lines
+                  @ [
+                      "";
+                      Printf.sprintf "END CONTRACT %s." program.contract_name;
+                    ])
+              in
+              Ok
+                {
+                  renderer_id = positive_renderer_id;
+                  program_id = program.program_id;
+                  contract_name = program.contract_name;
+                  target = program.target;
+                  source;
+                  source_model_ids = all_ids program;
+                }
+          | Ok _, Some _ ->
+              Error
+                [
+                  render_error ~model_id:entry.entry_id
+                    ~code:"CABOL-RENDER-SHAPE"
+                    ~message:
+                      "Midnight vector return renderer expects one public \
+                       OCTET-VECTOR OCCURS argument returned directly";
+                ])
+      | _ ->
+          Error
+            [
+              render_error ~model_id:entry.entry_id ~code:"CABOL-RENDER-SHAPE"
+                ~message:
+                  "Midnight vector return renderer expects one public \
+                   argument and one direct return";
+            ])
+  | _ ->
+      Error
+        [
+          render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:"Midnight vector return renderer expects one entry point";
+        ]
+
 let render_string_delimited_by_size_statement program = function
   | Model.Stmt_string_delimited_by_size
       {
@@ -4550,6 +4638,9 @@ let render_midnight_program program =
     || String.equal program.Model.program_id
          "model:program:midnight:uint-vector-includes"
   then render_midnight_vector_includes_program program
+  else if
+    String.equal program.Model.program_id "model:program:midnight:vector-return"
+  then render_midnight_vector_return_program program
   else if
     String.equal program.Model.program_id
       "model:program:midnight:branch-field-ledger-write"

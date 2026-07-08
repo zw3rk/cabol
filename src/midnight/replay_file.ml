@@ -3919,6 +3919,8 @@ let proof_runner_raw_expectations =
       "PURE-FIELD-EQUALITY-OFFICIAL";
     proof_runner_verified ~scenario:"verified-vector-length-success"
       "PURE-VECTOR-LENGTH-OFFICIAL";
+    proof_runner_verified ~scenario:"verified-vector-return-success"
+      "PURE-VECTOR-RETURN-OFFICIAL";
     proof_runner_verified ~scenario:"verified-vector-includes-success"
       "PURE-VECTOR-INCLUDES-OFFICIAL";
     proof_runner_verified ~scenario:"verified-uint-vector-includes-success"
