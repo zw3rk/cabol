@@ -3312,6 +3312,8 @@ let generated_map_proof_output_replay json payload =
 let string_list_json values =
   `List (List.map (fun value -> `String value) values)
 
+let option_string_json = function Some value -> `String value | None -> `Null
+
 let generated_direct_emitter_replay json payload =
   let persisted =
     match list_path json [ "machineDiagnostics" ] with
@@ -3416,6 +3418,427 @@ let generated_direct_emitter_replay json payload =
         @ shape_errors
       in
       (errors = [], errors)
+
+type generated_map_boundary_replay_fixture = {
+  replay_case_id : string;
+  replay_contract_id : string;
+  replay_map_declaration : string;
+  replay_linkage_declarations : string;
+  replay_entry_name : string;
+  replay_entry_arguments : string;
+  replay_return_expression : string;
+}
+
+let generated_map_boundary_replay_prefix = "generated-map-boundary-replay:"
+
+let generated_map_boundary_replay_fixtures =
+  [
+    {
+      replay_case_id = "lookup-bytes-uint";
+      replay_contract_id = "LEDGER-MAP-LOOKUP-BYTES-UINT";
+      replay_map_declaration = "01 BALANCES MAP-OF BYTESTRING TO INTEGER.";
+      replay_linkage_declarations =
+        "   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.";
+      replay_entry_name = "LOOKUP-BALANCE";
+      replay_entry_arguments = "ACCOUNT-KEY";
+      replay_return_expression = "BALANCES(ACCOUNT-KEY)";
+    };
+    {
+      replay_case_id = "lookup-uint-bytes";
+      replay_contract_id = "LEDGER-MAP-LOOKUP-UINT-BYTES";
+      replay_map_declaration = "01 MESSAGES MAP-OF INTEGER TO BYTESTRING.";
+      replay_linkage_declarations = "   05 ACCOUNT-ID PIC 9.";
+      replay_entry_name = "LOOKUP-MESSAGE";
+      replay_entry_arguments = "ACCOUNT-ID";
+      replay_return_expression = "MESSAGES(ACCOUNT-ID)";
+    };
+    {
+      replay_case_id = "lookup-field-key-uint";
+      replay_contract_id = "LEDGER-MAP-LOOKUP-FIELD-KEY";
+      replay_map_declaration = "01 FIELD-BALANCES MAP-OF DATA TO INTEGER.";
+      replay_linkage_declarations =
+        "   05 ACCOUNT-FIELD PIC 9(78) USAGE IS COMPUTATIONAL-X.";
+      replay_entry_name = "LOOKUP-FIELD-BALANCE";
+      replay_entry_arguments = "ACCOUNT-FIELD";
+      replay_return_expression = "FIELD-BALANCES(ACCOUNT-FIELD)";
+    };
+    {
+      replay_case_id = "lookup-bytes-field-value";
+      replay_contract_id = "LEDGER-MAP-LOOKUP-FIELD-VALUE";
+      replay_map_declaration = "01 FIELD-BY-KEY MAP-OF BYTESTRING TO DATA.";
+      replay_linkage_declarations =
+        "   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.";
+      replay_entry_name = "LOOKUP-FIELD";
+      replay_entry_arguments = "ACCOUNT-KEY";
+      replay_return_expression = "FIELD-BY-KEY(ACCOUNT-KEY)";
+    };
+  ]
+
+let generated_map_boundary_fixture_name fixture =
+  generated_map_boundary_replay_prefix ^ fixture.replay_case_id
+
+let generated_map_boundary_fixture_of_abi_fixture abi_fixture =
+  if
+    not
+      (String.starts_with ~prefix:generated_map_boundary_replay_prefix
+         abi_fixture)
+  then Ok None
+  else
+    match
+      generated_map_boundary_replay_fixtures
+      |> List.find_opt (fun fixture ->
+             String.equal (generated_map_boundary_fixture_name fixture)
+               abi_fixture)
+    with
+    | Some fixture -> Ok (Some fixture)
+    | None ->
+        Error
+          [
+            "scenario exact replay unknown generated map-boundary ABI fixture: "
+            ^ abi_fixture;
+          ]
+
+let generated_map_boundary_replay_source fixture =
+  Printf.sprintf
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. %s.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+%s
+
+LINKAGE SECTION.
+01 LOOKUP-INPUTS.
+%s
+
+PROCEDURE DIVISION.
+ENTRY-POINT %s USING %s.
+    GOBACK RETURNING %s.
+
+END CONTRACT %s.
+|}
+    fixture.replay_contract_id fixture.replay_map_declaration
+    fixture.replay_linkage_declarations fixture.replay_entry_name
+    fixture.replay_entry_arguments fixture.replay_return_expression
+    fixture.replay_contract_id
+
+let generated_map_boundary_replay_abi fixture =
+  let fixture_name = generated_map_boundary_fixture_name fixture in
+  let filename = fixture.replay_contract_id ^ ".generated.cabol" in
+  match
+    replay_fixture_ir ~fixture_name ~filename
+      (generated_map_boundary_replay_source fixture)
+  with
+  | Error errors -> Error errors
+  | Ok ir ->
+      Ok (Backend.midnight_abi_json ~backend_mode:Backend.Official_direct_zkir ir)
+
+let scenario_replay_error label path expected =
+  Printf.sprintf "%s expected %s at %s" label expected (String.concat "." path)
+
+let string_path_or_error label path json =
+  match string_path json path with
+  | Some value -> Ok value
+  | None -> Error [ scenario_replay_error label path "string" ]
+
+let int_path_or_error label path json =
+  match json_path json path with
+  | Some (`Int value) -> Ok value
+  | Some (`Intlit value) -> (
+      match int_of_string_opt value with
+      | Some value -> Ok value
+      | None ->
+          Error
+            [
+              Printf.sprintf "%s integer literal is outside host range at %s"
+                label (String.concat "." path);
+            ])
+  | _ -> Error [ scenario_replay_error label path "integer" ]
+
+let bool_path_or_error label path json =
+  match bool_path json path with
+  | Some value -> Ok value
+  | None -> Error [ scenario_replay_error label path "boolean" ]
+
+let list_path_or_error label path json =
+  match list_path json path with
+  | Some values -> Ok values
+  | None -> Error [ scenario_replay_error label path "array" ]
+
+let value_path_or_error label path json =
+  match value_path json path with
+  | Some value -> Ok value
+  | None -> Error [ scenario_replay_error label path "value" ]
+
+let replay_hex_nibble label ch =
+  match ch with
+  | '0' .. '9' -> Ok (Char.code ch - Char.code '0')
+  | 'a' .. 'f' -> Ok (10 + Char.code ch - Char.code 'a')
+  | 'A' .. 'F' -> Ok (10 + Char.code ch - Char.code 'A')
+  | _ ->
+      Error
+        [
+          Printf.sprintf "%s invalid hex character %C in scenario replay value"
+            label ch;
+        ]
+
+let replay_bytes_of_hex label hex =
+  if String.length hex mod 2 <> 0 then
+    Error [ label ^ " scenario replay bytesHex has odd length" ]
+  else
+    let bytes = Bytes.create (String.length hex / 2) in
+    let rec loop index =
+      if index >= String.length hex then Ok (Bytes.to_string bytes)
+      else
+        match
+          ( replay_hex_nibble label hex.[index],
+            replay_hex_nibble label hex.[index + 1] )
+        with
+        | Ok high, Ok low ->
+            Bytes.set bytes (index / 2) (Char.chr ((high lsl 4) + low));
+            loop (index + 2)
+        | Error errors, _ | _, Error errors -> Error errors
+    in
+    loop 0
+
+let replay_zero_hex byte_length =
+  String.concat "" (List.init byte_length (fun _ -> "00"))
+
+let rec scenario_boundary_value_of_json label json =
+  let bind result f = match result with Ok value -> f value | Error _ as e -> e in
+  bind (string_path_or_error label [ "kind" ] json) (function
+    | "integer" ->
+        bind (int_path_or_error label [ "value" ] json) (fun value ->
+            Ok (Input_adapter.Integer value))
+    | "boolean" ->
+        bind (bool_path_or_error label [ "value" ] json) (fun value ->
+            Ok (Input_adapter.Bool value))
+    | "fieldInteger" ->
+        bind (string_path_or_error label [ "valueText" ] json) (fun value ->
+            Ok (Input_adapter.Field (String.trim value)))
+    | "bytesHex" ->
+        let semantic_domain =
+          Option.value (string_path json [ "semanticDomain" ]) ~default:"bytes"
+        in
+        let byte_length = Option.value (int_path json [ "byteLength" ]) ~default:0 in
+        let bytes_hex =
+          Option.value (string_path json [ "bytesHex" ])
+            ~default:(replay_zero_hex byte_length)
+        in
+        if
+          String.equal semantic_domain "field"
+          || String.equal semantic_domain "data"
+        then Ok (Input_adapter.Field bytes_hex)
+        else
+          bind (replay_bytes_of_hex label bytes_hex) (fun bytes ->
+              Ok (Input_adapter.Bytes bytes))
+    | "mapEntries" ->
+        bind (list_path_or_error label [ "entries" ] json) (fun entries ->
+            let rec collect acc = function
+              | [] -> Ok (Input_adapter.MapEntries (List.rev acc))
+              | entry :: rest ->
+                  bind (value_path_or_error label [ "key" ] entry) (fun key_json ->
+                      bind
+                        (value_path_or_error label [ "value" ] entry)
+                        (fun value_json ->
+                          bind
+                            (scenario_boundary_value_of_json label key_json)
+                            (fun key ->
+                              bind
+                                (scenario_boundary_value_of_json label value_json)
+                                (fun value -> collect ((key, value) :: acc) rest))))
+            in
+            collect [] entries)
+    | "vectorElements" ->
+        bind (list_path_or_error label [ "elements" ] json) (fun elements ->
+            let rec collect acc = function
+              | [] -> Ok (Input_adapter.Vector (List.rev acc))
+              | element :: rest ->
+                  bind
+                    (scenario_boundary_value_of_json label element)
+                    (fun value -> collect (value :: acc) rest)
+            in
+            collect [] elements)
+    | kind -> Error [ label ^ " unsupported scenario replay value kind " ^ kind ])
+
+let scenario_supplied_values label payload =
+  let bind result f = match result with Ok value -> f value | Error _ as e -> e in
+  bind (list_path_or_error label [ "inputs" ] payload) (fun rows ->
+      let rec collect acc = function
+        | [] -> Ok (List.rev acc)
+        | row :: rest ->
+            bind (string_path_or_error label [ "compactName" ] row) (fun name ->
+                bind (value_path_or_error label [ "value" ] row) (fun value_json ->
+                    bind
+                      (scenario_boundary_value_of_json label value_json)
+                      (fun value -> collect ((name, value) :: acc) rest)))
+      in
+      collect [] rows)
+
+let generated_scenario_machine_diagnostics json payload =
+  match
+    ( string_path json [ "expectedFailure"; "phase" ],
+      string_path json [ "expectedFailure"; "code" ],
+      string_path json [ "expectedFailure"; "sourceConstruct" ],
+      string_path payload [ "scenarioId" ],
+      string_path payload [ "adapter"; "adapterKind" ],
+      string_path payload [ "adapter"; "abiFixture" ],
+      value_path payload [ "adapter" ],
+      list_path payload [ "inputs" ] )
+  with
+  | ( Some phase,
+      Some code,
+      Some source_construct,
+      Some scenario_id,
+      Some adapter_kind,
+      Some abi_fixture,
+      Some adapter,
+      Some inputs ) ->
+      let input_names =
+        inputs |> List.filter_map (fun input -> string_path input [ "compactName" ])
+      in
+      Ok
+        [
+          non_source_machine_diagnostic_json ~phase ~layer:phase ~code
+            ~location_kind:"abi-boundary"
+            ~location:
+              (`Assoc
+                [
+                  ("kind", `String "abi-boundary");
+                  ("scenarioId", `String scenario_id);
+                  ("adapterKind", `String adapter_kind);
+                  ("abiFixture", `String abi_fixture);
+                  ("entryName", option_string_json (string_path adapter [ "entryName" ]));
+                  ( "callbackName",
+                    option_string_json (string_path adapter [ "callbackName" ]) );
+                  ("inputCompactNames", string_list_json input_names);
+                ])
+            ~source_construct;
+        ]
+  | _ ->
+      Error
+        [
+          "scenario exact replay requires expected failure, adapter, and input metadata";
+        ]
+
+let generated_scenario_exact_adapter_errors label abi payload expected_phase
+    expected_code supplied =
+  match
+    ( string_path payload [ "adapter"; "adapterKind" ],
+      string_path payload [ "adapter"; "entryName" ],
+      string_path payload [ "adapter"; "callbackName" ] )
+  with
+  | Some "ledger-snapshots", Some entry_name, _ ->
+      let diagnostics =
+        Input_adapter.validate_ledger_snapshots_from_abi_with_phase abi
+          ~entry_name supplied
+      in
+      if
+        List.exists
+          (fun (diagnostic : Input_adapter.phased_diagnostic) ->
+            String.equal
+              (Input_adapter.string_of_failure_phase diagnostic.phase)
+              expected_phase
+            && String.equal diagnostic.diagnostic.code expected_code)
+          diagnostics
+      then []
+      else
+        [
+          Printf.sprintf
+            "%s scenario exact replay expected %s/%s, got [%s]" label
+            expected_phase expected_code
+            (diagnostics
+            |> List.map (fun (diagnostic : Input_adapter.phased_diagnostic) ->
+                   Input_adapter.string_of_failure_phase diagnostic.phase
+                   ^ "/" ^ diagnostic.diagnostic.code)
+            |> String.concat ", ");
+        ]
+  | Some adapter_kind, _, _ ->
+      [
+        Printf.sprintf
+          "%s scenario exact replay supports generated map-boundary ledger-snapshots only, got %S"
+          label adapter_kind;
+      ]
+  | None, _, _ -> [ label ^ " scenario exact replay missing adapterKind" ]
+
+let generated_scenario_replay json payload =
+  let label =
+    Option.value (string_path payload [ "scenarioName" ])
+      ~default:"generated scenario"
+  in
+  match string_path payload [ "adapter"; "abiFixture" ] with
+  | None -> (false, [])
+  | Some abi_fixture -> (
+      match generated_map_boundary_fixture_of_abi_fixture abi_fixture with
+      | Error errors -> (false, errors)
+      | Ok None -> (false, [])
+      | Ok (Some fixture) ->
+          let persisted =
+            match list_path json [ "machineDiagnostics" ] with
+            | Some rows -> Ok rows
+            | None -> Error (missing_required_list [ "machineDiagnostics" ])
+          in
+          let exact_metadata =
+            match
+              ( string_path json [ "expectedFailure"; "phase" ],
+                string_path json [ "expectedFailure"; "code" ],
+                string_path payload [ "adapter"; "adapterKind" ] )
+            with
+            | Some expected_phase, Some expected_code, Some "ledger-snapshots" ->
+                Ok (expected_phase, expected_code)
+            | _ ->
+                Error
+                  [
+                    "scenario exact replay supports generated map-boundary ledger-snapshots only";
+                  ]
+          in
+          match
+            ( persisted,
+              exact_metadata,
+              generated_map_boundary_replay_abi fixture,
+              scenario_supplied_values label payload,
+              generated_scenario_machine_diagnostics json payload )
+          with
+          | Error err, _, _, _, _ -> (false, [ err ])
+          | _, Error errors, _, _, _
+          | _, _, Error errors, _, _
+          | _, _, _, Error errors, _
+          | _, _, _, _, Error errors ->
+              (false, errors)
+          | Ok persisted, Ok (expected_phase, expected_code), Ok abi, Ok supplied,
+            Ok rows ->
+              let digest_errors =
+                compare_json "artifactDigests.scenarioPayload"
+                  (json_sha256_status_json ~name:"scenario" payload)
+                  (Option.value
+                     (json_path json [ "artifactDigests"; "scenarioPayload" ])
+                     ~default:`Null)
+              in
+              let machine_errors =
+                compare_json "scenario machine diagnostics" (`List persisted)
+                  (`List rows)
+              in
+              let adapter_errors =
+                generated_scenario_exact_adapter_errors label abi payload
+                  expected_phase expected_code supplied
+              in
+              let boundary_errors =
+                match list_path json [ "boundaryPayloads" ] with
+                | Some (_ :: _) -> []
+                | Some [] ->
+                    [ label ^ " scenario exact replay expected boundaryPayloads" ]
+                | None ->
+                    [ label ^ " scenario exact replay missing boundaryPayloads" ]
+              in
+              let errors =
+                digest_errors @ machine_errors @ adapter_errors @ boundary_errors
+              in
+              (errors = [], errors))
 
 let rec private_values_redacted = function
   | `Assoc fields ->
@@ -3558,6 +3981,12 @@ let validate_generated_invalid json =
       ( false,
         add_error errors
           "payload expected value for exact direct-emitter replay" )
+  | Some "scenario", Some payload ->
+      let exact_replay, exact_errors = generated_scenario_replay json payload in
+      let errors = errors @ exact_errors in
+      (exact_replay && errors = [], errors)
+  | Some "scenario", None ->
+      (false, add_error errors "payload expected value for exact scenario replay")
   | _ -> (false, errors)
 
 let validate_proof_runner_raw json =

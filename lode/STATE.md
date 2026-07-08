@@ -212,6 +212,18 @@ The generated scenario indices are 76 and 77, but the default seed emits
 them as replay files 058 and 059 because the harness rotates by
 `(seed + iteration) mod scenario_count`.
 
+2026-07-08 Midnight generated map-boundary scenario replay follow-up:
+production `cabol replay` now exact-reruns generated invalid
+`payloadKind: "scenario"` files whose ABI fixture is
+`generated-map-boundary-replay:*`. The validator reconstructs the four
+generated map lookup ABIs, parses persisted `value.mapEntries` payloads
+into `Input_adapter.boundary_value`, reruns the ledger-snapshot adapter,
+and compares the regenerated ABI-boundary diagnostic with the persisted
+machine row. A retained 144-file invalid replay corpus reports 144
+supported/valid files, 124 exact replays, and 20 generic replays; the
+remaining generic files are non-generated scenario payloads still waiting
+for broader standalone scenario replay.
+
 2026-07-08 Midnight map proof-output model-ownership follow-up: the
 positive disclosed map assignment/add/subtract proof-output preflight is
 now typed-model owned. `Generated_model.map_write_proof_output_case`

@@ -10689,6 +10689,27 @@ One hundred-eighty-sixth implementation slice (2026-07-07):
   promote map lookup success, implement map membership/non-membership
   proof semantics, or promote broader map output semantics beyond the assignment insert.
 
+One hundred-eighty-sixth implementation slice follow-up (2026-07-08):
+
+- Production `cabol replay` now has an exact `payloadKind: "scenario"`
+  branch for the generated map-boundary replay fixtures
+  `generated-map-boundary-replay:*`. It reconstructs the four generated
+  lookup ABIs from their model-owned `MAP-OF` source declarations, parses
+  persisted replay `value.mapEntries` payloads back into
+  `Input_adapter.boundary_value`, reruns
+  `validate_ledger_snapshots_from_abi_with_phase`, and byte-compares the
+  regenerated ABI-boundary machine diagnostic with the persisted replay
+  row.
+- The generated invalid replay-file property now requires those generated
+  map-boundary scenario files to report `exactReplay: true`. A retained
+  144-file invalid replay corpus reports 144 supported/valid files, 124
+  exact replays, and 20 generic replays; the remaining generic entries are
+  non-generated scenario payloads that still wait for broader standalone
+  scenario replay.
+- This advances MZK-P/PBT-J replay hardening only. It does not promote map
+  lookup success, implement map membership/non-membership proof semantics,
+  or close generic privacy-bulletin/base-scenario exact replay.
+
 One hundred-eighty-seventh implementation slice (2026-07-07):
 
 - The generated direct-comparison property now runs the existing three
