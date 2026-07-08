@@ -4486,6 +4486,18 @@ let proof_runner_raw_expectations =
       "PURE-UINT-VECTOR-RETURN-GENERATED";
     proof_runner_verified ~scenario:"verified-field-vector-return-success"
       "PURE-FIELD-VECTOR-RETURN-GENERATED";
+    proof_runner_input_failure ~scenario:"field-vector-return-count-mismatch"
+      "PURE-FIELD-VECTOR-RETURN-GENERATED" "input-adapter"
+      "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:field_values"
+      "replay-input-validation-failed";
+    proof_runner_input_failure ~scenario:"field-vector-return-over-modulus"
+      "PURE-FIELD-VECTOR-RETURN-GENERATED" "input-adapter"
+      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:field_values.element2"
+      "replay-input-validation-failed";
+    proof_runner_input_failure ~scenario:"field-vector-return-wrong-domain"
+      "PURE-FIELD-VECTOR-RETURN-GENERATED" "input-adapter"
+      "official-proof-runner-replay-missing-integer:input-adapter:entryArguments:field_values.element2"
+      "replay-input-validation-failed";
     proof_runner_verified ~scenario:"verified-boolean-vector-return-success"
       "PURE-BOOLEAN-VECTOR-RETURN-GENERATED";
     proof_runner_verified ~scenario:"verified-vector-includes-success"

@@ -48,6 +48,9 @@ type scenario =
   | Verified_vector_return_success
   | Verified_uint_vector_return_success
   | Verified_field_vector_return_success
+  | Field_vector_return_count_mismatch
+  | Field_vector_return_over_modulus
+  | Field_vector_return_wrong_domain
   | Verified_boolean_vector_return_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
@@ -220,7 +223,7 @@ let ledger_group_leaf_contract_name =
 let ledger_vector_contract_name =
   (Generated_model.midnight_read_only_ledger_vector_program ()).contract_name
 
-let scenario_count = 84
+let scenario_count = 87
 
 let default_config =
   {
@@ -862,6 +865,12 @@ let scenario_name = function
       "verified-uint-vector-return-success"
   | Verified_field_vector_return_success ->
       "verified-field-vector-return-success"
+  | Field_vector_return_count_mismatch ->
+      "field-vector-return-count-mismatch"
+  | Field_vector_return_over_modulus ->
+      "field-vector-return-over-modulus"
+  | Field_vector_return_wrong_domain ->
+      "field-vector-return-wrong-domain"
   | Verified_boolean_vector_return_success ->
       "verified-boolean-vector-return-success"
   | Verified_vector_includes_success -> "verified-vector-includes-success"
@@ -999,6 +1008,9 @@ let scenario_trusted_success = function
       true
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot | Ledger_vector_count_mismatch
+  | Field_vector_return_count_mismatch
+  | Field_vector_return_over_modulus
+  | Field_vector_return_wrong_domain
   | Field_identity_over_modulus
   | Field_identity_wrong_domain | Boolean_identity_wrong_domain
   | Witness_hash_short_return
@@ -1070,6 +1082,9 @@ let scenario_gate_status = function
       "blocked-incomplete-proof-circuit-replay-coverage"
   | Static_readiness | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Ledger_vector_count_mismatch | Field_identity_over_modulus
+  | Field_vector_return_count_mismatch
+  | Field_vector_return_over_modulus
+  | Field_vector_return_wrong_domain
   | Field_identity_wrong_domain
   | Witness_hash_short_return
   | Boolean_identity_wrong_domain | Byte_identity_short_input
@@ -1192,6 +1207,9 @@ let scenario_official_success = function
       true
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot | Ledger_vector_count_mismatch
+  | Field_vector_return_count_mismatch
+  | Field_vector_return_over_modulus
+  | Field_vector_return_wrong_domain
   | Field_identity_over_modulus
   | Field_identity_wrong_domain | Boolean_identity_wrong_domain
   | Witness_hash_short_return
@@ -1261,6 +1279,9 @@ let scenario_proof_runner_succeeded = function
       true
   | Static_readiness | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Ledger_vector_count_mismatch | Field_identity_over_modulus
+  | Field_vector_return_count_mismatch
+  | Field_vector_return_over_modulus
+  | Field_vector_return_wrong_domain
   | Field_identity_wrong_domain
   | Witness_hash_short_return
   | Boolean_identity_wrong_domain | Byte_identity_short_input
@@ -1364,6 +1385,10 @@ let scenario_replay_input_validation_status = function
   | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Ledger_vector_count_mismatch ->
       Some "replay-input-validation-failed"
+  | Field_vector_return_count_mismatch
+  | Field_vector_return_over_modulus
+  | Field_vector_return_wrong_domain ->
+      Some "replay-input-validation-failed"
   | Field_identity_over_modulus | Field_identity_wrong_domain
   | Witness_hash_short_return
   | Boolean_identity_wrong_domain | Byte_identity_short_input
@@ -1430,6 +1455,9 @@ let scenario_replay_input_top_level_shape_status = function
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Ledger_vector_count_mismatch
+  | Field_vector_return_count_mismatch
+  | Field_vector_return_over_modulus
+  | Field_vector_return_wrong_domain
   | Field_identity_over_modulus | Field_identity_wrong_domain
   | Witness_hash_short_return
   | Boolean_identity_wrong_domain | Byte_identity_short_input
@@ -1497,6 +1525,9 @@ let scenario_replay_input_section_shape_status = function
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Ledger_vector_count_mismatch
+  | Field_vector_return_count_mismatch
+  | Field_vector_return_over_modulus
+  | Field_vector_return_wrong_domain
   | Field_identity_over_modulus | Field_identity_wrong_domain
   | Boolean_identity_wrong_domain | Witness_hash_short_return
   | Byte_identity_short_input
@@ -1532,7 +1563,11 @@ let scenario_contract = function
   | Verified_vector_length_success -> vector_length_contract_name
   | Verified_vector_return_success -> vector_return_contract_name
   | Verified_uint_vector_return_success -> uint_vector_return_contract_name
-  | Verified_field_vector_return_success -> field_vector_return_contract_name
+  | Verified_field_vector_return_success
+  | Field_vector_return_count_mismatch
+  | Field_vector_return_over_modulus
+  | Field_vector_return_wrong_domain ->
+      field_vector_return_contract_name
   | Verified_boolean_vector_return_success ->
       boolean_vector_return_contract_name
   | Verified_vector_includes_success -> vector_includes_contract_name
@@ -1663,6 +1698,10 @@ let model_program_for_replay_scenario = function
   | Verified_uint_vector_return_success ->
       Some (Generated_model.midnight_uint_vector_return_program ())
   | Verified_field_vector_return_success ->
+      Some (Generated_model.midnight_field_vector_return_program ())
+  | Field_vector_return_count_mismatch
+  | Field_vector_return_over_modulus
+  | Field_vector_return_wrong_domain ->
       Some (Generated_model.midnight_field_vector_return_program ())
   | Verified_boolean_vector_return_success ->
       Some (Generated_model.midnight_boolean_vector_return_program ())
@@ -1871,6 +1910,24 @@ let scenario_expectation = function
         "official-proof-runner-replay-vector-count-mismatch:input-adapter:ledgerSnapshots:ledger_keys",
         "blocked-before-runner-invocation",
         false )
+  | Field_vector_return_count_mismatch ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:field_values",
+        "blocked-before-runner-invocation",
+        false )
+  | Field_vector_return_over_modulus ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:field_values.element2",
+        "blocked-before-runner-invocation",
+        false )
+  | Field_vector_return_wrong_domain ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-missing-integer:input-adapter:entryArguments:field_values.element2",
+        "blocked-before-runner-invocation",
+        false )
   | Field_identity_over_modulus ->
       ( "proof-runner-replay-input-validation-failed",
         "input-adapter",
@@ -1993,6 +2050,9 @@ let scenario_missing_digest_fields = function
       [ "replayInputDigest"; "proofOutputDigest"; "verificationOutputDigest" ]
   | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Ledger_vector_count_mismatch
+  | Field_vector_return_count_mismatch
+  | Field_vector_return_over_modulus
+  | Field_vector_return_wrong_domain
   | Field_identity_over_modulus | Field_identity_wrong_domain
   | Boolean_identity_wrong_domain | Witness_hash_short_return
   | Byte_identity_short_input
@@ -2160,6 +2220,10 @@ let scenario_expected_machine_diagnostics scenario =
       default ~section:"ledgerSnapshots" ~name:"ledger_key" ()
   | Ledger_vector_count_mismatch ->
       default ~section:"ledgerSnapshots" ~name:"ledger_keys" ()
+  | Field_vector_return_count_mismatch ->
+      default ~section:"entryArguments" ~name:"field_values" ()
+  | Field_vector_return_over_modulus | Field_vector_return_wrong_domain ->
+      default ~section:"entryArguments" ~name:"field_values.element2" ()
   | Field_identity_over_modulus | Field_identity_wrong_domain ->
       default ~section:"entryArguments" ~name:"source_field" ()
   | Boolean_identity_wrong_domain ->
@@ -2264,6 +2328,9 @@ let scenario_for_iteration seed iteration =
   | 81 -> Verified_field_vector_includes_success
   | 82 -> Verified_field_vector_index_success
   | 83 -> Verified_boolean_vector_return_success
+  | 84 -> Field_vector_return_count_mismatch
+  | 85 -> Field_vector_return_over_modulus
+  | 86 -> Field_vector_return_wrong_domain
   | _ -> failwith "scenario_for_iteration index outside scenario_count"
 
 let all_scenarios =
@@ -2331,6 +2398,9 @@ let all_scenarios =
     Verified_vector_return_success;
     Verified_uint_vector_return_success;
     Verified_field_vector_return_success;
+    Field_vector_return_count_mismatch;
+    Field_vector_return_over_modulus;
+    Field_vector_return_wrong_domain;
     Verified_boolean_vector_return_success;
     Verified_vector_includes_success;
     Verified_uint_vector_includes_success;
@@ -2599,6 +2669,9 @@ let expected_ledger_replay_row = function
   | Verified_vector_return_success
   | Verified_uint_vector_return_success
   | Verified_field_vector_return_success
+  | Field_vector_return_count_mismatch
+  | Field_vector_return_over_modulus
+  | Field_vector_return_wrong_domain
   | Verified_boolean_vector_return_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
@@ -2951,6 +3024,10 @@ let expected_entry_argument_replay_row = function
   | Verified_uint_vector_return_success ->
       Some ("numbers", "vector", "Vector<Uint<64>>", "vectorElements")
   | Verified_field_vector_return_success ->
+      Some ("field_values", "vector", "Vector<Field>", "vectorElements")
+  | Field_vector_return_count_mismatch
+  | Field_vector_return_over_modulus
+  | Field_vector_return_wrong_domain ->
       Some ("field_values", "vector", "Vector<Field>", "vectorElements")
   | Verified_boolean_vector_return_success ->
       Some ("flags", "vector", "Vector<Boolean>", "vectorElements")
@@ -3587,7 +3664,10 @@ let assert_vector_return_replay_input_rows scenario json =
     | Verified_uint_vector_return_success ->
         ( ("numbers", "vector", "Vector<Uint<64>>", "vectorElements"),
           ("numbers", "Vector<Uint<64>>", "Uint<64>", "uint") )
-    | Verified_field_vector_return_success ->
+    | Verified_field_vector_return_success
+    | Field_vector_return_count_mismatch
+    | Field_vector_return_over_modulus
+    | Field_vector_return_wrong_domain ->
         ( ("field_values", "vector", "Vector<Field>", "vectorElements"),
           ("field_values", "Vector<Field>", "Field", "field") )
     | Verified_boolean_vector_return_success ->
@@ -3636,7 +3716,15 @@ let assert_vector_return_replay_input_rows scenario json =
       assert_string [ "vectorElementType" ] element_type row;
       assert_string [ "vectorElementKind" ] element_kind row;
       assert_int [ "officialDirectProofRunner"; "requiredReplayInputCount" ]
-        1 json
+        1 json;
+      (match scenario with
+      | Field_vector_return_over_modulus ->
+          let raw_value = Cabol_midnight.Field_policy.modulus ^ "0" in
+          let artifact_text = Yojson.Safe.pretty_to_string json in
+          if contains_substring raw_value artifact_text then
+            failwith
+              "field vector over-modulus replay artifact must redact raw scalar value"
+      | _ -> ())
   | None ->
       failwith
         (Printf.sprintf
@@ -9595,10 +9683,24 @@ let assert_generated_model_skeleton () =
       failwith
         "midnight Field vector return model must contain one declaration");
   assert_model_scenario_names "midnight Field vector return scenarios"
-    [ "verified-field-vector-return-success" ]
+    [
+      "verified-field-vector-return-success";
+      "field-vector-return-count-mismatch";
+      "field-vector-return-over-modulus";
+      "field-vector-return-wrong-domain";
+    ]
     field_vector_return;
   assert_entry_scenario_inputs "midnight Field vector return scenarios"
     field_vector_return "verified-field-vector-return-success"
+    [ ("field_values", `Vector_count_domain (Model.Domain_field, 3)) ];
+  assert_entry_scenario_inputs "midnight Field vector return scenarios"
+    field_vector_return "field-vector-return-count-mismatch"
+    [ ("field_values", `Vector_count_domain (Model.Domain_field, 2)) ];
+  assert_entry_scenario_inputs "midnight Field vector return scenarios"
+    field_vector_return "field-vector-return-over-modulus"
+    [ ("field_values", `Vector_count_domain (Model.Domain_field, 3)) ];
+  assert_entry_scenario_inputs "midnight Field vector return scenarios"
+    field_vector_return "field-vector-return-wrong-domain"
     [ ("field_values", `Vector_count_domain (Model.Domain_field, 3)) ];
   let boolean_vector_return = Model.midnight_boolean_vector_return_program () in
   assert_model_ids_nonempty "midnight boolean vector return model"
@@ -21065,6 +21167,12 @@ let replay_program_for_scenario = function
       parse_rendered_source "verified Field vector return model"
         (render_positive_or_fail "verified Field vector return model"
            (Model.midnight_field_vector_return_program ()))
+  | Field_vector_return_count_mismatch
+  | Field_vector_return_over_modulus
+  | Field_vector_return_wrong_domain ->
+      parse_rendered_source "malformed Field vector return model"
+        (render_positive_or_fail "malformed Field vector return model"
+           (Model.midnight_field_vector_return_program ()))
   | Verified_boolean_vector_return_success ->
       parse_rendered_source "verified boolean vector return model"
         (render_positive_or_fail "verified boolean vector return model"
@@ -21358,6 +21466,9 @@ let abi_generated_single_replay_input scenario abi =
   | Verified_vector_return_success
   | Verified_uint_vector_return_success
   | Verified_field_vector_return_success
+  | Field_vector_return_count_mismatch
+  | Field_vector_return_over_modulus
+  | Field_vector_return_wrong_domain
   | Verified_boolean_vector_return_success
   | Verified_vector_includes_success | Verified_uint_vector_includes_success
   | Verified_field_vector_includes_success
@@ -21573,6 +21684,9 @@ let compile_midnight_replay_scenario scenario iteration =
         generated_proof_runner_script scenario abi
     | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
     | Ledger_vector_count_mismatch
+    | Field_vector_return_count_mismatch
+    | Field_vector_return_over_modulus
+    | Field_vector_return_wrong_domain
     | Field_identity_over_modulus | Field_identity_wrong_domain
     | Boolean_identity_wrong_domain | Witness_hash_short_return
     | Byte_identity_short_input
@@ -21657,6 +21771,9 @@ let compile_midnight_replay_scenario scenario iteration =
     | Uint64_identity_overflow
     | Ledger_snapshot_overflow
     | Ledger_bytes_short_snapshot | Ledger_vector_count_mismatch
+    | Field_vector_return_count_mismatch
+    | Field_vector_return_over_modulus
+    | Field_vector_return_wrong_domain
     | Field_identity_over_modulus
     | Field_identity_wrong_domain | Boolean_identity_wrong_domain ->
         let path = Filename.concat dir "contract.midnight-replay-input.json" in
@@ -22218,6 +22335,9 @@ let assert_replay_artifact scenario json =
       assert_runtime_string_delimiter_replay_input_rows scenario json
   | Verified_vector_return_success | Verified_uint_vector_return_success
   | Verified_field_vector_return_success
+  | Field_vector_return_count_mismatch
+  | Field_vector_return_over_modulus
+  | Field_vector_return_wrong_domain
   | Verified_boolean_vector_return_success ->
       assert_vector_return_replay_input_rows scenario json
   | Verified_vector_includes_success | Verified_uint_vector_includes_success
@@ -22436,6 +22556,9 @@ let assert_replay_artifact scenario json =
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Ledger_vector_count_mismatch
+  | Field_vector_return_count_mismatch
+  | Field_vector_return_over_modulus
+  | Field_vector_return_wrong_domain
   | Field_identity_over_modulus | Field_identity_wrong_domain
   | Boolean_identity_wrong_domain
   | Overwide_public_input | Replay_invalid_json | Replay_top_level_array

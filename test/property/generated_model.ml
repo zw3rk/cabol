@@ -1198,6 +1198,25 @@ let scenario_allows_boundary_domain_mismatch (scenario : scenario) declaration =
       && failure.phase = expected_boundary_phase declaration
   | None -> false
 
+let string_contains haystack needle =
+  let needle_len = String.length needle in
+  let haystack_len = String.length haystack in
+  let rec loop index =
+    index + needle_len <= haystack_len
+    && (String.sub haystack index needle_len = needle || loop (index + 1))
+  in
+  needle_len > 0 && loop 0
+
+let scenario_allows_vector_element_domain_mismatch (scenario : scenario)
+    declaration =
+  match expected_failure_opt scenario.expected_outcome with
+  | Some failure ->
+      failure.phase = expected_boundary_phase declaration
+      && String.equal failure.diagnostic_code
+           "official-proof-runner-replay-missing-integer"
+      && string_contains failure.source_construct ".element"
+  | None -> false
+
 let validate_map_entry (scenario : scenario) entry =
   let key_domain = scenario_value_domain entry.key in
   let value_domain = scenario_value_domain entry.value in
@@ -1392,7 +1411,11 @@ let validate_scenario_input (scenario : scenario) input =
                    | Scenario_map_entries { value_id; _ } ->
                        value_id
                  in
-                 if actual = element_semantic_domain then []
+                 if
+                   actual = element_semantic_domain
+                   || scenario_allows_vector_element_domain_mismatch scenario
+                        declaration
+                 then []
                  else
                    [
                      violation ~owner:element_id
@@ -10305,6 +10328,64 @@ let midnight_field_vector_return_program () =
         integer_text;
       }
   in
+  let wrong_domain_element =
+    Scenario_bytes_hex
+      {
+        value_id =
+          "model:value:midnight:field-vector-return:field-values:wrong-domain:1";
+        bytes_hex = "00";
+        semantic_domain = Domain_byte_vector;
+        private_payload = false;
+      }
+  in
+  let vector_value suffix elements =
+    Scenario_vector_elements
+      {
+        value_id =
+          Printf.sprintf
+            "model:value:midnight:field-vector-return:field-values:%s"
+            suffix;
+        elements;
+        element_semantic_domain = Domain_field;
+        private_payload = false;
+      }
+  in
+  let failure_scenario suffix scenario_name diagnostic_code source_construct
+      elements =
+    {
+      scenario_id =
+        Printf.sprintf "model:scenario:midnight:field-vector-return:%s" suffix;
+      scenario_name;
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "field-vector-return"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              Printf.sprintf
+                "model:input:midnight:field-vector-return:field-values:%s"
+                suffix;
+            compact_name = "field_values";
+            value = vector_value suffix elements;
+            declaration = midnight_field_vector_return_source_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_failure
+          {
+            failure_id =
+              Printf.sprintf
+                "model:failure:midnight:field-vector-return:field-values:%s"
+                suffix;
+            phase = Phase_input_adapter;
+            diagnostic_code;
+            source_construct;
+            private_data_must_be_redacted = false;
+          };
+    }
+  in
   let success_scenario =
     {
       scenario_id = "model:scenario:midnight:field-vector-return:success";
@@ -10320,15 +10401,8 @@ let midnight_field_vector_return_program () =
               "model:input:midnight:field-vector-return:field-values:success";
             compact_name = "field_values";
             value =
-              Scenario_vector_elements
-                {
-                  value_id =
-                    "model:value:midnight:field-vector-return:field-values:success";
-                  elements =
-                    [ element "0" "7"; element "1" "8"; element "2" "9" ];
-                  element_semantic_domain = Domain_field;
-                  private_payload = false;
-                };
+              vector_value "success"
+                [ element "0" "7"; element "1" "8"; element "2" "9" ];
             declaration = midnight_field_vector_return_source_declaration;
           };
         ];
@@ -10341,6 +10415,32 @@ let midnight_field_vector_return_program () =
             ledger_writes = [];
           };
     }
+  in
+  let count_mismatch_scenario =
+    failure_scenario "count-mismatch" "field-vector-return-count-mismatch"
+      "official-proof-runner-replay-vector-count-mismatch"
+      "entryArguments:field_values"
+      [ element "count-mismatch:0" "7"; element "count-mismatch:1" "8" ]
+  in
+  let over_modulus_scenario =
+    failure_scenario "over-modulus" "field-vector-return-over-modulus"
+      "official-proof-runner-replay-integer-out-of-range"
+      "entryArguments:field_values.element2"
+      [
+        element "over-modulus:0" "7";
+        element "over-modulus:1" (Cabol_midnight.Field_policy.modulus ^ "0");
+        element "over-modulus:2" "9";
+      ]
+  in
+  let wrong_domain_scenario =
+    failure_scenario "wrong-domain" "field-vector-return-wrong-domain"
+      "official-proof-runner-replay-missing-integer"
+      "entryArguments:field_values.element2"
+      [
+        element "wrong-domain:0" "7";
+        wrong_domain_element;
+        element "wrong-domain:2" "9";
+      ]
   in
   {
     program_id = "model:program:midnight:field-vector-return";
@@ -10383,7 +10483,13 @@ let midnight_field_vector_return_program () =
       ];
     declarations = [ midnight_field_vector_return_source_declaration ];
     entry_points = [ entry ];
-    scenarios = [ success_scenario ];
+    scenarios =
+      [
+        success_scenario;
+        count_mismatch_scenario;
+        over_modulus_scenario;
+        wrong_domain_scenario;
+      ];
     expected_outcome =
       Expect_success
         {
