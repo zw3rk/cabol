@@ -4565,6 +4565,24 @@ let proof_runner_raw_expectations =
       "PURE-FIELD-VECTOR-INDEX-GENERATED";
     proof_runner_verified ~scenario:"verified-boolean-vector-index-success"
       "PURE-BOOLEAN-VECTOR-INDEX-GENERATED";
+    proof_runner_input_failure ~scenario:"boolean-vector-index-count-mismatch"
+      "PURE-BOOLEAN-VECTOR-INDEX-GENERATED" "input-adapter"
+      "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:flags"
+      "replay-input-validation-failed";
+    proof_runner_input_failure
+      ~scenario:"boolean-vector-index-element-wrong-domain"
+      "PURE-BOOLEAN-VECTOR-INDEX-GENERATED" "input-adapter"
+      "official-proof-runner-replay-missing-boolean:input-adapter:entryArguments:flags.element2"
+      "replay-input-validation-failed";
+    proof_runner_input_failure ~scenario:"boolean-vector-index-index-negative"
+      "PURE-BOOLEAN-VECTOR-INDEX-GENERATED" "input-adapter"
+      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:input_idx"
+      "replay-input-validation-failed";
+    proof_runner_input_failure
+      ~scenario:"boolean-vector-index-index-wrong-domain"
+      "PURE-BOOLEAN-VECTOR-INDEX-GENERATED" "input-adapter"
+      "official-proof-runner-replay-missing-integer:input-adapter:entryArguments:input_idx"
+      "replay-input-validation-failed";
     proof_runner_verified ~scenario:"verified-vector-index-success"
       "PURE-VECTOR-INDEX-OFFICIAL";
     proof_runner_input_failure ~scenario:"byte-identity-short-input"
