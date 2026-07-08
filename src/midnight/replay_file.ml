@@ -4544,6 +4544,21 @@ let proof_runner_raw_expectations =
       "PURE-FIELD-VECTOR-INCLUDES-GENERATED";
     proof_runner_verified ~scenario:"verified-boolean-vector-includes-success"
       "PURE-BOOLEAN-VECTOR-INCLUDES-GENERATED";
+    proof_runner_input_failure
+      ~scenario:"boolean-vector-includes-count-mismatch"
+      "PURE-BOOLEAN-VECTOR-INCLUDES-GENERATED" "input-adapter"
+      "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:flags"
+      "replay-input-validation-failed";
+    proof_runner_input_failure
+      ~scenario:"boolean-vector-includes-element-wrong-domain"
+      "PURE-BOOLEAN-VECTOR-INCLUDES-GENERATED" "input-adapter"
+      "official-proof-runner-replay-missing-boolean:input-adapter:entryArguments:flags.element2"
+      "replay-input-validation-failed";
+    proof_runner_input_failure
+      ~scenario:"boolean-vector-includes-needle-wrong-domain"
+      "PURE-BOOLEAN-VECTOR-INCLUDES-GENERATED" "input-adapter"
+      "official-proof-runner-replay-missing-boolean:input-adapter:entryArguments:needle"
+      "replay-input-validation-failed";
     proof_runner_verified ~scenario:"verified-uint-vector-index-success"
       "PURE-UINT-VECTOR-INDEX-GENERATED";
     proof_runner_verified ~scenario:"verified-field-vector-index-success"

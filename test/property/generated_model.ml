@@ -11190,6 +11190,89 @@ let midnight_boolean_vector_includes_program () =
         value;
       }
   in
+  let wrong_domain_element =
+    Scenario_bytes_hex
+      {
+        value_id =
+          "model:value:midnight:boolean-vector-includes:flags:wrong-domain:1";
+        bytes_hex = "00";
+        semantic_domain = Domain_byte_vector;
+        private_payload = false;
+      }
+  in
+  let wrong_domain_needle =
+    Scenario_integer
+      {
+        value_id =
+          "model:value:midnight:boolean-vector-includes:needle:wrong-domain";
+        value = 7;
+      }
+  in
+  let vector_value suffix elements =
+    Scenario_vector_elements
+      {
+        value_id =
+          Printf.sprintf
+            "model:value:midnight:boolean-vector-includes:flags:%s" suffix;
+        elements;
+        element_semantic_domain = Domain_boolean;
+        private_payload = false;
+      }
+  in
+  let needle_value suffix value =
+    Scenario_boolean
+      {
+        value_id =
+          Printf.sprintf
+            "model:value:midnight:boolean-vector-includes:needle:%s" suffix;
+        value;
+      }
+  in
+  let scenario_inputs suffix flags_value needle_value =
+    [
+      {
+        input_id =
+          Printf.sprintf
+            "model:input:midnight:boolean-vector-includes:flags:%s" suffix;
+        compact_name = "flags";
+        value = flags_value;
+        declaration = midnight_boolean_vector_includes_source_declaration;
+      };
+      {
+        input_id =
+          Printf.sprintf
+            "model:input:midnight:boolean-vector-includes:needle:%s" suffix;
+        compact_name = "needle";
+        value = needle_value;
+        declaration = midnight_boolean_vector_includes_needle_declaration;
+      };
+    ]
+  in
+  let failure_scenario suffix scenario_name diagnostic_code source_construct
+      flags_value needle_value =
+    {
+      scenario_id =
+        Printf.sprintf "model:scenario:midnight:boolean-vector-includes:%s"
+          suffix;
+      scenario_name;
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "boolean-vector-includes"; entry_name = "run" };
+      inputs = scenario_inputs suffix flags_value needle_value;
+      expected_outcome =
+        Expect_failure
+          {
+            failure_id =
+              Printf.sprintf
+                "model:failure:midnight:boolean-vector-includes:%s" suffix;
+            phase = Phase_input_adapter;
+            diagnostic_code;
+            source_construct;
+            private_data_must_be_redacted = false;
+          };
+    }
+  in
   let success_scenario =
     {
       scenario_id = "model:scenario:midnight:boolean-vector-includes:success";
@@ -11199,37 +11282,10 @@ let midnight_boolean_vector_includes_program () =
         Boundary_entry_arguments
           { abi_fixture_name = "boolean-vector-includes"; entry_name = "run" };
       inputs =
-        [
-          {
-            input_id =
-              "model:input:midnight:boolean-vector-includes:flags:success";
-            compact_name = "flags";
-            value =
-              Scenario_vector_elements
-                {
-                  value_id =
-                    "model:value:midnight:boolean-vector-includes:flags:success";
-                  elements =
-                    [ element "0" true; element "1" false; element "2" true ];
-                  element_semantic_domain = Domain_boolean;
-                  private_payload = false;
-                };
-            declaration = midnight_boolean_vector_includes_source_declaration;
-          };
-          {
-            input_id =
-              "model:input:midnight:boolean-vector-includes:needle:success";
-            compact_name = "needle";
-            value =
-              Scenario_boolean
-                {
-                  value_id =
-                    "model:value:midnight:boolean-vector-includes:needle:success";
-                  value = true;
-                };
-            declaration = midnight_boolean_vector_includes_needle_declaration;
-          };
-        ];
+        scenario_inputs "success"
+          (vector_value "success"
+             [ element "0" true; element "1" false; element "2" true ])
+          (needle_value "success" true);
       expected_outcome =
         Expect_success
           {
@@ -11239,6 +11295,41 @@ let midnight_boolean_vector_includes_program () =
             ledger_writes = [];
           };
     }
+  in
+  let count_mismatch_scenario =
+    failure_scenario "count-mismatch"
+      "boolean-vector-includes-count-mismatch"
+      "official-proof-runner-replay-vector-count-mismatch"
+      "entryArguments:flags"
+      (vector_value "count-mismatch"
+         [ element "count-mismatch:0" true; element "count-mismatch:1" false ])
+      (needle_value "count-mismatch" true)
+  in
+  let element_wrong_domain_scenario =
+    failure_scenario "element-wrong-domain"
+      "boolean-vector-includes-element-wrong-domain"
+      "official-proof-runner-replay-missing-boolean"
+      "entryArguments:flags.element2"
+      (vector_value "element-wrong-domain"
+         [
+           element "element-wrong-domain:0" true;
+           wrong_domain_element;
+           element "element-wrong-domain:2" true;
+         ])
+      (needle_value "element-wrong-domain" true)
+  in
+  let needle_wrong_domain_scenario =
+    failure_scenario "needle-wrong-domain"
+      "boolean-vector-includes-needle-wrong-domain"
+      "official-proof-runner-replay-missing-boolean"
+      "entryArguments:needle"
+      (vector_value "needle-wrong-domain"
+         [
+           element "needle-wrong-domain:0" true;
+           element "needle-wrong-domain:1" false;
+           element "needle-wrong-domain:2" true;
+         ])
+      wrong_domain_needle
   in
   {
     program_id = "model:program:midnight:boolean-vector-includes";
@@ -11288,7 +11379,13 @@ let midnight_boolean_vector_includes_program () =
         midnight_boolean_vector_includes_needle_declaration;
       ];
     entry_points = [ entry ];
-    scenarios = [ success_scenario ];
+    scenarios =
+      [
+        success_scenario;
+        count_mismatch_scenario;
+        element_wrong_domain_scenario;
+        needle_wrong_domain_scenario;
+      ];
     expected_outcome =
       Expect_success
         {
