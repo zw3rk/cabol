@@ -4488,6 +4488,8 @@ let proof_runner_raw_expectations =
       "PURE-VECTOR-INCLUDES-OFFICIAL";
     proof_runner_verified ~scenario:"verified-uint-vector-includes-success"
       "PURE-UINT-VECTOR-INCLUDES-GENERATED";
+    proof_runner_verified ~scenario:"verified-boolean-vector-includes-success"
+      "PURE-BOOLEAN-VECTOR-INCLUDES-GENERATED";
     proof_runner_verified ~scenario:"verified-uint-vector-index-success"
       "PURE-UINT-VECTOR-INDEX-GENERATED";
     proof_runner_verified ~scenario:"verified-vector-index-success"

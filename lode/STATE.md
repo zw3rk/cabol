@@ -368,6 +368,24 @@ exact-recognizes both wrapper and raw artifacts for
 ownership for existing static numeric vector membership lowering, not
 dynamic vector generation or broad vector semantics.
 
+2026-07-08 Midnight static Boolean vector membership replay-ownership
+follow-up: the generated property harness now owns
+`verified-boolean-vector-includes-success` for the already-supported
+source-level `PIC BOOLEAN OCCURS` `Vector<Boolean>.includes(Boolean)`
+lowering path. The typed model renders
+`FLAGS PIC BOOLEAN OCCURS 3 TIMES`, `NEEDLE PIC BOOLEAN`, and
+`IF FLAGS CONTAINS NEEDLE` with Boolean `GOBACK RETURNING` arms.
+Parser/lowerer assertions bind the source condition to
+`flags.includes(needle)`. Replay derives the vector and needle rows from
+`inputAdapterContract`, validates `Vector<Boolean>` / `vectorElements`
+metadata with `occursCount: 3`, `vectorElementType: Boolean`,
+`vectorElementKind: boolean`, and `needle = true`, derives the Boolean
+return proof output from `proofPlan.localProofOutputs`, and production
+`cabol replay` exact-recognizes both wrapper and raw artifacts for
+`PURE-BOOLEAN-VECTOR-INCLUDES-GENERATED`. This is generated model/replay
+ownership for existing static Boolean vector membership lowering, not
+dynamic vector generation or broad vector semantics.
+
 2026-07-08 Midnight static uint vector indexed-read replay-ownership
 follow-up: the generated property harness now owns
 `verified-uint-vector-index-success` for the already-supported

@@ -3972,6 +3972,32 @@ let midnight_uint_vector_includes_needle_declaration =
     boundary_phase = Phase_input_adapter;
   }
 
+let midnight_boolean_vector_includes_source_declaration =
+  {
+    declaration_id = "model:decl:midnight:boolean-vector-includes:flags";
+    source_name = "FLAGS";
+    compact_name = "flags";
+    spelling = spelling "05 FLAGS PIC BOOLEAN OCCURS 3 TIMES.";
+    canonical_pic = Some "PIC BOOLEAN";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_boolean;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_boolean_vector_includes_needle_declaration =
+  {
+    declaration_id = "model:decl:midnight:boolean-vector-includes:needle";
+    source_name = "NEEDLE";
+    compact_name = "needle";
+    spelling = spelling "05 NEEDLE PIC BOOLEAN.";
+    canonical_pic = Some "PIC BOOLEAN";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_boolean;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
 let midnight_vector_index_source_declaration =
   {
     declaration_id = "model:decl:midnight:vector-index:allowed-keys";
@@ -10303,6 +10329,215 @@ let midnight_vector_includes_program () =
       Expect_success
         {
           outcome_id = "model:outcome:midnight:vector-includes:program";
+          return_value = Some "true";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_boolean_vector_includes_program () =
+  let flags =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:boolean-vector-includes:flags";
+        compact_name = "flags";
+      }
+  in
+  let needle =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:boolean-vector-includes:needle";
+        compact_name = "needle";
+      }
+  in
+  let contains_needle =
+    Expr_intrinsic_call
+      {
+        expression_id =
+          "model:expr:midnight:boolean-vector-includes:contains-needle";
+        spelling = spelling "FLAGS CONTAINS NEEDLE";
+        intrinsic_name = "CONTAINS";
+        arguments = [ flags; needle ];
+        semantic_domain = Domain_boolean;
+      }
+  in
+  let return_true =
+    Stmt_return
+      {
+        statement_id =
+          "model:stmt:midnight:boolean-vector-includes:return-true";
+        value =
+          Expr_boolean
+            {
+              expression_id =
+                "model:expr:midnight:boolean-vector-includes:true-value";
+              value = true;
+            };
+        spelling = spelling "GOBACK RETURNING TRUE.";
+      }
+  in
+  let return_false =
+    Stmt_return
+      {
+        statement_id =
+          "model:stmt:midnight:boolean-vector-includes:return-false";
+        value =
+          Expr_boolean
+            {
+              expression_id =
+                "model:expr:midnight:boolean-vector-includes:false-value";
+              value = false;
+            };
+        spelling = spelling "GOBACK RETURNING FALSE.";
+      }
+  in
+  let branch =
+    Stmt_if
+      {
+        statement_id = "model:stmt:midnight:boolean-vector-includes:branch";
+        condition = contains_needle;
+        then_statements = [ return_true ];
+        else_statements = [ return_false ];
+        spelling =
+          spelling
+            "IF FLAGS CONTAINS NEEDLE GOBACK RETURNING TRUE ELSE GOBACK \
+             RETURNING FALSE END-IF";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:boolean-vector-includes:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments =
+        [
+          midnight_boolean_vector_includes_source_declaration;
+          midnight_boolean_vector_includes_needle_declaration;
+        ];
+      statements = [ branch ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:boolean-vector-includes:success";
+            return_value = Some "true";
+            ledger_writes = [];
+          };
+    }
+  in
+  let element element_id value =
+    Scenario_boolean
+      {
+        value_id =
+          Printf.sprintf
+            "model:value:midnight:boolean-vector-includes:flags:%s"
+            element_id;
+        value;
+      }
+  in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:boolean-vector-includes:success";
+      scenario_name = "verified-boolean-vector-includes-success";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "boolean-vector-includes"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:boolean-vector-includes:flags:success";
+            compact_name = "flags";
+            value =
+              Scenario_vector_elements
+                {
+                  value_id =
+                    "model:value:midnight:boolean-vector-includes:flags:success";
+                  elements =
+                    [ element "0" true; element "1" false; element "2" true ];
+                  element_semantic_domain = Domain_boolean;
+                  private_payload = false;
+                };
+            declaration = midnight_boolean_vector_includes_source_declaration;
+          };
+          {
+            input_id =
+              "model:input:midnight:boolean-vector-includes:needle:success";
+            compact_name = "needle";
+            value =
+              Scenario_boolean
+                {
+                  value_id =
+                    "model:value:midnight:boolean-vector-includes:needle:success";
+                  value = true;
+                };
+            declaration = midnight_boolean_vector_includes_needle_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:boolean-vector-includes:scenario";
+            return_value = Some "true";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:boolean-vector-includes";
+    contract_name = "PURE-BOOLEAN-VECTOR-INCLUDES-GENERATED";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id =
+            "model:division:midnight:boolean-vector-includes:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:boolean-vector-includes:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id =
+            "model:division:midnight:boolean-vector-includes:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:boolean-vector-includes:entry";
+                section_kind = Linkage_section;
+                declarations =
+                  [
+                    midnight_boolean_vector_includes_source_declaration;
+                    midnight_boolean_vector_includes_needle_declaration;
+                  ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [
+        midnight_boolean_vector_includes_source_declaration;
+        midnight_boolean_vector_includes_needle_declaration;
+      ];
+    entry_points = [ entry ];
+    scenarios = [ success_scenario ];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id =
+            "model:outcome:midnight:boolean-vector-includes:program";
           return_value = Some "true";
           ledger_writes = [];
         };

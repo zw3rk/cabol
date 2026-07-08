@@ -4401,6 +4401,26 @@ replay exact-recognizes both wrapper and raw artifacts for
 model/replay ownership for an already-supported static numeric vector
 membership lowering path, not broad dynamic vector generation.
 
+MZK-P static Boolean vector membership replay-ownership note, 2026-07-08:
+generated official-direct replay now owns
+`verified-boolean-vector-includes-success` for the already-lowered
+source-level `PIC BOOLEAN OCCURS` `Vector<Boolean>.includes(Boolean)`
+shape. The model renders `FLAGS PIC BOOLEAN OCCURS 3 TIMES`, public
+`NEEDLE PIC BOOLEAN`, and `IF FLAGS CONTAINS NEEDLE` with Boolean
+`GOBACK RETURNING` arms. Parser/lowerer assertions bind the source
+condition to `flags.includes(needle)`. Replay input uses typed
+scenario-owned `flags = [true, false, true]` vector elements plus
+`needle = true`; ABI rows include `boundaryKind: vector`,
+`compactType: Vector<Boolean>`, `occursCount: 3`,
+`vectorElementType: Boolean`, `vectorElementKind: boolean`, and the
+separate Boolean needle row. The proof-output row derives the Boolean
+membership result from `proofPlan.localProofOutputs`, and production
+replay exact-recognizes both wrapper and raw artifacts for
+`PURE-BOOLEAN-VECTOR-INCLUDES-GENERATED`. This is generated
+model/replay ownership for an already-supported static Boolean vector
+membership lowering path, not broad dynamic vector generation or new
+compiler semantics.
+
 MZK-P static vector indexed-read replay-ownership note, 2026-07-08:
 generated official-direct replay now owns `verified-vector-index-success`
 for `PURE-VECTOR-INDEX-OFFICIAL.run`, where `ALLOWED-KEYS PIC X(32)
