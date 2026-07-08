@@ -11452,6 +11452,28 @@ Two hundred-fourth implementation slice (2026-07-08):
   lookup, claim official map membership semantics, or accept
   replay-supplied proof semantics.
 
+2026-07-08 property follow-up:
+
+- `Scenario_map_entries` now flows through the shared ABI/model
+  replay-row builder instead of only through custom map-boundary helpers.
+  `model_replay_input_row_from_abi` serializes generated map snapshots as
+  official replay `value.mapEntries` rows after consulting the ABI
+  boundary row, so `BYTESTRING`, `INTEGER`, and `DATA` key/value map
+  families use the same row-name, section, and boundary metadata as
+  scalar generated scenarios.
+- The map-boundary preflight now asserts that each of the four canonical
+  generated map replay scenarios builds exactly one ABI-derived
+  `ledgerSnapshots` row, exposes exactly one `mapEntries` payload field,
+  preserves the two generated entries, reconstructs
+  `Input_adapter.MapEntries` from the official replay row, and validates
+  cleanly against the ABI `mapBoundary`. Valid bytes-backed Field model
+  components become official replay `integer` payloads; deliberately
+  wrong-domain Field failures preserve their invalid `bytesHex` payload
+  so `MIDNIGHT-INPUT-002` still belongs to the input adapter.
+- This advances MZK-P/PBT-H replay-row ownership only. It does not
+  promote map lookup success, define membership/non-membership proof
+  semantics, or change the blocked read-modify map output status.
+
 Required work:
 
 - keep hardening the typed internal direct-emitter AST and v2

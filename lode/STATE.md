@@ -222,6 +222,19 @@ and compares the regenerated ABI-boundary diagnostic with the persisted
 machine row. A retained 144-file invalid replay corpus reports 144
 supported/valid files, 124 exact replays, and 20 generic replays.
 
+2026-07-08 Midnight map-boundary ABI-row replay follow-up: the shared
+ABI/model replay-row adapter now accepts `Scenario_map_entries` for
+generated ledger-snapshot rows. The four canonical generated
+map-boundary replay cases route their two-entry map snapshots through the
+normal ABI-derived row path as official `value.mapEntries` payloads,
+then reconstruct `Input_adapter.MapEntries` from those rows and validate
+against the ABI `mapBoundary`. Valid Field map components are converted
+from bytes-backed model values to official replay `integer` payloads;
+wrong-domain Field failures keep their invalid `bytesHex` payload so the
+input adapter, not the row builder, still owns `MIDNIGHT-INPUT-002`.
+This is MZK-P/PBT-H replay-row ownership only. It does not promote map
+lookup membership proofs or read-modify map output semantics.
+
 2026-07-08 Midnight remaining invalid scenario exact replay follow-up:
 production `cabol replay` now also exact-reruns the remaining current
 generated invalid scenario payloads by reconstructing

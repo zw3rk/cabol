@@ -11993,20 +11993,66 @@ let assert_generated_invalid_boundary_scenarios () =
     Cabol_midnight.Input_adapter.Proof_setup "MIDNIGHT-SIZE-001"
     witness_diagnostics
 
+let hex_nibble = function
+  | '0' .. '9' as c -> Char.code c - Char.code '0'
+  | 'a' .. 'f' as c -> 10 + Char.code c - Char.code 'a'
+  | 'A' .. 'F' as c -> 10 + Char.code c - Char.code 'A'
+  | c -> failwith (Printf.sprintf "invalid hex character %C" c)
+
 let byte_of_hex_pair high low =
-  let nibble = function
-    | '0' .. '9' as c -> Char.code c - Char.code '0'
-    | 'a' .. 'f' as c -> 10 + Char.code c - Char.code 'a'
-    | 'A' .. 'F' as c -> 10 + Char.code c - Char.code 'A'
-    | c -> failwith (Printf.sprintf "invalid hex character %C" c)
-  in
-  Char.chr ((nibble high lsl 4) + nibble low)
+  Char.chr ((hex_nibble high lsl 4) + hex_nibble low)
 
 let bytes_of_hex hex =
   if String.length hex mod 2 <> 0 then
     failwith "generated hex payload has odd length";
   String.init (String.length hex / 2) (fun index ->
       byte_of_hex_pair hex.[index * 2] hex.[(index * 2) + 1])
+
+let decimal_string_mul16_add decimal addend =
+  let carry = ref addend in
+  let digits = ref [] in
+  for index = String.length decimal - 1 downto 0 do
+    let digit = Char.code decimal.[index] - Char.code '0' in
+    let value = (digit * 16) + !carry in
+    digits := Char.chr (Char.code '0' + (value mod 10)) :: !digits;
+    carry := value / 10
+  done;
+  let rec prepend_carry carry digits =
+    if carry = 0 then digits
+    else
+      prepend_carry (carry / 10)
+        (Char.chr (Char.code '0' + (carry mod 10)) :: digits)
+  in
+  let digits = prepend_carry !carry !digits in
+  String.of_seq (List.to_seq digits)
+
+let trim_decimal_leading_zeroes value =
+  let rec first_nonzero index =
+    if index >= String.length value then None
+    else if value.[index] = '0' then first_nonzero (index + 1)
+    else Some index
+  in
+  match first_nonzero 0 with
+  | None -> "0"
+  | Some 0 -> value
+  | Some index -> String.sub value index (String.length value - index)
+
+let decimal_string_of_hex_bytes label bytes_hex =
+  let hex = String.trim bytes_hex in
+  let hex =
+    if String.length hex >= 2 && String.sub hex 0 2 = "0x" then
+      String.sub hex 2 (String.length hex - 2)
+    else if String.length hex >= 2 && String.sub hex 0 2 = "0X" then
+      String.sub hex 2 (String.length hex - 2)
+    else hex
+  in
+  if String.equal hex "" then
+    failwith (label ^ " field replay hex payload is empty");
+  let decimal = ref "0" in
+  String.iter
+    (fun ch -> decimal := decimal_string_mul16_add !decimal (hex_nibble ch))
+    hex;
+  trim_decimal_leading_zeroes !decimal
 
 let rec input_adapter_value_of_scenario_value = function
   | Model.Scenario_integer { value; _ } ->
@@ -16745,6 +16791,199 @@ let optional_byte_length_policy fields row =
 let optional_minimum_integer fields row =
   json_int_path row [ fields.minimum_integer_field ]
 
+let rec replay_value_of_model_scenario_value label = function
+  | Model.Scenario_integer { value; _ } ->
+      replay_value_integer (string_of_int value)
+  | Model.Scenario_integer_text { integer_text; _ } ->
+      let integer_text = String.trim integer_text in
+      if String.equal integer_text "" then
+        failwith (label ^ " decimal-text integer replay input is empty");
+      replay_value_integer integer_text
+  | Model.Scenario_boolean { value; _ } -> replay_value_boolean value
+  | Model.Scenario_field_integer_text { integer_text; _ } ->
+      let integer_text = String.trim integer_text in
+      if String.equal integer_text "" then
+        failwith (label ^ " decimal-text Field replay input is empty");
+      replay_value_integer integer_text
+  | Model.Scenario_bytes_hex { bytes_hex; _ } -> replay_value_bytes_hex bytes_hex
+  | Model.Scenario_vector_elements { elements; _ } ->
+      `Assoc
+        [
+          ( "vectorElements",
+            `List (List.map (replay_value_of_model_scenario_value label) elements)
+          );
+        ]
+  | Model.Scenario_map_entries { entries; _ } ->
+      `Assoc
+        [
+          ( "mapEntries",
+            `List
+              (List.map
+                 (fun entry ->
+                   `Assoc
+                     [
+                       ( "key",
+                         replay_value_of_model_scenario_value label
+                           entry.Model.key );
+                       ( "value",
+                         replay_value_of_model_scenario_value label
+                           entry.Model.value );
+                     ])
+                 entries) );
+        ]
+
+let replay_field_value_of_model_scenario_value label = function
+  | Model.Scenario_field_integer_text { integer_text; _ } ->
+      let integer_text = String.trim integer_text in
+      if String.equal integer_text "" then
+        failwith (label ^ " decimal-text Field replay input is empty");
+      replay_value_integer integer_text
+  | Model.Scenario_bytes_hex { bytes_hex; semantic_domain; _ } ->
+      if semantic_domain = Model.Domain_field then
+        replay_value_integer (decimal_string_of_hex_bytes label bytes_hex)
+      else replay_value_bytes_hex bytes_hex
+  | value -> replay_value_of_model_scenario_value label value
+
+let rec replay_value_of_model_scenario_value_for_abi_boundary label fields
+    boundary value =
+  match require_boundary_kind label fields boundary with
+  | "bytes" -> (
+      match value with
+      | Model.Scenario_bytes_hex { bytes_hex; _ } -> replay_value_bytes_hex bytes_hex
+      | _ -> replay_value_of_model_scenario_value label value)
+  | "uint" -> (
+      match value with
+      | Model.Scenario_integer { value; _ } ->
+          replay_value_integer (string_of_int value)
+      | Model.Scenario_integer_text { integer_text; _ } ->
+          let integer_text = String.trim integer_text in
+          if String.equal integer_text "" then
+            failwith (label ^ " decimal-text integer replay input is empty");
+          replay_value_integer integer_text
+      | _ -> replay_value_of_model_scenario_value label value)
+  | "field" -> replay_field_value_of_model_scenario_value label value
+  | "boolean" -> (
+      match value with
+      | Model.Scenario_boolean { value; _ } -> replay_value_boolean value
+      | _ -> replay_value_of_model_scenario_value label value)
+  | "map" -> (
+      match value with
+      | Model.Scenario_map_entries { entries; _ } ->
+          let map_boundary = require_json_value label [ "mapBoundary" ] boundary in
+          let key_boundary = require_json_value label [ "key" ] map_boundary in
+          let value_boundary =
+            require_json_value label [ "value" ] map_boundary
+          in
+          `Assoc
+            [
+              ( "mapEntries",
+                `List
+                  (List.map
+                     (fun entry ->
+                       `Assoc
+                         [
+                           ( "key",
+                             replay_value_of_model_scenario_value_for_abi_boundary
+                               label ordinary_boundary_fields key_boundary
+                               entry.Model.key );
+                           ( "value",
+                             replay_value_of_model_scenario_value_for_abi_boundary
+                               label ordinary_boundary_fields value_boundary
+                               entry.Model.value );
+                         ])
+                     entries) );
+            ]
+      | _ -> replay_value_of_model_scenario_value label value)
+  | "vector" -> replay_value_of_model_scenario_value label value
+  | _ -> replay_value_of_model_scenario_value label value
+
+let replay_value_of_model_scenario_input label ~adapter_kind row input =
+  let fields =
+    if String.equal adapter_kind "witness-return" then
+      witness_return_boundary_fields
+    else ordinary_boundary_fields
+  in
+  replay_value_of_model_scenario_value_for_abi_boundary label fields row
+    input.Model.value
+
+let model_replay_input_row_from_abi label ~adapter_kind (input, row) =
+  let compact_name =
+    abi_row_compact_name ~adapter_kind input.Model.compact_name row
+  in
+  `Assoc
+    [
+      ("compactName", `String compact_name);
+      ( "value",
+        replay_value_of_model_scenario_input label ~adapter_kind row input );
+    ]
+
+let abi_generated_replay_rows_from_model_scenario label abi model_scenario =
+  let _abi_fixture, adapter_kind, entry_name, callback_name =
+    scenario_replay_adapter model_scenario
+  in
+  let rows =
+    scenario_abi_rows label abi ~adapter_kind ~entry_name ~callback_name
+      model_scenario
+    |> List.map (model_replay_input_row_from_abi label ~adapter_kind)
+  in
+  (adapter_kind, entry_name, rows)
+
+let official_replay_payload_field_names =
+  [ "bytesHex"; "integer"; "boolean"; "mapEntries"; "vectorElements" ]
+
+let assert_single_official_replay_payload_field label expected payload =
+  let present =
+    official_replay_payload_field_names
+    |> List.filter (fun field -> json_is_non_null_path payload [ field ])
+  in
+  match present with
+  | [ actual ] when String.equal actual expected -> ()
+  | _ ->
+      failwith
+        (Printf.sprintf
+           "%s expected official replay payload field %s, got [%s]" label
+           expected (String.concat ", " present))
+
+let rec input_adapter_value_of_official_replay_payload label boundary payload =
+  match require_boundary_kind label ordinary_boundary_fields boundary with
+  | "bytes" ->
+      assert_single_official_replay_payload_field label "bytesHex" payload;
+      let bytes_hex = require_json_string label [ "bytesHex" ] payload in
+      Cabol_midnight.Input_adapter.Bytes (bytes_of_hex bytes_hex)
+  | "uint" ->
+      assert_single_official_replay_payload_field label "integer" payload;
+      Cabol_midnight.Input_adapter.Integer
+        (int_of_string (require_json_string label [ "integer" ] payload))
+  | "field" ->
+      assert_single_official_replay_payload_field label "integer" payload;
+      Cabol_midnight.Input_adapter.Field
+        (require_json_string label [ "integer" ] payload)
+  | "boolean" ->
+      assert_single_official_replay_payload_field label "boolean" payload;
+      let value =
+        match json_bool_path payload [ "boolean" ] with
+        | Some value -> value
+        | None -> failwith (label ^ " expected bool at boolean")
+      in
+      Cabol_midnight.Input_adapter.Bool value
+  | "map" ->
+      assert_single_official_replay_payload_field label "mapEntries" payload;
+      let map_boundary = require_json_value label [ "mapBoundary" ] boundary in
+      let key_boundary = require_json_value label [ "key" ] map_boundary in
+      let value_boundary = require_json_value label [ "value" ] map_boundary in
+      let entries =
+        require_json_list label [ "mapEntries" ] payload
+        |> List.map (fun entry ->
+               ( input_adapter_value_of_official_replay_payload label
+                   key_boundary (require_json_value label [ "key" ] entry),
+                 input_adapter_value_of_official_replay_payload label
+                   value_boundary (require_json_value label [ "value" ] entry)
+               ))
+      in
+      Cabol_midnight.Input_adapter.MapEntries entries
+  | kind ->
+      failwith (label ^ " unsupported official replay boundary kind " ^ kind)
+
 let assert_bytes_semantic_domain label boundary_kind value =
   let semantic_domain =
     require_json_string label [ "semanticDomain" ] value
@@ -17400,8 +17639,44 @@ let assert_generated_map_boundary_replay_case replay_case =
   then
     assert_abi_value_failure label "ABI map value boundary kind changed";
   let input = generated_map_replay_input replay_case in
-  assert_scenario_valid label
-    (generated_map_replay_scenario replay_case input);
+  let scenario = generated_map_replay_scenario replay_case input in
+  assert_scenario_valid label scenario;
+  let adapter_kind, entry_name, abi_rows =
+    abi_generated_replay_rows_from_model_scenario label abi scenario
+  in
+  if not (String.equal adapter_kind "ledger-snapshots") then
+    failwith (label ^ " expected ABI-derived ledger-snapshots rows");
+  if entry_name <> Some replay_case.Model.replay_entry_name then
+    failwith (label ^ " expected ABI-derived replay entry name to match");
+  let abi_row =
+    match abi_rows with
+    | [ (`Assoc _ as abi_row) ] -> abi_row
+    | _ ->
+        failwith
+          (Printf.sprintf
+             "%s expected one ABI-derived map replay row, got %d" label
+             (List.length abi_rows))
+  in
+  assert_string [ "compactName" ] replay_case.Model.replay_map_compact_name
+    abi_row;
+  let abi_replay_value = require_json_value label [ "value" ] abi_row in
+  assert_single_official_replay_payload_field label "mapEntries"
+    abi_replay_value;
+  let abi_replay_entries =
+    require_json_list label [ "mapEntries" ] abi_replay_value
+  in
+  if List.length abi_replay_entries <> 2 then
+    failwith (label ^ " expected two ABI-derived map replay entries");
+  let abi_supplied =
+    [
+      ( replay_case.Model.replay_map_compact_name,
+        input_adapter_value_of_official_replay_payload label row
+          abi_replay_value );
+    ]
+  in
+  Cabol_midnight.Input_adapter.validate_ledger_snapshots_from_abi_with_phase
+    abi ~entry_name:replay_case.Model.replay_entry_name abi_supplied
+  |> assert_no_phased_diagnostics label;
   let value =
     abi_derived_map_entries_value_json ~label ~expected_code:"" input row
   in
@@ -20142,58 +20417,6 @@ let replay_program_for_scenario = function
   | Verification_output_not_object | Verification_success_conflict
   | Verification_success_not_boolean | Verifier_reject | Contract_reject ->
       parse_pure_hash_commitment ()
-
-let rec replay_value_of_model_scenario_value label = function
-  | Model.Scenario_integer { value; _ } ->
-      replay_value_integer (string_of_int value)
-  | Model.Scenario_integer_text { integer_text; _ } ->
-      let integer_text = String.trim integer_text in
-      if String.equal integer_text "" then
-        failwith (label ^ " decimal-text integer replay input is empty");
-      replay_value_integer integer_text
-  | Model.Scenario_boolean { value; _ } -> replay_value_boolean value
-  | Model.Scenario_field_integer_text { integer_text; _ } ->
-      let integer_text = String.trim integer_text in
-      if String.equal integer_text "" then
-        failwith (label ^ " decimal-text Field replay input is empty");
-      replay_value_integer integer_text
-  | Model.Scenario_bytes_hex { bytes_hex; _ } -> replay_value_bytes_hex bytes_hex
-  | Model.Scenario_vector_elements { elements; _ } ->
-      `Assoc
-        [
-          ( "vectorElements",
-            `List (List.map (replay_value_of_model_scenario_value label) elements)
-          );
-        ]
-  | Model.Scenario_map_entries _ ->
-      failwith
-        (label
-       ^ " map scenario values are not supported by the single replay input \
-          adapter")
-
-let replay_value_of_model_scenario_input label input =
-  replay_value_of_model_scenario_value label input.Model.value
-
-let model_replay_input_row_from_abi label ~adapter_kind (input, row) =
-  let compact_name =
-    abi_row_compact_name ~adapter_kind input.Model.compact_name row
-  in
-  `Assoc
-    [
-      ("compactName", `String compact_name);
-      ("value", replay_value_of_model_scenario_input label input);
-    ]
-
-let abi_generated_replay_rows_from_model_scenario label abi model_scenario =
-  let _abi_fixture, adapter_kind, entry_name, callback_name =
-    scenario_replay_adapter model_scenario
-  in
-  let rows =
-    scenario_abi_rows label abi ~adapter_kind ~entry_name ~callback_name
-      model_scenario
-    |> List.map (model_replay_input_row_from_abi label ~adapter_kind)
-  in
-  (adapter_kind, entry_name, rows)
 
 let abi_generated_replay_input_from_model_scenario harness_scenario abi
     model_scenario =
