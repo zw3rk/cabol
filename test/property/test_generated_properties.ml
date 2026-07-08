@@ -78,12 +78,14 @@ type scenario =
   | Uint64_identity_overflow
   | Verified_ledger_success
   | Verified_ledger_bytes_success
+  | Verified_ledger_vector_success
   | Verified_ledger_group_leaf_success
   | Verified_field_identity_success
   | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
+  | Ledger_vector_count_mismatch
   | Field_identity_over_modulus
   | Field_identity_wrong_domain
   | Boolean_identity_wrong_domain
@@ -191,7 +193,10 @@ let field_constant_contract_name =
 let ledger_group_leaf_contract_name =
   (Generated_model.midnight_read_only_ledger_group_leaf_program ()).contract_name
 
-let scenario_count = 76
+let ledger_vector_contract_name =
+  (Generated_model.midnight_read_only_ledger_vector_program ()).contract_name
+
+let scenario_count = 78
 
 let default_config =
   {
@@ -874,6 +879,7 @@ let scenario_name = function
   | Uint64_identity_overflow -> "uint64-identity-overflow"
   | Verified_ledger_success -> "verified-ledger-success"
   | Verified_ledger_bytes_success -> "verified-ledger-bytes-success"
+  | Verified_ledger_vector_success -> "verified-ledger-vector-success"
   | Verified_ledger_group_leaf_success ->
       "verified-ledger-group-leaf-success"
   | Verified_field_identity_success -> "verified-field-identity-success"
@@ -882,6 +888,7 @@ let scenario_name = function
       "verified-boolean-identity-false-success"
   | Ledger_snapshot_overflow -> "ledger-snapshot-overflow"
   | Ledger_bytes_short_snapshot -> "ledger-bytes-short-snapshot"
+  | Ledger_vector_count_mismatch -> "ledger-vector-count-mismatch"
   | Field_identity_over_modulus -> "field-identity-over-modulus"
   | Field_identity_wrong_domain -> "field-identity-wrong-domain"
   | Boolean_identity_wrong_domain -> "boolean-identity-wrong-domain"
@@ -908,7 +915,8 @@ let scenario_trusted_success = function
   | Verified_branch_boolean_ledger_write_success
   | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
-  | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
+  | Verified_ledger_bytes_success | Verified_ledger_vector_success
+  | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_string_fixed_byte_concat_success
@@ -948,7 +956,8 @@ let scenario_trusted_success = function
   | Verified_bulletin_bundle_success ->
       true
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
-  | Ledger_bytes_short_snapshot | Field_identity_over_modulus
+  | Ledger_bytes_short_snapshot | Ledger_vector_count_mismatch
+  | Field_identity_over_modulus
   | Field_identity_wrong_domain | Boolean_identity_wrong_domain
   | Witness_hash_short_return
   | Byte_identity_short_input | Uint64_identity_negative
@@ -970,7 +979,8 @@ let scenario_gate_status = function
   | Verified_branch_boolean_ledger_write_success
   | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
-  | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
+  | Verified_ledger_bytes_success | Verified_ledger_vector_success
+  | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_string_fixed_byte_concat_success
@@ -1011,7 +1021,8 @@ let scenario_gate_status = function
   | Verified_incomplete_replay_coverage ->
       "blocked-incomplete-proof-circuit-replay-coverage"
   | Static_readiness | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
-  | Field_identity_over_modulus | Field_identity_wrong_domain
+  | Ledger_vector_count_mismatch | Field_identity_over_modulus
+  | Field_identity_wrong_domain
   | Witness_hash_short_return
   | Boolean_identity_wrong_domain | Byte_identity_short_input
   | Uint64_identity_negative | Uint64_identity_overflow
@@ -1030,7 +1041,8 @@ let scenario_promotion_status = function
   | Verified_branch_boolean_ledger_write_success
   | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
-  | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
+  | Verified_ledger_bytes_success | Verified_ledger_vector_success
+  | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_string_fixed_byte_concat_success
@@ -1079,7 +1091,8 @@ let scenario_official_success = function
   | Verified_branch_boolean_ledger_write_success
   | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
-  | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
+  | Verified_ledger_bytes_success | Verified_ledger_vector_success
+  | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_string_fixed_byte_concat_success
@@ -1118,7 +1131,8 @@ let scenario_official_success = function
   | Verified_bulletin_bundle_success ->
       true
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
-  | Ledger_bytes_short_snapshot | Field_identity_over_modulus
+  | Ledger_bytes_short_snapshot | Ledger_vector_count_mismatch
+  | Field_identity_over_modulus
   | Field_identity_wrong_domain | Boolean_identity_wrong_domain
   | Witness_hash_short_return
   | Byte_identity_short_input | Uint64_identity_negative
@@ -1139,7 +1153,8 @@ let scenario_proof_runner_succeeded = function
   | Verified_branch_boolean_ledger_write_success
   | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
-  | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
+  | Verified_ledger_bytes_success | Verified_ledger_vector_success
+  | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_string_fixed_byte_concat_success
@@ -1179,7 +1194,8 @@ let scenario_proof_runner_succeeded = function
   | Verified_bulletin_bundle_success ->
       true
   | Static_readiness | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
-  | Field_identity_over_modulus | Field_identity_wrong_domain
+  | Ledger_vector_count_mismatch | Field_identity_over_modulus
+  | Field_identity_wrong_domain
   | Witness_hash_short_return
   | Boolean_identity_wrong_domain | Byte_identity_short_input
   | Uint64_identity_negative | Uint64_identity_overflow
@@ -1229,7 +1245,8 @@ let scenario_replay_input_validation_status = function
   | Verified_branch_boolean_ledger_write_success
   | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
-  | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
+  | Verified_ledger_bytes_success | Verified_ledger_vector_success
+  | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_string_fixed_byte_concat_success
@@ -1272,7 +1289,8 @@ let scenario_replay_input_validation_status = function
   | Verifier_reject | Contract_reject | Verified_incomplete_replay_coverage ->
       Some "replay-input-valid"
   | Replay_invalid_json -> Some "invalid-json"
-  | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot ->
+  | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
+  | Ledger_vector_count_mismatch ->
       Some "replay-input-validation-failed"
   | Field_identity_over_modulus | Field_identity_wrong_domain
   | Witness_hash_short_return
@@ -1294,7 +1312,8 @@ let scenario_replay_input_top_level_shape_status = function
   | Verified_branch_boolean_ledger_write_success
   | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
-  | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
+  | Verified_ledger_bytes_success | Verified_ledger_vector_success
+  | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_string_fixed_byte_concat_success
@@ -1332,6 +1351,7 @@ let scenario_replay_input_top_level_shape_status = function
   | Verified_field_equality_success
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
+  | Ledger_vector_count_mismatch
   | Field_identity_over_modulus | Field_identity_wrong_domain
   | Witness_hash_short_return
   | Boolean_identity_wrong_domain | Byte_identity_short_input
@@ -1353,7 +1373,8 @@ let scenario_replay_input_section_shape_status = function
   | Verified_branch_boolean_ledger_write_success
   | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
-  | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
+  | Verified_ledger_bytes_success | Verified_ledger_vector_success
+  | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_string_fixed_byte_concat_success
@@ -1391,6 +1412,7 @@ let scenario_replay_input_section_shape_status = function
   | Verified_field_equality_success
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
+  | Ledger_vector_count_mismatch
   | Field_identity_over_modulus | Field_identity_wrong_domain
   | Boolean_identity_wrong_domain | Witness_hash_short_return
   | Byte_identity_short_input
@@ -1478,6 +1500,8 @@ let scenario_contract = function
       "READ-ONLY-LEDGER-DIRECT"
   | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
       "READ-ONLY-LEDGER-BYTES"
+  | Verified_ledger_vector_success | Ledger_vector_count_mismatch ->
+      ledger_vector_contract_name
   | Verified_ledger_group_leaf_success ->
       ledger_group_leaf_contract_name
   | Verified_field_identity_success | Field_identity_over_modulus
@@ -1513,6 +1537,8 @@ let model_program_for_replay_scenario = function
       Some (Generated_model.midnight_read_only_ledger_program ())
   | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
       Some (Generated_model.midnight_read_only_ledger_bytes_program ())
+  | Verified_ledger_vector_success | Ledger_vector_count_mismatch ->
+      Some (Generated_model.midnight_read_only_ledger_vector_program ())
   | Verified_ledger_group_leaf_success ->
       Some (Generated_model.midnight_read_only_ledger_group_leaf_program ())
   | Verified_byte_identity_success | Byte_identity_short_input ->
@@ -1672,7 +1698,8 @@ let scenario_expectation = function
   | Verified_branch_boolean_ledger_write_success
   | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
-  | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
+  | Verified_ledger_bytes_success | Verified_ledger_vector_success
+  | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_string_fixed_byte_concat_success
@@ -1724,6 +1751,12 @@ let scenario_expectation = function
       ( "proof-runner-replay-input-validation-failed",
         "input-adapter",
         "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:ledgerSnapshots:ledger_key",
+        "blocked-before-runner-invocation",
+        false )
+  | Ledger_vector_count_mismatch ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-vector-count-mismatch:input-adapter:ledgerSnapshots:ledger_keys",
         "blocked-before-runner-invocation",
         false )
   | Field_identity_over_modulus ->
@@ -1847,6 +1880,7 @@ let scenario_missing_digest_fields = function
   | Static_readiness ->
       [ "replayInputDigest"; "proofOutputDigest"; "verificationOutputDigest" ]
   | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
+  | Ledger_vector_count_mismatch
   | Field_identity_over_modulus | Field_identity_wrong_domain
   | Boolean_identity_wrong_domain | Witness_hash_short_return
   | Byte_identity_short_input
@@ -1861,7 +1895,8 @@ let scenario_missing_digest_fields = function
   | Verified_branch_boolean_ledger_write_success
   | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
-  | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
+  | Verified_ledger_bytes_success | Verified_ledger_vector_success
+  | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_string_fixed_byte_concat_success
@@ -1946,7 +1981,8 @@ let scenario_expected_machine_diagnostics scenario =
   | Verified_branch_boolean_ledger_write_success
   | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
-  | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
+  | Verified_ledger_bytes_success | Verified_ledger_vector_success
+  | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_string_fixed_byte_concat_success
@@ -1998,6 +2034,8 @@ let scenario_expected_machine_diagnostics scenario =
       default ~section:"ledgerSnapshots" ~name:"current_value" ()
   | Ledger_bytes_short_snapshot ->
       default ~section:"ledgerSnapshots" ~name:"ledger_key" ()
+  | Ledger_vector_count_mismatch ->
+      default ~section:"ledgerSnapshots" ~name:"ledger_keys" ()
   | Field_identity_over_modulus | Field_identity_wrong_domain ->
       default ~section:"entryArguments" ~name:"source_field" ()
   | Boolean_identity_wrong_domain ->
@@ -2094,6 +2132,8 @@ let scenario_for_iteration seed iteration =
   | 73 -> Verified_uint_vector_index_success
   | 74 -> Verified_vector_return_success
   | 75 -> Verified_uint_vector_return_success
+  | 76 -> Verified_ledger_vector_success
+  | 77 -> Ledger_vector_count_mismatch
   | _ -> failwith "scenario_for_iteration index outside scenario_count"
 
 let all_scenarios =
@@ -2104,9 +2144,11 @@ let all_scenarios =
     Verified_byte_constant_success;
     Verified_ledger_success;
     Verified_ledger_bytes_success;
+    Verified_ledger_vector_success;
     Verified_field_identity_success;
     Ledger_snapshot_overflow;
     Ledger_bytes_short_snapshot;
+    Ledger_vector_count_mismatch;
     Field_identity_over_modulus;
     Field_identity_wrong_domain;
     Overwide_public_input;
@@ -2394,6 +2436,8 @@ let expected_ledger_replay_row = function
       Some ("current_value", "uint", "Uint<64>", None, None)
   | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
       Some ("ledger_key", "bytes", "Bytes<32>", None, None)
+  | Verified_ledger_vector_success | Ledger_vector_count_mismatch ->
+      Some ("ledger_keys", "vector", "Vector<Bytes<32>>", None, None)
   | Verified_ledger_group_leaf_success ->
       Some
         ( "account_nonce",
@@ -2512,10 +2556,14 @@ let assert_model_owned_ledger_replay_row scenario compact_name boundary_kind =
                  "scenario %s model input %s declaration/value domains drifted"
                  (scenario_name scenario) input.compact_name);
           begin
-            match
-              replay_boundary_kind_of_model_domain
-                input.declaration.semantic_domain
-            with
+            let expected_model_boundary_kind =
+              match input.value with
+              | Model.Scenario_vector_elements _ -> Some "vector"
+              | _ ->
+                  replay_boundary_kind_of_model_domain
+                    input.declaration.semantic_domain
+            in
+            match expected_model_boundary_kind with
           | Some expected when String.equal expected boundary_kind -> ()
           | Some expected ->
               failwith
@@ -2574,6 +2622,16 @@ let assert_ledger_replay_input_row scenario json =
       (Printf.sprintf
          "expected redacted ledgerSnapshots/%s %s %s replay input row in proof-runner artifact"
          compact_name boundary_kind compact_type);
+  if String.equal boundary_kind "vector" then (
+    let matching_rows = List.filter matches rows in
+    match matching_rows with
+    | row :: _ ->
+        assert_string [ "payloadShape" ] "vectorElements" row;
+        assert_bool [ "payloadRedacted" ] true row;
+        assert_int [ "occursCount" ] 3 row;
+        assert_string [ "vectorElementType" ] "Bytes<32>" row;
+        assert_string [ "vectorElementKind" ] "bytes" row
+    | [] -> ());
   (match (source_name, group_path) with
   | Some expected_source_name, Some expected_group_path ->
       let contract_rows =
@@ -2788,10 +2846,12 @@ let expected_entry_argument_replay_row = function
   | Verified_uint64_constant_arithmetic_success
   | Verified_unit_exit_success | Verified_unit_goback_success
   | Verified_ledger_success
-  | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
+  | Verified_ledger_bytes_success | Verified_ledger_vector_success
+  | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
+  | Ledger_vector_count_mismatch
   | Field_identity_over_modulus | Field_identity_wrong_domain
   | Boolean_identity_wrong_domain
   | Replay_invalid_json | Replay_top_level_array
@@ -8825,6 +8885,41 @@ let assert_generated_model_skeleton () =
   assert_single_ledger_scenario "midnight byte read-only ledger scenarios"
     read_only_bytes "ledger-bytes-short-snapshot" "ledger_key"
     (`Bytes 31);
+  let read_only_vector = Model.midnight_read_only_ledger_vector_program () in
+  assert_model_ids_nonempty "midnight vector read-only ledger model"
+    read_only_vector;
+  assert_target "midnight vector read-only ledger model" "MIDNIGHT-ZKIR-V1"
+    read_only_vector;
+  assert_backend "midnight vector read-only ledger model" "official-direct-zkir"
+    read_only_vector;
+  if program_contains_intrinsic "PERSISTENT-HASH" read_only_vector then
+    failwith
+      "midnight vector read-only ledger model must not contain hash intent";
+  (match read_only_vector.declarations with
+  | [ declaration ] ->
+      if declaration.semantic_domain <> Model.Domain_byte_vector then
+        failwith
+          "midnight vector read-only ledger declaration must preserve \
+           byte-vector element domain";
+      if declaration.privacy_role <> Model.Public_ledger_snapshot then
+        failwith
+          "midnight vector read-only ledger declaration must be a ledger \
+           snapshot";
+      if not (Model.source_mentions declaration "OCCURS 3 TIMES") then
+        failwith
+          "midnight vector read-only ledger declaration must preserve OCCURS 3 TIMES"
+  | _ ->
+      failwith
+        "midnight vector read-only ledger model must contain one declaration");
+  assert_model_scenario_names "midnight vector read-only ledger scenarios"
+    [ "verified-ledger-vector-success"; "ledger-vector-count-mismatch" ]
+    read_only_vector;
+  assert_single_ledger_scenario "midnight vector read-only ledger scenarios"
+    read_only_vector "verified-ledger-vector-success" "ledger_keys"
+    (`Vector_count_domain (Model.Domain_byte_vector, 3));
+  assert_single_ledger_scenario "midnight vector read-only ledger scenarios"
+    read_only_vector "ledger-vector-count-mismatch" "ledger_keys"
+    (`Vector_count_domain (Model.Domain_byte_vector, 2));
   let read_only_group_leaf =
     Model.midnight_read_only_ledger_group_leaf_program ()
   in
@@ -10330,6 +10425,8 @@ let assert_generated_model_invariants () =
     (Model.midnight_read_only_ledger_program ());
   assert_program_valid "midnight byte read-only ledger model"
     (Model.midnight_read_only_ledger_bytes_program ());
+  assert_program_valid "midnight vector read-only ledger model"
+    (Model.midnight_read_only_ledger_vector_program ());
   assert_program_valid "midnight group-leaf read-only ledger model"
     (Model.midnight_read_only_ledger_group_leaf_program ());
   assert_program_valid "midnight fixed-byte constant model"
@@ -10951,6 +11048,28 @@ let assert_generated_model_positive_renderers () =
     "MIDNIGHT-ZKIR-V1" read_only_bytes;
   assert_positive_parser_intent "midnight byte read-only ledger renderer"
     read_only_bytes_model read_only_bytes;
+  let read_only_vector_model =
+    Model.midnight_read_only_ledger_vector_program ()
+  in
+  let read_only_vector =
+    render_positive_or_fail "midnight vector read-only ledger model"
+      read_only_vector_model
+  in
+  assert_contains_text "midnight vector read-only ledger renderer"
+    "COMPILER-TARGET. MIDNIGHT-ZKIR-V1." read_only_vector.source;
+  assert_contains_text "midnight vector read-only ledger renderer"
+    "LEDGER-STORAGE SECTION." read_only_vector.source;
+  assert_contains_text "midnight vector read-only ledger renderer"
+    "01 LEDGER-KEYS PIC X(32) USAGE IS OCTET-VECTOR OCCURS 3 TIMES."
+    read_only_vector.source;
+  assert_contains_text "midnight vector read-only ledger renderer"
+    "ENTRY-POINT READ-KEYS." read_only_vector.source;
+  assert_contains_text "midnight vector read-only ledger renderer"
+    "GOBACK RETURNING LEDGER-KEYS." read_only_vector.source;
+  assert_rendered_target "midnight vector read-only ledger renderer"
+    "MIDNIGHT-ZKIR-V1" read_only_vector;
+  assert_positive_parser_intent "midnight vector read-only ledger renderer"
+    read_only_vector_model read_only_vector;
   let read_only_group_leaf_model =
     Model.midnight_read_only_ledger_group_leaf_program ()
   in
@@ -13595,6 +13714,11 @@ let replay_abi_json label = function
         (parse_rendered_source "uint-vector-return ABI fixture"
            (render_positive_or_fail "uint-vector-return ABI fixture"
               (Model.midnight_uint_vector_return_program ())))
+  | "read-only-ledger-vector" ->
+      midnight_abi_json
+        (parse_rendered_source "read-only-ledger-vector ABI fixture"
+           (render_positive_or_fail "read-only-ledger-vector ABI fixture"
+              (Model.midnight_read_only_ledger_vector_program ())))
   | "vector-includes" ->
       midnight_abi_json
         (parse_rendered_source "vector-includes ABI fixture"
@@ -15581,6 +15705,20 @@ let generated_proof_output_value label scenario ~section ~circuit ~index row =
   | "returnValue", "commit", "bytes" -> replay_value_bytes_hex base_secret_hex
   | "returnValue", "read_value", "uint" -> replay_value_integer "7"
   | "returnValue", "read_key", "bytes" -> replay_value_bytes_hex base_secret_hex
+  | "returnValue", "read_keys", "vector" ->
+      `Assoc
+        [
+          ( "vectorElements",
+            `List
+              [
+                replay_value_bytes_hex
+                  "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+                replay_value_bytes_hex
+                  "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f";
+                replay_value_bytes_hex
+                  "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f";
+              ] );
+        ]
   | "returnValue", "read_nonce", "uint" -> replay_value_integer "42"
   | "returnValue", "constant_arithmetic", "uint" -> replay_value_integer "3"
   | "returnValue", "choose_logic", "uint" -> replay_value_integer "7"
@@ -15832,6 +15970,7 @@ let generated_proof_runner_circuits_for_scenario = function
   | Verified_witness_hash_disclose_success -> [ "post" ]
   | Verified_ledger_success -> [ "read_value" ]
   | Verified_ledger_bytes_success -> [ "read_key" ]
+  | Verified_ledger_vector_success -> [ "read_keys" ]
   | Verified_ledger_group_leaf_success -> [ "read_nonce" ]
   | Verified_uint64_constant_arithmetic_success -> [ "constant_arithmetic" ]
   | Verified_uint64_guarded_increment_success
@@ -19832,6 +19971,10 @@ let replay_program_for_scenario = function
       parse_rendered_source "verified byte ledger model"
         (render_positive_or_fail "verified byte ledger model"
            (Model.midnight_read_only_ledger_bytes_program ()))
+  | Verified_ledger_vector_success | Ledger_vector_count_mismatch ->
+      parse_rendered_source "verified vector ledger model"
+        (render_positive_or_fail "verified vector ledger model"
+           (Model.midnight_read_only_ledger_vector_program ()))
   | Verified_ledger_group_leaf_success ->
       parse_rendered_source "verified group-leaf ledger model"
         (render_positive_or_fail "verified group-leaf ledger model"
@@ -20187,6 +20330,7 @@ let abi_generated_single_replay_input scenario abi =
        ^ " must be routed through a generated model replay scenario")
   | Verified_ledger_success | Ledger_snapshot_overflow
   | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot
+  | Verified_ledger_vector_success | Ledger_vector_count_mismatch
   | Verified_ledger_group_leaf_success ->
       failwith
         (scenario_name scenario
@@ -20336,6 +20480,8 @@ let compile_midnight_replay_scenario scenario iteration =
         generated_proof_runner_script scenario abi
     | Verified_ledger_success -> generated_proof_runner_script scenario abi
     | Verified_ledger_bytes_success -> generated_proof_runner_script scenario abi
+    | Verified_ledger_vector_success ->
+        generated_proof_runner_script scenario abi
     | Verified_ledger_group_leaf_success ->
         generated_proof_runner_script scenario abi
     | Verified_field_identity_success ->
@@ -20421,6 +20567,7 @@ let compile_midnight_replay_scenario scenario iteration =
     | Successful_replay | Verified_success ->
         generated_proof_runner_script scenario abi
     | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
+    | Ledger_vector_count_mismatch
     | Field_identity_over_modulus | Field_identity_wrong_domain
     | Boolean_identity_wrong_domain | Witness_hash_short_return
     | Byte_identity_short_input
@@ -20457,7 +20604,8 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verified_branch_bytes_ledger_write_success
     | Verified_witness_hash_disclose_success | Witness_hash_short_return
     | Verified_ledger_success
-    | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
+    | Verified_ledger_bytes_success | Verified_ledger_vector_success
+    | Verified_ledger_group_leaf_success
     | Verified_field_identity_success | Verified_boolean_identity_success
     | Verified_boolean_identity_false_success | Verified_byte_constant_success
     | Verified_string_fixed_byte_concat_success
@@ -20497,7 +20645,8 @@ let compile_midnight_replay_scenario scenario iteration =
     | Byte_identity_short_input | Uint64_identity_negative
     | Uint64_identity_overflow
     | Ledger_snapshot_overflow
-    | Ledger_bytes_short_snapshot | Field_identity_over_modulus
+    | Ledger_bytes_short_snapshot | Ledger_vector_count_mismatch
+    | Field_identity_over_modulus
     | Field_identity_wrong_domain | Boolean_identity_wrong_domain ->
         let path = Filename.concat dir "contract.midnight-replay-input.json" in
         write_text_file path (abi_generated_replay_input_string scenario abi);
@@ -21018,8 +21167,9 @@ let assert_replay_artifact scenario json =
   | None -> ());
   (match scenario with
   | Verified_ledger_success | Verified_ledger_bytes_success
-  | Verified_ledger_group_leaf_success | Ledger_snapshot_overflow
-  | Ledger_bytes_short_snapshot ->
+  | Verified_ledger_vector_success | Verified_ledger_group_leaf_success
+  | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
+  | Ledger_vector_count_mismatch ->
       assert_ledger_replay_input_row scenario json
   | Verified_disclosed_write_success | Verified_disclosed_bytes_success
   | Verified_disclosed_field_success | Verified_byte_identity_success
@@ -21089,7 +21239,8 @@ let assert_replay_artifact scenario json =
   | Verified_branch_boolean_ledger_write_success
   | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
-  | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
+  | Verified_ledger_bytes_success | Verified_ledger_vector_success
+  | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_boolean_identity_success
   | Verified_boolean_identity_false_success | Verified_byte_constant_success
   | Verified_string_fixed_byte_concat_success
@@ -21212,7 +21363,8 @@ let assert_replay_artifact scenario json =
   | Verified_branch_boolean_ledger_write_success
   | Verified_branch_bytes_ledger_write_success
   | Verified_witness_hash_disclose_success | Verified_ledger_success
-  | Verified_ledger_bytes_success | Verified_ledger_group_leaf_success
+  | Verified_ledger_bytes_success | Verified_ledger_vector_success
+  | Verified_ledger_group_leaf_success
   | Verified_field_identity_success | Verified_byte_constant_success
   | Verified_string_fixed_byte_concat_success
   | Verified_constant_bytes_concat_success
@@ -21254,6 +21406,7 @@ let assert_replay_artifact scenario json =
   | Witness_hash_short_return
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
+  | Ledger_vector_count_mismatch
   | Field_identity_over_modulus | Field_identity_wrong_domain
   | Boolean_identity_wrong_domain
   | Overwide_public_input | Replay_invalid_json | Replay_top_level_array

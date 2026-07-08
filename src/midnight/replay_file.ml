@@ -3751,6 +3751,8 @@ let proof_runner_raw_expectations =
       "READ-ONLY-LEDGER-DIRECT";
     proof_runner_verified ~scenario:"verified-ledger-bytes-success"
       "READ-ONLY-LEDGER-BYTES";
+    proof_runner_verified ~scenario:"verified-ledger-vector-success"
+      "READ-ONLY-LEDGER-VECTOR-GENERATED";
     proof_runner_verified ~scenario:"verified-field-identity-success"
       "FIELD-IDENTITY-OFFICIAL";
     proof_runner_input_failure ~scenario:"ledger-snapshot-overflow"
@@ -3760,6 +3762,10 @@ let proof_runner_raw_expectations =
     proof_runner_input_failure ~scenario:"ledger-bytes-short-snapshot"
       "READ-ONLY-LEDGER-BYTES" "input-adapter"
       "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:ledgerSnapshots:ledger_key"
+      "replay-input-validation-failed";
+    proof_runner_input_failure ~scenario:"ledger-vector-count-mismatch"
+      "READ-ONLY-LEDGER-VECTOR-GENERATED" "input-adapter"
+      "official-proof-runner-replay-vector-count-mismatch:input-adapter:ledgerSnapshots:ledger_keys"
       "replay-input-validation-failed";
     proof_runner_input_failure ~scenario:"field-identity-over-modulus"
       "FIELD-IDENTITY-OFFICIAL" "input-adapter"

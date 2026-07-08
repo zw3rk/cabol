@@ -193,10 +193,24 @@ validates the redacted map proof-output row against
 delta, selected branch, Boolean-binary branch-return, Field-equality
 branch-return, static vector-length, byte-vector return, uint-vector
 return, byte-vector membership, uint-vector membership, byte-vector
-indexed-read, and uint-vector indexed-read follow-ups extend the default
-proof-runner replay matrix to seventy-six scenarios. A retained run
-validates 76 wrappers plus 76 embedded raw artifacts, with 152 exact
+indexed-read, uint-vector indexed-read, and read-only ledger vector
+follow-ups extend the default proof-runner replay matrix to seventy-eight
+scenarios. A retained run validates 78 wrappers plus 78 embedded raw
+artifacts, with 156 exact
 replays and zero generic entries.
+
+2026-07-08 Midnight read-only ledger vector replay follow-up:
+`verified-ledger-vector-success` now promotes
+`READ-ONLY-LEDGER-VECTOR-GENERATED.read_keys`, whose `LEDGER-STORAGE`
+contains `LEDGER-KEYS PIC X(32) USAGE IS OCTET-VECTOR OCCURS 3 TIMES`,
+through a redacted `ledgerSnapshots.ledger_keys` `Vector<Bytes<32>>`
+row and matching `vectorElements` return proof-output.
+`ledger-vector-count-mismatch` rejects a two-element snapshot in the
+local input adapter with
+`official-proof-runner-replay-vector-count-mismatch:input-adapter:ledgerSnapshots:ledger_keys`.
+The generated scenario indices are 76 and 77, but the default seed emits
+them as replay files 058 and 059 because the harness rotates by
+`(seed + iteration) mod scenario_count`.
 
 2026-07-08 Midnight map proof-output model-ownership follow-up: the
 positive disclosed map assignment/add/subtract proof-output preflight is
@@ -346,11 +360,12 @@ the first verified byte-vector `FUNCTION IDENTITY` replay that is not
 `OCTET-VECTOR LENGTH 5`, preserves the intrinsic-function source form,
 owns the `0102030405` public entry-argument scenario, and projects the
 return proof-output as `Bytes<5>`. The default proof-runner replay
-matrix is now seventy-six scenarios after the guarded delta, selected
+matrix is now seventy-eight scenarios after the guarded delta, selected
 branch, Boolean-binary branch-return, Field-equality branch-return,
 static vector-length, byte-vector return, uint-vector return,
 byte-vector membership, uint-vector membership, byte-vector indexed-read,
-and uint-vector indexed-read follow-ups, with 152 exact retained replay
+uint-vector indexed-read, and read-only ledger vector follow-ups, with
+156 exact retained replay
 entries.
 
 2026-07-04 Midnight vector follow-up: `LINKAGE SECTION` elementary
@@ -485,12 +500,13 @@ validates a structured Boolean `ledgerWrites/current_flag` proof output.
 `OCTET-VECTOR LENGTH 32` `CURRENT-KEY` / `THEN-KEY` / `ELSE-KEY`,
 preserves byte-vector semantic domains in typed scenario values, and
 validates the exact `Bytes<32>` branch proof output. The default
-proof-runner replay matrix is now 76 scenarios after the later
+proof-runner replay matrix is now 78 scenarios after the later
 Boolean-binary, Field-equality, static vector-length, byte-vector return,
 uint-vector return, byte-vector membership, uint-vector membership,
-byte-vector indexed-read, and uint-vector indexed-read replay ownership
+byte-vector indexed-read, uint-vector indexed-read, and read-only ledger
+vector replay ownership
 follow-ups; retained replay-file and production `cabol replay` validation
-cover 76 wrappers plus 76 raw artifacts, with 152 exact replays and zero
+cover 78 wrappers plus 78 raw artifacts, with 156 exact replays and zero
 generic entries.
 
 2026-07-04 Midnight packed byte-split follow-up:
@@ -4645,7 +4661,9 @@ ledger-write success, verified exact `Bytes<32>` disclosed ledger-write
 success, verified scalar Field disclosed ledger-write success, verified
 witness-backed hash-disclosure success, verified Boolean value constant
 return success, verified source-level constant-only `Uint<64>` arithmetic
-success, verified byte-vector read-only ledger success, scalar ledger
+success, verified byte-vector read-only ledger success, verified static
+vector read-only ledger success, ledger-vector count-mismatch failure,
+scalar ledger
 snapshot overflow rejection,
 byte-vector ledger snapshot exact-width rejection, and overwide public
 input rejection, then asserts the stable
@@ -4866,8 +4884,9 @@ a Midnight pure-hash model, a Midnight scalar disclosed ledger-write
 model, a Midnight exact byte-vector disclosed ledger-write model,
 Midnight scalar Field disclosed ledger-write model, a Midnight scalar
 Field `FUNCTION IDENTITY` assignment-return model, a Midnight scalar
-Boolean `FUNCTION IDENTITY` assignment-return model, Midnight scalar and
-byte-vector read-only ledger models, a Midnight fixed-byte constant
+Boolean `FUNCTION IDENTITY` assignment-return model, Midnight scalar,
+byte-vector, and static vector read-only ledger models, a Midnight
+fixed-byte constant
 return model, a Midnight source-level fixed-byte `STRING ... DELIMITED
 BY SIZE` concat model, a Midnight source-level exact-byte `LENGTH OF`
 model, a Midnight source-level fixed-byte `SLICE-BYTES` model, a
@@ -4897,7 +4916,8 @@ scalar, Midnight pure-hash, Midnight scalar disclosed ledger-write,
 Midnight exact byte-vector disclosed ledger-write, Midnight scalar Field
 disclosed ledger-write, Midnight scalar Field `FUNCTION IDENTITY`
 assignment-return, Midnight scalar Boolean `FUNCTION IDENTITY`
-assignment-return, Midnight scalar and byte-vector read-only ledger,
+assignment-return, Midnight scalar, byte-vector, and static vector
+read-only ledger,
 Midnight fixed-byte constant return, Midnight source-level fixed-byte
 `STRING ... DELIMITED BY SIZE` concat return, Midnight source-level
 exact-byte `LENGTH OF` return, Midnight source-level fixed-byte
@@ -4920,7 +4940,8 @@ checking the parsed compiler target and lowered Midnight intent. The
 generated replay-schema property now
 also compiles the scalar disclosed-write success, exact byte-vector
 disclosed-write success, scalar Field disclosed-write success, and the
-byte-vector read-only ledger success and exact-width failure scenarios,
+byte-vector read-only ledger success, static vector read-only ledger
+success, ledger-vector count-mismatch, and exact-width failure scenarios,
 the scalar Field identity success plus over-modulus and wrong-domain
 replay-validation scenarios, the scalar Boolean identity true/false
 success and wrong-domain replay-validation scenarios, the exact
@@ -4986,7 +5007,7 @@ map-proof, map-lookup fail-closed, and direct-emitter invalid replay
 files. The generated proof-runner replay-schema property now also
 checks proof-runner `machineDiagnostics` rows by stable phase, code,
 redaction status, section/name location metadata, artifact location, and
-contract/status/outcome for every one of its seventy-six scenarios. It
+contract/status/outcome for every one of its seventy-eight scenarios. It
 distinguishes zero-diagnostic verified successes, the two untrusted
 verification diagnostics for an unpinned runner, input-adapter
 validation failures including generated exact byte-vector short-input and
@@ -7031,7 +7052,8 @@ across static readiness, untrusted successful replay, verified successful
 replay, verified scalar disclosed-write replay, verified exact
 byte-vector disclosed-write replay, verified scalar Field
 disclosed-write replay, verified scalar read-only ledger replay, verified
-byte-vector read-only ledger replay,
+byte-vector read-only ledger replay, verified static vector read-only
+ledger replay,
 verified fixed-byte constant replay, verified Boolean value constant
 replay, verified scalar Field constant replay, verified source-level
 constant-only `Uint<64>` arithmetic replay,
@@ -7119,7 +7141,7 @@ proof-runner matrix now also report `exactReplay: true` when they are
 self-consistent and, for generated raw files, carry a
 `propertyReplay.scenario` marker that matches the known scenario
 expectation. The full generated proof-runner replay directory contains
-76 wrappers and 76 raw artifacts; production replay reports 152 exact
+78 wrappers and 78 raw artifacts; production replay reports 156 exact
 files and zero generic entries. Raw artifacts without the generated
 scenario marker still use shape-only matching and can remain generic
 when redaction leaves duplicate shapes. Production replay rejects
@@ -7156,8 +7178,9 @@ renderer/parser-roundtrip slice is in place for the Cardano scalar,
 Midnight pure-hash, Midnight scalar disclosed ledger write, Midnight
 exact byte-vector disclosed ledger write, Midnight scalar Field disclosed
 ledger write, Midnight exact byte-vector, `Uint<64>`, scalar Field, and
-Boolean `FUNCTION IDENTITY` assignment-return, Midnight scalar and
-byte-vector read-only ledger, Midnight fixed-byte constant return, and
+Boolean `FUNCTION IDENTITY` assignment-return, Midnight scalar,
+byte-vector, and static vector read-only ledger, Midnight fixed-byte
+constant return, and
 Midnight Boolean value constant return generated models. The first
 deterministic
 PBT-F invalid-profile renderer and ABI-boundary scenario slice now exists

@@ -3090,6 +3090,21 @@ let midnight_ledger_key_declaration =
     boundary_phase = Phase_input_adapter;
   }
 
+let midnight_ledger_keys_vector_declaration =
+  {
+    declaration_id = "model:decl:midnight:ledger-keys-vector";
+    source_name = "LEDGER-KEYS";
+    compact_name = "ledger_keys";
+    spelling =
+      spelling
+        "01 LEDGER-KEYS PIC X(32) USAGE IS OCTET-VECTOR OCCURS 3 TIMES.";
+    canonical_pic = Some "PIC X(32)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Public_ledger_snapshot;
+    boundary_phase = Phase_input_adapter;
+  }
+
 let midnight_account_nonce_declaration =
   {
     declaration_id = "model:decl:midnight:account-state:account-nonce";
@@ -8045,6 +8060,207 @@ let midnight_read_only_ledger_bytes_program () =
         {
           outcome_id = "model:outcome:midnight:read-only-ledger-bytes:program";
           return_value = Some "ledger_key";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_read_only_ledger_vector_program () =
+  let ledger_keys =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:ledger-keys";
+        compact_name = "ledger_keys";
+      }
+  in
+  let return_value =
+    Stmt_return
+      {
+        statement_id = "model:stmt:midnight:return-ledger-keys";
+        value = ledger_keys;
+        spelling = spelling "GOBACK RETURNING LEDGER-KEYS.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:read-keys";
+      source_name = "READ-KEYS";
+      compact_name = "read_keys";
+      public_arguments = [];
+      statements = [ return_value ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:read-keys:success";
+            return_value = Some "vectorElements";
+            ledger_writes = [];
+          };
+    }
+  in
+  let element element_id bytes_hex =
+    Scenario_bytes_hex
+      {
+        value_id =
+          Printf.sprintf
+            "model:value:midnight:read-only-ledger-vector:ledger-keys:%s"
+            element_id;
+        bytes_hex;
+        semantic_domain = Domain_byte_vector;
+        private_payload = false;
+      }
+  in
+  let vector_value suffix elements =
+    Scenario_vector_elements
+      {
+        value_id =
+          "model:value:midnight:read-only-ledger-vector:ledger-keys:" ^ suffix;
+        elements;
+        element_semantic_domain = Domain_byte_vector;
+        private_payload = false;
+      }
+  in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:read-only-ledger-vector:success";
+      scenario_name = "verified-ledger-vector-success";
+      entry_point = "read_keys";
+      boundary =
+        Boundary_ledger_snapshots
+          {
+            abi_fixture_name = "read-only-ledger-vector";
+            entry_name = "read_keys";
+          };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:read-only-ledger-vector:ledger-keys:success";
+            compact_name = "ledger_keys";
+            value =
+              vector_value "success"
+                [
+                  element "0"
+                    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+                  element "1"
+                    "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f";
+                  element "2"
+                    "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f";
+                ];
+            declaration = midnight_ledger_keys_vector_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:read-only-ledger-vector:scenario:success";
+            return_value = Some "vectorElements";
+            ledger_writes = [];
+          };
+    }
+  in
+  let count_mismatch_scenario =
+    {
+      scenario_id =
+        "model:scenario:midnight:read-only-ledger-vector:count-mismatch";
+      scenario_name = "ledger-vector-count-mismatch";
+      entry_point = "read_keys";
+      boundary =
+        Boundary_ledger_snapshots
+          {
+            abi_fixture_name = "read-only-ledger-vector";
+            entry_name = "read_keys";
+          };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:read-only-ledger-vector:ledger-keys:count-mismatch";
+            compact_name = "ledger_keys";
+            value =
+              vector_value "count-mismatch"
+                [
+                  element "count-mismatch:0"
+                    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+                  element "count-mismatch:1"
+                    "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f";
+                ];
+            declaration = midnight_ledger_keys_vector_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_failure
+          {
+            failure_id =
+              "model:failure:midnight:read-only-ledger-vector:ledger-keys:count-mismatch";
+            phase = Phase_input_adapter;
+            diagnostic_code =
+              "official-proof-runner-replay-vector-count-mismatch";
+            source_construct = "ledgerSnapshots:ledger_keys";
+            private_data_must_be_redacted = false;
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:read-only-ledger-vector";
+    contract_name = "READ-ONLY-LEDGER-VECTOR-GENERATED";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id =
+            "model:division:midnight:read-only-vector:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:read-only-vector:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:read-only-vector:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:read-only-vector:ledger-storage";
+                section_kind = Ledger_storage_section;
+                declarations = [ midnight_ledger_keys_vector_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id =
+            "model:division:midnight:read-only-vector:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:read-only-vector:entry";
+                section_kind = Linkage_section;
+                declarations = [];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations = [ midnight_ledger_keys_vector_declaration ];
+    entry_points = [ entry ];
+    scenarios = [ success_scenario; count_mismatch_scenario ];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id =
+            "model:outcome:midnight:read-only-ledger-vector:program";
+          return_value = Some "vectorElements";
           ledger_writes = [];
         };
   }

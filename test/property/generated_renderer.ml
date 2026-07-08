@@ -2249,7 +2249,15 @@ let render_midnight_read_only_ledger_program program =
                   | Some ledger_declaration
                     when ledger_declaration.privacy_role
                          = Model.Public_ledger_snapshot -> (
-                      match render_declaration ledger_declaration with
+                      let rendered_declaration =
+                        if Model.source_mentions ledger_declaration "OCCURS"
+                        then
+                          Ok
+                            (String.trim
+                               ledger_declaration.Model.spelling.source_text)
+                        else render_declaration ledger_declaration
+                      in
+                      match rendered_declaration with
                       | Ok ledger_line ->
                           let source =
                             concat_lines

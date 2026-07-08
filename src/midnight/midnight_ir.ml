@@ -483,7 +483,7 @@ let compact_type_of_description (desc : data_description) =
 let compact_type_of_storage_description storage (desc : data_description) =
   let value_type = compact_type_of_description desc in
   match (storage, desc.occurs, desc.map_of) with
-  | Linkage, Some _, None ->
+  | (Linkage | Ledger), Some _, None ->
       {
         value_type with
         compact_type = Printf.sprintf "Vector<%s>" value_type.compact_type;

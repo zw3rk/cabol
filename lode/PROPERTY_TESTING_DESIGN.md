@@ -372,7 +372,11 @@ framework work. The phase sections below remain the full specification.
    `ledgerSnapshots` replay row, qualified group-leaf read-only ledger
    success with replay under compact leaf name `account_nonce` and
    proof-runner input-contract preservation of
-   `sourceName: ACCOUNT-NONCE` / `groupPath: [ACCOUNT-STATE]`, scalar
+   `sourceName: ACCOUNT-NONCE` / `groupPath: [ACCOUNT-STATE]`, verified
+   read-only ledger static `Vector<Bytes<32>>` success with a
+   `ledgerSnapshots.ledger_keys` `vectorElements` row and matching
+   return proof-output, read-only ledger vector count-mismatch rejection,
+   scalar
    ledger snapshot overflow
    rejection, byte-vector ledger snapshot exact-width rejection,
    overwide public-input rejection, invalid replay JSON, non-object
@@ -395,8 +399,8 @@ framework work. The phase sections below remain the full specification.
    evidence. It
    also checks the replay artifact's top-level selected external contract
    decision for stable ledger-v8 / ZKIR 2.1 proof-tool and proof-runner
-   contracts. The default generated count is now seventy-six so the
-   default run covers all seventy-six deterministic replay-schema
+   contracts. The default generated count is now seventy-eight so the
+   default run covers all seventy-eight deterministic replay-schema
    scenarios, including scalar Field disclosed-write replay, selected
    same-target Field, Boolean, and exact `Bytes<32>` branch
    ledger-write replay, exact
@@ -701,9 +705,10 @@ framework work. The phase sections below remain the full specification.
    `PURE-UINT-VECTOR-RETURN-GENERATED`,
    `PURE-VECTOR-INCLUDES-OFFICIAL`,
    `PURE-UINT-VECTOR-INCLUDES-GENERATED`, and
-   `PURE-VECTOR-INDEX-OFFICIAL`, and
-   `PURE-UINT-VECTOR-INDEX-GENERATED`; the full seventy-six-scenario
-   proof-runner replay-file property reports 152 supported files, 152
+   `PURE-VECTOR-INDEX-OFFICIAL`,
+   `PURE-UINT-VECTOR-INDEX-GENERATED`, and
+   `READ-ONLY-LEDGER-VECTOR-GENERATED`; the full seventy-eight-scenario
+   proof-runner replay-file property reports 156 supported files, 156
    exact replays, and zero generic raw shapes. Legacy raw proof-runner
    artifacts without `propertyReplay.scenario` still fall back to
    shape-only matching and may remain generic when redaction leaves the
@@ -2126,7 +2131,7 @@ declaration/ABI-name breadth remains.
 PBT-G has its first positive parser/lowerer intent guard, the current
 generated invalid machine diagnostic roundtrip guard across source and
 non-source replay locations, proof-runner replay-schema machine
-diagnostic row assertions for the current seventy-six replay
+diagnostic row assertions for the current seventy-eight replay
 scenarios, including the selected same-target scalar Field, Boolean, and
 exact `Bytes<32>` branch ledger-write replay cases, the complete
 generated bulletin-board bundle and
@@ -2173,7 +2178,7 @@ followed by fixed-byte reconstruction. The renderer emits COBOL source
 for both, the real parser/lowerer roundtrip checks their statement
 intent, the official IrSource checks assert delimiter equality and fixed
 `slice-output` / `bytes-concat-output` shapes, and the replay-schema /
-determinism matrix now has seventy-six scenarios including
+determinism matrix now has seventy-eight scenarios including
 `verified-byte5-identity-success` for a generated
 `OCTET-VECTOR LENGTH 5` `FUNCTION IDENTITY` checked-copy replay,
 `verified-runtime-string-delimiter-success` and
@@ -2241,7 +2246,7 @@ indexed-read return family with `numbers = [7, 8, 9]`, `input_idx=2`,
 return `8`.
 Production
 `cabol replay` now exact-recognizes generated raw proof-runner artifacts
-for the full seventy-six-scenario matrix when the generated raw artifact
+for the full seventy-eight-scenario matrix when the generated raw artifact
 carries `propertyReplay.scenario`; legacy raw artifacts without that
 marker still use shape-only matching and can remain generic when
 redaction leaves duplicate shapes.
@@ -2264,6 +2269,7 @@ redaction leaves duplicate shapes.
 | PBT-B/E/G/H/J addendum | Shipped | static vector length replay ownership | Keep `verified-vector-length-success` as generated official-direct replay coverage for the already-lowered `PURE-VECTOR-LENGTH-OFFICIAL.run` source shape. The model renders `ALLOWED-KEYS PIC X(32) USAGE IS OCTET-VECTOR OCCURS 3 TIMES`, computes `LENGTH OF ALLOWED-KEYS`, derives the redacted `vectorElements` public input row from `inputAdapterContract`, checks `occursCount` and `Vector<Bytes<32>>` element metadata, derives the `Uint<64>` return value `3` from `proofPlan.localProofOutputs`, and exact-recognizes wrapper/raw production replay artifacts. This is static vector-length replay ownership, not broad dynamic vector semantics. | `generated-model-skeleton`, `generated-model-invariants`, `generated-model-positive-renderers`, `midnight-proof-runner-replay-schema --seed 69 --count 1`, `midnight-proof-runner-replay-determinism --seed 69 --count 1`, `midnight-proof-runner-replay-schema --count 74`, and `midnight-proof-runner-replay-file` over a retained 74-scenario directory pass. Production replay exact-recognizes 148 supported wrapper/raw proof-runner files with zero generic entries. |
 | PBT-B/E/G/H/J addendum | Shipped | static vector return replay ownership | Keep `verified-vector-return-success` as generated official-direct replay coverage for the already-lowered `PURE-VECTOR-RETURN-OFFICIAL.run` source shape. The model renders `ALLOWED-KEYS PIC X(32) USAGE IS OCTET-VECTOR OCCURS 3 TIMES` and `GOBACK RETURNING ALLOWED-KEYS`; derives the redacted `allowed_keys : Vector<Bytes<32>>` replay input row from `inputAdapterContract`; checks `occursCount`, `vectorElementType: Bytes<32>`, and `payloadShape: vectorElements`; derives the returned `vectorElements` proof output from `proofPlan.localProofOutputs`; and exact-recognizes wrapper/raw production replay artifacts. This is static public byte-vector return replay ownership, not broad dynamic vector generation or non-byte vector replay widening. | `generated-model-skeleton`, `generated-model-invariants`, `generated-model-positive-renderers`, `midnight-proof-runner-replay-schema --seed 74 --count 1`, `midnight-proof-runner-replay-schema --count 75`, `midnight-proof-runner-replay-file` over a retained 75-scenario directory, and production `cabol replay --replay-input <dir> --replay-json` pass. Production replay exact-recognizes 150 supported wrapper/raw proof-runner files with zero generic entries. |
 | PBT-B/E/G/H/J addendum | Shipped | static uint vector return replay ownership | Keep `verified-uint-vector-return-success` as generated official-direct replay coverage for the already-lowered `PURE-UINT-VECTOR-RETURN-GENERATED.run` source shape. The model renders `NUMBERS PIC 9 OCCURS 3 TIMES` and `GOBACK RETURNING NUMBERS`; derives the redacted `numbers : Vector<Uint<64>>` replay input row from `inputAdapterContract`; checks `occursCount`, `vectorElementType: Uint<64>`, `vectorElementKind: uint`, and `payloadShape: vectorElements`; derives the returned integer `vectorElements` proof output from `proofPlan.localProofOutputs`; extends generated ABI value validation beyond byte-vector elements; and exact-recognizes wrapper/raw production replay artifacts. This is static public numeric-vector return replay ownership, not broad dynamic vector generation, non-`Uint<64>` numeric vectors, or arithmetic over vector elements. | `generated-model-skeleton`, `generated-model-invariants`, `generated-model-positive-renderers`, `midnight-proof-runner-replay-schema --seed 75 --count 1`, `midnight-proof-runner-replay-schema --count 76`, `midnight-proof-runner-replay-file` over a retained 76-scenario directory, and production `cabol replay --replay-input <dir> --replay-json` pass. Production replay exact-recognizes 152 supported wrapper/raw proof-runner files with zero generic entries. |
+| PBT-B/E/G/H/J addendum | Shipped | read-only ledger vector replay ownership | Keep `verified-ledger-vector-success` and `ledger-vector-count-mismatch` as generated official-direct replay coverage for the rendered `READ-ONLY-LEDGER-VECTOR-GENERATED.read_keys` source shape. The model renders `LEDGER-KEYS PIC X(32) USAGE IS OCTET-VECTOR OCCURS 3 TIMES` in `LEDGER-STORAGE` and `GOBACK RETURNING LEDGER-KEYS`; derives the redacted `ledger_keys : Vector<Bytes<32>>` ledger snapshot row from `inputAdapterContract`; checks `payloadShape: vectorElements`, `occursCount: 3`, `vectorElementType: Bytes<32>`, `vectorElementKind: bytes`, and ledger-snapshot redaction; derives the returned byte-vector `vectorElements` proof output from `proofPlan.localProofOutputs`; rejects a two-element replay snapshot as `official-proof-runner-replay-vector-count-mismatch:input-adapter:ledgerSnapshots:ledger_keys`; and exact-recognizes wrapper/raw production replay artifacts for both success and count-mismatch cases. Scenario indices 76 and 77 appear as files/iterations 058 and 059 under the default seed because the harness rotates by `(seed + iteration) mod scenario_count`; docs should name scenario IDs rather than assuming file number equals scenario index. This is static read-only ledger vector return replay ownership, not dynamic ledger-vector generation or map lookup promotion. | `generated-model-skeleton`, `generated-model-invariants`, `generated-model-positive-renderers`, focused `midnight-proof-runner-replay-schema --seed 76 --count 1`, focused `midnight-proof-runner-replay-schema --seed 77 --count 1`, focused determinism for seeds 76/77, full `midnight-proof-runner-replay-schema --count 78`, full `midnight-proof-runner-replay-determinism --count 78`, `midnight-proof-runner-replay-file` over a retained 78-scenario directory, and production `cabol replay --replay-input <dir> --replay-json` pass. Production replay exact-recognizes 156 supported wrapper/raw proof-runner files with zero generic entries. |
 | PBT-B/E/G/H/J addendum | Shipped | static vector membership replay ownership | Keep `verified-vector-includes-success` as generated official-direct replay coverage for the already-lowered `PURE-VECTOR-INCLUDES-OFFICIAL.run` source shape. The model renders `ALLOWED-KEYS PIC X(32) USAGE IS OCTET-VECTOR OCCURS 3 TIMES`, public `ACCOUNT-KEY PIC X(32) USAGE IS OCTET-VECTOR`, `IF ALLOWED-KEYS CONTAINS ACCOUNT-KEY`, and Boolean `GOBACK RETURNING` arms; derives `allowed_keys` as `Vector<Bytes<32>>` / `vectorElements` plus `account_key` as the exact `Bytes<32>` needle from the typed generated scenario; checks vector and needle boundary metadata; derives the Boolean return from `proofPlan.localProofOutputs`; and exact-recognizes wrapper/raw production replay artifacts. This is static vector membership replay ownership, not broad dynamic vector generation. | `generated-model-skeleton`, `generated-model-invariants`, `generated-model-positive-renderers`, `midnight-proof-runner-replay-schema --seed 70 --count 1`, `midnight-proof-runner-replay-determinism --seed 70 --count 1`, `midnight-proof-runner-replay-schema --count 74`, and `midnight-proof-runner-replay-file` over a retained 74-scenario directory pass. Production replay exact-recognizes 148 supported wrapper/raw proof-runner files with zero generic entries. |
 | PBT-B/E/G/H/J addendum | Shipped | static uint vector membership replay ownership | Keep `verified-uint-vector-includes-success` as generated official-direct replay coverage for the already-lowered `Vector<Uint<64>>.includes(Uint<64>)` source shape. The model renders `NUMBERS PIC 9 OCCURS 3 TIMES`, public `NEEDLE PIC 9`, `IF NUMBERS CONTAINS NEEDLE`, and Boolean `GOBACK RETURNING` arms; derives `numbers` as `Vector<Uint<64>>` / `vectorElements` with `[7, 8, 9]` plus `needle = 8` from the typed generated scenario; checks vector and needle boundary metadata; derives the Boolean return from `proofPlan.localProofOutputs`; and exact-recognizes wrapper/raw production replay artifacts for `PURE-UINT-VECTOR-INCLUDES-GENERATED`. This is static numeric vector membership replay ownership, not broad dynamic vector generation. | `generated-model-skeleton`, `generated-model-invariants`, `generated-model-positive-renderers`, `midnight-proof-runner-replay-schema --seed 72 --count 1`, `midnight-proof-runner-replay-schema --count 74`, `midnight-proof-runner-replay-file` over a retained 74-scenario directory, and production `cabol replay --replay-input <dir> --replay-json` pass. Production replay exact-recognizes 148 supported wrapper/raw proof-runner files with zero generic entries. |
 | PBT-B/E/G/H/J addendum | Shipped | static vector indexed-read replay ownership | Keep `verified-vector-index-success` as generated official-direct replay coverage for the already-lowered `PURE-VECTOR-INDEX-OFFICIAL.run` source shape. The model renders `ALLOWED-KEYS PIC X(32) USAGE IS OCTET-VECTOR OCCURS 3 TIMES`, public `INPUT-IDX PIC 9`, `MOVE ALLOWED-KEYS(INPUT-IDX) TO SELECTED-KEY`, and `GOBACK RETURNING SELECTED-KEY`; derives `allowed_keys` as `Vector<Bytes<32>>` / `vectorElements` plus `input_idx=2` from the typed generated scenario; checks vector boundary metadata; derives the selected second `Bytes<32>` return from `proofPlan.localProofOutputs`; and exact-recognizes wrapper/raw production replay artifacts. This indexed-read row itself is not broad dynamic vector generation or membership semantics. | `generated-model-skeleton`, `generated-model-invariants`, `generated-model-positive-renderers`, `midnight-proof-runner-replay-schema --seed 71 --count 1`, `midnight-proof-runner-replay-determinism --seed 71 --count 1`, `midnight-proof-runner-replay-schema --count 74`, and `midnight-proof-runner-replay-file` over a retained 74-scenario directory pass. Production replay exact-recognizes 148 supported wrapper/raw proof-runner files with zero generic entries. |
@@ -2330,11 +2336,12 @@ contracts plus `PURE-GUARDED-UINT-INCREMENT-OFFICIAL`,
 `MAP-LEDGER-WRITE`, `PURE-BOOLEAN-BINARY-OFFICIAL`,
 `PURE-FIELD-EQUALITY-OFFICIAL`, `PURE-VECTOR-LENGTH-OFFICIAL`,
 `PURE-VECTOR-INCLUDES-OFFICIAL`, `PURE-UINT-VECTOR-INCLUDES-GENERATED`,
-`PURE-VECTOR-INDEX-OFFICIAL`, `PURE-UINT-VECTOR-INDEX-GENERATED`, and
+`PURE-VECTOR-INDEX-OFFICIAL`, `PURE-UINT-VECTOR-INDEX-GENERATED`,
+`READ-ONLY-LEDGER-VECTOR-GENERATED`, and
 `PURE-VECTOR-RETURN-OFFICIAL`, and
 `PURE-UINT-VECTOR-RETURN-GENERATED`; the
-full seventy-six-scenario proof-runner replay directory has 76 wrappers
-and 76 raw artifacts, with 152 exact replays and zero
+full seventy-eight-scenario proof-runner replay directory has 78 wrappers
+and 78 raw artifacts, with 156 exact replays and zero
 generic replay entries after generated raw artifacts started persisting
 `propertyReplay.scenario`. Production replay summaries now also
 publish additive file-count aliases plus `exactReplayCount` and
