@@ -3872,6 +3872,47 @@ let midnight_vector_length_output_declaration =
     boundary_phase = Phase_source_only;
   }
 
+let midnight_vector_index_source_declaration =
+  {
+    declaration_id = "model:decl:midnight:vector-index:allowed-keys";
+    source_name = "ALLOWED-KEYS";
+    compact_name = "allowed_keys";
+    spelling =
+      spelling
+        "05 ALLOWED-KEYS PIC X(32) USAGE IS OCTET-VECTOR OCCURS 3 TIMES.";
+    canonical_pic = Some "PIC X(32)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_vector_index_position_declaration =
+  {
+    declaration_id = "model:decl:midnight:vector-index:input-idx";
+    source_name = "INPUT-IDX";
+    compact_name = "input_idx";
+    spelling = spelling "05 INPUT-IDX PIC 9.";
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_vector_index_selected_declaration =
+  {
+    declaration_id = "model:decl:midnight:vector-index:selected-key";
+    source_name = "SELECTED-KEY";
+    compact_name = "selected_key";
+    spelling = spelling "01 SELECTED-KEY OCTET-VECTOR LENGTH 32.";
+    canonical_pic = Some "PIC X(32)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
 let midnight_slice_source_declaration =
   {
     declaration_id = "model:decl:midnight:fixed-byte-slice:source-value";
@@ -9456,6 +9497,217 @@ let midnight_vector_length_program () =
         {
           outcome_id = "model:outcome:midnight:vector-length:program";
           return_value = Some "3";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_vector_index_program () =
+  let allowed_keys =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:vector-index:allowed-keys";
+        compact_name = "allowed_keys";
+      }
+  in
+  let input_idx =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:vector-index:input-idx";
+        compact_name = "input_idx";
+      }
+  in
+  let selected_key =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:vector-index:selected-key";
+        compact_name = "selected_key";
+      }
+  in
+  let indexed_read =
+    Expr_index_access
+      {
+        expression_id = "model:expr:midnight:vector-index:index-access";
+        receiver = allowed_keys;
+        index = input_idx;
+        semantic_domain = Domain_byte_vector;
+      }
+  in
+  let assign =
+    Stmt_assign
+      {
+        statement_id = "model:stmt:midnight:vector-index:move-selected";
+        target = selected_key;
+        source = indexed_read;
+        spelling = spelling "MOVE ALLOWED-KEYS(INPUT-IDX) TO SELECTED-KEY.";
+      }
+  in
+  let return_value =
+    Stmt_return
+      {
+        statement_id = "model:stmt:midnight:vector-index:return";
+        value = selected_key;
+        spelling = spelling "GOBACK RETURNING SELECTED-KEY.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:vector-index:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments =
+        [
+          midnight_vector_index_source_declaration;
+          midnight_vector_index_position_declaration;
+        ];
+      statements = [ assign; return_value ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:vector-index:success";
+            return_value =
+              Some
+                "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f";
+            ledger_writes = [];
+          };
+    }
+  in
+  let element element_id bytes_hex =
+    Scenario_bytes_hex
+      {
+        value_id =
+          Printf.sprintf
+            "model:value:midnight:vector-index:allowed-keys:%s" element_id;
+        bytes_hex;
+        semantic_domain = Domain_byte_vector;
+        private_payload = false;
+      }
+  in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:vector-index:success";
+      scenario_name = "verified-vector-index-success";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "vector-index"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:vector-index:allowed-keys:success";
+            compact_name = "allowed_keys";
+            value =
+              Scenario_vector_elements
+                {
+                  value_id =
+                    "model:value:midnight:vector-index:allowed-keys:success";
+                  elements =
+                    [
+                      element "0"
+                        "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+                      element "1"
+                        "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f";
+                      element "2"
+                        "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f";
+                    ];
+                  element_semantic_domain = Domain_byte_vector;
+                  private_payload = false;
+                };
+            declaration = midnight_vector_index_source_declaration;
+          };
+          {
+            input_id =
+              "model:input:midnight:vector-index:input-idx:success";
+            compact_name = "input_idx";
+            value =
+              Scenario_integer
+                {
+                  value_id =
+                    "model:value:midnight:vector-index:input-idx:success";
+                  value = 2;
+                };
+            declaration = midnight_vector_index_position_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:vector-index:scenario";
+            return_value =
+              Some
+                "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:vector-index";
+    contract_name = "PURE-VECTOR-INDEX-OFFICIAL";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id = "model:division:midnight:vector-index:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:vector-index:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:vector-index:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:vector-index:working-storage";
+                section_kind = Working_storage_section;
+                declarations = [ midnight_vector_index_selected_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:vector-index:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id = "model:section:midnight:vector-index:entry";
+                section_kind = Linkage_section;
+                declarations =
+                  [
+                    midnight_vector_index_source_declaration;
+                    midnight_vector_index_position_declaration;
+                  ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [
+        midnight_vector_index_selected_declaration;
+        midnight_vector_index_source_declaration;
+        midnight_vector_index_position_declaration;
+      ];
+    entry_points = [ entry ];
+    scenarios = [ success_scenario ];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:vector-index:program";
+          return_value =
+            Some
+              "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f";
           ledger_writes = [];
         };
   }

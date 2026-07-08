@@ -3437,9 +3437,19 @@ let render_midnight_fixed_byte_index_program program =
                  && return_declaration.privacy_role = Model.Local_scratch
                  && return_declaration.semantic_domain = Model.Domain_byte_vector
             -> (
+              let render_index_source_argument source_argument =
+                if
+                  String.equal program.program_id
+                    "model:program:midnight:vector-index"
+                then
+                  Ok
+                    ("    "
+                    ^ String.trim source_argument.Model.spelling.source_text)
+                else render_declaration ~level:"    05" source_argument
+              in
               match
                 ( render_declaration return_declaration,
-                  render_declaration ~level:"    05" source_argument,
+                  render_index_source_argument source_argument,
                   render_declaration ~level:"    05" index_argument )
               with
               | Ok return_line, Ok source_line, Ok index_line ->
@@ -4473,6 +4483,7 @@ let render_midnight_program program =
   else if
     String.equal program.Model.program_id
       "model:program:midnight:fixed-byte-index"
+    || String.equal program.Model.program_id "model:program:midnight:vector-index"
   then render_midnight_fixed_byte_index_program program
   else if
     String.equal program.Model.program_id

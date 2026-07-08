@@ -3919,6 +3919,8 @@ let proof_runner_raw_expectations =
       "PURE-FIELD-EQUALITY-OFFICIAL";
     proof_runner_verified ~scenario:"verified-vector-length-success"
       "PURE-VECTOR-LENGTH-OFFICIAL";
+    proof_runner_verified ~scenario:"verified-vector-index-success"
+      "PURE-VECTOR-INDEX-OFFICIAL";
     proof_runner_input_failure ~scenario:"byte-identity-short-input"
       "PURE-IDENTITY-OFFICIAL" "input-adapter"
       "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:source_value"
