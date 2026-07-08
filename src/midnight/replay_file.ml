@@ -3921,6 +3921,8 @@ let proof_runner_raw_expectations =
       "PURE-VECTOR-LENGTH-OFFICIAL";
     proof_runner_verified ~scenario:"verified-vector-includes-success"
       "PURE-VECTOR-INCLUDES-OFFICIAL";
+    proof_runner_verified ~scenario:"verified-uint-vector-includes-success"
+      "PURE-UINT-VECTOR-INCLUDES-GENERATED";
     proof_runner_verified ~scenario:"verified-vector-index-success"
       "PURE-VECTOR-INDEX-OFFICIAL";
     proof_runner_input_failure ~scenario:"byte-identity-short-input"

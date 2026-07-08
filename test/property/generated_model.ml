@@ -3903,6 +3903,32 @@ let midnight_vector_includes_needle_declaration =
     boundary_phase = Phase_input_adapter;
   }
 
+let midnight_uint_vector_includes_source_declaration =
+  {
+    declaration_id = "model:decl:midnight:uint-vector-includes:numbers";
+    source_name = "NUMBERS";
+    compact_name = "numbers";
+    spelling = spelling "05 NUMBERS PIC 9 OCCURS 3 TIMES.";
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_uint_vector_includes_needle_declaration =
+  {
+    declaration_id = "model:decl:midnight:uint-vector-includes:needle";
+    source_name = "NEEDLE";
+    compact_name = "needle";
+    spelling = spelling "05 NEEDLE PIC 9.";
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
 let midnight_vector_index_source_declaration =
   {
     declaration_id = "model:decl:midnight:vector-index:allowed-keys";
@@ -9736,6 +9762,212 @@ let midnight_vector_includes_program () =
       Expect_success
         {
           outcome_id = "model:outcome:midnight:vector-includes:program";
+          return_value = Some "true";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_uint_vector_includes_program () =
+  let numbers =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:uint-vector-includes:numbers";
+        compact_name = "numbers";
+      }
+  in
+  let needle =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:uint-vector-includes:needle";
+        compact_name = "needle";
+      }
+  in
+  let contains_needle =
+    Expr_intrinsic_call
+      {
+        expression_id =
+          "model:expr:midnight:uint-vector-includes:contains-needle";
+        spelling = spelling "NUMBERS CONTAINS NEEDLE";
+        intrinsic_name = "CONTAINS";
+        arguments = [ numbers; needle ];
+        semantic_domain = Domain_boolean;
+      }
+  in
+  let return_true =
+    Stmt_return
+      {
+        statement_id =
+          "model:stmt:midnight:uint-vector-includes:return-true";
+        value =
+          Expr_boolean
+            {
+              expression_id =
+                "model:expr:midnight:uint-vector-includes:true-value";
+              value = true;
+            };
+        spelling = spelling "GOBACK RETURNING TRUE.";
+      }
+  in
+  let return_false =
+    Stmt_return
+      {
+        statement_id =
+          "model:stmt:midnight:uint-vector-includes:return-false";
+        value =
+          Expr_boolean
+            {
+              expression_id =
+                "model:expr:midnight:uint-vector-includes:false-value";
+              value = false;
+            };
+        spelling = spelling "GOBACK RETURNING FALSE.";
+      }
+  in
+  let branch =
+    Stmt_if
+      {
+        statement_id = "model:stmt:midnight:uint-vector-includes:branch";
+        condition = contains_needle;
+        then_statements = [ return_true ];
+        else_statements = [ return_false ];
+        spelling =
+          spelling
+            "IF NUMBERS CONTAINS NEEDLE GOBACK RETURNING TRUE ELSE GOBACK \
+             RETURNING FALSE END-IF";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:uint-vector-includes:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments =
+        [
+          midnight_uint_vector_includes_source_declaration;
+          midnight_uint_vector_includes_needle_declaration;
+        ];
+      statements = [ branch ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:uint-vector-includes:success";
+            return_value = Some "true";
+            ledger_writes = [];
+          };
+    }
+  in
+  let element element_id value =
+    Scenario_integer
+      {
+        value_id =
+          Printf.sprintf
+            "model:value:midnight:uint-vector-includes:numbers:%s"
+            element_id;
+        value;
+      }
+  in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:uint-vector-includes:success";
+      scenario_name = "verified-uint-vector-includes-success";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "uint-vector-includes"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:uint-vector-includes:numbers:success";
+            compact_name = "numbers";
+            value =
+              Scenario_vector_elements
+                {
+                  value_id =
+                    "model:value:midnight:uint-vector-includes:numbers:success";
+                  elements = [ element "0" 7; element "1" 8; element "2" 9 ];
+                  element_semantic_domain = Domain_integer;
+                  private_payload = false;
+                };
+            declaration = midnight_uint_vector_includes_source_declaration;
+          };
+          {
+            input_id =
+              "model:input:midnight:uint-vector-includes:needle:success";
+            compact_name = "needle";
+            value =
+              Scenario_integer
+                {
+                  value_id =
+                    "model:value:midnight:uint-vector-includes:needle:success";
+                  value = 8;
+                };
+            declaration = midnight_uint_vector_includes_needle_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:uint-vector-includes:scenario";
+            return_value = Some "true";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:uint-vector-includes";
+    contract_name = "PURE-UINT-VECTOR-INCLUDES-GENERATED";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id =
+            "model:division:midnight:uint-vector-includes:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:uint-vector-includes:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:uint-vector-includes:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:uint-vector-includes:entry";
+                section_kind = Linkage_section;
+                declarations =
+                  [
+                    midnight_uint_vector_includes_source_declaration;
+                    midnight_uint_vector_includes_needle_declaration;
+                  ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [
+        midnight_uint_vector_includes_source_declaration;
+        midnight_uint_vector_includes_needle_declaration;
+      ];
+    entry_points = [ entry ];
+    scenarios = [ success_scenario ];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:uint-vector-includes:program";
           return_value = Some "true";
           ledger_writes = [];
         };

@@ -4534,6 +4534,8 @@ let render_midnight_program program =
   else if
     String.equal program.Model.program_id
       "model:program:midnight:vector-includes"
+    || String.equal program.Model.program_id
+         "model:program:midnight:uint-vector-includes"
   then render_midnight_vector_includes_program program
   else if
     String.equal program.Model.program_id
