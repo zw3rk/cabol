@@ -3970,6 +3970,45 @@ let midnight_vector_index_selected_declaration =
     boundary_phase = Phase_source_only;
   }
 
+let midnight_uint_vector_index_source_declaration =
+  {
+    declaration_id = "model:decl:midnight:uint-vector-index:numbers";
+    source_name = "NUMBERS";
+    compact_name = "numbers";
+    spelling = spelling "05 NUMBERS PIC 9 OCCURS 3 TIMES.";
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_uint_vector_index_position_declaration =
+  {
+    declaration_id = "model:decl:midnight:uint-vector-index:input-idx";
+    source_name = "INPUT-IDX";
+    compact_name = "input_idx";
+    spelling = spelling "05 INPUT-IDX PIC 9.";
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_uint_vector_index_selected_declaration =
+  {
+    declaration_id = "model:decl:midnight:uint-vector-index:selected-number";
+    source_name = "SELECTED-NUMBER";
+    compact_name = "selected_number";
+    spelling = spelling "01 SELECTED-NUMBER PIC 9.";
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
 let midnight_slice_source_declaration =
   {
     declaration_id = "model:decl:midnight:fixed-byte-slice:source-value";
@@ -10180,6 +10219,203 @@ let midnight_vector_index_program () =
           return_value =
             Some
               "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_uint_vector_index_program () =
+  let numbers =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:uint-vector-index:numbers";
+        compact_name = "numbers";
+      }
+  in
+  let input_idx =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:uint-vector-index:input-idx";
+        compact_name = "input_idx";
+      }
+  in
+  let selected_number =
+    Expr_variable
+      {
+        expression_id =
+          "model:expr:midnight:uint-vector-index:selected-number";
+        compact_name = "selected_number";
+      }
+  in
+  let indexed_read =
+    Expr_index_access
+      {
+        expression_id = "model:expr:midnight:uint-vector-index:index-access";
+        receiver = numbers;
+        index = input_idx;
+        semantic_domain = Domain_integer;
+      }
+  in
+  let assign =
+    Stmt_assign
+      {
+        statement_id = "model:stmt:midnight:uint-vector-index:move-selected";
+        target = selected_number;
+        source = indexed_read;
+        spelling = spelling "MOVE NUMBERS(INPUT-IDX) TO SELECTED-NUMBER.";
+      }
+  in
+  let return_value =
+    Stmt_return
+      {
+        statement_id = "model:stmt:midnight:uint-vector-index:return";
+        value = selected_number;
+        spelling = spelling "GOBACK RETURNING SELECTED-NUMBER.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:uint-vector-index:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments =
+        [
+          midnight_uint_vector_index_source_declaration;
+          midnight_uint_vector_index_position_declaration;
+        ];
+      statements = [ assign; return_value ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:uint-vector-index:success";
+            return_value = Some "8";
+            ledger_writes = [];
+          };
+    }
+  in
+  let element element_id value =
+    Scenario_integer
+      {
+        value_id =
+          Printf.sprintf "model:value:midnight:uint-vector-index:numbers:%s"
+            element_id;
+        value;
+      }
+  in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:uint-vector-index:success";
+      scenario_name = "verified-uint-vector-index-success";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "uint-vector-index"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id = "model:input:midnight:uint-vector-index:numbers:success";
+            compact_name = "numbers";
+            value =
+              Scenario_vector_elements
+                {
+                  value_id =
+                    "model:value:midnight:uint-vector-index:numbers:success";
+                  elements = [ element "0" 7; element "1" 8; element "2" 9 ];
+                  element_semantic_domain = Domain_integer;
+                  private_payload = false;
+                };
+            declaration = midnight_uint_vector_index_source_declaration;
+          };
+          {
+            input_id =
+              "model:input:midnight:uint-vector-index:input-idx:success";
+            compact_name = "input_idx";
+            value =
+              Scenario_integer
+                {
+                  value_id =
+                    "model:value:midnight:uint-vector-index:input-idx:success";
+                  value = 2;
+                };
+            declaration = midnight_uint_vector_index_position_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:uint-vector-index:scenario";
+            return_value = Some "8";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:uint-vector-index";
+    contract_name = "PURE-UINT-VECTOR-INDEX-GENERATED";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id =
+            "model:division:midnight:uint-vector-index:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:uint-vector-index:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:uint-vector-index:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:uint-vector-index:working-storage";
+                section_kind = Working_storage_section;
+                declarations = [ midnight_uint_vector_index_selected_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id =
+            "model:division:midnight:uint-vector-index:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id = "model:section:midnight:uint-vector-index:entry";
+                section_kind = Linkage_section;
+                declarations =
+                  [
+                    midnight_uint_vector_index_source_declaration;
+                    midnight_uint_vector_index_position_declaration;
+                  ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [
+        midnight_uint_vector_index_selected_declaration;
+        midnight_uint_vector_index_source_declaration;
+        midnight_uint_vector_index_position_declaration;
+      ];
+    entry_points = [ entry ];
+    scenarios = [ success_scenario ];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:uint-vector-index:program";
+          return_value = Some "8";
           ledger_writes = [];
         };
   }

@@ -47,6 +47,7 @@ type scenario =
   | Verified_vector_length_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
+  | Verified_uint_vector_index_success
   | Verified_vector_index_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -173,13 +174,16 @@ let uint_vector_includes_contract_name =
 let vector_index_contract_name =
   (Generated_model.midnight_vector_index_program ()).contract_name
 
+let uint_vector_index_contract_name =
+  (Generated_model.midnight_uint_vector_index_program ()).contract_name
+
 let field_constant_contract_name =
   (Generated_model.midnight_field_constant_program ()).contract_name
 
 let ledger_group_leaf_contract_name =
   (Generated_model.midnight_read_only_ledger_group_leaf_program ()).contract_name
 
-let scenario_count = 73
+let scenario_count = 74
 
 let default_config =
   {
@@ -819,6 +823,7 @@ let scenario_name = function
   | Verified_vector_includes_success -> "verified-vector-includes-success"
   | Verified_uint_vector_includes_success ->
       "verified-uint-vector-includes-success"
+  | Verified_uint_vector_index_success -> "verified-uint-vector-index-success"
   | Verified_vector_index_success -> "verified-vector-index-success"
   | Verified_fixed_byte_slice_success -> "verified-fixed-byte-slice-success"
   | Verified_fixed_byte_index_success -> "verified-fixed-byte-index-success"
@@ -905,6 +910,7 @@ let scenario_trusted_success = function
   | Verified_vector_length_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
+  | Verified_uint_vector_index_success
   | Verified_vector_index_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -964,6 +970,7 @@ let scenario_gate_status = function
   | Verified_vector_length_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
+  | Verified_uint_vector_index_success
   | Verified_vector_index_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -1021,6 +1028,7 @@ let scenario_promotion_status = function
   | Verified_vector_length_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
+  | Verified_uint_vector_index_success
   | Verified_vector_index_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -1067,6 +1075,7 @@ let scenario_official_success = function
   | Verified_vector_length_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
+  | Verified_uint_vector_index_success
   | Verified_vector_index_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -1124,6 +1133,7 @@ let scenario_proof_runner_succeeded = function
   | Verified_vector_length_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
+  | Verified_uint_vector_index_success
   | Verified_vector_index_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -1211,6 +1221,7 @@ let scenario_replay_input_validation_status = function
   | Verified_vector_length_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
+  | Verified_uint_vector_index_success
   | Verified_vector_index_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -1273,6 +1284,7 @@ let scenario_replay_input_top_level_shape_status = function
   | Verified_vector_length_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
+  | Verified_uint_vector_index_success
   | Verified_vector_index_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -1329,6 +1341,7 @@ let scenario_replay_input_section_shape_status = function
   | Verified_vector_length_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
+  | Verified_uint_vector_index_success
   | Verified_vector_index_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -1386,6 +1399,7 @@ let scenario_contract = function
   | Verified_vector_length_success -> vector_length_contract_name
   | Verified_vector_includes_success -> vector_includes_contract_name
   | Verified_uint_vector_includes_success -> uint_vector_includes_contract_name
+  | Verified_uint_vector_index_success -> uint_vector_index_contract_name
   | Verified_vector_index_success -> vector_index_contract_name
   | Verified_fixed_byte_slice_success -> "PURE-SLICE-OFFICIAL"
   | Verified_fixed_byte_index_success -> "PURE-FIXED-BYTE-INDEX-OFFICIAL"
@@ -1499,6 +1513,8 @@ let model_program_for_replay_scenario = function
       Some (Generated_model.midnight_vector_includes_program ())
   | Verified_uint_vector_includes_success ->
       Some (Generated_model.midnight_uint_vector_includes_program ())
+  | Verified_uint_vector_index_success ->
+      Some (Generated_model.midnight_uint_vector_index_program ())
   | Verified_vector_index_success ->
       Some (Generated_model.midnight_vector_index_program ())
   | Verified_fixed_byte_slice_success ->
@@ -1636,6 +1652,7 @@ let scenario_expectation = function
   | Verified_vector_length_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
+  | Verified_uint_vector_index_success
   | Verified_vector_index_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -1822,6 +1839,7 @@ let scenario_missing_digest_fields = function
   | Verified_vector_length_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
+  | Verified_uint_vector_index_success
   | Verified_vector_index_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -1904,6 +1922,7 @@ let scenario_expected_machine_diagnostics scenario =
   | Verified_vector_length_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
+  | Verified_uint_vector_index_success
   | Verified_vector_index_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -2033,6 +2052,7 @@ let scenario_for_iteration seed iteration =
   | 70 -> Verified_vector_includes_success
   | 71 -> Verified_vector_index_success
   | 72 -> Verified_uint_vector_includes_success
+  | 73 -> Verified_uint_vector_index_success
   | _ -> failwith "scenario_for_iteration index outside scenario_count"
 
 let all_scenarios =
@@ -2097,6 +2117,7 @@ let all_scenarios =
     Verified_vector_length_success;
     Verified_vector_includes_success;
     Verified_uint_vector_includes_success;
+    Verified_uint_vector_index_success;
     Verified_vector_index_success;
     Verified_field_constant_success;
     Verified_fixed_byte_slice_success;
@@ -2354,6 +2375,7 @@ let expected_ledger_replay_row = function
   | Verified_vector_length_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
+  | Verified_uint_vector_index_success
   | Verified_vector_index_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -2708,6 +2730,7 @@ let expected_entry_argument_replay_row = function
   | Verified_fixed_byte_index_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
+  | Verified_uint_vector_index_success
   | Verified_vector_index_success
   | Verified_inspect_replacing_success
   | Verified_inspect_replacing_first_success
@@ -3206,18 +3229,26 @@ let assert_runtime_string_delimiter_replay_input_rows scenario json =
     expected_count json
 
 let assert_fixed_byte_index_replay_input_rows scenario json =
-  let expected_rows =
+  let expected_rows, vector_row =
     match scenario with
     | Verified_fixed_byte_index_success ->
-        [
-          ("source_bytes", "bytes", "Bytes<5>", "bytesHex");
-          ("input_idx", "uint", "Uint<64>", "integer");
-        ]
+        ( [
+            ("source_bytes", "bytes", "Bytes<5>", "bytesHex");
+            ("input_idx", "uint", "Uint<64>", "integer");
+          ],
+          None )
     | Verified_vector_index_success ->
-        [
-          ("allowed_keys", "vector", "Vector<Bytes<32>>", "vectorElements");
-          ("input_idx", "uint", "Uint<64>", "integer");
-        ]
+        ( [
+            ("allowed_keys", "vector", "Vector<Bytes<32>>", "vectorElements");
+            ("input_idx", "uint", "Uint<64>", "integer");
+          ],
+          Some ("allowed_keys", "Vector<Bytes<32>>", "Bytes<32>", "bytes") )
+    | Verified_uint_vector_index_success ->
+        ( [
+            ("numbers", "vector", "Vector<Uint<64>>", "vectorElements");
+            ("input_idx", "uint", "Uint<64>", "integer");
+          ],
+          Some ("numbers", "Vector<Uint<64>>", "Uint<64>", "uint") )
     | _ ->
         failwith
           ("scenario " ^ scenario_name scenario
@@ -3261,21 +3292,20 @@ let assert_fixed_byte_index_replay_input_rows scenario json =
              "scenario %s expected redacted entryArguments/%s %s replay input row"
              (scenario_name scenario) compact_name compact_type))
     expected_rows;
-  (match scenario with
-  | Verified_vector_index_success -> (
+  (match vector_row with
+  | Some (compact_name, compact_type, element_type, element_kind) -> (
       match
         List.find_opt
           (fun row ->
-            assert_row "allowed_keys" "vector" "Vector<Bytes<32>>"
-              "vectorElements" row)
+            assert_row compact_name "vector" compact_type "vectorElements" row)
           rows
       with
       | Some row ->
           assert_int [ "occursCount" ] 3 row;
-          assert_string [ "vectorElementType" ] "Bytes<32>" row;
-          assert_string [ "vectorElementKind" ] "bytes" row
+          assert_string [ "vectorElementType" ] element_type row;
+          assert_string [ "vectorElementKind" ] element_kind row
       | None -> ())
-  | _ -> ());
+  | None -> ());
   assert_int [ "officialDirectProofRunner"; "requiredReplayInputCount" ]
     (List.length expected_rows) json
 
@@ -4595,7 +4625,7 @@ let assert_midnight_index_access_statement_intent label model_program
               {
                 receiver = Model.Expr_variable receiver;
                 index = Model.Expr_variable index;
-                semantic_domain = Model.Domain_byte_vector;
+                semantic_domain = _;
                 _;
               };
           target = Model.Expr_variable target;
@@ -6298,7 +6328,7 @@ let assert_midnight_fixed_byte_index_ir label model_program model_entry
                 receiver =
                   Model.Expr_variable { compact_name = receiver_compact; _ };
                 index = Model.Expr_variable { compact_name = index_compact; _ };
-                semantic_domain = Model.Domain_byte_vector;
+                semantic_domain = index_domain;
                 _;
               };
           _;
@@ -6316,21 +6346,23 @@ let assert_midnight_fixed_byte_index_ir label model_program model_entry
       let index_declaration =
         model_declaration_by_compact label model_program index_compact
       in
-      if target_declaration.semantic_domain <> Model.Domain_byte_vector then
-        failwith (label ^ " fixed-byte index output must be byte-vector");
-      if receiver_declaration.semantic_domain <> Model.Domain_byte_vector then
-        failwith (label ^ " fixed-byte index receiver must be byte-vector");
+      if target_declaration.semantic_domain <> index_domain then
+        failwith (label ^ " indexed-read output domain must match expression");
+      if receiver_declaration.semantic_domain <> index_domain then
+        failwith (label ^ " indexed-read receiver domain must match expression");
       if index_declaration.semantic_domain <> Model.Domain_integer then
-        failwith (label ^ " fixed-byte index selector must be integer");
-      let vector_index =
-        String.equal model_program.Model.program_id
-          "model:program:midnight:vector-index"
+        failwith (label ^ " indexed-read selector must be integer");
+      let expected_return_type, expected_receiver_type, expected_input_count,
+          expected_vector_element_type, expected_output_width =
+        match model_program.Model.program_id with
+        | "model:program:midnight:vector-index" ->
+            ("Bytes<32>", "Vector<Bytes<32>>", 7, Some "Bytes<32>", "[ 1, 31 ]")
+        | "model:program:midnight:uint-vector-index" ->
+            ("Uint<64>", "Vector<Uint<64>>", 4, Some "Uint<64>", "[ 8 ]")
+        | "model:program:midnight:fixed-byte-index" ->
+            ("Bytes<1>", "Bytes<5>", 6, None, "[ 1 ]")
+        | _ -> failwith (label ^ " unknown indexed-read model program")
       in
-      let expected_return_type = if vector_index then "Bytes<32>" else "Bytes<1>" in
-      let expected_receiver_type =
-        if vector_index then "Vector<Bytes<32>>" else "Bytes<5>"
-      in
-      let expected_input_count = if vector_index then 7 else 6 in
       assert_string_equal (label ^ " indexed-read return type")
         expected_return_type circuit.Cabol_midnight.Midnight_ir.return_type;
       let official_text =
@@ -6341,18 +6373,21 @@ let assert_midnight_fixed_byte_index_ir label model_program model_entry
       assert_contains_text (label ^ " indexed-read receiver type")
         (Printf.sprintf {|"receiverType": "%s"|} expected_receiver_type)
         official_text;
-      if vector_index then (
+      (match expected_vector_element_type with
+      | Some element_type ->
         assert_contains_text (label ^ " vector index official element type")
-          {|"receiverVectorElementType": "Bytes<32>"|} official_text;
+          (Printf.sprintf {|"receiverVectorElementType": "%s"|} element_type)
+          official_text;
         assert_contains_text (label ^ " vector index official static count")
-          {|"receiverVectorLength": 3|} official_text);
+          {|"receiverVectorLength": 3|} official_text
+      | None -> ());
       assert_contains_text (label ^ " indexed-read official ready")
         {|"officialIrSourceJsonCandidateReady": true|} official_text;
       assert_contains_text (label ^ " indexed-read input count")
         (Printf.sprintf {|"officialIrSourceJsonCandidateNumInputs": %d|}
            expected_input_count)
         official_text;
-      if not vector_index then (
+      if Option.is_none expected_vector_element_type then (
         assert_contains_text (label ^ " fixed-byte index byte-split input")
           {|"bindingKind": "public-input-byte-split"|} official_text;
         assert_contains_text (label ^ " fixed-byte index byte-split widths")
@@ -6360,8 +6395,7 @@ let assert_midnight_fixed_byte_index_ir label model_program model_entry
       assert_contains_text (label ^ " indexed-read output binding")
         {|"bindingKind": "index-access-output"|} official_text;
       assert_contains_text (label ^ " indexed-read output width")
-        (if vector_index then {|"fieldByteWidths": [ 1, 31 ]|}
-         else {|"fieldByteWidths": [ 1 ]|})
+        (Printf.sprintf {|"fieldByteWidths": %s|} expected_output_width)
         official_text;
       assert_contains_text (label ^ " indexed-read emits lower bound")
         {|"op": "less_than"|} official_text;
@@ -9263,6 +9297,54 @@ let assert_generated_model_skeleton () =
   assert_entry_scenario_inputs "midnight vector indexed-read scenarios"
     vector_index "verified-vector-index-success"
     [ ("allowed_keys", `Vector_count 3); ("input_idx", `Integer 2) ];
+  let uint_vector_index = Model.midnight_uint_vector_index_program () in
+  assert_model_ids_nonempty "midnight uint vector indexed-read model"
+    uint_vector_index;
+  assert_target "midnight uint vector indexed-read model" "MIDNIGHT-ZKIR-V1"
+    uint_vector_index;
+  assert_backend "midnight uint vector indexed-read model" "official-direct-zkir"
+    uint_vector_index;
+  if program_contains_intrinsic "PERSISTENT-HASH" uint_vector_index then
+    failwith
+      "midnight uint vector indexed-read model must not contain hash intent";
+  if program_contains_intrinsic "IDENTITY" uint_vector_index then
+    failwith
+      "midnight uint vector indexed-read model must not contain identity intent";
+  (match uint_vector_index.declarations with
+  | [ selected_number; numbers; input_idx ] ->
+      if selected_number.semantic_domain <> Model.Domain_integer then
+        failwith "midnight uint vector indexed-read output must be integer";
+      if selected_number.privacy_role <> Model.Local_scratch then
+        failwith
+          "midnight uint vector indexed-read output must be local scratch";
+      if selected_number.canonical_pic <> Some "PIC 9" then
+        failwith "midnight uint vector indexed-read output must preserve Uint<64>";
+      if numbers.semantic_domain <> Model.Domain_integer then
+        failwith "midnight uint vector indexed-read input must be integer";
+      if numbers.privacy_role <> Model.Public_entry_input then
+        failwith "midnight uint vector indexed-read input must be public";
+      if numbers.canonical_pic <> Some "PIC 9" then
+        failwith
+          "midnight uint vector indexed-read input elements must preserve \
+           Uint<64>";
+      if not (Model.source_mentions numbers "OCCURS 3 TIMES") then
+        failwith
+          "midnight uint vector indexed-read input must preserve OCCURS 3 TIMES";
+      if input_idx.semantic_domain <> Model.Domain_integer then
+        failwith "midnight uint vector indexed-read index must be integer";
+      if input_idx.privacy_role <> Model.Public_entry_input then
+        failwith "midnight uint vector indexed-read index must be public"
+  | _ ->
+      failwith
+        "midnight uint vector indexed-read model must contain three declarations");
+  assert_model_scenario_names "midnight uint vector indexed-read scenarios"
+    [ "verified-uint-vector-index-success" ] uint_vector_index;
+  assert_entry_scenario_inputs "midnight uint vector indexed-read scenarios"
+    uint_vector_index "verified-uint-vector-index-success"
+    [
+      ("numbers", `Vector_count_domain (Model.Domain_integer, 3));
+      ("input_idx", `Integer 2);
+    ];
   let inspect_replacing = Model.midnight_inspect_replacing_program () in
   assert_model_ids_nonempty "midnight INSPECT REPLACING model"
     inspect_replacing;
@@ -10088,6 +10170,8 @@ let assert_generated_model_invariants () =
     (Model.midnight_fixed_byte_index_program ());
   assert_program_valid "midnight vector indexed-read model"
     (Model.midnight_vector_index_program ());
+  assert_program_valid "midnight uint vector indexed-read model"
+    (Model.midnight_uint_vector_index_program ());
   assert_program_valid "midnight INSPECT REPLACING model"
     (Model.midnight_inspect_replacing_program ());
   assert_program_valid "midnight INSPECT REPLACING FIRST model"
@@ -11114,6 +11198,33 @@ let assert_generated_model_positive_renderers () =
     "MIDNIGHT-ZKIR-V1" vector_index;
   assert_positive_parser_intent "midnight vector indexed-read renderer"
     vector_index_model vector_index;
+  let uint_vector_index_model = Model.midnight_uint_vector_index_program () in
+  let uint_vector_index =
+    render_positive_or_fail "midnight uint vector indexed-read model"
+      uint_vector_index_model
+  in
+  assert_contains_text "midnight uint vector indexed-read renderer"
+    "COMPILER-TARGET. MIDNIGHT-ZKIR-V1." uint_vector_index.source;
+  assert_contains_text "midnight uint vector indexed-read renderer"
+    "WORKING-STORAGE SECTION." uint_vector_index.source;
+  assert_contains_text "midnight uint vector indexed-read renderer"
+    "01  SELECTED-NUMBER PIC 9." uint_vector_index.source;
+  assert_contains_text "midnight uint vector indexed-read renderer"
+    "LINKAGE SECTION." uint_vector_index.source;
+  assert_contains_text "midnight uint vector indexed-read renderer"
+    "05 NUMBERS PIC 9 OCCURS 3 TIMES." uint_vector_index.source;
+  assert_contains_text "midnight uint vector indexed-read renderer"
+    "05  INPUT-IDX PIC 9." uint_vector_index.source;
+  assert_contains_text "midnight uint vector indexed-read renderer"
+    "ENTRY-POINT RUN USING NUMBERS INPUT-IDX." uint_vector_index.source;
+  assert_contains_text "midnight uint vector indexed-read renderer"
+    "MOVE NUMBERS(INPUT-IDX) TO SELECTED-NUMBER." uint_vector_index.source;
+  assert_contains_text "midnight uint vector indexed-read renderer"
+    "GOBACK RETURNING SELECTED-NUMBER." uint_vector_index.source;
+  assert_rendered_target "midnight uint vector indexed-read renderer"
+    "MIDNIGHT-ZKIR-V1" uint_vector_index;
+  assert_positive_parser_intent "midnight uint vector indexed-read renderer"
+    uint_vector_index_model uint_vector_index;
   let inspect_replacing_model = Model.midnight_inspect_replacing_program () in
   let inspect_replacing =
     render_positive_or_fail "midnight INSPECT REPLACING model"
@@ -15250,6 +15361,9 @@ let generated_proof_output_value label scenario ~section ~circuit ~index row =
     when scenario = Verified_vector_index_success ->
       replay_value_bytes_hex
         "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"
+  | "returnValue", "run", "uint"
+    when scenario = Verified_uint_vector_index_success ->
+      replay_value_integer "8"
   | "returnValue", "run", "bytes"
     when scenario = Verified_runtime_string_delimiter_success ->
       replay_value_bytes_hex "4142"
@@ -15473,6 +15587,7 @@ let generated_proof_runner_circuits_for_scenario = function
   | Verified_vector_length_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
+  | Verified_uint_vector_index_success
   | Verified_vector_index_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
@@ -19498,6 +19613,10 @@ let replay_program_for_scenario = function
       parse_rendered_source "verified uint vector membership model"
         (render_positive_or_fail "verified uint vector membership model"
            (Model.midnight_uint_vector_includes_program ()))
+  | Verified_uint_vector_index_success ->
+      parse_rendered_source "verified uint vector indexed-read model"
+        (render_positive_or_fail "verified uint vector indexed-read model"
+           (Model.midnight_uint_vector_index_program ()))
   | Verified_vector_index_success ->
       parse_rendered_source "verified vector indexed-read model"
         (render_positive_or_fail "verified vector indexed-read model"
@@ -19808,6 +19927,7 @@ let abi_generated_single_replay_input scenario abi =
        ^ " must be routed through a generated model replay scenario")
   | Verified_fixed_byte_length_success | Verified_vector_length_success
   | Verified_vector_includes_success | Verified_uint_vector_includes_success
+  | Verified_uint_vector_index_success
   | Verified_vector_index_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success | Verified_inspect_replacing_success
@@ -19946,6 +20066,8 @@ let compile_midnight_replay_scenario scenario iteration =
         generated_proof_runner_script scenario abi
     | Verified_uint_vector_includes_success ->
         generated_proof_runner_script scenario abi
+    | Verified_uint_vector_index_success ->
+        generated_proof_runner_script scenario abi
     | Verified_vector_index_success ->
         generated_proof_runner_script scenario abi
     | Verified_fixed_byte_slice_success ->
@@ -20044,6 +20166,7 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verified_vector_length_success
     | Verified_vector_includes_success
     | Verified_uint_vector_includes_success
+    | Verified_uint_vector_index_success
     | Verified_vector_index_success
     | Verified_fixed_byte_slice_success
     | Verified_fixed_byte_index_success
@@ -20628,7 +20751,8 @@ let assert_replay_artifact scenario json =
       assert_runtime_string_delimiter_replay_input_rows scenario json
   | Verified_vector_includes_success | Verified_uint_vector_includes_success ->
       assert_vector_includes_replay_input_rows scenario json
-  | Verified_fixed_byte_index_success | Verified_vector_index_success ->
+  | Verified_fixed_byte_index_success | Verified_uint_vector_index_success
+  | Verified_vector_index_success ->
       assert_fixed_byte_index_replay_input_rows scenario json
   | Verified_inspect_replacing_success
   | Verified_inspect_replacing_first_success
@@ -20670,6 +20794,7 @@ let assert_replay_artifact scenario json =
   | Verified_vector_length_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
+  | Verified_uint_vector_index_success
   | Verified_vector_index_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -20789,6 +20914,7 @@ let assert_replay_artifact scenario json =
   | Verified_vector_length_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
+  | Verified_uint_vector_index_success
   | Verified_vector_index_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success

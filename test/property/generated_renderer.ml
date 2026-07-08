@@ -3456,7 +3456,7 @@ let render_index_access_assignment_statement program = function
             {
               receiver = Model.Expr_variable receiver;
               index = Model.Expr_variable index;
-              semantic_domain = Model.Domain_byte_vector;
+              semantic_domain = _;
               _;
             };
         _;
@@ -3522,19 +3522,41 @@ let render_midnight_fixed_byte_index_program program =
                       "Midnight fixed-byte index renderer expects a bound \
                        return value";
                 ]
-          | Ok assign_lines, Ok return_lines, Some return_declaration
-            when source_argument.privacy_role = Model.Public_entry_input
-                 && source_argument.semantic_domain = Model.Domain_byte_vector
+          | Ok assign_lines, Ok return_lines, Some return_declaration -> (
+              let vector_index_program =
+                String.equal program.program_id
+                  "model:program:midnight:vector-index"
+                || String.equal program.program_id
+                     "model:program:midnight:uint-vector-index"
+              in
+              let supported_domain =
+                source_argument.semantic_domain = return_declaration.semantic_domain
+                &&
+                match source_argument.semantic_domain with
+                | Model.Domain_byte_vector -> true
+                | Model.Domain_integer -> vector_index_program
+                | _ -> false
+              in
+              if
+                not
+                  (source_argument.privacy_role = Model.Public_entry_input
+                 && supported_domain
                  && index_argument.privacy_role = Model.Public_entry_input
                  && index_argument.semantic_domain = Model.Domain_integer
-                 && return_declaration.privacy_role = Model.Local_scratch
-                 && return_declaration.semantic_domain = Model.Domain_byte_vector
-            -> (
+                 && return_declaration.privacy_role = Model.Local_scratch)
+              then
+                Error
+                  [
+                    render_error ~model_id:entry.entry_id
+                      ~code:"CABOL-RENDER-SHAPE"
+                      ~message:
+                        "Midnight fixed-byte index renderer expects public \
+                         receiver/index arguments and a same-domain local \
+                         indexed-read result";
+                  ]
+              else
               let render_index_source_argument source_argument =
-                if
-                  String.equal program.program_id
-                    "model:program:midnight:vector-index"
-                then
+                if vector_index_program then
                   Ok
                     ("    "
                     ^ String.trim source_argument.Model.spelling.source_text)
@@ -3589,16 +3611,7 @@ let render_midnight_fixed_byte_index_program program =
                     }
               | Error error, _, _ | _, Error error, _ | _, _, Error error ->
                   Error [ error ])
-          | Ok _, Ok _, Some _ ->
-              Error
-                [
-                  render_error ~model_id:entry.entry_id
-                    ~code:"CABOL-RENDER-SHAPE"
-                    ~message:
-                      "Midnight fixed-byte index renderer expects public \
-                       byte-vector/index inputs and one local byte-vector \
-                       return";
-                ])
+          )
       | _ ->
           Error
             [
@@ -4583,6 +4596,8 @@ let render_midnight_program program =
     String.equal program.Model.program_id
       "model:program:midnight:fixed-byte-index"
     || String.equal program.Model.program_id "model:program:midnight:vector-index"
+    || String.equal program.Model.program_id
+         "model:program:midnight:uint-vector-index"
   then render_midnight_fixed_byte_index_program program
   else if
     String.equal program.Model.program_id
