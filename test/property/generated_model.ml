@@ -3256,6 +3256,30 @@ let midnight_boolean_binary_backup_match_declaration =
   midnight_boolean_binary_input_declaration ~slug:"backup-match"
     ~source_name:"BACKUP-MATCH" ~compact_name:"backup_match"
 
+let midnight_field_equality_input_declaration ~slug ~source_name ~compact_name =
+  {
+    declaration_id = "model:decl:midnight:field-equality:" ^ slug;
+    source_name;
+    compact_name;
+    spelling =
+      spelling
+        (Printf.sprintf "05 %s PIC 9(78) USAGE IS ZK-FIELD-ELEMENT."
+           source_name);
+    canonical_pic = Some "PIC 9(78)";
+    canonical_usage = Usage_computational_x;
+    semantic_domain = Domain_field;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_field_equality_left_field_declaration =
+  midnight_field_equality_input_declaration ~slug:"left-field"
+    ~source_name:"LEFT-FIELD" ~compact_name:"left_field"
+
+let midnight_field_equality_right_field_declaration =
+  midnight_field_equality_input_declaration ~slug:"right-field"
+    ~source_name:"RIGHT-FIELD" ~compact_name:"right_field"
+
 let midnight_identity_source_field_declaration =
   {
     declaration_id = "model:decl:midnight:field-identity:source-field";
@@ -11407,6 +11431,174 @@ let midnight_boolean_binary_program () =
         {
           outcome_id = "model:outcome:midnight:boolean-binary:program";
           return_value = Some "left_value";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_field_equality_program () =
+  let variable expression_id compact_name =
+    Expr_variable { expression_id; compact_name }
+  in
+  let left_condition =
+    variable "model:expr:midnight:field-equality:left-field:condition"
+      "left_field"
+  in
+  let right_condition =
+    variable "model:expr:midnight:field-equality:right-field:condition"
+      "right_field"
+  in
+  let condition =
+    Expr_intrinsic_call
+      {
+        expression_id = "model:expr:midnight:field-equality:condition";
+        spelling = spelling "LEFT-FIELD EQUAL RIGHT-FIELD";
+        intrinsic_name = "EQUAL";
+        arguments = [ left_condition; right_condition ];
+        semantic_domain = Domain_boolean;
+      }
+  in
+  let then_return =
+    Stmt_return
+      {
+        statement_id = "model:stmt:midnight:field-equality:return-left";
+        value =
+          variable "model:expr:midnight:field-equality:left-field:return"
+            "left_field";
+        spelling = spelling "GOBACK RETURNING LEFT-FIELD.";
+      }
+  in
+  let else_return =
+    Stmt_return
+      {
+        statement_id = "model:stmt:midnight:field-equality:return-right";
+        value =
+          variable "model:expr:midnight:field-equality:right-field:return"
+            "right_field";
+        spelling = spelling "GOBACK RETURNING RIGHT-FIELD.";
+      }
+  in
+  let branch =
+    Stmt_if
+      {
+        statement_id = "model:stmt:midnight:field-equality:if";
+        condition;
+        then_statements = [ then_return ];
+        else_statements = [ else_return ];
+        spelling = spelling "IF LEFT-FIELD EQUAL RIGHT-FIELD";
+      }
+  in
+  let arguments =
+    [
+      midnight_field_equality_left_field_declaration;
+      midnight_field_equality_right_field_declaration;
+    ]
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:field-equality:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments = arguments;
+      statements = [ branch ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:field-equality:run:success";
+            return_value = Some "left_field";
+            ledger_writes = [];
+          };
+    }
+  in
+  let scenario_input (decl : declaration) integer_text =
+    {
+      input_id =
+        Printf.sprintf "model:input:midnight:field-equality:%s"
+          decl.compact_name;
+      compact_name = decl.compact_name;
+      value =
+        Scenario_field_integer_text
+          {
+            value_id =
+              Printf.sprintf "model:value:midnight:field-equality:%s"
+                decl.compact_name;
+            integer_text;
+          };
+      declaration = decl;
+    }
+  in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:field-equality:success";
+      scenario_name = "verified-field-equality-success";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "field-equality"; entry_name = "RUN" };
+      inputs =
+        [
+          scenario_input midnight_field_equality_left_field_declaration "42";
+          scenario_input midnight_field_equality_right_field_declaration "42";
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:field-equality:scenario:success";
+            return_value = Some "42";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:field-equality";
+    contract_name = "PURE-FIELD-EQUALITY-OFFICIAL";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id = "model:division:midnight:field-equality:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:field-equality:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:field-equality:data";
+          division_kind = Data_division;
+          sections = [];
+        };
+        {
+          division_id = "model:division:midnight:field-equality:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:field-equality:entry";
+                section_kind = Linkage_section;
+                declarations = arguments;
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations = arguments;
+    entry_points = [ entry ];
+    scenarios = [ success_scenario ];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:field-equality:program";
+          return_value = Some "left_field";
           ledger_writes = [];
         };
   }

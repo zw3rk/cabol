@@ -1110,6 +1110,73 @@ let render_midnight_boolean_binary_program program =
               "Midnight Boolean branch renderer expects one entry point";
         ]
 
+let render_midnight_field_equality_program program =
+  match program.Model.entry_points with
+  | [ entry ] -> (
+      match (entry.public_arguments, entry.statements) with
+      | [ left_field; right_field ], [ branch ] -> (
+          match
+            ( render_declaration ~level:"    05" left_field,
+              render_declaration ~level:"    05" right_field,
+              render_boolean_binary_if_statement program branch )
+          with
+          | Ok left_line, Ok right_line, Ok branch_lines ->
+              let source =
+                concat_lines
+                  ([
+                     "IDENTIFICATION DIVISION.";
+                     Printf.sprintf "CONTRACT-ID. %s."
+                       program.contract_name;
+                     "";
+                     "ENVIRONMENT DIVISION.";
+                     "CONFIGURATION SECTION.";
+                     "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+                     "";
+                     "DATA DIVISION.";
+                     "LINKAGE SECTION.";
+                     Printf.sprintf "01  %s-INPUTS." entry.source_name;
+                     left_line;
+                     right_line;
+                     "";
+                     "PROCEDURE DIVISION.";
+                     Printf.sprintf "ENTRY-POINT %s USING %s %s."
+                       entry.source_name left_field.source_name
+                       right_field.source_name;
+                   ]
+                  @ branch_lines
+                  @ [
+                      "";
+                      Printf.sprintf "END CONTRACT %s."
+                        program.contract_name;
+                    ])
+              in
+              Ok
+                {
+                  renderer_id = positive_renderer_id;
+                  program_id = program.program_id;
+                  contract_name = program.contract_name;
+                  target = program.target;
+                  source;
+                  source_model_ids = all_ids program;
+                }
+          | Error error, _, _ | _, Error error, _ -> Error [ error ]
+          | _, _, Error errors -> Error errors)
+      | _ ->
+          Error
+            [
+              render_error ~model_id:entry.entry_id ~code:"CABOL-RENDER-SHAPE"
+                ~message:
+                  "Midnight Field equality renderer expects two public Field \
+                   arguments and one IF branch";
+            ])
+  | _ ->
+      Error
+        [
+          render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight Field equality renderer expects one entry point";
+        ]
+
 let render_initialized_constant_declaration declaration =
   let source_text = String.trim declaration.Model.spelling.source_text in
   if source_text = "" then render_declaration declaration
@@ -4347,6 +4414,10 @@ let render_midnight_program program =
     String.equal program.Model.program_id
       "model:program:midnight:boolean-binary"
   then render_midnight_boolean_binary_program program
+  else if
+    String.equal program.Model.program_id
+      "model:program:midnight:field-equality"
+  then render_midnight_field_equality_program program
   else if
     String.equal program.Model.program_id
       "model:program:midnight:branch-field-ledger-write"

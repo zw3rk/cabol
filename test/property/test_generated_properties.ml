@@ -65,6 +65,7 @@ type scenario =
   | Verified_uint64_identity_success
   | Verified_map_insert_success
   | Verified_boolean_binary_success
+  | Verified_field_equality_success
   | Byte_identity_short_input
   | Uint64_identity_negative
   | Uint64_identity_overflow
@@ -153,13 +154,16 @@ let byte5_identity_contract_name =
 let uint64_identity_contract_name =
   (Generated_model.midnight_uint64_identity_program ()).contract_name
 
+let field_equality_contract_name =
+  (Generated_model.midnight_field_equality_program ()).contract_name
+
 let field_constant_contract_name =
   (Generated_model.midnight_field_constant_program ()).contract_name
 
 let ledger_group_leaf_contract_name =
   (Generated_model.midnight_read_only_ledger_group_leaf_program ()).contract_name
 
-let scenario_count = 68
+let scenario_count = 69
 
 let default_config =
   {
@@ -827,6 +831,7 @@ let scenario_name = function
   | Verified_uint64_identity_success -> "verified-uint64-identity-success"
   | Verified_map_insert_success -> "verified-map-insert-success"
   | Verified_boolean_binary_success -> "verified-boolean-binary-success"
+  | Verified_field_equality_success -> "verified-field-equality-success"
   | Byte_identity_short_input -> "byte-identity-short-input"
   | Uint64_identity_negative -> "uint64-identity-negative"
   | Uint64_identity_overflow -> "uint64-identity-overflow"
@@ -894,6 +899,7 @@ let scenario_trusted_success = function
   | Verified_uint64_identity_success
   | Verified_map_insert_success
   | Verified_boolean_binary_success
+  | Verified_field_equality_success
   | Verified_incomplete_replay_coverage
   | Verified_bulletin_bundle_success ->
       true
@@ -948,6 +954,7 @@ let scenario_gate_status = function
   | Verified_uint64_identity_success
   | Verified_map_insert_success
   | Verified_boolean_binary_success
+  | Verified_field_equality_success
   | Verified_bulletin_bundle_success ->
       "proof-runner-success-trusted"
   | Verified_incomplete_replay_coverage ->
@@ -1000,6 +1007,7 @@ let scenario_promotion_status = function
   | Verified_uint64_identity_success
   | Verified_map_insert_success
   | Verified_boolean_binary_success
+  | Verified_field_equality_success
   | Verified_bulletin_bundle_success ->
       "promoted-official-direct-zkir"
   | Verified_incomplete_replay_coverage ->
@@ -1041,6 +1049,7 @@ let scenario_official_success = function
   | Verified_uint64_identity_success
   | Verified_map_insert_success
   | Verified_boolean_binary_success
+  | Verified_field_equality_success
   | Verified_bulletin_bundle_success ->
       true
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
@@ -1093,6 +1102,7 @@ let scenario_proof_runner_succeeded = function
   | Verified_uint64_identity_success
   | Verified_map_insert_success
   | Verified_boolean_binary_success
+  | Verified_field_equality_success
   | Verified_incomplete_replay_coverage
   | Verified_bulletin_bundle_success ->
       true
@@ -1175,6 +1185,7 @@ let scenario_replay_input_validation_status = function
   | Verified_uint64_identity_success
   | Verified_map_insert_success
   | Verified_boolean_binary_success
+  | Verified_field_equality_success
   | Proof_output_circuit_mismatch
   | Proof_output_not_object
   | Verification_circuit_mismatch | Verification_output_not_object
@@ -1232,6 +1243,7 @@ let scenario_replay_input_top_level_shape_status = function
   | Verified_uint64_identity_success
   | Verified_map_insert_success
   | Verified_boolean_binary_success
+  | Verified_field_equality_success
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
@@ -1283,6 +1295,7 @@ let scenario_replay_input_section_shape_status = function
   | Verified_uint64_identity_success
   | Verified_map_insert_success
   | Verified_boolean_binary_success
+  | Verified_field_equality_success
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Field_identity_over_modulus | Field_identity_wrong_domain
@@ -1375,6 +1388,8 @@ let scenario_contract = function
       boolean_identity_contract_name
   | Verified_boolean_binary_success ->
       "PURE-BOOLEAN-BINARY-OFFICIAL"
+  | Verified_field_equality_success ->
+      field_equality_contract_name
   | Verified_map_insert_success ->
       generated_map_insert_case.contract_id
   | Verified_incomplete_replay_coverage | Verified_bulletin_bundle_success ->
@@ -1441,6 +1456,8 @@ let model_program_for_replay_scenario = function
       Some (Generated_model.midnight_boolean_identity_program ())
   | Verified_boolean_binary_success ->
       Some (Generated_model.midnight_boolean_binary_program ())
+  | Verified_field_equality_success ->
+      Some (Generated_model.midnight_field_equality_program ())
   | Verified_witness_hash_disclose_success | Witness_hash_short_return ->
       Some (Generated_model.midnight_witness_hash_disclosure_program ())
   | Verified_disclosed_write_success ->
@@ -1569,6 +1586,7 @@ let scenario_expectation = function
   | Verified_uint64_identity_success
   | Verified_map_insert_success
   | Verified_boolean_binary_success
+  | Verified_field_equality_success
   | Verified_bulletin_bundle_success ->
       ( "proof-runner-prove-and-verify-succeeded-verified",
         "verification",
@@ -1750,6 +1768,7 @@ let scenario_missing_digest_fields = function
   | Verified_uint64_identity_success
   | Verified_map_insert_success
   | Verified_boolean_binary_success
+  | Verified_field_equality_success
   | Proof_output_circuit_mismatch
   | Proof_output_not_object
   | Verification_circuit_mismatch | Verification_output_not_object
@@ -1827,6 +1846,7 @@ let scenario_expected_machine_diagnostics scenario =
   | Verified_uint64_identity_success
   | Verified_map_insert_success
   | Verified_boolean_binary_success
+  | Verified_field_equality_success
   | Verified_bulletin_bundle_success ->
       []
   | Static_readiness | Replay_invalid_json | Replay_top_level_array
@@ -1931,6 +1951,7 @@ let scenario_for_iteration seed iteration =
   | 65 -> Verified_branch_boolean_ledger_write_success
   | 66 -> Verified_branch_bytes_ledger_write_success
   | 67 -> Verified_boolean_binary_success
+  | 68 -> Verified_field_equality_success
   | _ -> failwith "scenario_for_iteration index outside scenario_count"
 
 let all_scenarios =
@@ -2003,6 +2024,7 @@ let all_scenarios =
     Verified_unit_goback_success;
     Verified_map_insert_success;
     Verified_boolean_binary_success;
+    Verified_field_equality_success;
   ]
 
 let scenario_of_name name =
@@ -2263,6 +2285,7 @@ let expected_ledger_replay_row = function
   | Verified_uint64_identity_success
   | Verified_map_insert_success
   | Verified_boolean_binary_success
+  | Verified_field_equality_success
   | Byte_identity_short_input | Uint64_identity_negative
   | Uint64_identity_overflow
   | Verified_field_identity_success | Field_identity_over_modulus
@@ -2579,6 +2602,7 @@ let expected_entry_argument_replay_row = function
       Some ("account_key", "bytes", "Bytes<32>", "bytesHex")
   | Static_readiness
   | Verified_boolean_binary_success
+  | Verified_field_equality_success
   | Verified_branch_field_ledger_write_success
   | Verified_branch_boolean_ledger_write_success
   | Verified_branch_bytes_ledger_write_success
@@ -2845,6 +2869,12 @@ let boolean_binary_expected_rows =
     ("backup_match", "uint", "Uint<64>", "integer");
   ]
 
+let field_equality_expected_rows =
+  [
+    ("left_field", "field", "Field", "integer");
+    ("right_field", "field", "Field", "integer");
+  ]
+
 let assert_boolean_binary_replay_input_rows scenario json =
   if scenario <> Verified_boolean_binary_success then
     failwith
@@ -2890,6 +2920,54 @@ let assert_boolean_binary_replay_input_rows scenario json =
              compact_name compact_type))
     boolean_binary_expected_rows;
   assert_int [ "officialDirectProofRunner"; "requiredReplayInputCount" ] 6 json
+
+let assert_field_equality_replay_input_rows scenario json =
+  if scenario <> Verified_field_equality_success then
+    failwith
+      ("scenario " ^ scenario_name scenario
+     ^ " is not a Field equality branch-return scenario");
+  assert_model_owned_entry_argument_replay_rows scenario
+    field_equality_expected_rows;
+  let rows =
+    match
+      json_list_path json
+        [
+          "officialDirectProofRunner";
+          "replayInputValidation";
+          "replayInputPayload";
+          "inputRows";
+        ]
+    with
+    | Some rows -> rows
+    | None ->
+        failwith
+          "officialDirectProofRunner.replayInputValidation.replayInputPayload.inputRows expected list"
+  in
+  let row_matches compact_name boundary_kind compact_type payload_shape row =
+    json_string_path row [ "section" ] = Some "entryArguments"
+    && json_string_path row [ "compactName" ] = Some compact_name
+    && json_string_path row [ "failurePhase" ] = Some "input-adapter"
+    && json_string_path row [ "boundaryKind" ] = Some boundary_kind
+    && json_string_path row [ "compactType" ] = Some compact_type
+    && json_string_path row [ "payloadShape" ] = Some payload_shape
+    && json_bool_path row [ "payloadRedacted" ] = Some true
+  in
+  List.iter
+    (fun (compact_name, boundary_kind, compact_type, payload_shape) ->
+      if
+        not
+          (List.exists
+             (row_matches compact_name boundary_kind compact_type payload_shape)
+             rows)
+      then
+        failwith
+          (Printf.sprintf
+             "Field equality branch-return expected redacted entryArguments/%s %s replay input row"
+             compact_name compact_type))
+    field_equality_expected_rows;
+  assert_scalar_field_boundary_metadata
+    "Field equality branch-return replay artifact" json;
+  assert_int [ "officialDirectProofRunner"; "requiredReplayInputCount" ] 2 json
 
 let assert_branch_ledger_write_replay_artifact scenario json =
   assert_string
@@ -5200,6 +5278,41 @@ let assert_midnight_boolean_binary_branch_ir label model_program model_entry
            (List.length body))
   | _ -> failwith (label ^ " expected model IF statement")
 
+let assert_midnight_field_equality_branch_ir label model_program model_entry
+    model_statement parsed =
+  let _ir, circuit = assert_midnight_lowering label model_entry parsed in
+  assert_string_equal (label ^ " lowered return type") "Field"
+    circuit.Cabol_midnight.Midnight_ir.return_type;
+  match (model_statement, circuit.Cabol_midnight.Midnight_ir.body) with
+  | ( Model.Stmt_if
+        {
+          then_statements = [ then_statement ];
+          else_statements = [ else_statement ];
+          _;
+        },
+      [
+        Cabol_midnight.Midnight_ir.If
+          { condition; then_body; else_body; _ };
+      ] ) ->
+      if
+        not
+          (contains_substring "left_field" condition.compact
+          && contains_substring "right_field" condition.compact
+          && contains_substring "==" condition.compact)
+      then
+        failwith
+          (Printf.sprintf "%s expected lowered Field equality, got %s" label
+             condition.compact);
+      assert_midnight_boolean_binary_return_arm_ir
+        (label ^ " lowered THEN branch") model_program then_statement then_body;
+      assert_midnight_boolean_binary_return_arm_ir
+        (label ^ " lowered ELSE branch") model_program else_statement else_body
+  | Model.Stmt_if _, body ->
+      failwith
+        (Printf.sprintf "%s expected one lowered IF, got %d statements" label
+           (List.length body))
+  | _ -> failwith (label ^ " expected model IF statement")
+
 let assert_midnight_identity_ir label model_program model_entry
     assign_statement return_statement parsed =
   let ir, circuit = assert_midnight_lowering label model_entry parsed in
@@ -6513,6 +6626,13 @@ let assert_midnight_positive_intent label model_program (parsed : Ast.program) =
             assert_midnight_boolean_binary_if_statement_intent label
               model_program model_branch parsed_branch;
             assert_midnight_boolean_binary_branch_ir label model_program
+              model_entry model_branch parsed
+        | [ (Model.Stmt_if _ as model_branch) ], [ parsed_branch ]
+          when String.equal model_program.Model.program_id
+                 "model:program:midnight:field-equality" ->
+            assert_midnight_boolean_binary_if_statement_intent label
+              model_program model_branch parsed_branch;
+            assert_midnight_field_equality_branch_ir label model_program
               model_entry model_branch parsed
         | [ (Model.Stmt_if _ as model_branch); Model.Stmt_exit_circuit _ ],
           [ parsed_branch; parsed_exit ] ->
@@ -9201,6 +9321,88 @@ let assert_generated_model_skeleton () =
       ("backup_value", `Integer 9);
       ("backup_match", `Integer 9);
     ];
+  let field_equality = Model.midnight_field_equality_program () in
+  assert_model_ids_nonempty "midnight Field equality branch-return model"
+    field_equality;
+  assert_target "midnight Field equality branch-return model"
+    "MIDNIGHT-ZKIR-V1" field_equality;
+  assert_backend "midnight Field equality branch-return model"
+    "official-direct-zkir" field_equality;
+  if
+    not
+      (String.equal field_equality.contract_name
+         "PURE-FIELD-EQUALITY-OFFICIAL")
+  then
+    failwith
+      "midnight Field equality branch-return model contract name drifted";
+  (match field_equality.entry_points with
+  | [
+   {
+     source_name = "RUN";
+     compact_name = "run";
+     public_arguments =
+       [
+         {
+           compact_name = "left_field";
+           semantic_domain = Model.Domain_field;
+           _;
+         };
+         {
+           compact_name = "right_field";
+           semantic_domain = Model.Domain_field;
+           _;
+         };
+       ];
+     statements =
+       [
+         Model.Stmt_if
+           {
+             condition =
+               Model.Expr_intrinsic_call
+                 {
+                   intrinsic_name = "EQUAL";
+                   arguments =
+                     [
+                       Model.Expr_variable { compact_name = "left_field"; _ };
+                       Model.Expr_variable { compact_name = "right_field"; _ };
+                     ];
+                   semantic_domain = Model.Domain_boolean;
+                   _;
+                 };
+             then_statements =
+               [
+                 Model.Stmt_return
+                   {
+                     value =
+                       Model.Expr_variable { compact_name = "left_field"; _ };
+                     _;
+                   };
+               ];
+             else_statements =
+               [
+                 Model.Stmt_return
+                   {
+                     value =
+                       Model.Expr_variable { compact_name = "right_field"; _ };
+                     _;
+                   };
+               ];
+             _;
+           };
+       ];
+     _;
+   };
+  ] ->
+      ()
+  | _ ->
+      failwith
+        "midnight Field equality branch-return model must contain one \
+         two-argument RUN branch-return entry");
+  assert_model_scenario_names "midnight Field equality branch-return scenarios"
+    [ "verified-field-equality-success" ] field_equality;
+  assert_entry_scenario_inputs "midnight Field equality branch-return scenarios"
+    field_equality "verified-field-equality-success"
+    [ ("left_field", `Field_text "42"); ("right_field", `Field_text "42") ];
   let invalid = Model.invalid_target_program () in
   assert_model_ids_nonempty "invalid target model" invalid;
   assert_target "invalid target model" "PLUTUS-UPLC-V3" invalid;
@@ -9613,6 +9815,34 @@ let assert_generated_model_positive_renderers () =
     assert_positive_parser_intent
       "midnight Boolean binary branch-return renderer" boolean_binary_model
       boolean_binary;
+    let field_equality_model = Model.midnight_field_equality_program () in
+    let field_equality =
+      render_positive_or_fail "midnight Field equality branch-return model"
+        field_equality_model
+    in
+    assert_contains_text "midnight Field equality branch-return renderer"
+      "COMPILER-TARGET. MIDNIGHT-ZKIR-V1." field_equality.source;
+    assert_contains_text "midnight Field equality branch-return renderer"
+      "LINKAGE SECTION." field_equality.source;
+    assert_contains_text "midnight Field equality branch-return renderer"
+      "05  LEFT-FIELD PIC 9(78) USAGE IS COMPUTATIONAL-X."
+      field_equality.source;
+    assert_contains_text "midnight Field equality branch-return renderer"
+      "05  RIGHT-FIELD PIC 9(78) USAGE IS COMPUTATIONAL-X."
+      field_equality.source;
+    assert_contains_text "midnight Field equality branch-return renderer"
+      "ENTRY-POINT RUN USING LEFT-FIELD RIGHT-FIELD." field_equality.source;
+    assert_contains_text "midnight Field equality branch-return renderer"
+      "IF LEFT-FIELD EQUAL RIGHT-FIELD" field_equality.source;
+    assert_contains_text "midnight Field equality branch-return renderer"
+      "GOBACK RETURNING LEFT-FIELD" field_equality.source;
+    assert_contains_text "midnight Field equality branch-return renderer"
+      "GOBACK RETURNING RIGHT-FIELD" field_equality.source;
+    assert_rendered_target "midnight Field equality branch-return renderer"
+      "MIDNIGHT-ZKIR-V1" field_equality;
+    assert_positive_parser_intent
+      "midnight Field equality branch-return renderer" field_equality_model
+      field_equality;
     let byte_identity_model = Model.midnight_byte_identity_program () in
     let byte_identity =
       render_positive_or_fail "midnight byte identity model"
@@ -14522,6 +14752,7 @@ let generated_proof_runner_circuits_for_scenario = function
   | Verified_map_insert_success ->
       [ "run" ]
   | Verified_boolean_binary_success -> [ "choose_logic" ]
+  | Verified_field_equality_success -> [ "run" ]
   | Verified_incomplete_replay_coverage -> [ "post_message" ]
   | Verified_bulletin_bundle_success -> [ "post_message"; "clear_message" ]
   | scenario ->
@@ -18399,6 +18630,10 @@ let replay_program_for_scenario = function
       parse_rendered_source "verified Boolean binary branch-return model"
         (render_positive_or_fail "verified Boolean binary branch-return model"
            (Model.midnight_boolean_binary_program ()))
+  | Verified_field_equality_success ->
+      parse_rendered_source "verified Field equality branch-return model"
+        (render_positive_or_fail "verified Field equality branch-return model"
+           (Model.midnight_field_equality_program ()))
   | Verified_witness_hash_disclose_success | Witness_hash_short_return ->
       parse_rendered_source "verified witness hash disclosure model"
         (render_positive_or_fail "verified witness hash disclosure model"
@@ -18777,7 +19012,8 @@ let abi_generated_single_replay_input scenario abi =
   | Verified_uint64_guarded_reversed_add_delta_success
   | Verified_uint64_guarded_subtract_delta_success
   | Verified_unit_exit_success | Verified_unit_goback_success
-  | Verified_map_insert_success | Verified_boolean_binary_success ->
+  | Verified_map_insert_success | Verified_boolean_binary_success
+  | Verified_field_equality_success ->
       failwith
         (scenario_name scenario
        ^ " must be routed through a generated model replay scenario")
@@ -18927,6 +19163,8 @@ let compile_midnight_replay_scenario scenario iteration =
         generated_proof_runner_script scenario abi
     | Verified_boolean_binary_success ->
         generated_proof_runner_script scenario abi
+    | Verified_field_equality_success ->
+        generated_proof_runner_script scenario abi
     | Verified_byte_identity_success ->
         generated_proof_runner_script scenario abi
     | Verified_byte5_identity_success ->
@@ -19001,6 +19239,7 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verified_uint64_identity_success
     | Verified_map_insert_success
     | Verified_boolean_binary_success
+    | Verified_field_equality_success
     | Byte_identity_short_input | Uint64_identity_negative
     | Uint64_identity_overflow
     | Ledger_snapshot_overflow
@@ -19552,6 +19791,8 @@ let assert_replay_artifact scenario json =
       assert_branch_ledger_write_replay_input_rows scenario json
   | Verified_boolean_binary_success ->
       assert_boolean_binary_replay_input_rows scenario json
+  | Verified_field_equality_success ->
+      assert_field_equality_replay_input_rows scenario json
   | Verified_string_fixed_byte_concat_success ->
       assert_string_concat_replay_input_rows scenario json
   | Verified_runtime_string_delimiter_success
@@ -19617,6 +19858,7 @@ let assert_replay_artifact scenario json =
   | Verified_uint64_identity_success
   | Verified_map_insert_success
   | Verified_boolean_binary_success
+  | Verified_field_equality_success
   | Verified_incomplete_replay_coverage ->
       let circuit =
         match generated_proof_runner_circuits_for_scenario scenario with
@@ -19732,6 +19974,7 @@ let assert_replay_artifact scenario json =
   | Verified_uint64_identity_success
   | Verified_map_insert_success
   | Verified_boolean_binary_success
+  | Verified_field_equality_success
   | Byte_identity_short_input | Uint64_identity_negative
   | Uint64_identity_overflow
   | Witness_hash_short_return
