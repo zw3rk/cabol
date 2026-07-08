@@ -1635,6 +1635,7 @@ let declaration_is_static_vector_return_argument declaration =
   | Model.Domain_byte_vector, Model.Usage_octet_vector -> true
   | Model.Domain_integer, Model.Usage_display -> true
   | Model.Domain_field, Model.Usage_computational_x -> true
+  | Model.Domain_boolean, Model.Usage_display -> true
   | _ -> false
 
 let render_midnight_vector_return_program program =
@@ -4671,6 +4672,8 @@ let render_midnight_program program =
          "model:program:midnight:uint-vector-return"
     || String.equal program.Model.program_id
          "model:program:midnight:field-vector-return"
+    || String.equal program.Model.program_id
+         "model:program:midnight:boolean-vector-return"
   then render_midnight_vector_return_program program
   else if
     String.equal program.Model.program_id

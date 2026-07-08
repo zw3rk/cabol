@@ -3933,6 +3933,19 @@ let midnight_field_vector_return_source_declaration =
     boundary_phase = Phase_input_adapter;
   }
 
+let midnight_boolean_vector_return_source_declaration =
+  {
+    declaration_id = "model:decl:midnight:boolean-vector-return:flags";
+    source_name = "FLAGS";
+    compact_name = "flags";
+    spelling = spelling "05 FLAGS PIC BOOLEAN OCCURS 3 TIMES.";
+    canonical_pic = Some "PIC BOOLEAN";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_boolean;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
 let midnight_vector_includes_source_declaration =
   {
     declaration_id = "model:decl:midnight:vector-includes:allowed-keys";
@@ -10375,6 +10388,136 @@ let midnight_field_vector_return_program () =
       Expect_success
         {
           outcome_id = "model:outcome:midnight:field-vector-return:program";
+          return_value = Some "vectorElements";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_boolean_vector_return_program () =
+  let flags =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:boolean-vector-return:flags";
+        compact_name = "flags";
+      }
+  in
+  let return_value =
+    Stmt_return
+      {
+        statement_id = "model:stmt:midnight:boolean-vector-return:return";
+        value = flags;
+        spelling = spelling "GOBACK RETURNING FLAGS.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:boolean-vector-return:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments = [ midnight_boolean_vector_return_source_declaration ];
+      statements = [ return_value ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:boolean-vector-return:success";
+            return_value = Some "vectorElements";
+            ledger_writes = [];
+          };
+    }
+  in
+  let element element_id value =
+    Scenario_boolean
+      {
+        value_id =
+          Printf.sprintf
+            "model:value:midnight:boolean-vector-return:flags:%s" element_id;
+        value;
+      }
+  in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:boolean-vector-return:success";
+      scenario_name = "verified-boolean-vector-return-success";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "boolean-vector-return"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:boolean-vector-return:flags:success";
+            compact_name = "flags";
+            value =
+              Scenario_vector_elements
+                {
+                  value_id =
+                    "model:value:midnight:boolean-vector-return:flags:success";
+                  elements =
+                    [ element "0" true; element "1" false; element "2" true ];
+                  element_semantic_domain = Domain_boolean;
+                  private_payload = false;
+                };
+            declaration = midnight_boolean_vector_return_source_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:boolean-vector-return:scenario";
+            return_value = Some "vectorElements";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:boolean-vector-return";
+    contract_name = "PURE-BOOLEAN-VECTOR-RETURN-GENERATED";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id =
+            "model:division:midnight:boolean-vector-return:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:boolean-vector-return:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id =
+            "model:division:midnight:boolean-vector-return:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:boolean-vector-return:entry";
+                section_kind = Linkage_section;
+                declarations =
+                  [ midnight_boolean_vector_return_source_declaration ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations = [ midnight_boolean_vector_return_source_declaration ];
+    entry_points = [ entry ];
+    scenarios = [ success_scenario ];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:boolean-vector-return:program";
           return_value = Some "vectorElements";
           ledger_writes = [];
         };

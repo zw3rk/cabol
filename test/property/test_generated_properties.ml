@@ -48,6 +48,7 @@ type scenario =
   | Verified_vector_return_success
   | Verified_uint_vector_return_success
   | Verified_field_vector_return_success
+  | Verified_boolean_vector_return_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
   | Verified_field_vector_includes_success
@@ -183,6 +184,9 @@ let uint_vector_return_contract_name =
 let field_vector_return_contract_name =
   (Generated_model.midnight_field_vector_return_program ()).contract_name
 
+let boolean_vector_return_contract_name =
+  (Generated_model.midnight_boolean_vector_return_program ()).contract_name
+
 let vector_includes_contract_name =
   (Generated_model.midnight_vector_includes_program ()).contract_name
 
@@ -216,7 +220,7 @@ let ledger_group_leaf_contract_name =
 let ledger_vector_contract_name =
   (Generated_model.midnight_read_only_ledger_vector_program ()).contract_name
 
-let scenario_count = 83
+let scenario_count = 84
 
 let default_config =
   {
@@ -858,6 +862,8 @@ let scenario_name = function
       "verified-uint-vector-return-success"
   | Verified_field_vector_return_success ->
       "verified-field-vector-return-success"
+  | Verified_boolean_vector_return_success ->
+      "verified-boolean-vector-return-success"
   | Verified_vector_includes_success -> "verified-vector-includes-success"
   | Verified_uint_vector_includes_success ->
       "verified-uint-vector-includes-success"
@@ -960,6 +966,7 @@ let scenario_trusted_success = function
   | Verified_vector_return_success
   | Verified_uint_vector_return_success
   | Verified_field_vector_return_success
+  | Verified_boolean_vector_return_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
   | Verified_field_vector_includes_success
@@ -1029,6 +1036,7 @@ let scenario_gate_status = function
   | Verified_vector_return_success
   | Verified_uint_vector_return_success
   | Verified_field_vector_return_success
+  | Verified_boolean_vector_return_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
   | Verified_field_vector_includes_success
@@ -1096,6 +1104,7 @@ let scenario_promotion_status = function
   | Verified_vector_return_success
   | Verified_uint_vector_return_success
   | Verified_field_vector_return_success
+  | Verified_boolean_vector_return_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
   | Verified_field_vector_includes_success
@@ -1151,6 +1160,7 @@ let scenario_official_success = function
   | Verified_vector_return_success
   | Verified_uint_vector_return_success
   | Verified_field_vector_return_success
+  | Verified_boolean_vector_return_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
   | Verified_field_vector_includes_success
@@ -1218,6 +1228,7 @@ let scenario_proof_runner_succeeded = function
   | Verified_vector_return_success
   | Verified_uint_vector_return_success
   | Verified_field_vector_return_success
+  | Verified_boolean_vector_return_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
   | Verified_field_vector_includes_success
@@ -1315,6 +1326,7 @@ let scenario_replay_input_validation_status = function
   | Verified_vector_return_success
   | Verified_uint_vector_return_success
   | Verified_field_vector_return_success
+  | Verified_boolean_vector_return_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
   | Verified_field_vector_includes_success
@@ -1387,6 +1399,7 @@ let scenario_replay_input_top_level_shape_status = function
   | Verified_vector_return_success
   | Verified_uint_vector_return_success
   | Verified_field_vector_return_success
+  | Verified_boolean_vector_return_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
   | Verified_field_vector_includes_success
@@ -1453,6 +1466,7 @@ let scenario_replay_input_section_shape_status = function
   | Verified_vector_return_success
   | Verified_uint_vector_return_success
   | Verified_field_vector_return_success
+  | Verified_boolean_vector_return_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
   | Verified_field_vector_includes_success
@@ -1519,6 +1533,8 @@ let scenario_contract = function
   | Verified_vector_return_success -> vector_return_contract_name
   | Verified_uint_vector_return_success -> uint_vector_return_contract_name
   | Verified_field_vector_return_success -> field_vector_return_contract_name
+  | Verified_boolean_vector_return_success ->
+      boolean_vector_return_contract_name
   | Verified_vector_includes_success -> vector_includes_contract_name
   | Verified_uint_vector_includes_success -> uint_vector_includes_contract_name
   | Verified_field_vector_includes_success ->
@@ -1648,6 +1664,8 @@ let model_program_for_replay_scenario = function
       Some (Generated_model.midnight_uint_vector_return_program ())
   | Verified_field_vector_return_success ->
       Some (Generated_model.midnight_field_vector_return_program ())
+  | Verified_boolean_vector_return_success ->
+      Some (Generated_model.midnight_boolean_vector_return_program ())
   | Verified_vector_includes_success ->
       Some (Generated_model.midnight_vector_includes_program ())
   | Verified_uint_vector_includes_success ->
@@ -1801,6 +1819,7 @@ let scenario_expectation = function
   | Verified_vector_return_success
   | Verified_uint_vector_return_success
   | Verified_field_vector_return_success
+  | Verified_boolean_vector_return_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
   | Verified_field_vector_includes_success
@@ -2003,6 +2022,7 @@ let scenario_missing_digest_fields = function
   | Verified_vector_return_success
   | Verified_uint_vector_return_success
   | Verified_field_vector_return_success
+  | Verified_boolean_vector_return_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
   | Verified_field_vector_includes_success
@@ -2094,6 +2114,7 @@ let scenario_expected_machine_diagnostics scenario =
   | Verified_vector_return_success
   | Verified_uint_vector_return_success
   | Verified_field_vector_return_success
+  | Verified_boolean_vector_return_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
   | Verified_field_vector_includes_success
@@ -2242,6 +2263,7 @@ let scenario_for_iteration seed iteration =
   | 80 -> Verified_field_vector_return_success
   | 81 -> Verified_field_vector_includes_success
   | 82 -> Verified_field_vector_index_success
+  | 83 -> Verified_boolean_vector_return_success
   | _ -> failwith "scenario_for_iteration index outside scenario_count"
 
 let all_scenarios =
@@ -2309,6 +2331,7 @@ let all_scenarios =
     Verified_vector_return_success;
     Verified_uint_vector_return_success;
     Verified_field_vector_return_success;
+    Verified_boolean_vector_return_success;
     Verified_vector_includes_success;
     Verified_uint_vector_includes_success;
     Verified_field_vector_includes_success;
@@ -2576,6 +2599,7 @@ let expected_ledger_replay_row = function
   | Verified_vector_return_success
   | Verified_uint_vector_return_success
   | Verified_field_vector_return_success
+  | Verified_boolean_vector_return_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
   | Verified_field_vector_includes_success
@@ -2928,6 +2952,8 @@ let expected_entry_argument_replay_row = function
       Some ("numbers", "vector", "Vector<Uint<64>>", "vectorElements")
   | Verified_field_vector_return_success ->
       Some ("field_values", "vector", "Vector<Field>", "vectorElements")
+  | Verified_boolean_vector_return_success ->
+      Some ("flags", "vector", "Vector<Boolean>", "vectorElements")
   | Verified_uint64_identity_success | Uint64_identity_negative
   | Uint64_identity_overflow ->
       Some ("source_value", "uint", "Uint<64>", "integer")
@@ -3564,6 +3590,9 @@ let assert_vector_return_replay_input_rows scenario json =
     | Verified_field_vector_return_success ->
         ( ("field_values", "vector", "Vector<Field>", "vectorElements"),
           ("field_values", "Vector<Field>", "Field", "field") )
+    | Verified_boolean_vector_return_success ->
+        ( ("flags", "vector", "Vector<Boolean>", "vectorElements"),
+          ("flags", "Vector<Boolean>", "Boolean", "boolean") )
     | _ ->
         failwith
           ("scenario " ^ scenario_name scenario
@@ -9571,6 +9600,39 @@ let assert_generated_model_skeleton () =
   assert_entry_scenario_inputs "midnight Field vector return scenarios"
     field_vector_return "verified-field-vector-return-success"
     [ ("field_values", `Vector_count_domain (Model.Domain_field, 3)) ];
+  let boolean_vector_return = Model.midnight_boolean_vector_return_program () in
+  assert_model_ids_nonempty "midnight boolean vector return model"
+    boolean_vector_return;
+  assert_target "midnight boolean vector return model" "MIDNIGHT-ZKIR-V1"
+    boolean_vector_return;
+  assert_backend "midnight boolean vector return model"
+    "official-direct-zkir" boolean_vector_return;
+  if program_contains_intrinsic "PERSISTENT-HASH" boolean_vector_return then
+    failwith "midnight boolean vector return model must not contain hash intent";
+  if program_contains_intrinsic "IDENTITY" boolean_vector_return then
+    failwith
+      "midnight boolean vector return model must not contain identity intent";
+  (match boolean_vector_return.declarations with
+  | [ flags ] ->
+      if flags.semantic_domain <> Model.Domain_boolean then
+        failwith
+          "midnight boolean vector return element domain must be Boolean";
+      if flags.privacy_role <> Model.Public_entry_input then
+        failwith "midnight boolean vector return input must be public";
+      if flags.canonical_pic <> Some "PIC BOOLEAN" then
+        failwith "midnight boolean vector return input must preserve Boolean";
+      if not (Model.source_mentions flags "OCCURS 3 TIMES") then
+        failwith
+          "midnight boolean vector return input must preserve OCCURS 3 TIMES"
+  | _ ->
+      failwith
+        "midnight boolean vector return model must contain one declaration");
+  assert_model_scenario_names "midnight boolean vector return scenarios"
+    [ "verified-boolean-vector-return-success" ]
+    boolean_vector_return;
+  assert_entry_scenario_inputs "midnight boolean vector return scenarios"
+    boolean_vector_return "verified-boolean-vector-return-success"
+    [ ("flags", `Vector_count_domain (Model.Domain_boolean, 3)) ];
   let vector_includes = Model.midnight_vector_includes_program () in
   assert_model_ids_nonempty "midnight vector membership model"
     vector_includes;
@@ -10855,6 +10917,8 @@ let assert_generated_model_invariants () =
     (Model.midnight_uint_vector_return_program ());
   assert_program_valid "midnight Field vector return model"
     (Model.midnight_field_vector_return_program ());
+  assert_program_valid "midnight boolean vector return model"
+    (Model.midnight_boolean_vector_return_program ());
   assert_program_valid "midnight vector membership model"
     (Model.midnight_vector_includes_program ());
   assert_program_valid "midnight uint vector membership model"
@@ -11845,6 +11909,27 @@ let assert_generated_model_positive_renderers () =
     "MIDNIGHT-ZKIR-V1" field_vector_return;
   assert_positive_parser_intent "midnight Field vector return renderer"
     field_vector_return_model field_vector_return;
+  let boolean_vector_return_model =
+    Model.midnight_boolean_vector_return_program ()
+  in
+  let boolean_vector_return =
+    render_positive_or_fail "midnight boolean vector return model"
+      boolean_vector_return_model
+  in
+  assert_contains_text "midnight boolean vector return renderer"
+    "COMPILER-TARGET. MIDNIGHT-ZKIR-V1." boolean_vector_return.source;
+  assert_contains_text "midnight boolean vector return renderer"
+    "LINKAGE SECTION." boolean_vector_return.source;
+  assert_contains_text "midnight boolean vector return renderer"
+    "05 FLAGS PIC BOOLEAN OCCURS 3 TIMES." boolean_vector_return.source;
+  assert_contains_text "midnight boolean vector return renderer"
+    "ENTRY-POINT RUN USING FLAGS." boolean_vector_return.source;
+  assert_contains_text "midnight boolean vector return renderer"
+    "GOBACK RETURNING FLAGS." boolean_vector_return.source;
+  assert_rendered_target "midnight boolean vector return renderer"
+    "MIDNIGHT-ZKIR-V1" boolean_vector_return;
+  assert_positive_parser_intent "midnight boolean vector return renderer"
+    boolean_vector_return_model boolean_vector_return;
   let vector_includes_model = Model.midnight_vector_includes_program () in
   let vector_includes =
     render_positive_or_fail "midnight vector membership model"
@@ -14316,6 +14401,11 @@ let replay_abi_json label = function
         (parse_rendered_source "field-vector-return ABI fixture"
            (render_positive_or_fail "field-vector-return ABI fixture"
               (Model.midnight_field_vector_return_program ())))
+  | "boolean-vector-return" ->
+      midnight_abi_json
+        (parse_rendered_source "boolean-vector-return ABI fixture"
+           (render_positive_or_fail "boolean-vector-return ABI fixture"
+              (Model.midnight_boolean_vector_return_program ())))
   | "read-only-ledger-vector" ->
       midnight_abi_json
         (parse_rendered_source "read-only-ledger-vector ABI fixture"
@@ -16400,6 +16490,18 @@ let generated_proof_output_value label scenario ~section ~circuit ~index row =
                 replay_value_integer "9";
               ] );
         ]
+  | "returnValue", "run", "vector"
+    when scenario = Verified_boolean_vector_return_success ->
+      `Assoc
+        [
+          ( "vectorElements",
+            `List
+              [
+                replay_value_boolean true;
+                replay_value_boolean false;
+                replay_value_boolean true;
+              ] );
+        ]
   | "returnValue", "run", "bytes"
     when scenario = Verified_fixed_byte_index_success ->
       replay_value_bytes_hex "02"
@@ -16638,6 +16740,7 @@ let generated_proof_runner_circuits_for_scenario = function
   | Verified_vector_return_success
   | Verified_uint_vector_return_success
   | Verified_field_vector_return_success
+  | Verified_boolean_vector_return_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
   | Verified_field_vector_includes_success
@@ -20962,6 +21065,10 @@ let replay_program_for_scenario = function
       parse_rendered_source "verified Field vector return model"
         (render_positive_or_fail "verified Field vector return model"
            (Model.midnight_field_vector_return_program ()))
+  | Verified_boolean_vector_return_success ->
+      parse_rendered_source "verified boolean vector return model"
+        (render_positive_or_fail "verified boolean vector return model"
+           (Model.midnight_boolean_vector_return_program ()))
   | Verified_vector_includes_success ->
       parse_rendered_source "verified vector membership model"
         (render_positive_or_fail "verified vector membership model"
@@ -21251,6 +21358,7 @@ let abi_generated_single_replay_input scenario abi =
   | Verified_vector_return_success
   | Verified_uint_vector_return_success
   | Verified_field_vector_return_success
+  | Verified_boolean_vector_return_success
   | Verified_vector_includes_success | Verified_uint_vector_includes_success
   | Verified_field_vector_includes_success
   | Verified_boolean_vector_includes_success
@@ -21399,6 +21507,8 @@ let compile_midnight_replay_scenario scenario iteration =
         generated_proof_runner_script scenario abi
     | Verified_field_vector_return_success ->
         generated_proof_runner_script scenario abi
+    | Verified_boolean_vector_return_success ->
+        generated_proof_runner_script scenario abi
     | Verified_vector_includes_success ->
         generated_proof_runner_script scenario abi
     | Verified_uint_vector_includes_success ->
@@ -21514,6 +21624,7 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verified_vector_return_success
     | Verified_uint_vector_return_success
     | Verified_field_vector_return_success
+    | Verified_boolean_vector_return_success
     | Verified_vector_includes_success
     | Verified_uint_vector_includes_success
     | Verified_field_vector_includes_success
@@ -22106,7 +22217,8 @@ let assert_replay_artifact scenario json =
   | Verified_runtime_unstring_pointer_success ->
       assert_runtime_string_delimiter_replay_input_rows scenario json
   | Verified_vector_return_success | Verified_uint_vector_return_success
-  | Verified_field_vector_return_success ->
+  | Verified_field_vector_return_success
+  | Verified_boolean_vector_return_success ->
       assert_vector_return_replay_input_rows scenario json
   | Verified_vector_includes_success | Verified_uint_vector_includes_success
   | Verified_field_vector_includes_success
@@ -22159,6 +22271,7 @@ let assert_replay_artifact scenario json =
   | Verified_vector_return_success
   | Verified_uint_vector_return_success
   | Verified_field_vector_return_success
+  | Verified_boolean_vector_return_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
   | Verified_field_vector_includes_success
@@ -22287,6 +22400,7 @@ let assert_replay_artifact scenario json =
   | Verified_vector_return_success
   | Verified_uint_vector_return_success
   | Verified_field_vector_return_success
+  | Verified_boolean_vector_return_success
   | Verified_vector_includes_success
   | Verified_uint_vector_includes_success
   | Verified_field_vector_includes_success

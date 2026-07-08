@@ -4486,6 +4486,8 @@ let proof_runner_raw_expectations =
       "PURE-UINT-VECTOR-RETURN-GENERATED";
     proof_runner_verified ~scenario:"verified-field-vector-return-success"
       "PURE-FIELD-VECTOR-RETURN-GENERATED";
+    proof_runner_verified ~scenario:"verified-boolean-vector-return-success"
+      "PURE-BOOLEAN-VECTOR-RETURN-GENERATED";
     proof_runner_verified ~scenario:"verified-vector-includes-success"
       "PURE-VECTOR-INCLUDES-OFFICIAL";
     proof_runner_verified ~scenario:"verified-uint-vector-includes-success"
