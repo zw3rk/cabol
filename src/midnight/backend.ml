@@ -11319,6 +11319,24 @@ let redacted_proof_output_map_ledger_write_json ~section expected output_row =
         field_or_null "mapReadModifyOldValueStatus" expected );
       ( "mapReadModifyRequiredEvidence",
         field_or_null "mapReadModifyRequiredEvidence" expected );
+      ( "mapReadModifyEvidenceBindingVersion",
+        field_or_null "mapReadModifyEvidenceBindingVersion" expected );
+      ( "mapReadModifyLookupEvidenceStatus",
+        field_or_null "mapReadModifyLookupEvidenceStatus" expected );
+      ( "mapReadModifyLookupEvidenceKind",
+        field_or_null "mapReadModifyLookupEvidenceKind" expected );
+      ( "mapReadModifyLookupEvidenceMapName",
+        field_or_null "mapReadModifyLookupEvidenceMapName" expected );
+      ( "mapReadModifyLookupEvidenceSelectedKey",
+        field_or_null "mapReadModifyLookupEvidenceSelectedKey" expected );
+      ( "mapReadModifyOldValueBindingKind",
+        field_or_null "mapReadModifyOldValueBindingKind" expected );
+      ( "mapReadModifyOldValueSource",
+        field_or_null "mapReadModifyOldValueSource" expected );
+      ( "mapReadModifyMembershipProofBindingKind",
+        field_or_null "mapReadModifyMembershipProofBindingKind" expected );
+      ( "mapReadModifySelectedValueMembershipBindingKind",
+        field_or_null "mapReadModifySelectedValueMembershipBindingKind" expected );
       ( "mapReadModifyPromotionBlocker",
         field_or_null "mapReadModifyPromotionBlocker" expected );
       ( "mapReadModifyIrSourceBlocker",

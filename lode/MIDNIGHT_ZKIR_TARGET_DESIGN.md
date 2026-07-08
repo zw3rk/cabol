@@ -9717,8 +9717,9 @@ MZK-P/PBT-H map proof-output ownership note, 2026-07-08:
 
 - The structured assignment/add/subtract `mapLedgerWrites` preflight is
   no longer owned by a local test-harness record. It is represented as
-  six `Generated_model.map_write_proof_output_case` fixtures covering the
-  assignment insert, `ADD`, `SUBTRACT`, integer-key/bytes-value,
+  eight `Generated_model.map_write_proof_output_case` fixtures covering
+  the assignment insert, bytes-key `ADD`/`SUBTRACT`, integer-key `ADD`,
+  Field-key `SUBTRACT`, integer-key/bytes-value,
   Field-key/integer-value, and bytes-key/Field-value cases.
 - The generated skeleton and invariant properties validate the case model
   IDs, `MIDNIGHT-ZKIR-V1` target, `official-direct-zkir` backend,
@@ -9727,11 +9728,13 @@ MZK-P/PBT-H map proof-output ownership note, 2026-07-08:
   output policy, key/value semantic domains, boundary kinds, payload
   shapes, and redaction requirement before source rendering.
 - The replay-schema preflight still uses the real compiler/backend path
-  to derive `mapLedgerWrites` rows from `proofPlan.localProofOutputs` and
-  validate redacted proof-output rows against
-  `proofRunnerOutputContract`. This does not promote read-modify map
-  output semantics; `ADD` and `SUBTRACT` remain blocked until MZK-L/MZK-K
-  pin honest old-value and membership proof semantics.
+  to derive `mapLookupEvidence` and `mapLedgerWrites` rows from
+  `proofPlan.localProofInputs` / `proofPlan.localProofOutputs`, validate
+  redacted proof-output rows against `proofRunnerOutputContract`, and
+  assert the synthesized read-modify lookup-evidence binding fields.
+  This does not promote read-modify map output semantics; `ADD` and
+  `SUBTRACT` remain blocked until MZK-L/MZK-K pin honest old-value and
+  membership proof semantics.
 
 One hundred-sixty-first implementation slice (2026-07-06):
 
@@ -10303,11 +10306,12 @@ One hundred-seventy-ninth/eightieth implementation slices (2026-07-06):
   bounded add/subtract-delta output bindings, and `Uint<64>` returns `6`,
   `6`, and `0`. The broader
   assignment/add/subtract map proof-output preflight is now driven by
-  `Generated_model.map_write_proof_output_case`, so the six current rows
+  `Generated_model.map_write_proof_output_case`, so the eight current rows
   carry typed model IDs, target/backend mode, operation/read-modify
   metadata, proof-output policy, key/value domains, boundary kinds,
-  payload shapes, and redaction policy before the harness renders source
-  or validates proof output.
+  payload shapes, redaction policy, and synthesized read-modify
+  lookup-evidence binding metadata before the harness renders source or
+  validates proof output.
 - Production `cabol replay` raw proof-runner exactness now recognizes
   `INSPECT-REPLACING-DIRECT-HANDOFF`,
   `INSPECT-REPLACING-FIRST-DIRECT-HANDOFF`, and

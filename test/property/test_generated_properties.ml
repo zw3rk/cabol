@@ -3235,13 +3235,13 @@ let assert_map_write_proof_output_case_valid label map_case =
 
 let assert_generated_map_write_proof_output_model_cases label =
   let map_cases = Model.generated_map_write_proof_output_cases in
-  if List.length map_cases <> 6 then
+  if List.length map_cases <> 8 then
     failwith
       (Printf.sprintf
-         "%s expected 6 map-write proof-output cases, got %d" label
+         "%s expected 8 map-write proof-output cases, got %d" label
          (List.length map_cases));
   let stable_case_ids = List.map (fun case -> case.Model.case_id) map_cases in
-  if List.length (List.sort_uniq String.compare stable_case_ids) <> 6 then
+  if List.length (List.sort_uniq String.compare stable_case_ids) <> 8 then
     failwith (label ^ " map-write proof-output case IDs are not unique");
   map_cases
   |> List.iter (fun map_case ->
@@ -14451,13 +14451,17 @@ let assert_map_write_case_metadata label
       assert_string [ "mapReadModifyOperator" ] expected contract_row;
       assert_string [ "mapReadModifyOperator" ] expected row;
       assert_string [ "mapReadModifyEvidenceStatus" ]
-        "blocked-map-read-modify-evidence-not-lowered" contract_row;
+        "blocked-map-read-modify-evidence-bound-awaiting-official-semantics"
+        contract_row;
       assert_string [ "mapReadModifyEvidenceStatus" ]
-        "blocked-map-read-modify-evidence-not-lowered" row;
+        "blocked-map-read-modify-evidence-bound-awaiting-official-semantics"
+        row;
       assert_string [ "mapReadModifyOldValueStatus" ]
-        "blocked-map-read-modify-old-value-not-bound" contract_row;
+        "blocked-map-read-modify-old-value-bound-to-selected-value-proof-input"
+        contract_row;
       assert_string [ "mapReadModifyOldValueStatus" ]
-        "blocked-map-read-modify-old-value-not-bound" row;
+        "blocked-map-read-modify-old-value-bound-to-selected-value-proof-input"
+        row;
       assert_string_list [ "mapReadModifyRequiredEvidence" ]
         [
           "mapLookupEvidence";
@@ -14474,6 +14478,43 @@ let assert_map_write_case_metadata label
           "map-lookup-selected-value-membership-binding";
         ]
         row;
+      assert_string [ "mapReadModifyEvidenceBindingVersion" ]
+        "map-read-modify-lookup-evidence-binding-v1" contract_row;
+      assert_string [ "mapReadModifyEvidenceBindingVersion" ]
+        "map-read-modify-lookup-evidence-binding-v1" row;
+      assert_string [ "mapReadModifyLookupEvidenceStatus" ]
+        "synthesized-from-read-modify-map-write-v1" contract_row;
+      assert_string [ "mapReadModifyLookupEvidenceStatus" ]
+        "synthesized-from-read-modify-map-write-v1" row;
+      assert_string [ "mapReadModifyLookupEvidenceKind" ] "ledger-map-lookup"
+        contract_row;
+      assert_string [ "mapReadModifyLookupEvidenceKind" ] "ledger-map-lookup"
+        row;
+      assert_string [ "mapReadModifyLookupEvidenceMapName" ]
+        (require_json_string label [ "mapName" ] contract_row)
+        contract_row;
+      assert_string [ "mapReadModifyLookupEvidenceMapName" ]
+        (require_json_string label [ "mapName" ] contract_row)
+        row;
+      assert_non_null [ "mapReadModifyLookupEvidenceSelectedKey" ]
+        contract_row;
+      assert_non_null [ "mapReadModifyLookupEvidenceSelectedKey" ] row;
+      assert_string [ "mapReadModifyOldValueBindingKind" ]
+        "map-lookup-selected-value-proof-input" contract_row;
+      assert_string [ "mapReadModifyOldValueBindingKind" ]
+        "map-lookup-selected-value-proof-input" row;
+      assert_string [ "mapReadModifyOldValueSource" ]
+        "mapLookupEvidence.selectedValue" contract_row;
+      assert_string [ "mapReadModifyOldValueSource" ]
+        "mapLookupEvidence.selectedValue" row;
+      assert_string [ "mapReadModifyMembershipProofBindingKind" ]
+        "map-lookup-membership-proof" contract_row;
+      assert_string [ "mapReadModifyMembershipProofBindingKind" ]
+        "map-lookup-membership-proof" row;
+      assert_string [ "mapReadModifySelectedValueMembershipBindingKind" ]
+        "map-lookup-selected-value-membership-binding" contract_row;
+      assert_string [ "mapReadModifySelectedValueMembershipBindingKind" ]
+        "map-lookup-selected-value-membership-binding" row;
       assert_string [ "mapReadModifyPromotionBlocker" ]
         "blocked-map-output-semantics-not-lowered" contract_row;
       assert_string [ "mapReadModifyPromotionBlocker" ]
@@ -14494,6 +14535,34 @@ let assert_map_write_case_metadata label
       assert_string [ "mapReadModifyOldValueStatus" ] "not-required" row;
       assert_string_list [ "mapReadModifyRequiredEvidence" ] [] contract_row;
       assert_string_list [ "mapReadModifyRequiredEvidence" ] [] row;
+      assert_null_or_absent [ "mapReadModifyEvidenceBindingVersion" ]
+        contract_row;
+      assert_null [ "mapReadModifyEvidenceBindingVersion" ] row;
+      assert_string [ "mapReadModifyLookupEvidenceStatus" ] "not-required"
+        contract_row;
+      assert_string [ "mapReadModifyLookupEvidenceStatus" ] "not-required"
+        row;
+      assert_null_or_absent [ "mapReadModifyLookupEvidenceKind" ]
+        contract_row;
+      assert_null [ "mapReadModifyLookupEvidenceKind" ] row;
+      assert_null_or_absent [ "mapReadModifyLookupEvidenceMapName" ]
+        contract_row;
+      assert_null [ "mapReadModifyLookupEvidenceMapName" ] row;
+      assert_null_or_absent [ "mapReadModifyLookupEvidenceSelectedKey" ]
+        contract_row;
+      assert_null [ "mapReadModifyLookupEvidenceSelectedKey" ] row;
+      assert_null_or_absent [ "mapReadModifyOldValueBindingKind" ]
+        contract_row;
+      assert_null [ "mapReadModifyOldValueBindingKind" ] row;
+      assert_null_or_absent [ "mapReadModifyOldValueSource" ] contract_row;
+      assert_null [ "mapReadModifyOldValueSource" ] row;
+      assert_null_or_absent [ "mapReadModifyMembershipProofBindingKind" ]
+        contract_row;
+      assert_null [ "mapReadModifyMembershipProofBindingKind" ] row;
+      assert_null_or_absent
+        [ "mapReadModifySelectedValueMembershipBindingKind" ]
+        contract_row;
+      assert_null [ "mapReadModifySelectedValueMembershipBindingKind" ] row;
       assert_null_or_absent [ "mapReadModifyPromotionBlocker" ] contract_row;
       assert_null [ "mapReadModifyPromotionBlocker" ] row;
       assert_null_or_absent [ "mapReadModifyIrSourceBlocker" ] contract_row;
@@ -14503,6 +14572,73 @@ let assert_map_write_case_metadata label
   assert_string [ "keyPayloadShape" ] map_case.expected_key_payload_shape row;
   assert_string [ "valuePayloadShape" ] map_case.expected_value_payload_shape
     row
+
+let find_top_level_contract_circuit label contract entry_name =
+  let rows = require_json_list label [ "circuits" ] contract in
+  let wanted = replay_normalized_name entry_name in
+  match
+    rows
+    |> List.filter (fun row ->
+           match json_string_path row [ "compactName" ] with
+           | Some name -> String.equal (replay_normalized_name name) wanted
+           | None -> false)
+  with
+  | [ row ] -> row
+  | [] -> failwith (label ^ " contract circuit not found: " ^ entry_name)
+  | _ :: _ :: _ ->
+      failwith (label ^ " contract circuit is ambiguous: " ^ entry_name)
+
+let assert_map_write_lookup_evidence_contract label
+    (map_case : Generated_model.map_write_proof_output_case) abi
+    map_contract_row =
+  let assert_no_map_lookup_evidence surface row =
+    match json_list_path row [ "mapLookupEvidence" ] with
+    | None | Some [] -> ()
+    | Some rows ->
+        failwith
+          (Printf.sprintf "%s %s expected no mapLookupEvidence, got %d" label
+             surface (List.length rows))
+  in
+  let map_name = require_json_string label [ "mapName" ] map_contract_row in
+  let selected_key =
+    require_json_string label [ "key"; "compact" ] map_contract_row
+  in
+  let assert_single_evidence_row surface row =
+    match json_list_path row [ "mapLookupEvidence" ] with
+    | Some [ evidence ] ->
+        assert_string [ "mapName" ] map_name evidence;
+        assert_string [ "selectedKey"; "compact" ] selected_key evidence;
+        assert_string [ "evidenceKind" ] "ledger-map-lookup" evidence;
+        assert_string [ "selectedValueVisibility" ] "public-proof-input"
+          evidence
+    | Some rows ->
+        failwith
+          (Printf.sprintf "%s %s expected one mapLookupEvidence row, got %d"
+             label surface (List.length rows))
+    | None -> failwith (label ^ " " ^ surface ^ " missing mapLookupEvidence")
+  in
+  let adapter_circuit =
+    find_input_adapter_circuit label abi map_case.entry_name
+  in
+  let _required_input_count, proof_runner_input_contract =
+    Cabol_midnight.Backend.official_proof_runner_input_contract_json abi
+  in
+  let input_contract_circuit =
+    find_top_level_contract_circuit label proof_runner_input_contract
+      map_case.entry_name
+  in
+  if map_case.expected_read_modify then (
+    assert_single_evidence_row "ABI input adapter" adapter_circuit;
+    assert_single_evidence_row "proof-runner input contract"
+      input_contract_circuit;
+    assert_int [ "mapLookupEvidenceCount" ] 1 input_contract_circuit;
+    assert_int [ "derivedProofInputCount" ] 5 input_contract_circuit;
+    assert_int [ "adapterDerivedProofInputCount" ] 5
+      input_contract_circuit)
+  else (
+    assert_no_map_lookup_evidence "ABI input adapter" adapter_circuit;
+    assert_no_map_lookup_evidence "proof-runner input contract"
+      input_contract_circuit)
 
 let assert_generated_map_proof_output_case
     (map_case : Generated_model.map_write_proof_output_case) =
@@ -14588,6 +14724,7 @@ let assert_generated_map_proof_output_case
   let redacted_row =
     find_redacted_map_proof_output_row label ~write_event_id redacted_rows
   in
+  assert_map_write_lookup_evidence_contract label map_case abi map_contract_row;
   assert_redacted_map_proof_output_row_matches_contract label map_contract_row
     redacted_row;
   assert_map_write_case_metadata label map_case map_contract_row redacted_row

@@ -198,7 +198,7 @@ generic entries.
 2026-07-08 Midnight map proof-output model-ownership follow-up: the
 positive disclosed map assignment/add/subtract proof-output preflight is
 now typed-model owned. `Generated_model.map_write_proof_output_case`
-carries six stable case IDs/model IDs, target/backend mode, `MAP-OF`
+carries eight stable case IDs/model IDs, target/backend mode, `MAP-OF`
 source declaration text, entry/linkage/rendering intent, operation and
 read-modify metadata, promoted-vs-blocked output policy, key/value
 semantic domains, boundary kinds, payload shapes, and redaction policy.
@@ -208,6 +208,20 @@ same CABOL fixtures and validates the derived `mapLedgerWrites` rows
 against `proofPlan.localProofOutputs` and `proofRunnerOutputContract`.
 This moves ownership from harness-local records to the typed generated
 model; it does not promote `ADD`/`SUBTRACT` read-modify map semantics.
+
+2026-07-08 Midnight map read-modify evidence-binding follow-up:
+disclosed `ADD`/`SUBTRACT ... TO MAP(KEY) WITH DISCLOSURE` rows now
+synthesize a matching `mapLookupEvidence` row from the read-modify
+`MapInsert` map/key operands even when the old-value lookup is nested
+inside arithmetic. The binding is carried through `localProofInputs`,
+`localProofOutputs.mapLedgerWrites`, `proofRunnerOutputContract`, and the
+redacted proof-output validation row with
+`map-read-modify-lookup-evidence-binding-v1`,
+`map-lookup-selected-value-proof-input`,
+`map-lookup-membership-proof`, and
+`map-lookup-selected-value-membership-binding` references. This is a
+fail-closed contract only: read-modify output semantics remain blocked
+under `blocked-map-output-semantics-not-lowered`.
 
 2026-07-08 Midnight map-insert replay ownership follow-up: the
 `verified-map-insert-success` replay entry argument is now typed-model
@@ -6297,8 +6311,8 @@ proof-output validation rows. Read-modify rows also expose
 `mapReadModifyEvidenceStatus`,
 `mapReadModifyOldValueStatus`, their required lookup/membership evidence
 list, and the promotion/IrSource blockers so generated manifests and
-proof indexes can distinguish "structured event present" from "old value
-not proven".
+proof indexes can distinguish "structured event present" from "lookup
+evidence bound but official map update semantics still blocked".
 Observed duplicate normalized map output keys now fail closed during
 proof-output validation under
 `reject-duplicate-normalized-map-output-keys-v1`; validation reports only
@@ -6309,10 +6323,10 @@ Plain assignment insert rows now promote under
 read-modify-write map updates remain blocked under
 `blocked-map-output-semantics-not-lowered` with explicit
 `mapReadModifyEvidenceStatus:
-"blocked-map-read-modify-evidence-not-lowered"` and
+"blocked-map-read-modify-evidence-bound-awaiting-official-semantics"` and
 `mapReadModifyOldValueStatus:
-"blocked-map-read-modify-old-value-not-bound"` metadata. Broader map update semantics
-and branch/path selected-output write semantics beyond the selected
+"blocked-map-read-modify-old-value-bound-to-selected-value-proof-input"`
+metadata. Broader map update semantics and branch/path selected-output write semantics beyond the selected
 same-target-set `IF` shape remain open.
 The emitter now exposes
 `deterministicBoundaryCandidate` /
@@ -7134,7 +7148,7 @@ and wrong-domain adapter payload profiles, and
 structured map proof-output row generation is now covered by a generated
 replay-schema preflight for disclosed map assignment, `ADD`, and
 `SUBTRACT` contracts across declared `BYTESTRING`, `INTEGER`, and `DATA`
-map key/value boundary families. The six preflight rows are now
+map key/value boundary families. The eight preflight rows are now
 `Generated_model.map_write_proof_output_case` fixtures, so their case IDs,
 target/backend mode, source declaration/rendering text, operation,
 read-modify status, promotion policy, key/value domains, boundary kinds,
@@ -7147,9 +7161,10 @@ key/value boundary kind, redacted payload shape, blocked map-output
 semantics, duplicate-key policy, and semantic digest metadata. Read-modify
 map rows now type their expected proof-output value by the declared map
 element type instead of the intermediate arithmetic expression fallback,
-and the generated preflight asserts the old-value/evidence status,
-required lookup/membership evidence list, promotion blocker, and IrSource
-blocker on both the output contract row and the redacted validation row.
+and the generated preflight asserts the bound old-value/evidence status,
+required lookup/membership evidence list, synthesized lookup-evidence
+binding fields, promotion blocker, and IrSource blocker on the ABI
+input contract, output contract row, and redacted validation row.
 Broader map proof-output scenario generation, map lookup/update proof
 semantics, exact generated scenario/model/ABI/artifact replay beyond
 `cabol replay` source diagnostics and the current map-evidence

@@ -556,15 +556,40 @@ let map_output_semantics_status operation =
     map_output_semantics_blocked_status
   else map_output_semantics_promoted_status
 
-let map_read_modify_evidence_fields operation =
+let map_read_modify_lookup_evidence_status =
+  "blocked-map-read-modify-evidence-bound-awaiting-official-semantics"
+
+let map_read_modify_old_value_status =
+  "blocked-map-read-modify-old-value-bound-to-selected-value-proof-input"
+
+let map_read_modify_evidence_binding_fields ?map_name ?key ir operation =
   if map_write_operation_is_read_modify operation then
     [
       ( "mapReadModifyEvidenceStatus",
-        `String "blocked-map-read-modify-evidence-not-lowered" );
+        `String map_read_modify_lookup_evidence_status );
       ( "mapReadModifyOldValueStatus",
-        `String "blocked-map-read-modify-old-value-not-bound" );
+        `String map_read_modify_old_value_status );
       ( "mapReadModifyRequiredEvidence",
         string_list_json map_read_modify_required_evidence );
+      ( "mapReadModifyEvidenceBindingVersion",
+        `String "map-read-modify-lookup-evidence-binding-v1" );
+      ( "mapReadModifyLookupEvidenceStatus",
+        `String "synthesized-from-read-modify-map-write-v1" );
+      ("mapReadModifyLookupEvidenceKind", `String "ledger-map-lookup");
+      ( "mapReadModifyLookupEvidenceMapName",
+        match map_name with None -> `Null | Some map_name -> `String map_name );
+      ( "mapReadModifyLookupEvidenceSelectedKey",
+        match key with
+        | None -> `Null
+        | Some key -> expression_boundary_json ir key );
+      ( "mapReadModifyOldValueBindingKind",
+        `String "map-lookup-selected-value-proof-input" );
+      ( "mapReadModifyOldValueSource",
+        `String "mapLookupEvidence.selectedValue" );
+      ( "mapReadModifyMembershipProofBindingKind",
+        `String "map-lookup-membership-proof" );
+      ( "mapReadModifySelectedValueMembershipBindingKind",
+        `String "map-lookup-selected-value-membership-binding" );
       ("mapReadModifyPromotionBlocker", `String map_output_semantics_blocked_status);
       ( "mapReadModifyIrSourceBlocker",
         `String "official-irsource-map-insert-read-modify-semantics-not-lowered"
@@ -575,6 +600,15 @@ let map_read_modify_evidence_fields operation =
       ("mapReadModifyEvidenceStatus", `String "not-required");
       ("mapReadModifyOldValueStatus", `String "not-required");
       ("mapReadModifyRequiredEvidence", `List []);
+      ("mapReadModifyEvidenceBindingVersion", `Null);
+      ("mapReadModifyLookupEvidenceStatus", `String "not-required");
+      ("mapReadModifyLookupEvidenceKind", `Null);
+      ("mapReadModifyLookupEvidenceMapName", `Null);
+      ("mapReadModifyLookupEvidenceSelectedKey", `Null);
+      ("mapReadModifyOldValueBindingKind", `Null);
+      ("mapReadModifyOldValueSource", `Null);
+      ("mapReadModifyMembershipProofBindingKind", `Null);
+      ("mapReadModifySelectedValueMembershipBindingKind", `Null);
     ]
 
 let map_disclosure_json ir map_name key value operation loc =
@@ -587,7 +621,7 @@ let map_disclosure_json ir map_name key value operation loc =
       ("location", loc_to_yojson loc);
     ]
     @ map_write_operation_boundary_fields operation
-    @ map_read_modify_evidence_fields operation)
+    @ map_read_modify_evidence_binding_fields ~map_name ~key ir operation)
 
 let ledger_write_path_step_id step =
   Printf.sprintf "%s:%d:%d:%s" step.branch_kind step.branch_loc.line_start
@@ -1095,7 +1129,8 @@ let map_ledger_write_event_json ir path map_name key value operation loc =
       ( "mapWrite",
         `Assoc
           (map_write_operation_json_fields operation
-          @ map_read_modify_evidence_fields operation
+          @ map_read_modify_evidence_binding_fields ~map_name ~key ir
+              operation
           @ [
             ("mapName", `String map_name);
             ("keyBoundaryField", `String "key");
@@ -1108,7 +1143,7 @@ let map_ledger_write_event_json ir path map_name key value operation loc =
       ("location", loc_to_yojson loc);
     ]
     @ map_write_operation_boundary_fields operation
-    @ map_read_modify_evidence_fields operation
+    @ map_read_modify_evidence_binding_fields ~map_name ~key ir operation
     @ ledger_write_path_fields ir path)
 
 let rejection_json code reason loc =
@@ -1161,10 +1196,22 @@ let rec boundary_of_statement ?(path = []) ir ledger_names = function
         else
           [ map_ledger_write_event_json ir path map_name key value operation loc ]
       in
+      let read_modify_lookup_evidence =
+        if
+          map_write_operation_is_read_modify operation
+          && Hashtbl.mem ledger_names map_name
+        then map_lookup_evidence_json ir map_name key.compact loc |> Option.to_list
+        else []
+      in
       let acc =
         [ acc_of_expr ir ledger_names loc key; acc_of_expr ir ledger_names loc value ]
         |> List.fold_left merge_acc
-             { empty_acc with ledger_writes = writes; ledger_write_events }
+             {
+               empty_acc with
+               ledger_writes = writes;
+               ledger_write_events;
+               map_lookup_evidence = read_modify_lookup_evidence;
+             }
       in
       if disclosure then
         {

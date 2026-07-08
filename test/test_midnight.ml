@@ -32469,13 +32469,36 @@ END CONTRACT MAP-READ-MODIFY-ARTIFACTS.
     assert_equal ~msg:(label ^ " operator") "+"
       (json_string_field "mapReadModifyOperator" row);
     assert_equal ~msg:(label ^ " evidence status")
-      "blocked-map-read-modify-evidence-not-lowered"
+      "blocked-map-read-modify-evidence-bound-awaiting-official-semantics"
       (json_string_field "mapReadModifyEvidenceStatus" row);
     assert_equal ~msg:(label ^ " old-value status")
-      "blocked-map-read-modify-old-value-not-bound"
+      "blocked-map-read-modify-old-value-bound-to-selected-value-proof-input"
       (json_string_field "mapReadModifyOldValueStatus" row);
     assert_string_list_equal (label ^ " required evidence") expected_evidence
       (json_list_field "mapReadModifyRequiredEvidence" row);
+    assert_equal ~msg:(label ^ " evidence binding version")
+      "map-read-modify-lookup-evidence-binding-v1"
+      (json_string_field "mapReadModifyEvidenceBindingVersion" row);
+    assert_equal ~msg:(label ^ " lookup evidence status")
+      "synthesized-from-read-modify-map-write-v1"
+      (json_string_field "mapReadModifyLookupEvidenceStatus" row);
+    assert_equal ~msg:(label ^ " lookup evidence kind") "ledger-map-lookup"
+      (json_string_field "mapReadModifyLookupEvidenceKind" row);
+    assert_equal ~msg:(label ^ " lookup evidence map") "balances"
+      (json_string_field "mapReadModifyLookupEvidenceMapName" row);
+    assert_equal ~msg:(label ^ " old-value binding")
+      "map-lookup-selected-value-proof-input"
+      (json_string_field "mapReadModifyOldValueBindingKind" row);
+    assert_equal ~msg:(label ^ " old-value source")
+      "mapLookupEvidence.selectedValue"
+      (json_string_field "mapReadModifyOldValueSource" row);
+    assert_equal ~msg:(label ^ " membership binding")
+      "map-lookup-membership-proof"
+      (json_string_field "mapReadModifyMembershipProofBindingKind" row);
+    assert_equal ~msg:(label ^ " selected-value membership binding")
+      "map-lookup-selected-value-membership-binding"
+      (json_string_field
+         "mapReadModifySelectedValueMembershipBindingKind" row);
     assert_equal ~msg:(label ^ " promotion blocker")
       "blocked-map-output-semantics-not-lowered"
       (json_string_field "mapReadModifyPromotionBlocker" row);
@@ -32504,6 +32527,16 @@ END CONTRACT MAP-READ-MODIFY-ARTIFACTS.
     manifest |> json_field "proofPlan" |> json_list_field "circuits"
     |> only_json "manifest proofPlan.circuits"
   in
+  let manifest_map_evidence =
+    manifest_circuit |> json_field "localProofInputs"
+    |> json_list_field "mapLookupEvidence"
+    |> only_json "manifest localProofInputs.mapLookupEvidence"
+  in
+  assert_equal ~msg:"manifest map RMW evidence map" "balances"
+    (json_string_field "mapName" manifest_map_evidence);
+  assert_equal ~msg:"manifest map RMW evidence selected key" "account_key"
+    (manifest_map_evidence |> json_field "selectedKey"
+    |> json_string_field "compact");
   let manifest_map_write =
     manifest_circuit |> json_field "localProofOutputs"
     |> json_list_field "mapLedgerWrites"
@@ -48928,10 +48961,28 @@ END CONTRACT MAP-ADD-DISCLOSURE.
   assert_contains "map add boundary records operator"
     {|"mapReadModifyOperator": "+"|} direct_boundary;
   assert_contains "map add boundary records RMW evidence status"
-    {|"mapReadModifyEvidenceStatus": "blocked-map-read-modify-evidence-not-lowered"|}
+    {|"mapReadModifyEvidenceStatus": "blocked-map-read-modify-evidence-bound-awaiting-official-semantics"|}
     direct_boundary;
   assert_contains "map add boundary records old-value status"
-    {|"mapReadModifyOldValueStatus": "blocked-map-read-modify-old-value-not-bound"|}
+    {|"mapReadModifyOldValueStatus": "blocked-map-read-modify-old-value-bound-to-selected-value-proof-input"|}
+    direct_boundary;
+  assert_contains "map add boundary synthesizes lookup evidence"
+    {|"mapLookupEvidence": [|} direct_boundary;
+  assert_contains "map add boundary binds evidence to selected key"
+    {|"selectedKey": {|} direct_boundary;
+  assert_contains "map add boundary records selected key compact"
+    {|"compact": "account_key"|} direct_boundary;
+  assert_contains "map add boundary records RMW evidence binding version"
+    {|"mapReadModifyEvidenceBindingVersion": "map-read-modify-lookup-evidence-binding-v1"|}
+    direct_boundary;
+  assert_contains "map add boundary records synthesized lookup evidence"
+    {|"mapReadModifyLookupEvidenceStatus": "synthesized-from-read-modify-map-write-v1"|}
+    direct_boundary;
+  assert_contains "map add boundary records old-value binding"
+    {|"mapReadModifyOldValueBindingKind": "map-lookup-selected-value-proof-input"|}
+    direct_boundary;
+  assert_contains "map add boundary records membership proof binding"
+    {|"mapReadModifyMembershipProofBindingKind": "map-lookup-membership-proof"|}
     direct_boundary;
   assert_contains "map add boundary records selected value evidence"
     {|"map-lookup-selected-value-proof-input"|} direct_boundary;
@@ -49109,10 +49160,24 @@ END CONTRACT MAP-SUBTRACT-DISCLOSURE.
   assert_contains "map subtract boundary records operator"
     {|"mapReadModifyOperator": "-"|} direct_boundary;
   assert_contains "map subtract boundary records RMW evidence status"
-    {|"mapReadModifyEvidenceStatus": "blocked-map-read-modify-evidence-not-lowered"|}
+    {|"mapReadModifyEvidenceStatus": "blocked-map-read-modify-evidence-bound-awaiting-official-semantics"|}
     direct_boundary;
   assert_contains "map subtract boundary records old-value status"
-    {|"mapReadModifyOldValueStatus": "blocked-map-read-modify-old-value-not-bound"|}
+    {|"mapReadModifyOldValueStatus": "blocked-map-read-modify-old-value-bound-to-selected-value-proof-input"|}
+    direct_boundary;
+  assert_contains "map subtract boundary synthesizes lookup evidence"
+    {|"mapLookupEvidence": [|} direct_boundary;
+  assert_contains "map subtract boundary records RMW evidence binding version"
+    {|"mapReadModifyEvidenceBindingVersion": "map-read-modify-lookup-evidence-binding-v1"|}
+    direct_boundary;
+  assert_contains "map subtract boundary records synthesized lookup evidence"
+    {|"mapReadModifyLookupEvidenceStatus": "synthesized-from-read-modify-map-write-v1"|}
+    direct_boundary;
+  assert_contains "map subtract boundary records old-value binding"
+    {|"mapReadModifyOldValueBindingKind": "map-lookup-selected-value-proof-input"|}
+    direct_boundary;
+  assert_contains "map subtract boundary records membership proof binding"
+    {|"mapReadModifyMembershipProofBindingKind": "map-lookup-membership-proof"|}
     direct_boundary;
   assert_contains "map subtract boundary records selected value evidence"
     {|"map-lookup-selected-value-proof-input"|} direct_boundary;

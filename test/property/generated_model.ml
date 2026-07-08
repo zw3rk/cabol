@@ -11983,6 +11983,28 @@ let generated_map_write_proof_output_cases =
       ~expected_semantics:"read-modify-write" ~expected_read_modify:true
       ~expected_operator:"-" ~expected_key_boundary_kind:"bytes"
       ~expected_value_boundary_kind:"uint" ();
+    map_write_proof_output_case ~case_id:"add-uint-key-uint-value"
+      ~contract_id:"MAP-LEDGER-WRITE-ADD-UINT-KEY"
+      ~map_declaration:"01 COUNTS MAP-OF INTEGER TO INTEGER."
+      ~linkage_declarations:"   05 ACCOUNT-ID PIC 9."
+      ~entry_arguments:"ACCOUNT-ID"
+      ~source_statement:"ADD 2 TO COUNTS(ACCOUNT-ID) WITH DISCLOSURE."
+      ~expected_operation:"add" ~expected_source_operation:"add"
+      ~expected_semantics:"read-modify-write" ~expected_read_modify:true
+      ~expected_operator:"+" ~expected_key_boundary_kind:"uint"
+      ~expected_value_boundary_kind:"uint" ();
+    map_write_proof_output_case ~case_id:"subtract-field-key-uint-value"
+      ~contract_id:"MAP-LEDGER-WRITE-SUBTRACT-FIELD-KEY"
+      ~map_declaration:"01 FIELD-COUNTS MAP-OF DATA TO INTEGER."
+      ~linkage_declarations:
+        "   05 ACCOUNT-FIELD PIC 9(78) USAGE IS COMPUTATIONAL-X."
+      ~entry_arguments:"ACCOUNT-FIELD"
+      ~source_statement:
+        "SUBTRACT 3 FROM FIELD-COUNTS(ACCOUNT-FIELD) WITH DISCLOSURE."
+      ~expected_operation:"subtract" ~expected_source_operation:"subtract"
+      ~expected_semantics:"read-modify-write" ~expected_read_modify:true
+      ~expected_operator:"-" ~expected_key_boundary_kind:"field"
+      ~expected_value_boundary_kind:"uint" ();
     map_write_proof_output_case ~case_id:"assign-uint-key-bytes-value"
       ~contract_id:"MAP-LEDGER-WRITE-UINT-BYTES"
       ~map_declaration:"01 MESSAGES MAP-OF INTEGER TO BYTESTRING."
