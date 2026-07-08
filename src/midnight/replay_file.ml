@@ -4484,14 +4484,20 @@ let proof_runner_raw_expectations =
       "PURE-VECTOR-RETURN-OFFICIAL";
     proof_runner_verified ~scenario:"verified-uint-vector-return-success"
       "PURE-UINT-VECTOR-RETURN-GENERATED";
+    proof_runner_verified ~scenario:"verified-field-vector-return-success"
+      "PURE-FIELD-VECTOR-RETURN-GENERATED";
     proof_runner_verified ~scenario:"verified-vector-includes-success"
       "PURE-VECTOR-INCLUDES-OFFICIAL";
     proof_runner_verified ~scenario:"verified-uint-vector-includes-success"
       "PURE-UINT-VECTOR-INCLUDES-GENERATED";
+    proof_runner_verified ~scenario:"verified-field-vector-includes-success"
+      "PURE-FIELD-VECTOR-INCLUDES-GENERATED";
     proof_runner_verified ~scenario:"verified-boolean-vector-includes-success"
       "PURE-BOOLEAN-VECTOR-INCLUDES-GENERATED";
     proof_runner_verified ~scenario:"verified-uint-vector-index-success"
       "PURE-UINT-VECTOR-INDEX-GENERATED";
+    proof_runner_verified ~scenario:"verified-field-vector-index-success"
+      "PURE-FIELD-VECTOR-INDEX-GENERATED";
     proof_runner_verified ~scenario:"verified-boolean-vector-index-success"
       "PURE-BOOLEAN-VECTOR-INDEX-GENERATED";
     proof_runner_verified ~scenario:"verified-vector-index-success"

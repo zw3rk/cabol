@@ -3918,6 +3918,21 @@ let midnight_uint_vector_return_source_declaration =
     boundary_phase = Phase_input_adapter;
   }
 
+let midnight_field_vector_return_source_declaration =
+  {
+    declaration_id = "model:decl:midnight:field-vector-return:field-values";
+    source_name = "FIELD-VALUES";
+    compact_name = "field_values";
+    spelling =
+      spelling
+        "05 FIELD-VALUES PIC 9(78) USAGE IS ZK-FIELD-ELEMENT OCCURS 3 TIMES.";
+    canonical_pic = Some "PIC 9(78)";
+    canonical_usage = Usage_computational_x;
+    semantic_domain = Domain_field;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
 let midnight_vector_includes_source_declaration =
   {
     declaration_id = "model:decl:midnight:vector-includes:allowed-keys";
@@ -3968,6 +3983,34 @@ let midnight_uint_vector_includes_needle_declaration =
     canonical_pic = Some "PIC 9";
     canonical_usage = Usage_display;
     semantic_domain = Domain_integer;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_field_vector_includes_source_declaration =
+  {
+    declaration_id = "model:decl:midnight:field-vector-includes:field-values";
+    source_name = "FIELD-VALUES";
+    compact_name = "field_values";
+    spelling =
+      spelling
+        "05 FIELD-VALUES PIC 9(78) USAGE IS ZK-FIELD-ELEMENT OCCURS 3 TIMES.";
+    canonical_pic = Some "PIC 9(78)";
+    canonical_usage = Usage_computational_x;
+    semantic_domain = Domain_field;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_field_vector_includes_needle_declaration =
+  {
+    declaration_id = "model:decl:midnight:field-vector-includes:needle";
+    source_name = "NEEDLE";
+    compact_name = "needle";
+    spelling = spelling "05 NEEDLE PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.";
+    canonical_pic = Some "PIC 9(78)";
+    canonical_usage = Usage_computational_x;
+    semantic_domain = Domain_field;
     privacy_role = Public_entry_input;
     boundary_phase = Phase_input_adapter;
   }
@@ -4074,6 +4117,48 @@ let midnight_uint_vector_index_selected_declaration =
     canonical_pic = Some "PIC 9";
     canonical_usage = Usage_display;
     semantic_domain = Domain_integer;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
+let midnight_field_vector_index_source_declaration =
+  {
+    declaration_id = "model:decl:midnight:field-vector-index:field-values";
+    source_name = "FIELD-VALUES";
+    compact_name = "field_values";
+    spelling =
+      spelling
+        "05 FIELD-VALUES PIC 9(78) USAGE IS ZK-FIELD-ELEMENT OCCURS 3 TIMES.";
+    canonical_pic = Some "PIC 9(78)";
+    canonical_usage = Usage_computational_x;
+    semantic_domain = Domain_field;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_field_vector_index_position_declaration =
+  {
+    declaration_id = "model:decl:midnight:field-vector-index:input-idx";
+    source_name = "INPUT-IDX";
+    compact_name = "input_idx";
+    spelling = spelling "05 INPUT-IDX PIC 9.";
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_field_vector_index_selected_declaration =
+  {
+    declaration_id = "model:decl:midnight:field-vector-index:selected-field";
+    source_name = "SELECTED-FIELD";
+    compact_name = "selected_field";
+    spelling =
+      spelling "01 SELECTED-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.";
+    canonical_pic = Some "PIC 9(78)";
+    canonical_usage = Usage_computational_x;
+    semantic_domain = Domain_field;
     privacy_role = Local_scratch;
     boundary_phase = Phase_source_only;
   }
@@ -10164,6 +10249,137 @@ let midnight_uint_vector_return_program () =
         };
   }
 
+let midnight_field_vector_return_program () =
+  let field_values =
+    Expr_variable
+      {
+        expression_id =
+          "model:expr:midnight:field-vector-return:field-values";
+        compact_name = "field_values";
+      }
+  in
+  let return_value =
+    Stmt_return
+      {
+        statement_id = "model:stmt:midnight:field-vector-return:return";
+        value = field_values;
+        spelling = spelling "GOBACK RETURNING FIELD-VALUES.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:field-vector-return:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments = [ midnight_field_vector_return_source_declaration ];
+      statements = [ return_value ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:field-vector-return:success";
+            return_value = Some "vectorElements";
+            ledger_writes = [];
+          };
+    }
+  in
+  let element element_id integer_text =
+    Scenario_field_integer_text
+      {
+        value_id =
+          Printf.sprintf
+            "model:value:midnight:field-vector-return:field-values:%s"
+            element_id;
+        integer_text;
+      }
+  in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:field-vector-return:success";
+      scenario_name = "verified-field-vector-return-success";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "field-vector-return"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:field-vector-return:field-values:success";
+            compact_name = "field_values";
+            value =
+              Scenario_vector_elements
+                {
+                  value_id =
+                    "model:value:midnight:field-vector-return:field-values:success";
+                  elements =
+                    [ element "0" "7"; element "1" "8"; element "2" "9" ];
+                  element_semantic_domain = Domain_field;
+                  private_payload = false;
+                };
+            declaration = midnight_field_vector_return_source_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:field-vector-return:scenario";
+            return_value = Some "vectorElements";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:field-vector-return";
+    contract_name = "PURE-FIELD-VECTOR-RETURN-GENERATED";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id =
+            "model:division:midnight:field-vector-return:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:field-vector-return:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id =
+            "model:division:midnight:field-vector-return:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:field-vector-return:entry";
+                section_kind = Linkage_section;
+                declarations =
+                  [ midnight_field_vector_return_source_declaration ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations = [ midnight_field_vector_return_source_declaration ];
+    entry_points = [ entry ];
+    scenarios = [ success_scenario ];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:field-vector-return:program";
+          return_value = Some "vectorElements";
+          ledger_writes = [];
+        };
+  }
+
 let midnight_vector_includes_program () =
   let allowed_keys =
     Expr_variable
@@ -10788,6 +11004,216 @@ let midnight_uint_vector_includes_program () =
         };
   }
 
+let midnight_field_vector_includes_program () =
+  let field_values =
+    Expr_variable
+      {
+        expression_id =
+          "model:expr:midnight:field-vector-includes:field-values";
+        compact_name = "field_values";
+      }
+  in
+  let needle =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:field-vector-includes:needle";
+        compact_name = "needle";
+      }
+  in
+  let contains_needle =
+    Expr_intrinsic_call
+      {
+        expression_id =
+          "model:expr:midnight:field-vector-includes:contains-needle";
+        spelling = spelling "FIELD-VALUES CONTAINS NEEDLE";
+        intrinsic_name = "CONTAINS";
+        arguments = [ field_values; needle ];
+        semantic_domain = Domain_boolean;
+      }
+  in
+  let return_true =
+    Stmt_return
+      {
+        statement_id =
+          "model:stmt:midnight:field-vector-includes:return-true";
+        value =
+          Expr_boolean
+            {
+              expression_id =
+                "model:expr:midnight:field-vector-includes:true-value";
+              value = true;
+            };
+        spelling = spelling "GOBACK RETURNING TRUE.";
+      }
+  in
+  let return_false =
+    Stmt_return
+      {
+        statement_id =
+          "model:stmt:midnight:field-vector-includes:return-false";
+        value =
+          Expr_boolean
+            {
+              expression_id =
+                "model:expr:midnight:field-vector-includes:false-value";
+              value = false;
+            };
+        spelling = spelling "GOBACK RETURNING FALSE.";
+      }
+  in
+  let branch =
+    Stmt_if
+      {
+        statement_id = "model:stmt:midnight:field-vector-includes:branch";
+        condition = contains_needle;
+        then_statements = [ return_true ];
+        else_statements = [ return_false ];
+        spelling =
+          spelling
+            "IF FIELD-VALUES CONTAINS NEEDLE GOBACK RETURNING TRUE ELSE \
+             GOBACK RETURNING FALSE END-IF";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:field-vector-includes:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments =
+        [
+          midnight_field_vector_includes_source_declaration;
+          midnight_field_vector_includes_needle_declaration;
+        ];
+      statements = [ branch ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:field-vector-includes:success";
+            return_value = Some "true";
+            ledger_writes = [];
+          };
+    }
+  in
+  let element element_id integer_text =
+    Scenario_field_integer_text
+      {
+        value_id =
+          Printf.sprintf
+            "model:value:midnight:field-vector-includes:field-values:%s"
+            element_id;
+        integer_text;
+      }
+  in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:field-vector-includes:success";
+      scenario_name = "verified-field-vector-includes-success";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "field-vector-includes"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:field-vector-includes:field-values:success";
+            compact_name = "field_values";
+            value =
+              Scenario_vector_elements
+                {
+                  value_id =
+                    "model:value:midnight:field-vector-includes:field-values:success";
+                  elements =
+                    [ element "0" "7"; element "1" "8"; element "2" "9" ];
+                  element_semantic_domain = Domain_field;
+                  private_payload = false;
+                };
+            declaration = midnight_field_vector_includes_source_declaration;
+          };
+          {
+            input_id =
+              "model:input:midnight:field-vector-includes:needle:success";
+            compact_name = "needle";
+            value =
+              Scenario_field_integer_text
+                {
+                  value_id =
+                    "model:value:midnight:field-vector-includes:needle:success";
+                  integer_text = "8";
+                };
+            declaration = midnight_field_vector_includes_needle_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:field-vector-includes:scenario";
+            return_value = Some "true";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:field-vector-includes";
+    contract_name = "PURE-FIELD-VECTOR-INCLUDES-GENERATED";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id =
+            "model:division:midnight:field-vector-includes:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:field-vector-includes:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id =
+            "model:division:midnight:field-vector-includes:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:field-vector-includes:entry";
+                section_kind = Linkage_section;
+                declarations =
+                  [
+                    midnight_field_vector_includes_source_declaration;
+                    midnight_field_vector_includes_needle_declaration;
+                  ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [
+        midnight_field_vector_includes_source_declaration;
+        midnight_field_vector_includes_needle_declaration;
+      ];
+    entry_points = [ entry ];
+    scenarios = [ success_scenario ];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id =
+            "model:outcome:midnight:field-vector-includes:program";
+          return_value = Some "true";
+          ledger_writes = [];
+        };
+  }
+
 let midnight_vector_index_program () =
   let allowed_keys =
     Expr_variable
@@ -11191,6 +11617,209 @@ let midnight_uint_vector_index_program () =
       Expect_success
         {
           outcome_id = "model:outcome:midnight:uint-vector-index:program";
+          return_value = Some "8";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_field_vector_index_program () =
+  let field_values =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:field-vector-index:field-values";
+        compact_name = "field_values";
+      }
+  in
+  let input_idx =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:field-vector-index:input-idx";
+        compact_name = "input_idx";
+      }
+  in
+  let selected_field =
+    Expr_variable
+      {
+        expression_id =
+          "model:expr:midnight:field-vector-index:selected-field";
+        compact_name = "selected_field";
+      }
+  in
+  let indexed_read =
+    Expr_index_access
+      {
+        expression_id = "model:expr:midnight:field-vector-index:index-access";
+        receiver = field_values;
+        index = input_idx;
+        semantic_domain = Domain_field;
+      }
+  in
+  let assign =
+    Stmt_assign
+      {
+        statement_id =
+          "model:stmt:midnight:field-vector-index:move-selected";
+        target = selected_field;
+        source = indexed_read;
+        spelling = spelling "MOVE FIELD-VALUES(INPUT-IDX) TO SELECTED-FIELD.";
+      }
+  in
+  let return_value =
+    Stmt_return
+      {
+        statement_id = "model:stmt:midnight:field-vector-index:return";
+        value = selected_field;
+        spelling = spelling "GOBACK RETURNING SELECTED-FIELD.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:field-vector-index:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments =
+        [
+          midnight_field_vector_index_source_declaration;
+          midnight_field_vector_index_position_declaration;
+        ];
+      statements = [ assign; return_value ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:field-vector-index:success";
+            return_value = Some "8";
+            ledger_writes = [];
+          };
+    }
+  in
+  let element element_id integer_text =
+    Scenario_field_integer_text
+      {
+        value_id =
+          Printf.sprintf
+            "model:value:midnight:field-vector-index:field-values:%s"
+            element_id;
+        integer_text;
+      }
+  in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:field-vector-index:success";
+      scenario_name = "verified-field-vector-index-success";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "field-vector-index"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:field-vector-index:field-values:success";
+            compact_name = "field_values";
+            value =
+              Scenario_vector_elements
+                {
+                  value_id =
+                    "model:value:midnight:field-vector-index:field-values:success";
+                  elements =
+                    [ element "0" "7"; element "1" "8"; element "2" "9" ];
+                  element_semantic_domain = Domain_field;
+                  private_payload = false;
+                };
+            declaration = midnight_field_vector_index_source_declaration;
+          };
+          {
+            input_id =
+              "model:input:midnight:field-vector-index:input-idx:success";
+            compact_name = "input_idx";
+            value =
+              Scenario_integer
+                {
+                  value_id =
+                    "model:value:midnight:field-vector-index:input-idx:success";
+                  value = 2;
+                };
+            declaration = midnight_field_vector_index_position_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:field-vector-index:scenario";
+            return_value = Some "8";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:field-vector-index";
+    contract_name = "PURE-FIELD-VECTOR-INDEX-GENERATED";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id =
+            "model:division:midnight:field-vector-index:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:field-vector-index:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:field-vector-index:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:field-vector-index:working-storage";
+                section_kind = Working_storage_section;
+                declarations = [ midnight_field_vector_index_selected_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id =
+            "model:division:midnight:field-vector-index:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:field-vector-index:entry";
+                section_kind = Linkage_section;
+                declarations =
+                  [
+                    midnight_field_vector_index_source_declaration;
+                    midnight_field_vector_index_position_declaration;
+                  ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [
+        midnight_field_vector_index_selected_declaration;
+        midnight_field_vector_index_source_declaration;
+        midnight_field_vector_index_position_declaration;
+      ];
+    entry_points = [ entry ];
+    scenarios = [ success_scenario ];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:field-vector-index:program";
           return_value = Some "8";
           ledger_writes = [];
         };

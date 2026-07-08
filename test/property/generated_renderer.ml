@@ -1634,6 +1634,7 @@ let declaration_is_static_vector_return_argument declaration =
   match (declaration.semantic_domain, declaration.canonical_usage) with
   | Model.Domain_byte_vector, Model.Usage_octet_vector -> true
   | Model.Domain_integer, Model.Usage_display -> true
+  | Model.Domain_field, Model.Usage_computational_x -> true
   | _ -> false
 
 let render_midnight_vector_return_program program =
@@ -3633,6 +3634,8 @@ let render_midnight_fixed_byte_index_program program =
                 || String.equal program.program_id
                      "model:program:midnight:uint-vector-index"
                 || String.equal program.program_id
+                     "model:program:midnight:field-vector-index"
+                || String.equal program.program_id
                      "model:program:midnight:boolean-vector-index"
               in
               let supported_domain =
@@ -3641,6 +3644,7 @@ let render_midnight_fixed_byte_index_program program =
                 match source_argument.semantic_domain with
                 | Model.Domain_byte_vector -> true
                 | Model.Domain_integer -> vector_index_program
+                | Model.Domain_field -> vector_index_program
                 | Model.Domain_boolean -> vector_index_program
                 | _ -> false
               in
@@ -4657,12 +4661,16 @@ let render_midnight_program program =
     || String.equal program.Model.program_id
          "model:program:midnight:uint-vector-includes"
     || String.equal program.Model.program_id
+         "model:program:midnight:field-vector-includes"
+    || String.equal program.Model.program_id
          "model:program:midnight:boolean-vector-includes"
   then render_midnight_vector_includes_program program
   else if
     String.equal program.Model.program_id "model:program:midnight:vector-return"
     || String.equal program.Model.program_id
          "model:program:midnight:uint-vector-return"
+    || String.equal program.Model.program_id
+         "model:program:midnight:field-vector-return"
   then render_midnight_vector_return_program program
   else if
     String.equal program.Model.program_id
@@ -4712,6 +4720,8 @@ let render_midnight_program program =
     || String.equal program.Model.program_id "model:program:midnight:vector-index"
     || String.equal program.Model.program_id
          "model:program:midnight:uint-vector-index"
+    || String.equal program.Model.program_id
+         "model:program:midnight:field-vector-index"
     || String.equal program.Model.program_id
          "model:program:midnight:boolean-vector-index"
   then render_midnight_fixed_byte_index_program program
