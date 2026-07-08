@@ -1212,8 +1212,10 @@ let scenario_allows_vector_element_domain_mismatch (scenario : scenario)
   match expected_failure_opt scenario.expected_outcome with
   | Some failure ->
       failure.phase = expected_boundary_phase declaration
-      && String.equal failure.diagnostic_code
-           "official-proof-runner-replay-missing-integer"
+      && (String.equal failure.diagnostic_code
+            "official-proof-runner-replay-missing-integer"
+         || String.equal failure.diagnostic_code
+              "official-proof-runner-replay-missing-boolean")
       && string_contains failure.source_construct ".element"
   | None -> false
 
@@ -10634,6 +10636,63 @@ let midnight_boolean_vector_return_program () =
         value;
       }
   in
+  let wrong_domain_element =
+    Scenario_bytes_hex
+      {
+        value_id =
+          "model:value:midnight:boolean-vector-return:flags:wrong-domain:1";
+        bytes_hex = "00";
+        semantic_domain = Domain_byte_vector;
+        private_payload = false;
+      }
+  in
+  let vector_value suffix elements =
+    Scenario_vector_elements
+      {
+        value_id =
+          Printf.sprintf
+            "model:value:midnight:boolean-vector-return:flags:%s" suffix;
+        elements;
+        element_semantic_domain = Domain_boolean;
+        private_payload = false;
+      }
+  in
+  let failure_scenario suffix scenario_name diagnostic_code source_construct
+      elements =
+    {
+      scenario_id =
+        Printf.sprintf "model:scenario:midnight:boolean-vector-return:%s"
+          suffix;
+      scenario_name;
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "boolean-vector-return"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              Printf.sprintf
+                "model:input:midnight:boolean-vector-return:flags:%s" suffix;
+            compact_name = "flags";
+            value = vector_value suffix elements;
+            declaration = midnight_boolean_vector_return_source_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_failure
+          {
+            failure_id =
+              Printf.sprintf
+                "model:failure:midnight:boolean-vector-return:flags:%s"
+                suffix;
+            phase = Phase_input_adapter;
+            diagnostic_code;
+            source_construct;
+            private_data_must_be_redacted = false;
+          };
+    }
+  in
   let success_scenario =
     {
       scenario_id = "model:scenario:midnight:boolean-vector-return:success";
@@ -10649,15 +10708,8 @@ let midnight_boolean_vector_return_program () =
               "model:input:midnight:boolean-vector-return:flags:success";
             compact_name = "flags";
             value =
-              Scenario_vector_elements
-                {
-                  value_id =
-                    "model:value:midnight:boolean-vector-return:flags:success";
-                  elements =
-                    [ element "0" true; element "1" false; element "2" true ];
-                  element_semantic_domain = Domain_boolean;
-                  private_payload = false;
-                };
+              vector_value "success"
+                [ element "0" true; element "1" false; element "2" true ];
             declaration = midnight_boolean_vector_return_source_declaration;
           };
         ];
@@ -10670,6 +10722,22 @@ let midnight_boolean_vector_return_program () =
             ledger_writes = [];
           };
     }
+  in
+  let count_mismatch_scenario =
+    failure_scenario "count-mismatch" "boolean-vector-return-count-mismatch"
+      "official-proof-runner-replay-vector-count-mismatch"
+      "entryArguments:flags"
+      [ element "count-mismatch:0" true; element "count-mismatch:1" false ]
+  in
+  let wrong_domain_scenario =
+    failure_scenario "wrong-domain" "boolean-vector-return-wrong-domain"
+      "official-proof-runner-replay-missing-boolean"
+      "entryArguments:flags.element2"
+      [
+        element "wrong-domain:0" true;
+        wrong_domain_element;
+        element "wrong-domain:2" true;
+      ]
   in
   {
     program_id = "model:program:midnight:boolean-vector-return";
@@ -10712,7 +10780,8 @@ let midnight_boolean_vector_return_program () =
       ];
     declarations = [ midnight_boolean_vector_return_source_declaration ];
     entry_points = [ entry ];
-    scenarios = [ success_scenario ];
+    scenarios =
+      [ success_scenario; count_mismatch_scenario; wrong_domain_scenario ];
     expected_outcome =
       Expect_success
         {

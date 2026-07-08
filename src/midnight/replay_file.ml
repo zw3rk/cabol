@@ -4516,6 +4516,14 @@ let proof_runner_raw_expectations =
       "replay-input-validation-failed";
     proof_runner_verified ~scenario:"verified-boolean-vector-return-success"
       "PURE-BOOLEAN-VECTOR-RETURN-GENERATED";
+    proof_runner_input_failure ~scenario:"boolean-vector-return-count-mismatch"
+      "PURE-BOOLEAN-VECTOR-RETURN-GENERATED" "input-adapter"
+      "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:flags"
+      "replay-input-validation-failed";
+    proof_runner_input_failure ~scenario:"boolean-vector-return-wrong-domain"
+      "PURE-BOOLEAN-VECTOR-RETURN-GENERATED" "input-adapter"
+      "official-proof-runner-replay-missing-boolean:input-adapter:entryArguments:flags.element2"
+      "replay-input-validation-failed";
     proof_runner_verified ~scenario:"verified-vector-includes-success"
       "PURE-VECTOR-INCLUDES-OFFICIAL";
     proof_runner_verified ~scenario:"verified-uint-vector-includes-success"
