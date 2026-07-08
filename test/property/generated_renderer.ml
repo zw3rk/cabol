@@ -1627,6 +1627,15 @@ let return_variable_declaration program = function
       find_declaration value.compact_name program
   | _ -> None
 
+let declaration_is_static_vector_return_argument declaration =
+  declaration.Model.privacy_role = Model.Public_entry_input
+  && Model.source_mentions declaration "OCCURS"
+  &&
+  match (declaration.semantic_domain, declaration.canonical_usage) with
+  | Model.Domain_byte_vector, Model.Usage_octet_vector -> true
+  | Model.Domain_integer, Model.Usage_display -> true
+  | _ -> false
+
 let render_midnight_vector_return_program program =
   match program.Model.entry_points with
   | [ entry ] -> (
@@ -1652,8 +1661,7 @@ let render_midnight_vector_return_program program =
                  && String.equal argument.compact_name
                       return_declaration.compact_name
                  && String.equal argument.source_name return_declaration.source_name
-                 && argument.semantic_domain = Model.Domain_byte_vector
-                 && argument.canonical_usage = Model.Usage_octet_vector ->
+                 && declaration_is_static_vector_return_argument argument ->
               let argument_line =
                 "    " ^ String.trim argument.Model.spelling.source_text
               in
@@ -1698,7 +1706,7 @@ let render_midnight_vector_return_program program =
                     ~code:"CABOL-RENDER-SHAPE"
                     ~message:
                       "Midnight vector return renderer expects one public \
-                       OCTET-VECTOR OCCURS argument returned directly";
+                       static OCCURS argument returned directly";
                 ])
       | _ ->
           Error
@@ -4640,6 +4648,8 @@ let render_midnight_program program =
   then render_midnight_vector_includes_program program
   else if
     String.equal program.Model.program_id "model:program:midnight:vector-return"
+    || String.equal program.Model.program_id
+         "model:program:midnight:uint-vector-return"
   then render_midnight_vector_return_program program
   else if
     String.equal program.Model.program_id

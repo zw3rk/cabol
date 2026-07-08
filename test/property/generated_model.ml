@@ -3890,6 +3890,19 @@ let midnight_vector_return_source_declaration =
     boundary_phase = Phase_input_adapter;
   }
 
+let midnight_uint_vector_return_source_declaration =
+  {
+    declaration_id = "model:decl:midnight:uint-vector-return:numbers";
+    source_name = "NUMBERS";
+    compact_name = "numbers";
+    spelling = spelling "05 NUMBERS PIC 9 OCCURS 3 TIMES.";
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
 let midnight_vector_includes_source_declaration =
   {
     declaration_id = "model:decl:midnight:vector-includes:allowed-keys";
@@ -9740,6 +9753,131 @@ let midnight_vector_return_program () =
       Expect_success
         {
           outcome_id = "model:outcome:midnight:vector-return:program";
+          return_value = Some "vectorElements";
+          ledger_writes = [];
+        };
+  }
+
+let midnight_uint_vector_return_program () =
+  let numbers =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:uint-vector-return:numbers";
+        compact_name = "numbers";
+      }
+  in
+  let return_value =
+    Stmt_return
+      {
+        statement_id = "model:stmt:midnight:uint-vector-return:return";
+        value = numbers;
+        spelling = spelling "GOBACK RETURNING NUMBERS.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:uint-vector-return:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments = [ midnight_uint_vector_return_source_declaration ];
+      statements = [ return_value ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:uint-vector-return:success";
+            return_value = Some "vectorElements";
+            ledger_writes = [];
+          };
+    }
+  in
+  let element element_id value =
+    Scenario_integer
+      {
+        value_id =
+          Printf.sprintf "model:value:midnight:uint-vector-return:numbers:%s"
+            element_id;
+        value;
+      }
+  in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:uint-vector-return:success";
+      scenario_name = "verified-uint-vector-return-success";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "uint-vector-return"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:uint-vector-return:numbers:success";
+            compact_name = "numbers";
+            value =
+              Scenario_vector_elements
+                {
+                  value_id =
+                    "model:value:midnight:uint-vector-return:numbers:success";
+                  elements = [ element "0" 7; element "1" 8; element "2" 9 ];
+                  element_semantic_domain = Domain_integer;
+                  private_payload = false;
+                };
+            declaration = midnight_uint_vector_return_source_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id =
+              "model:outcome:midnight:uint-vector-return:scenario";
+            return_value = Some "vectorElements";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:uint-vector-return";
+    contract_name = "PURE-UINT-VECTOR-RETURN-GENERATED";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id =
+            "model:division:midnight:uint-vector-return:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:uint-vector-return:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:uint-vector-return:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id = "model:section:midnight:uint-vector-return:entry";
+                section_kind = Linkage_section;
+                declarations = [ midnight_uint_vector_return_source_declaration ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations = [ midnight_uint_vector_return_source_declaration ];
+    entry_points = [ entry ];
+    scenarios = [ success_scenario ];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:uint-vector-return:program";
           return_value = Some "vectorElements";
           ledger_writes = [];
         };
