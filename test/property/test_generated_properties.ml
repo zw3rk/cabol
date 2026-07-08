@@ -47,6 +47,10 @@ type scenario =
   | Verified_vector_length_success
   | Verified_vector_return_success
   | Verified_uint_vector_return_success
+  | Uint_vector_return_count_mismatch
+  | Uint_vector_return_negative
+  | Uint_vector_return_overflow
+  | Uint_vector_return_wrong_domain
   | Verified_field_vector_return_success
   | Field_vector_return_count_mismatch
   | Field_vector_return_over_modulus
@@ -223,7 +227,7 @@ let ledger_group_leaf_contract_name =
 let ledger_vector_contract_name =
   (Generated_model.midnight_read_only_ledger_vector_program ()).contract_name
 
-let scenario_count = 87
+let scenario_count = 91
 
 let default_config =
   {
@@ -863,6 +867,10 @@ let scenario_name = function
   | Verified_vector_return_success -> "verified-vector-return-success"
   | Verified_uint_vector_return_success ->
       "verified-uint-vector-return-success"
+  | Uint_vector_return_count_mismatch -> "uint-vector-return-count-mismatch"
+  | Uint_vector_return_negative -> "uint-vector-return-negative"
+  | Uint_vector_return_overflow -> "uint-vector-return-overflow"
+  | Uint_vector_return_wrong_domain -> "uint-vector-return-wrong-domain"
   | Verified_field_vector_return_success ->
       "verified-field-vector-return-success"
   | Field_vector_return_count_mismatch ->
@@ -1008,6 +1016,10 @@ let scenario_trusted_success = function
       true
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot | Ledger_vector_count_mismatch
+  | Uint_vector_return_count_mismatch
+  | Uint_vector_return_negative
+  | Uint_vector_return_overflow
+  | Uint_vector_return_wrong_domain
   | Field_vector_return_count_mismatch
   | Field_vector_return_over_modulus
   | Field_vector_return_wrong_domain
@@ -1082,6 +1094,10 @@ let scenario_gate_status = function
       "blocked-incomplete-proof-circuit-replay-coverage"
   | Static_readiness | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Ledger_vector_count_mismatch | Field_identity_over_modulus
+  | Uint_vector_return_count_mismatch
+  | Uint_vector_return_negative
+  | Uint_vector_return_overflow
+  | Uint_vector_return_wrong_domain
   | Field_vector_return_count_mismatch
   | Field_vector_return_over_modulus
   | Field_vector_return_wrong_domain
@@ -1207,6 +1223,10 @@ let scenario_official_success = function
       true
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot | Ledger_vector_count_mismatch
+  | Uint_vector_return_count_mismatch
+  | Uint_vector_return_negative
+  | Uint_vector_return_overflow
+  | Uint_vector_return_wrong_domain
   | Field_vector_return_count_mismatch
   | Field_vector_return_over_modulus
   | Field_vector_return_wrong_domain
@@ -1279,6 +1299,10 @@ let scenario_proof_runner_succeeded = function
       true
   | Static_readiness | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Ledger_vector_count_mismatch | Field_identity_over_modulus
+  | Uint_vector_return_count_mismatch
+  | Uint_vector_return_negative
+  | Uint_vector_return_overflow
+  | Uint_vector_return_wrong_domain
   | Field_vector_return_count_mismatch
   | Field_vector_return_over_modulus
   | Field_vector_return_wrong_domain
@@ -1385,6 +1409,11 @@ let scenario_replay_input_validation_status = function
   | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Ledger_vector_count_mismatch ->
       Some "replay-input-validation-failed"
+  | Uint_vector_return_count_mismatch
+  | Uint_vector_return_negative
+  | Uint_vector_return_overflow
+  | Uint_vector_return_wrong_domain ->
+      Some "replay-input-validation-failed"
   | Field_vector_return_count_mismatch
   | Field_vector_return_over_modulus
   | Field_vector_return_wrong_domain ->
@@ -1455,6 +1484,10 @@ let scenario_replay_input_top_level_shape_status = function
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Ledger_vector_count_mismatch
+  | Uint_vector_return_count_mismatch
+  | Uint_vector_return_negative
+  | Uint_vector_return_overflow
+  | Uint_vector_return_wrong_domain
   | Field_vector_return_count_mismatch
   | Field_vector_return_over_modulus
   | Field_vector_return_wrong_domain
@@ -1525,6 +1558,10 @@ let scenario_replay_input_section_shape_status = function
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Ledger_vector_count_mismatch
+  | Uint_vector_return_count_mismatch
+  | Uint_vector_return_negative
+  | Uint_vector_return_overflow
+  | Uint_vector_return_wrong_domain
   | Field_vector_return_count_mismatch
   | Field_vector_return_over_modulus
   | Field_vector_return_wrong_domain
@@ -1562,7 +1599,12 @@ let scenario_contract = function
   | Verified_fixed_byte_length_success -> "PURE-OCTET-LENGTH-OFFICIAL"
   | Verified_vector_length_success -> vector_length_contract_name
   | Verified_vector_return_success -> vector_return_contract_name
-  | Verified_uint_vector_return_success -> uint_vector_return_contract_name
+  | Verified_uint_vector_return_success
+  | Uint_vector_return_count_mismatch
+  | Uint_vector_return_negative
+  | Uint_vector_return_overflow
+  | Uint_vector_return_wrong_domain ->
+      uint_vector_return_contract_name
   | Verified_field_vector_return_success
   | Field_vector_return_count_mismatch
   | Field_vector_return_over_modulus
@@ -1696,6 +1738,11 @@ let model_program_for_replay_scenario = function
   | Verified_vector_return_success ->
       Some (Generated_model.midnight_vector_return_program ())
   | Verified_uint_vector_return_success ->
+      Some (Generated_model.midnight_uint_vector_return_program ())
+  | Uint_vector_return_count_mismatch
+  | Uint_vector_return_negative
+  | Uint_vector_return_overflow
+  | Uint_vector_return_wrong_domain ->
       Some (Generated_model.midnight_uint_vector_return_program ())
   | Verified_field_vector_return_success ->
       Some (Generated_model.midnight_field_vector_return_program ())
@@ -1910,6 +1957,24 @@ let scenario_expectation = function
         "official-proof-runner-replay-vector-count-mismatch:input-adapter:ledgerSnapshots:ledger_keys",
         "blocked-before-runner-invocation",
         false )
+  | Uint_vector_return_count_mismatch ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:numbers",
+        "blocked-before-runner-invocation",
+        false )
+  | Uint_vector_return_negative | Uint_vector_return_overflow ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:numbers.element2",
+        "blocked-before-runner-invocation",
+        false )
+  | Uint_vector_return_wrong_domain ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-missing-integer:input-adapter:entryArguments:numbers.element2",
+        "blocked-before-runner-invocation",
+        false )
   | Field_vector_return_count_mismatch ->
       ( "proof-runner-replay-input-validation-failed",
         "input-adapter",
@@ -2050,6 +2115,10 @@ let scenario_missing_digest_fields = function
       [ "replayInputDigest"; "proofOutputDigest"; "verificationOutputDigest" ]
   | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Ledger_vector_count_mismatch
+  | Uint_vector_return_count_mismatch
+  | Uint_vector_return_negative
+  | Uint_vector_return_overflow
+  | Uint_vector_return_wrong_domain
   | Field_vector_return_count_mismatch
   | Field_vector_return_over_modulus
   | Field_vector_return_wrong_domain
@@ -2220,6 +2289,11 @@ let scenario_expected_machine_diagnostics scenario =
       default ~section:"ledgerSnapshots" ~name:"ledger_key" ()
   | Ledger_vector_count_mismatch ->
       default ~section:"ledgerSnapshots" ~name:"ledger_keys" ()
+  | Uint_vector_return_count_mismatch ->
+      default ~section:"entryArguments" ~name:"numbers" ()
+  | Uint_vector_return_negative | Uint_vector_return_overflow
+  | Uint_vector_return_wrong_domain ->
+      default ~section:"entryArguments" ~name:"numbers.element2" ()
   | Field_vector_return_count_mismatch ->
       default ~section:"entryArguments" ~name:"field_values" ()
   | Field_vector_return_over_modulus | Field_vector_return_wrong_domain ->
@@ -2331,6 +2405,10 @@ let scenario_for_iteration seed iteration =
   | 84 -> Field_vector_return_count_mismatch
   | 85 -> Field_vector_return_over_modulus
   | 86 -> Field_vector_return_wrong_domain
+  | 87 -> Uint_vector_return_count_mismatch
+  | 88 -> Uint_vector_return_negative
+  | 89 -> Uint_vector_return_overflow
+  | 90 -> Uint_vector_return_wrong_domain
   | _ -> failwith "scenario_for_iteration index outside scenario_count"
 
 let all_scenarios =
@@ -2397,6 +2475,10 @@ let all_scenarios =
     Verified_vector_length_success;
     Verified_vector_return_success;
     Verified_uint_vector_return_success;
+    Uint_vector_return_count_mismatch;
+    Uint_vector_return_negative;
+    Uint_vector_return_overflow;
+    Uint_vector_return_wrong_domain;
     Verified_field_vector_return_success;
     Field_vector_return_count_mismatch;
     Field_vector_return_over_modulus;
@@ -2668,6 +2750,10 @@ let expected_ledger_replay_row = function
   | Verified_vector_length_success
   | Verified_vector_return_success
   | Verified_uint_vector_return_success
+  | Uint_vector_return_count_mismatch
+  | Uint_vector_return_negative
+  | Uint_vector_return_overflow
+  | Uint_vector_return_wrong_domain
   | Verified_field_vector_return_success
   | Field_vector_return_count_mismatch
   | Field_vector_return_over_modulus
@@ -3021,7 +3107,11 @@ let expected_entry_argument_replay_row = function
       Some ("source_value", "bytes", "Bytes<32>", "bytesHex")
   | Verified_vector_length_success | Verified_vector_return_success ->
       Some ("allowed_keys", "vector", "Vector<Bytes<32>>", "vectorElements")
-  | Verified_uint_vector_return_success ->
+  | Verified_uint_vector_return_success
+  | Uint_vector_return_count_mismatch
+  | Uint_vector_return_negative
+  | Uint_vector_return_overflow
+  | Uint_vector_return_wrong_domain ->
       Some ("numbers", "vector", "Vector<Uint<64>>", "vectorElements")
   | Verified_field_vector_return_success ->
       Some ("field_values", "vector", "Vector<Field>", "vectorElements")
@@ -3661,7 +3751,11 @@ let assert_vector_return_replay_input_rows scenario json =
     | Verified_vector_return_success ->
         ( ("allowed_keys", "vector", "Vector<Bytes<32>>", "vectorElements"),
           ("allowed_keys", "Vector<Bytes<32>>", "Bytes<32>", "bytes") )
-    | Verified_uint_vector_return_success ->
+    | Verified_uint_vector_return_success
+    | Uint_vector_return_count_mismatch
+    | Uint_vector_return_negative
+    | Uint_vector_return_overflow
+    | Uint_vector_return_wrong_domain ->
         ( ("numbers", "vector", "Vector<Uint<64>>", "vectorElements"),
           ("numbers", "Vector<Uint<64>>", "Uint<64>", "uint") )
     | Verified_field_vector_return_success
@@ -3718,6 +3812,12 @@ let assert_vector_return_replay_input_rows scenario json =
       assert_int [ "officialDirectProofRunner"; "requiredReplayInputCount" ]
         1 json;
       (match scenario with
+      | Uint_vector_return_overflow ->
+          let raw_value = "18446744073709551616" in
+          let artifact_text = Yojson.Safe.pretty_to_string json in
+          if contains_substring raw_value artifact_text then
+            failwith
+              "uint vector overflow replay artifact must redact raw scalar value"
       | Field_vector_return_over_modulus ->
           let raw_value = Cabol_midnight.Field_policy.modulus ^ "0" in
           let artifact_text = Yojson.Safe.pretty_to_string json in
@@ -9647,9 +9747,28 @@ let assert_generated_model_skeleton () =
   | _ ->
       failwith "midnight uint vector return model must contain one declaration");
   assert_model_scenario_names "midnight uint vector return scenarios"
-    [ "verified-uint-vector-return-success" ] uint_vector_return;
+    [
+      "verified-uint-vector-return-success";
+      "uint-vector-return-count-mismatch";
+      "uint-vector-return-negative";
+      "uint-vector-return-overflow";
+      "uint-vector-return-wrong-domain";
+    ]
+    uint_vector_return;
   assert_entry_scenario_inputs "midnight uint vector return scenarios"
     uint_vector_return "verified-uint-vector-return-success"
+    [ ("numbers", `Vector_count_domain (Model.Domain_integer, 3)) ];
+  assert_entry_scenario_inputs "midnight uint vector return scenarios"
+    uint_vector_return "uint-vector-return-count-mismatch"
+    [ ("numbers", `Vector_count_domain (Model.Domain_integer, 2)) ];
+  assert_entry_scenario_inputs "midnight uint vector return scenarios"
+    uint_vector_return "uint-vector-return-negative"
+    [ ("numbers", `Vector_count_domain (Model.Domain_integer, 3)) ];
+  assert_entry_scenario_inputs "midnight uint vector return scenarios"
+    uint_vector_return "uint-vector-return-overflow"
+    [ ("numbers", `Vector_count_domain (Model.Domain_integer, 3)) ];
+  assert_entry_scenario_inputs "midnight uint vector return scenarios"
+    uint_vector_return "uint-vector-return-wrong-domain"
     [ ("numbers", `Vector_count_domain (Model.Domain_integer, 3)) ];
   let field_vector_return = Model.midnight_field_vector_return_program () in
   assert_model_ids_nonempty "midnight Field vector return model"
@@ -21163,6 +21282,13 @@ let replay_program_for_scenario = function
       parse_rendered_source "verified uint vector return model"
         (render_positive_or_fail "verified uint vector return model"
            (Model.midnight_uint_vector_return_program ()))
+  | Uint_vector_return_count_mismatch
+  | Uint_vector_return_negative
+  | Uint_vector_return_overflow
+  | Uint_vector_return_wrong_domain ->
+      parse_rendered_source "malformed uint vector return model"
+        (render_positive_or_fail "malformed uint vector return model"
+           (Model.midnight_uint_vector_return_program ()))
   | Verified_field_vector_return_success ->
       parse_rendered_source "verified Field vector return model"
         (render_positive_or_fail "verified Field vector return model"
@@ -21465,6 +21591,10 @@ let abi_generated_single_replay_input scenario abi =
   | Verified_fixed_byte_length_success | Verified_vector_length_success
   | Verified_vector_return_success
   | Verified_uint_vector_return_success
+  | Uint_vector_return_count_mismatch
+  | Uint_vector_return_negative
+  | Uint_vector_return_overflow
+  | Uint_vector_return_wrong_domain
   | Verified_field_vector_return_success
   | Field_vector_return_count_mismatch
   | Field_vector_return_over_modulus
@@ -21684,6 +21814,10 @@ let compile_midnight_replay_scenario scenario iteration =
         generated_proof_runner_script scenario abi
     | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
     | Ledger_vector_count_mismatch
+    | Uint_vector_return_count_mismatch
+    | Uint_vector_return_negative
+    | Uint_vector_return_overflow
+    | Uint_vector_return_wrong_domain
     | Field_vector_return_count_mismatch
     | Field_vector_return_over_modulus
     | Field_vector_return_wrong_domain
@@ -21771,6 +21905,10 @@ let compile_midnight_replay_scenario scenario iteration =
     | Uint64_identity_overflow
     | Ledger_snapshot_overflow
     | Ledger_bytes_short_snapshot | Ledger_vector_count_mismatch
+    | Uint_vector_return_count_mismatch
+    | Uint_vector_return_negative
+    | Uint_vector_return_overflow
+    | Uint_vector_return_wrong_domain
     | Field_vector_return_count_mismatch
     | Field_vector_return_over_modulus
     | Field_vector_return_wrong_domain
@@ -22334,6 +22472,10 @@ let assert_replay_artifact scenario json =
   | Verified_runtime_unstring_pointer_success ->
       assert_runtime_string_delimiter_replay_input_rows scenario json
   | Verified_vector_return_success | Verified_uint_vector_return_success
+  | Uint_vector_return_count_mismatch
+  | Uint_vector_return_negative
+  | Uint_vector_return_overflow
+  | Uint_vector_return_wrong_domain
   | Verified_field_vector_return_success
   | Field_vector_return_count_mismatch
   | Field_vector_return_over_modulus
@@ -22556,6 +22698,10 @@ let assert_replay_artifact scenario json =
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Ledger_vector_count_mismatch
+  | Uint_vector_return_count_mismatch
+  | Uint_vector_return_negative
+  | Uint_vector_return_overflow
+  | Uint_vector_return_wrong_domain
   | Field_vector_return_count_mismatch
   | Field_vector_return_over_modulus
   | Field_vector_return_wrong_domain

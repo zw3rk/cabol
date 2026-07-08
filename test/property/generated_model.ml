@@ -10201,6 +10201,70 @@ let midnight_uint_vector_return_program () =
         value;
       }
   in
+  let integer_text_element element_id integer_text =
+    Scenario_integer_text
+      {
+        value_id =
+          Printf.sprintf "model:value:midnight:uint-vector-return:numbers:%s"
+            element_id;
+        integer_text;
+      }
+  in
+  let wrong_domain_element =
+    Scenario_bytes_hex
+      {
+        value_id =
+          "model:value:midnight:uint-vector-return:numbers:wrong-domain:1";
+        bytes_hex = "00";
+        semantic_domain = Domain_byte_vector;
+        private_payload = false;
+      }
+  in
+  let vector_value suffix elements =
+    Scenario_vector_elements
+      {
+        value_id =
+          Printf.sprintf
+            "model:value:midnight:uint-vector-return:numbers:%s" suffix;
+        elements;
+        element_semantic_domain = Domain_integer;
+        private_payload = false;
+      }
+  in
+  let failure_scenario suffix scenario_name diagnostic_code source_construct
+      elements =
+    {
+      scenario_id =
+        Printf.sprintf "model:scenario:midnight:uint-vector-return:%s" suffix;
+      scenario_name;
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "uint-vector-return"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              Printf.sprintf
+                "model:input:midnight:uint-vector-return:numbers:%s" suffix;
+            compact_name = "numbers";
+            value = vector_value suffix elements;
+            declaration = midnight_uint_vector_return_source_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_failure
+          {
+            failure_id =
+              Printf.sprintf
+                "model:failure:midnight:uint-vector-return:numbers:%s" suffix;
+            phase = Phase_input_adapter;
+            diagnostic_code;
+            source_construct;
+            private_data_must_be_redacted = false;
+          };
+    }
+  in
   let success_scenario =
     {
       scenario_id = "model:scenario:midnight:uint-vector-return:success";
@@ -10216,14 +10280,8 @@ let midnight_uint_vector_return_program () =
               "model:input:midnight:uint-vector-return:numbers:success";
             compact_name = "numbers";
             value =
-              Scenario_vector_elements
-                {
-                  value_id =
-                    "model:value:midnight:uint-vector-return:numbers:success";
-                  elements = [ element "0" 7; element "1" 8; element "2" 9 ];
-                  element_semantic_domain = Domain_integer;
-                  private_payload = false;
-                };
+              vector_value "success"
+                [ element "0" 7; element "1" 8; element "2" 9 ];
             declaration = midnight_uint_vector_return_source_declaration;
           };
         ];
@@ -10236,6 +10294,34 @@ let midnight_uint_vector_return_program () =
             ledger_writes = [];
           };
     }
+  in
+  let count_mismatch_scenario =
+    failure_scenario "count-mismatch" "uint-vector-return-count-mismatch"
+      "official-proof-runner-replay-vector-count-mismatch"
+      "entryArguments:numbers"
+      [ element "count-mismatch:0" 7; element "count-mismatch:1" 8 ]
+  in
+  let negative_scenario =
+    failure_scenario "negative" "uint-vector-return-negative"
+      "official-proof-runner-replay-integer-out-of-range"
+      "entryArguments:numbers.element2"
+      [ element "negative:0" 7; element "negative:1" (-1); element "negative:2" 9 ]
+  in
+  let overflow_scenario =
+    failure_scenario "overflow" "uint-vector-return-overflow"
+      "official-proof-runner-replay-integer-out-of-range"
+      "entryArguments:numbers.element2"
+      [
+        element "overflow:0" 7;
+        integer_text_element "overflow:1" "18446744073709551616";
+        element "overflow:2" 9;
+      ]
+  in
+  let wrong_domain_scenario =
+    failure_scenario "wrong-domain" "uint-vector-return-wrong-domain"
+      "official-proof-runner-replay-missing-integer"
+      "entryArguments:numbers.element2"
+      [ element "wrong-domain:0" 7; wrong_domain_element; element "wrong-domain:2" 9 ]
   in
   {
     program_id = "model:program:midnight:uint-vector-return";
@@ -10275,7 +10361,14 @@ let midnight_uint_vector_return_program () =
       ];
     declarations = [ midnight_uint_vector_return_source_declaration ];
     entry_points = [ entry ];
-    scenarios = [ success_scenario ];
+    scenarios =
+      [
+        success_scenario;
+        count_mismatch_scenario;
+        negative_scenario;
+        overflow_scenario;
+        wrong_domain_scenario;
+      ];
     expected_outcome =
       Expect_success
         {

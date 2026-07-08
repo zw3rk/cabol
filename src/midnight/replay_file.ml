@@ -4484,6 +4484,22 @@ let proof_runner_raw_expectations =
       "PURE-VECTOR-RETURN-OFFICIAL";
     proof_runner_verified ~scenario:"verified-uint-vector-return-success"
       "PURE-UINT-VECTOR-RETURN-GENERATED";
+    proof_runner_input_failure ~scenario:"uint-vector-return-count-mismatch"
+      "PURE-UINT-VECTOR-RETURN-GENERATED" "input-adapter"
+      "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:numbers"
+      "replay-input-validation-failed";
+    proof_runner_input_failure ~scenario:"uint-vector-return-negative"
+      "PURE-UINT-VECTOR-RETURN-GENERATED" "input-adapter"
+      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:numbers.element2"
+      "replay-input-validation-failed";
+    proof_runner_input_failure ~scenario:"uint-vector-return-overflow"
+      "PURE-UINT-VECTOR-RETURN-GENERATED" "input-adapter"
+      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:numbers.element2"
+      "replay-input-validation-failed";
+    proof_runner_input_failure ~scenario:"uint-vector-return-wrong-domain"
+      "PURE-UINT-VECTOR-RETURN-GENERATED" "input-adapter"
+      "official-proof-runner-replay-missing-integer:input-adapter:entryArguments:numbers.element2"
+      "replay-input-validation-failed";
     proof_runner_verified ~scenario:"verified-field-vector-return-success"
       "PURE-FIELD-VECTOR-RETURN-GENERATED";
     proof_runner_input_failure ~scenario:"field-vector-return-count-mismatch"
