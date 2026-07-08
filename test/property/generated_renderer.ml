@@ -621,6 +621,20 @@ let render_scalar_operand program = function
 let rec render_boolean_condition program = function
   | Model.Expr_intrinsic_call
       {
+        intrinsic_name = "CONTAINS";
+        arguments = [ Model.Expr_variable receiver; Model.Expr_variable needle ];
+        semantic_domain = Model.Domain_boolean;
+        _;
+      } -> (
+      match
+        ( expression_variable_source program receiver.compact_name,
+          expression_variable_source program needle.compact_name )
+      with
+      | Ok receiver_source, Ok needle_source ->
+          Ok (Printf.sprintf "%s CONTAINS %s" receiver_source needle_source)
+      | Error error, _ | _, Error error -> Error [ error ])
+  | Model.Expr_intrinsic_call
+      {
         intrinsic_name = "EQUAL";
         arguments = [ left; right ];
         semantic_domain = Model.Domain_boolean;
@@ -688,6 +702,10 @@ let render_variable_return_statement ~indent program = function
       | Ok source_name ->
           Ok (Printf.sprintf "%sGOBACK RETURNING %s" indent source_name)
       | Error error -> Error [ error ])
+  | Model.Stmt_return { value = Model.Expr_boolean { value; _ }; _ } ->
+      Ok
+        (Printf.sprintf "%sGOBACK RETURNING %s" indent
+           (if value then "TRUE" else "FALSE"))
   | Model.Stmt_return { statement_id; _ } ->
       Error
         [
@@ -1177,6 +1195,75 @@ let render_midnight_field_equality_program program =
               "Midnight Field equality renderer expects one entry point";
         ]
 
+let render_midnight_vector_includes_program program =
+  match program.Model.entry_points with
+  | [ entry ] -> (
+      match (entry.public_arguments, entry.statements) with
+      | [ allowed_keys; account_key ], [ branch ] -> (
+          let render_vector_argument argument =
+            Ok ("    " ^ String.trim argument.Model.spelling.source_text)
+          in
+          match
+            ( render_vector_argument allowed_keys,
+              render_vector_argument account_key,
+              render_boolean_binary_if_statement program branch )
+          with
+          | Ok allowed_keys_line, Ok account_key_line, Ok branch_lines ->
+              let source =
+                concat_lines
+                  ([
+                     "IDENTIFICATION DIVISION.";
+                     Printf.sprintf "CONTRACT-ID. %s."
+                       program.contract_name;
+                     "";
+                     "ENVIRONMENT DIVISION.";
+                     "CONFIGURATION SECTION.";
+                     "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+                     "";
+                     "DATA DIVISION.";
+                     "LINKAGE SECTION.";
+                     Printf.sprintf "01  %s-INPUTS." entry.source_name;
+                     allowed_keys_line;
+                     account_key_line;
+                     "";
+                     "PROCEDURE DIVISION.";
+                     Printf.sprintf "ENTRY-POINT %s USING %s %s."
+                       entry.source_name allowed_keys.source_name
+                       account_key.source_name;
+                   ]
+                  @ branch_lines
+                  @ [
+                      "";
+                      Printf.sprintf "END CONTRACT %s." program.contract_name;
+                    ])
+              in
+              Ok
+                {
+                  renderer_id = positive_renderer_id;
+                  program_id = program.program_id;
+                  contract_name = program.contract_name;
+                  target = program.target;
+                  source;
+                  source_model_ids = all_ids program;
+                }
+          | Error error, _, _ | _, Error error, _ -> Error [ error ]
+          | _, _, Error errors -> Error errors)
+      | _ ->
+          Error
+            [
+              render_error ~model_id:entry.entry_id ~code:"CABOL-RENDER-SHAPE"
+                ~message:
+                  "Midnight vector membership renderer expects ALLOWED-KEYS \
+                   and ACCOUNT-KEY public arguments plus one IF branch";
+            ])
+  | _ ->
+      Error
+        [
+          render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight vector membership renderer expects one entry point";
+        ]
+
 let render_initialized_constant_declaration declaration =
   let source_text = String.trim declaration.Model.spelling.source_text in
   if source_text = "" then render_declaration declaration
@@ -1503,6 +1590,12 @@ let render_return_statement program = function
       | Ok value_name ->
           Ok [ Printf.sprintf "    GOBACK RETURNING %s." value_name ]
       | Error error -> Error [ error ])
+  | Model.Stmt_return { value = Model.Expr_boolean { value; _ }; _ } ->
+      Ok
+        [
+          Printf.sprintf "    GOBACK RETURNING %s."
+            (if value then "TRUE" else "FALSE");
+        ]
   | Model.Stmt_return { statement_id; _ } ->
       Error
         [
@@ -4438,6 +4531,10 @@ let render_midnight_program program =
     String.equal program.Model.program_id
       "model:program:midnight:field-equality"
   then render_midnight_field_equality_program program
+  else if
+    String.equal program.Model.program_id
+      "model:program:midnight:vector-includes"
+  then render_midnight_vector_includes_program program
   else if
     String.equal program.Model.program_id
       "model:program:midnight:branch-field-ledger-write"

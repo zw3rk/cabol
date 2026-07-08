@@ -191,10 +191,11 @@ validates the redacted map proof-output row against
 `proofRunnerOutputContract`, and is exact-recognized by production
 `cabol replay` for both wrapper and raw artifacts. The later guarded
 delta, selected branch, Boolean-binary branch-return, Field-equality
-branch-return, and static vector-length follow-ups extend the default
-proof-runner replay matrix to seventy scenarios. A retained run
-validates 70 wrappers plus 70 embedded raw artifacts, with 140 exact
-replays and zero generic entries.
+branch-return, static vector-length, static vector-membership, and
+static vector indexed-read follow-ups extend the default proof-runner
+replay matrix to seventy-two scenarios. A retained run validates 72
+wrappers plus 72 embedded raw artifacts, with 144 exact replays and zero
+generic entries.
 
 2026-07-08 Midnight map proof-output model-ownership follow-up: the
 positive disclosed map assignment/add/subtract proof-output preflight is
@@ -283,6 +284,23 @@ both wrapper and raw artifacts. This is generated model/replay ownership
 for existing source-level static vector `LENGTH OF` lowering, not new
 dynamic vector or broad vector-generation semantics.
 
+2026-07-08 Midnight static vector membership replay-ownership
+follow-up: the generated property harness now owns
+`verified-vector-includes-success` for the already-supported
+`PURE-VECTOR-INCLUDES-OFFICIAL.run` source shape. The typed model renders
+`ALLOWED-KEYS PIC X(32) USAGE IS OCTET-VECTOR OCCURS 3 TIMES`,
+`ACCOUNT-KEY PIC X(32) USAGE IS OCTET-VECTOR`, and
+`IF ALLOWED-KEYS CONTAINS ACCOUNT-KEY` with Boolean `GOBACK RETURNING`
+arms. Parser/lowerer assertions bind the source condition to
+`allowed_keys.includes(account_key)`. Replay derives the vector and
+needle rows from `inputAdapterContract`, validates
+`Vector<Bytes<32>>` / `vectorElements` metadata plus the exact
+`Bytes<32>` needle, derives the Boolean return proof output from
+`proofPlan.localProofOutputs`, and production `cabol replay`
+exact-recognizes both wrapper and raw artifacts. This is generated
+model/replay ownership for existing static vector membership lowering,
+not dynamic vector generation or broad vector semantics.
+
 2026-07-08 Midnight generated replay identity-width follow-up: the
 generated property harness now includes `PURE-IDENTITY-BYTES5-OFFICIAL`,
 the first verified byte-vector `FUNCTION IDENTITY` replay that is not
@@ -290,10 +308,10 @@ the first verified byte-vector `FUNCTION IDENTITY` replay that is not
 `OCTET-VECTOR LENGTH 5`, preserves the intrinsic-function source form,
 owns the `0102030405` public entry-argument scenario, and projects the
 return proof-output as `Bytes<5>`. The default proof-runner replay
-matrix is now seventy scenarios after the guarded delta, selected
-branch, Boolean-binary branch-return, Field-equality branch-return, and
-static vector-length follow-ups, with 140 exact
-retained replay entries.
+matrix is now seventy-two scenarios after the guarded delta, selected
+branch, Boolean-binary branch-return, Field-equality branch-return,
+static vector-length, static vector-membership, and static vector
+indexed-read follow-ups, with 144 exact retained replay entries.
 
 2026-07-04 Midnight vector follow-up: `LINKAGE SECTION` elementary
 `OCCURS N TIMES` arguments now carry static vector metadata through the
@@ -427,11 +445,12 @@ validates a structured Boolean `ledgerWrites/current_flag` proof output.
 `OCTET-VECTOR LENGTH 32` `CURRENT-KEY` / `THEN-KEY` / `ELSE-KEY`,
 preserves byte-vector semantic domains in typed scenario values, and
 validates the exact `Bytes<32>` branch proof output. The default
-proof-runner replay matrix is now 70 scenarios after the later
-Boolean-binary, Field-equality, and static vector-length replay ownership
-follow-ups; retained replay-file and production `cabol replay`
-validation cover 70 wrappers plus 70 raw artifacts, with 140 exact
-replays and zero generic entries.
+proof-runner replay matrix is now 72 scenarios after the later
+Boolean-binary, Field-equality, static vector-length,
+static vector-membership, and static vector indexed-read replay
+ownership follow-ups; retained replay-file and production
+`cabol replay` validation cover 72 wrappers plus 72 raw artifacts, with
+144 exact replays and zero generic entries.
 
 2026-07-04 Midnight packed byte-split follow-up:
 `SLICE-BYTES(1, 1, SOURCE-VALUE)` over a fixed public `Bytes<N>` /
@@ -4926,7 +4945,7 @@ map-proof, map-lookup fail-closed, and direct-emitter invalid replay
 files. The generated proof-runner replay-schema property now also
 checks proof-runner `machineDiagnostics` rows by stable phase, code,
 redaction status, section/name location metadata, artifact location, and
-contract/status/outcome for every one of its seventy scenarios. It
+contract/status/outcome for every one of its seventy-two scenarios. It
 distinguishes zero-diagnostic verified successes, the two untrusted
 verification diagnostics for an unpinned runner, input-adapter
 validation failures including generated exact byte-vector short-input and
@@ -7056,7 +7075,7 @@ proof-runner matrix now also report `exactReplay: true` when they are
 self-consistent and, for generated raw files, carry a
 `propertyReplay.scenario` marker that matches the known scenario
 expectation. The full generated proof-runner replay directory contains
-70 wrappers and 70 raw artifacts; production replay reports 140 exact
+72 wrappers and 72 raw artifacts; production replay reports 144 exact
 files and zero generic entries. Raw artifacts without the generated
 scenario marker still use shape-only matching and can remain generic
 when redaction leaves duplicate shapes. Production replay rejects
