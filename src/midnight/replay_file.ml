@@ -4492,6 +4492,8 @@ let proof_runner_raw_expectations =
       "PURE-BOOLEAN-VECTOR-INCLUDES-GENERATED";
     proof_runner_verified ~scenario:"verified-uint-vector-index-success"
       "PURE-UINT-VECTOR-INDEX-GENERATED";
+    proof_runner_verified ~scenario:"verified-boolean-vector-index-success"
+      "PURE-BOOLEAN-VECTOR-INDEX-GENERATED";
     proof_runner_verified ~scenario:"verified-vector-index-success"
       "PURE-VECTOR-INDEX-OFFICIAL";
     proof_runner_input_failure ~scenario:"byte-identity-short-input"

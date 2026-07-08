@@ -3632,6 +3632,8 @@ let render_midnight_fixed_byte_index_program program =
                   "model:program:midnight:vector-index"
                 || String.equal program.program_id
                      "model:program:midnight:uint-vector-index"
+                || String.equal program.program_id
+                     "model:program:midnight:boolean-vector-index"
               in
               let supported_domain =
                 source_argument.semantic_domain = return_declaration.semantic_domain
@@ -3639,6 +3641,7 @@ let render_midnight_fixed_byte_index_program program =
                 match source_argument.semantic_domain with
                 | Model.Domain_byte_vector -> true
                 | Model.Domain_integer -> vector_index_program
+                | Model.Domain_boolean -> vector_index_program
                 | _ -> false
               in
               if
@@ -4709,6 +4712,8 @@ let render_midnight_program program =
     || String.equal program.Model.program_id "model:program:midnight:vector-index"
     || String.equal program.Model.program_id
          "model:program:midnight:uint-vector-index"
+    || String.equal program.Model.program_id
+         "model:program:midnight:boolean-vector-index"
   then render_midnight_fixed_byte_index_program program
   else if
     String.equal program.Model.program_id
