@@ -3120,9 +3120,19 @@ let render_midnight_fixed_byte_length_program program =
                  && return_declaration.privacy_role = Model.Local_scratch
                  && return_declaration.semantic_domain = Model.Domain_integer
             -> (
+              let render_length_argument argument =
+                if
+                  String.equal program.program_id
+                    "model:program:midnight:vector-length"
+                then
+                  Ok
+                    ("    "
+                    ^ String.trim argument.Model.spelling.source_text)
+                else render_declaration ~level:"    05" argument
+              in
               match
                 ( render_declaration return_declaration,
-                  render_declaration ~level:"    05" argument )
+                  render_length_argument argument )
               with
               | Ok return_line, Ok argument_line ->
                   let source =
@@ -4453,6 +4463,8 @@ let render_midnight_program program =
   else if
     String.equal program.Model.program_id
       "model:program:midnight:fixed-byte-length"
+    || String.equal program.Model.program_id
+         "model:program:midnight:vector-length"
   then render_midnight_fixed_byte_length_program program
   else if
     String.equal program.Model.program_id

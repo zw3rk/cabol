@@ -44,6 +44,7 @@ type scenario =
   | Verified_runtime_string_pointer_success
   | Verified_runtime_unstring_pointer_success
   | Verified_fixed_byte_length_success
+  | Verified_vector_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
@@ -157,13 +158,16 @@ let uint64_identity_contract_name =
 let field_equality_contract_name =
   (Generated_model.midnight_field_equality_program ()).contract_name
 
+let vector_length_contract_name =
+  (Generated_model.midnight_vector_length_program ()).contract_name
+
 let field_constant_contract_name =
   (Generated_model.midnight_field_constant_program ()).contract_name
 
 let ledger_group_leaf_contract_name =
   (Generated_model.midnight_read_only_ledger_group_leaf_program ()).contract_name
 
-let scenario_count = 69
+let scenario_count = 70
 
 let default_config =
   {
@@ -799,6 +803,7 @@ let scenario_name = function
       "verified-runtime-unstring-pointer-success"
   | Verified_fixed_byte_length_success ->
       "verified-fixed-byte-length-success"
+  | Verified_vector_length_success -> "verified-vector-length-success"
   | Verified_fixed_byte_slice_success -> "verified-fixed-byte-slice-success"
   | Verified_fixed_byte_index_success -> "verified-fixed-byte-index-success"
   | Verified_inspect_replacing_success ->
@@ -881,6 +886,7 @@ let scenario_trusted_success = function
   | Verified_runtime_string_pointer_success
   | Verified_runtime_unstring_pointer_success
   | Verified_fixed_byte_length_success
+  | Verified_vector_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
@@ -936,6 +942,7 @@ let scenario_gate_status = function
   | Verified_runtime_string_pointer_success
   | Verified_runtime_unstring_pointer_success
   | Verified_fixed_byte_length_success
+  | Verified_vector_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
@@ -989,6 +996,7 @@ let scenario_promotion_status = function
   | Verified_runtime_string_pointer_success
   | Verified_runtime_unstring_pointer_success
   | Verified_fixed_byte_length_success
+  | Verified_vector_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
@@ -1031,6 +1039,7 @@ let scenario_official_success = function
   | Verified_runtime_string_pointer_success
   | Verified_runtime_unstring_pointer_success
   | Verified_fixed_byte_length_success
+  | Verified_vector_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
@@ -1084,6 +1093,7 @@ let scenario_proof_runner_succeeded = function
   | Verified_runtime_string_pointer_success
   | Verified_runtime_unstring_pointer_success
   | Verified_fixed_byte_length_success
+  | Verified_vector_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
@@ -1167,6 +1177,7 @@ let scenario_replay_input_validation_status = function
   | Verified_runtime_string_pointer_success
   | Verified_runtime_unstring_pointer_success
   | Verified_fixed_byte_length_success
+  | Verified_vector_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
@@ -1225,6 +1236,7 @@ let scenario_replay_input_top_level_shape_status = function
   | Verified_runtime_string_pointer_success
   | Verified_runtime_unstring_pointer_success
   | Verified_fixed_byte_length_success
+  | Verified_vector_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
@@ -1277,6 +1289,7 @@ let scenario_replay_input_section_shape_status = function
   | Verified_runtime_string_pointer_success
   | Verified_runtime_unstring_pointer_success
   | Verified_fixed_byte_length_success
+  | Verified_vector_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
@@ -1330,6 +1343,7 @@ let scenario_contract = function
   | Verified_runtime_unstring_pointer_success ->
       "UNSTRING-POINTER-DIRECT-HANDOFF"
   | Verified_fixed_byte_length_success -> "PURE-OCTET-LENGTH-OFFICIAL"
+  | Verified_vector_length_success -> vector_length_contract_name
   | Verified_fixed_byte_slice_success -> "PURE-SLICE-OFFICIAL"
   | Verified_fixed_byte_index_success -> "PURE-FIXED-BYTE-INDEX-OFFICIAL"
   | Verified_inspect_replacing_success -> "INSPECT-REPLACING-DIRECT-HANDOFF"
@@ -1436,6 +1450,8 @@ let model_program_for_replay_scenario = function
       Some (Generated_model.midnight_constant_bytes_concat_program ())
   | Verified_fixed_byte_length_success ->
       Some (Generated_model.midnight_fixed_byte_length_program ())
+  | Verified_vector_length_success ->
+      Some (Generated_model.midnight_vector_length_program ())
   | Verified_fixed_byte_slice_success ->
       Some (Generated_model.midnight_fixed_byte_slice_program ())
   | Verified_fixed_byte_index_success ->
@@ -1568,6 +1584,7 @@ let scenario_expectation = function
   | Verified_runtime_string_pointer_success
   | Verified_runtime_unstring_pointer_success
   | Verified_fixed_byte_length_success
+  | Verified_vector_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
@@ -1750,6 +1767,7 @@ let scenario_missing_digest_fields = function
   | Verified_runtime_string_pointer_success
   | Verified_runtime_unstring_pointer_success
   | Verified_fixed_byte_length_success
+  | Verified_vector_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
@@ -1828,6 +1846,7 @@ let scenario_expected_machine_diagnostics scenario =
   | Verified_runtime_string_pointer_success
   | Verified_runtime_unstring_pointer_success
   | Verified_fixed_byte_length_success
+  | Verified_vector_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
@@ -1952,6 +1971,7 @@ let scenario_for_iteration seed iteration =
   | 66 -> Verified_branch_bytes_ledger_write_success
   | 67 -> Verified_boolean_binary_success
   | 68 -> Verified_field_equality_success
+  | 69 -> Verified_vector_length_success
   | _ -> failwith "scenario_for_iteration index outside scenario_count"
 
 let all_scenarios =
@@ -2013,6 +2033,7 @@ let all_scenarios =
     Verified_runtime_string_pointer_success;
     Verified_runtime_unstring_pointer_success;
     Verified_fixed_byte_length_success;
+    Verified_vector_length_success;
     Verified_field_constant_success;
     Verified_fixed_byte_slice_success;
     Verified_fixed_byte_index_success;
@@ -2266,6 +2287,7 @@ let expected_ledger_replay_row = function
   | Verified_runtime_string_pointer_success
   | Verified_runtime_unstring_pointer_success
   | Verified_fixed_byte_length_success
+  | Verified_vector_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
@@ -2587,8 +2609,11 @@ let expected_entry_argument_replay_row = function
       Some ("source_value", "bytes", "Bytes<32>", "bytesHex")
   | Verified_byte5_identity_success ->
       Some ("source_value", "bytes", "Bytes<5>", "bytesHex")
-  | Verified_fixed_byte_length_success | Verified_fixed_byte_slice_success ->
+  | Verified_fixed_byte_length_success
+  | Verified_fixed_byte_slice_success ->
       Some ("source_value", "bytes", "Bytes<32>", "bytesHex")
+  | Verified_vector_length_success ->
+      Some ("allowed_keys", "vector", "Vector<Bytes<32>>", "vectorElements")
   | Verified_uint64_identity_success | Uint64_identity_negative
   | Uint64_identity_overflow ->
       Some ("source_value", "uint", "Uint<64>", "integer")
@@ -2690,11 +2715,15 @@ let assert_model_owned_entry_argument_replay_rows scenario expected_rows =
               (Printf.sprintf
                  "scenario %s model input %s declaration/value domains drifted"
                  (scenario_name scenario) input.compact_name);
+          let expected_model_boundary_kind =
+            match input.value with
+            | Model.Scenario_vector_elements _ -> Some "vector"
+            | _ ->
+                replay_boundary_kind_of_model_domain
+                  input.declaration.semantic_domain
+          in
           begin
-            match
-              replay_boundary_kind_of_model_domain
-                input.declaration.semantic_domain
-            with
+            match expected_model_boundary_kind with
           | Some expected when String.equal expected boundary_kind -> ()
           | Some expected ->
               failwith
@@ -2779,7 +2808,15 @@ let assert_entry_argument_replay_input_row scenario json =
   if String.equal boundary_kind "field" then
     assert_scalar_field_boundary_metadata
       ("entryArguments/" ^ compact_name ^ " replay artifact")
-      json
+      json;
+  if String.equal boundary_kind "vector" then (
+    let matching_rows = List.filter matches rows in
+    match matching_rows with
+    | row :: _ ->
+        assert_int [ "occursCount" ] 3 row;
+        assert_string [ "vectorElementType" ] "Bytes<32>" row;
+        assert_string [ "vectorElementKind" ] "bytes" row
+    | [] -> ())
 
 let branch_ledger_write_expected_rows = function
   | Verified_branch_field_ledger_write_success ->
@@ -3482,7 +3519,7 @@ let assert_generated_map_boundary_model_cases label =
                failwith (case_label ^ " expected a two-entry map snapshot")
          | Model.Scenario_integer _ | Model.Scenario_integer_text _
          | Model.Scenario_boolean _ | Model.Scenario_field_integer_text _
-         | Model.Scenario_bytes_hex _ ->
+         | Model.Scenario_bytes_hex _ | Model.Scenario_vector_elements _ ->
              failwith (case_label ^ " input must be map entries"))
 
 let assert_malformed_direct_emitter_fixture_valid label fixture =
@@ -5856,16 +5893,35 @@ let assert_midnight_fixed_byte_length_ir label model_program model_entry
         {|"wireOpcode": "wire.expr.length-property"|} official_text;
       assert_contains_text (label ^ " length official candidate ready")
         {|"officialIrSourceJsonCandidateReady": true|} official_text;
-      assert_contains_text (label ^ " length official scalarized input count")
-        {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
-      assert_contains_text (label ^ " length official bytes32 chunking")
-        {|"fieldByteWidths": [ 1, 31 ]|} official_text;
+      if
+        String.equal model_program.Model.program_id
+          "model:program:midnight:vector-length"
+      then (
+        assert_contains_text (label ^ " vector length official receiver type")
+          {|"receiverType": "Vector<Bytes<32>>"|} official_text;
+        assert_contains_text (label ^ " vector length official element type")
+          {|"receiverVectorElementType": "Bytes<32>"|} official_text;
+        assert_contains_text (label ^ " vector length official static count")
+          {|"receiverVectorLength": 3|} official_text;
+        assert_contains_text
+          (label ^ " vector length official scalarized input count")
+          {|"officialIrSourceJsonCandidateNumInputs": 0|} official_text)
+      else (
+        assert_contains_text (label ^ " length official scalarized input count")
+          {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
+        assert_contains_text (label ^ " length official bytes32 chunking")
+          {|"fieldByteWidths": [ 1, 31 ]|} official_text);
       assert_contains_text (label ^ " length official output binding")
         {|"bindingKind": "length-property-output"|} official_text;
       assert_contains_text (label ^ " length official uint64 width")
         {|"fieldByteWidths": [ 8 ]|} official_text;
       assert_contains_text (label ^ " length official immediate")
-        {|"op": "load_imm", "imm": "0000000000000020"|} official_text
+        (if
+           String.equal model_program.Model.program_id
+             "model:program:midnight:vector-length"
+         then {|"op": "load_imm", "imm": "0000000000000003"|}
+         else {|"op": "load_imm", "imm": "0000000000000020"|})
+        official_text
   | Model.Stmt_assign _, Model.Stmt_return _ ->
       failwith
         (label
@@ -7323,6 +7379,24 @@ let assert_generated_model_skeleton () =
               failwith
                 (Printf.sprintf "%s scenario %s expected bytes %s, got %s"
                    label name expected_hex bytes_hex)
+        | `Vector_count expected_count,
+          Model.Scenario_vector_elements
+            { elements; element_semantic_domain; private_payload; _ } ->
+            if element_semantic_domain <> Model.Domain_byte_vector then
+              failwith
+                (Printf.sprintf
+                   "%s scenario %s expected byte-vector vector elements" label
+                   name);
+            if private_payload then
+              failwith
+                (Printf.sprintf
+                   "%s scenario %s must not use a private vector payload" label
+                   name);
+            let actual_count = List.length elements in
+            if actual_count <> expected_count then
+              failwith
+                (Printf.sprintf "%s scenario %s expected vector count %d, got %d"
+                   label name expected_count actual_count)
         | _ ->
             failwith
               (Printf.sprintf "%s scenario %s has unexpected value shape"
@@ -7417,6 +7491,24 @@ let assert_generated_model_skeleton () =
               failwith
                 (Printf.sprintf "%s scenario %s expected bytes %s, got %s"
                    label name expected_hex bytes_hex)
+        | `Vector_count expected_count,
+          Model.Scenario_vector_elements
+            { elements; element_semantic_domain; private_payload; _ } ->
+            if element_semantic_domain <> Model.Domain_byte_vector then
+              failwith
+                (Printf.sprintf
+                   "%s scenario %s expected byte-vector vector elements" label
+                   name);
+            if private_payload then
+              failwith
+                (Printf.sprintf
+                   "%s scenario %s must not use a private vector payload" label
+                   name);
+            let actual_count = List.length elements in
+            if actual_count <> expected_count then
+              failwith
+                (Printf.sprintf "%s scenario %s expected vector count %d, got %d"
+                   label name expected_count actual_count)
         | _ ->
             failwith
               (Printf.sprintf "%s scenario %s has unexpected value shape"
@@ -8613,6 +8705,32 @@ let assert_generated_model_skeleton () =
   assert_single_entry_scenario "midnight fixed-byte LENGTH OF scenarios"
     fixed_byte_length "verified-fixed-byte-length-success" "source_value"
     (`Bytes_hex base_secret_hex);
+  let vector_length = Model.midnight_vector_length_program () in
+  assert_model_ids_nonempty "midnight vector LENGTH OF model" vector_length;
+  assert_target "midnight vector LENGTH OF model" "MIDNIGHT-ZKIR-V1"
+    vector_length;
+  assert_backend "midnight vector LENGTH OF model" "official-direct-zkir"
+    vector_length;
+  (match vector_length.declarations with
+  | [ out_length; allowed_keys ] ->
+      if out_length.semantic_domain <> Model.Domain_integer then
+        failwith "midnight vector LENGTH OF output must be integer";
+      if out_length.privacy_role <> Model.Local_scratch then
+        failwith "midnight vector LENGTH OF output must be local scratch";
+      if allowed_keys.semantic_domain <> Model.Domain_byte_vector then
+        failwith "midnight vector LENGTH OF element domain must be byte-vector";
+      if allowed_keys.privacy_role <> Model.Public_entry_input then
+        failwith "midnight vector LENGTH OF input must be public";
+      if allowed_keys.canonical_pic <> Some "PIC X(32)" then
+        failwith "midnight vector LENGTH OF input must preserve Bytes<32>";
+      if not (Model.source_mentions allowed_keys "OCCURS 3 TIMES") then
+        failwith "midnight vector LENGTH OF input must preserve OCCURS 3 TIMES"
+  | _ -> failwith "midnight vector LENGTH OF model must contain two declarations");
+  assert_model_scenario_names "midnight vector LENGTH OF scenarios"
+    [ "verified-vector-length-success" ] vector_length;
+  assert_entry_scenario_inputs "midnight vector LENGTH OF scenarios"
+    vector_length "verified-vector-length-success"
+    [ ("allowed_keys", `Vector_count 3) ];
   let fixed_byte_slice = Model.midnight_fixed_byte_slice_program () in
   assert_model_ids_nonempty "midnight fixed-byte SLICE-BYTES model"
     fixed_byte_slice;
@@ -9429,7 +9547,7 @@ let assert_generated_model_skeleton () =
             failwith "overwide public input must not be private payload"
       | Model.Scenario_integer _ | Model.Scenario_integer_text _
       | Model.Scenario_boolean _ | Model.Scenario_field_integer_text _
-      | Model.Scenario_map_entries _ ->
+      | Model.Scenario_vector_elements _ | Model.Scenario_map_entries _ ->
           failwith "overwide scenario must preserve byte payload")
   | _ -> failwith "overwide scenario must contain one input");
   let malformed = Model.malformed_direct_emitter_fixtures () in
@@ -9506,6 +9624,8 @@ let assert_generated_model_invariants () =
     (Model.midnight_runtime_unstring_pointer_program ());
   assert_program_valid "midnight fixed-byte LENGTH OF model"
     (Model.midnight_fixed_byte_length_program ());
+  assert_program_valid "midnight vector LENGTH OF model"
+    (Model.midnight_vector_length_program ());
   assert_program_valid "midnight fixed-byte SLICE-BYTES model"
     (Model.midnight_fixed_byte_slice_program ());
   assert_program_valid "midnight fixed-byte indexed-read model"
@@ -10374,6 +10494,30 @@ let assert_generated_model_positive_renderers () =
     "MIDNIGHT-ZKIR-V1" fixed_byte_length;
   assert_positive_parser_intent "midnight fixed-byte LENGTH OF renderer"
     fixed_byte_length_model fixed_byte_length;
+  let vector_length_model = Model.midnight_vector_length_program () in
+  let vector_length =
+    render_positive_or_fail "midnight vector LENGTH OF model"
+      vector_length_model
+  in
+  assert_contains_text "midnight vector LENGTH OF renderer"
+    "COMPILER-TARGET. MIDNIGHT-ZKIR-V1." vector_length.source;
+  assert_contains_text "midnight vector LENGTH OF renderer"
+    "01  OUT-LENGTH PIC 9." vector_length.source;
+  assert_contains_text "midnight vector LENGTH OF renderer"
+    "LINKAGE SECTION." vector_length.source;
+  assert_contains_text "midnight vector LENGTH OF renderer"
+    "05 ALLOWED-KEYS PIC X(32) USAGE IS OCTET-VECTOR OCCURS 3 TIMES."
+    vector_length.source;
+  assert_contains_text "midnight vector LENGTH OF renderer"
+    "ENTRY-POINT RUN USING ALLOWED-KEYS." vector_length.source;
+  assert_contains_text "midnight vector LENGTH OF renderer"
+    "COMPUTE OUT-LENGTH = LENGTH OF ALLOWED-KEYS." vector_length.source;
+  assert_contains_text "midnight vector LENGTH OF renderer"
+    "GOBACK RETURNING OUT-LENGTH." vector_length.source;
+  assert_rendered_target "midnight vector LENGTH OF renderer"
+    "MIDNIGHT-ZKIR-V1" vector_length;
+  assert_positive_parser_intent "midnight vector LENGTH OF renderer"
+    vector_length_model vector_length;
   let fixed_byte_slice_model = Model.midnight_fixed_byte_slice_program () in
   let fixed_byte_slice =
     render_positive_or_fail "midnight fixed-byte SLICE-BYTES model"
@@ -10792,7 +10936,7 @@ let assert_overwide_scenario_payload label expected_bytes expected_private
                  expected_private)
       | Model.Scenario_integer _ | Model.Scenario_integer_text _
       | Model.Scenario_boolean _ | Model.Scenario_field_integer_text _
-      | Model.Scenario_map_entries _ ->
+      | Model.Scenario_vector_elements _ | Model.Scenario_map_entries _ ->
           failwith (label ^ " expected bytes payload"))
   | _ -> failwith (label ^ " expected one scenario input")
 
@@ -10890,6 +11034,9 @@ let rec input_adapter_value_of_scenario_value = function
              ( input_adapter_value_of_scenario_value entry.Model.key,
                input_adapter_value_of_scenario_value entry.Model.value ))
            entries)
+  | Model.Scenario_vector_elements { elements; _ } ->
+      Cabol_midnight.Input_adapter.Vector
+        (List.map input_adapter_value_of_scenario_value elements)
 
 let assert_duplicate_boundary_scenario () =
   let bulletin_abi = midnight_abi_json (parse_privacy_bulletin_board ()) in
@@ -11934,7 +12081,7 @@ let inflate_single_bytes_scenario scenario byte count =
           }
       | Model.Scenario_integer _ | Model.Scenario_integer_text _
       | Model.Scenario_boolean _ | Model.Scenario_field_integer_text _
-      | Model.Scenario_map_entries _ ->
+      | Model.Scenario_vector_elements _ | Model.Scenario_map_entries _ ->
           failwith "expected a byte-valued generated scenario")
   | _ -> failwith "expected one generated scenario input"
 
@@ -11945,7 +12092,7 @@ let scenario_single_bytes_len label scenario =
       | Model.Scenario_bytes_hex { bytes_hex; _ } -> String.length bytes_hex / 2
       | Model.Scenario_integer _ | Model.Scenario_integer_text _
       | Model.Scenario_boolean _ | Model.Scenario_field_integer_text _
-      | Model.Scenario_map_entries _ ->
+      | Model.Scenario_vector_elements _ | Model.Scenario_map_entries _ ->
           failwith (label ^ " expected byte-valued scenario"))
   | _ -> failwith (label ^ " expected one scenario input")
 
@@ -12016,7 +12163,7 @@ let duplicate_map_with_extra_entry () =
           }
       | Model.Scenario_integer _ | Model.Scenario_integer_text _
       | Model.Scenario_boolean _ | Model.Scenario_field_integer_text _
-      | Model.Scenario_bytes_hex _ ->
+      | Model.Scenario_bytes_hex _ | Model.Scenario_vector_elements _ ->
           failwith "duplicate map fixture expected map entries")
   | _ -> failwith "duplicate map fixture expected one input"
 
@@ -12047,7 +12194,7 @@ let repair_duplicate_map_scenario scenario =
           | [] -> failwith "duplicate map repair expected map entries")
       | Model.Scenario_integer _ | Model.Scenario_integer_text _
       | Model.Scenario_boolean _ | Model.Scenario_field_integer_text _
-      | Model.Scenario_bytes_hex _ ->
+      | Model.Scenario_bytes_hex _ | Model.Scenario_vector_elements _ ->
           failwith "duplicate map repair expected map entries")
   | _ -> failwith "duplicate map repair expected one input"
 
@@ -12060,7 +12207,7 @@ let scenario_map_entry_count label scenario =
       | Model.Scenario_map_entries { entries; _ } -> List.length entries
       | Model.Scenario_integer _ | Model.Scenario_integer_text _
       | Model.Scenario_boolean _ | Model.Scenario_field_integer_text _
-      | Model.Scenario_bytes_hex _ ->
+      | Model.Scenario_bytes_hex _ | Model.Scenario_vector_elements _ ->
           failwith (label ^ " expected map entries"))
   | _ -> failwith (label ^ " expected one input")
 
@@ -12504,6 +12651,24 @@ let rec scenario_value_replay_json = function
             `String (Cabol_midnight.Backend.sha256_hex raw_bytes) );
           ("payloadDigestAlgorithm", `String "sha256");
         ]
+  | Model.Scenario_vector_elements
+      { value_id; elements; element_semantic_domain; private_payload } ->
+      let elements_json = List.map scenario_value_replay_json elements in
+      let canonical = Yojson.Safe.to_string (`List elements_json) in
+      `Assoc
+        [
+          ("valueId", `String value_id);
+          ("kind", `String "vectorElements");
+          ( "elementSemanticDomain",
+            `String (Model.semantic_domain_name element_semantic_domain) );
+          ("privatePayload", `Bool private_payload);
+          ("payloadShape", `String "vectorElements");
+          ("vectorElementCount", `Int (List.length elements));
+          ("elements", `List elements_json);
+          ( "payloadDigest",
+            `String (Cabol_midnight.Backend.sha256_hex canonical) );
+          ("payloadDigestAlgorithm", `String "sha256");
+        ]
   | Model.Scenario_map_entries { value_id; entries; private_payload } ->
       let entries_json =
         entries
@@ -12531,6 +12696,11 @@ let rec scenario_value_replay_json = function
 
 let replay_abi_json label = function
   | "privacy-bulletin-board" -> midnight_abi_json (parse_privacy_bulletin_board ())
+  | "vector-length" ->
+      midnight_abi_json
+        (parse_rendered_source "vector-length ABI fixture"
+           (render_positive_or_fail "vector-length ABI fixture"
+              (Model.midnight_vector_length_program ())))
   | "ledger-map-lookup" -> midnight_abi_json (parse_ledger_map_lookup_program ())
   | "ledger-map-proof-output" ->
       midnight_abi_json (parse_map_proof_output_duplicate_program ())
@@ -12838,6 +13008,7 @@ let abi_derived_value_json ~label ~adapter_kind ~expected_code input row =
   | Model.Scenario_integer _ | Model.Scenario_integer_text _
   | Model.Scenario_boolean _ | Model.Scenario_field_integer_text _ ->
       scenario_value_replay_json input.value
+  | Model.Scenario_vector_elements _ -> scenario_value_replay_json input.value
   | Model.Scenario_map_entries _ ->
       abi_derived_map_entries_value_json ~label ~expected_code input row
 
@@ -14518,6 +14689,9 @@ let generated_proof_output_value label scenario ~section ~circuit ~index row =
   | "returnValue", "run", "uint"
     when scenario = Verified_fixed_byte_length_success ->
       replay_value_integer "32"
+  | "returnValue", "run", "uint"
+    when scenario = Verified_vector_length_success ->
+      replay_value_integer "3"
   | "returnValue", "run", "bytes"
     when scenario = Verified_fixed_byte_index_success ->
       replay_value_bytes_hex "02"
@@ -14741,6 +14915,7 @@ let generated_proof_runner_circuits_for_scenario = function
   | Verified_byte5_identity_success
   | Verified_uint64_identity_success | Verified_byte_constant_success
   | Verified_fixed_byte_length_success
+  | Verified_vector_length_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
   | Verified_inspect_replacing_first_success
@@ -15620,6 +15795,12 @@ let rec replay_value_fingerprint label value =
                    (require_json_value label [ "value" ] entry))
       in
       "map:" ^ String.concat "," entries
+  | "vectorElements" ->
+      let elements =
+        require_json_list label [ "elements" ] value
+        |> List.map (replay_value_fingerprint label)
+      in
+      "vector:" ^ String.concat "," elements
   | kind -> assert_abi_value_failure label ("unsupported value kind " ^ kind)
 
 let has_duplicate_fingerprints values =
@@ -15690,6 +15871,52 @@ let rec assert_value_matches_abi_boundary label fields row value expected_code =
       then
         assert_abi_value_failure label
           "duplicate-map-key scenario did not preserve duplicate ABI keys"
+  | "vectorElements" ->
+      let boundary_kind = require_boundary_kind label fields row in
+      if not (String.equal boundary_kind "vector") then
+        assert_abi_value_failure label
+          ("vector value does not match ABI boundary kind " ^ boundary_kind);
+      let expected_count = require_json_int label [ "occursCount" ] row in
+      let elements = require_json_list label [ "elements" ] value in
+      if List.length elements <> expected_count then
+        assert_abi_value_failure label
+          (Printf.sprintf
+             "vectorElements expected %d elements from ABI, got %d"
+             expected_count (List.length elements));
+      let element_kind =
+        require_json_string label [ "vectorElementKind" ] row
+      in
+      let element_type =
+        require_json_string label [ "vectorElementType" ] row
+      in
+      begin
+        match (element_kind, element_type) with
+        | "bytes", "Bytes<32>" ->
+            List.iter
+              (fun element ->
+                if
+                  not
+                    (String.equal
+                       (require_json_string label [ "kind" ] element)
+                       "bytesHex")
+                then
+                  assert_abi_value_failure label
+                    "Vector<Bytes<32>> element must be bytesHex";
+                let byte_length =
+                  require_json_int label [ "byteLength" ] element
+                in
+                if byte_length <> 32 then
+                  assert_abi_value_failure label
+                    (Printf.sprintf
+                       "Vector<Bytes<32>> element expected 32 bytes, got %d"
+                       byte_length))
+              elements
+        | _ ->
+            assert_abi_value_failure label
+              (Printf.sprintf
+                 "unsupported generated vector element ABI %s/%s"
+                 element_kind element_type)
+      end
   | kind -> assert_abi_value_failure label ("unsupported value kind " ^ kind)
 
 let assert_scenario_values_follow_abi label adapter_kind expected_code
@@ -18701,6 +18928,10 @@ let replay_program_for_scenario = function
       parse_rendered_source "verified fixed-byte LENGTH OF model"
         (render_positive_or_fail "verified fixed-byte LENGTH OF model"
            (Model.midnight_fixed_byte_length_program ()))
+  | Verified_vector_length_success ->
+      parse_rendered_source "verified vector LENGTH OF model"
+        (render_positive_or_fail "verified vector LENGTH OF model"
+           (Model.midnight_vector_length_program ()))
   | Verified_fixed_byte_slice_success ->
       parse_rendered_source "verified fixed-byte SLICE-BYTES model"
         (render_positive_or_fail "verified fixed-byte SLICE-BYTES model"
@@ -18781,8 +19012,7 @@ let replay_program_for_scenario = function
   | Verification_success_not_boolean | Verifier_reject | Contract_reject ->
       parse_pure_hash_commitment ()
 
-let replay_value_of_model_scenario_input label input =
-  match input.Model.value with
+let rec replay_value_of_model_scenario_value label = function
   | Model.Scenario_integer { value; _ } ->
       replay_value_integer (string_of_int value)
   | Model.Scenario_integer_text { integer_text; _ } ->
@@ -18797,11 +19027,21 @@ let replay_value_of_model_scenario_input label input =
         failwith (label ^ " decimal-text Field replay input is empty");
       replay_value_integer integer_text
   | Model.Scenario_bytes_hex { bytes_hex; _ } -> replay_value_bytes_hex bytes_hex
+  | Model.Scenario_vector_elements { elements; _ } ->
+      `Assoc
+        [
+          ( "vectorElements",
+            `List (List.map (replay_value_of_model_scenario_value label) elements)
+          );
+        ]
   | Model.Scenario_map_entries _ ->
       failwith
         (label
        ^ " map scenario values are not supported by the single replay input \
           adapter")
+
+let replay_value_of_model_scenario_input label input =
+  replay_value_of_model_scenario_value label input.Model.value
 
 let model_replay_input_row_from_abi label ~adapter_kind (input, row) =
   let compact_name =
@@ -18996,7 +19236,8 @@ let abi_generated_single_replay_input scenario abi =
       failwith
         (scenario_name scenario
        ^ " must be routed through a generated model replay scenario")
-  | Verified_fixed_byte_length_success | Verified_fixed_byte_slice_success
+  | Verified_fixed_byte_length_success | Verified_vector_length_success
+  | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success | Verified_inspect_replacing_success
   | Verified_inspect_replacing_first_success
   | Verified_inspect_replacing_leading_success
@@ -19127,6 +19368,8 @@ let compile_midnight_replay_scenario scenario iteration =
         generated_proof_runner_script scenario abi
     | Verified_fixed_byte_length_success ->
         generated_proof_runner_script scenario abi
+    | Verified_vector_length_success ->
+        generated_proof_runner_script scenario abi
     | Verified_fixed_byte_slice_success ->
         generated_proof_runner_script scenario abi
     | Verified_fixed_byte_index_success ->
@@ -19220,6 +19463,7 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verified_runtime_string_pointer_success
     | Verified_runtime_unstring_pointer_success
     | Verified_fixed_byte_length_success
+    | Verified_vector_length_success
     | Verified_fixed_byte_slice_success
     | Verified_fixed_byte_index_success
     | Verified_inspect_replacing_success
@@ -19772,7 +20016,8 @@ let assert_replay_artifact scenario json =
   | Verified_byte5_identity_success | Verified_uint64_identity_success
   | Byte_identity_short_input
   | Uint64_identity_negative | Uint64_identity_overflow
-  | Verified_fixed_byte_length_success | Verified_fixed_byte_slice_success
+  | Verified_fixed_byte_length_success | Verified_vector_length_success
+  | Verified_fixed_byte_slice_success
   | Verified_map_insert_success
   | Successful_replay | Verified_success | Overwide_public_input
   | Verified_uint64_guarded_increment_success
@@ -19839,6 +20084,7 @@ let assert_replay_artifact scenario json =
   | Verified_runtime_string_pointer_success
   | Verified_runtime_unstring_pointer_success
   | Verified_fixed_byte_length_success
+  | Verified_vector_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success
@@ -19954,6 +20200,7 @@ let assert_replay_artifact scenario json =
   | Verified_runtime_string_pointer_success
   | Verified_runtime_unstring_pointer_success
   | Verified_fixed_byte_length_success
+  | Verified_vector_length_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
   | Verified_inspect_replacing_success

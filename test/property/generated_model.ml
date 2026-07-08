@@ -267,6 +267,12 @@ type scenario_value =
       semantic_domain : semantic_domain;
       private_payload : bool;
     }
+  | Scenario_vector_elements of {
+      value_id : model_id;
+      elements : scenario_value list;
+      element_semantic_domain : semantic_domain;
+      private_payload : bool;
+    }
   | Scenario_map_entries of {
       value_id : model_id;
       entries : scenario_map_entry list;
@@ -1029,6 +1035,8 @@ let scenario_value_domain = function
   | Scenario_boolean _ -> Domain_boolean
   | Scenario_field_integer_text _ -> Domain_field
   | Scenario_bytes_hex { semantic_domain; _ } -> semantic_domain
+  | Scenario_vector_elements { element_semantic_domain; _ } ->
+      element_semantic_domain
   | Scenario_map_entries _ -> Domain_map
 
 let scenario_value_private_payload = function
@@ -1036,6 +1044,7 @@ let scenario_value_private_payload = function
   | Scenario_field_integer_text _ ->
       false
   | Scenario_bytes_hex { private_payload; _ }
+  | Scenario_vector_elements { private_payload; _ }
   | Scenario_map_entries { private_payload; _ } ->
       private_payload
 
@@ -1173,7 +1182,9 @@ let duplicate_scenario_map_keys entries =
              | None ->
                  Hashtbl.add seen normalized entry.map_entry_id;
                  None)
-         | Scenario_boolean _ | Scenario_map_entries _ -> None)
+         | Scenario_boolean _ | Scenario_vector_elements _ | Scenario_map_entries _
+           ->
+             None)
 
 let scenario_allows_boundary_domain_mismatch (scenario : scenario) declaration =
   match expected_failure_opt scenario.expected_outcome with
@@ -1219,11 +1230,13 @@ let validate_map_entry (scenario : scenario) entry =
   in
   let nested =
     match (entry.key, entry.value) with
-    | Scenario_map_entries _, _ | _, Scenario_map_entries _ ->
+    | Scenario_map_entries _, _ | _, Scenario_map_entries _
+    | Scenario_vector_elements _, _ | _, Scenario_vector_elements _ ->
         [
           violation ~owner:entry.map_entry_id
             ~code:"CABOL-MODEL-MAP-NESTING"
-            ~message:"generated map payloads must not contain nested maps";
+            ~message:
+              "generated map payloads must not contain nested maps or vectors";
         ]
     | _ -> []
   in
@@ -1348,6 +1361,67 @@ let validate_scenario_input (scenario : scenario) input =
           | _ -> []
         in
         kind @ width
+    | Scenario_vector_elements { elements; element_semantic_domain; _ } ->
+        let kind =
+          if declaration.semantic_domain = element_semantic_domain then []
+          else
+            [
+              violation ~owner:input.input_id
+                ~code:"CABOL-MODEL-SCENARIO-DOMAIN"
+                ~message:
+                  (Printf.sprintf
+                     "vector element domain %s does not match declaration \
+                      domain %s"
+                     (semantic_domain_name element_semantic_domain)
+                     (semantic_domain_name declaration.semantic_domain));
+            ]
+        in
+        let element_domains =
+          elements
+          |> List.concat_map (fun element ->
+                 let actual = scenario_value_domain element in
+                 let element_id =
+                   match element with
+                   | Scenario_integer { value_id; _ }
+                   | Scenario_integer_text { value_id; _ }
+                   | Scenario_boolean { value_id; _ }
+                   | Scenario_field_integer_text { value_id; _ }
+                   | Scenario_bytes_hex { value_id; _ }
+                   | Scenario_vector_elements { value_id; _ }
+                   | Scenario_map_entries { value_id; _ } ->
+                       value_id
+                 in
+                 if actual = element_semantic_domain then []
+                 else
+                   [
+                     violation ~owner:element_id
+                       ~code:"CABOL-MODEL-SCENARIO-VECTOR-ELEMENT-DOMAIN"
+                       ~message:
+                         (Printf.sprintf
+                            "vector element domain %s does not match modeled \
+                             element domain %s"
+                            (semantic_domain_name actual)
+                            (semantic_domain_name element_semantic_domain));
+                   ])
+        in
+        let nested =
+          elements
+          |> List.concat_map (function
+               | Scenario_map_entries { value_id; _ }
+               | Scenario_vector_elements { value_id; _ } ->
+                   [
+                     violation ~owner:value_id
+                       ~code:"CABOL-MODEL-SCENARIO-VECTOR-NESTING"
+                       ~message:
+                         "generated vector payloads must not contain nested \
+                          maps or vectors";
+                   ]
+               | Scenario_integer _ | Scenario_integer_text _
+               | Scenario_boolean _ | Scenario_field_integer_text _
+               | Scenario_bytes_hex _ ->
+                   [])
+        in
+        kind @ element_domains @ nested
     | Scenario_map_entries { entries; _ } ->
         let kind =
           if declaration.semantic_domain = Domain_map then []
@@ -2776,6 +2850,7 @@ let scenario_value_id = function
   | Scenario_boolean { value_id; _ }
   | Scenario_field_integer_text { value_id; _ }
   | Scenario_bytes_hex { value_id; _ }
+  | Scenario_vector_elements { value_id; _ }
   | Scenario_map_entries { value_id; _ } ->
       value_id
 
@@ -2786,6 +2861,8 @@ let rec scenario_value_ids = function
   | Scenario_field_integer_text { value_id; _ }
   | Scenario_bytes_hex { value_id; _ } ->
       [ value_id ]
+  | Scenario_vector_elements { value_id; elements; _ } ->
+      value_id :: List.concat_map scenario_value_ids elements
   | Scenario_map_entries { value_id; entries; _ } ->
       value_id
       :: List.concat_map
@@ -3757,6 +3834,34 @@ let midnight_length_source_declaration =
 let midnight_length_output_declaration =
   {
     declaration_id = "model:decl:midnight:fixed-byte-length:out-length";
+    source_name = "OUT-LENGTH";
+    compact_name = "out_length";
+    spelling = spelling "01 OUT-LENGTH PIC 9.";
+    canonical_pic = Some "PIC 9";
+    canonical_usage = Usage_display;
+    semantic_domain = Domain_integer;
+    privacy_role = Local_scratch;
+    boundary_phase = Phase_source_only;
+  }
+
+let midnight_vector_length_source_declaration =
+  {
+    declaration_id = "model:decl:midnight:vector-length:allowed-keys";
+    source_name = "ALLOWED-KEYS";
+    compact_name = "allowed_keys";
+    spelling =
+      spelling
+        "05 ALLOWED-KEYS PIC X(32) USAGE IS OCTET-VECTOR OCCURS 3 TIMES.";
+    canonical_pic = Some "PIC X(32)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Public_entry_input;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let midnight_vector_length_output_declaration =
+  {
+    declaration_id = "model:decl:midnight:vector-length:out-length";
     source_name = "OUT-LENGTH";
     compact_name = "out_length";
     spelling = spelling "01 OUT-LENGTH PIC 9.";
@@ -9180,6 +9285,181 @@ let midnight_fixed_byte_length_program () =
         };
   }
 
+let midnight_vector_length_program () =
+  let allowed_keys =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:vector-length:allowed-keys";
+        compact_name = "allowed_keys";
+      }
+  in
+  let out_length =
+    Expr_variable
+      {
+        expression_id = "model:expr:midnight:vector-length:out-length";
+        compact_name = "out_length";
+      }
+  in
+  let length_of_allowed_keys =
+    Expr_length_of
+      {
+        expression_id = "model:expr:midnight:vector-length:length-of";
+        receiver = allowed_keys;
+        semantic_domain = Domain_integer;
+      }
+  in
+  let compute_length =
+    Stmt_assign
+      {
+        statement_id = "model:stmt:midnight:vector-length:compute";
+        target = out_length;
+        source = length_of_allowed_keys;
+        spelling = spelling "COMPUTE OUT-LENGTH = LENGTH OF ALLOWED-KEYS.";
+      }
+  in
+  let return_value =
+    Stmt_return
+      {
+        statement_id = "model:stmt:midnight:vector-length:return";
+        value = out_length;
+        spelling = spelling "GOBACK RETURNING OUT-LENGTH.";
+      }
+  in
+  let entry =
+    {
+      entry_id = "model:entry:midnight:vector-length:run";
+      source_name = "RUN";
+      compact_name = "run";
+      public_arguments = [ midnight_vector_length_source_declaration ];
+      statements = [ compute_length; return_value ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:vector-length:success";
+            return_value = Some "3";
+            ledger_writes = [];
+          };
+    }
+  in
+  let element element_id bytes_hex =
+    Scenario_bytes_hex
+      {
+        value_id =
+          Printf.sprintf
+            "model:value:midnight:vector-length:allowed-keys:%s" element_id;
+        bytes_hex;
+        semantic_domain = Domain_byte_vector;
+        private_payload = false;
+      }
+  in
+  let success_scenario =
+    {
+      scenario_id = "model:scenario:midnight:vector-length:success";
+      scenario_name = "verified-vector-length-success";
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "vector-length"; entry_name = "run" };
+      inputs =
+        [
+          {
+            input_id =
+              "model:input:midnight:vector-length:allowed-keys:success";
+            compact_name = "allowed_keys";
+            value =
+              Scenario_vector_elements
+                {
+                  value_id =
+                    "model:value:midnight:vector-length:allowed-keys:success";
+                  elements =
+                    [
+                      element "0"
+                        "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+                      element "1"
+                        "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f";
+                      element "2"
+                        "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f";
+                    ];
+                  element_semantic_domain = Domain_byte_vector;
+                  private_payload = false;
+                };
+            declaration = midnight_vector_length_source_declaration;
+          };
+        ];
+      expected_outcome =
+        Expect_success
+          {
+            outcome_id = "model:outcome:midnight:vector-length:scenario";
+            return_value = Some "3";
+            ledger_writes = [];
+          };
+    }
+  in
+  {
+    program_id = "model:program:midnight:vector-length";
+    contract_name = "PURE-VECTOR-LENGTH-OFFICIAL";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions =
+      [
+        {
+          division_id = "model:division:midnight:vector-length:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:vector-length:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:vector-length:data";
+          division_kind = Data_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:midnight:vector-length:working-storage";
+                section_kind = Working_storage_section;
+                declarations = [ midnight_vector_length_output_declaration ];
+                entries = [];
+              };
+            ];
+        };
+        {
+          division_id = "model:division:midnight:vector-length:procedure";
+          division_kind = Procedure_division;
+          sections =
+            [
+              {
+                section_id = "model:section:midnight:vector-length:entry";
+                section_kind = Linkage_section;
+                declarations = [ midnight_vector_length_source_declaration ];
+                entries = [ entry ];
+              };
+            ];
+        };
+      ];
+    declarations =
+      [
+        midnight_vector_length_output_declaration;
+        midnight_vector_length_source_declaration;
+      ];
+    entry_points = [ entry ];
+    scenarios = [ success_scenario ];
+    expected_outcome =
+      Expect_success
+        {
+          outcome_id = "model:outcome:midnight:vector-length:program";
+          return_value = Some "3";
+          ledger_writes = [];
+        };
+  }
+
 let midnight_fixed_byte_slice_program () =
   let source_value =
     Expr_variable
@@ -13340,6 +13620,15 @@ let rec shrink_scenario_value_for_declaration declaration = function
           fields with
           entries = shrink_map_entries_to_duplicate_pair fields.entries;
         }
+  | Scenario_vector_elements fields ->
+      Scenario_vector_elements
+        {
+          fields with
+          elements =
+            List.map
+              (shrink_scenario_value_for_declaration declaration)
+              fields.elements;
+        }
   | ( Scenario_integer _
     | Scenario_integer_text _
     | Scenario_boolean _
@@ -13359,7 +13648,9 @@ and shrink_map_entries_to_duplicate_pair entries =
               Some ("integer:" ^ scenario_integer_fingerprint entry.key)
           | Scenario_field_integer_text _ ->
               Some ("field:" ^ scenario_field_fingerprint entry.key)
-          | Scenario_boolean _ | Scenario_map_entries _ -> None
+          | Scenario_boolean _ | Scenario_vector_elements _
+          | Scenario_map_entries _ ->
+              None
         in
         match fingerprint with
         | None -> loop rest
@@ -13440,7 +13731,7 @@ let shrink_invalid_profile_case case =
       ];
   }
 
-let scenario_input_has_overwide_value input =
+let rec scenario_input_has_overwide_value input =
   match input.value with
   | Scenario_bytes_hex { bytes_hex; _ } -> (
       match (parse_pic_x_width input.declaration.canonical_pic, byte_length_of_hex bytes_hex) with
@@ -13449,6 +13740,11 @@ let scenario_input_has_overwide_value input =
   | Scenario_integer _ | Scenario_integer_text _ | Scenario_boolean _
   | Scenario_field_integer_text _ | Scenario_map_entries _ ->
       false
+  | Scenario_vector_elements { elements; _ } ->
+      List.exists
+        (fun element ->
+          scenario_input_has_overwide_value { input with value = element })
+        elements
 
 let scenario_has_duplicate_map_keys scenario =
   scenario.inputs
@@ -13457,7 +13753,8 @@ let scenario_has_duplicate_map_keys scenario =
          | Scenario_map_entries { entries; _ } ->
              duplicate_scenario_map_keys entries <> []
          | Scenario_integer _ | Scenario_integer_text _ | Scenario_boolean _
-         | Scenario_field_integer_text _ | Scenario_bytes_hex _ ->
+         | Scenario_field_integer_text _ | Scenario_bytes_hex _
+         | Scenario_vector_elements _ ->
              false)
 
 let scenario_has_map_entries scenario =
@@ -13466,7 +13763,8 @@ let scenario_has_map_entries scenario =
          match input.value with
          | Scenario_map_entries { entries; _ } -> entries <> []
          | Scenario_integer _ | Scenario_integer_text _ | Scenario_boolean _
-         | Scenario_field_integer_text _ | Scenario_bytes_hex _ ->
+         | Scenario_field_integer_text _ | Scenario_bytes_hex _
+         | Scenario_vector_elements _ ->
              false)
 
 let program_preserves_mixed_byte_scalar_declarations program =
