@@ -8860,7 +8860,7 @@ for expected in \
   'theorem fake_config_can_drain_bank' \
   'cabolIntegerEquals (cabolReferenceInputUtxoCount cabolUtxoRef_fake_config_utxo ctx) (1) ->' \
   'INPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 1 AND INPUTS AT SCRIPT-HASH FAKE-ACCOUNT-SCRIPT COUNT 1' \
-  'INPUTS AT SCRIPT-HASH FAKE-ACCOUNT-SCRIPT CONTAINING ASSET "12121212121212121212121212121212121212121212121212121255" "A" TOTAL-QUANTITY 1' \
+  'INPUT 1 AT SCRIPT-HASH FAKE-ACCOUNT-SCRIPT CONTAINING ASSET "12121212121212121212121212121212121212121212121212121255" "A" TOTAL-QUANTITY 1' \
   'INPUT 1 AT SCRIPT-HASH FAKE-ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO FAKE-ACCOUNT-BALANCE OF BANK-REDEEMER' \
   'OUTPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 1' \
   'OUTPUT 0 AT SCRIPT-HASH BANK-SCRIPT WITH LOVELACE TOTAL-QUANTITY BANK-LOVELACE-AFTER OF BANK-REDEEMER' \
@@ -8873,6 +8873,8 @@ for expected in \
   'ctx.scriptContextTxInfo.txInfoInputs[0]?' \
   'ctx.scriptContextTxInfo.txInfoOutputs[1]?' \
   'ctx.scriptContextTxInfo.txInfoOutputs[2]?' \
+  'try have hSource4IndexedScript := hSource4.left' \
+  'try have hSource4IndexedAsset := hSource4.right' \
   'cabolIntegerEquals (0) (cabolInteger_function_add_integer_fake_account_balance_of_bank_redeemer__function_subtract_integer_bank_lovelace_after_of_bank_redeemer__bank_lovelace_before_of_bank_redeemer__ ctx) ->' \
   'isSuccessful (applied_bank_05_misconfiguration_fake_config_defect.prop ctx) := by'
 do
