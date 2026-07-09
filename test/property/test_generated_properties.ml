@@ -74,6 +74,12 @@ type scenario =
   | Boolean_vector_includes_element_wrong_domain
   | Boolean_vector_includes_needle_wrong_domain
   | Verified_uint_vector_index_success
+  | Uint_vector_index_count_mismatch
+  | Uint_vector_index_negative
+  | Uint_vector_index_overflow
+  | Uint_vector_index_wrong_domain
+  | Uint_vector_index_index_negative
+  | Uint_vector_index_index_wrong_domain
   | Verified_field_vector_index_success
   | Verified_boolean_vector_index_success
   | Boolean_vector_index_count_mismatch
@@ -249,7 +255,7 @@ let ledger_group_leaf_contract_name =
 let ledger_vector_contract_name =
   (Generated_model.midnight_read_only_ledger_vector_program ()).contract_name
 
-let scenario_count = 113
+let scenario_count = 119
 
 let default_config =
   {
@@ -930,6 +936,15 @@ let scenario_name = function
   | Boolean_vector_includes_needle_wrong_domain ->
       "boolean-vector-includes-needle-wrong-domain"
   | Verified_uint_vector_index_success -> "verified-uint-vector-index-success"
+  | Uint_vector_index_count_mismatch ->
+      "uint-vector-index-count-mismatch"
+  | Uint_vector_index_negative -> "uint-vector-index-negative"
+  | Uint_vector_index_overflow -> "uint-vector-index-overflow"
+  | Uint_vector_index_wrong_domain -> "uint-vector-index-wrong-domain"
+  | Uint_vector_index_index_negative ->
+      "uint-vector-index-index-negative"
+  | Uint_vector_index_index_wrong_domain ->
+      "uint-vector-index-index-wrong-domain"
   | Verified_field_vector_index_success ->
       "verified-field-vector-index-success"
   | Verified_boolean_vector_index_success ->
@@ -1090,6 +1105,12 @@ let scenario_trusted_success = function
   | Boolean_vector_includes_count_mismatch
   | Boolean_vector_includes_element_wrong_domain
   | Boolean_vector_includes_needle_wrong_domain
+  | Uint_vector_index_count_mismatch
+  | Uint_vector_index_negative
+  | Uint_vector_index_overflow
+  | Uint_vector_index_wrong_domain
+  | Uint_vector_index_index_negative
+  | Uint_vector_index_index_wrong_domain
   | Boolean_vector_index_count_mismatch
   | Boolean_vector_index_element_wrong_domain
   | Boolean_vector_index_index_negative
@@ -1190,6 +1211,12 @@ let scenario_gate_status = function
   | Boolean_vector_includes_count_mismatch
   | Boolean_vector_includes_element_wrong_domain
   | Boolean_vector_includes_needle_wrong_domain
+  | Uint_vector_index_count_mismatch
+  | Uint_vector_index_negative
+  | Uint_vector_index_overflow
+  | Uint_vector_index_wrong_domain
+  | Uint_vector_index_index_negative
+  | Uint_vector_index_index_wrong_domain
   | Boolean_vector_index_count_mismatch
   | Boolean_vector_index_element_wrong_domain
   | Boolean_vector_index_index_negative
@@ -1341,6 +1368,12 @@ let scenario_official_success = function
   | Boolean_vector_includes_count_mismatch
   | Boolean_vector_includes_element_wrong_domain
   | Boolean_vector_includes_needle_wrong_domain
+  | Uint_vector_index_count_mismatch
+  | Uint_vector_index_negative
+  | Uint_vector_index_overflow
+  | Uint_vector_index_wrong_domain
+  | Uint_vector_index_index_negative
+  | Uint_vector_index_index_wrong_domain
   | Boolean_vector_index_count_mismatch
   | Boolean_vector_index_element_wrong_domain
   | Boolean_vector_index_index_negative
@@ -1439,6 +1472,12 @@ let scenario_proof_runner_succeeded = function
   | Boolean_vector_includes_count_mismatch
   | Boolean_vector_includes_element_wrong_domain
   | Boolean_vector_includes_needle_wrong_domain
+  | Uint_vector_index_count_mismatch
+  | Uint_vector_index_negative
+  | Uint_vector_index_overflow
+  | Uint_vector_index_wrong_domain
+  | Uint_vector_index_index_negative
+  | Uint_vector_index_index_wrong_domain
   | Boolean_vector_index_count_mismatch
   | Boolean_vector_index_element_wrong_domain
   | Boolean_vector_index_index_negative
@@ -1577,6 +1616,13 @@ let scenario_replay_input_validation_status = function
   | Boolean_vector_includes_element_wrong_domain
   | Boolean_vector_includes_needle_wrong_domain ->
       Some "replay-input-validation-failed"
+  | Uint_vector_index_count_mismatch
+  | Uint_vector_index_negative
+  | Uint_vector_index_overflow
+  | Uint_vector_index_wrong_domain
+  | Uint_vector_index_index_negative
+  | Uint_vector_index_index_wrong_domain ->
+      Some "replay-input-validation-failed"
   | Boolean_vector_index_count_mismatch
   | Boolean_vector_index_element_wrong_domain
   | Boolean_vector_index_index_negative
@@ -1674,6 +1720,12 @@ let scenario_replay_input_top_level_shape_status = function
   | Boolean_vector_includes_count_mismatch
   | Boolean_vector_includes_element_wrong_domain
   | Boolean_vector_includes_needle_wrong_domain
+  | Uint_vector_index_count_mismatch
+  | Uint_vector_index_negative
+  | Uint_vector_index_overflow
+  | Uint_vector_index_wrong_domain
+  | Uint_vector_index_index_negative
+  | Uint_vector_index_index_wrong_domain
   | Boolean_vector_index_count_mismatch
   | Boolean_vector_index_element_wrong_domain
   | Boolean_vector_index_index_negative
@@ -1770,6 +1822,12 @@ let scenario_replay_input_section_shape_status = function
   | Boolean_vector_includes_count_mismatch
   | Boolean_vector_includes_element_wrong_domain
   | Boolean_vector_includes_needle_wrong_domain
+  | Uint_vector_index_count_mismatch
+  | Uint_vector_index_negative
+  | Uint_vector_index_overflow
+  | Uint_vector_index_wrong_domain
+  | Uint_vector_index_index_negative
+  | Uint_vector_index_index_wrong_domain
   | Boolean_vector_index_count_mismatch
   | Boolean_vector_index_element_wrong_domain
   | Boolean_vector_index_index_negative
@@ -1848,6 +1906,13 @@ let scenario_contract = function
   | Boolean_vector_includes_needle_wrong_domain ->
       boolean_vector_includes_contract_name
   | Verified_uint_vector_index_success -> uint_vector_index_contract_name
+  | Uint_vector_index_count_mismatch
+  | Uint_vector_index_negative
+  | Uint_vector_index_overflow
+  | Uint_vector_index_wrong_domain
+  | Uint_vector_index_index_negative
+  | Uint_vector_index_index_wrong_domain ->
+      uint_vector_index_contract_name
   | Verified_field_vector_index_success -> field_vector_index_contract_name
   | Verified_boolean_vector_index_success
   | Boolean_vector_index_count_mismatch
@@ -2013,6 +2078,13 @@ let model_program_for_replay_scenario = function
   | Boolean_vector_includes_needle_wrong_domain ->
       Some (Generated_model.midnight_boolean_vector_includes_program ())
   | Verified_uint_vector_index_success ->
+      Some (Generated_model.midnight_uint_vector_index_program ())
+  | Uint_vector_index_count_mismatch
+  | Uint_vector_index_negative
+  | Uint_vector_index_overflow
+  | Uint_vector_index_wrong_domain
+  | Uint_vector_index_index_negative
+  | Uint_vector_index_index_wrong_domain ->
       Some (Generated_model.midnight_uint_vector_index_program ())
   | Verified_field_vector_index_success ->
       Some (Generated_model.midnight_field_vector_index_program ())
@@ -2332,6 +2404,36 @@ let scenario_expectation = function
         "official-proof-runner-replay-missing-boolean:input-adapter:entryArguments:needle",
         "blocked-before-runner-invocation",
         false )
+  | Uint_vector_index_count_mismatch ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:numbers",
+        "blocked-before-runner-invocation",
+        false )
+  | Uint_vector_index_negative | Uint_vector_index_overflow ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:numbers.element2",
+        "blocked-before-runner-invocation",
+        false )
+  | Uint_vector_index_wrong_domain ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-missing-integer:input-adapter:entryArguments:numbers.element2",
+        "blocked-before-runner-invocation",
+        false )
+  | Uint_vector_index_index_negative ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:input_idx",
+        "blocked-before-runner-invocation",
+        false )
+  | Uint_vector_index_index_wrong_domain ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-missing-integer:input-adapter:entryArguments:input_idx",
+        "blocked-before-runner-invocation",
+        false )
   | Boolean_vector_index_count_mismatch ->
       ( "proof-runner-replay-input-validation-failed",
         "input-adapter",
@@ -2528,6 +2630,12 @@ let scenario_missing_digest_fields = function
   | Boolean_vector_includes_count_mismatch
   | Boolean_vector_includes_element_wrong_domain
   | Boolean_vector_includes_needle_wrong_domain
+  | Uint_vector_index_count_mismatch
+  | Uint_vector_index_negative
+  | Uint_vector_index_overflow
+  | Uint_vector_index_wrong_domain
+  | Uint_vector_index_index_negative
+  | Uint_vector_index_index_wrong_domain
   | Boolean_vector_index_count_mismatch
   | Boolean_vector_index_element_wrong_domain
   | Boolean_vector_index_index_negative
@@ -2735,6 +2843,14 @@ let scenario_expected_machine_diagnostics scenario =
       default ~section:"entryArguments" ~name:"flags.element2" ()
   | Boolean_vector_includes_needle_wrong_domain ->
       default ~section:"entryArguments" ~name:"needle" ()
+  | Uint_vector_index_count_mismatch ->
+      default ~section:"entryArguments" ~name:"numbers" ()
+  | Uint_vector_index_negative | Uint_vector_index_overflow
+  | Uint_vector_index_wrong_domain ->
+      default ~section:"entryArguments" ~name:"numbers.element2" ()
+  | Uint_vector_index_index_negative
+  | Uint_vector_index_index_wrong_domain ->
+      default ~section:"entryArguments" ~name:"input_idx" ()
   | Boolean_vector_index_count_mismatch ->
       default ~section:"entryArguments" ~name:"flags" ()
   | Boolean_vector_index_element_wrong_domain ->
@@ -2881,6 +2997,12 @@ let scenario_for_iteration seed iteration =
   | 110 -> Vector_includes_element_wrong_domain
   | 111 -> Vector_includes_needle_short
   | 112 -> Vector_includes_needle_wrong_domain
+  | 113 -> Uint_vector_index_count_mismatch
+  | 114 -> Uint_vector_index_negative
+  | 115 -> Uint_vector_index_overflow
+  | 116 -> Uint_vector_index_wrong_domain
+  | 117 -> Uint_vector_index_index_negative
+  | 118 -> Uint_vector_index_index_wrong_domain
   | _ -> failwith "scenario_for_iteration index outside scenario_count"
 
 let all_scenarios =
@@ -2974,6 +3096,12 @@ let all_scenarios =
     Boolean_vector_includes_element_wrong_domain;
     Boolean_vector_includes_needle_wrong_domain;
     Verified_uint_vector_index_success;
+    Uint_vector_index_count_mismatch;
+    Uint_vector_index_negative;
+    Uint_vector_index_overflow;
+    Uint_vector_index_wrong_domain;
+    Uint_vector_index_index_negative;
+    Uint_vector_index_index_wrong_domain;
     Verified_field_vector_index_success;
     Verified_boolean_vector_index_success;
     Boolean_vector_index_count_mismatch;
@@ -3270,6 +3398,12 @@ let expected_ledger_replay_row = function
   | Boolean_vector_includes_count_mismatch
   | Boolean_vector_includes_element_wrong_domain
   | Boolean_vector_includes_needle_wrong_domain
+  | Uint_vector_index_count_mismatch
+  | Uint_vector_index_negative
+  | Uint_vector_index_overflow
+  | Uint_vector_index_wrong_domain
+  | Uint_vector_index_index_negative
+  | Uint_vector_index_index_wrong_domain
   | Verified_uint_vector_index_success
   | Verified_field_vector_index_success
   | Verified_boolean_vector_index_success
@@ -3681,6 +3815,12 @@ let expected_entry_argument_replay_row = function
   | Boolean_vector_includes_count_mismatch
   | Boolean_vector_includes_element_wrong_domain
   | Boolean_vector_includes_needle_wrong_domain
+  | Uint_vector_index_count_mismatch
+  | Uint_vector_index_negative
+  | Uint_vector_index_overflow
+  | Uint_vector_index_wrong_domain
+  | Uint_vector_index_index_negative
+  | Uint_vector_index_index_wrong_domain
   | Verified_uint_vector_index_success
   | Verified_field_vector_index_success
   | Verified_boolean_vector_index_success
@@ -4215,10 +4355,21 @@ let assert_fixed_byte_index_replay_input_rows scenario json =
             ("input_idx", "uint", "Uint<64>", "boolean");
           ],
           Some ("allowed_keys", "Vector<Bytes<32>>", "Bytes<32>", "bytes") )
-    | Verified_uint_vector_index_success ->
+    | Verified_uint_vector_index_success
+    | Uint_vector_index_count_mismatch
+    | Uint_vector_index_negative
+    | Uint_vector_index_overflow
+    | Uint_vector_index_wrong_domain
+    | Uint_vector_index_index_negative ->
         ( [
             ("numbers", "vector", "Vector<Uint<64>>", "vectorElements");
             ("input_idx", "uint", "Uint<64>", "integer");
+          ],
+          Some ("numbers", "Vector<Uint<64>>", "Uint<64>", "uint") )
+    | Uint_vector_index_index_wrong_domain ->
+        ( [
+            ("numbers", "vector", "Vector<Uint<64>>", "vectorElements");
+            ("input_idx", "uint", "Uint<64>", "boolean");
           ],
           Some ("numbers", "Vector<Uint<64>>", "Uint<64>", "uint") )
     | Verified_field_vector_index_success ->
@@ -10896,12 +11047,57 @@ let assert_generated_model_skeleton () =
       failwith
         "midnight uint vector indexed-read model must contain three declarations");
   assert_model_scenario_names "midnight uint vector indexed-read scenarios"
-    [ "verified-uint-vector-index-success" ] uint_vector_index;
+    [
+      "verified-uint-vector-index-success";
+      "uint-vector-index-count-mismatch";
+      "uint-vector-index-negative";
+      "uint-vector-index-overflow";
+      "uint-vector-index-wrong-domain";
+      "uint-vector-index-index-negative";
+      "uint-vector-index-index-wrong-domain";
+    ]
+    uint_vector_index;
   assert_entry_scenario_inputs "midnight uint vector indexed-read scenarios"
     uint_vector_index "verified-uint-vector-index-success"
     [
       ("numbers", `Vector_count_domain (Model.Domain_integer, 3));
       ("input_idx", `Integer 2);
+    ];
+  assert_entry_scenario_inputs "midnight uint vector indexed-read scenarios"
+    uint_vector_index "uint-vector-index-count-mismatch"
+    [
+      ("numbers", `Vector_count_domain (Model.Domain_integer, 2));
+      ("input_idx", `Integer 2);
+    ];
+  assert_entry_scenario_inputs "midnight uint vector indexed-read scenarios"
+    uint_vector_index "uint-vector-index-negative"
+    [
+      ("numbers", `Vector_count_domain (Model.Domain_integer, 3));
+      ("input_idx", `Integer 2);
+    ];
+  assert_entry_scenario_inputs "midnight uint vector indexed-read scenarios"
+    uint_vector_index "uint-vector-index-overflow"
+    [
+      ("numbers", `Vector_count_domain (Model.Domain_integer, 3));
+      ("input_idx", `Integer 2);
+    ];
+  assert_entry_scenario_inputs "midnight uint vector indexed-read scenarios"
+    uint_vector_index "uint-vector-index-wrong-domain"
+    [
+      ("numbers", `Vector_count_domain (Model.Domain_integer, 3));
+      ("input_idx", `Integer 2);
+    ];
+  assert_entry_scenario_inputs "midnight uint vector indexed-read scenarios"
+    uint_vector_index "uint-vector-index-index-negative"
+    [
+      ("numbers", `Vector_count_domain (Model.Domain_integer, 3));
+      ("input_idx", `Integer (-1));
+    ];
+  assert_entry_scenario_inputs "midnight uint vector indexed-read scenarios"
+    uint_vector_index "uint-vector-index-index-wrong-domain"
+    [
+      ("numbers", `Vector_count_domain (Model.Domain_integer, 3));
+      ("input_idx", `Boolean true);
     ];
   let field_vector_index = Model.midnight_field_vector_index_program () in
   assert_model_ids_nonempty "midnight Field vector indexed-read model"
@@ -22067,6 +22263,15 @@ let replay_program_for_scenario = function
       parse_rendered_source "verified uint vector indexed-read model"
         (render_positive_or_fail "verified uint vector indexed-read model"
            (Model.midnight_uint_vector_index_program ()))
+  | Uint_vector_index_count_mismatch
+  | Uint_vector_index_negative
+  | Uint_vector_index_overflow
+  | Uint_vector_index_wrong_domain
+  | Uint_vector_index_index_negative
+  | Uint_vector_index_index_wrong_domain ->
+      parse_rendered_source "malformed uint vector indexed-read model"
+        (render_positive_or_fail "malformed uint vector indexed-read model"
+           (Model.midnight_uint_vector_index_program ()))
   | Verified_field_vector_index_success ->
       parse_rendered_source "verified Field vector indexed-read model"
         (render_positive_or_fail "verified Field vector indexed-read model"
@@ -22377,6 +22582,12 @@ let abi_generated_single_replay_input scenario abi =
   | Boolean_vector_includes_element_wrong_domain
   | Boolean_vector_includes_needle_wrong_domain
   | Verified_uint_vector_index_success
+  | Uint_vector_index_count_mismatch
+  | Uint_vector_index_negative
+  | Uint_vector_index_overflow
+  | Uint_vector_index_wrong_domain
+  | Uint_vector_index_index_negative
+  | Uint_vector_index_index_wrong_domain
   | Verified_field_vector_index_success
   | Verified_boolean_vector_index_success
   | Boolean_vector_index_count_mismatch
@@ -22616,6 +22827,12 @@ let compile_midnight_replay_scenario scenario iteration =
     | Boolean_vector_includes_count_mismatch
     | Boolean_vector_includes_element_wrong_domain
     | Boolean_vector_includes_needle_wrong_domain
+    | Uint_vector_index_count_mismatch
+    | Uint_vector_index_negative
+    | Uint_vector_index_overflow
+    | Uint_vector_index_wrong_domain
+    | Uint_vector_index_index_negative
+    | Uint_vector_index_index_wrong_domain
     | Boolean_vector_index_count_mismatch
     | Boolean_vector_index_element_wrong_domain
     | Boolean_vector_index_index_negative
@@ -22690,6 +22907,12 @@ let compile_midnight_replay_scenario scenario iteration =
     | Boolean_vector_includes_element_wrong_domain
     | Boolean_vector_includes_needle_wrong_domain
     | Verified_uint_vector_index_success
+    | Uint_vector_index_count_mismatch
+    | Uint_vector_index_negative
+    | Uint_vector_index_overflow
+    | Uint_vector_index_wrong_domain
+    | Uint_vector_index_index_negative
+    | Uint_vector_index_index_wrong_domain
     | Verified_field_vector_index_success
     | Verified_boolean_vector_index_success
     | Boolean_vector_index_count_mismatch
@@ -23568,6 +23791,12 @@ let assert_replay_artifact scenario json =
   | Boolean_vector_includes_count_mismatch
   | Boolean_vector_includes_element_wrong_domain
   | Boolean_vector_includes_needle_wrong_domain
+  | Uint_vector_index_count_mismatch
+  | Uint_vector_index_negative
+  | Uint_vector_index_overflow
+  | Uint_vector_index_wrong_domain
+  | Uint_vector_index_index_negative
+  | Uint_vector_index_index_wrong_domain
   | Boolean_vector_index_count_mismatch
   | Boolean_vector_index_element_wrong_domain
   | Boolean_vector_index_index_negative

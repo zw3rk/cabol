@@ -4583,6 +4583,31 @@ let proof_runner_raw_expectations =
       "replay-input-validation-failed";
     proof_runner_verified ~scenario:"verified-uint-vector-index-success"
       "PURE-UINT-VECTOR-INDEX-GENERATED";
+    proof_runner_input_failure ~scenario:"uint-vector-index-count-mismatch"
+      "PURE-UINT-VECTOR-INDEX-GENERATED" "input-adapter"
+      "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:numbers"
+      "replay-input-validation-failed";
+    proof_runner_input_failure ~scenario:"uint-vector-index-negative"
+      "PURE-UINT-VECTOR-INDEX-GENERATED" "input-adapter"
+      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:numbers.element2"
+      "replay-input-validation-failed";
+    proof_runner_input_failure ~scenario:"uint-vector-index-overflow"
+      "PURE-UINT-VECTOR-INDEX-GENERATED" "input-adapter"
+      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:numbers.element2"
+      "replay-input-validation-failed";
+    proof_runner_input_failure ~scenario:"uint-vector-index-wrong-domain"
+      "PURE-UINT-VECTOR-INDEX-GENERATED" "input-adapter"
+      "official-proof-runner-replay-missing-integer:input-adapter:entryArguments:numbers.element2"
+      "replay-input-validation-failed";
+    proof_runner_input_failure ~scenario:"uint-vector-index-index-negative"
+      "PURE-UINT-VECTOR-INDEX-GENERATED" "input-adapter"
+      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:input_idx"
+      "replay-input-validation-failed";
+    proof_runner_input_failure
+      ~scenario:"uint-vector-index-index-wrong-domain"
+      "PURE-UINT-VECTOR-INDEX-GENERATED" "input-adapter"
+      "official-proof-runner-replay-missing-integer:input-adapter:entryArguments:input_idx"
+      "replay-input-validation-failed";
     proof_runner_verified ~scenario:"verified-field-vector-index-success"
       "PURE-FIELD-VECTOR-INDEX-GENERATED";
     proof_runner_verified ~scenario:"verified-boolean-vector-index-success"

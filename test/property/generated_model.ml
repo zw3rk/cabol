@@ -12338,6 +12338,105 @@ let midnight_uint_vector_index_program () =
         value;
       }
   in
+  let integer_text_element element_id integer_text =
+    Scenario_integer_text
+      {
+        value_id =
+          Printf.sprintf "model:value:midnight:uint-vector-index:numbers:%s"
+            element_id;
+        integer_text;
+      }
+  in
+  let wrong_domain_element =
+    Scenario_bytes_hex
+      {
+        value_id =
+          "model:value:midnight:uint-vector-index:numbers:wrong-domain:1";
+        bytes_hex = "00";
+        semantic_domain = Domain_byte_vector;
+        private_payload = false;
+      }
+  in
+  let wrong_domain_index =
+    Scenario_boolean
+      {
+        value_id =
+          "model:value:midnight:uint-vector-index:input-idx:wrong-domain";
+        value = true;
+      }
+  in
+  let vector_value suffix elements =
+    Scenario_vector_elements
+      {
+        value_id =
+          Printf.sprintf
+            "model:value:midnight:uint-vector-index:numbers:%s" suffix;
+        elements;
+        element_semantic_domain = Domain_integer;
+        private_payload = false;
+      }
+  in
+  let index_value suffix value =
+    Scenario_integer
+      {
+        value_id =
+          Printf.sprintf "model:value:midnight:uint-vector-index:input-idx:%s"
+            suffix;
+        value;
+      }
+  in
+  let scenario_inputs suffix numbers_value input_idx_value =
+    [
+      {
+        input_id =
+          Printf.sprintf "model:input:midnight:uint-vector-index:numbers:%s"
+            suffix;
+        compact_name = "numbers";
+        value = numbers_value;
+        declaration = midnight_uint_vector_index_source_declaration;
+      };
+      {
+        input_id =
+          Printf.sprintf
+            "model:input:midnight:uint-vector-index:input-idx:%s" suffix;
+        compact_name = "input_idx";
+        value = input_idx_value;
+        declaration = midnight_uint_vector_index_position_declaration;
+      };
+    ]
+  in
+  let success_vector suffix =
+    vector_value suffix
+      [
+        element (suffix ^ ":0") 7;
+        element (suffix ^ ":1") 8;
+        element (suffix ^ ":2") 9;
+      ]
+  in
+  let failure_scenario suffix scenario_name diagnostic_code source_construct
+      numbers_value input_idx_value =
+    {
+      scenario_id =
+        Printf.sprintf "model:scenario:midnight:uint-vector-index:%s" suffix;
+      scenario_name;
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "uint-vector-index"; entry_name = "run" };
+      inputs = scenario_inputs suffix numbers_value input_idx_value;
+      expected_outcome =
+        Expect_failure
+          {
+            failure_id =
+              Printf.sprintf
+                "model:failure:midnight:uint-vector-index:%s" suffix;
+            phase = Phase_input_adapter;
+            diagnostic_code;
+            source_construct;
+            private_data_must_be_redacted = false;
+          };
+    }
+  in
   let success_scenario =
     {
       scenario_id = "model:scenario:midnight:uint-vector-index:success";
@@ -12347,35 +12446,8 @@ let midnight_uint_vector_index_program () =
         Boundary_entry_arguments
           { abi_fixture_name = "uint-vector-index"; entry_name = "run" };
       inputs =
-        [
-          {
-            input_id = "model:input:midnight:uint-vector-index:numbers:success";
-            compact_name = "numbers";
-            value =
-              Scenario_vector_elements
-                {
-                  value_id =
-                    "model:value:midnight:uint-vector-index:numbers:success";
-                  elements = [ element "0" 7; element "1" 8; element "2" 9 ];
-                  element_semantic_domain = Domain_integer;
-                  private_payload = false;
-                };
-            declaration = midnight_uint_vector_index_source_declaration;
-          };
-          {
-            input_id =
-              "model:input:midnight:uint-vector-index:input-idx:success";
-            compact_name = "input_idx";
-            value =
-              Scenario_integer
-                {
-                  value_id =
-                    "model:value:midnight:uint-vector-index:input-idx:success";
-                  value = 2;
-                };
-            declaration = midnight_uint_vector_index_position_declaration;
-          };
-        ];
+        scenario_inputs "success" (success_vector "success")
+          (index_value "success" 2);
       expected_outcome =
         Expect_success
           {
@@ -12384,6 +12456,66 @@ let midnight_uint_vector_index_program () =
             ledger_writes = [];
           };
     }
+  in
+  let count_mismatch_scenario =
+    failure_scenario "count-mismatch" "uint-vector-index-count-mismatch"
+      "official-proof-runner-replay-vector-count-mismatch"
+      "entryArguments:numbers"
+      (vector_value "count-mismatch"
+         [
+           element "count-mismatch:0" 7;
+           element "count-mismatch:1" 8;
+         ])
+      (index_value "count-mismatch" 2)
+  in
+  let negative_scenario =
+    failure_scenario "negative" "uint-vector-index-negative"
+      "official-proof-runner-replay-integer-out-of-range"
+      "entryArguments:numbers.element2"
+      (vector_value "negative"
+         [
+           element "negative:0" 7;
+           element "negative:1" (-1);
+           element "negative:2" 9;
+         ])
+      (index_value "negative" 2)
+  in
+  let overflow_scenario =
+    failure_scenario "overflow" "uint-vector-index-overflow"
+      "official-proof-runner-replay-integer-out-of-range"
+      "entryArguments:numbers.element2"
+      (vector_value "overflow"
+         [
+           element "overflow:0" 7;
+           integer_text_element "overflow:1" "18446744073709551616";
+           element "overflow:2" 9;
+         ])
+      (index_value "overflow" 2)
+  in
+  let wrong_domain_scenario =
+    failure_scenario "wrong-domain" "uint-vector-index-wrong-domain"
+      "official-proof-runner-replay-missing-integer"
+      "entryArguments:numbers.element2"
+      (vector_value "wrong-domain"
+         [
+           element "wrong-domain:0" 7;
+           wrong_domain_element;
+           element "wrong-domain:2" 9;
+         ])
+      (index_value "wrong-domain" 2)
+  in
+  let index_negative_scenario =
+    failure_scenario "index-negative" "uint-vector-index-index-negative"
+      "official-proof-runner-replay-integer-out-of-range"
+      "entryArguments:input_idx" (success_vector "index-negative")
+      (index_value "index-negative" (-1))
+  in
+  let index_wrong_domain_scenario =
+    failure_scenario "index-wrong-domain"
+      "uint-vector-index-index-wrong-domain"
+      "official-proof-runner-replay-missing-integer"
+      "entryArguments:input_idx" (success_vector "index-wrong-domain")
+      wrong_domain_index
   in
   {
     program_id = "model:program:midnight:uint-vector-index";
@@ -12447,7 +12579,16 @@ let midnight_uint_vector_index_program () =
         midnight_uint_vector_index_position_declaration;
       ];
     entry_points = [ entry ];
-    scenarios = [ success_scenario ];
+    scenarios =
+      [
+        success_scenario;
+        count_mismatch_scenario;
+        negative_scenario;
+        overflow_scenario;
+        wrong_domain_scenario;
+        index_negative_scenario;
+        index_wrong_domain_scenario;
+      ];
     expected_outcome =
       Expect_success
         {
