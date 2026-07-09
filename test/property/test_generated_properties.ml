@@ -75,6 +75,11 @@ type scenario =
   | Boolean_vector_index_element_wrong_domain
   | Boolean_vector_index_index_negative
   | Boolean_vector_index_index_wrong_domain
+  | Vector_index_count_mismatch
+  | Vector_index_short_element
+  | Vector_index_element_wrong_domain
+  | Vector_index_index_negative
+  | Vector_index_index_wrong_domain
   | Verified_vector_index_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -239,7 +244,7 @@ let ledger_group_leaf_contract_name =
 let ledger_vector_contract_name =
   (Generated_model.midnight_read_only_ledger_vector_program ()).contract_name
 
-let scenario_count = 103
+let scenario_count = 108
 
 let default_config =
   {
@@ -925,6 +930,11 @@ let scenario_name = function
       "boolean-vector-index-index-negative"
   | Boolean_vector_index_index_wrong_domain ->
       "boolean-vector-index-index-wrong-domain"
+  | Vector_index_count_mismatch -> "vector-index-count-mismatch"
+  | Vector_index_short_element -> "vector-index-short-element"
+  | Vector_index_element_wrong_domain -> "vector-index-element-wrong-domain"
+  | Vector_index_index_negative -> "vector-index-index-negative"
+  | Vector_index_index_wrong_domain -> "vector-index-index-wrong-domain"
   | Verified_vector_index_success -> "verified-vector-index-success"
   | Verified_fixed_byte_slice_success -> "verified-fixed-byte-slice-success"
   | Verified_fixed_byte_index_success -> "verified-fixed-byte-index-success"
@@ -1067,6 +1077,11 @@ let scenario_trusted_success = function
   | Boolean_vector_index_element_wrong_domain
   | Boolean_vector_index_index_negative
   | Boolean_vector_index_index_wrong_domain
+  | Vector_index_count_mismatch
+  | Vector_index_short_element
+  | Vector_index_element_wrong_domain
+  | Vector_index_index_negative
+  | Vector_index_index_wrong_domain
   | Field_identity_over_modulus
   | Field_identity_wrong_domain | Boolean_identity_wrong_domain
   | Witness_hash_short_return
@@ -1157,6 +1172,11 @@ let scenario_gate_status = function
   | Boolean_vector_index_element_wrong_domain
   | Boolean_vector_index_index_negative
   | Boolean_vector_index_index_wrong_domain
+  | Vector_index_count_mismatch
+  | Vector_index_short_element
+  | Vector_index_element_wrong_domain
+  | Vector_index_index_negative
+  | Vector_index_index_wrong_domain
   | Field_identity_wrong_domain
   | Witness_hash_short_return
   | Boolean_identity_wrong_domain | Byte_identity_short_input
@@ -1298,6 +1318,11 @@ let scenario_official_success = function
   | Boolean_vector_index_element_wrong_domain
   | Boolean_vector_index_index_negative
   | Boolean_vector_index_index_wrong_domain
+  | Vector_index_count_mismatch
+  | Vector_index_short_element
+  | Vector_index_element_wrong_domain
+  | Vector_index_index_negative
+  | Vector_index_index_wrong_domain
   | Field_identity_over_modulus
   | Field_identity_wrong_domain | Boolean_identity_wrong_domain
   | Witness_hash_short_return
@@ -1386,6 +1411,11 @@ let scenario_proof_runner_succeeded = function
   | Boolean_vector_index_element_wrong_domain
   | Boolean_vector_index_index_negative
   | Boolean_vector_index_index_wrong_domain
+  | Vector_index_count_mismatch
+  | Vector_index_short_element
+  | Vector_index_element_wrong_domain
+  | Vector_index_index_negative
+  | Vector_index_index_wrong_domain
   | Field_identity_wrong_domain
   | Witness_hash_short_return
   | Boolean_identity_wrong_domain | Byte_identity_short_input
@@ -1514,6 +1544,12 @@ let scenario_replay_input_validation_status = function
   | Boolean_vector_index_index_negative
   | Boolean_vector_index_index_wrong_domain ->
       Some "replay-input-validation-failed"
+  | Vector_index_count_mismatch
+  | Vector_index_short_element
+  | Vector_index_element_wrong_domain
+  | Vector_index_index_negative
+  | Vector_index_index_wrong_domain ->
+      Some "replay-input-validation-failed"
   | Field_identity_over_modulus | Field_identity_wrong_domain
   | Witness_hash_short_return
   | Boolean_identity_wrong_domain | Byte_identity_short_input
@@ -1599,6 +1635,11 @@ let scenario_replay_input_top_level_shape_status = function
   | Boolean_vector_index_element_wrong_domain
   | Boolean_vector_index_index_negative
   | Boolean_vector_index_index_wrong_domain
+  | Vector_index_count_mismatch
+  | Vector_index_short_element
+  | Vector_index_element_wrong_domain
+  | Vector_index_index_negative
+  | Vector_index_index_wrong_domain
   | Field_identity_over_modulus | Field_identity_wrong_domain
   | Witness_hash_short_return
   | Boolean_identity_wrong_domain | Byte_identity_short_input
@@ -1685,6 +1726,11 @@ let scenario_replay_input_section_shape_status = function
   | Boolean_vector_index_element_wrong_domain
   | Boolean_vector_index_index_negative
   | Boolean_vector_index_index_wrong_domain
+  | Vector_index_count_mismatch
+  | Vector_index_short_element
+  | Vector_index_element_wrong_domain
+  | Vector_index_index_negative
+  | Vector_index_index_wrong_domain
   | Field_identity_over_modulus | Field_identity_wrong_domain
   | Boolean_identity_wrong_domain | Witness_hash_short_return
   | Byte_identity_short_input
@@ -1755,7 +1801,13 @@ let scenario_contract = function
   | Boolean_vector_index_index_negative
   | Boolean_vector_index_index_wrong_domain ->
       boolean_vector_index_contract_name
-  | Verified_vector_index_success -> vector_index_contract_name
+  | Verified_vector_index_success
+  | Vector_index_count_mismatch
+  | Vector_index_short_element
+  | Vector_index_element_wrong_domain
+  | Vector_index_index_negative
+  | Vector_index_index_wrong_domain ->
+      vector_index_contract_name
   | Verified_fixed_byte_slice_success -> "PURE-SLICE-OFFICIAL"
   | Verified_fixed_byte_index_success -> "PURE-FIXED-BYTE-INDEX-OFFICIAL"
   | Verified_inspect_replacing_success -> "INSPECT-REPLACING-DIRECT-HANDOFF"
@@ -1911,7 +1963,12 @@ let model_program_for_replay_scenario = function
   | Boolean_vector_index_index_negative
   | Boolean_vector_index_index_wrong_domain ->
       Some (Generated_model.midnight_boolean_vector_index_program ())
-  | Verified_vector_index_success ->
+  | Verified_vector_index_success
+  | Vector_index_count_mismatch
+  | Vector_index_short_element
+  | Vector_index_element_wrong_domain
+  | Vector_index_index_negative
+  | Vector_index_index_wrong_domain ->
       Some (Generated_model.midnight_vector_index_program ())
   | Verified_fixed_byte_slice_success ->
       Some (Generated_model.midnight_fixed_byte_slice_program ())
@@ -2210,6 +2267,36 @@ let scenario_expectation = function
         "official-proof-runner-replay-missing-integer:input-adapter:entryArguments:input_idx",
         "blocked-before-runner-invocation",
         false )
+  | Vector_index_count_mismatch ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:allowed_keys",
+        "blocked-before-runner-invocation",
+        false )
+  | Vector_index_short_element ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:allowed_keys.element2",
+        "blocked-before-runner-invocation",
+        false )
+  | Vector_index_element_wrong_domain ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-missing-bytes-hex:input-adapter:entryArguments:allowed_keys.element2",
+        "blocked-before-runner-invocation",
+        false )
+  | Vector_index_index_negative ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:input_idx",
+        "blocked-before-runner-invocation",
+        false )
+  | Vector_index_index_wrong_domain ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-missing-integer:input-adapter:entryArguments:input_idx",
+        "blocked-before-runner-invocation",
+        false )
   | Field_identity_over_modulus ->
       ( "proof-runner-replay-input-validation-failed",
         "input-adapter",
@@ -2351,6 +2438,11 @@ let scenario_missing_digest_fields = function
   | Boolean_vector_index_element_wrong_domain
   | Boolean_vector_index_index_negative
   | Boolean_vector_index_index_wrong_domain
+  | Vector_index_count_mismatch
+  | Vector_index_short_element
+  | Vector_index_element_wrong_domain
+  | Vector_index_index_negative
+  | Vector_index_index_wrong_domain
   | Field_identity_over_modulus | Field_identity_wrong_domain
   | Boolean_identity_wrong_domain | Witness_hash_short_return
   | Byte_identity_short_input
@@ -2548,6 +2640,12 @@ let scenario_expected_machine_diagnostics scenario =
   | Boolean_vector_index_index_negative
   | Boolean_vector_index_index_wrong_domain ->
       default ~section:"entryArguments" ~name:"input_idx" ()
+  | Vector_index_count_mismatch ->
+      default ~section:"entryArguments" ~name:"allowed_keys" ()
+  | Vector_index_short_element | Vector_index_element_wrong_domain ->
+      default ~section:"entryArguments" ~name:"allowed_keys.element2" ()
+  | Vector_index_index_negative | Vector_index_index_wrong_domain ->
+      default ~section:"entryArguments" ~name:"input_idx" ()
   | Field_identity_over_modulus | Field_identity_wrong_domain ->
       default ~section:"entryArguments" ~name:"source_field" ()
   | Boolean_identity_wrong_domain ->
@@ -2671,6 +2769,11 @@ let scenario_for_iteration seed iteration =
   | 100 -> Boolean_vector_index_element_wrong_domain
   | 101 -> Boolean_vector_index_index_negative
   | 102 -> Boolean_vector_index_index_wrong_domain
+  | 103 -> Vector_index_count_mismatch
+  | 104 -> Vector_index_short_element
+  | 105 -> Vector_index_element_wrong_domain
+  | 106 -> Vector_index_index_negative
+  | 107 -> Vector_index_index_wrong_domain
   | _ -> failwith "scenario_for_iteration index outside scenario_count"
 
 let all_scenarios =
@@ -2765,6 +2868,11 @@ let all_scenarios =
     Boolean_vector_index_element_wrong_domain;
     Boolean_vector_index_index_negative;
     Boolean_vector_index_index_wrong_domain;
+    Vector_index_count_mismatch;
+    Vector_index_short_element;
+    Vector_index_element_wrong_domain;
+    Vector_index_index_negative;
+    Vector_index_index_wrong_domain;
     Verified_vector_index_success;
     Verified_field_constant_success;
     Verified_fixed_byte_slice_success;
@@ -3052,6 +3160,11 @@ let expected_ledger_replay_row = function
   | Boolean_vector_index_element_wrong_domain
   | Boolean_vector_index_index_negative
   | Boolean_vector_index_index_wrong_domain
+  | Vector_index_count_mismatch
+  | Vector_index_short_element
+  | Vector_index_element_wrong_domain
+  | Vector_index_index_negative
+  | Vector_index_index_wrong_domain
   | Verified_vector_index_success
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success
@@ -3451,6 +3564,11 @@ let expected_entry_argument_replay_row = function
   | Boolean_vector_index_element_wrong_domain
   | Boolean_vector_index_index_negative
   | Boolean_vector_index_index_wrong_domain
+  | Vector_index_count_mismatch
+  | Vector_index_short_element
+  | Vector_index_element_wrong_domain
+  | Vector_index_index_negative
+  | Vector_index_index_wrong_domain
   | Verified_vector_index_success
   | Verified_inspect_replacing_success
   | Verified_inspect_replacing_first_success
@@ -3959,10 +4077,18 @@ let assert_fixed_byte_index_replay_input_rows scenario json =
             ("input_idx", "uint", "Uint<64>", "integer");
           ],
           None )
-    | Verified_vector_index_success ->
+    | Verified_vector_index_success | Vector_index_count_mismatch
+    | Vector_index_short_element | Vector_index_element_wrong_domain
+    | Vector_index_index_negative ->
         ( [
             ("allowed_keys", "vector", "Vector<Bytes<32>>", "vectorElements");
             ("input_idx", "uint", "Uint<64>", "integer");
+          ],
+          Some ("allowed_keys", "Vector<Bytes<32>>", "Bytes<32>", "bytes") )
+    | Vector_index_index_wrong_domain ->
+        ( [
+            ("allowed_keys", "vector", "Vector<Bytes<32>>", "vectorElements");
+            ("input_idx", "uint", "Uint<64>", "boolean");
           ],
           Some ("allowed_keys", "Vector<Bytes<32>>", "Bytes<32>", "bytes") )
     | Verified_uint_vector_index_success ->
@@ -10527,10 +10653,33 @@ let assert_generated_model_skeleton () =
       failwith
         "midnight vector indexed-read model must contain three declarations");
   assert_model_scenario_names "midnight vector indexed-read scenarios"
-    [ "verified-vector-index-success" ] vector_index;
+    [
+      "verified-vector-index-success";
+      "vector-index-count-mismatch";
+      "vector-index-short-element";
+      "vector-index-element-wrong-domain";
+      "vector-index-index-negative";
+      "vector-index-index-wrong-domain";
+    ]
+    vector_index;
   assert_entry_scenario_inputs "midnight vector indexed-read scenarios"
     vector_index "verified-vector-index-success"
     [ ("allowed_keys", `Vector_count 3); ("input_idx", `Integer 2) ];
+  assert_entry_scenario_inputs "midnight vector indexed-read scenarios"
+    vector_index "vector-index-count-mismatch"
+    [ ("allowed_keys", `Vector_count 2); ("input_idx", `Integer 2) ];
+  assert_entry_scenario_inputs "midnight vector indexed-read scenarios"
+    vector_index "vector-index-short-element"
+    [ ("allowed_keys", `Vector_count 3); ("input_idx", `Integer 2) ];
+  assert_entry_scenario_inputs "midnight vector indexed-read scenarios"
+    vector_index "vector-index-element-wrong-domain"
+    [ ("allowed_keys", `Vector_count 3); ("input_idx", `Integer 2) ];
+  assert_entry_scenario_inputs "midnight vector indexed-read scenarios"
+    vector_index "vector-index-index-negative"
+    [ ("allowed_keys", `Vector_count 3); ("input_idx", `Integer (-1)) ];
+  assert_entry_scenario_inputs "midnight vector indexed-read scenarios"
+    vector_index "vector-index-index-wrong-domain"
+    [ ("allowed_keys", `Vector_count 3); ("input_idx", `Boolean true) ];
   let uint_vector_index = Model.midnight_uint_vector_index_program () in
   assert_model_ids_nonempty "midnight uint vector indexed-read model"
     uint_vector_index;
@@ -21757,6 +21906,14 @@ let replay_program_for_scenario = function
       parse_rendered_source "verified vector indexed-read model"
         (render_positive_or_fail "verified vector indexed-read model"
            (Model.midnight_vector_index_program ()))
+  | Vector_index_count_mismatch
+  | Vector_index_short_element
+  | Vector_index_element_wrong_domain
+  | Vector_index_index_negative
+  | Vector_index_index_wrong_domain ->
+      parse_rendered_source "malformed vector indexed-read model"
+        (render_positive_or_fail "malformed vector indexed-read model"
+           (Model.midnight_vector_index_program ()))
   | Verified_fixed_byte_slice_success ->
       parse_rendered_source "verified fixed-byte SLICE-BYTES model"
         (render_positive_or_fail "verified fixed-byte SLICE-BYTES model"
@@ -22041,6 +22198,11 @@ let abi_generated_single_replay_input scenario abi =
   | Boolean_vector_index_index_negative
   | Boolean_vector_index_index_wrong_domain
   | Verified_vector_index_success
+  | Vector_index_count_mismatch
+  | Vector_index_short_element
+  | Vector_index_element_wrong_domain
+  | Vector_index_index_negative
+  | Vector_index_index_wrong_domain
   | Verified_fixed_byte_slice_success
   | Verified_fixed_byte_index_success | Verified_inspect_replacing_success
   | Verified_inspect_replacing_first_success
@@ -22267,6 +22429,11 @@ let compile_midnight_replay_scenario scenario iteration =
     | Boolean_vector_index_element_wrong_domain
     | Boolean_vector_index_index_negative
     | Boolean_vector_index_index_wrong_domain
+    | Vector_index_count_mismatch
+    | Vector_index_short_element
+    | Vector_index_element_wrong_domain
+    | Vector_index_index_negative
+    | Vector_index_index_wrong_domain
     | Field_identity_over_modulus | Field_identity_wrong_domain
     | Boolean_identity_wrong_domain | Witness_hash_short_return
     | Byte_identity_short_input
@@ -22333,6 +22500,11 @@ let compile_midnight_replay_scenario scenario iteration =
     | Boolean_vector_index_element_wrong_domain
     | Boolean_vector_index_index_negative
     | Boolean_vector_index_index_wrong_domain
+    | Vector_index_count_mismatch
+    | Vector_index_short_element
+    | Vector_index_element_wrong_domain
+    | Vector_index_index_negative
+    | Vector_index_index_wrong_domain
     | Verified_vector_index_success
     | Verified_fixed_byte_slice_success
     | Verified_fixed_byte_index_success
@@ -22960,6 +23132,11 @@ let assert_replay_artifact scenario json =
   | Boolean_vector_index_element_wrong_domain
   | Boolean_vector_index_index_negative
   | Boolean_vector_index_index_wrong_domain
+  | Vector_index_count_mismatch
+  | Vector_index_short_element
+  | Vector_index_element_wrong_domain
+  | Vector_index_index_negative
+  | Vector_index_index_wrong_domain
   | Verified_vector_index_success ->
       assert_fixed_byte_index_replay_input_rows scenario json
   | Verified_inspect_replacing_success
@@ -23188,6 +23365,11 @@ let assert_replay_artifact scenario json =
   | Boolean_vector_index_element_wrong_domain
   | Boolean_vector_index_index_negative
   | Boolean_vector_index_index_wrong_domain
+  | Vector_index_count_mismatch
+  | Vector_index_short_element
+  | Vector_index_element_wrong_domain
+  | Vector_index_index_negative
+  | Vector_index_index_wrong_domain
   | Field_identity_over_modulus | Field_identity_wrong_domain
   | Boolean_identity_wrong_domain
   | Overwide_public_input | Replay_invalid_json | Replay_top_level_array

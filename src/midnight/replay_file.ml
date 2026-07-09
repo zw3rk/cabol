@@ -4585,6 +4585,26 @@ let proof_runner_raw_expectations =
       "replay-input-validation-failed";
     proof_runner_verified ~scenario:"verified-vector-index-success"
       "PURE-VECTOR-INDEX-OFFICIAL";
+    proof_runner_input_failure ~scenario:"vector-index-count-mismatch"
+      "PURE-VECTOR-INDEX-OFFICIAL" "input-adapter"
+      "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:allowed_keys"
+      "replay-input-validation-failed";
+    proof_runner_input_failure ~scenario:"vector-index-short-element"
+      "PURE-VECTOR-INDEX-OFFICIAL" "input-adapter"
+      "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:allowed_keys.element2"
+      "replay-input-validation-failed";
+    proof_runner_input_failure ~scenario:"vector-index-element-wrong-domain"
+      "PURE-VECTOR-INDEX-OFFICIAL" "input-adapter"
+      "official-proof-runner-replay-missing-bytes-hex:input-adapter:entryArguments:allowed_keys.element2"
+      "replay-input-validation-failed";
+    proof_runner_input_failure ~scenario:"vector-index-index-negative"
+      "PURE-VECTOR-INDEX-OFFICIAL" "input-adapter"
+      "official-proof-runner-replay-integer-out-of-range:input-adapter:entryArguments:input_idx"
+      "replay-input-validation-failed";
+    proof_runner_input_failure ~scenario:"vector-index-index-wrong-domain"
+      "PURE-VECTOR-INDEX-OFFICIAL" "input-adapter"
+      "official-proof-runner-replay-missing-integer:input-adapter:entryArguments:input_idx"
+      "replay-input-validation-failed";
     proof_runner_input_failure ~scenario:"byte-identity-short-input"
       "PURE-IDENTITY-OFFICIAL" "input-adapter"
       "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:source_value"

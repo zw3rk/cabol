@@ -11893,6 +11893,95 @@ let midnight_vector_index_program () =
         private_payload = false;
       }
   in
+  let wrong_domain_element =
+    Scenario_integer
+      {
+        value_id =
+          "model:value:midnight:vector-index:allowed-keys:wrong-domain:1";
+        value = 7;
+      }
+  in
+  let wrong_domain_index =
+    Scenario_boolean
+      {
+        value_id = "model:value:midnight:vector-index:input-idx:wrong-domain";
+        value = true;
+      }
+  in
+  let vector_value suffix elements =
+    Scenario_vector_elements
+      {
+        value_id =
+          Printf.sprintf
+            "model:value:midnight:vector-index:allowed-keys:%s" suffix;
+        elements;
+        element_semantic_domain = Domain_byte_vector;
+        private_payload = false;
+      }
+  in
+  let index_value suffix value =
+    Scenario_integer
+      {
+        value_id =
+          Printf.sprintf "model:value:midnight:vector-index:input-idx:%s"
+            suffix;
+        value;
+      }
+  in
+  let scenario_inputs suffix allowed_keys_value input_idx_value =
+    [
+      {
+        input_id =
+          Printf.sprintf "model:input:midnight:vector-index:allowed-keys:%s"
+            suffix;
+        compact_name = "allowed_keys";
+        value = allowed_keys_value;
+        declaration = midnight_vector_index_source_declaration;
+      };
+      {
+        input_id =
+          Printf.sprintf "model:input:midnight:vector-index:input-idx:%s"
+            suffix;
+        compact_name = "input_idx";
+        value = input_idx_value;
+        declaration = midnight_vector_index_position_declaration;
+      };
+    ]
+  in
+  let success_vector suffix =
+    vector_value suffix
+      [
+        element (suffix ^ ":0")
+          "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+        element (suffix ^ ":1")
+          "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f";
+        element (suffix ^ ":2")
+          "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f";
+      ]
+  in
+  let failure_scenario suffix scenario_name diagnostic_code source_construct
+      allowed_keys_value input_idx_value =
+    {
+      scenario_id =
+        Printf.sprintf "model:scenario:midnight:vector-index:%s" suffix;
+      scenario_name;
+      entry_point = "run";
+      boundary =
+        Boundary_entry_arguments
+          { abi_fixture_name = "vector-index"; entry_name = "run" };
+      inputs = scenario_inputs suffix allowed_keys_value input_idx_value;
+      expected_outcome =
+        Expect_failure
+          {
+            failure_id =
+              Printf.sprintf "model:failure:midnight:vector-index:%s" suffix;
+            phase = Phase_input_adapter;
+            diagnostic_code;
+            source_construct;
+            private_data_must_be_redacted = false;
+          };
+    }
+  in
   let success_scenario =
     {
       scenario_id = "model:scenario:midnight:vector-index:success";
@@ -11902,44 +11991,8 @@ let midnight_vector_index_program () =
         Boundary_entry_arguments
           { abi_fixture_name = "vector-index"; entry_name = "run" };
       inputs =
-        [
-          {
-            input_id =
-              "model:input:midnight:vector-index:allowed-keys:success";
-            compact_name = "allowed_keys";
-            value =
-              Scenario_vector_elements
-                {
-                  value_id =
-                    "model:value:midnight:vector-index:allowed-keys:success";
-                  elements =
-                    [
-                      element "0"
-                        "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
-                      element "1"
-                        "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f";
-                      element "2"
-                        "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f";
-                    ];
-                  element_semantic_domain = Domain_byte_vector;
-                  private_payload = false;
-                };
-            declaration = midnight_vector_index_source_declaration;
-          };
-          {
-            input_id =
-              "model:input:midnight:vector-index:input-idx:success";
-            compact_name = "input_idx";
-            value =
-              Scenario_integer
-                {
-                  value_id =
-                    "model:value:midnight:vector-index:input-idx:success";
-                  value = 2;
-                };
-            declaration = midnight_vector_index_position_declaration;
-          };
-        ];
+        scenario_inputs "success" (success_vector "success")
+          (index_value "success" 2);
       expected_outcome =
         Expect_success
           {
@@ -11950,6 +12003,59 @@ let midnight_vector_index_program () =
             ledger_writes = [];
           };
     }
+  in
+  let count_mismatch_scenario =
+    failure_scenario "count-mismatch" "vector-index-count-mismatch"
+      "official-proof-runner-replay-vector-count-mismatch"
+      "entryArguments:allowed_keys"
+      (vector_value "count-mismatch"
+         [
+           element "count-mismatch:0"
+             "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+           element "count-mismatch:1"
+             "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f";
+         ])
+      (index_value "count-mismatch" 2)
+  in
+  let short_element_scenario =
+    failure_scenario "short-element" "vector-index-short-element"
+      "official-proof-runner-replay-bytes-wrong-exact-width"
+      "entryArguments:allowed_keys.element2"
+      (vector_value "short-element"
+         [
+           element "short-element:0"
+             "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+           element "short-element:1" "00";
+           element "short-element:2"
+             "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f";
+         ])
+      (index_value "short-element" 2)
+  in
+  let wrong_domain_scenario =
+    failure_scenario "wrong-domain" "vector-index-element-wrong-domain"
+      "official-proof-runner-replay-missing-bytes-hex"
+      "entryArguments:allowed_keys.element2"
+      (vector_value "wrong-domain"
+         [
+           element "wrong-domain:0"
+             "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+           wrong_domain_element;
+           element "wrong-domain:2"
+             "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f";
+         ])
+      (index_value "wrong-domain" 2)
+  in
+  let index_negative_scenario =
+    failure_scenario "index-negative" "vector-index-index-negative"
+      "official-proof-runner-replay-integer-out-of-range"
+      "entryArguments:input_idx" (success_vector "index-negative")
+      (index_value "index-negative" (-1))
+  in
+  let index_wrong_domain_scenario =
+    failure_scenario "index-wrong-domain" "vector-index-index-wrong-domain"
+      "official-proof-runner-replay-missing-integer"
+      "entryArguments:input_idx" (success_vector "index-wrong-domain")
+      wrong_domain_index
   in
   {
     program_id = "model:program:midnight:vector-index";
@@ -12011,7 +12117,15 @@ let midnight_vector_index_program () =
         midnight_vector_index_position_declaration;
       ];
     entry_points = [ entry ];
-    scenarios = [ success_scenario ];
+    scenarios =
+      [
+        success_scenario;
+        count_mismatch_scenario;
+        short_element_scenario;
+        wrong_domain_scenario;
+        index_negative_scenario;
+        index_wrong_domain_scenario;
+      ];
     expected_outcome =
       Expect_success
         {
