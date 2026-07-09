@@ -62,6 +62,11 @@ type scenario =
   | Boolean_vector_return_count_mismatch
   | Boolean_vector_return_wrong_domain
   | Verified_vector_includes_success
+  | Vector_includes_count_mismatch
+  | Vector_includes_short_element
+  | Vector_includes_element_wrong_domain
+  | Vector_includes_needle_short
+  | Vector_includes_needle_wrong_domain
   | Verified_uint_vector_includes_success
   | Verified_field_vector_includes_success
   | Verified_boolean_vector_includes_success
@@ -244,7 +249,7 @@ let ledger_group_leaf_contract_name =
 let ledger_vector_contract_name =
   (Generated_model.midnight_read_only_ledger_vector_program ()).contract_name
 
-let scenario_count = 108
+let scenario_count = 113
 
 let default_config =
   {
@@ -905,6 +910,13 @@ let scenario_name = function
       "boolean-vector-return-count-mismatch"
   | Boolean_vector_return_wrong_domain -> "boolean-vector-return-wrong-domain"
   | Verified_vector_includes_success -> "verified-vector-includes-success"
+  | Vector_includes_count_mismatch -> "vector-includes-count-mismatch"
+  | Vector_includes_short_element -> "vector-includes-short-element"
+  | Vector_includes_element_wrong_domain ->
+      "vector-includes-element-wrong-domain"
+  | Vector_includes_needle_short -> "vector-includes-needle-short"
+  | Vector_includes_needle_wrong_domain ->
+      "vector-includes-needle-wrong-domain"
   | Verified_uint_vector_includes_success ->
       "verified-uint-vector-includes-success"
   | Verified_field_vector_includes_success ->
@@ -1070,6 +1082,11 @@ let scenario_trusted_success = function
   | Field_vector_return_wrong_domain
   | Boolean_vector_return_count_mismatch
   | Boolean_vector_return_wrong_domain
+  | Vector_includes_count_mismatch
+  | Vector_includes_short_element
+  | Vector_includes_element_wrong_domain
+  | Vector_includes_needle_short
+  | Vector_includes_needle_wrong_domain
   | Boolean_vector_includes_count_mismatch
   | Boolean_vector_includes_element_wrong_domain
   | Boolean_vector_includes_needle_wrong_domain
@@ -1165,6 +1182,11 @@ let scenario_gate_status = function
   | Field_vector_return_wrong_domain
   | Boolean_vector_return_count_mismatch
   | Boolean_vector_return_wrong_domain
+  | Vector_includes_count_mismatch
+  | Vector_includes_short_element
+  | Vector_includes_element_wrong_domain
+  | Vector_includes_needle_short
+  | Vector_includes_needle_wrong_domain
   | Boolean_vector_includes_count_mismatch
   | Boolean_vector_includes_element_wrong_domain
   | Boolean_vector_includes_needle_wrong_domain
@@ -1311,6 +1333,11 @@ let scenario_official_success = function
   | Field_vector_return_wrong_domain
   | Boolean_vector_return_count_mismatch
   | Boolean_vector_return_wrong_domain
+  | Vector_includes_count_mismatch
+  | Vector_includes_short_element
+  | Vector_includes_element_wrong_domain
+  | Vector_includes_needle_short
+  | Vector_includes_needle_wrong_domain
   | Boolean_vector_includes_count_mismatch
   | Boolean_vector_includes_element_wrong_domain
   | Boolean_vector_includes_needle_wrong_domain
@@ -1404,6 +1431,11 @@ let scenario_proof_runner_succeeded = function
   | Field_vector_return_wrong_domain
   | Boolean_vector_return_count_mismatch
   | Boolean_vector_return_wrong_domain
+  | Vector_includes_count_mismatch
+  | Vector_includes_short_element
+  | Vector_includes_element_wrong_domain
+  | Vector_includes_needle_short
+  | Vector_includes_needle_wrong_domain
   | Boolean_vector_includes_count_mismatch
   | Boolean_vector_includes_element_wrong_domain
   | Boolean_vector_includes_needle_wrong_domain
@@ -1535,6 +1567,12 @@ let scenario_replay_input_validation_status = function
   | Boolean_vector_return_count_mismatch
   | Boolean_vector_return_wrong_domain ->
       Some "replay-input-validation-failed"
+  | Vector_includes_count_mismatch
+  | Vector_includes_short_element
+  | Vector_includes_element_wrong_domain
+  | Vector_includes_needle_short
+  | Vector_includes_needle_wrong_domain ->
+      Some "replay-input-validation-failed"
   | Boolean_vector_includes_count_mismatch
   | Boolean_vector_includes_element_wrong_domain
   | Boolean_vector_includes_needle_wrong_domain ->
@@ -1628,6 +1666,11 @@ let scenario_replay_input_top_level_shape_status = function
   | Field_vector_return_wrong_domain
   | Boolean_vector_return_count_mismatch
   | Boolean_vector_return_wrong_domain
+  | Vector_includes_count_mismatch
+  | Vector_includes_short_element
+  | Vector_includes_element_wrong_domain
+  | Vector_includes_needle_short
+  | Vector_includes_needle_wrong_domain
   | Boolean_vector_includes_count_mismatch
   | Boolean_vector_includes_element_wrong_domain
   | Boolean_vector_includes_needle_wrong_domain
@@ -1719,6 +1762,11 @@ let scenario_replay_input_section_shape_status = function
   | Field_vector_return_wrong_domain
   | Boolean_vector_return_count_mismatch
   | Boolean_vector_return_wrong_domain
+  | Vector_includes_count_mismatch
+  | Vector_includes_short_element
+  | Vector_includes_element_wrong_domain
+  | Vector_includes_needle_short
+  | Vector_includes_needle_wrong_domain
   | Boolean_vector_includes_count_mismatch
   | Boolean_vector_includes_element_wrong_domain
   | Boolean_vector_includes_needle_wrong_domain
@@ -1784,7 +1832,13 @@ let scenario_contract = function
   | Boolean_vector_return_count_mismatch
   | Boolean_vector_return_wrong_domain ->
       boolean_vector_return_contract_name
-  | Verified_vector_includes_success -> vector_includes_contract_name
+  | Verified_vector_includes_success
+  | Vector_includes_count_mismatch
+  | Vector_includes_short_element
+  | Vector_includes_element_wrong_domain
+  | Vector_includes_needle_short
+  | Vector_includes_needle_wrong_domain ->
+      vector_includes_contract_name
   | Verified_uint_vector_includes_success -> uint_vector_includes_contract_name
   | Verified_field_vector_includes_success ->
       field_vector_includes_contract_name
@@ -1942,7 +1996,12 @@ let model_program_for_replay_scenario = function
   | Boolean_vector_return_count_mismatch
   | Boolean_vector_return_wrong_domain ->
       Some (Generated_model.midnight_boolean_vector_return_program ())
-  | Verified_vector_includes_success ->
+  | Verified_vector_includes_success
+  | Vector_includes_count_mismatch
+  | Vector_includes_short_element
+  | Vector_includes_element_wrong_domain
+  | Vector_includes_needle_short
+  | Vector_includes_needle_wrong_domain ->
       Some (Generated_model.midnight_vector_includes_program ())
   | Verified_uint_vector_includes_success ->
       Some (Generated_model.midnight_uint_vector_includes_program ())
@@ -2225,6 +2284,36 @@ let scenario_expectation = function
         "official-proof-runner-replay-missing-boolean:input-adapter:entryArguments:flags.element2",
         "blocked-before-runner-invocation",
         false )
+  | Vector_includes_count_mismatch ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:allowed_keys",
+        "blocked-before-runner-invocation",
+        false )
+  | Vector_includes_short_element ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:allowed_keys.element2",
+        "blocked-before-runner-invocation",
+        false )
+  | Vector_includes_element_wrong_domain ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-missing-bytes-hex:input-adapter:entryArguments:allowed_keys.element2",
+        "blocked-before-runner-invocation",
+        false )
+  | Vector_includes_needle_short ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:account_key",
+        "blocked-before-runner-invocation",
+        false )
+  | Vector_includes_needle_wrong_domain ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-missing-bytes-hex:input-adapter:entryArguments:account_key",
+        "blocked-before-runner-invocation",
+        false )
   | Boolean_vector_includes_count_mismatch ->
       ( "proof-runner-replay-input-validation-failed",
         "input-adapter",
@@ -2431,6 +2520,11 @@ let scenario_missing_digest_fields = function
   | Field_vector_return_wrong_domain
   | Boolean_vector_return_count_mismatch
   | Boolean_vector_return_wrong_domain
+  | Vector_includes_count_mismatch
+  | Vector_includes_short_element
+  | Vector_includes_element_wrong_domain
+  | Vector_includes_needle_short
+  | Vector_includes_needle_wrong_domain
   | Boolean_vector_includes_count_mismatch
   | Boolean_vector_includes_element_wrong_domain
   | Boolean_vector_includes_needle_wrong_domain
@@ -2627,6 +2721,14 @@ let scenario_expected_machine_diagnostics scenario =
       default ~section:"entryArguments" ~name:"flags" ()
   | Boolean_vector_return_wrong_domain ->
       default ~section:"entryArguments" ~name:"flags.element2" ()
+  | Vector_includes_count_mismatch ->
+      default ~section:"entryArguments" ~name:"allowed_keys" ()
+  | Vector_includes_short_element
+  | Vector_includes_element_wrong_domain ->
+      default ~section:"entryArguments" ~name:"allowed_keys.element2" ()
+  | Vector_includes_needle_short
+  | Vector_includes_needle_wrong_domain ->
+      default ~section:"entryArguments" ~name:"account_key" ()
   | Boolean_vector_includes_count_mismatch ->
       default ~section:"entryArguments" ~name:"flags" ()
   | Boolean_vector_includes_element_wrong_domain ->
@@ -2774,6 +2876,11 @@ let scenario_for_iteration seed iteration =
   | 105 -> Vector_index_element_wrong_domain
   | 106 -> Vector_index_index_negative
   | 107 -> Vector_index_index_wrong_domain
+  | 108 -> Vector_includes_count_mismatch
+  | 109 -> Vector_includes_short_element
+  | 110 -> Vector_includes_element_wrong_domain
+  | 111 -> Vector_includes_needle_short
+  | 112 -> Vector_includes_needle_wrong_domain
   | _ -> failwith "scenario_for_iteration index outside scenario_count"
 
 let all_scenarios =
@@ -2855,6 +2962,11 @@ let all_scenarios =
     Boolean_vector_return_count_mismatch;
     Boolean_vector_return_wrong_domain;
     Verified_vector_includes_success;
+    Vector_includes_count_mismatch;
+    Vector_includes_short_element;
+    Vector_includes_element_wrong_domain;
+    Vector_includes_needle_short;
+    Vector_includes_needle_wrong_domain;
     Verified_uint_vector_includes_success;
     Verified_field_vector_includes_success;
     Verified_boolean_vector_includes_success;
@@ -3147,6 +3259,11 @@ let expected_ledger_replay_row = function
   | Boolean_vector_return_count_mismatch
   | Boolean_vector_return_wrong_domain
   | Verified_vector_includes_success
+  | Vector_includes_count_mismatch
+  | Vector_includes_short_element
+  | Vector_includes_element_wrong_domain
+  | Vector_includes_needle_short
+  | Vector_includes_needle_wrong_domain
   | Verified_uint_vector_includes_success
   | Verified_field_vector_includes_success
   | Verified_boolean_vector_includes_success
@@ -3216,7 +3333,9 @@ let model_scenario_allows_entry_domain_mismatch (scenario : Model.scenario) =
       || String.equal failure.diagnostic_code
            "official-proof-runner-replay-missing-integer"
       || String.equal failure.diagnostic_code
-           "official-proof-runner-replay-missing-boolean")
+           "official-proof-runner-replay-missing-boolean"
+      || String.equal failure.diagnostic_code
+           "official-proof-runner-replay-missing-bytes-hex")
   | Model.Expect_success _ -> false
 
 let assert_model_owned_ledger_replay_row scenario compact_name boundary_kind =
@@ -3551,6 +3670,11 @@ let expected_entry_argument_replay_row = function
   | Verified_runtime_unstring_pointer_success
   | Verified_fixed_byte_index_success
   | Verified_vector_includes_success
+  | Vector_includes_count_mismatch
+  | Vector_includes_short_element
+  | Vector_includes_element_wrong_domain
+  | Vector_includes_needle_short
+  | Vector_includes_needle_wrong_domain
   | Verified_uint_vector_includes_success
   | Verified_field_vector_includes_success
   | Verified_boolean_vector_includes_success
@@ -4272,10 +4396,20 @@ let assert_vector_return_replay_input_rows scenario json =
 let assert_vector_includes_replay_input_rows scenario json =
   let expected_rows, vector_row =
     match scenario with
-    | Verified_vector_includes_success ->
+    | Verified_vector_includes_success
+    | Vector_includes_count_mismatch
+    | Vector_includes_short_element
+    | Vector_includes_element_wrong_domain
+    | Vector_includes_needle_short ->
         ( [
             ("allowed_keys", "vector", "Vector<Bytes<32>>", "vectorElements");
             ("account_key", "bytes", "Bytes<32>", "bytesHex");
+          ],
+          ("allowed_keys", "Vector<Bytes<32>>", "Bytes<32>", "bytes") )
+    | Vector_includes_needle_wrong_domain ->
+        ( [
+            ("allowed_keys", "vector", "Vector<Bytes<32>>", "vectorElements");
+            ("account_key", "bytes", "Bytes<32>", "integer");
           ],
           ("allowed_keys", "Vector<Bytes<32>>", "Bytes<32>", "bytes") )
     | Verified_uint_vector_includes_success ->
@@ -10360,7 +10494,15 @@ let assert_generated_model_skeleton () =
   | _ ->
       failwith "midnight vector membership model must contain two declarations");
   assert_model_scenario_names "midnight vector membership scenarios"
-    [ "verified-vector-includes-success" ] vector_includes;
+    [
+      "verified-vector-includes-success";
+      "vector-includes-count-mismatch";
+      "vector-includes-short-element";
+      "vector-includes-element-wrong-domain";
+      "vector-includes-needle-short";
+      "vector-includes-needle-wrong-domain";
+    ]
+    vector_includes;
   assert_entry_scenario_inputs "midnight vector membership scenarios"
     vector_includes "verified-vector-includes-success"
     [
@@ -10370,6 +10512,39 @@ let assert_generated_model_skeleton () =
           "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"
       );
     ];
+  assert_entry_scenario_inputs "midnight vector membership scenarios"
+    vector_includes "vector-includes-count-mismatch"
+    [
+      ("allowed_keys", `Vector_count 2);
+      ( "account_key",
+        `Bytes_hex
+          "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"
+      );
+    ];
+  assert_entry_scenario_inputs "midnight vector membership scenarios"
+    vector_includes "vector-includes-short-element"
+    [
+      ("allowed_keys", `Vector_count 3);
+      ( "account_key",
+        `Bytes_hex
+          "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"
+      );
+    ];
+  assert_entry_scenario_inputs "midnight vector membership scenarios"
+    vector_includes "vector-includes-element-wrong-domain"
+    [
+      ("allowed_keys", `Vector_count 3);
+      ( "account_key",
+        `Bytes_hex
+          "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"
+      );
+    ];
+  assert_entry_scenario_inputs "midnight vector membership scenarios"
+    vector_includes "vector-includes-needle-short"
+    [ ("allowed_keys", `Vector_count 3); ("account_key", `Bytes_hex "00") ];
+  assert_entry_scenario_inputs "midnight vector membership scenarios"
+    vector_includes "vector-includes-needle-wrong-domain"
+    [ ("allowed_keys", `Vector_count 3); ("account_key", `Integer 7) ];
   let uint_vector_includes = Model.midnight_uint_vector_includes_program () in
   assert_model_ids_nonempty "midnight uint vector membership model"
     uint_vector_includes;
@@ -21861,7 +22036,12 @@ let replay_program_for_scenario = function
       parse_rendered_source "malformed Boolean vector return model"
         (render_positive_or_fail "malformed Boolean vector return model"
            (Model.midnight_boolean_vector_return_program ()))
-  | Verified_vector_includes_success ->
+  | Verified_vector_includes_success
+  | Vector_includes_count_mismatch
+  | Vector_includes_short_element
+  | Vector_includes_element_wrong_domain
+  | Vector_includes_needle_short
+  | Vector_includes_needle_wrong_domain ->
       parse_rendered_source "verified vector membership model"
         (render_positive_or_fail "verified vector membership model"
            (Model.midnight_vector_includes_program ()))
@@ -22184,7 +22364,13 @@ let abi_generated_single_replay_input scenario abi =
   | Verified_boolean_vector_return_success
   | Boolean_vector_return_count_mismatch
   | Boolean_vector_return_wrong_domain
-  | Verified_vector_includes_success | Verified_uint_vector_includes_success
+  | Verified_vector_includes_success
+  | Vector_includes_count_mismatch
+  | Vector_includes_short_element
+  | Vector_includes_element_wrong_domain
+  | Vector_includes_needle_short
+  | Vector_includes_needle_wrong_domain
+  | Verified_uint_vector_includes_success
   | Verified_field_vector_includes_success
   | Verified_boolean_vector_includes_success
   | Boolean_vector_includes_count_mismatch
@@ -22422,6 +22608,11 @@ let compile_midnight_replay_scenario scenario iteration =
     | Field_vector_return_wrong_domain
     | Boolean_vector_return_count_mismatch
     | Boolean_vector_return_wrong_domain
+    | Vector_includes_count_mismatch
+    | Vector_includes_short_element
+    | Vector_includes_element_wrong_domain
+    | Vector_includes_needle_short
+    | Vector_includes_needle_wrong_domain
     | Boolean_vector_includes_count_mismatch
     | Boolean_vector_includes_element_wrong_domain
     | Boolean_vector_includes_needle_wrong_domain
@@ -22487,6 +22678,11 @@ let compile_midnight_replay_scenario scenario iteration =
     | Verified_field_vector_return_success
     | Verified_boolean_vector_return_success
     | Verified_vector_includes_success
+    | Vector_includes_count_mismatch
+    | Vector_includes_short_element
+    | Vector_includes_element_wrong_domain
+    | Vector_includes_needle_short
+    | Vector_includes_needle_wrong_domain
     | Verified_uint_vector_includes_success
     | Verified_field_vector_includes_success
     | Verified_boolean_vector_includes_success
@@ -23118,7 +23314,13 @@ let assert_replay_artifact scenario json =
   | Boolean_vector_return_count_mismatch
   | Boolean_vector_return_wrong_domain ->
       assert_vector_return_replay_input_rows scenario json
-  | Verified_vector_includes_success | Verified_uint_vector_includes_success
+  | Verified_vector_includes_success
+  | Vector_includes_count_mismatch
+  | Vector_includes_short_element
+  | Vector_includes_element_wrong_domain
+  | Vector_includes_needle_short
+  | Vector_includes_needle_wrong_domain
+  | Verified_uint_vector_includes_success
   | Verified_field_vector_includes_success
   | Verified_boolean_vector_includes_success
   | Boolean_vector_includes_count_mismatch
@@ -23358,6 +23560,11 @@ let assert_replay_artifact scenario json =
   | Field_vector_return_wrong_domain
   | Boolean_vector_return_count_mismatch
   | Boolean_vector_return_wrong_domain
+  | Vector_includes_count_mismatch
+  | Vector_includes_short_element
+  | Vector_includes_element_wrong_domain
+  | Vector_includes_needle_short
+  | Vector_includes_needle_wrong_domain
   | Boolean_vector_includes_count_mismatch
   | Boolean_vector_includes_element_wrong_domain
   | Boolean_vector_includes_needle_wrong_domain

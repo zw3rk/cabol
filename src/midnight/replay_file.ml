@@ -4538,6 +4538,28 @@ let proof_runner_raw_expectations =
       "replay-input-validation-failed";
     proof_runner_verified ~scenario:"verified-vector-includes-success"
       "PURE-VECTOR-INCLUDES-OFFICIAL";
+    proof_runner_input_failure ~scenario:"vector-includes-count-mismatch"
+      "PURE-VECTOR-INCLUDES-OFFICIAL" "input-adapter"
+      "official-proof-runner-replay-vector-count-mismatch:input-adapter:entryArguments:allowed_keys"
+      "replay-input-validation-failed";
+    proof_runner_input_failure ~scenario:"vector-includes-short-element"
+      "PURE-VECTOR-INCLUDES-OFFICIAL" "input-adapter"
+      "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:allowed_keys.element2"
+      "replay-input-validation-failed";
+    proof_runner_input_failure
+      ~scenario:"vector-includes-element-wrong-domain"
+      "PURE-VECTOR-INCLUDES-OFFICIAL" "input-adapter"
+      "official-proof-runner-replay-missing-bytes-hex:input-adapter:entryArguments:allowed_keys.element2"
+      "replay-input-validation-failed";
+    proof_runner_input_failure ~scenario:"vector-includes-needle-short"
+      "PURE-VECTOR-INCLUDES-OFFICIAL" "input-adapter"
+      "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:account_key"
+      "replay-input-validation-failed";
+    proof_runner_input_failure
+      ~scenario:"vector-includes-needle-wrong-domain"
+      "PURE-VECTOR-INCLUDES-OFFICIAL" "input-adapter"
+      "official-proof-runner-replay-missing-bytes-hex:input-adapter:entryArguments:account_key"
+      "replay-input-validation-failed";
     proof_runner_verified ~scenario:"verified-uint-vector-includes-success"
       "PURE-UINT-VECTOR-INCLUDES-GENERATED";
     proof_runner_verified ~scenario:"verified-field-vector-includes-success"
