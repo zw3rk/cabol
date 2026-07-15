@@ -3928,6 +3928,20 @@ still timed out in generated `CabolBlaster.Optimize` after 300s with no
 `Optimize.olean`. Treat the Nat-literal gate as Bank-01 trace/optimizer
 support, not strict Bank-01 closure or Bank-04 reclassification.
 
+2026-07-15 Bank-04 `runSteps.match_1` and Bank-01 final-branch probes:
+a generated-workspace Bank-04 reducer for `runSteps.match_1` compiled
+through patched `OptimizeApp` and `Basic`, but direct
+`CabolBlaster.Optimize` still timed out under 300s with no
+`Optimize.olean`, so the matcher bridge is not a standalone Bank-04 fix.
+For Bank-01, `CabolBlaster.TheoremsBank01CurrentTrace` built in the
+preserved `/private/tmp/cabol-bank01-natmatch-20260715` workspace and
+showed three final residual `isSuccessful` branches differing only by
+the bank input datum constructor. A scratch theorem copy that skipped
+that datum split reduced the trace to one residual branch, but its real
+`blaster (timeout: 10)` proof still timed out under 300s with no
+theorem `.olean`. Keep Bank-01 on final residual-proof bridge work rather
+than simple theorem branch pruning.
+
 2026-07-05 Bank-01 indexed spent-input follow-up: Blaster theorem syntax
 now accepts `INPUT N AT SCRIPT-HASH ...` slot predicates for script-hash,
 datum-field equality, and lovelace total quantity. Bank-01 uses concrete

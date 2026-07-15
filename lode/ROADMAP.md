@@ -4837,7 +4837,15 @@ dependencies.
   fresh Bank-04 optimize replay in
   `/private/tmp/cabol-bank04-natmatch-20260715/bank-04-lifecycle.blaster`
   still times out in `CabolBlaster.Optimize`. Keep Bank-04 on structural
-  CEK optimizer work, not source Blasterization. A later bank-05
+  CEK optimizer work, not source Blasterization. A later generated
+  Bank-04 `runSteps.match_1` matcher-bridge prototype compiled but still
+  timed out in `CabolBlaster.Optimize` after 300s with no
+  `Optimize.olean`, so do not promote that bridge alone. A later Bank-01
+  theorem trace reduced the final branch set from three bank-input-datum
+  constructor branches to one symbolic branch, but the matching
+  one-branch proof still timed out under 300s; keep Bank-01 on final
+  residual `isSuccessful` proof-bridge work, not simple datum-branch
+  pruning. A later bank-05
   source-pruning pass removed
   proof-only attacker-signature and owner-datum assumptions plus matching
   unused signatory/owner metadata, while keeping the fake-config

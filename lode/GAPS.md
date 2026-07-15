@@ -78,7 +78,19 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `Theorems.olean`. A fresh Bank-04 optimize replay in
 > `/private/tmp/cabol-bank04-natmatch-20260715/bank-04-lifecycle.blaster`
 > still timed out in generated `CabolBlaster.Optimize` after 300s, so
-> Bank-04 remains optimizer-scale CEK residual work;
+> Bank-04 remains optimizer-scale CEK residual work. A follow-up
+> generated-workspace Bank-04 `runSteps.match_1` reducer prototype
+> compiled but still timed out in `CabolBlaster.Optimize` after 300s with
+> no `Optimize.olean`; do not promote that matcher bridge by itself.
+> A Bank-01 final-theorem trace copy in
+> `/private/tmp/cabol-bank01-natmatch-20260715/bank-01-deposit.blaster`
+> showed the theorem prelude reaches three residual `isSuccessful`
+> branches, all differing only by the bank input datum constructor. A
+> scratch copy that left that datum symbolic reduced the trace to one
+> residual branch, but the matching `blaster (timeout: 10)` proof copy
+> still timed out under a 300s shell cap with no theorem `.olean`; simple
+> bank-input-datum branch pruning is proof-shape progress, not Bank-01
+> closure.
 > Bank-09's
 > residual-error proof is now
 > classified as a hand-isolated negative control, and a scratch
