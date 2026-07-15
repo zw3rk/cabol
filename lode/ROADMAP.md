@@ -3745,6 +3745,18 @@ dependencies.
   `Prepared.olean`. Keep Bank-01 on prep/optimizer structural scale; do
   not route it to final-theorem work until that structural payload is
   reduced.
+  A later fresh current-run replay in
+  `/private/tmp/cabol-bank01-current-run-20260715b/bank-01-deposit.blaster`
+  rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
+  in generated `CabolBlaster.Optimize` under 300s at
+  `progress@35159000`. The current hot heads are CEK execution shapes
+  (`step.match_3`, `evaluateBuiltinFunction.match_1`,
+  `ifBoundOtherwiseError`, `runSteps`, and `runSteps.match_1`), not the
+  older broad Data-list lead. A scratch exact
+  `ifBoundOtherwiseError.match_1` / direct-app reducer compiled with an
+  `optimizeAppAux` hook but still timed out under 300s; do not promote it
+  alone. The next Bank-01 pass should design a broader CEK
+  step/builtin/runSteps residual strategy.
   Bank 07 now carries the corresponding deposit-flow/account-balance
   runtime guards in its theorem witness: bank input/output lovelace,
   non-negative bank delta, updated-account equality, and non-negative
@@ -4808,7 +4820,15 @@ dependencies.
   environments/frames, and TxInfo serializer workers. Keep the next
   Bank-04 work on structural optimizer/proof-shape reduction shared with
   Bank-01/05/10, not source-Blasterization or another bounded-tail
-  theorem split. A later bank-05
+  theorem split. A later fresh current-run replay in
+  `/private/tmp/cabol-bank04-current-run-20260715b/bank-04-lifecycle.blaster`
+  rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
+  in generated `CabolBlaster.Optimize` under 300s at
+  `progress@25204000`, with hot heads now led by `step.match_3`,
+  `ifBoundOtherwiseError`, `evaluateBuiltinFunction.match_1`,
+  `runSteps.match_1`, and `runSteps`. Treat this as the same CEK
+  step/builtin/runSteps residual class as Bank-01 rather than another
+  shallow Data-list or source-Blasterization pass. A later bank-05
   source-pruning pass removed
   proof-only attacker-signature and owner-datum assumptions plus matching
   unused signatory/owner metadata, while keeping the fake-config

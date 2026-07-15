@@ -47,29 +47,29 @@
 > redeemer-field splitting; a current 2026-07-09 redeemer-split scratch
 > normalized the Bank-00 field facts but still left the same two
 > signatory op-2 residual anchors and timed out under a 600s proof cap;
-> a fresh 2026-07-15 Bank-01 optimize trace in
-> `/private/tmp/cabol-bank01-current-trace-20260715/bank-01-deposit.blaster`
-> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations` for the current
-> nonrecursive 86,899-byte / 1,069-line / 157-builtin profile, then
-> timed out in generated `CabolBlaster.Optimize` after 300s. The last
-> complete profile reached `progress@29971000`, with 5.16M
-> function-property checks, 2.58M opaque fallbacks, and 2.69M
-> structural-cache stores; 2,505 structural app-traversal samples and
-> 329 opaque-fallback samples again point at `List.cons`, Data
-> constructors/wrappers, CEK environments/frames, and TxInfo projections.
-> Bank-01 remains structural optimizer/proof-shape scale, not source
-> Blasterization;
-> a fresh 2026-07-15 Bank-04 optimize trace in
-> `/private/tmp/cabol-bank04-current-trace-20260715/bank-04-lifecycle.blaster`
-> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations` for the current
-> nonrecursive 126,806-byte / 1,547-line / 220-builtin profile, then
-> timed out in generated `CabolBlaster.Optimize` after 300s. The final
-> profile reached `progress@27427000` with 4.73M function-property
-> checks, 2.36M opaque fallbacks, and 2.47M structural-cache stores; app
-> traversal and opaque-fallback samples are dominated by `List.cons`,
-> `Data.Constr`/`Data.Map`/`Data.List`, CEK `VCon` environments/frames,
-> and TxInfo serializer workers. Bank-04 remains structural
-> optimizer/proof-shape scale, not missing source Blasterization. A fresh
+> fresh 2026-07-15 current-run Bank-01 and Bank-04 optimize replays in
+> `/private/tmp/cabol-bank01-current-run-20260715b/bank-01-deposit.blaster`
+> and
+> `/private/tmp/cabol-bank04-current-run-20260715b/bank-04-lifecycle.blaster`
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
+> in generated `CabolBlaster.Optimize` after 300s. Bank-01 reached
+> `progress@35159000` for the current nonrecursive 86,899-byte /
+> 1,069-line / 157-builtin profile, with app traversal led by
+> `CekMachine.step.match_3` (825), `evaluateBuiltinFunction.match_1`
+> (242), `ifBoundOtherwiseError` (234), `runSteps` (187), and
+> `runSteps.match_1` (167). Bank-04 reached `progress@25204000` for the
+> current nonrecursive 126,806-byte / 1,547-line / 220-builtin profile,
+> with app traversal led by `CekMachine.step.match_3` (627),
+> `ifBoundOtherwiseError` (182), `evaluateBuiltinFunction.match_1` (165),
+> `runSteps.match_1` (143), and `runSteps` (127). Both are now classified
+> as CEK optimizer/proof-shape scale, not missing source-level
+> Blasterization or malformed theorem generation. A scratch
+> `ifBoundOtherwiseError.match_1` / direct-app reducer compiled in the
+> Bank-01 workspace, but direct `CabolBlaster.Optimize` still timed out
+> after 300s with no `Optimize.olean`; the narrow matcher count dropped,
+> but `step.match_3`, builtin evaluation, direct `ifBoundOtherwiseError`,
+> and `runSteps.match_1` still dominated. Do not promote that reducer
+> alone. A fresh
 > 2026-07-15 Bank-05 optimize trace in
 > `/private/tmp/cabol-bank05-current-trace-20260715/bank-05-misconfiguration.blaster`
 > likewise rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations` for
@@ -3381,6 +3381,23 @@ TxInfo serializer workers (`txInfoInputsToListData`,
 structural optimizer/proof-shape class as Bank-01/05/10 under the
 current runner, not source-level Blasterization or a malformed theorem.
 
+2026-07-15 Bank-04 current-run CEK profile: a fresh non-reused replay in
+`/private/tmp/cabol-bank04-current-run-20260715b/bank-04-lifecycle.blaster`
+with `BLASTER_LAKE_PREP_CEK=1`, `BLASTER_LAKE_REUSE=0`,
+`BLASTER_LAKE_OPT_TRACE=1`, and a 300s target cap rebuilt `Spec`,
+prep-CEK `Prepared`, and `Obligations`, then timed out in generated
+`CabolBlaster.Optimize` with no `Optimize.olean`. The fresh profile
+reached `progress@25204000`, with `init` 6.64M, implicit app traversal
+14.52M, explicit app traversal 3.43M, `funProp` 1.47M calls / 1.25M
+misses, 552k opaque fallbacks, and 243k structural-cache stores. Hot app
+traversal is now led by CEK execution heads: `CekMachine.step.match_3`
+(627), `ifBoundOtherwiseError` (182), `evaluateBuiltinFunction.match_1`
+(165), `runSteps.match_1` (143), `ifBoundOtherwiseError.match_1` (129),
+`List.cons` (128), and `runSteps` (127). Treat the older broad
+Data/List structural lead as superseded for the current runner; Bank-04
+needs a broader exact CEK `step`/builtin/`runSteps` residual strategy,
+not another source-Blasterization or shallow Data-list compaction retry.
+
 2026-07-03 bank-04 optimizer check: a fresh
 `/tmp/cabol-bank04-proof-scratch` run rebuilt Bank-04 `Spec`,
 `Prepared`, `Obligations`, and `Diagnostics`; warmed `Prepared` replay
@@ -3850,6 +3867,32 @@ timed out and produced no `Prepared.olean`. Treat this as additional
 evidence that Bank-01 remains on prep/optimizer structural scale for the
 full 86,899-byte profile; do not chase a final theorem or source
 Blasterization path before reducing that structural payload.
+
+2026-07-15 Bank-01 current-run CEK profile and environment-lookup
+negative probe: a fresh non-reused replay in
+`/private/tmp/cabol-bank01-current-run-20260715b/bank-01-deposit.blaster`
+with `BLASTER_LAKE_PREP_CEK=1`, `BLASTER_LAKE_REUSE=0`,
+`BLASTER_LAKE_OPT_TRACE=1`, and a 300s target cap rebuilt `Spec`,
+prep-CEK `Prepared`, and `Obligations`, then timed out in generated
+`CabolBlaster.Optimize` with no `Optimize.olean`. The current runner
+profile reached `progress@35159000` with `init` 9.32M, implicit app
+traversal 20.27M, explicit app traversal 4.74M, `funProp` 1.99M calls /
+1.70M misses, 736k opaque fallbacks, and 311k structural-cache stores.
+The hot app-traversal heads are now CEK-centric:
+`CekMachine.step.match_3` (825), `evaluateBuiltinFunction.match_1` (242),
+`ifBoundOtherwiseError` (234), `Blaster.dite'` (217), `List.cons` (190),
+`runSteps` (187), and `runSteps.match_1` (167). A scratch-only exact
+`ifBoundOtherwiseError.match_1` / direct `ifBoundOtherwiseError` reducer
+compiled in the same generated Blaster package, including a lower-level
+`optimizeAppAux` hook, but direct traced `CabolBlaster.Optimize` still
+timed out after 300s with no `Optimize.olean`; the final scratch profile
+reached only `progress@30688000` after dependency replay and remained led
+by `step.match_3` (736), `evaluateBuiltinFunction.match_1` (233), direct
+`ifBoundOtherwiseError` (213), `runSteps.match_1` (183), and `runSteps`
+(157), while the exact `ifBoundOtherwiseError.match_1` samples fell to
+15. Do not promote that environment-lookup reducer alone; the next
+Bank-01 work should target the broader CEK `step`/builtin/`runSteps`
+residual strategy, not a typed Data-list or single env-lookup shortcut.
 
 2026-07-05 Bank-01 indexed spent-input follow-up: Blaster theorem syntax
 now accepts `INPUT N AT SCRIPT-HASH ...` slot predicates for script-hash,

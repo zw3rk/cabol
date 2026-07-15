@@ -39,16 +39,23 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > matching signatory-split proof timed out under 600s. The remaining
 > bridge is the concrete `dbi_12` output/data/value continuation or a
 > materially deeper semantic helper;
-> a fresh 2026-07-15 Bank-01 optimize trace in
-> `/private/tmp/cabol-bank01-current-trace-20260715/bank-01-deposit.blaster`
+> fresh 2026-07-15 current-run Bank-01 and Bank-04 optimize replays in
+> `/private/tmp/cabol-bank01-current-run-20260715b/bank-01-deposit.blaster`
+> and
+> `/private/tmp/cabol-bank04-current-run-20260715b/bank-04-lifecycle.blaster`
 > rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
-> in generated `CabolBlaster.Optimize` after 300s for the current
-> nonrecursive 86,899-byte / 1,069-line / 157-builtin profile. The last
-> complete profile reached `progress@29971000`, with 5.16M
-> function-property checks, 2.58M opaque fallbacks, 2.69M
-> structural-cache stores, and app/fallback samples dominated by the same
-> `List.cons` / Data / CEK environment-frame / TxInfo projection family.
-> Bank-01 is structural optimizer/proof-shape scale, not source
+> in generated `CabolBlaster.Optimize` after 300s. Bank-01 reached
+> `progress@35159000` for the current nonrecursive 86,899-byte /
+> 1,069-line / 157-builtin profile, with app traversal led by
+> `CekMachine.step.match_3`, `evaluateBuiltinFunction.match_1`,
+> `ifBoundOtherwiseError`, `runSteps`, and `runSteps.match_1`. Bank-04
+> reached `progress@25204000` for the current nonrecursive 126,806-byte /
+> 1,547-line / 220-builtin profile, with the same CEK-step/builtin/runSteps
+> family dominant. A scratch Bank-01 `ifBoundOtherwiseError.match_1` /
+> direct-app reducer compiled, but direct `CabolBlaster.Optimize` still
+> timed out after 300s with no `Optimize.olean`; it reduced only the narrow
+> matcher samples and left broader CEK execution heads dominant. Bank-01
+> and Bank-04 are CEK optimizer/proof-shape scale, not source
 > Blasterization;
 > Bank-09's
 > residual-error proof is now
@@ -2009,6 +2016,20 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `CabolBlaster.Prepared` under a 300s cap also timed out with no
 > `Prepared.olean`. This keeps Bank-01 on prep/optimizer structural scale,
 > not final theorem closure or missing source Blasterization.
+> A fresh current-run Bank-01 optimize replay in
+> `/private/tmp/cabol-bank01-current-run-20260715b/bank-01-deposit.blaster`
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
+> in `CabolBlaster.Optimize` under 300s at `progress@35159000`. The hot
+> app traversal is now CEK-centric (`step.match_3`,
+> `evaluateBuiltinFunction.match_1`, `ifBoundOtherwiseError`, `runSteps`,
+> and `runSteps.match_1`) rather than the older broad Data-list profile.
+> A scratch exact `ifBoundOtherwiseError.match_1` / direct-app reducer
+> compiled, including a lower-level `optimizeAppAux` hook, but a traced
+> direct `Optimize` replay still timed out under 300s with no
+> `Optimize.olean`; only the narrow matcher samples dropped. Do not
+> productize that reducer alone or route the next pass to typed Data-list
+> compaction; target a broader CEK `step`/builtin/`runSteps` residual
+> strategy.
 > A bank-07 guard-aligned
 > theorem witness now carries the deposit-flow/account-balance runtime
 > guards and also still times out in `CabolBlaster.Theorems` after 300s.
@@ -2243,6 +2264,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > TxInfo serializer workers; no new narrow source theorem or residual
 > bridge appears. Keep Bank-04 grouped with Bank-01/05/10 structural
 > optimizer/proof-shape scale.
+> A fresh current-run Bank-04 optimize replay in
+> `/private/tmp/cabol-bank04-current-run-20260715b/bank-04-lifecycle.blaster`
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out in
+> `CabolBlaster.Optimize` under 300s at `progress@25204000`. The current
+> hot heads are `step.match_3`, `ifBoundOtherwiseError`,
+> `evaluateBuiltinFunction.match_1`, `runSteps.match_1`, and `runSteps`.
+> Keep Bank-04 on the same broader CEK residual strategy as Bank-01; do
+> not reopen source Blasterization or shallow Data-list compaction.
 > A later bank-05 source-pruning pass removed proof-only
 > attacker-signature and owner-datum assumptions plus matching unused
 > signatory/owner metadata while keeping the fake-config exploit shape.
