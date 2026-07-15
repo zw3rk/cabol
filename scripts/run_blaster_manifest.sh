@@ -1061,6 +1061,9 @@ patch_proof_fastpath() {
      grep -qF "def cabolIfThenElseDelayStack?" "$opt_app" && \
      grep -qF "def cabolBoundedValueOfAssetElse?" "$opt_app" && \
      grep -qF "def cabolBoundedValueOfAssetNullListSuccess?" "$opt_app" && \
+     grep -qF "def cabolWhnfObservedBuiltinEta?" "$opt_app" && \
+     grep -qF "def cabolReduceCekArgGuardApp?" "$opt_app" && \
+     grep -qF "def cabolWhnfReturnDispatchState?" "$opt_app" && \
      grep -qF "def cabolReduceStepMatchAppWhnf?" "$opt_app" && \
      grep -qF "def cabolReduceStepApp?" "$opt_app" && \
      grep -qF "def cabolReduceRunStepsMatchAppWhnf?" "$opt_app" && \
@@ -1122,6 +1125,9 @@ patch_proof_fastpath() {
      grep -qF "def cabolIfThenElseDelayStack?" "$opt_app" || \
      grep -qF "def cabolBoundedValueOfAssetElse?" "$opt_app" || \
      grep -qF "def cabolBoundedValueOfAssetNullListSuccess?" "$opt_app" || \
+     grep -qF "def cabolWhnfObservedBuiltinEta?" "$opt_app" || \
+     grep -qF "def cabolReduceCekArgGuardApp?" "$opt_app" || \
+     grep -qF "def cabolWhnfReturnDispatchState?" "$opt_app" || \
      grep -qF "def cabolReduceStepMatchAppWhnf?" "$opt_app" || \
      grep -qF "def cabolReduceStepApp?" "$opt_app" || \
      grep -qF "def cabolReduceRunStepsMatchAppWhnf?" "$opt_app" || \
@@ -1409,6 +1415,18 @@ private def cabolStepMatch3Name : Name :=
 
 private def cabolEvalBuiltinName : Name :=
   cabolName ["PlutusCore", "UPLC", "CekMachine", "evalBuiltin"]
+
+private def cabolIfArgVOtherwiseErrorName : Name :=
+  cabolName ["PlutusCore", "UPLC", "CekMachine", "ifArgVOtherwiseError"]
+
+private def cabolIfArgVOtherwiseErrorMatch1Name : Name :=
+  Name.append cabolIfArgVOtherwiseErrorName `match_1
+
+private def cabolIfArgQOtherwiseErrorName : Name :=
+  cabolName ["PlutusCore", "UPLC", "CekMachine", "ifArgQOtherwiseError"]
+
+private def cabolIfArgQOtherwiseErrorMatch1Name : Name :=
+  Name.append cabolIfArgQOtherwiseErrorName `match_1
 
 private def cabolEvaluateBuiltinFunctionName : Name :=
   cabolName ["PlutusCore", "UPLC", "BuiltinFunctions", "Evaluate", "evaluateBuiltinFunction"]
@@ -4368,6 +4386,50 @@ private partial def cabolEvalBuiltinState? (_semantics stack b values : Expr) : 
           else
             none
 
+partial def cabolReduceCekArgGuardApp? (f : Expr) (args : Array Expr) : Option Expr :=
+  if cabolHasHead f cabolIfArgVOtherwiseErrorName && args.size == 2 then
+    match args[0]?, args[1]? with
+    | some state, some arg =>
+        if cabolHasHead arg cabolExpectedBuiltinArgArgVName then
+          some state
+        else if cabolHasHead arg cabolExpectedBuiltinArgArgQName then
+          some (mkConst cabolStateErrorName)
+        else
+          none
+    | _, _ => none
+  else if cabolHasHead f cabolIfArgQOtherwiseErrorName && args.size == 2 then
+    match args[0]?, args[1]? with
+    | some state, some arg =>
+        if cabolHasHead arg cabolExpectedBuiltinArgArgQName then
+          some state
+        else if cabolHasHead arg cabolExpectedBuiltinArgArgVName then
+          some (mkConst cabolStateErrorName)
+        else
+          none
+    | _, _ => none
+  else if cabolHasHead f cabolIfArgVOtherwiseErrorMatch1Name && args.size == 4 then
+    match args[1]?, args[2]?, args[3]? with
+    | some arg, some onArgV, some onArgQ =>
+        if cabolHasHead arg cabolExpectedBuiltinArgArgVName then
+          some onArgV
+        else if cabolHasHead arg cabolExpectedBuiltinArgArgQName then
+          some onArgQ
+        else
+          none
+    | _, _, _ => none
+  else if cabolHasHead f cabolIfArgQOtherwiseErrorMatch1Name && args.size == 4 then
+    match args[1]?, args[2]?, args[3]? with
+    | some arg, some onArgQ, some onArgV =>
+        if cabolHasHead arg cabolExpectedBuiltinArgArgQName then
+          some onArgQ
+        else if cabolHasHead arg cabolExpectedBuiltinArgArgVName then
+          some onArgV
+        else
+          none
+    | _, _, _ => none
+  else
+    none
+
 partial def cabolReduceEvalBuiltinApp? (f : Expr) (args : Array Expr) : Option Expr :=
   if cabolHasHead f cabolEvalBuiltinName && args.size == 4 then
     match args[0]?, args[1]?, args[2]?, args[3]? with
@@ -4644,6 +4706,80 @@ partial def cabolReduceStepMatchApp? (f : Expr) (args : Array Expr) : Option Exp
           none
     | none => none
 
+private partial def cabolObservedBuiltinEtaTarget? (b : Expr) : Bool :=
+  cabolHasHead b cabolBuiltinFunUnIDataName ||
+  cabolHasHead b cabolBuiltinFunUnMapDataName ||
+  cabolHasHead b cabolBuiltinFunUnConstrDataName ||
+  cabolHasHead b cabolBuiltinFunUnListDataName ||
+  cabolHasHead b cabolBuiltinFunEqualsDataName ||
+  cabolHasHead b cabolBuiltinFunAddIntegerName ||
+  cabolHasHead b cabolBuiltinFunSubtractIntegerName ||
+  cabolHasHead b cabolBuiltinFunEqualsIntegerName ||
+  cabolHasHead b cabolBuiltinFunLessThanIntegerName ||
+  cabolHasHead b cabolBuiltinFunLessThanEqualsIntegerName
+
+private partial def cabolWhnfObservedBuiltinEta? (value : Expr) : TranslateEnvT (Option Expr) := do
+  match cabolVBuiltin? value with
+  | none => return none
+  | some (b, values, eta) =>
+      if !cabolObservedBuiltinEtaTarget? b then
+        return none
+      else
+        let eta' ← whnf eta
+        if exprEq eta' eta then
+          return none
+        else
+          return some (cabolMkVBuiltin b values eta')
+
+private partial def cabolWhnfDispatchValue (value : Expr) : TranslateEnvT Expr := do
+  let value' ← whnf value
+  match ← cabolWhnfObservedBuiltinEta? value' with
+  | some value'' => return value''
+  | none => return value'
+
+partial def cabolWhnfReturnDispatchState? (state : Expr) : TranslateEnvT (Option Expr) := do
+  let state' ← whnf state
+  if cabolHasHead state' cabolStateReturnName then
+    match state'.getAppArgs[0]?, state'.getAppArgs[1]? with
+    | some stack, some value =>
+        let stack' ← whnf stack
+        let value' ← cabolWhnfDispatchValue value
+        let stackNorm ←
+          if cabolHasHead stack' ``List.nil then
+            pure stack'
+          else
+            match cabolExprListCons? stack' with
+            | none => pure stack'
+            | some (frame, rest) =>
+                let frame' ← whnf frame
+                let frameNorm ←
+                  if cabolHasHead frame' cabolFrameRightApplicationOfValueName then
+                    match frame'.getAppArgs[0]? with
+                    | some fn =>
+                        let fn' ← cabolWhnfDispatchValue fn
+                        pure (cabolMkRightApplicationFrame fn')
+                    | none => pure frame'
+                  else if cabolHasHead frame' cabolFrameLeftApplicationToValueName then
+                    match frame'.getAppArgs[0]? with
+                    | some argValue =>
+                        let argValue' ← cabolWhnfDispatchValue argValue
+                        pure (cabolMkLeftApplicationToValueFrame argValue')
+                    | none => pure frame'
+                  else
+                    pure frame'
+                pure (cabolMkFrameListCons frameNorm rest)
+        let stateNorm := cabolMkStateReturn stackNorm value'
+        if exprEq stateNorm state then
+          return none
+        else
+          return some stateNorm
+    | _, _ =>
+        if exprEq state' state then return none else return some state'
+  else if exprEq state' state then
+    return none
+  else
+    return some state'
+
 partial def cabolReduceStepMatchAppWhnf?
     (f : Expr) (args : Array Expr) : TranslateEnvT (Option Expr) := do
   if let some reduced := cabolReduceStepMatchApp? f args then
@@ -4651,11 +4787,9 @@ partial def cabolReduceStepMatchAppWhnf?
   else if cabolHasHead f cabolStepMatch3Name && args.size == 40 then
     match args[1]? with
     | some state =>
-        let state' ← whnf state
-        if exprEq state' state then
-          return none
-        else
-          return cabolReduceStepMatchApp? f (args.set! 1 state')
+        match ← cabolWhnfReturnDispatchState? state with
+        | some state' => return cabolReduceStepMatchApp? f (args.set! 1 state')
+        | none => return none
     | none => return none
   else
     return none
@@ -5345,6 +5479,7 @@ opt_app = replace_once(
   let args ← reorderOperands f args
   if let some e ← cabolReducePlutusIntegerBuiltin? f args then return e
   if let some e ← cabolKnownAtomicToData? (mkAppN f args) then return e
+  if let some e := cabolReduceCekArgGuardApp? f args then return e
   if let some e := cabolReduceEvalBuiltinApp? f args then return e
   if let some e ← cabolReduceStepMatchAppWhnf? f args then return e
   if let some e := cabolReduceStepApp? f args then return e
