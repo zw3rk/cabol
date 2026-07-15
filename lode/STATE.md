@@ -83,7 +83,21 @@
 > moves past the generated `Optimize` blocker under the productized
 > runner, but remains strict proof-open until `CabolBlaster.Theorems`
 > closes; this is reusable CEK optimizer support, not source-level
-> Blasterization work. A fresh
+> Blasterization work. 2026-07-16 Bank-01 runner follow-ups then added
+> safe fresh/full-arity environment-bound builtin recognition, residual
+> list-op success bridges, `Term.Error` CEK handling, symbolic
+> `IfThenElse` state branching, Nat `OfNat.ofNat` fuel recognition, a
+> terminal `Basic` retry for `cabolReduceRunStepsApp?`, and a guarded
+> final-eta `FstPair` / `SndPair` `PairData` CEK projection shortcut.
+> Fresh non-reused replays through
+> `/tmp/cabol-bank01-pair-20260716/bank-01-deposit.blaster` compiled
+> patched `OptimizeApp` / `Basic`, rebuilt `Spec`, prep-CEK `Prepared`,
+> and `Obligations`, then timed out only in `CabolBlaster.Theorems` after
+> the 300s cap. No `Theorems.olean` was produced. The final current
+> reducer state moved to `CekMachine.step.match_3` over
+> `State.Return(... RightApplicationOfValue(VBuiltin UnIData,args=0),
+> value=VCon(Const.Data))`; this is reusable CEK proof support and
+> shape evidence, not Bank-01 closure. A fresh
 > 2026-07-15 Bank-05 optimize trace in
 > `/private/tmp/cabol-bank05-current-trace-20260715/bank-05-misconfiguration.blaster`
 > likewise rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations` for

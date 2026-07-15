@@ -1446,6 +1446,9 @@ private def cabolTermConstTermName : Name :=
 private def cabolTermBuiltinName : Name :=
   cabolName ["PlutusCore", "UPLC", "Term", "Term", "Builtin"]
 
+private def cabolTermErrorName : Name :=
+  cabolName ["PlutusCore", "UPLC", "Term", "Term", "Error"]
+
 private def cabolExpectedArgsName : Name :=
   cabolName ["PlutusCore", "UPLC", "Builtins", "expectedArgs"]
 
@@ -1772,6 +1775,10 @@ private def cabolFalseExpr : Expr :=
 
 private def cabolNatLit? : Expr → Option Nat
   | Expr.lit (Literal.natVal n) => some n
+  | Expr.app (Expr.app (Expr.app (Expr.const ``OfNat.ofNat _) ty)
+      (Expr.lit (Literal.natVal n))) _inst =>
+      if cabolHasHead ty ``Nat then some n else none
+  | Expr.mdata _ body => cabolNatLit? body
   | _ => none
 
 private def cabolListType (elem : Expr) : Expr :=
@@ -2727,6 +2734,31 @@ private def cabolConstPairDataFields? (value : Expr) : Option (Expr × Expr) :=
         none
   | none => none
 
+private def cabolFinalPairDataProjection?
+    (b values eta value : Expr) : Option Expr :=
+  if !cabolHasHead eta cabolExpectedBuiltinArgsOneName then
+    none
+  else
+    match cabolExprListToArray? values with
+    | some oldValues =>
+        if oldValues.size != 0 then
+          none
+        else
+          match cabolConstPairDataFields? value with
+          | some (left, _) =>
+              if cabolHasHead b cabolBuiltinFunFstPairName then
+                some (cabolMkVCon (cabolMkConstData left))
+              else
+                match cabolConstPairDataFields? value with
+                | some (_, right) =>
+                    if cabolHasHead b cabolBuiltinFunSndPairName then
+                      some (cabolMkVCon (cabolMkConstData right))
+                    else
+                      none
+                | none => none
+          | none => none
+    | none => none
+
 private def cabolTermApply? (term : Expr) : Option (Expr × Expr) :=
   if cabolHasHead term cabolTermApplyName then
     match term.getAppArgs[0]?, term.getAppArgs[1]? with
@@ -2787,6 +2819,26 @@ private def cabolTermBuiltinFun? (env term : Expr) : Option Expr :=
         | none => none
     | none => none
 
+private def cabolFreshVBuiltinFun? (value : Expr) : Option Expr :=
+  match cabolVBuiltin? value with
+  | some (b, values, eta) =>
+      match cabolExprListToArray? values with
+      | some valueArray =>
+          if valueArray.size == 0 && exprEq eta (cabolMkExpectedArgs b) then some b else none
+      | none => none
+  | none => none
+
+private def cabolTermFreshBuiltinFun? (env term : Expr) : Option Expr :=
+  if cabolHasHead term cabolTermBuiltinName then
+    term.getAppArgs[0]?
+  else
+    match cabolTermVar? term with
+    | some name =>
+        match cabolLookupVar? env name with
+        | some value => cabolFreshVBuiltinFun? value
+        | none => none
+    | none => none
+
 private partial def cabolTermApplySpine (term : Expr) : Expr × List Expr :=
   match cabolTermApply? term with
   | some (fn, arg) =>
@@ -2795,14 +2847,11 @@ private partial def cabolTermApplySpine (term : Expr) : Expr × List Expr :=
   | none => (term, [])
 
 private def cabolTermBuiltinAppArgsByName?
-    (_env term : Expr) (builtin : Name) : Option (Array Expr) :=
+    (env term : Expr) (builtin : Name) : Option (Array Expr) :=
   let (fn, args) := cabolTermApplySpine term
-  if cabolHasHead fn cabolTermBuiltinName then
-    match fn.getAppArgs[0]? with
-    | some b => if cabolHasHead b builtin then some args.toArray else none
-    | none => none
-  else
-    none
+  match cabolTermFreshBuiltinFun? env fn with
+  | some b => if cabolHasHead b builtin then some args.toArray else none
+  | none => none
 
 mutual
 private partial def cabolTermKnownData? (env term : Expr) : Option Expr :=
@@ -3698,7 +3747,8 @@ private partial def cabolEvalBuiltinSuccess?
             | some (head, _) =>
                 some (cabolContinueValueSuccess eqs remaining stack
                   (cabolMkVCon (cabolMkConstData head)))
-            | none => none
+            | none =>
+                cabolRunDataListOpResidualSuccess? eqs remaining stack (mkNatLit 0) xs
         | none =>
             match cabolConstPairDataList? value with
             | some xs =>
@@ -3706,7 +3756,8 @@ private partial def cabolEvalBuiltinSuccess?
                 | some (head, _) =>
                     some (cabolContinueValueSuccess eqs remaining stack
                       (cabolMkVCon (cabolMkConstPairData head)))
-                | none => none
+                | none =>
+                    cabolRunPairDataListOpResidualSuccess? eqs remaining stack (mkNatLit 0) xs
             | none =>
                 match cabolConstList? value with
                 | some xs =>
@@ -3714,7 +3765,8 @@ private partial def cabolEvalBuiltinSuccess?
                     | some (head, _) =>
                         some (cabolContinueValueSuccess eqs remaining stack
                           (cabolMkVCon head))
-                    | none => none
+                    | none =>
+                        cabolRunConstListOpResidualSuccess? eqs remaining stack (mkNatLit 0) xs
                 | none => none
     | _ => none
   else if cabolHasHead b cabolBuiltinFunTailListName then
@@ -3726,7 +3778,8 @@ private partial def cabolEvalBuiltinSuccess?
             | some (_, tail) =>
                 some (cabolContinueValueSuccess eqs remaining stack
                   (cabolMkVCon (cabolMkConstDataList tail)))
-            | none => none
+            | none =>
+                cabolRunDataListOpResidualSuccess? eqs remaining stack (mkNatLit 1) xs
         | none =>
             match cabolConstPairDataList? value with
             | some xs =>
@@ -3734,7 +3787,8 @@ private partial def cabolEvalBuiltinSuccess?
                 | some (_, tail) =>
                     some (cabolContinueValueSuccess eqs remaining stack
                       (cabolMkVCon (cabolMkConstPairDataList tail)))
-                | none => none
+                | none =>
+                    cabolRunPairDataListOpResidualSuccess? eqs remaining stack (mkNatLit 1) xs
             | none =>
                 match cabolConstList? value with
                 | some xs =>
@@ -3742,7 +3796,8 @@ private partial def cabolEvalBuiltinSuccess?
                     | some (_, tail) =>
                         some (cabolContinueValueSuccess eqs remaining stack
                           (cabolMkVCon (cabolMkConstList tail)))
-                    | none => none
+                    | none =>
+                        cabolRunConstListOpResidualSuccess? eqs remaining stack (mkNatLit 1) xs
                 | none => none
     | _ => none
   else if cabolHasHead b cabolBuiltinFunNullListName then
@@ -3990,6 +4045,11 @@ private partial def cabolMkStateHalt (value : Expr) : Expr :=
 
 private partial def cabolMkRunSteps (semantics state fuel : Expr) : Expr :=
   mkApp3 (mkConst cabolRunStepsName) semantics state fuel
+
+private partial def cabolMkBoolIfThenElseState
+    (cond thenState elseState : Expr) : Expr :=
+  mkApp4 (mkConst cabolBoolIfThenElseName [levelZero])
+    cabolStateType cond thenState elseState
 
 private partial def cabolExpectedArgsHead? (eta : Expr) : Option Expr :=
   if cabolHasHead eta cabolExpectedBuiltinArgsMoreName ||
@@ -4270,7 +4330,19 @@ private partial def cabolEvalBuiltinState? (_semantics stack b values : Expr) : 
   | some valueArray =>
       match cabolEvalBuiltinValue? b valueArray.toList with
       | some value => some (cabolMkStateReturn stack value)
-      | none => none
+      | none =>
+          if cabolHasHead b cabolBuiltinFunIfThenElseName then
+            match valueArray.toList with
+            | falseCase :: trueCase :: condValue :: [] =>
+                match cabolConstBoolOfValue? condValue with
+                | some cond =>
+                    some (cabolMkBoolIfThenElseState cond
+                      (cabolMkStateReturn stack trueCase)
+                      (cabolMkStateReturn stack falseCase))
+                | none => none
+            | _ => none
+          else
+            none
 
 partial def cabolReduceEvalBuiltinApp? (f : Expr) (args : Array Expr) : Option Expr :=
   if cabolHasHead f cabolEvalBuiltinName && args.size == 4 then
@@ -4304,21 +4376,26 @@ private partial def cabolApplyBuiltinState?
           match cabolExprListToArray? values with
           | none => none
           | some oldValues =>
-              let newValues := value :: oldValues.toList
-              if cabolHasHead eta cabolExpectedBuiltinArgsOneName then
-                cabolEvalBuiltinState? semantics stack b (cabolMkCekValueList newValues)
-              else
-                match cabolExpectedArgsTail? eta with
-                | some etaTail =>
-                    some (cabolMkStateReturn stack
-                      (cabolMkVBuiltin b (cabolMkCekValueList newValues) etaTail))
-                | none => none
+              match cabolFinalPairDataProjection? b values eta value with
+              | some projected => some (cabolMkStateReturn stack projected)
+              | none =>
+                  let newValues := value :: oldValues.toList
+                  if cabolHasHead eta cabolExpectedBuiltinArgsOneName then
+                    cabolEvalBuiltinState? semantics stack b (cabolMkCekValueList newValues)
+                  else
+                    match cabolExpectedArgsTail? eta with
+                    | some etaTail =>
+                        some (cabolMkStateReturn stack
+                          (cabolMkVBuiltin b (cabolMkCekValueList newValues) etaTail))
+                    | none => none
 
 private partial def cabolKnownCekStep? (semantics state : Expr) : Option Expr :=
   if cabolHasHead state cabolStateEvalName then
     match state.getAppArgs[0]?, state.getAppArgs[1]?, state.getAppArgs[2]? with
     | some stack, some env, some term =>
-        if cabolHasHead term cabolTermVarName then
+        if cabolHasHead term cabolTermErrorName then
+          some (mkConst cabolStateErrorName)
+        else if cabolHasHead term cabolTermVarName then
           match term.getAppArgs[0]? with
           | some name =>
               match cabolLookupVar? env name with
@@ -4443,7 +4520,14 @@ partial def cabolReduceRunStepsApp? (f : Expr) (args : Array Expr) : Option Expr
   else
     match args[0]?, args[1]?, args[2]? with
     | some semantics, some state, some fuel =>
-        if cabolHasHead state cabolStateHaltName ||
+        if cabolHasHead state cabolBoolIfThenElseName then
+          match state.getAppArgs[1]?, state.getAppArgs[2]?, state.getAppArgs[3]? with
+          | some cond, some thenState, some elseState =>
+              some (cabolMkBoolIfThenElseState cond
+                (cabolMkRunSteps semantics thenState fuel)
+                (cabolMkRunSteps semantics elseState fuel))
+          | _, _, _ => none
+        else if cabolHasHead state cabolStateHaltName ||
            cabolHasHead state cabolStateErrorName then
           some state
         else
@@ -4464,7 +4548,9 @@ partial def cabolReduceRunStepsApp? (f : Expr) (args : Array Expr) : Option Expr
 
 private partial def cabolEvalTermSuccess
     (eqs : EqualityMap) (remaining stack env term : Expr) : Expr :=
-  if cabolHasHead term cabolTermVarName then
+  if cabolHasHead term cabolTermErrorName then
+    mkConst ``False
+  else if cabolHasHead term cabolTermVarName then
     match term.getAppArgs[0]? with
     | some name =>
         match cabolLookupVar? env name with
@@ -4521,15 +4607,19 @@ private partial def cabolApplyBuiltinSuccess?
         match cabolExprListToArray? values with
         | none => none
         | some oldValues =>
-            let newValues := value :: oldValues.toList
-            if cabolHasHead eta cabolExpectedBuiltinArgsOneName then
-              cabolEvalBuiltinSuccess? eqs remaining stack b newValues
-            else
-              match cabolExpectedArgsTail? eta with
-              | some etaTail =>
-                  some (cabolContinueValueSuccess eqs remaining stack
-                    (cabolMkVBuiltin b (cabolMkCekValueList newValues) etaTail))
-              | none => none
+            match cabolFinalPairDataProjection? b values eta value with
+            | some projected =>
+                some (cabolContinueValueSuccess eqs remaining stack projected)
+            | none =>
+                let newValues := value :: oldValues.toList
+                if cabolHasHead eta cabolExpectedBuiltinArgsOneName then
+                  cabolEvalBuiltinSuccess? eqs remaining stack b newValues
+                else
+                  match cabolExpectedArgsTail? eta with
+                  | some etaTail =>
+                      some (cabolContinueValueSuccess eqs remaining stack
+                        (cabolMkVBuiltin b (cabolMkCekValueList newValues) etaTail))
+                  | none => none
 
 private partial def cabolContinueValueSuccess
     (eqs : EqualityMap) (remaining stack value : Expr) : Expr :=
@@ -4787,6 +4877,11 @@ private partial def cabolSuccessState? (eqs : EqualityMap) (state : Expr) : Opti
       | some cond, some thenState, some elseState =>
           some (cabolMkBoolSuccessDite eqs cond thenState elseState)
       | _, _, _ => none
+    else if cabolHasHead state cabolStateEvalName then
+      match args[2]? with
+      | some term =>
+          if cabolHasHead term cabolTermErrorName then some (mkConst ``False) else none
+      | none => none
     else if cabolHasHead state cabolDataCaseStateName then
       match args[0]?, args[1]?, args[2]?, args[3]?, args[4]?, args[5]? with
       | some d, some onConstr, some onMap, some onList, some onI, some onB =>
@@ -5284,6 +5379,8 @@ basic_reduce_original = """         else if let some re ← reduceApp? f args th
 """
 basic_reduce_original_new = """         else if let some r := cabolReduceEvalBuiltinApp? f args then
            optimizeExprAux (.InitOptimizeExpr r :: xs)
+         else if let some r := cabolReduceRunStepsApp? f args then
+           optimizeExprAux (.InitOptimizeExpr r :: xs)
          else if let some re ← reduceApp? f args then
            -- trace[Optimize.reduceApp] "application reduction {reprStr f} {reprStr args} => {reprStr re}"
            optimizeExprAux (.InitOptimizeExpr re :: xs)
@@ -5294,6 +5391,8 @@ basic_reduce_traced = """         else if let some re ← reduceApp? f args then
            optimizeExprAux (.InitOptimizeExpr re :: xs)
 """
 basic_reduce_traced_new = """         else if let some r := cabolReduceEvalBuiltinApp? f args then
+           optimizeExprAux (.InitOptimizeExpr r :: xs)
+         else if let some r := cabolReduceRunStepsApp? f args then
            optimizeExprAux (.InitOptimizeExpr r :: xs)
          else if let some re ← reduceApp? f args then
            discard <| bumpProfileCounter "rule.reduceApp.hit"

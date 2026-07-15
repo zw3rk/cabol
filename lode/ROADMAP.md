@@ -17,6 +17,16 @@ This document is now primarily a forward-looking record of
 real work that's still on the table but not blocking anything
 shipped.
 
+Current Blaster proof queue: no mapped CTF or bank item is missing
+source-level Blasterization. The open bank work remains strict proof
+closure for bank-00, bank-01, bank-04, bank-05, and bank-07 through
+bank-10. Fresh 2026-07-16 Bank-01 runner follow-ups moved the current
+replay through patched `OptimizeApp` / `Basic`, `Spec`, prep-CEK
+`Prepared`, and `Obligations`; the run still times out only in
+`CabolBlaster.Theorems`, now with a final CEK `UnIData` value-argument
+continuation residual. Treat the new runner support as reusable proof
+infrastructure, not Bank-01 closure.
+
 ## Future target design notes
 
 The planned target-aware language work is tracked in

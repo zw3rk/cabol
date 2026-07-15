@@ -27,6 +27,14 @@ assert_contains() {
   fi
 }
 
+assert_not_contains() {
+  local haystack=$1
+  local needle=$2
+  if [[ "$haystack" == *"$needle"* ]]; then
+    fail "expected output not to contain: $needle"
+  fi
+}
+
 tmpdir=$(mktemp -d)
 trap 'rm -rf "$tmpdir"' EXIT
 
@@ -990,6 +998,38 @@ assert_contains "$proof_fastpath_opt_app" "private partial def cabolTermKnownDat
 assert_contains "$proof_fastpath_opt_app" "private partial def cabolEvalKnownTermValue?"
 assert_contains "$proof_fastpath_opt_app" "private partial def cabolKnownCekStep?"
 assert_contains "$proof_fastpath_opt_app" "private partial def cabolEvalBuiltinValue?"
+assert_contains "$proof_fastpath_opt_app" 'Expr.const ``OfNat.ofNat'
+assert_contains "$proof_fastpath_opt_app" 'if cabolHasHead ty ``Nat then some n else none'
+assert_contains "$proof_fastpath_opt_app" "Expr.mdata _ body => cabolNatLit? body"
+assert_contains "$proof_fastpath_opt_app" "private def cabolFinalPairDataProjection?"
+assert_contains "$proof_fastpath_opt_app" "(b values eta value : Expr) : Option Expr"
+assert_contains "$proof_fastpath_opt_app" "if !cabolHasHead eta cabolExpectedBuiltinArgsOneName then"
+assert_contains "$proof_fastpath_opt_app" "if oldValues.size != 0 then"
+assert_contains "$proof_fastpath_opt_app" "cabolHasHead b cabolBuiltinFunFstPairName"
+assert_contains "$proof_fastpath_opt_app" "cabolHasHead b cabolBuiltinFunSndPairName"
+assert_contains "$proof_fastpath_opt_app" "some (cabolMkVCon (cabolMkConstData left))"
+assert_contains "$proof_fastpath_opt_app" "some (cabolMkVCon (cabolMkConstData right))"
+assert_contains "$proof_fastpath_opt_app" "private def cabolFreshVBuiltinFun?"
+assert_contains "$proof_fastpath_opt_app" "valueArray.size == 0 && exprEq eta (cabolMkExpectedArgs b)"
+assert_contains "$proof_fastpath_opt_app" "private def cabolTermFreshBuiltinFun?"
+assert_contains "$proof_fastpath_opt_app" "| some value => cabolFreshVBuiltinFun? value"
+assert_contains "$proof_fastpath_opt_app" "(env term : Expr) (builtin : Name)"
+assert_contains "$proof_fastpath_opt_app" "match cabolTermFreshBuiltinFun? env fn with"
+assert_not_contains "$proof_fastpath_opt_app" "_env term : Expr) (builtin : Name)"
+assert_not_contains "$proof_fastpath_opt_app" "match cabolTermBuiltinFun? env fn with"
+assert_contains "$proof_fastpath_opt_app" "cabolRunDataListOpResidualSuccess? eqs remaining stack (mkNatLit 0) xs"
+assert_contains "$proof_fastpath_opt_app" "cabolRunDataListOpResidualSuccess? eqs remaining stack (mkNatLit 1) xs"
+assert_contains "$proof_fastpath_opt_app" "cabolRunPairDataListOpResidualSuccess? eqs remaining stack (mkNatLit 0) xs"
+assert_contains "$proof_fastpath_opt_app" "cabolRunPairDataListOpResidualSuccess? eqs remaining stack (mkNatLit 1) xs"
+assert_contains "$proof_fastpath_opt_app" "cabolRunConstListOpResidualSuccess? eqs remaining stack (mkNatLit 0) xs"
+assert_contains "$proof_fastpath_opt_app" "cabolRunConstListOpResidualSuccess? eqs remaining stack (mkNatLit 1) xs"
+assert_contains "$proof_fastpath_opt_app" "private partial def cabolMkBoolIfThenElseState"
+assert_contains "$proof_fastpath_opt_app" "mkApp4 (mkConst cabolBoolIfThenElseName [levelZero])"
+assert_contains "$proof_fastpath_opt_app" "cabolMkBoolIfThenElseState cond"
+assert_contains "$proof_fastpath_opt_app" "(cabolMkStateReturn stack trueCase)"
+assert_contains "$proof_fastpath_opt_app" "(cabolMkStateReturn stack falseCase)"
+assert_contains "$proof_fastpath_opt_app" "(cabolMkRunSteps semantics thenState fuel)"
+assert_contains "$proof_fastpath_opt_app" "(cabolMkRunSteps semantics elseState fuel)"
 assert_contains "$proof_fastpath_opt_app" "private def cabolFirstPolicyFirstToken?"
 assert_contains "$proof_fastpath_opt_app" "private def cabolFirstPolicyFirstTokenAmount?"
 assert_contains "$proof_fastpath_opt_app" "private def cabolKnownPairDataListCons?"
@@ -1100,6 +1140,7 @@ assert_contains "$proof_fastpath_opt_app" "private def cabolBuiltinFunUnBDataNam
 assert_contains "$proof_fastpath_opt_app" "private def cabolRunUnMapDataResidualName"
 assert_contains "$proof_fastpath_opt_app" "private def cabolPlutusEqualsDataName"
 assert_contains "$proof_fastpath_opt_app" "private def cabolExpectedBuiltinArgArgVName"
+assert_contains "$proof_fastpath_opt_app" "private def cabolTermErrorName"
 assert_contains "$proof_fastpath_opt_app" "private def cabolBuiltinFunLessThanIntegerName"
 assert_contains "$proof_fastpath_opt_app" "private def cabolMkVLam"
 assert_contains "$proof_fastpath_opt_app" "private def cabolVLam?"
@@ -1120,7 +1161,13 @@ assert_contains "$proof_fastpath_opt_app" "cabolHasHead b cabolBuiltinFunLessTha
 assert_contains "$proof_fastpath_opt_app" "private partial def cabolRunUnMapDataResidualSuccess?"
 assert_contains "$proof_fastpath_opt_app" "cabolHasHead state cabolRunUnMapDataResidualName"
 assert_contains "$proof_fastpath_opt_app" "if !cabolExpectedArgsNeedsValue? eta then"
+assert_contains "$proof_fastpath_opt_app" "match cabolFinalPairDataProjection? b values eta value with"
+assert_contains "$proof_fastpath_opt_app" "some projected => some (cabolMkStateReturn stack projected)"
+assert_contains "$proof_fastpath_opt_app" "some (cabolContinueValueSuccess eqs remaining stack projected)"
 assert_contains "$proof_fastpath_opt_app" "cabolEvalBuiltinSuccess? eqs remaining stack b newValues"
+assert_contains "$proof_fastpath_opt_app" "if cabolHasHead term cabolTermErrorName then"
+assert_contains "$proof_fastpath_opt_app" "some (mkConst cabolStateErrorName)"
+assert_contains "$proof_fastpath_opt_app" 'if cabolHasHead term cabolTermErrorName then some (mkConst ``False) else none'
 assert_contains "$proof_fastpath_opt_app" "cabolHasHead frame cabolFrameLeftApplicationToValueName"
 assert_contains "$proof_fastpath_opt_app" "cabolApplyBuiltinSuccess? eqs remaining rest fn value"
 assert_contains "$proof_fastpath_opt_app" "cabolEvalTermSuccess eqs remaining rest (cabolMkEnvCons env name value) body"
@@ -1141,6 +1188,7 @@ assert_contains "$proof_fastpath_basic" "else if let some r ← cabolOptimizeSuc
 assert_contains "$proof_fastpath_basic" "optimizeExprAux (.InitOptimizeExpr r :: xs)"
 assert_contains "$proof_fastpath_basic" "else if let some r := cabolReduceRunStepsApp? f args then"
 assert_contains "$proof_fastpath_basic" "else if let some r := cabolReduceEvalBuiltinApp? f args then"
+assert_contains "$proof_fastpath_basic" $'else if let some r := cabolReduceEvalBuiltinApp? f args then\n           optimizeExprAux (.InitOptimizeExpr r :: xs)\n         else if let some r := cabolReduceRunStepsApp? f args then\n           optimizeExprAux (.InitOptimizeExpr r :: xs)\n         else if let some re ← reduceApp? f args then'
 assert_contains "$proof_fastpath_basic" "else if let some r := cabolReduceKnownCaseApp? f args then"
 assert_contains "$proof_fastpath_basic" "else if let some r ← cabolReduceKnownEncodedCaseApp? f args then"
 assert_contains "$proof_fastpath_basic" "else if cabolKeepTxInfoSerializationAppCompact? f args then"

@@ -90,7 +90,19 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > residual branch, but the matching `blaster (timeout: 10)` proof copy
 > still timed out under a 300s shell cap with no theorem `.olean`; simple
 > bank-input-datum branch pruning is proof-shape progress, not Bank-01
-> closure.
+> closure. 2026-07-16 Bank-01 runner follow-ups added safe fresh/full-arity
+> environment-bound builtin recognition, residual list-op success bridges,
+> `Term.Error` CEK handling, symbolic `IfThenElse` state branching, Nat
+> `OfNat.ofNat` fuel recognition, terminal `Basic` `runSteps` retry
+> ordering, and a guarded final-eta `FstPair` / `SndPair` `PairData`
+> projection shortcut. Fresh non-reused replays through
+> `/tmp/cabol-bank01-pair-20260716/bank-01-deposit.blaster` rebuilt
+> patched `OptimizeApp` / `Basic`, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` after
+> 300s. No `Theorems.olean` was produced. The final current residual moved
+> to `CekMachine.step.match_3` over a CEK `UnIData` value-argument
+> continuation, so Bank-01 remains final theorem/CEK builtin-tail proof
+> work, not missing source Blasterization or generated optimizer build.
 > Bank-09's
 > residual-error proof is now
 > classified as a hand-isolated negative control, and a scratch
