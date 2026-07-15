@@ -63,7 +63,17 @@
 > `ifBoundOtherwiseError` (182), `evaluateBuiltinFunction.match_1` (165),
 > `runSteps.match_1` (143), and `runSteps` (127). Both are now classified
 > as CEK optimizer/proof-shape scale at that checkpoint, not missing
-> source-level Blasterization or malformed theorem generation. A scratch
+> source-level Blasterization or malformed theorem generation. A fresh
+> 2026-07-16 strict Bank-04 replay in
+> `/tmp/cabol-bank04-e28fff39/bank-04-lifecycle.blaster` under the
+> current runner stack rebuilt patched Blaster dependencies, `Spec`,
+> prep-CEK `Prepared`, and `Obligations`, then timed out only in
+> `CabolBlaster.Theorems` after the full 1200s Lake cap. No
+> `Theorems.olean` was produced; `Spec`, `Prepared`, and `Obligations`
+> `.olean` artifacts are present. Treat this as current strict-gate
+> theorem/proof-search evidence for Bank-04, not proof closure and not a
+> replacement for the older traced `CabolBlaster.Optimize` diagnostic. A
+> scratch
 > `ifBoundOtherwiseError.match_1` / direct-app reducer compiled in the
 > Bank-01 workspace, but direct `CabolBlaster.Optimize` still timed out
 > after 300s with no `Optimize.olean`; the narrow matcher count dropped,
@@ -198,7 +208,15 @@
 > `runSteps.match_1` over an `IfThenElse` delayed Bool with one builtin
 > argument. Treat this as reusable, sounder CEK reducer support, not
 > Bank-08 closure; the missing bridge remains the broader prepared
-> CEK/value-output continuation tail.
+> CEK/value-output continuation tail. A fresh 2026-07-16 strict Bank-08
+> replay in `/tmp/cabol-bank08-e28fff39/bank-08-self-collision.blaster`
+> under the current runner stack rebuilt patched Blaster dependencies,
+> `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out only in
+> `CabolBlaster.Theorems` after the full 1200s Lake cap. No
+> `Theorems.olean` was produced; `Spec`, `Prepared`, and `Obligations`
+> `.olean` artifacts are present. This confirms Bank-08 remains final
+> theorem/proof-search work under the latest runner, not source
+> Blasterization, generated-source, prep-CEK, or obligations failure.
 > Bank-09 is past source-witness work: exact `.prop` unfolding exposes
 > `cabolRunDataListOpResidual 9776`, the earlier residual-error proof is
 > now classified as a hand-isolated negative control, and a scratch

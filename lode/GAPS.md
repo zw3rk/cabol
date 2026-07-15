@@ -51,8 +51,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `ifBoundOtherwiseError`, `runSteps`, and `runSteps.match_1`. Bank-04
 > reached `progress@25204000` for the current nonrecursive 126,806-byte /
 > 1,547-line / 220-builtin profile, with the same CEK-step/builtin/runSteps
-> family dominant. A scratch Bank-01 `ifBoundOtherwiseError.match_1` /
-> direct-app reducer compiled, but direct `CabolBlaster.Optimize` still
+> family dominant. A fresh 2026-07-16 strict Bank-04 replay in
+> `/tmp/cabol-bank04-e28fff39/bank-04-lifecycle.blaster` rebuilt patched
+> Blaster dependencies, `Spec`, prep-CEK `Prepared`, and `Obligations`,
+> then timed out only in `CabolBlaster.Theorems` after the full 1200s
+> Lake cap. No `Theorems.olean` was produced; `Spec`, `Prepared`, and
+> `Obligations` build artifacts are present. This reclassifies the
+> current strict Bank-04 gate as final theorem/proof-search work under
+> the latest runner stack, while the older traced optimize diagnostic
+> remains separate evidence for optimizer-scale shape. A scratch Bank-01
+> `ifBoundOtherwiseError.match_1` / direct-app reducer compiled, but
+> direct `CabolBlaster.Optimize` still
 > timed out after 300s with no `Optimize.olean`; it reduced only the narrow
 > matcher samples and left broader CEK execution heads dominant. Bank-01
 > and Bank-04 were therefore CEK optimizer/proof-shape scale at that
@@ -65,8 +74,9 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `Optimize.olean` is present; `Theorems.olean` is still absent because
 > strict theorem closure remains open. Keep Bank-01 on final theorem /
 > CEK builtin-tail proof work rather than generated-optimizer or source
-> Blasterization work; Bank-04 has not yet been reclassified by this
-> reducer. A later Nat-literal match-gate follow-up expanded the existing
+> Blasterization work; Bank-04 strict-gate reclassification is covered by
+> the current 2026-07-16 replay above. A later Nat-literal match-gate
+> follow-up expanded the existing
 > direct constructor match fast path so literal `Nat` discriminants pass
 > `allMatchDiscrsAreCtor`. The fresh Bank-01 traced optimize replay in
 > `/private/tmp/cabol-bank01-natmatch-trace-20260715/bank-01-deposit.blaster`
@@ -305,7 +315,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `progress@47429000`, and the current state was still inside
 > `runSteps.match_1` over an `IfThenElse` delayed Bool. Do not classify
 > plain CEK environment constructor compaction or the known-term/direct
-> builtin reducer alone as the missing Bank-07/08 bridge. The
+> builtin reducer alone as the missing Bank-07/08 bridge. A fresh
+> 2026-07-16 strict Bank-08 replay in
+> `/tmp/cabol-bank08-e28fff39/bank-08-self-collision.blaster` rebuilt
+> patched Blaster dependencies, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` after the
+> full 1200s Lake cap. No `Theorems.olean` was produced; `Spec`,
+> `Prepared`, and `Obligations` artifacts are present. This confirms the
+> current strict Bank-08 gate remains final theorem/proof-search work,
+> not source Blasterization, generated-source, prep-CEK, or obligations
+> failure. The
 > other open bank fixtures remain strict proof-closure work over
 > generated nonrecursive profiles.
 > A fresh 2026-07-07 Bank-00 exact-one/unique-lovelace lowering run in

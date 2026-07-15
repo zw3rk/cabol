@@ -31,7 +31,19 @@ dispatch normalization for observed builtin eta payloads and generated
 `cabol-reduce-match.log`, reaches `progress@31274000`, and leaves
 remaining pressure in builtin evaluation/list-pair matcher churn plus
 deep `runSteps`. Treat the new runner support as reusable proof
-infrastructure, not Bank-01 closure.
+infrastructure, not Bank-01 closure. A fresh strict Bank-04 replay in
+`/tmp/cabol-bank04-e28fff39` under the same current runner stack rebuilds
+`Spec`, prep-CEK `Prepared`, and `Obligations`, then times out only in
+`CabolBlaster.Theorems` after the full 1200s cap. Keep Bank-04 open as
+theorem/proof-search work; this is not a `Valid` proof and not a traced
+optimizer replacement.
+A fresh strict Bank-08 replay in `/tmp/cabol-bank08-e28fff39` under the
+latest runner stack also rebuilds `Spec`, prep-CEK `Prepared`, and
+`Obligations`, then times out only in `CabolBlaster.Theorems` after the
+full 1200s cap. Keep Bank-08 open as final theorem/proof-search work;
+the latest concrete trace anchor remains the delayed-`IfThenElse`
+`runSteps.match_1` residual from
+`/tmp/cabol-bank08-directbuiltin-safe2-20260716`.
 
 ## Future target design notes
 
