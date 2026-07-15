@@ -10011,8 +10011,9 @@ let lean_bounded_data_sum_expr ~head_prefix ~tail_prefix ~list_expr limit
 
 let lean_bounded_data_value_asset_quantity_expr
     ~policy_limit ~token_limit ~policy_expr ~token_expr ~value_expr =
+  let integer_zero = "(0 : PlutusCore.Integer.Integer)" in
   let rec scan_tokens n tokens_expr =
-    if n <= 0 then "0"
+    if n <= 0 then integer_zero
     else
       let token_key = Printf.sprintf "tokenKey%d" n in
       let amount = Printf.sprintf "tokenAmount%d" n in
@@ -10021,8 +10022,9 @@ let lean_bounded_data_value_asset_quantity_expr
       in
       let rest_expr = if n = 1 then "[]" else rest in
       Printf.sprintf
-        "(match %s with | [] => 0 | (Data.B %s, Data.I %s) :: %s => if (%s) == %s then %s else %s | _ :: %s => %s)"
+        "(match %s with | [] => %s | (Data.B %s, Data.I %s) :: %s => if (%s) == %s then %s else %s | _ :: %s => %s)"
         tokens_expr
+        integer_zero
         token_key
         amount
         rest
@@ -10034,7 +10036,7 @@ let lean_bounded_data_value_asset_quantity_expr
         (scan_tokens (n - 1) rest_expr)
   in
   let rec scan_policies n value_expr =
-    if n <= 0 then "0"
+    if n <= 0 then integer_zero
     else
       let policy_key = Printf.sprintf "policyKey%d" n in
       let token_map = Printf.sprintf "tokenMap%d" n in
@@ -10043,8 +10045,9 @@ let lean_bounded_data_value_asset_quantity_expr
       in
       let rest_expr = if n = 1 then "[]" else rest in
       Printf.sprintf
-        "(match %s with | [] => 0 | (Data.B %s, Data.Map %s) :: %s => if (%s) == %s then %s else %s | _ :: %s => %s)"
+        "(match %s with | [] => %s | (Data.B %s, Data.Map %s) :: %s => if (%s) == %s then %s else %s | _ :: %s => %s)"
         value_expr
+        integer_zero
         policy_key
         token_map
         rest
@@ -10055,7 +10058,8 @@ let lean_bounded_data_value_asset_quantity_expr
         rest
         (scan_policies (n - 1) rest_expr)
   in
-  scan_policies policy_limit value_expr
+  Printf.sprintf "(%s : PlutusCore.Integer.Integer)"
+    (scan_policies policy_limit value_expr)
 
 let lean_bounded_data_txout_address_asset_quantity_expr
     ~policy_limit ~token_limit ~address_expr ~policy_expr ~token_expr
@@ -10153,6 +10157,33 @@ let lean_bounded_txin_script_hash_asset_quantity_expr
        ~policy_expr
        ~token_expr
        ~value_expr)
+
+let lean_native_asset_quantity_in_value_expr ~bounds ~policy_id ~asset_name
+    ~policy_expr ~token_expr ~value_expr =
+  if
+    is_empty_literal_operand policy_id
+    && is_empty_literal_operand asset_name
+  then
+    Printf.sprintf
+      "cabolAssetQuantityInValue (%s) (%s) %s"
+      policy_expr
+      token_expr
+      value_expr
+  else
+    match bounds with
+    | Some (policy_limit, token_limit) ->
+        lean_bounded_data_value_asset_quantity_expr
+          ~policy_limit
+          ~token_limit
+          ~policy_expr
+          ~token_expr
+          ~value_expr
+    | None ->
+        Printf.sprintf
+          "cabolAssetQuantityInValue (%s) (%s) %s"
+          policy_expr
+          token_expr
+          value_expr
 
 let lean_bool_prop bool_expr =
   Printf.sprintf "(true = %s)" bool_expr
@@ -10568,9 +10599,19 @@ let predicate_expr ~program = function
              script_hash_expr)
       in
       let has_quantity =
+        let quantity_expr =
+          lean_native_asset_quantity_in_value_expr
+            ~bounds:(input_value_map_bounds program)
+            ~policy_id
+            ~asset_name
+            ~policy_expr
+            ~token_expr
+            ~value_expr:"inputData.txInInfoResolved.txOutValue"
+        in
         Printf.sprintf
-          "cabolAssetQuantityInValue (%s) (%s) inputData.txInInfoResolved.txOutValue = (%s)"
-          policy_expr token_expr expected_expr
+          "%s = (%s)"
+          quantity_expr
+          expected_expr
       in
       Printf.sprintf
         "(match ctx.scriptContextTxInfo.txInfoInputs[%d]? with\n   | some inputData => %s\n   | none => False)"
@@ -10632,9 +10673,19 @@ let predicate_expr ~program = function
              script_hash_expr)
       in
       let has_quantity =
+        let quantity_expr =
+          lean_native_asset_quantity_in_value_expr
+            ~bounds:(output_value_map_bounds program)
+            ~policy_id
+            ~asset_name
+            ~policy_expr
+            ~token_expr
+            ~value_expr:"outputData.txOutValue"
+        in
         Printf.sprintf
-          "cabolAssetQuantityInValue (%s) (%s) outputData.txOutValue = (%s)"
-          policy_expr token_expr expected_expr
+          "%s = (%s)"
+          quantity_expr
+          expected_expr
       in
       Printf.sprintf
         "(match ctx.scriptContextTxInfo.txInfoOutputs[%d]? with\n   | some outputData => %s\n   | none => False)"
@@ -11042,9 +11093,19 @@ let predicate_expr ~program = function
              address_expr)
       in
       let has_quantity =
+        let quantity_expr =
+          lean_native_asset_quantity_in_value_expr
+            ~bounds:(output_value_map_bounds program)
+            ~policy_id
+            ~asset_name
+            ~policy_expr
+            ~token_expr
+            ~value_expr:"outputData.txOutValue"
+        in
         Printf.sprintf
-          "cabolAssetQuantityInValue (%s) (%s) outputData.txOutValue = (%s)"
-          policy_expr token_expr expected_expr
+          "%s = (%s)"
+          quantity_expr
+          expected_expr
       in
       Printf.sprintf
         "(match ctx.scriptContextTxInfo.txInfoOutputs[%d]? with\n   | some outputData => %s\n   | none => False)"
@@ -13531,6 +13592,109 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
             else
               "  all_goals\n" ^ String.concat "" rw_lines ^ simp_line
       in
+      let indexed_asset_quantity_rewrite_simp =
+        let predicates =
+          match theorem.conclusion with
+          | BlasterAcceptsImplies predicates
+          | BlasterPredicatesImplyAccepts predicates ->
+              predicates
+        in
+        let indexed_asset_projection_sources =
+          let rec loop index hypotheses predicates =
+            match hypotheses, predicates with
+            | hypothesis :: rest_hypotheses, predicate :: rest_predicates ->
+                let fact_name =
+                  theorem_source_fact_name index hypothesis
+                in
+                let projection =
+                  match predicate with
+                  | BlasterInputAtScriptHashAssetTotalQuantity _ ->
+                      Some (`Input, fact_name ^ "IndexedAsset")
+                  | BlasterOutputAtScriptHashAssetTotalQuantity
+                      (output_index, _, _, _, _)
+                  | BlasterOutputAtAddressAssetTotalQuantity
+                      (output_index, _, _, _, _)
+                    when output_index < output_split_count ->
+                      Some (`Output, fact_name ^ "IndexedAsset")
+                  | _ -> None
+                in
+                (match projection with Some value -> [value] | None -> [])
+                @ loop (index + 1) rest_hypotheses rest_predicates
+            | _ -> []
+          in
+          loop 0 source_hypotheses predicates
+          |> List.sort_uniq compare
+        in
+        let broad_asset_quantity_side = function
+          | BlasterInputsAtScriptHashAssetTotalQuantity _ ->
+              Some `Input
+          | BlasterOutputsAtScriptHashAssetTotalQuantity _
+          | BlasterOutputsAtAddressAssetTotalQuantity _ ->
+              Some `Output
+          | _ -> None
+        in
+        let broad_asset_quantity_source_facts side =
+          let rec loop index hypotheses predicates =
+            match hypotheses, predicates with
+            | hypothesis :: rest_hypotheses, predicate :: rest_predicates ->
+                let fact =
+                  match broad_asset_quantity_side predicate with
+                  | Some predicate_side when predicate_side = side ->
+                      [theorem_source_fact_name index hypothesis]
+                  | _ -> []
+                in
+                fact @ loop (index + 1) rest_hypotheses rest_predicates
+            | _ -> []
+          in
+          loop 0 source_hypotheses predicates
+          |> List.sort_uniq String.compare
+        in
+        if output_slot_fact_projection = "" then
+          ""
+        else
+          match indexed_asset_projection_sources with
+          | [] -> ""
+          | indexed_sources ->
+            let input_targets =
+              broad_asset_quantity_source_facts `Input
+            in
+            let output_targets =
+              broad_asset_quantity_source_facts `Output
+            in
+            let rw_lines =
+              indexed_sources
+              |> List.filter_map (fun (side, projection_name) ->
+                   let targets =
+                     match side with
+                     | `Input -> input_targets
+                     | `Output -> output_targets
+                   in
+                   match targets with
+                   | [] -> None
+                   | names ->
+                       Some
+                         (Printf.sprintf
+                            "    try rw [%s] at %s ⊢\n"
+                            projection_name
+                            (String.concat " " names)))
+            in
+            let simp_facts =
+              input_targets @ output_targets
+              |> List.sort_uniq String.compare
+            in
+            let simp_line =
+              match simp_facts with
+              | [] -> ""
+              | facts ->
+                  Printf.sprintf
+                    "    try simp at %s ⊢\n"
+                    (String.concat " " facts)
+            in
+            if rw_lines = [] && simp_line = "" then
+              ""
+            else
+              "  all_goals\n" ^ String.concat "" rw_lines ^ simp_line
+      in
       let redeemer_split =
         match referenced_redeemer_fields with
         | [] -> ""
@@ -13782,6 +13946,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
       ^ output_slot_fact_clear
       ^ projected_data_equality_simp
       ^ indexed_script_hash_rewrite_simp
+      ^ indexed_asset_quantity_rewrite_simp
   | Certifying | Rewarding | Voting | Proposing -> ""
 
 let diagnostic_theorem_defs ~program theorem =

@@ -6522,6 +6522,61 @@ END-THEOREM.
 END CONTRACT BLASTER-INDEXED-ASSET-TOTAL-THEOREM-TEST.
 |}
 
+let bounded_indexed_asset_total_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-BOUNDED-INDEXED-ASSET-TOTAL-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 FILLER PIC X(1).
+01 POOL-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(32) USAGE ASSET-NAME.
+   05 EXPECTED-QUANTITY PIC S9(18) USAGE TOKEN-AMOUNT.
+   05 ATTACKER-ADDRESS USAGE DATA.
+01 POOL-CONTEXT.
+   05 SCR-INPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-PRESERVES-BOUNDED-INDEXED-ASSETS.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF INPUT 0 AT SCRIPT-HASH POOL-SCRIPT
+           CONTAINING ASSET EXPECTED-POLICY-ID OF POOL-REDEEMER
+                            EXPECTED-ASSET-NAME OF POOL-REDEEMER
+           TOTAL-QUANTITY EXPECTED-QUANTITY OF POOL-REDEEMER
+       AND OUTPUT 1 AT SCRIPT-HASH POOL-SCRIPT
+           CONTAINING ASSET EXPECTED-POLICY-ID OF POOL-REDEEMER
+                            EXPECTED-ASSET-NAME OF POOL-REDEEMER
+           TOTAL-QUANTITY EXPECTED-QUANTITY OF POOL-REDEEMER
+       AND OUTPUT 2 AT ADDRESS ATTACKER-ADDRESS OF POOL-REDEEMER
+           CONTAINING ASSET EXPECTED-POLICY-ID OF POOL-REDEEMER
+                            EXPECTED-ASSET-NAME OF POOL-REDEEMER
+           TOTAL-QUANTITY EXPECTED-QUANTITY OF POOL-REDEEMER
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+END CONTRACT BLASTER-BOUNDED-INDEXED-ASSET-TOTAL-THEOREM-TEST.
+|}
+
 let outputs_at_script_redeemer_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-OUTPUTS-AT-SCRIPT-REDEEMER-THEOREM-TEST.
@@ -15827,17 +15882,40 @@ let test_generated_bank10_theorem_rewrites_indexed_script_hash_facts
   assert_contains lean
     "try have hSource5IndexedScript := hSource5.left";
   assert_contains lean
-    "try have hSource10IndexedScript := hSource10.left";
+    "try have hSource8IndexedScript := hSource8.left";
+  assert_contains lean
+    "try have hSource8IndexedAsset := hSource8.right";
+  assert_contains lean
+    "try have hSource9IndexedAsset := hSource9.right";
+  assert_contains lean
+    "try have hSource12IndexedScript := hSource12.left";
+  assert_contains lean
+    "try have hSource12IndexedAsset := hSource12.right";
+  assert_contains lean
+    "try have hSource13IndexedAsset := hSource13.right";
   assert_contains lean
     "try rw [hSource5IndexedScript] at hSource2 hSource6 hSource7Eq ⊢";
   assert_contains lean
-    "try rw [hSource4IndexedScript] at hSource3 hSource8 hSource9Eq ⊢";
+    "try rw [hSource4IndexedScript] at hSource10 hSource11Eq hSource3 ⊢";
   assert_contains lean
-    "try rw [hSource10IndexedScript] at hSource3 hSource8 hSource9Eq ⊢";
+    "try rw [hSource12IndexedScript] at hSource10 hSource11Eq hSource3 ⊢";
+  assert_contains lean
+    "try rw [hSource8IndexedAsset] at hSource7Eq ⊢";
+  assert_contains lean
+    "try rw [hSource9IndexedAsset] at hSource7Eq ⊢";
+  assert_contains lean
+    "try rw [hSource12IndexedAsset] at hSource11Eq ⊢";
+  assert_contains lean
+    "try rw [hSource13IndexedAsset] at hSource11Eq ⊢";
+  assert_contains lean
+    "try simp at hSource11Eq hSource7Eq ⊢";
   assert_contains lean
     "try simp [cabolScriptHash_account_script, cabolScriptHash_bank_script] at";
   assert_occurs_before lean
     "try rw [hSource5IndexedScript] at hSource2 hSource6 hSource7Eq ⊢"
+    "blaster (timeout: 10)";
+  assert_occurs_before lean
+    "try rw [hSource8IndexedAsset] at hSource7Eq ⊢"
     "blaster (timeout: 10)";
   assert_occurs_before lean
     "try simp [cabolScriptHash_account_script, cabolScriptHash_bank_script] at"
@@ -19467,6 +19545,33 @@ let test_generated_indexed_asset_total_predicates _ =
   assert_not_contains spec
     "opaque cabolData_attacker_address_of_pool_redeemer"
 
+let test_generated_bounded_indexed_asset_total_predicates _ =
+  let program = parse bounded_indexed_asset_total_contract in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_bounded_indexed_asset_total.single-cbor.hex"
+  in
+  assert_contains lean
+    "match ctx.scriptContextTxInfo.txInfoInputs[0]? with";
+  assert_contains lean
+    "match ctx.scriptContextTxInfo.txInfoOutputs[1]? with";
+  assert_contains lean
+    "match ctx.scriptContextTxInfo.txInfoOutputs[2]? with";
+  assert_contains lean
+    "(match inputData.txInInfoResolved.txOutValue with | [] => (0 : PlutusCore.Integer.Integer) | (Data.B policyKey1, Data.Map tokenMap1)";
+  assert_contains lean
+    "(match outputData.txOutValue with | [] => (0 : PlutusCore.Integer.Integer) | (Data.B policyKey1, Data.Map tokenMap1)";
+  assert_contains lean
+    "if (cabolBytes_expected_policy_id_of_pool_redeemer ctx) == policyKey1";
+  assert_contains lean
+    "if (cabolTokenName_expected_asset_name_of_pool_redeemer ctx) == tokenKey1 then tokenAmount1 else (0 : PlutusCore.Integer.Integer)";
+  assert_not_contains lean
+    "cabolAssetQuantityInValue (cabolBytes_expected_policy_id_of_pool_redeemer ctx) (cabolTokenName_expected_asset_name_of_pool_redeemer ctx) inputData.txInInfoResolved.txOutValue";
+  assert_not_contains lean
+    "cabolAssetQuantityInValue (cabolBytes_expected_policy_id_of_pool_redeemer ctx) (cabolTokenName_expected_asset_name_of_pool_redeemer ctx) outputData.txOutValue"
+
 let test_generated_outputs_at_script_hash_redeemer_field _ =
   let program = parse outputs_at_script_redeemer_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -19824,7 +19929,7 @@ let test_generated_bounded_outputs_at_address_asset_redeemer_fields _ =
   assert_contains lean
     "if (cabolBytes_sold_policy_id_of_offer_redeemer ctx) == policyKey1";
   assert_contains lean
-    "if (cabolTokenName_sold_asset_name_of_offer_redeemer ctx) == tokenKey1 then tokenAmount1 else 0";
+    "if (cabolTokenName_sold_asset_name_of_offer_redeemer ctx) == tokenKey1 then tokenAmount1 else (0 : PlutusCore.Integer.Integer)";
   assert_contains lean
     "cabolIntegerEquals ((match ctx.scriptContextTxInfo.txInfoOutputs";
   assert_not_contains lean
@@ -23207,6 +23312,8 @@ let suite =
       test_generated_indexed_output_at_script_hash;
     "generated_indexed_asset_total_predicates" >::
       test_generated_indexed_asset_total_predicates;
+    "generated_bounded_indexed_asset_total_predicates" >::
+      test_generated_bounded_indexed_asset_total_predicates;
     "generated_outputs_at_script_hash_redeemer_field" >::
       test_generated_outputs_at_script_hash_redeemer_field;
     "generator_rejects_outputs_at_script_hash_integer_field" >::
