@@ -3737,6 +3737,14 @@ dependencies.
   negative control; the next implementation pass needs broader structural
   sharing or a representation-level reduction that avoids repeatedly
   traversing full Data/list/CEK/TxInfo payloads.
+  A fresh non-reused current-run Bank-01 workspace
+  `/private/tmp/cabol-bank01-next-20260715/bank-01-deposit.blaster`
+  compiled patched Blaster dependencies but timed out in
+  `CabolBlaster.Prepared` under a 180s cap; a direct replay of
+  `CabolBlaster.Prepared` under a 300s cap also timed out with no
+  `Prepared.olean`. Keep Bank-01 on prep/optimizer structural scale; do
+  not route it to final-theorem work until that structural payload is
+  reduced.
   Bank 07 now carries the corresponding deposit-flow/account-balance
   runtime guards in its theorem witness: bank input/output lovelace,
   non-negative bank delta, updated-account equality, and non-negative
@@ -4186,6 +4194,14 @@ dependencies.
   `Obligations`, but the signatory-split theorem again produced no
   `.olean` under a 360s shell cap, so do not promote direct `NullList`
   known-mapped emptiness as Bank-00 closure either.
+  A same-workspace theorem-local output-tail simp bridge over
+  `txInfoOutputsToListData`, `IsData.toData`, output helper predicates,
+  `lovelaceOf`, and `equalsData` replayed `Spec` and `Obligations`, but
+  `CabolBlaster.TheoremsOutputTailBridgeScratch` still timed out after a
+  300s Lake cap with no theorem `.olean`. Keep the next Bank-00 pass off
+  shallow output-tail simp blocks too; it needs a semantic bridge for the
+  exact signatory/output continuation or a more direct prepared-CEK tail
+  reduction.
   A fresh 2026-07-03 `/tmp/cabol-bank00-theorem-scratch` current-HEAD
   rerun rebuilt non-theorem targets; warmed `Optimize` completed in 1.9s
   with `Undetermined`, but warmed baseline `Theorems` timed out under a

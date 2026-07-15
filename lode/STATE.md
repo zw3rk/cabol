@@ -2192,6 +2192,20 @@ scratch in the same workspace also rebuilt `OptimizeApp`,
 promote that direct `NullList` bridge as closure either; the remaining
 bridge is still below the signatory op-2 residual and into the concrete
 output/data/value continuation.
+A same-workspace theorem-local output-tail bridge scratch copied
+`CabolBlaster.TheoremsSignerSplitCurrent` to
+`CabolBlaster.TheoremsOutputTailBridgeScratch` and, after the signatory
+split, explicitly simplified
+`CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData`,
+`IsData.toData`, `cabolOutputInlineDatumFieldEquals`,
+`cabolOutputAddressMatches`, `cabolHasScriptAddress`,
+`cabolScriptCredentialMatches`, `lovelaceOf`, and `equalsData` before the
+final `blaster`. The target replayed `Spec` and `Obligations`, then timed
+out in `CabolBlaster.TheoremsOutputTailBridgeScratch` after a 300s Lake
+cap with no theorem `.olean`. Do not productize this shallow output-tail
+simp bridge as Bank-00 closure; the remaining bridge still needs to
+consume the exact signatory/output continuation semantically or reduce the
+prepared CEK tail more directly.
 
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
@@ -3806,6 +3820,16 @@ promote the TxInfo pre-recursion guard as Bank-01 closure; the remaining
 problem is broader representation-level structural sharing over
 Data/list/CEK/TxInfo payloads, not a single frame-list or
 serializer-recursion hook.
+A fresh non-reused follow-up in
+`/private/tmp/cabol-bank01-next-20260715/bank-01-deposit.blaster` with the
+current committed runner patch stack and `BLASTER_LAKE_OPT_TRACE=1`
+compiled patched Blaster dependencies but timed out in
+`CabolBlaster.Prepared` under a 180s Lake cap. Replaying only
+`CabolBlaster.Prepared` in the preserved workspace with a 300s cap also
+timed out and produced no `Prepared.olean`. Treat this as additional
+evidence that Bank-01 remains on prep/optimizer structural scale for the
+full 86,899-byte profile; do not chase a final theorem or source
+Blasterization path before reducing that structural payload.
 
 2026-07-05 Bank-01 indexed spent-input follow-up: Blaster theorem syntax
 now accepts `INPUT N AT SCRIPT-HASH ...` slot predicates for script-hash,

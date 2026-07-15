@@ -321,6 +321,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > produced no `.olean` under a 360s shell cap
 > (`/tmp/cabol-bank00-null-list-known-mapped-20260715.log`). Keep this
 > ruled out as a standalone Bank-00 closure patch.
+> A same-workspace theorem-local output-tail bridge scratch copied
+> `CabolBlaster.TheoremsSignerSplitCurrent` to
+> `CabolBlaster.TheoremsOutputTailBridgeScratch` and simplified concrete
+> output serialization/helper definitions after the signatory split:
+> `txInfoOutputsToListData`, `IsData.toData`,
+> `cabolOutputInlineDatumFieldEquals`, `cabolOutputAddressMatches`,
+> `cabolHasScriptAddress`, `cabolScriptCredentialMatches`, `lovelaceOf`,
+> and `equalsData`. It replayed `Spec` and `Obligations`, then timed out in
+> that theorem target after a 300s Lake cap with no theorem `.olean`. Do not
+> productize this shallow output-tail simp bridge as Bank-00 closure.
 > A follow-up scratch in the preserved unique-lovelace workdir split the
 > redeemer constructor/list spine through fields 0..4 and normalized the
 > Bank-00 source facts to field-level owner, attacker, negative-balance,
@@ -1983,6 +1993,13 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > compiled, but the combined scratch timed out under 300s at
 > `progress@41582000`. Do not promote either as Bank-01 closure; keep the
 > next pass on broader structural sharing / representation strategy.
+> A fresh non-reused current-run workspace
+> `/private/tmp/cabol-bank01-next-20260715/bank-01-deposit.blaster` then
+> compiled patched Blaster dependencies but timed out in
+> `CabolBlaster.Prepared` under a 180s cap; replaying only
+> `CabolBlaster.Prepared` under a 300s cap also timed out with no
+> `Prepared.olean`. This keeps Bank-01 on prep/optimizer structural scale,
+> not final theorem closure or missing source Blasterization.
 > A bank-07 guard-aligned
 > theorem witness now carries the deposit-flow/account-balance runtime
 > guards and also still times out in `CabolBlaster.Theorems` after 300s.
