@@ -331,6 +331,12 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > and `equalsData`. It replayed `Spec` and `Obligations`, then timed out in
 > that theorem target after a 300s Lake cap with no theorem `.olean`. Do not
 > productize this shallow output-tail simp bridge as Bank-00 closure.
+> A trace-only copy also confirmed that after signatory splitting
+> `hSource1` is a direct equality from the redeemer owner public key to the
+> first signatory head; a follow-up theorem scratch rewrote the head from
+> that equality before final `blaster`, but it also timed out after a 300s
+> Lake cap with no theorem `.olean`. Do not promote direct signer-head
+> rewriting as Bank-00 closure either.
 > A follow-up scratch in the preserved unique-lovelace workdir split the
 > redeemer constructor/list spine through fields 0..4 and normalized the
 > Bank-00 source facts to field-level owner, attacker, negative-balance,

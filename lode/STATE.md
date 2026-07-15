@@ -2206,6 +2206,15 @@ cap with no theorem `.olean`. Do not productize this shallow output-tail
 simp bridge as Bank-00 closure; the remaining bridge still needs to
 consume the exact signatory/output continuation semantically or reduce the
 prepared CEK tail more directly.
+A follow-up trace-only copy,
+`CabolBlaster.TheoremsSignerSplitTraceScratch`, confirmed that after the
+signatory split `hSource1` simplifies to a direct equality from
+`cabolPubKeyHash_account_owner_pkh_of_bank_redeemer ctx` to the first
+signatory head. Rewriting the signer head from that equality in
+`CabolBlaster.TheoremsSignerHeadBridgeScratch` before final `blaster`
+also timed out after a 300s Lake cap with no theorem `.olean`. Do not
+treat the direct signer-head rewrite as a standalone Bank-00 closure
+either.
 
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`

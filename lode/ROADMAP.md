@@ -4202,6 +4202,11 @@ dependencies.
   shallow output-tail simp blocks too; it needs a semantic bridge for the
   exact signatory/output continuation or a more direct prepared-CEK tail
   reduction.
+  A trace-only signer-split copy confirmed `hSource1` reduces to a direct
+  owner-public-key equals first-signatory-head fact, but a theorem scratch
+  that rewrote that head before final `blaster` still timed out after a
+  300s Lake cap with no `.olean`. Do not spend the next pass on the direct
+  signer-head rewrite alone.
   A fresh 2026-07-03 `/tmp/cabol-bank00-theorem-scratch` current-HEAD
   rerun rebuilt non-theorem targets; warmed `Optimize` completed in 1.9s
   with `Undetermined`, but warmed baseline `Theorems` timed out under a
