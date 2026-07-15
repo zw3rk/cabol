@@ -102,7 +102,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > 300s. No `Theorems.olean` was produced. The final current residual moved
 > to `CekMachine.step.match_3` over a CEK `UnIData` value-argument
 > continuation, so Bank-01 remains final theorem/CEK builtin-tail proof
-> work, not missing source Blasterization or generated optimizer build.
+> work, not missing source Blasterization or generated optimizer build. A
+> later fresh 2026-07-16 replay in
+> `/tmp/cabol-bank01-runstepsmatch-20260716/bank-01-deposit.blaster`
+> productized direct WHNF-backed reducers for generated
+> `CekMachine.step.match_3` and `CekMachine.runSteps.match_1` apps. It
+> rebuilt patched `OptimizeApp` / `Basic`, `Spec`, prep-CEK `Prepared`,
+> and `Obligations`, then still timed out only in
+> `CabolBlaster.Theorems` after 300s with no `Theorems.olean`. The
+> match-reduction trace dropped to 239 lines, but the current residual is
+> again `CekMachine.step.match_3` over the CEK `UnIData` value-argument
+> continuation, so this is reusable theorem-side matcher compaction rather
+> than Bank-01 closure.
 > Bank-09's
 > residual-error proof is now
 > classified as a hand-isolated negative control, and a scratch

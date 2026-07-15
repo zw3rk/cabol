@@ -23,9 +23,13 @@ closure for bank-00, bank-01, bank-04, bank-05, and bank-07 through
 bank-10. Fresh 2026-07-16 Bank-01 runner follow-ups moved the current
 replay through patched `OptimizeApp` / `Basic`, `Spec`, prep-CEK
 `Prepared`, and `Obligations`; the run still times out only in
-`CabolBlaster.Theorems`, now with a final CEK `UnIData` value-argument
-continuation residual. Treat the new runner support as reusable proof
-infrastructure, not Bank-01 closure.
+`CabolBlaster.Theorems`. The latest
+`/tmp/cabol-bank01-runstepsmatch-20260716` replay adds direct
+WHNF-backed `step.match_3` and `runSteps.match_1` reducers and drops
+match-reduction trace volume to 239 lines, but the current residual is
+again a CEK `UnIData` value-argument continuation under
+`CekMachine.step.match_3`. Treat the new runner support as reusable
+proof infrastructure, not Bank-01 closure.
 
 ## Future target design notes
 

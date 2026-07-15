@@ -97,7 +97,19 @@
 > reducer state moved to `CekMachine.step.match_3` over
 > `State.Return(... RightApplicationOfValue(VBuiltin UnIData,args=0),
 > value=VCon(Const.Data))`; this is reusable CEK proof support and
-> shape evidence, not Bank-01 closure. A fresh
+> shape evidence, not Bank-01 closure. A later 2026-07-16 Bank-01
+> matcher-runner replay in
+> `/tmp/cabol-bank01-runstepsmatch-20260716/bank-01-deposit.blaster`
+> added direct `step.match_3` and `runSteps.match_1` WHNF-backed
+> reducers to the generated Blaster patch stack. The fresh non-reused run
+> rebuilt patched `OptimizeApp` / `Basic`, `Spec`, prep-CEK `Prepared`,
+> and `Obligations`, then still timed out only in
+> `CabolBlaster.Theorems` after 300s. No `Theorems.olean` was produced.
+> The match-reduction trace volume dropped from 357 lines in the previous
+> WHNF replay to 239 lines, and the final current residual returned to
+> `CekMachine.step.match_3` over a CEK `UnIData` value-argument
+> continuation. Treat this as reusable theorem-side CEK matcher
+> compaction, not proof closure. A fresh
 > 2026-07-15 Bank-05 optimize trace in
 > `/private/tmp/cabol-bank05-current-trace-20260715/bank-05-misconfiguration.blaster`
 > likewise rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations` for
