@@ -243,7 +243,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > residual `isSuccessful` branches after the source/indexed-witness
 > theorem prelude, confirming Bank-07 still needs a prepared
 > CEK/value-output acceptance bridge rather than source Blasterization or
-> another plain compaction replay.
+> another plain compaction replay. A same-day trace replay in
+> `/tmp/cabol-bank07-current-trace-20260716/bank-07-no-mint-no-problem.blaster`
+> identified the prepared prop head as `cabolRunDataListOpResidual 9789`
+> with op `2` over the private `txInfoInputsToListData.go✝` worker.
+> Scratch-only mapper-worker recognition, recursive Data/list/pair term
+> destructuring, and direct known-term CEK value-evaluation patches
+> compiled and reduced trace volume, but still did not close Bank-07 under
+> the fast theorem window. Do not promote them as closure; the remaining
+> blocker is the prepared CEK/value-output acceptance tail around
+> `IfThenElse`, `UnConstrData`, pair/list projections, and integer builtin
+> continuations.
 > A fresh 2026-07-15 current-stack Bank-08 strict
 > replay in
 > `/private/tmp/cabol-bank08-yolo-current-20260715/bank-08-self-collision.blaster`

@@ -4123,7 +4123,18 @@ manifest profile remains nonrecursive at 142,939 bytes / 1,736 lines /
 `CabolBlaster.TheoremsCurrentTrace` built in 4.0s and leaves six final
 residual `isSuccessful` branches after the theorem prelude. Keep Bank-07
 classified as final prepared CEK/value-output acceptance work after
-source Blasterization, not as missing predicate generation.
+source Blasterization, not as missing predicate generation. A follow-up
+same-day optimizer-trace replay in
+`/tmp/cabol-bank07-current-trace-20260716/bank-07-no-mint-no-problem.blaster`
+confirmed the prepared prop is headed by
+`cabolRunDataListOpResidual 9789 ... op=2` over the private
+`txInfoInputsToListData.go✝` worker. Scratch-only `OptimizeApp` patches
+for private mapper-worker recognition, recursive known Data/list/pair
+term destructuring, and direct known-term CEK value evaluation compiled
+and reduced the trace volume, but still missed the fast theorem window
+and were not promoted. The remaining blocker is the deeper prepared
+CEK/value-output acceptance tail around `IfThenElse`, `UnConstrData`,
+pair/list projections, and integer builtin continuations.
 
 2026-07-02 bank-08 follow-up: the self-collision token-escape theorem
 now carries the same account-balance transition witnesses: bank input

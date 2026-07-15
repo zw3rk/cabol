@@ -3339,7 +3339,13 @@ dependencies.
   productized frame-list/environment/`runSteps`/Nat-literal support still
   times out only in `CabolBlaster.Theorems` after the full 1200s cap, and
   a trace-only copy leaves six final residual `isSuccessful` branches.
-  Keep Bank-07 on prepared CEK/value-output acceptance-bridge work. Keep
+  A same-day optimizer-trace scratch identified the prepared prop as
+  `cabolRunDataListOpResidual 9789 ... op=2` over the private
+  `txInfoInputsToListData.go✝` worker; private-worker and known-term CEK
+  destructuring patches compiled and reduced trace volume but did not
+  close the theorem. Keep Bank-07 on deeper prepared CEK/value-output
+  acceptance-bridge work, not source Blasterization or a narrow mapper
+  patch. Keep
   `00_hello_world`
   skipped as the non-defect warmup, and keep the upstream folder audit as the
   guard for regressions and future upstream additions. Any newly-added
