@@ -4110,6 +4110,21 @@ and 3 `UnMapData` samples. This keeps Bank-07 classified as prepared
 CEK/value-output continuation work; do not rerun plain env-compaction as
 the next bridge.
 
+2026-07-16 bank-07 current-stack strict replay: a fresh non-reused
+focused run in
+`/tmp/cabol-bank07-current-20260716/bank-07-no-mint-no-problem.blaster`
+used the current productized frame-list, environment, `runSteps`, and
+Nat-literal match support. It rebuilt generated `Spec`, prep-CEK
+`Prepared`, and `Obligations`, then timed out only in
+`CabolBlaster.Theorems` after the full 1200s Lake cap. No
+`Theorems.olean` or generated `Optimize.olean` was produced. The
+manifest profile remains nonrecursive at 142,939 bytes / 1,736 lines /
+247 builtins. A trace-only copy
+`CabolBlaster.TheoremsCurrentTrace` built in 4.0s and leaves six final
+residual `isSuccessful` branches after the theorem prelude. Keep Bank-07
+classified as final prepared CEK/value-output acceptance work after
+source Blasterization, not as missing predicate generation.
+
 2026-07-02 bank-08 follow-up: the self-collision token-escape theorem
 now carries the same account-balance transition witnesses: bank input
 lovelace, updated-account equality, and non-negative account balance.

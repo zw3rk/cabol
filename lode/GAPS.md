@@ -6,7 +6,7 @@ experimental Midnight/ZKIR target or the generated property-testing
 framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 `lode/PROPERTY_TESTING_DESIGN.md` for those remaining-work checklists.
 
-> Last updated: 2026-07-15. No open CRITICAL/HIGH/MEDIUM compiler
+> Last updated: 2026-07-16. No open CRITICAL/HIGH/MEDIUM compiler
 > correctness gaps are known. CTF-06, CTF-07, and CTF-09 now have
 > focused Nix-backed Blaster proof gates reporting `Valid` under the
 > local `BLASTER_LAKE_PREP_CEK=1` generated-project patch profile. The
@@ -232,6 +232,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `Obligations`, then timed out only in `CabolBlaster.Theorems` after 300s
 > with no theorem/optimize `.olean`; the trace still reached
 > `progress@38848000` and 1254 `runSteps.match_1` reduce-match samples.
+> A fresh 2026-07-16 current-stack Bank-07 strict replay in
+> `/tmp/cabol-bank07-current-20260716/bank-07-no-mint-no-problem.blaster`
+> used the latest productized frame-list, environment, `runSteps`, and
+> Nat-literal match support, rebuilt `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` after the
+> full 1200s cap. No `Theorems.olean` or generated `Optimize.olean` was
+> produced. A trace-only copy
+> `CabolBlaster.TheoremsCurrentTrace` built in 4.0s and leaves six final
+> residual `isSuccessful` branches after the source/indexed-witness
+> theorem prelude, confirming Bank-07 still needs a prepared
+> CEK/value-output acceptance bridge rather than source Blasterization or
+> another plain compaction replay.
 > A fresh 2026-07-15 current-stack Bank-08 strict
 > replay in
 > `/private/tmp/cabol-bank08-yolo-current-20260715/bank-08-self-collision.blaster`

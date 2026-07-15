@@ -3334,7 +3334,12 @@ dependencies.
   through bank-10 remain open for strict proof closure. A 2026-07-06
   fully indexed Bank-07 run builds `Spec`, prep-CEK `Prepared`, and
   `Obligations`, then times out only in `CabolBlaster.Theorems`, so keep
-  Bank-07 classified as proof-search after source Blasterization. Keep
+  Bank-07 classified as proof-search after source Blasterization. A
+  fresh 2026-07-16 current-stack Bank-07 replay with the latest
+  productized frame-list/environment/`runSteps`/Nat-literal support still
+  times out only in `CabolBlaster.Theorems` after the full 1200s cap, and
+  a trace-only copy leaves six final residual `isSuccessful` branches.
+  Keep Bank-07 on prepared CEK/value-output acceptance-bridge work. Keep
   `00_hello_world`
   skipped as the non-defect warmup, and keep the upstream folder audit as the
   guard for regressions and future upstream additions. Any newly-added
