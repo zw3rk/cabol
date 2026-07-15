@@ -765,7 +765,39 @@ patch_match_fastpath() {
     return 1
   fi
   if grep -qF "directCtorMatchReduction?" "$match"; then
-    echo -e "${YELLOW}BLASTER_LAKE_MATCH_FASTPATH already present:${NC} $match" >&2
+    if grep -qF "match natLit? args[idx]!" "$match"; then
+      echo -e "${YELLOW}BLASTER_LAKE_MATCH_FASTPATH already present:${NC} $match" >&2
+      return 0
+    fi
+    "$PYTHON3" - "$match" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+
+ctor_gate_old = """    allMatchDiscrsAreCtor (args : Array Expr) (idx : Nat) (stop : Nat) : TranslateEnvT Bool := do
+     if idx ≥ stop then return true
+     else if !(← isConstructor args[idx]!) then return false
+     else allMatchDiscrsAreCtor args (idx + 1) stop
+"""
+ctor_gate_new = """    allMatchDiscrsAreCtor (args : Array Expr) (idx : Nat) (stop : Nat) : TranslateEnvT Bool := do
+     if idx ≥ stop then return true
+     else if (← isConstructor args[idx]!) then
+       allMatchDiscrsAreCtor args (idx + 1) stop
+     else
+       match natLit? args[idx]! with
+       | some _ => allMatchDiscrsAreCtor args (idx + 1) stop
+       | none => return false
+"""
+if ctor_gate_old in text:
+    path.write_text(text.replace(ctor_gate_old, ctor_gate_new, 1), encoding="utf-8")
+elif "match natLit? args[idx]!" in text or "allMatchDiscrsAreCtor (args : Array Expr)" not in text:
+    path.write_text(text, encoding="utf-8")
+else:
+    raise SystemExit(f"unable to patch {path}: allMatchDiscrsAreCtor body not found")
+PY
+    echo -e "${YELLOW}upgraded Blaster match-reduction constructor fast path:${NC} $match" >&2
     return 0
   fi
 
@@ -941,6 +973,25 @@ elif trace_old in text:
     text = text.replace(trace_old, trace_new, 1)
 else:
     raise SystemExit(f"unable to patch {path}: reduceMatch? shape not recognized")
+
+ctor_gate_old = """    allMatchDiscrsAreCtor (args : Array Expr) (idx : Nat) (stop : Nat) : TranslateEnvT Bool := do
+     if idx ≥ stop then return true
+     else if !(← isConstructor args[idx]!) then return false
+     else allMatchDiscrsAreCtor args (idx + 1) stop
+"""
+ctor_gate_new = """    allMatchDiscrsAreCtor (args : Array Expr) (idx : Nat) (stop : Nat) : TranslateEnvT Bool := do
+     if idx ≥ stop then return true
+     else if (← isConstructor args[idx]!) then
+       allMatchDiscrsAreCtor args (idx + 1) stop
+     else
+       match natLit? args[idx]! with
+       | some _ => allMatchDiscrsAreCtor args (idx + 1) stop
+       | none => return false
+"""
+if ctor_gate_old in text:
+    text = text.replace(ctor_gate_old, ctor_gate_new, 1)
+elif "match natLit? args[idx]!" not in text and "allMatchDiscrsAreCtor (args : Array Expr)" in text:
+    raise SystemExit(f"unable to patch {path}: allMatchDiscrsAreCtor body not found")
 
 generic_new = "let result := betaReduceRhs args[idx]! auxApp.getAppArgs"
 generic_olds = [

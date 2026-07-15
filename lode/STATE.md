@@ -3908,6 +3908,26 @@ by `step.match_3` (736), `evaluateBuiltinFunction.match_1` (233), direct
 Bank-01 work should target the broader CEK `step`/builtin/`runSteps`
 residual strategy, not a typed Data-list or single env-lookup shortcut.
 
+2026-07-15 Bank-01 Nat-literal match-gate follow-up: the generated
+Blaster match fast path now lets literal `Nat` discriminants satisfy the
+`allMatchDiscrsAreCtor` gate that protects `directCtorMatchReduction?`.
+A fresh non-reused Bank-01 optimize replay without tracing in
+`/private/tmp/cabol-bank01-natmatch-20260715/bank-01-deposit.blaster`
+built `CabolBlaster.Optimize` in 34s under the 300s cap, and the matching
+trace-mode replay in
+`/private/tmp/cabol-bank01-natmatch-trace-20260715/bank-01-deposit.blaster`
+built `CabolBlaster.Optimize` in 163s with `Optimize.olean` present. The
+finish profile stayed in the same CEK builtin/runSteps family
+(`total=22240992`, `funProp.calls=1571354`,
+`opaqueFallback=630573`, `structCache.store=346142`). The same-stack
+strict Bank-01 run still timed out in `CabolBlaster.Theorems` after the
+1200s cap with only `Spec`, prep-CEK `Prepared`, `Obligations`, and
+`Optimize` oleans present. A fresh Bank-04 optimize replay in
+`/private/tmp/cabol-bank04-natmatch-20260715/bank-04-lifecycle.blaster`
+still timed out in generated `CabolBlaster.Optimize` after 300s with no
+`Optimize.olean`. Treat the Nat-literal gate as Bank-01 trace/optimizer
+support, not strict Bank-01 closure or Bank-04 reclassification.
+
 2026-07-05 Bank-01 indexed spent-input follow-up: Blaster theorem syntax
 now accepts `INPUT N AT SCRIPT-HASH ...` slot predicates for script-hash,
 datum-field equality, and lovelace total quantity. Bank-01 uses concrete

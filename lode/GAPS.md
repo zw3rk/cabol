@@ -66,7 +66,19 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > strict theorem closure remains open. Keep Bank-01 on final theorem /
 > CEK builtin-tail proof work rather than generated-optimizer or source
 > Blasterization work; Bank-04 has not yet been reclassified by this
-> reducer;
+> reducer. A later Nat-literal match-gate follow-up expanded the existing
+> direct constructor match fast path so literal `Nat` discriminants pass
+> `allMatchDiscrsAreCtor`. The fresh Bank-01 traced optimize replay in
+> `/private/tmp/cabol-bank01-natmatch-trace-20260715/bank-01-deposit.blaster`
+> built `CabolBlaster.Optimize` in 163s with `Optimize.olean` present,
+> replacing the earlier trace-only timeout; the same-stack strict Bank-01
+> run in
+> `/private/tmp/cabol-bank01-natmatch-20260715/bank-01-deposit.blaster`
+> still timed out in `CabolBlaster.Theorems` after 1200s with no
+> `Theorems.olean`. A fresh Bank-04 optimize replay in
+> `/private/tmp/cabol-bank04-natmatch-20260715/bank-04-lifecycle.blaster`
+> still timed out in generated `CabolBlaster.Optimize` after 300s, so
+> Bank-04 remains optimizer-scale CEK residual work;
 > Bank-09's
 > residual-error proof is now
 > classified as a hand-isolated negative control, and a scratch

@@ -4828,7 +4828,16 @@ dependencies.
   `ifBoundOtherwiseError`, `evaluateBuiltinFunction.match_1`,
   `runSteps.match_1`, and `runSteps`. Treat this as the same CEK
   step/builtin/runSteps residual class as Bank-01 rather than another
-  shallow Data-list or source-Blasterization pass. A later bank-05
+  shallow Data-list or source-Blasterization pass. A later Nat-literal
+  match-gate runner follow-up lets literal `Nat` discriminants pass the
+  existing direct constructor match fast path. Bank-01 traced optimize now
+  builds `CabolBlaster.Optimize` in
+  `/private/tmp/cabol-bank01-natmatch-trace-20260715/bank-01-deposit.blaster`,
+  but strict Bank-01 still times out in `CabolBlaster.Theorems` and a
+  fresh Bank-04 optimize replay in
+  `/private/tmp/cabol-bank04-natmatch-20260715/bank-04-lifecycle.blaster`
+  still times out in `CabolBlaster.Optimize`. Keep Bank-04 on structural
+  CEK optimizer work, not source Blasterization. A later bank-05
   source-pruning pass removed
   proof-only attacker-signature and owner-datum assumptions plus matching
   unused signatory/owner metadata, while keeping the fake-config
