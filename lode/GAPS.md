@@ -6,7 +6,7 @@ experimental Midnight/ZKIR target or the generated property-testing
 framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 `lode/PROPERTY_TESTING_DESIGN.md` for those remaining-work checklists.
 
-> Last updated: 2026-07-08. No open CRITICAL/HIGH/MEDIUM compiler
+> Last updated: 2026-07-15. No open CRITICAL/HIGH/MEDIUM compiler
 > correctness gaps are known. CTF-06, CTF-07, and CTF-09 now have
 > focused Nix-backed Blaster proof gates reporting `Valid` under the
 > local `BLASTER_LAKE_PREP_CEK=1` generated-project patch profile. The
@@ -18,19 +18,38 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > Bank-00 is theorem/SMT proof-search after fast warmed
 > `CabolBlaster.Optimize`, with fresh selector/output-continuation
 > replays plus known TxOut/V3 TxInInfo data-list head and guarded
-> CEK-success fastpaths for lambdas, applications, variables, force/delay,
-> and the Bank-00 list/pair/data/integer builtins. Fresh exact traces now
-> show the full theorem still stops at the
-> `cabolRunDataListOpResidual 9762` signatory-mapper branch before the
-> concrete `dbi_12` output-list continuation; simple signatory splitting
-> is ruled out as closure. A 2026-07-08 proof-local variant that also
-> simplified the source `cabolTxSignedByBounded` fact and prepared
-> signatory residual helpers before final `blaster` still timed out under a
-> 300s cap with no `.olean`; a scratch optimizer-side normalizer for known
-> `txInfoSignatoriesToListData.go (head :: tail)` applications compiled and
-> kept `CabolBlaster.Optimize` fast, but the same signatory-split theorem
-> still timed out under 300s. The remaining bridge is the concrete `dbi_12`
-> output/data/value continuation or a materially deeper semantic helper;
+> CEK-success fastpaths for lambdas, applications, variables,
+> force/delay, list/pair/data/integer builtins, `AddInteger`,
+> `SubtractInteger`, `UnIData`, and a pure known-signatory list mapper
+> normalizer. Fresh exact traces now show the full theorem still stops at
+> two `cabolRunDataListOpResidual 9762` signatory-mapper branches before
+> the concrete `dbi_12` output-list continuation; simple signatory
+> splitting is ruled out as closure. A fresh 2026-07-08 combined runner
+> replay in `/tmp/cabol-bank00-nonempty-unidata-codex` rebuilt `Spec`,
+> prep-CEK `Prepared`, `Obligations`, and `CabolBlaster.Optimize`, then
+> timed out only in `CabolBlaster.Theorems` after the full 1200s cap. An
+> unfolded prop trace still has the two residual signatory branches, and
+> the copied signatory-split theorem still timed out under 600s. A fresh
+> `/tmp/cabol-bank00-output-tail-next` focused gate with the current
+> mapped-list emptiness support again rebuilt `Spec`, prep-CEK
+> `Prepared`, and `Obligations`, then timed out only in
+> `CabolBlaster.Theorems` after 1200s. Current traces still leave the two
+> signatory op-2 residuals, and a scratch op-2 `whnf` hook over local
+> `Recursor.map` workers compiled but left the same trace shape; the
+> matching signatory-split proof timed out under 600s. The remaining
+> bridge is the concrete `dbi_12` output/data/value continuation or a
+> materially deeper semantic helper;
+> a fresh 2026-07-15 Bank-01 optimize trace in
+> `/private/tmp/cabol-bank01-current-trace-20260715/bank-01-deposit.blaster`
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
+> in generated `CabolBlaster.Optimize` after 300s for the current
+> nonrecursive 86,899-byte / 1,069-line / 157-builtin profile. The last
+> complete profile reached `progress@29971000`, with 5.16M
+> function-property checks, 2.58M opaque fallbacks, 2.69M
+> structural-cache stores, and app/fallback samples dominated by the same
+> `List.cons` / Data / CEK environment-frame / TxInfo projection family.
+> Bank-01 is structural optimizer/proof-shape scale, not source
+> Blasterization;
 > Bank-09's
 > residual-error proof is now
 > classified as a hand-isolated negative control, and a scratch
@@ -70,18 +89,124 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > list-normalization references, four native-asset `UnMapData`
 > occurrences, and the value-total equality facts. The matching normalized
 > theorem still times out under 300s after `Prepared` replay with no
-> `.olean`, so Bank-10 remains a value-map continuation bridge rather than
-> source Blasterization. Fresh
-> current-stack Bank-04 and Bank-09 strict replays likewise
-> rebuild `Spec`, prep-CEK `Prepared`, and `Obligations` before timing
-> out only in `CabolBlaster.Theorems` under the full 1200s cap; Bank-07
-> now uses fully indexed source witnesses and a list-normalized trace
+> `.olean`; adding indexed per-slot account-token facts for Bank-10
+> produces `hSource8IndexedAsset`, `hSource9IndexedAsset`,
+> `hSource12IndexedAsset`, and `hSource13IndexedAsset`, and the theorem
+> generator now emits those bounded indexed native-asset facts in the
+> same first-policy/first-token scan shape as the compiled lookup when
+> linkage value-map bounds are present. A regenerated current workdir in
+> `/tmp/cabol-bank10-bounded-indexed2-codex/bank-10-transfer.blaster`
+> builds `CabolBlaster.Obligations`, but a direct strict
+> `CabolBlaster.Theorems` replay still times out after 1200s
+> (`exit=124`) with no `Theorems.olean`. Bank-10 is past source
+> Blasterization and the recursive-vs-bounded indexed fact mismatch, but
+> remains a value-map continuation/proof-search bridge. A fresh
+> `/tmp/cabol-bank10-bdata-codex/bank-10-transfer.blaster` replay with
+> constant data constructor/projection CEK reducers for `MapData`,
+> `ListData`, `IData`, `BData`, `UnListData`, and `UnBData` compiled the
+> patched `OptimizeApp` and rebuilt `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, but direct strict `CabolBlaster.Theorems` still timed
+> out after the full 1200s cap (`exit=124`) with no `Theorems.olean`.
+> Keep those reducers as reusable support, not Bank-10 closure. Fresh
+> opt-trace evidence from
+> `/tmp/cabol-bank10-opttrace-bdata-codex/bank-10-transfer.blaster`
+> then rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, but
+> generated `CabolBlaster.Optimize` timed out after 300s with no
+> `Optimize.olean`. The trace reached `progress@5789000`, with about
+> 1.07M function-property checks / 956k misses, 536k opaque fallbacks,
+> and 452k structural-cache stores; app/fallback samples are dominated by
+> `List.cons`, CEK environments/frames, Data constructors/wrappers, and
+> TxInfo serializer workers. Treat Bank-10 as structural optimizer /
+> CEK-value continuation work over full context/Data payloads, not
+> missing source Blasterization or a single remaining data builtin. A
+> 2026-07-09 private generated-mapper recognizer scratch in
+> `/private/tmp/cabol-bank10-next-bridge/bank-10-transfer.blaster`
+> compiled `Blaster.Optimize.Rewriting.OptimizeApp` but did not close the
+> real theorem: `CabolBlaster.Theorems` still timed out under a 300s cap
+> after prep-CEK `Prepared`
+> (`/private/tmp/cabol-bank10-private-mapper-theorems-300.log`). Do not
+> promote private `txInfo*ToListData.go` name-string recognition as
+> Bank-10 closure. A fresh 2026-07-15 current-stack Bank-04 optimize
+> trace in
+> `/private/tmp/cabol-bank04-current-trace-20260715/bank-04-lifecycle.blaster`
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
+> in generated `CabolBlaster.Optimize` after 300s for the current
+> nonrecursive 126,806-byte / 1,547-line / 220-builtin profile. The
+> trace reached `progress@27427000`, with 4.73M function-property
+> checks, 2.36M opaque fallbacks, 2.47M structural-cache stores, and
+> app/fallback samples dominated by `List.cons`, Data constructors and
+> wrappers, CEK environments/frames, and TxInfo serializers. Bank-04 is
+> therefore still structural optimizer/proof-shape scale, not missing
+> source Blasterization. A fresh 2026-07-15 Bank-05 optimize trace in
+> `/private/tmp/cabol-bank05-current-trace-20260715/bank-05-misconfiguration.blaster`
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
+> in generated `CabolBlaster.Optimize` after 300s for the current
+> nonrecursive 142,163-byte / 1,726-line / 246-builtin profile. The last
+> complete profile reached `progress@41288000`, with 7.12M
+> function-property checks, 3.55M opaque fallbacks, 3.68M
+> structural-cache stores, and app/fallback samples dominated by the same
+> `List.cons` / Data / CEK environment-frame / TxInfo serializer family.
+> Bank-05 is likewise structural optimizer/proof-shape scale, not source
+> Blasterization. A fresh 2026-07-15 current-stack Bank-09 strict replay
+> in
+> `/private/tmp/cabol-bank09-yolo-current-20260715/bank-09-twin-bank.blaster`
+> rebuilt prep-CEK `Prepared` and `Obligations` for the nonrecursive
+> 187,522-byte / 2,263-line / 317-builtin profile, then timed out only in
+> `CabolBlaster.Theorems` after the 300s cap with no `Theorems.olean`.
+> A same-workdir output-credential split probe built and exposed the
+> expected bank/account script-hash contradictions, but after local
+> contradiction cleanup it still expanded the trace to ten residual
+> branches, and the matching `CabolBlaster.TheoremsOutputAddrBlaster`
+> proof timed out under a 300s cap with no theorem `.olean`; do not
+> classify output-address splitting as the missing Bank-09 bridge.
+> A same-day env-compaction replay in
+> `/private/tmp/cabol-bank09-env-runner-20260715/bank-09-twin-bank.blaster`
+> built patched `OptimizeApp` / `Basic`, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` after 300s
+> with no `Theorems.olean` / `Optimize.olean`. The final profile reached
+> `progress@40984000`; samples still sat under `step.match_3`,
+> `ifBoundOtherwiseError`, `evaluateBuiltinFunction.match_1`, `runSteps`,
+> and 946 `runSteps.match_1` reduce-match entries. Do not classify CEK
+> environment constructor compaction as the missing Bank-09 bridge either.
+> Bank-07 now uses fully indexed source witnesses and a list-normalized trace
 > removes direct `cabolRunDataListOpResidual` terms, but six
 > `isSuccessful` branches still sit below twelve
 > `cabolContinueValue 9789 ... Bool false` continuations. Scratch
 > one-step and delayed-`ifThenElse` CEK continuation bridges compile but
 > still time out under a 300s theorem cap with no `.olean`, so Bank-07
-> remains deeper prepared-CEK/value continuation work; the
+> remains deeper prepared-CEK/value continuation work. A fresh
+> `/tmp/cabol-bank07-current-next` focused gate with the current mapped-list
+> emptiness runner support rebuilt `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` after
+> the full 1200s cap for the same nonrecursive 142,939-byte /
+> 1,736-line / 247-builtin profile. A 2026-07-09 stale-artifact audit
+> confirmed the apparent Bank-07 `Theorems.olean` in that preserved
+> workspace came from the earlier trace/admit build: after removing the
+> stale theorem build artifacts, the restored real `blaster (timeout:
+> 10)` theorem rebuild timed out under a 300s cap after prep-CEK
+> `Prepared` (`/private/tmp/cabol-bank07-real-theorems-300-20260709.log`).
+> Keep Bank-07 open. A fresh 2026-07-15 Bank-07 env-compaction replay in
+> `/private/tmp/cabol-bank07-env-runner-20260715/bank-07-no-mint-no-problem.blaster`
+> built patched `OptimizeApp` / `Basic`, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` after 300s
+> with no theorem/optimize `.olean`; the trace still reached
+> `progress@38848000` and 1254 `runSteps.match_1` reduce-match samples.
+> A fresh 2026-07-15 current-stack Bank-08 strict
+> replay in
+> `/private/tmp/cabol-bank08-yolo-current-20260715/bank-08-self-collision.blaster`
+> rebuilt prep-CEK `Prepared` and `Obligations` for the nonrecursive
+> 199,928-byte / 2,413-line / 341-builtin profile, then timed out only in
+> `CabolBlaster.Theorems` after the 300s cap with no `Theorems.olean`;
+> keep Bank-08 classified with the same prepared-CEK/value-tail proof
+> bridge work, not missing source Blasterization. A same-day Bank-08
+> env-compaction replay in
+> `/private/tmp/cabol-bank08-env-runner-20260715/bank-08-self-collision.blaster`
+> built patched `OptimizeApp` / `Basic`, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` after 300s
+> with no theorem/optimize `.olean`; the trace still reached
+> `progress@41364000` and 1167 `runSteps.match_1` reduce-match samples.
+> Do not classify plain CEK environment constructor compaction as the
+> missing Bank-07/08 bridge. The
 > other open bank fixtures remain strict proof-closure work over
 > generated nonrecursive profiles.
 > A fresh 2026-07-07 Bank-00 exact-one/unique-lovelace lowering run in
@@ -137,8 +262,65 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `CabolBlaster.TheoremsSignerSplitSimp` again timed out under a 300s cap
 > after replaying `Spec`, prep-CEK `Prepared`, and `Obligations`, with no
 > theorem `.olean`
-> (`/tmp/cabol-bank00-signatory-normalizer-simp-300.log`). Keep shallow
-> signatory mapper normalization ruled out as Bank-00 closure.
+> (`/tmp/cabol-bank00-signatory-normalizer-simp-300.log`). A repo-runner
+> follow-up combined that normalizer with CEK `AddInteger`,
+> `SubtractInteger`, and `UnIData` success-state reducers; the fresh
+> `/tmp/cabol-bank00-nonempty-unidata-codex` strict replay still timed out
+> only in `CabolBlaster.Theorems` after 1200s, and the unfolded prop trace
+> still left two signatory residual branches over the unsplit mapper. Keep
+> shallow signatory mapper normalization ruled out as Bank-00 closure.
+> A fresh current-stack replay preserved
+> `/tmp/cabol-bank00-output-tail-next/bank-00-core-invariant.blaster`.
+> The focused `make test-blaster-bank-00-nix` gate rebuilt `Spec`,
+> prep-CEK `Prepared`, and `Obligations` for the same nonrecursive
+> 72,282-byte / 891-line / 111-builtin profile, then timed out only in
+> `CabolBlaster.Theorems` after the full 1200s cap (`exit=124`), with no
+> `Theorems.olean`. `CabolBlaster.TheoremsOutputTailTrace` produced
+> `/tmp/cabol-bank00-output-tail-trace.log` (4,591 lines), again leaving
+> two `isSuccessful` goals and two
+> `cabolRunDataListOpResidual 9762 ... op 2` branches over unsplit
+> `txInfoSignatoriesToListData.go✝ txInfoSignatories`, with `dbi_12`
+> already bound to the concrete three-output `ConstDataList`. A current
+> signatory-split trace changes only that boundary to
+> `txInfoSignatoriesToListData.go✝ (head✝ :: tail✝)`. A scratch
+> generated-Blaster op-2 `whnf` normalization hook for data-list and
+> pair-data-list residual arguments compiled but did not change that trace
+> shape, and `CabolBlaster.TheoremsSignerSplitCurrentProof` still timed
+> out under a 600s shell cap (`exit=124`). Do not productize the op-2
+> `whnf` hook or another plain signatory split; the next Bank-00 work
+> needs a semantic bridge from the signed-owner source fact to the
+> signatory mapper/null-list residual, or direct consumption of the
+> concrete `dbi_12` output/data/value continuation.
+> A 2026-07-09 scratch in the same
+> `/tmp/cabol-bank00-output-tail-next/bank-00-core-invariant.blaster`
+> workspace added the missing redeemer constructor/list-field split to the
+> current signatory-split theorem prelude. The trace rebuilt quickly
+> (`/tmp/cabol-bank00-redeemer-split-trace.log`, 5,027 lines) and
+> normalized the owner, negative-balance, remaining-lovelace, and
+> withdrawn-lovelace source facts to field-level variables, but it still
+> left two `cabolRunDataListOpResidual 9762` anchors over the signatory
+> mapper with the concrete `dbi_12` output list below them. The matching
+> `CabolBlaster.TheoremsSignerSplitCurrentProof` replay timed out under a
+> 600s shell cap (`/tmp/cabol-bank00-redeemer-split-proof.log`,
+> `exit=124`). Do not productize redeemer splitting as Bank-00 closure;
+> it is useful trace hygiene only.
+> A fresh 2026-07-15 current-stack scratch in
+> `/private/tmp/cabol-bank00-current-20260715/bank-00-core-invariant.blaster`
+> also ruled out private `txInfoSignatoriesToListData.go✝` name-prefix
+> recognition and local proof-context clearing as standalone closure:
+> both variants rebuilt through prep-CEK `Prepared` and `Obligations`,
+> but `CabolBlaster.TheoremsSignerSplitCurrent` and
+> `CabolBlaster.TheoremsSignerSplitClearCurrent` each timed out under a
+> 360s shell cap with no `.olean`
+> (`/tmp/cabol-bank00-private-signatory-worker-prefix-20260715.log`,
+> `/tmp/cabol-bank00-signer-split-clear-20260715.log`).
+> A same-workspace direct CEK `NullList` scratch that consulted known
+> mapped Data/PairData list emptiness rebuilt `OptimizeApp`,
+> `CabolBlaster.Optimize`, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, but `CabolBlaster.TheoremsSignerSplitCurrent` again
+> produced no `.olean` under a 360s shell cap
+> (`/tmp/cabol-bank00-null-list-known-mapped-20260715.log`). Keep this
+> ruled out as a standalone Bank-00 closure patch.
 > A follow-up scratch in the preserved unique-lovelace workdir split the
 > redeemer constructor/list spine through fields 0..4 and normalized the
 > Bank-00 source facts to field-level owner, attacker, negative-balance,
@@ -454,6 +636,73 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > pipefail-checked 60s replay records `EXIT:124`
 > (`/tmp/cabol-bank10-valuemap-bridge-simp-60.log`). Do not classify the
 > remaining blocker as a shallow source-equality rewrite.
+> A 2026-07-08 indexed-asset fact probe strengthened the Bank-10 theorem
+> antecedent with per-slot account-token facts for input 1, input 2,
+> output 1, and output 2. A fresh non-theorem run in
+> `/tmp/cabol-bank10-indexed-assets-codex/bank-10-transfer.blaster`
+> rebuilt `Spec` and `Obligations`, and the generated theorem extracts
+> `hSource8IndexedAsset`, `hSource9IndexedAsset`,
+> `hSource12IndexedAsset`, and `hSource13IndexedAsset`. The direct strict
+> theorem build still timed out under the full 1200s cap, and
+> `/tmp/cabol-bank10-indexed-assets-trace.log` still leaves one
+> `isSuccessful` branch, two `cabolContinueValue 9790` anchors, and four
+> `UnMapData` occurrences. Keep the indexed facts, but treat that
+> high-level `cabolAssetQuantityInValue ... = 1` trace as the
+> pre-bounded-fact baseline, not current closure evidence.
+> A same-day generator follow-up now closes that fact-shape mismatch for
+> bounded contracts: indexed input/output asset-total predicates lower to
+> typed bounded first-policy/first-token native-asset scans when linkage
+> declares policy/token value-map bounds, while the no-bounds fallback
+> remains recursive `cabolAssetQuantityInValue`. The regression suite has
+> a bounded indexed-asset fixture, regenerated Bank-10 sources in
+> `/tmp/cabol-bank10-bounded-indexed2-codex/bank-10-transfer.blaster`
+> expose the bounded scans in `CabolBlaster/Theorems.lean`, and
+> `CabolBlaster.Obligations` builds there. Direct strict
+> `CabolBlaster.Theorems` still times out under the full 1200s cap
+> (`exit=124`) with no `Theorems.olean`, so Bank-10 remains open as
+> bounded value-map continuation/proof-search work rather than source
+> Blasterization or recursive-vs-bounded fact mismatch.
+> A same-day constant data CEK reducer follow-up taught the manifest
+> runner's guarded `cabolEvalBuiltinSuccess?` model to reduce
+> already-concrete `MapData`, `ListData`, `IData`, `BData`,
+> `UnListData`, and `UnBData` builtin applications. A fresh non-reused
+> Bank-10 replay in
+> `/tmp/cabol-bank10-bdata-codex/bank-10-transfer.blaster` compiled the
+> patched `Blaster.Optimize.Rewriting.OptimizeApp`, rebuilt `Spec`,
+> prep-CEK `Prepared`, and `Obligations` for the same nonrecursive
+> 121,957-byte / 1,487-line / 203-builtin profile, then timed out in
+> direct strict `CabolBlaster.Theorems` after the full 1200s cap
+> (`exit=124`) with no `Theorems.olean`. Do not promote constant data
+> constructor/projection stepping as Bank-10 closure; keep it as reusable
+> CEK proof support.
+> A fresh opt-trace replay after those reducers preserved
+> `/tmp/cabol-bank10-opttrace-bdata-codex/bank-10-transfer.blaster`.
+> The direct warmed run rebuilt `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out in generated `CabolBlaster.Optimize`
+> after 300s with no `Optimize.olean`. The last profile line reached
+> `progress@5789000`, with `funProp.calls=1076525`,
+> `funProp.miss=956328`, `opaqueFallback=536192`, and
+> `structCache.store=452050`; traversal samples are still dominated by
+> full `ScriptContext` / TxInfo Data serialization, CEK
+> `Environment.NonEmptyEnvironment`, `Frame.LeftApplicationToTerm`,
+> `VCon`, `List.cons`, and Data wrappers around mapper workers. This
+> rules out treating the constant data reducers plus bounded facts as a
+> path to SMT by themselves; the next plausible Bank-10 work is a guarded
+> `cabolContinueValue` / native value-map continuation bridge, not broad
+> constructor compaction or more source Blasterization. A fresh
+> `/tmp/cabol-bank10-mapped-empty-codex/bank-10-transfer.blaster` replay
+> with a productized known mapped-list emptiness shortcut for op-2
+> data-list/pair-data-list residuals compiled the patched optimizer and
+> rebuilt `Spec` plus `Obligations`, but strict
+> `CabolBlaster.Theorems` still timed out after 1200s (`exit=124`), so
+> mapper nonemptiness alone is also reusable proof support rather than a
+> Bank-10 fix. A fresh 2026-07-09 current-stack replay in
+> `/tmp/cabol-bank10-next-bridge/bank-10-transfer.blaster` again rebuilds
+> `Spec`, prep-CEK `Prepared`, and `Obligations`, then times out only in
+> `CabolBlaster.Theorems`; its raw trace leaves one
+> `cabolRunDataListOpResidual 9790` input-mapper anchor, one
+> `isSuccessful`, and four `UnMapData` occurrences, and a scratch
+> per-slot asset rewrite trace does not reduce those counts.
 > A fresh non-reused current-run replay in
 > `/tmp/cabol-bank10-current-prop-run/bank-10-transfer.blaster` confirms
 > the current op-2 success-proposition fastpath is not enough: `Spec`,
@@ -477,6 +726,113 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`/tmp/cabol-bank10-addinteger-theorems-1200.log`,
 > `/tmp/cabol-bank10-case-add-theorems-1200.log`). The remaining bridge is
 > not a single CEK integer-builtin/frame step.
+> A repo-runner follow-up now productizes a narrower op-2 mapped-list
+> emptiness shortcut in `cabolRunDataListOpResidualSuccess?` and
+> `cabolRunPairDataListOpResidualSuccess?`. The helper recognizes known
+> TxInfo/signatory serializer applications over concrete list spines and
+> short-circuits nonempty `NullList` results to the direct false
+> continuation when `remaining` and `stack` are closed. A fresh
+> non-reused Bank-10 replay in
+> `/tmp/cabol-bank10-mapped-empty-codex/bank-10-transfer.blaster` compiled
+> the patched `OptimizeApp` and rebuilt `CabolBlaster.Spec` plus
+> `CabolBlaster.Obligations`, but direct strict
+> `CabolBlaster.Theorems` still timed out under the full 1200s cap
+> (`exit=124`) after prep-CEK `Prepared`, with no `Theorems.olean`.
+> A fresh 2026-07-09 focused replay in
+> `/tmp/cabol-bank10-next-bridge/bank-10-transfer.blaster` confirms the
+> same phase split under current HEAD: `Spec`, prep-CEK `Prepared`, and
+> `Obligations` rebuild, then `CabolBlaster.Theorems` times out after
+> 1200s for the same 121,957-byte / 1,487-line / 203-builtin profile.
+> The raw trace in `/tmp/cabol-bank10-next-bridge-trace.log` still has
+> one `isSuccessful`, one `cabolRunDataListOpResidual 9790` over the V3
+> input mapper, and four `UnMapData` occurrences; current aggregate
+> equality names are `hSource7Eq` and `hSource11Eq`. A scratch per-slot
+> asset rewrite trace compiled but left those raw anchor counts
+> unchanged, so it is not a closure candidate. The indexed-asset rewrite
+> is now productized in generated theorem preludes and covered by the
+> Bank-10 generator regression, but applying it to the preserved
+> `/private/tmp/cabol-bank10-next-bridge/bank-10-transfer.blaster`
+> theorem still timed out under a 300s cap after prep-CEK `Prepared`
+> (`/tmp/cabol-bank10-asset-rw-theorems-300.log`, `EXIT:124`). Treat it
+> as durable proof-shape support only; the remaining gap is still the
+> bounded native-asset/value-map continuation bridge. A follow-up scratch
+> equality-map CEK integer bridge in the same workdir compiled
+> `Blaster.Optimize.Rewriting.OptimizeApp` and rebuilt the trace, but
+> left the same raw anchor counts; generated `CabolBlaster.Optimize`
+> still timed out under a 300s cap. The contained reusable piece is now
+> productized in `scripts/run_blaster_manifest.sh`: the equality map
+> accepts `PlutusCore.Integer.Integer`, top-level Plutus integer builtin
+> operands rewrite through it, the guarded CEK success helpers thread the
+> map through recursive success/proposition reductions, CEK integer builtin
+> payloads first try the bounded first-policy/first-token native-asset
+> amount shape before equality-map rewriting for `AddInteger`,
+> `SubtractInteger`, `EqualsInteger`, `LessThanInteger`, and
+> `LessThanEqualsInteger`, and closed CEK success states are normalized
+> once at the optimizer entry point. `make test-blaster-manifest-runner`
+> covers those injected lines. Replaying the preserved Bank-10 workspace
+> with the productized native-asset equality helper rebuilt patched
+> `OptimizeApp`, Blaster/SMT dependencies, `Spec`, prep-CEK `Prepared`,
+> and `Obligations`, then timed out in generated
+> `CabolBlaster.Optimize` under a 300s cap with no `Optimize.olean`
+> (`/tmp/cabol-bank10-native-eq-optimize-300.log`).
+> Do not promote that helper as Bank-10 closure; the remaining bridge is
+> still the bounded native-asset/value-map continuation.
+> A 2026-07-09 private generated-mapper recognizer scratch in
+> `/private/tmp/cabol-bank10-next-bridge/bank-10-transfer.blaster`
+> widened known TxInfo mapper detection to private
+> `txInfo*ToListData.go` names. The scratch optimizer module compiles
+> (`/private/tmp/cabol-bank10-private-mapper-optapp.log`), but the raw
+> pre-Blaster trace still shows the same direct
+> `cabolRunDataListOpResidual 9790` input-mapper anchor, and a real
+> warmed `CabolBlaster.Theorems` rebuild still times out under a 300s cap
+> after prep-CEK `Prepared`
+> (`/private/tmp/cabol-bank10-private-mapper-theorems-300.log`). Treat
+> private mapper-name recognition as non-closing scratch evidence.
+> A scratch stack-prefix bridge scaffold for the op-2 false continuation
+> identified the right CEK frame shape but was left uncompiled and
+> unpromoted: the first useful continuation is a per-slot `= 1` asset
+> check, while the broad theorem facts are aggregate `= 2` equalities.
+> The anonymous `dbi_*` delayed scanner body must be reified back to the
+> exact per-slot source asset expression before equality facts can be
+> used soundly.
+> A 2026-07-10 repo-runner concrete first-entry bounded value-map bridge
+> compiled in `Blaster.Optimize.Rewriting.OptimizeApp` and passed the
+> lightweight manifest/CTF/audit gates, but a fresh non-reused Bank-10
+> replay in `/tmp/cabol-bank10-bounded-bridge-nix/bank-10-transfer.blaster`
+> still rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations` before
+> timing out in `CabolBlaster.Optimize` after 300s. This rules out the
+> concrete first-policy/first-token value-map spine as the missing
+> standalone bridge.
+> A 2026-07-15 fresh optimizer classification keeps that result open:
+> the baseline Bank-10 trace in
+> `/private/tmp/cabol-bank10-yolo-trace-20260715` timed out in
+> generated `CabolBlaster.Optimize` after `Spec`, prep-CEK `Prepared`,
+> and `Obligations`, reaching about `progress@13592000`. A retained
+> wrapper-only compact helper for inert TxInfo serialization wrappers
+> over known TxInfo mappers/private workers compiled through patched
+> `OptimizeApp`/`Basic` and improved the timeout trace to about
+> `progress@41802000` in
+> `/private/tmp/cabol-bank10-compact-trace-20260715`, but still produced
+> no `Optimize.olean`. A broader guarded `List.cons Data ... ...`
+> compact experiment also compiled but regressed to about
+> `progress@32153000` in
+> `/private/tmp/cabol-bank10-listcompact-trace-20260715`, so it was
+> backed out. A later runner follow-up productized a similarly conservative
+> CEK environment compact guard for exact `EmptyEnvironment` /
+> `NonEmptyEnvironment` apps. A fresh generated Bank-10 replay in
+> `/private/tmp/cabol-bank10-env-runner-20260715b/bank-10-transfer.blaster`
+> compiled patched `OptimizeApp`/`Basic`, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` after the
+> 180s Lake cap with no `Theorems.olean`. The last complete profile reached
+> `progress@36324000`; hot samples remained `List.cons`, `Data.Constr`,
+> `CekMachine.step.match_3`, `ifBoundOtherwiseError`,
+> `evaluateBuiltinFunction.match_1`, `runSteps`, and `runSteps.match_1`.
+> Keep the wrapper/frame/environment compactions as reusable proof support;
+> Bank-10 remains structural optimizer/proof-scale work over the CEK
+> `runSteps.match_1` tail, not missing source-level Blasterization.
+> Keep mapped-list emptiness as reusable proof support only; the Bank-10
+> blocker remains bounded native-asset/value-map continuation proof
+> search.
 > A fresh 2026-07-04 Bank-00 run with the productized known-case
 > proof-fastpath kept the generated workdir at
 > `/tmp/cabol-bank00-current-strict`; warm `CabolBlaster.Prepared`
@@ -1598,6 +1954,35 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `mkCstLet` rejection, but broad early structural compaction still is not a
 > Bank-01 closure path; keep the next pass on narrower payload
 > normalization or representation-level structural sharing.
+> A fresh 2026-07-15 Bank-01 optimize trace in
+> `/private/tmp/cabol-bank01-current-trace-20260715/bank-01-deposit.blaster`
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations` for the current
+> 86,899-byte / 1,069-line / 157-builtin profile, then timed out in
+> generated `CabolBlaster.Optimize` after 300s with no `Optimize.olean`.
+> The last complete profile reached `progress@29971000`, with 5.16M
+> function-property checks, 2.58M opaque fallbacks, and 2.69M
+> structural-cache stores. The trace is dominated by `List.cons`, Data
+> constructor/list/map wrappers, CEK `VCon` environments/frames, and
+> TxInfo projection payloads; no new narrow source theorem or residual
+> bridge appears. Keep Bank-01 grouped with Bank-04/05/10 structural
+> optimizer/proof-shape scale.
+> A same-workspace 2026-07-15 scratch added a frame-list-only compact
+> guard for `List.cons`/`List.nil` over `PlutusCore.UPLC.CekMachine.Frame`.
+> `OptimizeApp` and `Basic` compiled, but direct `CabolBlaster.Optimize`
+> still timed out under 300s with no `Optimize.olean`; the last complete
+> profile reached `progress@45118000`, with 7.78M function-property
+> calls, 3.88M opaque fallbacks, and 4.02M structural-cache stores. This
+> frame-list guard is now productized in the manifest runner as reusable
+> optimizer support, and a fresh generated Bank-01 replay compiled the
+> patched `OptimizeApp`/`Basic` plus `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, but still timed out in `CabolBlaster.Optimize` under a
+> 180s cap with no `.olean`
+> (`/tmp/cabol-bank01-framelist-runner-optimize-20260715.log`). A
+> follow-up symbolic TxInfo serializer pre-recursion guard for
+> `cabolNormalizeProjectionSpine` / `cabolSimplifyKnownCases` also
+> compiled, but the combined scratch timed out under 300s at
+> `progress@41582000`. Do not promote either as Bank-01 closure; keep the
+> next pass on broader structural sharing / representation strategy.
 > A bank-07 guard-aligned
 > theorem witness now carries the deposit-flow/account-balance runtime
 > guards and also still times out in `CabolBlaster.Theorems` after 300s.
@@ -1698,6 +2083,29 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > Treat those continuation shortcuts as ruled out for closure; the
 > remaining Bank-07 blocker is a broader prepared CEK/value-output tail
 > proof strategy.
+> A fresh 2026-07-08 focused replay in
+> `/tmp/cabol-bank07-current-next/bank-07-no-mint-no-problem.blaster`
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
+> only in `CabolBlaster.Theorems` after 1200s. The generated
+> `Theorems.lean` is present, but no theorem `.olean` was produced; keep
+> Bank-07 on theorem/proof-search rather than source Blasterization.
+> A 2026-07-09 audit found a later apparent `Theorems.olean` in
+> `/private/tmp/cabol-bank07-current-next/bank-07-no-mint-no-problem.blaster`,
+> but the corresponding log was the temporary trace/admit build and
+> contains `declaration uses 'sorry'`. After deleting only the generated
+> theorem build artifacts and rebuilding the restored real theorem, Lake
+> again timed out under a 300s cap after prep-CEK `Prepared`
+> (`/private/tmp/cabol-bank07-real-theorems-300-20260709.log`). Do not
+> count the stale trace artifact as Bank-07 closure.
+> A fresh 2026-07-15 env-compaction replay in
+> `/private/tmp/cabol-bank07-env-runner-20260715/bank-07-no-mint-no-problem.blaster`
+> rebuilt patched `OptimizeApp` / `Basic`, `Spec`, prep-CEK `Prepared`,
+> and `Obligations`, then timed out only in `CabolBlaster.Theorems` after
+> 300s with no theorem/optimize `.olean`. The last complete profile was
+> `progress@38848000`; app traversal still sat under `step.match_3`,
+> `List.cons`, CEK/builtin frames, `Data.Constr`, and
+> `runSteps.match_1`, with 1254 `runSteps.match_1` reduce-match samples.
+> Do not rerun plain env-compaction as the Bank-07 bridge.
 > Bank-04 and bank-05 now carry their account-balance transition
 > equation witnesses and also still time out in `CabolBlaster.Theorems`
 > after 300s. A later bank-04 source-pruning pass removed proof-only
@@ -1797,6 +2205,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > replay. Keep the open Bank classification unchanged: this removes a
 > normalizer prerequisite for future constructor-compaction probes, not a
 > strict proof closure.
+> A fresh 2026-07-15 Bank-04 optimize trace in
+> `/private/tmp/cabol-bank04-current-trace-20260715/bank-04-lifecycle.blaster`
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations` for the current
+> 126,806-byte / 1,547-line / 220-builtin profile, then timed out in
+> generated `CabolBlaster.Optimize` after 300s with no `Optimize.olean`.
+> The final profile reached `progress@27427000`, with 4.73M
+> function-property checks, 2.36M opaque fallbacks, and 2.47M
+> structural-cache stores. The trace is again dominated by `List.cons`,
+> Data constructor/list/map wrappers, CEK `VCon` environments/frames, and
+> TxInfo serializer workers; no new narrow source theorem or residual
+> bridge appears. Keep Bank-04 grouped with Bank-01/05/10 structural
+> optimizer/proof-shape scale.
 > A later bank-05 source-pruning pass removed proof-only
 > attacker-signature and owner-datum assumptions plus matching unused
 > signatory/owner metadata while keeping the fake-config exploit shape.
@@ -1851,6 +2271,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > indexed script/datum/lovelace/output projections, the redeemer
 > arithmetic equality, and the prepared tail still visible. Keep Bank-05
 > on prepared-residual/proof-shape work, not source Blasterization.
+> A fresh 2026-07-15 Bank-05 optimize trace in
+> `/private/tmp/cabol-bank05-current-trace-20260715/bank-05-misconfiguration.blaster`
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations` for the current
+> 142,163-byte / 1,726-line / 246-builtin profile, then timed out in
+> generated `CabolBlaster.Optimize` after 300s with no `Optimize.olean`.
+> The last complete profile reached `progress@41288000`, with 7.12M
+> function-property checks, 3.55M opaque fallbacks, and 3.68M
+> structural-cache stores. The trace is dominated by `List.cons`, Data
+> constructor/list/map wrappers, CEK `VCon` environments/frames, and
+> TxInfo projection / serializer payloads; no new narrow source theorem
+> or residual bridge appears. Keep Bank-05 grouped with Bank-04/10
+> structural optimizer/proof-shape scale.
 > Bank-08 now carries the same account-balance transition
 > witnesses and still times out in `CabolBlaster.Theorems` after 300s.
 > A later bank-08 source-pruning pass removed proof-only config,
@@ -1934,6 +2366,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `Prepared`, with no `TheoremsListNormBlaster.olean`; keep Bank-08 on
 > the broader prepared CEK/value-output continuation tail shared with
 > Bank-07.
+> A fresh 2026-07-15 env-compaction replay in
+> `/private/tmp/cabol-bank08-env-runner-20260715/bank-08-self-collision.blaster`
+> rebuilt patched `OptimizeApp` / `Basic`, `Spec`, prep-CEK `Prepared`,
+> and `Obligations`, then timed out only in `CabolBlaster.Theorems` after
+> 300s with no theorem/optimize `.olean`. The last complete profile was
+> `progress@41364000`; app traversal still sat under `step.match_3`,
+> `List.cons`, CEK/builtin frames, `Data.Constr`, and `runSteps.match_1`,
+> with 1167 `runSteps.match_1` reduce-match samples. Do not rerun plain
+> env-compaction as the Bank-08 bridge.
 > A same-workspace op-2 residual success-proposition scratch added
 > `cabolResidualListCasesProp` to `OptimizeApp` and changed op-2 nonempty
 > data-list / pair-data-list / const-list residuals to feed
@@ -2438,6 +2879,31 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `structCache.miss=943838`. Do not retry that return-frame hook as the
 > next Bank-10 fix; target repeated traversal of full `ScriptContext` /
 > ledger serialization paths and large CEK stack frames instead.
+> A 2026-07-15 productized CEK environment compaction pass narrows one of
+> those traversal families but still does not close Bank-10. The generated
+> runner now preserves only exact CEK environment constructor apps through
+> `Basic.lean`; a fresh Bank-10 Nix replay built the patched optimizer stack
+> plus `Spec`, `Prepared`, and `Obligations`, then timed out in
+> `CabolBlaster.Theorems` under 180s. The reduce-match trace still has 338
+> `runSteps.match_1` samples over literal fuel and concrete
+> `State.Eval` / `State.Return` CEK tails. The next patch should be a
+> fail-closed extension of the existing `isSuccessful` / `isHaltState`
+> success-state model for exact `runSteps` / `step` shapes, not a broad
+> standalone `ifBoundOtherwiseError` or generic app reducer.
+> A same-workspace scratch of the shallow success-state version compiled
+> `OptimizeApp` and `Basic`, but warmed `CabolBlaster.Theorems` still timed
+> out under 180s with no `Theorems.olean` / `Optimize.olean`; the last
+> profile reached `progress@37079000` and still sampled 343
+> `runSteps.match_1` reductions. Do not promote that recognizer as-is; the
+> remaining work is deeper builtin-frame/list-data CEK tail reduction or
+> summarization.
+> A fresh Bank-09 replay with the same env-compaction support in
+> `/private/tmp/cabol-bank09-env-runner-20260715/bank-09-twin-bank.blaster`
+> also rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed
+> out only in `CabolBlaster.Theorems` after 300s. It left no theorem/optimize
+> `.olean` and still sampled `runSteps.match_1` 946 times in the reduce-match
+> log, so the CEK environment guard is reusable support, not a Bank-09 or
+> Bank-10 closure mechanism by itself.
 > A 2026-07-05 `OptimizeStack` structural-cache bridge probe is also
 > ruled out as the next Bank-10 fix. The strict all-direct-args-cached
 > version compiled in the local Blaster patch stack and preserved
