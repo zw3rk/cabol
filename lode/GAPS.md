@@ -846,6 +846,9 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > Keep the wrapper/frame/environment compactions as reusable proof support;
 > Bank-10 remains structural optimizer/proof-scale work over the CEK
 > `runSteps.match_1` tail, not missing source-level Blasterization.
+> A same-workspace exact `runSteps.match_1` early app/match reducer also
+> compiled, but a 240s `CabolBlaster.Theorems` replay still timed out with
+> no theorem/optimize `.olean`; do not promote it as a standalone fix.
 > Keep mapped-list emptiness as reusable proof support only; the Bank-10
 > blocker remains bounded native-asset/value-map continuation proof
 > search.
@@ -2919,7 +2922,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > profile reached `progress@37079000` and still sampled 343
 > `runSteps.match_1` reductions. Do not promote that recognizer as-is; the
 > remaining work is deeper builtin-frame/list-data CEK tail reduction or
-> summarization.
+> summarization. A follow-up exact `runSteps.match_1` reducer for
+> `Halt`, `Error`, zero-fuel, and successor-fuel concrete
+> `State.Eval` / `State.Return` cases, wired into early `Basic.lean`
+> app/match decision points, rebuilt `OptimizeApp` and `Basic` but still
+> timed out in `CabolBlaster.Theorems` after 240s with no
+> `Theorems.olean` / `Optimize.olean`. Keep the next Bank-10 attempt on a
+> deeper success-state/builtin-frame bridge rather than direct matcher
+> reduction alone.
 > A fresh Bank-09 replay with the same env-compaction support in
 > `/private/tmp/cabol-bank09-env-runner-20260715/bank-09-twin-bank.blaster`
 > also rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed

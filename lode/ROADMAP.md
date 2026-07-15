@@ -4642,7 +4642,12 @@ dependencies.
   and `Basic`, but a warmed 180s `CabolBlaster.Theorems` replay still
   timed out with no theorem/optimize `.olean`, ending near
   `progress@37079000` with 343 `runSteps.match_1` samples. Do not promote
-  that recognizer as-is. Keep the next Bank-10 work on repeated full
+  that recognizer as-is. A follow-up exact `runSteps.match_1` early
+  app/match reducer for `Halt`, `Error`, zero-fuel, and successor-fuel
+  concrete `State.Eval` / `State.Return` cases rebuilt `OptimizeApp` and
+  `Basic`, but `CabolBlaster.Theorems` still timed out after 240s with no
+  theorem/optimize `.olean`; do not promote that reducer as a standalone
+  fix. Keep the next Bank-10 work on repeated full
   `ScriptContext` / ledger
   serialization and CEK stack traversal, not concrete pair-data mapper
   recognition. The same env-compaction support does not change the

@@ -3231,7 +3231,18 @@ rebuild still timed out with no `Theorems.olean` or `Optimize.olean`
 last complete profile reached only `progress@37079000`, and the trace
 still had 343 `runSteps.match_1` samples. Do not promote that shallow
 success-state recognizer as-is; the next version must reduce or summarize
-the remaining builtin-frame/list-data CEK tail more deeply.
+the remaining builtin-frame/list-data CEK tail more deeply. A later
+same-workspace exact `runSteps.match_1` reducer exposed the generated
+matcher's `Halt`, `Error`, zero-fuel, and successor-fuel
+`State.Eval` / `State.Return` cases and hooked it into the early
+`Basic.lean` app/match decision points. It rebuilt
+`Blaster.Optimize.Rewriting.OptimizeApp` and `Blaster.Optimize.Basic`,
+but a 240s `CabolBlaster.Theorems` replay still timed out with no
+`Theorems.olean` or `Optimize.olean`; `Obligations.olean` remains present
+and no fresh trace log was produced by that non-traced replay. Do not
+promote the direct matcher reducer either; Bank-10 still needs a deeper
+success-state/builtin-frame bridge rather than another standalone
+`runSteps.match_1` app shortcut.
 
 2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
 drops proof-only config reference-input, inflated/owner datum-field, and
