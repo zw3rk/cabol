@@ -840,6 +840,9 @@ partial def optimizeExprAux (stack : List OptimizeStack) : TranslateEnvT Expr :=
            match (← optimizeMatch f args argInfo xs) with
            | Sum.inr e' => return e'
            | Sum.inl stack' => optimizeExprAux stack'
+         else if let some re ← reduceApp? f args then
+           -- trace[Optimize.reduceApp] "application reduction {reprStr f} {reprStr args} => {reprStr re}"
+           optimizeExprAux (.InitOptimizeExpr re :: xs)
          else optimizeExprAux (.InitOpaqueRecExpr f args :: xs)
        else optimizeExprAux (.AppOptimizeExplicitArgs f args (idx + 1) stopIdx pInfo mInfo :: xs)
 
@@ -982,6 +985,9 @@ assert_contains "$proof_fastpath_opt_app" "private def cabolLessThanIntegerName"
 assert_contains "$proof_fastpath_opt_app" "private def cabolLessThanEqualsIntegerName"
 assert_contains "$proof_fastpath_opt_app" "def cabolReducePlutusIntegerBuiltin?"
 assert_contains "$proof_fastpath_opt_app" "partial def cabolReduceRunStepsApp?"
+assert_contains "$proof_fastpath_opt_app" "partial def cabolReduceEvalBuiltinApp?"
+assert_contains "$proof_fastpath_opt_app" "private partial def cabolTermKnownData?"
+assert_contains "$proof_fastpath_opt_app" "private partial def cabolEvalKnownTermValue?"
 assert_contains "$proof_fastpath_opt_app" "private partial def cabolKnownCekStep?"
 assert_contains "$proof_fastpath_opt_app" "private partial def cabolEvalBuiltinValue?"
 assert_contains "$proof_fastpath_opt_app" "private def cabolFirstPolicyFirstToken?"
@@ -1043,6 +1049,7 @@ assert_contains "$proof_fastpath_opt_app" "cabolConstListCaseState"
 assert_contains "$proof_fastpath_opt_app" "if let some e ← cabolReducePlutusIntegerBuiltin? f args then return e"
 assert_contains "$proof_fastpath_opt_app" "if let some e ← cabolKnownAtomicToData? (mkAppN f args) then return e"
 assert_contains "$proof_fastpath_opt_app" "if let some e := cabolReduceRunStepsApp? f args then return e"
+assert_contains "$proof_fastpath_opt_app" "if let some e := cabolReduceEvalBuiltinApp? f args then return e"
 assert_contains "$proof_fastpath_opt_app" "if let some e ← cabolReduceKnownTxInfoDataListApp? f args then return e"
 assert_contains "$proof_fastpath_opt_app" "if let some e ← cabolReduceKnownTxInfoPairDataListApp? f args then return e"
 assert_contains "$proof_fastpath_opt_app" "if let some e := cabolReduceKnownCaseApp? f args then return e"
@@ -1123,6 +1130,7 @@ assert_contains "$proof_fastpath_normalize_match" 'Expr.const ``OfNat.ofNat'
 assert_contains "$proof_fastpath_normalize_match" "isNatType ty || isIntType ty"
 assert_contains "$proof_fastpath_normalize_match" "if isCstLiteral e || cabolIsOfNatLiteral e then"
 assert_contains "$proof_fastpath_basic" "if let some r := cabolReduceRunStepsApp? f ras then"
+assert_contains "$proof_fastpath_basic" "if let some r := cabolReduceEvalBuiltinApp? f ras then"
 assert_contains "$proof_fastpath_basic" "if let some r := cabolReduceKnownCaseApp? f ras then"
 assert_contains "$proof_fastpath_basic" "optimizeExprAux (.InitOptimizeExpr r :: i_stack)"
 assert_contains "$proof_fastpath_basic" "else if cabolKeepTxInfoSerializationAppCompact? f ras then"
@@ -1132,6 +1140,7 @@ assert_contains "$proof_fastpath_basic" "stackContinuity i_stack (mkAppN f ras)"
 assert_contains "$proof_fastpath_basic" "else if let some r ← cabolOptimizeSuccessStateSimplified? f args then"
 assert_contains "$proof_fastpath_basic" "optimizeExprAux (.InitOptimizeExpr r :: xs)"
 assert_contains "$proof_fastpath_basic" "else if let some r := cabolReduceRunStepsApp? f args then"
+assert_contains "$proof_fastpath_basic" "else if let some r := cabolReduceEvalBuiltinApp? f args then"
 assert_contains "$proof_fastpath_basic" "else if let some r := cabolReduceKnownCaseApp? f args then"
 assert_contains "$proof_fastpath_basic" "else if let some r ← cabolReduceKnownEncodedCaseApp? f args then"
 assert_contains "$proof_fastpath_basic" "else if cabolKeepTxInfoSerializationAppCompact? f args then"

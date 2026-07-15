@@ -1,6 +1,6 @@
 # CABOL Implementation State
 
-> Last updated: 2026-07-15. CABOL is a mature Cardano UPLC compiler with
+> Last updated: 2026-07-16. CABOL is a mature Cardano UPLC compiler with
 > parser, CPS/desugaring, UPLC/source-map, LSP, Blaster proof-generation,
 > and experimental Midnight/ZKIR paths. All six Cardano V3 script purposes
 > are wired end-to-end. The active high-leverage proof status is now:
@@ -12,7 +12,7 @@
 > bank-12, and bank-13 have strict focused/Nix Blaster evidence for
 > `Valid` and focused Make gates, while bank-00..01, bank-04..05, and
 > bank-07..10 still need strict proof closure. No mapped CTF or bank item
-> is missing source-level Blasterization. Current 2026-07-15 splits:
+> is missing source-level Blasterization. Current 2026-07-16 splits:
 > Bank-00 is theorem/SMT proof-search over a lowered output/value CEK
 > tail after signer-membership and initial data/integer reductions; a
 > fresh non-reused optimize replay confirms `Spec`, prep-CEK
@@ -154,7 +154,22 @@
 > `evaluateBuiltinFunction.match_1`, `Data.Constr`, `runSteps`, and
 > `runSteps.match_1`, with 1167 reduce-match samples over
 > `runSteps.match_1`. Plain CEK environment constructor compaction is now
-> ruled out as a closure mechanism for both Bank-07 and Bank-08;
+> ruled out as a closure mechanism for both Bank-07 and Bank-08. A fresh
+> 2026-07-16 Bank-08 replay in
+> `/tmp/cabol-bank08-directbuiltin-safe2-20260716/bank-08-self-collision.blaster`
+> productized the recursive known Data/list/pair term destructuring and
+> direct builtin evaluator only after tightening soundness: `NullList`
+> now returns `none` for unknown list shapes, and known-term builtin
+> spines match only direct `Term.builtin` heads rather than
+> environment-bound partial `VBuiltin` values. The clean replay rebuilt
+> patched `OptimizeApp` / `Basic`, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` after the
+> 300s cap with no `Theorems.olean` / `Optimize.olean`. The final trace
+> reached `progress@47429000`; the current reducer state was
+> `runSteps.match_1` over an `IfThenElse` delayed Bool with one builtin
+> argument. Treat this as reusable, sounder CEK reducer support, not
+> Bank-08 closure; the missing bridge remains the broader prepared
+> CEK/value-output continuation tail.
 > Bank-09 is past source-witness work: exact `.prop` unfolding exposes
 > `cabolRunDataListOpResidual 9776`, the earlier residual-error proof is
 > now classified as a hand-isolated negative control, and a scratch

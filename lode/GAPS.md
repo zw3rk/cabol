@@ -268,8 +268,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `Obligations`, then timed out only in `CabolBlaster.Theorems` after 300s
 > with no theorem/optimize `.olean`; the trace still reached
 > `progress@41364000` and 1167 `runSteps.match_1` reduce-match samples.
-> Do not classify plain CEK environment constructor compaction as the
-> missing Bank-07/08 bridge. The
+> A fresh 2026-07-16 Bank-08 replay in
+> `/tmp/cabol-bank08-directbuiltin-safe2-20260716/bank-08-self-collision.blaster`
+> productized the known-term / direct-builtin reducer after two soundness
+> tightenings: unknown `NullList` shapes now stay unknown, and known-term
+> builtin spines are direct `Term.builtin` only. The replay rebuilt
+> patched `OptimizeApp` / `Basic`, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` after
+> 300s with no theorem/optimize `.olean`. The final profile reached
+> `progress@47429000`, and the current state was still inside
+> `runSteps.match_1` over an `IfThenElse` delayed Bool. Do not classify
+> plain CEK environment constructor compaction or the known-term/direct
+> builtin reducer alone as the missing Bank-07/08 bridge. The
 > other open bank fixtures remain strict proof-closure work over
 > generated nonrecursive profiles.
 > A fresh 2026-07-07 Bank-00 exact-one/unique-lovelace lowering run in
