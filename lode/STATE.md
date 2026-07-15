@@ -62,14 +62,28 @@
 > with app traversal led by `CekMachine.step.match_3` (627),
 > `ifBoundOtherwiseError` (182), `evaluateBuiltinFunction.match_1` (165),
 > `runSteps.match_1` (143), and `runSteps` (127). Both are now classified
-> as CEK optimizer/proof-shape scale, not missing source-level
-> Blasterization or malformed theorem generation. A scratch
+> as CEK optimizer/proof-shape scale at that checkpoint, not missing
+> source-level Blasterization or malformed theorem generation. A scratch
 > `ifBoundOtherwiseError.match_1` / direct-app reducer compiled in the
 > Bank-01 workspace, but direct `CabolBlaster.Optimize` still timed out
 > after 300s with no `Optimize.olean`; the narrow matcher count dropped,
 > but `step.match_3`, builtin evaluation, direct `ifBoundOtherwiseError`,
 > and `runSteps.match_1` still dominated. Do not promote that reducer
-> alone. A fresh
+> alone. A follow-up guarded CEK `runSteps` one-step reducer was
+> productized in the Blaster manifest runner instead. A fresh non-reused
+> Bank-01 replay in
+> `/private/tmp/cabol-bank01-runsteps-runner-20260715/bank-01-deposit.blaster`
+> compiled patched `OptimizeApp` / `Basic`, rebuilt `Spec`, prep-CEK
+> `Prepared`, `Obligations`, and built `CabolBlaster.Optimize` in 173s
+> under the 300s target cap with the expected `Undetermined` diagnostic.
+> The finish profile was `total=22240992`, `funProp.calls=1571354`,
+> `opaqueFallback=630573`, `structCache.store=346142`; app traversal was
+> led by `evaluateBuiltinFunction.match_1` (342), `runSteps` (272),
+> `step.match_3` (208), and `runSteps.match_1` (198). Bank-01 therefore
+> moves past the generated `Optimize` blocker under the productized
+> runner, but remains strict proof-open until `CabolBlaster.Theorems`
+> closes; this is reusable CEK optimizer support, not source-level
+> Blasterization work. A fresh
 > 2026-07-15 Bank-05 optimize trace in
 > `/private/tmp/cabol-bank05-current-trace-20260715/bank-05-misconfiguration.blaster`
 > likewise rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations` for

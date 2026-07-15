@@ -6213,7 +6213,14 @@ dependencies.
   `Prepared` and `Obligations` on nonrecursive profiles, then time out
   only in `CabolBlaster.Theorems` after the 300s cap with no
   `Theorems.olean`; keep both classified as prepared-CEK/value-tail
-  proof-bridge work rather than missing source Blasterization. Keep the
+  proof-bridge work rather than missing source Blasterization. A fresh
+  2026-07-15 Bank-01 replay with the productized guarded CEK `runSteps`
+  one-step reducer built patched `OptimizeApp` / `Basic`, `Spec`,
+  prep-CEK `Prepared`, `Obligations`, and `CabolBlaster.Optimize` in
+  173s under the 300s cap; keep Bank-01 strict proof-open until
+  `CabolBlaster.Theorems` closes, but no longer classify it as missing
+  source Blasterization or a generated `Optimize` blocker under that
+  runner profile. Keep the
   corpus organized so each
   translated challenge can be
   regenerated and checked independently. `make audit-cardano-ctf` is the

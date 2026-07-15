@@ -55,8 +55,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > direct-app reducer compiled, but direct `CabolBlaster.Optimize` still
 > timed out after 300s with no `Optimize.olean`; it reduced only the narrow
 > matcher samples and left broader CEK execution heads dominant. Bank-01
-> and Bank-04 are CEK optimizer/proof-shape scale, not source
-> Blasterization;
+> and Bank-04 were therefore CEK optimizer/proof-shape scale at that
+> checkpoint, not source Blasterization. A follow-up productized a guarded
+> CEK `runSteps` one-step reducer in the Blaster manifest runner. The
+> fresh non-reused Bank-01 replay in
+> `/private/tmp/cabol-bank01-runsteps-runner-20260715/bank-01-deposit.blaster`
+> built patched `OptimizeApp` / `Basic`, `Spec`, prep-CEK `Prepared`,
+> `Obligations`, and `CabolBlaster.Optimize` in 173s under the 300s cap.
+> `Optimize.olean` is present; `Theorems.olean` is still absent because
+> strict theorem closure remains open. Keep Bank-01 on final theorem /
+> CEK builtin-tail proof work rather than generated-optimizer or source
+> Blasterization work; Bank-04 has not yet been reclassified by this
+> reducer;
 > Bank-09's
 > residual-error proof is now
 > classified as a hand-isolated negative control, and a scratch
