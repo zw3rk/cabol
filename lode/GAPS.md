@@ -289,7 +289,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > the fast theorem window. Do not promote them as closure; the remaining
 > blocker is the prepared CEK/value-output acceptance tail around
 > `IfThenElse`, `UnConstrData`, pair/list projections, and integer builtin
-> continuations.
+> continuations. A later fresh non-reused HEAD-stack replay in
+> `/tmp/cabol-bank07-head-current-20260716/bank-07-no-mint-no-problem.blaster`
+> rebuilt patched Blaster dependencies, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` after the
+> full 1200s Lake cap. The manifest stayed nonrecursive at 142,939 bytes
+> / 1,736 lines / 247 builtins, and no `Theorems.olean` was produced.
+> This keeps Bank-07 classified as final theorem/proof-search work, not
+> missing source-level Blasterization or generated-project setup.
 > A fresh 2026-07-15 current-stack Bank-08 strict
 > replay in
 > `/private/tmp/cabol-bank08-yolo-current-20260715/bank-08-self-collision.blaster`

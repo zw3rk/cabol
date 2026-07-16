@@ -167,7 +167,13 @@
 > profile reached `progress@38848000`; app traversal remained led by
 > `step.match_3`, `List.cons`, `ifBoundOtherwiseError`, `Data.Constr`,
 > `evaluateBuiltinFunction.match_1`, `runSteps.match_1`, and `runSteps`,
-> with 1254 reduce-match samples over `runSteps.match_1`. A
+> with 1254 reduce-match samples over `runSteps.match_1`. A later fresh
+> non-reused 2026-07-16 HEAD-stack Bank-07 replay in
+> `/tmp/cabol-bank07-head-current-20260716/bank-07-no-mint-no-problem.blaster`
+> rebuilt patched Blaster dependencies, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` after the
+> full 1200s Lake cap with no `Theorems.olean`; the manifest stayed
+> nonrecursive at 142,939 bytes / 1,736 lines / 247 builtins. A
 > matching Bank-08 list-normalized trace in
 > `/tmp/cabol-bank08-current-run` likewise removes direct
 > `cabolRunDataListOpResidual` terms but leaves six `isSuccessful`
@@ -4220,6 +4226,17 @@ and reduced the trace volume, but still missed the fast theorem window
 and were not promoted. The remaining blocker is the deeper prepared
 CEK/value-output acceptance tail around `IfThenElse`, `UnConstrData`,
 pair/list projections, and integer builtin continuations.
+
+2026-07-16 bank-07 HEAD-stack confirmation: a later fresh non-reused
+focused run in
+`/tmp/cabol-bank07-head-current-20260716/bank-07-no-mint-no-problem.blaster`
+used the current HEAD manifest-runner patch stack, rebuilt patched
+Blaster dependencies plus generated `Spec`, prep-CEK `Prepared`, and
+`Obligations`, and timed out only in `CabolBlaster.Theorems` after the
+configured 1200s Lake cap. The preserved manifest is still
+nonrecursive at 142,939 bytes / 1,736 lines / 247 builtins, and no
+`Theorems.olean` was produced. Keep Bank-07 on final
+theorem/proof-search work; no source-level Blasterization is missing.
 
 2026-07-02 bank-08 follow-up: the self-collision token-escape theorem
 now carries the same account-balance transition witnesses: bank input

@@ -37,6 +37,12 @@ infrastructure, not Bank-01 closure. A fresh strict Bank-04 replay in
 `CabolBlaster.Theorems` after the full 1200s cap. Keep Bank-04 open as
 theorem/proof-search work; this is not a `Valid` proof and not a traced
 optimizer replacement.
+A fresh 2026-07-16 HEAD-stack Bank-07 replay in
+`/tmp/cabol-bank07-head-current-20260716` rebuilt patched Blaster
+dependencies, `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed
+out only in `CabolBlaster.Theorems` after the full 1200s cap with no
+`Theorems.olean`; keep Bank-07 open as final theorem/proof-search work,
+not missing source Blasterization.
 A fresh strict Bank-08 replay in `/tmp/cabol-bank08-e28fff39` under the
 latest runner stack also rebuilds `Spec`, prep-CEK `Prepared`, and
 `Obligations`, then times out only in `CabolBlaster.Theorems` after the
