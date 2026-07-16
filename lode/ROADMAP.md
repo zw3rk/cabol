@@ -67,6 +67,15 @@ recognition, or generated setup. A fresh non-reused HEAD replay in
 `Theorems.olean` is absent, and the 300s theorem cap exits with the app
 profile led by `runSteps`, `Blaster.dite'`, `List.cons`, `Eq`, and
 `ifThenElse`.
+A clean 2026-07-16 Bank-00 legacy-list replay in
+`/tmp/cabol-bank00-legacy-list-20260716` reached `CabolBlaster.Theorems`
+but reported `Falsified` after 288s, so the legacy list-case profile is
+not a bank proof profile. A separate prep-CEK scratch in
+`/tmp/cabol-bank00-validoutputs-clean-20260716` preserved
+`hValidContext18 : cabolValidOutputs ctx` through output/value splitting
+and simplification; it compiled but the warmed theorem still exited 124
+after the full 1200s cap. Keep Bank-00 on a deeper output/data/value CEK
+bridge, not more aggregate valid-output plumbing.
 A fresh strict Bank-04 replay in
 `/tmp/cabol-bank04-e28fff39` under the same current runner stack rebuilds
 `Spec`, prep-CEK `Prepared`, and `Obligations`, then times out only in

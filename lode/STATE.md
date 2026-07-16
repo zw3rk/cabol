@@ -73,7 +73,17 @@
 > Bank-00 theorem/optimize source and optimize artifact hashes
 > (`o=3810212627554451815`, `i=2741866805773572017`,
 > `c=17102260194789272335`) unchanged versus the pre-patch replay, and
-> warmed `CabolBlaster.Theorems` still timed out after 600s;
+> warmed `CabolBlaster.Theorems` still timed out after 600s; a later
+> clean Bank-00 legacy-list replay in
+> `/tmp/cabol-bank00-legacy-list-20260716` rebuilt `Spec`, prep-CEK
+> `Prepared`, and `Obligations`, but `CabolBlaster.Theorems` reported
+> `Falsified` after 288s, so the legacy list-case profile remains
+> CTF-only; a fresh prep-CEK Bank-00 scratch in
+> `/tmp/cabol-bank00-validoutputs-clean-20260716` preserved
+> `hValidContext18 : cabolValidOutputs ctx` through the generated output
+> split and added it to output simplification, but the warmed theorem
+> still exited 124 after the full 1200s cap, so aggregate valid-output
+> preservation is only proof-shape evidence, not closure;
 > fresh 2026-07-15 current-run Bank-01 and Bank-04 optimize replays in
 > `/private/tmp/cabol-bank01-current-run-20260715b/bank-01-deposit.blaster`
 > and

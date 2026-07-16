@@ -52,7 +52,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `Recursor.map` workers compiled but left the same trace shape; the
 > matching signatory-split proof timed out under 600s. The remaining
 > bridge is the concrete `dbi_12` output/data/value continuation or a
-> materially deeper semantic helper;
+> materially deeper semantic helper. A clean 2026-07-16 Bank-00
+> legacy-list replay in `/tmp/cabol-bank00-legacy-list-20260716`
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then
+> `CabolBlaster.Theorems` reported `Falsified` after 288s, so
+> `BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES=1` should not be generalized
+> to Bank-00. A separate prep-CEK scratch in
+> `/tmp/cabol-bank00-validoutputs-clean-20260716` kept
+> `hValidContext18 : cabolValidOutputs ctx` and threaded it through the
+> generated output/value simplification lists; it compiled but warmed
+> `CabolBlaster.Theorems` still exited 124 after 1200s. Keep Bank-00 on
+> a deeper output/data/value CEK bridge rather than aggregate valid-output
+> preservation alone;
 > fresh 2026-07-15 current-run Bank-01 and Bank-04 optimize replays in
 > `/private/tmp/cabol-bank01-current-run-20260715b/bank-01-deposit.blaster`
 > and
