@@ -34,6 +34,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > Bank-10 remains bounded native-asset/value-map continuation proof work
 > rather than a missing Blasterization item or shallow projection-chain or
 > `whnf` normalization problem.
+> A same-day scratch in
+> `/tmp/cabol-bank10-valuemap-bridge-20260717/bank-10-transfer.blaster`
+> narrowed that boundary: `CabolBlaster.TheoremsTxInfoListChangeTrace`
+> builds and changes the op-2 `txInfoInputsToListData.go✝` residual into
+> `cabolContinueValue 9790 ... (Bool false)`, but the matching
+> `TheoremsTxInfoListChangeBlaster` strict proof variant still timed out
+> under a 420s cap with no `.olean`. Keep the next Bank-10 work below the
+> post-nullness CEK/value-map continuation; op-2 input-list nullness
+> itself is no longer the primary blocker.
 > Restoring singleton output-tail splitting, scratch disabling of
 > `runSteps.match_1` conditional distribution, and TxInfo residual-state
 > normalization changes are ruled out as standalone CTF closure paths;

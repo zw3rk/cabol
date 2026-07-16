@@ -37,9 +37,21 @@
 > while theorem-prelude `only-optimize` timed out after 360s and a
 > `whnf`-based reducer produced an invalid `_fvar.328`; do not promote
 > projection-chain or `whnf` residual normalization as Bank-10 closure.
+> A same-day scratch in
+> `/tmp/cabol-bank10-valuemap-bridge-20260717/bank-10-transfer.blaster`
+> proved the op-2 input-list residual is locally reducible:
+> `CabolBlaster.TheoremsTxInfoListChangeTrace` unfolds the exact prepared
+> prop, keeps only public `V3.Contexts.txInfoInputsToListData`
+> simplification, unfolds `cabolRunDataListOpResidual`, and changes the
+> stuck goal to `cabolContinueValue 9790 ... (Bool false)`. The matching
+> `TheoremsTxInfoListChangeBlaster` proof variant still timed out under a
+> 420s cap with no `.olean`, and direct source aggregate equality /
+> public TxInfo-list unfold traces did not remove the remaining four
+> `UnMapData` continuation sites.
 > Keep Bank-10 classified as strict theorem/proof closure over the
-> bounded native-asset/value-map continuation, not as missing source
-> Blasterization. Current 2026-07-17 splits:
+> post-nullness bounded native-asset/value-map continuation, not as
+> missing source Blasterization or op-2 list-nullness normalization.
+> Current 2026-07-17 splits:
 > CTF-06/07/09 are profile-sensitive theorem/proof-search cases. Restoring
 > singleton output-tail splitting, scratch reversions of
 > `runSteps.match_1` conditional distribution, and TxInfo residual-state

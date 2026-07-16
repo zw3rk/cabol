@@ -251,6 +251,23 @@ recognizer compiled `Blaster.Optimize.Rewriting.OptimizeApp`, rebuilt
 `CabolBlaster.Optimize` with the unchanged `total=153130` profile, and
 still timed out under a warmed 300s `CabolBlaster.Theorems` replay, so
 do not promote that shallow recognizer as Bank-10 closure.
+A 2026-07-17 theorem-side boundary probe in
+`/tmp/cabol-bank10-valuemap-bridge-20260717/bank-10-transfer.blaster`
+is the current useful Bank-10 scratch baseline. `TheoremsValueEqTrace`
+adds `hSourceAssetTotalEq := Eq.trans hSource7Eq hSource11Eq.symm`, but
+the residual remains unchanged. `TheoremsTxInfoListTrace` and
+`TheoremsTxInfoListSimpTrace` unfold/simplify only
+`CardanoLedgerApi.V3.Contexts.txInfoInputsToListData`; both still leave
+the private `txInfoInputsToListData.go✝` worker in the trace. The
+productive variant is `CabolBlaster.TheoremsTxInfoListChangeTrace`: it
+unfolds the exact prepared prop, keeps the public TxInfo-list
+simplification, unfolds `cabolRunDataListOpResidual`, and successfully
+changes the goal to
+`isSuccessful (cabolContinueValue 9790 ... (VCon (Bool false)))`. The
+matching `TheoremsTxInfoListChangeBlaster` proof still timed out under a
+420s cap with no `.olean`, so do not spend the next pass on op-2
+input-list nullness; target the post-nullness CEK/value-map continuation
+and remaining `UnMapData` sites.
 
 ## Future target design notes
 
