@@ -88,6 +88,13 @@ replay rebuilt patched `OptimizeApp`/`Basic`, `Spec`, prep-CEK
 under the 420s theorem cap
 (`/tmp/cabol-bank01-continuevalue-txinfo-list-change-blaster-20260717.log`,
 `exit=124`). Treat this as reusable CEK support, not Bank-01 closure.
+A later term-level `MapData` runner bridge and generated V3
+`txInfoInputsToListData` nil/cons `Spec` lemmas both validated on fresh
+Bank-01 workspaces, but fresh theorem replays still timed out after
+`Spec`, prep-CEK `Prepared`, and `Obligations`. Do not spend the next
+Bank-01 pass on public TxInfo-list simp plumbing; the remaining boundary
+is the private `txInfoInputsToListData.go` worker feeding the CEK
+continuation.
 A 2026-07-17
 worktree audit found no committed Blaster
 branch ahead of this worktree; the clean `cabol-blaster-master` sibling

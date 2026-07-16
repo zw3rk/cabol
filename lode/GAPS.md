@@ -141,6 +141,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`/tmp/cabol-bank01-term-mapdata-txinfo-list-change-blaster-20260717.log`,
 > `exit=124`). Keep this as reusable proof support, not Bank-01
 > closure.
+> A generator-side V3 input-list follow-up added
+> `cabolTxInfoInputsToListData_nil` / `cabolTxInfoInputsToListData_cons`
+> to `CabolBlaster.Spec`; fresh Bank-01 `Spec` validation in
+> `/tmp/cabol-bank01-v3-input-list-spec-20260717/bank-01-deposit.blaster`
+> built successfully and generated those lemmas. The matching fresh
+> prep-CEK Bank-01 theorem replay in
+> `/tmp/cabol-bank01-v3-input-list-theorem-20260717/bank-01-deposit.blaster`
+> rebuilt `Spec`, `Prepared`, and `Obligations`, then timed out in
+> `CabolBlaster.Theorems` after 420s with no `Theorems.olean`. Keep
+> Bank-01 open on the private `txInfoInputsToListData.go` worker / CEK
+> continuation boundary.
 > A 2026-07-17 worktree audit also found no committed Blaster branch
 > ahead of this worktree; the clean `cabol-blaster-master` sibling is
 > `master` behind this branch (`audit/2026-06-17-findings..master` has

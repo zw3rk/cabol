@@ -13851,6 +13851,10 @@ let test_generated_spending_theorem_uses_v3_context _ =
   assert_contains spec
     "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData";
   assert_contains spec
+    "@[simp] theorem cabolTxInfoInputsToListData_cons";
+  assert_contains spec
+    "CardanoLedgerApi.V3.Contexts.txInfoInputsToListData";
+  assert_contains spec
     "ctx.scriptContextTxInfo.txInfoSignatories";
   assert_contains spec
     "@[simp] theorem cabolTxInfoDataField_validRange (ctx : ScriptContext) :";

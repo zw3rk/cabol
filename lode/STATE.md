@@ -164,6 +164,20 @@
 > (`/tmp/cabol-bank01-term-mapdata-txinfo-list-change-blaster-20260717.log`,
 > `exit=124`). Treat term-level `MapData` recognition as reusable proof
 > support, not Bank-01 closure.
+> A generator-side follow-up adds `@[simp]` nil/cons lemmas for V3
+> `CardanoLedgerApi.V3.Contexts.txInfoInputsToListData` to
+> `CabolBlaster.Spec`, matching the existing V1 signatory and V2 output
+> list-data helpers. Fresh Bank-01 `Spec` validation in
+> `/tmp/cabol-bank01-v3-input-list-spec-20260717/bank-01-deposit.blaster`
+> built `CabolBlaster.Spec` and generated
+> `cabolTxInfoInputsToListData_nil` / `cabolTxInfoInputsToListData_cons`.
+> A fresh prep-CEK theorem replay in
+> `/tmp/cabol-bank01-v3-input-list-theorem-20260717/bank-01-deposit.blaster`
+> rebuilt patched `Spec`, prep-CEK `Prepared`, and `Obligations`; the
+> runner then timed out in `CabolBlaster.Theorems` after 420s with no
+> `Theorems.olean`. Treat the public V3 input-list simp lemmas as proof
+> surface cleanup only; Bank-01 still needs a deeper private
+> `txInfoInputsToListData.go` / CEK continuation bridge.
 > Do not retry broad `runSteps` success rewriting as the Bank-10 bridge.
 > Keep Bank-10 classified as strict theorem/proof closure over the
 > post-nullness bounded native-asset/value-map continuation, not as
