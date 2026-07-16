@@ -253,7 +253,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `progress@63383000`, and app traversal remained led by `List.cons`,
 > `runSteps`, `Data.Constr`, `toData`, and `BData`; this is a negative
 > Bank-10 result for shallow TxInfo residual normalization, not proof
-> closure.
+> closure. A follow-up nested known-ledger serializer compaction probe in
+> `/tmp/cabol-bank10-known-ledger-20260716/bank-10-transfer.blaster`
+> rebuilt patched `OptimizeApp`, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` after the
+> full 1200s cap with no `Theorems.olean`. Its optimize-trace replay in
+> `/tmp/cabol-bank10-known-ledger-opttrace-20260716/bank-10-transfer.blaster`
+> finished at the same `total=153130` optimizer profile as the current
+> baseline, so that experimental runner patch was backed out and should
+> not be retried as-is.
 > A fresh 2026-07-15 current-stack Bank-04 optimize
 > trace in
 > `/private/tmp/cabol-bank04-current-trace-20260715/bank-04-lifecycle.blaster`

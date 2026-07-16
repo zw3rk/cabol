@@ -121,7 +121,16 @@ prep-CEK `Prepared`, and `Obligations`, then times out only in
 `CabolBlaster.Theorems` after the full 1200s Lake cap with no
 `Theorems.olean`; the final theorem profile reaches `progress@63383000`.
 Treat this as a negative Bank-10 result for shallow TxInfo residual
-normalization, not proof closure.
+normalization, not proof closure. A later nested known-ledger serializer
+compaction probe in `/tmp/cabol-bank10-known-ledger-20260716` rebuilt
+patched `OptimizeApp`, `Spec`, prep-CEK `Prepared`, and `Obligations`,
+but still timed out only in `CabolBlaster.Theorems` after the full
+1200s cap with no `Theorems.olean`. The matching optimize-trace replay
+in `/tmp/cabol-bank10-known-ledger-opttrace-20260716` finished at the
+same `total=153130` optimizer profile as the current baseline, so the
+experimental runner change was backed out. Treat nested ledger
+`toData`/TxInfo head serializer compaction as another ruled-out Bank-10
+bridge unless a future patch materially changes the profile or residual.
 
 ## Future target design notes
 
