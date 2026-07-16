@@ -27,11 +27,13 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > A fresh 2026-07-17 Bank-10 replay in
 > `/tmp/cabol-bank10-fresh-20260717` rebuilt generated source, patched
 > Blaster dependencies, `Spec`, prep-CEK `Prepared`, and `Obligations`,
-> then timed out only in `CabolBlaster.Theorems` after 300s. A scratch
-> optimizer-only theorem trace was stopped after several minutes without
-> a useful optimized residual, so Bank-10 remains bounded
-> native-asset/value-map continuation proof work rather than a missing
-> Blasterization item.
+> then timed out only in `CabolBlaster.Theorems` after 300s. Follow-up
+> raw optimizer instrumentation showed the op-2 residual still reaches a
+> projection-chain mapper argument, theorem-prelude `only-optimize` timed
+> out after 360s, and a `whnf` reducer produced an invalid `_fvar.328`;
+> Bank-10 remains bounded native-asset/value-map continuation proof work
+> rather than a missing Blasterization item or shallow projection-chain or
+> `whnf` normalization problem.
 > Restoring singleton output-tail splitting, scratch disabling of
 > `runSteps.match_1` conditional distribution, and TxInfo residual-state
 > normalization changes are ruled out as standalone CTF closure paths;
@@ -337,7 +339,12 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > one-step TxInfo list normalizer in the same workspace timed out under a
 > 900s cap at `progress@66722000` with no `Theorems.olean`. Keep Bank-10
 > open for the bounded native-asset/value-map continuation bridge rather
-> than more shallow TxInfo list normalization.
+> than more shallow TxInfo list normalization. A fresh 2026-07-17 raw
+> optimizer probe in `/tmp/cabol-bank10-fresh-20260717/bank-10-transfer.blaster`
+> confirmed the remaining op-2 miss is a projection-chain mapper argument;
+> theorem-prelude `only-optimize` still timed out after 360s and a
+> `whnf`-based reducer produced invalid free variable `_fvar.328`, so do
+> not retry projection-chain or `whnf` residual normalization as closure.
 > A fresh Bank-10 legacy-list profile replay in
 > `/tmp/cabol-bank10-legacy-list-20260716-codex` failed earlier, during
 > `CabolBlaster.Prepared`, with Lean deep recursion inside
@@ -465,7 +472,12 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > warmed `timeout 1200 lake build CabolBlaster.Theorems` still exited
 > 124 with no `Theorems.olean`; the final theorem profile reached
 > `progress@50039000`. Treat this helper as reusable CEK normalization,
-> not Bank-07 closure.
+> not Bank-07 closure. A 2026-07-17 scratch in
+> `/tmp/cabol-bank07-head-current-20260716/bank-07-no-mint-no-problem.blaster`
+> rewrote the residual `xs` argument through Blaster's equality map before
+> mapped-list emptiness checking; `CabolBlaster.Optimize` built quickly,
+> but the real theorem still exited 124 under a 600s cap with no
+> `Theorems.olean`, so equality-map `xs` rewriting is not Bank-07 closure.
 > This keeps Bank-07 classified as final theorem/proof-search work, not
 > missing source-level Blasterization or generated-project setup.
 > A fresh 2026-07-15 current-stack Bank-08 strict

@@ -30,11 +30,16 @@
 > current-run replay in `/tmp/cabol-bank10-fresh-20260717` rebuilt the
 > generated source, patched Blaster dependencies, `Spec`, prep-CEK
 > `Prepared`, and `Obligations`, then timed out only in
-> `CabolBlaster.Theorems` after a 300s cap; a scratch optimizer-only
-> trace was interrupted after several minutes without producing a smaller
-> actionable residual. Keep Bank-10 classified as strict theorem/proof
-> closure over the bounded native-asset/value-map continuation, not as
-> missing source Blasterization. Current 2026-07-17 splits:
+> `CabolBlaster.Theorems` after a 300s cap. A follow-up raw
+> `CabolBlaster.Optimize` instrumentation showed the op-2 input-list
+> residual still passes through a projection-chain mapper argument
+> (`TxInfo.txInfoInputs (ScriptContext.scriptContextTxInfo _uniq.328)`),
+> while theorem-prelude `only-optimize` timed out after 360s and a
+> `whnf`-based reducer produced an invalid `_fvar.328`; do not promote
+> projection-chain or `whnf` residual normalization as Bank-10 closure.
+> Keep Bank-10 classified as strict theorem/proof closure over the
+> bounded native-asset/value-map continuation, not as missing source
+> Blasterization. Current 2026-07-17 splits:
 > CTF-06/07/09 are profile-sensitive theorem/proof-search cases. Restoring
 > singleton output-tail splitting, scratch reversions of
 > `runSteps.match_1` conditional distribution, and TxInfo residual-state
@@ -262,7 +267,13 @@
 > warmed `timeout 1200 lake build CabolBlaster.Theorems` still exited
 > 124 with no `Theorems.olean`. The final theorem profile reached
 > `progress@50039000`; treat the helper as reusable CEK normalization,
-> not Bank-07 closure. A
+> not Bank-07 closure. A 2026-07-17 scratch in
+> `/tmp/cabol-bank07-head-current-20260716/bank-07-no-mint-no-problem.blaster`
+> rewrote the op-2 residual `xs` through Blaster's equality map before
+> mapped-list emptiness checking; `CabolBlaster.Optimize` still built
+> quickly, but the real `CabolBlaster.Theorems` rebuild timed out under a
+> 600s cap with no theorem artifact. Do not promote equality-map `xs`
+> rewriting as Bank-07 closure. A
 > matching Bank-08 list-normalized trace in
 > `/tmp/cabol-bank08-current-run` likewise removes direct
 > `cabolRunDataListOpResidual` terms but leaves six `isSuccessful`
@@ -656,6 +667,14 @@
 > `Theorems.olean`, reaching `progress@66722000` on the same CEK/list/data
 > family. Bank-10 still needs the bounded native-asset/value-map
 > continuation bridge.
+> A fresh 2026-07-17 raw optimizer instrumentation pass in
+> `/tmp/cabol-bank10-fresh-20260717/bank-10-transfer.blaster` confirmed
+> the op-2 data-list emptiness miss is a projection-chain mapper argument
+> rather than a missing private-worker name. The theorem-prelude
+> `only-optimize` copy timed out after 360s, and a `whnf` reducer over
+> that argument produced an invalid free variable `_fvar.328`; do not
+> retry projection-chain or `whnf` residual normalization as the next
+> Bank-10 bridge.
 > A fresh Bank-10 replay with prep-CEK plus
 > `BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES=1` in
 > `/tmp/cabol-bank10-legacy-list-20260716-codex` rebuilt generated source

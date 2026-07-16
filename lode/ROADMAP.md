@@ -37,8 +37,12 @@ bank-04, bank-05, and bank-07 through bank-10. A fresh 2026-07-17
 Bank-10 replay in `/tmp/cabol-bank10-fresh-20260717` rebuilt generated
 source, patched Blaster dependencies, `Spec`, prep-CEK `Prepared`, and
 `Obligations`, then timed out only in `CabolBlaster.Theorems` after
-300s; keep Bank-10 on bounded native-asset/value-map continuation proof
-work, not source Blasterization. Fresh 2026-07-16 Bank-01
+300s. The follow-up raw optimizer probe showed the remaining op-2 miss
+as a projection-chain mapper argument; theorem-prelude `only-optimize`
+timed out after 360s, and a `whnf` reducer produced invalid free variable
+`_fvar.328`. Keep Bank-10 on bounded native-asset/value-map continuation
+proof work, not source Blasterization or another shallow projection-chain
+or `whnf` residual normalizer. Fresh 2026-07-16 Bank-01
 runner follow-ups moved the current
 replay through patched `OptimizeApp` / `Basic`, `Spec`, prep-CEK
 `Prepared`, and `Obligations`; the run still times out only in
@@ -107,7 +111,14 @@ CEK-state distribution helper built `CabolBlaster.Optimize` in
 `/tmp/cabol-bank07-ifmatch2-20260716` with `Optimize.olean` present and
 lowered the optimize-only profile to `total=148314`, but warmed
 `CabolBlaster.Theorems` still timed out after 1200s with no
-`Theorems.olean`; do not count that helper as Bank-07 closure.
+`Theorems.olean`; do not count that helper as Bank-07 closure. A
+2026-07-17 scratch in
+`/tmp/cabol-bank07-head-current-20260716/bank-07-no-mint-no-problem.blaster`
+also rewrote the op-2 residual `xs` through Blaster's equality map before
+mapped-list emptiness checking; `CabolBlaster.Optimize` still built
+quickly, but the real theorem exited 124 under a 600s cap with no
+`Theorems.olean`, so equality-map `xs` rewriting is not the next
+Bank-07 bridge.
 A fresh strict Bank-08 replay in `/tmp/cabol-bank08-e28fff39` under the
 latest runner stack also rebuilds `Spec`, prep-CEK `Prepared`, and
 `Obligations`, then times out only in `CabolBlaster.Theorems` after the
