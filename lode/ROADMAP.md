@@ -66,6 +66,15 @@ traversal and deep `runSteps`. A later
 app traversal samples from 178 to 3, but still timed out only in
 `CabolBlaster.Theorems` after 300s with remaining `runSteps` and
 selected builtin/list-data traversal pressure.
+A fresh 2026-07-16 Bank-10 current-stack trace replay in
+`/tmp/cabol-bank10-current-20260716` rebuilds patched Blaster
+dependencies, `Spec`, prep-CEK `Prepared`, `Obligations`, and
+`CabolBlaster.Optimize`; `Optimize.olean` is present and the final
+optimizer profile finishes at `total=153130`. A warmed
+`timeout 1200 lake build CabolBlaster.Theorems` replay exits 124 with no
+`Theorems.olean`, so Bank-10 is also final theorem/proof-search work
+under the latest runner, not generated optimizer or source
+Blasterization work.
 
 ## Future target design notes
 
@@ -6313,7 +6322,12 @@ dependencies.
   173s under the 300s cap; keep Bank-01 strict proof-open until
   `CabolBlaster.Theorems` closes, but no longer classify it as missing
   source Blasterization or a generated `Optimize` blocker under that
-  runner profile. Keep the
+  runner profile. A fresh 2026-07-16 Bank-10 current-stack replay builds
+  `CabolBlaster.Optimize` with `Optimize.olean` present and then times
+  out only in `CabolBlaster.Theorems` after the full 1200s cap, so
+  Bank-10 is likewise final theorem/proof-search work under the latest
+  runner rather than generated-optimizer or source Blasterization work.
+  Keep the
   corpus organized so each
   translated challenge can be
   regenerated and checked independently. `make audit-cardano-ctf` is the

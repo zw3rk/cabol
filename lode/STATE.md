@@ -485,6 +485,17 @@
 > native-asset/value-map continuation proof work, not missing source
 > Blasterization, shallow source-equality rewriting, or a single
 > CEK-frame/builtin step.
+> A fresh 2026-07-16 Bank-10 current-stack trace replay in
+> `/tmp/cabol-bank10-current-20260716` rebuilt patched Blaster
+> dependencies, `Spec`, prep-CEK `Prepared`, `Obligations`, and
+> `CabolBlaster.Optimize`; `Optimize.olean` is present and the final
+> optimizer profile finishes at `total=153130`. A warmed
+> `timeout 1200 lake build CabolBlaster.Theorems` replay in the same
+> workspace exited 124 with no `Theorems.olean`. This supersedes the
+> older generated-optimizer timeout wording for the current stack:
+> Bank-10 is final theorem/proof-search work under the latest runner,
+> not generated-source, prep-CEK, obligations, generated optimizer, or
+> source-level Blasterization work.
 
 **Snapshot:** 85 example contracts total, including 52 under
 `examples/complex/`; 355 unit/regression `.cabol` contracts under

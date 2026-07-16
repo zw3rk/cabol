@@ -209,7 +209,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > after prep-CEK `Prepared`
 > (`/private/tmp/cabol-bank10-private-mapper-theorems-300.log`). Do not
 > promote private `txInfo*ToListData.go` name-string recognition as
-> Bank-10 closure. A fresh 2026-07-15 current-stack Bank-04 optimize
+> Bank-10 closure. A fresh 2026-07-16 Bank-10 current-stack trace replay
+> in `/tmp/cabol-bank10-current-20260716` rebuilt patched Blaster
+> dependencies, `Spec`, prep-CEK `Prepared`, `Obligations`, and
+> `CabolBlaster.Optimize`; `Optimize.olean` is present and the final
+> optimizer profile finishes at `total=153130` for the current
+> 121,957-byte / 1,486-line UPLC profile and 402-line theorem. A warmed
+> `timeout 1200 lake build CabolBlaster.Theorems` replay exited 124 with
+> no `Theorems.olean`. Bank-10 is therefore final theorem/proof-search
+> work under the latest runner, not generated optimizer, source
+> Blasterization, prep-CEK, obligations, or malformed theorem generation.
+> A fresh 2026-07-15 current-stack Bank-04 optimize
 > trace in
 > `/private/tmp/cabol-bank04-current-trace-20260715/bank-04-lifecycle.blaster`
 > rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
