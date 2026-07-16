@@ -6,7 +6,7 @@ experimental Midnight/ZKIR target or the generated property-testing
 framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 `lode/PROPERTY_TESTING_DESIGN.md` for those remaining-work checklists.
 
-> Last updated: 2026-07-16. No open CRITICAL/HIGH/MEDIUM compiler
+> Last updated: 2026-07-17. No open CRITICAL/HIGH/MEDIUM compiler
 > correctness gaps are known. CTF-06, CTF-07, and CTF-09 have fresh
 > 2026-07-16 current-HEAD Nix-backed Blaster proof gates reporting
 > `Valid` under the named
@@ -24,6 +24,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > bank-12, and bank-13 are strict `Valid`, while bank-00..01,
 > bank-04..05, and bank-07..10 still need strict proof closure. The
 > remaining hard fixtures are now classified past source Blasterization.
+> A fresh 2026-07-17 Bank-10 replay in
+> `/tmp/cabol-bank10-fresh-20260717` rebuilt generated source, patched
+> Blaster dependencies, `Spec`, prep-CEK `Prepared`, and `Obligations`,
+> then timed out only in `CabolBlaster.Theorems` after 300s. A scratch
+> optimizer-only theorem trace was stopped after several minutes without
+> a useful optimized residual, so Bank-10 remains bounded
+> native-asset/value-map continuation proof work rather than a missing
+> Blasterization item.
 > Restoring singleton output-tail splitting, scratch disabling of
 > `runSteps.match_1` conditional distribution, and TxInfo residual-state
 > normalization changes are ruled out as standalone CTF closure paths;

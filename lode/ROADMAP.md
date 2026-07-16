@@ -33,7 +33,12 @@ splitting, scratch disabling of `runSteps.match_1` conditional
 distribution, and TxInfo residual-state normalization are ruled out as
 standalone CTF closure paths.
 The open bank work remains strict proof closure for bank-00, bank-01,
-bank-04, bank-05, and bank-07 through bank-10. Fresh 2026-07-16 Bank-01
+bank-04, bank-05, and bank-07 through bank-10. A fresh 2026-07-17
+Bank-10 replay in `/tmp/cabol-bank10-fresh-20260717` rebuilt generated
+source, patched Blaster dependencies, `Spec`, prep-CEK `Prepared`, and
+`Obligations`, then timed out only in `CabolBlaster.Theorems` after
+300s; keep Bank-10 on bounded native-asset/value-map continuation proof
+work, not source Blasterization. Fresh 2026-07-16 Bank-01
 runner follow-ups moved the current
 replay through patched `OptimizeApp` / `Basic`, `Spec`, prep-CEK
 `Prepared`, and `Obligations`; the run still times out only in
