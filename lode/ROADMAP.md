@@ -41,9 +41,11 @@ A fresh strict Bank-08 replay in `/tmp/cabol-bank08-e28fff39` under the
 latest runner stack also rebuilds `Spec`, prep-CEK `Prepared`, and
 `Obligations`, then times out only in `CabolBlaster.Theorems` after the
 full 1200s cap. Keep Bank-08 open as final theorem/proof-search work;
-the latest concrete trace anchor remains the delayed-`IfThenElse`
-`runSteps.match_1` residual from
-`/tmp/cabol-bank08-directbuiltin-safe2-20260716`.
+a follow-up `/tmp/cabol-bank08-bdata-eta-20260716` trace removed the
+narrow `VBuiltin BData` `step.match_3` reduce-match anchor by extending
+observed-builtin eta handling to data constructors, but still timed out
+in theorem search after 300s with pressure in builtin/list-data
+traversal and deep `runSteps`.
 
 ## Future target design notes
 

@@ -324,7 +324,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `Prepared`, and `Obligations` artifacts are present. This confirms the
 > current strict Bank-08 gate remains final theorem/proof-search work,
 > not source Blasterization, generated-source, prep-CEK, or obligations
-> failure. The
+> failure. A follow-up BData-eta replay in
+> `/tmp/cabol-bank08-bdata-eta-20260716/bank-08-self-collision.blaster`
+> extended observed-builtin eta handling to `MapData`, `ListData`,
+> `IData`, and `BData`; it removed the prior
+> `cabol-reduce-match-current.log` `step.match_3` sample over
+> `VBuiltin BData` and kept `reduceMatch.hit=0`, but still timed out in
+> `CabolBlaster.Theorems` after 300s after rebuilding `Spec`, prep-CEK
+> `Prepared`, and `Obligations`. The remaining Bank-08 pressure is broad
+> builtin/list-data theorem traversal, not that narrow BData tail. The
 > other open bank fixtures remain strict proof-closure work over
 > generated nonrecursive profiles.
 > A fresh 2026-07-07 Bank-00 exact-one/unique-lovelace lowering run in

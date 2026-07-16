@@ -216,7 +216,19 @@
 > `Theorems.olean` was produced; `Spec`, `Prepared`, and `Obligations`
 > `.olean` artifacts are present. This confirms Bank-08 remains final
 > theorem/proof-search work under the latest runner, not source
-> Blasterization, generated-source, prep-CEK, or obligations failure.
+> Blasterization, generated-source, prep-CEK, or obligations failure. A
+> follow-up BData-eta replay in
+> `/tmp/cabol-bank08-bdata-eta-20260716/bank-08-self-collision.blaster`
+> added observed-builtin eta coverage for `MapData`, `ListData`,
+> `IData`, and `BData`; it again rebuilt patched `OptimizeApp`,
+> `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out in
+> `CabolBlaster.Theorems` after 300s. The prior
+> `cabol-reduce-match-current.log` `step.match_3` anchor over
+> `VBuiltin BData` disappeared and `reduceMatch.hit` stayed at zero,
+> but app traversal still churns through builtin evaluation/list-data
+> structure (`HeadList`, `TailList`, `EqualsData`, `UnConstrData`) and
+> deep `runSteps`. Treat this as reusable CEK normalization, not
+> Bank-08 closure.
 > Bank-09 is past source-witness work: exact `.prop` unfolding exposes
 > `cabolRunDataListOpResidual 9776`, the earlier residual-error proof is
 > now classified as a hand-isolated negative control, and a scratch

@@ -4707,6 +4707,10 @@ partial def cabolReduceStepMatchApp? (f : Expr) (args : Array Expr) : Option Exp
     | none => none
 
 private partial def cabolObservedBuiltinEtaTarget? (b : Expr) : Bool :=
+  cabolHasHead b cabolBuiltinFunMapDataName ||
+  cabolHasHead b cabolBuiltinFunListDataName ||
+  cabolHasHead b cabolBuiltinFunIDataName ||
+  cabolHasHead b cabolBuiltinFunBDataName ||
   cabolHasHead b cabolBuiltinFunUnIDataName ||
   cabolHasHead b cabolBuiltinFunUnMapDataName ||
   cabolHasHead b cabolBuiltinFunUnConstrDataName ||
