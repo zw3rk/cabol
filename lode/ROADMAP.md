@@ -88,7 +88,18 @@ traversal and deep `runSteps`. A later
 `evaluateBuiltinFunction.match_1` dispatch compaction and reduced those
 app traversal samples from 178 to 3, but still timed out only in
 `CabolBlaster.Theorems` after 300s with remaining `runSteps` and
-selected builtin/list-data traversal pressure.
+selected builtin/list-data traversal pressure. A later exact `.prop` /
+`dsimp` trace in `/tmp/cabol-bank08-exact-dsimp-trace-20260716d.log`
+exposes six op-2 `cabolRunDataListOpResidual 9785` `isSuccessful` goals
+over the private V3 `txInfoInputsToListData.go` worker, and a guarded
+runner helper now normalizes recognized V3 TxInfo data-list
+mapper/worker residual arguments before success-state proof extraction.
+The fresh `/tmp/cabol-bank08-residual-norm2-20260716` replay builds
+patched `OptimizeApp`, `Spec`, prep-CEK `Prepared`, `Obligations`, and
+`CabolBlaster.Optimize`, but warmed `CabolBlaster.Theorems` still exits
+124 after the full 1200s cap with no `Theorems.olean`. Keep Bank-08 open
+as final theorem/proof-search work, not shallow mapper/residual
+normalization.
 A fresh 2026-07-16 Bank-10 current-stack trace replay in
 `/tmp/cabol-bank10-current-20260716` rebuilds patched Blaster
 dependencies, `Spec`, prep-CEK `Prepared`, `Obligations`, and
@@ -4008,7 +4019,17 @@ dependencies.
   `OptimizeApp`, but copied theorem target
   `CabolBlaster.TheoremsOp2Success` still timed out under a 300s cap after
   `Prepared` with no `.olean`, so do not promote that shallow residual
-  helper either. A fresh 2026-07-15 env-compaction replay in
+  helper either. A later exact `.prop` / `dsimp` trace in
+  `/tmp/cabol-bank08-exact-dsimp-trace-20260716d.log` exposes six
+  `isSuccessful` goals over op-2 `cabolRunDataListOpResidual 9785` and
+  the private V3 `txInfoInputsToListData.go` worker. A guarded
+  generated-runner helper now normalizes recognized TxInfo data-list
+  mapper/worker arguments in `cabolRunDataListOpResidual` states, but a
+  fresh `/tmp/cabol-bank08-residual-norm2-20260716` replay still times
+  out in warmed `CabolBlaster.Theorems` after the full 1200s cap with no
+  `Theorems.olean`, despite `CabolBlaster.Optimize` building. Do not
+  promote shallow mapper/residual normalization as the Bank 08 bridge.
+  A fresh 2026-07-15 env-compaction replay in
   `/private/tmp/cabol-bank08-env-runner-20260715/bank-08-self-collision.blaster`
   built patched `OptimizeApp` / `Basic`, `Spec`, prep-CEK `Prepared`, and
   `Obligations`, then timed out only in `CabolBlaster.Theorems` after
@@ -6352,7 +6373,12 @@ dependencies.
   `Prepared` and `Obligations` on nonrecursive profiles, then time out
   only in `CabolBlaster.Theorems` after the 300s cap with no
   `Theorems.olean`; keep both classified as prepared-CEK/value-tail
-  proof-bridge work rather than missing source Blasterization. A fresh
+  proof-bridge work rather than missing source Blasterization. A later
+  2026-07-16 Bank-08 residual-normalization replay builds
+  `CabolBlaster.Optimize`, but warmed `CabolBlaster.Theorems` still exits
+  124 after 1200s with no `Theorems.olean`; keep Bank-08 strict-open as
+  final theorem/proof-search work, not shallow mapper/residual
+  normalization. A fresh
   2026-07-15 Bank-01 replay with the productized guarded CEK `runSteps`
   one-step reducer built patched `OptimizeApp` / `Basic`, `Spec`,
   prep-CEK `Prepared`, `Obligations`, and `CabolBlaster.Optimize` in

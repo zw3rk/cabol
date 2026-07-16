@@ -401,7 +401,22 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > 178 to 3 versus the BData-eta trace, while the final profile still
 > reached `progress@46066000` and left `runSteps.match_1`,
 > `ifArgVOtherwiseError.match_1`, selected builtin branch, and list/data
-> traversal pressure. The other open bank fixtures remain strict
+> traversal pressure. A follow-up exact `.prop` / `dsimp` trace in
+> `/tmp/cabol-bank08-exact-dsimp-trace-20260716d.log` exposes six
+> `isSuccessful` goals, each over op-2 `cabolRunDataListOpResidual 9785`
+> with the private V3 `txInfoInputsToListData.go` worker applied to three
+> concrete `TxInInfo` entries; the corresponding exact-`dsimp`
+> `blaster (timeout: 10)` copy timed out under the 300s shell cap. A
+> guarded runner helper now normalizes recognized V3 TxInfo data-list
+> mapper/worker arguments when the success-state optimizer sees the
+> residual. The fresh
+> `/tmp/cabol-bank08-residual-norm2-20260716/bank-08-self-collision.blaster`
+> replay builds patched `OptimizeApp`, `Spec`, prep-CEK `Prepared`,
+> `Obligations`, and `CabolBlaster.Optimize`, but warmed
+> `CabolBlaster.Theorems` still exits 124 after the full 1200s cap with no
+> `Theorems.olean`; the final theorem profile reaches
+> `progress@79727000`. Keep Bank-08 on final theorem/proof-search work,
+> not mapper/residual normalization. The other open bank fixtures remain strict
 > proof-closure work over generated nonrecursive profiles.
 > A fresh 2026-07-07 Bank-00 exact-one/unique-lovelace lowering run in
 > `/tmp/cabol-bank00-unique-lovelace/bank-00-core-invariant.blaster`

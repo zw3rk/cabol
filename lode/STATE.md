@@ -288,7 +288,25 @@
 > still reached `progress@46066000` with remaining `runSteps.match_1`,
 > `ifArgVOtherwiseError.match_1`, selected builtin branch, and list/data
 > traversal. Treat this as evaluator-dispatch compaction, not proof
-> closure.
+> closure. A follow-up exact `.prop` / `dsimp` trace in
+> `/tmp/cabol-bank08-exact-dsimp-trace-20260716d.log` exposes six
+> `isSuccessful` goals, each starting at
+> `cabolRunDataListOpResidual 9785` over the private V3
+> `txInfoInputsToListData.go` worker for three concrete `TxInInfo`
+> entries; the matching exact-`dsimp` `blaster (timeout: 10)` copy
+> timed out under the 300s shell cap. A guarded runner helper now
+> normalizes recognized V3 TxInfo data-list mapper/worker arguments when
+> the success-state optimizer sees `cabolRunDataListOpResidual`.
+> The fresh non-reused replay in
+> `/tmp/cabol-bank08-residual-norm2-20260716/bank-08-self-collision.blaster`
+> rebuilt patched `OptimizeApp`, `Spec`, prep-CEK `Prepared`,
+> `Obligations`, and `CabolBlaster.Optimize` with `Optimize.olean`
+> present, but a warmed `timeout 1200 lake build CabolBlaster.Theorems`
+> exited 124 with no `Theorems.olean`. The final theorem profile reached
+> `progress@79727000` and app traversal remained led by `List.cons`,
+> `runSteps`, `Data.Constr`, `toData`, and `State.Return`, so Bank-08
+> remains final theorem/proof-search work rather than shallow
+> mapper/residual normalization.
 > Bank-09 is past source-witness work: exact `.prop` unfolding exposes
 > `cabolRunDataListOpResidual 9776`, the earlier residual-error proof is
 > now classified as a hand-isolated negative control, and a scratch

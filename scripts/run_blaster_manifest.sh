@@ -1042,6 +1042,8 @@ patch_proof_fastpath() {
      grep -qF "def cabolKnownMappedDataListEmpty?" "$opt_app" && \
      grep -qF "def cabolKnownTxInfoDataListPrivateWorkerEmpty?" "$opt_app" && \
      grep -qF "def cabolKnownTxInfoDataListHead?" "$opt_app" && \
+     grep -qF "def cabolReduceKnownTxInfoDataListExpr?" "$opt_app" && \
+     grep -qF "def cabolNormalizeDataListResidualState?" "$opt_app" && \
      grep -qF "def cabolIsKnownTxInfoDataListMapperOrWorker" "$opt_app" && \
      grep -qF "private partial def cabolTermKnownData?" "$opt_app" && \
      grep -qF "private partial def cabolEvalKnownTermValue?" "$opt_app" && \
@@ -1110,6 +1112,8 @@ patch_proof_fastpath() {
      grep -qF "def cabolKnownMappedDataListEmpty?" "$opt_app" || \
      grep -qF "def cabolKnownTxInfoDataListPrivateWorkerEmpty?" "$opt_app" || \
      grep -qF "def cabolKnownTxInfoDataListHead?" "$opt_app" || \
+     grep -qF "def cabolReduceKnownTxInfoDataListExpr?" "$opt_app" || \
+     grep -qF "def cabolNormalizeDataListResidualState?" "$opt_app" || \
      grep -qF "def cabolIsKnownTxInfoDataListMapperOrWorker" "$opt_app" || \
      grep -qF "private partial def cabolTermKnownData?" "$opt_app" || \
      grep -qF "private partial def cabolEvalKnownTermValue?" "$opt_app" || \
@@ -2200,6 +2204,11 @@ private def cabolReduceKnownTxInfoDataListApp?
   unless cabolIsKnownTxInfoDataListMapperOrWorker f && args.size == 1 do
     return none
   cabolKnownTxInfoDataList? f args[0]!
+
+private def cabolReduceKnownTxInfoDataListExpr?
+    (xs : Expr) : TranslateEnvT (Option Expr) := do
+  let (f, args) := getAppFnWithArgs xs
+  cabolReduceKnownTxInfoDataListApp? f args
 
 private def cabolIsKnownSignatoryDataListMapper (f : Expr) : Bool :=
   match cabolExprHead? f with
@@ -5305,6 +5314,23 @@ private partial def cabolRunUnMapDataResidualSuccess?
   else
     none
 
+private partial def cabolNormalizeDataListResidualState?
+    (state : Expr) : TranslateEnvT (Option Expr) := do
+  if !cabolHasHead state cabolRunDataListOpResidualName then
+    return none
+  else
+    match state.getAppArgs[0]?, state.getAppArgs[1]?, state.getAppArgs[2]?, state.getAppArgs[3]? with
+    | some remaining, some stack, some op, some xs =>
+        match ← cabolReduceKnownTxInfoDataListExpr? xs with
+        | some xs' =>
+            if exprEq xs' xs then
+              return none
+            else
+              return some (mkAppN (mkConst cabolRunDataListOpResidualName)
+                #[remaining, stack, op, xs'])
+        | none => return none
+    | _, _, _, _ => return none
+
 private partial def cabolSuccessState? (eqs : EqualityMap) (state : Expr) : Option Expr :=
   if cabolHasHead state cabolStateErrorName then
     some (mkConst ``False)
@@ -5404,6 +5430,12 @@ def cabolOptimizeSuccessState?
       cabolHasHead f cabolIsHaltStateName) && args.size == 1 then
     let eqs := (← get).optEnv.hypothesisContext.equalityMap
     let state := (← rewriteUsingEqualityMap? args[0]!).getD args[0]!
+    let state ←
+      match ← cabolNormalizeDataListResidualState? state with
+      | some state' =>
+          setRestart
+          pure state'
+      | none => pure state
     if let some e := cabolSuccessState? eqs state then
       unless cabolHasHead e ``True || cabolHasHead e ``False do
         setRestart
