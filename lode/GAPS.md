@@ -143,8 +143,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `List.cons`, `Blaster.dite'`, `Data.Constr`, and `ifThenElse`. A scratch
 > trace copy in `/tmp/cabol-bank01-current-trace-20260716b.log` built in
 > 6.4s and leaves three concrete `isSuccessful` goals after the theorem
-> prelude. Keep Bank-01 on final theorem/proof-search, not missing
-> Blasterization or generated setup.
+> prelude. A deeper scratch trace in
+> `/tmp/cabol-bank01-current-dsimp-trace-20260716c.log` expands those to
+> three datum-constructor branches, each starting at
+> `cabolRunDataListOpResidual 9789` over the private V3
+> `txInfoInputsToListData.go` worker. A direct Lean environment query
+> confirms the generated worker names already have an exact `go`
+> component, so private mapper recognition is not missing. Keep Bank-01
+> on final theorem/proof-search, not missing Blasterization or generated
+> setup.
 > Bank-09's
 > residual-error proof is now
 > classified as a hand-isolated negative control, and a scratch

@@ -39,8 +39,15 @@ then times out only in `CabolBlaster.Theorems` after the full 1200s cap
 with no `Theorems.olean`. The final theorem profile reaches
 `progress@51237000`; scratch trace
 `/tmp/cabol-bank01-current-trace-20260716b.log` leaves three concrete
-`isSuccessful` goals after the theorem prelude. Keep Bank-01 open as final
-theorem/proof-search work, not missing Blasterization or generated setup.
+`isSuccessful` goals after the theorem prelude. A deeper scratch
+`/tmp/cabol-bank01-current-dsimp-trace-20260716c.log` run expands those
+to three datum-constructor branches, each starting at
+`cabolRunDataListOpResidual 9789` over the private V3
+`txInfoInputsToListData.go` worker. A direct Lean environment query
+confirms the worker names already contain the exact `go` component used
+by the generated private-worker recognizer. Keep Bank-01 open as final
+theorem/proof-search work, not missing Blasterization, private mapper
+recognition, or generated setup.
 A fresh strict Bank-04 replay in
 `/tmp/cabol-bank04-e28fff39` under the same current runner stack rebuilds
 `Spec`, prep-CEK `Prepared`, and `Obligations`, then times out only in

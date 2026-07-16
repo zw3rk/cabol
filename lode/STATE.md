@@ -146,9 +146,17 @@
 > by `runSteps` (513), `List.cons` (429), `Blaster.dite'` (388),
 > `Data.Constr` (168), and `ifThenElse` (161). A scratch trace copy
 > `/tmp/cabol-bank01-current-trace-20260716b.log` built in 6.4s and leaves
-> three concrete `isSuccessful` goals after the theorem prelude. Keep
-> Bank-01 on final theorem/proof-search, not missing Blasterization or
-> generated setup. A fresh
+> three concrete `isSuccessful` goals after the theorem prelude. A deeper
+> scratch `dsimp` trace in
+> `/tmp/cabol-bank01-current-dsimp-trace-20260716c.log` expands those to
+> the three datum-constructor branches and shows each starts at
+> `cabolRunDataListOpResidual 9789` over the private V3
+> `txInfoInputsToListData.go` worker. A direct Lean environment query in
+> the same generated project confirms those worker names already contain
+> an exact `go` component, so the existing private-worker recognizer is
+> not the missed bridge. Keep Bank-01 on final theorem/proof-search, not
+> missing Blasterization, private mapper recognition, or generated setup.
+> A fresh
 > 2026-07-15 Bank-05 optimize trace in
 > `/private/tmp/cabol-bank05-current-trace-20260715/bank-05-misconfiguration.blaster`
 > likewise rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations` for
