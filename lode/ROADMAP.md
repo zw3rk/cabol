@@ -205,6 +205,17 @@ support. Private worker prefix recognition and one-step TxInfo data-list
 normalization were also checked as scratch/negative paths and not
 promoted. Keep the next Bank-10 pass on the bounded
 native-asset/value-map continuation bridge.
+A fresh Bank-10 replay with prep-CEK plus
+`BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES=1` in
+`/tmp/cabol-bank10-legacy-list-20260716-codex` rebuilt generated source
+and `CabolBlaster.Spec`, then failed in `CabolBlaster.Prepared` with
+Lean deep recursion inside `cabolOptimizePrepSpecialized` /
+`cabolRunPairDataListOp`; do not route Bank-10 through the CTF legacy
+list-case profile. A scratch multi-argument private-worker list
+recognizer compiled `Blaster.Optimize.Rewriting.OptimizeApp`, rebuilt
+`CabolBlaster.Optimize` with the unchanged `total=153130` profile, and
+still timed out under a warmed 300s `CabolBlaster.Theorems` replay, so
+do not promote that shallow recognizer as Bank-10 closure.
 
 ## Future target design notes
 

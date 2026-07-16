@@ -648,6 +648,20 @@
 > `Theorems.olean`, reaching `progress@66722000` on the same CEK/list/data
 > family. Bank-10 still needs the bounded native-asset/value-map
 > continuation bridge.
+> A fresh Bank-10 replay with prep-CEK plus
+> `BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES=1` in
+> `/tmp/cabol-bank10-legacy-list-20260716-codex` rebuilt generated source
+> and `CabolBlaster.Spec`, then failed in `CabolBlaster.Prepared` after
+> Lean reported deep recursion inside `cabolOptimizePrepSpecialized` /
+> `cabolRunPairDataListOp`. This rules out the CTF legacy list-case
+> profile for Bank-10: it is a preparation-phase regression for this case,
+> not a theorem-phase improvement. A same-workdir scratch patch to accept
+> multi-argument private TxInfo worker list inputs in the proof fast path
+> compiled `Blaster.Optimize.Rewriting.OptimizeApp` and rebuilt
+> `CabolBlaster.Optimize` with the unchanged `total=153130` profile, then
+> a warmed `timeout 300 lake build CabolBlaster.Theorems` replay still
+> exited 124. Do not promote that shallow worker-list recognizer as
+> Bank-10 closure.
 
 **Snapshot:** 85 example contracts total, including 52 under
 `examples/complex/`; 355 unit/regression `.cabol` contracts under

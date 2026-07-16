@@ -330,6 +330,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > 900s cap at `progress@66722000` with no `Theorems.olean`. Keep Bank-10
 > open for the bounded native-asset/value-map continuation bridge rather
 > than more shallow TxInfo list normalization.
+> A fresh Bank-10 legacy-list profile replay in
+> `/tmp/cabol-bank10-legacy-list-20260716-codex` failed earlier, during
+> `CabolBlaster.Prepared`, with Lean deep recursion inside
+> `cabolOptimizePrepSpecialized` / `cabolRunPairDataListOp`; unlike
+> CTF-06/07/09, Bank-10 must stay on the normal prep-CEK profile. A
+> same-workdir multi-argument private-worker list recognizer compiled and
+> rebuilt `CabolBlaster.Optimize` with the unchanged `total=153130`
+> profile, then still timed out under a warmed 300s theorem replay, so it
+> is not closure.
 > A fresh 2026-07-15 current-stack Bank-04 optimize
 > trace in
 > `/private/tmp/cabol-bank04-current-trace-20260715/bank-04-lifecycle.blaster`
