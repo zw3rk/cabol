@@ -132,7 +132,19 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > 2,508 app-traversal samples. Bank-01 therefore remains final theorem /
 > CEK builtin-evaluation and `runSteps` proof work rather than source
 > Blasterization, generated optimizer build, or generic `step.match_3`
-> reduce-match closure.
+> reduce-match closure. A later fresh 2026-07-16 current-stack Bank-01
+> replay in `/tmp/cabol-bank01-current-20260716b/bank-01-deposit.blaster`
+> includes the evaluator-dispatch compaction and guarded
+> `runSteps.match_1` / `Bool.ifThenElse` runner support from HEAD. It
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
+> only in `CabolBlaster.Theorems` after the full 1200s Lake cap with no
+> `Theorems.olean` and no reduce-match log. The final theorem profile
+> reached `progress@51237000`, with app traversal led by `runSteps`,
+> `List.cons`, `Blaster.dite'`, `Data.Constr`, and `ifThenElse`. A scratch
+> trace copy in `/tmp/cabol-bank01-current-trace-20260716b.log` built in
+> 6.4s and leaves three concrete `isSuccessful` goals after the theorem
+> prelude. Keep Bank-01 on final theorem/proof-search, not missing
+> Blasterization or generated setup.
 > Bank-09's
 > residual-error proof is now
 > classified as a hand-isolated negative control, and a scratch

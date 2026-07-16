@@ -135,7 +135,20 @@
 > pressure in builtin evaluation/list-pair matcher churn and deep
 > `runSteps`, not the earlier generic `step.match_3` reduce-match trace.
 > Treat this as reusable theorem-side CEK builtin-tail compaction, not
-> proof closure. A fresh
+> proof closure. A later fresh 2026-07-16 current-stack Bank-01 replay in
+> `/tmp/cabol-bank01-current-20260716b/bank-01-deposit.blaster` includes the
+> evaluator-dispatch compaction and guarded `runSteps.match_1` /
+> `Bool.ifThenElse` runner support from HEAD. It rebuilt `Spec`, prep-CEK
+> `Prepared`, and `Obligations`, then timed out only in
+> `CabolBlaster.Theorems` after the full 1200s Lake cap. No
+> `Theorems.olean` was produced, and no reduce-match log was emitted. The
+> final theorem profile reached `progress@51237000`; app traversal was led
+> by `runSteps` (513), `List.cons` (429), `Blaster.dite'` (388),
+> `Data.Constr` (168), and `ifThenElse` (161). A scratch trace copy
+> `/tmp/cabol-bank01-current-trace-20260716b.log` built in 6.4s and leaves
+> three concrete `isSuccessful` goals after the theorem prelude. Keep
+> Bank-01 on final theorem/proof-search, not missing Blasterization or
+> generated setup. A fresh
 > 2026-07-15 Bank-05 optimize trace in
 > `/private/tmp/cabol-bank05-current-trace-20260715/bank-05-misconfiguration.blaster`
 > likewise rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations` for
