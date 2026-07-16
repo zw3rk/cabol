@@ -114,7 +114,14 @@ prepared prop and still starts at one `cabolRunDataListOpResidual 9790`
 over the private V3 `txInfoInputsToListData.go` worker, with the
 native-asset/value-map continuation below it. Keep Bank-10 on that
 bounded value-map continuation/proof-search bridge rather than another
-shallow mapper recognizer.
+shallow mapper recognizer. A later fresh non-reused
+`/tmp/cabol-bank10-txinfo-residual-norm-20260716` replay with the TxInfo
+residual-normalization runner builds patched `OptimizeApp`, `Spec`,
+prep-CEK `Prepared`, and `Obligations`, then times out only in
+`CabolBlaster.Theorems` after the full 1200s Lake cap with no
+`Theorems.olean`; the final theorem profile reaches `progress@63383000`.
+Treat this as a negative Bank-10 result for shallow TxInfo residual
+normalization, not proof closure.
 
 ## Future target design notes
 
@@ -6390,6 +6397,11 @@ dependencies.
   out only in `CabolBlaster.Theorems` after the full 1200s cap, so
   Bank-10 is likewise final theorem/proof-search work under the latest
   runner rather than generated-optimizer or source Blasterization work.
+  A later TxInfo residual-normalization pass confirms Bank-09
+  `CabolBlaster.Optimize` builds with `Optimize.olean`, while Bank-10
+  still times out only in `CabolBlaster.Theorems` after 1200s under the
+  same helper. Do not treat shallow TxInfo residual normalization as the
+  remaining Bank-09/10 bridge.
   Keep the
   corpus organized so each
   translated challenge can be

@@ -346,7 +346,15 @@
 > final traced profile reached `progress@40984000`; app traversal remained
 > led by `step.match_3`, `List.cons`, `ifBoundOtherwiseError`,
 > `evaluateBuiltinFunction.match_1`, `runSteps`, and `runSteps.match_1`,
-> with 946 reduce-match samples over `runSteps.match_1`. Bank-10 now
+> with 946 reduce-match samples over `runSteps.match_1`. A fresh
+> 2026-07-16 TxInfo residual-normalization optimizer replay in
+> `/tmp/cabol-bank09-txinfo-residual-norm-20260716/bank-09-twin-bank.blaster`
+> rebuilt patched `OptimizeApp`, `Spec`, prep-CEK `Prepared`,
+> `Obligations`, and `CabolBlaster.Optimize`; `Optimize.olean` is present
+> and the final optimize profile finished at `total=151873`. Treat this
+> as generated-optimizer progress only: Bank-09 still needs strict
+> `CabolBlaster.Theorems` closure over its mapped-input CEK/value
+> continuation. Bank-10 now
 > has the current exact-one output-count and unique-output lovelace
 > lowering in its generated UPLC, but a fresh strict prep-CEK run still
 > times out in `CabolBlaster.Theorems` after `Spec`, `Prepared`, and
@@ -550,7 +558,15 @@
 > `txInfoInputsToListData.go` worker, with the native-asset/value-map
 > continuation below it. This keeps Bank-10 on the bounded value-map
 > continuation/proof-search bridge rather than another shallow mapper
-> recognizer.
+> recognizer. A later fresh non-reused
+> `/tmp/cabol-bank10-txinfo-residual-norm-20260716/bank-10-transfer.blaster`
+> replay used the TxInfo residual-normalization runner and rebuilt
+> patched `OptimizeApp`, `Spec`, prep-CEK `Prepared`, and `Obligations`,
+> then timed out only in `CabolBlaster.Theorems` after the full 1200s Lake
+> cap with no `Theorems.olean`. The final theorem profile reached
+> `progress@63383000`, and app traversal remained led by `List.cons`,
+> `runSteps`, `Data.Constr`, `toData`, and `BData`; treat the helper as a
+> negative Bank-10 result, not proof closure.
 
 **Snapshot:** 85 example contracts total, including 52 under
 `examples/complex/`; 355 unit/regression `.cabol` contracts under

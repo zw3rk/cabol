@@ -244,7 +244,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > over the private V3 `txInfoInputsToListData.go` worker, with the
 > native-asset/value-map continuation below it. This keeps Bank-10 on the
 > bounded value-map continuation/proof-search bridge rather than another
-> shallow mapper recognizer.
+> shallow mapper recognizer. A later fresh non-reused
+> `/tmp/cabol-bank10-txinfo-residual-norm-20260716/bank-10-transfer.blaster`
+> replay with the TxInfo residual-normalization runner rebuilt patched
+> `OptimizeApp`, `Spec`, prep-CEK `Prepared`, and `Obligations`, then
+> timed out only in `CabolBlaster.Theorems` after the full 1200s Lake cap
+> with no `Theorems.olean`. The final theorem profile reached
+> `progress@63383000`, and app traversal remained led by `List.cons`,
+> `runSteps`, `Data.Constr`, `toData`, and `BData`; this is a negative
+> Bank-10 result for shallow TxInfo residual normalization, not proof
+> closure.
 > A fresh 2026-07-15 current-stack Bank-04 optimize
 > trace in
 > `/private/tmp/cabol-bank04-current-trace-20260715/bank-04-lifecycle.blaster`
@@ -287,6 +296,13 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `ifBoundOtherwiseError`, `evaluateBuiltinFunction.match_1`, `runSteps`,
 > and 946 `runSteps.match_1` reduce-match entries. Do not classify CEK
 > environment constructor compaction as the missing Bank-09 bridge either.
+> A fresh 2026-07-16 TxInfo residual-normalization optimizer replay in
+> `/tmp/cabol-bank09-txinfo-residual-norm-20260716/bank-09-twin-bank.blaster`
+> builds patched `OptimizeApp`, `Spec`, prep-CEK `Prepared`,
+> `Obligations`, and `CabolBlaster.Optimize` with `Optimize.olean`
+> present; the final optimize profile finishes at `total=151873`. Keep
+> Bank-09 strict-open for the mapped-input CEK/value continuation theorem,
+> not generated optimizer setup.
 > Bank-07 now uses fully indexed source witnesses and a list-normalized trace
 > removes direct `cabolRunDataListOpResidual` terms, but six
 > `isSuccessful` branches still sit below twelve
