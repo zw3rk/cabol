@@ -332,9 +332,19 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `VBuiltin BData` and kept `reduceMatch.hit=0`, but still timed out in
 > `CabolBlaster.Theorems` after 300s after rebuilding `Spec`, prep-CEK
 > `Prepared`, and `Obligations`. The remaining Bank-08 pressure is broad
-> builtin/list-data theorem traversal, not that narrow BData tail. The
-> other open bank fixtures remain strict proof-closure work over
-> generated nonrecursive profiles.
+> builtin/list-data theorem traversal, not that narrow BData tail. A
+> follow-up generated-runner replay in
+> `/tmp/cabol-bank08-evalmatch2-20260716/bank-08-self-collision.blaster`
+> added unfolded `evaluateBuiltinFunction.match_1` dispatch compaction
+> for known `BuiltinFun` constructors; it rebuilt patched `OptimizeApp` /
+> `Basic`, `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
+> only in `CabolBlaster.Theorems` after 300s. The
+> `evaluateBuiltinFunction.match_1` app traversal samples dropped from
+> 178 to 3 versus the BData-eta trace, while the final profile still
+> reached `progress@46066000` and left `runSteps.match_1`,
+> `ifArgVOtherwiseError.match_1`, selected builtin branch, and list/data
+> traversal pressure. The other open bank fixtures remain strict
+> proof-closure work over generated nonrecursive profiles.
 > A fresh 2026-07-07 Bank-00 exact-one/unique-lovelace lowering run in
 > `/tmp/cabol-bank00-unique-lovelace/bank-00-core-invariant.blaster`
 > rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out

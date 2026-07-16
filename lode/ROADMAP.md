@@ -45,7 +45,12 @@ a follow-up `/tmp/cabol-bank08-bdata-eta-20260716` trace removed the
 narrow `VBuiltin BData` `step.match_3` reduce-match anchor by extending
 observed-builtin eta handling to data constructors, but still timed out
 in theorem search after 300s with pressure in builtin/list-data
-traversal and deep `runSteps`.
+traversal and deep `runSteps`. A later
+`/tmp/cabol-bank08-evalmatch2-20260716` replay added unfolded
+`evaluateBuiltinFunction.match_1` dispatch compaction and reduced those
+app traversal samples from 178 to 3, but still timed out only in
+`CabolBlaster.Theorems` after 300s with remaining `runSteps` and
+selected builtin/list-data traversal pressure.
 
 ## Future target design notes
 

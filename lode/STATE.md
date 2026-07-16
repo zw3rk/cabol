@@ -228,7 +228,18 @@
 > but app traversal still churns through builtin evaluation/list-data
 > structure (`HeadList`, `TailList`, `EqualsData`, `UnConstrData`) and
 > deep `runSteps`. Treat this as reusable CEK normalization, not
-> Bank-08 closure.
+> Bank-08 closure. A follow-up generated-runner replay in
+> `/tmp/cabol-bank08-evalmatch2-20260716/bank-08-self-collision.blaster`
+> added a fast path for unfolded `evaluateBuiltinFunction.match_1`
+> dispatch over known `BuiltinFun` constructors. It rebuilt patched
+> `OptimizeApp` / `Basic`, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` after
+> 300s. The app traversal count for `evaluateBuiltinFunction.match_1`
+> dropped from 178 to 3 versus the BData-eta trace, but the final profile
+> still reached `progress@46066000` with remaining `runSteps.match_1`,
+> `ifArgVOtherwiseError.match_1`, selected builtin branch, and list/data
+> traversal. Treat this as evaluator-dispatch compaction, not proof
+> closure.
 > Bank-09 is past source-witness work: exact `.prop` unfolding exposes
 > `cabolRunDataListOpResidual 9776`, the earlier residual-error proof is
 > now classified as a hand-isolated negative control, and a scratch
