@@ -231,6 +231,13 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > no `Theorems.olean`. Bank-10 is therefore final theorem/proof-search
 > work under the latest runner, not generated optimizer, source
 > Blasterization, prep-CEK, obligations, or malformed theorem generation.
+> A same-workdir scratch trace
+> `/tmp/cabol-bank10-current-dsimp-trace-20260716c.log` exact-unfolds the
+> prepared prop and still starts at one `cabolRunDataListOpResidual 9790`
+> over the private V3 `txInfoInputsToListData.go` worker, with the
+> native-asset/value-map continuation below it. This keeps Bank-10 on the
+> bounded value-map continuation/proof-search bridge rather than another
+> shallow mapper recognizer.
 > A fresh 2026-07-15 current-stack Bank-04 optimize
 > trace in
 > `/private/tmp/cabol-bank04-current-trace-20260715/bank-04-lifecycle.blaster`

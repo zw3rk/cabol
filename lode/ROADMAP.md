@@ -90,7 +90,13 @@ optimizer profile finishes at `total=153130`. A warmed
 `timeout 1200 lake build CabolBlaster.Theorems` replay exits 124 with no
 `Theorems.olean`, so Bank-10 is also final theorem/proof-search work
 under the latest runner, not generated optimizer or source
-Blasterization work.
+Blasterization work. A same-workdir scratch trace
+`/tmp/cabol-bank10-current-dsimp-trace-20260716c.log` exact-unfolds the
+prepared prop and still starts at one `cabolRunDataListOpResidual 9790`
+over the private V3 `txInfoInputsToListData.go` worker, with the
+native-asset/value-map continuation below it. Keep Bank-10 on that
+bounded value-map continuation/proof-search bridge rather than another
+shallow mapper recognizer.
 
 ## Future target design notes
 

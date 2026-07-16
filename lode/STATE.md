@@ -517,7 +517,14 @@
 > older generated-optimizer timeout wording for the current stack:
 > Bank-10 is final theorem/proof-search work under the latest runner,
 > not generated-source, prep-CEK, obligations, generated optimizer, or
-> source-level Blasterization work.
+> source-level Blasterization work. A same-workdir scratch trace
+> `/tmp/cabol-bank10-current-dsimp-trace-20260716c.log` exact-unfolds the
+> prepared prop and confirms the residual still starts at one
+> `cabolRunDataListOpResidual 9790` over the private V3
+> `txInfoInputsToListData.go` worker, with the native-asset/value-map
+> continuation below it. This keeps Bank-10 on the bounded value-map
+> continuation/proof-search bridge rather than another shallow mapper
+> recognizer.
 
 **Snapshot:** 85 example contracts total, including 52 under
 `examples/complex/`; 355 unit/regression `.cabol` contracts under
