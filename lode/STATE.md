@@ -178,6 +178,21 @@
 > `Theorems.olean`. Treat the public V3 input-list simp lemmas as proof
 > surface cleanup only; Bank-01 still needs a deeper private
 > `txInfoInputsToListData.go` / CEK continuation bridge.
+> A follow-up runner patch productizes two narrower CEK proof-shape
+> reducers: direct `runSteps` now normalizes transparent state-head
+> applications such as `ifArgV` / `ifArgQ` / `ifBound` before consuming
+> fuel, and direct `cabolContinueValue` success extraction now exposes one
+> WHNF stack/frame/value boundary before reusing the existing
+> frame-by-frame CEK continuation interpreter. Fresh Bank-01 generated
+> project validation in
+> `/tmp/cabol-bank01-continuation-whnf-compile-20260717/bank-01-deposit.blaster`
+> rebuilt patched `Blaster.Optimize.Rewriting.OptimizeApp` and
+> `Blaster.Optimize.Basic`; a fresh theorem replay in
+> `/tmp/cabol-bank01-continuation-whnf-theorem-20260717/bank-01-deposit.blaster`
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
+> in `CabolBlaster.Theorems` after 420s with no `Theorems.olean`. Treat
+> these reducers as reusable CEK simplification support, not Bank-01
+> closure.
 > Do not retry broad `runSteps` success rewriting as the Bank-10 bridge.
 > Keep Bank-10 classified as strict theorem/proof closure over the
 > post-nullness bounded native-asset/value-map continuation, not as

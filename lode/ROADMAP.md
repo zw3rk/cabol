@@ -95,6 +95,15 @@ Bank-01 workspaces, but fresh theorem replays still timed out after
 Bank-01 pass on public TxInfo-list simp plumbing; the remaining boundary
 is the private `txInfoInputsToListData.go` worker feeding the CEK
 continuation.
+A follow-up direct `runSteps` state-head reducer and WHNF-exposed
+`cabolContinueValue` continuation reducer compile in fresh Bank-01
+generated projects: `/tmp/cabol-bank01-continuation-whnf-compile-20260717/bank-01-deposit.blaster`
+rebuilt patched `OptimizeApp`/`Basic`, and
+`/tmp/cabol-bank01-continuation-whnf-theorem-20260717/bank-01-deposit.blaster`
+rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`. The latter still
+timed out in `CabolBlaster.Theorems` after 420s with no
+`Theorems.olean`, so treat these reducers as reusable CEK proof support,
+not Bank-01 closure.
 A 2026-07-17
 worktree audit found no committed Blaster
 branch ahead of this worktree; the clean `cabol-blaster-master` sibling

@@ -152,6 +152,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `CabolBlaster.Theorems` after 420s with no `Theorems.olean`. Keep
 > Bank-01 open on the private `txInfoInputsToListData.go` worker / CEK
 > continuation boundary.
+> A follow-up runner patch added direct `runSteps` state-head
+> normalization for transparent CEK guards and a WHNF-exposed direct
+> `cabolContinueValue` success path that reuses the existing
+> frame-by-frame continuation interpreter. Fresh Bank-01 generated
+> project validation in
+> `/tmp/cabol-bank01-continuation-whnf-compile-20260717/bank-01-deposit.blaster`
+> rebuilt patched `OptimizeApp` and `Basic`; the fresh theorem replay in
+> `/tmp/cabol-bank01-continuation-whnf-theorem-20260717/bank-01-deposit.blaster`
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
+> in `CabolBlaster.Theorems` after 420s with no `Theorems.olean`. Keep
+> these as reusable CEK simplification support, not Bank-01 closure.
 > A 2026-07-17 worktree audit also found no committed Blaster branch
 > ahead of this worktree; the clean `cabol-blaster-master` sibling is
 > `master` behind this branch (`audit/2026-06-17-findings..master` has

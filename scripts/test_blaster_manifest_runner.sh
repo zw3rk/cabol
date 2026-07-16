@@ -1161,6 +1161,8 @@ if [ "$rhs_native_rewrite_count" -lt 5 ]; then
   fail "expected all CEK integer builtin rhs branches to use native-asset equality rewrite"
 fi
 assert_contains "$proof_fastpath_opt_app" "private partial def cabolSuccessExpr (eqs : EqualityMap)"
+assert_contains "$proof_fastpath_opt_app" "private partial def cabolContinueValueSuccessWhnf?"
+assert_contains "$proof_fastpath_opt_app" "let frame' ← cabolWhnfCekFrameDispatch frame"
 assert_contains "$proof_fastpath_opt_app" "let eqs := (← get).optEnv.hypothesisContext.equalityMap"
 assert_contains "$proof_fastpath_opt_app" "let state := (← rewriteUsingEqualityMap? args[0]!).getD args[0]!"
 assert_contains "$proof_fastpath_opt_app" "if let some e := cabolSuccessState? eqs state then"
@@ -1182,6 +1184,7 @@ assert_contains "$proof_fastpath_opt_app" "if let some e ← cabolReduceStepMatc
 assert_contains "$proof_fastpath_opt_app" "if let some e := cabolReduceStepApp? f args then return e"
 assert_contains "$proof_fastpath_opt_app" "if let some e ← cabolReduceRunStepsMatchAppWhnf? f args then return e"
 assert_contains "$proof_fastpath_opt_app" "else if let some reduced := cabolReduceRunStepsMatchIfThenElseState? f args then"
+assert_contains "$proof_fastpath_opt_app" "some (cabolMkRunSteps semantics state' fuel)"
 assert_contains "$proof_fastpath_opt_app" "if let some e := cabolReduceRunStepsApp? f args then return e"
 assert_contains "$proof_fastpath_opt_app" "if let some e := cabolReduceEvaluateBuiltinFunctionMatchApp? f args then return e"
 assert_contains "$proof_fastpath_opt_app" "if let some e := cabolReduceEvalBuiltinApp? f args then return e"

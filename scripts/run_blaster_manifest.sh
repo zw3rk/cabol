@@ -1171,6 +1171,7 @@ patch_proof_fastpath() {
      grep -qF "def cabolReduceStepMatchAppWhnf?" "$opt_app" && \
      grep -qF "def cabolReduceStepApp?" "$opt_app" && \
      grep -qF "def cabolReduceRunStepsStateHeadApp?" "$opt_app" && \
+     grep -qF "some (cabolMkRunSteps semantics state' fuel)" "$opt_app" && \
      grep -qF "def cabolReduceRunStepsMatchIfThenElseState?" "$opt_app" && \
      grep -qF "def cabolReduceRunStepsMatchAppWhnf?" "$opt_app" && \
      grep -qF "def cabolReduceRunStepsApp?" "$opt_app" && \
@@ -1179,6 +1180,7 @@ patch_proof_fastpath() {
      grep -qF "cabolBoundedValueOfAssetNullListSuccess? eqs remaining stack xs" "$opt_app" && \
      grep -qF "private partial def cabolSuccessExpr (eqs : EqualityMap)" "$opt_app" && \
      grep -qF "private partial def cabolContinueValueSuccess?" "$opt_app" && \
+     grep -qF "private partial def cabolContinueValueSuccessWhnf?" "$opt_app" && \
      grep -qF "cabolContinueValueSuccess? eqs remaining stack value" "$opt_app" && \
      grep -qF "cabolRewriteNativeAssetAmountWithEqualityMap eqs lhsInt" "$opt_app" && \
      grep -qF "cabolFrameCaseScrutineeName" "$opt_app" && \
@@ -1250,6 +1252,7 @@ patch_proof_fastpath() {
      grep -qF "def cabolReduceStepMatchAppWhnf?" "$opt_app" || \
      grep -qF "def cabolReduceStepApp?" "$opt_app" || \
      grep -qF "def cabolReduceRunStepsStateHeadApp?" "$opt_app" || \
+     grep -qF "some (cabolMkRunSteps semantics state' fuel)" "$opt_app" || \
      grep -qF "def cabolReduceRunStepsMatchIfThenElseState?" "$opt_app" || \
      grep -qF "def cabolReduceRunStepsMatchAppWhnf?" "$opt_app" || \
      grep -qF "def cabolReduceRunStepsApp?" "$opt_app" || \
@@ -1258,6 +1261,7 @@ patch_proof_fastpath() {
      grep -qF "cabolBoundedValueOfAssetNullListSuccess? eqs remaining stack xs" "$opt_app" || \
      grep -qF "private partial def cabolSuccessExpr (eqs : EqualityMap)" "$opt_app" || \
      grep -qF "private partial def cabolContinueValueSuccess?" "$opt_app" || \
+     grep -qF "private partial def cabolContinueValueSuccessWhnf?" "$opt_app" || \
      grep -qF "cabolContinueValueSuccess? eqs remaining stack value" "$opt_app" || \
      grep -qF "cabolRewriteIntegerPairWithEqualityMap eqs lhsInt rhsInt" "$opt_app" || \
      grep -qF "cabolRewriteNativeAssetAmountWithEqualityMap eqs lhsInt" "$opt_app" || \
@@ -5002,6 +5006,23 @@ private partial def cabolWhnfDispatchValue (value : Expr) : TranslateEnvT Expr :
   | some value'' => return value''
   | none => return value'
 
+private partial def cabolWhnfCekFrameDispatch (frame : Expr) : TranslateEnvT Expr := do
+  let frame' ← whnf frame
+  if cabolHasHead frame' cabolFrameRightApplicationOfValueName then
+    match frame'.getAppArgs[0]? with
+    | some fn =>
+        let fn' ← cabolWhnfDispatchValue fn
+        return cabolMkRightApplicationFrame fn'
+    | none => return frame'
+  else if cabolHasHead frame' cabolFrameLeftApplicationToValueName then
+    match frame'.getAppArgs[0]? with
+    | some argValue =>
+        let argValue' ← cabolWhnfDispatchValue argValue
+        return cabolMkLeftApplicationToValueFrame argValue'
+    | none => return frame'
+  else
+    return frame'
+
 partial def cabolWhnfReturnDispatchState? (state : Expr) : TranslateEnvT (Option Expr) := do
   let state' ← whnf state
   if cabolHasHead state' cabolStateReturnName then
@@ -5016,22 +5037,7 @@ partial def cabolWhnfReturnDispatchState? (state : Expr) : TranslateEnvT (Option
             match cabolExprListCons? stack' with
             | none => pure stack'
             | some (frame, rest) =>
-                let frame' ← whnf frame
-                let frameNorm ←
-                  if cabolHasHead frame' cabolFrameRightApplicationOfValueName then
-                    match frame'.getAppArgs[0]? with
-                    | some fn =>
-                        let fn' ← cabolWhnfDispatchValue fn
-                        pure (cabolMkRightApplicationFrame fn')
-                    | none => pure frame'
-                  else if cabolHasHead frame' cabolFrameLeftApplicationToValueName then
-                    match frame'.getAppArgs[0]? with
-                    | some argValue =>
-                        let argValue' ← cabolWhnfDispatchValue argValue
-                        pure (cabolMkLeftApplicationToValueFrame argValue')
-                    | none => pure frame'
-                  else
-                    pure frame'
+                let frameNorm ← cabolWhnfCekFrameDispatch frame
                 pure (cabolMkFrameListCons frameNorm rest)
         let stateNorm := cabolMkStateReturn stackNorm value'
         if exprEq stateNorm state then
@@ -5173,19 +5179,22 @@ partial def cabolReduceRunStepsApp? (f : Expr) (args : Array Expr) : Option Expr
            cabolHasHead state cabolStateErrorName then
           some state
         else
-          match cabolNatLit? fuel with
-          | some 0 => some (mkConst cabolStateErrorName)
-          | some (Nat.succ pred) =>
-              match cabolNestedKnownStep? semantics state with
-              | some stepped => some (cabolMkRunSteps semantics stepped fuel)
-              | none =>
-                  match cabolKnownCekStep? semantics state with
-                  | some stepped => some (cabolMkRunSteps semantics stepped (mkNatLit pred))
-                  | none => none
+          match cabolReduceRunStepsStateHeadApp? state with
+          | some state' => some (cabolMkRunSteps semantics state' fuel)
           | none =>
-              match cabolNestedKnownStep? semantics state with
-              | some stepped => some (cabolMkRunSteps semantics stepped fuel)
-              | none => none
+              match cabolNatLit? fuel with
+              | some 0 => some (mkConst cabolStateErrorName)
+              | some (Nat.succ pred) =>
+                  match cabolNestedKnownStep? semantics state with
+                  | some stepped => some (cabolMkRunSteps semantics stepped fuel)
+                  | none =>
+                      match cabolKnownCekStep? semantics state with
+                      | some stepped => some (cabolMkRunSteps semantics stepped (mkNatLit pred))
+                      | none => none
+              | none =>
+                  match cabolNestedKnownStep? semantics state with
+                  | some stepped => some (cabolMkRunSteps semantics stepped fuel)
+                  | none => none
     | _, _, _ => none
 
 private partial def cabolEvalTermSuccess
@@ -5322,6 +5331,27 @@ private partial def cabolContinueValueSuccess?
           | _, _, _ => none
         else
           none
+
+private partial def cabolContinueValueSuccessWhnf?
+    (eqs : EqualityMap) (remaining stack value : Expr) : TranslateEnvT (Option Expr) := do
+  match cabolContinueValueSuccess? eqs remaining stack value with
+  | some e => return some e
+  | none =>
+      let stack' ← whnf stack
+      let value' ← cabolWhnfDispatchValue value
+      let stack'' ←
+        if cabolHasHead stack' ``List.nil then
+          pure stack'
+        else
+          match cabolExprListCons? stack' with
+          | none => pure stack'
+          | some (frame, rest) =>
+              let frame' ← cabolWhnfCekFrameDispatch frame
+              pure (cabolMkFrameListCons frame' rest)
+      if exprEq stack'' stack && exprEq value' value then
+        return none
+      else
+        return cabolContinueValueSuccess? eqs remaining stack'' value'
 
 private partial def cabolContinueValueSuccess
     (eqs : EqualityMap) (remaining stack value : Expr) : Expr :=
@@ -5641,12 +5671,26 @@ def cabolOptimizeSuccessState?
         setRestart
       return some e
     else
-      let (stateFn, stateArgs) := getAppFnWithArgs state
-      if let some state' ← getUnfoldFunDef? stateFn stateArgs then
-        setRestart
-        return some (cabolMkIsSuccessful state')
-      else
-        return none
+      let continued ←
+        if cabolHasHead state cabolContinueValueName then
+          match state.getAppArgs[0]?, state.getAppArgs[1]?, state.getAppArgs[2]? with
+          | some remaining, some stack, some value =>
+              cabolContinueValueSuccessWhnf? eqs remaining stack value
+          | _, _, _ => pure none
+        else
+          pure none
+      match continued with
+      | some e =>
+          unless cabolHasHead e ``True || cabolHasHead e ``False do
+            setRestart
+          return some e
+      | none =>
+          let (stateFn, stateArgs) := getAppFnWithArgs state
+          if let some state' ← getUnfoldFunDef? stateFn stateArgs then
+            setRestart
+            return some (cabolMkIsSuccessful state')
+          else
+            return none
   else
     return none
 
