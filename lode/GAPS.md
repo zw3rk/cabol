@@ -130,6 +130,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`/tmp/cabol-bank01-continuevalue-txinfo-list-change-blaster-20260717.log`,
 > `exit=124`). The direct continuation reducer is reusable support, not
 > Bank-01 closure.
+> A later runner patch added term-level `MapData` recognition to
+> `cabolTermKnownData?` when the pair-data list argument is known. Fresh
+> Bank-01 generated-project validation in
+> `/tmp/cabol-bank01-term-mapdata-compile-20260717/bank-01-deposit.blaster`
+> rebuilt patched `OptimizeApp` and `Basic`, but the copied
+> `CabolBlaster.TheoremsTxInfoListChangeBlaster` proof still timed out
+> under the 420s theorem cap after `Spec`, prep-CEK `Prepared`, and
+> `Obligations`
+> (`/tmp/cabol-bank01-term-mapdata-txinfo-list-change-blaster-20260717.log`,
+> `exit=124`). Keep this as reusable proof support, not Bank-01
+> closure.
 > A 2026-07-17 worktree audit also found no committed Blaster branch
 > ahead of this worktree; the clean `cabol-blaster-master` sibling is
 > `master` behind this branch (`audit/2026-06-17-findings..master` has

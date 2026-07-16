@@ -1145,6 +1145,7 @@ patch_proof_fastpath() {
      grep -qF "def cabolIsKnownTxInfoDataListMapperOrWorker" "$opt_app" && \
      grep -qF "private partial def cabolTermKnownData?" "$opt_app" && \
      grep -qF "private partial def cabolEvalKnownTermValue?" "$opt_app" && \
+     grep -qF "match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunMapDataName" "$opt_app" && \
      grep -qF "def cabolKeepTxInfoSerializationAppCompact?" "$opt_app" && \
      grep -qF "def cabolKeepCekFrameListAppCompact?" "$opt_app" && \
      grep -qF "def cabolKeepCekEnvironmentAppCompact?" "$opt_app" && \
@@ -1223,6 +1224,7 @@ patch_proof_fastpath() {
      grep -qF "def cabolIsKnownTxInfoDataListMapperOrWorker" "$opt_app" || \
      grep -qF "private partial def cabolTermKnownData?" "$opt_app" || \
      grep -qF "private partial def cabolEvalKnownTermValue?" "$opt_app" || \
+     grep -qF "match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunMapDataName" "$opt_app" || \
      grep -qF "def cabolKeepTxInfoSerializationAppCompact?" "$opt_app" || \
      grep -qF "def cabolKeepCekFrameListAppCompact?" "$opt_app" || \
      grep -qF "def cabolKeepCekEnvironmentAppCompact?" "$opt_app" || \
@@ -3084,33 +3086,42 @@ private partial def cabolTermKnownData? (env term : Expr) : Option Expr :=
               else
                 none
           | none =>
-              match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunListDataName with
+              match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunMapDataName with
               | some args =>
                   if args.size == 1 then
-                    match cabolTermKnownDataList? env args[0]! with
-                    | some xs => some (cabolMkDataList xs)
+                    match cabolTermKnownPairDataList? env args[0]! with
+                    | some xs => some (cabolMkDataMap xs)
                     | none => none
                   else
                     none
               | none =>
-                  match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunFstPairName with
+                  match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunListDataName with
                   | some args =>
                       if args.size == 1 then
-                        match cabolTermKnownPairDataFields? env args[0]! with
-                        | some (left, _) => some left
+                        match cabolTermKnownDataList? env args[0]! with
+                        | some xs => some (cabolMkDataList xs)
                         | none => none
                       else
                         none
                   | none =>
-                      match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunSndPairName with
+                      match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunFstPairName with
                       | some args =>
                           if args.size == 1 then
                             match cabolTermKnownPairDataFields? env args[0]! with
-                            | some (_, right) => some right
+                            | some (left, _) => some left
                             | none => none
                           else
                             none
-                      | none => none
+                      | none =>
+                          match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunSndPairName with
+                          | some args =>
+                              if args.size == 1 then
+                                match cabolTermKnownPairDataFields? env args[0]! with
+                                | some (_, right) => some right
+                                | none => none
+                              else
+                                none
+                          | none => none
 
 private partial def cabolTermKnownPair? (env term : Expr) : Option (Expr × Expr) :=
   match cabolTermConst? term with

@@ -150,6 +150,20 @@
 > (`/tmp/cabol-bank01-continuevalue-txinfo-list-change-blaster-20260717.log`,
 > `exit=124`). Treat direct `cabolContinueValue` success reduction as
 > reusable CEK support, not Bank-01 closure.
+> A follow-up runner patch teaches `cabolTermKnownData?` to resolve
+> term-level `MapData` applications when the pair-data list argument is
+> already known, complementing the existing value-level
+> `cabolEvalBuiltinSuccess?` `MapData` handling. Fresh Bank-01 generated
+> project validation in
+> `/tmp/cabol-bank01-term-mapdata-compile-20260717/bank-01-deposit.blaster`
+> rebuilt patched `Blaster.Optimize.Rewriting.OptimizeApp` and
+> `Blaster.Optimize.Basic`, but the copied
+> `CabolBlaster.TheoremsTxInfoListChangeBlaster` proof again rebuilt
+> `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out under
+> the 420s theorem cap with no theorem `.olean`
+> (`/tmp/cabol-bank01-term-mapdata-txinfo-list-change-blaster-20260717.log`,
+> `exit=124`). Treat term-level `MapData` recognition as reusable proof
+> support, not Bank-01 closure.
 > Do not retry broad `runSteps` success rewriting as the Bank-10 bridge.
 > Keep Bank-10 classified as strict theorem/proof closure over the
 > post-nullness bounded native-asset/value-map continuation, not as
