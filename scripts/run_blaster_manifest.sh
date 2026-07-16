@@ -1169,6 +1169,7 @@ patch_proof_fastpath() {
      grep -qF "def cabolWhnfReturnDispatchState?" "$opt_app" && \
      grep -qF "def cabolReduceStepMatchAppWhnf?" "$opt_app" && \
      grep -qF "def cabolReduceStepApp?" "$opt_app" && \
+     grep -qF "def cabolReduceRunStepsStateHeadApp?" "$opt_app" && \
      grep -qF "def cabolReduceRunStepsMatchIfThenElseState?" "$opt_app" && \
      grep -qF "def cabolReduceRunStepsMatchAppWhnf?" "$opt_app" && \
      grep -qF "def cabolReduceRunStepsApp?" "$opt_app" && \
@@ -1244,6 +1245,7 @@ patch_proof_fastpath() {
      grep -qF "def cabolWhnfReturnDispatchState?" "$opt_app" || \
      grep -qF "def cabolReduceStepMatchAppWhnf?" "$opt_app" || \
      grep -qF "def cabolReduceStepApp?" "$opt_app" || \
+     grep -qF "def cabolReduceRunStepsStateHeadApp?" "$opt_app" || \
      grep -qF "def cabolReduceRunStepsMatchIfThenElseState?" "$opt_app" || \
      grep -qF "def cabolReduceRunStepsMatchAppWhnf?" "$opt_app" || \
      grep -qF "def cabolReduceRunStepsApp?" "$opt_app" || \
@@ -5101,6 +5103,12 @@ partial def cabolReduceRunStepsMatchIfThenElseState? (f : Expr) (args : Array Ex
           none
     | _, _ => none
 
+partial def cabolReduceRunStepsStateHeadApp? (state : Expr) : Option Expr :=
+  let (stateFn, stateArgs) := getAppFnWithArgs state
+  match cabolReduceIfBoundOtherwiseErrorApp? stateFn stateArgs with
+  | some reduced => some reduced
+  | none => cabolReduceCekArgGuardApp? stateFn stateArgs
+
 partial def cabolReduceRunStepsMatchAppWhnf?
     (f : Expr) (args : Array Expr) : TranslateEnvT (Option Expr) := do
   if let some reduced := cabolReduceRunStepsMatchApp? f args then
@@ -5110,15 +5118,25 @@ partial def cabolReduceRunStepsMatchAppWhnf?
   else if cabolHasHead f cabolRunStepsMatch1Name && args.size == 7 then
     match args[1]?, args[2]? with
     | some fuel, some state =>
-        let fuel' ← whnf fuel
-        let state' ← whnf state
-        if exprEq fuel' fuel && exprEq state' state then
-          return none
-        else
-          let args' := (args.set! 1 fuel').set! 2 state'
-          match cabolReduceRunStepsMatchApp? f args' with
-          | some reduced => return some reduced
-          | none => return cabolReduceRunStepsMatchIfThenElseState? f args'
+        match cabolReduceRunStepsStateHeadApp? state with
+        | some state' =>
+            let args' := args.set! 2 state'
+            match cabolReduceRunStepsMatchApp? f args' with
+            | some reduced => return some reduced
+            | none =>
+                match cabolReduceRunStepsMatchIfThenElseState? f args' with
+                | some reduced => return some reduced
+                | none => return some (mkAppN f args')
+        | none =>
+            let fuel' ← whnf fuel
+            let state' ← whnf state
+            if exprEq fuel' fuel && exprEq state' state then
+              return none
+            else
+              let args' := (args.set! 1 fuel').set! 2 state'
+              match cabolReduceRunStepsMatchApp? f args' with
+              | some reduced => return some reduced
+              | none => return cabolReduceRunStepsMatchIfThenElseState? f args'
     | _, _ => return none
   else
     return none

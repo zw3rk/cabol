@@ -78,6 +78,23 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `Obligations` (`/private/tmp/cabol-bank10-ifbound-match-step24-opttrace-20260717.log`,
 > `exit=124`). Keep those reducers as reusable proof support, not Bank-10
 > closure.
+> A follow-up state-head composition helper now tries the existing
+> concrete CEK-state reducers beneath `runSteps.match_1` state arguments:
+> direct `ifBoundOtherwiseError` and CEK argument-guard apps can reduce
+> before the matcher falls back to `whnf`. Fresh Bank-10 generated
+> projects in `/tmp/cabol-bank10-statehead-compile-20260717` and
+> `/tmp/cabol-bank10-statehead-opt-20260717` rebuilt patched
+> `OptimizeApp`/`Basic`; the optimize replay built
+> `CabolBlaster.Optimize` in 1.1s with `Undetermined`, but the profile was
+> unchanged at `total=153130`. Scratch
+> `CabolBlaster.TheoremsContinueStep24IfBoundTrace` and
+> `CabolBlaster.TheoremsContinueStep30IfBoundTrace` modules in
+> `/private/tmp/cabol-bank10-valuemap-bridge-20260717/bank-10-transfer.blaster`
+> show the top-level `ifBoundOtherwiseError` reduces to direct
+> `runSteps default (State.Eval ...) 9766` and then reaches another
+> concrete `ifBoundOtherwiseError` at fuel 9764. Keep the helper as
+> reusable CEK proof support only; Bank-10 remains the chained
+> native-asset/value-map continuation proof, not profile closure.
 > A 2026-07-17 worktree audit also found no committed Blaster branch
 > ahead of this worktree; the clean `cabol-blaster-master` sibling is
 > `master` behind this branch (`audit/2026-06-17-findings..master` has

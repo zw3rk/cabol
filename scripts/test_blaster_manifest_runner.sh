@@ -1274,6 +1274,9 @@ assert_contains "$proof_fastpath_normalize_match" "private def cabolIsOfNatLiter
 assert_contains "$proof_fastpath_normalize_match" 'Expr.const ``OfNat.ofNat'
 assert_contains "$proof_fastpath_normalize_match" "isNatType ty || isIntType ty"
 assert_contains "$proof_fastpath_normalize_match" "if isCstLiteral e || cabolIsOfNatLiteral e then"
+assert_contains "$proof_fastpath_opt_app" "def cabolReduceRunStepsStateHeadApp?"
+assert_contains "$proof_fastpath_opt_app" "match cabolReduceRunStepsStateHeadApp? state with"
+assert_contains "$proof_fastpath_opt_app" "cabolReduceIfBoundOtherwiseErrorApp? stateFn stateArgs"
 assert_contains "$proof_fastpath_basic" "if let some r := cabolReduceRunStepsApp? f ras then"
 assert_contains "$proof_fastpath_basic" "if let some r ← cabolReduceRunStepsMatchAppWhnf? f ras then"
 assert_contains "$proof_fastpath_basic" "if let some r := cabolReduceStepApp? f ras then"

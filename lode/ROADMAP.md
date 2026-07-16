@@ -53,7 +53,18 @@ proof-fastpath attempts are negative evidence: a direct
 result, and a safer bounded-96 wrapper around the existing
 `cabolReduceRunStepsApp?` reducer produced no theorem artifact under a
 180s cap. Do not reopen broad `runSteps` success rewriting as the next
-Bank-10 bridge. A 2026-07-17 worktree audit found no committed Blaster
+Bank-10 bridge. A follow-up state-head composition helper now lets
+`runSteps.match_1` reduce direct `ifBoundOtherwiseError` and CEK
+argument-guard state heads before falling back to `whnf`; Bank-10
+compile/optimize replays in `/tmp/cabol-bank10-statehead-compile-20260717`
+and `/tmp/cabol-bank10-statehead-opt-20260717` rebuilt patched
+`OptimizeApp`/`Basic` and `CabolBlaster.Optimize`, but the optimize
+profile stayed unchanged at `total=153130`. Scratch Step24/Step30
+ifBound traces in
+`/private/tmp/cabol-bank10-valuemap-bridge-20260717/bank-10-transfer.blaster`
+show chained CEK lookups/projections below the current boundary, so the
+helper is reusable support rather than Bank-10 closure. A 2026-07-17
+worktree audit found no committed Blaster
 branch ahead of this worktree; the clean `cabol-blaster-master` sibling
 is `master` behind this branch (`audit/2026-06-17-findings..master` has
 no commits), and the dirty `cabol-midnight-zkir` sibling has no

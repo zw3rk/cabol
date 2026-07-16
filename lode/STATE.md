@@ -90,6 +90,27 @@
 > (`/private/tmp/cabol-bank10-ifbound-match-step24-opttrace-20260717.log`,
 > `exit=124`). Treat this as reusable CEK proof support, not Bank-10
 > closure.
+> A follow-up state-head composition helper now lets
+> `runSteps.match_1` try the existing concrete CEK-state reducers before
+> falling back to `whnf`: direct `ifBoundOtherwiseError` calls and CEK
+> argument guards can reduce under the matcher state argument without a
+> broad `runSteps` success rewrite. A fresh Bank-10 generated-project
+> compile in `/tmp/cabol-bank10-statehead-compile-20260717` rebuilt
+> patched `Blaster.Optimize.Rewriting.OptimizeApp` and
+> `Blaster.Optimize.Basic`; a traced optimize replay in
+> `/tmp/cabol-bank10-statehead-opt-20260717` rebuilt
+> `CabolBlaster.Optimize` in 1.1s with `Undetermined`. The optimizer
+> profile stayed unchanged at `total=153130`, so this is reusable support
+> only, not Bank-10 closure or profile progress. Scratch traces in
+> `/private/tmp/cabol-bank10-valuemap-bridge-20260717/bank-10-transfer.blaster`
+> built `CabolBlaster.TheoremsContinueStep24IfBoundTrace`, reducing the
+> top-level `ifBoundOtherwiseError` to a direct
+> `runSteps default (State.Eval ...) 9766`, and
+> `CabolBlaster.TheoremsContinueStep30IfBoundTrace`, which reaches the
+> next concrete `ifBoundOtherwiseError` at fuel 9764. Bank-10 is therefore
+> walking chained CEK variable lookups and builtin/data projections inside
+> the native-asset/value-map continuation, not blocked on a single
+> `ifBoundOtherwiseError` split.
 > Do not retry broad `runSteps` success rewriting as the Bank-10 bridge.
 > Keep Bank-10 classified as strict theorem/proof closure over the
 > post-nullness bounded native-asset/value-map continuation, not as
