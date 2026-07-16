@@ -4,15 +4,32 @@
 > parser, CPS/desugaring, UPLC/source-map, LSP, Blaster proof-generation,
 > and experimental Midnight/ZKIR paths. All six Cardano V3 script purposes
 > are wired end-to-end. The active high-leverage proof status is now:
-> all CTF-01 through CTF-10 cases have strict focused/Nix Blaster
-> evidence for `Valid`; CTF-06, CTF-07, and CTF-09 use the local
-> `BLASTER_LAKE_PREP_CEK=1` generated-project patch profile. The
+> CTF-01 through CTF-10 have historical strict focused/Nix Blaster
+> evidence for `Valid`, but fresh 2026-07-16 HEAD replays reopen CTF-06:
+> `test-blaster-ctf-06-nix` rebuilds generated source, prep-CEK
+> `Prepared`, and `Obligations`, then times out only in
+> `CabolBlaster.Theorems` after both the normal 1200s cap and a
+> preserved 2400s replay in `/tmp/cabol-ctf06-head-20260716`.
+> CTF-07 and CTF-09 still have prior focused `Valid` evidence under the
+> local `BLASTER_LAKE_PREP_CEK=1` generated-project patch profile and
+> need fresh HEAD revalidation after CTF-06 is repaired. The
 > extended bank corpus is fully in-source Blasterized and now
 > nonrecursive at manifest level; bank-02, bank-03, bank-06, bank-11,
 > bank-12, and bank-13 have strict focused/Nix Blaster evidence for
 > `Valid` and focused Make gates, while bank-00..01, bank-04..05, and
 > bank-07..10 still need strict proof closure. No mapped CTF or bank item
 > is missing source-level Blasterization. Current 2026-07-16 splits:
+> CTF-06 is theorem/proof-search regression work, not generated-source,
+> prep-CEK, obligations, or source Blasterization; restoring the singleton
+> output-tail split in generated theorem structural splitting rebuilds
+> `Spec`, `Prepared`, and `Obligations` and restores `cases outputRest`
+> in the theorem prelude, but the focused proof still times out after
+> 1200s. Scratch reversions of `runSteps.match_1` conditional
+> distribution and TxInfo residual-state normalization also time out in
+> the theorem phase, so those broad reversions are ruled out as standalone
+> CTF-06 closure.
+>
+> Current bank 2026-07-16 splits:
 > Bank-00 is theorem/SMT proof-search over a lowered output/value CEK
 > tail after signer-membership and initial data/integer reductions; a
 > fresh non-reused optimize replay confirms `Spec`, prep-CEK
@@ -598,6 +615,25 @@
 > CEK/list/data traversal family, with no `TheoremsTimeout60.olean`.
 > Simple solver-time tuning is ruled out; keep Bank-10 focused on a
 > bounded native-asset/value-map continuation bridge.
+> A fresh 2026-07-16 Bank-10 op-2 normalization guard probe in
+> `/tmp/cabol-bank10-op2-skip-20260716/bank-10-transfer.blaster`
+> rebuilt patched `OptimizeApp`, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` after the
+> full 1200s Lake cap with no `Theorems.olean`. The probe skipped
+> recursive known-TxInfo data-list normalization for
+> `cabolRunDataListOpResidual` operation `2`, but the final profile still
+> reached `progress@82496000` under CEK `runSteps` / `State.Return`,
+> `List.cons`, `Data.Constr`, `Data.Map`, and `toData`. A follow-up
+> fresh `test-blaster-ctf-06-nix` run with that broad skip regressed the
+> known CTF-06 strict gate by timing out in `CabolBlaster.Theorems` after
+> the full 1200s cap, so the runner change was reverted and must not be
+> promoted without a much narrower proof. A private-worker prefix
+> recognizer was not promoted because generated worker names already
+> carry an exact `go` component. A scratch one-step TxInfo list normalizer
+> in the same workspace compiled but timed out under a 900s cap with no
+> `Theorems.olean`, reaching `progress@66722000` on the same CEK/list/data
+> family. Bank-10 still needs the bounded native-asset/value-map
+> continuation bridge.
 
 **Snapshot:** 85 example contracts total, including 52 under
 `examples/complex/`; 355 unit/regression `.cabol` contracts under

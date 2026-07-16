@@ -7,14 +7,27 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 `lode/PROPERTY_TESTING_DESIGN.md` for those remaining-work checklists.
 
 > Last updated: 2026-07-16. No open CRITICAL/HIGH/MEDIUM compiler
-> correctness gaps are known. CTF-06, CTF-07, and CTF-09 now have
-> focused Nix-backed Blaster proof gates reporting `Valid` under the
-> local `BLASTER_LAKE_PREP_CEK=1` generated-project patch profile. The
+> correctness gaps are known. CTF-07 and CTF-09 have prior focused
+> Nix-backed Blaster proof gates reporting `Valid` under the local
+> `BLASTER_LAKE_PREP_CEK=1` generated-project patch profile. CTF-06 has
+> historical `Valid` evidence from `c779f43b`, but fresh HEAD replays on
+> 2026-07-16 now reopen it as theorem/proof-search work:
+> `test-blaster-ctf-06-nix` rebuilds source, prep-CEK `Prepared`, and
+> `Obligations`, then times out in `CabolBlaster.Theorems` after 1200s,
+> and a preserved `/tmp/cabol-ctf06-head-20260716` replay also times out
+> after 2400s. The
 > extended bank corpus is fully in-source Blasterized and now
 > nonrecursive at manifest level; bank-02, bank-03, bank-06, bank-11,
 > bank-12, and bank-13 are strict `Valid`, while bank-00..01,
 > bank-04..05, and bank-07..10 still need strict proof closure. The
 > remaining hard fixtures are now classified past source Blasterization.
+> Restoring singleton output-tail splitting in generated theorem
+> structural splitting restores `cases outputRest` for CTF-06 and rebuilds
+> `Spec`, `Prepared`, and `Obligations`, but the focused proof still
+> times out after 1200s. Scratch disabling of `runSteps.match_1`
+> conditional distribution and TxInfo residual-state normalization also
+> timed out in the final theorem phase, so treat those as ruled-out broad
+> CTF-06 closure paths.
 > Bank-00 is theorem/SMT proof-search after fast warmed
 > `CabolBlaster.Optimize`, with fresh selector/output-continuation
 > replays plus known TxOut/V3 TxInInfo data-list head and guarded
@@ -286,6 +299,25 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > CEK/list/data traversal family, with no `TheoremsTimeout60.olean`.
 > Treat simple solver-time tuning as a ruled-out Bank-10 bridge; target a
 > bounded native-asset/value-map continuation helper instead.
+> A fresh 2026-07-16 op-2 normalization guard probe in
+> `/tmp/cabol-bank10-op2-skip-20260716/bank-10-transfer.blaster` rebuilt
+> patched `OptimizeApp`, `Spec`, prep-CEK `Prepared`, and `Obligations`,
+> then timed out only in `CabolBlaster.Theorems` after the full 1200s
+> Lake cap with no `Theorems.olean`. The probe skipped recursive
+> known-TxInfo data-list serializer expansion for
+> `cabolRunDataListOpResidual` operation `2`; the final profile still
+> reached `progress@82496000` with CEK `runSteps` / `State.Return`,
+> `List.cons`, `Data.Constr`, `Data.Map`, and `toData` leading the trace.
+> A follow-up fresh `test-blaster-ctf-06-nix` run with that broad skip
+> regressed the known CTF-06 strict gate by timing out in
+> `CabolBlaster.Theorems` after the full 1200s cap, so the runner change
+> was reverted and must not be promoted without a much narrower proof.
+> A private worker-prefix recognizer was also not promoted because
+> generated names already include an exact `go` component, and a scratch
+> one-step TxInfo list normalizer in the same workspace timed out under a
+> 900s cap at `progress@66722000` with no `Theorems.olean`. Keep Bank-10
+> open for the bounded native-asset/value-map continuation bridge rather
+> than more shallow TxInfo list normalization.
 > A fresh 2026-07-15 current-stack Bank-04 optimize
 > trace in
 > `/private/tmp/cabol-bank04-current-trace-20260715/bank-04-lifecycle.blaster`

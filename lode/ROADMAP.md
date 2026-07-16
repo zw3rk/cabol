@@ -18,9 +18,22 @@ real work that's still on the table but not blocking anything
 shipped.
 
 Current Blaster proof queue: no mapped CTF or bank item is missing
-source-level Blasterization. The open bank work remains strict proof
-closure for bank-00, bank-01, bank-04, bank-05, and bank-07 through
-bank-10. Fresh 2026-07-16 Bank-01 runner follow-ups moved the current
+source-level Blasterization. CTF-06 is reopened at HEAD as final
+theorem/proof-search work: fresh 2026-07-16 `test-blaster-ctf-06-nix`
+replays rebuild generated source, prep-CEK `Prepared`, and `Obligations`,
+then time out in `CabolBlaster.Theorems` after both the normal 1200s cap
+and a preserved 2400s replay in `/tmp/cabol-ctf06-head-20260716`. The
+historical `c779f43b` proof evidence remains useful for comparison, and
+CTF-07/09 still have prior focused `Valid` evidence under the prep-CEK
+profile, but they should be revalidated after CTF-06 is repaired.
+Restoring singleton output-tail splitting in generated theorem
+structural splitting restores `cases outputRest` and rebuilds
+`Spec`/`Prepared`/`Obligations`, but does not close the proof by itself;
+scratch disabling of `runSteps.match_1` conditional distribution and
+TxInfo residual-state normalization also timed out in the theorem phase.
+The open bank work remains strict proof closure for bank-00, bank-01,
+bank-04, bank-05, and bank-07 through bank-10. Fresh 2026-07-16 Bank-01
+runner follow-ups moved the current
 replay through patched `OptimizeApp` / `Basic`, `Spec`, prep-CEK
 `Prepared`, and `Obligations`; the run still times out only in
 `CabolBlaster.Theorems`. The latest
@@ -167,6 +180,21 @@ CEK/list/data traversal family (`runSteps`, `State.Return`, `List.cons`,
 `TheoremsTimeout60.olean`. Treat simple solver-time tuning as a ruled-out
 Bank-10 bridge; the next useful work remains a guarded bounded
 native-asset/value-map continuation helper or theorem-side bridge.
+A fresh 2026-07-16 op-2 normalization guard probe in
+`/tmp/cabol-bank10-op2-skip-20260716` tested a broad skip for known
+TxInfo data-list serializer materialization before operation-2
+`NullList` residual handling. The workspace rebuilt patched
+`OptimizeApp`, `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed
+out only in `CabolBlaster.Theorems` after the full 1200s Lake cap with
+no `Theorems.olean`; the final profile reached `progress@82496000` on
+the same CEK/list/data family. A follow-up fresh
+`test-blaster-ctf-06-nix` run with the broad skip regressed the known
+CTF-06 strict gate by timing out in `CabolBlaster.Theorems` after 1200s,
+so the runner change was reverted and must not be promoted as reusable
+support. Private worker prefix recognition and one-step TxInfo data-list
+normalization were also checked as scratch/negative paths and not
+promoted. Keep the next Bank-10 pass on the bounded
+native-asset/value-map continuation bridge.
 
 ## Future target design notes
 

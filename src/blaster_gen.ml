@@ -12896,12 +12896,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                   indent
             in
             let split_simp = simp_line_with_indent "      " facts in
-            let tail_split =
-              if output_split_count <= 1 then
-                ""
-              else
-                tail_splits "  " 1 "outputRest"
-            in
+            let tail_split = tail_splits "  " 1 "outputRest" in
             Printf.sprintf
               "  all_goals\n    cases txInfoOutputs <;>\n%s    try contradiction\n    rename_i outputData1 outputRest\n%s"
               split_simp
