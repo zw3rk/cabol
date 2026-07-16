@@ -18,19 +18,20 @@ real work that's still on the table but not blocking anything
 shipped.
 
 Current Blaster proof queue: no mapped CTF or bank item is missing
-source-level Blasterization. CTF-06 is reopened at HEAD as final
-theorem/proof-search work: fresh 2026-07-16 `test-blaster-ctf-06-nix`
-replays rebuild generated source, prep-CEK `Prepared`, and `Obligations`,
-then time out in `CabolBlaster.Theorems` after both the normal 1200s cap
-and a preserved 2400s replay in `/tmp/cabol-ctf06-head-20260716`. The
-historical `c779f43b` proof evidence remains useful for comparison, and
-CTF-07/09 still have prior focused `Valid` evidence under the prep-CEK
-profile, but they should be revalidated after CTF-06 is repaired.
-Restoring singleton output-tail splitting in generated theorem
-structural splitting restores `cases outputRest` and rebuilds
-`Spec`/`Prepared`/`Obligations`, but does not close the proof by itself;
-scratch disabling of `runSteps.match_1` conditional distribution and
-TxInfo residual-state normalization also timed out in the theorem phase.
+source-level Blasterization. CTF-06, CTF-07, and CTF-09 now have fresh
+2026-07-16 current-HEAD `Valid` evidence under the named
+`test-blaster-ctf-prep-cek-legacy-list-nix` profile. The profile keeps
+symbolic DataList/PairDataList prep as explicit case states while leaving
+default `test-blaster-ctf-nix` behavior unchanged. The A/B is precise:
+prep-CEK-only replays for CTF-06/07/09 rebuild generated source,
+`Prepared`, and `Obligations`, then time out in `CabolBlaster.Theorems`;
+the legacy list-case profile closes CTF-06 in
+`/tmp/cabol-ctf06-legacy-target`, CTF-07 in
+`/tmp/cabol-ctf07-legacy-list`, and CTF-09 in
+`/tmp/cabol-ctf09-legacy-list`. Restoring singleton output-tail
+splitting, scratch disabling of `runSteps.match_1` conditional
+distribution, and TxInfo residual-state normalization are ruled out as
+standalone CTF closure paths.
 The open bank work remains strict proof closure for bank-00, bank-01,
 bank-04, bank-05, and bank-07 through bank-10. Fresh 2026-07-16 Bank-01
 runner follow-ups moved the current

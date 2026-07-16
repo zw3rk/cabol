@@ -1,4 +1,4 @@
-.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-nix test-blaster-smoke-strict test-blaster-smoke-strict-nix test-blaster-ctf-strict test-blaster-ctf-nix test-blaster-ctf-prep-cek-nix test-blaster-ctf-01-nix test-blaster-ctf-02-nix test-blaster-ctf-03-nix test-blaster-ctf-04-nix test-blaster-ctf-05-nix test-blaster-ctf-06-nix test-blaster-ctf-07-nix test-blaster-ctf-08-nix test-blaster-ctf-09-nix test-blaster-ctf-10-nix test-blaster-bank-00-nix test-blaster-bank-01-nix test-blaster-bank-02-nix test-blaster-bank-03-nix test-blaster-bank-04-nix test-blaster-bank-05-nix test-blaster-bank-06-nix test-blaster-bank-07-nix test-blaster-bank-08-nix test-blaster-bank-09-nix test-blaster-bank-10-nix test-blaster-bank-11-nix test-blaster-bank-12-nix test-blaster-bank-13-nix test-blaster-ctf-obligations test-blaster-ctf-obligations-nix test-blaster-ctf-optimize test-blaster-ctf-optimize-nix test-blaster-ctf-driver test-blaster-manifest-runner test-blaster-manifest-validator audit-cardano-ctf audit-cardano-ctf-upstream compare-ctf06-aiken test-compare-ctf06-aiken compile-aiken-refs test-equivalence compile-examples
+.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-nix test-blaster-smoke-strict test-blaster-smoke-strict-nix test-blaster-ctf-strict test-blaster-ctf-nix test-blaster-ctf-prep-cek-nix test-blaster-ctf-prep-cek-legacy-list-nix test-blaster-ctf-01-nix test-blaster-ctf-02-nix test-blaster-ctf-03-nix test-blaster-ctf-04-nix test-blaster-ctf-05-nix test-blaster-ctf-06-nix test-blaster-ctf-07-nix test-blaster-ctf-08-nix test-blaster-ctf-09-nix test-blaster-ctf-10-nix test-blaster-bank-00-nix test-blaster-bank-01-nix test-blaster-bank-02-nix test-blaster-bank-03-nix test-blaster-bank-04-nix test-blaster-bank-05-nix test-blaster-bank-06-nix test-blaster-bank-07-nix test-blaster-bank-08-nix test-blaster-bank-09-nix test-blaster-bank-10-nix test-blaster-bank-11-nix test-blaster-bank-12-nix test-blaster-bank-13-nix test-blaster-ctf-obligations test-blaster-ctf-obligations-nix test-blaster-ctf-optimize test-blaster-ctf-optimize-nix test-blaster-ctf-driver test-blaster-manifest-runner test-blaster-manifest-validator audit-cardano-ctf audit-cardano-ctf-upstream compare-ctf06-aiken test-compare-ctf06-aiken compile-aiken-refs test-equivalence compile-examples
 
 # Default target
 help: ## Show this help message
@@ -314,6 +314,10 @@ test-blaster-ctf-prep-cek-nix: ## Prove CTF cases with local Blaster CEK/proof f
 	 BLASTER_LAKE_TIMEOUT_SECONDS=$${BLASTER_LAKE_TIMEOUT_SECONDS:-1200} \
 	 $(MAKE) test-blaster-ctf-nix
 
+test-blaster-ctf-prep-cek-legacy-list-nix: ## Prove CTF cases with legacy DataList CEK prep plus local proof fast paths
+	@BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES=1 \
+	 $(MAKE) test-blaster-ctf-prep-cek-nix
+
 test-blaster-ctf-01-nix: ## Prove CTF-01 with local Blaster CEK/proof fast paths
 	@BLASTER_CTF_CASES=ctf-01-sell-nft \
 	 $(MAKE) test-blaster-ctf-prep-cek-nix
@@ -334,21 +338,21 @@ test-blaster-ctf-05-nix: ## Prove CTF-05 with local Blaster CEK/proof fast paths
 	@BLASTER_CTF_CASES=ctf-05-purchase-offer \
 	 $(MAKE) test-blaster-ctf-prep-cek-nix
 
-test-blaster-ctf-06-nix: ## Prove CTF-06 with local Blaster CEK/proof fast paths
+test-blaster-ctf-06-nix: ## Prove CTF-06 with legacy DataList CEK prep plus local proof fast paths
 	@BLASTER_CTF_CASES=ctf-06-tipjar-v2 \
-	 $(MAKE) test-blaster-ctf-prep-cek-nix
+	 $(MAKE) test-blaster-ctf-prep-cek-legacy-list-nix
 
-test-blaster-ctf-07-nix: ## Prove CTF-07 with local Blaster CEK/proof fast paths
+test-blaster-ctf-07-nix: ## Prove CTF-07 with legacy DataList CEK prep plus local proof fast paths
 	@BLASTER_CTF_CASES=ctf-07-multisig-treasury-v2 \
-	 $(MAKE) test-blaster-ctf-prep-cek-nix
+	 $(MAKE) test-blaster-ctf-prep-cek-legacy-list-nix
 
 test-blaster-ctf-08-nix: ## Prove CTF-08 with local Blaster CEK/proof fast paths
 	@BLASTER_CTF_CASES=ctf-08-lending \
 	 $(MAKE) test-blaster-ctf-prep-cek-nix
 
-test-blaster-ctf-09-nix: ## Prove CTF-09 with local Blaster CEK/proof fast paths
+test-blaster-ctf-09-nix: ## Prove CTF-09 with legacy DataList CEK prep plus local proof fast paths
 	@BLASTER_CTF_CASES=ctf-09-multisig-treasury-v3 \
-	 $(MAKE) test-blaster-ctf-prep-cek-nix
+	 $(MAKE) test-blaster-ctf-prep-cek-legacy-list-nix
 
 test-blaster-ctf-10-nix: ## Prove CTF-10 with local Blaster CEK/proof fast paths
 	@BLASTER_CTF_CASES=ctf-10-king-of-cardano \

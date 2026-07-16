@@ -7,27 +7,28 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 `lode/PROPERTY_TESTING_DESIGN.md` for those remaining-work checklists.
 
 > Last updated: 2026-07-16. No open CRITICAL/HIGH/MEDIUM compiler
-> correctness gaps are known. CTF-07 and CTF-09 have prior focused
-> Nix-backed Blaster proof gates reporting `Valid` under the local
-> `BLASTER_LAKE_PREP_CEK=1` generated-project patch profile. CTF-06 has
-> historical `Valid` evidence from `c779f43b`, but fresh HEAD replays on
-> 2026-07-16 now reopen it as theorem/proof-search work:
-> `test-blaster-ctf-06-nix` rebuilds source, prep-CEK `Prepared`, and
-> `Obligations`, then times out in `CabolBlaster.Theorems` after 1200s,
-> and a preserved `/tmp/cabol-ctf06-head-20260716` replay also times out
-> after 2400s. The
+> correctness gaps are known. CTF-06, CTF-07, and CTF-09 have fresh
+> 2026-07-16 current-HEAD Nix-backed Blaster proof gates reporting
+> `Valid` under the named
+> `test-blaster-ctf-prep-cek-legacy-list-nix` profile, which layers
+> `BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES=1` on top of prep-CEK,
+> fresh generated projects, and the local proof fast paths. Prep-CEK-only
+> A/B replays still rebuild generated source, `Prepared`, and
+> `Obligations`, then time out in `CabolBlaster.Theorems` for
+> CTF-06/07/09, so the remaining issue was Blaster theorem proof-search
+> shape, not generated source, preparation, obligations, or source
+> Blasterization. Preserved passing workdirs: `/tmp/cabol-ctf06-legacy-target`,
+> `/tmp/cabol-ctf07-legacy-list`, and `/tmp/cabol-ctf09-legacy-list`. The
 > extended bank corpus is fully in-source Blasterized and now
 > nonrecursive at manifest level; bank-02, bank-03, bank-06, bank-11,
 > bank-12, and bank-13 are strict `Valid`, while bank-00..01,
 > bank-04..05, and bank-07..10 still need strict proof closure. The
 > remaining hard fixtures are now classified past source Blasterization.
-> Restoring singleton output-tail splitting in generated theorem
-> structural splitting restores `cases outputRest` for CTF-06 and rebuilds
-> `Spec`, `Prepared`, and `Obligations`, but the focused proof still
-> times out after 1200s. Scratch disabling of `runSteps.match_1`
-> conditional distribution and TxInfo residual-state normalization also
-> timed out in the final theorem phase, so treat those as ruled-out broad
-> CTF-06 closure paths.
+> Restoring singleton output-tail splitting, scratch disabling of
+> `runSteps.match_1` conditional distribution, and TxInfo residual-state
+> normalization changes are ruled out as standalone CTF closure paths;
+> keep the legacy list-case prep profile as the focused mitigation for
+> CTF-06/07/09.
 > Bank-00 is theorem/SMT proof-search after fast warmed
 > `CabolBlaster.Optimize`, with fresh selector/output-continuation
 > replays plus known TxOut/V3 TxInInfo data-list head and guarded

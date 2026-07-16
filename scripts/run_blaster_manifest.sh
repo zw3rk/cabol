@@ -52,6 +52,11 @@ Environment:
                                   with BLASTER_LAKE_PREP_TRACE and
                                   BLASTER_LAKE_PREP_CHECKPOINT_CHUNK.
                                   Also enables the Blaster match fast path.
+  BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES=1
+                                  With BLASTER_LAKE_PREP_CEK=1, keep symbolic
+                                  DataList/PairDataList head/tail/null prep as
+                                  explicit case states instead of compact
+                                  residual ops. Requires BLASTER_LAKE_REUSE=0.
   BLASTER_LAKE_PREP_CEK_TRACE=1  Patch an already specialized CEK preparation
                                   path to emit opt-in progress logs while
                                   running `cabolRunCek`. Requires
@@ -660,6 +665,99 @@ patch_prep_cek() {
   ( cd "$pkg" && git apply --unidiff-zero "$patch" )
 
   echo -e "${YELLOW}enabled #prep_uplc specialized CEK preparation:${NC} $prep" >&2
+}
+
+patch_prep_cek_legacy_list_cases() {
+  local workspace=$1
+  local prep="$workspace/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean"
+
+  if ! truthy "${BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES:-0}"; then
+    return 0
+  fi
+  if [ "$dry_run" = "1" ] || [ "$dry_run" = "true" ]; then
+    return 0
+  fi
+  if [ ! -f "$prep" ]; then
+    echo -e "${RED}cannot enable BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES; PreProcess.lean not found:${NC} $prep" >&2
+    return 1
+  fi
+  if ! grep -qF "cabolOptimizePrepSpecialized" "$prep"; then
+    echo -e "${RED}cannot enable BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES; specialized CEK prep patch is not present:${NC} $prep" >&2
+    echo "set BLASTER_LAKE_PREP_CEK=1 for fresh generated projects" >&2
+    return 1
+  fi
+  if grep -qF "return cabolMkDataListCaseState xs onCons onNil" "$prep" && \
+     grep -qF "return cabolMkPairDataListCaseState xs onCons onNil" "$prep"; then
+    echo -e "${YELLOW}BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES already present:${NC} $prep" >&2
+    return 0
+  fi
+
+  "$PYTHON3" - "$prep" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+
+def replace_once(src: str, old: str, new: str, label: str) -> str:
+    if old not in src:
+        raise SystemExit(f"legacy list-case prep patch anchor missing: {label}")
+    return src.replace(old, new, 1)
+
+data_old = """  | .unknown xs =>
+      let some opCode := cabolListOpCode? op
+        | cabolSelectedError remaining s!"unsupported DataList op {op}" (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstDataList xs)))
+      return cabolMkResidualOp ``cabolRunDataListOpResidual remaining stack opCode xs
+"""
+data_new = """  | .unknown xs =>
+      let onCons ← Meta.withLocalDeclD `h (mkConst ``PlutusCore.Data.Data) fun h =>
+        Meta.withLocalDeclD `t (cabolMkListType (mkConst ``PlutusCore.Data.Data)) fun t => do
+          let body ←
+            if op == "head" then
+              cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstData h)))
+            else if op == "tail" then
+              cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstDataList t)))
+            else
+              cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.false))))
+          mkLambdaFVars #[h, t] body
+      let onNil ←
+        if op == "null" then
+          cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true))))
+        else
+          pure cabolMkStateError
+      return cabolMkDataListCaseState xs onCons onNil
+"""
+pair_old = """  | .unknown xs =>
+      let some opCode := cabolListOpCode? op
+        | cabolSelectedError remaining s!"unsupported PairDataList op {op}" (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairDataList xs)))
+      return cabolMkResidualOp ``cabolRunPairDataListOpResidual remaining stack opCode xs
+"""
+pair_new = """  | .unknown xs =>
+      let pairType := cabolDataPairType
+      let onCons ← Meta.withLocalDeclD `h pairType fun h =>
+        Meta.withLocalDeclD `t (cabolMkListType pairType) fun t => do
+          let body ←
+            if op == "head" then
+              cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairData h)))
+            else if op == "tail" then
+              cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairDataList t)))
+            else
+              cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.false))))
+          mkLambdaFVars #[h, t] body
+      let onNil ←
+        if op == "null" then
+          cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true))))
+        else
+          pure cabolMkStateError
+      return cabolMkPairDataListCaseState xs onCons onNil
+"""
+
+text = replace_once(text, data_old, data_new, "DataList unknown branch")
+text = replace_once(text, pair_old, pair_new, "PairDataList unknown branch")
+path.write_text(text)
+PY
+
+  echo -e "${YELLOW}enabled #prep_uplc legacy DataList/PairDataList case preparation:${NC} $prep" >&2
 }
 
 patch_prep_cek_trace() {
@@ -7626,6 +7724,7 @@ build_in_project() {
     patch_prep_trace "$project_dir"
     patch_prep_checkpoint "$project_dir"
     patch_prep_cek "$project_dir"
+    patch_prep_cek_legacy_list_cases "$project_dir"
     patch_prep_cek_trace "$project_dir"
     patch_optimizer_trace "$project_dir"
     patch_match_fastpath "$project_dir"
@@ -7699,6 +7798,7 @@ NIXLAKE
     patch_prep_trace "$ws"
     patch_prep_checkpoint "$ws"
     patch_prep_cek "$ws"
+    patch_prep_cek_legacy_list_cases "$ws"
     patch_prep_cek_trace "$ws"
     patch_optimizer_trace "$ws"
     patch_match_fastpath "$ws"
@@ -7721,7 +7821,7 @@ if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ] && \
 fi
 
 if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ] && \
-   { truthy "${BLASTER_LAKE_PREP_TRACE:-0}" || truthy "${BLASTER_LAKE_PREP_CEK:-0}" || truthy "${BLASTER_LAKE_PREP_CEK_TRACE:-0}" || truthy "${BLASTER_LAKE_MATCH_FASTPATH:-0}" || truthy "${BLASTER_LAKE_PROOF_FASTPATH:-0}" || truthy "${BLASTER_LAKE_SMT_COMPAT:-0}" || truthy "${BLASTER_LAKE_OPT_TRACE:-0}" || [ -n "${BLASTER_LAKE_PREP_CHECKPOINT_CHUNK:-}" ]; } && \
+   { truthy "${BLASTER_LAKE_PREP_TRACE:-0}" || truthy "${BLASTER_LAKE_PREP_CEK:-0}" || truthy "${BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES:-0}" || truthy "${BLASTER_LAKE_PREP_CEK_TRACE:-0}" || truthy "${BLASTER_LAKE_MATCH_FASTPATH:-0}" || truthy "${BLASTER_LAKE_PROOF_FASTPATH:-0}" || truthy "${BLASTER_LAKE_SMT_COMPAT:-0}" || truthy "${BLASTER_LAKE_OPT_TRACE:-0}" || [ -n "${BLASTER_LAKE_PREP_CHECKPOINT_CHUNK:-}" ]; } && \
    { [ "$reuse" = "1" ] || [ "$reuse" = "true" ]; }; then
   echo -e "${RED}Blaster source patching requires BLASTER_LAKE_REUSE=0:${NC} refusing to patch the shared Lake workspace cache" >&2
   exit 2

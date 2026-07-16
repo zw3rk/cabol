@@ -5,29 +5,33 @@
 > and experimental Midnight/ZKIR paths. All six Cardano V3 script purposes
 > are wired end-to-end. The active high-leverage proof status is now:
 > CTF-01 through CTF-10 have historical strict focused/Nix Blaster
-> evidence for `Valid`, but fresh 2026-07-16 HEAD replays reopen CTF-06:
-> `test-blaster-ctf-06-nix` rebuilds generated source, prep-CEK
-> `Prepared`, and `Obligations`, then times out only in
-> `CabolBlaster.Theorems` after both the normal 1200s cap and a
-> preserved 2400s replay in `/tmp/cabol-ctf06-head-20260716`.
-> CTF-07 and CTF-09 still have prior focused `Valid` evidence under the
-> local `BLASTER_LAKE_PREP_CEK=1` generated-project patch profile and
-> need fresh HEAD revalidation after CTF-06 is repaired. The
+> evidence for `Valid`, and CTF-06/07/09 have fresh 2026-07-16 HEAD
+> proof evidence under the named legacy list-case prep profile. The
+> root cause is Blaster proof-search shape, not CABOL source
+> Blasterization: prep-CEK-only replays rebuild generated source,
+> `Prepared`, and `Obligations`, then time out in `CabolBlaster.Theorems`
+> for CTF-06/07/09, while adding
+> `BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES=1` keeps symbolic
+> DataList/PairDataList prep as explicit case states and closes the
+> proofs. Fresh preserved evidence: CTF-06 in
+> `/tmp/cabol-ctf06-legacy-target` (`Theorems` 7.2s), CTF-07 in
+> `/tmp/cabol-ctf07-legacy-list` (`Theorems` 27s), and CTF-09 in
+> `/tmp/cabol-ctf09-legacy-list` (`Theorems` 6.7s), all reporting
+> `Valid`. The focused Make gates `test-blaster-ctf-06-nix`,
+> `test-blaster-ctf-07-nix`, and `test-blaster-ctf-09-nix` now route
+> through `test-blaster-ctf-prep-cek-legacy-list-nix`; default
+> `test-blaster-ctf-nix` behavior remains unchanged. The
 > extended bank corpus is fully in-source Blasterized and now
 > nonrecursive at manifest level; bank-02, bank-03, bank-06, bank-11,
 > bank-12, and bank-13 have strict focused/Nix Blaster evidence for
 > `Valid` and focused Make gates, while bank-00..01, bank-04..05, and
 > bank-07..10 still need strict proof closure. No mapped CTF or bank item
 > is missing source-level Blasterization. Current 2026-07-16 splits:
-> CTF-06 is theorem/proof-search regression work, not generated-source,
-> prep-CEK, obligations, or source Blasterization; restoring the singleton
-> output-tail split in generated theorem structural splitting rebuilds
-> `Spec`, `Prepared`, and `Obligations` and restores `cases outputRest`
-> in the theorem prelude, but the focused proof still times out after
-> 1200s. Scratch reversions of `runSteps.match_1` conditional
-> distribution and TxInfo residual-state normalization also time out in
-> the theorem phase, so those broad reversions are ruled out as standalone
-> CTF-06 closure.
+> CTF-06/07/09 are profile-sensitive theorem/proof-search cases. Restoring
+> singleton output-tail splitting, scratch reversions of
+> `runSteps.match_1` conditional distribution, and TxInfo residual-state
+> normalization changes were not standalone CTF closure paths; the
+> supported mitigation is the opt-in legacy list-case prep profile.
 >
 > Current bank 2026-07-16 splits:
 > Bank-00 is theorem/SMT proof-search over a lowered output/value CEK
