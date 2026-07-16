@@ -59,7 +59,13 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `Obligations` build artifacts are present. This reclassifies the
 > current strict Bank-04 gate as final theorem/proof-search work under
 > the latest runner stack, while the older traced optimize diagnostic
-> remains separate evidence for optimizer-scale shape. A scratch Bank-01
+> remains separate evidence for optimizer-scale shape. A fresh
+> 2026-07-16 Bank-05 current-stack replay in
+> `/tmp/cabol-bank05-current-20260716` now builds `CabolBlaster.Optimize`
+> with `Optimize.olean` present, but warmed `CabolBlaster.Theorems` still
+> times out after 1200s with no `Theorems.olean`; Bank-05 is now
+> classified as final theorem/proof-search work under the current runner,
+> not generated-optimizer build work. A scratch Bank-01
 > `ifBoundOtherwiseError.match_1` / direct-app reducer compiled, but
 > direct `CabolBlaster.Optimize` still
 > timed out after 300s with no `Optimize.olean`; it reduced only the narrow
@@ -2488,6 +2494,19 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > TxInfo projection / serializer payloads; no new narrow source theorem
 > or residual bridge appears. Keep Bank-05 grouped with Bank-04/10
 > structural optimizer/proof-shape scale.
+> A fresh 2026-07-16 current-stack Bank-05 trace replay in
+> `/tmp/cabol-bank05-current-20260716/bank-05-misconfiguration.blaster`
+> rebuilt patched `OptimizeApp` / `Basic`, `Spec`, prep-CEK `Prepared`,
+> and `Obligations`, then built `CabolBlaster.Optimize` in 2.3s with
+> `Undetermined`; `Optimize.olean` is present. The current profile is
+> 142,163 UPLC text bytes / 1,725 lines with a 391-line theorem. The
+> final optimizer counters are `total=148505`, `appImplicit=44628`,
+> `appExplicit=41555`, `funProp.calls=21244`, `opaqueFallback=10651`,
+> and `structCache.store=7980`. A warmed 1200s theorem replay in that
+> workspace timed out in `CabolBlaster.Theorems` with no
+> `Theorems.olean`. This moves Bank-05 out of generated-optimizer build
+> scale under the current runner; keep it open as final theorem /
+> proof-search work, not source Blasterization.
 > Bank-08 now carries the same account-balance transition
 > witnesses and still times out in `CabolBlaster.Theorems` after 300s.
 > A later bank-08 source-pruning pass removed proof-only config,

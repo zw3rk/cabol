@@ -37,6 +37,15 @@ infrastructure, not Bank-01 closure. A fresh strict Bank-04 replay in
 `CabolBlaster.Theorems` after the full 1200s cap. Keep Bank-04 open as
 theorem/proof-search work; this is not a `Valid` proof and not a traced
 optimizer replacement.
+A fresh 2026-07-16 Bank-05 current-stack replay in
+`/tmp/cabol-bank05-current-20260716` rebuilds patched `OptimizeApp` /
+`Basic`, `Spec`, prep-CEK `Prepared`, `Obligations`, and
+`CabolBlaster.Optimize`; `Optimize.olean` is present and the final
+optimizer profile finishes at `total=148505`. A warmed
+`CabolBlaster.Theorems` replay in the same workspace still times out
+after the full 1200s cap with no `Theorems.olean`. Keep Bank-05 open as
+final theorem/proof-search work under the current runner, not generated
+optimizer build work or missing source Blasterization.
 A fresh 2026-07-16 HEAD-stack Bank-07 replay in
 `/tmp/cabol-bank07-head-current-20260716` rebuilt patched Blaster
 dependencies, `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed
@@ -4954,6 +4963,21 @@ dependencies.
   and Bank-10; do not spend the next pass on source Blasterization,
   V3-mapper name recognition, reference-input splitting alone, or a plain
   theorem replay.
+  A later 2026-07-16 current-stack Bank-05 replay in
+  `/tmp/cabol-bank05-current-20260716/bank-05-misconfiguration.blaster`
+  supersedes the optimizer-timeout classification. With
+  `BLASTER_LAKE_OPT_TRACE=1`, patched `OptimizeApp` / `Basic`, `Spec`,
+  prep-CEK `Prepared`, and `Obligations` rebuilt, and
+  `CabolBlaster.Optimize` built in 2.3s with `Undetermined`.
+  `Optimize.olean` is present. The current profile is 142,163 UPLC text
+  bytes / 1,725 lines with a 391-line theorem; optimizer counters finish
+  at `total=148505`, `appImplicit=44628`, `appExplicit=41555`,
+  `funProp.calls=21244`, `opaqueFallback=10651`, and
+  `structCache.store=7980`. A warmed
+  `timeout 1200 lake build CabolBlaster.Theorems` replay in the same
+  workspace still timed out with no `Theorems.olean`. Keep the next
+  Bank-05 pass on final theorem/proof-search or a residual-changing proof
+  bridge, not generated optimizer build scale.
   A later bank-11 source-pruning pass removed proof-only
   config-reference, victim-owner mirror, attacker-key mirror, and
   bank-continuation-lovelace assumptions plus matching unused metadata,

@@ -79,6 +79,13 @@
 > `.olean` artifacts are present. Treat this as current strict-gate
 > theorem/proof-search evidence for Bank-04, not proof closure and not a
 > replacement for the older traced `CabolBlaster.Optimize` diagnostic. A
+> fresh 2026-07-16 Bank-05 current-stack trace replay in
+> `/tmp/cabol-bank05-current-20260716` now builds
+> `CabolBlaster.Optimize` with `Optimize.olean` present and a final
+> optimizer profile of `total=148505`; a warmed 1200s
+> `CabolBlaster.Theorems` replay still times out with no
+> `Theorems.olean`, so Bank-05 is also final theorem/proof-search work
+> under the current runner rather than generated-optimizer build work. A
 > scratch
 > `ifBoundOtherwiseError.match_1` / direct-app reducer compiled in the
 > Bank-01 workspace, but direct `CabolBlaster.Optimize` still timed out
@@ -3707,6 +3714,25 @@ grep shows only the theorem/diagnostic `isSuccessful` anchors and no new
 narrow residual bridge, so Bank-05 remains structural optimizer /
 proof-shape scale alongside Bank-04 and Bank-10 under the current
 runner, not source-level Blasterization or a malformed theorem.
+
+2026-07-16 Bank-05 current-stack optimize/theorem replay: a fresh
+non-reused trace run in
+`/tmp/cabol-bank05-current-20260716/bank-05-misconfiguration.blaster`
+with `BLASTER_LAKE_PREP_CEK=1`, `BLASTER_LAKE_REUSE=0`,
+`BLASTER_LAKE_OPT_TRACE=1`, and `BLASTER_CTF_TARGETS=CabolBlaster.Optimize`
+rebuilt patched `OptimizeApp` / `Basic`, `Spec`, prep-CEK `Prepared`,
+and `Obligations`, then built `CabolBlaster.Optimize` in 2.3s with
+`Undetermined`. `Optimize.olean` is present. The current nonrecursive
+profile is 142,163 UPLC text bytes / 1,725 lines with a 391-line theorem.
+The final optimizer profile is `total=148505`, `init=49150`,
+`appImplicit=44628`, `appExplicit=41555`, `funProp.calls=21244`,
+`opaqueFallback=10651`, and `structCache.store=7980`. A warmed
+`timeout 1200 lake build CabolBlaster.Theorems` replay in the same
+workspace replayed `Prepared` and built `PlutusCore.Data.Lemmas`, then
+timed out in `CabolBlaster.Theorems` with no `Theorems.olean`. This
+supersedes the 2026-07-15 Bank-05 optimizer-timeout classification:
+Bank-05 is now current-stack final theorem/proof-search work, not a
+generated `Optimize` build blocker or missing source Blasterization.
 
 2026-07-01 bank-00/bank-01/bank-05/bank-07/bank-08/bank-09 follow-up:
 reusing the same residualized prep profile, bank-00, bank-01, bank-05,
