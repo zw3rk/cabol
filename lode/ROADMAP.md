@@ -268,6 +268,18 @@ matching `TheoremsTxInfoListChangeBlaster` proof still timed out under a
 420s cap with no `.olean`, so do not spend the next pass on op-2
 input-list nullness; target the post-nullness CEK/value-map continuation
 and remaining `UnMapData` sites.
+The next scratch boundary in that workspace is
+`CabolBlaster.TheoremsContinueStep12BoolTrace`: it unfolds
+`cabolContinueValue`, takes twelve bounded CEK steps, reduces
+`PlutusCore.UPLC.BuiltinFunctions.Bool.ifThenElse` /
+`PlutusCore.Bool.ifThenElse`, and reaches the selected delayed
+native-asset/value-map branch as a `runSteps`/`State.Eval` goal. The
+same four `UnMapData` sites remain below that branch. The matching
+`TheoremsContinueStep12BoolBlaster` proof timed out under both 420s and
+warmed 600s caps with no `.olean`, so the next useful Bank-10 probe
+should target the branch-local `UnMapData -> ConstPairDataList` and
+pair-data-list `HeadList`/`TailList`/`NullList` handoff rather than
+another CEK Boolean branch-selection or op-2 nullness proof.
 
 ## Future target design notes
 

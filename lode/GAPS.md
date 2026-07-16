@@ -43,6 +43,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > under a 420s cap with no `.olean`. Keep the next Bank-10 work below the
 > post-nullness CEK/value-map continuation; op-2 input-list nullness
 > itself is no longer the primary blocker.
+> A follow-up trace module
+> `CabolBlaster.TheoremsContinueStep12BoolTrace` in the same workspace
+> unfolds `cabolContinueValue`, takes twelve bounded CEK steps, reduces
+> the `IfThenElse false` builtin wrapper, and lands in the selected
+> delayed native-asset/value-map branch with the four `UnMapData`
+> continuation sites still present. The matching
+> `TheoremsContinueStep12BoolBlaster` proof variant timed out under both
+> 420s and warmed 600s caps with no `.olean`, so the next Bank-10 bridge
+> is the branch-local `UnMapData -> ConstPairDataList` / value-map
+> continuation handoff, not CEK Boolean branch selection.
 > Restoring singleton output-tail splitting, scratch disabling of
 > `runSteps.match_1` conditional distribution, and TxInfo residual-state
 > normalization changes are ruled out as standalone CTF closure paths;

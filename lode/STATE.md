@@ -48,6 +48,16 @@
 > 420s cap with no `.olean`, and direct source aggregate equality /
 > public TxInfo-list unfold traces did not remove the remaining four
 > `UnMapData` continuation sites.
+> A follow-up boundary trace in the same scratch workspace built
+> `CabolBlaster.TheoremsContinueStep12BoolTrace`: after the op-2
+> reduction it unfolds `cabolContinueValue`, takes twelve bounded CEK
+> steps, reduces the `IfThenElse false` builtin wrapper, and enters the
+> selected delayed native-asset/value-map branch. The resulting goal is a
+> `runSteps`/`State.Eval` branch-local continuation with the same four
+> `UnMapData` sites still below it. The matching
+> `TheoremsContinueStep12BoolBlaster` proof variant timed out under both
+> 420s and warmed 600s caps with no `.olean`, so this is a sharper
+> negative proof-closure boundary, not a Bank-10 closure.
 > Keep Bank-10 classified as strict theorem/proof closure over the
 > post-nullness bounded native-asset/value-map continuation, not as
 > missing source Blasterization or op-2 list-nullness normalization.
