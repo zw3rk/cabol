@@ -104,13 +104,28 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `Obligations` build artifacts are present. This reclassifies the
 > current strict Bank-04 gate as final theorem/proof-search work under
 > the latest runner stack, while the older traced optimize diagnostic
-> remains separate evidence for optimizer-scale shape. A fresh
-> 2026-07-16 Bank-05 current-stack replay in
+> remains separate evidence for optimizer-scale shape. A 2026-07-17
+> scratch trace in the same workspace built
+> `CabolBlaster.TheoremsCurrentTrace` and
+> `CabolBlaster.TheoremsCurrentTraceSimp`; final `simp` only removed the
+> `have x := ctx` wrapper and left six direct `isSuccessful` goals. The
+> matching `CabolBlaster.TheoremsCurrentSimpProof` copy still exited 124
+> under a 300s shell cap after replaying prep-CEK `Prepared`, so final
+> wrapper simplification is trace hygiene rather than Bank-04 closure. A
+> fresh 2026-07-16 Bank-05 current-stack replay in
 > `/tmp/cabol-bank05-current-20260716` now builds `CabolBlaster.Optimize`
 > with `Optimize.olean` present, but warmed `CabolBlaster.Theorems` still
 > times out after 1200s with no `Theorems.olean`; Bank-05 is now
 > classified as final theorem/proof-search work under the current runner,
-> not generated-optimizer build work. A scratch Bank-01
+> not generated-optimizer build work. A 2026-07-17 scratch
+> `CabolBlaster.TheoremsBank05SimpAllProof` copy kept the existing
+> `simp_all` trace prelude and replaced the trace/admit tail with
+> `blaster (timeout: 10)`, but it also exited 124 under a 300s shell cap
+> after replaying `Prepared`; the admitted `simp` and `simp_all` traces
+> both remain at six `match
+> applied_bank_05_misconfiguration_fake_config_defect.prop ...` goals.
+> Do not spend another Bank-05 pass on final `simp`/`simp_all`
+> pre-normalization alone. A scratch Bank-01
 > `ifBoundOtherwiseError.match_1` / direct-app reducer compiled, but
 > direct `CabolBlaster.Optimize` still
 > timed out after 300s with no `Optimize.olean`; it reduced only the narrow
@@ -2547,6 +2562,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `hSource7`) and indexed datum/lovelace/output projections still
 > visible. Keep Bank-04 on prepared-residual/proof-shape work after
 > source-witness repair.
+> A 2026-07-17 current-stack trace in
+> `/tmp/cabol-bank04-e28fff39/bank-04-lifecycle.blaster` built
+> `CabolBlaster.TheoremsCurrentTrace` and
+> `CabolBlaster.TheoremsCurrentTraceSimp`; the final `simp` trace
+> shortened the log from 6,437 to 6,059 lines and left six direct
+> `isSuccessful` goals, but the matching
+> `CabolBlaster.TheoremsCurrentSimpProof` copy timed out under the 300s
+> cap after prep-CEK `Prepared` with no `.olean`. Do not treat final-goal
+> `simp` wrapper cleanup as a Bank-04 closure path.
 > A fresh 2026-07-07 current-stack Bank-04 strict replay in
 > `/tmp/cabol-bank04-current-run/bank-04-lifecycle.blaster` rebuilt
 > generated source, prep-CEK `Prepared`, and `Obligations` for the
@@ -2719,6 +2743,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `Theorems.olean`. This moves Bank-05 out of generated-optimizer build
 > scale under the current runner; keep it open as final theorem /
 > proof-search work, not source Blasterization.
+> A 2026-07-17 `CabolBlaster.TheoremsBank05SimpAllProof` scratch copied
+> the existing `simp_all` trace prelude and ran the real
+> `blaster (timeout: 10)` tail; it exited 124 under a 300s shell cap
+> after replaying `Prepared`. The admitted `simp` and `simp_all` traces
+> are both 6,915 lines and leave the same six `match
+> applied_bank_05_misconfiguration_fake_config_defect.prop ...` goals,
+> so final `simp`/`simp_all` pre-normalization is not the next Bank-05
+> closure bridge.
 > Bank-08 now carries the same account-balance transition
 > witnesses and still times out in `CabolBlaster.Theorems` after 300s.
 > A later bank-08 source-pruning pass removed proof-only config,
