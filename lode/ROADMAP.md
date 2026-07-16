@@ -42,7 +42,21 @@ as a projection-chain mapper argument; theorem-prelude `only-optimize`
 timed out after 360s, and a `whnf` reducer produced invalid free variable
 `_fvar.328`. Keep Bank-10 on bounded native-asset/value-map continuation
 proof work, not source Blasterization or another shallow projection-chain
-or `whnf` residual normalizer. A fresh 2026-07-17 Bank-00 scratch in
+or `whnf` residual normalizer. The preserved
+`/tmp/cabol-bank10-valuemap-bridge-20260717/bank-10-transfer.blaster`
+trace/proof work narrows Bank-10 below op-2 list nullness: the trace
+reaches `cabolContinueValue 9790 ... (Bool false)`, steps through
+`IfThenElse false`, and lands in the selected native-asset/value-map
+branch, while the matching proof still times out. Scratch `runSteps`
+proof-fastpath attempts are negative evidence: a direct
+`State.Eval`/`State.Return` success hook produced a `Falsified` theorem
+result, and a safer bounded-96 wrapper around the existing
+`cabolReduceRunStepsApp?` reducer produced no theorem artifact under a
+180s cap. Do not reopen broad `runSteps` success rewriting as the next
+Bank-10 bridge. A 2026-07-17 worktree audit found no committed Blaster
+branch ahead of this worktree; the dirty `cabol-midnight-zkir` sibling
+has no runner/CEK-patch/manifest proof changes to port. A fresh
+2026-07-17 Bank-00 scratch in
 `/private/tmp/cabol-bank00-next-20260717` copied the current theorem to
 `CabolBlaster.TheoremsSignerSplitOptimizeTrace`, added the known
 signatory split, and replaced the final solver with

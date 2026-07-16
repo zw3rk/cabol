@@ -53,6 +53,20 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > 420s and warmed 600s caps with no `.olean`, so the next Bank-10 bridge
 > is the branch-local `UnMapData -> ConstPairDataList` / value-map
 > continuation handoff, not CEK Boolean branch selection.
+> Same-workspace scratch proof-fastpath probes then ruled out broad
+> `runSteps` success rewriting as the bridge: a direct
+> `State.Eval`/`State.Return` success hook compiled but made
+> `TheoremsContinueStep12BoolBlaster` report `Falsified` after 73s
+> (`/tmp/cabol-bank10-continue-step12-bool-runsteps-success2-scratch-20260717.log`),
+> and a safer bounded-96 wrapper around the existing
+> `cabolReduceRunStepsApp?` reducer produced no theorem result or
+> `.olean` under the 180s scratch cap
+> (`/tmp/cabol-bank10-continue-step12-bool-runsteps-bounded96-timeout180-20260717.log`).
+> A 2026-07-17 worktree audit also found no committed Blaster branch
+> ahead of this worktree; the dirty `cabol-midnight-zkir` sibling has no
+> runner, CEK patch, Makefile, manifest, or Bank-10 proof changes to
+> port. Keep Bank-10 on a narrower branch-local value-map handoff, not
+> missed-worktree recovery or broad `runSteps` shortcuts.
 > Restoring singleton output-tail splitting, scratch disabling of
 > `runSteps.match_1` conditional distribution, and TxInfo residual-state
 > normalization changes are ruled out as standalone CTF closure paths;

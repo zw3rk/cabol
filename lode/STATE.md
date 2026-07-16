@@ -58,9 +58,23 @@
 > `TheoremsContinueStep12BoolBlaster` proof variant timed out under both
 > 420s and warmed 600s caps with no `.olean`, so this is a sharper
 > negative proof-closure boundary, not a Bank-10 closure.
+> Same-day scratch proof-fastpath follow-ups in that workspace ruled out
+> two tempting `runSteps` shortcuts: a direct `isSuccessful (runSteps
+> ... State.Eval/State.Return ...)` success hook compiled but made
+> `TheoremsContinueStep12BoolBlaster` report `Falsified` after 73s
+> (`/tmp/cabol-bank10-continue-step12-bool-runsteps-success2-scratch-20260717.log`),
+> so it is unsound and must not be promoted; a safer bounded-96 wrapper
+> around the existing `cabolReduceRunStepsApp?` reducer produced no
+> theorem result or `.olean` under the 180s scratch cap
+> (`/tmp/cabol-bank10-continue-step12-bool-runsteps-bounded96-timeout180-20260717.log`).
+> Do not retry broad `runSteps` success rewriting as the Bank-10 bridge.
 > Keep Bank-10 classified as strict theorem/proof closure over the
 > post-nullness bounded native-asset/value-map continuation, not as
 > missing source Blasterization or op-2 list-nullness normalization.
+> A 2026-07-17 worktree audit found no committed Blaster worktree or
+> branch ahead of this one; the only dirty sibling
+> `/Users/angerman/Projects/zw3rk/cabol-midnight-zkir` has no runner,
+> CEK patch, Makefile, manifest, or Bank-10 proof changes to port.
 > Current 2026-07-17 splits:
 > CTF-06/07/09 are profile-sensitive theorem/proof-search cases. Restoring
 > singleton output-tail splitting, scratch reversions of
