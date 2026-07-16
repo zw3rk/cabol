@@ -1177,6 +1177,8 @@ patch_proof_fastpath() {
      grep -qF "def cabolReduceEvalBuiltinApp?" "$opt_app" && \
      grep -qF "cabolBoundedValueOfAssetNullListSuccess? eqs remaining stack xs" "$opt_app" && \
      grep -qF "private partial def cabolSuccessExpr (eqs : EqualityMap)" "$opt_app" && \
+     grep -qF "private partial def cabolContinueValueSuccess?" "$opt_app" && \
+     grep -qF "cabolContinueValueSuccess? eqs remaining stack value" "$opt_app" && \
      grep -qF "cabolRewriteNativeAssetAmountWithEqualityMap eqs lhsInt" "$opt_app" && \
      grep -qF "cabolFrameCaseScrutineeName" "$opt_app" && \
      grep -qF "let a := (← rewriteUsingEqualityMap? args[0]!).getD args[0]!" "$opt_app" && \
@@ -1253,6 +1255,8 @@ patch_proof_fastpath() {
      grep -qF "def cabolReduceEvalBuiltinApp?" "$opt_app" || \
      grep -qF "cabolBoundedValueOfAssetNullListSuccess? eqs remaining stack xs" "$opt_app" || \
      grep -qF "private partial def cabolSuccessExpr (eqs : EqualityMap)" "$opt_app" || \
+     grep -qF "private partial def cabolContinueValueSuccess?" "$opt_app" || \
+     grep -qF "cabolContinueValueSuccess? eqs remaining stack value" "$opt_app" || \
      grep -qF "cabolRewriteIntegerPairWithEqualityMap eqs lhsInt rhsInt" "$opt_app" || \
      grep -qF "cabolRewriteNativeAssetAmountWithEqualityMap eqs lhsInt" "$opt_app" || \
      grep -qF "cabolFrameCaseScrutineeName" "$opt_app" || \
@@ -5248,69 +5252,71 @@ private partial def cabolApplyBuiltinSuccess?
                         (cabolMkVBuiltin b (cabolMkCekValueList newValues) etaTail))
                   | none => none
 
-private partial def cabolContinueValueSuccess
-    (eqs : EqualityMap) (remaining stack value : Expr) : Expr :=
+private partial def cabolContinueValueSuccess?
+    (eqs : EqualityMap) (remaining stack value : Expr) : Option Expr :=
   if cabolHasHead stack ``List.nil then
-    mkConst ``True
+    some (mkConst ``True)
   else
     match cabolExprListCons? stack with
-    | none => cabolSuccessExpr eqs (cabolMkContinueValueState remaining stack value)
+    | none => none
     | some (frame, rest) =>
         if cabolHasHead frame cabolFrameForceFrameName then
           if cabolHasHead value cabolCekValueVDelayName then
             match value.getAppArgs[0]?, value.getAppArgs[1]? with
-            | some term, some env => cabolEvalTermSuccess eqs remaining rest env term
-            | _, _ => cabolSuccessExpr eqs (cabolMkContinueValueState remaining stack value)
+            | some term, some env => some (cabolEvalTermSuccess eqs remaining rest env term)
+            | _, _ => none
           else
             match cabolVBuiltin? value with
             | some (b, values, eta) =>
                 if cabolExpectedArgsNeedsQuote? eta then
                   match cabolExpectedArgsTail? eta with
                   | some etaTail =>
-                      cabolContinueValueSuccess eqs remaining rest
-                        (cabolMkVBuiltin b values etaTail)
-                  | none => cabolSuccessExpr eqs (cabolMkContinueValueState remaining stack value)
+                      some (cabolContinueValueSuccess eqs remaining rest
+                        (cabolMkVBuiltin b values etaTail))
+                  | none => none
                 else
-                  mkConst ``False
-            | none => mkConst ``False
+                  some (mkConst ``False)
+            | none => some (mkConst ``False)
         else if cabolHasHead frame cabolFrameLeftApplicationToTermName then
           match frame.getAppArgs[0]?, frame.getAppArgs[1]? with
           | some term, some env =>
               let nextStack :=
                 cabolMkFrameListCons (cabolMkRightApplicationFrame value) rest
-              cabolEvalTermSuccess eqs remaining nextStack env term
-          | _, _ => cabolSuccessExpr eqs (cabolMkContinueValueState remaining stack value)
+              some (cabolEvalTermSuccess eqs remaining nextStack env term)
+          | _, _ => none
         else if cabolHasHead frame cabolFrameRightApplicationOfValueName then
           match frame.getAppArgs[0]? with
           | some fn =>
               match cabolVLam? fn with
               | some (name, body, env) =>
-                  cabolEvalTermSuccess eqs remaining rest (cabolMkEnvCons env name value) body
+                  some (cabolEvalTermSuccess eqs remaining rest (cabolMkEnvCons env name value) body)
               | none =>
-                  match cabolApplyBuiltinSuccess? eqs remaining rest fn value with
-                  | some e => e
-                  | none => cabolSuccessExpr eqs (cabolMkContinueValueState remaining stack value)
-          | none => cabolSuccessExpr eqs (cabolMkContinueValueState remaining stack value)
+                  cabolApplyBuiltinSuccess? eqs remaining rest fn value
+          | none => none
         else if cabolHasHead frame cabolFrameLeftApplicationToValueName then
           match frame.getAppArgs[0]? with
           | some argValue =>
               match cabolVLam? value with
               | some (name, body, env) =>
-                  cabolEvalTermSuccess eqs remaining rest (cabolMkEnvCons env name argValue) body
+                  some (cabolEvalTermSuccess eqs remaining rest (cabolMkEnvCons env name argValue) body)
               | none =>
-                  match cabolApplyBuiltinSuccess? eqs remaining rest value argValue with
-                  | some e => e
-                  | none => cabolSuccessExpr eqs (cabolMkContinueValueState remaining stack value)
-          | none => cabolSuccessExpr eqs (cabolMkContinueValueState remaining stack value)
+                  cabolApplyBuiltinSuccess? eqs remaining rest value argValue
+          | none => none
         else if cabolHasHead frame cabolFrameCaseScrutineeName then
           match frame.getAppArgs[0]?, frame.getAppArgs[1]?, cabolConstBoolOfValue? value with
           | some branches, some env, some cond =>
               match cabolCaseScrutineeBoolBranch? branches cond with
-              | some branch => cabolEvalTermSuccess eqs remaining rest env branch
-              | none => cabolSuccessExpr eqs (cabolMkContinueValueState remaining stack value)
-          | _, _, _ => cabolSuccessExpr eqs (cabolMkContinueValueState remaining stack value)
+              | some branch => some (cabolEvalTermSuccess eqs remaining rest env branch)
+              | none => none
+          | _, _, _ => none
         else
-          cabolSuccessExpr eqs (cabolMkContinueValueState remaining stack value)
+          none
+
+private partial def cabolContinueValueSuccess
+    (eqs : EqualityMap) (remaining stack value : Expr) : Expr :=
+  match cabolContinueValueSuccess? eqs remaining stack value with
+  | some e => e
+  | none => cabolMkIsSuccessful (cabolMkContinueValueState remaining stack value)
 
 private partial def cabolBoundedValueOfAssetNullListSuccess?
     (eqs : EqualityMap) (remaining stack xs : Expr) : Option Expr :=
@@ -5516,7 +5522,12 @@ private partial def cabolSuccessState? (eqs : EqualityMap) (state : Expr) : Opti
     some (mkConst ``True)
   else
     let args := state.getAppArgs
-    if cabolHasHead state cabolBoolIfThenElseName then
+    if cabolHasHead state cabolContinueValueName then
+      match args[0]?, args[1]?, args[2]? with
+      | some remaining, some stack, some value =>
+          cabolContinueValueSuccess? eqs remaining stack value
+      | _, _, _ => none
+    else if cabolHasHead state cabolBoolIfThenElseName then
       match args[1]?, args[2]?, args[3]? with
       | some cond, some thenState, some elseState =>
           some (cabolMkBoolSuccessDite eqs cond thenState elseState)

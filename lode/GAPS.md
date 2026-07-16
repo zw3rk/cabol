@@ -117,6 +117,19 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`/tmp/cabol-bank01-statehead-txinfo-list-change-blaster-20260717.log`,
 > `exit=124`). Keep Bank-01 on a deeper TxInfo-list worker / CEK
 > continuation bridge, not theorem-local op-2 unfolding.
+> A follow-up runner patch added a guarded
+> `cabolContinueValueSuccess?` entry point and lets `cabolSuccessState?`
+> reduce direct `isSuccessful (cabolContinueValue ...)` goals only when
+> the existing CEK continuation interpreter can make a concrete step.
+> The fresh Bank-01 replay in
+> `/tmp/cabol-bank01-continuevalue-compile-20260717/bank-01-deposit.blaster`
+> rebuilt patched `OptimizeApp`/`Basic`; the copied
+> `CabolBlaster.TheoremsTxInfoListChangeBlaster` proof rebuilt `Spec`,
+> prep-CEK `Prepared`, and `Obligations`, then still timed out under the
+> 420s theorem cap
+> (`/tmp/cabol-bank01-continuevalue-txinfo-list-change-blaster-20260717.log`,
+> `exit=124`). The direct continuation reducer is reusable support, not
+> Bank-01 closure.
 > A 2026-07-17 worktree audit also found no committed Blaster branch
 > ahead of this worktree; the clean `cabol-blaster-master` sibling is
 > `master` behind this branch (`audit/2026-06-17-findings..master` has

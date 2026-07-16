@@ -135,6 +135,21 @@
 > (`/tmp/cabol-bank01-statehead-txinfo-list-change-blaster-20260717.log`,
 > `exit=124`). Keep Bank-01 on a deeper TxInfo-list worker / CEK
 > continuation bridge, not another theorem-local op-2 unfold.
+> A follow-up runner patch now exposes a guarded
+> `cabolContinueValueSuccess?` reducer and lets `cabolSuccessState?`
+> reduce direct `isSuccessful (cabolContinueValue ...)` states only when
+> an existing CEK continuation step is known to make progress. This avoids
+> recursive fallback on unknown stacks and reuses the existing
+> frame-by-frame CEK success interpreter. A fresh Bank-01 compile replay
+> in `/tmp/cabol-bank01-continuevalue-compile-20260717/bank-01-deposit.blaster`
+> rebuilt patched `Blaster.Optimize.Rewriting.OptimizeApp` and
+> `Blaster.Optimize.Basic`; the copied
+> `CabolBlaster.TheoremsTxInfoListChangeBlaster` proof rebuilt
+> `Spec`, prep-CEK `Prepared`, and `Obligations`, then still timed out in
+> the theorem module under the 420s shell cap
+> (`/tmp/cabol-bank01-continuevalue-txinfo-list-change-blaster-20260717.log`,
+> `exit=124`). Treat direct `cabolContinueValue` success reduction as
+> reusable CEK support, not Bank-01 closure.
 > Do not retry broad `runSteps` success rewriting as the Bank-10 bridge.
 > Keep Bank-10 classified as strict theorem/proof closure over the
 > post-nullness bounded native-asset/value-map continuation, not as

@@ -76,7 +76,19 @@ three final op-2 `txInfoInputsToListData.go` branches to
 `CabolBlaster.TheoremsTxInfoListChangeBlaster` proof copy still timed
 out under 420s after `Spec`, prep-CEK `Prepared`, and `Obligations`.
 Keep Bank-01 on a deeper TxInfo-list worker / CEK continuation bridge,
-not another theorem-local op-2 unfold. A 2026-07-17
+not another theorem-local op-2 unfold. A follow-up guarded
+`cabolContinueValueSuccess?` runner reducer lets `cabolSuccessState?`
+reduce direct `isSuccessful (cabolContinueValue ...)` states only when
+the existing CEK continuation interpreter makes a concrete step; the
+fresh
+`/tmp/cabol-bank01-continuevalue-compile-20260717/bank-01-deposit.blaster`
+replay rebuilt patched `OptimizeApp`/`Basic`, `Spec`, prep-CEK
+`Prepared`, and `Obligations`, but the copied
+`CabolBlaster.TheoremsTxInfoListChangeBlaster` proof still timed out
+under the 420s theorem cap
+(`/tmp/cabol-bank01-continuevalue-txinfo-list-change-blaster-20260717.log`,
+`exit=124`). Treat this as reusable CEK support, not Bank-01 closure.
+A 2026-07-17
 worktree audit found no committed Blaster
 branch ahead of this worktree; the clean `cabol-blaster-master` sibling
 is `master` behind this branch (`audit/2026-06-17-findings..master` has
