@@ -47,7 +47,12 @@ to three datum-constructor branches, each starting at
 confirms the worker names already contain the exact `go` component used
 by the generated private-worker recognizer. Keep Bank-01 open as final
 theorem/proof-search work, not missing Blasterization, private mapper
-recognition, or generated setup.
+recognition, or generated setup. A fresh non-reused HEAD replay in
+`/tmp/cabol-bank01-head-trace-20260716` reproduces that classification:
+`Spec.olean`, `Prepared.olean`, and `Obligations.olean` are present,
+`Theorems.olean` is absent, and the 300s theorem cap exits with the app
+profile led by `runSteps`, `Blaster.dite'`, `List.cons`, `Eq`, and
+`ifThenElse`.
 A fresh strict Bank-04 replay in
 `/tmp/cabol-bank04-e28fff39` under the same current runner stack rebuilds
 `Spec`, prep-CEK `Prepared`, and `Obligations`, then times out only in
@@ -153,6 +158,15 @@ profile still ran to `progress@35227000` under CEK `runSteps` /
 experimental runner change was backed out; do not retry generic
 `List.isEmpty` reduction as the next Bank-10 bridge without new trace
 evidence.
+A scratch `TheoremsTimeout60.lean` copy in
+`/tmp/cabol-bank10-current-20260716/bank-10-transfer.blaster` raised only
+the final `blaster` tactic timeout from 10s to 60s. It was stopped after
+the profile had already climbed past `progress@32387000` on the same
+CEK/list/data traversal family (`runSteps`, `State.Return`, `List.cons`,
+`Data.Constr`, `toData`, and `evaluateBuiltinFunction.match_1`), with no
+`TheoremsTimeout60.olean`. Treat simple solver-time tuning as a ruled-out
+Bank-10 bridge; the next useful work remains a guarded bounded
+native-asset/value-map continuation helper or theorem-side bridge.
 
 ## Future target design notes
 

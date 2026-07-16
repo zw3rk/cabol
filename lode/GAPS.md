@@ -151,7 +151,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > confirms the generated worker names already have an exact `go`
 > component, so private mapper recognition is not missing. Keep Bank-01
 > on final theorem/proof-search, not missing Blasterization or generated
-> setup.
+> setup. A fresh non-reused HEAD replay in
+> `/tmp/cabol-bank01-head-trace-20260716/bank-01-deposit.blaster`
+> rebuilt patched dependencies, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` under a
+> 300s cap with no `Theorems.olean`. Its final profile reached
+> `progress@21377000`, led by `runSteps`, `Blaster.dite'`, `List.cons`,
+> `Eq`, and `ifThenElse`; this is the same final theorem/proof-search
+> classification at HEAD.
 > Bank-09's
 > residual-error proof is now
 > classified as a hand-isolated negative control, and a scratch
@@ -271,7 +278,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > while traversal stayed under CEK `runSteps` / `State.Return`,
 > `List.cons`, `Data.Constr`, and `toData`. The experimental runner patch
 > was backed out; do not retry generic `List.isEmpty` reduction as the
-> next Bank-10 bridge without new trace evidence.
+> next Bank-10 bridge without new trace evidence. A scratch
+> `TheoremsTimeout60.lean` copy in
+> `/tmp/cabol-bank10-current-20260716/bank-10-transfer.blaster` raised
+> only the final `blaster` tactic timeout from 10s to 60s and was stopped
+> after the profile climbed past `progress@32387000` on the same
+> CEK/list/data traversal family, with no `TheoremsTimeout60.olean`.
+> Treat simple solver-time tuning as a ruled-out Bank-10 bridge; target a
+> bounded native-asset/value-map continuation helper instead.
 > A fresh 2026-07-15 current-stack Bank-04 optimize
 > trace in
 > `/private/tmp/cabol-bank04-current-trace-20260715/bank-04-lifecycle.blaster`

@@ -156,6 +156,13 @@
 > an exact `go` component, so the existing private-worker recognizer is
 > not the missed bridge. Keep Bank-01 on final theorem/proof-search, not
 > missing Blasterization, private mapper recognition, or generated setup.
+> A fresh non-reused HEAD replay in
+> `/tmp/cabol-bank01-head-trace-20260716/bank-01-deposit.blaster`
+> rebuilt patched dependencies, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` under a
+> 300s cap with no `Theorems.olean`. Its final profile reached
+> `progress@21377000`, led by `runSteps`, `Blaster.dite'`, `List.cons`,
+> `Eq`, and `ifThenElse`.
 > A fresh
 > 2026-07-15 Bank-05 optimize trace in
 > `/private/tmp/cabol-bank05-current-trace-20260715/bank-05-misconfiguration.blaster`
@@ -583,7 +590,14 @@
 > 300s cap with no `Theorems.olean`. Direct `fn=List.isEmpty` traversal
 > samples only changed from 13 to 12 versus the current Bank-10 baseline,
 > so the experimental runner patch was backed out and should not be
-> treated as the next Bank-10 bridge without new trace evidence.
+> treated as the next Bank-10 bridge without new trace evidence. A
+> scratch `TheoremsTimeout60.lean` copy in
+> `/tmp/cabol-bank10-current-20260716/bank-10-transfer.blaster` raised
+> only the final `blaster` tactic timeout from 10s to 60s and was stopped
+> after the profile climbed past `progress@32387000` on the same
+> CEK/list/data traversal family, with no `TheoremsTimeout60.olean`.
+> Simple solver-time tuning is ruled out; keep Bank-10 focused on a
+> bounded native-asset/value-map continuation bridge.
 
 **Snapshot:** 85 example contracts total, including 52 under
 `examples/complex/`; 355 unit/regression `.cabol` contracts under
