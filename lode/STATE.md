@@ -354,7 +354,16 @@
 > and the final optimize profile finished at `total=151873`. Treat this
 > as generated-optimizer progress only: Bank-09 still needs strict
 > `CabolBlaster.Theorems` closure over its mapped-input CEK/value
-> continuation. Bank-10 now
+> continuation. A fresh non-reused 2026-07-16 current-stack strict replay
+> in `/tmp/cabol-bank09-current-strict-20260716/bank-09-twin-bank.blaster`
+> rebuilt patched Blaster dependencies, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` after the
+> full 1200s Lake cap with no `Theorems.olean`; the final theorem profile
+> reached `progress@46420000`, with app traversal still dominated by CEK
+> `runSteps`/`step`/`State.Return`, builtin evaluation, `List.cons`, and
+> Data/TxInfo serialization heads. Keep Bank-09 open as final
+> theorem/proof-search over the mapped-input CEK/value continuation, not
+> generated setup or shallow TxInfo residual normalization. Bank-10 now
 > has the current exact-one output-count and unique-output lovelace
 > lowering in its generated UPLC, but a fresh strict prep-CEK run still
 > times out in `CabolBlaster.Theorems` after `Spec`, `Prepared`, and
@@ -566,7 +575,15 @@
 > cap with no `Theorems.olean`. The final theorem profile reached
 > `progress@63383000`, and app traversal remained led by `List.cons`,
 > `runSteps`, `Data.Constr`, `toData`, and `BData`; treat the helper as a
-> negative Bank-10 result, not proof closure.
+> negative Bank-10 result, not proof closure. A follow-up generic
+> `List.isEmpty` known-list reducer probe in
+> `/tmp/cabol-bank10-listisempty-20260716/bank-10-transfer.blaster`
+> compiled patched `OptimizeApp`, rebuilt `Spec`, prep-CEK `Prepared`,
+> and `Obligations`, then timed out in `CabolBlaster.Theorems` under a
+> 300s cap with no `Theorems.olean`. Direct `fn=List.isEmpty` traversal
+> samples only changed from 13 to 12 versus the current Bank-10 baseline,
+> so the experimental runner patch was backed out and should not be
+> treated as the next Bank-10 bridge without new trace evidence.
 
 **Snapshot:** 85 example contracts total, including 52 under
 `examples/complex/`; 355 unit/regression `.cabol` contracts under

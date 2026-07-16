@@ -261,7 +261,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `/tmp/cabol-bank10-known-ledger-opttrace-20260716/bank-10-transfer.blaster`
 > finished at the same `total=153130` optimizer profile as the current
 > baseline, so that experimental runner patch was backed out and should
-> not be retried as-is.
+> not be retried as-is. A follow-up generic `List.isEmpty` known-list
+> reducer probe in
+> `/tmp/cabol-bank10-listisempty-20260716/bank-10-transfer.blaster`
+> compiled patched `OptimizeApp`, rebuilt `Spec`, prep-CEK `Prepared`,
+> and `Obligations`, then timed out in `CabolBlaster.Theorems` under a
+> 300s cap with no `Theorems.olean`. Direct `fn=List.isEmpty` traversal
+> samples only changed from 13 to 12 versus the current Bank-10 baseline,
+> while traversal stayed under CEK `runSteps` / `State.Return`,
+> `List.cons`, `Data.Constr`, and `toData`. The experimental runner patch
+> was backed out; do not retry generic `List.isEmpty` reduction as the
+> next Bank-10 bridge without new trace evidence.
 > A fresh 2026-07-15 current-stack Bank-04 optimize
 > trace in
 > `/private/tmp/cabol-bank04-current-trace-20260715/bank-04-lifecycle.blaster`
@@ -310,7 +320,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `Obligations`, and `CabolBlaster.Optimize` with `Optimize.olean`
 > present; the final optimize profile finishes at `total=151873`. Keep
 > Bank-09 strict-open for the mapped-input CEK/value continuation theorem,
-> not generated optimizer setup.
+> not generated optimizer setup. A fresh non-reused 2026-07-16
+> current-stack strict replay in
+> `/tmp/cabol-bank09-current-strict-20260716/bank-09-twin-bank.blaster`
+> rebuilt patched Blaster dependencies, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` after the
+> full 1200s Lake cap with no `Theorems.olean`. The final theorem profile
+> reached `progress@46420000`; app traversal still sat under CEK
+> `runSteps` / `step` / `State.Return`, builtin evaluation, `List.cons`,
+> and Data/TxInfo serialization heads. Keep Bank-09 classified as final
+> theorem/proof-search over the mapped-input CEK/value continuation, not
+> source Blasterization, generated setup, or shallow TxInfo residual
+> normalization.
 > Bank-07 now uses fully indexed source witnesses and a list-normalized trace
 > removes direct `cabolRunDataListOpResidual` terms, but six
 > `isSuccessful` branches still sit below twelve

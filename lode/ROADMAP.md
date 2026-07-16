@@ -100,6 +100,17 @@ patched `OptimizeApp`, `Spec`, prep-CEK `Prepared`, `Obligations`, and
 124 after the full 1200s cap with no `Theorems.olean`. Keep Bank-08 open
 as final theorem/proof-search work, not shallow mapper/residual
 normalization.
+A fresh non-reused 2026-07-16 Bank-09 current-stack strict replay in
+`/tmp/cabol-bank09-current-strict-20260716` rebuilt patched Blaster
+dependencies, `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed
+out only in `CabolBlaster.Theorems` after the full 1200s Lake cap with
+no `Theorems.olean`. The final theorem profile reached
+`progress@46420000`, with app traversal still led by CEK `runSteps`,
+`step`, `State.Return`, builtin evaluation, `List.cons`, and Data/TxInfo
+serialization heads. Keep Bank-09 open as final theorem/proof-search
+work over the mapped-input CEK/value continuation, not source
+Blasterization, generated setup, or shallow TxInfo residual
+normalization.
 A fresh 2026-07-16 Bank-10 current-stack trace replay in
 `/tmp/cabol-bank10-current-20260716` rebuilds patched Blaster
 dependencies, `Spec`, prep-CEK `Prepared`, `Obligations`, and
@@ -131,6 +142,17 @@ same `total=153130` optimizer profile as the current baseline, so the
 experimental runner change was backed out. Treat nested ledger
 `toData`/TxInfo head serializer compaction as another ruled-out Bank-10
 bridge unless a future patch materially changes the profile or residual.
+A follow-up generic `List.isEmpty` known-list reducer probe in
+`/tmp/cabol-bank10-listisempty-20260716` compiled patched
+`OptimizeApp`, rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`,
+then timed out in `CabolBlaster.Theorems` under a 300s cap with no
+`Theorems.olean`. Direct `fn=List.isEmpty` traversal samples only moved
+from 13 to 12 versus `/tmp/cabol-bank10-current-20260716`, while the
+profile still ran to `progress@35227000` under CEK `runSteps` /
+`State.Return`, `List.cons`, `Data.Constr`, and `toData`. The
+experimental runner change was backed out; do not retry generic
+`List.isEmpty` reduction as the next Bank-10 bridge without new trace
+evidence.
 
 ## Future target design notes
 
