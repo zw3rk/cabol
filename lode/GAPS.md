@@ -62,6 +62,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `cabolReduceRunStepsApp?` reducer produced no theorem result or
 > `.olean` under the 180s scratch cap
 > (`/tmp/cabol-bank10-continue-step12-bool-runsteps-bounded96-timeout180-20260717.log`).
+> A follow-up `TheoremsContinueStep24BoolTrace` scratch takes twelve more
+> deterministic CEK steps and exposes
+> `isSuccessful (match 9774, CekMachine.ifBoundOtherwiseError ... with ...)`
+> as the next top-level shape, with the `UnMapData` calls still embedded
+> in the selected native-asset/value-map branch. The runner now includes a
+> guarded concrete CEK environment reducer for `ifBoundOtherwiseError`;
+> it compiles in patched `OptimizeApp` and `Basic`, but a patched
+> throwaway Bank-10 replay still timed out in
+> `CabolBlaster.TheoremsContinueStep24BoolBlaster` at the 240s theorem
+> cap after rebuilding `Spec`, prep-CEK `Prepared`, and `Obligations`.
+> Keep that reducer as reusable proof support, not Bank-10 closure.
 > A 2026-07-17 worktree audit also found no committed Blaster branch
 > ahead of this worktree; the clean `cabol-blaster-master` sibling is
 > `master` behind this branch (`audit/2026-06-17-findings..master` has

@@ -307,6 +307,17 @@ warmed 600s caps with no `.olean`, so the next useful Bank-10 probe
 should target the branch-local `UnMapData -> ConstPairDataList` and
 pair-data-list `HeadList`/`TailList`/`NullList` handoff rather than
 another CEK Boolean branch-selection or op-2 nullness proof.
+A follow-up `TheoremsContinueStep24BoolTrace` in the same workspace takes
+twelve additional deterministic CEK steps and exposes the next top-level
+shape as `isSuccessful (match 9774, CekMachine.ifBoundOtherwiseError ...
+with ...)`; the `UnMapData` calls remain embedded below the selected
+native-asset/value-map branch. The runner now has a guarded concrete CEK
+environment lookup reducer for `ifBoundOtherwiseError`, but the patched
+throwaway replay in `/private/tmp/cabol-bank10-ifbound-patch-test` still
+rebuilt through `Spec`, prep-CEK `Prepared`, and `Obligations` before
+`CabolBlaster.TheoremsContinueStep24BoolBlaster` timed out at 240s. Keep
+that reducer as reusable support and keep Bank-10 on the branch-local
+value-map handoff.
 
 ## Future target design notes
 
