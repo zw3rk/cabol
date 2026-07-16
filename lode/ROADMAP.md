@@ -42,7 +42,15 @@ as a projection-chain mapper argument; theorem-prelude `only-optimize`
 timed out after 360s, and a `whnf` reducer produced invalid free variable
 `_fvar.328`. Keep Bank-10 on bounded native-asset/value-map continuation
 proof work, not source Blasterization or another shallow projection-chain
-or `whnf` residual normalizer. Fresh 2026-07-16 Bank-01
+or `whnf` residual normalizer. A fresh 2026-07-17 Bank-00 scratch in
+`/private/tmp/cabol-bank00-next-20260717` copied the current theorem to
+`CabolBlaster.TheoremsSignerSplitOptimizeTrace`, added the known
+signatory split, and replaced the final solver with
+`blaster (only-optimize: 1); trace_state; admit`; it still timed out
+under a 300s shell cap before producing an optimize trace, with the log
+stopping after prep-CEK `Prepared`. Keep Bank-00 on a runner/prepared-CEK
+residual bridge or direct concrete output/data/value continuation helper,
+not theorem-level signer-split tracing. Fresh 2026-07-16 Bank-01
 runner follow-ups moved the current
 replay through patched `OptimizeApp` / `Basic`, `Spec`, prep-CEK
 `Prepared`, and `Obligations`; the run still times out only in

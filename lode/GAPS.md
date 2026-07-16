@@ -73,7 +73,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > generated output/value simplification lists; it compiled but warmed
 > `CabolBlaster.Theorems` still exited 124 after 1200s. Keep Bank-00 on
 > a deeper output/data/value CEK bridge rather than aggregate valid-output
-> preservation alone;
+> preservation alone. A fresh 2026-07-17 replay in
+> `/private/tmp/cabol-bank00-next-20260717/bank-00-core-invariant.blaster`
+> copied the current theorem to
+> `CabolBlaster.TheoremsSignerSplitOptimizeTrace`, added the known
+> signatory split, and replaced the final solver with
+> `blaster (only-optimize: 1); trace_state; admit`; it still hit the
+> 300s shell cap before producing an optimize trace, with the log stopping
+> after prep-CEK `Prepared`
+> (`/private/tmp/cabol-bank00-signer-split-opttrace-20260717.log`,
+> `exit=124`). Do not spend another Bank-00 pass on theorem-level signer
+> splitting or `only-optimize` tracing as a closure path;
 > fresh 2026-07-15 current-run Bank-01 and Bank-04 optimize replays in
 > `/private/tmp/cabol-bank01-current-run-20260715b/bank-01-deposit.blaster`
 > and
@@ -677,7 +687,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > first signatory head; a follow-up theorem scratch rewrote the head from
 > that equality before final `blaster`, but it also timed out after a 300s
 > Lake cap with no theorem `.olean`. Do not promote direct signer-head
-> rewriting as Bank-00 closure either.
+> rewriting as Bank-00 closure either. A later 2026-07-17 scratch in
+> `/private/tmp/cabol-bank00-next-20260717/bank-00-core-invariant.blaster`
+> retried the current theorem with the known signatory split but replaced
+> the final solver by `blaster (only-optimize: 1); trace_state; admit`.
+> `CabolBlaster.TheoremsSignerSplitOptimizeTrace` still timed out under a
+> 300s shell cap before reaching an optimize trace; the log only reaches
+> prep-CEK `Prepared`
+> (`/private/tmp/cabol-bank00-signer-split-opttrace-20260717.log`,
+> `exit=124`). This keeps theorem-level signer splitting and
+> `only-optimize` tracing ruled out as the next useful Bank-00 closure
+> path.
 > A follow-up scratch in the preserved unique-lovelace workdir split the
 > redeemer constructor/list spine through fields 0..4 and normalized the
 > Bank-00 source facts to field-level owner, attacker, negative-balance,

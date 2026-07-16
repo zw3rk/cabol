@@ -2536,7 +2536,18 @@ signatory head. Rewriting the signer head from that equality in
 `CabolBlaster.TheoremsSignerHeadBridgeScratch` before final `blaster`
 also timed out after a 300s Lake cap with no theorem `.olean`. Do not
 treat the direct signer-head rewrite as a standalone Bank-00 closure
-either.
+either. A fresh 2026-07-17 replay in
+`/private/tmp/cabol-bank00-next-20260717/bank-00-core-invariant.blaster`
+copied the current theorem to
+`CabolBlaster.TheoremsSignerSplitOptimizeTrace`, added the known
+signatory split, and replaced the final solver with
+`blaster (only-optimize: 1); trace_state; admit`. That target still
+timed out under a 300s shell cap before producing an optimize trace; the
+log stops after prep-CEK `Prepared`
+(`/private/tmp/cabol-bank00-signer-split-opttrace-20260717.log`,
+`exit=124`). Keep Bank-00 on a runner/prepared-CEK residual bridge or a
+direct concrete output/data/value continuation helper, not another
+theorem-level signer-split trace.
 
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
