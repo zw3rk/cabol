@@ -63,7 +63,20 @@ profile stayed unchanged at `total=153130`. Scratch Step24/Step30
 ifBound traces in
 `/private/tmp/cabol-bank10-valuemap-bridge-20260717/bank-10-transfer.blaster`
 show chained CEK lookups/projections below the current boundary, so the
-helper is reusable support rather than Bank-10 closure. A 2026-07-17
+helper is reusable support rather than Bank-10 closure. The matching
+current-stack Step30 proof copy in
+`/tmp/cabol-bank10-statehead-opt-20260717/bank-10-transfer.blaster`
+still timed out under a 420s cap
+(`/tmp/cabol-bank10-statehead-step30-ifbound-blaster-20260717.log`,
+`exit=124`). A Bank-01 side probe in fresh current-stack
+`/tmp/cabol-bank01-statehead-compile-20260717/bank-01-deposit.blaster`
+adapted the same TxInfo-list residual classifier: traces reduce the
+three final op-2 `txInfoInputsToListData.go` branches to
+`cabolContinueValue 9789 ... (Bool false)`, but the matching
+`CabolBlaster.TheoremsTxInfoListChangeBlaster` proof copy still timed
+out under 420s after `Spec`, prep-CEK `Prepared`, and `Obligations`.
+Keep Bank-01 on a deeper TxInfo-list worker / CEK continuation bridge,
+not another theorem-local op-2 unfold. A 2026-07-17
 worktree audit found no committed Blaster
 branch ahead of this worktree; the clean `cabol-blaster-master` sibling
 is `master` behind this branch (`audit/2026-06-17-findings..master` has

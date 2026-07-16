@@ -111,6 +111,30 @@
 > walking chained CEK variable lookups and builtin/data projections inside
 > the native-asset/value-map continuation, not blocked on a single
 > `ifBoundOtherwiseError` split.
+> A matching current-stack scratch proof copy
+> `CabolBlaster.TheoremsContinueStep30IfBoundBlaster` in
+> `/tmp/cabol-bank10-statehead-opt-20260717/bank-10-transfer.blaster`
+> still timed out under the 420s shell cap
+> (`/tmp/cabol-bank10-statehead-step30-ifbound-blaster-20260717.log`,
+> `exit=124`). Do not treat Step30 ifBound simplification as a closure
+> bridge.
+> A 2026-07-17 Bank-01 side probe then used the same theorem-local
+> TxInfo-list residual classifier. In the preserved
+> `/tmp/cabol-bank01-current-20260716b/bank-01-deposit.blaster`
+> workspace, `CabolBlaster.TheoremsTxInfoListChangeTrace` and the worker
+> named follow-up `TheoremsTxInfoListChangeTrace3` both built and reduced
+> the three final op-2 `cabolRunDataListOpResidual 9789` branches to
+> `cabolContinueValue 9789 ... (Bool false)` under the concrete
+> `txInfoInputsToListData.go` worker. The matching proof copy timed out
+> under 420s in that workspace, and the same copy was rerun in a fresh
+> current-stack workspace
+> `/tmp/cabol-bank01-statehead-compile-20260717/bank-01-deposit.blaster`
+> after rebuilding patched `OptimizeApp` and `Basic`; it rebuilt
+> `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out in
+> `CabolBlaster.TheoremsTxInfoListChangeBlaster` under the 420s cap
+> (`/tmp/cabol-bank01-statehead-txinfo-list-change-blaster-20260717.log`,
+> `exit=124`). Keep Bank-01 on a deeper TxInfo-list worker / CEK
+> continuation bridge, not another theorem-local op-2 unfold.
 > Do not retry broad `runSteps` success rewriting as the Bank-10 bridge.
 > Keep Bank-10 classified as strict theorem/proof closure over the
 > post-nullness bounded native-asset/value-map continuation, not as
