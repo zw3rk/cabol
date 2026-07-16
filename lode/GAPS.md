@@ -629,6 +629,20 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > mapper lemmas are trace support, not closure; the next helper must
 > reduce the known CEK environment/list-builtin chain or prove the same
 > branch-local output scan from the projected output facts.
+> A 2026-07-16 targeted CEK environment data-list reducer experiment in
+> `/tmp/cabol-bank00-envlist-opt2-20260716/bank-00-core-invariant.blaster`
+> compiled the patched `OptimizeApp` / `Basic` stack and rebuilt
+> `CabolBlaster.Optimize` in 1.1s, but `CabolBlaster/Optimize.lean` and
+> `CabolBlaster/Theorems.lean` were byte-identical to the pre-patch
+> `/tmp/cabol-bank00-head-opt-20260716/bank-00-core-invariant.blaster`
+> replay. Both `Optimize.trace` files reported the same artifact hashes
+> (`o=3810212627554451815`, `i=2741866805773572017`,
+> `c=17102260194789272335`), generated `Optimize.olean`, `Optimize.ilean`,
+> and `Optimize.c` were byte-identical, and warmed
+> `CabolBlaster.Theorems` still timed out after 600s. Do not productize
+> environment-level `ConstDataList(txInfoOutputsToListData ...)`
+> normalization as Bank-00 closure without a separate hit-counter or
+> fixture showing the CEK environment data-list rewrite firing.
 > A fresh 2026-07-07 Bank-10 replay with the same exact-one /
 > unique-lovelace lowering preserved
 > `/tmp/cabol-bank10-after-unique-lovelace/bank-10-transfer.blaster`,

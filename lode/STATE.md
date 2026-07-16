@@ -47,6 +47,12 @@
 > redeemer-field splitting; a current 2026-07-09 redeemer-split scratch
 > normalized the Bank-00 field facts but still left the same two
 > signatory op-2 residual anchors and timed out under a 600s proof cap;
+> a 2026-07-16 targeted CEK environment data-list reducer experiment
+> compiled and rebuilt `CabolBlaster.Optimize`, but left the generated
+> Bank-00 theorem/optimize source and optimize artifact hashes
+> (`o=3810212627554451815`, `i=2741866805773572017`,
+> `c=17102260194789272335`) unchanged versus the pre-patch replay, and
+> warmed `CabolBlaster.Theorems` still timed out after 600s;
 > fresh 2026-07-15 current-run Bank-01 and Bank-04 optimize replays in
 > `/private/tmp/cabol-bank01-current-run-20260715b/bank-01-deposit.blaster`
 > and
