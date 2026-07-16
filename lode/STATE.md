@@ -72,16 +72,24 @@
 > top-level blocker as
 > `isSuccessful (match 9774, CekMachine.ifBoundOtherwiseError ... with ...)`,
 > while the four `UnMapData` calls remain embedded in the selected
-> native-asset/value-map branch. The runner now productizes a guarded
-> `ifBoundOtherwiseError` reducer over concrete CEK environments; it only
-> skips bindings when both names are known distinct string literals. The
-> patched throwaway project in `/private/tmp/cabol-bank10-ifbound-patch-test`
-> rebuilt patched `OptimizeApp` and `Basic`, then rebuilt Bank-10 `Spec`,
-> prep-CEK `Prepared`, and `Obligations`, but
+> native-asset/value-map branch. The runner now productizes guarded
+> `ifBoundOtherwiseError` direct-call and `.match_1` reducers over concrete
+> CEK environments; direct lookup only skips bindings when both names are
+> known distinct string literals. The patched throwaway project in
+> `/private/tmp/cabol-bank10-ifbound-patch-test` rebuilt patched
+> `OptimizeApp` and `Basic`, then rebuilt Bank-10 `Spec`, prep-CEK
+> `Prepared`, and `Obligations`, but
 > `CabolBlaster.TheoremsContinueStep24BoolBlaster` still timed out at the
 > 240s theorem cap
 > (`/private/tmp/cabol-bank10-ifbound-step24-blaster-runner-20260717.log`).
-> Treat this as reusable CEK proof support, not Bank-10 closure.
+> A follow-up matcher-reducer compile check in
+> `/private/tmp/cabol-ifbound-match-patch-test` rebuilt patched
+> `OptimizeApp` and `Basic`; the copied
+> `CabolBlaster.TheoremsContinueStep24BoolOptTrace` then timed out at the
+> 240s cap after `Spec`, prep-CEK `Prepared`, and `Obligations`
+> (`/private/tmp/cabol-bank10-ifbound-match-step24-opttrace-20260717.log`,
+> `exit=124`). Treat this as reusable CEK proof support, not Bank-10
+> closure.
 > Do not retry broad `runSteps` success rewriting as the Bank-10 bridge.
 > Keep Bank-10 classified as strict theorem/proof closure over the
 > post-nullness bounded native-asset/value-map continuation, not as

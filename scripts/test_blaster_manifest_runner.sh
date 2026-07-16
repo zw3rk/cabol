@@ -1233,6 +1233,7 @@ assert_contains "$proof_fastpath_opt_app" "private def cabolBuiltinFunUnIDataNam
 assert_contains "$proof_fastpath_opt_app" "private def cabolBuiltinFunUnBDataName"
 assert_contains "$proof_fastpath_opt_app" "private def cabolRunUnMapDataResidualName"
 assert_contains "$proof_fastpath_opt_app" "private def cabolPlutusEqualsDataName"
+assert_contains "$proof_fastpath_opt_app" "private def cabolIfBoundOtherwiseErrorMatch1Name"
 assert_contains "$proof_fastpath_opt_app" "private def cabolExpectedBuiltinArgArgVName"
 assert_contains "$proof_fastpath_opt_app" "private def cabolTermErrorName"
 assert_contains "$proof_fastpath_opt_app" "private def cabolBuiltinFunLessThanIntegerName"
@@ -1262,6 +1263,9 @@ assert_contains "$proof_fastpath_opt_app" "cabolEvalBuiltinSuccess? eqs remainin
 assert_contains "$proof_fastpath_opt_app" "if cabolHasHead term cabolTermErrorName then"
 assert_contains "$proof_fastpath_opt_app" "some (mkConst cabolStateErrorName)"
 assert_contains "$proof_fastpath_opt_app" 'if cabolHasHead term cabolTermErrorName then some (mkConst ``False) else none'
+assert_contains "$proof_fastpath_opt_app" "cabolHasHead f cabolIfBoundOtherwiseErrorMatch1Name && args.size == 4"
+assert_contains "$proof_fastpath_opt_app" "some (headBeta' (mkApp onEmpty cabolUnitUnit))"
+assert_contains "$proof_fastpath_opt_app" "some (headBeta' (mkAppN onNonEmpty #[parent, name, value]))"
 assert_contains "$proof_fastpath_opt_app" "cabolHasHead frame cabolFrameLeftApplicationToValueName"
 assert_contains "$proof_fastpath_opt_app" "cabolApplyBuiltinSuccess? eqs remaining rest fn value"
 assert_contains "$proof_fastpath_opt_app" "cabolEvalTermSuccess eqs remaining rest (cabolMkEnvCons env name value) body"

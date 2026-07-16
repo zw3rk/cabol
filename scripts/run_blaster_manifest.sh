@@ -1164,6 +1164,7 @@ patch_proof_fastpath() {
      grep -qF "def cabolBoundedValueOfAssetNullListSuccess?" "$opt_app" && \
      grep -qF "def cabolWhnfObservedBuiltinEta?" "$opt_app" && \
      grep -qF "def cabolReduceCekArgGuardApp?" "$opt_app" && \
+     grep -qF "def cabolIfBoundOtherwiseErrorMatch1Name" "$opt_app" && \
      grep -qF "def cabolReduceIfBoundOtherwiseErrorApp?" "$opt_app" && \
      grep -qF "def cabolWhnfReturnDispatchState?" "$opt_app" && \
      grep -qF "def cabolReduceStepMatchAppWhnf?" "$opt_app" && \
@@ -1238,6 +1239,7 @@ patch_proof_fastpath() {
      grep -qF "def cabolBoundedValueOfAssetNullListSuccess?" "$opt_app" || \
      grep -qF "def cabolWhnfObservedBuiltinEta?" "$opt_app" || \
      grep -qF "def cabolReduceCekArgGuardApp?" "$opt_app" || \
+     grep -qF "def cabolIfBoundOtherwiseErrorMatch1Name" "$opt_app" || \
      grep -qF "def cabolReduceIfBoundOtherwiseErrorApp?" "$opt_app" || \
      grep -qF "def cabolWhnfReturnDispatchState?" "$opt_app" || \
      grep -qF "def cabolReduceStepMatchAppWhnf?" "$opt_app" || \
@@ -1533,6 +1535,9 @@ private def cabolStepMatch3Name : Name :=
 
 private def cabolIfBoundOtherwiseErrorName : Name :=
   cabolName ["PlutusCore", "UPLC", "CekMachine", "ifBoundOtherwiseError"]
+
+private def cabolIfBoundOtherwiseErrorMatch1Name : Name :=
+  Name.append cabolIfBoundOtherwiseErrorName `match_1
 
 private def cabolEvalBuiltinName : Name :=
   cabolName ["PlutusCore", "UPLC", "CekMachine", "evalBuiltin"]
@@ -4588,6 +4593,19 @@ partial def cabolReduceIfBoundOtherwiseErrorApp? (f : Expr) (args : Array Expr) 
   if cabolHasHead f cabolIfBoundOtherwiseErrorName && args.size == 3 then
     match args[0]?, args[1]?, args[2]? with
     | some stack, some env, some name => cabolLookupVarState? stack env name
+    | _, _, _ => none
+  else if cabolHasHead f cabolIfBoundOtherwiseErrorMatch1Name && args.size == 4 then
+    match args[1]?, args[2]?, args[3]? with
+    | some env, some onEmpty, some onNonEmpty =>
+        if cabolHasHead env cabolEnvironmentEmptyName then
+          some (headBeta' (mkApp onEmpty cabolUnitUnit))
+        else if cabolHasHead env cabolEnvironmentNonEmptyName then
+          match env.getAppArgs[0]?, env.getAppArgs[1]?, env.getAppArgs[2]? with
+          | some parent, some name, some value =>
+              some (headBeta' (mkAppN onNonEmpty #[parent, name, value]))
+          | _, _, _ => none
+        else
+          none
     | _, _, _ => none
   else
     none
