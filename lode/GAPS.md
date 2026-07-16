@@ -63,9 +63,11 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `.olean` under the 180s scratch cap
 > (`/tmp/cabol-bank10-continue-step12-bool-runsteps-bounded96-timeout180-20260717.log`).
 > A 2026-07-17 worktree audit also found no committed Blaster branch
-> ahead of this worktree; the dirty `cabol-midnight-zkir` sibling has no
-> runner, CEK patch, Makefile, manifest, or Bank-10 proof changes to
-> port. Keep Bank-10 on a narrower branch-local value-map handoff, not
+> ahead of this worktree; the clean `cabol-blaster-master` sibling is
+> `master` behind this branch (`audit/2026-06-17-findings..master` has
+> no commits), and the dirty `cabol-midnight-zkir` sibling has no runner,
+> CEK patch, Makefile, manifest, or Bank-10 proof changes to port. Keep
+> Bank-10 on a narrower branch-local value-map handoff, not
 > missed-worktree recovery or broad `runSteps` shortcuts.
 > Restoring singleton output-tail splitting, scratch disabling of
 > `runSteps.match_1` conditional distribution, and TxInfo residual-state
@@ -471,7 +473,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > and Data/TxInfo serialization heads. Keep Bank-09 classified as final
 > theorem/proof-search over the mapped-input CEK/value continuation, not
 > source Blasterization, generated setup, or shallow TxInfo residual
-> normalization.
+> normalization. A same-workdir 2026-07-17 trace
+> `/tmp/cabol-bank09-current-trace-20260717.log` reproduces six
+> `isSuccessful (cabolRunDataListOpResidual 9776 ...)` branches over the
+> private `V3.Contexts.txInfoInputsToListData.go*` worker with twelve
+> `UnMapData` anchors. A scratch generated-Blaster private-worker `go*`
+> recognizer compiled but did not produce `Theorems.olean` before 600s,
+> and `CabolBlaster.TheoremsCurrentUnfoldResidual20260717` unfolded the
+> residual into six private-mapper / `cabolContinueValue` branch goals
+> rather than `State.Error`. Keep Bank-09 below the mapped-input
+> continuation; do not reopen source Blasterization, private-mapper
+> recognition, or the old hand-isolated residual-error probe.
 > Bank-07 now uses fully indexed source witnesses and a list-normalized trace
 > removes direct `cabolRunDataListOpResidual` terms, but six
 > `isSuccessful` branches still sit below twelve

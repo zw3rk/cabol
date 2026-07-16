@@ -54,8 +54,10 @@ result, and a safer bounded-96 wrapper around the existing
 `cabolReduceRunStepsApp?` reducer produced no theorem artifact under a
 180s cap. Do not reopen broad `runSteps` success rewriting as the next
 Bank-10 bridge. A 2026-07-17 worktree audit found no committed Blaster
-branch ahead of this worktree; the dirty `cabol-midnight-zkir` sibling
-has no runner/CEK-patch/manifest proof changes to port. A fresh
+branch ahead of this worktree; the clean `cabol-blaster-master` sibling
+is `master` behind this branch (`audit/2026-06-17-findings..master` has
+no commits), and the dirty `cabol-midnight-zkir` sibling has no
+runner/CEK-patch/manifest proof changes to port. A fresh
 2026-07-17 Bank-00 scratch in
 `/private/tmp/cabol-bank00-next-20260717` copied the current theorem to
 `CabolBlaster.TheoremsSignerSplitOptimizeTrace`, added the known
@@ -187,7 +189,18 @@ no `Theorems.olean`. The final theorem profile reached
 serialization heads. Keep Bank-09 open as final theorem/proof-search
 work over the mapped-input CEK/value continuation, not source
 Blasterization, generated setup, or shallow TxInfo residual
-normalization.
+normalization. A same-workdir 2026-07-17 scratch trace
+`/tmp/cabol-bank09-current-trace-20260717.log` reproduces six
+`isSuccessful (cabolRunDataListOpResidual 9776 ...)` branches over the
+private `V3.Contexts.txInfoInputsToListData.go*` worker, with twelve
+`UnMapData` anchors. A generated-Blaster scratch `go*` private-worker
+recognizer compiled but did not produce `Theorems.olean` before 600s.
+The branch-local `CabolBlaster.TheoremsCurrentUnfoldResidual20260717`
+classifier builds and unfolds the residual into six private-mapper /
+`cabolContinueValue` branch goals, not `State.Error`; keep the next
+Bank-09 pass on the mapped-input CEK continuation below that boundary,
+not source Blasterization, private mapper recognition, or the old
+hand-isolated residual-error probe.
 A fresh 2026-07-16 Bank-10 current-stack trace replay in
 `/tmp/cabol-bank10-current-20260716` rebuilds patched Blaster
 dependencies, `Spec`, prep-CEK `Prepared`, `Obligations`, and

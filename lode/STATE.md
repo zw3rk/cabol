@@ -72,9 +72,13 @@
 > post-nullness bounded native-asset/value-map continuation, not as
 > missing source Blasterization or op-2 list-nullness normalization.
 > A 2026-07-17 worktree audit found no committed Blaster worktree or
-> branch ahead of this one; the only dirty sibling
-> `/Users/angerman/Projects/zw3rk/cabol-midnight-zkir` has no runner,
-> CEK patch, Makefile, manifest, or Bank-10 proof changes to port.
+> branch ahead of this one; the clean sibling
+> `/Users/angerman/Projects/zw3rk/cabol-blaster-master` is `master`
+> behind this branch (`audit/2026-06-17-findings..master` has no
+> commits), and the dirty
+> `/Users/angerman/Projects/zw3rk/cabol-midnight-zkir` sibling has no
+> runner, CEK patch, Makefile, manifest, or Bank-10 proof changes to
+> port.
 > Current 2026-07-17 splits:
 > CTF-06/07/09 are profile-sensitive theorem/proof-search cases. Restoring
 > singleton output-tail splitting, scratch reversions of
@@ -469,7 +473,21 @@
 > `runSteps`/`step`/`State.Return`, builtin evaluation, `List.cons`, and
 > Data/TxInfo serialization heads. Keep Bank-09 open as final
 > theorem/proof-search over the mapped-input CEK/value continuation, not
-> generated setup or shallow TxInfo residual normalization. Bank-10 now
+> generated setup or shallow TxInfo residual normalization. A same-workdir
+> 2026-07-17 scratch trace
+> `/tmp/cabol-bank09-current-trace-20260717.log` rebuilt
+> `CabolBlaster.TheoremsCurrentTrace20260717` and reproduces six
+> `isSuccessful (cabolRunDataListOpResidual 9776 ...)` branches over the
+> private `V3.Contexts.txInfoInputsToListData.go*` worker, with twelve
+> `UnMapData` continuation anchors. A scratch generated-Blaster
+> private-worker `go*` recognizer compiled, but `CabolBlaster.Theorems`
+> still produced no `.olean` before the 600s cap. The narrower
+> `CabolBlaster.TheoremsCurrentUnfoldResidual20260717` classifier built
+> and unfolds the residual into six branch goals over the private mapper
+> and `cabolContinueValue` continuations, not a direct `State.Error`;
+> keep Bank-09 below the mapped-input CEK continuation rather than
+> reopening source Blasterization, private-mapper recognition, or the old
+> hand-isolated residual-error probe. Bank-10 now
 > has the current exact-one output-count and unique-output lovelace
 > lowering in its generated UPLC, but a fresh strict prep-CEK run still
 > times out in `CabolBlaster.Theorems` after `Spec`, `Prepared`, and
