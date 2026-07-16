@@ -52,6 +52,12 @@ dependencies, `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed
 out only in `CabolBlaster.Theorems` after the full 1200s cap with no
 `Theorems.olean`; keep Bank-07 open as final theorem/proof-search work,
 not missing source Blasterization.
+A follow-up 2026-07-16 guarded `runSteps.match_1` / `Bool.ifThenElse`
+CEK-state distribution helper built `CabolBlaster.Optimize` in
+`/tmp/cabol-bank07-ifmatch2-20260716` with `Optimize.olean` present and
+lowered the optimize-only profile to `total=148314`, but warmed
+`CabolBlaster.Theorems` still timed out after 1200s with no
+`Theorems.olean`; do not count that helper as Bank-07 closure.
 A fresh strict Bank-08 replay in `/tmp/cabol-bank08-e28fff39` under the
 latest runner stack also rebuilds `Spec`, prep-CEK `Prepared`, and
 `Obligations`, then times out only in `CabolBlaster.Theorems` after the
@@ -3903,7 +3909,15 @@ dependencies.
   300s with no theorem/optimize `.olean`; the trace still reached
   `progress@38848000` and 1254 `runSteps.match_1` reduce-match samples.
   Keep the next Bank 07 pass on a prepared CEK/value-output semantic
-  bridge, not another plain env-compaction replay.
+  bridge, not another plain env-compaction replay. A follow-up
+  2026-07-16 guarded `runSteps.match_1` / `Bool.ifThenElse` CEK-state
+  distribution helper compiled and built `CabolBlaster.Optimize` in
+  `/tmp/cabol-bank07-ifmatch2-20260716` with `Optimize.olean` present,
+  lowering the optimize-only profile to `total=148314`, but warmed
+  `CabolBlaster.Theorems` still exited 124 after the full 1200s cap
+  with no `Theorems.olean` and a final theorem profile at
+  `progress@50039000`. Treat that helper as reusable normalization, not
+  strict Bank 07 proof closure.
   Bank 08 now carries bank input lovelace, updated-account equality, and
   non-negative account balance in its theorem witness. Its fresh
   non-theorem targets build with a nonrecursive profile, but warmed

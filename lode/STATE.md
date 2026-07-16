@@ -187,6 +187,15 @@
 > `Obligations`, then timed out only in `CabolBlaster.Theorems` after the
 > full 1200s Lake cap with no `Theorems.olean`; the manifest stayed
 > nonrecursive at 142,939 bytes / 1,736 lines / 247 builtins. A
+> follow-up 2026-07-16 runner pass productized a guarded
+> `runSteps.match_1` distribution over `Bool.ifThenElse` CEK states.
+> A fresh `/tmp/cabol-bank07-ifmatch2-20260716` replay built
+> `CabolBlaster.Optimize` with `Optimize.olean` present and lowered the
+> optimize-only profile from `total=148505` to `total=148314`, but a
+> warmed `timeout 1200 lake build CabolBlaster.Theorems` still exited
+> 124 with no `Theorems.olean`. The final theorem profile reached
+> `progress@50039000`; treat the helper as reusable CEK normalization,
+> not Bank-07 closure. A
 > matching Bank-08 list-normalized trace in
 > `/tmp/cabol-bank08-current-run` likewise removes direct
 > `cabolRunDataListOpResidual` terms but leaves six `isSuccessful`

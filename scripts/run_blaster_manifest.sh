@@ -1066,6 +1066,7 @@ patch_proof_fastpath() {
      grep -qF "def cabolWhnfReturnDispatchState?" "$opt_app" && \
      grep -qF "def cabolReduceStepMatchAppWhnf?" "$opt_app" && \
      grep -qF "def cabolReduceStepApp?" "$opt_app" && \
+     grep -qF "def cabolReduceRunStepsMatchIfThenElseState?" "$opt_app" && \
      grep -qF "def cabolReduceRunStepsMatchAppWhnf?" "$opt_app" && \
      grep -qF "def cabolReduceRunStepsApp?" "$opt_app" && \
      grep -qF "def cabolReduceEvaluateBuiltinFunctionMatchApp?" "$opt_app" && \
@@ -1133,6 +1134,7 @@ patch_proof_fastpath() {
      grep -qF "def cabolWhnfReturnDispatchState?" "$opt_app" || \
      grep -qF "def cabolReduceStepMatchAppWhnf?" "$opt_app" || \
      grep -qF "def cabolReduceStepApp?" "$opt_app" || \
+     grep -qF "def cabolReduceRunStepsMatchIfThenElseState?" "$opt_app" || \
      grep -qF "def cabolReduceRunStepsMatchAppWhnf?" "$opt_app" || \
      grep -qF "def cabolReduceRunStepsApp?" "$opt_app" || \
      grep -qF "def cabolReduceEvaluateBuiltinFunctionMatchApp?" "$opt_app" || \
@@ -4905,9 +4907,36 @@ partial def cabolReduceRunStepsMatchApp? (f : Expr) (args : Array Expr) : Option
           | none => none
     | _, _ => none
 
+private partial def cabolRunStepsMotiveReturnsState? (motive : Expr) : Bool :=
+  match motive with
+  | Expr.lam _ _ body _ => cabolRunStepsMotiveReturnsState? body
+  | Expr.mdata _ body => cabolRunStepsMotiveReturnsState? body
+  | body => exprEq body cabolStateType
+
+partial def cabolReduceRunStepsMatchIfThenElseState? (f : Expr) (args : Array Expr) : Option Expr :=
+  if !(cabolHasHead f cabolRunStepsMatch1Name && args.size == 7) then
+    none
+  else
+    match args[0]?, args[2]? with
+    | some motive, some state =>
+        if !cabolRunStepsMotiveReturnsState? motive then
+          none
+        else if cabolHasHead state cabolBoolIfThenElseName then
+          match state.getAppArgs[1]?, state.getAppArgs[2]?, state.getAppArgs[3]? with
+          | some cond, some thenState, some elseState =>
+              some (cabolMkBoolIfThenElseState cond
+                (mkAppN f (args.set! 2 thenState))
+                (mkAppN f (args.set! 2 elseState)))
+          | _, _, _ => none
+        else
+          none
+    | _, _ => none
+
 partial def cabolReduceRunStepsMatchAppWhnf?
     (f : Expr) (args : Array Expr) : TranslateEnvT (Option Expr) := do
   if let some reduced := cabolReduceRunStepsMatchApp? f args then
+    return some reduced
+  else if let some reduced := cabolReduceRunStepsMatchIfThenElseState? f args then
     return some reduced
   else if cabolHasHead f cabolRunStepsMatch1Name && args.size == 7 then
     match args[1]?, args[2]? with
@@ -4917,7 +4946,10 @@ partial def cabolReduceRunStepsMatchAppWhnf?
         if exprEq fuel' fuel && exprEq state' state then
           return none
         else
-          return cabolReduceRunStepsMatchApp? f ((args.set! 1 fuel').set! 2 state')
+          let args' := (args.set! 1 fuel').set! 2 state'
+          match cabolReduceRunStepsMatchApp? f args' with
+          | some reduced => return some reduced
+          | none => return cabolReduceRunStepsMatchIfThenElseState? f args'
     | _, _ => return none
   else
     return none
