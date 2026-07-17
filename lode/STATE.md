@@ -5411,6 +5411,35 @@ Do not productize a generic state-head success rewrite, larger
 closure; the remaining bridge is the branch-local `HeadList` /
 value-map CEK scanner back to the indexed asset source facts.
 
+2026-07-18 bank-08 HeadList boundary retest: the current worktree was
+confirmed as `/Users/angerman/Projects/zw3rk/cabol` on
+`audit/2026-06-17-findings` at `ab327815`, clean; the only durable
+Blaster sibling worktree found was `cabol-blaster-master` on `master`,
+which is an ancestor of the audit branch, and the detached `/private/tmp`
+proof worktrees in `git worktree list` are prunable entries whose gitdirs
+no longer exist. A read-only subagent independently classified the latest
+Bank-08 failure as theorem-phase only: `Spec`, prep-CEK `Prepared`, and
+`Obligations` build, while the latest narrowed proof shape remains six
+`runSteps default (State.Return ... HeadList) 9753` goals. Three fresh
+scratch probes did not close that boundary. In
+`/tmp/cabol-bank08-return-success-20260718`, a sound generated-optimizer
+shortcut from `runSteps (State.Return ... HeadList)` to the existing
+`cabolContinueValueSuccessWhnf?` bridge compiled but the narrowed theorem
+still timed out after 420s with no `.olean`; an unsound instrumentation
+variant that returned `True` for the exact match produced six `Valid`
+results quickly, proving the hook sees the state, but also proving the
+honest continuation proposition is still too large. In
+`/tmp/cabol-bank08-eqmap-script-20260718`, a narrow ByteString
+equality-map extension plus `EqualsData` equality-map rewrite compiled,
+then timed out on the same theorem after 420s with no `.olean`. In
+`/tmp/cabol-bank08-script-rw-20260718`, theorem-local input indexed-script
+rewrites plus the local debug-file `blaster (timeout: 10)` syntax fix also
+timed out after 300s with no `.olean`. Do not promote any of those probes;
+the remaining Bank-08 fix still needs a safe branch-local address /
+value-map CEK scanner bridge, not source Blasterization, generic
+continuation success, broad ByteString equality rewriting, or theorem
+prelude script rewrites.
+
 2026-07-02 bank-02 follow-up: the source theorem keeps exact
 account-script input and account-script output counts, while the
 account datum-field predicates stay lower-bound (`COUNT AT LEAST 1`).

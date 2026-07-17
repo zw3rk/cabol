@@ -3493,6 +3493,24 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > full-expression optimizer tracing as Bank-08 closure. The remaining
 > Bank-08 gap is the branch-local `HeadList` / value-map CEK scanner back
 > to indexed asset source facts.
+> A 2026-07-18 retest confirmed the active worktree is the clean
+> `audit/2026-06-17-findings` checkout at `ab327815`; `cabol-blaster-master`
+> is only `master` and is an ancestor of the audit branch, while the
+> detached `/private/tmp` proof worktrees are prunable dead entries. A
+> read-only sidecar confirmed the current Bank-08 phase is theorem-only,
+> not missing source Blasterization. Three scratch probes failed to close
+> the six `runSteps default (State.Return ... HeadList) 9753` goals: a
+> sound `runSteps Return HeadList` to `cabolContinueValueSuccessWhnf?`
+> shortcut timed out after 420s
+> (`/tmp/cabol-bank08-return-success-20260718`), although an unsound
+> `True` instrumentation proved the hook fires; a ByteString equality-map
+> plus `EqualsData` rewrite timed out after 420s
+> (`/tmp/cabol-bank08-eqmap-script-20260718`); and theorem-local input
+> indexed-script rewrites timed out after 300s
+> (`/tmp/cabol-bank08-script-rw-20260718`). Keep the next attempt on a
+> safe branch-local address/value-map scanner bridge, not generic
+> continuation success, broad equality rewriting, or theorem-prelude
+> rewrites.
 > Bank-09, bank-10, and the bank-11..13 cheque fixtures now carry their
 > remaining obvious runtime-guard witnesses in source; bank-12
 > `Spec`/`Obligations` verifies the new owner-hash witness, but a

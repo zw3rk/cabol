@@ -90,6 +90,21 @@ diagnostic at that post-lookup boundary also timed out after 420s with
 no trace output. Keep Bank-08 on a branch-local `HeadList` / value-map
 CEK scanner bridge; do not promote a generic state-head success rewrite,
 budget increase, or full-expression optimizer trace as closure.
+A 2026-07-18 worktree audit found no missed Blaster patch stack:
+`cabol-blaster-master` is `master` and an ancestor of the active
+`audit/2026-06-17-findings` checkout, while the detached `/private/tmp`
+worktrees are prunable dead entries. The same pass rejected three more
+Bank-08 shortcuts at the six `runSteps default (State.Return ... HeadList)
+9753` goals: direct `runSteps Return HeadList` to
+`cabolContinueValueSuccessWhnf?` still timed out after 420s, despite an
+unsound `True` probe proving the hook fires
+(`/tmp/cabol-bank08-return-success-20260718`); ByteString equality-map plus
+`EqualsData` rewriting timed out after 420s
+(`/tmp/cabol-bank08-eqmap-script-20260718`); and theorem-local input
+indexed-script rewrites timed out after 300s
+(`/tmp/cabol-bank08-script-rw-20260718`). The next Bank-08 implementation
+slot should build a safe branch-local address/value-map scanner bridge,
+not a generic continuation/equality/theorem-prelude rewrite.
 A fresh Bank-09 replay in
 `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 prep-CEK `Prepared`, and `Obligations`, then timed out only in
