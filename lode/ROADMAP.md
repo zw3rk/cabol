@@ -63,8 +63,13 @@ A follow-up theorem-local op-2 unfold trace in
 removes the direct op-2 residuals and leaves six
 `cabolContinueValue 9785 ... Bool false` goals plus the same twelve
 `UnMapData` sites; the matching proof copy still times out after
-`Prepared` under a warmed 180s cap. Keep the next Bank-08 pass below the
-Bool-false CEK/value-map tail, not on op-2 null-list or mapper recovery.
+`Prepared` under a warmed 180s cap. A copied `only-optimize` diagnostic
+in the same scratch workspace also timed out after reaching prep-CEK
+`Prepared` under a 420s cap
+(`/tmp/cabol-bank08-op2-unfold-tail-onlyopt-trace-20260717.log`,
+`exit=124`) with no trace artifact or `.olean`. Keep the next Bank-08
+pass below the Bool-false CEK/value-map tail, not on op-2 null-list or
+mapper recovery.
 A fresh Bank-09 replay in
 `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 prep-CEK `Prepared`, and `Obligations`, then timed out only in
@@ -680,6 +685,20 @@ again rebuilt through `Spec`, prep-CEK `Prepared`, and `Obligations`
 before timing out in `CabolBlaster.Theorems` after 420s. CTF-09 remains
 `Valid` with the focused legacy list-case gate, so the support is not a
 CTF-profile regression.
+A follow-up instrumentation scratch in
+`/tmp/cabol-bank10-thunk-probe-20260717/bank-10-transfer.blaster` added
+probe logging around the existing HeadList known-data, term-level
+`UnMapData`, second-field value-map, and `cabolEvalKnownTermValue?`
+branches. The manual `CabolBlaster.TheoremsTermUnMapTrace` rebuilt but
+emitted no probe lines because it uses explicit theorem unfolding rather
+than Blaster optimizer traversal. The instrumented
+`CabolBlaster.TheoremsContinueStep12BoolBlaster` proof copy reached
+prep-CEK `Prepared`, then timed out under 240s
+(`/tmp/cabol-bank10-thunk-probe-step12-blaster-240-20260717.log`,
+`exit=124`) with no probe lines and no `.olean`. Keep the next Bank-10
+pass on exposing or materializing the higher-order value-map thunk
+earlier, before the existing term-level `UnMapData` recognizers would
+need to fire.
 
 ## Future target design notes
 

@@ -45,9 +45,12 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > and a same-day theorem-local op-2 unfold trace removes the direct
 > `cabolRunDataListOpResidual` layer while leaving six
 > `cabolContinueValue 9785 ... Bool false` goals and twelve `UnMapData`
-> sites. Bank-08's next useful bridge is below that Bool-false
-> CEK/value-map tail, not another mapper residual normalizer or op-2
-> null-list pass. A
+> sites. A copied `only-optimize` diagnostic in the same scratch workspace
+> also timed out after prep-CEK `Prepared` under a 420s cap
+> (`/tmp/cabol-bank08-op2-unfold-tail-onlyopt-trace-20260717.log`,
+> `exit=124`) with no trace artifact or `.olean`. Bank-08's next useful
+> bridge is below that Bool-false CEK/value-map tail, not another mapper
+> residual normalizer or op-2 null-list pass. A
 > fresh Bank-09 replay in `/tmp/cabol-bank09-structural-full-20260717`
 > likewise rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then
 > timed out only in `CabolBlaster.Theorems` after the 1200s cap with no
@@ -465,6 +468,20 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > CEK patch, Makefile, manifest, or Bank-10 proof changes to port. Keep
 > Bank-10 on a narrower branch-local value-map handoff, not
 > missed-worktree recovery or broad `runSteps` shortcuts.
+> A later instrumentation scratch in
+> `/tmp/cabol-bank10-thunk-probe-20260717/bank-10-transfer.blaster`
+> added probe logging to the HeadList known-data recognizer, term-level
+> `UnMapData` pair-list recognizer, second-field value-map recognizer,
+> and `cabolEvalKnownTermValue?` `UnMapData` branch. The manual
+> `CabolBlaster.TheoremsTermUnMapTrace` module rebuilt but emitted no
+> probe lines because it bypasses Blaster optimizer traversal; the
+> instrumented `CabolBlaster.TheoremsContinueStep12BoolBlaster` copy
+> reached prep-CEK `Prepared` and timed out under 240s
+> (`/tmp/cabol-bank10-thunk-probe-step12-blaster-240-20260717.log`,
+> `exit=124`) with no probe lines and no `.olean`. Existing term-level
+> recognizers are not being reached by proof search here, so the next
+> bridge should expose or materialize the higher-order value-map thunk
+> before the current `UnMapData` helper layer.
 > Restoring singleton output-tail splitting, scratch disabling of
 > `runSteps.match_1` conditional distribution, and TxInfo residual-state
 > normalization changes are ruled out as standalone CTF closure paths;

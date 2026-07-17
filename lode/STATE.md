@@ -59,6 +59,10 @@
 > twelve `UnMapData` sites. The matching
 > `CabolBlaster.TheoremsOp2UnfoldTailBlaster20260717` warmed replay timed
 > out after 180s (`exit=124`) after prep-CEK `Prepared`, with no `.olean`.
+> A copied `only-optimize` diagnostic in the same scratch workspace also
+> timed out after reaching prep-CEK `Prepared` under a 420s cap
+> (`/tmp/cabol-bank08-op2-unfold-tail-onlyopt-trace-20260717.log`,
+> `exit=124`) and produced no trace artifact or `.olean`.
 > Bank-08's next useful bridge is below the Bool-false
 > `cabolContinueValue` CEK/value-map continuation, not op-2 null-list
 > normalization, mapper recovery, or source Blasterization. A fresh
@@ -399,6 +403,21 @@
 > `HeadList (TailList dbi_n)` / bounded-asset reducer without new trace
 > evidence. Bank-10 remains on the branch-local higher-order value-map
 > thunk feeding the selected `UnMapData` sites.
+> A follow-up instrumentation scratch in
+> `/tmp/cabol-bank10-thunk-probe-20260717/bank-10-transfer.blaster`
+> added probe logging to the HeadList known-data recognizer, term-level
+> `UnMapData` pair-list recognizer, second-field value-map recognizer,
+> and `cabolEvalKnownTermValue?` `UnMapData` branch. The manual
+> `CabolBlaster.TheoremsTermUnMapTrace` module rebuilt successfully but
+> emitted no probe lines because it uses explicit theorem unfolding and
+> `trace_state`, not Blaster optimizer traversal. The instrumented
+> `CabolBlaster.TheoremsContinueStep12BoolBlaster` proof copy reached
+> prep-CEK `Prepared` and then timed out under a 240s cap
+> (`/tmp/cabol-bank10-thunk-probe-step12-blaster-240-20260717.log`,
+> `exit=124`) with no probe lines and no `.olean`. The existing
+> term-level recognizers are not reached by proof search at this boundary;
+> the next Bank-10 bridge should expose or materialize the higher-order
+> value-map thunk earlier than the current `UnMapData` helper layer.
 > A later throwaway CABOL compiler-profile experiment in
 > `/tmp/cabol-bank10-inline-bounded-20260717/bank-10-transfer.blaster`
 > disabled the repeated bounded-asset lookup sharing that normally emits
