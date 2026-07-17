@@ -129,6 +129,24 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > regression `nix develop -c make test-blaster-ctf-09-nix` still reports
 > `Valid` (`Theorems` 6.5s). Keep this as reusable runner simplification
 > support only, not Bank-10 closure.
+> A follow-up runner patch now adds bounded direct `runSteps` reduction
+> using the existing one-step direct reducer, and recognizes
+> `UnMapData (IsData.toData txOut)` by projecting the serialized `TxOut`
+> value field as `Data.Map txOutValue`. Fresh Bank-10 compile gates in
+> `/tmp/cabol-bank10-bounded-runsteps-compile2-20260717` and
+> `/tmp/cabol-bank10-txout-unmap-compile-20260717` rebuilt patched
+> `OptimizeApp`/`Basic`; matching theorem replays in
+> `/tmp/cabol-bank10-bounded-runsteps-theorem-20260717/bank-10-transfer.blaster`
+> and
+> `/tmp/cabol-bank10-txout-unmap-theorem-20260717/bank-10-transfer.blaster`
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then still
+> timed out in `CabolBlaster.Theorems` after 420s. The shared CTF
+> regression `nix develop -c make test-blaster-ctf-09-nix` still reports
+> `Valid` (`Theorems` 8.4s) under the legacy list-case profile. Keep
+> these as proof support only. Bank-10 remains open on the
+> resolved-`TxInInfo` / private-worker native-asset value-map handoff, not
+> missing source Blasterization, broad `runSteps` success rewriting, or
+> `whnf` normalization.
 > A same-day Bank-01 side probe adapted the Bank-10 TxInfo-list residual
 > classifier. In
 > `/tmp/cabol-bank01-current-20260716b/bank-01-deposit.blaster`,

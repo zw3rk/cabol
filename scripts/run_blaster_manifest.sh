@@ -1149,7 +1149,10 @@ patch_proof_fastpath() {
      grep -qF "def cabolKeepTxInfoSerializationAppCompact?" "$opt_app" && \
      grep -qF "def cabolKeepCekFrameListAppCompact?" "$opt_app" && \
      grep -qF "def cabolKeepCekEnvironmentAppCompact?" "$opt_app" && \
-	     grep -qF "def cabolKnownValueToData?" "$opt_app" && \
+     grep -qF "def cabolKnownValueToData?" "$opt_app" && \
+     grep -qF "def cabolKnownToDataTxOutValue?" "$opt_app" && \
+     grep -qF "def cabolKnownDataMapPairs?" "$opt_app" && \
+     grep -qF "def cabolTermKnownTxOutValueData?" "$opt_app" && \
      grep -qF "def cabolBuiltinFunBDataName" "$opt_app" && \
      grep -qF "def cabolBuiltinFunLessThanIntegerName" "$opt_app" && \
      grep -qF "def cabolReducePlutusIntegerBuiltin?" "$opt_app" && \
@@ -1174,6 +1177,9 @@ patch_proof_fastpath() {
      grep -qF "some (cabolMkRunSteps semantics state' fuel)" "$opt_app" && \
      grep -qF "def cabolReduceRunStepsMatchIfThenElseState?" "$opt_app" && \
      grep -qF "def cabolReduceRunStepsMatchAppWhnf?" "$opt_app" && \
+     grep -qF "def cabolRunStepsReducerLimit" "$opt_app" && \
+     grep -qF "def cabolReduceRunStepsAppOnce?" "$opt_app" && \
+     grep -qF "def cabolReduceRunStepsExprBounded?" "$opt_app" && \
      grep -qF "def cabolReduceRunStepsApp?" "$opt_app" && \
      grep -qF "def cabolReduceEvaluateBuiltinFunctionMatchApp?" "$opt_app" && \
      grep -qF "def cabolReduceEvalBuiltinApp?" "$opt_app" && \
@@ -1232,6 +1238,9 @@ patch_proof_fastpath() {
      grep -qF "def cabolKeepCekFrameListAppCompact?" "$opt_app" || \
      grep -qF "def cabolKeepCekEnvironmentAppCompact?" "$opt_app" || \
      grep -qF "def cabolKnownValueToData?" "$opt_app" || \
+     grep -qF "def cabolKnownToDataTxOutValue?" "$opt_app" || \
+     grep -qF "def cabolKnownDataMapPairs?" "$opt_app" || \
+     grep -qF "def cabolTermKnownTxOutValueData?" "$opt_app" || \
      grep -qF "def cabolBuiltinFunBDataName" "$opt_app" || \
      grep -qF "def cabolBuiltinFunLessThanIntegerName" "$opt_app" || \
      grep -qF "def cabolReducePlutusIntegerBuiltin?" "$opt_app" || \
@@ -1256,6 +1265,9 @@ patch_proof_fastpath() {
      grep -qF "some (cabolMkRunSteps semantics state' fuel)" "$opt_app" || \
      grep -qF "def cabolReduceRunStepsMatchIfThenElseState?" "$opt_app" || \
      grep -qF "def cabolReduceRunStepsMatchAppWhnf?" "$opt_app" || \
+     grep -qF "def cabolRunStepsReducerLimit" "$opt_app" || \
+     grep -qF "def cabolReduceRunStepsAppOnce?" "$opt_app" || \
+     grep -qF "def cabolReduceRunStepsExprBounded?" "$opt_app" || \
      grep -qF "def cabolReduceRunStepsApp?" "$opt_app" || \
      grep -qF "def cabolReduceEvaluateBuiltinFunctionMatchApp?" "$opt_app" || \
      grep -qF "def cabolReduceEvalBuiltinApp?" "$opt_app" || \
@@ -2173,6 +2185,27 @@ private def cabolToDataApp? (e : Expr) : Option (Expr × Expr) :=
   else
     none
 
+private def cabolKnownToDataTxOutValue? (d : Expr) : Option Expr :=
+  match cabolToDataApp? d with
+  | some (ty, out) =>
+      if cabolIsNamedType ty cabolTxOutTypeName then
+        some (cabolMkDataMap (mkProj cabolTxOutTypeName 1 out))
+      else
+        none
+  | none => none
+
+private def cabolKnownDataMapPairs? (d : Expr) : Option Expr :=
+  if cabolHasHead d cabolDataMapName then
+    d.getAppArgs[0]?
+  else
+    match cabolKnownToDataTxOutValue? d with
+    | some valueData =>
+        if cabolHasHead valueData cabolDataMapName then
+          valueData.getAppArgs[0]?
+        else
+          none
+    | none => none
+
 private def cabolMkToData? (value : Expr) : TranslateEnvT (Option Expr) := do
   let ty ← whnf (← inferTypeEnv value)
   if cabolIsNamedType ty cabolDataTypeName then
@@ -3088,7 +3121,7 @@ private partial def cabolTermKnownData? (env term : Expr) : Option Expr :=
                     match cabolExprListCons? xs with
                     | some (head, _) => some head
                     | none => none
-                | none => none
+                | none => cabolTermKnownTxOutValueData? env term
               else
                 none
           | none =>
@@ -3128,6 +3161,36 @@ private partial def cabolTermKnownData? (env term : Expr) : Option Expr :=
                               else
                                 none
                           | none => none
+
+private partial def cabolTermKnownTxOutValueData? (env term : Expr) : Option Expr :=
+  match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunHeadListName with
+  | some headArgs =>
+      if headArgs.size == 1 then
+        match cabolTermBuiltinAppArgsByName? env headArgs[0]! cabolBuiltinFunTailListName with
+        | some tailArgs =>
+            if tailArgs.size == 1 then
+              match cabolTermBuiltinAppArgsByName? env tailArgs[0]! cabolBuiltinFunSndPairName with
+              | some sndArgs =>
+                  if sndArgs.size == 1 then
+                    match cabolTermBuiltinAppArgsByName?
+                        env sndArgs[0]! cabolBuiltinFunUnConstrDataName with
+                    | some constrArgs =>
+                        if constrArgs.size == 1 then
+                          match cabolTermKnownData? env constrArgs[0]! with
+                          | some d => cabolKnownToDataTxOutValue? d
+                          | none => none
+                        else
+                          none
+                    | none => none
+                  else
+                    none
+              | none => none
+            else
+              none
+        | none => none
+      else
+        none
+  | none => none
 
 private partial def cabolTermKnownPair? (env term : Expr) : Option (Expr × Expr) :=
   match cabolTermConst? term with
@@ -3236,8 +3299,7 @@ private partial def cabolTermKnownPairDataList? (env term : Expr) : Option Expr 
               | some args =>
                   if args.size == 1 then
                     match cabolTermKnownData? env args[0]! with
-                    | some d =>
-                        if cabolHasHead d cabolDataMapName then d.getAppArgs[0]? else none
+                    | some d => cabolKnownDataMapPairs? d
                     | none => none
                   else
                     none
@@ -3529,12 +3591,9 @@ private partial def cabolEvalKnownTermValue? (env term : Expr) : Option Expr :=
                                   if args.size == 1 then
                                     match cabolTermKnownData? env args[0]! with
                                     | some d =>
-                                        if cabolHasHead d cabolDataMapName then
-                                          match d.getAppArgs[0]? with
-                                          | some xs => some (cabolMkVCon (cabolMkConstPairDataList xs))
-                                          | none => none
-                                        else
-                                          none
+                                        match cabolKnownDataMapPairs? d with
+                                        | some xs => some (cabolMkVCon (cabolMkConstPairDataList xs))
+                                        | none => none
                                     | none => none
                                   else
                                     none
@@ -4128,14 +4187,11 @@ private partial def cabolEvalBuiltinSuccess?
     | value :: [] =>
         match cabolConstData? value with
         | some d =>
-            if cabolHasHead d cabolDataMapName then
-              match d.getAppArgs[0]? with
-              | some xs =>
-                  some (cabolContinueValueSuccess eqs remaining stack
-                    (cabolMkVCon (cabolMkConstPairDataList xs)))
-              | none => none
-            else
-              none
+            match cabolKnownDataMapPairs? d with
+            | some xs =>
+                some (cabolContinueValueSuccess eqs remaining stack
+                  (cabolMkVCon (cabolMkConstPairDataList xs)))
+            | none => none
         | none => none
     | _ => none
   else if cabolHasHead b cabolBuiltinFunUnListDataName then
@@ -4438,12 +4494,9 @@ private partial def cabolEvalBuiltinValue? (b : Expr) (values : List Expr) : Opt
     | value :: [] =>
         match cabolConstData? value with
         | some d =>
-            if cabolHasHead d cabolDataMapName then
-              match d.getAppArgs[0]? with
-              | some xs => some (cabolMkVCon (cabolMkConstPairDataList xs))
-              | none => none
-            else
-              none
+            match cabolKnownDataMapPairs? d with
+            | some xs => some (cabolMkVCon (cabolMkConstPairDataList xs))
+            | none => none
         | none => none
     | _ => none
   else if cabolHasHead b cabolBuiltinFunUnListDataName then
@@ -5164,7 +5217,7 @@ partial def cabolReduceRunStepsMatchAppWhnf?
   else
     return none
 
-partial def cabolReduceRunStepsApp? (f : Expr) (args : Array Expr) : Option Expr :=
+private partial def cabolReduceRunStepsAppOnce? (f : Expr) (args : Array Expr) : Option Expr :=
   if !(cabolHasHead f cabolRunStepsName && args.size == 3) then
     none
   else
@@ -5198,6 +5251,30 @@ partial def cabolReduceRunStepsApp? (f : Expr) (args : Array Expr) : Option Expr
                   | some stepped => some (cabolMkRunSteps semantics stepped fuel)
                   | none => none
     | _, _, _ => none
+
+private partial def cabolRunStepsReducerLimit : Nat := 24
+
+private partial def cabolReduceRunStepsExprBounded?
+    (remaining : Nat) (expr : Expr) : Option Expr :=
+  match remaining with
+  | 0 => none
+  | Nat.succ remaining' =>
+      let (f, args) := getAppFnWithArgs expr
+      match cabolReduceRunStepsAppOnce? f args with
+      | none => none
+      | some reduced =>
+          if exprEq reduced expr then
+            none
+          else
+            match cabolReduceRunStepsExprBounded? remaining' reduced with
+            | some reduced' => some reduced'
+            | none => some reduced
+
+partial def cabolReduceRunStepsApp? (f : Expr) (args : Array Expr) : Option Expr :=
+  if cabolHasHead f cabolRunStepsName && args.size == 3 then
+    cabolReduceRunStepsExprBounded? cabolRunStepsReducerLimit (mkAppN f args)
+  else
+    none
 
 private partial def cabolEvalTermSuccess
     (eqs : EqualityMap) (remaining stack env term : Expr) : Expr :=
@@ -5532,14 +5609,11 @@ private partial def cabolRunConstListOpResidualSuccess?
 
 private partial def cabolRunUnMapDataResidualSuccess?
     (eqs : EqualityMap) (remaining stack d : Expr) : Option Expr :=
-  if cabolHasHead d cabolDataMapName then
-    match d.getAppArgs[0]? with
-    | some xs =>
-        some (cabolContinueValueSuccess eqs remaining stack
-          (cabolMkVCon (cabolMkConstPairDataList xs)))
-    | none => none
-  else
-    none
+  match cabolKnownDataMapPairs? d with
+  | some xs =>
+      some (cabolContinueValueSuccess eqs remaining stack
+        (cabolMkVCon (cabolMkConstPairDataList xs)))
+  | none => none
 
 private partial def cabolNormalizeDataListResidualState?
     (state : Expr) : TranslateEnvT (Option Expr) := do

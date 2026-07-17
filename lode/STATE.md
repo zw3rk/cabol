@@ -149,6 +149,26 @@
 > reports `Valid` (`Theorems` 6.5s) under the legacy list-case profile.
 > Treat branch beta-reduction as reusable runner simplification support,
 > not Bank-10 closure.
+> A follow-up runner patch now productizes a bounded direct `runSteps`
+> reducer that repeats the existing one-step direct reducer for up to 24
+> concrete reductions, plus a narrow term/data bridge for
+> `UnMapData (IsData.toData txOut)` by projecting the serialized
+> `TxOut` value field as `Data.Map txOutValue`. Fresh Bank-10 compile
+> validation in `/tmp/cabol-bank10-bounded-runsteps-compile2-20260717`
+> and `/tmp/cabol-bank10-txout-unmap-compile-20260717` rebuilt patched
+> `Blaster.Optimize.Rewriting.OptimizeApp` and `Blaster.Optimize.Basic`.
+> Matching theorem replays in
+> `/tmp/cabol-bank10-bounded-runsteps-theorem-20260717/bank-10-transfer.blaster`
+> and
+> `/tmp/cabol-bank10-txout-unmap-theorem-20260717/bank-10-transfer.blaster`
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then still
+> timed out only in `CabolBlaster.Theorems` after 420s. The shared CTF
+> regression `nix develop -c make test-blaster-ctf-09-nix` still reports
+> `Valid` (`Theorems` 8.4s) under the legacy list-case profile. Keep both
+> changes as reusable proof support, not Bank-10 closure; the next
+> Bank-10 pass should target the remaining resolved-`TxInInfo` /
+> private-worker value handoff, not broad `runSteps` success rewriting or
+> `whnf` normalization.
 > A 2026-07-17 Bank-01 side probe then used the same theorem-local
 > TxInfo-list residual classifier. In the preserved
 > `/tmp/cabol-bank01-current-20260716b/bank-01-deposit.blaster`

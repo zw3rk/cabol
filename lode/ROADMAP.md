@@ -131,6 +131,24 @@ out in `CabolBlaster.Theorems` after 420s. The shared regression check
 `nix develop -c make test-blaster-ctf-09-nix` still reports `Valid`
 (`Theorems` 6.5s) under the legacy list-case profile. Keep this as
 runner simplification support, not Bank-10 closure.
+A follow-up runner patch adds bounded direct `runSteps` reduction using
+the existing one-step direct reducer, and recognizes
+`UnMapData (IsData.toData txOut)` by projecting the serialized `TxOut`
+value field as `Data.Map txOutValue`. Fresh Bank-10 compile gates in
+`/tmp/cabol-bank10-bounded-runsteps-compile2-20260717` and
+`/tmp/cabol-bank10-txout-unmap-compile-20260717` rebuilt patched
+`OptimizeApp`/`Basic`; matching theorem replays in
+`/tmp/cabol-bank10-bounded-runsteps-theorem-20260717/bank-10-transfer.blaster`
+and
+`/tmp/cabol-bank10-txout-unmap-theorem-20260717/bank-10-transfer.blaster`
+rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then still
+timed out in `CabolBlaster.Theorems` after 420s. The shared CTF
+regression `nix develop -c make test-blaster-ctf-09-nix` still reports
+`Valid` (`Theorems` 8.4s) under the legacy list-case profile. Treat
+these as reusable proof support, not Bank-10 closure. The next Bank-10
+work should target the resolved-`TxInInfo` / private-worker value-map
+handoff rather than broad `runSteps` success rewriting or `whnf`
+normalization.
 A 2026-07-17
 worktree audit found no committed Blaster
 branch ahead of this worktree; the clean `cabol-blaster-master` sibling
