@@ -131,7 +131,22 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > goals further to `runSteps default (State.Return [...])` over the
 > serialized first-input `TxInInfo` value. Keep Bank-01 on CEK
 > `State.Return` builtin-frame traversal, not private-worker recognition,
-> list-head simplification, or broad builtin unfolding. A post-patch
+> list-head simplification, or broad builtin unfolding. A later fresh
+> Bank-01 replay in
+> `/tmp/cabol-bank01-runsteps-return-txinfo-20260717` tried a guarded
+> scratch Blaster hook that bridged
+> `isSuccessful (runSteps ... (State.Return stack value) fuel)` into the
+> existing continuation reducer only for large literal fuel, plus a
+> V3 `TxInInfo`-only CEK `IsData.toData` materializer. The generated
+> `OptimizeApp` compiled and the run rebuilt `Spec`, prep-CEK
+> `Prepared`, and `Obligations`, but the full strict theorem replay timed
+> out after the 1200s cap with no `Theorems.olean`; a copied
+> `only-optimize: 1` diagnostic theorem also timed out after 420s with no
+> residual or `.olean`
+> (`/tmp/cabol-bank01-runsteps-return-txinfo-onlyopt-20260717.log`). The
+> scratch hook was backed out. Bank-01 is therefore optimizer-scale work
+> below the CEK `State.Return` frame boundary, not merely SMT timeout or
+> missing TxInInfo materialization. A post-patch
 > `nix develop -c make test-blaster-ctf-09-nix` regression still reports
 > `Valid` (`Theorems` 7.9s) with the mapper rewrite active.
 > A fresh 2026-07-17 Bank-10 replay in
