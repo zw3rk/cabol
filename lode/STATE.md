@@ -418,6 +418,28 @@
 > term-level recognizers are not reached by proof search at this boundary;
 > the next Bank-10 bridge should expose or materialize the higher-order
 > value-map thunk earlier than the current `UnMapData` helper layer.
+> A fresh current-run scratch in
+> `/tmp/cabol-bank10-current-materializer-20260717/bank-10-transfer.blaster`
+> rebuilt generated source, the current proof-fastpath dependency stack,
+> `Spec`, prep-CEK `Prepared`, and `Obligations`. A throwaway generated
+> Blaster patch made pure `cabolLookupVar?` use the same string-name
+> fallback as `cabolLookupVarState?` and added a probe at
+> `cabolTermUnMapDataList?`. The copied
+> `CabolBlaster.TheoremsContinueStep12BoolBlaster` proof still timed out
+> under a 240s cap after `Prepared` / `Obligations`, emitted no probe
+> lines, and produced no `.olean`
+> (`/tmp/cabol-bank10-current-materializer-step12-240-20260717.log`).
+> A current Step42 trace in the same workspace built successfully
+> (`/tmp/cabol-bank10-current-materializer-step42-trace-20260717.log`,
+> `exit=0`): it has zero `UnMapData` anchors and one `isSuccessful` goal,
+> now headed by `match 9758, CekMachine.ifBoundOtherwiseError ... "dbi_1"
+> with ...` over the concrete input-list environment. The matching
+> `CabolBlaster.TheoremsContinueStep42IfBoundBlaster` proof copy timed
+> out under a 240s cap with no `.olean`
+> (`/tmp/cabol-bank10-current-materializer-step42-blaster-240-20260717.log`).
+> Do not promote the pure lookup fallback or term-level materializer as
+> Bank-10 closure; the sharper current boundary is CEK environment
+> lookup/projection below the Step42 `ifBoundOtherwiseError` continuation.
 > A later throwaway CABOL compiler-profile experiment in
 > `/tmp/cabol-bank10-inline-bounded-20260717/bank-10-transfer.blaster`
 > disabled the repeated bounded-asset lookup sharing that normally emits

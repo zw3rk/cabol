@@ -699,6 +699,19 @@ prep-CEK `Prepared`, then timed out under 240s
 pass on exposing or materializing the higher-order value-map thunk
 earlier, before the existing term-level `UnMapData` recognizers would
 need to fire.
+A fresh current-run scratch in
+`/tmp/cabol-bank10-current-materializer-20260717/bank-10-transfer.blaster`
+tested that path against the current runner. Adding a throwaway
+string-name fallback to pure `cabolLookupVar?` plus a
+`cabolTermUnMapDataList?` probe did not reach the Step12 automated proof
+path: `CabolBlaster.TheoremsContinueStep12BoolBlaster` timed out under
+240s with no probe lines and no `.olean`. A current Step42 trace built,
+had zero `UnMapData` anchors, and stopped at one `isSuccessful` goal
+headed by `match 9758, CekMachine.ifBoundOtherwiseError ... "dbi_1" with
+...`; the matching Step42 proof copy also timed out under 240s. Keep the
+next Bank-10 pass on the CEK environment lookup/projection continuation
+below Step42, not on the pure lookup fallback or a standalone term-level
+materializer.
 
 ## Future target design notes
 

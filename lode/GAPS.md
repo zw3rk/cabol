@@ -482,6 +482,21 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > recognizers are not being reached by proof search here, so the next
 > bridge should expose or materialize the higher-order value-map thunk
 > before the current `UnMapData` helper layer.
+> A fresh current-run scratch in
+> `/tmp/cabol-bank10-current-materializer-20260717/bank-10-transfer.blaster`
+> tested that recommendation against the current runner. The generated
+> project rebuilt source, patched dependencies, `Spec`, prep-CEK
+> `Prepared`, and `Obligations`; a throwaway generated-Blaster patch made
+> pure `cabolLookupVar?` use the same string-name fallback as
+> `cabolLookupVarState?` and logged `cabolTermUnMapDataList?` hits. The
+> copied Step12 proof still timed out under 240s with no probe lines and
+> no `.olean`. A current Step42 trace built and eliminated the four
+> `UnMapData` anchors, but stopped at one `isSuccessful` goal headed by
+> `match 9758, CekMachine.ifBoundOtherwiseError ... "dbi_1" with ...`;
+> the matching Step42 proof timed out under 240s with no `.olean`. Keep
+> Bank-10 on CEK environment lookup/projection below that Step42
+> `ifBoundOtherwiseError` continuation, not on pure lookup fallback or a
+> standalone term-level value-map materializer.
 > Restoring singleton output-tail splitting, scratch disabling of
 > `runSteps.match_1` conditional distribution, and TxInfo residual-state
 > normalization changes are ruled out as standalone CTF closure paths;
