@@ -350,7 +350,14 @@ classifier builds and unfolds the residual into six private-mapper /
 `cabolContinueValue` branch goals, not `State.Error`; keep the next
 Bank-09 pass on the mapped-input CEK continuation below that boundary,
 not source Blasterization, private mapper recognition, or the old
-hand-isolated residual-error probe.
+hand-isolated residual-error probe. A fresh 2026-07-17 non-reused replay
+in `/tmp/cabol-bank09-fresh-20260717/bank-09-twin-bank.blaster` rebuilt
+`Spec`, prep-CEK `Prepared`, and `Obligations`, but produced no
+`Theorems.olean`; a warmed direct
+`timeout 120s lake build CabolBlaster.Theorems` replay logged `exit=124`
+in `/tmp/cabol-bank09-fresh-theorem-120-20260717.log`. Treat this as the
+current strict Bank-09 evidence before starting any new continuation
+bridge.
 A fresh 2026-07-16 Bank-10 current-stack trace replay in
 `/tmp/cabol-bank10-current-20260716` rebuilds patched Blaster
 dependencies, `Spec`, prep-CEK `Prepared`, `Obligations`, and

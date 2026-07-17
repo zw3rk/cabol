@@ -729,7 +729,14 @@
 > and `cabolContinueValue` continuations, not a direct `State.Error`;
 > keep Bank-09 below the mapped-input CEK continuation rather than
 > reopening source Blasterization, private-mapper recognition, or the old
-> hand-isolated residual-error probe. Bank-10 now
+> hand-isolated residual-error probe. A fresh 2026-07-17 non-reused replay
+> in `/tmp/cabol-bank09-fresh-20260717/bank-09-twin-bank.blaster` produced
+> `Spec.olean`, `Prepared.olean`, and `Obligations.olean`, but no
+> `Theorems.olean`; a warmed direct
+> `timeout 120s lake build CabolBlaster.Theorems` replay logged
+> `exit=124` in `/tmp/cabol-bank09-fresh-theorem-120-20260717.log`. This
+> reconfirms Bank-09 as theorem-phase proof-search below the mapped-input
+> CEK/value continuation, not generated setup. Bank-10 now
 > has the current exact-one output-count and unique-output lovelace
 > lowering in its generated UPLC, but a fresh strict prep-CEK run still
 > times out in `CabolBlaster.Theorems` after `Spec`, `Prepared`, and

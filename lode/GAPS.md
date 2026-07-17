@@ -697,7 +697,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > residual into six private-mapper / `cabolContinueValue` branch goals
 > rather than `State.Error`. Keep Bank-09 below the mapped-input
 > continuation; do not reopen source Blasterization, private-mapper
-> recognition, or the old hand-isolated residual-error probe.
+> recognition, or the old hand-isolated residual-error probe. A fresh
+> 2026-07-17 non-reused replay in
+> `/tmp/cabol-bank09-fresh-20260717/bank-09-twin-bank.blaster` rebuilt
+> `Spec`, prep-CEK `Prepared`, and `Obligations`; the preserved project has
+> those `.olean` artifacts and no `Theorems.olean`. A warmed direct
+> `timeout 120s lake build CabolBlaster.Theorems` replay logged `exit=124`
+> in `/tmp/cabol-bank09-fresh-theorem-120-20260717.log`, keeping Bank-09
+> classified as theorem-phase proof-search below the mapped-input
+> CEK/value continuation rather than a stale workdir result.
 > Bank-07 now uses fully indexed source witnesses and a list-normalized trace
 > removes direct `cabolRunDataListOpResidual` terms, but six
 > `isSuccessful` branches still sit below twelve
