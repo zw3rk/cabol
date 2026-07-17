@@ -267,6 +267,23 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `Theorems.olean`, and the generated theorem stayed byte-identical to the
 > continuation-WHNF baseline. The patch was backed out; do not retry the
 > `consProp.hasLooseBVars` shortcut as closure without new trace evidence.
+> Two additional scratch-only Bank-01 traces are also negative evidence:
+> a copied full-theorem `only-optimize: 1` trace in
+> `/tmp/cabol-bank01-consprop-20260717/bank-01-deposit.blaster` timed out
+> under 180s while replaying only through `Prepared`, with no `.olean`
+> artifact
+> (`/tmp/cabol-bank01-consprop-onlyopt-trace-20260717.log`), and the
+> successful
+> `CabolBlaster.TheoremsTxInfoContinueArgTrace20260717` trace in
+> `/private/tmp/cabol-bank01-v3-input-list-theorem-20260717/bank-01-deposit.blaster`
+> still leaves three top-level `isSuccessful` goals under the private
+> `txInfoInputsToListData.go` worker plus twelve `UnMapData`
+> continuation anchors after unfolding `runSteps`, `step`,
+> `ifArgVOtherwiseError`, and `evalBuiltin`; `ifArgQOtherwiseError` was
+> unused. Keep the next Bank-01 work on an isolated post-worker
+> continuation branch or a proved worker-to-concrete-list bridge, not
+> full-theorem `only-optimize` tracing or bare `ifArgV` / `ifArgQ` /
+> `evalBuiltin` unfolding.
 > A 2026-07-17 worktree audit also found no committed Blaster branch
 > ahead of this worktree; the clean `cabol-blaster-master` sibling is
 > `master` behind this branch (`audit/2026-06-17-findings..master` has

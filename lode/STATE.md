@@ -312,6 +312,23 @@
 > continuation-WHNF baseline. The patch was backed out. Do not retry this
 > binder-free cons-branch shortcut as Bank-01 closure without new trace
 > evidence.
+> Two scratch-only Bank-01 traces are also ruled out. A copied
+> full-theorem `only-optimize: 1` trace in
+> `/tmp/cabol-bank01-consprop-20260717/bank-01-deposit.blaster` timed out
+> under 180s while replaying only through `Prepared`, with no `.olean`
+> artifact
+> (`/tmp/cabol-bank01-consprop-onlyopt-trace-20260717.log`). A
+> continuation-argument trace in
+> `/private/tmp/cabol-bank01-v3-input-list-theorem-20260717/bank-01-deposit.blaster`
+> built successfully as
+> `CabolBlaster.TheoremsTxInfoContinueArgTrace20260717` after unfolding
+> `runSteps`, `step`, `ifArgVOtherwiseError`, and `evalBuiltin`, but still
+> leaves three top-level `isSuccessful` goals under the private
+> `txInfoInputsToListData.go` worker plus twelve `UnMapData` continuation
+> anchors; `ifArgQOtherwiseError` was unused. Do not spend the next
+> Bank-01 pass on full-theorem `only-optimize` tracing or bare `ifArgV` /
+> `ifArgQ` / `evalBuiltin` unfolding; target an isolated post-worker
+> continuation branch or a proved worker-to-concrete-list bridge.
 > Do not retry broad `runSteps` success rewriting as the Bank-10 bridge.
 > Keep Bank-10 classified as strict theorem/proof closure over the
 > post-nullness bounded native-asset/value-map continuation, not as

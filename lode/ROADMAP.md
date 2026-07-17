@@ -126,6 +126,23 @@ and `Obligations`, with no `Theorems.olean`; the generated theorem stayed
 byte-identical to the continuation-WHNF baseline, and the patch was
 backed out. Do not spend the next pass on the `consProp.hasLooseBVars`
 shortcut unless a new trace shows it changes the final branch.
+Two scratch-only Bank-01 traces are also negative evidence. A copied
+full-theorem `only-optimize: 1` trace in
+`/tmp/cabol-bank01-consprop-20260717/bank-01-deposit.blaster` timed out
+under 180s while only replaying through `Prepared`, with no `.olean`
+artifact
+(`/tmp/cabol-bank01-consprop-onlyopt-trace-20260717.log`). A
+continuation-argument trace in
+`/private/tmp/cabol-bank01-v3-input-list-theorem-20260717/bank-01-deposit.blaster`
+built successfully as `CabolBlaster.TheoremsTxInfoContinueArgTrace20260717`
+after unfolding `runSteps`, `step`, `ifArgVOtherwiseError`, and
+`evalBuiltin`, but it still leaves three top-level `isSuccessful` goals
+headed by the private `txInfoInputsToListData.go` worker and twelve
+`UnMapData` anchors; `ifArgQOtherwiseError` was unused. Do not spend the
+next Bank-01 pass on full-theorem `only-optimize` tracing or bare
+`ifArgV` / `ifArgQ` / `evalBuiltin` unfolding. The sharper diagnostic is
+an isolated post-worker continuation branch or a separately proved
+worker-to-concrete-list bridge.
 A follow-up proof-fastpath patch now beta-reduces selected
 `runSteps.match_1` branches with `headBeta'`, so already-generated
 recursive CEK branches expose direct `runSteps` / `step` redexes earlier.
