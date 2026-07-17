@@ -143,6 +143,17 @@ next Bank-01 pass on full-theorem `only-optimize` tracing or bare
 `ifArgV` / `ifArgQ` / `evalBuiltin` unfolding. The sharper diagnostic is
 an isolated post-worker continuation branch or a separately proved
 worker-to-concrete-list bridge.
+A same-workspace public-list rewrite trace
+`CabolBlaster.TheoremsTxInfoPublicListTrace20260717` also built in
+`/private/tmp/cabol-bank01-v3-input-list-theorem-20260717/bank-01-deposit.blaster`,
+but the generated public V3 `txInfoInputsToListData` nil/cons simp
+lemmas were unused and the trace stayed at the same three
+`txInfoInputsToListData.go` worker-headed goals with twelve `UnMapData`
+anchors. A first-branch-only Blaster scratch
+`CabolBlaster.TheoremsTxInfoFirstBranchBlaster20260717` then timed out
+under a 240s shell cap with no `.olean`; the log only reached
+`Prepared` replay. This rules out branch splitting by itself as a cheap
+Bank-01 closure path.
 A follow-up proof-fastpath patch now beta-reduces selected
 `runSteps.match_1` branches with `headBeta'`, so already-generated
 recursive CEK branches expose direct `runSteps` / `step` redexes earlier.

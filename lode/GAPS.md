@@ -284,6 +284,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > continuation branch or a proved worker-to-concrete-list bridge, not
 > full-theorem `only-optimize` tracing or bare `ifArgV` / `ifArgQ` /
 > `evalBuiltin` unfolding.
+> A same-workspace public-list rewrite trace
+> `CabolBlaster.TheoremsTxInfoPublicListTrace20260717` built
+> successfully, but the generated public V3 `txInfoInputsToListData`
+> nil/cons simp lemmas were unused and the trace stayed at the same three
+> private-worker-headed goals with twelve `UnMapData` anchors. A
+> first-branch-only Blaster scratch
+> `CabolBlaster.TheoremsTxInfoFirstBranchBlaster20260717` timed out under
+> a 240s shell cap with no `.olean`; its log only reached `Prepared`
+> replay. Treat branch splitting and public-list simp rewrites as ruled
+> out for Bank-01 closure unless a new bridge changes the residual shape.
 > A 2026-07-17 worktree audit also found no committed Blaster branch
 > ahead of this worktree; the clean `cabol-blaster-master` sibling is
 > `master` behind this branch (`audit/2026-06-17-findings..master` has

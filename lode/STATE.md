@@ -329,6 +329,16 @@
 > Bank-01 pass on full-theorem `only-optimize` tracing or bare `ifArgV` /
 > `ifArgQ` / `evalBuiltin` unfolding; target an isolated post-worker
 > continuation branch or a proved worker-to-concrete-list bridge.
+> A same-workspace public-list rewrite trace
+> `CabolBlaster.TheoremsTxInfoPublicListTrace20260717` built
+> successfully, but the public V3 `txInfoInputsToListData` nil/cons simp
+> lemmas were unused and the trace still had the same three
+> private-worker-headed goals plus twelve `UnMapData` anchors. A
+> first-branch-only Blaster scratch
+> `CabolBlaster.TheoremsTxInfoFirstBranchBlaster20260717` timed out under
+> a 240s shell cap with no `.olean`; the log only reached `Prepared`
+> replay. Public-list simp rewriting and branch splitting alone are not
+> Bank-01 closure paths.
 > Do not retry broad `runSteps` success rewriting as the Bank-10 bridge.
 > Keep Bank-10 classified as strict theorem/proof closure over the
 > post-nullness bounded native-asset/value-map continuation, not as
