@@ -1,6 +1,6 @@
 # CABOL Implementation State
 
-> Last updated: 2026-07-17. CABOL is a mature Cardano UPLC compiler with
+> Last updated: 2026-07-18. CABOL is a mature Cardano UPLC compiler with
 > parser, CPS/desugaring, UPLC/source-map, LSP, Blaster proof-generation,
 > and experimental Midnight/ZKIR paths. All six Cardano V3 script purposes
 > are wired end-to-end. The active high-leverage proof status is now:
@@ -534,6 +534,27 @@
 > This rules out repeated bounded-lookup sharing as the sole Bank-10
 > blocker; keep the next pass below the selected native-asset/value-map
 > continuation.
+> A 2026-07-18 Bank-10 follow-up in
+> `/tmp/cabol-bank10-step78-20260718/bank-10-transfer.blaster` extended
+> the theorem-local Step66 trace by twelve more explicit CEK reductions.
+> `CabolBlaster.TheoremsContinueStep78IfBoundSimpTrace` built under the
+> 240s cap and moved the boundary to a concrete
+> `PlutusCore.UPLC.BuiltinFunctions.List.headList` match over the
+> serialized three-input `ConstDataList` at fuel 9734, with the same
+> downstream `State.Return` builtin-frame stack still containing
+> `UnConstrData`, `SndPair`, `TailList`, `HeadList`, `EqualsData`, and
+> `LeftApplicationToTerm (Var "dbi_8")`. A scratch reducer for concrete
+> `BuiltinFunctions.List.headList` / `tailList` helper applications
+> compiled patched `Blaster.Optimize.Rewriting.OptimizeApp`
+> (`/tmp/cabol-bank10-step78-listhelper-optapp2-20260718.log`,
+> `exit=0`), but the matching
+> `CabolBlaster.TheoremsContinueStep78IfBoundSimpBlaster` replay timed
+> out under 300s after prep-CEK `Prepared`
+> (`/tmp/cabol-bank10-step78-listhelper-blaster-300-20260718.log`,
+> `exit=124`) with no `.olean`. Do not productize the concrete
+> list-helper reducer as Bank-10 closure; the next useful bridge is still
+> branch-local `State.Return` builtin-frame/value-map traversal after the
+> concrete input-list head, not another broad CEK reducer.
 > A 2026-07-17 Bank-01 side probe then used the same theorem-local
 > TxInfo-list residual classifier. In the preserved
 > `/tmp/cabol-bank01-current-20260716b/bank-01-deposit.blaster`

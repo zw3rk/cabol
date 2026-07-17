@@ -1,6 +1,6 @@
 # CABOL Implementation Roadmap
 
-> Last updated: 2026-07-17
+> Last updated: 2026-07-18
 
 ## Status
 
@@ -105,6 +105,18 @@ indexed-script rewrites timed out after 300s
 (`/tmp/cabol-bank08-script-rw-20260718`). The next Bank-08 implementation
 slot should build a safe branch-local address/value-map scanner bridge,
 not a generic continuation/equality/theorem-prelude rewrite.
+A same-day Bank-10 Step78 scratch in
+`/tmp/cabol-bank10-step78-20260718/bank-10-transfer.blaster` moved the
+Step66 boundary to a concrete
+`PlutusCore.UPLC.BuiltinFunctions.List.headList` match over the serialized
+three-input `ConstDataList` at fuel 9734. A generated-Blaster reducer for
+concrete `BuiltinFunctions.List.headList` / `tailList` helper
+applications compiled, but
+`CabolBlaster.TheoremsContinueStep78IfBoundSimpBlaster` still timed out
+under 300s after prep-CEK `Prepared` with no `.olean`. Keep Bank-10 on
+branch-local `State.Return` builtin-frame/value-map traversal after the
+concrete input-list head; do not promote the helper-list reducer as
+closure.
 A fresh Bank-09 replay in
 `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 prep-CEK `Prepared`, and `Obligations`, then timed out only in

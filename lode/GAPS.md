@@ -6,7 +6,7 @@ experimental Midnight/ZKIR target or the generated property-testing
 framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 `lode/PROPERTY_TESTING_DESIGN.md` for those remaining-work checklists.
 
-> Last updated: 2026-07-17. No open CRITICAL/HIGH/MEDIUM compiler
+> Last updated: 2026-07-18. No open CRITICAL/HIGH/MEDIUM compiler
 > correctness gaps are known. CTF-06, CTF-07, and CTF-09 have fresh
 > 2026-07-16 current-HEAD Nix-backed Blaster proof gates reporting
 > `Valid` under the named
@@ -571,6 +571,26 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `TailList`, `EqualsData`, and `LeftApplicationToTerm (Var "dbi_8")`.
 > Treat value-dispatch `KnownToData` normalization as another negative
 > Step66 probe unless a future hook changes that continuation shape.
+> A 2026-07-18 Step78 follow-up in
+> `/tmp/cabol-bank10-step78-20260718/bank-10-transfer.blaster` did change
+> that boundary: the theorem-local
+> `CabolBlaster.TheoremsContinueStep78IfBoundSimpTrace` built under the
+> 240s cap and exposed a concrete
+> `PlutusCore.UPLC.BuiltinFunctions.List.headList` match over the
+> serialized three-input `ConstDataList` at fuel 9734, followed by the
+> same `State.Return` builtin-frame stack containing `UnConstrData`,
+> `SndPair`, `TailList`, `HeadList`, `EqualsData`, and
+> `LeftApplicationToTerm (Var "dbi_8")`. A scratch generated-Blaster
+> reducer for concrete `BuiltinFunctions.List.headList` / `tailList`
+> helper applications compiled patched `OptimizeApp`
+> (`/tmp/cabol-bank10-step78-listhelper-optapp2-20260718.log`,
+> `exit=0`), but
+> `CabolBlaster.TheoremsContinueStep78IfBoundSimpBlaster` still timed out
+> under 300s after prep-CEK `Prepared`
+> (`/tmp/cabol-bank10-step78-listhelper-blaster-300-20260718.log`,
+> `exit=124`) with no `.olean`. Keep Bank-10 on a branch-local
+> `State.Return` builtin-frame/value-map traversal after the concrete
+> input-list head; do not promote the helper-list reducer as closure.
 > Restoring singleton output-tail splitting, scratch disabling of
 > `runSteps.match_1` conditional distribution, and TxInfo residual-state
 > normalization changes are ruled out as standalone CTF closure paths;
