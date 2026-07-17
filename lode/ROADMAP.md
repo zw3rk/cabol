@@ -18,8 +18,9 @@ real work that's still on the table but not blocking anything
 shipped.
 
 Current Blaster proof queue: no mapped CTF or bank item is missing
-source-level Blasterization. CTF-06, CTF-07, and CTF-09 now have fresh
-2026-07-16 current-HEAD `Valid` evidence under the named
+source-level Blasterization. CTF-01 through CTF-10 have strict
+focused/Nix `Valid` proof evidence; CTF-06, CTF-07, and CTF-09 now have
+fresh 2026-07-16 current-HEAD `Valid` evidence under the named
 `test-blaster-ctf-prep-cek-legacy-list-nix` profile. The profile keeps
 symbolic DataList/PairDataList prep as explicit case states while leaving
 default `test-blaster-ctf-nix` behavior unchanged. The A/B is precise:
@@ -71,7 +72,13 @@ with a 278-line generated theorem. An initial rerun exposed a raw
 canonical `PlutusCore.Data.PlutusCore.DataInternal.equalsData`, and the
 rerun reaches theorem proof-search. Keep Bank-00 on the post-alias
 output/data/value continuation bridge, not generated setup, obligations,
-source Blasterization, or raw `equalsData` name resolution. Fresh
+source Blasterization, or raw `equalsData` name resolution. A fresh
+optimize-only Bank-00 trace in
+`/tmp/cabol-bank00-fresh-opttrace-20260717` now shows optimizer tracing
+layers cleanly on top of the proof-fastpath stack; `CabolBlaster.Optimize`
+built in 116,595 ms with `Undetermined` and final profile `total=55708`.
+This is profiling evidence only, so keep Bank-00 on final theorem/proof
+search rather than generated `Optimize` or trace-setup work. Fresh
 Bank-01, Bank-07, and Bank-10 replays under the same structural mapper
 profile in `/tmp/cabol-bank01-structural-full-20260717`,
 `/tmp/cabol-bank07-structural-full-20260717`, and

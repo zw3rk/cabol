@@ -67,7 +67,17 @@
 > rerun reached the theorem timeout. Keep Bank-00 classified as
 > post-alias theorem/proof-search over the output/data/value continuation,
 > not generated setup, obligations, source Blasterization, or raw
-> `equalsData` name resolution. Fresh Bank-01, Bank-07, and Bank-10
+> `equalsData` name resolution. A fresh optimize-only Bank-00 trace in
+> `/tmp/cabol-bank00-fresh-opttrace-20260717` confirms
+> `BLASTER_LAKE_OPT_TRACE=1` now layers on the proof-fastpath patch
+> stack: generated source, patched dependencies, `Spec`, prep-CEK
+> `Prepared`, and `Obligations` replayed, and `CabolBlaster.Optimize`
+> built in 116,595 ms with `Undetermined`. The final optimizer profile
+> ended at `total=55708`, `appImplicit=16604`, `appExplicit=14516`,
+> `matchReduce.hit=308`, `matchReduce.miss=1021`, and
+> `opaqueFallback=2946`. This is profiling/setup evidence only; Bank-00
+> is still final `CabolBlaster.Theorems` proof-search work, not closed
+> and not a generated `Optimize` blocker. Fresh Bank-01, Bank-07, and Bank-10
 > replays under the same structural mapper profile in
 > `/tmp/cabol-bank01-structural-full-20260717`,
 > `/tmp/cabol-bank07-structural-full-20260717`, and

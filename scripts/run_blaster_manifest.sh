@@ -7264,6 +7264,16 @@ def replace_once(path: Path, old: str, new: str) -> None:
         raise SystemExit(f"unable to patch {path}: expected snippet not found")
     path.write_text(text.replace(old, new, 1), encoding="utf-8")
 
+def replace_one_of(path: Path, replacements: list[tuple[str, str]]) -> None:
+    text = path.read_text(encoding="utf-8")
+    for old, new in replacements:
+        if new in text:
+            return
+        if old in text:
+            path.write_text(text.replace(old, new, 1), encoding="utf-8")
+            return
+    raise SystemExit(f"unable to patch {path}: expected snippet not found")
+
 replace_once(
     env_path,
     "abbrev TranslateEnvT := StateRefT TranslateEnv MetaM\n\n",
@@ -7711,15 +7721,28 @@ replace_once(
     "             emitAppTraversalSample \"init-app\" f ras 0 ras.size\n",
 )
 
-replace_once(
+replace_one_of(
     basic_path,
-    "             if f.isLambda then\n"
-    "               -- perform beta reduction and apply optimization\n"
-    "               optimizeExprAux (.InitOptimizeExpr (betaLambda f ras) :: i_stack)\n",
-    "             if f.isLambda then\n"
-    "               discard <| bumpProfileCounter \"rule.betaLambda\"\n"
-    "               -- perform beta reduction and apply optimization\n"
-    "               optimizeExprAux (.InitOptimizeExpr (betaLambda f ras) :: i_stack)\n",
+    [
+        (
+            "             if f.isLambda then\n"
+            "               -- perform beta reduction and apply optimization\n"
+            "               optimizeExprAux (.InitOptimizeExpr (betaLambda f ras) :: i_stack)\n",
+            "             if f.isLambda then\n"
+            "               discard <| bumpProfileCounter \"rule.betaLambda\"\n"
+            "               -- perform beta reduction and apply optimization\n"
+            "               optimizeExprAux (.InitOptimizeExpr (betaLambda f ras) :: i_stack)\n",
+        ),
+        (
+            "             else if f.isLambda then\n"
+            "               -- perform beta reduction and apply optimization\n"
+            "               optimizeExprAux (.InitOptimizeExpr (betaLambda f ras) :: i_stack)\n",
+            "             else if f.isLambda then\n"
+            "               discard <| bumpProfileCounter \"rule.betaLambda\"\n"
+            "               -- perform beta reduction and apply optimization\n"
+            "               optimizeExprAux (.InitOptimizeExpr (betaLambda f ras) :: i_stack)\n",
+        ),
+    ],
 )
 
 replace_once(

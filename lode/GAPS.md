@@ -63,6 +63,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > past that error into theorem proof-search. Keep Bank-00 on the
 > post-alias output/data/value continuation bridge, not generated setup,
 > obligations, source Blasterization, or raw `equalsData` name resolution.
+> A fresh optimize-only Bank-00 trace in
+> `/tmp/cabol-bank00-fresh-opttrace-20260717` confirms optimizer tracing
+> now composes with the proof-fastpath patch stack: the generated project
+> rebuilt through `Spec`, prep-CEK `Prepared`, `Obligations`, and
+> `CabolBlaster.Optimize`; `Optimize` completed in 116,595 ms with
+> `Undetermined` and final profile `total=55708`, `appImplicit=16604`,
+> `appExplicit=14516`, `matchReduce.hit=308`, `matchReduce.miss=1021`,
+> and `opaqueFallback=2946`. Treat this as instrumentation evidence, not
+> proof closure or a generated-optimizer blocker.
 > Fresh Bank-01, Bank-07, and Bank-10 replays under the same structural
 > mapper profile in `/tmp/cabol-bank01-structural-full-20260717`,
 > `/tmp/cabol-bank07-structural-full-20260717`, and
