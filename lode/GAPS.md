@@ -510,7 +510,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`/tmp/cabol-bank10-current-materializer-step66-ifbound-simp-blaster-240-20260717.log`,
 > `exit=124`). The next bridge should target repeated
 > `ifBoundOtherwiseError` / `runSteps.match_1` reduction through builtin
-> frames.
+> frames. A follow-up scratch generated-Blaster helper composed
+> `runSteps.match_1`, direct `runSteps`, and `ifBoundOtherwiseError`
+> state-head reductions under bounded 24-step and 48-step loops. Both
+> variants compiled patched optimizer modules and rebuilt `Spec`,
+> `Prepared`, and `Obligations`, but
+> `CabolBlaster.TheoremsContinueStep66IfBoundSimpBlaster` still timed out
+> under 240s with no `.olean`
+> (`/tmp/cabol-bank10-step66-bounded-match-blaster-240-20260717.log` and
+> `/tmp/cabol-bank10-step66-bounded48-match-blaster-240-20260717.log`).
+> Treat that generic bounded-loop reducer as ruled out for productization;
+> the next useful Bank-10 hook is more specific handling below the
+> `EqualsData` / `LeftApplicationToTerm (Var "dbi_8")` continuation.
 > Restoring singleton output-tail splitting, scratch disabling of
 > `runSteps.match_1` conditional distribution, and TxInfo residual-state
 > normalization changes are ruled out as standalone CTF closure paths;

@@ -719,7 +719,14 @@ unfolds reaches a deeper builtin-frame stack ending in `EqualsData` and
 `LeftApplicationToTerm (Var "dbi_8")`. The Step66 blaster proof copy
 still times out under 240s, so target repeated
 `ifBoundOtherwiseError` / `runSteps.match_1` reduction through builtin
-frames before attempting another full Bank-10 theorem replay.
+frames before attempting another full Bank-10 theorem replay. A
+scratch generated-Blaster bounded-loop helper that composed
+`runSteps.match_1`, direct `runSteps`, and `ifBoundOtherwiseError`
+state-head reductions at 24-step and 48-step bounds compiled, but both
+Step66 proof-copy replays still timed out under 240s with no `.olean`.
+Do not productize that generic loop without a new trace showing it
+actually moves Bank-10; focus instead below the `EqualsData` /
+`LeftApplicationToTerm (Var "dbi_8")` builtin-frame continuation.
 
 ## Future target design notes
 

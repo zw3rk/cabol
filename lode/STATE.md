@@ -457,7 +457,20 @@
 > `exit=124`). Do not promote the pure lookup fallback or term-level
 > materializer as Bank-10 closure; the sharper current boundary is
 > repeated `ifBoundOtherwiseError` / `runSteps.match_1` reduction through
-> the builtin-frame continuation below Step42.
+> the builtin-frame continuation below Step42. A scratch generated-Blaster
+> follow-up in the same workspace added a state-preserving bounded reducer
+> that composes `runSteps.match_1`, direct `runSteps`, and
+> `ifBoundOtherwiseError` state-head reductions, first with the existing
+> 24-step bound and then with a 48-step bound. Both versions compiled
+> patched `OptimizeApp`/`Basic` and rebuilt `Spec`, prep-CEK `Prepared`,
+> and `Obligations`, but the Step66 proof copy still timed out under the
+> 240s cap with no `.olean`
+> (`/tmp/cabol-bank10-step66-bounded-match-blaster-240-20260717.log` and
+> `/tmp/cabol-bank10-step66-bounded48-match-blaster-240-20260717.log`,
+> both `exit=124`). Do not productize that generic bounded-loop helper as
+> the next Bank-10 fix without stronger trace evidence; target a more
+> specific builtin-frame continuation bridge below `EqualsData` /
+> `LeftApplicationToTerm (Var "dbi_8")`.
 > A later throwaway CABOL compiler-profile experiment in
 > `/tmp/cabol-bank10-inline-bounded-20260717/bank-10-transfer.blaster`
 > disabled the repeated bounded-asset lookup sharing that normally emits
