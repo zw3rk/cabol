@@ -72,6 +72,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `appExplicit=14516`, `matchReduce.hit=308`, `matchReduce.miss=1021`,
 > and `opaqueFallback=2946`. Treat this as instrumentation evidence, not
 > proof closure or a generated-optimizer blocker.
+> A later same-workdir Bank-00 scratch converted the useful
+> field/redeemer/signatory trace into
+> `CabolBlaster.TheoremsBank00FieldBlaster`; it produced no `.olean`
+> under 420s and the log stopped after `Prepared`. A generated-project
+> runner probe that instantiated concrete nonempty op-2 list binders
+> before calling `cabolContinueValueSuccess` compiled patched
+> `OptimizeApp`/`Basic`, but the matching field proof again produced no
+> `.olean` under 420s and the field `only-optimize` trace exited 124
+> after 240s. Keep Bank-00 off field/signatory-split productization and
+> off the instantiated-cons op-2 shortcut; the remaining bridge is still
+> the exact output/data/value continuation below the residual.
 > Fresh Bank-01, Bank-07, and Bank-10 replays under the same structural
 > mapper profile in `/tmp/cabol-bank01-structural-full-20260717`,
 > `/tmp/cabol-bank07-structural-full-20260717`, and

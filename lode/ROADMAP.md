@@ -78,7 +78,12 @@ optimize-only Bank-00 trace in
 layers cleanly on top of the proof-fastpath stack; `CabolBlaster.Optimize`
 built in 116,595 ms with `Undetermined` and final profile `total=55708`.
 This is profiling evidence only, so keep Bank-00 on final theorem/proof
-search rather than generated `Optimize` or trace-setup work. Fresh
+search rather than generated `Optimize` or trace-setup work. A later
+same-workdir scratch turned the field/redeemer/signatory trace into a
+real `TheoremsBank00FieldBlaster` proof and tested an instantiated-cons
+op-2 runner shortcut; both still timed out before any `.olean`, with the
+`only-optimize` variant exiting 124 after 240s. Do not spend the next
+Bank-00 pass productizing either shape. Fresh
 Bank-01, Bank-07, and Bank-10 replays under the same structural mapper
 profile in `/tmp/cabol-bank01-structural-full-20260717`,
 `/tmp/cabol-bank07-structural-full-20260717`, and

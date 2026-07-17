@@ -77,7 +77,19 @@
 > `matchReduce.hit=308`, `matchReduce.miss=1021`, and
 > `opaqueFallback=2946`. This is profiling/setup evidence only; Bank-00
 > is still final `CabolBlaster.Theorems` proof-search work, not closed
-> and not a generated `Optimize` blocker. Fresh Bank-01, Bank-07, and Bank-10
+> and not a generated `Optimize` blocker. A follow-up scratch in
+> `/tmp/cabol-bank00-structural-full-20260717/bank-00-core-invariant.blaster`
+> converted the field/redeemer/signatory trace into a real
+> `TheoremsBank00FieldBlaster` proof; it produced no `.olean` under a
+> 420s cap and the log stopped after `Prepared`. A generated-project
+> runner probe that instantiated concrete nonempty op-2 list binders
+> before calling `cabolContinueValueSuccess` compiled patched
+> `OptimizeApp`/`Basic`, but the matching field proof again produced no
+> `.olean` under 420s and the field `only-optimize` trace exited 124
+> after 240s. Do not productize the Bank-00 field/signatory split or the
+> instantiated-cons op-2 shortcut as closure; the next helper still needs
+> to consume the exact output/data/value continuation below the residual.
+> Fresh Bank-01, Bank-07, and Bank-10
 > replays under the same structural mapper profile in
 > `/tmp/cabol-bank01-structural-full-20260717`,
 > `/tmp/cabol-bank07-structural-full-20260717`, and
