@@ -1037,9 +1037,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `Obligations`, and `CabolBlaster.Optimize`, but warmed
 > `CabolBlaster.Theorems` still exits 124 after the full 1200s cap with no
 > `Theorems.olean`; the final theorem profile reaches
-> `progress@79727000`. Keep Bank-08 on final theorem/proof-search work,
-> not mapper/residual normalization. The other open bank fixtures remain strict
-> proof-closure work over generated nonrecursive profiles.
+> `progress@79727000`. A current projection-specific scratch trace in
+> `/private/tmp/cabol-bank08-prop-proj-unfold-trace-20260717.log`
+> unfolds `applied_bank_08_self_collision_token_escape_defect.prop` and
+> confirms six `cabolRunDataListOpResidual 9785 ... op=2` goals over the
+> public V3 serialized input list with twelve embedded `UnMapData` sites.
+> Keep Bank-08 on final theorem/proof-search work below the post-mapper
+> CEK/value tail, not mapper/residual normalization or source
+> Blasterization. The other open bank fixtures remain strict proof-closure
+> work over generated nonrecursive profiles.
 > A fresh 2026-07-07 Bank-00 exact-one/unique-lovelace lowering run in
 > `/tmp/cabol-bank00-unique-lovelace/bank-00-core-invariant.blaster`
 > rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out

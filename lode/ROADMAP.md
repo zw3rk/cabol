@@ -52,9 +52,14 @@ under the same profile rebuilt `Spec`, prep-CEK `Prepared`, and
 `Obligations`, then timed out only in `CabolBlaster.Theorems` after the
 1200s cap with no `Theorems.olean`; it remains nonrecursive at 199,928
 bytes / 2,413 lines / 341 builtins. The generated theorem source no
-longer exposes the prior private V3 `txInfoInputsToListData.go` anchor,
-so keep the next Bank-08 pass below the mapper boundary in the
-post-mapper CEK/value tail. A fresh Bank-09 replay in
+longer exposes the prior private V3 `txInfoInputsToListData.go` anchor.
+A projection-specific scratch trace in
+`/private/tmp/cabol-bank08-prop-proj-unfold-trace-20260717.log`
+unfolds `applied_bank_08_self_collision_token_escape_defect.prop` and
+exposes six `cabolRunDataListOpResidual 9785 ... op=2` goals over the
+public V3 serialized input list, with twelve embedded `UnMapData` sites.
+Keep the next Bank-08 pass below the mapper boundary in the post-mapper
+CEK/value tail. A fresh Bank-09 replay in
 `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 prep-CEK `Prepared`, and `Obligations`, then timed out only in
 `CabolBlaster.Theorems` after the 1200s cap with no `Theorems.olean`;
@@ -6041,16 +6046,16 @@ dependencies.
   timed out in `CabolBlaster.Prepared` after 300 seconds. A focused Nix
   rerun against the then-current 28,553-byte / 363-line / 54-builtin
   profile also timed out in `CabolBlaster.Prepared` after 300 seconds.
-  The current CTF-06 profile now gets through `Prepared` and
-  `Obligations` with `BLASTER_LAKE_PREP_CEK=1`. A fresh all-in-one
-  strict run can still exhaust a 300s Lake timeout when cold dependency
-  compilation shares the target budget, but the focused full CTF-06 proof
-  gate passes with the normal 1200s timeout:
-  `BLASTER_CTF_CASES=ctf-06-tipjar-v2 BLASTER_LAKE_REUSE=0 BLASTER_LAKE_PREP_CEK=1 BLASTER_LAKE_TIMEOUT_SECONDS=1200 make test-blaster-ctf-nix`.
+  The current CTF-06 profile gets through `Prepared` and `Obligations`
+  with `BLASTER_LAKE_PREP_CEK=1`, but current-HEAD proof closure needs
+  the legacy list-case prep flag. The focused full CTF-06 proof gate
+  passes with the normal 1200s timeout under:
+  `BLASTER_CTF_CASES=ctf-06-tipjar-v2 BLASTER_LAKE_REUSE=0 BLASTER_LAKE_PREP_CEK=1 BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES=1 BLASTER_LAKE_TIMEOUT_SECONDS=1200 make test-blaster-ctf-nix`.
   It builds `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
-  `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
-  target reports `✅ Valid` in 285s. `make test-blaster-ctf-06-nix`
-  wraps that invocation. CTF-06 is therefore no longer blocked on Blaster
+  `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; preserved
+  evidence reports `Valid` in `/tmp/cabol-ctf06-legacy-target`.
+  `make test-blaster-ctf-06-nix` wraps that invocation. CTF-06 is
+  therefore no longer blocked on Blaster
   preparation scale, source syntax, value-map lowering,
   cold dependency-cache setup, or a recursive UPLC list walker.
   The 2026-06-27 Blaster stuck RCA added opt-in runner probes:
@@ -6238,10 +6243,11 @@ dependencies.
   context/list/datum splits for singleton spending theorems. A fresh
   follow-up teaches the local theorem runner to reduce ledger
   `mkDataConstr` and known `txInfoInputsToListData` /
-  `txInfoOutputsToListData` serializers over concrete list spines. A
-  repo-patch CTF-06 run now builds `CabolBlaster.Prepared` and
-  `CabolBlaster.Obligations`; a warmed `CabolBlaster.Theorems` run
-  replays `Prepared` and reports `✅ Valid` under the same 300s cap. The
+  `txInfoOutputsToListData` serializers over concrete list spines.
+  Historical prep-CEK CTF-06 runs reached `Valid`, but current-HEAD
+  focused evidence routes `make test-blaster-ctf-06-nix` through the
+  legacy list-case prep profile
+  (`BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES=1` on top of prep-CEK). The
   final symbolic `Value` map/list arithmetic branch is closed by the
   local proof-fastpath equality-map relational rewrites plus Plutus
   integer builtin reduction, without weakening the in-source theorem.
@@ -6298,13 +6304,16 @@ dependencies.
   Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
   gate builds both targets for CTF-07. Earlier 2026-06-25 prepared-only
-  runs against larger profiles timed out under 300-second caps. A fresh
-  2026-07-01 focused Nix-backed run with `BLASTER_LAKE_REUSE=0`,
-  `BLASTER_LAKE_PREP_CEK=1`, and `BLASTER_LAKE_TIMEOUT_SECONDS=1200`
-  built `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
-  `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
-  target reported `Valid`. `make test-blaster-ctf-07-nix` is now the
-  focused wrapper for this proof gate.
+  runs against larger profiles timed out under 300-second caps. Current
+  preserved evidence uses `BLASTER_LAKE_REUSE=0`,
+  `BLASTER_LAKE_PREP_CEK=1`,
+  `BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES=1`, and
+  `BLASTER_LAKE_TIMEOUT_SECONDS=1200`; it built
+  `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+  `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`, and the
+  theorem target reported `Valid` in `/tmp/cabol-ctf07-legacy-list`.
+  `make test-blaster-ctf-07-nix` is now the focused wrapper for this
+  legacy list-case proof gate.
   Historical CTF-08 pre-closure notes follow; they are superseded by the
   later strict `Valid` runs recorded below.
   A later 2026-06-19 pass added bounded `FIELD-INDEX INPUTS OCCURS
@@ -6471,17 +6480,20 @@ dependencies.
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
   gate builds both targets for the current CTF-09 profile. Earlier
   2026-06-25 prepared-only runs against larger profiles timed out under
-  300-second caps. A fresh 2026-07-01 focused Nix-backed run with
-  `BLASTER_LAKE_REUSE=0`, `BLASTER_LAKE_PREP_CEK=1`, and
-  `BLASTER_LAKE_TIMEOUT_SECONDS=1200` now builds
+  300-second caps. Current preserved evidence uses
+  `BLASTER_LAKE_REUSE=0`, `BLASTER_LAKE_PREP_CEK=1`,
+  `BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES=1`, and
+  `BLASTER_LAKE_TIMEOUT_SECONDS=1200`; it builds
   `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
-  `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
-  build reports `Valid`. The generator clears non-spending
+  `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`, and the
+  theorem build reports `Valid` in `/tmp/cabol-ctf09-legacy-list`. The
+  generator clears non-spending
   `cabolCurrentRedeemerPresent` facts, splits minting `ScriptInfo`, and
   destructures bounded `txInfo.outputs` evidence before the final tactic,
   closing both the previous unsupported SMT `Voter.CommitteeVoter`
   translation and the later unsolved `MintingScript` proof goal.
-  `make test-blaster-ctf-09-nix` wraps the successful prep-CEK profile.
+  `make test-blaster-ctf-09-nix` wraps the successful legacy list-case
+  prep profile.
   A 2026-06-20 CTF-10 king-of-cardano pass closed the
   extra-continuation proof path by declaring the bounded witness shape
   directly in the context: two outputs plus one output native-asset
