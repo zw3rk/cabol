@@ -273,6 +273,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > and 2476), and no `Theorems.olean` was produced. Do not retry either
 > probe shape without new trace evidence; target the branch-local
 > higher-order value-map thunk.
+> A follow-up term-level `UnMapData` evaluator fallback that reused the
+> second-field recognizer is also negative. The fresh scratch
+> `/tmp/cabol-bank10-term-unmap-bridge-20260717/bank-10-transfer.blaster`
+> rebuilt patched `OptimizeApp`, `Prepared`, and `Obligations`; the trace
+> module logged to `/tmp/cabol-bank10-term-unmap-trace-20260717.log` but
+> still showed the same four selected-branch `UnMapData` sites at lines
+> 2097, 2232, 2301, and 2462 under `runSteps default (State.Eval ...)`
+> with fuel 9778. The real theorem replay timed out under 420s
+> (`/tmp/cabol-bank10-term-unmap-theorems-420-20260717.log`) with no
+> `Theorems.olean`; do not retry or promote that term-eval fallback alone.
 > A same-day Bank-01 side probe adapted the Bank-10 TxInfo-list residual
 > classifier. In
 > `/tmp/cabol-bank01-current-20260716b/bank-01-deposit.blaster`,

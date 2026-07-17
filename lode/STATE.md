@@ -305,6 +305,19 @@
 > spend the next pass on a standalone second-field `UnMapData` fallback
 > or source-equality-map amount handoff; the missing bridge remains the
 > branch-local higher-order value-map thunk itself.
+> A follow-up term-level `UnMapData` evaluator fallback that reused the
+> second-field recognizer also compiled but did not close Bank-10. The
+> fresh non-reused scratch
+> `/tmp/cabol-bank10-term-unmap-bridge-20260717/bank-10-transfer.blaster`
+> rebuilt patched `OptimizeApp`, `Prepared`, and `Obligations`.
+> `CabolBlaster.TheoremsTermUnMapTrace` built successfully and logged to
+> `/tmp/cabol-bank10-term-unmap-trace-20260717.log`, but the same four
+> selected-branch `UnMapData` applications remained at lines 2097, 2232,
+> 2301, and 2462 under a `runSteps default (State.Eval ...)` goal with
+> fuel 9778. The real `CabolBlaster.Theorems` replay timed out under
+> 420s (`/tmp/cabol-bank10-term-unmap-theorems-420-20260717.log`) and
+> produced no `Theorems.olean`; do not promote or retry this term-eval
+> second-field fallback alone.
 > A 2026-07-17 Bank-01 side probe then used the same theorem-local
 > TxInfo-list residual classifier. In the preserved
 > `/tmp/cabol-bank01-current-20260716b/bank-01-deposit.blaster`

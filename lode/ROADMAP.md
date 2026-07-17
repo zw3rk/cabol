@@ -572,6 +572,17 @@ warmed 600s caps with no `.olean`, so the next useful Bank-10 probe
 should target the branch-local `UnMapData -> ConstPairDataList` and
 pair-data-list `HeadList`/`TailList`/`NullList` handoff rather than
 another CEK Boolean branch-selection or op-2 nullness proof.
+A later term-level `UnMapData` evaluator fallback that reused the
+second-field recognizer compiled in
+`/tmp/cabol-bank10-term-unmap-bridge-20260717/bank-10-transfer.blaster`
+and rebuilt `Prepared` / `Obligations`, but its trace log
+`/tmp/cabol-bank10-term-unmap-trace-20260717.log` still exposed the same
+four selected-branch `UnMapData` sites, now at lines 2097, 2232, 2301,
+and 2462 under a `runSteps default (State.Eval ...)` goal with fuel
+9778. The matching real theorem replay timed out under 420s with no
+`Theorems.olean`
+(`/tmp/cabol-bank10-term-unmap-theorems-420-20260717.log`), so do not
+spend the next pass on that term-eval fallback alone.
 A follow-up `TheoremsContinueStep24BoolTrace` in the same workspace takes
 twelve additional deterministic CEK steps and exposes the next top-level
 shape as `isSuccessful (match 9774, CekMachine.ifBoundOtherwiseError ...
