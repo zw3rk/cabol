@@ -118,7 +118,20 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `Blaster.Optimize.Rewriting.OptimizeApp`, but
 > `CabolBlaster.TheoremsStructuralConstNormBlaster20260717` still timed out
 > under 240s with no `.olean`. Do not productize that constant-value
-> normalizer alone as Bank-01 closure. A post-patch
+> normalizer alone as Bank-01 closure. A follow-up scratch in
+> `/private/tmp/cabol-bank01-structural-eval-probe-20260717/bank-01-deposit.blaster`
+> built `CabolBlaster.TheoremsStructuralEvalLayerTrace20260717`,
+> `CabolBlaster.TheoremsStructuralIfBoundTrace20260717`,
+> `CabolBlaster.TheoremsStructuralTryCatchTrace20260717`, and
+> `CabolBlaster.TheoremsStructuralExceptPureTrace20260717`. Eval-layer
+> simplification selects `IfThenElse false`; `ifBoundOtherwiseError`
+> unfolding reaches a concrete list-head boundary; and narrow
+> `tryCatchSome` / `PlutusCore.List.headList` plus sequential
+> `pure` / `Except.instMonad` / `Except.pure` unfolding reduces the top
+> goals further to `runSteps default (State.Return [...])` over the
+> serialized first-input `TxInInfo` value. Keep Bank-01 on CEK
+> `State.Return` builtin-frame traversal, not private-worker recognition,
+> list-head simplification, or broad builtin unfolding. A post-patch
 > `nix develop -c make test-blaster-ctf-09-nix` regression still reports
 > `Valid` (`Theorems` 7.9s) with the mapper rewrite active.
 > A fresh 2026-07-17 Bank-10 replay in

@@ -107,7 +107,21 @@ normalized CEK `VCon (Data (IsData.toData ...))` and
 `Blaster.Optimize.Rewriting.OptimizeApp`, but
 `CabolBlaster.TheoremsStructuralConstNormBlaster20260717` still timed out
 under 240s with no `.olean`. Do not productize that constant-value
-normalizer alone as Bank-01 closure. A post-patch
+normalizer alone as Bank-01 closure. A follow-up scratch in
+`/private/tmp/cabol-bank01-structural-eval-probe-20260717/bank-01-deposit.blaster`
+built `CabolBlaster.TheoremsStructuralEvalLayerTrace20260717`,
+`CabolBlaster.TheoremsStructuralIfBoundTrace20260717`,
+`CabolBlaster.TheoremsStructuralTryCatchTrace20260717`, and
+`CabolBlaster.TheoremsStructuralExceptPureTrace20260717`. Eval-layer
+simplification selects `IfThenElse false`; `ifBoundOtherwiseError`
+unfolding reaches a concrete list-head boundary; and narrow
+`tryCatchSome` / `PlutusCore.List.headList` plus sequential
+`pure` / `Except.instMonad` / `Except.pure` unfolding reduces the top
+goals further to `runSteps default (State.Return [...])` over the
+serialized first-input `TxInInfo` value. Keep the next Bank-01 pass on
+CEK `State.Return` builtin-frame traversal, not private-worker
+recognition, list-head simplification, or broad builtin unfolding. A
+post-patch
 `nix develop -c make test-blaster-ctf-09-nix` regression still reports
 `Valid` (`Theorems` 7.9s) with the mapper rewrite active. A fresh
 2026-07-17 Bank-10 replay in `/tmp/cabol-bank10-fresh-20260717`
@@ -183,10 +197,13 @@ under the 420s theorem cap
 A later term-level `MapData` runner bridge and generated V3
 `txInfoInputsToListData` nil/cons `Spec` lemmas both validated on fresh
 Bank-01 workspaces, but fresh theorem replays still timed out after
-`Spec`, prep-CEK `Prepared`, and `Obligations`. Do not spend the next
-Bank-01 pass on public TxInfo-list simp plumbing; the remaining boundary
-is the private `txInfoInputsToListData.go` worker feeding the CEK
-continuation.
+`Spec`, prep-CEK `Prepared`, and `Obligations`. Later checking showed
+the non-structural private `txInfoInputsToListData.go` shape can be
+bridged theorem-side with
+`rw [← CardanoLedgerApi.V3.Contexts.txInfoInputsToListData.eq_1]`, and
+the current structural mapper profile is already below that boundary. Do
+not spend the next Bank-01 pass on public TxInfo-list simp plumbing or
+private-worker recognition.
 A follow-up direct `runSteps` state-head reducer and WHNF-exposed
 `cabolContinueValue` continuation reducer compile in fresh Bank-01
 generated projects: `/tmp/cabol-bank01-continuation-whnf-compile-20260717/bank-01-deposit.blaster`
@@ -217,9 +234,10 @@ after unfolding `runSteps`, `step`, `ifArgVOtherwiseError`, and
 headed by the private `txInfoInputsToListData.go` worker and twelve
 `UnMapData` anchors; `ifArgQOtherwiseError` was unused. Do not spend the
 next Bank-01 pass on full-theorem `only-optimize` tracing or bare
-`ifArgV` / `ifArgQ` / `evalBuiltin` unfolding. The sharper diagnostic is
-an isolated post-worker continuation branch or a separately proved
-worker-to-concrete-list bridge.
+`ifArgV` / `ifArgQ` / `evalBuiltin` unfolding. That non-structural worker
+can be bridged through the public `.eq_1` theorem; the sharper current
+diagnostic is CEK `State.Return` frame-stack traversal after the
+structural mapper and concrete list-head boundary.
 A same-workspace public-list rewrite trace
 `CabolBlaster.TheoremsTxInfoPublicListTrace20260717` also built in
 `/private/tmp/cabol-bank01-v3-input-list-theorem-20260717/bank-01-deposit.blaster`,
