@@ -232,7 +232,15 @@ also rewrote the op-2 residual `xs` through Blaster's equality map before
 mapped-list emptiness checking; `CabolBlaster.Optimize` still built
 quickly, but the real theorem exited 124 under a 600s cap with no
 `Theorems.olean`, so equality-map `xs` rewriting is not the next
-Bank-07 bridge.
+Bank-07 bridge. A fresh 2026-07-17 Bank-07 replay after the
+`runSteps.match_1` branch beta-reduction patch in
+`/tmp/cabol-bank07-runsteps-beta-head-20260717/bank-07-no-mint-no-problem.blaster`
+rebuilt generated source, patched Blaster dependencies, `Spec`,
+prep-CEK `Prepared`, and `Obligations`, then timed out only in
+`CabolBlaster.Theorems` after 420s with the same nonrecursive
+142,939-byte / 1,736-line / 247-builtin profile. Treat branch
+beta-reduction as reusable CEK runner support only; the next Bank-07
+bridge remains below the prepared CEK/value-output acceptance tail.
 A fresh strict Bank-08 replay in `/tmp/cabol-bank08-e28fff39` under the
 latest runner stack also rebuilds `Spec`, prep-CEK `Prepared`, and
 `Obligations`, then times out only in `CabolBlaster.Theorems` after the

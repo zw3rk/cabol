@@ -483,7 +483,15 @@
 > mapped-list emptiness checking; `CabolBlaster.Optimize` still built
 > quickly, but the real `CabolBlaster.Theorems` rebuild timed out under a
 > 600s cap with no theorem artifact. Do not promote equality-map `xs`
-> rewriting as Bank-07 closure. A
+> rewriting as Bank-07 closure. A fresh 2026-07-17 replay after the
+> `runSteps.match_1` branch beta-reduction patch in
+> `/tmp/cabol-bank07-runsteps-beta-head-20260717/bank-07-no-mint-no-problem.blaster`
+> rebuilt generated source, patched Blaster dependencies, `Spec`,
+> prep-CEK `Prepared`, and `Obligations`, then timed out only in
+> `CabolBlaster.Theorems` after 420s. The manifest remains nonrecursive
+> at 142,939 bytes / 1,736 lines / 247 builtins. Treat branch
+> beta-reduction as reusable CEK runner support only; Bank-07 still needs
+> a prepared CEK/value-output acceptance bridge. A
 > matching Bank-08 list-normalized trace in
 > `/tmp/cabol-bank08-current-run` likewise removes direct
 > `cabolRunDataListOpResidual` terms but leaves six `isSuccessful`

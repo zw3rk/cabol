@@ -693,8 +693,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > mapped-list emptiness checking; `CabolBlaster.Optimize` built quickly,
 > but the real theorem still exited 124 under a 600s cap with no
 > `Theorems.olean`, so equality-map `xs` rewriting is not Bank-07 closure.
-> This keeps Bank-07 classified as final theorem/proof-search work, not
-> missing source-level Blasterization or generated-project setup.
+> A fresh 2026-07-17 replay after the `runSteps.match_1` branch
+> beta-reduction patch in
+> `/tmp/cabol-bank07-runsteps-beta-head-20260717/bank-07-no-mint-no-problem.blaster`
+> rebuilt generated source, patched Blaster dependencies, `Spec`,
+> prep-CEK `Prepared`, and `Obligations`, then timed out only in
+> `CabolBlaster.Theorems` after 420s with the same nonrecursive
+> 142,939-byte / 1,736-line / 247-builtin profile. This keeps Bank-07
+> classified as final theorem/proof-search work, not missing
+> source-level Blasterization or generated-project setup.
 > A fresh 2026-07-15 current-stack Bank-08 strict
 > replay in
 > `/private/tmp/cabol-bank08-yolo-current-20260715/bank-08-self-collision.blaster`
