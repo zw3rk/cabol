@@ -70,8 +70,10 @@ Environment:
                                   known Data/List/CEK case wrappers and
                                   TxInfo Data/List mapper shapes plus
                                   isSuccessful over known states before
-                                  generic branch optimization, and normalize
-                                  Nat/Int OfNat literals in match lets.
+                                  generic branch optimization, normalize
+                                  Nat/Int OfNat literals in match lets, and
+                                  rewrite CardanoLedgerApi TxInfo list mapper
+                                  macros to equivalent structural recursion.
                                   Requires
                                   BLASTER_LAKE_REUSE=0. Also enabled by
                                   BLASTER_LAKE_PREP_CEK.
@@ -845,6 +847,98 @@ path.write_text(text, encoding="utf-8")
 PY
 
   echo -e "${YELLOW}enabled #prep_uplc specialized CEK trace:${NC} $prep" >&2
+}
+
+patch_cardano_structural_mappers() {
+  local workspace=$1
+  local pkg="$workspace/.lake/packages/CardanoLedgerApi/CardanoLedgerApi"
+  local v1="$pkg/V1/Contexts.lean"
+  local v2="$pkg/V2/Contexts.lean"
+  local v3="$pkg/V3/Contexts.lean"
+
+  if ! truthy "${BLASTER_LAKE_PROOF_FASTPATH:-0}" && ! truthy "${BLASTER_LAKE_PREP_CEK:-0}"; then
+    return 0
+  fi
+  if [ "$dry_run" = "1" ] || [ "$dry_run" = "true" ]; then
+    return 0
+  fi
+
+  for path in "$v1" "$v2" "$v3"; do
+    if [ ! -f "$path" ]; then
+      echo -e "${RED}cannot enable CardanoLedgerApi structural mapper patch; source not found:${NC} $path" >&2
+      return 1
+    fi
+  done
+
+  "$PYTHON3" - "$v1" "$v2" "$v3" <<'PY'
+from pathlib import Path
+import re
+import sys
+
+files = {
+    Path(sys.argv[1]): [
+        ("txInfoWdrlToListData", "IsData.toData x"),
+        ("txInfoDataToListData", "IsData.toData x"),
+        ("txInfoInputsToListData", "IsData.toData x"),
+        ("txInfoOutputsToListData", "IsData.toData x"),
+        ("txInfoDCertsToListData", "IsData.toData x"),
+        ("txInfoSignatoriesToListData", "Data.B x"),
+    ],
+    Path(sys.argv[2]): [
+        ("txInfoWdrlToListPairData", "(IsData.toData x.1, Data.I x.2)"),
+        ("txInfoDataToListPairData", "(Data.B x.1, x.2)"),
+        ("txInfoRedeemersToListPairData", "(IsData.toData x.1, x.2)"),
+        ("txInfoInputsToListData", "IsData.toData x"),
+        ("txInfoOutputsToListData", "IsData.toData x"),
+    ],
+    Path(sys.argv[3]): [
+        ("withdrawalsToListPairData", "(IsData.toData x.1, Data.I x.2)"),
+        ("txInfoRedeemersToListPairData", "(IsData.toData x.1, x.2)"),
+        ("governanceVoteMapToListPairData", "(IsData.toData x.1, IsData.toData x.2)"),
+        ("voterMapToListPairData", "(IsData.toData x.1, IsData.toData x.2)"),
+        ("txInfoInputsToListData", "IsData.toData x"),
+        ("txInfoProposalProcsToListData", "IsData.toData x"),
+        ("txInfoTxCertsToListData", "IsData.toData x"),
+    ],
+}
+
+changed = False
+missing = []
+for path, replacements in files.items():
+    text = path.read_text()
+    original = text
+    for name, body in replacements:
+        pattern = re.compile(
+            rf"(def {re.escape(name)} \(xs : [^\n]+?\) : [^\n]+?:=\n)"
+            rf"  Recursor\.map x in xs with {re.escape(body)}"
+        )
+        replacement = (
+            rf"\1"
+            f"  match xs with\n"
+            f"  | [] => []\n"
+            f"  | x :: xs => {body} :: {name} xs"
+        )
+        text, count = pattern.subn(replacement, text, count=1)
+        structural = (
+            f"def {name} " in text and
+            f"| x :: xs => {body} :: {name} xs" in text
+        )
+        if count == 1:
+            changed = True
+        elif not structural:
+            missing.append(f"{path}:{name}")
+    if text != original:
+        path.write_text(text)
+
+if missing:
+    raise SystemExit(
+        "CardanoLedgerApi structural mapper patch anchors missing: "
+        + ", ".join(missing)
+    )
+
+PY
+
+  echo -e "${YELLOW}enabled CardanoLedgerApi structural TxInfo mappers:${NC} $pkg" >&2
 }
 
 patch_match_fastpath() {
@@ -8012,6 +8106,7 @@ build_in_project() {
     patch_prep_cek "$project_dir"
     patch_prep_cek_legacy_list_cases "$project_dir"
     patch_prep_cek_trace "$project_dir"
+    patch_cardano_structural_mappers "$project_dir"
     patch_optimizer_trace "$project_dir"
     patch_match_fastpath "$project_dir"
     patch_proof_fastpath "$project_dir"
@@ -8086,6 +8181,7 @@ NIXLAKE
     patch_prep_cek "$ws"
     patch_prep_cek_legacy_list_cases "$ws"
     patch_prep_cek_trace "$ws"
+    patch_cardano_structural_mappers "$ws"
     patch_optimizer_trace "$ws"
     patch_match_fastpath "$ws"
     patch_proof_fastpath "$ws"

@@ -33,10 +33,20 @@ splitting, scratch disabling of `runSteps.match_1` conditional
 distribution, and TxInfo residual-state normalization are ruled out as
 standalone CTF closure paths.
 The open bank work remains strict proof closure for bank-00, bank-01,
-bank-04, bank-05, and bank-07 through bank-10. A fresh 2026-07-17
-Bank-10 replay in `/tmp/cabol-bank10-fresh-20260717` rebuilt generated
-source, patched Blaster dependencies, `Spec`, prep-CEK `Prepared`, and
-`Obligations`, then timed out only in `CabolBlaster.Theorems` after
+bank-04, bank-05, and bank-07 through bank-10. A same-day
+proof-profile patch rewrites selected CardanoLedgerApi V1/V2/V3
+TxInfo/context `Recursor.map` list mappers into equivalent public
+structural recursion under prep-CEK/proof-fastpath patching. The fresh
+Bank-04 generated-project validation in
+`/tmp/cabol-bank04-structural-mappers-20260717` rebuilt patched
+CardanoLedgerApi and `CabolBlaster.Spec`; treat this as reusable
+proof-shape support, not bank-04 closure. A post-patch
+`nix develop -c make test-blaster-ctf-09-nix` regression still reports
+`Valid` (`Theorems` 7.9s) with the mapper rewrite active. A fresh
+2026-07-17 Bank-10 replay in `/tmp/cabol-bank10-fresh-20260717`
+rebuilt generated source, patched Blaster dependencies, `Spec`,
+prep-CEK `Prepared`, and `Obligations`, then timed out only in
+`CabolBlaster.Theorems` after
 300s. The follow-up raw optimizer probe showed the remaining op-2 miss
 as a projection-chain mapper argument; theorem-prelude `only-optimize`
 timed out after 360s, and a `whnf` reducer produced invalid free variable

@@ -24,6 +24,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > bank-12, and bank-13 are strict `Valid`, while bank-00..01,
 > bank-04..05, and bank-07..10 still need strict proof closure. The
 > remaining hard fixtures are now classified past source Blasterization.
+> A same-day proof-profile patch rewrites selected CardanoLedgerApi
+> V1/V2/V3 TxInfo/context `Recursor.map` list mappers into equivalent
+> structural recursion under prep-CEK/proof-fastpath patching. Fresh
+> Bank-04 generated-project validation in
+> `/tmp/cabol-bank04-structural-mappers-20260717` rebuilt patched
+> CardanoLedgerApi and `CabolBlaster.Spec`; this is reusable proof-shape
+> support and does not close bank-04's theorem gate. A post-patch
+> `nix develop -c make test-blaster-ctf-09-nix` regression still reports
+> `Valid` (`Theorems` 7.9s) with the mapper rewrite active.
 > A fresh 2026-07-17 Bank-10 replay in
 > `/tmp/cabol-bank10-fresh-20260717` rebuilt generated source, patched
 > Blaster dependencies, `Spec`, prep-CEK `Prepared`, and `Obligations`,

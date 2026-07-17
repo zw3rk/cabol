@@ -767,8 +767,68 @@ proof_fastpath_project="$tmpdir/proof-fastpath-project"
 mkdir -p \
   "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting" \
   "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize" \
-  "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Smt"
+  "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Smt" \
+  "$proof_fastpath_project/.lake/packages/CardanoLedgerApi/CardanoLedgerApi/V1" \
+  "$proof_fastpath_project/.lake/packages/CardanoLedgerApi/CardanoLedgerApi/V2" \
+  "$proof_fastpath_project/.lake/packages/CardanoLedgerApi/CardanoLedgerApi/V3"
 cp "$project/manifest.json" "$proof_fastpath_project/manifest.json"
+cat > "$proof_fastpath_project/.lake/packages/CardanoLedgerApi/CardanoLedgerApi/V1/Contexts.lean" <<'LEAN'
+def txInfoWdrlToListData (xs : Withdrawals) : List Data :=
+  Recursor.map x in xs with IsData.toData x
+
+def txInfoDataToListData (xs : DatumMap) : List Data :=
+  Recursor.map x in xs with IsData.toData x
+
+def txInfoInputsToListData (xs : List TxInInfo) : List Data :=
+  Recursor.map x in xs with IsData.toData x
+
+def txInfoOutputsToListData (xs : List TxOut) : List Data :=
+  Recursor.map x in xs with IsData.toData x
+
+def txInfoDCertsToListData (xs : List DCert) : List Data :=
+  Recursor.map x in xs with IsData.toData x
+
+def txInfoSignatoriesToListData (xs : List PubKeyHash) : List Data :=
+  Recursor.map x in xs with Data.B x
+LEAN
+cat > "$proof_fastpath_project/.lake/packages/CardanoLedgerApi/CardanoLedgerApi/V2/Contexts.lean" <<'LEAN'
+def txInfoWdrlToListPairData (xs : Withdrawals) : List (Data × Data) :=
+  Recursor.map x in xs with (IsData.toData x.1, Data.I x.2)
+
+def txInfoDataToListPairData (xs : DatumMap) : List (Data × Data):=
+  Recursor.map x in xs with (Data.B x.1, x.2)
+
+def txInfoRedeemersToListPairData (xs : RedeemerMap) : List (Data × Data) :=
+  Recursor.map x in xs with (IsData.toData x.1, x.2)
+
+def txInfoInputsToListData (xs : List TxInInfo) : List Data :=
+  Recursor.map x in xs with IsData.toData x
+
+def txInfoOutputsToListData (xs : List TxOut) : List Data :=
+  Recursor.map x in xs with IsData.toData x
+LEAN
+cat > "$proof_fastpath_project/.lake/packages/CardanoLedgerApi/CardanoLedgerApi/V3/Contexts.lean" <<'LEAN'
+def withdrawalsToListPairData (xs : Withdrawals) : List (Data × Data) :=
+  Recursor.map x in xs with (IsData.toData x.1, Data.I x.2)
+
+def txInfoRedeemersToListPairData (xs : RedeemerMap) : List (Data × Data) :=
+  Recursor.map x in xs with (IsData.toData x.1, x.2)
+
+def governanceVoteMapToListPairData (xs : GovernanceVoteMap) : List (Data × Data) :=
+  Recursor.map x in xs with (IsData.toData x.1, IsData.toData x.2)
+
+def voterMapToListPairData (xs : VoterMap) : List (Data × Data) :=
+  Recursor.map x in xs with (IsData.toData x.1, IsData.toData x.2)
+
+def txInfoInputsToListData (xs : List TxInInfo) : List Data :=
+  Recursor.map x in xs with IsData.toData x
+
+def txInfoProposalProcsToListData (xs : List ProposalProcedure) : List Data :=
+  Recursor.map x in xs with IsData.toData x
+
+def txInfoTxCertsToListData (xs : List TxCert) : List Data :=
+  Recursor.map x in xs with IsData.toData x
+LEAN
 cat > "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeApp.lean" <<'LEAN'
 import Lean
 open Lean Meta
@@ -939,6 +999,7 @@ proof_fastpath_output=$(BLASTER_LAKE_REUSE=0 \
   LAKE="$profile_lake" \
   PROFILE_LAKE_LOG="$tmpdir/proof-fastpath-lake.log" \
   "$RUNNER" "$proof_fastpath_project" CabolBlaster.Diagnostics 2>&1)
+assert_contains "$proof_fastpath_output" "enabled CardanoLedgerApi structural TxInfo mappers:"
 assert_contains "$proof_fastpath_output" "enabled Blaster theorem optimizer fast path:"
 assert_contains "$proof_fastpath_output" "Blaster manifest Lake targets complete:"
 proof_fastpath_opt_app=$(cat "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeApp.lean")
@@ -947,6 +1008,18 @@ proof_fastpath_hypotheses=$(cat "$proof_fastpath_project/.lake/packages/Blaster/
 proof_fastpath_relational=$(cat "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeRelational.lean")
 proof_fastpath_basic=$(cat "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Basic.lean")
 proof_fastpath_translate=$(cat "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Smt/Translate.lean")
+proof_fastpath_v1_contexts=$(cat "$proof_fastpath_project/.lake/packages/CardanoLedgerApi/CardanoLedgerApi/V1/Contexts.lean")
+proof_fastpath_v2_contexts=$(cat "$proof_fastpath_project/.lake/packages/CardanoLedgerApi/CardanoLedgerApi/V2/Contexts.lean")
+proof_fastpath_v3_contexts=$(cat "$proof_fastpath_project/.lake/packages/CardanoLedgerApi/CardanoLedgerApi/V3/Contexts.lean")
+assert_not_contains "$proof_fastpath_v1_contexts" "Recursor.map"
+assert_not_contains "$proof_fastpath_v2_contexts" "Recursor.map"
+assert_not_contains "$proof_fastpath_v3_contexts" "Recursor.map"
+assert_contains "$proof_fastpath_v1_contexts" "| x :: xs => IsData.toData x :: txInfoInputsToListData xs"
+assert_contains "$proof_fastpath_v1_contexts" "| x :: xs => Data.B x :: txInfoSignatoriesToListData xs"
+assert_contains "$proof_fastpath_v2_contexts" "| x :: xs => (Data.B x.1, x.2) :: txInfoDataToListPairData xs"
+assert_contains "$proof_fastpath_v2_contexts" "| x :: xs => IsData.toData x :: txInfoOutputsToListData xs"
+assert_contains "$proof_fastpath_v3_contexts" "| x :: xs => (IsData.toData x.1, IsData.toData x.2) :: voterMapToListPairData xs"
+assert_contains "$proof_fastpath_v3_contexts" "| x :: xs => IsData.toData x :: txInfoTxCertsToListData xs"
 assert_contains "$proof_fastpath_opt_app" "def cabolReduceKnownCaseApp?"
 assert_contains "$proof_fastpath_opt_app" "def cabolKnownToData?"
 assert_contains "$proof_fastpath_opt_app" "def cabolKnownAtomicToData?"
