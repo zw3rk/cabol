@@ -530,6 +530,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > Treat that generic bounded-loop reducer as ruled out for productization;
 > the next useful Bank-10 hook is more specific handling below the
 > `EqualsData` / `LeftApplicationToTerm (Var "dbi_8")` continuation.
+> A later branch-local `UnMapData (HeadList (TailList x))` helper,
+> guarded by concrete second-field `Data.Map` recognition and wired only
+> through `cabolBoundedValueOfAssetElse?`, compiled in the preserved
+> Bank-10 value-map bridge workspace, but the Step12 proof copy still
+> timed out under 360s after `Prepared` / `Obligations`
+> (`/tmp/cabol-bank10-valuemap-branchlocal-step12-blaster-360-20260717.log`,
+> `exit=124`) with no `.olean`. Do not productize that branch-local
+> value-map thunk helper as closure; Bank-10 remains on the deeper
+> Step42/Step66 builtin-frame continuation.
 > Restoring singleton output-tail splitting, scratch disabling of
 > `runSteps.match_1` conditional distribution, and TxInfo residual-state
 > normalization changes are ruled out as standalone CTF closure paths;

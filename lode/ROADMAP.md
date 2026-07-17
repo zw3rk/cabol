@@ -752,7 +752,14 @@ state-head reductions at 24-step and 48-step bounds compiled, but both
 Step66 proof-copy replays still timed out under 240s with no `.olean`.
 Do not productize that generic loop without a new trace showing it
 actually moves Bank-10; focus instead below the `EqualsData` /
-`LeftApplicationToTerm (Var "dbi_8")` builtin-frame continuation.
+`LeftApplicationToTerm (Var "dbi_8")` builtin-frame continuation. A
+separate branch-local `UnMapData (HeadList (TailList x))` helper,
+guarded by concrete second-field `Data.Map` recognition and wired only
+through `cabolBoundedValueOfAssetElse?`, compiled in the preserved
+Bank-10 value-map bridge workspace, but the Step12 proof copy still
+timed out under 360s after `Prepared` / `Obligations`. Do not promote
+that branch-local value-map thunk helper as closure; keep Bank-10 on the
+deeper Step42/Step66 builtin-frame continuation.
 
 ## Future target design notes
 

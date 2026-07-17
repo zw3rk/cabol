@@ -479,6 +479,20 @@
 > the next Bank-10 fix without stronger trace evidence; target a more
 > specific builtin-frame continuation bridge below `EqualsData` /
 > `LeftApplicationToTerm (Var "dbi_8")`.
+> A later read-only sidecar identified a narrower branch-local helper for
+> `UnMapData (HeadList (TailList x))`, wired only through
+> `cabolBoundedValueOfAssetElse?` and guarded by `Data.Map` recognition of
+> the concrete second field. A scratch generated-Blaster patch in
+> `/tmp/cabol-bank10-valuemap-bridge-20260717/bank-10-transfer.blaster`
+> compiled patched `Blaster.Optimize.Rewriting.OptimizeApp`
+> (`/tmp/cabol-bank10-valuemap-branchlocal-optapp2-20260717.log`,
+> `exit=0`), but the matching
+> `CabolBlaster.TheoremsContinueStep12BoolBlaster` replay still timed out
+> under 360s after `Prepared` / `Obligations`
+> (`/tmp/cabol-bank10-valuemap-branchlocal-step12-blaster-360-20260717.log`,
+> `exit=124`) with no `.olean`. Do not productize that branch-local
+> value-map thunk helper as Bank-10 closure; the actionable boundary
+> remains the deeper builtin-frame continuation below Step42/Step66.
 > A later throwaway CABOL compiler-profile experiment in
 > `/tmp/cabol-bank10-inline-bounded-20260717/bank-10-transfer.blaster`
 > disabled the repeated bounded-asset lookup sharing that normally emits
