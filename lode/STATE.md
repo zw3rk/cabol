@@ -39,7 +39,15 @@
 > 126,806 bytes / 1,547 lines / 220 builtins; Bank-05 remains
 > nonrecursive at 142,163 bytes / 1,726 lines / 246 builtins. Treat the
 > mapper profile as reusable proof-shape support, not bank-04 or bank-05
-> theorem closure. A post-patch
+> theorem closure. A fresh Bank-08 replay in
+> `/tmp/cabol-bank08-structural-full-20260717` under the same profile
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
+> only in `CabolBlaster.Theorems` after the 1200s cap with no
+> `Theorems.olean`; it remains nonrecursive at 199,928 bytes / 2,413
+> lines / 341 builtins. The generated theorem source no longer exposes
+> the prior private V3 `txInfoInputsToListData.go` anchor, so Bank-08's
+> next useful bridge is below the mapper boundary in the post-mapper
+> CEK/value tail. A post-patch
 > `nix develop -c make test-blaster-ctf-09-nix` regression still reports
 > `Valid` (`Theorems` 7.9s) with the mapper rewrite active. A fresh
 > 2026-07-17 Bank-10 current-run replay in
