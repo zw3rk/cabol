@@ -258,7 +258,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `/tmp/cabol-bank01-continuation-whnf-theorem-20260717/bank-01-deposit.blaster`
 > rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
 > in `CabolBlaster.Theorems` after 420s with no `Theorems.olean`. Keep
-> these as reusable CEK simplification support, not Bank-01 closure.
+> these as reusable CEK simplification support, not Bank-01 closure. A
+> local-only binder-free nonempty op-2 shortcut then compiled
+> `OptimizeApp`/`Basic` and replayed Bank-01 in
+> `/tmp/cabol-bank01-consprop-20260717/bank-01-deposit.blaster`; it rebuilt
+> `Spec`, prep-CEK `Prepared`, and `Obligations`, but
+> `CabolBlaster.Theorems` still timed out after 420s with no
+> `Theorems.olean`, and the generated theorem stayed byte-identical to the
+> continuation-WHNF baseline. The patch was backed out; do not retry the
+> `consProp.hasLooseBVars` shortcut as closure without new trace evidence.
 > A 2026-07-17 worktree audit also found no committed Blaster branch
 > ahead of this worktree; the clean `cabol-blaster-master` sibling is
 > `master` behind this branch (`audit/2026-06-17-findings..master` has

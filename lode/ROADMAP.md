@@ -118,7 +118,14 @@ rebuilt patched `OptimizeApp`/`Basic`, and
 rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`. The latter still
 timed out in `CabolBlaster.Theorems` after 420s with no
 `Theorems.olean`, so treat these reducers as reusable CEK proof support,
-not Bank-01 closure.
+not Bank-01 closure. A local-only binder-free nonempty op-2 shortcut in
+the same runner area compiled and replayed Bank-01 in
+`/tmp/cabol-bank01-consprop-20260717/bank-01-deposit.blaster`, but again
+timed out in `CabolBlaster.Theorems` after `Spec`, prep-CEK `Prepared`,
+and `Obligations`, with no `Theorems.olean`; the generated theorem stayed
+byte-identical to the continuation-WHNF baseline, and the patch was
+backed out. Do not spend the next pass on the `consProp.hasLooseBVars`
+shortcut unless a new trace shows it changes the final branch.
 A follow-up proof-fastpath patch now beta-reduces selected
 `runSteps.match_1` branches with `headBeta'`, so already-generated
 recursive CEK branches expose direct `runSteps` / `step` redexes earlier.

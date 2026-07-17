@@ -300,7 +300,18 @@
 > rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
 > in `CabolBlaster.Theorems` after 420s with no `Theorems.olean`. Treat
 > these reducers as reusable CEK simplification support, not Bank-01
-> closure.
+> closure. A local-only follow-up tested a binder-free nonempty op-2
+> shortcut: when `cabolKnownMappedDataListEmpty?` proves a data-list
+> argument nonempty, it returned the `Bool false` continuation directly
+> only if the reduced `consProp` no longer had loose head/tail binders.
+> The patch compiled `OptimizeApp`/`Basic`, and the fresh
+> `/tmp/cabol-bank01-consprop-20260717/bank-01-deposit.blaster` replay
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, but
+> `CabolBlaster.Theorems` still timed out after 420s with no
+> `Theorems.olean`; the generated theorem was byte-identical to the
+> continuation-WHNF baseline. The patch was backed out. Do not retry this
+> binder-free cons-branch shortcut as Bank-01 closure without new trace
+> evidence.
 > Do not retry broad `runSteps` success rewriting as the Bank-10 bridge.
 > Keep Bank-10 classified as strict theorem/proof closure over the
 > post-nullness bounded native-asset/value-map continuation, not as
