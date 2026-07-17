@@ -89,6 +89,18 @@
 > after 240s. Do not productize the Bank-00 field/signatory split or the
 > instantiated-cons op-2 shortcut as closure; the next helper still needs
 > to consume the exact output/data/value continuation below the residual.
+> A later scratch in
+> `/private/tmp/cabol-bank00-byte-eqmap-probe-20260717/bank-00-core-invariant.blaster`
+> added `ByteString` equalities to Blaster's hypothesis equality map.
+> Patched `Blaster.Optimize.Hypotheses` and downstream optimizer modules
+> compiled, and the replay rebuilt `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, but
+> `CabolBlaster.TheoremsBank00FieldBlaster` timed out under the 420s cap
+> with no `.olean`
+> (`/private/tmp/cabol-bank00-byte-eqmap-field-blaster-20260717.log`).
+> Do not promote this as Bank-00 closure; the next useful hook is still
+> the exact output/data/value continuation below the residual, or a
+> deeper signed-owner/signatory relation that reaches it.
 > Fresh Bank-01, Bank-07, and Bank-10
 > replays under the same structural mapper profile in
 > `/tmp/cabol-bank01-structural-full-20260717`,
@@ -330,6 +342,20 @@
 > 420s (`/tmp/cabol-bank10-term-unmap-theorems-420-20260717.log`) and
 > produced no `Theorems.olean`; do not promote or retry this term-eval
 > second-field fallback alone.
+> A follow-up scratch in
+> `/private/tmp/cabol-bank10-headtail-probe-20260717/bank-10-transfer.blaster`
+> instrumented the generated proof-fastpath around the `UnMapData`
+> evaluator branch, `cabolBoundedValueOfAssetNullListSuccess?`, and the
+> op-2 pair-data-list residual reducer. The full theorem replay rebuilt
+> through patched optimizer modules, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out under the 300s cap
+> (`/private/tmp/cabol-bank10-headtail-probe-theorems-20260717.log`);
+> copied Step12 strict-proof and optimize-only variants also timed out
+> with no probe lines and no fresh theorem artifact. The head/tail
+> bounded-value hook was not reached, so do not productize a standalone
+> `HeadList (TailList dbi_n)` / bounded-asset reducer without new trace
+> evidence. Bank-10 remains on the branch-local higher-order value-map
+> thunk feeding the selected `UnMapData` sites.
 > A 2026-07-17 Bank-01 side probe then used the same theorem-local
 > TxInfo-list residual classifier. In the preserved
 > `/tmp/cabol-bank01-current-20260716b/bank-01-deposit.blaster`

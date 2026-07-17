@@ -306,6 +306,12 @@ hit the same theorem-phase timeout. The copied trace
 same four selected-branch `UnMapData` sites at lines 2111, 2246, 2315,
 and 2476, with no `Theorems.olean`; keep the next pass on the
 branch-local higher-order value-map thunk itself.
+A later head/tail bounded-value probe in
+`/private/tmp/cabol-bank10-headtail-probe-20260717/bank-10-transfer.blaster`
+instrumented the `UnMapData` evaluator and bounded-asset reducers but
+timed out before any probe hit or theorem artifact. Do not spend the
+next Bank-10 pass on a standalone `HeadList (TailList dbi_n)` reducer
+without new trace evidence.
 A 2026-07-17
 worktree audit found no committed Blaster
 branch ahead of this worktree; the clean `cabol-blaster-master` sibling
@@ -320,7 +326,12 @@ signatory split, and replaced the final solver with
 under a 300s shell cap before producing an optimize trace, with the log
 stopping after prep-CEK `Prepared`. Keep Bank-00 on a runner/prepared-CEK
 residual bridge or direct concrete output/data/value continuation helper,
-not theorem-level signer-split tracing. Fresh 2026-07-16 Bank-01
+not theorem-level signer-split tracing. A later
+`/private/tmp/cabol-bank00-byte-eqmap-probe-20260717` scratch added
+`ByteString` equalities to the Blaster hypothesis map, but the focused
+field proof still timed out after `Spec`, prep-CEK `Prepared`, and
+`Obligations` with no `.olean`; do not promote that equality-map change
+as Bank-00 closure. Fresh 2026-07-16 Bank-01
 runner follow-ups moved the current
 replay through patched `OptimizeApp` / `Basic`, `Spec`, prep-CEK
 `Prepared`, and `Obligations`; the run still times out only in
