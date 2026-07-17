@@ -118,6 +118,23 @@
 > (`/tmp/cabol-bank10-statehead-step30-ifbound-blaster-20260717.log`,
 > `exit=124`). Do not treat Step30 ifBound simplification as a closure
 > bridge.
+> A same-day current-head baseline in
+> `/tmp/cabol-bank10-direct-continuation-head-20260717/bank-10-transfer.blaster`
+> rebuilt generated source, patched dependencies, `Spec`, prep-CEK
+> `Prepared`, and `Obligations`, then timed out only in
+> `CabolBlaster.Theorems` after the 420s cap. A follow-up runner patch
+> now lets `cabolOptimizeSuccessState?` reduce the state argument under
+> `isSuccessful` using the existing guarded `runSteps.match_1` and direct
+> `runSteps` reducers before falling back to function unfolding. Fresh
+> Bank-10 validation in
+> `/tmp/cabol-bank10-success-runsteps-statearg-compile-20260717` rebuilt
+> patched `Blaster.Optimize.Rewriting.OptimizeApp` and
+> `Blaster.Optimize.Basic`; the matching theorem replay in
+> `/tmp/cabol-bank10-success-runsteps-statearg-theorem-20260717/bank-10-transfer.blaster`
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then still
+> timed out in `CabolBlaster.Theorems` after 420s. Treat this as reusable
+> `isSuccessful` state-argument simplification support only; Bank-10
+> remains on the branch-local native-asset/value-map continuation bridge.
 > A 2026-07-17 Bank-01 side probe then used the same theorem-local
 > TxInfo-list residual classifier. In the preserved
 > `/tmp/cabol-bank01-current-20260716b/bank-01-deposit.blaster`

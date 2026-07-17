@@ -1166,6 +1166,8 @@ assert_contains "$proof_fastpath_opt_app" "let frame' ← cabolWhnfCekFrameDispa
 assert_contains "$proof_fastpath_opt_app" "let eqs := (← get).optEnv.hypothesisContext.equalityMap"
 assert_contains "$proof_fastpath_opt_app" "let state := (← rewriteUsingEqualityMap? args[0]!).getD args[0]!"
 assert_contains "$proof_fastpath_opt_app" "if let some e := cabolSuccessState? eqs state then"
+assert_contains "$proof_fastpath_opt_app" "if let some state' ← cabolReduceRunStepsMatchAppWhnf? stateFn stateArgs then"
+assert_contains "$proof_fastpath_opt_app" "else if let some state' := cabolReduceRunStepsApp? stateFn stateArgs then"
 assert_contains "$proof_fastpath_opt_app" "private def cabolUnderBinders"
 assert_contains "$proof_fastpath_opt_app" "body.liftLooseBVars 0 n"
 assert_contains "$proof_fastpath_opt_app" "cabolUnderBinders (cabolSuccessExpr eqs thenState) 1"

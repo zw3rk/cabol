@@ -102,6 +102,21 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`/tmp/cabol-bank10-statehead-step30-ifbound-blaster-20260717.log`,
 > `exit=124`), so Step30 ifBound simplification is also not a Bank-10
 > closure bridge.
+> A same-day current-head Bank-10 baseline in
+> `/tmp/cabol-bank10-direct-continuation-head-20260717/bank-10-transfer.blaster`
+> rebuilt generated source, patched dependencies, `Spec`, prep-CEK
+> `Prepared`, and `Obligations`, then timed out only in
+> `CabolBlaster.Theorems` after 420s. A follow-up runner patch lets
+> `cabolOptimizeSuccessState?` reduce the state argument under
+> `isSuccessful` with the existing guarded `runSteps.match_1` and direct
+> `runSteps` reducers before unfolding. Fresh Bank-10 validation in
+> `/tmp/cabol-bank10-success-runsteps-statearg-compile-20260717` rebuilt
+> patched `OptimizeApp`/`Basic`; the matching theorem replay in
+> `/tmp/cabol-bank10-success-runsteps-statearg-theorem-20260717/bank-10-transfer.blaster`
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
+> in `CabolBlaster.Theorems` after 420s. Keep this as reusable
+> `isSuccessful` state-argument simplification support only, not Bank-10
+> closure.
 > A same-day Bank-01 side probe adapted the Bank-10 TxInfo-list residual
 > classifier. In
 > `/tmp/cabol-bank01-current-20260716b/bank-01-deposit.blaster`,
@@ -515,6 +530,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > rebuilt `CabolBlaster.Optimize` with the unchanged `total=153130`
 > profile, then still timed out under a warmed 300s theorem replay, so it
 > is not closure.
+> A later current-head baseline in
+> `/tmp/cabol-bank10-direct-continuation-head-20260717/bank-10-transfer.blaster`
+> and a patched replay in
+> `/tmp/cabol-bank10-success-runsteps-statearg-theorem-20260717/bank-10-transfer.blaster`
+> both rebuilt through `Spec`, prep-CEK `Prepared`, and `Obligations`,
+> then timed out only in `CabolBlaster.Theorems` after 420s. The patched
+> runner now reduces `isSuccessful` state arguments with existing guarded
+> `runSteps` state reducers before unfolding, but Bank-10 remains
+> proof-search work below the native-asset/value-map continuation.
 > A fresh 2026-07-15 current-stack Bank-04 optimize
 > trace in
 > `/private/tmp/cabol-bank04-current-trace-20260715/bank-04-lifecycle.blaster`

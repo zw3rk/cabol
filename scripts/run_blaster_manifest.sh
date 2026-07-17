@@ -1182,6 +1182,7 @@ patch_proof_fastpath() {
      grep -qF "private partial def cabolContinueValueSuccess?" "$opt_app" && \
      grep -qF "private partial def cabolContinueValueSuccessWhnf?" "$opt_app" && \
      grep -qF "cabolContinueValueSuccess? eqs remaining stack value" "$opt_app" && \
+     grep -qF "if let some state' ← cabolReduceRunStepsMatchAppWhnf? stateFn stateArgs then" "$opt_app" && \
      grep -qF "cabolRewriteNativeAssetAmountWithEqualityMap eqs lhsInt" "$opt_app" && \
      grep -qF "cabolFrameCaseScrutineeName" "$opt_app" && \
      grep -qF "let a := (← rewriteUsingEqualityMap? args[0]!).getD args[0]!" "$opt_app" && \
@@ -1263,6 +1264,7 @@ patch_proof_fastpath() {
      grep -qF "private partial def cabolContinueValueSuccess?" "$opt_app" || \
      grep -qF "private partial def cabolContinueValueSuccessWhnf?" "$opt_app" || \
      grep -qF "cabolContinueValueSuccess? eqs remaining stack value" "$opt_app" || \
+     grep -qF "if let some state' ← cabolReduceRunStepsMatchAppWhnf? stateFn stateArgs then" "$opt_app" || \
      grep -qF "cabolRewriteIntegerPairWithEqualityMap eqs lhsInt rhsInt" "$opt_app" || \
      grep -qF "cabolRewriteNativeAssetAmountWithEqualityMap eqs lhsInt" "$opt_app" || \
      grep -qF "cabolFrameCaseScrutineeName" "$opt_app" || \
@@ -5686,7 +5688,13 @@ def cabolOptimizeSuccessState?
           return some e
       | none =>
           let (stateFn, stateArgs) := getAppFnWithArgs state
-          if let some state' ← getUnfoldFunDef? stateFn stateArgs then
+          if let some state' ← cabolReduceRunStepsMatchAppWhnf? stateFn stateArgs then
+            setRestart
+            return some (cabolMkIsSuccessful state')
+          else if let some state' := cabolReduceRunStepsApp? stateFn stateArgs then
+            setRestart
+            return some (cabolMkIsSuccessful state')
+          else if let some state' ← getUnfoldFunDef? stateFn stateArgs then
             setRestart
             return some (cabolMkIsSuccessful state')
           else

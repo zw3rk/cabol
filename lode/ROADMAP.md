@@ -68,7 +68,22 @@ current-stack Step30 proof copy in
 `/tmp/cabol-bank10-statehead-opt-20260717/bank-10-transfer.blaster`
 still timed out under a 420s cap
 (`/tmp/cabol-bank10-statehead-step30-ifbound-blaster-20260717.log`,
-`exit=124`). A Bank-01 side probe in fresh current-stack
+`exit=124`). A same-day current-head Bank-10 baseline in
+`/tmp/cabol-bank10-direct-continuation-head-20260717/bank-10-transfer.blaster`
+rebuilt generated source, patched dependencies, `Spec`, prep-CEK
+`Prepared`, and `Obligations`, then timed out only in
+`CabolBlaster.Theorems` after 420s. A follow-up runner patch lets
+`cabolOptimizeSuccessState?` reduce `isSuccessful` state arguments with
+the existing guarded `runSteps.match_1` and direct `runSteps` reducers
+before unfolding. Fresh Bank-10 validation in
+`/tmp/cabol-bank10-success-runsteps-statearg-compile-20260717` rebuilt
+patched `OptimizeApp`/`Basic`; the matching theorem replay in
+`/tmp/cabol-bank10-success-runsteps-statearg-theorem-20260717/bank-10-transfer.blaster`
+rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then still timed
+out in `CabolBlaster.Theorems` after 420s. This is reusable
+state-argument simplification support only; Bank-10 remains on the
+branch-local native-asset/value-map continuation bridge. A Bank-01 side
+probe in fresh current-stack
 `/tmp/cabol-bank01-statehead-compile-20260717/bank-01-deposit.blaster`
 adapted the same TxInfo-list residual classifier: traces reduce the
 three final op-2 `txInfoInputsToListData.go` branches to
@@ -374,6 +389,20 @@ follow-up matcher-reducer `only-optimize` trace in
 `Spec`, prep-CEK `Prepared`, and `Obligations`, with no trace artifact.
 Keep those reducers as reusable support and keep Bank-10 on the
 branch-local value-map handoff.
+A later current-head baseline in
+`/tmp/cabol-bank10-direct-continuation-head-20260717/bank-10-transfer.blaster`
+rebuilt generated source, patched dependencies, `Spec`, prep-CEK
+`Prepared`, and `Obligations`, then timed out only in
+`CabolBlaster.Theorems` after 420s. The follow-up state-argument reducer
+for `cabolOptimizeSuccessState?` compiled in
+`/tmp/cabol-bank10-success-runsteps-statearg-compile-20260717`, and the
+matching theorem replay in
+`/tmp/cabol-bank10-success-runsteps-statearg-theorem-20260717/bank-10-transfer.blaster`
+again rebuilt through `Spec`, prep-CEK `Prepared`, and `Obligations`
+before timing out in `CabolBlaster.Theorems` after 420s. Keep this as
+reusable `isSuccessful` state-argument simplification support; the next
+useful Bank-10 probe is still below the selected native-asset/value-map
+continuation.
 
 ## Future target design notes
 
