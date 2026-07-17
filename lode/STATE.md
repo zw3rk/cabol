@@ -102,7 +102,19 @@
 > theorem, and Bank-10 at 121,957 bytes / 1,487 lines / 203 builtins with
 > a 402-line theorem. The generated theorem sources no longer expose the
 > prior private mapper `.go` anchors, so keep these cases on final
-> theorem/proof-search below the mapper boundary. A post-patch
+> theorem/proof-search below the mapper boundary. A same-workdir Bank-01
+> trace copy,
+> `CabolBlaster.TheoremsStructuralTrace20260717`, built and confirmed the
+> current residual no longer contains `txInfoInputsToListData.go`; it now
+> exposes concrete `ConstDataList [IsData.toData ...]` CEK values and
+> `UnMapData` continuations. A scratch-only generated-Blaster patch that
+> normalized CEK `VCon (Data (IsData.toData ...))` and
+> `VCon (ConstDataList [...])` through the existing `cabolKnownToData?`
+> materializer compiled `Blaster.Optimize.Rewriting.OptimizeApp`, but the
+> matching first-branch proof copy,
+> `CabolBlaster.TheoremsStructuralConstNormBlaster20260717`, still timed
+> out under 240s with no `.olean`. Do not productize that CEK constant-value
+> normalizer alone for Bank-01 closure. A post-patch
 > `nix develop -c make test-blaster-ctf-09-nix` regression still reports
 > `Valid` (`Theorems` 7.9s) with the mapper rewrite active. A fresh
 > 2026-07-17 Bank-10 current-run replay in
