@@ -77,7 +77,17 @@ branch arguments and the same twelve `UnMapData` sites. The matching
 deterministic proof copy still times out under 240s after `Prepared`
 (`/tmp/cabol-bank08-op2-runsteps-blaster-240-20260717.log`,
 `exit=124`) with no `.olean`, so the next hook is below the Bool-false
-`IfThenElse` branch-continuation/value-map scanner.
+`IfThenElse` branch-continuation/value-map scanner. A later 32-step
+trace in the same workspace cycles to bare `ifBoundOtherwiseError`
+states, and an explicit second lookup simplification reaches six
+`runSteps default (State.Return ... HeadList) 9753` goals
+(`/tmp/cabol-bank08-op2-runsteps32-ifbound2-trace-20260717.log`).
+Scratch-only generated optimizer variants that tried the existing
+state-head reducer from success-state simplification, and then raised
+the bounded `runSteps` reducer from 24 to 96, both timed out after
+prep-CEK `Prepared` with no `.olean`. Keep Bank-08 on a branch-local
+`HeadList` / value-map CEK scanner bridge; do not promote a generic
+state-head success rewrite or budget increase as closure.
 A fresh Bank-09 replay in
 `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 prep-CEK `Prepared`, and `Obligations`, then timed out only in

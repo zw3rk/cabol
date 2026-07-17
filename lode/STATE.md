@@ -5342,6 +5342,30 @@ after prep-CEK `Prepared` (`/tmp/cabol-bank08-op2-runsteps-blaster-240-20260717.
 source Blasterization, op-2 residual normalization, or shallow
 `cabolContinueValue` handling.
 
+2026-07-17 bank-08 deeper CEK/list-continuation probe: the same scratch
+workspace built `CabolBlaster.TheoremsOp2RunSteps32Trace20260717`
+(`/tmp/cabol-bank08-op2-runsteps32-trace-20260717.log`, `exit=0`),
+showing that sixteen more deterministic CEK unfolds cycle the six goals
+to bare `isSuccessful (ifBoundOtherwiseError ...)` states with one
+remaining `UnMapData` branch per goal. Explicitly simplifying that
+second lookup in
+`CabolBlaster.TheoremsOp2RunSteps32IfBound2Trace20260717` built
+(`/tmp/cabol-bank08-op2-runsteps32-ifbound2-trace-20260717.log`,
+`exit=0`) and exposes six `runSteps default (State.Return ... HeadList)
+9753` goals: the value has advanced from `IfThenElse` into the next
+list-builtin continuation over the serialized value-map scanner. A
+scratch-only generated optimizer patch that let `cabolOptimizeSuccessState?`
+try the existing state-head reducer on bare states still timed out under
+300s, and the same patch with the bounded `runSteps` reducer raised from
+24 to 96 also timed out under 360s, both after prep-CEK `Prepared` with
+no `.olean`
+(`/tmp/cabol-bank08-op2-runsteps32-blaster-statehead-300-20260717.log`,
+`/tmp/cabol-bank08-op2-runsteps32-blaster-statehead-limit96-360-20260717.log`).
+Do not productize a generic state-head success rewrite or larger
+`runSteps` budget as Bank-08 closure; the remaining bridge is the
+branch-local `HeadList` / value-map CEK scanner back to the indexed
+asset source facts.
+
 2026-07-02 bank-02 follow-up: the source theorem keeps exact
 account-script input and account-script output counts, while the
 account datum-field predicates stay lower-bound (`COUNT AT LEAST 1`).

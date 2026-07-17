@@ -3438,6 +3438,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`/tmp/cabol-bank08-op2-runsteps-blaster-240-20260717.log`,
 > `exit=124`) with no `.olean`; keep the next Bank-08 hook below that
 > Bool-false branch continuation.
+> A later 32-step trace in the same scratch workspace reached bare
+> `ifBoundOtherwiseError` states, and a second explicit lookup
+> simplification reached six `runSteps default (State.Return ...
+> HeadList) 9753` goals
+> (`/tmp/cabol-bank08-op2-runsteps32-ifbound2-trace-20260717.log`).
+> Scratch-only generated optimizer probes that tried the existing
+> state-head reducer from success-state simplification, and then raised
+> the bounded `runSteps` reducer from 24 to 96, both timed out after
+> prep-CEK `Prepared` with no `.olean`; do not promote those generic
+> changes as Bank-08 closure. The remaining Bank-08 gap is the
+> branch-local `HeadList` / value-map CEK scanner back to indexed asset
+> source facts.
 > Bank-09, bank-10, and the bank-11..13 cheque fixtures now carry their
 > remaining obvious runtime-guard witnesses in source; bank-12
 > `Spec`/`Obligations` verifies the new owner-hash witness, but a
