@@ -335,6 +335,16 @@ instrumented the `UnMapData` evaluator and bounded-asset reducers but
 timed out before any probe hit or theorem artifact. Do not spend the
 next Bank-10 pass on a standalone `HeadList (TailList dbi_n)` reducer
 without new trace evidence.
+A throwaway Bank-10 compiler-profile experiment in
+`/tmp/cabol-bank10-inline-bounded-20260717/bank-10-transfer.blaster`
+disabled repeated bounded-asset lookup sharing and removed the generated
+`voab_lookup_fn` / `voab_lookup_pairs` shape from the source-level
+obligation. The regenerated project built through `Spec`, prep-CEK
+`Prepared`, `Obligations`, and `CabolBlaster.Optimize`, but full
+`CabolBlaster.Theorems` still timed out after the 1200s cap with no
+`Theorems.olean`. The temporary CABOL knob was backed out; do not
+productize a Bank-10 inline-bounded-lookup Make target without a deeper
+continuation bridge.
 A 2026-07-17
 worktree audit found no committed Blaster
 branch ahead of this worktree; the clean `cabol-blaster-master` sibling

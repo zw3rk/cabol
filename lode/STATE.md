@@ -390,6 +390,20 @@
 > `HeadList (TailList dbi_n)` / bounded-asset reducer without new trace
 > evidence. Bank-10 remains on the branch-local higher-order value-map
 > thunk feeding the selected `UnMapData` sites.
+> A later throwaway CABOL compiler-profile experiment in
+> `/tmp/cabol-bank10-inline-bounded-20260717/bank-10-transfer.blaster`
+> disabled the repeated bounded-asset lookup sharing that normally emits
+> `voab_lookup_fn`. The regenerated Bank-10 project built generated
+> source, patched dependencies, `Spec`, prep-CEK `Prepared`,
+> `Obligations`, and `CabolBlaster.Optimize`; the source-level theorem
+> obligation was fully open-coded for bounded value scans and no longer
+> contained `voab_lookup_fn` / `voab_lookup_pairs`. The full
+> `CabolBlaster.Theorems` replay still timed out after the configured
+> 1200s cap with no `Theorems.olean`, so the temporary compiler knob was
+> backed out and should not be productized as a Bank-10 Make profile.
+> This rules out repeated bounded-lookup sharing as the sole Bank-10
+> blocker; keep the next pass below the selected native-asset/value-map
+> continuation.
 > A 2026-07-17 Bank-01 side probe then used the same theorem-local
 > TxInfo-list residual classifier. In the preserved
 > `/tmp/cabol-bank01-current-20260716b/bank-01-deposit.blaster`

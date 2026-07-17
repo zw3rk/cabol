@@ -347,6 +347,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `HeadList (TailList dbi_n)` / bounded-asset reducer without new trace
 > evidence. Bank-10 remains on the branch-local higher-order value-map
 > thunk feeding the selected `UnMapData` sites.
+> A later throwaway compiler-profile experiment in
+> `/tmp/cabol-bank10-inline-bounded-20260717/bank-10-transfer.blaster`
+> disabled repeated bounded-asset lookup sharing, removing the generated
+> `voab_lookup_fn` / `voab_lookup_pairs` shape and open-coding the
+> bounded value scans in the source-level theorem obligation. The replay
+> built generated source, patched dependencies, `Spec`, prep-CEK
+> `Prepared`, `Obligations`, and `CabolBlaster.Optimize`, but full
+> `CabolBlaster.Theorems` still timed out after the 1200s cap with no
+> `Theorems.olean`. The temporary CABOL knob was backed out; do not add a
+> Bank-10 Make profile for bounded-lookup inlining unless new evidence
+> shows it composes with a deeper continuation bridge.
 > A same-day Bank-01 side probe adapted the Bank-10 TxInfo-list residual
 > classifier. In
 > `/tmp/cabol-bank01-current-20260716b/bank-01-deposit.blaster`,
