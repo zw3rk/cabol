@@ -507,7 +507,19 @@
 > the same Step66 proof copy timed out under 300s with no `.olean`
 > (`/tmp/cabol-bank10-step66-dataeq-blaster-300-20260717.log`,
 > `exit=124`). Treat both as negative Step66 evidence, not productizable
-> closure.
+> closure. A follow-up generated-only `cabolWhnfDispatchValue` probe in
+> `/tmp/cabol-bank10-step66-return-bridge-20260717/bank-10-transfer.blaster`
+> normalized `VCon (Const.Data (IsData.toData ...))` through
+> `cabolKnownToData?`. The patched optimizer rebuilt
+> (`/tmp/cabol-bank10-step66-return-bridge-opt-20260717.log`, `exit=0`),
+> but `CabolBlaster.TheoremsContinueStep66IfBoundSimpBlaster` still timed
+> out under 300s with no `.olean`
+> (`/tmp/cabol-bank10-step66-return-bridge-blaster-300-20260717.log`,
+> `exit=124`). The successful trace target kept the same
+> `ifBoundOtherwiseError` stack ending below `HeadList` / `TailList`,
+> `EqualsData`, and `LeftApplicationToTerm (Var "dbi_8")`, so do not
+> productize value-dispatch `KnownToData` normalization without a new
+> trace that changes that boundary.
 > A later throwaway CABOL compiler-profile experiment in
 > `/tmp/cabol-bank10-inline-bounded-20260717/bank-10-transfer.blaster`
 > disabled the repeated bounded-asset lookup sharing that normally emits

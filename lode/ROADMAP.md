@@ -773,7 +773,17 @@ rewrite compiled (`/tmp/cabol-bank10-step66-dataeq-opt-20260717.log`,
 `.olean` (`/tmp/cabol-bank10-step66-dataeq-blaster-300-20260717.log`,
 `exit=124`). Do not promote either helper as closure unless a future
 trace shows the final `EqualsData` / `LeftApplicationToTerm`
-continuation actually reduces.
+continuation actually reduces. A later generated-only
+`cabolWhnfDispatchValue` probe normalized
+`VCon (Const.Data (IsData.toData ...))` through `cabolKnownToData?` in
+`/tmp/cabol-bank10-step66-return-bridge-20260717/bank-10-transfer.blaster`.
+The patched optimizer rebuilt, and the Step66 trace target still built,
+but `CabolBlaster.TheoremsContinueStep66IfBoundSimpBlaster` again timed
+out under 300s with no `.olean`
+(`/tmp/cabol-bank10-step66-return-bridge-blaster-300-20260717.log`,
+`exit=124`). The trace retained the same `ifBoundOtherwiseError`
+builtin-frame boundary, so do not productize value-dispatch
+`KnownToData` normalization as Bank-10 closure.
 
 ## Future target design notes
 

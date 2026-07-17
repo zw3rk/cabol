@@ -555,7 +555,22 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`/tmp/cabol-bank10-step66-dataeq-blaster-300-20260717.log`,
 > `exit=124`). Do not promote either helper as Bank-10 closure without a
 > new trace showing the final `EqualsData` / `LeftApplicationToTerm`
-> continuation actually reduces.
+> continuation actually reduces. A follow-up scratch in
+> `/tmp/cabol-bank10-step66-return-bridge-20260717/bank-10-transfer.blaster`
+> made `cabolWhnfDispatchValue` normalize
+> `VCon (Const.Data (IsData.toData ...))` through `cabolKnownToData?`.
+> The patched optimizer rebuilt
+> (`/tmp/cabol-bank10-step66-return-bridge-opt-20260717.log`, `exit=0`),
+> and the Step66 trace target still built, but
+> `CabolBlaster.TheoremsContinueStep66IfBoundSimpBlaster` timed out under
+> 300s with no `.olean`
+> (`/tmp/cabol-bank10-step66-return-bridge-blaster-300-20260717.log`,
+> `exit=124`). The trace
+> (`/tmp/cabol-bank10-step66-return-bridge-simptrace-180-20260717.log`)
+> retained the same `ifBoundOtherwiseError` stack with `HeadList` /
+> `TailList`, `EqualsData`, and `LeftApplicationToTerm (Var "dbi_8")`.
+> Treat value-dispatch `KnownToData` normalization as another negative
+> Step66 probe unless a future hook changes that continuation shape.
 > Restoring singleton output-tail splitting, scratch disabling of
 > `runSteps.match_1` conditional distribution, and TxInfo residual-state
 > normalization changes are ruled out as standalone CTF closure paths;
