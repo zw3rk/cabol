@@ -5361,10 +5361,14 @@ try the existing state-head reducer on bare states still timed out under
 no `.olean`
 (`/tmp/cabol-bank08-op2-runsteps32-blaster-statehead-300-20260717.log`,
 `/tmp/cabol-bank08-op2-runsteps32-blaster-statehead-limit96-360-20260717.log`).
-Do not productize a generic state-head success rewrite or larger
-`runSteps` budget as Bank-08 closure; the remaining bridge is the
-branch-local `HeadList` / value-map CEK scanner back to the indexed
-asset source facts.
+A follow-up `blaster (only-optimize: 1) (verbose: 1); trace_state;
+admit` diagnostic at the same post-lookup boundary also timed out after
+420s with no trace output
+(`/tmp/cabol-bank08-op2-runsteps32-ifbound2-onlyopt-trace-420-20260717.log`).
+Do not productize a generic state-head success rewrite, larger
+`runSteps` budget, or full-expression only-optimize tracing as Bank-08
+closure; the remaining bridge is the branch-local `HeadList` /
+value-map CEK scanner back to the indexed asset source facts.
 
 2026-07-02 bank-02 follow-up: the source theorem keeps exact
 account-script input and account-script output counts, while the

@@ -3446,10 +3446,12 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > Scratch-only generated optimizer probes that tried the existing
 > state-head reducer from success-state simplification, and then raised
 > the bounded `runSteps` reducer from 24 to 96, both timed out after
-> prep-CEK `Prepared` with no `.olean`; do not promote those generic
-> changes as Bank-08 closure. The remaining Bank-08 gap is the
-> branch-local `HeadList` / value-map CEK scanner back to indexed asset
-> source facts.
+> prep-CEK `Prepared` with no `.olean`. A follow-up `only-optimize`
+> diagnostic at the same post-lookup boundary also timed out after 420s
+> with no trace output; do not promote those generic changes or
+> full-expression optimizer tracing as Bank-08 closure. The remaining
+> Bank-08 gap is the branch-local `HeadList` / value-map CEK scanner back
+> to indexed asset source facts.
 > Bank-09, bank-10, and the bank-11..13 cheque fixtures now carry their
 > remaining obvious runtime-guard witnesses in source; bank-12
 > `Spec`/`Obligations` verifies the new owner-hash witness, but a

@@ -85,9 +85,11 @@ states, and an explicit second lookup simplification reaches six
 Scratch-only generated optimizer variants that tried the existing
 state-head reducer from success-state simplification, and then raised
 the bounded `runSteps` reducer from 24 to 96, both timed out after
-prep-CEK `Prepared` with no `.olean`. Keep Bank-08 on a branch-local
-`HeadList` / value-map CEK scanner bridge; do not promote a generic
-state-head success rewrite or budget increase as closure.
+prep-CEK `Prepared` with no `.olean`. A follow-up `only-optimize`
+diagnostic at that post-lookup boundary also timed out after 420s with
+no trace output. Keep Bank-08 on a branch-local `HeadList` / value-map
+CEK scanner bridge; do not promote a generic state-head success rewrite,
+budget increase, or full-expression optimizer trace as closure.
 A fresh Bank-09 replay in
 `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 prep-CEK `Prepared`, and `Obligations`, then timed out only in
