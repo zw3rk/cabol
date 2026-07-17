@@ -169,6 +169,25 @@
 > Bank-10 pass should target the remaining resolved-`TxInInfo` /
 > private-worker value handoff, not broad `runSteps` success rewriting or
 > `whnf` normalization.
+> A follow-up runner patch now also recognizes serialized V3 `TxInInfo`
+> values when a concrete `UnConstrData`/second-field chain reaches
+> `txInInfoResolved.txOutValue`, projecting that resolved `TxOut` value as
+> `Data.Map txOutValue`. Fresh Bank-10 compile validation in
+> `/tmp/cabol-bank10-txininfo-valuemap-compile-20260717` rebuilt patched
+> `Blaster.Optimize.Rewriting.OptimizeApp` and `Blaster.Optimize.Basic`.
+> The matching theorem replay in
+> `/tmp/cabol-bank10-txininfo-valuemap-theorem-20260717/bank-10-transfer.blaster`
+> rebuilt generated source, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then still timed out only in `CabolBlaster.Theorems`
+> after the 420s cap. The copied Step12 trace rebuilt successfully
+> (`/tmp/cabol-bank10-txininfo-valuemap-step12-trace-20260717.log`) and
+> still shows the same four selected-branch `UnMapData` applications,
+> now behind higher-order `dbi_1 (dbi_2 dbi_n)` terms while nearby proof
+> assumptions already expose concrete `Data.Map tokenMap` matches. Keep
+> this as reusable proof support only. The next Bank-10 bridge is the
+> higher-order private-worker/value-map thunk feeding those `UnMapData`
+> sites, not another direct serialized `TxOut`/`TxInInfo` field
+> projection.
 > A 2026-07-17 Bank-01 side probe then used the same theorem-local
 > TxInfo-list residual classifier. In the preserved
 > `/tmp/cabol-bank01-current-20260716b/bank-01-deposit.blaster`

@@ -1151,8 +1151,11 @@ patch_proof_fastpath() {
      grep -qF "def cabolKeepCekEnvironmentAppCompact?" "$opt_app" && \
      grep -qF "def cabolKnownValueToData?" "$opt_app" && \
      grep -qF "def cabolKnownToDataTxOutValue?" "$opt_app" && \
+     grep -qF "def cabolKnownToDataTxInInfoResolvedValue?" "$opt_app" && \
      grep -qF "def cabolKnownDataMapPairs?" "$opt_app" && \
+     grep -qF "def cabolTermSecondConstrFieldSource?" "$opt_app" && \
      grep -qF "def cabolTermKnownTxOutValueData?" "$opt_app" && \
+     grep -qF "def cabolTermKnownTxInInfoResolvedValueData?" "$opt_app" && \
      grep -qF "def cabolBuiltinFunBDataName" "$opt_app" && \
      grep -qF "def cabolBuiltinFunLessThanIntegerName" "$opt_app" && \
      grep -qF "def cabolReducePlutusIntegerBuiltin?" "$opt_app" && \
@@ -1239,8 +1242,11 @@ patch_proof_fastpath() {
      grep -qF "def cabolKeepCekEnvironmentAppCompact?" "$opt_app" || \
      grep -qF "def cabolKnownValueToData?" "$opt_app" || \
      grep -qF "def cabolKnownToDataTxOutValue?" "$opt_app" || \
+     grep -qF "def cabolKnownToDataTxInInfoResolvedValue?" "$opt_app" || \
      grep -qF "def cabolKnownDataMapPairs?" "$opt_app" || \
+     grep -qF "def cabolTermSecondConstrFieldSource?" "$opt_app" || \
      grep -qF "def cabolTermKnownTxOutValueData?" "$opt_app" || \
+     grep -qF "def cabolTermKnownTxInInfoResolvedValueData?" "$opt_app" || \
      grep -qF "def cabolBuiltinFunBDataName" "$opt_app" || \
      grep -qF "def cabolBuiltinFunLessThanIntegerName" "$opt_app" || \
      grep -qF "def cabolReducePlutusIntegerBuiltin?" "$opt_app" || \
@@ -2194,6 +2200,16 @@ private def cabolKnownToDataTxOutValue? (d : Expr) : Option Expr :=
         none
   | none => none
 
+private def cabolKnownToDataTxInInfoResolvedValue? (d : Expr) : Option Expr :=
+  match cabolToDataApp? d with
+  | some (ty, input) =>
+      if cabolIsNamedType ty cabolV3TxInInfoTypeName then
+        let resolved := mkProj cabolV3TxInInfoTypeName 1 input
+        some (cabolMkDataMap (mkProj cabolTxOutTypeName 1 resolved))
+      else
+        none
+  | none => none
+
 private def cabolKnownDataMapPairs? (d : Expr) : Option Expr :=
   if cabolHasHead d cabolDataMapName then
     d.getAppArgs[0]?
@@ -2204,7 +2220,14 @@ private def cabolKnownDataMapPairs? (d : Expr) : Option Expr :=
           valueData.getAppArgs[0]?
         else
           none
-    | none => none
+    | none =>
+        match cabolKnownToDataTxInInfoResolvedValue? d with
+        | some valueData =>
+            if cabolHasHead valueData cabolDataMapName then
+              valueData.getAppArgs[0]?
+            else
+              none
+        | none => none
 
 private def cabolMkToData? (value : Expr) : TranslateEnvT (Option Expr) := do
   let ty ← whnf (← inferTypeEnv value)
@@ -3101,6 +3124,31 @@ private def cabolTermBuiltinAppArgsByName?
   | some b => if cabolHasHead b builtin then some args.toArray else none
   | none => none
 
+private def cabolTermSecondConstrFieldSource? (env term : Expr) : Option Expr :=
+  match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunHeadListName with
+  | some headArgs =>
+      if headArgs.size == 1 then
+        match cabolTermBuiltinAppArgsByName? env headArgs[0]! cabolBuiltinFunTailListName with
+        | some tailArgs =>
+            if tailArgs.size == 1 then
+              match cabolTermBuiltinAppArgsByName? env tailArgs[0]! cabolBuiltinFunSndPairName with
+              | some sndArgs =>
+                  if sndArgs.size == 1 then
+                    match cabolTermBuiltinAppArgsByName?
+                        env sndArgs[0]! cabolBuiltinFunUnConstrDataName with
+                    | some constrArgs =>
+                        if constrArgs.size == 1 then some constrArgs[0]! else none
+                    | none => none
+                  else
+                    none
+              | none => none
+            else
+              none
+        | none => none
+      else
+        none
+  | none => none
+
 mutual
 private partial def cabolTermKnownData? (env term : Expr) : Option Expr :=
   match cabolTermConst? term with
@@ -3121,7 +3169,10 @@ private partial def cabolTermKnownData? (env term : Expr) : Option Expr :=
                     match cabolExprListCons? xs with
                     | some (head, _) => some head
                     | none => none
-                | none => cabolTermKnownTxOutValueData? env term
+                | none =>
+                    match cabolTermKnownTxInInfoResolvedValueData? env term with
+                    | some d => some d
+                    | none => cabolTermKnownTxOutValueData? env term
               else
                 none
           | none =>
@@ -3163,33 +3214,23 @@ private partial def cabolTermKnownData? (env term : Expr) : Option Expr :=
                           | none => none
 
 private partial def cabolTermKnownTxOutValueData? (env term : Expr) : Option Expr :=
-  match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunHeadListName with
-  | some headArgs =>
-      if headArgs.size == 1 then
-        match cabolTermBuiltinAppArgsByName? env headArgs[0]! cabolBuiltinFunTailListName with
-        | some tailArgs =>
-            if tailArgs.size == 1 then
-              match cabolTermBuiltinAppArgsByName? env tailArgs[0]! cabolBuiltinFunSndPairName with
-              | some sndArgs =>
-                  if sndArgs.size == 1 then
-                    match cabolTermBuiltinAppArgsByName?
-                        env sndArgs[0]! cabolBuiltinFunUnConstrDataName with
-                    | some constrArgs =>
-                        if constrArgs.size == 1 then
-                          match cabolTermKnownData? env constrArgs[0]! with
-                          | some d => cabolKnownToDataTxOutValue? d
-                          | none => none
-                        else
-                          none
-                    | none => none
-                  else
-                    none
-              | none => none
-            else
-              none
-        | none => none
-      else
-        none
+  match cabolTermSecondConstrFieldSource? env term with
+  | some source =>
+      match cabolTermKnownData? env source with
+      | some d => cabolKnownToDataTxOutValue? d
+      | none => none
+  | none => none
+
+private partial def cabolTermKnownTxInInfoResolvedValueData?
+    (env term : Expr) : Option Expr :=
+  match cabolTermSecondConstrFieldSource? env term with
+  | some resolvedTxOutData =>
+      match cabolTermSecondConstrFieldSource? env resolvedTxOutData with
+      | some txInInfoData =>
+          match cabolTermKnownData? env txInInfoData with
+          | some d => cabolKnownToDataTxInInfoResolvedValue? d
+          | none => none
+      | none => none
   | none => none
 
 private partial def cabolTermKnownPair? (env term : Expr) : Option (Expr × Expr) :=

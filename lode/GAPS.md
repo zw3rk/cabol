@@ -147,6 +147,23 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > resolved-`TxInInfo` / private-worker native-asset value-map handoff, not
 > missing source Blasterization, broad `runSteps` success rewriting, or
 > `whnf` normalization.
+> A follow-up runner patch recognizes the direct serialized
+> `TxInInfo -> txInInfoResolved.txOutValue` path and returns
+> `Data.Map txOutValue` for that resolved output value. Fresh Bank-10
+> compile validation in
+> `/tmp/cabol-bank10-txininfo-valuemap-compile-20260717` rebuilt patched
+> `OptimizeApp`/`Basic`; the theorem replay in
+> `/tmp/cabol-bank10-txininfo-valuemap-theorem-20260717/bank-10-transfer.blaster`
+> rebuilt generated source, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` after
+> 420s. The copied Step12 trace rebuilt successfully in
+> `/tmp/cabol-bank10-txininfo-valuemap-step12-trace-20260717.log` and
+> still shows the same four selected-branch `UnMapData` applications,
+> with the arguments hidden behind higher-order `dbi_1 (dbi_2 dbi_n)`
+> value-map thunks while nearby hypotheses already expose concrete
+> `Data.Map tokenMap` matches. Keep this as reusable proof support only;
+> the next Bank-10 bridge is the higher-order private-worker/value-map
+> thunk, not another direct serialized `TxOut`/`TxInInfo` projection.
 > A same-day Bank-01 side probe adapted the Bank-10 TxInfo-list residual
 > classifier. In
 > `/tmp/cabol-bank01-current-20260716b/bank-01-deposit.blaster`,

@@ -149,6 +149,23 @@ these as reusable proof support, not Bank-10 closure. The next Bank-10
 work should target the resolved-`TxInInfo` / private-worker value-map
 handoff rather than broad `runSteps` success rewriting or `whnf`
 normalization.
+A follow-up runner patch now recognizes the direct serialized
+`TxInInfo -> txInInfoResolved.txOutValue` path as `Data.Map txOutValue`.
+Fresh Bank-10 compile validation in
+`/tmp/cabol-bank10-txininfo-valuemap-compile-20260717` rebuilt patched
+`OptimizeApp`/`Basic`; the theorem replay in
+`/tmp/cabol-bank10-txininfo-valuemap-theorem-20260717/bank-10-transfer.blaster`
+rebuilt generated source, `Spec`, prep-CEK `Prepared`, and
+`Obligations`, then still timed out only in `CabolBlaster.Theorems`
+after 420s. The copied Step12 trace
+`/tmp/cabol-bank10-txininfo-valuemap-step12-trace-20260717.log` rebuilt
+and showed the residual unchanged at the four selected-branch
+`UnMapData` applications, now clearly behind higher-order
+`dbi_1 (dbi_2 dbi_n)` value-map thunks while surrounding assumptions
+already reduce to concrete `Data.Map tokenMap` matches. Keep this as
+proof support only. The next Bank-10 work should target that
+higher-order private-worker/value-map thunk, not another direct
+serialized `TxOut`/`TxInInfo` projection.
 A 2026-07-17
 worktree audit found no committed Blaster
 branch ahead of this worktree; the clean `cabol-blaster-master` sibling
