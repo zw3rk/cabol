@@ -378,7 +378,13 @@ scratch `CabolBlaster.TheoremsBank05SimpAllProof` copy kept the admitted
 `blaster (timeout: 10)`, but it still timed out under 300s after
 `Prepared`; the `simp`/`simp_all` traces both remain at six
 `match applied_bank_05_misconfiguration_fake_config_defect.prop ...`
-goals, so final pre-normalization is not Bank-05 closure.
+goals, so final pre-normalization is not Bank-05 closure. A follow-up
+same-workspace redeemer-field split built
+`CabolBlaster.TheoremsBank05RedeemerTrace` and produced
+`TheoremsBank05RedeemerTrace.olean`, but the matching strict
+`CabolBlaster.TheoremsBank05RedeemerProof` copy exited 124 under a 420s
+cap with no proof `.olean`; redeemer-field splitting alone is not
+Bank-05 closure.
 A fresh 2026-07-16 HEAD-stack Bank-07 replay in
 `/tmp/cabol-bank07-head-current-20260716` rebuilt patched Blaster
 dependencies, `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed
@@ -5546,7 +5552,13 @@ dependencies.
   cap after replaying `Prepared`; the trace shape remains six
   `match applied_bank_05_misconfiguration_fake_config_defect.prop ...`
   goals. Keep Bank-05 on deeper final theorem/proof-search work, not
-  final pre-normalization.
+  final pre-normalization. A later redeemer-field split scratch in the
+  same preserved workspace built `CabolBlaster.TheoremsBank05RedeemerTrace`
+  and produced `TheoremsBank05RedeemerTrace.olean`, but the matching
+  `CabolBlaster.TheoremsBank05RedeemerProof` strict copy exited 124
+  under a 420s cap after replaying `Prepared`, with no proof `.olean`.
+  Do not promote redeemer-field splitting alone as Bank-05 closure; the
+  next useful path needs a smaller residual theorem/proof bridge.
   A later bank-11 source-pruning pass removed proof-only
   config-reference, victim-owner mirror, attacker-key mirror, and
   bank-continuation-lovelace assumptions plus matching unused metadata,

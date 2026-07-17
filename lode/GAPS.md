@@ -467,7 +467,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > both remain at six `match
 > applied_bank_05_misconfiguration_fake_config_defect.prop ...` goals.
 > Do not spend another Bank-05 pass on final `simp`/`simp_all`
-> pre-normalization alone. A scratch Bank-01
+> pre-normalization alone. A same-workspace Bank-05 redeemer-field split
+> probe built `CabolBlaster.TheoremsBank05RedeemerTrace` and produced
+> `TheoremsBank05RedeemerTrace.olean` plus a 4,665-line trace, but the
+> matching strict `CabolBlaster.TheoremsBank05RedeemerProof` copy exited
+> 124 under a 420s cap after replaying `Prepared`, with no proof
+> `.olean`. Do not productize redeemer-field splitting alone as Bank-05
+> closure; the remaining work is a smaller residual theorem/proof
+> bridge. A scratch Bank-01
 > `ifBoundOtherwiseError.match_1` / direct-app reducer compiled, but
 > direct `CabolBlaster.Optimize` still
 > timed out after 300s with no `Optimize.olean`; it reduced only the narrow
@@ -3134,7 +3141,11 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > are both 6,915 lines and leave the same six `match
 > applied_bank_05_misconfiguration_fake_config_defect.prop ...` goals,
 > so final `simp`/`simp_all` pre-normalization is not the next Bank-05
-> closure bridge.
+> closure bridge. A follow-up `CabolBlaster.TheoremsBank05RedeemerTrace`
+> scratch split the five declared redeemer fields and built a trace
+> artifact, but the real `CabolBlaster.TheoremsBank05RedeemerProof` copy
+> still timed out under 420s with no `.olean`; redeemer-field splitting
+> is trace evidence only, not Bank-05 closure.
 > Bank-08 now carries the same account-balance transition
 > witnesses and still times out in `CabolBlaster.Theorems` after 300s.
 > A later bank-08 source-pruning pass removed proof-only config,

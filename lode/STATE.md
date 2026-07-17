@@ -534,7 +534,15 @@
 > `simp`/`simp_all` traces both remain at six `match
 > applied_bank_05_misconfiguration_fake_config_defect.prop ...` goals.
 > Do not promote final `simp`/`simp_all` pre-normalization as a Bank-05
-> closure path. A scratch
+> closure path. A follow-up same-workspace Bank-05 redeemer-field split
+> trace (`CabolBlaster.TheoremsBank05RedeemerTrace`) built in the
+> preserved current-stack workspace and materialized the five declared
+> redeemer fields plus normalized indexed datum/lovelace facts, but the
+> matching `CabolBlaster.TheoremsBank05RedeemerProof` copy with the real
+> `blaster (timeout: 10)` tail exited 124 under a 420s cap and produced
+> no proof `.olean`. Do not productize redeemer-field splitting alone as
+> Bank-05 closure; the remaining work is still a smaller final theorem
+> bridge below the residual. A scratch
 > `ifBoundOtherwiseError.match_1` / direct-app reducer compiled in the
 > Bank-01 workspace, but direct `CabolBlaster.Optimize` still timed out
 > after 300s with no `Optimize.olean`; the narrow matcher count dropped,
@@ -4410,6 +4418,21 @@ replaced `trace_state; admit` with `blaster (timeout: 10)`, but
 shell cap after replaying `Prepared`, with no
 `TheoremsBank05SimpAllProof.olean`. Keep Bank-05 on deeper final
 theorem/proof-search work, not final `simp`/`simp_all` pre-normalization.
+
+2026-07-17 Bank-05 redeemer-field split proof probe: a follow-up scratch
+`CabolBlaster.TheoremsBank05RedeemerTrace` copy in
+`/tmp/cabol-bank05-current-20260716/bank-05-misconfiguration.blaster`
+split `BANK-REDEEMER` fields `[0..4]` and built quickly, producing
+`TheoremsBank05RedeemerTrace.olean`; the trace log has 4,665 lines and
+shows materialized attacker address, fake-account balance,
+bank-lovelace-after, bank-lovelace-before, withdrawn-lovelace, and
+normalized indexed datum/lovelace facts. The matching
+`CabolBlaster.TheoremsBank05RedeemerProof` copy replaced
+`trace_state; admit` with `blaster (timeout: 10)`, but
+`/tmp/cabol-bank05-redeemer-proof-20260717.log` exited 124 under a 420s
+shell cap after replaying `Prepared`, with no
+`TheoremsBank05RedeemerProof.olean`. The redeemer split is useful trace
+evidence only; do not promote it as a standalone Bank-05 proof fix.
 
 2026-07-01 bank-00/bank-01/bank-05/bank-07/bank-08/bank-09 follow-up:
 reusing the same residualized prep profile, bank-00, bank-01, bank-05,
