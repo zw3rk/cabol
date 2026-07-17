@@ -69,7 +69,15 @@ in the same scratch workspace also timed out after reaching prep-CEK
 (`/tmp/cabol-bank08-op2-unfold-tail-onlyopt-trace-20260717.log`,
 `exit=124`) with no trace artifact or `.olean`. Keep the next Bank-08
 pass below the Bool-false CEK/value-map tail, not on op-2 null-list or
-mapper recovery.
+mapper recovery. A follow-up theorem-local trace in the same workspace
+unfolds `cabolContinueValue` and then four deterministic CEK
+`runSteps`/`step` layers: the six goals become direct
+`runSteps ... 9781` states headed by `VBuiltin IfThenElse` with delayed
+branch arguments and the same twelve `UnMapData` sites. The matching
+deterministic proof copy still times out under 240s after `Prepared`
+(`/tmp/cabol-bank08-op2-runsteps-blaster-240-20260717.log`,
+`exit=124`) with no `.olean`, so the next hook is below the Bool-false
+`IfThenElse` branch-continuation/value-map scanner.
 A fresh Bank-09 replay in
 `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 prep-CEK `Prepared`, and `Obligations`, then timed out only in
@@ -501,7 +509,13 @@ patched `OptimizeApp`, `Spec`, prep-CEK `Prepared`, `Obligations`, and
 `CabolBlaster.Optimize`, but warmed `CabolBlaster.Theorems` still exits
 124 after the full 1200s cap with no `Theorems.olean`. Keep Bank-08 open
 as final theorem/proof-search work, not shallow mapper/residual
-normalization.
+normalization. A same-day theorem-local Bool-false continuation trace in
+`/tmp/cabol-bank08-op2-unfold-tail-20260717/bank-08-self-collision.blaster`
+gets past `cabolContinueValue` and four CEK `runSteps`/`step` layers to
+six `runSteps ... 9781` goals headed by `VBuiltin IfThenElse` with
+delayed branch arguments and twelve `UnMapData` sites; the deterministic
+proof copy still times out under 240s with no `.olean`, so Bank-08 now
+needs a branch-continuation/value-map scanner bridge.
 A fresh non-reused 2026-07-16 Bank-09 current-stack strict replay in
 `/tmp/cabol-bank09-current-strict-20260716` rebuilt patched Blaster
 dependencies, `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed

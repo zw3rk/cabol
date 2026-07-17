@@ -50,7 +50,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`/tmp/cabol-bank08-op2-unfold-tail-onlyopt-trace-20260717.log`,
 > `exit=124`) with no trace artifact or `.olean`. Bank-08's next useful
 > bridge is below that Bool-false CEK/value-map tail, not another mapper
-> residual normalizer or op-2 null-list pass. A
+> residual normalizer or op-2 null-list pass. A follow-up trace in the
+> same scratch workspace unfolds `cabolContinueValue` and four CEK
+> `runSteps`/`step` layers, moving the six goals to direct
+> `runSteps ... 9781` states headed by `VBuiltin IfThenElse` with delayed
+> branch arguments and the same twelve `UnMapData` sites. The matching
+> deterministic proof copy still times out under 240s after `Prepared`
+> (`/tmp/cabol-bank08-op2-runsteps-blaster-240-20260717.log`,
+> `exit=124`) with no `.olean`, so the remaining Bank-08 bridge is below
+> the Bool-false `IfThenElse` branch-continuation/value-map scanner. A
 > fresh Bank-09 replay in `/tmp/cabol-bank09-structural-full-20260717`
 > likewise rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then
 > timed out only in `CabolBlaster.Theorems` after the 1200s cap with no
@@ -3418,7 +3426,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > after `Prepared`
 > (`/tmp/cabol-bank08-op2-unfold-tail-blaster-180-20260717.log`). The next
 > useful Bank-08 bridge must consume that CEK/value-map tail and connect
-> the selected scanner to the indexed token source facts.
+> the selected scanner to the indexed token source facts. A follow-up
+> `CabolBlaster.TheoremsOp2ContinueTrace20260717` trace in the same
+> workspace gets past `cabolContinueValue`, and
+> `CabolBlaster.TheoremsOp2RunStepsTrace20260717` unfolds four CEK
+> layers to six `runSteps ... 9781` goals headed by `VBuiltin
+> IfThenElse` with delayed branch arguments under the remaining
+> application/force stack. The deterministic proof copy
+> `CabolBlaster.TheoremsOp2RunStepsBlaster20260717` still timed out under
+> 240s after `Prepared`
+> (`/tmp/cabol-bank08-op2-runsteps-blaster-240-20260717.log`,
+> `exit=124`) with no `.olean`; keep the next Bank-08 hook below that
+> Bool-false branch continuation.
 > Bank-09, bank-10, and the bank-11..13 cheque fixtures now carry their
 > remaining obvious runtime-guard witnesses in source; bank-12
 > `Spec`/`Obligations` verifies the new owner-hash witness, but a

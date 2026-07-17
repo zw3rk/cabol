@@ -65,7 +65,15 @@
 > `exit=124`) and produced no trace artifact or `.olean`.
 > Bank-08's next useful bridge is below the Bool-false
 > `cabolContinueValue` CEK/value-map continuation, not op-2 null-list
-> normalization, mapper recovery, or source Blasterization. A fresh
+> normalization, mapper recovery, or source Blasterization. A follow-up
+> trace in the same workspace unfolds `cabolContinueValue` and four CEK
+> `runSteps`/`step` layers, moving the six goals to direct
+> `runSteps ... 9781` states headed by `VBuiltin IfThenElse` with delayed
+> branch arguments and the same twelve `UnMapData` sites. The matching
+> deterministic proof copy still times out under 240s after `Prepared`
+> (`/tmp/cabol-bank08-op2-runsteps-blaster-240-20260717.log`,
+> `exit=124`) with no `.olean`; the next Bank-08 hook is below that
+> Bool-false `IfThenElse` branch-continuation/value-map scanner. A fresh
 > Bank-09 replay in
 > `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 > prep-CEK `Prepared`, and `Obligations`, then timed out only in
@@ -5314,6 +5322,25 @@ This rules out another shallow op-2/null-list normalization pass as the
 Bank-08 closure; the next useful hook must consume the Bool-false
 `cabolContinueValue` tail and reify the selected value-map/`UnMapData`
 scanner back to the indexed native-asset source facts.
+
+2026-07-17 bank-08 Bool-false CEK continuation probe: continuing in the
+same scratch workspace, `CabolBlaster.TheoremsOp2ContinueTrace20260717`
+unfolded `cabolContinueValue` and built
+(`/tmp/cabol-bank08-op2-continue-trace-20260717.log`, `exit=0`), moving
+the six goals to direct `runSteps` states over `VCon Bool false` with no
+remaining `cabolContinueValue` terms and the same twelve `UnMapData`
+sites. A deterministic four-step CEK unfold trace,
+`CabolBlaster.TheoremsOp2RunStepsTrace20260717`, also built
+(`/tmp/cabol-bank08-op2-runsteps-trace-20260717.log`, `exit=0`) and
+exposed six `runSteps ... 9781` goals headed by `VBuiltin IfThenElse`
+with delayed branch arguments under the remaining application/force
+stack. The matching deterministic proof copy,
+`CabolBlaster.TheoremsOp2RunStepsBlaster20260717`, timed out under 240s
+after prep-CEK `Prepared` (`/tmp/cabol-bank08-op2-runsteps-blaster-240-20260717.log`,
+`exit=124`) with no `.olean`. Keep Bank-08 open below the Bool-false
+`IfThenElse` branch-continuation/value-map scanner; do not re-open
+source Blasterization, op-2 residual normalization, or shallow
+`cabolContinueValue` handling.
 
 2026-07-02 bank-02 follow-up: the source theorem keeps exact
 account-script input and account-script output counts, while the
