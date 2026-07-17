@@ -182,6 +182,22 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`/tmp/cabol-bank10-lamarg-mutual-optimize-20260717.log`). Do not
 > promote generic term-level beta recognition alone as the next Bank-10
 > bridge.
+> Two later local-only probes are also negative. A narrow
+> `cabolTermUnMapDataList?` second-field fallback compiled
+> `OptimizeApp`/`Basic` in
+> `/tmp/cabol-bank10-secondfield-compile-20260717`, but
+> `/tmp/cabol-bank10-secondfield-theorem-20260717/bank-10-transfer.blaster`
+> still rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then
+> timed out only in `CabolBlaster.Theorems` after 420s. A guarded
+> source-equality-map amount handoff compiled in
+> `/tmp/cabol-bank10-sourceeq-compile-20260717`, but
+> `/tmp/cabol-bank10-sourceeq-theorem-20260717/bank-10-transfer.blaster`
+> hit the same theorem-phase timeout. The copied Step12 trace
+> `/tmp/cabol-bank10-sourceeq-step12-trace-20260717.log` stayed unchanged
+> at the four selected-branch `UnMapData` sites (lines 2111, 2246, 2315,
+> and 2476), and no `Theorems.olean` was produced. Do not retry either
+> probe shape without new trace evidence; target the branch-local
+> higher-order value-map thunk.
 > A same-day Bank-01 side probe adapted the Bank-10 TxInfo-list residual
 > classifier. In
 > `/tmp/cabol-bank01-current-20260716b/bank-01-deposit.blaster`,

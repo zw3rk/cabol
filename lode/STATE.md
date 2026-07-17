@@ -207,6 +207,25 @@
 > (`/tmp/cabol-bank10-lamarg-mutual-optimize-20260717.log`). The beta
 > recognizer was not promoted; keep the next attempt on a more direct
 > branch-local value-map handoff or a smaller theorem-side bridge.
+> Two follow-up local probes are also ruled out and were not promoted.
+> A `cabolTermUnMapDataList?` second-field fallback compiled patched
+> `OptimizeApp`/`Basic` in
+> `/tmp/cabol-bank10-secondfield-compile-20260717`, but the fresh theorem
+> replay in
+> `/tmp/cabol-bank10-secondfield-theorem-20260717/bank-10-transfer.blaster`
+> rebuilt generated source, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` after
+> 420s. A source-equality-map amount handoff compiled in
+> `/tmp/cabol-bank10-sourceeq-compile-20260717`, but its theorem replay
+> in
+> `/tmp/cabol-bank10-sourceeq-theorem-20260717/bank-10-transfer.blaster`
+> hit the same theorem-phase timeout. The copied Step12 trace rebuilt
+> successfully as `/tmp/cabol-bank10-sourceeq-step12-trace-20260717.log`
+> and still shows the same four selected-branch `UnMapData` sites at
+> lines 2111, 2246, 2315, and 2476, with no `Theorems.olean`. Do not
+> spend the next pass on a standalone second-field `UnMapData` fallback
+> or source-equality-map amount handoff; the missing bridge remains the
+> branch-local higher-order value-map thunk itself.
 > A 2026-07-17 Bank-01 side probe then used the same theorem-local
 > TxInfo-list residual classifier. In the preserved
 > `/tmp/cabol-bank01-current-20260716b/bank-01-deposit.blaster`

@@ -180,6 +180,20 @@ also timed out only in `CabolBlaster.Theorems` after 420s, and
 (`/tmp/cabol-bank10-lamarg-mutual-optimize-20260717.log`). Do not spend
 the next pass on generic term-level beta recognition alone; target the
 specific branch-local value-map handoff or a smaller theorem-side bridge.
+A same-day second-field `UnMapData` fallback and source-equality-map
+amount handoff were also tested locally and not promoted. The second-field
+fallback compiled patched `OptimizeApp`/`Basic` in
+`/tmp/cabol-bank10-secondfield-compile-20260717`, but the theorem replay
+in `/tmp/cabol-bank10-secondfield-theorem-20260717/bank-10-transfer.blaster`
+still timed out only in `CabolBlaster.Theorems` after `Spec`, prep-CEK
+`Prepared`, and `Obligations`. The equality-map handoff compiled in
+`/tmp/cabol-bank10-sourceeq-compile-20260717`, but
+`/tmp/cabol-bank10-sourceeq-theorem-20260717/bank-10-transfer.blaster`
+hit the same theorem-phase timeout. The copied trace
+`/tmp/cabol-bank10-sourceeq-step12-trace-20260717.log` still has the
+same four selected-branch `UnMapData` sites at lines 2111, 2246, 2315,
+and 2476, with no `Theorems.olean`; keep the next pass on the
+branch-local higher-order value-map thunk itself.
 A 2026-07-17
 worktree audit found no committed Blaster
 branch ahead of this worktree; the clean `cabol-blaster-master` sibling
