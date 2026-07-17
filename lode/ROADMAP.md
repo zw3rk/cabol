@@ -71,7 +71,21 @@ with a 278-line generated theorem. An initial rerun exposed a raw
 canonical `PlutusCore.Data.PlutusCore.DataInternal.equalsData`, and the
 rerun reaches theorem proof-search. Keep Bank-00 on the post-alias
 output/data/value continuation bridge, not generated setup, obligations,
-source Blasterization, or raw `equalsData` name resolution. A post-patch
+source Blasterization, or raw `equalsData` name resolution. Fresh
+Bank-01, Bank-07, and Bank-10 replays under the same structural mapper
+profile in `/tmp/cabol-bank01-structural-full-20260717`,
+`/tmp/cabol-bank07-structural-full-20260717`, and
+`/tmp/cabol-bank10-structural-full-20260717` rebuilt generated source,
+patched Blaster dependencies, `Spec`, prep-CEK `Prepared`, and
+`Obligations`, then timed out only in `CabolBlaster.Theorems` after the
+1200s cap with no `Theorems.olean`. Bank-01 remains nonrecursive at
+86,899 bytes / 1,069 lines / 157 builtins with a 389-line theorem,
+Bank-07 at 142,939 bytes / 1,736 lines / 247 builtins with a 390-line
+theorem, and Bank-10 at 121,957 bytes / 1,487 lines / 203 builtins with
+a 402-line theorem. Their theorem sources no longer expose the prior
+private mapper `.go` anchors; keep all three on final theorem/proof
+search below the mapper boundary, not source Blasterization or mapper
+residual recovery. A post-patch
 `nix develop -c make test-blaster-ctf-09-nix` regression still reports
 `Valid` (`Theorems` 7.9s) with the mapper rewrite active. A fresh
 2026-07-17 Bank-10 replay in `/tmp/cabol-bank10-fresh-20260717`

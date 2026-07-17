@@ -67,7 +67,20 @@
 > rerun reached the theorem timeout. Keep Bank-00 classified as
 > post-alias theorem/proof-search over the output/data/value continuation,
 > not generated setup, obligations, source Blasterization, or raw
-> `equalsData` name resolution. A post-patch
+> `equalsData` name resolution. Fresh Bank-01, Bank-07, and Bank-10
+> replays under the same structural mapper profile in
+> `/tmp/cabol-bank01-structural-full-20260717`,
+> `/tmp/cabol-bank07-structural-full-20260717`, and
+> `/tmp/cabol-bank10-structural-full-20260717` rebuilt generated source,
+> patched Blaster dependencies, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` after the
+> 1200s cap with no `Theorems.olean`. Bank-01 remains nonrecursive at
+> 86,899 bytes / 1,069 lines / 157 builtins with a 389-line theorem,
+> Bank-07 at 142,939 bytes / 1,736 lines / 247 builtins with a 390-line
+> theorem, and Bank-10 at 121,957 bytes / 1,487 lines / 203 builtins with
+> a 402-line theorem. The generated theorem sources no longer expose the
+> prior private mapper `.go` anchors, so keep these cases on final
+> theorem/proof-search below the mapper boundary. A post-patch
 > `nix develop -c make test-blaster-ctf-09-nix` regression still reports
 > `Valid` (`Theorems` 7.9s) with the mapper rewrite active. A fresh
 > 2026-07-17 Bank-10 current-run replay in
