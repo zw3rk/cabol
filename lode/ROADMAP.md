@@ -53,7 +53,14 @@ under the same profile rebuilt `Spec`, prep-CEK `Prepared`, and
 bytes / 2,413 lines / 341 builtins. The generated theorem source no
 longer exposes the prior private V3 `txInfoInputsToListData.go` anchor,
 so keep the next Bank-08 pass below the mapper boundary in the
-post-mapper CEK/value tail. A post-patch
+post-mapper CEK/value tail. A fresh Bank-09 replay in
+`/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
+prep-CEK `Prepared`, and `Obligations`, then timed out only in
+`CabolBlaster.Theorems` after the 1200s cap with no `Theorems.olean`;
+it remains nonrecursive at 187,522 bytes / 2,263 lines / 317 builtins,
+and the generated theorem source no longer exposes the prior private V3
+input-list mapper anchor. Keep Bank-09 on post-mapper theorem-search
+work. A post-patch
 `nix develop -c make test-blaster-ctf-09-nix` regression still reports
 `Valid` (`Theorems` 7.9s) with the mapper rewrite active. A fresh
 2026-07-17 Bank-10 replay in `/tmp/cabol-bank10-fresh-20260717`
