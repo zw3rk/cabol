@@ -58,8 +58,14 @@ A projection-specific scratch trace in
 unfolds `applied_bank_08_self_collision_token_escape_defect.prop` and
 exposes six `cabolRunDataListOpResidual 9785 ... op=2` goals over the
 public V3 serialized input list, with twelve embedded `UnMapData` sites.
-Keep the next Bank-08 pass below the mapper boundary in the post-mapper
-CEK/value tail. A fresh Bank-09 replay in
+A follow-up theorem-local op-2 unfold trace in
+`/tmp/cabol-bank08-op2-unfold-tail-20260717/bank-08-self-collision.blaster`
+removes the direct op-2 residuals and leaves six
+`cabolContinueValue 9785 ... Bool false` goals plus the same twelve
+`UnMapData` sites; the matching proof copy still times out after
+`Prepared` under a warmed 180s cap. Keep the next Bank-08 pass below the
+Bool-false CEK/value-map tail, not on op-2 null-list or mapper recovery.
+A fresh Bank-09 replay in
 `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 prep-CEK `Prepared`, and `Obligations`, then timed out only in
 `CabolBlaster.Theorems` after the 1200s cap with no `Theorems.olean`;

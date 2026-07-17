@@ -51,8 +51,17 @@
 > unfolds `applied_bank_08_self_collision_token_escape_defect.prop` and
 > exposes six `cabolRunDataListOpResidual 9785 ... op=2` goals over the
 > public V3 serialized input list, with twelve embedded `UnMapData`
-> sites. Bank-08's next useful bridge is still below the mapper boundary
-> in the post-mapper CEK/value tail, not source Blasterization. A fresh
+> sites. A same-day theorem-local op-2 unfold scratch in
+> `/tmp/cabol-bank08-op2-unfold-tail-20260717/bank-08-self-collision.blaster`
+> built `CabolBlaster.TheoremsOp2UnfoldTailTrace20260717` and reduced the
+> trace to six `isSuccessful (cabolContinueValue 9785 ... Bool false)`
+> goals, zero direct `cabolRunDataListOpResidual` terms, and the same
+> twelve `UnMapData` sites. The matching
+> `CabolBlaster.TheoremsOp2UnfoldTailBlaster20260717` warmed replay timed
+> out after 180s (`exit=124`) after prep-CEK `Prepared`, with no `.olean`.
+> Bank-08's next useful bridge is below the Bool-false
+> `cabolContinueValue` CEK/value-map continuation, not op-2 null-list
+> normalization, mapper recovery, or source Blasterization. A fresh
 > Bank-09 replay in
 > `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 > prep-CEK `Prepared`, and `Obligations`, then timed out only in
@@ -5216,6 +5225,23 @@ out under a 300s shell cap after `Prepared`, with no
 nonempty residual success-proposition helper as Bank-08 closure; target
 the broader prepared CEK/value-output continuation tail or a smaller
 branch-local semantic bridge.
+
+2026-07-17 bank-08 theorem-local op-2 unfold tail probe: a scratch copy
+in `/tmp/cabol-bank08-op2-unfold-tail-20260717/bank-08-self-collision.blaster`
+changed only copied theorem modules. `CabolBlaster.TheoremsOp2UnfoldTailTrace20260717`
+unfolded `applied_bank_08_self_collision_token_escape_defect.prop` plus
+`PlutusCore.UPLC.PreProcess.cabolRunDataListOpResidual`; it built and
+logged `/tmp/cabol-bank08-op2-unfold-tail-trace-20260717.log` with six
+`isSuccessful (cabolContinueValue 9785 ... Bool false)` goals, zero
+direct `cabolRunDataListOpResidual` terms, twelve `UnMapData` sites, and
+22,667 lines. The matching theorem-local `blaster (timeout: 10)` copy,
+`CabolBlaster.TheoremsOp2UnfoldTailBlaster20260717`, warmed through
+`Prepared` but timed out under a 180s shell cap (`exit=124`) with no
+`.olean` (`/tmp/cabol-bank08-op2-unfold-tail-blaster-180-20260717.log`).
+This rules out another shallow op-2/null-list normalization pass as the
+Bank-08 closure; the next useful hook must consume the Bool-false
+`cabolContinueValue` tail and reify the selected value-map/`UnMapData`
+scanner back to the indexed native-asset source facts.
 
 2026-07-02 bank-02 follow-up: the source theorem keeps exact
 account-script input and account-script output counts, while the

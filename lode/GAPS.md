@@ -42,8 +42,12 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > 1200s cap with no `Theorems.olean`; it remains nonrecursive at 199,928
 > bytes / 2,413 lines / 341 builtins. The generated theorem source no
 > longer exposes the prior private V3 `txInfoInputsToListData.go` anchor,
-> so Bank-08's next useful bridge is below the mapper boundary in the
-> post-mapper CEK/value tail, not another mapper residual normalizer. A
+> and a same-day theorem-local op-2 unfold trace removes the direct
+> `cabolRunDataListOpResidual` layer while leaving six
+> `cabolContinueValue 9785 ... Bool false` goals and twelve `UnMapData`
+> sites. Bank-08's next useful bridge is below that Bool-false
+> CEK/value-map tail, not another mapper residual normalizer or op-2
+> null-list pass. A
 > fresh Bank-09 replay in `/tmp/cabol-bank09-structural-full-20260717`
 > likewise rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then
 > timed out only in `CabolBlaster.Theorems` after the 1200s cap with no
@@ -1053,10 +1057,19 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > unfolds `applied_bank_08_self_collision_token_escape_defect.prop` and
 > confirms six `cabolRunDataListOpResidual 9785 ... op=2` goals over the
 > public V3 serialized input list with twelve embedded `UnMapData` sites.
-> Keep Bank-08 on final theorem/proof-search work below the post-mapper
-> CEK/value tail, not mapper/residual normalization or source
-> Blasterization. The other open bank fixtures remain strict proof-closure
-> work over generated nonrecursive profiles.
+> A same-day theorem-local op-2 unfold scratch in
+> `/tmp/cabol-bank08-op2-unfold-tail-20260717/bank-08-self-collision.blaster`
+> built `CabolBlaster.TheoremsOp2UnfoldTailTrace20260717` and logged six
+> `isSuccessful (cabolContinueValue 9785 ... Bool false)` goals, zero
+> direct `cabolRunDataListOpResidual` terms, and the same twelve
+> `UnMapData` sites. The matching
+> `CabolBlaster.TheoremsOp2UnfoldTailBlaster20260717` proof warmed through
+> prep-CEK `Prepared` but timed out under 180s (`exit=124`) with no
+> `.olean`. Keep Bank-08 on final theorem/proof-search work below the
+> Bool-false `cabolContinueValue` value-map tail, not mapper/residual
+> normalization, op-2 null-list rewriting, or source Blasterization. The
+> other open bank fixtures remain strict proof-closure work over generated
+> nonrecursive profiles.
 > A fresh 2026-07-07 Bank-00 exact-one/unique-lovelace lowering run in
 > `/tmp/cabol-bank00-unique-lovelace/bank-00-core-invariant.blaster`
 > rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
@@ -3341,6 +3354,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > shallow op-2 nonempty residual helper as Bank-08 closure; the remaining
 > useful target is still the broader prepared CEK/value-output continuation
 > tail or a smaller branch-local semantic bridge.
+> A later theorem-local unfold tail probe confirms that target: unfolding
+> `cabolRunDataListOpResidual` removes the op-2 residual entirely but
+> leaves six Bool-false `cabolContinueValue 9785` success goals and twelve
+> `UnMapData` sites; the matching proof copy still timed out under 180s
+> after `Prepared`
+> (`/tmp/cabol-bank08-op2-unfold-tail-blaster-180-20260717.log`). The next
+> useful Bank-08 bridge must consume that CEK/value-map tail and connect
+> the selected scanner to the indexed token source facts.
 > Bank-09, bank-10, and the bank-11..13 cheque fixtures now carry their
 > remaining obvious runtime-guard witnesses in source; bank-12
 > `Spec`/`Obligations` verifies the new owner-hash witness, but a
