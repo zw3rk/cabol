@@ -135,6 +135,20 @@
 > timed out in `CabolBlaster.Theorems` after 420s. Treat this as reusable
 > `isSuccessful` state-argument simplification support only; Bank-10
 > remains on the branch-local native-asset/value-map continuation bridge.
+> A follow-up proof-fastpath patch now beta-reduces selected
+> `runSteps.match_1` branches with `headBeta'`, matching the style of the
+> other generated match reducers and exposing direct `runSteps` /
+> `step` redexes earlier. Fresh Bank-10 validation in
+> `/tmp/cabol-bank10-runsteps-match-beta-compile-20260717` rebuilt
+> patched `Blaster.Optimize.Rewriting.OptimizeApp` and
+> `Blaster.Optimize.Basic`; the theorem replay in
+> `/tmp/cabol-bank10-runsteps-match-beta-theorem-20260717/bank-10-transfer.blaster`
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then still
+> timed out in `CabolBlaster.Theorems` after 420s. The shared CTF
+> regression check `nix develop -c make test-blaster-ctf-09-nix` still
+> reports `Valid` (`Theorems` 6.5s) under the legacy list-case profile.
+> Treat branch beta-reduction as reusable runner simplification support,
+> not Bank-10 closure.
 > A 2026-07-17 Bank-01 side probe then used the same theorem-local
 > TxInfo-list residual classifier. In the preserved
 > `/tmp/cabol-bank01-current-20260716b/bank-01-deposit.blaster`

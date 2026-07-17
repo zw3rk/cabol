@@ -1076,6 +1076,8 @@ assert_contains "$proof_fastpath_opt_app" "def cabolReduceRunStepsMatchIfThenEls
 assert_contains "$proof_fastpath_opt_app" "if !cabolRunStepsMotiveReturnsState? motive then"
 assert_contains "$proof_fastpath_opt_app" "(mkAppN f (args.set! 2 thenState))"
 assert_contains "$proof_fastpath_opt_app" "(mkAppN f (args.set! 2 elseState))"
+assert_contains "$proof_fastpath_opt_app" "some (headBeta' (mkApp2 h fuel value))"
+assert_contains "$proof_fastpath_opt_app" "some (headBeta' (mkApp2 h (mkNatLit pred) state))"
 assert_contains "$proof_fastpath_opt_app" "partial def cabolReduceRunStepsMatchAppWhnf?"
 assert_contains "$proof_fastpath_opt_app" "partial def cabolReduceRunStepsApp?"
 assert_contains "$proof_fastpath_opt_app" "partial def cabolReduceEvaluateBuiltinFunctionMatchApp?"

@@ -5082,21 +5082,21 @@ partial def cabolReduceRunStepsMatchApp? (f : Expr) (args : Array Expr) : Option
     | some fuel, some state =>
         if cabolHasHead state cabolStateHaltName then
           match state.getAppArgs[0]?, args[3]? with
-          | some value, some h => some (mkApp2 h fuel value)
+          | some value, some h => some (headBeta' (mkApp2 h fuel value))
           | _, _ => none
         else if cabolHasHead state cabolStateErrorName then
           match args[4]? with
-          | some h => some (mkApp h fuel)
+          | some h => some (headBeta' (mkApp h fuel))
           | none => none
         else
           match cabolNatLit? fuel with
           | some 0 =>
               match args[5]? with
-              | some h => some (mkApp h state)
+              | some h => some (headBeta' (mkApp h state))
               | none => none
           | some (Nat.succ pred) =>
               match args[6]? with
-              | some h => some (mkApp2 h (mkNatLit pred) state)
+              | some h => some (headBeta' (mkApp2 h (mkNatLit pred) state))
               | none => none
           | none => none
     | _, _ => none

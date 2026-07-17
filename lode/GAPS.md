@@ -117,6 +117,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > in `CabolBlaster.Theorems` after 420s. Keep this as reusable
 > `isSuccessful` state-argument simplification support only, not Bank-10
 > closure.
+> A follow-up proof-fastpath patch beta-reduces selected
+> `runSteps.match_1` branch applications with `headBeta'`, allowing the
+> existing direct `runSteps` / `step` reducers to see recursive CEK redexes
+> sooner. Fresh Bank-10 validation in
+> `/tmp/cabol-bank10-runsteps-match-beta-compile-20260717` rebuilt
+> patched `OptimizeApp`/`Basic`; the matching theorem replay in
+> `/tmp/cabol-bank10-runsteps-match-beta-theorem-20260717/bank-10-transfer.blaster`
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then still
+> timed out in `CabolBlaster.Theorems` after 420s. The closed-profile
+> regression `nix develop -c make test-blaster-ctf-09-nix` still reports
+> `Valid` (`Theorems` 6.5s). Keep this as reusable runner simplification
+> support only, not Bank-10 closure.
 > A same-day Bank-01 side probe adapted the Bank-10 TxInfo-list residual
 > classifier. In
 > `/tmp/cabol-bank01-current-20260716b/bank-01-deposit.blaster`,
@@ -539,6 +551,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > runner now reduces `isSuccessful` state arguments with existing guarded
 > `runSteps` state reducers before unfolding, but Bank-10 remains
 > proof-search work below the native-asset/value-map continuation.
+> A later runSteps-match beta-reduction patch compiled on Bank-10 in
+> `/tmp/cabol-bank10-runsteps-match-beta-compile-20260717`, but the
+> theorem replay in
+> `/tmp/cabol-bank10-runsteps-match-beta-theorem-20260717/bank-10-transfer.blaster`
+> still timed out after rebuilding `Spec`, prep-CEK `Prepared`, and
+> `Obligations`; CTF-09 remained `Valid` under the legacy list-case
+> focused gate. Bank-10 is still below the branch-local value-map
+> continuation.
 > A fresh 2026-07-15 current-stack Bank-04 optimize
 > trace in
 > `/private/tmp/cabol-bank04-current-trace-20260715/bank-04-lifecycle.blaster`

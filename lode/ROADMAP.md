@@ -119,6 +119,18 @@ rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`. The latter still
 timed out in `CabolBlaster.Theorems` after 420s with no
 `Theorems.olean`, so treat these reducers as reusable CEK proof support,
 not Bank-01 closure.
+A follow-up proof-fastpath patch now beta-reduces selected
+`runSteps.match_1` branches with `headBeta'`, so already-generated
+recursive CEK branches expose direct `runSteps` / `step` redexes earlier.
+Fresh Bank-10 validation in
+`/tmp/cabol-bank10-runsteps-match-beta-compile-20260717` rebuilt patched
+`OptimizeApp`/`Basic`; the theorem replay in
+`/tmp/cabol-bank10-runsteps-match-beta-theorem-20260717/bank-10-transfer.blaster`
+rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then still timed
+out in `CabolBlaster.Theorems` after 420s. The shared regression check
+`nix develop -c make test-blaster-ctf-09-nix` still reports `Valid`
+(`Theorems` 6.5s) under the legacy list-case profile. Keep this as
+runner simplification support, not Bank-10 closure.
 A 2026-07-17
 worktree audit found no committed Blaster
 branch ahead of this worktree; the clean `cabol-blaster-master` sibling
@@ -403,6 +415,14 @@ before timing out in `CabolBlaster.Theorems` after 420s. Keep this as
 reusable `isSuccessful` state-argument simplification support; the next
 useful Bank-10 probe is still below the selected native-asset/value-map
 continuation.
+A later beta-reduced `runSteps.match_1` patch compiled in
+`/tmp/cabol-bank10-runsteps-match-beta-compile-20260717`, but the
+matching theorem replay in
+`/tmp/cabol-bank10-runsteps-match-beta-theorem-20260717/bank-10-transfer.blaster`
+again rebuilt through `Spec`, prep-CEK `Prepared`, and `Obligations`
+before timing out in `CabolBlaster.Theorems` after 420s. CTF-09 remains
+`Valid` with the focused legacy list-case gate, so the support is not a
+CTF-profile regression.
 
 ## Future target design notes
 
