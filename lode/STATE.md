@@ -493,6 +493,21 @@
 > `exit=124`) with no `.olean`. Do not productize that branch-local
 > value-map thunk helper as Bank-10 closure; the actionable boundary
 > remains the deeper builtin-frame continuation below Step42/Step66.
+> Two follow-up generated-only Step66 probes in the same current-run
+> workspace also failed to close that boundary. A direct
+> `ifBoundOtherwiseError` success-state reducer compiled
+> (`/tmp/cabol-bank10-step66-direct-ifbound-opt-20260717.log`,
+> `exit=0`), but
+> `CabolBlaster.TheoremsContinueStep66IfBoundSimpBlaster` still timed
+> out under 300s with no `.olean`
+> (`/tmp/cabol-bank10-step66-direct-ifbound-blaster-300-20260717.log`,
+> `exit=124`). A narrower `Data` equality-map / `EqualsData` operand
+> rewrite also compiled
+> (`/tmp/cabol-bank10-step66-dataeq-opt-20260717.log`, `exit=0`), but
+> the same Step66 proof copy timed out under 300s with no `.olean`
+> (`/tmp/cabol-bank10-step66-dataeq-blaster-300-20260717.log`,
+> `exit=124`). Treat both as negative Step66 evidence, not productizable
+> closure.
 > A later throwaway CABOL compiler-profile experiment in
 > `/tmp/cabol-bank10-inline-bounded-20260717/bank-10-transfer.blaster`
 > disabled the repeated bounded-asset lookup sharing that normally emits

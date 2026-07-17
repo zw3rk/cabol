@@ -538,7 +538,24 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`/tmp/cabol-bank10-valuemap-branchlocal-step12-blaster-360-20260717.log`,
 > `exit=124`) with no `.olean`. Do not productize that branch-local
 > value-map thunk helper as closure; Bank-10 remains on the deeper
-> Step42/Step66 builtin-frame continuation.
+> Step42/Step66 builtin-frame continuation. Two follow-up generated-only
+> Step66 probes in
+> `/tmp/cabol-bank10-current-materializer-20260717/bank-10-transfer.blaster`
+> also failed to close that boundary. A direct
+> `ifBoundOtherwiseError` success-state reducer compiled
+> (`/tmp/cabol-bank10-step66-direct-ifbound-opt-20260717.log`,
+> `exit=0`), but
+> `CabolBlaster.TheoremsContinueStep66IfBoundSimpBlaster` still timed
+> out under 300s with no `.olean`
+> (`/tmp/cabol-bank10-step66-direct-ifbound-blaster-300-20260717.log`,
+> `exit=124`). A narrower `Data` equality-map / `EqualsData` operand
+> rewrite compiled
+> (`/tmp/cabol-bank10-step66-dataeq-opt-20260717.log`, `exit=0`), but
+> the same Step66 proof copy again timed out under 300s with no `.olean`
+> (`/tmp/cabol-bank10-step66-dataeq-blaster-300-20260717.log`,
+> `exit=124`). Do not promote either helper as Bank-10 closure without a
+> new trace showing the final `EqualsData` / `LeftApplicationToTerm`
+> continuation actually reduces.
 > Restoring singleton output-tail splitting, scratch disabling of
 > `runSteps.match_1` conditional distribution, and TxInfo residual-state
 > normalization changes are ruled out as standalone CTF closure paths;
