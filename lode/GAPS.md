@@ -164,6 +164,24 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `Data.Map tokenMap` matches. Keep this as reusable proof support only;
 > the next Bank-10 bridge is the higher-order private-worker/value-map
 > thunk, not another direct serialized `TxOut`/`TxInInfo` projection.
+> A follow-up local guarded lambda-argument beta-recognition probe
+> compiled patched `OptimizeApp`/`Basic` in
+> `/tmp/cabol-bank10-lamarg-compile-20260717` and, after moving the
+> helper into the first mutual known-data/list/pair recognizer group, in
+> `/tmp/cabol-bank10-lamarg-mutual-compile-20260717`. Both fresh theorem
+> replays rebuilt generated source, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` after the
+> 420s cap:
+> `/tmp/cabol-bank10-lamarg-theorem-20260717/bank-10-transfer.blaster`
+> and
+> `/tmp/cabol-bank10-lamarg-mutual-theorem-20260717/bank-10-transfer.blaster`.
+> The copied Step12 trace stayed at the same four
+> `UnMapData (HeadList (TailList dbi_n))` sites
+> (`/tmp/cabol-bank10-lamarg-step12-trace-20260717.log`), and the
+> optimizer target remained `Undetermined`
+> (`/tmp/cabol-bank10-lamarg-mutual-optimize-20260717.log`). Do not
+> promote generic term-level beta recognition alone as the next Bank-10
+> bridge.
 > A same-day Bank-01 side probe adapted the Bank-10 TxInfo-list residual
 > classifier. In
 > `/tmp/cabol-bank01-current-20260716b/bank-01-deposit.blaster`,

@@ -188,6 +188,25 @@
 > higher-order private-worker/value-map thunk feeding those `UnMapData`
 > sites, not another direct serialized `TxOut`/`TxInInfo` field
 > projection.
+> A follow-up local probe tried to expose that thunk through guarded
+> term-level lambda-argument beta recognition inside the known
+> data/list/pair-data recognizers. It compiled first in
+> `/tmp/cabol-bank10-lamarg-compile-20260717` and then, after moving the
+> helper into the first mutual recognizer group, in
+> `/tmp/cabol-bank10-lamarg-mutual-compile-20260717`, both rebuilding
+> patched `OptimizeApp`/`Basic`. Fresh theorem replays in
+> `/tmp/cabol-bank10-lamarg-theorem-20260717/bank-10-transfer.blaster`
+> and
+> `/tmp/cabol-bank10-lamarg-mutual-theorem-20260717/bank-10-transfer.blaster`
+> rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then still
+> timed out only in `CabolBlaster.Theorems` after 420s. A copied Step12
+> trace under the first probe
+> (`/tmp/cabol-bank10-lamarg-step12-trace-20260717.log`) still showed the
+> same four `UnMapData (HeadList (TailList dbi_n))` sites, and
+> `CabolBlaster.Optimize` remained `Undetermined`
+> (`/tmp/cabol-bank10-lamarg-mutual-optimize-20260717.log`). The beta
+> recognizer was not promoted; keep the next attempt on a more direct
+> branch-local value-map handoff or a smaller theorem-side bridge.
 > A 2026-07-17 Bank-01 side probe then used the same theorem-local
 > TxInfo-list residual classifier. In the preserved
 > `/tmp/cabol-bank01-current-20260716b/bank-01-deposit.blaster`

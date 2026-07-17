@@ -166,6 +166,20 @@ already reduce to concrete `Data.Map tokenMap` matches. Keep this as
 proof support only. The next Bank-10 work should target that
 higher-order private-worker/value-map thunk, not another direct
 serialized `TxOut`/`TxInInfo` projection.
+A follow-up local beta-recognizer probe is also ruled out as a promoted
+runner change. The first version compiled patched `OptimizeApp`/`Basic`
+in `/tmp/cabol-bank10-lamarg-compile-20260717`, but the theorem replay
+in `/tmp/cabol-bank10-lamarg-theorem-20260717/bank-10-transfer.blaster`
+still timed out after `Spec`, prep-CEK `Prepared`, and `Obligations`.
+Moving the guarded lambda-argument helper into the first mutual
+known-data/list/pair recognizer group compiled again in
+`/tmp/cabol-bank10-lamarg-mutual-compile-20260717`, but
+`/tmp/cabol-bank10-lamarg-mutual-theorem-20260717/bank-10-transfer.blaster`
+also timed out only in `CabolBlaster.Theorems` after 420s, and
+`CabolBlaster.Optimize` stayed `Undetermined`
+(`/tmp/cabol-bank10-lamarg-mutual-optimize-20260717.log`). Do not spend
+the next pass on generic term-level beta recognition alone; target the
+specific branch-local value-map handoff or a smaller theorem-side bridge.
 A 2026-07-17
 worktree audit found no committed Blaster
 branch ahead of this worktree; the clean `cabol-blaster-master` sibling
