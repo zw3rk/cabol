@@ -1331,6 +1331,8 @@ assert_contains "$proof_fastpath_opt_app" "private def cabolBuiltinFunUnIDataNam
 assert_contains "$proof_fastpath_opt_app" "private def cabolBuiltinFunUnBDataName"
 assert_contains "$proof_fastpath_opt_app" "private def cabolRunUnMapDataResidualName"
 assert_contains "$proof_fastpath_opt_app" "private def cabolPlutusEqualsDataName"
+assert_contains "$proof_fastpath_opt_app" 'cabolName ["PlutusCore", "Data", "PlutusCore", "DataInternal", "equalsData"]'
+assert_not_contains "$proof_fastpath_opt_app" 'cabolName ["PlutusCore", "Data", "equalsData"]'
 assert_contains "$proof_fastpath_opt_app" "private def cabolIfBoundOtherwiseErrorMatch1Name"
 assert_contains "$proof_fastpath_opt_app" "private def cabolExpectedBuiltinArgArgVName"
 assert_contains "$proof_fastpath_opt_app" "private def cabolTermErrorName"

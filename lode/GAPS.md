@@ -50,7 +50,20 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `Theorems.olean`; it remains nonrecursive at 187,522 bytes / 2,263
 > lines / 317 builtins, and the generated theorem source no longer
 > exposes the prior private V3 input-list mapper anchor. Keep Bank-09 on
-> post-mapper theorem-search work. A post-patch
+> post-mapper theorem-search work. A fresh Bank-00 replay in
+> `/tmp/cabol-bank00-structural-full-20260717` under the same profile
+> rebuilt generated source, patched Blaster dependencies, `Spec`,
+> prep-CEK `Prepared`, and `Obligations`, then timed out only in
+> `CabolBlaster.Theorems` after the 1200s cap with no `Theorems.olean`.
+> Bank-00 remains nonrecursive at 72,282 bytes / 891 lines / 111
+> builtins, with a 278-line generated theorem. A preceding attempt exposed
+> a raw `PlutusCore.Data.equalsData` name in the optimizer residual; the
+> runner now emits canonical
+> `PlutusCore.Data.PlutusCore.DataInternal.equalsData`, and the rerun gets
+> past that error into theorem proof-search. Keep Bank-00 on the
+> post-alias output/data/value continuation bridge, not generated setup,
+> obligations, source Blasterization, or raw `equalsData` name resolution.
+> A post-patch
 > `nix develop -c make test-blaster-ctf-09-nix` regression still reports
 > `Valid` (`Theorems` 7.9s) with the mapper rewrite active.
 > A fresh 2026-07-17 Bank-10 replay in

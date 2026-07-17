@@ -1891,7 +1891,7 @@ private def cabolDataBName : Name :=
   cabolName ["PlutusCore", "Data", "PlutusCore", "DataInternal", "Data", "B"]
 
 private def cabolPlutusEqualsDataName : Name :=
-  cabolName ["PlutusCore", "Data", "equalsData"]
+  cabolName ["PlutusCore", "Data", "PlutusCore", "DataInternal", "equalsData"]
 
 private def cabolIsDataClassName : Name :=
   cabolName ["CardanoLedgerApi", "IsData", "Class", "IsData"]
