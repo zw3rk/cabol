@@ -437,9 +437,27 @@
 > `CabolBlaster.TheoremsContinueStep42IfBoundBlaster` proof copy timed
 > out under a 240s cap with no `.olean`
 > (`/tmp/cabol-bank10-current-materializer-step42-blaster-240-20260717.log`).
-> Do not promote the pure lookup fallback or term-level materializer as
-> Bank-10 closure; the sharper current boundary is CEK environment
-> lookup/projection below the Step42 `ifBoundOtherwiseError` continuation.
+> A follow-up `CabolBlaster.TheoremsContinueStep54IfBoundTrace` built
+> successfully (`/tmp/cabol-bank10-current-materializer-step54-trace-20260717.log`,
+> `exit=0`) and reduced the fuel to `9746`, still with zero `UnMapData`
+> anchors and one `isSuccessful` goal headed by
+> `ifBoundOtherwiseError` over the `SndPair (UnConstrData (HeadList ...))`
+> projection. A scratch state-lookup fallback in
+> `cabolLookupVarState?` rebuilt the same Step54 trace but did not move
+> the boundary, so it should not be promoted. A corrected Step66 trace
+> with an explicit `simp [CekMachine.ifBoundOtherwiseError]` before the
+> next twelve CEK unfolds also built successfully
+> (`/tmp/cabol-bank10-current-materializer-step66-ifbound-simp-trace-20260717.log`,
+> `exit=0`), reducing the fuel to `9735` and exposing a deeper builtin
+> continuation stack ending in `EqualsData` plus a
+> `LeftApplicationToTerm (Var "dbi_8")` frame. The matching
+> `CabolBlaster.TheoremsContinueStep66IfBoundSimpBlaster` proof copy
+> timed out under a 240s cap with no `.olean`
+> (`/tmp/cabol-bank10-current-materializer-step66-ifbound-simp-blaster-240-20260717.log`,
+> `exit=124`). Do not promote the pure lookup fallback or term-level
+> materializer as Bank-10 closure; the sharper current boundary is
+> repeated `ifBoundOtherwiseError` / `runSteps.match_1` reduction through
+> the builtin-frame continuation below Step42.
 > A later throwaway CABOL compiler-profile experiment in
 > `/tmp/cabol-bank10-inline-bounded-20260717/bank-10-transfer.blaster`
 > disabled the repeated bounded-asset lookup sharing that normally emits

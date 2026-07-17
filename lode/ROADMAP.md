@@ -709,9 +709,17 @@ path: `CabolBlaster.TheoremsContinueStep12BoolBlaster` timed out under
 had zero `UnMapData` anchors, and stopped at one `isSuccessful` goal
 headed by `match 9758, CekMachine.ifBoundOtherwiseError ... "dbi_1" with
 ...`; the matching Step42 proof copy also timed out under 240s. Keep the
-next Bank-10 pass on the CEK environment lookup/projection continuation
-below Step42, not on the pure lookup fallback or a standalone term-level
-materializer.
+next Bank-10 pass on the CEK continuation below Step42, not on the pure
+lookup fallback or a standalone term-level materializer. Step54 and
+Step66 follow-up traces in the same workspace refine that boundary:
+Step54 still stops under `ifBoundOtherwiseError` after the concrete
+`SndPair (UnConstrData (HeadList ...))` projection, while Step66 with an
+explicit `simp [CekMachine.ifBoundOtherwiseError]` plus twelve more CEK
+unfolds reaches a deeper builtin-frame stack ending in `EqualsData` and
+`LeftApplicationToTerm (Var "dbi_8")`. The Step66 blaster proof copy
+still times out under 240s, so target repeated
+`ifBoundOtherwiseError` / `runSteps.match_1` reduction through builtin
+frames before attempting another full Bank-10 theorem replay.
 
 ## Future target design notes
 

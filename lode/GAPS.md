@@ -494,9 +494,23 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `UnMapData` anchors, but stopped at one `isSuccessful` goal headed by
 > `match 9758, CekMachine.ifBoundOtherwiseError ... "dbi_1" with ...`;
 > the matching Step42 proof timed out under 240s with no `.olean`. Keep
-> Bank-10 on CEK environment lookup/projection below that Step42
-> `ifBoundOtherwiseError` continuation, not on pure lookup fallback or a
-> standalone term-level value-map materializer.
+> Bank-10 on CEK continuation reduction below that Step42
+> `ifBoundOtherwiseError` boundary, not on pure lookup fallback or a
+> standalone term-level value-map materializer. Follow-up Step54 and
+> Step66 traces in the same preserved workspace both built successfully:
+> Step54 reduced the fuel to `9746` with the `SndPair (UnConstrData
+> (HeadList ...))` projection still under `ifBoundOtherwiseError`;
+> Step66, after an explicit `simp [CekMachine.ifBoundOtherwiseError]`
+> plus twelve more CEK unfolds, reduced the fuel to `9735` and exposed a
+> deeper builtin-frame continuation ending in `EqualsData` and
+> `LeftApplicationToTerm (Var "dbi_8")`. A scratch state-lookup fallback
+> did not move Step54, and
+> `CabolBlaster.TheoremsContinueStep66IfBoundSimpBlaster` timed out under
+> 240s with no `.olean`
+> (`/tmp/cabol-bank10-current-materializer-step66-ifbound-simp-blaster-240-20260717.log`,
+> `exit=124`). The next bridge should target repeated
+> `ifBoundOtherwiseError` / `runSteps.match_1` reduction through builtin
+> frames.
 > Restoring singleton output-tail splitting, scratch disabling of
 > `runSteps.match_1` conditional distribution, and TxInfo residual-state
 > normalization changes are ruled out as standalone CTF closure paths;
