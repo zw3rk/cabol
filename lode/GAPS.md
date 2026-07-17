@@ -26,11 +26,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > remaining hard fixtures are now classified past source Blasterization.
 > A same-day proof-profile patch rewrites selected CardanoLedgerApi
 > V1/V2/V3 TxInfo/context `Recursor.map` list mappers into equivalent
-> structural recursion under prep-CEK/proof-fastpath patching. Fresh
-> Bank-04 generated-project validation in
-> `/tmp/cabol-bank04-structural-mappers-20260717` rebuilt patched
-> CardanoLedgerApi and `CabolBlaster.Spec`; this is reusable proof-shape
-> support and does not close bank-04's theorem gate. A post-patch
+> structural recursion under prep-CEK/proof-fastpath patching.
+> Post-patch Bank-04 and Bank-05 focused replays in
+> `/tmp/cabol-bank04-structural-full-20260717` and
+> `/tmp/cabol-bank05-structural-full-20260717` rebuilt patched
+> CardanoLedgerApi, generated source, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` after the
+> 1200s cap with no `Theorems.olean`. Bank-04 remains nonrecursive at
+> 126,806 bytes / 1,547 lines / 220 builtins; Bank-05 remains
+> nonrecursive at 142,163 bytes / 1,726 lines / 246 builtins. This is
+> reusable proof-shape support and does not close either theorem gate. A
+> post-patch
 > `nix develop -c make test-blaster-ctf-09-nix` regression still reports
 > `Valid` (`Theorems` 7.9s) with the mapper rewrite active.
 > A fresh 2026-07-17 Bank-10 replay in

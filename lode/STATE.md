@@ -29,11 +29,17 @@
 > is missing source-level Blasterization. A same-day proof-profile patch
 > now rewrites selected CardanoLedgerApi V1/V2/V3 TxInfo/context
 > `Recursor.map` list mappers into equivalent public structural
-> recursion whenever prep-CEK/proof-fastpath patching is enabled. Fresh
-> Bank-04 generated-project validation in
-> `/tmp/cabol-bank04-structural-mappers-20260717` rebuilt patched
-> CardanoLedgerApi and `CabolBlaster.Spec`; this is reusable proof-shape
-> support, not bank-04 theorem closure. A post-patch
+> recursion whenever prep-CEK/proof-fastpath patching is enabled.
+> Post-patch focused Bank-04 and Bank-05 replays in
+> `/tmp/cabol-bank04-structural-full-20260717` and
+> `/tmp/cabol-bank05-structural-full-20260717` rebuilt patched
+> CardanoLedgerApi, generated source, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` after the
+> 1200s cap with no `Theorems.olean`. Bank-04 remains nonrecursive at
+> 126,806 bytes / 1,547 lines / 220 builtins; Bank-05 remains
+> nonrecursive at 142,163 bytes / 1,726 lines / 246 builtins. Treat the
+> mapper profile as reusable proof-shape support, not bank-04 or bank-05
+> theorem closure. A post-patch
 > `nix develop -c make test-blaster-ctf-09-nix` regression still reports
 > `Valid` (`Theorems` 7.9s) with the mapper rewrite active. A fresh
 > 2026-07-17 Bank-10 current-run replay in
