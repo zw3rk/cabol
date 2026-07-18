@@ -116,7 +116,13 @@ applications compiled, but
 under 300s after prep-CEK `Prepared` with no `.olean`. Keep Bank-10 on
 branch-local `State.Return` builtin-frame/value-map traversal after the
 concrete input-list head; do not promote the helper-list reducer as
-closure.
+closure. A same-day pp-all trace confirmed the raw head is
+`runSteps.match_1` over an `evalBuiltin.match_1` state produced by that
+`headList`; both a matcher-level reducer and a narrower direct
+`State.Return` success hook compiled in scratch, but the focused Step78
+Blaster copy still timed out under 420s with no theorem `.olean`. Do not
+productize either hook without new trace evidence that the value-map
+continuation itself moves.
 A fresh Bank-09 replay in
 `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 prep-CEK `Prepared`, and `Obligations`, then timed out only in

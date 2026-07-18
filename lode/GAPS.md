@@ -601,7 +601,30 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`/tmp/cabol-bank10-step78-listhelper-blaster-300-20260718.log`,
 > `exit=124`) with no `.olean`. Keep Bank-10 on a branch-local
 > `State.Return` builtin-frame/value-map traversal after the concrete
-> input-list head; do not promote the helper-list reducer as closure.
+> input-list head; do not promote the helper-list reducer as closure. A
+> same-day pp-all trace
+> (`/tmp/cabol-bank10-step78-ppall-trace-20260718.log`) confirmed the raw
+> theorem head is
+> `PlutusCore.UPLC.CekMachine.runSteps.match_1` whose state argument is
+> `PlutusCore.UPLC.CekMachine.evalBuiltin.match_1` over the same
+> `BuiltinFunctions.List.headList` call. A matcher-level reducer for that
+> `evalBuiltin.match_1` shape compiled
+> (`/tmp/cabol-bank10-evalmatch-optapp-20260718.log`, `exit=0`), but the
+> focused Step78 Blaster copy still timed out under 420s with no theorem
+> `.olean` (`/tmp/cabol-bank10-evalmatch-blaster-420-20260718.log`,
+> `exit=124`). A narrower direct success hook for
+> `runSteps.match_1`/`evalBuiltin.match_1` selecting a literal
+> `State.Return stack value` branch also compiled
+> (`/tmp/cabol-bank10-directsuccess-optapp-20260718.log`, `exit=0`), but
+> the focused theorem again timed out under 420s after `Spec`,
+> `Prepared`, and `Obligations`, with no
+> `TheoremsContinueStep78IfBoundSimpBlaster.olean`
+> (`/tmp/cabol-bank10-directsuccess-blaster-420-20260718.log`,
+> `exit=124`). The scratch-only edits were reverted and the scratch
+> optimizer rebuilt (`/tmp/cabol-bank10-scratch-revert-optapp-20260718.log`,
+> `exit=0`). Do not productize the matcher-level or direct-success hook
+> without a new trace showing the `State.Return` value-map continuation
+> has actually moved.
 > Restoring singleton output-tail splitting, scratch disabling of
 > `runSteps.match_1` conditional distribution, and TxInfo residual-state
 > normalization changes are ruled out as standalone CTF closure paths;
