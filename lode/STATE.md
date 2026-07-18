@@ -22,10 +22,11 @@
 > through `test-blaster-ctf-prep-cek-legacy-list-nix`; default
 > `test-blaster-ctf-nix` behavior remains unchanged. The
 > extended bank corpus is fully in-source Blasterized and now
-> nonrecursive at manifest level; bank-02, bank-03, bank-06, bank-11,
+> nonrecursive at manifest level. All bank cases have focused Make
+> proof-gate targets for reruns; bank-02, bank-03, bank-06, bank-11,
 > bank-12, and bank-13 have strict focused/Nix Blaster evidence for
-> `Valid` and focused Make gates, while bank-00..01, bank-04..05, and
-> bank-07..10 still need strict proof closure. No mapped CTF or bank item
+> `Valid`, while bank-00..01, bank-04..05, and bank-07..10 still need
+> strict proof closure. No mapped CTF or bank item
 > is missing source-level Blasterization. A same-day proof-profile patch
 > now rewrites selected CardanoLedgerApi V1/V2/V3 TxInfo/context
 > `Recursor.map` list mappers into equivalent public structural
@@ -1034,9 +1035,18 @@
 > timed out under a 420s cap after replaying prep-CEK `Prepared`
 > (`/tmp/cabol-bank07-continue-blaster-420-20260718.log`, `exit=124`)
 > with no `.olean`. Do not productize theorem-local op-2 simplification
-> as Bank-07 closure; the next useful hook is a branch-local
-> `State.Return` frame scanner through `IfThenElse` / list and map
-> builtins, tied back to the indexed native-asset facts. A
+> as Bank-07 closure. A same-day scratch in
+> `/tmp/cabol-bank07-false-if-return-20260718/bank-07-no-mint-no-problem.blaster`
+> compiled a guarded `fromHaltState.match_1` / reducible-`runSteps`
+> wrapper rewrite (`/tmp/cabol-bank07-fromhalt-runsteps-optapp-20260718.log`,
+> `exit=0`), but the trace still exposed the same six fuel-9789
+> `State.Return ... IfThenElse false` goals and the focused proof timed out
+> after 420s after `Prepared`, with no `.olean`
+> (`/tmp/cabol-bank07-fromhalt-runsteps-blaster-420-20260718.log`,
+> `exit=124`). Do not productize a raw from-halt/runSteps wrapper rewrite;
+> the next useful hook is a branch-local `State.Return` frame scanner
+> through `IfThenElse` / list and map builtins, tied back to the indexed
+> native-asset facts. A
 > matching Bank-08 list-normalized trace in
 > `/tmp/cabol-bank08-current-run` likewise removes direct
 > `cabolRunDataListOpResidual` terms but leaves six `isSuccessful`

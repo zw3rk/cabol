@@ -358,59 +358,59 @@ test-blaster-ctf-10-nix: ## Prove CTF-10 with local Blaster CEK/proof fast paths
 	@BLASTER_CTF_CASES=ctf-10-king-of-cardano \
 	 $(MAKE) test-blaster-ctf-prep-cek-nix
 
-test-blaster-bank-00-nix: ## Prove bank-00 with local Blaster CEK/proof fast paths
+test-blaster-bank-00-nix: ## Run bank-00 focused Blaster proof gate with local CEK/proof fast paths
 	@BLASTER_CTF_CASES=bank-00-core-invariant \
 	 $(MAKE) test-blaster-ctf-prep-cek-nix
 
-test-blaster-bank-01-nix: ## Prove bank-01 with local Blaster CEK/proof fast paths
+test-blaster-bank-01-nix: ## Run bank-01 focused Blaster proof gate with local CEK/proof fast paths
 	@BLASTER_CTF_CASES=bank-01-deposit \
 	 $(MAKE) test-blaster-ctf-prep-cek-nix
 
-test-blaster-bank-02-nix: ## Prove bank-02 with local Blaster CEK/proof fast paths
+test-blaster-bank-02-nix: ## Run bank-02 focused Blaster proof gate with local CEK/proof fast paths
 	@BLASTER_CTF_CASES=bank-02-mutual-exclusion \
 	 $(MAKE) test-blaster-ctf-prep-cek-nix
 
-test-blaster-bank-03-nix: ## Prove bank-03 with local Blaster CEK/proof fast paths
+test-blaster-bank-03-nix: ## Run bank-03 focused Blaster proof gate with local CEK/proof fast paths
 	@BLASTER_CTF_CASES=bank-03-increase-balance \
 	 $(MAKE) test-blaster-ctf-prep-cek-nix
 
-test-blaster-bank-04-nix: ## Prove bank-04 with local Blaster CEK/proof fast paths
+test-blaster-bank-04-nix: ## Run bank-04 focused Blaster proof gate with local CEK/proof fast paths
 	@BLASTER_CTF_CASES=bank-04-lifecycle \
 	 $(MAKE) test-blaster-ctf-prep-cek-nix
 
-test-blaster-bank-05-nix: ## Prove bank-05 with local Blaster CEK/proof fast paths
+test-blaster-bank-05-nix: ## Run bank-05 focused Blaster proof gate with local CEK/proof fast paths
 	@BLASTER_CTF_CASES=bank-05-misconfiguration \
 	 $(MAKE) test-blaster-ctf-prep-cek-nix
 
-test-blaster-bank-06-nix: ## Prove bank-06 with local Blaster CEK/proof fast paths
+test-blaster-bank-06-nix: ## Run bank-06 focused Blaster proof gate with local CEK/proof fast paths
 	@BLASTER_CTF_CASES=bank-06-free-mint \
 	 $(MAKE) test-blaster-ctf-prep-cek-nix
 
-test-blaster-bank-07-nix: ## Prove bank-07 with local Blaster CEK/proof fast paths
+test-blaster-bank-07-nix: ## Run bank-07 focused Blaster proof gate with local CEK/proof fast paths
 	@BLASTER_CTF_CASES=bank-07-no-mint-no-problem \
 	 $(MAKE) test-blaster-ctf-prep-cek-nix
 
-test-blaster-bank-08-nix: ## Prove bank-08 with local Blaster CEK/proof fast paths
+test-blaster-bank-08-nix: ## Run bank-08 focused Blaster proof gate with local CEK/proof fast paths
 	@BLASTER_CTF_CASES=bank-08-self-collision \
 	 $(MAKE) test-blaster-ctf-prep-cek-nix
 
-test-blaster-bank-09-nix: ## Prove bank-09 with local Blaster CEK/proof fast paths
+test-blaster-bank-09-nix: ## Run bank-09 focused Blaster proof gate with local CEK/proof fast paths
 	@BLASTER_CTF_CASES=bank-09-twin-bank \
 	 $(MAKE) test-blaster-ctf-prep-cek-nix
 
-test-blaster-bank-10-nix: ## Prove bank-10 with local Blaster CEK/proof fast paths
+test-blaster-bank-10-nix: ## Run bank-10 focused Blaster proof gate with local CEK/proof fast paths
 	@BLASTER_CTF_CASES=bank-10-transfer \
 	 $(MAKE) test-blaster-ctf-prep-cek-nix
 
-test-blaster-bank-11-nix: ## Prove bank-11 with local Blaster CEK/proof fast paths
+test-blaster-bank-11-nix: ## Run bank-11 focused Blaster proof gate with local CEK/proof fast paths
 	@BLASTER_CTF_CASES=bank-11-cheques \
 	 $(MAKE) test-blaster-ctf-prep-cek-nix
 
-test-blaster-bank-12-nix: ## Prove bank-12 with local Blaster CEK/proof fast paths
+test-blaster-bank-12-nix: ## Run bank-12 focused Blaster proof gate with local CEK/proof fast paths
 	@BLASTER_CTF_CASES=bank-12-free-pass \
 	 $(MAKE) test-blaster-ctf-prep-cek-nix
 
-test-blaster-bank-13-nix: ## Prove bank-13 with local Blaster CEK/proof fast paths
+test-blaster-bank-13-nix: ## Run bank-13 focused Blaster proof gate with local CEK/proof fast paths
 	@BLASTER_CTF_CASES=bank-13-almost-there \
 	 $(MAKE) test-blaster-ctf-prep-cek-nix
 

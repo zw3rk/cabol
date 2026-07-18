@@ -622,7 +622,17 @@ produced no `.olean`. Keep the next Bank-07 implementation slot on a
 branch-local `State.Return` CEK frame scanner through `IfThenElse`,
 `HeadList` / `TailList`, and `UnMapData`, tied to the indexed
 native-asset facts; do not productize theorem-local op-2 simplification
-as closure.
+as closure. A same-day scratch in
+`/tmp/cabol-bank07-false-if-return-20260718/bank-07-no-mint-no-problem.blaster`
+compiled a guarded `fromHaltState.match_1` / reducible-`runSteps` wrapper
+rewrite (`/tmp/cabol-bank07-fromhalt-runsteps-optapp-20260718.log`,
+`exit=0`), but the trace still exposed the same six fuel-9789
+`State.Return ... IfThenElse false` goals
+(`/tmp/cabol-bank07-fromhalt-runsteps-trace-20260718.log`, `exit=0`) and
+the focused proof timed out after 420s after `Prepared`, with no `.olean`
+(`/tmp/cabol-bank07-fromhalt-runsteps-blaster-420-20260718.log`,
+`exit=124`). Do not productize a raw from-halt/runSteps wrapper rewrite
+without new trace evidence that the branch-local CEK frame scanner moves.
 A fresh strict Bank-08 replay in `/tmp/cabol-bank08-e28fff39` under the
 latest runner stack also rebuilds `Spec`, prep-CEK `Prepared`, and
 `Obligations`, then times out only in `CabolBlaster.Theorems` after the

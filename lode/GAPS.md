@@ -1224,7 +1224,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > simplification as Bank-07 closure; the remaining bridge is a
 > branch-local `State.Return` CEK frame scanner through `IfThenElse`,
 > `HeadList` / `TailList`, and `UnMapData`, connected to indexed
-> native-asset source facts.
+> native-asset source facts. A same-day scratch in
+> `/tmp/cabol-bank07-false-if-return-20260718/bank-07-no-mint-no-problem.blaster`
+> compiled a guarded `fromHaltState.match_1` / reducible-`runSteps`
+> wrapper rewrite (`/tmp/cabol-bank07-fromhalt-runsteps-optapp-20260718.log`,
+> `exit=0`), but the trace still exposed the same six fuel-9789
+> `State.Return ... IfThenElse false` goals
+> (`/tmp/cabol-bank07-fromhalt-runsteps-trace-20260718.log`, `exit=0`) and
+> the focused proof timed out after 420s after `Prepared`, with no `.olean`
+> (`/tmp/cabol-bank07-fromhalt-runsteps-blaster-420-20260718.log`,
+> `exit=124`). Do not productize a raw from-halt/runSteps wrapper rewrite.
 > A fresh 2026-07-15 current-stack Bank-08 strict
 > replay in
 > `/private/tmp/cabol-bank08-yolo-current-20260715/bank-08-self-collision.blaster`
