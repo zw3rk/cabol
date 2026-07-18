@@ -19,8 +19,9 @@ shipped.
 
 Current Blaster proof queue: no mapped CTF or bank item is missing
 source-level Blasterization. CTF-01 through CTF-10 have strict
-focused/Nix `Valid` proof evidence; CTF-06, CTF-07, and CTF-09 now have
-fresh 2026-07-16 current-HEAD `Valid` evidence under the named
+focused/Nix `Valid` proof evidence; CTF-06 has fresh 2026-07-16
+current-HEAD `Valid` evidence, and CTF-07/09 have fresh 2026-07-18
+rechecks under the named
 `test-blaster-ctf-prep-cek-legacy-list-nix` profile. The profile keeps
 symbolic DataList/PairDataList prep as explicit case states while leaving
 default `test-blaster-ctf-nix` behavior unchanged. The A/B is precise:
@@ -28,8 +29,11 @@ prep-CEK-only replays for CTF-06/07/09 rebuild generated source,
 `Prepared`, and `Obligations`, then time out in `CabolBlaster.Theorems`;
 the legacy list-case profile closes CTF-06 in
 `/tmp/cabol-ctf06-legacy-target`, CTF-07 in
-`/tmp/cabol-ctf07-legacy-list`, and CTF-09 in
-`/tmp/cabol-ctf09-legacy-list`. Restoring singleton output-tail
+`/tmp/cabol-ctf07-legacy-indexed-only`, and CTF-09 in
+`/tmp/cabol-ctf09-legacy-indexed-only`. A same-day CTF-07 prep-CEK-only
+run in `/tmp/cabol-ctf07-bounded-indexed-only` rebuilt generated source,
+`Prepared`, and `Obligations`, then timed out only in
+`CabolBlaster.Theorems` after 1200s. Restoring singleton output-tail
 splitting, scratch disabling of `runSteps.match_1` conditional
 distribution, and TxInfo residual-state normalization are ruled out as
 standalone CTF closure paths.
@@ -145,6 +149,17 @@ same-day pp-all trace confirmed the raw head is
 Blaster copy still timed out under 420s with no theorem `.olean`. Do not
 productize either hook without new trace evidence that the value-map
 continuation itself moves.
+After adding transparent bounded spending own-input/datum facts for
+indexed/current multi-input theorem shapes, Bank-10 now reaches a sharper
+boundary than the Step78 timeout: the preserved
+`/tmp/cabol-bank10-gen-bounded-validity` replay gets to
+`CabolBlaster.Theorems`/SMT and reports `Falsified` because the theorem
+does not connect the current `ownTxOutRef` to `INPUT 0 AT SCRIPT-HASH
+BANK-SCRIPT`. Do not spend the next Bank-10 slot on more opaque
+own-input plumbing. First design and review a theorem-surface predicate
+for either "current spending input is input N" or "current spending input
+is at script hash X", then update the Bank-10 source theorem and rerun the
+focused bank gate.
 A fresh Bank-09 replay in
 `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 prep-CEK `Prepared`, and `Obligations`, then timed out only in

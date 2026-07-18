@@ -15898,6 +15898,16 @@ let test_generated_bank10_theorem_rewrites_indexed_script_hash_facts
   assert_contains lean
     "try have hSource13IndexedAsset := hSource13.right";
   assert_contains lean
+    "inputData1.txInInfoResolved.txOutDatum = CardanoLedgerApi.V2.Tx.OutputDatum.OutputDatum datum";
+  assert_contains lean
+    "inputData1.txInInfoOutRef = ownTxOutRef \\/ (match inputRest1 with | inputData2 :: inputRest2 => inputData2.txInInfoOutRef = ownTxOutRef \\/ (match inputRest2 with | inputData3 :: _ => inputData3.txInInfoOutRef = ownTxOutRef | [] => False) | [] => False)";
+  assert_contains lean
+    "cases redeemer\n  all_goals";
+  assert_contains lean
+    "try rename_i redeemerField_0 redeemerFieldRest";
+  assert_contains lean
+    "try cases redeemerField_2 <;>";
+  assert_contains lean
     "try rw [hSource5IndexedScript] at hSource2 hSource6 hSource7Eq ⊢";
   assert_contains lean
     "try rw [hSource4IndexedScript] at hSource10 hSource11Eq hSource3 ⊢";
@@ -15914,12 +15924,20 @@ let test_generated_bank10_theorem_rewrites_indexed_script_hash_facts
   assert_contains lean
     "try simp at hSource11Eq hSource7Eq ⊢";
   assert_contains lean
+    "try simp [hSource12IndexedAsset, hSource13IndexedAsset, hSource8IndexedAsset, hSource9IndexedAsset] at hSource11Eq hSource7Eq ⊢";
+  assert_contains lean
     "try simp [cabolScriptHash_account_script, cabolScriptHash_bank_script] at";
+  assert_occurs_before lean
+    "cases redeemer\n  all_goals"
+    "try clear hSource4";
   assert_occurs_before lean
     "try rw [hSource5IndexedScript] at hSource2 hSource6 hSource7Eq ⊢"
     "blaster (timeout: 10)";
   assert_occurs_before lean
     "try rw [hSource8IndexedAsset] at hSource7Eq ⊢"
+    "blaster (timeout: 10)";
+  assert_occurs_before lean
+    "try simp [hSource12IndexedAsset, hSource13IndexedAsset, hSource8IndexedAsset, hSource9IndexedAsset] at hSource11Eq hSource7Eq ⊢"
     "blaster (timeout: 10)";
   assert_occurs_before lean
     "try simp [cabolScriptHash_account_script, cabolScriptHash_bank_script] at"
@@ -15937,11 +15955,15 @@ let test_generated_bank11_theorem_guards_bounded_tail_renames _ =
         "artifacts/bank_11_cheques_unbound_key_defect.single-cbor.hex"
   in
   assert_contains lean
-    "cases inputRest <;>\n    simp at hValidContext11 hSource5 hSource6 hSource7 ⊢\n    try contradiction\n    all_goals\n      try (\n        rename_i inputData2 inputRest2\n        all_goals\n          cases inputRest2 <;>\n          simp at hValidContext11 hSource5 hSource6 hSource7 ⊢\n          try contradiction\n      )";
+    "inputData1.txInInfoResolved.txOutDatum = CardanoLedgerApi.V2.Tx.OutputDatum.OutputDatum datum";
   assert_contains lean
-    "cases scriptInfo <;>\n    simp at hValidContext8 hValidContext10 hValidContext13 hValidContext16 hValidContext17 hSource5 hSource6 hSource7 hSource8 hSource9 hSource10 hSource11 ⊢";
+    "inputData1.txInInfoOutRef = ownTxOutRef \\/ (match inputRest1 with | inputData2 :: _ => inputData2.txInInfoOutRef = ownTxOutRef | [] => False)";
   assert_contains lean
-    "cases outputRest <;>\n    simp at hValidContext12 hSource8 hSource9 hSource10 hSource11 ⊢\n    try contradiction\n    all_goals\n      try (\n        rename_i outputData2 outputRest2";
+    "cases inputRest <;>\n    simp at hValidContext11 hValidContext12 hValidContext13 hSource5 hSource6 hSource7 ⊢\n    try contradiction\n    all_goals\n      try (\n        rename_i inputData2 inputRest2\n        all_goals\n          cases inputRest2 <;>\n          simp at hValidContext11 hValidContext12 hValidContext13 hSource5 hSource6 hSource7 ⊢\n          try contradiction\n      )";
+  assert_contains lean
+    "cases scriptInfo <;>\n    simp at hValidContext8 hValidContext10 hValidContext11 hValidContext12 hValidContext15 hValidContext18 hValidContext19 hSource5 hSource6 hSource7 hSource8 hSource9 hSource10 hSource11 ⊢";
+  assert_contains lean
+    "cases outputRest <;>\n    simp at hValidContext14 hSource8 hSource9 hSource10 hSource11 ⊢\n    try contradiction\n    all_goals\n      try (\n        rename_i outputData2 outputRest2";
   assert_contains lean
     "simp at hSource10 hSource11 hSource5 hSource6 hSource7 hSource8 hSource9 hValidContext10";
   assert_contains lean

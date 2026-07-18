@@ -5,19 +5,24 @@
 > and experimental Midnight/ZKIR paths. All six Cardano V3 script purposes
 > are wired end-to-end. The active high-leverage proof status is now:
 > CTF-01 through CTF-10 have historical strict focused/Nix Blaster
-> evidence for `Valid`, and CTF-06/07/09 have fresh 2026-07-16 HEAD
-> proof evidence under the named legacy list-case prep profile. The
+> evidence for `Valid`, CTF-06 has fresh 2026-07-16 HEAD proof evidence,
+> and CTF-07/09 have fresh 2026-07-18 rechecks under the named legacy
+> list-case prep profile. The
 > root cause is Blaster proof-search shape, not CABOL source
 > Blasterization: prep-CEK-only replays rebuild generated source,
 > `Prepared`, and `Obligations`, then time out in `CabolBlaster.Theorems`
 > for CTF-06/07/09, while adding
 > `BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES=1` keeps symbolic
 > DataList/PairDataList prep as explicit case states and closes the
-> proofs. Fresh preserved evidence: CTF-06 in
+> proofs. Preserved evidence: CTF-06 in
 > `/tmp/cabol-ctf06-legacy-target` (`Theorems` 7.2s), CTF-07 in
-> `/tmp/cabol-ctf07-legacy-list` (`Theorems` 27s), and CTF-09 in
-> `/tmp/cabol-ctf09-legacy-list` (`Theorems` 6.7s), all reporting
-> `Valid`. The focused Make gates `test-blaster-ctf-06-nix`,
+> `/tmp/cabol-ctf07-legacy-indexed-only` (`Theorems` 26s), and CTF-09 in
+> `/tmp/cabol-ctf09-legacy-indexed-only` (`Theorems` 6.4s), all reporting
+> `Valid`. A same-day CTF-07 prep-CEK-only replay in
+> `/tmp/cabol-ctf07-bounded-indexed-only` rebuilt generated source,
+> `Prepared`, and `Obligations`, then timed out only in
+> `CabolBlaster.Theorems` after 1200s. The focused Make gates
+> `test-blaster-ctf-06-nix`,
 > `test-blaster-ctf-07-nix`, and `test-blaster-ctf-09-nix` now route
 > through `test-blaster-ctf-prep-cek-legacy-list-nix`; default
 > `test-blaster-ctf-nix` behavior remains unchanged. The
@@ -53,6 +58,21 @@
 > (`/tmp/cabol-bank10-list-reducer-current-theorems-1200-20260718.log`).
 > This is reusable proof-shape support only; no open bank theorem gate is
 > closed by it.
+> A later 2026-07-18 theorem-generator pass emits transparent bounded
+> spending own-input and own-datum facts only for multi-input theorems that
+> use indexed input, `CURRENT-DATUM`, or `CURRENT-SPENDING-UTXO`
+> predicates, avoiding aggregate-only CTF branch splits. Bank-10 keeps the
+> new facts and a fresh replay in
+> `/tmp/cabol-bank10-gen-bounded-validity` removes the prior opaque
+> own-input fake model, then reaches `CabolBlaster.Theorems`/SMT and
+> reports `Falsified`: the source theorem can still choose the current
+> `ownTxOutRef` as an `ACCOUNT-SCRIPT` input while separately asserting
+> `INPUT 0 AT SCRIPT-HASH BANK-SCRIPT`. The remaining Bank-10 blocker is a
+> theorem-surface/source-underconstraint gap, likely needing a reviewed
+> predicate such as "current spending UTxO is input N" or "current spending
+> input is at script hash X"; it is not missing source-level
+> Blasterization, generated source, `Prepared`, optimizer, or opaque
+> own-input proof plumbing.
 > A same-workspace 2026-07-18 Bank-04 corrected `.prop`
 > trace, `CabolBlaster.TheoremsBank04PropTrace20260718`, builds and
 > reaches six raw `runSteps default (State.Return ...) 9789` success

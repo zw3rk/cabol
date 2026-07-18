@@ -11703,6 +11703,56 @@ let transparent_singleton_spending_input_guard ~program purpose =
       ]
   | _ -> []
 
+let predicate_needs_bounded_spending_input_context = function
+  | BlasterInputAtScriptHash _
+  | BlasterInputAtScriptHashDatumFieldEquals _
+  | BlasterInputAtScriptHashLovelaceTotalQuantity _
+  | BlasterInputAtScriptHashAssetTotalQuantity _
+  | BlasterCurrentDatumIs _
+  | BlasterCurrentDatumConstrTagIs _
+  | BlasterCurrentDatumDataFieldEquals _
+  | BlasterCurrentDatumDataFieldCompare _
+  | BlasterCurrentDatumDataFieldConstrTagIs _
+  | BlasterCurrentSpendingUtxoIs _ ->
+      true
+  | _ -> false
+
+let theorem_needs_bounded_spending_input_context theorem =
+  match theorem.conclusion with
+  | BlasterAcceptsImplies predicates
+  | BlasterPredicatesImplyAccepts predicates ->
+      List.exists predicate_needs_bounded_spending_input_context predicates
+
+let transparent_bounded_spending_input_guard ~program theorem purpose =
+  match purpose, inputs_occurs_bound program with
+  | Spending, Some limit
+    when limit > 1 && theorem_needs_bounded_spending_input_context theorem
+    ->
+      let rec input_ref_match index list_expr =
+        let input_name = Printf.sprintf "inputData%d" index in
+        if index >= limit then
+          Printf.sprintf
+            "(match %s with | %s :: _ => %s.txInInfoOutRef = ownTxOutRef | [] => False)"
+            list_expr
+            input_name
+            input_name
+        else
+          let rest_name = Printf.sprintf "inputRest%d" index in
+          Printf.sprintf
+            "(match %s with | %s :: %s => %s.txInInfoOutRef = ownTxOutRef \\/ %s | [] => False)"
+            list_expr
+            input_name
+            rest_name
+            input_name
+            (input_ref_match (index + 1) rest_name)
+      in
+      [
+        Printf.sprintf
+          "(match ctx.scriptContextScriptInfo with | .SpendingScript ownTxOutRef _ => %s | _ => False)"
+          (input_ref_match 1 "ctx.scriptContextTxInfo.txInfoInputs");
+      ]
+  | _ -> []
+
 let theorem_references_spending_datum ~program theorem =
   referenced_fields_for_theorem ~program theorem
   |> List.exists (fun field ->
@@ -11723,6 +11773,43 @@ let transparent_singleton_spending_datum_guard ~program theorem purpose =
     ->
       [
         "(match ctx.scriptContextScriptInfo with | .SpendingScript _ (some datum) => (match ctx.scriptContextTxInfo.txInfoInputs with | inputData1 :: [] => inputData1.txInInfoResolved.txOutDatum = CardanoLedgerApi.V2.Tx.OutputDatum.OutputDatum datum | _ => False) | .SpendingScript _ none => True | _ => False)";
+      ]
+  | _ -> []
+
+let transparent_bounded_spending_datum_guard ~program theorem purpose =
+  match purpose, inputs_occurs_bound program with
+  | Spending, Some limit
+    when limit > 1 && theorem_needs_bounded_spending_input_context theorem
+    ->
+      let input_datum_condition input_name =
+        Printf.sprintf
+          "(%s.txInInfoOutRef = ownTxOutRef /\\ %s.txInInfoResolved.txOutDatum = CardanoLedgerApi.V2.Tx.OutputDatum.OutputDatum datum)"
+          input_name
+          input_name
+      in
+      let rec input_datum_match index list_expr =
+        let input_name = Printf.sprintf "inputData%d" index in
+        let condition = input_datum_condition input_name in
+        if index >= limit then
+          Printf.sprintf
+            "(match %s with | %s :: _ => %s | [] => False)"
+            list_expr
+            input_name
+            condition
+        else
+          let rest_name = Printf.sprintf "inputRest%d" index in
+          Printf.sprintf
+            "(match %s with | %s :: %s => %s \\/ %s | [] => False)"
+            list_expr
+            input_name
+            rest_name
+            condition
+            (input_datum_match (index + 1) rest_name)
+      in
+      [
+        Printf.sprintf
+          "(match ctx.scriptContextScriptInfo with | .SpendingScript ownTxOutRef (some datum) => %s | .SpendingScript _ none => True | _ => False)"
+          (input_datum_match 1 "ctx.scriptContextTxInfo.txInfoInputs");
       ]
   | _ -> []
 
@@ -11848,7 +11935,9 @@ let valid_context_guards ~program theorem =
     purpose_context_expr purpose
     :: (purpose_shape_guards purpose
        @ transparent_singleton_spending_input_guard ~program purpose
-       @ transparent_singleton_spending_datum_guard ~program theorem purpose)
+       @ transparent_bounded_spending_input_guard ~program theorem purpose
+       @ transparent_singleton_spending_datum_guard ~program theorem purpose
+       @ transparent_bounded_spending_datum_guard ~program theorem purpose)
   in
   if not theorem.assume_valid_context then
     purpose_guards
@@ -12686,29 +12775,53 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                (valid_context @ source_hypotheses))
         |> List.sort_uniq String.compare
       in
+      let text_mentions_redeemer_field_accessor text =
+        List.exists
+          (fun lean_name ->
+            string_contains_lean_identifier ~needle:lean_name text)
+          referenced_redeemer_lean_names
+      in
+      let source_mentions_lean_name lean_name =
+        List.exists
+          (string_contains_lean_identifier ~needle:lean_name)
+          source_hypotheses
+      in
+      let theorem_source_mentions_typed_redeemer_field_as_data =
+        List.exists
+          (fun field ->
+            match field.theorem_field_kind with
+            | None -> false
+            | Some _ ->
+                let operand = theorem_field_operand field in
+                let data_name = placeholder_data_operand_name operand in
+                let typed_names =
+                  theorem_field_lean_names_for_operand field operand
+                  |> List.filter (fun lean_name -> lean_name <> data_name)
+                in
+                source_mentions_lean_name data_name
+                && List.exists source_mentions_lean_name typed_names)
+          declared_redeemer_fields
+      in
       let theorem_text_mentions_redeemer =
         List.exists
           (fun text ->
             string_contains ~needle:"ctx.scriptContextRedeemer" text
             || string_contains ~needle:"cabolCurrentRedeemer" text
             || string_contains ~needle:"cabolRedeemer" text
-            || List.exists
-                 (fun lean_name ->
-                   string_contains_lean_identifier ~needle:lean_name text)
-                 referenced_redeemer_lean_names)
+            || text_mentions_redeemer_field_accessor text)
           (valid_context @ source_hypotheses)
       in
-      let theorem_source_mentions_current_redeemer =
+      let theorem_source_mentions_redeemer =
         List.exists
           (fun hypothesis ->
             string_contains ~needle:"ctx.scriptContextRedeemer" hypothesis
             || string_contains ~needle:"cabolCurrentRedeemer" hypothesis)
           source_hypotheses
+        || theorem_source_mentions_typed_redeemer_field_as_data
       in
       let referenced_redeemer_fields =
         if
-          theorem_source_mentions_current_redeemer
-          && theorem_text_mentions_redeemer
+          theorem_source_mentions_redeemer && theorem_text_mentions_redeemer
         then
           declared_redeemer_fields
         else
@@ -13687,6 +13800,11 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
               input_targets @ output_targets
               |> List.sort_uniq String.compare
             in
+            let projection_names =
+              indexed_sources
+              |> List.map snd
+              |> List.sort_uniq String.compare
+            in
             let simp_line =
               match simp_facts with
               | [] -> ""
@@ -13695,10 +13813,21 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                     "    try simp at %s ⊢\n"
                     (String.concat " " facts)
             in
-            if rw_lines = [] && simp_line = "" then
+            let hypothesis_simp_line =
+              match simp_facts, projection_names with
+              | [], _ | _, [] -> ""
+              | facts, projections ->
+                  Printf.sprintf
+                    "    try simp [%s] at %s ⊢\n"
+                    (String.concat ", " projections)
+                    (String.concat " " facts)
+            in
+            if rw_lines = [] && simp_line = "" && hypothesis_simp_line = ""
+            then
               ""
             else
               "  all_goals\n" ^ String.concat "" rw_lines ^ simp_line
+              ^ hypothesis_simp_line
       in
       let redeemer_split =
         match referenced_redeemer_fields with
