@@ -135,8 +135,10 @@ under 300s after prep-CEK `Prepared` with no `.olean`. Keep Bank-10 on
 branch-local `State.Return` builtin-frame/value-map traversal after the
 concrete input-list head; the helper-list reducer is now productized as
 reusable runner support for `Option CekValue` head/tail results and
-compile-smoked with CTF-01 Optimize, but it is not closure. A same-day
-pp-all trace confirmed the raw head is
+compile-smoked with CTF-01 Optimize. A fresh current-stack Bank-10
+optimize replay also builds, but warmed `CabolBlaster.Theorems` still
+times out after 1200s with no `Theorems.olean`, so it is not closure. A
+same-day pp-all trace confirmed the raw head is
 `runSteps.match_1` over an `evalBuiltin.match_1` state produced by that
 `headList`; both a matcher-level reducer and a narrower direct
 `State.Return` success hook compiled in scratch, but the focused Step78
@@ -1016,9 +1018,11 @@ evaluateBuiltinFunction]` still leave the same `State.Return` prefix
 Do not spend the next Bank-10 pass on standalone theorem-local option
 simplification, larger run-step reducer limits, or a one-off exact-stack
 lemma. The guarded partial-builtin option normalizer is now productized
-as reusable runner support and compile-smoked; the next useful patch
-must pair it with a branch-local CEK/value-map scanner and a trace that
-actually moves past the `EqualsData` / `dbi_8` value-map continuation.
+as reusable runner support and compile-smoked; a fresh Bank-10 optimize
+replay builds under it, but warmed `CabolBlaster.Theorems` still times
+out after 1200s. The next useful patch must pair it with a branch-local
+CEK/value-map scanner and a trace that actually moves past the
+`EqualsData` / `dbi_8` value-map continuation.
 
 ## Future target design notes
 
@@ -7330,9 +7334,11 @@ dependencies.
   `BuiltinFunctions.List.headList` / `tailList` wrappers, and a fresh
   CTF-01 `CabolBlaster.Optimize` Nix smoke compiled the patched
   generated optimizer stack. The reducer constructs `Option CekValue`
-  head/tail results. Bank-10 remains final theorem/proof-search work
-  until a branch-local CEK/value-map scanner moves past the `EqualsData`
-  / `dbi_8` continuation.
+  head/tail results. A fresh Bank-10 current-stack replay builds
+  `CabolBlaster.Optimize`, but warmed `CabolBlaster.Theorems` still times
+  out after 1200s with no theorem artifact. Bank-10 remains final
+  theorem/proof-search work until a branch-local CEK/value-map scanner
+  moves past the `EqualsData` / `dbi_8` continuation.
   Keep the
   corpus organized so each
   translated challenge can be

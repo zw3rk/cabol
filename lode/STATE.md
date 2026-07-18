@@ -46,8 +46,13 @@
 > over concrete CEK list values into `Option CekValue` results; a fresh
 > CTF-01 Nix `CabolBlaster.Optimize` smoke in
 > `/tmp/cabol-ctf01-list-reducer-smoke` compiled the patched
-> `OptimizeApp`, `Basic`, and generated optimize target. This is reusable
-> proof-shape support only; no open bank theorem gate is closed by it.
+> `OptimizeApp`, `Basic`, and generated optimize target. A fresh Bank-10
+> replay in `/tmp/cabol-bank10-list-reducer-current` also built
+> `CabolBlaster.Optimize`, but the warmed `CabolBlaster.Theorems` replay
+> timed out after the full 1200s cap with no `Theorems.olean`
+> (`/tmp/cabol-bank10-list-reducer-current-theorems-1200-20260718.log`).
+> This is reusable proof-shape support only; no open bank theorem gate is
+> closed by it.
 > A same-workspace 2026-07-18 Bank-04 corrected `.prop`
 > trace, `CabolBlaster.TheoremsBank04PropTrace20260718`, builds and
 > reaches six raw `runSteps default (State.Return ...) 9789` success
@@ -682,8 +687,11 @@
 > out under 300s after prep-CEK `Prepared`
 > (`/tmp/cabol-bank10-step78-listhelper-blaster-300-20260718.log`,
 > `exit=124`) with no `.olean`. The narrow wrapper reducer is now
-> productized as reusable runner support and compile-smoked separately,
-> but it is not Bank-10 closure; the next useful bridge is still
+> productized as reusable runner support and compile-smoked separately;
+> a fresh current-stack Bank-10 `CabolBlaster.Optimize` replay builds,
+> but warmed `CabolBlaster.Theorems` still exits 124 after the 1200s cap
+> with no `Theorems.olean`. This is not Bank-10 closure; the next useful
+> bridge is still
 > branch-local `State.Return` builtin-frame/value-map traversal after the
 > concrete input-list head, not another broad CEK reducer.
 > A 2026-07-17 Bank-01 side probe then used the same theorem-local
@@ -4483,10 +4491,13 @@ simplification alone, raising run-step limits, or a one-off exact-prefix
 theorem. The guarded partial-builtin option normalizer is now
 productized in the generated Blaster optimizer as
 `cabolReduceListBuiltinFunctionApp?` and compile-smoked with a fresh
-CTF-01 `CabolBlaster.Optimize` build; the next useful proof patch must
-pair that normalized head/tail wrapper with a branch-local
-CEK/value-map scanner that demonstrably crosses the `EqualsData` /
-`dbi_8` continuation before any full proof replay.
+CTF-01 `CabolBlaster.Optimize` build. A fresh current-stack Bank-10
+`CabolBlaster.Optimize` replay also builds, but warmed
+`CabolBlaster.Theorems` still times out after 1200s with no
+`Theorems.olean`; the next useful proof patch must pair that normalized
+head/tail wrapper with a branch-local CEK/value-map scanner that
+demonstrably crosses the `EqualsData` / `dbi_8` continuation before any
+full proof replay.
 
 2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
 drops proof-only config reference-input, inflated/owner datum-field, and

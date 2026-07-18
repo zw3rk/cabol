@@ -28,7 +28,10 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `cabolReduceListBuiltinFunctionApp?`, for known
 > `BuiltinFunctions.List.headList` / `tailList` wrapper applications over
 > concrete CEK list values into `Option CekValue` results; it is reusable
-> proof-shape support, not closure for any open bank theorem.
+> proof-shape support, not closure for any open bank theorem. A fresh
+> Bank-10 replay in `/tmp/cabol-bank10-list-reducer-current` builds
+> `CabolBlaster.Optimize`, but the warmed `CabolBlaster.Theorems` replay
+> still times out after the full 1200s cap with no `Theorems.olean`.
 > A same-day proof-profile patch rewrites selected CardanoLedgerApi
 > V1/V2/V3 TxInfo/context `Recursor.map` list mappers into equivalent
 > structural recursion under prep-CEK/proof-fastpath patching.
@@ -685,7 +688,9 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `State.Return` builtin-frame/value-map traversal after the concrete
 > input-list head; the narrow helper-list reducer is now productized as
 > reusable runner support and covered by manifest-runner plus CTF-01
-> optimize smoke tests, but it is not closure. A
+> optimize smoke tests. A fresh current-stack Bank-10 replay also builds
+> `CabolBlaster.Optimize`, but warmed `CabolBlaster.Theorems` still exits
+> 124 after the 1200s cap with no `Theorems.olean`; it is not closure. A
 > same-day pp-all trace
 > (`/tmp/cabol-bank10-step78-ppall-trace-20260718.log`) confirmed the raw
 > theorem head is
