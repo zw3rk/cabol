@@ -461,7 +461,19 @@ not theorem-level signer-split tracing. A later
 `ByteString` equalities to the Blaster hypothesis map, but the focused
 field proof still timed out after `Spec`, prep-CEK `Prepared`, and
 `Obligations` with no `.olean`; do not promote that equality-map change
-as Bank-00 closure. Fresh 2026-07-16 Bank-01
+as Bank-00 closure. A 2026-07-18 same-workdir prop-unfold trace,
+`CabolBlaster.TheoremsBank00PropUnfoldTrace20260718`, builds and
+sharpens Bank-00 to two `isSuccessful (cabolDataCaseState ...)` goals
+containing `cabolRunDataListOpResidual 9762`, concrete `dbi_12`
+three-output environment references, eight `UnMapData` sites, six
+`EqualsInteger` sites, and two `LessThanEqualsInteger` sites
+(`/tmp/cabol-bank00-prop-unfold-trace-20260718.log`, 6,924 lines). The
+matching scratch `only-optimize` trace copy timed out under a 300s cap
+after prep-CEK `Prepared`, with no `.olean` and no trace artifact
+(`/tmp/cabol-bank00-prop-onlyopt-trace-20260718.log`, `exit=124`).
+Keep the next Bank-00 pass on a concrete output/value CEK continuation
+helper below the data-case/list residual, not another broad
+theorem-level optimizer trace. Fresh 2026-07-16 Bank-01
 runner follow-ups moved the current
 replay through patched `OptimizeApp` / `Basic`, `Spec`, prep-CEK
 `Prepared`, and `Obligations`; the run still times out only in

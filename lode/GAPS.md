@@ -110,6 +110,20 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > Do not promote this as Bank-00 closure; the next useful hook is still
 > the exact output/data/value continuation below the residual, or a
 > deeper signed-owner/signatory relation that reaches it.
+> A 2026-07-18 prop-unfold trace in the same preserved structural
+> workspace,
+> `CabolBlaster.TheoremsBank00PropUnfoldTrace20260718`, builds and
+> exposes two `isSuccessful (cabolDataCaseState ...)` goals, each with
+> `cabolRunDataListOpResidual 9762`, concrete `dbi_12` three-output
+> environment references, eight `UnMapData`, six `EqualsInteger`, and two
+> `LessThanEqualsInteger` sites
+> (`/tmp/cabol-bank00-prop-unfold-trace-20260718.log`, 6,924 lines).
+> The corresponding scratch `only-optimize` trace copy timed out under a
+> 300s cap after prep-CEK `Prepared`, produced no `.olean`, and produced
+> no trace artifact (`/tmp/cabol-bank00-prop-onlyopt-trace-20260718.log`,
+> `exit=124`). The next Bank-00 helper should consume the concrete
+> output/value CEK continuation below the data-case/list residual, not
+> broaden theorem-level optimizer tracing.
 > Fresh Bank-01, Bank-07, and Bank-10 replays under the same structural
 > mapper profile in `/tmp/cabol-bank01-structural-full-20260717`,
 > `/tmp/cabol-bank07-structural-full-20260717`, and

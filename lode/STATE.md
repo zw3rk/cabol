@@ -158,6 +158,20 @@
 > Do not promote this as Bank-00 closure; the next useful hook is still
 > the exact output/data/value continuation below the residual, or a
 > deeper signed-owner/signatory relation that reaches it.
+> A 2026-07-18 same-workdir prop-unfold trace,
+> `CabolBlaster.TheoremsBank00PropUnfoldTrace20260718`, builds and
+> sharpens the boundary to two
+> `isSuccessful (cabolDataCaseState ...)` goals, each containing
+> `cabolRunDataListOpResidual 9762`, concrete `dbi_12` three-output
+> environment references, eight `UnMapData` sites, six `EqualsInteger`
+> sites, and two `LessThanEqualsInteger` sites
+> (`/tmp/cabol-bank00-prop-unfold-trace-20260718.log`, 6,924 lines).
+> The matching scratch `only-optimize` trace copy timed out under a 300s
+> shell cap after prep-CEK `Prepared`, with no `.olean` and no trace
+> artifact (`/tmp/cabol-bank00-prop-onlyopt-trace-20260718.log`,
+> `exit=124`). Keep Bank-00 on a branch-local concrete output/value CEK
+> helper below the data-case/list residual, not another broad
+> theorem-level optimizer trace.
 > Fresh Bank-01, Bank-07, and Bank-10
 > replays under the same structural mapper profile in
 > `/tmp/cabol-bank01-structural-full-20260717`,
