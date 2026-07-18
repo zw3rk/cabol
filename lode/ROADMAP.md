@@ -283,10 +283,15 @@ still timed out under 240s
 (`/tmp/cabol-bank00-signatory-case-blaster-20260719.log`), and
 signer-list simplification did not move the printed boundary
 (`/tmp/cabol-bank00-signatory-simp-trace3-20260719.log`). Keep the next
-Bank-00 slot on a tightly guarded branch-local `State.Return`
-output/value-map scanner, not signer splitting, signer-head rewriting,
-signer-list simp, generic runSteps-return delegation, or broad
-equality-map normalization. Fresh
+Bank-00 slot on a deeper branch-local `State.Return` output/value-map
+scanner, not signer splitting, signer-head rewriting, signer-list simp,
+guarded/generic runSteps-return delegation, or broad equality-map
+normalization: a 2026-07-19 scratch in
+`/tmp/cabol-bank00-symbolic-ada-20260719/bank-00-core-invariant.blaster`
+guarded direct runSteps-return continuation success on default semantics,
+fuel `9762`, exact `State.Return`, and the delayed `IfThenElse` stack;
+`OptimizeApp` compiled, but the theorem still timed out under 300s after
+`Spec`, prep-CEK `Prepared`, and `Obligations`. Fresh
 Bank-01, Bank-07, and Bank-10 replays under the same structural mapper
 profile in `/tmp/cabol-bank01-structural-full-20260717`,
 `/tmp/cabol-bank07-structural-full-20260717`, and

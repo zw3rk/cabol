@@ -295,12 +295,19 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`/tmp/cabol-bank00-signatory-case-blaster-20260719.log`, `exit=124`),
 > and a corrected signer-list simplification trace kept the same printed
 > `txInfoSignatoriesToListData` boundary
-> (`/tmp/cabol-bank00-signatory-simp-trace3-20260719.log`). Do not spend
+> (`/tmp/cabol-bank00-signatory-simp-trace3-20260719.log`). A subsequent
+> scratch in
+> `/tmp/cabol-bank00-symbolic-ada-20260719/bank-00-core-invariant.blaster`
+> added a generated-Blaster helper guarded on default semantics, exact
+> `State.Return`, fuel `9762`, and the known delayed `IfThenElse` stack;
+> `Blaster.Optimize.Rewriting.OptimizeApp` compiled, but
+> `CabolBlaster.Theorems` still timed out under a 300s cap after
+> rebuilding `Spec`, prep-CEK `Prepared`, and `Obligations`. Do not spend
 > another Bank-00 slot on signer splitting, signer-head rewriting,
-> signer-list simp, generic runSteps-return delegation, or broad
-> equality-map normalization; the next useful patch is a tightly guarded
-> branch-local `State.Return` output/value-map scanner that proves trace
-> movement on this exact boundary before it is productized.
+> signer-list simp, guarded runSteps-return delegation, or broad
+> equality-map normalization; the next useful patch is a deeper
+> branch-local output/value-map scanner that proves trace movement on
+> this exact boundary before it is productized.
 > Fresh Bank-01, Bank-07, and Bank-10 replays under the same structural
 > mapper profile in `/tmp/cabol-bank01-structural-full-20260717`,
 > `/tmp/cabol-bank07-structural-full-20260717`, and

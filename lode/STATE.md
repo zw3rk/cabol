@@ -357,10 +357,16 @@
 > and signer-list simplification did not move the printed boundary
 > (`/tmp/cabol-bank00-signatory-simp-trace3-20260719.log`). Keep Bank-00
 > off signer splitting, signer-head rewriting, signer-list simp,
-> runSteps-return delegation, and broad equality-map normalization; the
-> next useful implementation is a tightly guarded branch-local
-> `State.Return` output/value-map scanner that proves trace movement on
-> this exact shape first.
+> runSteps-return delegation, and broad equality-map normalization. A
+> follow-up scratch in
+> `/tmp/cabol-bank00-symbolic-ada-20260719/bank-00-core-invariant.blaster`
+> guarded direct runSteps-return continuation success on default
+> semantics, fuel `9762`, exact `State.Return`, and the delayed
+> `IfThenElse` stack; `OptimizeApp` compiled, but the theorem still timed
+> out under 300s after `Spec`, prep-CEK `Prepared`, and `Obligations`.
+> The next useful implementation is a deeper branch-local
+> output/value-map scanner that proves trace movement on this exact shape
+> first.
 > Fresh Bank-01, Bank-07, and Bank-10
 > replays under the same structural mapper profile in
 > `/tmp/cabol-bank01-structural-full-20260717`,
