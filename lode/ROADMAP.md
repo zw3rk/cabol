@@ -536,6 +536,25 @@ prep-CEK `Prepared`, and `Obligations`, then timed out only in
 142,939-byte / 1,736-line / 247-builtin profile. Treat branch
 beta-reduction as reusable CEK runner support only; the next Bank-07
 bridge remains below the prepared CEK/value-output acceptance tail.
+A 2026-07-18 scratch in
+`/private/tmp/cabol-bank07-structural-full-20260717/bank-07-no-mint-no-problem.blaster`
+rebuilt the current structural trace and corrected generated-prop
+unfolding to `applied_bank_07_no_mint_no_problem_token_escape_defect.prop`.
+The trace module
+`CabolBlaster.TheoremsBank07ContinueTrace20260718` simplified op-2
+input-list nullness into six direct
+`runSteps default (State.Return ... IfThenElse false ...) 9789` goals
+with embedded `HeadList`, `TailList`, `UnConstrData`, `UnMapData`, and
+`EqualsData` sites
+(`/tmp/cabol-bank07-continue-trace-op2simp-20260718.log`, `exit=0`).
+The matching `CabolBlaster.TheoremsBank07ContinueBlaster20260718` proof
+copy still timed out under 420s after prep-CEK `Prepared`
+(`/tmp/cabol-bank07-continue-blaster-420-20260718.log`, `exit=124`) and
+produced no `.olean`. Keep the next Bank-07 implementation slot on a
+branch-local `State.Return` CEK frame scanner through `IfThenElse`,
+`HeadList` / `TailList`, and `UnMapData`, tied to the indexed
+native-asset facts; do not productize theorem-local op-2 simplification
+as closure.
 A fresh strict Bank-08 replay in `/tmp/cabol-bank08-e28fff39` under the
 latest runner stack also rebuilds `Spec`, prep-CEK `Prepared`, and
 `Obligations`, then times out only in `CabolBlaster.Theorems` after the

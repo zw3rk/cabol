@@ -1121,7 +1121,26 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `CabolBlaster.Theorems` after 420s with the same nonrecursive
 > 142,939-byte / 1,736-line / 247-builtin profile. This keeps Bank-07
 > classified as final theorem/proof-search work, not missing
-> source-level Blasterization or generated-project setup.
+> source-level Blasterization or generated-project setup. A fresh
+> 2026-07-18 scratch in
+> `/private/tmp/cabol-bank07-structural-full-20260717/bank-07-no-mint-no-problem.blaster`
+> rebuilt the current structural trace and corrected the generated-prop
+> unfolding target to `applied_bank_07_no_mint_no_problem_token_escape_defect.prop`.
+> `CabolBlaster.TheoremsBank07ContinueTrace20260718` then simplified
+> op-2 input-list nullness into six direct
+> `runSteps default (State.Return ... IfThenElse false ...) 9789` goals
+> with embedded `HeadList`, `TailList`, `UnConstrData`, `UnMapData`, and
+> `EqualsData` sites
+> (`/tmp/cabol-bank07-continue-trace-op2simp-20260718.log`, `exit=0`).
+> The matching deterministic proof copy
+> `CabolBlaster.TheoremsBank07ContinueBlaster20260718` timed out under a
+> 420s cap after prep-CEK `Prepared`
+> (`/tmp/cabol-bank07-continue-blaster-420-20260718.log`, `exit=124`)
+> and produced no `.olean`. Do not treat theorem-local op-2
+> simplification as Bank-07 closure; the remaining bridge is a
+> branch-local `State.Return` CEK frame scanner through `IfThenElse`,
+> `HeadList` / `TailList`, and `UnMapData`, connected to indexed
+> native-asset source facts.
 > A fresh 2026-07-15 current-stack Bank-08 strict
 > replay in
 > `/private/tmp/cabol-bank08-yolo-current-20260715/bank-08-self-collision.blaster`

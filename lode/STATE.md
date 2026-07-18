@@ -956,7 +956,24 @@
 > `CabolBlaster.Theorems` after 420s. The manifest remains nonrecursive
 > at 142,939 bytes / 1,736 lines / 247 builtins. Treat branch
 > beta-reduction as reusable CEK runner support only; Bank-07 still needs
-> a prepared CEK/value-output acceptance bridge. A
+> a prepared CEK/value-output acceptance bridge. A fresh 2026-07-18
+> scratch in
+> `/private/tmp/cabol-bank07-structural-full-20260717/bank-07-no-mint-no-problem.blaster`
+> rebuilt the current structural trace against HEAD. The corrected
+> `CabolBlaster.TheoremsBank07ContinueTrace20260718` tail unfolds the
+> generated `.prop`, simplifies op-2 input-list nullness, and exposes six
+> direct `runSteps default (State.Return ... IfThenElse false ...) 9789`
+> goals with embedded `HeadList`, `TailList`, `UnConstrData`, `UnMapData`,
+> and `EqualsData` sites
+> (`/tmp/cabol-bank07-continue-trace-op2simp-20260718.log`, `exit=0`).
+> The deterministic
+> `CabolBlaster.TheoremsBank07ContinueBlaster20260718` proof copy still
+> timed out under a 420s cap after replaying prep-CEK `Prepared`
+> (`/tmp/cabol-bank07-continue-blaster-420-20260718.log`, `exit=124`)
+> with no `.olean`. Do not productize theorem-local op-2 simplification
+> as Bank-07 closure; the next useful hook is a branch-local
+> `State.Return` frame scanner through `IfThenElse` / list and map
+> builtins, tied back to the indexed native-asset facts. A
 > matching Bank-08 list-normalized trace in
 > `/tmp/cabol-bank08-current-run` likewise removes direct
 > `cabolRunDataListOpResidual` terms but leaves six `isSuccessful`
