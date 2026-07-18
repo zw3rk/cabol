@@ -473,7 +473,23 @@ after prep-CEK `Prepared`, with no `.olean` and no trace artifact
 (`/tmp/cabol-bank00-prop-onlyopt-trace-20260718.log`, `exit=124`).
 Keep the next Bank-00 pass on a concrete output/value CEK continuation
 helper below the data-case/list residual, not another broad
-theorem-level optimizer trace. Fresh 2026-07-16 Bank-01
+theorem-level optimizer trace. A deeper same-workdir trace,
+`CabolBlaster.TheoremsBank00ResidualUnfoldTrace20260718`, explicitly
+unfolds both `cabolDataCaseState` and the irreducible
+`cabolRunDataListOpResidual`; it builds in 4.0s and lowers the boundary
+to two `isSuccessful` goals with zero direct residual terms, four
+`cabolContinueValue 9762` occurrences, six `UnMapData`, two
+`EqualsInteger`, ten `HeadList`, ten `TailList`, ten `NullList`,
+thirty-eight `dbi_12`, and thirteen `txInfoSignatoriesToListData`
+references (`/tmp/cabol-bank00-residual-unfold-trace-20260718.log`,
+8,066 lines). The matching real proof copy,
+`CabolBlaster.TheoremsBank00ResidualUnfoldBlaster20260718`, timed out
+under a 420s cap after prep-CEK `Prepared`, with no `.olean`
+(`/tmp/cabol-bank00-residual-unfold-blaster-420-20260718.log`,
+`exit=124`). Treat that as the lower Bank-00 boundary and target the
+signatory op-2 false branch feeding the concrete output/value CEK
+continuation, not another plain residual unfold. Fresh 2026-07-16
+Bank-01
 runner follow-ups moved the current
 replay through patched `OptimizeApp` / `Basic`, `Spec`, prep-CEK
 `Prepared`, and `Obligations`; the run still times out only in

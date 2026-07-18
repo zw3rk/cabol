@@ -124,6 +124,22 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `exit=124`). The next Bank-00 helper should consume the concrete
 > output/value CEK continuation below the data-case/list residual, not
 > broaden theorem-level optimizer tracing.
+> A deeper same-workdir trace,
+> `CabolBlaster.TheoremsBank00ResidualUnfoldTrace20260718`, explicitly
+> unfolds both `cabolDataCaseState` and the irreducible
+> `cabolRunDataListOpResidual`; it builds in 4.0s and lowers the boundary
+> to two `isSuccessful` goals with zero direct residual terms, four
+> `cabolContinueValue 9762` occurrences, six `UnMapData`, two
+> `EqualsInteger`, ten `HeadList`, ten `TailList`, ten `NullList`,
+> thirty-eight `dbi_12`, and thirteen `txInfoSignatoriesToListData`
+> references (`/tmp/cabol-bank00-residual-unfold-trace-20260718.log`,
+> 8,066 lines). The matching real proof copy,
+> `CabolBlaster.TheoremsBank00ResidualUnfoldBlaster20260718`, timed out
+> under a 420s cap after prep-CEK `Prepared`, with no `.olean`
+> (`/tmp/cabol-bank00-residual-unfold-blaster-420-20260718.log`,
+> `exit=124`). Treat this as the lower Bank-00 boundary: consume the
+> signatory op-2 false branch into the concrete output/value CEK
+> continuation, not another plain residual unfold.
 > Fresh Bank-01, Bank-07, and Bank-10 replays under the same structural
 > mapper profile in `/tmp/cabol-bank01-structural-full-20260717`,
 > `/tmp/cabol-bank07-structural-full-20260717`, and
