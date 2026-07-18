@@ -1,6 +1,6 @@
 # CABOL Implementation Roadmap
 
-> Last updated: 2026-07-18
+> Last updated: 2026-07-19
 
 ## Status
 
@@ -218,9 +218,17 @@ equality-map-aware integer operands for proof-mode `cabolEvalTermSuccess`;
 rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
 only in `CabolBlaster.Theorems` under a 120s cap. The reduced
 `TheoremsBank00ContinueUnfoldBlaster20260718` harness still timed out
-under 180s after `Prepared`. Keep the next Bank-00 implementation slot on
-a branch-local symbolic Value/`lovelaceOf` scanner rather than plain
-integer builtin coverage or equality-map operand normalization. Fresh
+under 180s after `Prepared`. A 2026-07-19 runner patch then productized
+a guarded symbolic ADA value-of-asset skeleton scanner for the generated
+`HeadList`/`UnMapData`/`UnIData` branch and rewrites recognized amounts
+to `lovelaceOf xs`, but the fresh
+`/tmp/cabol-bank00-symbolic-ada-20260719` replay still timed out only in
+`CabolBlaster.Theorems` under a 120s cap, and the copied reduced
+`TheoremsBank00ContinueUnfoldBlaster20260718` harness still timed out
+under 180s after `Prepared`. Keep the next Bank-00 implementation slot
+on deeper branch-local `State.Return` value-map/valid-output proof search
+rather than plain integer/equality-map coverage or the outer ADA lookup
+skeleton alone. Fresh
 Bank-01, Bank-07, and Bank-10 replays under the same structural mapper
 profile in `/tmp/cabol-bank01-structural-full-20260717`,
 `/tmp/cabol-bank07-structural-full-20260717`, and

@@ -1262,6 +1262,8 @@ patch_proof_fastpath() {
      grep -qF "def cabolKnownPairDataListFirstAsset?" "$opt_app" && \
      grep -qF "def cabolRewriteNativeAssetAmountWithEqualityMap" "$opt_app" && \
      grep -qF "def cabolStringLit?" "$opt_app" && \
+     grep -qF "def cabolByteStringEmpty?" "$opt_app" && \
+     grep -qF "def cabolSymbolicAdaValueOfAssetElse?" "$opt_app" && \
      grep -qF "def cabolCaseScrutineeBoolBranch?" "$opt_app" && \
      grep -qF "def cabolIfThenElseDelayStack?" "$opt_app" && \
      grep -qF "def cabolBoundedValueOfAssetElse?" "$opt_app" && \
@@ -1359,6 +1361,8 @@ patch_proof_fastpath() {
      grep -qF "def cabolKnownPairDataListFirstAsset?" "$opt_app" || \
      grep -qF "def cabolRewriteNativeAssetAmountWithEqualityMap" "$opt_app" || \
      grep -qF "def cabolStringLit?" "$opt_app" || \
+     grep -qF "def cabolByteStringEmpty?" "$opt_app" || \
+     grep -qF "def cabolSymbolicAdaValueOfAssetElse?" "$opt_app" || \
      grep -qF "def cabolCaseScrutineeBoolBranch?" "$opt_app" || \
      grep -qF "def cabolIfThenElseDelayStack?" "$opt_app" || \
      grep -qF "def cabolBoundedValueOfAssetElse?" "$opt_app" || \
@@ -2025,6 +2029,18 @@ private def cabolLessThanEqualsIntegerName : Name :=
 private def cabolByteStringTypeName : Name :=
   cabolName ["PlutusCore", "ByteString", "PlutusCore", "ByteStringInternal", "ByteString"]
 
+private def cabolByteStringMkName : Name :=
+  cabolName ["PlutusCore", "ByteString", "PlutusCore", "ByteStringInternal", "ByteString", "mk"]
+
+private def cabolByteStringEmptyName : Name :=
+  cabolName ["PlutusCore", "ByteString", "PlutusCore", "ByteStringInternal", "emptyByteString"]
+
+private def cabolByteStringStringToByteStringName : Name :=
+  cabolName ["PlutusCore", "ByteString", "PlutusCore", "ByteStringInternal", "ByteString", "stringToByteString"]
+
+private def cabolLovelaceOfName : Name :=
+  cabolName ["CardanoLedgerApi", "V1", "Value", "lovelaceOf"]
+
 private def cabolConstTypeName : Name :=
   cabolName ["PlutusCore", "UPLC", "Term", "Const"]
 
@@ -2100,6 +2116,27 @@ private def cabolStringLit? : Expr → Option String
   | Expr.lit (Literal.strVal s) => some s
   | Expr.mdata _ body => cabolStringLit? body
   | _ => none
+
+private partial def cabolByteStringEmpty? : Expr → Bool
+  | Expr.mdata _ body => cabolByteStringEmpty? body
+  | e =>
+      if cabolHasHead e cabolByteStringEmptyName then
+        true
+      else if cabolHasHead e cabolByteStringMkName ||
+              cabolHasHead e cabolByteStringStringToByteStringName then
+        match e.getAppArgs[0]? with
+        | some s => cabolStringLit? s == some ""
+        | none => false
+      else
+        false
+
+private def cabolDataBEmpty? (d : Expr) : Bool :=
+  if cabolHasHead d cabolDataBName then
+    match d.getAppArgs[0]? with
+    | some bs => cabolByteStringEmpty? bs
+    | none => false
+  else
+    false
 
 private def cabolListType (elem : Expr) : Expr :=
   mkApp (mkConst ``List [levelZero]) elem
@@ -3188,6 +3225,18 @@ private def cabolTermConstInteger? (term : Expr) : Option Expr :=
       if cabolHasHead c cabolTermConstIntegerName then c.getAppArgs[0]? else none
   | none => none
 
+private def cabolTermKnownByteString? (env term : Expr) : Option Expr :=
+  match cabolTermConst? term with
+  | some c =>
+      if cabolHasHead c cabolTermConstByteStringName then c.getAppArgs[0]? else none
+  | none =>
+      match cabolTermVar? term with
+      | some name =>
+          match cabolLookupVar? env name with
+          | some value => cabolConstByteString? value
+          | none => none
+      | none => none
+
 private def cabolTermBuiltinFun? (env term : Expr) : Option Expr :=
   if cabolHasHead term cabolTermBuiltinName then
     term.getAppArgs[0]?
@@ -3288,42 +3337,51 @@ private partial def cabolTermKnownData? (env term : Expr) : Option Expr :=
               else
                 none
           | none =>
-              match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunMapDataName with
+              match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunBDataName with
               | some args =>
                   if args.size == 1 then
-                    match cabolTermKnownPairDataList? env args[0]! with
-                    | some xs => some (cabolMkDataMap xs)
+                    match cabolTermKnownByteString? env args[0]! with
+                    | some bs => some (cabolMkDataB bs)
                     | none => none
                   else
                     none
               | none =>
-                  match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunListDataName with
+                  match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunMapDataName with
                   | some args =>
                       if args.size == 1 then
-                        match cabolTermKnownDataList? env args[0]! with
-                        | some xs => some (cabolMkDataList xs)
+                        match cabolTermKnownPairDataList? env args[0]! with
+                        | some xs => some (cabolMkDataMap xs)
                         | none => none
                       else
                         none
                   | none =>
-                      match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunFstPairName with
+                      match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunListDataName with
                       | some args =>
                           if args.size == 1 then
-                            match cabolTermKnownPairDataFields? env args[0]! with
-                            | some (left, _) => some left
+                            match cabolTermKnownDataList? env args[0]! with
+                            | some xs => some (cabolMkDataList xs)
                             | none => none
                           else
                             none
                       | none =>
-                          match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunSndPairName with
+                          match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunFstPairName with
                           | some args =>
                               if args.size == 1 then
                                 match cabolTermKnownPairDataFields? env args[0]! with
-                                | some (_, right) => some right
+                                | some (left, _) => some left
                                 | none => none
                               else
                                 none
-                          | none => none
+                          | none =>
+                              match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunSndPairName with
+                              | some args =>
+                                  if args.size == 1 then
+                                    match cabolTermKnownPairDataFields? env args[0]! with
+                                    | some (_, right) => some right
+                                    | none => none
+                                  else
+                                    none
+                              | none => none
 
 private partial def cabolTermKnownTxOutValueData? (env term : Expr) : Option Expr :=
   match cabolTermSecondConstrFieldSource? env term with
@@ -4001,6 +4059,160 @@ private def cabolTermHeadListPairData?
         | none => none
       else
         none
+  | none => none
+
+private def cabolTermBuiltinUnaryArg?
+    (env term : Expr) (builtin : Name) : Option Expr :=
+  match cabolTermBuiltinAppArgsByName? env term builtin with
+  | some args =>
+      if args.size == 1 then args[0]? else none
+  | none => none
+
+private def cabolTermVarIs? (term expectedName : Expr) : Bool :=
+  match cabolTermVar? term with
+  | some actualName => exprEq actualName expectedName
+  | none => false
+
+private def cabolTermPairDataFieldVar?
+    (env term : Expr) (fieldBuiltin : Name) (expectedName : Expr) : Bool :=
+  match cabolTermBuiltinUnaryArg? env term fieldBuiltin with
+  | some pairTerm => cabolTermVarIs? pairTerm expectedName
+  | none => false
+
+private def cabolTermHeadListSourcePairData?
+    (env term : Expr) : Option Expr :=
+  match cabolTermBuiltinUnaryArg? env term cabolBuiltinFunHeadListName with
+  | some listTerm => cabolTermResolvesToPairDataList? env listTerm
+  | none => none
+
+private def cabolTermHeadListVar?
+    (env term listName : Expr) : Bool :=
+  match cabolTermBuiltinUnaryArg? env term cabolBuiltinFunHeadListName with
+  | some listTerm => cabolTermVarIs? listTerm listName
+  | none => false
+
+private def cabolTermNullListVar?
+    (env term listName : Expr) : Bool :=
+  match cabolTermBuiltinUnaryArg? env term cabolBuiltinFunNullListName with
+  | some listTerm => cabolTermVarIs? listTerm listName
+  | none => false
+
+private def cabolTermUnMapDataSndPairVar?
+    (env term pairName : Expr) : Bool :=
+  match cabolTermBuiltinUnaryArg? env term cabolBuiltinFunUnMapDataName with
+  | some mapTerm =>
+      cabolTermPairDataFieldVar? env mapTerm cabolBuiltinFunSndPairName pairName
+  | none => false
+
+private def cabolTermUnIDataSndPairVar?
+    (env term pairName : Expr) : Bool :=
+  match cabolTermBuiltinUnaryArg? env term cabolBuiltinFunUnIDataName with
+  | some dataTerm =>
+      cabolTermPairDataFieldVar? env dataTerm cabolBuiltinFunSndPairName pairName
+  | none => false
+
+private def cabolEqualsDataFieldVarAndExpected?
+    (env cond : Expr) (fieldBuiltin : Name) (pairName : Expr) : Option Expr :=
+  match cabolTermEqualsData? env cond with
+  | some (lhs, rhs) =>
+      if cabolTermPairDataFieldVar? env lhs fieldBuiltin pairName then
+        cabolTermResolvesToData? env rhs
+      else if cabolTermPairDataFieldVar? env rhs fieldBuiltin pairName then
+        cabolTermResolvesToData? env lhs
+      else
+        none
+  | none => none
+
+private def cabolSymbolicAdaValueOfAssetElse?
+    (term env xs : Expr) : Option Expr :=
+  match cabolTermApply? term with
+  | some (fn, headTerm) =>
+      match cabolTermLam? fn with
+      | some (outerName, outerBody) =>
+          match cabolTermHeadListSourcePairData? env headTerm with
+          | some headXs =>
+              if !exprEq headXs xs then
+                none
+              else
+                match cabolTermForce? outerBody with
+                | some outerIf =>
+                    match cabolTermIfThenElseArgs? env outerIf with
+                    | some (outerCond, outerTrueDelay, outerFalseDelay) =>
+                        match cabolEqualsDataFieldVarAndExpected?
+                                env outerCond cabolBuiltinFunFstPairName outerName,
+                              cabolTermDelay? outerTrueDelay,
+                              cabolTermDelay? outerFalseDelay with
+                        | some expectedPolicy, some innerTerm, some outerElse =>
+                            if !cabolDataBEmpty? expectedPolicy then
+                              none
+                            else
+                              match cabolTermConstInteger? outerElse,
+                                    cabolTermApply? innerTerm with
+                              | some _, some (innerFn, innerArg) =>
+                                  match cabolTermLam? innerFn with
+                                  | some (innerListName, innerBody) =>
+                                      if !cabolTermUnMapDataSndPairVar?
+                                            env innerArg outerName then
+                                        none
+                                      else
+                                        match cabolTermForce? innerBody with
+                                        | some innerIf =>
+                                            match cabolTermIfThenElseArgs? env innerIf with
+                                            | some (innerCond, innerZeroDelay, innerLookupDelay) =>
+                                                match cabolTermDelay? innerZeroDelay,
+                                                      cabolTermDelay? innerLookupDelay with
+                                                | some innerZero, some lookupTerm =>
+                                                    if !cabolTermNullListVar?
+                                                          env innerCond innerListName then
+                                                      none
+                                                    else
+                                                      match cabolTermConstInteger? innerZero,
+                                                            cabolTermApply? lookupTerm with
+                                                      | some _, some (lookupFn, lookupHeadTerm) =>
+                                                          if !cabolTermHeadListVar?
+                                                                env lookupHeadTerm innerListName then
+                                                            none
+                                                          else
+                                                            match cabolTermLam? lookupFn with
+                                                            | some (innerHeadName, innerHeadBody) =>
+                                                                match cabolTermForce? innerHeadBody with
+                                                                | some tokenIf =>
+                                                                    match cabolTermIfThenElseArgs?
+                                                                            env tokenIf with
+                                                                    | some (tokenCond, amountDelay, tokenElseDelay) =>
+                                                                        match cabolEqualsDataFieldVarAndExpected?
+                                                                                env tokenCond
+                                                                                cabolBuiltinFunFstPairName
+                                                                                innerHeadName,
+                                                                              cabolTermDelay? amountDelay,
+                                                                              cabolTermDelay? tokenElseDelay with
+                                                                        | some expectedToken,
+                                                                          some amountTerm,
+                                                                          some tokenElse =>
+                                                                            if !cabolDataBEmpty? expectedToken ||
+                                                                               !cabolTermUnIDataSndPairVar?
+                                                                                  env amountTerm innerHeadName then
+                                                                              none
+                                                                            else
+                                                                              match cabolTermConstInteger? tokenElse with
+                                                                              | some _ =>
+                                                                                  some (mkApp (mkConst cabolLovelaceOfName) xs)
+                                                                              | none => none
+                                                                        | _, _, _ => none
+                                                                    | none => none
+                                                                | none => none
+                                                            | none => none
+                                                      | _, _ => none
+                                                | _, _ => none
+                                            | none => none
+                                        | none => none
+                                  | none => none
+                              | _, _ => none
+                        | _, _, _ => none
+                    | none => none
+                | none => none
+          | none => none
+      | none => none
   | none => none
 
 private def cabolBoundedValueOfAssetElse?
@@ -5707,13 +5919,21 @@ private partial def cabolBoundedValueOfAssetNullListSuccess?
     (eqs : EqualityMap) (remaining stack xs : Expr) : Option Expr :=
   match cabolIfThenElseDelayStack? stack with
   | some (zeroTerm, falseTerm, falseEnv, rest) =>
-      match cabolTermConstInteger? zeroTerm,
-            cabolBoundedValueOfAssetElse? falseTerm falseEnv xs with
-      | some _, some (_, _, amount) =>
-          let amount := cabolRewriteWithEqualityMap eqs amount
-          some (cabolContinueValueSuccess eqs remaining rest
-            (cabolMkVCon (cabolMkConstInteger amount)))
-      | _, _ => none
+      match cabolTermConstInteger? zeroTerm with
+      | some _ =>
+          match cabolBoundedValueOfAssetElse? falseTerm falseEnv xs with
+          | some (_, _, amount) =>
+              let amount := cabolRewriteWithEqualityMap eqs amount
+              some (cabolContinueValueSuccess eqs remaining rest
+                (cabolMkVCon (cabolMkConstInteger amount)))
+          | none =>
+              match cabolSymbolicAdaValueOfAssetElse? falseTerm falseEnv xs with
+              | some amount =>
+                  let amount := cabolRewriteWithEqualityMap eqs amount
+                  some (cabolContinueValueSuccess eqs remaining rest
+                    (cabolMkVCon (cabolMkConstInteger amount)))
+              | none => none
+      | none => none
   | none => none
 
 private partial def cabolResidualListCasesSuccess

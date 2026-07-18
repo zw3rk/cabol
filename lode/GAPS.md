@@ -6,7 +6,7 @@ experimental Midnight/ZKIR target or the generated property-testing
 framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 `lode/PROPERTY_TESTING_DESIGN.md` for those remaining-work checklists.
 
-> Last updated: 2026-07-18. No open CRITICAL/HIGH/MEDIUM compiler
+> Last updated: 2026-07-19. No open CRITICAL/HIGH/MEDIUM compiler
 > correctness gaps are known. CTF-06 has fresh 2026-07-16 Nix-backed
 > Blaster proof evidence, and CTF-07/09 have fresh 2026-07-18 rechecks
 > reporting `Valid` under the named
@@ -230,8 +230,21 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > 120s theorem cap. The reduced
 > `TheoremsBank00ContinueUnfoldBlaster20260718` harness in that same
 > workdir still timed out under 180s after `Prepared`. Keep the remaining
-> Bank-00 gap on a branch-local symbolic Value/`lovelaceOf` scanner, not
-> plain integer builtin coverage or equality-map operand normalization.
+> Bank-00 gap off plain integer builtin coverage or equality-map operand
+> normalization. A 2026-07-19 runner patch productizes a guarded
+> symbolic ADA value-of-asset skeleton scanner for the generated
+> `HeadList`/`UnMapData`/`UnIData` branch and rewrites the recognized
+> amount to `lovelaceOf xs` before the existing equality-map
+> normalization. The fresh replay in
+> `/tmp/cabol-bank00-symbolic-ada-20260719` compiled patched
+> `Blaster.Optimize.Rewriting.OptimizeApp`, rebuilt generated source,
+> `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out only in
+> `CabolBlaster.Theorems` under the intentional 120s cap. The copied
+> reduced `TheoremsBank00ContinueUnfoldBlaster20260718` harness in that
+> workdir also timed out under 180s after `Prepared`. Treat this as
+> reusable scanner support, not closure; the remaining Bank-00 blocker is
+> deeper branch-local `State.Return` value-map/valid-output proof search,
+> not the outer ADA lookup skeleton alone.
 > Fresh Bank-01, Bank-07, and Bank-10 replays under the same structural
 > mapper profile in `/tmp/cabol-bank01-structural-full-20260717`,
 > `/tmp/cabol-bank07-structural-full-20260717`, and

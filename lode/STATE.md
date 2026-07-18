@@ -1,6 +1,6 @@
 # CABOL Implementation State
 
-> Last updated: 2026-07-18. CABOL is a mature Cardano UPLC compiler with
+> Last updated: 2026-07-19. CABOL is a mature Cardano UPLC compiler with
 > parser, CPS/desugaring, UPLC/source-map, LSP, Blaster proof-generation,
 > and experimental Midnight/ZKIR paths. All six Cardano V3 script purposes
 > are wired end-to-end. The active high-leverage proof status is now:
@@ -290,9 +290,21 @@
 > reduced
 > `CabolBlaster.TheoremsBank00ContinueUnfoldBlaster20260718` harness in
 > that workdir still timed out under 180s after `Prepared`. Treat this
-> as reusable proof-fastpath coverage, not Bank-00 closure; the remaining
-> Bank-00 blocker is a branch-local symbolic Value/`lovelaceOf`
-> scanner, not plain integer builtin or equality-map operand coverage.
+> as reusable proof-fastpath coverage, not Bank-00 closure. A 2026-07-19
+> runner patch now adds a guarded symbolic ADA value-of-asset skeleton
+> scanner for the generated `HeadList`/`UnMapData`/`UnIData` branch and
+> rewrites the recognized amount to `lovelaceOf xs` before the existing
+> equality-map normalization. The fresh Bank-00 replay in
+> `/tmp/cabol-bank00-symbolic-ada-20260719` compiled patched
+> `Blaster.Optimize.Rewriting.OptimizeApp`, rebuilt generated source,
+> `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out only in
+> `CabolBlaster.Theorems` under the intentional 120s cap. The reduced
+> `TheoremsBank00ContinueUnfoldBlaster20260718` harness copied into that
+> workdir also timed out under 180s after `Prepared`. Treat this as
+> reusable scanner support, not Bank-00 closure; the remaining Bank-00
+> blocker is deeper branch-local `State.Return` value-map/valid-output
+> proof search, not plain integer/equality-map coverage or the outer ADA
+> lookup skeleton alone.
 > Fresh Bank-01, Bank-07, and Bank-10
 > replays under the same structural mapper profile in
 > `/tmp/cabol-bank01-structural-full-20260717`,
