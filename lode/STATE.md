@@ -88,8 +88,13 @@
 > deterministic proof copy still times out under 240s after `Prepared`
 > (`/tmp/cabol-bank08-op2-runsteps-blaster-240-20260717.log`,
 > `exit=124`) with no `.olean`; the next Bank-08 hook is below that
-> Bool-false `IfThenElse` branch-continuation/value-map scanner. A fresh
-> Bank-09 replay in
+> Bool-false `IfThenElse` branch-continuation/value-map scanner. Later
+> 2026-07-18 HeadList argument and second-constructor-field
+> materializer scratches compiled, but the focused state-head theorem
+> still timed out after 420s and the only-optimize trace timed out after
+> 300s with no `.olean`/`.trace`, so Bank-08 still needs a branch-local
+> address/value-map scanner rather than another standalone projection
+> materializer. A fresh Bank-09 replay in
 > `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 > prep-CEK `Prepared`, and `Obligations`, then timed out only in
 > `CabolBlaster.Theorems` after the 1200s cap with no `Theorems.olean`;
@@ -5650,6 +5655,31 @@ still needs a safe branch-local address / value-map CEK scanner bridge,
 not source Blasterization, generic continuation success, broad ByteString
 equality rewriting, theorem prelude script rewrites, or a standalone
 HeadList argument materializer.
+
+2026-07-18 bank-08 second-field materializer probe: continuing in
+`/private/tmp/cabol-bank08-headlist-arg-scan-20260718/bank-08-self-collision.blaster`,
+a scratch-only generated-Blaster patch added a monadic
+second-constructor-field projection fallback for the observed
+`HeadList (TailList (SndPair (UnConstrData ...)))` argument shape,
+including a narrow `TxInInfo` resolved-output materializer. The patched
+`Blaster.Optimize.Rewriting.OptimizeApp` built successfully
+(`/tmp/cabol-bank08-second-field-optapp-20260718.log`, exit 0), but the
+focused `CabolBlaster.TheoremsOp2RunSteps32BlasterStateHead20260717`
+target still timed out after 420s after replaying prep-CEK `Prepared`,
+with no theorem artifact
+(`/tmp/cabol-bank08-second-field-statehead-420-20260718.log`, exit 124).
+The matching
+`CabolBlaster.TheoremsOp2RunSteps32IfBound2OnlyOptTrace20260717`
+diagnostic also timed out after 300s after replaying `Prepared`, with no
+`.olean` or `.trace`
+(`/tmp/cabol-bank08-second-field-onlyopt-trace-300-20260718.log`,
+exit 124). A read-only sidecar confirmed the pre-optimization boundary
+has six `isSuccessful`, six `runSteps default`, six `State.Return`, 60
+`HeadList`, 48 `TailList`, 48 `NullList`, 84 `EqualsData`, and zero
+`UnMapData` occurrences. Treat this as another ruled-out standalone
+HeadList argument/projection shortcut; the next Bank-08 attempt still
+needs a branch-local value-map scanner that consumes the surrounding CEK
+frame sequence.
 
 2026-07-02 bank-02 follow-up: the source theorem keeps exact
 account-script input and account-script output counts, while the

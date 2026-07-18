@@ -113,8 +113,16 @@ compiled a monadic known-term `toData` materializer plus guarded
 the trace rebuild still exposed the six fuel-9753 HeadList goals and the
 focused state-head theorem timed out after 420s with no `.olean`
 (`/tmp/cabol-bank08-headlist-arg-scan-statehead-420-20260718.log`,
-exit 124). Do not promote that standalone HeadList argument materializer
-as Bank-08 closure.
+exit 124). A same-day second-field materializer follow-up in the same
+scratch tree also compiled `OptimizeApp`
+(`/tmp/cabol-bank08-second-field-optapp-20260718.log`, exit 0), but the
+state-head theorem again timed out after 420s with no theorem artifact
+(`/tmp/cabol-bank08-second-field-statehead-420-20260718.log`, exit 124),
+and the only-optimize trace timed out after 300s with no `.olean` or
+`.trace`
+(`/tmp/cabol-bank08-second-field-onlyopt-trace-300-20260718.log`,
+exit 124). Do not promote standalone HeadList argument or
+second-constructor-field materializers as Bank-08 closure.
 A same-day Bank-10 Step78 scratch in
 `/tmp/cabol-bank10-step78-20260718/bank-10-transfer.blaster` moved the
 Step66 boundary to a concrete

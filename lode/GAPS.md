@@ -58,8 +58,13 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > deterministic proof copy still times out under 240s after `Prepared`
 > (`/tmp/cabol-bank08-op2-runsteps-blaster-240-20260717.log`,
 > `exit=124`) with no `.olean`, so the remaining Bank-08 bridge is below
-> the Bool-false `IfThenElse` branch-continuation/value-map scanner. A
-> fresh Bank-09 replay in `/tmp/cabol-bank09-structural-full-20260717`
+> the Bool-false `IfThenElse` branch-continuation/value-map scanner.
+> Later HeadList argument and second-constructor-field materializer
+> scratches compiled, but the state-head theorem still timed out after
+> 420s and the only-optimize trace timed out after 300s with no theorem
+> or trace artifacts. Bank-08 still needs a branch-local address/value-map
+> scanner, not another standalone projection materializer. A fresh
+> Bank-09 replay in `/tmp/cabol-bank09-structural-full-20260717`
 > likewise rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then
 > timed out only in `CabolBlaster.Theorems` after the 1200s cap with no
 > `Theorems.olean`; it remains nonrecursive at 187,522 bytes / 2,263
@@ -3737,10 +3742,20 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `TheoremsOp2RunSteps32BlasterStateHead20260717.olean`
 > (`/tmp/cabol-bank08-headlist-arg-scan-statehead-420-20260718.log`,
 > exit 124). Do not productize that known-argument bridge as a standalone
-> Bank-08 fix; the next attempt still needs a safe branch-local
+> Bank-08 fix. A same-day second-field materializer follow-up in
+> `/private/tmp/cabol-bank08-headlist-arg-scan-20260718/bank-08-self-collision.blaster`
+> added a monadic second-constructor-field projection fallback and a narrow
+> `TxInInfo` resolved-output materializer. `OptimizeApp` compiled
+> (`/tmp/cabol-bank08-second-field-optapp-20260718.log`, exit 0), but the
+> state-head theorem again timed out after 420s with no theorem artifact
+> (`/tmp/cabol-bank08-second-field-statehead-420-20260718.log`,
+> exit 124), and the matching only-optimize trace timed out after 300s
+> with no `.olean` or `.trace`
+> (`/tmp/cabol-bank08-second-field-onlyopt-trace-300-20260718.log`,
+> exit 124). The next attempt still needs a safe branch-local
 > address/value-map scanner bridge, not generic continuation success,
-> broad equality rewriting, theorem-prelude rewrites, or a standalone
-> HeadList argument materializer.
+> broad equality rewriting, theorem-prelude rewrites, or standalone
+> HeadList argument / second-field materializers.
 > Bank-09, bank-10, and the bank-11..13 cheque fixtures now carry their
 > remaining obvious runtime-guard witnesses in source; bank-12
 > `Spec`/`Obligations` verifies the new owner-hash witness, but a
