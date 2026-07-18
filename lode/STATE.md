@@ -805,7 +805,23 @@
 > `blaster (timeout: 10)` tail exited 124 under a 420s cap and produced
 > no proof `.olean`. Do not productize redeemer-field splitting alone as
 > Bank-05 closure; the remaining work is still a smaller final theorem
-> bridge below the residual. A scratch
+> bridge below the residual. A 2026-07-18 corrected `.prop` trace in the
+> structural-mapper workspace
+> `/tmp/cabol-bank05-structural-full-20260717/bank-05-misconfiguration.blaster`
+> builds `CabolBlaster.TheoremsBank05PropTrace20260718` and moves the
+> six goals below the old `match applied_bank_05...prop` layer: there are
+> no `cabolRunDataListOpResidual`, `cabolContinueValue`, or private
+> `txInfoInputsToListData.go` anchors, and the remaining shape is six
+> direct `runSteps default (State.Return ...) 9789` goals with 18
+> `UnMapData` sites. The matching
+> `CabolBlaster.TheoremsBank05PropBlaster20260718` proof copy timed out
+> under a 420s shell cap after replaying `Prepared`, with no
+> `.olean`; a theorem-local CEK `runSteps`/`step` unfold trace
+> (`TheoremsBank05RunStepsTrace20260718`) also builds but remains in the
+> same six `State.Return` goal class. Keep Bank-05 on a branch-local raw
+> `runSteps` / `State.Return` value-map continuation helper, not another
+> source Blasterization, mapper, final `simp`, or redeemer split pass. A
+> scratch
 > `ifBoundOtherwiseError.match_1` / direct-app reducer compiled in the
 > Bank-01 workspace, but direct `CabolBlaster.Optimize` still timed out
 > after 300s with no `Optimize.olean`; the narrow matcher count dropped,

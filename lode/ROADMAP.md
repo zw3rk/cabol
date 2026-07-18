@@ -508,7 +508,20 @@ same-workspace redeemer-field split built
 `TheoremsBank05RedeemerTrace.olean`, but the matching strict
 `CabolBlaster.TheoremsBank05RedeemerProof` copy exited 124 under a 420s
 cap with no proof `.olean`; redeemer-field splitting alone is not
-Bank-05 closure.
+Bank-05 closure. A 2026-07-18 corrected `.prop` trace in
+`/tmp/cabol-bank05-structural-full-20260717/bank-05-misconfiguration.blaster`
+builds `CabolBlaster.TheoremsBank05PropTrace20260718` and moves the
+case below the old `match applied_bank_05...prop` layer: there are no
+direct residual-helper or private V3 input-list worker anchors left, and
+the six remaining goals are raw
+`runSteps default (State.Return ...) 9789` continuations with 18
+`UnMapData` sites. The matching
+`CabolBlaster.TheoremsBank05PropBlaster20260718` proof copy still exits
+124 under a 420s cap after `Prepared`, and
+`TheoremsBank05RunStepsTrace20260718` confirms theorem-local CEK
+unfolding alone does not leave the `State.Return` class. Keep the next
+Bank-05 pass on a branch-local raw `runSteps` / `State.Return`
+value-map continuation reducer.
 A fresh 2026-07-16 HEAD-stack Bank-07 replay in
 `/tmp/cabol-bank07-head-current-20260716` rebuilt patched Blaster
 dependencies, `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed
