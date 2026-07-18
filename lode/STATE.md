@@ -337,6 +337,30 @@
 > blocker is deeper branch-local `State.Return` value-map/valid-output
 > proof search, not plain integer/equality-map coverage or the outer ADA
 > lookup skeleton alone.
+> A fresh 2026-07-19 current-HEAD Bank-00 replay after the `ownDatum`
+> theorem split fix preserved `/tmp/cabol-bank00-fresh-20260719` and
+> again rebuilt generated source, patched Blaster dependencies, `Spec`,
+> prep-CEK `Prepared`, and `Obligations`, then timed out only in
+> `CabolBlaster.Theorems` after the full 1200s cap. Scratch traces in
+> `/tmp/cabol-bank00-current-prop-unfold-trace-20260719.log`,
+> `/tmp/cabol-bank00-current-residual-unfold-trace-20260719.log`, and
+> `/tmp/cabol-bank00-current-continue-unfold-trace-20260719.log` lower
+> the current boundary to two direct
+> `runSteps default (State.Return ... Bool false) 9762` goals with four
+> `runSteps` / `State.Return` occurrences, two `UnMapData`, two
+> `EqualsInteger`, no `LessThanEqualsInteger`, twelve each of
+> `HeadList` / `TailList` / `NullList`, and fourteen
+> `txInfoSignatoriesToListData` references. A scratch signer split
+> exposes `hSource1` as the expected first-signatory equality, but the
+> real proof still timed out under a 240s cap
+> (`/tmp/cabol-bank00-signatory-case-blaster-20260719.log`, `exit=124`),
+> and signer-list simplification did not move the printed boundary
+> (`/tmp/cabol-bank00-signatory-simp-trace3-20260719.log`). Keep Bank-00
+> off signer splitting, signer-head rewriting, signer-list simp,
+> runSteps-return delegation, and broad equality-map normalization; the
+> next useful implementation is a tightly guarded branch-local
+> `State.Return` output/value-map scanner that proves trace movement on
+> this exact shape first.
 > Fresh Bank-01, Bank-07, and Bank-10
 > replays under the same structural mapper profile in
 > `/tmp/cabol-bank01-structural-full-20260717`,

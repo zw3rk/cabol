@@ -267,7 +267,26 @@ to `lovelaceOf xs`, but the fresh
 under 180s after `Prepared`. Keep the next Bank-00 implementation slot
 on deeper branch-local `State.Return` value-map/valid-output proof search
 rather than plain integer/equality-map coverage or the outer ADA lookup
-skeleton alone. Fresh
+skeleton alone. A fresh 2026-07-19 current-HEAD replay after the CTF-01
+`ownDatum` theorem split fix preserved `/tmp/cabol-bank00-fresh-20260719`
+and again timed out only in `CabolBlaster.Theorems` after rebuilding
+generated source, patched dependencies, `Spec`, prep-CEK `Prepared`, and
+`Obligations` under the full 1200s cap. Current scratch traces
+`/tmp/cabol-bank00-current-prop-unfold-trace-20260719.log`,
+`/tmp/cabol-bank00-current-residual-unfold-trace-20260719.log`, and
+`/tmp/cabol-bank00-current-continue-unfold-trace-20260719.log` lower the
+boundary to two direct
+`runSteps default (State.Return ... Bool false) 9762` goals with the
+concrete output/value-map continuation still present. A signer split
+exposes the expected first-signatory equality, but the matching proof
+still timed out under 240s
+(`/tmp/cabol-bank00-signatory-case-blaster-20260719.log`), and
+signer-list simplification did not move the printed boundary
+(`/tmp/cabol-bank00-signatory-simp-trace3-20260719.log`). Keep the next
+Bank-00 slot on a tightly guarded branch-local `State.Return`
+output/value-map scanner, not signer splitting, signer-head rewriting,
+signer-list simp, generic runSteps-return delegation, or broad
+equality-map normalization. Fresh
 Bank-01, Bank-07, and Bank-10 replays under the same structural mapper
 profile in `/tmp/cabol-bank01-structural-full-20260717`,
 `/tmp/cabol-bank07-structural-full-20260717`, and
