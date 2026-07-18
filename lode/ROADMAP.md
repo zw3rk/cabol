@@ -521,7 +521,15 @@ under 420s after prep-CEK `Prepared`, with no `.olean`
 (`/tmp/cabol-bank00-continue-unfold-blaster-420-20260718.log`,
 `exit=124`). Treat this as the current Bank-00 boundary; it now belongs
 with the other branch-local `State.Return` CEK frame/value-map scanners,
-not signatory-list residual work. Fresh 2026-07-16
+not signatory-list residual work. A matching direct-boundary
+`only-optimize` copy,
+`CabolBlaster.TheoremsBank00ContinueOnlyOptimizeTrace20260718`, also
+timed out under a 300s cap after prep-CEK `Prepared`, with no `.olean`
+and no trace artifact
+(`/tmp/cabol-bank00-continue-onlyopt-trace-20260718.log`, `exit=124`).
+Do not spend another Bank-00 slot on full-theorem optimizer tracing from
+this boundary; move to a guarded branch-local `State.Return` value-map
+scanner. Fresh 2026-07-16
 Bank-01
 runner follow-ups moved the current
 replay through patched `OptimizeApp` / `Basic`, `Spec`, prep-CEK

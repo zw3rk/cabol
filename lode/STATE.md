@@ -224,6 +224,14 @@
 > `exit=124`). Treat this as the current Bank-00 boundary; it now aligns
 > with the other open branch-local `State.Return` CEK frame/value-map
 > scanners rather than signatory-list residual work.
+> A matching direct-boundary `only-optimize` copy,
+> `CabolBlaster.TheoremsBank00ContinueOnlyOptimizeTrace20260718`, also
+> timed out under a 300s cap after prep-CEK `Prepared`, with no `.olean`
+> and no trace artifact
+> (`/tmp/cabol-bank00-continue-onlyopt-trace-20260718.log`,
+> `exit=124`). Do not spend another Bank-00 slot on full-theorem
+> optimizer tracing from this boundary; move to a guarded branch-local
+> `State.Return` value-map scanner.
 > Fresh Bank-01, Bank-07, and Bank-10
 > replays under the same structural mapper profile in
 > `/tmp/cabol-bank01-structural-full-20260717`,
