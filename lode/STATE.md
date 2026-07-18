@@ -189,6 +189,26 @@
 > `exit=124`). Treat this as the current lower Bank-00 boundary: the
 > next helper should consume the signatory op-2 false branch into the
 > concrete output/value CEK continuation, not merely unfold the residual.
+> A final same-workdir signatory-simp trace,
+> `CabolBlaster.TheoremsBank00ResidualSimpTrace20260718`, reruns the
+> post-residual simplifier on
+> `CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData`; it builds
+> in 1.0s and lowers the goal again to two direct
+> `isSuccessful (cabolContinueValue 9762 ... Bool false)` goals with
+> zero direct residual, `runSteps`, or `State.Return` terms, two
+> `cabolContinueValue` occurrences, eight `UnMapData` sites, six
+> `EqualsInteger` sites, two `LessThanEqualsInteger` sites, eight each
+> of `HeadList` / `TailList` / `NullList`, thirty-six `dbi_12`
+> references, and nine remaining `txInfoSignatoriesToListData`
+> references inside the captured CEK environment
+> (`/tmp/cabol-bank00-residual-simp-trace-20260718.log`, 4,792 lines).
+> The matching proof copy,
+> `CabolBlaster.TheoremsBank00ResidualSimpBlaster20260718`, still timed
+> out under 420s after prep-CEK `Prepared`, with no `.olean`
+> (`/tmp/cabol-bank00-residual-simp-blaster-420-20260718.log`,
+> `exit=124`). Treat this as the current lowest Bank-00 boundary: the
+> next helper must consume the direct `cabolContinueValue` output/value
+> CEK frame stack, not the signatory list residual.
 > Fresh Bank-01, Bank-07, and Bank-10
 > replays under the same structural mapper profile in
 > `/tmp/cabol-bank01-structural-full-20260717`,
