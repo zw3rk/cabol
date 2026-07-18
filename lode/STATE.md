@@ -1078,6 +1078,16 @@
 > `/tmp/cabol-bank05-fromhalt-hitprobe-onlyopt-120-20260718.log`), so do
 > not productize a raw `fromHaltState` matcher reducer as Bank-05
 > closure; the optimizer times out before that goal-app hook is reached.
+> A 2026-07-19 theorem-local source-output split in the same structural
+> workspace added `hSource11IndexedAddress` and
+> `hSource11IndexedLovelace` after redeemer-field normalization and built
+> `CabolBlaster.TheoremsBank05RunStepsTrace20260718`; the trace in
+> `/tmp/cabol-bank05-outputfact-runsteps-trace-20260719.log` stayed
+> unchanged at six `runSteps default (State.Return ...) 9789` goals, 18
+> `UnMapData`, 138 `EqualsData`, 42 `EqualsInteger`, and 24 each of
+> `HeadList`/`TailList`/`NullList`, with no `cabolContinueValue` or
+> `cabolRunDataListOpResidual` anchors. Do not spend the next Bank-05 pass
+> on theorem-side attacker-output fact splitting.
 > Keep Bank-05 on a branch-local raw `runSteps` / `State.Return`
 > value-map continuation or optimizer-reachability helper, not another
 > source Blasterization, mapper, final `simp`, redeemer split, or

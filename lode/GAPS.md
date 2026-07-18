@@ -970,7 +970,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`/tmp/cabol-bank05-fromhalt-trueprobe-onlyopt-180-20260718.log`,
 > `/tmp/cabol-bank05-fromhalt-hitprobe-onlyopt-120-20260718.log`). Do not
 > productize a raw `fromHaltState` matcher reducer as Bank-05 closure;
-> the timeout occurs before that goal-app hook is reached. A scratch
+> the timeout occurs before that goal-app hook is reached. A 2026-07-19
+> theorem-local source-output split in the same structural Bank-05
+> workspace added `hSource11IndexedAddress` and
+> `hSource11IndexedLovelace` after redeemer-field normalization, but
+> `/tmp/cabol-bank05-outputfact-runsteps-trace-20260719.log` stayed at the
+> same six `runSteps default (State.Return ...) 9789` goals with unchanged
+> residual counts: 18 `UnMapData`, 138 `EqualsData`, 42 `EqualsInteger`,
+> and 24 each of `HeadList`/`TailList`/`NullList`. Do not promote
+> theorem-side attacker-output fact splitting as a Bank-05 bridge. A scratch
 > Bank-01
 > `ifBoundOtherwiseError.match_1` / direct-app reducer compiled, but
 > direct `CabolBlaster.Optimize` still

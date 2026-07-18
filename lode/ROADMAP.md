@@ -764,6 +764,16 @@ diagnostic still timed out under 300s with no `.olean`
 `/tmp/cabol-bank05-fromhalt-hitprobe-onlyopt-120-20260718.log`). Do not
 spend the next Bank-05 slot productizing a raw `fromHaltState` matcher
 reducer; the current timeout occurs before that goal-app hook is reached.
+A 2026-07-19 theorem-local source-output split in the same structural
+workspace extracted `hSource11IndexedAddress` and
+`hSource11IndexedLovelace` after redeemer normalization and rebuilt
+`CabolBlaster.TheoremsBank05RunStepsTrace20260718`, but
+`/tmp/cabol-bank05-outputfact-runsteps-trace-20260719.log` remained at six
+`runSteps default (State.Return ...) 9789` goals with unchanged residual
+counts: 18 `UnMapData`, 138 `EqualsData`, 42 `EqualsInteger`, and 24 each
+of `HeadList`/`TailList`/`NullList`. Do not retry theorem-side
+attacker-output fact splitting; the next Bank-05 slot still belongs below
+the raw `State.Return` value-map/list traversal boundary.
 A fresh 2026-07-16 HEAD-stack Bank-07 replay in
 `/tmp/cabol-bank07-head-current-20260716` rebuilt patched Blaster
 dependencies, `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed
