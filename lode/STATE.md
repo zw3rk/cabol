@@ -7620,9 +7620,13 @@ model-owned cases for `ASSERT OUTPUT ... FROM ... REPLACING ... BY ...`,
 selected reference-input `CONTAINING ASSET` filters, theorem
 arithmetic/grouping, `MAP-OF` lookup plus `PERFORM VARYING ... IN`
 iteration, and `EVALUATE MATCHING WHEN CONSTR ... WHEN OTHER`, then
-parses, validates, and asserts the expected AST constructors. This is a
-parser/validator seed layer only; shrink/replay oracles for those Cardano
-syntax families remain future PBT work. The
+parses, validates, and asserts the expected AST constructors. A
+2026-07-19 follow-up adds one valid regression seed and one
+parser-negative seed for each of those five families, so the property now
+checks 15 typed source-syntax cases while preserving machine diagnostic
+expectations for invalid expansions. This is a parser/validator seed
+layer only; shrink/replay oracles for those Cardano syntax families
+remain future PBT work. The
 generated replay-schema property now
 also compiles the scalar disclosed-write success, exact byte-vector
 disclosed-write success, scalar Field disclosed-write success, and the

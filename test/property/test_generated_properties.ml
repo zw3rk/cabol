@@ -9112,6 +9112,28 @@ let string_pairs_equal left right =
        (fun (l1, l2) (r1, r2) -> String.equal l1 r1 && String.equal l2 r2)
        left right
 
+let find_substring needle haystack =
+  let needle_length = String.length needle in
+  let haystack_length = String.length haystack in
+  if needle_length = 0 then Some 0
+  else
+    let rec loop index =
+      if index + needle_length > haystack_length then None
+      else if String.sub haystack index needle_length = needle then Some index
+      else loop (index + 1)
+    in
+    loop 0
+
+let replace_first_or_fail label ~needle ~replacement source =
+  match find_substring needle source with
+  | Some start ->
+      let needle_length = String.length needle in
+      String.sub source 0 start
+      ^ replacement
+      ^ String.sub source (start + needle_length)
+          (String.length source - start - needle_length)
+  | None -> failwith (label ^ " could not find source fragment to mutate")
+
 let assert_generated_source_syntax_case syntax_case =
   let label =
     Model.source_syntax_family_name syntax_case.Model.source_syntax_family
@@ -9303,21 +9325,138 @@ let assert_generated_source_syntax_case syntax_case =
             failwith (label ^ " WHEN OTHER presence drifted")
       | _ -> failwith (label ^ " expected EVALUATE MATCHING statement"))
 
+let render_negative_source_syntax_case negative_case =
+  let base = negative_case.Model.source_syntax_negative_base in
+  let source = render_cardano_source_syntax_case base in
+  let label =
+    Model.source_syntax_family_name base.Model.source_syntax_family
+  in
+  match
+    ( negative_case.Model.source_syntax_negative_kind,
+      base.Model.source_syntax_shape )
+  with
+  | ( Model.Source_negative_assert_replacing_empty,
+      Model.Source_assert_output_datum_replacing
+        { output_index; datum_name; replacements } ) ->
+      let replacement_text =
+        replacements
+        |> List.map (fun (field, value) -> field ^ " BY " ^ value)
+        |> String.concat " "
+      in
+      replace_first_or_fail label
+        ~needle:
+          (Printf.sprintf
+             "    ASSERT OUTPUT %d HAS-DATUM FROM %s REPLACING %s."
+             output_index datum_name replacement_text)
+        ~replacement:
+          (Printf.sprintf
+             "    ASSERT OUTPUT %d HAS-DATUM FROM %s REPLACING."
+             output_index datum_name)
+        source
+  | ( Model.Source_negative_reference_input_missing_equal_to,
+      Model.Source_select_reference_input_asset
+        { datum_field_index; datum_expected; _ } ) ->
+      replace_first_or_fail label
+        ~needle:
+          (Printf.sprintf "        WITH DATUM-FIELD %d EQUAL TO %s."
+             datum_field_index datum_expected)
+        ~replacement:
+          (Printf.sprintf "        WITH DATUM-FIELD %d %s."
+             datum_field_index datum_expected)
+        source
+  | ( Model.Source_negative_theorem_arithmetic_unclosed_group,
+      Model.Source_theorem_arithmetic_grouping
+        { left_operand; grouped_addend; divisor; _ } ) ->
+      replace_first_or_fail label
+        ~needle:
+          (Printf.sprintf
+             "      THEN TRANSACTION FEE IS LESS THAN (%s + %d) / %d."
+             left_operand grouped_addend divisor)
+        ~replacement:
+          (Printf.sprintf
+             "      THEN TRANSACTION FEE IS LESS THAN (%s + %d / %d."
+             left_operand grouped_addend divisor)
+        source
+  | ( Model.Source_negative_map_iteration_missing_in,
+      Model.Source_map_lookup_iteration { map_name; key_var; value_var; _ } )
+    ->
+      replace_first_or_fail label
+        ~needle:
+          (Printf.sprintf "    PERFORM VARYING %s, %s IN %s" key_var
+             value_var map_name)
+        ~replacement:
+          (Printf.sprintf "    PERFORM VARYING %s, %s %s" key_var
+             value_var map_name)
+        source
+  | ( Model.Source_negative_constr_matching_trailing_comma,
+      Model.Source_constr_matching _ ) ->
+      replace_first_or_fail label
+        ~needle:"       WHEN CONSTR 0 (_, RAW-FIELD, WS-AMOUNT)"
+        ~replacement:"       WHEN CONSTR 0 (_,)" source
+  | _ -> failwith (label ^ " negative source-syntax family drifted")
+
+let assert_generated_source_syntax_negative_case negative_case =
+  let base = negative_case.Model.source_syntax_negative_base in
+  let label =
+    Model.source_syntax_family_name base.Model.source_syntax_family
+  in
+  assert_no_model_violations label
+    (Model.validate_source_syntax_negative_case negative_case);
+  let source = render_negative_source_syntax_case negative_case in
+  match
+    Cabol_parser.Parse.parse_string
+      ~filename:(base.Model.source_syntax_contract_name ^ ".negative.cabol")
+      source
+  with
+  | Cabol_parser.Parse.Error error ->
+      assert_parse_diagnostic_code label
+        negative_case.Model.source_syntax_negative_expected_parse_code error
+  | Cabol_parser.Parse.Ok _ ->
+      failwith (label ^ " negative source unexpectedly parsed")
+
 let assert_generated_source_syntax_models () =
   let cases = Model.generated_source_syntax_cases in
   if List.length cases <> 5 then
     failwith
       (Printf.sprintf "expected 5 generated source syntax cases, got %d"
          (List.length cases));
-  let family_names =
-    cases
-    |> List.map (fun syntax_case ->
-           Model.source_syntax_family_name
-             syntax_case.Model.source_syntax_family)
+  let regression_cases = Model.generated_source_syntax_regression_cases in
+  if List.length regression_cases <> 5 then
+    failwith
+      (Printf.sprintf
+         "expected 5 generated source syntax regression cases, got %d"
+         (List.length regression_cases));
+  let negative_cases = Model.generated_source_syntax_negative_cases in
+  if List.length negative_cases <> 5 then
+    failwith
+      (Printf.sprintf
+         "expected 5 generated source syntax negative cases, got %d"
+         (List.length negative_cases));
+  let assert_family_coverage label cases =
+    let family_names =
+      cases
+      |> List.map (fun syntax_case ->
+             Model.source_syntax_family_name
+               syntax_case.Model.source_syntax_family)
+    in
+    if List.length (List.sort_uniq String.compare family_names) <> 5 then
+      failwith
+        (label ^ " generated source syntax cases must cover five distinct families")
   in
-  if List.length (List.sort_uniq String.compare family_names) <> 5 then
-    failwith "generated source syntax cases must cover five distinct families";
-  List.iter assert_generated_source_syntax_case cases
+  assert_family_coverage "positive" cases;
+  assert_family_coverage "regression" regression_cases;
+  let negative_family_names =
+    negative_cases
+    |> List.map (fun syntax_case ->
+           let base = syntax_case.Model.source_syntax_negative_base in
+           Model.source_syntax_family_name base.Model.source_syntax_family)
+  in
+  if List.length (List.sort_uniq String.compare negative_family_names) <> 5 then
+    failwith
+      "negative generated source syntax cases must cover five distinct families";
+  List.iter assert_generated_source_syntax_case cases;
+  List.iter assert_generated_source_syntax_case regression_cases;
+  List.iter assert_generated_source_syntax_negative_case negative_cases
 
 let rec expression_contains_intrinsic intrinsic_name = function
   | Model.Expr_intrinsic_call { intrinsic_name = actual; arguments; _ } ->
@@ -26537,13 +26676,17 @@ let run_generated_model_invalid_replay_determinism_property cfg =
 let run_generated_source_syntax_models_property cfg =
   try
     assert_generated_source_syntax_models ();
+    let case_count =
+      List.length Model.generated_source_syntax_cases
+      + List.length Model.generated_source_syntax_regression_cases
+      + List.length Model.generated_source_syntax_negative_cases
+    in
     Printf.printf "generated-property-ok property=%s seed=%d iteration=0 "
       property_generated_source_syntax_models cfg.seed;
     Printf.printf
       "scenario=typed-source-syntax-models target=cardano backend=none \
        shrinkLimit=%d cases=%d\n%!"
-      cfg.shrink_limit
-      (List.length Model.generated_source_syntax_cases)
+      cfg.shrink_limit case_count
   with exn ->
     report_model_failure cfg
       ~property:property_generated_source_syntax_models

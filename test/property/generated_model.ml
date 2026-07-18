@@ -629,6 +629,20 @@ type source_syntax_case = {
   source_syntax_shape : source_syntax_shape;
 }
 
+type source_syntax_negative_kind =
+  | Source_negative_assert_replacing_empty
+  | Source_negative_reference_input_missing_equal_to
+  | Source_negative_theorem_arithmetic_unclosed_group
+  | Source_negative_map_iteration_missing_in
+  | Source_negative_constr_matching_trailing_comma
+
+type source_syntax_negative_case = {
+  source_syntax_negative_id : model_id;
+  source_syntax_negative_base : source_syntax_case;
+  source_syntax_negative_kind : source_syntax_negative_kind;
+  source_syntax_negative_expected_parse_code : string;
+}
+
 type invalid_profile_family =
   | Invalid_family_target
   | Invalid_family_old_midnight_syntax
@@ -764,6 +778,18 @@ let source_syntax_family_of_shape = function
       Source_syntax_theorem_arithmetic_grouping
   | Source_map_lookup_iteration _ -> Source_syntax_map_lookup_iteration
   | Source_constr_matching _ -> Source_syntax_constr_matching
+
+let source_syntax_negative_kind_family = function
+  | Source_negative_assert_replacing_empty ->
+      Source_syntax_assert_output_datum_replacing
+  | Source_negative_reference_input_missing_equal_to ->
+      Source_syntax_select_reference_input_asset
+  | Source_negative_theorem_arithmetic_unclosed_group ->
+      Source_syntax_theorem_arithmetic_grouping
+  | Source_negative_map_iteration_missing_in ->
+      Source_syntax_map_lookup_iteration
+  | Source_negative_constr_matching_trailing_comma ->
+      Source_syntax_constr_matching
 
 let scenario_boundary_kind_name = function
   | Boundary_entry_arguments _ -> "entry-arguments"
@@ -3017,6 +3043,54 @@ let validate_source_syntax_case syntax_case =
       syntax_case.source_syntax_contract_name
   @ target @ family @ prefixed_id @ shape
 
+let validate_source_syntax_negative_case negative_case =
+  let owner = negative_case.source_syntax_negative_id in
+  let nonempty field_name value =
+    if String.trim value <> "" then []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-SOURCE-SYNTAX-NEGATIVE-FIELD"
+          ~message:
+            (Printf.sprintf "generated source-syntax negative case must set %s"
+               field_name);
+      ]
+  in
+  let base = negative_case.source_syntax_negative_base in
+  let expected_family =
+    source_syntax_negative_kind_family
+      negative_case.source_syntax_negative_kind
+  in
+  let family =
+    if base.source_syntax_family = expected_family then []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-SOURCE-SYNTAX-NEGATIVE-FAMILY"
+          ~message:
+            "generated source-syntax negative case kind must match its base \
+             family";
+      ]
+  in
+  let prefixed_id =
+    let expected_prefix =
+      "model:source-syntax:"
+      ^ source_syntax_family_name expected_family
+      ^ ":negative"
+    in
+    if has_prefix expected_prefix owner then []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-SOURCE-SYNTAX-NEGATIVE-ID"
+          ~message:
+            "generated source-syntax negative case ID must derive from the \
+             family and negative seed kind";
+      ]
+  in
+  nonempty "source_syntax_negative_id"
+    negative_case.source_syntax_negative_id
+  @ nonempty "source_syntax_negative_expected_parse_code"
+      negative_case.source_syntax_negative_expected_parse_code
+  @ validate_source_syntax_case base @ family @ prefixed_id
+
 let invariant_violation_summary violation =
   Printf.sprintf "%s:%s:%s" violation.model_id violation.diagnostic_code
     violation.message
@@ -3252,6 +3326,135 @@ let generated_source_syntax_cases =
             arms = [ (0, [ "_"; "RAW-FIELD"; "WS-AMOUNT" ]) ];
             has_when_other = true;
           };
+    };
+  ]
+
+let generated_source_syntax_regression_cases =
+  [
+    {
+      source_syntax_id =
+        "model:source-syntax:assert-output-datum-replacing:regression:multi-field";
+      source_syntax_family = Source_syntax_assert_output_datum_replacing;
+      source_syntax_contract_name =
+        "GENERATED-ASSERT-OUTPUT-REPLACING-REGRESSION";
+      source_syntax_target = Cardano_uplc_v3;
+      source_syntax_shape =
+        Source_assert_output_datum_replacing
+          {
+            output_index = 0;
+            datum_name = "POOL-DATUM";
+            replacements =
+              [
+                ("RESERVE-A", "NEXT-RESERVE");
+                ("RESERVE-B", "NEXT-RESERVE");
+              ];
+          };
+    };
+    {
+      source_syntax_id =
+        "model:source-syntax:select-reference-input-asset:regression:filters";
+      source_syntax_family = Source_syntax_select_reference_input_asset;
+      source_syntax_contract_name =
+        "GENERATED-SELECT-REFERENCE-ASSET-REGRESSION";
+      source_syntax_target = Cardano_uplc_v3;
+      source_syntax_shape =
+        Source_select_reference_input_asset
+          {
+            binding_name = "PRICE-FEED-ALT";
+            script_binding = "ORACLE-SCRIPT";
+            policy_operand = "REF-POLICY";
+            asset_operand = "REF-NAME";
+            datum_field_index = 1;
+            datum_expected = "ROUND-ID";
+          };
+    };
+    {
+      source_syntax_id =
+        "model:source-syntax:theorem-arithmetic-grouping:regression:nested";
+      source_syntax_family = Source_syntax_theorem_arithmetic_grouping;
+      source_syntax_contract_name = "GENERATED-THEOREM-ARITHMETIC-REGRESSION";
+      source_syntax_target = Cardano_uplc_v3;
+      source_syntax_shape =
+        Source_theorem_arithmetic_grouping
+          {
+            theorem_name = "GENERATED-ARITHMETIC-GROUPING-REGRESSION";
+            left_operand = "DEADLINE-TIMESTAMP";
+            grouped_addend = 5;
+            divisor = 3;
+          };
+    };
+    {
+      source_syntax_id =
+        "model:source-syntax:map-lookup-iteration:regression:alternate-names";
+      source_syntax_family = Source_syntax_map_lookup_iteration;
+      source_syntax_contract_name =
+        "GENERATED-MAP-LOOKUP-ITERATION-REGRESSION";
+      source_syntax_target = Cardano_uplc_v3;
+      source_syntax_shape =
+        Source_map_lookup_iteration
+          {
+            map_name = "LEDGER-BALANCES";
+            lookup_key = "LOOKUP-KEY";
+            lookup_target = "LOOKUP-VALUE";
+            key_var = "ITER-KEY";
+            value_var = "ITER-VALUE";
+          };
+    };
+    {
+      source_syntax_id =
+        "model:source-syntax:constr-matching:regression:multi-arm";
+      source_syntax_family = Source_syntax_constr_matching;
+      source_syntax_contract_name = "GENERATED-CONSTR-MATCHING-REGRESSION";
+      source_syntax_target = Cardano_uplc_v3;
+      source_syntax_shape =
+        Source_constr_matching
+          {
+            scrutinee = "RAW-DATUM";
+            arms = [ (0, [ "_"; "RAW-FIELD"; "WS-AMOUNT" ]); (1, []) ];
+            has_when_other = true;
+          };
+    };
+  ]
+
+let generated_source_syntax_negative_cases =
+  [
+    {
+      source_syntax_negative_id =
+        "model:source-syntax:assert-output-datum-replacing:negative:empty";
+      source_syntax_negative_base = List.nth generated_source_syntax_cases 0;
+      source_syntax_negative_kind = Source_negative_assert_replacing_empty;
+      source_syntax_negative_expected_parse_code = "CABOL-SYNTAX-ERROR";
+    };
+    {
+      source_syntax_negative_id =
+        "model:source-syntax:select-reference-input-asset:negative:missing-equal";
+      source_syntax_negative_base = List.nth generated_source_syntax_cases 1;
+      source_syntax_negative_kind =
+        Source_negative_reference_input_missing_equal_to;
+      source_syntax_negative_expected_parse_code = "CABOL-SYNTAX-ERROR";
+    };
+    {
+      source_syntax_negative_id =
+        "model:source-syntax:theorem-arithmetic-grouping:negative:unclosed-group";
+      source_syntax_negative_base = List.nth generated_source_syntax_cases 2;
+      source_syntax_negative_kind =
+        Source_negative_theorem_arithmetic_unclosed_group;
+      source_syntax_negative_expected_parse_code = "CABOL-SYNTAX-ERROR";
+    };
+    {
+      source_syntax_negative_id =
+        "model:source-syntax:map-lookup-iteration:negative:missing-in";
+      source_syntax_negative_base = List.nth generated_source_syntax_cases 3;
+      source_syntax_negative_kind = Source_negative_map_iteration_missing_in;
+      source_syntax_negative_expected_parse_code = "CABOL-SYNTAX-ERROR";
+    };
+    {
+      source_syntax_negative_id =
+        "model:source-syntax:constr-matching:negative:trailing-comma";
+      source_syntax_negative_base = List.nth generated_source_syntax_cases 4;
+      source_syntax_negative_kind =
+        Source_negative_constr_matching_trailing_comma;
+      source_syntax_negative_expected_parse_code = "CABOL-SYNTAX-ERROR";
     };
   ]
 

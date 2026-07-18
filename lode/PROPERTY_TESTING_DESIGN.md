@@ -1,6 +1,6 @@
 # CABOL Property-Based Testing Design
 
-> Last updated: 2026-07-18
+> Last updated: 2026-07-19
 
 This document specifies the intended property-based testing framework
 for CABOL. It extends the existing QCheck corpus properties into a
@@ -34,7 +34,10 @@ reference-input `CONTAINING ASSET` filters, Blaster theorem native
 arithmetic/grouping, `MAP-OF` lookup plus iteration, and
 `EVALUATE MATCHING WHEN CONSTR ... WHEN OTHER`; each rendered case is
 parsed, validated, and checked against the expected AST constructor.
-This is still a first seed layer, not the full shrink/replay oracle.
+As of 2026-07-19, each of those five source families has a positive
+case, a valid regression seed, and a parser-negative seed checked by
+machine diagnostic code. This is still a first typed seed layer, not the
+full shrink/replay oracle.
 
 ## Goals
 

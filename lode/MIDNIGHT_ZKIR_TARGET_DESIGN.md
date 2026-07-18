@@ -1,6 +1,6 @@
 # CABOL Midnight ZKIR Target Design
 
-> Last updated: 2026-07-18
+> Last updated: 2026-07-19
 
 This document specifies the planned `MIDNIGHT-ZKIR-V1` compiler target
 for CABOL. It also records the required target directive for the
@@ -53,6 +53,33 @@ semantics are scalar-field arithmetic. `COMPUTATIONAL-X` is not a
 generic marker for "private ZK data"; privacy is determined by storage
 section and flow, while scalar/byte intent is determined by the
 canonical PIC/USAGE/domain record.
+
+## ABI Freeze Phase 1 Plan
+
+Raw ZKIR emission must not grow ahead of the CABOL-owned ABI contract.
+Phase 1 freezes the externally visible envelope first:
+
+- public contract interface shape: entry-point and circuit names,
+  ordered arguments, return values, ledger snapshot inputs, ledger output
+  rows, declared maps/storage, and witness callback rows;
+- manifest fields: target, backend mode, ABI schema version,
+  contract/circuit identifiers, boundary rows, proof-plan references,
+  artifact paths/digests, direct-ZKIR eligibility, comparison status,
+  diagnostics, and toolchain status;
+- golden fixtures: keep the existing pure hash, bulletin-board,
+  ledger-read, map-boundary, map-insert, witness, and direct-handoff
+  fixtures as byte-for-byte ABI guards, with negative manifest fixtures
+  for missing, stale, malformed, and mismatched rows;
+- error reporting: ABI-freeze violations must produce stable machine
+  diagnostics with source/manifest/proof-artifact locations instead of
+  prose-only messages;
+- compatibility: CABOL is unreleased, so breaking ABI changes are
+  allowed only after review, an explicit ABI schema-version bump, and
+  synchronized golden/replay fixture updates.
+
+Large raw-ZKIR generation changes should be blocked until they either
+preserve this envelope or intentionally update it through the freeze
+process above.
 
 ## Normative Syntax Contract
 
