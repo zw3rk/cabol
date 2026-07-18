@@ -26,11 +26,13 @@ let find_cabol_files root =
     try
       let entries = Sys.readdir dir in
       Array.iter (fun e ->
-        let p = Filename.concat dir e in
-        if Sys.is_directory p then begin
-          if not (skip_dir e) then walk p
-        end else if Filename.check_suffix e ".cabol" then
-          out := p :: !out
+        try
+          let p = Filename.concat dir e in
+          if Sys.is_directory p then begin
+            if not (skip_dir e) then walk p
+          end else if Filename.check_suffix e ".cabol" then
+            out := p :: !out
+        with Sys_error _ -> ()
       ) entries
     with Sys_error _ -> ()
   in

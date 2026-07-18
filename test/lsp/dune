@@ -73,5 +73,7 @@
   str
   yojson
   unix)
+ (deps
+  (source_tree ../contracts))
  (preprocess
   (pps ppx_yojson_conv)))
