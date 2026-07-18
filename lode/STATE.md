@@ -5548,11 +5548,24 @@ equality-map extension plus `EqualsData` equality-map rewrite compiled,
 then timed out on the same theorem after 420s with no `.olean`. In
 `/tmp/cabol-bank08-script-rw-20260718`, theorem-local input indexed-script
 rewrites plus the local debug-file `blaster (timeout: 10)` syntax fix also
-timed out after 300s with no `.olean`. Do not promote any of those probes;
-the remaining Bank-08 fix still needs a safe branch-local address /
-value-map CEK scanner bridge, not source Blasterization, generic
-continuation success, broad ByteString equality rewriting, or theorem
-prelude script rewrites.
+timed out after 300s with no `.olean`. A follow-up scratch in
+`/tmp/cabol-bank08-headlist-arg-scan-20260718/bank-08-self-collision.blaster`
+compiled a generated-Blaster monadic known-term materializer for `toData`
+chains plus a guarded `runSteps (State.Return ... HeadList)`
+known-argument bridge that resumes from the exact post-application CEK
+state with decremented fuel
+(`/tmp/cabol-bank08-headlist-arg-scan-optapp-20260718.log`, exit 0).
+The trace rebuild completed
+(`/tmp/cabol-bank08-headlist-arg-scan-trace-20260718.log`, exit 0) but
+still displayed the same six fuel-9753 HeadList goals, and the focused
+state-head theorem timed out after 420s after replaying `Prepared`, with
+no `TheoremsOp2RunSteps32BlasterStateHead20260717.olean`
+(`/tmp/cabol-bank08-headlist-arg-scan-statehead-420-20260718.log`,
+exit 124). Do not promote any of those probes; the remaining Bank-08 fix
+still needs a safe branch-local address / value-map CEK scanner bridge,
+not source Blasterization, generic continuation success, broad ByteString
+equality rewriting, theorem prelude script rewrites, or a standalone
+HeadList argument materializer.
 
 2026-07-02 bank-02 follow-up: the source theorem keeps exact
 account-script input and account-script output counts, while the

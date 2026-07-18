@@ -104,7 +104,17 @@ unsound `True` probe proving the hook fires
 indexed-script rewrites timed out after 300s
 (`/tmp/cabol-bank08-script-rw-20260718`). The next Bank-08 implementation
 slot should build a safe branch-local address/value-map scanner bridge,
-not a generic continuation/equality/theorem-prelude rewrite.
+not a generic continuation/equality/theorem-prelude rewrite. A follow-up
+generated-Blaster scratch in
+`/tmp/cabol-bank08-headlist-arg-scan-20260718/bank-08-self-collision.blaster`
+compiled a monadic known-term `toData` materializer plus guarded
+`runSteps (State.Return ... HeadList)` known-argument bridge
+(`/tmp/cabol-bank08-headlist-arg-scan-optapp-20260718.log`, exit 0), but
+the trace rebuild still exposed the six fuel-9753 HeadList goals and the
+focused state-head theorem timed out after 420s with no `.olean`
+(`/tmp/cabol-bank08-headlist-arg-scan-statehead-420-20260718.log`,
+exit 124). Do not promote that standalone HeadList argument materializer
+as Bank-08 closure.
 A same-day Bank-10 Step78 scratch in
 `/tmp/cabol-bank10-step78-20260718/bank-10-transfer.blaster` moved the
 Step66 boundary to a concrete

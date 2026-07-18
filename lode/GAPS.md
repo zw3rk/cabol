@@ -3641,10 +3641,25 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > plus `EqualsData` rewrite timed out after 420s
 > (`/tmp/cabol-bank08-eqmap-script-20260718`); and theorem-local input
 > indexed-script rewrites timed out after 300s
-> (`/tmp/cabol-bank08-script-rw-20260718`). Keep the next attempt on a
-> safe branch-local address/value-map scanner bridge, not generic
-> continuation success, broad equality rewriting, or theorem-prelude
-> rewrites.
+> (`/tmp/cabol-bank08-script-rw-20260718`). A later same-day scratch in
+> `/tmp/cabol-bank08-headlist-arg-scan-20260718/bank-08-self-collision.blaster`
+> added a generated-Blaster monadic known-term materializer for `toData`
+> chains plus a guarded `runSteps (State.Return ... HeadList)` bridge that
+> computes the known first argument and resumes from the exact
+> post-application CEK state with decremented fuel. `OptimizeApp` compiled
+> (`/tmp/cabol-bank08-headlist-arg-scan-optapp-20260718.log`, exit 0), and
+> the trace module rebuilt
+> (`/tmp/cabol-bank08-headlist-arg-scan-trace-20260718.log`, exit 0) but
+> still showed the six `State.Return ... HeadList` / fuel 9753 goals. The
+> focused state-head theorem timed out after 420s after replaying
+> `Prepared` with no
+> `TheoremsOp2RunSteps32BlasterStateHead20260717.olean`
+> (`/tmp/cabol-bank08-headlist-arg-scan-statehead-420-20260718.log`,
+> exit 124). Do not productize that known-argument bridge as a standalone
+> Bank-08 fix; the next attempt still needs a safe branch-local
+> address/value-map scanner bridge, not generic continuation success,
+> broad equality rewriting, theorem-prelude rewrites, or a standalone
+> HeadList argument materializer.
 > Bank-09, bank-10, and the bank-11..13 cheque fixtures now carry their
 > remaining obvious runtime-guard witnesses in source; bank-12
 > `Spec`/`Obligations` verifies the new owner-hash witness, but a
