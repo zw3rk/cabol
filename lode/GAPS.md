@@ -680,6 +680,21 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > matching `CabolBlaster.TheoremsCurrentSimpProof` copy still exited 124
 > under a 300s shell cap after replaying prep-CEK `Prepared`, so final
 > wrapper simplification is trace hygiene rather than Bank-04 closure. A
+> 2026-07-18 corrected `.prop` trace in the current structural-mapper
+> workspace
+> `/tmp/cabol-bank04-structural-full-20260717/bank-04-lifecycle.blaster`
+> builds `CabolBlaster.TheoremsBank04PropTrace20260718` and reaches six
+> raw `runSteps default (State.Return ...) 9789` success matches with no
+> direct `cabolRunDataListOpResidual`, `cabolContinueValue`, or private
+> mapper anchors, six `UnMapData` sites, and 414 `UnConstrData`
+> occurrences (`/tmp/cabol-bank04-prop-trace-20260718.log`). The real
+> proof copy, `CabolBlaster.TheoremsBank04PropBlaster20260718`, exited
+> 124 under a 420s cap after `Prepared`, with no `.olean`
+> (`/tmp/cabol-bank04-prop-blaster-420-20260718.log`). Bank-04 is now
+> classified at the same branch-local CEK `State.Return`
+> builtin-frame/value-map boundary as Bank-05/09/10, with the heaviest
+> current `UnConstrData` pressure; avoid more wrapper cleanup, source
+> Blasterization, mapper recovery, or shallow raw-match reducers. A
 > fresh 2026-07-16 Bank-05 current-stack replay in
 > `/tmp/cabol-bank05-current-20260716` now builds `CabolBlaster.Optimize`
 > with `Optimize.olean` present, but warmed `CabolBlaster.Theorems` still

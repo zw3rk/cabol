@@ -39,7 +39,21 @@
 > 126,806 bytes / 1,547 lines / 220 builtins; Bank-05 remains
 > nonrecursive at 142,163 bytes / 1,726 lines / 246 builtins. Treat the
 > mapper profile as reusable proof-shape support, not bank-04 or bank-05
-> theorem closure. A fresh Bank-08 replay in
+> theorem closure. A same-workspace 2026-07-18 Bank-04 corrected `.prop`
+> trace, `CabolBlaster.TheoremsBank04PropTrace20260718`, builds and
+> reaches six raw `runSteps default (State.Return ...) 9789` success
+> matches with zero direct `cabolRunDataListOpResidual`,
+> `cabolContinueValue`, or private mapper anchors, six `UnMapData` sites,
+> and 414 `UnConstrData` occurrences
+> (`/tmp/cabol-bank04-prop-trace-20260718.log`). The matching real proof
+> copy, `CabolBlaster.TheoremsBank04PropBlaster20260718`, exited 124
+> under a 420s cap after replaying `Prepared`, with no `.olean`
+> (`/tmp/cabol-bank04-prop-blaster-420-20260718.log`). Keep Bank-04 on
+> the same branch-local CEK `State.Return` builtin-frame/value-map
+> boundary as Bank-05/09/10, with the heaviest current `UnConstrData`
+> pressure; do not retry source Blasterization, mapper recovery, final
+> wrapper cleanup, or shallow raw-match reducers as closure. A fresh
+> Bank-08 replay in
 > `/tmp/cabol-bank08-structural-full-20260717` under the same profile
 > rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
 > only in `CabolBlaster.Theorems` after the 1200s cap with no

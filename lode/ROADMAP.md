@@ -498,7 +498,20 @@ workspace shows final `simp` removes only the `have x := ctx` wrapper
 and leaves six direct `isSuccessful` goals; the matching real
 `CabolBlaster.TheoremsCurrentSimpProof` copy still timed out under the
 300s cap after prep-CEK `Prepared`, so wrapper cleanup is not a Bank-04
-closure path.
+closure path. A 2026-07-18 corrected `.prop` trace in the current
+structural-mapper workspace
+`/tmp/cabol-bank04-structural-full-20260717/bank-04-lifecycle.blaster`
+builds `CabolBlaster.TheoremsBank04PropTrace20260718` and reaches six
+raw `runSteps default (State.Return ...) 9789` success matches with zero
+direct residual-helper/private-mapper anchors, six `UnMapData` sites,
+and 414 `UnConstrData` occurrences
+(`/tmp/cabol-bank04-prop-trace-20260718.log`). The matching real proof
+copy, `CabolBlaster.TheoremsBank04PropBlaster20260718`, still exits 124
+under a 420s cap after `Prepared`, with no `.olean`
+(`/tmp/cabol-bank04-prop-blaster-420-20260718.log`). Keep Bank-04 on the
+branch-local CEK `State.Return` builtin-frame/value-map boundary shared
+with Bank-05/09/10, not wrapper cleanup, source Blasterization, mapper
+recovery, or shallow raw-match reducers.
 A fresh 2026-07-16 Bank-05 current-stack replay in
 `/tmp/cabol-bank05-current-20260716` rebuilds patched `OptimizeApp` /
 `Basic`, `Spec`, prep-CEK `Prepared`, `Obligations`, and
