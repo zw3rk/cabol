@@ -4449,6 +4449,33 @@ and no fresh trace log was produced by that non-traced replay. Do not
 promote the direct matcher reducer either; Bank-10 still needs a deeper
 success-state/builtin-frame bridge rather than another standalone
 `runSteps.match_1` app shortcut.
+A 2026-07-18 Step78 scratch in
+`/tmp/cabol-bank10-step78-20260718/bank-10-transfer.blaster` narrowed
+that bridge again. The baseline trace stopped at an option-wrapped
+`BuiltinFunctions.List.headList` over the concrete three-input
+`ConstDataList`, followed by the fixed `State.Return` prefix
+`UnConstrData`, `SndPair`, `TailList`, `HeadList`, `UnConstrData`,
+`SndPair`, `HeadList`, `UnConstrData`, `SndPair`, `HeadList`,
+`EqualsData`, and `LeftApplicationToTerm (Var "dbi_8")`
+(`/tmp/cabol-bank10-step78-trace-240-20260718.log`). Theorem-local
+`simp` over `BuiltinFunctions.List.headList`, `tryCatchSome`,
+`PlutusCore.List.headList`, `Pure.pure`, `Except.instMonad`, and
+`Except.pure` collapsed that wrapper to
+`match 9733, State.Return ... with ...`
+(`/tmp/cabol-bank10-step78-except-pure-full-simp-trace-240-20260718.log`;
+one `isSuccessful`, zero `runSteps.match_1` / `evalBuiltin.match_1` /
+`Except.ok`, 40 `State.Return`, 35 `UnConstrData`, 14 `EqualsData`, and
+three `UnMapData` occurrences). Extra CEK unfolds plus a post-collapse
+`simp [step, evalBuiltin, evaluateBuiltinFunction]` still left the same
+`State.Return` prefix
+(`/tmp/cabol-bank10-step78-after-option-postsimp-trace-240-20260718.log`).
+Do not spend another Bank-10 slot on theorem-local list/option
+simplification alone, raising run-step limits, or a one-off exact-prefix
+theorem. The next useful product patch is a guarded partial-builtin
+option normalizer wired into the generated Blaster state-head/success
+path, paired with a branch-local CEK/value-map scanner that demonstrably
+crosses the `EqualsData` / `dbi_8` continuation before any full proof
+replay.
 
 2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
 drops proof-only config reference-input, inflated/owner datum-field, and

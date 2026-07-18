@@ -4273,6 +4273,23 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `Theorems.olean` / `Optimize.olean`. Keep the next Bank-10 attempt on a
 > deeper success-state/builtin-frame bridge rather than direct matcher
 > reduction alone.
+> A 2026-07-18 Step78 trace in
+> `/tmp/cabol-bank10-step78-20260718/bank-10-transfer.blaster` narrowed
+> the immediate Bank-10 handoff to a partial-builtin option wrapper over
+> concrete `headList` followed by the fixed `State.Return` prefix ending
+> in `EqualsData` and `LeftApplicationToTerm (Var "dbi_8")`. Theorem-local
+> simplification can collapse the wrapper to
+> `match 9733, State.Return ... with ...`
+> (`/tmp/cabol-bank10-step78-except-pure-full-simp-trace-240-20260718.log`),
+> but extra CEK unfolds and post-collapse `simp [step, evalBuiltin,
+> evaluateBuiltinFunction]` still leave the same prefix
+> (`/tmp/cabol-bank10-step78-after-option-postsimp-trace-240-20260718.log`).
+> Do not retry standalone list/option simplification, higher run-step
+> limits, or a one-off exact-prefix theorem as Bank-10 closure. The next
+> useful Bank-10 helper must wire a guarded partial-builtin option
+> normalizer into the generated state-head/success path and prove, by
+> trace first, that the branch-local CEK/value-map scanner crosses the
+> `EqualsData` / `dbi_8` continuation.
 > A fresh Bank-09 replay with the same env-compaction support in
 > `/private/tmp/cabol-bank09-env-runner-20260715/bank-09-twin-bank.blaster`
 > also rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed

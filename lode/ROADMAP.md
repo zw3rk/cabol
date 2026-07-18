@@ -997,6 +997,26 @@ out under 300s with no `.olean`
 `exit=124`). The trace retained the same `ifBoundOtherwiseError`
 builtin-frame boundary, so do not productize value-dispatch
 `KnownToData` normalization as Bank-10 closure.
+A 2026-07-18 Step78 scratch in
+`/tmp/cabol-bank10-step78-20260718/bank-10-transfer.blaster` moved the
+boundary past the `ifBoundOtherwiseError` wrapper to the concrete
+partial-list head bridge. The first trace is an option-wrapped
+`BuiltinFunctions.List.headList` over a three-input `ConstDataList`
+followed by the fixed `State.Return` builtin-frame prefix ending in
+`EqualsData` / `LeftApplicationToTerm (Var "dbi_8")`
+(`/tmp/cabol-bank10-step78-trace-240-20260718.log`). Theorem-local
+list/`tryCatchSome`/`Except` simplification collapses that wrapper to
+`match 9733, State.Return ... with ...`
+(`/tmp/cabol-bank10-step78-except-pure-full-simp-trace-240-20260718.log`),
+but extra CEK unfolds and post-collapse `simp [step, evalBuiltin,
+evaluateBuiltinFunction]` still leave the same `State.Return` prefix
+(`/tmp/cabol-bank10-step78-after-option-postsimp-trace-240-20260718.log`).
+Do not spend the next Bank-10 pass on standalone theorem-local option
+simplification, larger run-step reducer limits, or a one-off exact-stack
+lemma. Productize only a guarded partial-builtin option normalizer if it
+is wired into the generated state-head/success path and accompanied by a
+trace that actually moves past the `EqualsData` / `dbi_8` value-map
+continuation.
 
 ## Future target design notes
 
