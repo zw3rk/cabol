@@ -1285,7 +1285,10 @@ patch_proof_fastpath() {
      grep -qF "def cabolReduceRunStepsApp?" "$opt_app" && \
      grep -qF "def cabolReduceEvaluateBuiltinFunctionMatchApp?" "$opt_app" && \
      grep -qF "def cabolReduceEvalBuiltinApp?" "$opt_app" && \
+     grep -qF "def cabolBuiltinFunctionsListNullListName" "$opt_app" && \
      grep -qF "def cabolReduceListBuiltinFunctionApp?" "$opt_app" && \
+     grep -qF "cabolHasHead f cabolBuiltinFunctionsListNullListName" "$opt_app" && \
+     grep -qF "mkConst cabolBuiltinFunNullListName" "$opt_app" && \
      grep -qF "cabolBoundedValueOfAssetNullListSuccess? eqs remaining stack xs" "$opt_app" && \
      grep -qF "private partial def cabolSuccessExpr (eqs : EqualityMap)" "$opt_app" && \
      grep -qF "private partial def cabolContinueValueSuccess?" "$opt_app" && \
@@ -1384,7 +1387,10 @@ patch_proof_fastpath() {
      grep -qF "def cabolReduceRunStepsApp?" "$opt_app" || \
      grep -qF "def cabolReduceEvaluateBuiltinFunctionMatchApp?" "$opt_app" || \
      grep -qF "def cabolReduceEvalBuiltinApp?" "$opt_app" || \
+     grep -qF "def cabolBuiltinFunctionsListNullListName" "$opt_app" || \
      grep -qF "def cabolReduceListBuiltinFunctionApp?" "$opt_app" || \
+     grep -qF "cabolHasHead f cabolBuiltinFunctionsListNullListName" "$opt_app" || \
+     grep -qF "mkConst cabolBuiltinFunNullListName" "$opt_app" || \
      grep -qF "cabolBoundedValueOfAssetNullListSuccess? eqs remaining stack xs" "$opt_app" || \
      grep -qF "private partial def cabolSuccessExpr (eqs : EqualityMap)" "$opt_app" || \
      grep -qF "private partial def cabolContinueValueSuccess?" "$opt_app" || \
@@ -1707,6 +1713,9 @@ private def cabolBuiltinFunctionsListHeadListName : Name :=
 
 private def cabolBuiltinFunctionsListTailListName : Name :=
   cabolName ["PlutusCore", "UPLC", "BuiltinFunctions", "List", "tailList"]
+
+private def cabolBuiltinFunctionsListNullListName : Name :=
+  cabolName ["PlutusCore", "UPLC", "BuiltinFunctions", "List", "nullList"]
 
 private def cabolFrameTypeName : Name :=
   cabolName ["PlutusCore", "UPLC", "CekMachine", "Frame"]
@@ -5054,7 +5063,8 @@ private partial def cabolKnownEmptyCekListInput? (value : Expr) : Option Bool :=
 
 partial def cabolReduceListBuiltinFunctionApp? (f : Expr) (args : Array Expr) : Option Expr :=
   if !(cabolHasHead f cabolBuiltinFunctionsListHeadListName ||
-       cabolHasHead f cabolBuiltinFunctionsListTailListName) || args.size != 1 then
+       cabolHasHead f cabolBuiltinFunctionsListTailListName ||
+       cabolHasHead f cabolBuiltinFunctionsListNullListName) || args.size != 1 then
     none
   else
     match args[0]? with
@@ -5068,14 +5078,19 @@ partial def cabolReduceListBuiltinFunctionApp? (f : Expr) (args : Array Expr) : 
                 let builtin :=
                   if cabolHasHead f cabolBuiltinFunctionsListHeadListName then
                     mkConst cabolBuiltinFunHeadListName
+                  else if cabolHasHead f cabolBuiltinFunctionsListNullListName then
+                    mkConst cabolBuiltinFunNullListName
                   else
                     mkConst cabolBuiltinFunTailListName
                 match cabolEvalBuiltinValue? builtin [value] with
                 | some result => some (cabolOptionSomeCekValue result)
                 | none =>
-                    match cabolKnownEmptyCekListInput? value with
-                    | some true => some cabolOptionNoneCekValue
-                    | _ => none
+                    if cabolHasHead f cabolBuiltinFunctionsListNullListName then
+                      none
+                    else
+                      match cabolKnownEmptyCekListInput? value with
+                      | some true => some cabolOptionNoneCekValue
+                      | _ => none
             | _ => none
 
 private partial def cabolEvalBuiltinState? (_semantics stack b values : Expr) : Option Expr :=

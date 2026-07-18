@@ -31,10 +31,13 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > remaining hard fixtures are now classified past source Blasterization.
 > The runner now also productizes a guarded partial-list builtin reducer,
 > `cabolReduceListBuiltinFunctionApp?`, for known
-> `BuiltinFunctions.List.headList` / `tailList` wrapper applications over
-> concrete CEK list values into `Option CekValue` results; it is reusable
-> proof-shape support, not closure for any open bank theorem. A fresh
-> Bank-10 replay in `/tmp/cabol-bank10-list-reducer-current` builds
+> `BuiltinFunctions.List.headList` / `tailList` / `nullList` wrapper
+> applications over concrete CEK list values into `Option CekValue` results;
+> it is reusable proof-shape support, not closure for any open bank theorem.
+> The `nullList` wrapper branch was verified by a fresh focused CTF-01 Nix
+> replay in `/tmp/cabol-ctf01-null-wrapper-20260719`, which reported
+> `Valid`. A fresh Bank-10 replay in `/tmp/cabol-bank10-list-reducer-current`
+> builds
 > `CabolBlaster.Optimize`, but the warmed `CabolBlaster.Theorems` replay
 > still times out after the full 1200s cap with no `Theorems.olean`.
 > A follow-up 2026-07-18 generated-theorem pass exposes bounded
@@ -825,9 +828,10 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`/tmp/cabol-bank10-step78-listhelper-blaster-300-20260718.log`,
 > `exit=124`) with no `.olean`. Keep Bank-10 on a branch-local
 > `State.Return` builtin-frame/value-map traversal after the concrete
-> input-list head; the narrow helper-list reducer is now productized as
-> reusable runner support and covered by manifest-runner plus CTF-01
-> optimize smoke tests. A fresh current-stack Bank-10 replay also builds
+> input-list head; the helper-list reducer is now productized as reusable
+> runner support for known `headList` / `tailList` / `nullList` wrapper
+> applications and covered by manifest-runner plus a fresh focused CTF-01
+> Nix `Valid` proof smoke. A fresh current-stack Bank-10 replay also builds
 > `CabolBlaster.Optimize`, but warmed `CabolBlaster.Theorems` still exits
 > 124 after the 1200s cap with no `Theorems.olean`; it is not closure. A
 > same-day pp-all trace

@@ -50,7 +50,13 @@ CardanoLedgerApi, generated source, `Spec`, prep-CEK `Prepared`, and
 1200s cap with no `Theorems.olean`. Bank-04 remains nonrecursive at
 126,806 bytes / 1,547 lines / 220 builtins; Bank-05 remains
 nonrecursive at 142,163 bytes / 1,726 lines / 246 builtins. Treat this
-as reusable proof-shape support, not bank-04 or bank-05 closure. A
+as reusable proof-shape support, not bank-04 or bank-05 closure. The
+runner's guarded partial-list builtin reducer now covers known
+`BuiltinFunctions.List.headList` / `tailList` / `nullList` wrapper
+applications over concrete CEK list values; the `nullList` wrapper branch
+was verified by a fresh focused CTF-01 Nix replay in
+`/tmp/cabol-ctf01-null-wrapper-20260719`, which rebuilt all focused
+targets and reported `Valid`. A
 fresh Bank-08 replay in `/tmp/cabol-bank08-structural-full-20260717`
 under the same profile rebuilt `Spec`, prep-CEK `Prepared`, and
 `Obligations`, then timed out only in `CabolBlaster.Theorems` after the
@@ -166,8 +172,9 @@ applications compiled, but
 under 300s after prep-CEK `Prepared` with no `.olean`. Keep Bank-10 on
 branch-local `State.Return` builtin-frame/value-map traversal after the
 concrete input-list head; the helper-list reducer is now productized as
-reusable runner support for `Option CekValue` head/tail results and
-compile-smoked with CTF-01 Optimize. A fresh current-stack Bank-10
+reusable runner support for `Option CekValue` head/tail/nullness results
+and proof-smoked with a fresh focused CTF-01 Nix `Valid` replay. A fresh
+current-stack Bank-10
 optimize replay also builds, but warmed `CabolBlaster.Theorems` still
 times out after 1200s with no `Theorems.olean`, so it is not closure. A
 same-day pp-all trace confirmed the raw head is
@@ -318,7 +325,13 @@ normalization: a 2026-07-19 scratch in
 guarded direct runSteps-return continuation success on default semantics,
 fuel `9762`, exact `State.Return`, and the delayed `IfThenElse` stack;
 `OptimizeApp` compiled, but the theorem still timed out under 300s after
-`Spec`, prep-CEK `Prepared`, and `Obligations`. Fresh
+`Spec`, prep-CEK `Prepared`, and `Obligations`. A later same-workspace
+scratch raised `cabolRunStepsReducerLimit` from 24 to 96; the trace
+rebuilt and moved the boundary from four to two raw `runSteps` /
+`State.Return` goals, but expanded goal markers from 8 to 58, and the
+proof replay timed out under 300s while replaying prep-CEK `Prepared`
+(`/tmp/cabol-bank00-continue-unfold-limit96-blaster-300-20260719.log`).
+Do not productize a broad runSteps reducer-limit increase. Fresh
 Bank-01, Bank-07, and Bank-10 replays under the same structural mapper
 profile in `/tmp/cabol-bank01-structural-full-20260717`,
 `/tmp/cabol-bank07-structural-full-20260717`, and
@@ -857,6 +870,14 @@ the focused proof timed out after 420s after `Prepared`, with no `.olean`
 (`/tmp/cabol-bank07-fromhalt-runsteps-blaster-420-20260718.log`,
 `exit=124`). Do not productize a raw from-halt/runSteps wrapper rewrite
 without new trace evidence that the branch-local CEK frame scanner moves.
+A 2026-07-19 theorem-local indexed-asset rewrite trace in the same
+workspace also rebuilt
+`CabolBlaster.TheoremsBank07AssetRwTrace20260719`, but left the same six
+`runSteps default` / `State.Return` goals, 36 `IfThenElse`, 150
+`EqualsData`, 42 `UnMapData`, 390 `UnConstrData`, 24 each of
+`HeadList` / `TailList` / `NullList`, and the same 3/3 `hSource3` /
+`hSource6` split. Do not spend the next Bank-07 pass on
+theorem-prelude indexed-asset rewrites.
 A fresh strict Bank-08 replay in `/tmp/cabol-bank08-e28fff39` under the
 latest runner stack also rebuilds `Spec`, prep-CEK `Prepared`, and
 `Obligations`, then times out only in `CabolBlaster.Theorems` after the
@@ -7493,10 +7514,11 @@ dependencies.
   same helper. Do not treat shallow TxInfo residual normalization as the
   remaining Bank-09/10 bridge. A follow-up runner patch productizes the
   guarded partial-list builtin option reducer for known
-  `BuiltinFunctions.List.headList` / `tailList` wrappers, and a fresh
-  CTF-01 `CabolBlaster.Optimize` Nix smoke compiled the patched
-  generated optimizer stack. The reducer constructs `Option CekValue`
-  head/tail results. A fresh Bank-10 current-stack replay builds
+  `BuiltinFunctions.List.headList` / `tailList` / `nullList` wrappers, and
+  a fresh focused CTF-01 Nix replay built `CabolBlaster.Theorems`
+  (`Valid`) with the patched generated optimizer stack. The reducer
+  constructs `Option CekValue` head/tail/nullness results. A fresh
+  Bank-10 current-stack replay builds
   `CabolBlaster.Optimize`, but warmed `CabolBlaster.Theorems` still times
   out after 1200s with no theorem artifact. Bank-10 remains final
   theorem/proof-search work until a branch-local CEK/value-map scanner

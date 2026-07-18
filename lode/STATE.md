@@ -47,12 +47,14 @@
 > mapper profile as reusable proof-shape support, not bank-04 or bank-05
 > theorem closure. A follow-up runner patch now productizes a guarded
 > partial-list builtin reducer, `cabolReduceListBuiltinFunctionApp?`, for
-> known `BuiltinFunctions.List.headList` / `tailList` wrapper applications
-> over concrete CEK list values into `Option CekValue` results; a fresh
-> CTF-01 Nix `CabolBlaster.Optimize` smoke in
-> `/tmp/cabol-ctf01-list-reducer-smoke` compiled the patched
-> `OptimizeApp`, `Basic`, and generated optimize target. A fresh Bank-10
-> replay in `/tmp/cabol-bank10-list-reducer-current` also built
+> known `BuiltinFunctions.List.headList` / `tailList` / `nullList` wrapper
+> applications over concrete CEK list values into `Option CekValue` results.
+> The `nullList` wrapper branch reuses the existing CEK builtin evaluator
+> and was verified by a fresh focused CTF-01 Nix replay in
+> `/tmp/cabol-ctf01-null-wrapper-20260719`, which rebuilt generated source,
+> prep-CEK `Prepared`, `Obligations`, `CabolBlaster.Theorems` (`Valid`),
+> and diagnostics. A fresh Bank-10 replay in
+> `/tmp/cabol-bank10-list-reducer-current` also built
 > `CabolBlaster.Optimize`, but the warmed `CabolBlaster.Theorems` replay
 > timed out after the full 1200s cap with no `Theorems.olean`
 > (`/tmp/cabol-bank10-list-reducer-current-theorems-1200-20260718.log`).
@@ -838,8 +840,9 @@
 > `CabolBlaster.TheoremsContinueStep78IfBoundSimpBlaster` replay timed
 > out under 300s after prep-CEK `Prepared`
 > (`/tmp/cabol-bank10-step78-listhelper-blaster-300-20260718.log`,
-> `exit=124`) with no `.olean`. The narrow wrapper reducer is now
-> productized as reusable runner support and compile-smoked separately;
+> `exit=124`) with no `.olean`. The wrapper reducer is now productized
+> as reusable runner support for known `headList` / `tailList` /
+> `nullList` wrapper applications and proof-smoked separately on CTF-01;
 > a fresh current-stack Bank-10 `CabolBlaster.Optimize` replay builds,
 > but warmed `CabolBlaster.Theorems` still exits 124 after the 1200s cap
 > with no `Theorems.olean`. This is not Bank-10 closure; the next useful
@@ -3601,6 +3604,20 @@ log stops after prep-CEK `Prepared`
 direct concrete output/data/value continuation helper, not another
 theorem-level signer-split trace.
 
+2026-07-19 bank-00 runSteps reducer-limit probe: continuing in
+`/tmp/cabol-bank00-symbolic-ada-20260719/bank-00-core-invariant.blaster`,
+a scratch Blaster patch raised `cabolRunStepsReducerLimit` from 24 to 96.
+The trace copy `CabolBlaster.TheoremsBank00ContinueUnfoldTrace96_20260719`
+rebuilt (`/tmp/cabol-bank00-continue-unfold-trace96-20260719.log`,
+exit 0) and moved the boundary from four to two raw
+`runSteps default` / `State.Return` goals, but expanded goal markers from
+8 to 58 and exposed more `UnMapData` / arithmetic pressure. The matching
+proof replay timed out under a 300s cap while replaying prep-CEK
+`Prepared`, before theorem emission
+(`/tmp/cabol-bank00-continue-unfold-limit96-blaster-300-20260719.log`,
+exit 124). Do not productize a broader runSteps reducer limit; keep the
+next Bank-00 slot on a precise branch-local output/value-map scanner.
+
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
 run used the current singular indexed-output theorem prelude, including
@@ -5612,6 +5629,19 @@ configured 1200s Lake cap. The preserved manifest is still
 nonrecursive at 142,939 bytes / 1,736 lines / 247 builtins, and no
 `Theorems.olean` was produced. Keep Bank-07 on final
 theorem/proof-search work; no source-level Blasterization is missing.
+
+2026-07-19 bank-07 indexed-asset theorem-prelude retest: continuing in
+`/tmp/cabol-bank07-false-if-return-20260718/bank-07-no-mint-no-problem.blaster`,
+a trace copy rewrote indexed native-asset source facts into the target
+before the CEK tail. `CabolBlaster.TheoremsBank07AssetRwTrace20260719`
+rebuilt (`/tmp/cabol-bank07-assetrw-trace-20260719.log`, exit 0), but
+the shape stayed unchanged from the prior op-2 trace: six
+`runSteps default`, six `State.Return`, 36 `IfThenElse`, 150
+`EqualsData`, 30 `EqualsInteger`, 42 `UnMapData`, 390 `UnConstrData`,
+24 each of `HeadList` / `TailList` / `NullList`, and the same 3/3
+`hSource3` / `hSource6` split. Do not spend the next Bank-07 pass on
+theorem-prelude indexed-asset rewrites; the missing bridge is still the
+branch-local `State.Return` CEK frame scanner.
 
 2026-07-02 bank-08 follow-up: the self-collision token-escape theorem
 now carries the same account-balance transition witnesses: bank input

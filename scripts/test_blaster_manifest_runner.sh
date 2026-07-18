@@ -1179,10 +1179,13 @@ assert_contains "$proof_fastpath_opt_app" "private partial def cabolKnownCekStep
 assert_contains "$proof_fastpath_opt_app" "private partial def cabolEvalBuiltinValue?"
 assert_contains "$proof_fastpath_opt_app" "private def cabolBuiltinFunctionsListHeadListName"
 assert_contains "$proof_fastpath_opt_app" "private def cabolBuiltinFunctionsListTailListName"
+assert_contains "$proof_fastpath_opt_app" "private def cabolBuiltinFunctionsListNullListName"
 assert_contains "$proof_fastpath_opt_app" "private partial def cabolOptionSomeCekValue"
 assert_contains "$proof_fastpath_opt_app" "private partial def cabolKnownEmptyCekListInput?"
 assert_contains "$proof_fastpath_opt_app" "partial def cabolReduceListBuiltinFunctionApp?"
 assert_contains "$proof_fastpath_opt_app" "if cabolHasHead f cabolBuiltinFunctionsListHeadListName then"
+assert_contains "$proof_fastpath_opt_app" "cabolHasHead f cabolBuiltinFunctionsListNullListName"
+assert_contains "$proof_fastpath_opt_app" "mkConst cabolBuiltinFunNullListName"
 assert_contains "$proof_fastpath_opt_app" "some (cabolOptionSomeCekValue result)"
 assert_contains "$proof_fastpath_opt_app" 'Expr.const ``OfNat.ofNat'
 assert_contains "$proof_fastpath_opt_app" 'if cabolHasHead ty ``Nat then some n else none'
