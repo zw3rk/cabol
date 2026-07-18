@@ -338,6 +338,16 @@ but its trace-only theorem copy timed out under 240s after `Prepared` and
 `Obligations`, before residual trace emission
 (`/tmp/cabol-bank00-return-success-trace-20260719.log`). Do not promote a
 generic runSteps-return success shortcut without cheaper trace movement.
+A clean current scratch then ruled out three more shallow Bank-00 paths:
+manual CEK-step unfolding timed out before trace emission
+(`/tmp/cabol-bank00-local-cek-step-trace-20260719.log`), proof-side
+`hSource6IndexedOutput` splitting timed out before trace emission
+(`/tmp/cabol-bank00-hsource6-split-local-20260719.log`), and broad
+`cabolOutputAddressMatches` unfolding rebuilt but kept the same raw
+`State.Return` / `UnMapData` / list-builtin pressure
+(`/tmp/cabol-bank00-data-output-bridge-trace-20260719.log`). Keep the
+next Bank-00 slot on a guarded branch-local `State.Return`
+output/value-map scanner with cheap trace-movement evidence first.
 Fresh
 Bank-01, Bank-07, and Bank-10 replays under the same structural mapper
 profile in `/tmp/cabol-bank01-structural-full-20260717`,

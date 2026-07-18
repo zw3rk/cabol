@@ -414,6 +414,22 @@
 > The next useful implementation is a deeper branch-local
 > output/value-map scanner that proves trace movement on this exact shape
 > first.
+> A follow-up current-boundary scratch in
+> `/tmp/cabol-triage-bank00-current/bank-00-core-invariant.blaster`
+> confirms the same two residual `runSteps default (State.Return ...
+> Bool false) 9762` goals in
+> `/tmp/cabol-bank00-local-continue-unfold-trace-20260719.log`.
+> Extra CEK-step unfolding timed out before trace emission
+> (`/tmp/cabol-bank00-local-cek-step-trace-20260719.log`), splitting
+> `hSource6IndexedOutput` into address/lovelace facts timed out before
+> trace emission
+> (`/tmp/cabol-bank00-hsource6-split-local-20260719.log`), and broad
+> theorem-side `cabolOutputAddressMatches` unfolding rebuilt but did not
+> remove the value-map/list-builtin residual markers
+> (`/tmp/cabol-bank00-data-output-bridge-trace-20260719.log`). Keep
+> Bank-00 off those theorem-side paths; the next useful hook is still a
+> guarded branch-local `State.Return` output/value-map scanner with cheap
+> trace-movement evidence.
 > Fresh Bank-01, Bank-07, and Bank-10
 > replays under the same structural mapper profile in
 > `/tmp/cabol-bank01-structural-full-20260717`,
