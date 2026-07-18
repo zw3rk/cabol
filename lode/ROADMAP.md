@@ -94,10 +94,12 @@ diagnostic at that post-lookup boundary also timed out after 420s with
 no trace output. Keep Bank-08 on a branch-local `HeadList` / value-map
 CEK scanner bridge; do not promote a generic state-head success rewrite,
 budget increase, or full-expression optimizer trace as closure.
-A 2026-07-18 worktree audit found no missed Blaster patch stack:
+A 2026-07-18/19 worktree audit found no missed Blaster patch stack:
 `cabol-blaster-master` is `master` and an ancestor of the active
 `audit/2026-06-17-findings` checkout, while the detached `/private/tmp`
-worktrees are prunable dead entries. The same pass rejected three more
+worktrees are prunable dead entries; the active checkout is
+`/Users/angerman/Projects/zw3rk/cabol` on
+`audit/2026-06-17-findings`. The same pass rejected three more
 Bank-08 shortcuts at the six `runSteps default (State.Return ... HeadList)
 9753` goals: direct `runSteps Return HeadList` to
 `cabolContinueValueSuccessWhnf?` still timed out after 420s, despite an
@@ -126,7 +128,22 @@ and the only-optimize trace timed out after 300s with no `.olean` or
 `.trace`
 (`/tmp/cabol-bank08-second-field-onlyopt-trace-300-20260718.log`,
 exit 124). Do not promote standalone HeadList argument or
-second-constructor-field materializers as Bank-08 closure.
+second-constructor-field materializers as Bank-08 closure. A
+2026-07-19 native-asset equality-map scanner experiment compiled in the
+generated Blaster package and passed a CTF-01 optimize smoke, but a fresh
+Bank-08 replay in `/tmp/cabol-bank08-native-scanner-20260719` still
+rebuilt generated source, prep-CEK `Prepared`, and `Obligations` before
+timing out only in `CabolBlaster.Theorems` after the 1200s cap. Scratch
+instrumentation in the same workdir produced no
+`[cabol-bounded-value]` or `[cabol-native-scanner]` markers during
+`CabolBlaster.Optimize` or a warmed 180s theorem replay, so that
+value-of-asset null-list scanner is not reached by the current Bank-08
+proof path. A deterministic deep trace
+(`/tmp/cabol-bank08-native-scanner-deep-trace-20260719.log`) built and
+ends at twelve direct `State.Eval` goals with embedded `HeadList` /
+`IfThenElse` frames. Do not retry that native value-of-asset scanner
+without a new lower trace showing the bounded-value hook is actually on
+the branch.
 A same-day Bank-10 Step78 scratch in
 `/tmp/cabol-bank10-step78-20260718/bank-10-transfer.blaster` moved the
 Step66 boundary to a concrete

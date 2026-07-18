@@ -96,7 +96,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > scratches compiled, but the state-head theorem still timed out after
 > 420s and the only-optimize trace timed out after 300s with no theorem
 > or trace artifacts. Bank-08 still needs a branch-local address/value-map
-> scanner, not another standalone projection materializer. A fresh
+> scanner, not another standalone projection materializer. A 2026-07-19
+> native-asset equality-map scanner experiment compiled and passed a CTF-01
+> optimize smoke, but a fresh Bank-08 replay in
+> `/tmp/cabol-bank08-native-scanner-20260719` timed out only in
+> `CabolBlaster.Theorems` after 1200s. Scratch instrumentation produced no
+> `[cabol-bounded-value]` or `[cabol-native-scanner]` markers during
+> `CabolBlaster.Optimize` or a warmed 180s theorem replay, so the current
+> Bank-08 path does not reach that value-of-asset null-list scanner. A fresh
 > Bank-09 replay in `/tmp/cabol-bank09-structural-full-20260717`
 > likewise rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then
 > timed out only in `CabolBlaster.Theorems` after the 1200s cap with no

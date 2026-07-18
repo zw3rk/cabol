@@ -135,7 +135,15 @@
 > still timed out after 420s and the only-optimize trace timed out after
 > 300s with no `.olean`/`.trace`, so Bank-08 still needs a branch-local
 > address/value-map scanner rather than another standalone projection
-> materializer. A fresh Bank-09 replay in
+> materializer. A 2026-07-19 native-asset equality-map scanner experiment
+> compiled and passed a CTF-01 optimize smoke, but the fresh Bank-08 replay
+> in `/tmp/cabol-bank08-native-scanner-20260719` timed out only in
+> `CabolBlaster.Theorems` after 1200s, and scratch instrumentation produced
+> no `[cabol-bounded-value]` or `[cabol-native-scanner]` markers during
+> `CabolBlaster.Optimize` or a warmed 180s theorem replay. The native
+> value-of-asset null-list scanner is not on the current Bank-08 proof
+> path; do not retry it without a lower trace that reaches the bounded-value
+> hook. A fresh Bank-09 replay in
 > `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 > prep-CEK `Prepared`, and `Obligations`, then timed out only in
 > `CabolBlaster.Theorems` after the 1200s cap with no `Theorems.olean`;
