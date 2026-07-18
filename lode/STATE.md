@@ -5,9 +5,9 @@
 > and experimental Midnight/ZKIR paths. All six Cardano V3 script purposes
 > are wired end-to-end. The active high-leverage proof status is now:
 > CTF-01 through CTF-10 have historical strict focused/Nix Blaster
-> evidence for `Valid`, CTF-06 has fresh 2026-07-16 HEAD proof evidence,
-> and CTF-07/09 have fresh 2026-07-18 rechecks under the named legacy
-> list-case prep profile. The
+> evidence for `Valid`; CTF-01 has fresh 2026-07-19 HEAD proof evidence,
+> CTF-06 has fresh 2026-07-16 HEAD proof evidence, and CTF-07/09 have
+> fresh 2026-07-18 rechecks under the named legacy list-case prep profile. The
 > root cause is Blaster proof-search shape, not CABOL source
 > Blasterization: prep-CEK-only replays rebuild generated source,
 > `Prepared`, and `Obligations`, then time out in `CabolBlaster.Theorems`
@@ -81,6 +81,30 @@
 > and CEK/value-map simplification work, not missing source-level
 > Blasterization, generated source, `Prepared`, optimizer, opaque
 > own-input proof plumbing, or current-input theorem expressivity.
+> A 2026-07-19 runner experiment, not landed, tried a guarded TxInInfo
+> script-credential CEK prefix scanner for the Bank-10
+> `UnConstrData`/`HeadList`/`EqualsData` branch. Fresh optimize validation
+> in `/tmp/cabol-bank10-txin-credential-prefix-20260719b` built patched
+> `OptimizeApp`, `CabolBlaster.Optimize`, and generated dependencies; the
+> strict Bank-10 replay in
+> `/tmp/cabol-bank10-txin-credential-prefix-proof-20260719` rebuilt
+> generated source, prep-CEK `Prepared`, `Obligations`, and diagnostics,
+> then timed out only in `CabolBlaster.Theorems` after 1200s with no
+> `Theorems.olean`. Scratch residual logging in
+> `/tmp/cabol-bank10-current-trace-20260719.log` reached six post-split
+> `isSuccessful ...prop...` goals, and scratch `simp` / `dsimp` theorem-tail
+> variants each timed out under 180s. The experiment was rejected for now
+> because fresh CTF-01 replays in
+> `/tmp/cabol-ctf01-txin-prefix-regression-20260719` and
+> `/tmp/cabol-ctf01-txin-prefix-regression2-20260719` failed quickly in
+> `CabolBlaster.Theorems` with unsolved `ContinueValue` goals, including
+> after backing out only the general `EqualsData` rewrite. A same-day
+> theorem-generator fix now splits `ownDatum` whenever preserved spending
+> datum/path facts are present, and the fresh focused replay in
+> `/tmp/cabol-ctf01-own-datum-split-20260719b` rebuilds generated source,
+> prep-CEK `Prepared`, `Obligations`, `CabolBlaster.Theorems`
+> (`Valid`), and diagnostics. The scanner remains rejected as a Bank-10
+> result, but focused CTF-01 is green again on HEAD.
 > A same-workspace 2026-07-18 Bank-04 corrected `.prop`
 > trace, `CabolBlaster.TheoremsBank04PropTrace20260718`, builds and
 > reaches six raw `runSteps default (State.Return ...) 9789` success

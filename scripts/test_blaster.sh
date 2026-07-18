@@ -7664,6 +7664,7 @@ done
 for expected in \
   'theorem one_payment_can_witness_sale' \
   '(match ctx.scriptContextTxInfo.txInfoOutputs with | [] => False | outputData1 :: _ => (true = cabolOutputAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData1 && lovelaceOf outputData1.txOutValue >= (cabolInteger_price_lovelace_of_sale_datum ctx))) ->' \
+  'cases ownDatum <;>' \
   'isSuccessful (applied_ctf_01_sell_nft_shared_payment_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$ctf_sell_nft_theorems"; then

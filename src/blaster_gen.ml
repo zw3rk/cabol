@@ -13515,7 +13515,19 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
               (String.concat " " names)
       in
       let datum_split =
-        if transparent_datum_facts = [] then
+        let has_spending_datum_fact =
+          List.exists
+            (fun guard ->
+              string_contains ~needle:"cabolSpendingDatum" guard
+              || string_contains ~needle:"cabolDatumPathField" guard
+              || string_contains ~needle:"cabolDatumBytesPathField" guard
+              || string_contains ~needle:"cabolDatumIntegerPathField"
+                   guard
+              || string_contains ~needle:"cabolDatumTxOutRefPathField"
+                   guard)
+            valid_context
+        in
+        if transparent_datum_facts = [] && not has_spending_datum_fact then
           ""
         else
           Printf.sprintf

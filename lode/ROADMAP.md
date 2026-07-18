@@ -187,6 +187,28 @@ Blasterization, opaque own-input plumbing, or current-input predicate
 design. Continue below the theorem/SMT timeout boundary, likely on the
 branch-local CEK/value-map simplification path already classified by the
 Step78 traces.
+A 2026-07-19 runner experiment, not landed, tried a guarded TxInInfo
+script-credential CEK prefix scanner for the Bank-10
+`UnConstrData`/`HeadList`/`EqualsData` branch. Fresh optimize validation in
+`/tmp/cabol-bank10-txin-credential-prefix-20260719b` built the patched
+optimizer, but the strict replay in
+`/tmp/cabol-bank10-txin-credential-prefix-proof-20260719` still timed out
+only in `CabolBlaster.Theorems` after 1200s with no `Theorems.olean`;
+`Prepared`, `Obligations`, and diagnostics built. A scratch trace logged to
+`/tmp/cabol-bank10-current-trace-20260719.log` reached six post-split
+`isSuccessful ...prop...` goals, and scratch theorem-tail `simp` / `dsimp`
+variants each timed out under 180s. The experiment then regressed fresh
+CTF-01 replays in `/tmp/cabol-ctf01-txin-prefix-regression-20260719` and
+`/tmp/cabol-ctf01-txin-prefix-regression2-20260719`, both failing quickly in
+`CabolBlaster.Theorems` with unsolved `ContinueValue` goals. The follow-up
+theorem-generator fix now splits `ownDatum` whenever preserved spending
+datum/path facts are present; fresh focused CTF-01 replay
+`/tmp/cabol-ctf01-own-datum-split-20260719b` rebuilds generated source,
+prep-CEK `Prepared`, `Obligations`, `CabolBlaster.Theorems` (`Valid`), and
+diagnostics. Do not land this scanner without preserving that focused CTF-01
+gate; the next Bank-10 slot should target the final branch-local `.prop`
+goals or a lower CEK/value-map simplification with trace evidence that it is
+reached.
 A fresh Bank-09 replay in
 `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 prep-CEK `Prepared`, and `Obligations`, then timed out only in

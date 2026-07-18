@@ -7,7 +7,8 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 `lode/PROPERTY_TESTING_DESIGN.md` for those remaining-work checklists.
 
 > Last updated: 2026-07-19. No open CRITICAL/HIGH/MEDIUM compiler
-> correctness gaps are known. CTF-06 has fresh 2026-07-16 Nix-backed
+> correctness gaps are known. CTF-01 has fresh 2026-07-19 Nix-backed
+> Blaster proof evidence, CTF-06 has fresh 2026-07-16 Nix-backed
 > Blaster proof evidence, and CTF-07/09 have fresh 2026-07-18 rechecks
 > reporting `Valid` under the named
 > `test-blaster-ctf-prep-cek-legacy-list-nix` profile, which layers
@@ -57,6 +58,27 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > remains theorem/SMT proof-search and CEK/value-map simplification work,
 > not missing CTF/bank Blasterization or another opaque valid-context proof
 > fact.
+> A 2026-07-19 runner experiment, not landed, tried a guarded TxInInfo
+> script-credential CEK prefix scanner for the Bank-10
+> `UnConstrData`/`HeadList`/`EqualsData` branch. It compiled in the fresh
+> optimize validation
+> `/tmp/cabol-bank10-txin-credential-prefix-20260719b`, and the strict replay
+> `/tmp/cabol-bank10-txin-credential-prefix-proof-20260719` rebuilt generated
+> source, prep-CEK `Prepared`, `Obligations`, and diagnostics, but still
+> timed out only in `CabolBlaster.Theorems` after 1200s with no
+> `Theorems.olean`. Scratch tracing in
+> `/tmp/cabol-bank10-current-trace-20260719.log` reached six post-split
+> `isSuccessful ...prop...` goals; scratch theorem-tail `simp` and `dsimp`
+> variants timed out under 180s. The experiment was rejected because fresh
+> CTF-01 replays in `/tmp/cabol-ctf01-txin-prefix-regression-20260719` and
+> `/tmp/cabol-ctf01-txin-prefix-regression2-20260719` failed quickly in
+> `CabolBlaster.Theorems` with unsolved `ContinueValue` goals. A same-day
+> theorem-generator fix now splits `ownDatum` whenever preserved spending
+> datum/path facts are present; fresh focused CTF-01 replay
+> `/tmp/cabol-ctf01-own-datum-split-20260719b` rebuilds generated source,
+> prep-CEK `Prepared`, `Obligations`, `CabolBlaster.Theorems` (`Valid`),
+> and diagnostics. A future scanner must preserve that focused CTF-01 gate
+> before landing.
 > A same-day proof-profile patch rewrites selected CardanoLedgerApi
 > V1/V2/V3 TxInfo/context `Recursor.map` list mappers into equivalent
 > structural recursion under prep-CEK/proof-fastpath patching.

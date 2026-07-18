@@ -15561,6 +15561,24 @@ let test_generator_clears_unconditional_accept_predicate_facts _ =
   assert_contains lean
     "clear hSource1"
 
+let test_generated_ctf01_theorem_splits_source_datum _ =
+  let source_path =
+    "contracts/ctf_01_sell_nft_shared_payment_defect.cabol"
+  in
+  let program = parse (read_file source_path) in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/ctf_01_sell_nft_shared_payment_defect.single-cbor.hex"
+  in
+  assert_contains lean
+    "cases scriptInfo <;>\n    simp at hValidContext3 hValidContext5 hValidContext8 hValidContext11 hValidContext12 hSource1 ⊢\n  rename_i ownTxOutRef ownDatum";
+  assert_contains lean
+    "all_goals\n    cases ownDatum <;>\n      try simp at hSource1 hValidContext11 hValidContext12 hValidContext3 hValidContext5 hValidContext6 hValidContext7 hValidContext8 ⊢\n    try contradiction";
+  assert_contains lean
+    "all_goals\n    unfold cabolBlasterDiagnostic_one_payment_can_witness_sale_goal\n    blaster (timeout: 10)"
+
 let test_generated_ctf06_theorem_has_singleton_context_splits _ =
   let source_path =
     "contracts/ctf_06_tipjar_v2_token_bloat_defect.cabol"
@@ -22996,6 +23014,8 @@ let suite =
       test_generator_lowers_hash_function_theorem_operand;
     "generator_clears_unconditional_accept_predicate_facts" >::
       test_generator_clears_unconditional_accept_predicate_facts;
+    "generated_ctf01_theorem_splits_source_datum" >::
+      test_generated_ctf01_theorem_splits_source_datum;
     "generated_ctf06_theorem_has_singleton_context_splits" >::
       test_generated_ctf06_theorem_has_singleton_context_splits;
     "generated_ctf07_theorem_destructures_records_in_all_goals" >::
