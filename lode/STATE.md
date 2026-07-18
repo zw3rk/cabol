@@ -192,7 +192,17 @@
 > `CabolBlaster.Optimize` or a warmed 180s theorem replay. The native
 > value-of-asset null-list scanner is not on the current Bank-08 proof
 > path; do not retry it without a lower trace that reaches the bounded-value
-> hook. A fresh Bank-09 replay in
+> hook. A same-workspace theorem-prelude indexed-asset rewrite retest in
+> `/tmp/cabol-bank08-headlist-arg-scan-20260718/bank-08-self-collision.blaster`
+> rebuilt `CabolBlaster.TheoremsOp2RunSteps32IfBound2AssetRwTrace20260719`,
+> but the real `CabolBlaster.TheoremsAssetRw` proof timed out after
+> `Prepared` under 300s with no `.olean`. The trace counts are unchanged
+> against `/tmp/cabol-bank08-headlist-arg-scan-trace-20260718.log`: six
+> `runSteps default (State.Return ... HeadList) 9753` branches, 84
+> `EqualsData`, 126 `dbi_12`, 186 `dbi_13`, 60 `HeadList`, 48 `TailList`,
+> 48 `NullList`, zero `UnMapData`, and the same 3/3 `hSource4`/`hSource7`
+> split. Do not spend the next Bank-08 slot on theorem-prelude
+> indexed-asset rewrites. A fresh Bank-09 replay in
 > `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 > prep-CEK `Prepared`, and `Obligations`, then timed out only in
 > `CabolBlaster.Theorems` after the 1200s cap with no `Theorems.olean`;
@@ -5881,6 +5891,25 @@ has six `isSuccessful`, six `runSteps default`, six `State.Return`, 60
 HeadList argument/projection shortcut; the next Bank-08 attempt still
 needs a branch-local value-map scanner that consumes the surrounding CEK
 frame sequence.
+
+2026-07-19 bank-08 indexed-asset theorem-prelude retest: continuing in
+`/tmp/cabol-bank08-headlist-arg-scan-20260718/bank-08-self-collision.blaster`,
+the existing `CabolBlaster.TheoremsAssetRw` proof copy applied the
+theorem-local indexed-asset rewrites for `hSource1`, `hSource2`,
+`hSource8`, and `hSource10` into `hSource4` / `hSource7`, but still timed
+out after replaying prep-CEK `Prepared` under a 300s cap, with no theorem
+artifact (`/tmp/cabol-bank08-assetrw-blaster-300-20260719.log`,
+exit 124). A matching trace copy,
+`CabolBlaster.TheoremsOp2RunSteps32IfBound2AssetRwTrace20260719`, rebuilt
+successfully (`/tmp/cabol-bank08-assetrw-trace-20260719.log`, exit 0) and
+left the same counts as the previous headlist boundary trace: six
+`runSteps default`, six `State.Return`, 84 `EqualsData`, 126 `dbi_12`,
+186 `dbi_13`, 60 `HeadList`, 48 `TailList`, 48 `NullList`, zero
+`UnMapData`, zero `cabolContinueValue`, zero
+`cabolRunDataListOpResidual`, and the same 3/3 `hSource4`/`hSource7`
+case split. Do not spend the next Bank-08 pass on theorem-prelude
+indexed-asset rewrites; the missing bridge is still the branch-local
+address/value-map CEK frame sequence.
 
 2026-07-02 bank-02 follow-up: the source theorem keeps exact
 account-script input and account-script output counts, while the

@@ -142,7 +142,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `CabolBlaster.Theorems` after 1200s. Scratch instrumentation produced no
 > `[cabol-bounded-value]` or `[cabol-native-scanner]` markers during
 > `CabolBlaster.Optimize` or a warmed 180s theorem replay, so the current
-> Bank-08 path does not reach that value-of-asset null-list scanner. A fresh
+> Bank-08 path does not reach that value-of-asset null-list scanner. A
+> same-workspace theorem-prelude indexed-asset rewrite retest in
+> `/tmp/cabol-bank08-headlist-arg-scan-20260718/bank-08-self-collision.blaster`
+> rebuilt the trace with unchanged counts against the previous headlist
+> boundary: six `runSteps default (State.Return ... HeadList) 9753`
+> branches, 84 `EqualsData`, 126 `dbi_12`, 186 `dbi_13`, 60 `HeadList`,
+> 48 `TailList`, 48 `NullList`, zero `UnMapData`, and the same 3/3
+> `hSource4`/`hSource7` split. The matching `CabolBlaster.TheoremsAssetRw`
+> proof timed out after `Prepared` under 300s with no `.olean`; do not retry
+> theorem-prelude indexed-asset rewrites as the next Bank-08 path. A fresh
 > Bank-09 replay in `/tmp/cabol-bank09-structural-full-20260717`
 > likewise rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then
 > timed out only in `CabolBlaster.Theorems` after the 1200s cap with no
@@ -3906,6 +3915,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > address/value-map scanner bridge, not generic continuation success,
 > broad equality rewriting, theorem-prelude rewrites, or standalone
 > HeadList argument / second-field materializers.
+> A 2026-07-19 indexed-asset theorem-prelude retest in the same preserved
+> workspace built
+> `CabolBlaster.TheoremsOp2RunSteps32IfBound2AssetRwTrace20260719`, but
+> the real `CabolBlaster.TheoremsAssetRw` proof timed out after `Prepared`
+> under 300s with no theorem artifact. The trace stayed identical to the
+> prior headlist boundary: six `runSteps default`, six `State.Return`, 84
+> `EqualsData`, 126 `dbi_12`, 186 `dbi_13`, 60 `HeadList`, 48 `TailList`,
+> 48 `NullList`, zero `UnMapData`, zero `cabolContinueValue`, zero
+> `cabolRunDataListOpResidual`, and the same 3/3 `hSource4`/`hSource7`
+> case split. Keep Bank-08 on the branch-local address/value-map CEK frame
+> bridge, not theorem-prelude indexed-asset rewrites.
 > Bank-09, bank-10, and the bank-11..13 cheque fixtures now carry their
 > remaining obvious runtime-guard witnesses in source; bank-12
 > `Spec`/`Obligations` verifies the new owner-hash witness, but a

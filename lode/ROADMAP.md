@@ -143,7 +143,18 @@ proof path. A deterministic deep trace
 ends at twelve direct `State.Eval` goals with embedded `HeadList` /
 `IfThenElse` frames. Do not retry that native value-of-asset scanner
 without a new lower trace showing the bounded-value hook is actually on
-the branch.
+the branch. A same-workspace indexed-asset theorem-prelude retest in
+`/tmp/cabol-bank08-headlist-arg-scan-20260718/bank-08-self-collision.blaster`
+rebuilt
+`CabolBlaster.TheoremsOp2RunSteps32IfBound2AssetRwTrace20260719`, but the
+matching `CabolBlaster.TheoremsAssetRw` proof timed out after `Prepared`
+under 300s with no `.olean`. The trace stayed identical to the previous
+headlist boundary: six `runSteps default`, six `State.Return`, 84
+`EqualsData`, 126 `dbi_12`, 186 `dbi_13`, 60 `HeadList`, 48 `TailList`,
+48 `NullList`, zero `UnMapData`, zero `cabolContinueValue`, zero
+`cabolRunDataListOpResidual`, and the same 3/3 `hSource4`/`hSource7`
+case split. Do not spend another Bank-08 slot on theorem-prelude
+indexed-asset rewrites.
 A same-day Bank-10 Step78 scratch in
 `/tmp/cabol-bank10-step78-20260718/bank-10-transfer.blaster` moved the
 Step66 boundary to a concrete
