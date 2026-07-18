@@ -159,6 +159,21 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `exit=124`). Treat this as the current lowest Bank-00 boundary: consume
 > the direct `cabolContinueValue` output/value CEK frame stack, not the
 > signatory list residual.
+> Unfolding `cabolContinueValue` itself in
+> `CabolBlaster.TheoremsBank00ContinueUnfoldTrace20260718` also builds in
+> 1.0s and converts that wrapper to two direct
+> `runSteps default (State.Return ... Bool false) 9762` goals with zero
+> direct residual or `cabolContinueValue` terms, eight `UnMapData`, six
+> `EqualsInteger`, two `LessThanEqualsInteger`, eight each of
+> `HeadList` / `TailList` / `NullList`, and thirty-six `dbi_12`
+> references (`/tmp/cabol-bank00-continue-unfold-trace-20260718.log`,
+> 4,796 lines). The matching proof copy,
+> `CabolBlaster.TheoremsBank00ContinueUnfoldBlaster20260718`, timed out
+> under 420s after prep-CEK `Prepared`, with no `.olean`
+> (`/tmp/cabol-bank00-continue-unfold-blaster-420-20260718.log`,
+> `exit=124`). Treat this as the current Bank-00 boundary; it now belongs
+> with the other open branch-local `State.Return` CEK frame/value-map
+> scanners, not signatory-list residual work.
 > Fresh Bank-01, Bank-07, and Bank-10 replays under the same structural
 > mapper profile in `/tmp/cabol-bank01-structural-full-20260717`,
 > `/tmp/cabol-bank07-structural-full-20260717`, and
