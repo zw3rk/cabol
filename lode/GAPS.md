@@ -1079,7 +1079,22 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `timeout 120s lake build CabolBlaster.Theorems` replay logged `exit=124`
 > in `/tmp/cabol-bank09-fresh-theorem-120-20260717.log`, keeping Bank-09
 > classified as theorem-phase proof-search below the mapped-input
-> CEK/value continuation rather than a stale workdir result.
+> CEK/value continuation rather than a stale workdir result. A
+> 2026-07-18 continuation trace in the current structural-mapper
+> workspace,
+> `CabolBlaster.TheoremsBank09ContinueTrace20260718`, reaches six raw
+> `runSteps default (State.Return ...) 9776` success matches with no
+> direct `cabolRunDataListOpResidual`, `cabolContinueValue`, or private
+> mapper anchors, twelve `UnMapData` sites, and 306 `UnConstrData`
+> occurrences (`/tmp/cabol-bank09-continue-trace-20260718.log`). The real
+> proof copy, `CabolBlaster.TheoremsBank09ContinueBlaster20260718`,
+> exited 124 under a 420s cap after `Prepared`, with no `.olean`
+> (`/tmp/cabol-bank09-continue-blaster-420-20260718.log`). Bank-09 is now
+> classified at the same branch-local CEK `State.Return`
+> builtin-frame/value-map boundary as Bank-05/08/10, with heavier
+> `UnConstrData` pressure; avoid more source Blasterization, mapper
+> recovery, shallow residual normalization, or raw
+> `fromHaltState`/`State.casesOn` match hooks as closure paths.
 > Bank-07 now uses fully indexed source witnesses and a list-normalized trace
 > removes direct `cabolRunDataListOpResidual` terms, but six
 > `isSuccessful` branches still sit below twelve

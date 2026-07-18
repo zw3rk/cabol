@@ -80,8 +80,23 @@
 > `CabolBlaster.Theorems` after the 1200s cap with no `Theorems.olean`;
 > it remains nonrecursive at 187,522 bytes / 2,263 lines / 317 builtins,
 > and the generated theorem source no longer exposes the prior private V3
-> input-list mapper anchor. Keep Bank-09 on post-mapper theorem-search
-> work. A fresh Bank-00 replay in
+> input-list mapper anchor. A 2026-07-18 theorem-local continuation trace
+> in the same workspace,
+> `CabolBlaster.TheoremsBank09ContinueTrace20260718`, unfolds the exact
+> prepared prop and reaches six raw
+> `runSteps default (State.Return ...) 9776` success matches with zero
+> `cabolRunDataListOpResidual`, zero `cabolContinueValue`, zero private
+> mapper anchors, twelve `UnMapData` sites, and 306 `UnConstrData`
+> occurrences (`/tmp/cabol-bank09-continue-trace-20260718.log`). The
+> matching real proof copy,
+> `CabolBlaster.TheoremsBank09ContinueBlaster20260718`, exited 124 under
+> a 420s cap after replaying `Prepared`, with no `.olean`
+> (`/tmp/cabol-bank09-continue-blaster-420-20260718.log`). Keep Bank-09
+> on the same branch-local CEK `State.Return` builtin-frame/value-map
+> boundary as Bank-05/08/10, with heavier `UnConstrData` pressure; do not
+> retry source Blasterization, mapper recovery, shallow residual
+> normalization, or raw `fromHaltState` / `State.casesOn` match reducers
+> as closure. A fresh Bank-00 replay in
 > `/tmp/cabol-bank00-structural-full-20260717` under the same structural
 > mapper profile rebuilt generated source, patched Blaster dependencies,
 > `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out only in
