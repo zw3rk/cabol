@@ -209,6 +209,22 @@ diagnostics. Do not land this scanner without preserving that focused CTF-01
 gate; the next Bank-10 slot should target the final branch-local `.prop`
 goals or a lower CEK/value-map simplification with trace evidence that it is
 reached.
+The follow-up current-strict trace comparison in the same preserved Bank-10
+workspace confirms the historical one-branch Step78 boundary should not drive
+the next patch by itself. `CabolBlaster.TheoremsCurrentCekTrace` builds and
+exposes six `runSteps default` branches with 120 `EqualsData`, 102 `dbi_8`,
+and 24 `UnMapData`; the capped
+`CabolBlaster.TheoremsCurrentDeepCekTrace` build removes `runSteps` and
+`UnMapData`, but still leaves six `ifBoundOtherwiseError` branches with 66
+`EqualsData`, 108 `dbi_8`, 102 `HeadList`, and 66 each of `TailList` /
+`NullList`
+(`/tmp/cabol-bank10-current-deep-cek-trace-20260719b.log`). The old
+`CabolBlaster.TheoremsContinueStep78IfBoundSimpTrace` rebuild reaches one
+branch and 40 `State.Return` occurrences, but it predates
+`CURRENT-SPENDING-UTXO IS INPUT 0`; applying its final broad `simp` to the
+current strict trace times out at Lean `whnf`. Keep the next Bank-10 slot on
+a guarded current-strict `ifBoundOtherwiseError` / list / value-map
+continuation bridge, with CTF-01 preserved before landing.
 A fresh Bank-09 replay in
 `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 prep-CEK `Prepared`, and `Obligations`, then timed out only in

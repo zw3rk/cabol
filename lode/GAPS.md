@@ -79,6 +79,23 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > prep-CEK `Prepared`, `Obligations`, `CabolBlaster.Theorems` (`Valid`),
 > and diagnostics. A future scanner must preserve that focused CTF-01 gate
 > before landing.
+> A same-workspace current-strict Bank-10 trace comparison then rebuilt
+> scratch theorem tails in
+> `/tmp/cabol-bank10-txin-credential-prefix-proof-20260719`. The current
+> `dsimp` trace builds but stays at six post-split `isSuccessful (prop
+> ...)` branches. A bounded CEK trace builds and exposes six
+> `runSteps default` branches with 120 `EqualsData`, 102 `dbi_8`, and 24
+> `UnMapData`; the deeper capped trace removes `runSteps` and `UnMapData`
+> but still leaves six `ifBoundOtherwiseError` branches with 66
+> `EqualsData`, 108 `dbi_8`, 102 `HeadList`, and 66 each of `TailList` /
+> `NullList`
+> (`/tmp/cabol-bank10-current-deep-cek-trace-20260719b.log`). Rebuilding
+> the older Step78 trace reaches one branch and 40 `State.Return`
+> occurrences, but that source predates `CURRENT-SPENDING-UTXO IS INPUT
+> 0`; applying its final broad `simp` directly to the current strict trace
+> times out at Lean `whnf`. Bank-10 therefore remains open on the
+> current-strict six-branch `ifBoundOtherwiseError` / list / value-map
+> continuation, not on the historical one-branch Step78 simplifier.
 > A same-day proof-profile patch rewrites selected CardanoLedgerApi
 > V1/V2/V3 TxInfo/context `Recursor.map` list mappers into equivalent
 > structural recursion under prep-CEK/proof-fastpath patching.

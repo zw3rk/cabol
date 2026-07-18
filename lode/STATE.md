@@ -105,6 +105,31 @@
 > prep-CEK `Prepared`, `Obligations`, `CabolBlaster.Theorems`
 > (`Valid`), and diagnostics. The scanner remains rejected as a Bank-10
 > result, but focused CTF-01 is green again on HEAD.
+> A same-workspace theorem-local 2026-07-19 Bank-10 replay then compared
+> the old Step78 trace shape against the current strict
+> `CURRENT-SPENDING-UTXO IS INPUT 0` source. The current `dsimp` trace
+> (`CabolBlaster.TheoremsCurrentDsimpTrace`,
+> `/tmp/cabol-bank10-current-dsimp-trace-20260719.log`) builds but leaves
+> six post-split `isSuccessful (prop ...)` branches. A bounded current CEK
+> trace (`CabolBlaster.TheoremsCurrentCekTrace`,
+> `/tmp/cabol-bank10-current-cek-trace-20260719.log`) builds and exposes
+> six `runSteps default` branches with 120 `EqualsData`, 102 `dbi_8`, 24
+> `UnMapData`, and 30 each of `HeadList` / `TailList` / `NullList`. The
+> deeper current trace (`CabolBlaster.TheoremsCurrentDeepCekTrace`,
+> `/tmp/cabol-bank10-current-deep-cek-trace-20260719b.log`) builds when
+> capped before the final broad `simp`; it removes `runSteps` and
+> `UnMapData` from the trace, but still leaves six
+> `ifBoundOtherwiseError` branches with 66 `EqualsData`, 108 `dbi_8`, 102
+> `HeadList`, 66 `TailList`, and 66 `NullList`. Rebuilding the older
+> Step78 trace
+> (`/tmp/cabol-bank10-step78-ifbound-simp-trace-20260719.log`) reaches one
+> branch and 40 `State.Return` occurrences, but that source predates the
+> current-spending predicate. Applying its final broad `simp` directly to
+> the current strict trace times out at Lean `whnf` (`line 620`) before
+> trace emission. Treat the old one-branch Step78 boundary as historical;
+> the current Bank-10 hook must move the strict six-branch
+> `ifBoundOtherwiseError` / list / value-map continuation, not just replay
+> the old Step78 simplifier.
 > A same-workspace 2026-07-18 Bank-04 corrected `.prop`
 > trace, `CabolBlaster.TheoremsBank04PropTrace20260718`, builds and
 > reaches six raw `runSteps default (State.Return ...) 9789` success
