@@ -24,6 +24,11 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > bank-12, and bank-13 are strict `Valid`, while bank-00..01,
 > bank-04..05, and bank-07..10 still need strict proof closure. The
 > remaining hard fixtures are now classified past source Blasterization.
+> The runner now also productizes a guarded partial-list builtin reducer,
+> `cabolReduceListBuiltinFunctionApp?`, for known
+> `BuiltinFunctions.List.headList` / `tailList` wrapper applications over
+> concrete CEK list values into `Option CekValue` results; it is reusable
+> proof-shape support, not closure for any open bank theorem.
 > A same-day proof-profile patch rewrites selected CardanoLedgerApi
 > V1/V2/V3 TxInfo/context `Recursor.map` list mappers into equivalent
 > structural recursion under prep-CEK/proof-fastpath patching.
@@ -678,7 +683,9 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`/tmp/cabol-bank10-step78-listhelper-blaster-300-20260718.log`,
 > `exit=124`) with no `.olean`. Keep Bank-10 on a branch-local
 > `State.Return` builtin-frame/value-map traversal after the concrete
-> input-list head; do not promote the helper-list reducer as closure. A
+> input-list head; the narrow helper-list reducer is now productized as
+> reusable runner support and covered by manifest-runner plus CTF-01
+> optimize smoke tests, but it is not closure. A
 > same-day pp-all trace
 > (`/tmp/cabol-bank10-step78-ppall-trace-20260718.log`) confirmed the raw
 > theorem head is

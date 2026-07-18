@@ -40,7 +40,15 @@
 > 126,806 bytes / 1,547 lines / 220 builtins; Bank-05 remains
 > nonrecursive at 142,163 bytes / 1,726 lines / 246 builtins. Treat the
 > mapper profile as reusable proof-shape support, not bank-04 or bank-05
-> theorem closure. A same-workspace 2026-07-18 Bank-04 corrected `.prop`
+> theorem closure. A follow-up runner patch now productizes a guarded
+> partial-list builtin reducer, `cabolReduceListBuiltinFunctionApp?`, for
+> known `BuiltinFunctions.List.headList` / `tailList` wrapper applications
+> over concrete CEK list values into `Option CekValue` results; a fresh
+> CTF-01 Nix `CabolBlaster.Optimize` smoke in
+> `/tmp/cabol-ctf01-list-reducer-smoke` compiled the patched
+> `OptimizeApp`, `Basic`, and generated optimize target. This is reusable
+> proof-shape support only; no open bank theorem gate is closed by it.
+> A same-workspace 2026-07-18 Bank-04 corrected `.prop`
 > trace, `CabolBlaster.TheoremsBank04PropTrace20260718`, builds and
 > reaches six raw `runSteps default (State.Return ...) 9789` success
 > matches with zero direct `cabolRunDataListOpResidual`,
@@ -673,8 +681,9 @@
 > `CabolBlaster.TheoremsContinueStep78IfBoundSimpBlaster` replay timed
 > out under 300s after prep-CEK `Prepared`
 > (`/tmp/cabol-bank10-step78-listhelper-blaster-300-20260718.log`,
-> `exit=124`) with no `.olean`. Do not productize the concrete
-> list-helper reducer as Bank-10 closure; the next useful bridge is still
+> `exit=124`) with no `.olean`. The narrow wrapper reducer is now
+> productized as reusable runner support and compile-smoked separately,
+> but it is not Bank-10 closure; the next useful bridge is still
 > branch-local `State.Return` builtin-frame/value-map traversal after the
 > concrete input-list head, not another broad CEK reducer.
 > A 2026-07-17 Bank-01 side probe then used the same theorem-local
@@ -4471,11 +4480,13 @@ three `UnMapData` occurrences). Extra CEK unfolds plus a post-collapse
 (`/tmp/cabol-bank10-step78-after-option-postsimp-trace-240-20260718.log`).
 Do not spend another Bank-10 slot on theorem-local list/option
 simplification alone, raising run-step limits, or a one-off exact-prefix
-theorem. The next useful product patch is a guarded partial-builtin
-option normalizer wired into the generated Blaster state-head/success
-path, paired with a branch-local CEK/value-map scanner that demonstrably
-crosses the `EqualsData` / `dbi_8` continuation before any full proof
-replay.
+theorem. The guarded partial-builtin option normalizer is now
+productized in the generated Blaster optimizer as
+`cabolReduceListBuiltinFunctionApp?` and compile-smoked with a fresh
+CTF-01 `CabolBlaster.Optimize` build; the next useful proof patch must
+pair that normalized head/tail wrapper with a branch-local
+CEK/value-map scanner that demonstrably crosses the `EqualsData` /
+`dbi_8` continuation before any full proof replay.
 
 2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
 drops proof-only config reference-input, inflated/owner datum-field, and

@@ -133,8 +133,10 @@ applications compiled, but
 `CabolBlaster.TheoremsContinueStep78IfBoundSimpBlaster` still timed out
 under 300s after prep-CEK `Prepared` with no `.olean`. Keep Bank-10 on
 branch-local `State.Return` builtin-frame/value-map traversal after the
-concrete input-list head; do not promote the helper-list reducer as
-closure. A same-day pp-all trace confirmed the raw head is
+concrete input-list head; the helper-list reducer is now productized as
+reusable runner support for `Option CekValue` head/tail results and
+compile-smoked with CTF-01 Optimize, but it is not closure. A same-day
+pp-all trace confirmed the raw head is
 `runSteps.match_1` over an `evalBuiltin.match_1` state produced by that
 `headList`; both a matcher-level reducer and a narrower direct
 `State.Return` success hook compiled in scratch, but the focused Step78
@@ -1013,10 +1015,10 @@ evaluateBuiltinFunction]` still leave the same `State.Return` prefix
 (`/tmp/cabol-bank10-step78-after-option-postsimp-trace-240-20260718.log`).
 Do not spend the next Bank-10 pass on standalone theorem-local option
 simplification, larger run-step reducer limits, or a one-off exact-stack
-lemma. Productize only a guarded partial-builtin option normalizer if it
-is wired into the generated state-head/success path and accompanied by a
-trace that actually moves past the `EqualsData` / `dbi_8` value-map
-continuation.
+lemma. The guarded partial-builtin option normalizer is now productized
+as reusable runner support and compile-smoked; the next useful patch
+must pair it with a branch-local CEK/value-map scanner and a trace that
+actually moves past the `EqualsData` / `dbi_8` value-map continuation.
 
 ## Future target design notes
 
@@ -7323,7 +7325,14 @@ dependencies.
   `CabolBlaster.Optimize` builds with `Optimize.olean`, while Bank-10
   still times out only in `CabolBlaster.Theorems` after 1200s under the
   same helper. Do not treat shallow TxInfo residual normalization as the
-  remaining Bank-09/10 bridge.
+  remaining Bank-09/10 bridge. A follow-up runner patch productizes the
+  guarded partial-list builtin option reducer for known
+  `BuiltinFunctions.List.headList` / `tailList` wrappers, and a fresh
+  CTF-01 `CabolBlaster.Optimize` Nix smoke compiled the patched
+  generated optimizer stack. The reducer constructs `Option CekValue`
+  head/tail results. Bank-10 remains final theorem/proof-search work
+  until a branch-local CEK/value-map scanner moves past the `EqualsData`
+  / `dbi_8` continuation.
   Keep the
   corpus organized so each
   translated challenge can be
