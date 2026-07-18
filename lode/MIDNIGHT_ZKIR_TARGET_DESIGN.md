@@ -1,6 +1,6 @@
 # CABOL Midnight ZKIR Target Design
 
-> Last updated: 2026-07-08
+> Last updated: 2026-07-18
 
 This document specifies the planned `MIDNIGHT-ZKIR-V1` compiler target
 for CABOL. It also records the required target directive for the
@@ -1254,6 +1254,46 @@ phase sections below define the full deliverables and exit criteria.
     official `.zkir`, `.bzkir`, keys, source maps, manifest/proof index,
     ABI validation, proof input validation, private redaction, Compact
     comparison, property replay, and focused fixtures are all passing.
+
+### Phase 1 ABI Freeze Packet (2026-07-18)
+
+Do not broaden raw ZKIR emission again until this packet is reviewed as
+the CABOL/Midnight ABI v1 contract. CABOL is still unreleased, so the
+freeze is allowed to break previous sketches, but it must be explicit and
+machine-checkable rather than inferred from the current emitter.
+
+- Public contract interface shape: every exported circuit is identified
+  by source `ENTRY-POINT` name, normalized compact circuit name, ordered
+  public arguments, declared return/output kind, ledger snapshot inputs,
+  witness callback returns, and ledger-write proof outputs. Group leaves
+  must carry `sourceName`, compact boundary name, and `groupPath`; map
+  boundaries must carry key/value boundary contracts rather than being
+  scalarized.
+- Manifest and sidecar fields: `contract.midnight-abi.json`,
+  `contract.midnight-artifacts.json`, proof index, replay artifact, and
+  diagnostics must agree on target, backend mode, ABI version, circuit
+  names, boundary names, section (`entryArguments`, `ledgerSnapshots`,
+  `witnessReturns`, proof outputs), boundary kind, compact type, payload
+  shape, redaction status, source span when available, artifact digest,
+  and failure phase/code.
+- Golden fixtures: freeze at least one positive and one malformed fixture
+  for scalar public return, exact byte-vector public return, scalar Field
+  public return, read-only ledger scalar/byte/group-leaf, disclosed
+  scalar/byte/Field ledger write, witness-backed disclosure, vector
+  boundary, and map-shaped boundary/replay rows. Fixtures must assert both
+  ABI sidecar rows and their manifest/proof-index projections.
+- Error reporting expectations: compile, input-adapter, proof-setup,
+  proof-output, verifier-reject, emitter-unsupported, external-tool,
+  stale-artifact, and comparison failures must use stable machine fields:
+  phase, code, circuit, boundary section/name, payload shape, redaction,
+  source span or artifact path, and a human message. Adapter/proof-setup
+  failures must stop before proof generation.
+- Compatibility expectations: before CABOL is released, obsolete
+  bulletin-board spellings and ABI shapes may be removed or renamed after
+  review. Once this ABI packet is accepted, later changes require an
+  additive field, a version bump, or an explicit migration note; silent
+  compatibility aliases such as `PLUTUS-UPLC-V3`, reversed disclosure,
+  byte/scalar reinterpretation, or raw map scalarization remain forbidden.
 
 Current implementation status against that path:
 

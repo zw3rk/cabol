@@ -185,6 +185,9 @@ let property_generated_model_invalid_replay_file =
 let property_generated_model_invalid_replay_determinism =
   "generated-model-invalid-replay-determinism"
 
+let property_generated_source_syntax_models =
+  "generated-source-syntax-models"
+
 let target_name = "MIDNIGHT-ZKIR-V1"
 
 let backend_mode_name = "official-direct-zkir"
@@ -288,7 +291,8 @@ let usage () =
     ^ property_generated_model_invalid_shrinkers ^ "\n  "
     ^ property_generated_model_invalid_replays ^ "\n  "
     ^ property_generated_model_invalid_replay_file ^ "\n  "
-    ^ property_generated_model_invalid_replay_determinism ^ "\n"
+    ^ property_generated_model_invalid_replay_determinism ^ "\n  "
+    ^ property_generated_source_syntax_models ^ "\n"
   in
   Printf.eprintf "%s" text
 
@@ -8836,6 +8840,485 @@ let assert_expected_failure label expected_phase expected_code = function
   | Model.Expect_success _ ->
       failwith (label ^ " expected a modeled failure outcome")
 
+let assert_source_syntax_case_valid label syntax_case =
+  assert_no_model_violations label
+    (Model.validate_source_syntax_case syntax_case)
+
+let render_cardano_source_syntax_case syntax_case =
+  let contract = syntax_case.Model.source_syntax_contract_name in
+  let concat lines = String.concat "\n" lines ^ "\n" in
+  match syntax_case.Model.source_syntax_shape with
+  | Model.Source_assert_output_datum_replacing
+      { output_index; datum_name; replacements } ->
+      let replacement_text =
+        replacements
+        |> List.map (fun (field, value) -> field ^ " BY " ^ value)
+        |> String.concat " "
+      in
+      concat
+        [
+          "IDENTIFICATION DIVISION.";
+          Printf.sprintf "CONTRACT-ID. %s." contract;
+          "SCRIPT-PURPOSE. SPENDING.";
+          "";
+          "ENVIRONMENT DIVISION.";
+          "CONFIGURATION SECTION.";
+          "       COMPILER-TARGET. CARDANO-UPLC-V3.";
+          "";
+          "DATA DIVISION.";
+          "WORKING-STORAGE SECTION.";
+          "01 WS.";
+          "   05 NEXT-RESERVE PIC S9(18) USAGE COMP-5 VALUE 1.";
+          "LINKAGE SECTION.";
+          "01 POOL-DATUM.";
+          "   05 RESERVE-A PIC S9(18) USAGE COMP-5.";
+          "   05 RESERVE-B PIC S9(18) USAGE COMP-5.";
+          "01 POOL-REDEEMER.";
+          "   05 FILLER PIC X(1).";
+          "01 POOL-CONTEXT.";
+          "   05 FILLER PIC X(1).";
+          "";
+          "PROCEDURE DIVISION.";
+          "MAIN.";
+          Printf.sprintf
+            "    ASSERT OUTPUT %d HAS-DATUM FROM %s REPLACING %s."
+            output_index datum_name replacement_text;
+          "    ACCEPT.";
+          "";
+          Printf.sprintf "END CONTRACT %s." contract;
+        ]
+  | Model.Source_select_reference_input_asset
+      {
+        binding_name;
+        script_binding;
+        policy_operand;
+        asset_operand;
+        datum_field_index;
+        datum_expected;
+      } ->
+      concat
+        [
+          "IDENTIFICATION DIVISION.";
+          Printf.sprintf "CONTRACT-ID. %s." contract;
+          "SCRIPT-PURPOSE. SPENDING.";
+          "";
+          "ENVIRONMENT DIVISION.";
+          "CONFIGURATION SECTION.";
+          "       COMPILER-TARGET. CARDANO-UPLC-V3.";
+          "ON-CHAIN-IO SECTION.";
+          "REFERENCE-SCRIPT-CONTROL.";
+          Printf.sprintf "    SELECT %s ASSIGN TO" script_binding;
+          "        SCRIPT-HASH";
+          "        \"abababababababababababababababababababababababababababab\".";
+          "REFERENCE-INPUT-CONTROL.";
+          Printf.sprintf "    SELECT %s ASSIGN TO REFERENCE-INPUT" binding_name;
+          Printf.sprintf "        AT SCRIPT-HASH %s" script_binding;
+          Printf.sprintf "        CONTAINING ASSET %s %s" policy_operand
+            asset_operand;
+          Printf.sprintf "        WITH DATUM-FIELD %d EQUAL TO %s."
+            datum_field_index datum_expected;
+          "";
+          "DATA DIVISION.";
+          "WORKING-STORAGE SECTION.";
+          "01 WS-FILTERS.";
+          Printf.sprintf "   05 %s PIC X(1) VALUE \"\"." policy_operand;
+          Printf.sprintf "   05 %s PIC X(1) VALUE \"\"." asset_operand;
+          Printf.sprintf "   05 %s PIC S9(18) USAGE COMP-5 VALUE 7."
+            datum_expected;
+          "LINKAGE SECTION.";
+          "01 STATE-DATUM.";
+          "   05 FILLER PIC X(1).";
+          "01 STATE-REDEEMER.";
+          "   05 FILLER PIC X(1).";
+          "01 STATE-CONTEXT.";
+          "   05 FILLER PIC X(1).";
+          Printf.sprintf "01 %s." binding_name;
+          "   05 FEED-ROUND PIC S9(18) USAGE COMP-5.";
+          "";
+          "PROCEDURE DIVISION.";
+          "MAIN.";
+          "    ACCEPT.";
+          "";
+          Printf.sprintf "END CONTRACT %s." contract;
+        ]
+  | Model.Source_theorem_arithmetic_grouping
+      { theorem_name; left_operand; grouped_addend; divisor } ->
+      concat
+        [
+          "IDENTIFICATION DIVISION.";
+          Printf.sprintf "CONTRACT-ID. %s." contract;
+          "SCRIPT-PURPOSE. SPENDING.";
+          "";
+          "ENVIRONMENT DIVISION.";
+          "CONFIGURATION SECTION.";
+          "       COMPILER-TARGET. CARDANO-UPLC-V3.";
+          "";
+          "DATA DIVISION.";
+          "LINKAGE SECTION.";
+          "01 VESTING-DATUM.";
+          "   05 BENEFICIARY-PKH PIC X(56).";
+          Printf.sprintf "   05 %s PIC S9(18) USAGE COMP-5."
+            left_operand;
+          "01 VESTING-REDEEMER.";
+          "   05 FILLER PIC X(1).";
+          "01 VESTING-CONTEXT.";
+          "   05 FILLER PIC X(1).";
+          "";
+          "PROCEDURE DIVISION.";
+          "MAIN.";
+          "    ACCEPT.";
+          "";
+          "VERIFICATION DIVISION.";
+          "BLASTER SECTION.";
+          Printf.sprintf "THEOREM %s." theorem_name;
+          "   FOR SPENDING.";
+          "   ASSUME VALID LEDGER CONTEXT.";
+          "   IF SCRIPT ACCEPTS";
+          Printf.sprintf
+            "      THEN TRANSACTION FEE IS LESS THAN (%s + %d) / %d."
+            left_operand grouped_addend divisor;
+          "END-THEOREM.";
+          "";
+          Printf.sprintf "END CONTRACT %s." contract;
+        ]
+  | Model.Source_map_lookup_iteration
+      { map_name; lookup_key; lookup_target; key_var; value_var } ->
+      concat
+        [
+          "IDENTIFICATION DIVISION.";
+          Printf.sprintf "CONTRACT-ID. %s." contract;
+          "SCRIPT-PURPOSE. SPENDING.";
+          "";
+          "ENVIRONMENT DIVISION.";
+          "CONFIGURATION SECTION.";
+          "       COMPILER-TARGET. CARDANO-UPLC-V3.";
+          "";
+          "DATA DIVISION.";
+          "WORKING-STORAGE SECTION.";
+          Printf.sprintf "01 %s MAP-OF BYTESTRING TO INTEGER." map_name;
+          Printf.sprintf "01 %s PIC X(28) VALUE \"\"." lookup_key;
+          Printf.sprintf "01 %s USAGE DATA." lookup_target;
+          "LINKAGE SECTION.";
+          "01 MAP-DATUM.";
+          "   05 FILLER PIC X(1).";
+          "01 MAP-REDEEMER.";
+          "   05 FILLER PIC X(1).";
+          "01 MAP-CONTEXT.";
+          "   05 FILLER PIC X(1).";
+          "";
+          "PROCEDURE DIVISION.";
+          "MAIN.";
+          Printf.sprintf "    MOVE %s(%s) TO %s." map_name lookup_key
+            lookup_target;
+          Printf.sprintf "    PERFORM VARYING %s, %s IN %s" key_var
+            value_var map_name;
+          Printf.sprintf "        DISPLAY %s" value_var;
+          "    END-PERFORM.";
+          "    ACCEPT.";
+          "";
+          Printf.sprintf "END CONTRACT %s." contract;
+        ]
+  | Model.Source_constr_matching { scrutinee; arms; has_when_other } ->
+      let render_arm (tag, binds) =
+        [
+          Printf.sprintf "       WHEN CONSTR %d (%s)" tag
+            (String.concat ", " binds);
+          "          MOVE 1 TO WS-FLAG";
+        ]
+      in
+      let when_other =
+        if has_when_other then
+          [ "       WHEN OTHER"; "          MOVE 0 TO WS-FLAG" ]
+        else []
+      in
+      concat
+        ([
+           "IDENTIFICATION DIVISION.";
+           Printf.sprintf "CONTRACT-ID. %s." contract;
+           "SCRIPT-PURPOSE. SPENDING.";
+           "";
+           "ENVIRONMENT DIVISION.";
+           "CONFIGURATION SECTION.";
+           "       COMPILER-TARGET. CARDANO-UPLC-V3.";
+           "";
+           "DATA DIVISION.";
+           "WORKING-STORAGE SECTION.";
+           "01 WS.";
+           "   05 RAW-FIELD USAGE DATA.";
+           "   05 WS-AMOUNT PIC S9(18) USAGE COMP-5 VALUE 0.";
+           "   05 WS-FLAG PIC S9(18) USAGE COMP-5 VALUE 0.";
+           "LINKAGE SECTION.";
+           "01 MATCH-DATUM.";
+           Printf.sprintf "   05 %s USAGE DATA." scrutinee;
+           "01 MATCH-REDEEMER.";
+           "   05 FILLER PIC X(1).";
+           "01 MATCH-CONTEXT.";
+           "   05 FILLER PIC X(1).";
+           "";
+           "PROCEDURE DIVISION.";
+           "MAIN.";
+           Printf.sprintf "    EVALUATE MATCHING %s" scrutinee;
+         ]
+        @ List.concat_map render_arm arms
+        @ when_other
+        @ [
+            "    END-EVALUATE.";
+            "    ACCEPT.";
+            "";
+            Printf.sprintf "END CONTRACT %s." contract;
+          ])
+
+let assert_cardano_validation_ok label parsed =
+  match Cabol_validation.Validator.validate_program parsed with
+  | Cabol_validation.Validator.Valid -> ()
+  | Cabol_validation.Validator.Invalid errors ->
+      let codes =
+        errors
+        |> List.map
+             (fun (error : Cabol_validation.Validator.validation_error) ->
+               error.code)
+        |> String.concat ", "
+      in
+      failwith
+        (Printf.sprintf "%s expected validation success, got [%s]" label
+           codes)
+
+let paragraph_statements (parsed : Ast.program) =
+  let open Ast in
+  parsed.procedure.node.paragraphs
+  |> List.concat_map (fun paragraph -> paragraph.node.sentences)
+  |> List.concat
+
+let find_map_declaration map_name entries =
+  let open Ast in
+  let rec scan = function
+    | [] -> None
+    | entry :: rest -> (
+        match entry.node with
+        | DataDescription { name; map_of = Some map_decl; _ }
+          when String.equal name map_name ->
+            Some map_decl
+        | DataDescription { subordinates; _ } -> (
+            match scan subordinates with
+            | Some _ as found -> found
+            | None -> scan rest)
+        | ConditionName _ -> scan rest)
+  in
+  scan entries
+
+let string_pairs_equal left right =
+  List.length left = List.length right
+  && List.for_all2
+       (fun (l1, l2) (r1, r2) -> String.equal l1 r1 && String.equal l2 r2)
+       left right
+
+let assert_generated_source_syntax_case syntax_case =
+  let label =
+    Model.source_syntax_family_name syntax_case.Model.source_syntax_family
+  in
+  assert_source_syntax_case_valid label syntax_case;
+  let source = render_cardano_source_syntax_case syntax_case in
+  let parsed =
+    parse_source
+      ~filename:(syntax_case.Model.source_syntax_contract_name ^ ".cabol")
+      source
+  in
+  assert_cardano_validation_ok label parsed;
+  match syntax_case.Model.source_syntax_shape with
+  | Model.Source_assert_output_datum_replacing
+      { output_index; datum_name; replacements } -> (
+      match paragraph_statements parsed with
+      | { Ast.node =
+            Ast.AssertStmt
+              (Ast.AssertOutputDatumFrom (idx, source_datum, actual_replacements));
+          _;
+        }
+        :: _ ->
+          if idx <> output_index then
+            failwith
+              (Printf.sprintf "%s expected output index %d, got %d" label
+                 output_index idx);
+          assert_string_equal (label ^ " datum") datum_name source_datum;
+          let actual =
+            List.map
+              (fun replacement ->
+                match replacement.Ast.replace_value with
+                | Ast.OpIdentifier value -> (replacement.replace_field, value)
+                | operand ->
+                    failwith
+                      (Printf.sprintf
+                         "%s expected identifier replacement value, got %s"
+                         label (Cabol_common.Ast_pp.show_operand operand)))
+              actual_replacements
+          in
+          if not (string_pairs_equal replacements actual) then
+            failwith (label ^ " datum replacements drifted")
+      | _ ->
+          failwith
+            (label ^ " expected ASSERT OUTPUT ... FROM ... REPLACING"))
+  | Model.Source_select_reference_input_asset
+      {
+        binding_name;
+        script_binding;
+        policy_operand;
+        asset_operand;
+        datum_field_index;
+        datum_expected;
+      } -> (
+      match parsed.Ast.environment.node.reference_inputs with
+      | [
+       Ast.SelectReferenceInput
+         ( actual_binding,
+           Ast.ScriptHashBinding actual_script,
+           [
+             Ast.ReferenceInputContainingAsset (actual_policy, actual_asset);
+             Ast.ReferenceInputDatumFieldEquals
+               (actual_field, actual_expected);
+           ] );
+      ] ->
+          assert_string_equal (label ^ " binding") binding_name actual_binding;
+          assert_string_equal (label ^ " script binding") script_binding
+            actual_script;
+          assert_operand_identifier (label ^ " policy") policy_operand
+            actual_policy;
+          assert_operand_identifier (label ^ " asset") asset_operand
+            actual_asset;
+          if actual_field <> datum_field_index then
+            failwith
+              (Printf.sprintf "%s expected datum field %d, got %d" label
+                 datum_field_index actual_field);
+          assert_operand_identifier (label ^ " datum expected") datum_expected
+            actual_expected
+      | _ ->
+          failwith
+            (label
+           ^ " expected SELECT REFERENCE-INPUT with asset and datum filters"))
+  | Model.Source_theorem_arithmetic_grouping
+      { theorem_name; left_operand; grouped_addend; divisor } -> (
+      match parsed.Ast.verification.node.blaster_theorems with
+      | [
+       {
+         Ast.node =
+           {
+             Ast.theorem_name = actual_name;
+             conclusion =
+               Ast.BlasterAcceptsImplies
+                 [
+                   Ast.BlasterTransactionFeeCompare
+                     ( Ast.LessThan,
+                       Ast.OpFunctionCall
+                         ( "DIVIDE-INTEGER",
+                           [
+                             Ast.OpFunctionCall
+                               ( "ADD-INTEGER",
+                                 [
+                                   Ast.OpIdentifier actual_left;
+                                   Ast.OpInteger actual_addend;
+                                 ] );
+                             Ast.OpInteger actual_divisor;
+                           ] ) );
+                 ];
+             _;
+           };
+         _;
+       };
+      ] ->
+          assert_string_equal (label ^ " theorem") theorem_name actual_name;
+          assert_string_equal (label ^ " grouped left") left_operand
+            actual_left;
+          if actual_addend <> grouped_addend || actual_divisor <> divisor then
+            failwith
+              (Printf.sprintf
+                 "%s expected grouped addend/divisor %d/%d, got %d/%d" label
+                 grouped_addend divisor actual_addend actual_divisor)
+      | _ ->
+          failwith
+            (label
+           ^ " expected Blaster fee comparison with grouped native arithmetic"))
+  | Model.Source_map_lookup_iteration
+      { map_name; lookup_key; lookup_target; key_var; value_var } -> (
+      (match find_map_declaration map_name parsed.Ast.data.node.working_storage with
+      | Some { Ast.key_type = Ast.MapBytestring; value_type = Ast.MapInteger } ->
+          ()
+      | Some _ -> failwith (label ^ " expected BYTESTRING TO INTEGER map")
+      | None -> failwith (label ^ " expected MAP-OF declaration"));
+      match paragraph_statements parsed with
+      | {
+          Ast.node =
+            Ast.MoveStmt
+              ( { Ast.node =
+                    Ast.OpArrayAccess
+                      (actual_map, [ Ast.OpIdentifier actual_lookup_key ]);
+                  _;
+                },
+                Ast.OpIdentifier actual_lookup_target );
+          _;
+        }
+        :: {
+             Ast.node =
+               Ast.PerformStmt
+                 (Ast.PerformVaryingMap
+                   {
+                     key_var = actual_key_var;
+                     value_var = actual_value_var;
+                     map_name = actual_iterated_map;
+                     _;
+                   });
+             _;
+           }
+           :: _ ->
+          assert_string_equal (label ^ " lookup map") map_name actual_map;
+          assert_string_equal (label ^ " lookup key") lookup_key
+            actual_lookup_key;
+          assert_string_equal (label ^ " lookup target") lookup_target
+            actual_lookup_target;
+          assert_string_equal (label ^ " key var") key_var actual_key_var;
+          assert_string_equal (label ^ " value var") value_var
+            actual_value_var;
+          assert_string_equal (label ^ " iterated map") map_name
+            actual_iterated_map
+      | _ -> failwith (label ^ " expected map lookup then map iteration"))
+  | Model.Source_constr_matching { scrutinee; arms; has_when_other } -> (
+      match paragraph_statements parsed with
+      | {
+          Ast.node =
+            Ast.EvaluateMatchingStmt
+              {
+                scrutinee = actual_scrutinee;
+                arms = actual_arms;
+                when_other;
+              };
+          _;
+        }
+        :: _ ->
+          assert_string_equal (label ^ " scrutinee") scrutinee actual_scrutinee;
+          let actual =
+            List.map
+              (fun arm ->
+                (arm.Ast.arm_tag, arm.Ast.arm_binds))
+              actual_arms
+          in
+          if actual <> arms then failwith (label ^ " constr arms drifted");
+          if has_when_other <> Option.is_some when_other then
+            failwith (label ^ " WHEN OTHER presence drifted")
+      | _ -> failwith (label ^ " expected EVALUATE MATCHING statement"))
+
+let assert_generated_source_syntax_models () =
+  let cases = Model.generated_source_syntax_cases in
+  if List.length cases <> 5 then
+    failwith
+      (Printf.sprintf "expected 5 generated source syntax cases, got %d"
+         (List.length cases));
+  let family_names =
+    cases
+    |> List.map (fun syntax_case ->
+           Model.source_syntax_family_name
+             syntax_case.Model.source_syntax_family)
+  in
+  if List.length (List.sort_uniq String.compare family_names) <> 5 then
+    failwith "generated source syntax cases must cover five distinct families";
+  List.iter assert_generated_source_syntax_case cases
+
 let rec expression_contains_intrinsic intrinsic_name = function
   | Model.Expr_intrinsic_call { intrinsic_name = actual; arguments; _ } ->
       String.equal actual intrinsic_name
@@ -12143,6 +12626,14 @@ let assert_generated_model_invariants () =
   assert_generated_map_write_proof_output_model_cases
     "generated model invariants";
   assert_generated_map_boundary_model_cases "generated model invariants";
+  List.iter
+    (fun syntax_case ->
+      assert_source_syntax_case_valid
+        ("generated model invariants "
+        ^ Model.source_syntax_family_name
+            syntax_case.Model.source_syntax_family)
+        syntax_case)
+    Model.generated_source_syntax_cases;
   assert_program_violation "octet-vector-as-field model"
     "CABOL-MODEL-SUGAR-CANONICALIZATION"
     (Model.invalid_octet_vector_reinterpreted_as_field_program ());
@@ -26043,6 +26534,23 @@ let run_generated_model_invalid_replay_determinism_property cfg =
       ~message:(Printexc.to_string exn);
     exit 1
 
+let run_generated_source_syntax_models_property cfg =
+  try
+    assert_generated_source_syntax_models ();
+    Printf.printf "generated-property-ok property=%s seed=%d iteration=0 "
+      property_generated_source_syntax_models cfg.seed;
+    Printf.printf
+      "scenario=typed-source-syntax-models target=cardano backend=none \
+       shrinkLimit=%d cases=%d\n%!"
+      cfg.shrink_limit
+      (List.length Model.generated_source_syntax_cases)
+  with exn ->
+    report_model_failure cfg
+      ~property:property_generated_source_syntax_models
+      ~code:"generated-source-syntax-model-invalid"
+      ~message:(Printexc.to_string exn);
+    exit 1
+
 let selected_properties cfg =
   match cfg.property_filter with
   | None | Some "all" ->
@@ -26055,6 +26563,7 @@ let selected_properties cfg =
         property_generated_model_invalid_shrinkers;
         property_generated_model_invalid_replays;
         property_generated_model_invalid_replay_determinism;
+        property_generated_source_syntax_models;
         property_midnight_direct_comparison_machine_schema;
         property_midnight_replay_schema;
       ]
@@ -26096,6 +26605,9 @@ let selected_properties cfg =
     when String.equal name property_generated_model_invalid_replay_determinism
     ->
       [ property_generated_model_invalid_replay_determinism ]
+  | Some name
+    when String.equal name property_generated_source_syntax_models ->
+      [ property_generated_source_syntax_models ]
   | Some name ->
       failwith ("unknown generated property: " ^ name)
 
@@ -26150,4 +26662,7 @@ let () =
          when String.equal property
                 property_generated_model_invalid_replay_determinism ->
            run_generated_model_invalid_replay_determinism_property cfg
+       | property
+         when String.equal property property_generated_source_syntax_models ->
+           run_generated_source_syntax_models_property cfg
        | property -> failwith ("unhandled generated property: " ^ property))

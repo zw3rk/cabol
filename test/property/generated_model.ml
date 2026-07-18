@@ -581,6 +581,54 @@ type program = {
   expected_outcome : expected_outcome;
 }
 
+type source_syntax_family =
+  | Source_syntax_assert_output_datum_replacing
+  | Source_syntax_select_reference_input_asset
+  | Source_syntax_theorem_arithmetic_grouping
+  | Source_syntax_map_lookup_iteration
+  | Source_syntax_constr_matching
+
+type source_syntax_shape =
+  | Source_assert_output_datum_replacing of {
+      output_index : int;
+      datum_name : string;
+      replacements : (string * string) list;
+    }
+  | Source_select_reference_input_asset of {
+      binding_name : string;
+      script_binding : string;
+      policy_operand : string;
+      asset_operand : string;
+      datum_field_index : int;
+      datum_expected : string;
+    }
+  | Source_theorem_arithmetic_grouping of {
+      theorem_name : string;
+      left_operand : string;
+      grouped_addend : int;
+      divisor : int;
+    }
+  | Source_map_lookup_iteration of {
+      map_name : string;
+      lookup_key : string;
+      lookup_target : string;
+      key_var : string;
+      value_var : string;
+    }
+  | Source_constr_matching of {
+      scrutinee : string;
+      arms : (int * string list) list;
+      has_when_other : bool;
+    }
+
+type source_syntax_case = {
+  source_syntax_id : model_id;
+  source_syntax_family : source_syntax_family;
+  source_syntax_contract_name : string;
+  source_syntax_target : compiler_target;
+  source_syntax_shape : source_syntax_shape;
+}
+
 type invalid_profile_family =
   | Invalid_family_target
   | Invalid_family_old_midnight_syntax
@@ -696,6 +744,26 @@ let invalid_profile_family_name = function
   | Invalid_family_map_lookup_fail_closed -> "map-lookup-fail-closed"
   | Invalid_family_map_proof_output -> "map-proof-output"
   | Invalid_family_malformed_direct_emitter -> "malformed-direct-emitter"
+
+let source_syntax_family_name = function
+  | Source_syntax_assert_output_datum_replacing ->
+      "assert-output-datum-replacing"
+  | Source_syntax_select_reference_input_asset ->
+      "select-reference-input-asset"
+  | Source_syntax_theorem_arithmetic_grouping ->
+      "theorem-arithmetic-grouping"
+  | Source_syntax_map_lookup_iteration -> "map-lookup-iteration"
+  | Source_syntax_constr_matching -> "constr-matching"
+
+let source_syntax_family_of_shape = function
+  | Source_assert_output_datum_replacing _ ->
+      Source_syntax_assert_output_datum_replacing
+  | Source_select_reference_input_asset _ ->
+      Source_syntax_select_reference_input_asset
+  | Source_theorem_arithmetic_grouping _ ->
+      Source_syntax_theorem_arithmetic_grouping
+  | Source_map_lookup_iteration _ -> Source_syntax_map_lookup_iteration
+  | Source_constr_matching _ -> Source_syntax_constr_matching
 
 let scenario_boundary_kind_name = function
   | Boundary_entry_arguments _ -> "entry-arguments"
@@ -2800,6 +2868,155 @@ let validate_program (program : program) =
   @ List.concat_map (validate_declaration ~target:program.target) declarations
   @ List.concat_map validate_scenario program.scenarios
 
+let validate_source_syntax_case syntax_case =
+  let owner = syntax_case.source_syntax_id in
+  let nonempty field_name value =
+    if String.trim value <> "" then []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-SOURCE-SYNTAX-FIELD"
+          ~message:
+            (Printf.sprintf "generated source-syntax case must set %s"
+               field_name);
+      ]
+  in
+  let target =
+    if syntax_case.source_syntax_target = Cardano_uplc_v3 then []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-SOURCE-SYNTAX-TARGET"
+          ~message:
+            "generated source-syntax parser fixtures currently target \
+             CARDANO-UPLC-V3";
+      ]
+  in
+  let family =
+    let actual_family =
+      source_syntax_family_of_shape syntax_case.source_syntax_shape
+    in
+    if actual_family = syntax_case.source_syntax_family then []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-SOURCE-SYNTAX-FAMILY"
+          ~message:
+            "generated source-syntax case family must match its typed shape";
+      ]
+  in
+  let prefixed_id =
+    let expected_prefix =
+      "model:source-syntax:"
+      ^ source_syntax_family_name syntax_case.source_syntax_family
+    in
+    if has_prefix expected_prefix owner then []
+    else
+      [
+        violation ~owner ~code:"CABOL-MODEL-SOURCE-SYNTAX-ID"
+          ~message:
+            "generated source-syntax case ID must derive from the family name";
+      ]
+  in
+  let shape =
+    match syntax_case.source_syntax_shape with
+    | Source_assert_output_datum_replacing
+        { output_index; datum_name; replacements } ->
+        (if output_index >= 0 then []
+         else
+           [
+             violation ~owner ~code:"CABOL-MODEL-SOURCE-SYNTAX-OUTPUT"
+               ~message:"assert-output syntax case needs a non-negative index";
+           ])
+        @ nonempty "datum_name" datum_name
+        @ (if replacements <> [] then []
+           else
+             [
+               violation ~owner
+                 ~code:"CABOL-MODEL-SOURCE-SYNTAX-REPLACEMENTS"
+                 ~message:
+                   "assert-output syntax case must carry at least one datum \
+                    replacement";
+             ])
+        @ List.concat_map
+            (fun (field, value) ->
+              nonempty "replacement field" field
+              @ nonempty "replacement value" value)
+            replacements
+    | Source_select_reference_input_asset
+        {
+          binding_name;
+          script_binding;
+          policy_operand;
+          asset_operand;
+          datum_field_index;
+          datum_expected;
+        } ->
+        nonempty "binding_name" binding_name
+        @ nonempty "script_binding" script_binding
+        @ nonempty "policy_operand" policy_operand
+        @ nonempty "asset_operand" asset_operand
+        @ nonempty "datum_expected" datum_expected
+        @
+        if datum_field_index >= 0 then []
+        else
+          [
+            violation ~owner ~code:"CABOL-MODEL-SOURCE-SYNTAX-DATUM-FIELD"
+              ~message:
+                "reference-input syntax case needs a non-negative datum-field \
+                 index";
+          ]
+    | Source_theorem_arithmetic_grouping
+        { theorem_name; left_operand; grouped_addend; divisor } ->
+        nonempty "theorem_name" theorem_name
+        @ nonempty "left_operand" left_operand
+        @
+        if grouped_addend >= 0 && divisor > 0 then []
+        else
+          [
+            violation ~owner ~code:"CABOL-MODEL-SOURCE-SYNTAX-ARITHMETIC"
+              ~message:
+                "theorem arithmetic syntax case needs a non-negative addend and \
+                 positive divisor";
+          ]
+    | Source_map_lookup_iteration
+        { map_name; lookup_key; lookup_target; key_var; value_var } ->
+        nonempty "map_name" map_name
+        @ nonempty "lookup_key" lookup_key
+        @ nonempty "lookup_target" lookup_target
+        @ nonempty "key_var" key_var
+        @ nonempty "value_var" value_var
+    | Source_constr_matching { scrutinee; arms; has_when_other } ->
+        nonempty "scrutinee" scrutinee
+        @ (if arms <> [] then []
+           else
+             [
+               violation ~owner ~code:"CABOL-MODEL-SOURCE-SYNTAX-ARMS"
+                 ~message:
+                   "constr-matching syntax case must carry at least one arm";
+             ])
+        @ (if has_when_other then []
+           else
+             [
+               violation ~owner
+                 ~code:"CABOL-MODEL-SOURCE-SYNTAX-WHEN-OTHER"
+                 ~message:
+                   "constr-matching syntax case must keep a regression \
+                    WHEN OTHER arm";
+             ])
+        @ List.concat_map
+            (fun (tag, binds) ->
+              (if tag >= 0 then []
+               else
+                 [
+                   violation ~owner ~code:"CABOL-MODEL-SOURCE-SYNTAX-TAG"
+                     ~message:"constr-matching arm tags must be non-negative";
+                 ])
+              @ List.concat_map (nonempty "constr bind") binds)
+            arms
+  in
+  nonempty "source_syntax_id" syntax_case.source_syntax_id
+  @ nonempty "source_syntax_contract_name"
+      syntax_case.source_syntax_contract_name
+  @ target @ family @ prefixed_id @ shape
+
 let invariant_violation_summary violation =
   Printf.sprintf "%s:%s:%s" violation.model_id violation.diagnostic_code
     violation.message
@@ -2958,6 +3175,85 @@ let model_has_unique_ids program =
 
 let success id =
   Expect_success { outcome_id = id; return_value = None; ledger_writes = [] }
+
+let generated_source_syntax_cases =
+  [
+    {
+      source_syntax_id =
+        "model:source-syntax:assert-output-datum-replacing:positive";
+      source_syntax_family = Source_syntax_assert_output_datum_replacing;
+      source_syntax_contract_name = "GENERATED-ASSERT-OUTPUT-REPLACING";
+      source_syntax_target = Cardano_uplc_v3;
+      source_syntax_shape =
+        Source_assert_output_datum_replacing
+          {
+            output_index = 0;
+            datum_name = "POOL-DATUM";
+            replacements = [ ("RESERVE-A", "NEXT-RESERVE") ];
+          };
+    };
+    {
+      source_syntax_id =
+        "model:source-syntax:select-reference-input-asset:positive";
+      source_syntax_family = Source_syntax_select_reference_input_asset;
+      source_syntax_contract_name = "GENERATED-SELECT-REFERENCE-ASSET";
+      source_syntax_target = Cardano_uplc_v3;
+      source_syntax_shape =
+        Source_select_reference_input_asset
+          {
+            binding_name = "PRICE-FEED";
+            script_binding = "ORACLE-SCRIPT";
+            policy_operand = "REF-POLICY";
+            asset_operand = "REF-NAME";
+            datum_field_index = 0;
+            datum_expected = "ROUND-ID";
+          };
+    };
+    {
+      source_syntax_id =
+        "model:source-syntax:theorem-arithmetic-grouping:positive";
+      source_syntax_family = Source_syntax_theorem_arithmetic_grouping;
+      source_syntax_contract_name = "GENERATED-THEOREM-ARITHMETIC";
+      source_syntax_target = Cardano_uplc_v3;
+      source_syntax_shape =
+        Source_theorem_arithmetic_grouping
+          {
+            theorem_name = "GENERATED-ARITHMETIC-GROUPING";
+            left_operand = "DEADLINE-TIMESTAMP";
+            grouped_addend = 1;
+            divisor = 2;
+          };
+    };
+    {
+      source_syntax_id =
+        "model:source-syntax:map-lookup-iteration:positive";
+      source_syntax_family = Source_syntax_map_lookup_iteration;
+      source_syntax_contract_name = "GENERATED-MAP-LOOKUP-ITERATION";
+      source_syntax_target = Cardano_uplc_v3;
+      source_syntax_shape =
+        Source_map_lookup_iteration
+          {
+            map_name = "BALANCES";
+            lookup_key = "ACCOUNT-KEY";
+            lookup_target = "BALANCE-VALUE";
+            key_var = "ACCOUNT-KEY";
+            value_var = "BALANCE-VALUE";
+          };
+    };
+    {
+      source_syntax_id = "model:source-syntax:constr-matching:positive";
+      source_syntax_family = Source_syntax_constr_matching;
+      source_syntax_contract_name = "GENERATED-CONSTR-MATCHING";
+      source_syntax_target = Cardano_uplc_v3;
+      source_syntax_shape =
+        Source_constr_matching
+          {
+            scrutinee = "RAW-DATUM";
+            arms = [ (0, [ "_"; "RAW-FIELD"; "WS-AMOUNT" ]) ];
+            has_when_other = true;
+          };
+    };
+  ]
 
 let zero_input_success_scenario ~scenario_id ~scenario_name ~entry_point
     ~abi_fixture_name ~entry_name ~outcome_id ?return_value () =

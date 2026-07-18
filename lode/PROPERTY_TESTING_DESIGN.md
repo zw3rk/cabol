@@ -1,6 +1,6 @@
 # CABOL Property-Based Testing Design
 
-> Last updated: 2026-07-08
+> Last updated: 2026-07-18
 
 This document specifies the intended property-based testing framework
 for CABOL. It extends the existing QCheck corpus properties into a
@@ -25,6 +25,16 @@ That suite is useful and should stay. It is not a complete property
 testing framework because it does not generate new programs, shrink
 failures, replay minimized sources, or test source-level semantic
 properties against independent oracles.
+
+`test/property/test_generated_properties.ml` now also owns an explicit
+typed source-syntax seed layer. The
+`generated-source-syntax-models` property renders typed cases for
+`ASSERT OUTPUT ... FROM ... REPLACING ... BY ...`, selected
+reference-input `CONTAINING ASSET` filters, Blaster theorem native
+arithmetic/grouping, `MAP-OF` lookup plus iteration, and
+`EVALUATE MATCHING WHEN CONSTR ... WHEN OTHER`; each rendered case is
+parsed, validated, and checked against the expected AST constructor.
+This is still a first seed layer, not the full shrink/replay oracle.
 
 ## Goals
 

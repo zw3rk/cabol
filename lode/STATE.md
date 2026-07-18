@@ -7388,6 +7388,15 @@ explicit witness `CALL ... RETURNING`, and read-only/local
 `GOBACK RETURNING` forms, and the `generated-model-positive-renderers`
 property parses the rendered source through the real parser while
 checking the parsed compiler target and lowered Midnight intent. The
+same generated-property executable now also has a typed Cardano
+source-syntax seed layer: `generated-source-syntax-models` renders
+model-owned cases for `ASSERT OUTPUT ... FROM ... REPLACING ... BY ...`,
+selected reference-input `CONTAINING ASSET` filters, theorem
+arithmetic/grouping, `MAP-OF` lookup plus `PERFORM VARYING ... IN`
+iteration, and `EVALUATE MATCHING WHEN CONSTR ... WHEN OTHER`, then
+parses, validates, and asserts the expected AST constructors. This is a
+parser/validator seed layer only; shrink/replay oracles for those Cardano
+syntax families remain future PBT work. The
 generated replay-schema property now
 also compiles the scalar disclosed-write success, exact byte-vector
 disclosed-write success, scalar Field disclosed-write success, and the

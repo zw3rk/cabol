@@ -1290,6 +1290,13 @@ typed scenarios: the 32-byte `get_local_witness` success payload and the
 short `get_local_witness` proof-setup failure are private
 `Generated_model.scenario` inputs rendered through the ABI witness-return
 row while keeping payloads redacted. The
+Cardano source-syntax seed layer now also exists as
+`generated-source-syntax-models`, with typed cases for datum-replacement
+assertions, selected reference-input asset filters, theorem
+arithmetic/grouping, map lookup/iteration, and constr matching checked
+through parser, validator, and AST-constructor assertions. This does not
+yet close the negative/shrinking/replay part of the Cardano syntax
+property matrix. The
 remaining
 PBT-H work is richer ABI/proof-plan value generation, broader map
 scenario generation beyond the current assignment/add/subtract key/value
