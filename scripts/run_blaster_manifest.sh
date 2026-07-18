@@ -1239,6 +1239,8 @@ patch_proof_fastpath() {
      grep -qF "def cabolIsKnownTxInfoDataListMapperOrWorker" "$opt_app" && \
      grep -qF "private partial def cabolTermKnownData?" "$opt_app" && \
      grep -qF "private partial def cabolEvalKnownTermValue?" "$opt_app" && \
+     grep -qF "private def cabolTermIntegerArgsWithEqualityMap?" "$opt_app" && \
+     grep -qF "match cabolEvalKnownTermValueWithEqualityMap? eqs env term" "$opt_app" && \
      grep -qF "match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunMapDataName" "$opt_app" && \
      grep -qF "def cabolKeepTxInfoSerializationAppCompact?" "$opt_app" && \
      grep -qF "def cabolKeepCekFrameListAppCompact?" "$opt_app" && \
@@ -1252,6 +1254,7 @@ patch_proof_fastpath() {
      grep -qF "def cabolTermKnownTxInInfoResolvedValueData?" "$opt_app" && \
      grep -qF "def cabolBuiltinFunBDataName" "$opt_app" && \
      grep -qF "def cabolBuiltinFunLessThanIntegerName" "$opt_app" && \
+     grep -qF "match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunLessThanEqualsIntegerName" "$opt_app" && \
      grep -qF "def cabolReducePlutusIntegerBuiltin?" "$opt_app" && \
      grep -qF "def cabolRewriteIntegerPairWithEqualityMap" "$opt_app" && \
      grep -qF "def cabolFirstPolicyFirstToken?" "$opt_app" && \
@@ -1333,6 +1336,8 @@ patch_proof_fastpath() {
      grep -qF "def cabolIsKnownTxInfoDataListMapperOrWorker" "$opt_app" || \
      grep -qF "private partial def cabolTermKnownData?" "$opt_app" || \
      grep -qF "private partial def cabolEvalKnownTermValue?" "$opt_app" || \
+     grep -qF "private def cabolTermIntegerArgsWithEqualityMap?" "$opt_app" || \
+     grep -qF "match cabolEvalKnownTermValueWithEqualityMap? eqs env term" "$opt_app" || \
      grep -qF "match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunMapDataName" "$opt_app" || \
      grep -qF "def cabolKeepTxInfoSerializationAppCompact?" "$opt_app" || \
      grep -qF "def cabolKeepCekFrameListAppCompact?" "$opt_app" || \
@@ -1346,6 +1351,7 @@ patch_proof_fastpath() {
      grep -qF "def cabolTermKnownTxInInfoResolvedValueData?" "$opt_app" || \
      grep -qF "def cabolBuiltinFunBDataName" "$opt_app" || \
      grep -qF "def cabolBuiltinFunLessThanIntegerName" "$opt_app" || \
+     grep -qF "match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunLessThanEqualsIntegerName" "$opt_app" || \
      grep -qF "def cabolReducePlutusIntegerBuiltin?" "$opt_app" || \
      grep -qF "def cabolRewriteIntegerPairWithEqualityMap" "$opt_app" || \
      grep -qF "def cabolFirstPolicyFirstToken?" "$opt_app" || \
@@ -3835,7 +3841,7 @@ private partial def cabolEvalKnownTermValue? (env term : Expr) : Option Expr :=
                                                           else
                                                             none
                                                       | none =>
-                                                          match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunEqualsIntegerName with
+                                                          match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunLessThanEqualsIntegerName with
                                                           | some args =>
                                                               if args.size == 2 then
                                                                 match cabolTermKnownValue? env args[0]!,
@@ -3845,13 +3851,82 @@ private partial def cabolEvalKnownTermValue? (env term : Expr) : Option Expr :=
                                                                     | some lhsInt, some rhsInt =>
                                                                         some (cabolMkVCon
                                                                           (mkApp (mkConst cabolTermConstBoolName)
-                                                                            (mkApp2 (mkConst cabolEqualsIntegerName) lhsInt rhsInt)))
+                                                                            (mkApp2 (mkConst cabolLessThanEqualsIntegerName) lhsInt rhsInt)))
                                                                     | _, _ => none
                                                                 | _, _ => none
                                                               else
                                                                 none
-                                                          | none => none
+                                                          | none =>
+                                                              match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunEqualsIntegerName with
+                                                              | some args =>
+                                                                  if args.size == 2 then
+                                                                    match cabolTermKnownValue? env args[0]!,
+                                                                          cabolTermKnownValue? env args[1]! with
+                                                                    | some lhs, some rhs =>
+                                                                        match cabolConstInteger? lhs, cabolConstInteger? rhs with
+                                                                        | some lhsInt, some rhsInt =>
+                                                                            some (cabolMkVCon
+                                                                              (mkApp (mkConst cabolTermConstBoolName)
+                                                                                (mkApp2 (mkConst cabolEqualsIntegerName) lhsInt rhsInt)))
+                                                                        | _, _ => none
+                                                                    | _, _ => none
+                                                                  else
+                                                                    none
+                                                              | none => none
 end
+
+private def cabolTermIntegerArgsWithEqualityMap?
+    (eqs : EqualityMap) (env term : Expr) (builtin : Name) : Option (Expr × Expr) :=
+  match cabolTermBuiltinAppArgsByName? env term builtin with
+  | some args =>
+      if args.size == 2 then
+        match cabolTermKnownValue? env args[0]!,
+              cabolTermKnownValue? env args[1]! with
+        | some lhs, some rhs =>
+            match cabolConstInteger? lhs, cabolConstInteger? rhs with
+            | some lhsInt, some rhsInt =>
+                some
+                  (cabolRewriteNativeAssetAmountWithEqualityMap eqs lhsInt,
+                   cabolRewriteNativeAssetAmountWithEqualityMap eqs rhsInt)
+            | _, _ => none
+        | _, _ => none
+      else
+        none
+  | none => none
+
+private def cabolEvalKnownTermValueWithEqualityMap?
+    (eqs : EqualityMap) (env term : Expr) : Option Expr :=
+  match cabolTermIntegerArgsWithEqualityMap? eqs env term cabolBuiltinFunAddIntegerName with
+  | some (lhsInt, rhsInt) =>
+      some (cabolMkVCon (cabolMkConstInteger
+        (mkApp2 (mkConst cabolAddIntegerName) lhsInt rhsInt)))
+  | none =>
+      match cabolTermIntegerArgsWithEqualityMap? eqs env term cabolBuiltinFunSubtractIntegerName with
+      | some (lhsInt, rhsInt) =>
+          some (cabolMkVCon (cabolMkConstInteger
+            (mkApp2 (mkConst cabolSubtractIntegerName) lhsInt rhsInt)))
+      | none =>
+          match cabolTermIntegerArgsWithEqualityMap? eqs env term cabolBuiltinFunLessThanIntegerName with
+          | some (lhsInt, rhsInt) =>
+              some (cabolMkVCon
+                (mkApp (mkConst cabolTermConstBoolName)
+                  (mkApp2 (mkConst cabolLessThanIntegerName) lhsInt rhsInt)))
+          | none =>
+              match cabolTermIntegerArgsWithEqualityMap? eqs env term cabolBuiltinFunLessThanEqualsIntegerName with
+              | some (lhsInt, rhsInt) =>
+                  some (cabolMkVCon
+                    (mkApp (mkConst cabolTermConstBoolName)
+                      (mkApp2 (mkConst cabolLessThanEqualsIntegerName) lhsInt rhsInt)))
+              | none =>
+                  match cabolTermIntegerArgsWithEqualityMap? eqs env term cabolBuiltinFunEqualsIntegerName with
+                  | some (lhsInt, rhsInt) =>
+                      let cond :=
+                        if exprEq lhsInt rhsInt then
+                          cabolTrueExpr
+                        else
+                          mkApp2 (mkConst cabolEqualsIntegerName) lhsInt rhsInt
+                      some (cabolMkVCon (mkApp (mkConst cabolTermConstBoolName) cond))
+                  | none => cabolEvalKnownTermValue? env term
 
 private def cabolTermIfThenElseArgs? (env term : Expr) : Option (Expr × Expr × Expr) :=
   match cabolTermBuiltinAppArgsByName? env term cabolBuiltinFunIfThenElseName with
@@ -5493,7 +5568,7 @@ private partial def cabolEvalTermSuccess
         cabolEvalTermSuccess eqs remaining nextStack env body
     | none => cabolSuccessExpr eqs (cabolMkStateEval stack env term)
   else
-    match cabolEvalKnownTermValue? env term with
+    match cabolEvalKnownTermValueWithEqualityMap? eqs env term with
     | some value => cabolContinueValueSuccess eqs remaining stack value
     | none =>
         if cabolHasHead term cabolTermApplyName then

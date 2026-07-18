@@ -220,6 +220,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `exit=124`). Do not spend another Bank-00 slot on full-theorem
 > optimizer tracing from this boundary; move to a guarded branch-local
 > `State.Return` value-map scanner.
+> A follow-up runner proof-fastpath patch now recognizes term-level
+> `LessThanEqualsInteger` and uses equality-map-aware integer operands in
+> proof-mode `cabolEvalTermSuccess`. `make test-blaster-manifest-runner`
+> passes, and a fresh current-patch Bank-00 replay in
+> `/tmp/cabol-bank00-eqterm-20260718` compiled patched `OptimizeApp`,
+> rebuilt generated source, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` under a
+> 120s theorem cap. The reduced
+> `TheoremsBank00ContinueUnfoldBlaster20260718` harness in that same
+> workdir still timed out under 180s after `Prepared`. Keep the remaining
+> Bank-00 gap on a branch-local symbolic Value/`lovelaceOf` scanner, not
+> plain integer builtin coverage or equality-map operand normalization.
 > Fresh Bank-01, Bank-07, and Bank-10 replays under the same structural
 > mapper profile in `/tmp/cabol-bank01-structural-full-20260717`,
 > `/tmp/cabol-bank07-structural-full-20260717`, and

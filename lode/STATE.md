@@ -278,6 +278,21 @@
 > `exit=124`). Do not spend another Bank-00 slot on full-theorem
 > optimizer tracing from this boundary; move to a guarded branch-local
 > `State.Return` value-map scanner.
+> A follow-up 2026-07-18 runner proof-fastpath patch now covers
+> term-level `LessThanEqualsInteger` in `cabolEvalKnownTermValue?` and
+> routes proof-mode `cabolEvalTermSuccess` through an equality-map-aware
+> integer term wrapper. The manifest-runner regression passes, and a
+> fresh current-patch Bank-00 replay in
+> `/tmp/cabol-bank00-eqterm-20260718` compiled the patched
+> `Blaster.Optimize.Rewriting.OptimizeApp`, rebuilt generated source,
+> `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out only in
+> `CabolBlaster.Theorems` under the intentional 120s theorem cap. The
+> reduced
+> `CabolBlaster.TheoremsBank00ContinueUnfoldBlaster20260718` harness in
+> that workdir still timed out under 180s after `Prepared`. Treat this
+> as reusable proof-fastpath coverage, not Bank-00 closure; the remaining
+> Bank-00 blocker is a branch-local symbolic Value/`lovelaceOf`
+> scanner, not plain integer builtin or equality-map operand coverage.
 > Fresh Bank-01, Bank-07, and Bank-10
 > replays under the same structural mapper profile in
 > `/tmp/cabol-bank01-structural-full-20260717`,

@@ -210,7 +210,17 @@ same-workdir scratch turned the field/redeemer/signatory trace into a
 real `TheoremsBank00FieldBlaster` proof and tested an instantiated-cons
 op-2 runner shortcut; both still timed out before any `.olean`, with the
 `only-optimize` variant exiting 124 after 240s. Do not spend the next
-Bank-00 pass productizing either shape. Fresh
+Bank-00 pass productizing either shape. A follow-up runner proof-fastpath
+patch now adds term-level `LessThanEqualsInteger` coverage and
+equality-map-aware integer operands for proof-mode `cabolEvalTermSuccess`;
+`make test-blaster-manifest-runner` passes, and a fresh Bank-00 replay in
+`/tmp/cabol-bank00-eqterm-20260718` compiled patched `OptimizeApp` and
+rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out
+only in `CabolBlaster.Theorems` under a 120s cap. The reduced
+`TheoremsBank00ContinueUnfoldBlaster20260718` harness still timed out
+under 180s after `Prepared`. Keep the next Bank-00 implementation slot on
+a branch-local symbolic Value/`lovelaceOf` scanner rather than plain
+integer builtin coverage or equality-map operand normalization. Fresh
 Bank-01, Bank-07, and Bank-10 replays under the same structural mapper
 profile in `/tmp/cabol-bank01-structural-full-20260717`,
 `/tmp/cabol-bank07-structural-full-20260717`, and
