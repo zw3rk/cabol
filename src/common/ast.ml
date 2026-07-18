@@ -695,6 +695,7 @@ and blaster_predicate =
   | BlasterCurrentRedeemerDataFieldConstrTagIs of int * operand
   | BlasterCurrentPolicyIdIs of operand
   | BlasterCurrentSpendingUtxoIs of operand
+  | BlasterCurrentSpendingUtxoIsInput of int
   | BlasterCurrentCertificateIs of operand
   | BlasterCurrentCertificateConstrTagIs of operand
   | BlasterCurrentCertificateDataFieldEquals of int * operand

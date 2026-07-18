@@ -62,17 +62,25 @@
 > spending own-input and own-datum facts only for multi-input theorems that
 > use indexed input, `CURRENT-DATUM`, or `CURRENT-SPENDING-UTXO`
 > predicates, avoiding aggregate-only CTF branch splits. Bank-10 keeps the
-> new facts and a fresh replay in
-> `/tmp/cabol-bank10-gen-bounded-validity` removes the prior opaque
-> own-input fake model, then reaches `CabolBlaster.Theorems`/SMT and
-> reports `Falsified`: the source theorem can still choose the current
-> `ownTxOutRef` as an `ACCOUNT-SCRIPT` input while separately asserting
-> `INPUT 0 AT SCRIPT-HASH BANK-SCRIPT`. The remaining Bank-10 blocker is a
-> theorem-surface/source-underconstraint gap, likely needing a reviewed
-> predicate such as "current spending UTxO is input N" or "current spending
-> input is at script hash X"; it is not missing source-level
-> Blasterization, generated source, `Prepared`, optimizer, or opaque
-> own-input proof plumbing.
+> new facts and the preserved `/tmp/cabol-bank10-gen-bounded-validity`
+> replay removes the prior opaque own-input fake model, then reaches
+> `CabolBlaster.Theorems`/SMT and reports `Falsified`: the source theorem
+> can still choose the current `ownTxOutRef` as an `ACCOUNT-SCRIPT` input
+> while separately asserting `INPUT 0 AT SCRIPT-HASH BANK-SCRIPT`.
+> CABOL/Blaster now has the additive theorem predicate
+> `CURRENT-SPENDING-UTXO IS INPUT n`; Bank-10 uses
+> `CURRENT-SPENDING-UTXO IS INPUT 0`, and the generated theorem preserves
+> this as `hSource6IndexedOwnInput : inputOutRef = ownTxOutRef` plus
+> targeted own-input rewrites. Fresh non-reused replays in
+> `/tmp/cabol-bank10-current-input-predicate`,
+> `/tmp/cabol-bank10-current-input-projection2`, and
+> `/tmp/cabol-bank10-current-input-rewrite` all rebuild generated source,
+> prep-CEK `Prepared`, and `Obligations`; the final rewrite replay still
+> times out only in `CabolBlaster.Theorems` after the 1200s cap with no
+> `Theorems.olean`. Treat Bank-10 as remaining theorem/SMT proof-search
+> and CEK/value-map simplification work, not missing source-level
+> Blasterization, generated source, `Prepared`, optimizer, opaque
+> own-input proof plumbing, or current-input theorem expressivity.
 > A same-workspace 2026-07-18 Bank-04 corrected `.prop`
 > trace, `CabolBlaster.TheoremsBank04PropTrace20260718`, builds and
 > reaches six raw `runSteps default (State.Return ...) 9789` success

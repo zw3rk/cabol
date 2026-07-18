@@ -6319,6 +6319,40 @@ END-THEOREM.
 END CONTRACT BLASTER-SPENDING-UTXO-FUNCTION-THEOREM-TEST.
 |}
 
+let spending_current_utxo_input_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-SPENDING-UTXO-INPUT-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM FIRST-INPUT-IMPLIES-ACCEPTS.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF CURRENT-SPENDING-UTXO IS INPUT 0
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+END CONTRACT BLASTER-SPENDING-UTXO-INPUT-THEOREM-TEST.
+|}
+
 let spending_current_utxo_bad_field_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-SPENDING-UTXO-BAD-FIELD-THEOREM-TEST.
@@ -13503,6 +13537,16 @@ let parse code =
            (Cabol_parser.Parse.format_error err))
 
 let read_file path =
+  let source_candidates =
+    [ Filename.concat "test" path;
+      Filename.concat "../../.." (Filename.concat "test" path);
+      path ]
+  in
+  let path =
+    match List.find_opt Sys.file_exists source_candidates with
+    | Some path -> path
+    | None -> path
+  in
   let ic = open_in path in
   Fun.protect
     ~finally:(fun () -> close_in_noerr ic)
@@ -15886,17 +15930,19 @@ let test_generated_bank10_theorem_rewrites_indexed_script_hash_facts
   assert_contains lean
     "try have hSource5IndexedScript := hSource5.left";
   assert_contains lean
-    "try have hSource8IndexedScript := hSource8.left";
+    "try have hSource6IndexedOwnInput : inputOutRef = ownTxOutRef := by simpa using hSource6";
   assert_contains lean
-    "try have hSource8IndexedAsset := hSource8.right";
+    "try have hSource9IndexedScript := hSource9.left";
   assert_contains lean
     "try have hSource9IndexedAsset := hSource9.right";
   assert_contains lean
-    "try have hSource12IndexedScript := hSource12.left";
+    "try have hSource10IndexedAsset := hSource10.right";
   assert_contains lean
-    "try have hSource12IndexedAsset := hSource12.right";
+    "try have hSource13IndexedScript := hSource13.left";
   assert_contains lean
     "try have hSource13IndexedAsset := hSource13.right";
+  assert_contains lean
+    "try have hSource14IndexedAsset := hSource14.right";
   assert_contains lean
     "inputData1.txInInfoResolved.txOutDatum = CardanoLedgerApi.V2.Tx.OutputDatum.OutputDatum datum";
   assert_contains lean
@@ -15908,36 +15954,43 @@ let test_generated_bank10_theorem_rewrites_indexed_script_hash_facts
   assert_contains lean
     "try cases redeemerField_2 <;>";
   assert_contains lean
-    "try rw [hSource5IndexedScript] at hSource2 hSource6 hSource7Eq ⊢";
+    "try rw [hSource5IndexedScript] at hSource2 hSource7 hSource8Eq ⊢";
   assert_contains lean
-    "try rw [hSource4IndexedScript] at hSource10 hSource11Eq hSource3 ⊢";
+    "try rw [hSource4IndexedScript] at hSource11 hSource12Eq hSource3 ⊢";
   assert_contains lean
-    "try rw [hSource12IndexedScript] at hSource10 hSource11Eq hSource3 ⊢";
+    "try rw [hSource13IndexedScript] at hSource11 hSource12Eq hSource3 ⊢";
   assert_contains lean
-    "try rw [hSource8IndexedAsset] at hSource7Eq ⊢";
+    "try rw [hSource9IndexedAsset] at hSource8Eq ⊢";
   assert_contains lean
-    "try rw [hSource9IndexedAsset] at hSource7Eq ⊢";
+    "try rw [hSource10IndexedAsset] at hSource8Eq ⊢";
   assert_contains lean
-    "try rw [hSource12IndexedAsset] at hSource11Eq ⊢";
+    "try rw [hSource13IndexedAsset] at hSource12Eq ⊢";
   assert_contains lean
-    "try rw [hSource13IndexedAsset] at hSource11Eq ⊢";
+    "try rw [hSource14IndexedAsset] at hSource12Eq ⊢";
   assert_contains lean
-    "try simp at hSource11Eq hSource7Eq ⊢";
+    "try simp at hSource12Eq hSource8Eq ⊢";
   assert_contains lean
-    "try simp [hSource12IndexedAsset, hSource13IndexedAsset, hSource8IndexedAsset, hSource9IndexedAsset] at hSource11Eq hSource7Eq ⊢";
+    "try simp [hSource10IndexedAsset, hSource13IndexedAsset, hSource14IndexedAsset, hSource9IndexedAsset] at hSource12Eq hSource8Eq ⊢";
+  assert_contains lean
+    "try rw [hSource6IndexedOwnInput] at hValidContext7 hValidContext8";
+  assert_contains lean
+    "try rw [← hSource6IndexedOwnInput] at ⊢";
   assert_contains lean
     "try simp [cabolScriptHash_account_script, cabolScriptHash_bank_script] at";
   assert_occurs_before lean
     "cases redeemer\n  all_goals"
     "try clear hSource4";
   assert_occurs_before lean
-    "try rw [hSource5IndexedScript] at hSource2 hSource6 hSource7Eq ⊢"
+    "try rw [hSource5IndexedScript] at hSource2 hSource7 hSource8Eq ⊢"
     "blaster (timeout: 10)";
   assert_occurs_before lean
-    "try rw [hSource8IndexedAsset] at hSource7Eq ⊢"
+    "try rw [hSource9IndexedAsset] at hSource8Eq ⊢"
     "blaster (timeout: 10)";
   assert_occurs_before lean
-    "try simp [hSource12IndexedAsset, hSource13IndexedAsset, hSource8IndexedAsset, hSource9IndexedAsset] at hSource11Eq hSource7Eq ⊢"
+    "try simp [hSource10IndexedAsset, hSource13IndexedAsset, hSource14IndexedAsset, hSource9IndexedAsset] at hSource12Eq hSource8Eq ⊢"
+    "blaster (timeout: 10)";
+  assert_occurs_before lean
+    "try rw [← hSource6IndexedOwnInput] at ⊢"
     "blaster (timeout: 10)";
   assert_occurs_before lean
     "try simp [cabolScriptHash_account_script, cabolScriptHash_bank_script] at"
@@ -19425,6 +19478,29 @@ let test_generated_current_spending_utxo_function_operand _ =
     "cabolCurrentSpendingUtxoIs (cabolUtxoRef_function_constr_data_0__function_list_data_function_b_data_expected_tx_id___function_i_data_1___ ctx) ctx";
   assert_not_contains spec
     "opaque cabolUtxoRef_function_constr_data_0__function_list_data_function_b_data_expected_tx_id___function_i_data_1___"
+
+let test_generated_current_spending_utxo_input_index _ =
+  let program = parse spending_current_utxo_input_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_spending_utxo_input.single-cbor.hex"
+  in
+  assert_contains rendered "CURRENT-SPENDING-UTXO IS INPUT 0";
+  assert_contains lean
+    "(match ctx.scriptContextScriptInfo with\n   | .SpendingScript ownTxOutRef _ =>\n       (match ctx.scriptContextTxInfo.txInfoInputs[0]? with";
+  assert_contains lean
+    "| some inputData => inputData.txInInfoOutRef = ownTxOutRef";
+  assert_contains lean
+    "inputData1.txInInfoOutRef = ownTxOutRef \\/ (match inputRest1 with | inputData2 :: _ => inputData2.txInInfoOutRef = ownTxOutRef | [] => False)";
+  assert_contains lean
+    "cases scriptInfo <;>\n    simp at hValidContext";
+  assert_contains lean "cases txInfoInputs <;>";
+  assert_contains lean "simp at hValidContext";
+  assert_occurs_before lean
+    "(match ctx.scriptContextScriptInfo with\n   | .SpendingScript ownTxOutRef _ =>\n       (match ctx.scriptContextTxInfo.txInfoInputs[0]?"
+    "blaster (timeout: 10)"
 
 let test_generator_rejects_current_spending_utxo_bytes_field _ =
   let program = parse spending_current_utxo_bad_field_contract in
@@ -23328,6 +23404,8 @@ let suite =
       test_generated_current_spending_utxo_selected_binding;
     "generated_current_spending_utxo_function_operand" >::
       test_generated_current_spending_utxo_function_operand;
+    "generated_current_spending_utxo_input_index" >::
+      test_generated_current_spending_utxo_input_index;
     "generator_rejects_current_spending_utxo_bytes_field" >::
       test_generator_rejects_current_spending_utxo_bytes_field;
     "generator_rejects_current_spending_utxo_bad_function" >::

@@ -43,11 +43,20 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > opaque-own-input counterexample; instead `CabolBlaster.Theorems` reaches
 > SMT and reports `Falsified` because the source theorem does not link the
 > current `ownTxOutRef` to the indexed `BANK-SCRIPT` input. CABOL/Blaster
-> has `CURRENT-SPENDING-UTXO IS <TxOutRef>` and `INPUT n AT SCRIPT-HASH`,
-> but no predicate for "current spending input is input n" or "current
-> spending input is at script hash X". Treat this as the current Bank-10
-> source-theorem expressivity gap, not missing CTF/bank Blasterization or
-> another opaque valid-context proof fact.
+> now has the additive theorem predicate
+> `CURRENT-SPENDING-UTXO IS INPUT n`; Bank-10 uses
+> `CURRENT-SPENDING-UTXO IS INPUT 0`, and generated proofs preserve that
+> fact as a direct indexed own-input equality plus targeted rewrites. Fresh
+> non-reused Bank-10 replays in
+> `/tmp/cabol-bank10-current-input-predicate`,
+> `/tmp/cabol-bank10-current-input-projection2`, and
+> `/tmp/cabol-bank10-current-input-rewrite` rebuild generated source,
+> prep-CEK `Prepared`, and `Obligations`, but the final replay still times
+> out only in `CabolBlaster.Theorems` after 1200s with no
+> `Theorems.olean`. The source-theorem expressivity gap is closed; Bank-10
+> remains theorem/SMT proof-search and CEK/value-map simplification work,
+> not missing CTF/bank Blasterization or another opaque valid-context proof
+> fact.
 > A same-day proof-profile patch rewrites selected CardanoLedgerApi
 > V1/V2/V3 TxInfo/context `Recursor.map` list mappers into equivalent
 > structural recursion under prep-CEK/proof-fastpath patching.

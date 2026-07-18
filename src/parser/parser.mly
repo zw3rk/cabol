@@ -1211,6 +1211,12 @@ blaster_predicate:
           in
           BlasterFunctionBoolIs (OpFunctionCall (fn, [l; r]), true)
     }
+  | current = IDENTIFIER IS input_kw = IDENTIFIER n = INTEGER_LITERAL
+    {
+      expect_keyword "CURRENT-SPENDING-UTXO" current;
+      expect_keyword "INPUT" input_kw;
+      BlasterCurrentSpendingUtxoIsInput n
+    }
   | current = IDENTIFIER IS expected = operand
     {
       match String.uppercase_ascii current with

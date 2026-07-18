@@ -150,16 +150,26 @@ Blaster copy still timed out under 420s with no theorem `.olean`. Do not
 productize either hook without new trace evidence that the value-map
 continuation itself moves.
 After adding transparent bounded spending own-input/datum facts for
-indexed/current multi-input theorem shapes, Bank-10 now reaches a sharper
-boundary than the Step78 timeout: the preserved
-`/tmp/cabol-bank10-gen-bounded-validity` replay gets to
-`CabolBlaster.Theorems`/SMT and reports `Falsified` because the theorem
-does not connect the current `ownTxOutRef` to `INPUT 0 AT SCRIPT-HASH
-BANK-SCRIPT`. Do not spend the next Bank-10 slot on more opaque
-own-input plumbing. First design and review a theorem-surface predicate
-for either "current spending input is input N" or "current spending input
-is at script hash X", then update the Bank-10 source theorem and rerun the
-focused bank gate.
+indexed/current multi-input theorem shapes, Bank-10 reached a sharper
+source-theorem boundary than the Step78 timeout: the preserved
+`/tmp/cabol-bank10-gen-bounded-validity` replay got to
+`CabolBlaster.Theorems`/SMT and reported `Falsified` because the theorem
+did not connect the current `ownTxOutRef` to `INPUT 0 AT SCRIPT-HASH
+BANK-SCRIPT`. The additive theorem predicate
+`CURRENT-SPENDING-UTXO IS INPUT n` is now implemented, Bank-10 asserts
+`CURRENT-SPENDING-UTXO IS INPUT 0`, and generated proofs preserve the fact
+as `hSource6IndexedOwnInput : inputOutRef = ownTxOutRef` plus targeted
+own-input rewrites. Fresh non-reused Bank-10 replays in
+`/tmp/cabol-bank10-current-input-predicate`,
+`/tmp/cabol-bank10-current-input-projection2`, and
+`/tmp/cabol-bank10-current-input-rewrite` rebuild generated source,
+prep-CEK `Prepared`, and `Obligations`; the final rewrite replay still
+times out only in `CabolBlaster.Theorems` after the 1200s cap with no
+`Theorems.olean`. Do not spend the next Bank-10 slot on source
+Blasterization, opaque own-input plumbing, or current-input predicate
+design. Continue below the theorem/SMT timeout boundary, likely on the
+branch-local CEK/value-map simplification path already classified by the
+Step78 traces.
 A fresh Bank-09 replay in
 `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 prep-CEK `Prepared`, and `Obligations`, then timed out only in
@@ -2150,7 +2160,9 @@ Spending predicates can also assert `CURRENT-SPENDING-UTXO IS ...`
 against the same selected or decoder-backed `TxOutRef` operands, and
 against Data-producing theorem `FUNCTION` operands decoded through
 `cabolTxOutRefFromData` (for example, a `CONSTR-DATA` wrapping tx-id
-bytes and an output index).
+bytes and an output index). They can also assert
+`CURRENT-SPENDING-UTXO IS INPUT n` to link the current spending
+`ownTxOutRef` to a concrete indexed transaction input.
 Input predicates can assert `INPUTS AT SCRIPT-HASH ... COUNT ...`
 against `txInfoInputs`, with selected `SCRIPT-HASH` constants or
 decoder-backed datum/redeemer bytes fields for the script hash. They
@@ -3164,6 +3176,14 @@ states the equivalent function-derived form using
 ACCEPTS`. Both reach Blaster `Valid` under Lake. This adds strict
 proof coverage for current-spending-UTxO acceptance from selected-UTxO
 and Data-function-derived `TxOutRef` assumptions.
+`blaster_spending_utxo_input_theorem_test` adds generator regression
+coverage for `CURRENT-SPENDING-UTXO IS INPUT n`: the lowered theorem
+matches the current V3 `SpendingScript` `ownTxOutRef` against
+`txInfoInputs[n]?`, requests the transparent bounded own-input guard, and
+Bank-10 generation preserves the fact as
+`hSource6IndexedOwnInput : inputOutRef = ownTxOutRef` plus targeted
+own-input rewrites. This is syntax/lowering/proof-prelude coverage only;
+Bank-10 strict `Valid` remains open.
 `blaster_current_datum_accepts_theorem_test` is the forty-fifth strict
 validator-backed predicate proof target: the spending validator compares
 the whole raw datum and redeemer via `CALL "data-equals"`, states
@@ -7016,7 +7036,9 @@ dependencies.
   script-hash constants and decoder-backed datum/redeemer operands.
   Spending theorems can assert `CURRENT-SPENDING-UTXO IS ...` against
   the same `TxOutRef` operand forms, including Data-producing
-  theorem `FUNCTION` operands decoded with `cabolTxOutRefFromData`.
+  theorem `FUNCTION` operands decoded with `cabolTxOutRefFromData`, and
+  can assert `CURRENT-SPENDING-UTXO IS INPUT n` to connect the current
+  spending `ownTxOutRef` to an indexed input.
   Output-count theorems can assert
   `OUTPUTS AT SCRIPT-HASH ... COUNT ...` with selected script-hash
   constants or decoder-backed

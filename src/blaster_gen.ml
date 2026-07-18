@@ -876,6 +876,8 @@ let show_predicate = function
       Printf.sprintf "CURRENT-POLICY-ID IS %s" (show_operand expected)
   | BlasterCurrentSpendingUtxoIs expected ->
       Printf.sprintf "CURRENT-SPENDING-UTXO IS %s" (show_operand expected)
+  | BlasterCurrentSpendingUtxoIsInput index ->
+      Printf.sprintf "CURRENT-SPENDING-UTXO IS INPUT %d" index
   | BlasterCurrentCertificateIs expected ->
       Printf.sprintf "CURRENT-CERTIFICATE IS %s" (show_operand expected)
   | BlasterCurrentCertificateConstrTagIs expected ->
@@ -1069,7 +1071,9 @@ let predicate_required_purpose = function
   | BlasterCurrentDatumDataFieldEquals _
   | BlasterCurrentDatumDataFieldCompare _
   | BlasterCurrentDatumDataFieldConstrTagIs _
-  | BlasterCurrentSpendingUtxoIs _ -> Some Spending
+  | BlasterCurrentSpendingUtxoIs _
+  | BlasterCurrentSpendingUtxoIsInput _ ->
+      Some Spending
   | BlasterCurrentPolicyIdIs _
   | BlasterMintCurrentPolicyAssetCount _
   | BlasterMintCurrentPolicyTotalQuantity _
@@ -4643,6 +4647,8 @@ let placeholders_for_predicate ~program = function
       ([], bytes_placeholders_of_operand expected, [], [], [], [], [])
   | BlasterCurrentSpendingUtxoIs expected ->
       ([], [], [], [], [expected], [], [])
+  | BlasterCurrentSpendingUtxoIsInput _ ->
+      ([], [], [], [], [], [], [])
   | BlasterCurrentCertificateIs expected ->
       ([], [], [], [], [], [], data_placeholders_of_operand expected)
   | BlasterCurrentCertificateConstrTagIs expected ->
@@ -5581,6 +5587,7 @@ let datum_from_source_fields program = function
   | BlasterCurrentRedeemerDataFieldConstrTagIs _
   | BlasterCurrentPolicyIdIs _
   | BlasterCurrentSpendingUtxoIs _
+  | BlasterCurrentSpendingUtxoIsInput _
   | BlasterCurrentCertificateIs _
   | BlasterCurrentCertificateConstrTagIs _
   | BlasterCurrentCertificateDataFieldEquals _
@@ -11441,6 +11448,10 @@ let predicate_expr ~program = function
       Printf.sprintf
         "cabolCurrentSpendingUtxoIs %s ctx"
         (lean_utxo_operand program expected)
+  | BlasterCurrentSpendingUtxoIsInput index ->
+      Printf.sprintf
+        "(match ctx.scriptContextScriptInfo with\n   | .SpendingScript ownTxOutRef _ =>\n       (match ctx.scriptContextTxInfo.txInfoInputs[%d]? with\n        | some inputData => inputData.txInInfoOutRef = ownTxOutRef\n        | none => False)\n   | _ => False)"
+        index
   | BlasterCurrentCertificateIs expected ->
       Printf.sprintf
         "cabolCurrentCertificateIs (%s) ctx"
@@ -11713,7 +11724,8 @@ let predicate_needs_bounded_spending_input_context = function
   | BlasterCurrentDatumDataFieldEquals _
   | BlasterCurrentDatumDataFieldCompare _
   | BlasterCurrentDatumDataFieldConstrTagIs _
-  | BlasterCurrentSpendingUtxoIs _ ->
+  | BlasterCurrentSpendingUtxoIs _
+  | BlasterCurrentSpendingUtxoIsInput _ ->
       true
   | _ -> false
 
@@ -12071,7 +12083,8 @@ let indexed_input_predicate_index = function
   | BlasterInputAtScriptHash (index, _)
   | BlasterInputAtScriptHashDatumFieldEquals (index, _, _, _)
   | BlasterInputAtScriptHashLovelaceTotalQuantity (index, _, _)
-  | BlasterInputAtScriptHashAssetTotalQuantity (index, _, _, _, _) ->
+  | BlasterInputAtScriptHashAssetTotalQuantity (index, _, _, _, _)
+  | BlasterCurrentSpendingUtxoIsInput index ->
       Some index
   | _ -> None
 
@@ -12145,6 +12158,10 @@ let max_indexed_input_index theorem =
 let input_datum_record_name index =
   if index = 0 then "inputDatum"
   else Printf.sprintf "inputDatum%d" (index + 1)
+
+let input_out_ref_record_name index =
+  if index = 0 then "inputOutRef"
+  else Printf.sprintf "inputOutRef%d" (index + 1)
 
 let output_datum_record_name index =
   if index = 0 then "outputDatum"
@@ -12237,6 +12254,17 @@ let indexed_output_source_fact_projection_blocks
                        Printf.sprintf
                          "    try have %sIndexedAsset := %s.right\n"
                          fact_name
+                         fact_name ],
+                     Printf.sprintf "    try clear %s\n" fact_name )
+             | BlasterCurrentSpendingUtxoIsInput input_index ->
+                 let input_ref_name =
+                   input_out_ref_record_name input_index
+                 in
+                 Some
+                   ( [ Printf.sprintf
+                         "    try have %sIndexedOwnInput : %s = ownTxOutRef := by simpa using %s\n"
+                         fact_name
+                         input_ref_name
                          fact_name ],
                      Printf.sprintf "    try clear %s\n" fact_name )
              | BlasterOutputAtScriptHash _ ->
@@ -12859,6 +12887,9 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                       BlasterInputAtScriptHashAssetTotalQuantity _ ->
                         [ fact_name ^ "IndexedScript";
                           fact_name ^ "IndexedAsset" ]
+                    | BlasterPredicatesImplyAccepts _,
+                      BlasterCurrentSpendingUtxoIsInput _ ->
+                        [ fact_name ^ "IndexedOwnInput" ]
                     | BlasterPredicatesImplyAccepts _,
                       BlasterOutputAtScriptHash _ ->
                         (match indexed_output_predicate_index predicate with
@@ -13829,6 +13860,36 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
               "  all_goals\n" ^ String.concat "" rw_lines ^ simp_line
               ^ hypothesis_simp_line
       in
+      let current_own_input_rewrite_simp =
+        let projection_names =
+          source_fact_names_with_projections (fun hypothesis ->
+              string_contains ~needle:"txInInfoOutRef = ownTxOutRef"
+                hypothesis)
+          |> List.filter (fun name ->
+               string_contains ~needle:"IndexedOwnInput" name)
+          |> List.sort_uniq String.compare
+        in
+        let valid_targets =
+          valid_fact_names (fun guard ->
+              string_contains ~needle:"ownTxOutRef" guard)
+          |> List.sort_uniq String.compare
+        in
+        match projection_names, valid_targets with
+        | [], _ -> ""
+        | _, [] -> ""
+        | projections, targets ->
+            "  all_goals\n"
+            ^ (projections
+               |> List.map (fun projection ->
+                    Printf.sprintf
+                      "    try rw [%s] at %s\n    try rw [← %s] at ⊢\n"
+                      projection
+                      (String.concat " " targets)
+                      projection)
+               |> String.concat "")
+            ^ Printf.sprintf "    try simp at %s ⊢\n"
+                (String.concat " " targets)
+      in
       let redeemer_split =
         match referenced_redeemer_fields with
         | [] -> ""
@@ -14081,6 +14142,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
       ^ projected_data_equality_simp
       ^ indexed_script_hash_rewrite_simp
       ^ indexed_asset_quantity_rewrite_simp
+      ^ current_own_input_rewrite_simp
   | Certifying | Rewarding | Voting | Proposing -> ""
 
 let diagnostic_theorem_defs ~program theorem =

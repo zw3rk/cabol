@@ -1336,6 +1336,8 @@ let show_blaster_predicate = function
   | BlasterCurrentSpendingUtxoIs expected ->
       Printf.sprintf "CURRENT-SPENDING-UTXO IS %s"
         (show_operand expected)
+  | BlasterCurrentSpendingUtxoIsInput index ->
+      Printf.sprintf "CURRENT-SPENDING-UTXO IS INPUT %d" index
   | BlasterCurrentCertificateIs expected ->
       Printf.sprintf "CURRENT-CERTIFICATE IS %s"
         (show_operand expected)
