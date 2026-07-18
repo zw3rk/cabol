@@ -331,7 +331,14 @@ rebuilt and moved the boundary from four to two raw `runSteps` /
 `State.Return` goals, but expanded goal markers from 8 to 58, and the
 proof replay timed out under 300s while replaying prep-CEK `Prepared`
 (`/tmp/cabol-bank00-continue-unfold-limit96-blaster-300-20260719.log`).
-Do not productize a broad runSteps reducer-limit increase. Fresh
+Do not productize a broad runSteps reducer-limit increase. A same-day
+exact `State.Return` success shortcut guarded on fuel `9762`, the delayed
+`IfThenElse` stack, and a concrete `Data` value compiled `OptimizeApp`,
+but its trace-only theorem copy timed out under 240s after `Prepared` and
+`Obligations`, before residual trace emission
+(`/tmp/cabol-bank00-return-success-trace-20260719.log`). Do not promote a
+generic runSteps-return success shortcut without cheaper trace movement.
+Fresh
 Bank-01, Bank-07, and Bank-10 replays under the same structural mapper
 profile in `/tmp/cabol-bank01-structural-full-20260717`,
 `/tmp/cabol-bank07-structural-full-20260717`, and

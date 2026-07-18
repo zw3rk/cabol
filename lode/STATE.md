@@ -3617,6 +3617,15 @@ proof replay timed out under a 300s cap while replaying prep-CEK
 (`/tmp/cabol-bank00-continue-unfold-limit96-blaster-300-20260719.log`,
 exit 124). Do not productize a broader runSteps reducer limit; keep the
 next Bank-00 slot on a precise branch-local output/value-map scanner.
+A same-day exact `State.Return` success shortcut scratch in
+`/tmp/cabol-bank00-fresh-20260719/bank-00-core-invariant.blaster` guarded
+on fuel `9762`, the delayed `IfThenElse` stack, and a concrete `Data`
+value. The patched `Blaster.Optimize.Rewriting.OptimizeApp` compiled, but
+the trace-only theorem copy timed out under 240s after `Prepared` and
+`Obligations`, before any residual trace was emitted
+(`/tmp/cabol-bank00-return-success-trace-20260719.log`, exit 124). Do not
+productize a generic runSteps-return success shortcut without a cheaper
+pre-trace proof of movement.
 
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
