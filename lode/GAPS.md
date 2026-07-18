@@ -715,7 +715,23 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > in the same `State.Return` class. The next Bank-05 hook is a
 > branch-local raw `runSteps` / `State.Return` value-map continuation
 > reducer, not mapper/list recovery, final pre-normalization, or
-> redeemer-field splitting. A scratch Bank-01
+> redeemer-field splitting. A follow-up Bank-05 expression inspector
+> shows the apparent raw match elaborates as an `mdata`-wrapped
+> `PlutusCore.UPLC.Utils.fromHaltState.match_1` application rather than
+> `State.casesOn`/`State.rec`
+> (`/tmp/cabol-bank05-expr-inspect6-20260718.log`). A sound scratch
+> generated-Blaster helper for exact `fromHaltState.match_1`
+> `Halt => True` / `other => False` branches compiled, but the
+> full-theorem `only-optimize` diagnostic still timed out under 300s with
+> no `.olean`
+> (`/tmp/cabol-bank05-fromhalt-hook-onlyopt-300-20260718.log`). Unsound
+> `return True` and explicit hit-probe variants also timed out under
+> 180s/120s without closing or raising the hook diagnostic
+> (`/tmp/cabol-bank05-fromhalt-trueprobe-onlyopt-180-20260718.log`,
+> `/tmp/cabol-bank05-fromhalt-hitprobe-onlyopt-120-20260718.log`). Do not
+> productize a raw `fromHaltState` matcher reducer as Bank-05 closure;
+> the timeout occurs before that goal-app hook is reached. A scratch
+> Bank-01
 > `ifBoundOtherwiseError.match_1` / direct-app reducer compiled, but
 > direct `CabolBlaster.Optimize` still
 > timed out after 300s with no `Optimize.olean`; it reduced only the narrow

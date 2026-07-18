@@ -818,9 +818,27 @@
 > under a 420s shell cap after replaying `Prepared`, with no
 > `.olean`; a theorem-local CEK `runSteps`/`step` unfold trace
 > (`TheoremsBank05RunStepsTrace20260718`) also builds but remains in the
-> same six `State.Return` goal class. Keep Bank-05 on a branch-local raw
-> `runSteps` / `State.Return` value-map continuation helper, not another
-> source Blasterization, mapper, final `simp`, or redeemer split pass. A
+> same six `State.Return` goal class. A follow-up scratch expression
+> inspector, `CabolBlaster.TheoremsBank05ExprInspect20260718`, shows
+> the printed raw match elaborates to an `mdata`-wrapped application
+> headed by `PlutusCore.UPLC.Utils.fromHaltState.match_1`, not
+> `State.casesOn` or `State.rec`
+> (`/tmp/cabol-bank05-expr-inspect6-20260718.log`). A sound generated
+> Blaster helper that recognized exact `fromHaltState.match_1`
+> `Halt => True` / `other => False` branches compiled, but the matching
+> full-theorem `only-optimize` diagnostic still exited 124 under a 300s
+> cap with no `.olean`
+> (`/tmp/cabol-bank05-fromhalt-hook-onlyopt-300-20260718.log`). Unsound
+> `return True` and explicit hit-probe variants likewise timed out under
+> 180s/120s without closing or raising the hook diagnostic
+> (`/tmp/cabol-bank05-fromhalt-trueprobe-onlyopt-180-20260718.log`,
+> `/tmp/cabol-bank05-fromhalt-hitprobe-onlyopt-120-20260718.log`), so do
+> not productize a raw `fromHaltState` matcher reducer as Bank-05
+> closure; the optimizer times out before that goal-app hook is reached.
+> Keep Bank-05 on a branch-local raw `runSteps` / `State.Return`
+> value-map continuation or optimizer-reachability helper, not another
+> source Blasterization, mapper, final `simp`, redeemer split, or
+> `State.casesOn` / `fromHaltState` raw-match pass. A
 > scratch
 > `ifBoundOtherwiseError.match_1` / direct-app reducer compiled in the
 > Bank-01 workspace, but direct `CabolBlaster.Optimize` still timed out

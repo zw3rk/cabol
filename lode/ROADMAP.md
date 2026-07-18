@@ -521,7 +521,22 @@ the six remaining goals are raw
 `TheoremsBank05RunStepsTrace20260718` confirms theorem-local CEK
 unfolding alone does not leave the `State.Return` class. Keep the next
 Bank-05 pass on a branch-local raw `runSteps` / `State.Return`
-value-map continuation reducer.
+value-map continuation reducer. A later same-workspace inspector,
+`CabolBlaster.TheoremsBank05ExprInspect20260718`, shows the printed raw
+match is elaborated as an `mdata`-wrapped
+`PlutusCore.UPLC.Utils.fromHaltState.match_1` application, not
+`State.casesOn`/`State.rec`
+(`/tmp/cabol-bank05-expr-inspect6-20260718.log`). A sound scratch
+`fromHaltState.match_1` reducer for exact `Halt => True` /
+`other => False` branches compiled, but the full-theorem `only-optimize`
+diagnostic still timed out under 300s with no `.olean`
+(`/tmp/cabol-bank05-fromhalt-hook-onlyopt-300-20260718.log`); unsound
+`return True` and diagnostic-throw variants also timed out under
+180s/120s without firing
+(`/tmp/cabol-bank05-fromhalt-trueprobe-onlyopt-180-20260718.log`,
+`/tmp/cabol-bank05-fromhalt-hitprobe-onlyopt-120-20260718.log`). Do not
+spend the next Bank-05 slot productizing a raw `fromHaltState` matcher
+reducer; the current timeout occurs before that goal-app hook is reached.
 A fresh 2026-07-16 HEAD-stack Bank-07 replay in
 `/tmp/cabol-bank07-head-current-20260716` rebuilt patched Blaster
 dependencies, `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed
