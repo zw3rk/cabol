@@ -145,7 +145,17 @@
 > the same branch-local CEK `State.Return` builtin-frame/value-map
 > boundary as Bank-05/09/10, with the heaviest current `UnConstrData`
 > pressure; do not retry source Blasterization, mapper recovery, final
-> wrapper cleanup, or shallow raw-match reducers as closure. A fresh
+> wrapper cleanup, or shallow raw-match reducers as closure. A later
+> 2026-07-19 scratch in the same workspace added a
+> `State.casesOn`/`runSteps` scrutinee reducer to `OptimizeApp` and
+> `Basic`; both compiled, and
+> `CabolBlaster.TheoremsBank04PropTrace20260718` rebuilt
+> (`/tmp/cabol-bank04-statecases-runsteps-trace-20260719.log`, exit 0),
+> but the trace was unchanged: six `runSteps default`, six
+> `State.Return`, 36 `IfThenElse`, 120 `EqualsData`, 42
+> `EqualsInteger`, six `UnMapData`, 414 `UnConstrData`, and 24 each of
+> `HeadList` / `TailList` / `NullList`. Do not productize this shallow
+> `State.casesOn`/runSteps scrutinee hook as Bank-04 closure. A fresh
 > Bank-08 replay in
 > `/tmp/cabol-bank08-structural-full-20260717` under the same profile
 > rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out

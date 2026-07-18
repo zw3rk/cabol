@@ -950,6 +950,11 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > builtin-frame/value-map boundary as Bank-05/09/10, with the heaviest
 > current `UnConstrData` pressure; avoid more wrapper cleanup, source
 > Blasterization, mapper recovery, or shallow raw-match reducers. A
+> 2026-07-19 `State.casesOn`/runSteps scrutinee reducer scratch compiled
+> `OptimizeApp` and `Basic`, but the rebuilt trace in
+> `/tmp/cabol-bank04-statecases-runsteps-trace-20260719.log` was unchanged
+> from the prior Bank-04 `.prop` trace, so do not productize that shallow
+> hook. A
 > fresh 2026-07-16 Bank-05 current-stack replay in
 > `/tmp/cabol-bank05-current-20260716` now builds `CabolBlaster.Optimize`
 > with `Optimize.olean` present, but warmed `CabolBlaster.Theorems` still

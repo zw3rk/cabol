@@ -761,7 +761,15 @@ under a 420s cap after `Prepared`, with no `.olean`
 (`/tmp/cabol-bank04-prop-blaster-420-20260718.log`). Keep Bank-04 on the
 branch-local CEK `State.Return` builtin-frame/value-map boundary shared
 with Bank-05/09/10, not wrapper cleanup, source Blasterization, mapper
-recovery, or shallow raw-match reducers.
+recovery, or shallow raw-match reducers. A later 2026-07-19 scratch
+`State.casesOn`/runSteps scrutinee reducer compiled in `OptimizeApp` and
+`Basic`, but rebuilding
+`CabolBlaster.TheoremsBank04PropTrace20260718` left the trace unchanged:
+six `runSteps default`, six `State.Return`, 36 `IfThenElse`, 120
+`EqualsData`, 42 `EqualsInteger`, six `UnMapData`, 414 `UnConstrData`,
+and 24 each of `HeadList` / `TailList` / `NullList`
+(`/tmp/cabol-bank04-statecases-runsteps-trace-20260719.log`). Do not
+productize this shallow scrutinee hook.
 A fresh 2026-07-16 Bank-05 current-stack replay in
 `/tmp/cabol-bank05-current-20260716` rebuilds patched `OptimizeApp` /
 `Basic`, `Spec`, prep-CEK `Prepared`, `Obligations`, and
