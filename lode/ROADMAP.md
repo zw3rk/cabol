@@ -184,6 +184,18 @@ goals further to `runSteps default (State.Return [...])` over the
 serialized first-input `TxInInfo` value. Keep the next Bank-01 pass on
 CEK `State.Return` builtin-frame traversal, not private-worker
 recognition, list-head simplification, or broad builtin unfolding. A
+2026-07-18 fresh scratch in
+`/tmp/cabol-bank01-head-20260718/bank-01-deposit.blaster` combined the
+old CEK constant-value normalizer with a continuation-local residual
+retry inside `cabolContinueValueSuccessWhnf?`: patched `OptimizeApp`
+compiled (`/tmp/cabol-bank01-head-cont-retry-optapp2-20260718.log`,
+`exit=0`) and `CabolBlaster.Optimize` built quickly as `Undetermined`
+(`/tmp/cabol-bank01-head-cont-retry-optimize-420-20260718.log`,
+`exit=0`), but `CabolBlaster.Theorems` still timed out under a 900s cap
+after `Spec`, prep-CEK `Prepared`, and `Obligations`
+(`/tmp/cabol-bank01-head-cont-retry-theorems-900-20260718.log`,
+`exit=124`) with no `Theorems.olean`. Do not productize the combined
+normalizer/retry helper as Bank-01 closure. A
 post-patch
 `nix develop -c make test-blaster-ctf-09-nix` regression still reports
 `Valid` (`Theorems` 7.9s) with the mapper rewrite active. A fresh

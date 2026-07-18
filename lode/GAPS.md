@@ -161,7 +161,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`/tmp/cabol-bank01-runsteps-return-txinfo-onlyopt-20260717.log`). The
 > scratch hook was backed out. Bank-01 is therefore optimizer-scale work
 > below the CEK `State.Return` frame boundary, not merely SMT timeout or
-> missing TxInInfo materialization. A post-patch
+> missing TxInInfo materialization. A 2026-07-18 fresh Bank-01 scratch in
+> `/tmp/cabol-bank01-head-20260718/bank-01-deposit.blaster` combined the
+> old CEK constant-value normalizer with a continuation-local residual
+> retry inside `cabolContinueValueSuccessWhnf?`. Patched `OptimizeApp`
+> compiled (`/tmp/cabol-bank01-head-cont-retry-optapp2-20260718.log`,
+> `exit=0`) and `CabolBlaster.Optimize` built quickly as `Undetermined`
+> (`/tmp/cabol-bank01-head-cont-retry-optimize-420-20260718.log`,
+> `exit=0`), but `CabolBlaster.Theorems` still timed out under a 900s cap
+> after `Spec`, prep-CEK `Prepared`, and `Obligations`
+> (`/tmp/cabol-bank01-head-cont-retry-theorems-900-20260718.log`,
+> `exit=124`) with no `Theorems.olean`. Do not productize the combined
+> normalizer/retry helper as Bank-01 closure. A post-patch
 > `nix develop -c make test-blaster-ctf-09-nix` regression still reports
 > `Valid` (`Theorems` 7.9s) with the mapper rewrite active.
 > A fresh 2026-07-17 Bank-10 replay in
