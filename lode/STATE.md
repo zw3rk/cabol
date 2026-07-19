@@ -227,6 +227,25 @@
 > `exit=124`). Do not retry standalone TxOut/address Data materialization
 > as Bank-08 closure; the next useful hook must consume the branch-local
 > multi-frame CEK sequence through the address credential comparison. A
+> follow-up branch-local address-credential bridge in the same generated
+> `OptimizeApp.lean` recognized the exact `State.Return ... HeadList`
+> frame prefix through `UnConstrData`, `SndPair`, `HeadList`,
+> `EqualsData`, and `dbi_8`, rewrote the extracted credential through the
+> optimizer equality map, and compiled
+> (`/tmp/cabol-bank08-address-credential-bridge-optapp-20260719.log`,
+> exit 0). It did not move the proof: `CabolBlaster.Optimize` remained
+> `Undetermined`
+> (`/tmp/cabol-bank08-address-credential-bridge-optimize-20260719.log`),
+> the focused state-head theorem timed out under 420s with no `.olean` or
+> new state-head trace
+> (`/tmp/cabol-bank08-address-credential-bridge-statehead-420-20260719.log`,
+> `exit=124`), and instrumented exact/only-optimize retries emitted no
+> `[bank08-addr-bridge]` markers before their caps
+> (`/tmp/cabol-bank08-address-credential-instrumented-statehead-150-20260719.log`,
+> `/tmp/cabol-bank08-address-credential-instrumented-onlyopt-240-20260719.log`).
+> Do not promote this equality-map CEK-prefix hook as Bank-08 closure; the
+> next attempt needs an earlier split or theorem-local route that reaches
+> the exposed six goals before optimizer/proof timeout. A
 > fresh Bank-09 replay in
 > `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 > prep-CEK `Prepared`, and `Obligations`, then timed out only in
