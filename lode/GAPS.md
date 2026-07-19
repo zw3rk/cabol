@@ -381,6 +381,13 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > prep-CEK `Prepared`, before trace emission (`exit=124` on the 60s
 > pipefail rerun). Do not retry branch selection alone; the remaining
 > blocker is below the selected branch, in the value-map continuation.
+> A follow-up probe in the same workspace showed the selected false branch
+> begins with `EqualsData` over two `HeadList` operands; `hSource1 :
+> accountOwnerPkh = head` is available after simplification, but theorem-side
+> rewriting did not move the CEK probe counters. Corrected ByteString/Data
+> equality-map rewriting compiles, but `CabolBlaster.Optimize` remains
+> `Undetermined` and the reduced theorem still times out after 420s. Do not
+> classify equality-map rewriting alone as a Bank-00 blocker fix.
 > Fresh Bank-01, Bank-07, and Bank-10 replays under the same structural
 > mapper profile in `/tmp/cabol-bank01-structural-full-20260717`,
 > `/tmp/cabol-bank07-structural-full-20260717`, and

@@ -3741,6 +3741,24 @@ prep-CEK `Prepared`, before trace emission; the 60s pipefail rerun logged
 Do not retry the Bool-`IfThenElse` state shortcut alone; the remaining
 Bank-00 hook needs to consume the value-map continuation below the branch
 selection itself.
+A follow-up warning-probe trace in the same workspace
+(`/tmp/cabol-bank00-probe-warnings-20260719.log`) shows the selected false
+branch starts with an `EqualsData` condition whose operands are both
+`HeadList` applications; the available source fact has already simplified
+to `hSource1 : accountOwnerPkh = head`, but theorem-local
+`simp; try rw [hSource1]` did not change the probe counters
+(`/tmp/cabol-bank00-hsource1-rw-trace-20260719.log`, exit 0). A scratch
+ByteString/Data equality-map bridge was corrected to use the exported
+`PlutusCore.ByteString.ByteString` type name and compiled
+(`/tmp/cabol-bank00-bytes-eq-optapp-fixedname-20260719.log`, exit 0), but
+`CabolBlaster.Optimize` still reported `Undetermined`
+(`/tmp/cabol-bank00-bytes-eq-fixedname-optimize-20260719.log`), and the
+reduced `only-optimize` theorem run timed out after 420s with no trace or
+theorem artifact
+(`/tmp/cabol-bank00-bytes-eq-fixedname-onlyopt-20260719.log`, `.exit`).
+Do not productize ByteString/Data equality-map rewriting as a standalone
+Bank-00 fix; the next useful hook must consume or materialize the selected
+branch's value-map/list continuation.
 
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`

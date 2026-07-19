@@ -397,7 +397,15 @@ compiled, but the reduced Bank-00 `only-optimize` trace timed out after
 prep-CEK `Prepared` before trace emission (`exit=124` on the 60s pipefail
 rerun). Do not spend another slot on branch selection alone; the next
 useful Bank-00 hook must consume the value-map continuation underneath
-that selected branch.
+that selected branch. A follow-up same-workspace probe shows that the
+selected branch starts with `EqualsData` over two `HeadList` operands, and
+the theorem-side `hSource1 : accountOwnerPkh = head` rewrite does not
+change that lower CEK shape. Corrected ByteString/Data equality-map
+rewriting compiles, but `CabolBlaster.Optimize` remains `Undetermined`
+and the reduced theorem run still times out after 420s
+(`/tmp/cabol-bank00-bytes-eq-fixedname-onlyopt-20260719.log`, exit 124).
+Keep Bank-00 off standalone equality-map work; target the selected
+value-map/list continuation itself.
 Fresh
 Bank-01, Bank-07, and Bank-10 replays under the same structural mapper
 profile in `/tmp/cabol-bank01-structural-full-20260717`,
