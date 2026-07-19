@@ -1049,7 +1049,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `OptimizeApp` and `Basic`, but the rebuilt trace in
 > `/tmp/cabol-bank04-statecases-runsteps-trace-20260719.log` was unchanged
 > from the prior Bank-04 `.prop` trace, so do not productize that shallow
-> hook. A
+> hook. A same-workspace follow-up raised `cabolRunStepsReducerLimit` from
+> 24 to 96 in generated `OptimizeApp.lean`; `OptimizeApp` compiled and
+> the trace target rebuilt, but
+> `/tmp/cabol-bank04-runsteps-limit96-prop-trace-240-20260719.log`
+> stayed at the same counts: six `runSteps default`, six `State.Return`,
+> 414 `UnConstrData`, six `UnMapData`, 120 `EqualsData`, and 24 each of
+> `HeadList` / `TailList` / `NullList`. Bank-04 still needs a
+> branch-local CEK builtin-frame/value-map bridge, not a generic
+> `runSteps` reducer-budget increase. A
 > fresh 2026-07-16 Bank-05 current-stack replay in
 > `/tmp/cabol-bank05-current-20260716` now builds `CabolBlaster.Optimize`
 > with `Optimize.olean` present, but warmed `CabolBlaster.Theorems` still

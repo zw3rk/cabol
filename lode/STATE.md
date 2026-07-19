@@ -155,7 +155,17 @@
 > `State.Return`, 36 `IfThenElse`, 120 `EqualsData`, 42
 > `EqualsInteger`, six `UnMapData`, 414 `UnConstrData`, and 24 each of
 > `HeadList` / `TailList` / `NullList`. Do not productize this shallow
-> `State.casesOn`/runSteps scrutinee hook as Bank-04 closure. A fresh
+> `State.casesOn`/runSteps scrutinee hook as Bank-04 closure. A follow-up
+> scratch in the same workspace raised `cabolRunStepsReducerLimit` from
+> 24 to 96 in generated `OptimizeApp.lean`. `OptimizeApp` compiled
+> (`/tmp/cabol-bank04-runsteps-limit96-optapp-20260719.log`, exit 0) and
+> `CabolBlaster.TheoremsBank04PropTrace20260718` rebuilt
+> (`/tmp/cabol-bank04-runsteps-limit96-prop-trace-240-20260719.log`,
+> exit 0), but the boundary remained byte-for-byte equivalent at the
+> useful counters: six `runSteps default`, six `State.Return`, 414
+> `UnConstrData`, six `UnMapData`, 120 `EqualsData`, and 24 each of
+> `HeadList` / `TailList` / `NullList`. Do not spend another Bank-04 slot
+> on a generic bounded `runSteps` reducer-budget increase. A fresh
 > Bank-08 replay in
 > `/tmp/cabol-bank08-structural-full-20260717` under the same profile
 > rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out

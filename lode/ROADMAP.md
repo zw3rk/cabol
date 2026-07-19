@@ -879,7 +879,17 @@ six `runSteps default`, six `State.Return`, 36 `IfThenElse`, 120
 `EqualsData`, 42 `EqualsInteger`, six `UnMapData`, 414 `UnConstrData`,
 and 24 each of `HeadList` / `TailList` / `NullList`
 (`/tmp/cabol-bank04-statecases-runsteps-trace-20260719.log`). Do not
-productize this shallow scrutinee hook.
+productize this shallow scrutinee hook. A follow-up generated-Blaster
+scratch in the same workspace raised `cabolRunStepsReducerLimit` from 24
+to 96; `OptimizeApp` compiled
+(`/tmp/cabol-bank04-runsteps-limit96-optapp-20260719.log`, exit 0) and
+`CabolBlaster.TheoremsBank04PropTrace20260718` rebuilt
+(`/tmp/cabol-bank04-runsteps-limit96-prop-trace-240-20260719.log`, exit
+0), but the trace stayed at the same useful counters: six
+`runSteps default`, six `State.Return`, 414 `UnConstrData`, six
+`UnMapData`, 120 `EqualsData`, and 24 each of `HeadList` / `TailList` /
+`NullList`. Keep
+Bank-04 off generic `runSteps` reducer-budget increases.
 A fresh 2026-07-16 Bank-05 current-stack replay in
 `/tmp/cabol-bank05-current-20260716` rebuilds patched `OptimizeApp` /
 `Basic`, `Spec`, prep-CEK `Prepared`, `Obligations`, and
