@@ -621,6 +621,21 @@ sites, and fourteen each of `HeadList`, `TailList`, and `NullList`.
 Treat redeemer/tag contradiction splitting as ruled out for Bank-00
 closure; the next productive slot should target the selected
 value-map/list continuation or a deeper field/materializer bridge.
+A follow-up hSource1 rewrite scratch in
+`/private/tmp/cabol-bank00-state-valuemap-20260719/bank-00-core-invariant.blaster`
+proved only that the theorem prelude can expose a lower signatory-head
+equality frontier. The trace reduced Bank-00 to four `runSteps default`
+states, three `State.Return` states, twelve `UnMapData`, 31
+`EqualsData`, and four each of `HeadList`/`TailList`/`NullList`, with the
+first stuck condition
+`EqualsData (HeadList dbi_13) (HeadList dbi_14)` over lists sharing the
+same `Data.B head`. The real `blaster` copy timed out after 600s after
+`Prepared`
+(`/tmp/cabol-bank00-hsource1-rw-blaster-600-20260719.log`, exit 124).
+Do not spend the next Bank-00 slot on hSource1 prelude splitting,
+head-equality map normalization, or the earlier state-valuemap hooks
+alone; target the continuation below that selected list/value-map branch
+or a cheaper reducer with an observed pre-SMT boundary move.
 Fresh
 Bank-01, Bank-07, and Bank-10 replays under the same structural mapper
 profile in `/tmp/cabol-bank01-structural-full-20260717`,

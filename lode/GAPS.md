@@ -3186,6 +3186,24 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > copy of the same split elaborated and built in 12s after `Prepared`,
 > but the real theorem still timed out under a 240s shell cap. Do not
 > promote Bank-00 redeemer constructor/field-spine splitting alone.
+> A 2026-07-19 hSource1 rewrite scratch in
+> `/private/tmp/cabol-bank00-state-valuemap-20260719/bank-00-core-invariant.blaster`
+> split redeemer fields and the signatory list enough to expose a lower
+> signatory-head equality frontier. The trace copy reduced Bank-00 to
+> four `runSteps default` states, three `State.Return` states, twelve
+> `UnMapData`, 31 `EqualsData`, three `EqualsInteger`, three
+> `LessThanEqualsInteger`, and four each of `HeadList`/`TailList`/
+> `NullList`; the first stuck condition is
+> `EqualsData (HeadList dbi_13) (HeadList dbi_14)` over lists sharing the
+> same `Data.B head`. The real
+> `CabolBlaster.TheoremsBank00HSource1RewriteBlaster20260719` proof still
+> timed out after 600s after `Prepared`
+> (`/tmp/cabol-bank00-hsource1-rw-blaster-600-20260719.log`, `exit=124`).
+> Do not productize hSource1 theorem-prelude splitting, previous
+> state-valuemap/head-equality runner hooks, or equality-map-only
+> normalization as Bank-00 closure; the remaining bridge is below the
+> selected value-map/list continuation or needs a cheaper reducer with
+> observed pre-SMT movement.
 > A fresh Bank-02 lower-bound run now builds `Prepared`, `Obligations`,
 > and `Diagnostics` for a nonrecursive 83,895-byte / 1,030-line /
 > 159-builtin profile. A later input-field pass kept exact account

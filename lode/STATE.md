@@ -4058,6 +4058,25 @@ split only shaved small surface markers (`IfThenElse` 24 -> 22 and
 Do not promote redeemer/tag contradiction splitting as Bank-00 closure;
 continue at the selected value-map/list continuation or a deeper
 field/materializer bridge.
+A follow-up hSource1 rewrite probe in
+`/private/tmp/cabol-bank00-state-valuemap-20260719/bank-00-core-invariant.blaster`
+split the redeemer fields and signatory list far enough to rewrite
+`hSource1` into the concrete signatory-head equality. The trace copy
+showed the lowered residual at four `runSteps default` states, three
+`State.Return` states, twelve `UnMapData` sites, 31 `EqualsData` sites,
+three `EqualsInteger` sites, three `LessThanEqualsInteger` sites, and
+four each of `HeadList`, `TailList`, and `NullList`; the first stuck
+condition is now
+`EqualsData (HeadList dbi_13) (HeadList dbi_14)` over lists beginning
+with the same `Data.B head`. Replacing the final trace with `blaster` in
+`CabolBlaster.TheoremsBank00HSource1RewriteBlaster20260719` still timed
+out after 600s immediately after prep-CEK `Prepared`
+(`/tmp/cabol-bank00-hsource1-rw-blaster-600-20260719.log`, `exit=124`).
+Do not productize the hSource1 theorem-prelude rewrite, previous
+state-valuemap/head-equality runner hooks, or equality-map-only
+normalization as Bank-00 closure; the remaining bridge is below the
+selected value-map/list continuation or needs a strictly cheaper reducer
+with proof-search movement before SMT.
 
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
