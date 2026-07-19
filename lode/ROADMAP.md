@@ -348,6 +348,17 @@ manual CEK-step unfolding timed out before trace emission
 (`/tmp/cabol-bank00-data-output-bridge-trace-20260719.log`). Keep the
 next Bank-00 slot on a guarded branch-local `State.Return`
 output/value-map scanner with cheap trace-movement evidence first.
+Another fresh current replay in
+`/tmp/cabol-bank00-next-proof/bank-00-core-invariant.blaster` rebuilt
+generated source, patched Blaster dependencies, `Spec`, prep-CEK
+`Prepared`, and `Obligations`, then timed out only in
+`CabolBlaster.Theorems` under a 300s cap. The follow-up continue-unfold
+trace at `/tmp/cabol-bank00-next-proof-continue-unfold-trace-20260719.log`
+keeps the same direct `runSteps default (State.Return ...)` boundary, so
+the actionable implementation shape is a state-valued, fuel-accounting
+`State.Return`/value-map scanner that returns smaller `runSteps` states.
+Do not land direct success shortcuts or broad reducer-limit changes
+without cheaper trace movement first.
 Fresh
 Bank-01, Bank-07, and Bank-10 replays under the same structural mapper
 profile in `/tmp/cabol-bank01-structural-full-20260717`,

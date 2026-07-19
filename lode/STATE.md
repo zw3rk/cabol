@@ -3653,6 +3653,24 @@ the trace-only theorem copy timed out under 240s after `Prepared` and
 productize a generic runSteps-return success shortcut without a cheaper
 pre-trace proof of movement.
 
+2026-07-19 bank-00 current replay / scanner target: a fresh non-reused
+`/tmp/cabol-bank00-next-proof/bank-00-core-invariant.blaster` replay built
+generated source, patched Blaster dependencies, `CabolBlaster.Spec`,
+prep-CEK `Prepared`, and `CabolBlaster.Obligations`; it timed out only in
+`CabolBlaster.Theorems` under a 300s cap. The manifest stayed
+nonrecursive at 72,282 UPLC bytes, 891 lines, and 111 builtins. A clean
+continue-unfold trace in
+`/tmp/cabol-bank00-next-proof-continue-unfold-trace-20260719.log` reaches
+the same theorem phase: direct `runSteps default (State.Return ...)`
+goals, with unsplit redeemer/signatory cases producing four
+`runSteps` / `State.Return` occurrences, sixteen `UnMapData`, twelve
+`EqualsInteger`, four `LessThanEqualsInteger`, and sixteen each of
+`HeadList` / `TailList` / `NullList`. The next implementation slot should
+be a state-valued, fuel-accounting `State.Return`/value-map scanner that
+returns smaller `runSteps` states and proves cheap trace movement before
+landing. Do not re-open source Blasterization, signer splitting, direct
+success shortcuts, or broad reducer-limit increases for Bank-00.
+
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
 run used the current singular indexed-output theorem prelude, including

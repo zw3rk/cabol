@@ -337,6 +337,22 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > equality-map normalization; the next useful patch is a deeper
 > branch-local output/value-map scanner that proves trace movement on
 > this exact boundary before it is productized.
+> A same-day fresh non-reused current replay in
+> `/tmp/cabol-bank00-next-proof/bank-00-core-invariant.blaster` rebuilt
+> generated source, patched Blaster dependencies, `Spec`, prep-CEK
+> `Prepared`, and `Obligations`, then timed out only in
+> `CabolBlaster.Theorems` under a 300s cap. The profile stayed
+> nonrecursive at 72,282 UPLC bytes, 891 lines, and 111 builtins.
+> `/tmp/cabol-bank00-next-proof-continue-unfold-trace-20260719.log`
+> confirms the same direct `runSteps default (State.Return ...)`
+> theorem boundary, widened only by unsplit redeemer/signatory cases:
+> four `runSteps` / `State.Return`, sixteen `UnMapData`, twelve
+> `EqualsInteger`, four `LessThanEqualsInteger`, and sixteen each of
+> `HeadList` / `TailList` / `NullList`. Keep the next Bank-00 patch
+> state-valued and fuel-accounting: consume exact `State.Return`
+> value-map frames into smaller `runSteps` states and require cheap
+> trace movement before productizing it. Do not classify this as missing
+> source Blasterization.
 > Fresh Bank-01, Bank-07, and Bank-10 replays under the same structural
 > mapper profile in `/tmp/cabol-bank01-structural-full-20260717`,
 > `/tmp/cabol-bank07-structural-full-20260717`, and
