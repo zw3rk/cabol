@@ -115,6 +115,19 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > Treat the lookup reduction as useful boundary evidence only; the next
 > Bank-10 hook is below the post-lookup `State.Return` list/value-map
 > continuation.
+> A follow-up scratch-only generated optimizer hook in the same preserved
+> Bank-10 workspace reduced guarded `Option CekValue` state matches whose
+> discriminator is one of the existing `BuiltinFunctions.List.headList` /
+> `tailList` / `nullList` wrapper results. The patched
+> `Blaster.Optimize.Rewriting.OptimizeApp` built, but `CabolBlaster.Optimize`
+> still reported `Undetermined`
+> (`/tmp/cabol-bank10-current-option-cases-optimize-300-20260719.log`), and
+> `CabolBlaster.TheoremsCurrentIfBoundLookupBlaster20260719` still timed out
+> under 420s with no `.olean`
+> (`/tmp/cabol-bank10-current-option-cases-blaster-420-20260719.log`). Do not
+> productize the option/list-match hook without a focused CTF-01 `Valid` replay
+> and concrete Bank-10 trace/proof movement; the remaining bridge is still the
+> branch-local `State.Return` frame/value-map traversal after the lookup.
 > A same-day proof-profile patch rewrites selected CardanoLedgerApi
 > V1/V2/V3 TxInfo/context `Recursor.map` list mappers into equivalent
 > structural recursion under prep-CEK/proof-fastpath patching.

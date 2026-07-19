@@ -285,7 +285,15 @@ The matching proof copy still times out under 300s, and a post-lookup
 list-wrapper simplifier emits a larger partial trace before timing out at
 Lean `whnf`. The next Bank-10 implementation slot should therefore target
 the post-lookup `State.Return` list/value-map continuation, not the lookup
-normalization alone.
+normalization alone. A same-workspace scratch generated-optimizer hook for
+guarded `Option CekValue` matches over the existing list-builtin wrapper
+reducer compiled, but `CabolBlaster.Optimize` still returned `Undetermined`
+and the copied lookup proof still timed out under 420s with no `.olean`
+(`/tmp/cabol-bank10-current-option-cases-optimize-300-20260719.log`,
+`/tmp/cabol-bank10-current-option-cases-blaster-420-20260719.log`). Do not
+productize that option/list-match reducer without fresh CTF-01 `Valid`
+evidence and measurable Bank-10 movement; the next useful hook remains below
+the exposed `State.Return` frame/value-map traversal.
 A fresh Bank-09 replay in
 `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 prep-CEK `Prepared`, and `Obligations`, then timed out only in

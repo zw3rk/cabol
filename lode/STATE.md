@@ -155,6 +155,19 @@
 > The next Bank-10 hook should start below the post-lookup
 > `State.Return` list/value-map continuation; do not promote the lookup
 > simplifier alone as proof closure.
+> A follow-up scratch-only generated optimizer hook in the same preserved
+> Bank-10 workspace reduced guarded `Option CekValue` state matches whose
+> discriminator is one of the existing `BuiltinFunctions.List.headList` /
+> `tailList` / `nullList` wrapper results. The patched
+> `Blaster.Optimize.Rewriting.OptimizeApp` built, but `CabolBlaster.Optimize`
+> still reported `Undetermined`
+> (`/tmp/cabol-bank10-current-option-cases-optimize-300-20260719.log`), and
+> `CabolBlaster.TheoremsCurrentIfBoundLookupBlaster20260719` still timed out
+> under 420s with no `.olean`
+> (`/tmp/cabol-bank10-current-option-cases-blaster-420-20260719.log`). Do not
+> productize the option/list-match hook without a focused CTF-01 `Valid` replay
+> and concrete Bank-10 trace/proof movement; the remaining bridge is still the
+> branch-local `State.Return` frame/value-map traversal after the lookup.
 > A same-workspace 2026-07-18 Bank-04 corrected `.prop`
 > trace, `CabolBlaster.TheoremsBank04PropTrace20260718`, builds and
 > reaches six raw `runSteps default (State.Return ...) 9789` success
