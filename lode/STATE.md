@@ -375,18 +375,27 @@
 > `ConstDataList` over symbolic
 > `CardanoLedgerApi.V3.Contexts.txInfoInputsToListData`
 > (`/tmp/cabol-bank09-headlist-inner-head-optimize-240-20260719.log`).
-> Adding public `txInfoInputsToListData` / `txInfoOutputsToListData`
-> unfolding to the pre-redeemer trace removes all visible `runSteps
-> default`, `State.Return`, and public mapper heads, and leaves six
+> Adding public `txInfoInputsToListData` unfolding to the pre-redeemer
+> trace removes all visible `runSteps default`, `State.Return`, and
+> public mapper heads, and leaves six
 > `cabolRunDataListOpResidual 9776 ... 2 [...]` goals with 12
 > `UnMapData`, 360 `UnConstrData`, 126 `EqualsData`, and 36
 > `EqualsInteger` occurrences
 > (`/tmp/cabol-bank09-preredeemer-public-mapper-trace-300-20260719.log`).
 > The matching public-mapper proof tail timed out under 420s
 > (`/tmp/cabol-bank09-preredeemer-public-mapper-blaster-420-20260719.log`).
-> Bank-09 therefore needs a residual-list/value-map reducer below the
-> public mapper unfold, not a final-tail proof hook or pure `HeadList`
-> continuation shortcut. A fresh Bank-00 replay in
+> A clean pre-redeemer rerun with V3 input-mapper plus
+> `cabolRunDataListOpResidual` / `cabolContinueValue` unfolding completed
+> quickly and removed visible residual helpers entirely, but it only moved
+> the frontier back to six `runSteps default` / `State.Return ... Bool
+> false` continuation goals with 30 each `HeadList` / `TailList` /
+> `NullList`, 12 `UnMapData`, 306 `UnConstrData`, 114 `EqualsData`, and
+> 30 `EqualsInteger`
+> (`/tmp/cabol-bank09-preredeemer-public-input-residual-unfold-trace-300-20260719.log`).
+> Bank-09 therefore needs a value-map/continuation reducer below the
+> public mapper and residual unfolds, not a final-tail proof hook, a pure
+> `HeadList` continuation shortcut, or a residual-op-only reducer. A fresh
+> Bank-00 replay in
 > `/tmp/cabol-bank00-structural-full-20260717` under the same structural
 > mapper profile rebuilt generated source, patched Blaster dependencies,
 > `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out only in
