@@ -4141,6 +4141,17 @@ still timed out under 420s with no theorem artifact
 `blaster_status=124`, no `.olean`). The scratch dependency edit was backed
 out. Do not promote direct Bool continuation compression alone; the missing
 bridge is deeper than selecting the next `IfThenElse` branch.
+A follow-up current-scratch retry in
+`/private/tmp/cabol-bank00-next-proof/bank-00-core-invariant.blaster`
+narrowed the hook to the sound false branch only. `OptimizeApp` still compiled
+(`/tmp/cabol-bank00-nextproof-false-ite-cont-optapp-20260719.log`, exit 0),
+but the real exercising target
+`CabolBlaster.TheoremsBank00NonBoolIteTrace20260719` timed out under 360s
+before trace emission
+(`/tmp/cabol-bank00-nextproof-false-ite-cont-onlyopt-trace-20260719.log`,
+exit 124). That scratch edit was also backed out. Keep Bank-00 on a
+state/value-map fold reducer, not another `cabolContinueValueSuccess?`
+branch-selection shortcut.
 
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`

@@ -3255,6 +3255,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `blaster_status=124`). The scratch edit was backed out. Do not promote or
 > retry direct Bool-`IfThenElse` continuation compression alone; Bank-00
 > needs the inner list/value-map fold consumed or exposed earlier.
+> A current-scratch false-branch-only retry in
+> `/private/tmp/cabol-bank00-next-proof/bank-00-core-invariant.blaster`
+> compiled patched `OptimizeApp`
+> (`/tmp/cabol-bank00-nextproof-false-ite-cont-optapp-20260719.log`, exit 0),
+> but the exercising `CabolBlaster.TheoremsBank00NonBoolIteTrace20260719`
+> `only-optimize` target timed out under 360s before trace emission
+> (`/tmp/cabol-bank00-nextproof-false-ite-cont-onlyopt-trace-20260719.log`,
+> exit 124). The scratch edit was backed out; do not spend another Bank-00
+> pass on `cabolContinueValueSuccess?` branch selection.
 > A fresh Bank-02 lower-bound run now builds `Prepared`, `Obligations`,
 > and `Diagnostics` for a nonrecursive 83,895-byte / 1,030-line /
 > 159-builtin profile. A later input-field pass kept exact account

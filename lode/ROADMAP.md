@@ -684,6 +684,16 @@ under 420s with no `.olean`
 Bool-`IfThenElse` continuation compression as Bank-00 closure; the next
 hook must consume the inner list/value-map fold or expose it before this
 proof-search boundary.
+A current-scratch false-branch-only retry in
+`/private/tmp/cabol-bank00-next-proof/bank-00-core-invariant.blaster`
+compiled patched `OptimizeApp`
+(`/tmp/cabol-bank00-nextproof-false-ite-cont-optapp-20260719.log`, exit 0),
+but the exercising `CabolBlaster.TheoremsBank00NonBoolIteTrace20260719`
+`only-optimize` target timed out under 360s before trace emission
+(`/tmp/cabol-bank00-nextproof-false-ite-cont-onlyopt-trace-20260719.log`,
+exit 124). The scratch edit was backed out. Do not spend the next Bank-00
+slot on `cabolContinueValueSuccess?` branch selection; target the
+state/value-map fold.
 Fresh
 Bank-01, Bank-07, and Bank-10 replays under the same structural mapper
 profile in `/tmp/cabol-bank01-structural-full-20260717`,
