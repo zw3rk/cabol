@@ -168,6 +168,25 @@
 > productize the option/list-match hook without a focused CTF-01 `Valid` replay
 > and concrete Bank-10 trace/proof movement; the remaining bridge is still the
 > branch-local `State.Return` frame/value-map traversal after the lookup.
+> A follow-up forced rebuild of
+> `CabolBlaster.TheoremsCurrentIfBoundLookupTrace20260719` against the same
+> scratch dependency state, including the option/list reducer and the
+> scratch TxIn credential-prefix reducer, completed in 116s but left the
+> exact same marker counts as the previous lookup trace: 12
+> `State.Return`, zero `runSteps default`, zero `ifBoundOtherwiseError`,
+> zero `UnMapData`, 228 `UnConstrData`, 102 `SndPair`, 78 `TailList`,
+> 102 `HeadList`, 66 `NullList`, 78 `EqualsData`, six `some V`, and six
+> `isSuccessful` goals
+> (`/tmp/cabol-bank10-current-combined-reducers-trace-300-20260719.log`).
+> A theorem-local direct `headList` unfold variant,
+> `CabolBlaster.TheoremsCurrentHeadListUnfoldTrace20260719`, also rebuilt
+> in 101s and still exposed 12 `State.Return`, 12 visible `headList`,
+> six `some V`, and six `isSuccessful` goals
+> (`/tmp/cabol-bank10-current-headlist-unfold-trace-240-20260719.log`).
+> Treat both as negative evidence for theorem-local list/option unfolding;
+> the next Bank-10 attempt needs a branch-local Blaster/state reducer that
+> consumes the option-match branch or exact `State.Return` frame prefix,
+> not another direct theorem-tail unfold.
 > A same-workspace 2026-07-18 Bank-04 corrected `.prop`
 > trace, `CabolBlaster.TheoremsBank04PropTrace20260718`, builds and
 > reaches six raw `runSteps default (State.Return ...) 9789` success

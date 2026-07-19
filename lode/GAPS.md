@@ -128,6 +128,21 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > productize the option/list-match hook without a focused CTF-01 `Valid` replay
 > and concrete Bank-10 trace/proof movement; the remaining bridge is still the
 > branch-local `State.Return` frame/value-map traversal after the lookup.
+> A forced rebuild of the lookup trace against the same scratch dependency
+> state, including the option/list reducer and the scratch TxIn
+> credential-prefix reducer, completed in 116s but produced identical
+> boundary counts: 12 `State.Return`, zero `runSteps default`, zero
+> `ifBoundOtherwiseError`, zero `UnMapData`, 228 `UnConstrData`, 102
+> `SndPair`, 78 `TailList`, 102 `HeadList`, 66 `NullList`, 78
+> `EqualsData`, six `some V`, and six `isSuccessful` goals
+> (`/tmp/cabol-bank10-current-combined-reducers-trace-300-20260719.log`).
+> A theorem-local direct `headList` unfold variant also rebuilt in 101s
+> but still left 12 `State.Return`, 12 visible `headList`, six `some V`,
+> and six `isSuccessful` goals
+> (`/tmp/cabol-bank10-current-headlist-unfold-trace-240-20260719.log`).
+> Do not spend the next Bank-10 pass on theorem-local list/option unfolding;
+> the remaining gap is a branch-local Blaster/state reducer below the
+> option-match branch or exact `State.Return` frame prefix.
 > A same-day proof-profile patch rewrites selected CardanoLedgerApi
 > V1/V2/V3 TxInfo/context `Recursor.map` list mappers into equivalent
 > structural recursion under prep-CEK/proof-fastpath patching.

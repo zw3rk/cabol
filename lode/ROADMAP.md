@@ -293,7 +293,20 @@ and the copied lookup proof still timed out under 420s with no `.olean`
 `/tmp/cabol-bank10-current-option-cases-blaster-420-20260719.log`). Do not
 productize that option/list-match reducer without fresh CTF-01 `Valid`
 evidence and measurable Bank-10 movement; the next useful hook remains below
-the exposed `State.Return` frame/value-map traversal.
+the exposed `State.Return` frame/value-map traversal. A later forced lookup
+trace rebuild against the same scratch dependency state, including the
+option/list reducer and scratch TxIn credential-prefix reducer, completed but
+left the exact same boundary counts (`/tmp/cabol-bank10-current-combined-reducers-trace-300-20260719.log`):
+12 `State.Return`, zero `runSteps default`, zero `ifBoundOtherwiseError`,
+zero `UnMapData`, 228 `UnConstrData`, 102 `SndPair`, 78 `TailList`, 102
+`HeadList`, 66 `NullList`, 78 `EqualsData`, six `some V`, and six
+`isSuccessful`. A theorem-local direct `headList` unfold variant also
+completed without moving the visible frontier
+(`/tmp/cabol-bank10-current-headlist-unfold-trace-240-20260719.log`):
+12 `State.Return`, 12 `headList`, six `some V`, and six `isSuccessful`.
+The next Bank-10 implementation slot should avoid theorem-tail list/option
+unfolding and instead consume the option-match branch or exact
+`State.Return` frame prefix in a guarded Blaster/state reducer.
 A fresh Bank-09 replay in
 `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 prep-CEK `Prepared`, and `Obligations`, then timed out only in
