@@ -418,7 +418,15 @@ compiled (`/tmp/cabol-bank01-head-cont-retry-optapp2-20260718.log`,
 after `Spec`, prep-CEK `Prepared`, and `Obligations`
 (`/tmp/cabol-bank01-head-cont-retry-theorems-900-20260718.log`,
 `exit=124`) with no `Theorems.olean`. Do not productize the combined
-normalizer/retry helper as Bank-01 closure. A
+normalizer/retry helper as Bank-01 closure. A 2026-07-19 fresh current
+replay in `/tmp/cabol-bank01-current-replay-20260719/bank-01-deposit.blaster`
+rebuilt generated source, patched Blaster dependencies, `Spec`, prep-CEK
+`Prepared`, and `Obligations`, then timed out only in
+`CabolBlaster.Theorems` after a 300s cap with no `Theorems.olean`. The
+manifest remains nonrecursive at 86,899 bytes / 1,069 lines / 157 builtins,
+and the generated theorem source is 456 lines. Keep Bank-01 classified as
+final theorem/proof-search below the CEK `State.Return` / value-map
+traversal boundary, not source Blasterization or generated-project prep. A
 post-patch
 `nix develop -c make test-blaster-ctf-09-nix` regression still reports
 `Valid` (`Theorems` 7.9s) with the mapper rewrite active. A fresh
