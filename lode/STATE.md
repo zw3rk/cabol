@@ -557,9 +557,16 @@
 > `Prepared`, and `Obligations`, then timed out only in
 > `CabolBlaster.Theorems` after a 300s cap with no `Theorems.olean`. The
 > manifest remains nonrecursive at 86,899 bytes / 1,069 lines / 157 builtins,
-> and the generated theorem source is 456 lines. Keep Bank-01 classified as
-> final theorem/proof-search below the CEK `State.Return` / value-map
-> traversal boundary, not source Blasterization or generated-project prep. A
+> and the generated theorem source is 456 lines. Same-workdir scratch traces
+> refine the lower boundary: a `dsimp`-only copy leaves four direct
+> `cabolRunDataListOpResidual` goals, residual unfolding leaves eight
+> `cabolContinueValue` goals, and continuation unfolding lowers those to
+> eight direct `runSteps default (State.Return ...)` branches with no
+> residual/continuation anchors. The matching continuation-unfold proof copy
+> timed out under 420s after `Prepared` with no theorem `.olean`. Keep
+> Bank-01 classified as final theorem/proof-search below the CEK
+> `State.Return` / value-map traversal boundary, not source Blasterization or
+> generated-project prep. A
 > post-patch
 > `nix develop -c make test-blaster-ctf-09-nix` regression still reports
 > `Valid` (`Theorems` 7.9s) with the mapper rewrite active. A fresh
