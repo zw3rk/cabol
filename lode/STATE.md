@@ -187,6 +187,18 @@
 > the next Bank-10 attempt needs a branch-local Blaster/state reducer that
 > consumes the option-match branch or exact `State.Return` frame prefix,
 > not another direct theorem-tail unfold.
+> A scratch follow-up in the same generated workspace then added direct
+> `Option.casesOn CekValue` handling inside the success-state fast path and
+> chained selected `some` branches into the existing TxIn credential
+> `EqualsData` prefix reducer. The patched
+> `Blaster.Optimize.Rewriting.OptimizeApp` compiled, but the focused
+> `CabolBlaster.TheoremsCurrentIfBoundLookupBlaster20260719` replay still
+> timed out under 420s with no `.olean`
+> (`/tmp/cabol-bank10-option-success-reducer-blaster-420-20260719.log`).
+> Do not add a direct raw-`State.Return` success shortcut: `isSuccessful`
+> is `isHaltState`, so the remaining bridge must be a semantically guarded
+> fuel-aware `runSteps`/`step` continuation reducer, not a theorem-local
+> option unfold or an unconditional return-state success rewrite.
 > A same-workspace 2026-07-18 Bank-04 corrected `.prop`
 > trace, `CabolBlaster.TheoremsBank04PropTrace20260718`, builds and
 > reaches six raw `runSteps default (State.Return ...) 9789` success

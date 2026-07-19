@@ -143,6 +143,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > Do not spend the next Bank-10 pass on theorem-local list/option unfolding;
 > the remaining gap is a branch-local Blaster/state reducer below the
 > option-match branch or exact `State.Return` frame prefix.
+> A scratch success-state fast-path variant also compiled after adding
+> `Option.casesOn CekValue` handling and chaining selected `some` branches
+> into the TxIn credential `EqualsData` prefix reducer, but the copied
+> `CabolBlaster.TheoremsCurrentIfBoundLookupBlaster20260719` target still
+> timed out under 420s with no `.olean`
+> (`/tmp/cabol-bank10-option-success-reducer-blaster-420-20260719.log`).
+> Because `isSuccessful` is `isHaltState`, do not paper over this with a
+> raw-`State.Return` success shortcut; the open blocker remains a
+> semantically guarded fuel-aware `runSteps`/`step` continuation reducer.
 > A same-day proof-profile patch rewrites selected CardanoLedgerApi
 > V1/V2/V3 TxInfo/context `Recursor.map` list mappers into equivalent
 > structural recursion under prep-CEK/proof-fastpath patching.

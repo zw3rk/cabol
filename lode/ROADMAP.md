@@ -306,7 +306,15 @@ completed without moving the visible frontier
 12 `State.Return`, 12 `headList`, six `some V`, and six `isSuccessful`.
 The next Bank-10 implementation slot should avoid theorem-tail list/option
 unfolding and instead consume the option-match branch or exact
-`State.Return` frame prefix in a guarded Blaster/state reducer.
+`State.Return` frame prefix in a guarded Blaster/state reducer. A later
+scratch success-state variant added direct `Option.casesOn CekValue`
+handling and chained selected `some` branches into the TxIn credential
+`EqualsData` prefix reducer, but the copied lookup proof still timed out
+under 420s with no `.olean`
+(`/tmp/cabol-bank10-option-success-reducer-blaster-420-20260719.log`).
+Do not implement a raw-`State.Return` success shortcut; `isSuccessful` is
+`isHaltState`, so the next viable reducer has to remain under
+fuel-aware `runSteps`/`step` semantics.
 A fresh Bank-09 replay in
 `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 prep-CEK `Prepared`, and `Obligations`, then timed out only in
