@@ -704,6 +704,15 @@ before trace emission
 (`/tmp/cabol-bank00-nextproof-state-false-ite-onlyopt-trace-20260719.log`,
 exit 124). The scratch edit was backed out. The next useful hook is still the
 state/value-map fold itself, not a false-branch CEK shortcut.
+A scratch hSource1-only `only-optimize` trace copy,
+`TheoremsBank00HSource1RewriteOnlyOptTrace20260719`, inserted
+`blaster (only-optimize: 1)` immediately before the existing
+`cabol_bank00_probe_target`; the unmodified current optimizer timed out under
+420s before trace emission
+(`/tmp/cabol-bank00-nextproof-hsource1-onlyopt-baseline-20260719.log`,
+exit 124). Do not rely on full hSource1 `only-optimize` traces for the next
+Bank-00 reducer classification; use raw shape traces plus narrow generated
+helper builds.
 Fresh
 Bank-01, Bank-07, and Bank-10 replays under the same structural mapper
 profile in `/tmp/cabol-bank01-structural-full-20260717`,

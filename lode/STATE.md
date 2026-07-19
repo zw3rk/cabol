@@ -4163,6 +4163,16 @@ target still timed out under 420s before trace emission
 exit 124). The scratch edit was backed out. Do not retry false-branch
 `State.Return` shortcuts without a lower trace that exposes the value-map
 fold first.
+To verify that this was not target-specific, a scratch hSource1-only
+`only-optimize` trace copy was created at
+`/private/tmp/cabol-bank00-next-proof/bank-00-core-invariant.blaster/CabolBlaster/TheoremsBank00HSource1RewriteOnlyOptTrace20260719.lean`
+by inserting `blaster (only-optimize: 1)` immediately before the existing
+`cabol_bank00_probe_target`. The unmodified current optimizer also timed out
+under 420s before trace emission
+(`/tmp/cabol-bank00-nextproof-hsource1-onlyopt-baseline-20260719.log`,
+exit 124). For this frontier, use raw theorem-shape traces plus narrow
+generated-helper compile/target tests; a full hSource1 `only-optimize` trace
+is too expensive to classify reducer movement.
 
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`

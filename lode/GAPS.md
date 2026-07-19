@@ -3273,6 +3273,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > 420s before trace emission
 > (`/tmp/cabol-bank00-nextproof-state-false-ite-onlyopt-trace-20260719.log`,
 > exit 124). The scratch edit was backed out; target the value-map fold.
+> A scratch hSource1-only `only-optimize` trace copy,
+> `TheoremsBank00HSource1RewriteOnlyOptTrace20260719`, inserted
+> `blaster (only-optimize: 1)` before the existing `cabol_bank00_probe_target`;
+> the unmodified current optimizer still timed out under 420s before trace
+> emission
+> (`/tmp/cabol-bank00-nextproof-hsource1-onlyopt-baseline-20260719.log`,
+> exit 124). Use raw shape traces plus narrow generated-helper builds for the
+> next Bank-00 reducer classification.
 > A fresh Bank-02 lower-bound run now builds `Prepared`, `Obligations`,
 > and `Diagnostics` for a nonrecursive 83,895-byte / 1,030-line /
 > 159-builtin profile. A later input-field pass kept exact account
