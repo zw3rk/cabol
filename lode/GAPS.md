@@ -154,7 +154,19 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > 48 `TailList`, 48 `NullList`, zero `UnMapData`, and the same 3/3
 > `hSource4`/`hSource7` split. The matching `CabolBlaster.TheoremsAssetRw`
 > proof timed out after `Prepared` under 300s with no `.olean`; do not retry
-> theorem-prelude indexed-asset rewrites as the next Bank-08 path. A fresh
+> theorem-prelude indexed-asset rewrites as the next Bank-08 path. A
+> same-workspace address-materializer probe then patched generated
+> `OptimizeApp.lean` to materialize known `TxOut` address/credential fields
+> while converting TxOuts to `Data`. It compiled
+> (`/tmp/cabol-bank08-address-materializer-optapp-20260719.log`, exit 0),
+> but `CabolBlaster.Optimize` remained `Undetermined`
+> (`/tmp/cabol-bank08-address-materializer-optimize-20260719.log`) and the
+> focused state-head theorem timed out under 420s with no `.olean` or new
+> state-head trace
+> (`/tmp/cabol-bank08-address-materializer-statehead-420-20260719.log`,
+> `exit=124`). Do not promote standalone TxOut/address Data materialization
+> as Bank-08 closure; the remaining bridge must consume the branch-local
+> CEK frames through the address credential comparison. A fresh
 > Bank-09 replay in `/tmp/cabol-bank09-structural-full-20260717`
 > likewise rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then
 > timed out only in `CabolBlaster.Theorems` after the 1200s cap with no

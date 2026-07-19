@@ -160,7 +160,18 @@ headlist boundary: six `runSteps default`, six `State.Return`, 84
 48 `NullList`, zero `UnMapData`, zero `cabolContinueValue`, zero
 `cabolRunDataListOpResidual`, and the same 3/3 `hSource4`/`hSource7`
 case split. Do not spend another Bank-08 slot on theorem-prelude
-indexed-asset rewrites.
+indexed-asset rewrites. A same-workspace address-materializer scratch
+then changed generated `OptimizeApp.lean` to materialize known `TxOut`
+address/credential fields during TxOut-to-Data conversion. It compiled
+(`/tmp/cabol-bank08-address-materializer-optapp-20260719.log`, exit 0),
+but `CabolBlaster.Optimize` remained `Undetermined`
+(`/tmp/cabol-bank08-address-materializer-optimize-20260719.log`) and the
+focused state-head theorem timed out under 420s with no `.olean` or new
+state-head trace
+(`/tmp/cabol-bank08-address-materializer-statehead-420-20260719.log`,
+`exit=124`). Do not spend another Bank-08 slot on standalone TxOut/address
+Data materialization; the remaining hook must step the branch-local CEK
+frame sequence through the address credential comparison.
 A same-day Bank-10 Step78 scratch in
 `/tmp/cabol-bank10-step78-20260718/bank-10-transfer.blaster` moved the
 Step66 boundary to a concrete

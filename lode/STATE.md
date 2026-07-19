@@ -214,7 +214,20 @@
 > `EqualsData`, 126 `dbi_12`, 186 `dbi_13`, 60 `HeadList`, 48 `TailList`,
 > 48 `NullList`, zero `UnMapData`, and the same 3/3 `hSource4`/`hSource7`
 > split. Do not spend the next Bank-08 slot on theorem-prelude
-> indexed-asset rewrites. A fresh Bank-09 replay in
+> indexed-asset rewrites. A same-workspace 2026-07-19 address-materializer
+> probe patched generated `OptimizeApp.lean` to materialize known
+> `TxOut` address/credential fields while converting TxOuts to `Data`.
+> It compiled
+> (`/tmp/cabol-bank08-address-materializer-optapp-20260719.log`, exit 0),
+> but `CabolBlaster.Optimize` stayed `Undetermined`
+> (`/tmp/cabol-bank08-address-materializer-optimize-20260719.log`) and the
+> focused state-head theorem timed out under 420s with no `.olean` or new
+> state-head trace
+> (`/tmp/cabol-bank08-address-materializer-statehead-420-20260719.log`,
+> `exit=124`). Do not retry standalone TxOut/address Data materialization
+> as Bank-08 closure; the next useful hook must consume the branch-local
+> multi-frame CEK sequence through the address credential comparison. A
+> fresh Bank-09 replay in
 > `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 > prep-CEK `Prepared`, and `Obligations`, then timed out only in
 > `CabolBlaster.Theorems` after the 1200s cap with no `Theorems.olean`;
