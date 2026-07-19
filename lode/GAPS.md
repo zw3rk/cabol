@@ -1636,7 +1636,25 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`/tmp/cabol-bank09-preredeemer-public-input-residual-unfold-trace-300-20260719.log`).
 > Bank-09 therefore needs a value-map/continuation reducer below the
 > public mapper and residual unfolds, not a final-tail proof hook, a pure
-> `HeadList` continuation shortcut, or a residual-op-only reducer.
+> `HeadList` continuation shortcut, or a residual-op-only reducer. The
+> matching input-mapper plus residual-unfold proof tail timed out under
+> 420s with no Lean result
+> (`/tmp/cabol-bank09-preredeemer-public-input-residual-unfold-blaster-420-20260719.log`).
+> A scratch residual-state reducer in the preserved Bank-09 workspace
+> taught the bounded `runSteps` state-head path to turn known
+> `cabolRun{Data,PairData,Const}ListOpResidual` op/list shapes into the
+> exact next `cabolContinueValue` or `State.Error`; it compiled, but
+> `CabolBlaster.Optimize` still reported `Undetermined` with the same six
+> `IfThenElse` builtin-frame markers and one symbolic
+> `HeadList`/`txInfoInputsToListData` marker
+> (`/tmp/cabol-bank09-list-residual-state-optimize-recheck-240-20260719.log`).
+> A broader scratch monadic continuation normalizer failed to compile due
+> to mutual-block/forward-reference shape
+> (`/tmp/cabol-bank09-monadic-continuation-optimize-240-20260719.log`).
+> Do not promote either as Bank-09 closure; the next code slot should
+> deliberately extend the existing CEK success/step mutual block or add a
+> smaller in-place list-value normalization at the current builtin-frame
+> redex.
 > Bank-07 now uses fully indexed source witnesses and a list-normalized trace
 > removes direct `cabolRunDataListOpResidual` terms, but six
 > `isSuccessful` branches still sit below twelve
