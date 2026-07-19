@@ -284,9 +284,23 @@ but it expanded the CEK `step` match into a much larger fuel-9728
 expression instead of a small success state
 (`/tmp/cabol-bank08-option-materializer-trace-300-20260719.log`, exit 0).
 Do not spend the next Bank-08 code slot on theorem-local
-option-materializer simplification either; use a reviewed, opt-in
-theorem-tail hook or an optimizer-visible branch-local reducer for the
-concrete option/CEK continuation.
+option-materializer simplification either. A narrower
+`CabolBlaster.TheoremsOp2RunSteps32IfBound2OptionBranchTrace20260719`
+copy rebuilt under the 300s cap after only
+`simp [Except.pure, pure, Option.bind, Except.bind]` plus `dsimp`,
+removing the option / `Except` wrappers and leaving six raw
+`runSteps default (State.Return ...) 9729` goals
+(`/tmp/cabol-bank08-option-branch-trace-300-20260719.log`). The matching
+guarded runner hook now compiles and preserves fresh CTF-01
+`CabolBlaster.Optimize` plus `CabolBlaster.Theorems` (`Valid`) replays
+(`/tmp/cabol-ctf01-option-return-hook-20260719`,
+`/tmp/cabol-ctf01-option-return-hook-theorem-20260719`), but the
+preserved Bank-08 only-opt retry still timed out under 300s before
+`[bank08-runsteps-seen]` or final trace markers
+(`/tmp/cabol-bank08-option-return-reducer-onlyopt-rerun-300-20260719.log`).
+Keep the next Bank-08 pass focused on exposing the six raw return-state
+continuations earlier to the optimizer, or on a reviewed theorem-tail
+handoff for exactly that boundary.
 A same-day Bank-10 Step78 scratch in
 `/tmp/cabol-bank10-step78-20260718/bank-10-transfer.blaster` moved the
 Step66 boundary to a concrete

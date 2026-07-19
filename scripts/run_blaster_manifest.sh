@@ -1252,6 +1252,7 @@ patch_proof_fastpath() {
      grep -qF "def cabolNormalizeCekDataListValue?" "$opt_app" && \
      grep -qF "def cabolStackConsumesConstructorData?" "$opt_app" && \
      grep -qF "def cabolStackConsumesListData?" "$opt_app" && \
+     grep -qF "def cabolWhnfOptionReturnErrorState?" "$opt_app" && \
      grep -qF "def cabolNormalizeCekDataListValueForStack?" "$opt_app" && \
      grep -qF "def cabolKnownDataMapPairs?" "$opt_app" && \
      grep -qF "def cabolTermSecondConstrFieldSource?" "$opt_app" && \
@@ -1303,6 +1304,7 @@ patch_proof_fastpath() {
      grep -qF "cabolContinueValueSuccess? eqs remaining stack value" "$opt_app" && \
      grep -qF "match ← cabolNormalizeCekDataListValueForStack? stackNorm value' with" "$opt_app" && \
      grep -qF "match ← cabolNormalizeCekDataListValueForStack? stack'' value' with" "$opt_app" && \
+     grep -qF "match ← cabolWhnfOptionReturnErrorState? innerState with" "$opt_app" && \
      grep -qF "if let some state' ← cabolReduceRunStepsMatchAppWhnf? stateFn stateArgs then" "$opt_app" && \
      grep -qF "else if let some state' ← cabolReduceRunStepsReturnWhnfApp? stateFn stateArgs then" "$opt_app" && \
      grep -qF "match ← cabolNormalizeCekDataListValueForStack? stack value with" "$opt_app" && \
@@ -1369,6 +1371,7 @@ patch_proof_fastpath() {
      grep -qF "def cabolNormalizeCekDataListValue?" "$opt_app" || \
      grep -qF "def cabolStackConsumesConstructorData?" "$opt_app" || \
      grep -qF "def cabolStackConsumesListData?" "$opt_app" || \
+     grep -qF "def cabolWhnfOptionReturnErrorState?" "$opt_app" || \
      grep -qF "def cabolNormalizeCekDataListValueForStack?" "$opt_app" || \
      grep -qF "def cabolKnownDataMapPairs?" "$opt_app" || \
      grep -qF "def cabolTermSecondConstrFieldSource?" "$opt_app" || \
@@ -1420,6 +1423,7 @@ patch_proof_fastpath() {
      grep -qF "cabolContinueValueSuccess? eqs remaining stack value" "$opt_app" || \
      grep -qF "match ← cabolNormalizeCekDataListValueForStack? stackNorm value' with" "$opt_app" || \
      grep -qF "match ← cabolNormalizeCekDataListValueForStack? stack'' value' with" "$opt_app" || \
+     grep -qF "match ← cabolWhnfOptionReturnErrorState? innerState with" "$opt_app" || \
      grep -qF "if let some state' ← cabolReduceRunStepsMatchAppWhnf? stateFn stateArgs then" "$opt_app" || \
      grep -qF "else if let some state' ← cabolReduceRunStepsReturnWhnfApp? stateFn stateArgs then" "$opt_app" || \
      grep -qF "match ← cabolNormalizeCekDataListValueForStack? stack value with" "$opt_app" || \
@@ -3206,6 +3210,60 @@ private def cabolStackConsumesListData? (stack : Expr) : Bool :=
   match cabolExprListCons? stack with
   | some (frame, _) => cabolFrameConsumesListData? frame
   | none => false
+
+private partial def cabolExprContainsHeadBounded
+    (fuel : Nat) (needle : Name) (e : Expr) : Bool :=
+  if fuel == 0 then
+    false
+  else if cabolHasHead e needle then
+    true
+  else
+    let next := fuel - 1
+    match e with
+    | Expr.app f a =>
+        cabolExprContainsHeadBounded next needle f ||
+        cabolExprContainsHeadBounded next needle a
+    | Expr.lam _ d b _ =>
+        cabolExprContainsHeadBounded next needle d ||
+        cabolExprContainsHeadBounded next needle b
+    | Expr.forallE _ d b _ =>
+        cabolExprContainsHeadBounded next needle d ||
+        cabolExprContainsHeadBounded next needle b
+    | Expr.letE _ t v b _ =>
+        cabolExprContainsHeadBounded next needle t ||
+        cabolExprContainsHeadBounded next needle v ||
+        cabolExprContainsHeadBounded next needle b
+    | Expr.mdata _ b => cabolExprContainsHeadBounded next needle b
+    | Expr.proj _ _ b => cabolExprContainsHeadBounded next needle b
+    | _ => false
+
+private partial def cabolOptionReturnErrorStateCandidate? (state : Expr) : Bool :=
+  let (stateFn, stateArgs) := getAppFnWithArgs state
+  if !(cabolHasHead stateFn ``Option.casesOn && stateArgs.size == 5) then
+    false
+  else
+    match stateArgs[3]?, stateArgs[4]? with
+    | some onNone, some onSome =>
+        cabolHasHead onNone cabolStateErrorName &&
+        cabolExprContainsHeadBounded 64 cabolStateReturnName onSome
+    | _, _ => false
+
+private partial def cabolWhnfOptionReturnErrorState?
+    (state : Expr) : TranslateEnvT (Option Expr) := do
+  if !cabolOptionReturnErrorStateCandidate? state then
+    return none
+  let state' ← whnf state
+  if exprEq state' state || !cabolHasHead state' cabolStateReturnName then
+    return none
+  else
+    match state'.getAppArgs[0]? with
+    | some stack =>
+        if cabolStackConsumesConstructorData? stack ||
+           cabolStackConsumesListData? stack then
+          return some state'
+        else
+          return none
+    | none => return none
 
 def cabolNormalizeCekDataListValueForStack?
     (stack value : Expr) : TranslateEnvT (Option Expr) := do
@@ -6449,20 +6507,36 @@ def cabolOptimizeSuccessState?
           return some e
       | none =>
           let (stateFn, stateArgs) := getAppFnWithArgs state
-          if let some state' ← cabolReduceRunStepsMatchAppWhnf? stateFn stateArgs then
+          let optionReturnState ←
+            if cabolHasHead stateFn cabolRunStepsName && stateArgs.size == 3 then
+              match stateArgs[0]?, stateArgs[1]?, stateArgs[2]? with
+              | some semantics, some innerState, some fuel =>
+                  match ← cabolWhnfOptionReturnErrorState? innerState with
+                  | some innerState' =>
+                      pure (some (cabolMkRunSteps semantics innerState' fuel))
+                  | none => pure none
+              | _, _, _ => pure none
+            else
+              pure none
+          match optionReturnState with
+          | some state' =>
             setRestart
             return some (cabolMkIsSuccessful state')
-          else if let some state' := cabolReduceRunStepsApp? stateFn stateArgs then
-            setRestart
-            return some (cabolMkIsSuccessful state')
-          else if let some state' ← cabolReduceRunStepsReturnWhnfApp? stateFn stateArgs then
-            setRestart
-            return some (cabolMkIsSuccessful state')
-          else if let some state' ← getUnfoldFunDef? stateFn stateArgs then
-            setRestart
-            return some (cabolMkIsSuccessful state')
-          else
-            return none
+          | none =>
+              if let some state' ← cabolReduceRunStepsMatchAppWhnf? stateFn stateArgs then
+                setRestart
+                return some (cabolMkIsSuccessful state')
+              else if let some state' := cabolReduceRunStepsApp? stateFn stateArgs then
+                setRestart
+                return some (cabolMkIsSuccessful state')
+              else if let some state' ← cabolReduceRunStepsReturnWhnfApp? stateFn stateArgs then
+                setRestart
+                return some (cabolMkIsSuccessful state')
+              else if let some state' ← getUnfoldFunDef? stateFn stateArgs then
+                setRestart
+                return some (cabolMkIsSuccessful state')
+              else
+                return none
   else
     return none
 

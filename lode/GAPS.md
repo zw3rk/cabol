@@ -373,9 +373,26 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > but it expanded the CEK `step` match into a much larger fuel-9728
 > expression instead of a small success state
 > (`/tmp/cabol-bank08-option-materializer-trace-300-20260719.log`, exit 0).
-> Do not retry theorem-local option/materializer simplification as closure;
-> Bank-08 still needs either a reviewed opt-in theorem-tail hook or an
-> optimizer-visible branch-local concrete option/CEK continuation reducer.
+> A narrower
+> `CabolBlaster.TheoremsOp2RunSteps32IfBound2OptionBranchTrace20260719`
+> copy then used only `simp [Except.pure, pure, Option.bind, Except.bind]`
+> plus `dsimp`; it rebuilt under the 300s cap and removed the option /
+> `Except` wrappers, leaving six raw
+> `runSteps default (State.Return ...) 9729` goals with 60 `HeadList`,
+> 48 `TailList`, 42 `NullList`, and 54 `EqualsData` occurrences
+> (`/tmp/cabol-bank08-option-branch-trace-300-20260719.log`). The
+> corresponding guarded runner hook for option-return/error state heads
+> compiles, and fresh CTF-01 `CabolBlaster.Optimize` plus
+> `CabolBlaster.Theorems` replays still pass (`Theorems` reports
+> `Valid`) in `/tmp/cabol-ctf01-option-return-hook-20260719` and
+> `/tmp/cabol-ctf01-option-return-hook-theorem-20260719`. It is not
+> Bank-08 closure: the preserved Bank-08 only-opt retry timed out under
+> 300s before `[bank08-runsteps-seen]` or final trace markers
+> (`/tmp/cabol-bank08-option-return-reducer-onlyopt-rerun-300-20260719.log`).
+> Do not retry theorem-local option/materializer simplification as
+> closure; Bank-08 still needs an earlier optimizer-visible split or a
+> reviewed theorem-tail handoff for the six raw return-state
+> continuations.
 > A fresh
 > Bank-09 replay in `/tmp/cabol-bank09-structural-full-20260717`
 > likewise rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then
