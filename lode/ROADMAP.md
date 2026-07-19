@@ -382,6 +382,15 @@ the actionable implementation shape is a state-valued, fuel-accounting
 `State.Return`/value-map scanner that returns smaller `runSteps` states.
 Do not land direct success shortcuts or broad reducer-limit changes
 without cheaper trace movement first.
+A follow-up return-like bounded reducer scratch in
+`/tmp/cabol-bank00-return-scan-20260719/bank-00-core-invariant.blaster`
+compiled, but the exercising `blaster (only-optimize: 1); trace_state;
+admit` copy timed out under 420s after prep-CEK `Prepared`, before trace
+emission. A non-optimizer trace still matched the current four
+`runSteps default` / `State.Return` goals and value-map/list pressure. Do
+not spend another slot on generic limit selection; the next useful
+Bank-00 hook must consume a selected branch-local continuation into a
+smaller `runSteps` state.
 Fresh
 Bank-01, Bank-07, and Bank-10 replays under the same structural mapper
 profile in `/tmp/cabol-bank01-structural-full-20260717`,

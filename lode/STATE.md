@@ -3707,6 +3707,23 @@ from the current boundary: 7,861 lines, four `runSteps default` /
 sixteen each of `HeadList` / `TailList` / `NullList`. The patch was not
 landed. Do not retry a generic WHNF direct-`runSteps` fallback for
 Bank-00 without a lower trace showing boundary movement.
+A same-day return-like bounded reducer scratch in
+`/tmp/cabol-bank00-return-scan-20260719/bank-00-core-invariant.blaster`
+raised the local reduction limit only when the `runSteps` state was
+already visibly `State.Return`-like, including transparent `IfThenElse`
+branches. The patched `OptimizeApp` compiled. A plain trace copy without
+optimizer execution rebuilt and matched the current boundary
+(`/tmp/cabol-bank00-return-scan-trace-20260719.log`, exit 0): 7,918
+lines, four `runSteps default` / `State.Return`, sixteen `UnMapData`,
+sixty-eight `EqualsData`, twelve `EqualsInteger`, four
+`LessThanEqualsInteger`, and sixteen each of `HeadList` / `TailList` /
+`NullList`. The exercising copy with `blaster (only-optimize: 1);
+trace_state; admit` timed out under a 420s cap after prep-CEK
+`Prepared`, before trace emission, and produced no theorem artifact
+(`/tmp/cabol-bank00-return-scan-onlyopt-20260719.log`). The patch was not
+landed. Keep the next attempt narrower than limit selection: a
+branch-local scanner that actually consumes selected `State.Return`
+value-map frames into smaller `runSteps` states.
 
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`

@@ -365,6 +365,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `HeadList` / `TailList` / `NullList`. The patch was not landed; keep
 > Bank-00 away from generic WHNF direct-`runSteps` fallback work unless a
 > lower trace first proves movement.
+> A later same-day return-like bounded reducer scratch in
+> `/tmp/cabol-bank00-return-scan-20260719/bank-00-core-invariant.blaster`
+> compiled, but the exercising `blaster (only-optimize: 1); trace_state;
+> admit` copy timed out under 420s after prep-CEK `Prepared`, before trace
+> emission. A non-optimizer trace still matched the same four raw
+> `runSteps default` / `State.Return` goals plus the same value-map/list
+> pressure. Do not retry generic limit-selection patches; the remaining
+> Bank-00 blocker is a branch-local `State.Return` value-map scanner that
+> returns smaller `runSteps` states.
 > Fresh Bank-01, Bank-07, and Bank-10 replays under the same structural
 > mapper profile in `/tmp/cabol-bank01-structural-full-20260717`,
 > `/tmp/cabol-bank07-structural-full-20260717`, and
