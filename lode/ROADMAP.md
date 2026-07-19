@@ -105,7 +105,13 @@ A 2026-07-18/19 worktree audit found no missed Blaster patch stack:
 `audit/2026-06-17-findings` checkout, while the detached `/private/tmp`
 worktrees are prunable dead entries; the active checkout is
 `/Users/angerman/Projects/zw3rk/cabol` on
-`audit/2026-06-17-findings`. The same pass rejected three more
+`audit/2026-06-17-findings`. A 2026-07-19 follow-up checked the dirty
+`/Users/angerman/Projects/zw3rk/cabol-midnight-zkir` sibling: its
+Blaster-adjacent diff is Midnight target plumbing and mechanical
+`COMPILER-TARGET. CARDANO-UPLC-V3.` annotations, and the only semantic
+`src/blaster_gen.ml` usage-kind hunk is already present in the active
+checkout. There is no missed Blaster proof or runner patch to port from
+that sibling. The same pass rejected three more
 Bank-08 shortcuts at the six `runSteps default (State.Return ... HeadList)
 9753` goals: direct `runSteps Return HeadList` to
 `cabolContinueValueSuccessWhnf?` still timed out after 420s, despite an
