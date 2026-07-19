@@ -208,14 +208,21 @@ scratch-only unfold burst rebuilt in 46s and moved the frontier again to
 six fuel-9729 goals headed by `BuiltinFunctions.List.headList` over the
 concrete serialized input `ConstDataList`, returning through the existing
 builtin-frame stack on `some V` or `State.Error` on `none`
-(`/tmp/cabol-bank08-extra-unfold24-trace-300-20260719.log`). The
+(`/tmp/cabol-bank08-extra-unfold24-trace-300-20260719.log`). A final
+theorem-local `headList`/`PlutusCore.List.headList`/`tryCatchSome` plus
+`Except.pure` simplification probe also rebuilt in 46s and fired six
+`[bank08-after-except-pure-simp]` markers, but left the same six
+fuel-9729 goals with `State.Return`/`State.Error` option branches and an
+inner `pure (toData firstInput)` / `Except.ok` match
+(`/tmp/cabol-bank08-except-pure-simp-trace-300-20260719.log`). The
 optimizer-marker retry emitted zero `[bank08-runsteps-seen]` /
 `[bank08-headlist-candidate]` hits before its 300s cap
 (`/tmp/cabol-bank08-marker-onlyopt-300-20260719.log`), and the generated
 theorem writer has no existing per-case proof-tail hook. Do not add a
-global extra-unfold theorem tail; the next Bank-08 code slot should be a
-reviewed, opt-in theorem-tail hook or a branch-local reducer for the
-concrete `headList` option/CEK continuation.
+global extra-unfold theorem tail or retry standalone theorem-local
+`headList`/`Except` simplification; the next Bank-08 code slot should be
+a reviewed, opt-in theorem-tail hook or a branch-local reducer for the
+concrete option/CEK continuation.
 A same-day Bank-10 Step78 scratch in
 `/tmp/cabol-bank10-step78-20260718/bank-10-transfer.blaster` moved the
 Step66 boundary to a concrete

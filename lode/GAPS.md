@@ -258,13 +258,20 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > fuel-9729 goals headed by `BuiltinFunctions.List.headList` over the
 > concrete serialized input `ConstDataList`, with the current continuation
 > still branching to `State.Return ... V` or `State.Error`
-> (`/tmp/cabol-bank08-extra-unfold24-trace-300-20260719.log`). The
+> (`/tmp/cabol-bank08-extra-unfold24-trace-300-20260719.log`). A final
+> theorem-local `headList`/`PlutusCore.List.headList`/`tryCatchSome` plus
+> `Except.pure` simplification probe also rebuilt in 46s and fired six
+> `[bank08-after-except-pure-simp]` markers, but left the same six
+> fuel-9729 goals with `State.Return`/`State.Error` option branches and an
+> inner `pure (toData firstInput)` / `Except.ok` match
+> (`/tmp/cabol-bank08-except-pure-simp-trace-300-20260719.log`). The
 > optimizer-marker retry emitted zero `[bank08-runsteps-seen]` /
 > `[bank08-headlist-candidate]` hits before its 300s cap
 > (`/tmp/cabol-bank08-marker-onlyopt-300-20260719.log`). Do not add global
-> theorem-tail unfolds; Bank-08 still needs either a reviewed opt-in
-> theorem-tail hook or a branch-local concrete `headList` option/CEK
-> continuation reducer. A fresh
+> theorem-tail unfolds or retry standalone theorem-local `headList` /
+> `Except` simplification; Bank-08 still needs either a reviewed opt-in
+> theorem-tail hook or a branch-local concrete option/CEK continuation
+> reducer. A fresh
 > Bank-09 replay in `/tmp/cabol-bank09-structural-full-20260717`
 > likewise rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then
 > timed out only in `CabolBlaster.Theorems` after the 1200s cap with no
