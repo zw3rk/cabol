@@ -1304,10 +1304,17 @@ assert_contains "$proof_fastpath_opt_app" "else if let some reduced := cabolRedu
 assert_contains "$proof_fastpath_opt_app" "some (cabolMkRunSteps semantics state' fuel)"
 assert_contains "$proof_fastpath_opt_app" "if let some e := cabolReduceRunStepsApp? f args then return e"
 assert_contains "$proof_fastpath_opt_app" "def cabolNormalizeCekDataValue?"
+assert_contains "$proof_fastpath_opt_app" "def cabolNormalizeCekDataListValue?"
 assert_contains "$proof_fastpath_opt_app" "private def cabolStackConsumesConstructorData?"
 assert_contains "$proof_fastpath_opt_app" $'cabolHasHead b cabolBuiltinFunUnConstrDataName ||\n            cabolHasHead b cabolBuiltinFunUnMapDataName ||\n            cabolHasHead b cabolBuiltinFunUnListDataName'
+assert_contains "$proof_fastpath_opt_app" "private def cabolStackConsumesListData?"
+assert_contains "$proof_fastpath_opt_app" $'cabolHasHead b cabolBuiltinFunHeadListName ||\n            cabolHasHead b cabolBuiltinFunTailListName ||\n            cabolHasHead b cabolBuiltinFunNullListName'
+assert_contains "$proof_fastpath_opt_app" "def cabolNormalizeCekDataListValueForStack?"
 assert_contains "$proof_fastpath_opt_app" "if cabolStackConsumesConstructorData? stack then"
 assert_contains "$proof_fastpath_opt_app" "match ← cabolNormalizeCekDataValue? value with"
+assert_contains "$proof_fastpath_opt_app" "match ← cabolNormalizeCekDataListValueForStack? stack value with"
+assert_contains "$proof_fastpath_opt_app" "match ← cabolNormalizeCekDataListValueForStack? stackNorm value' with"
+assert_contains "$proof_fastpath_opt_app" "match ← cabolNormalizeCekDataListValueForStack? stack'' value' with"
 assert_contains "$proof_fastpath_opt_app" "def cabolReduceRunStepsReturnWhnfApp?"
 assert_contains "$proof_fastpath_opt_app" "if let some e ← cabolReduceRunStepsReturnWhnfApp? f args then return e"
 assert_contains "$proof_fastpath_opt_app" "if let some e := cabolReduceListBuiltinFunctionApp? f args then return e"

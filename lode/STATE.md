@@ -92,6 +92,32 @@
 > patched dependencies, `Spec`, prep-CEK `Prepared`, and `Obligations`, then
 > timed out only in `CabolBlaster.Theorems` after the 1200s cap. Treat this
 > as reusable CEK normalization support, not Bank-08 closure.
+> A follow-up runner patch now also normalizes CEK `ConstDataList` values
+> produced by known TxInfo data-list mappers when the next stack frame
+> consumes list data (`HeadList`, `TailList`, or `NullList`). The hook is
+> intentionally stack-guarded and reuses the public structural
+> `txInfoInputsToListData` / `txInfoOutputsToListData` reducer. A fresh
+> focused CTF-01 Nix replay in
+> `/tmp/cabol-ctf01-txinfo-list-value-normalizer-20260719` rebuilt generated
+> source, prep-CEK `Prepared`, `Obligations`, `CabolBlaster.Theorems`
+> (`Valid`, 1.5s), and diagnostics. A fresh Bank-10 replay in
+> `/tmp/cabol-bank10-txinfo-list-value-normalizer-proof-20260719` rebuilt
+> generated source, patched dependencies, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` after the
+> 1200s cap with no `Theorems.olean`; the generated profile remains
+> nonrecursive at 121,957 bytes / 1,487 lines / 203 builtins. The matching
+> scratch trace
+> `/tmp/cabol-bank10-txinfo-list-value-trace-420-20260719b.log` reduces the
+> previous direct CEK frontier to six high-level `isSuccessful (prop ...)`
+> branches with no `runSteps default`, `State.Return`,
+> `ifBoundOtherwiseError`, `UnMapData`, `EqualsData`, `HeadList`,
+> `TailList`, or `NullList` markers. A direct theorem-tail prop-unfold
+> diagnostic
+> `/tmp/cabol-bank10-prop-unfold-trace-300-20260719.log` expands back into
+> six `cabolRunDataListOpResidual 9790` goals with `EqualsData` and list
+> builtins, so the next Bank-10 hook remains Blaster residual
+> normalization, not generated theorem-tail `simp`. Treat this as reusable
+> CEK TxInfo list-value normalization support, not Bank-10 closure.
 > A later 2026-07-18 theorem-generator pass emits transparent bounded
 > spending own-input and own-datum facts only for multi-input theorems that
 > use indexed input, `CURRENT-DATUM`, or `CURRENT-SPENDING-UTXO`

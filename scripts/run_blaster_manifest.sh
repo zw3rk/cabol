@@ -1249,7 +1249,10 @@ patch_proof_fastpath() {
      grep -qF "def cabolKnownToDataTxOutValue?" "$opt_app" && \
      grep -qF "def cabolKnownToDataTxInInfoResolvedValue?" "$opt_app" && \
      grep -qF "def cabolNormalizeCekDataValue?" "$opt_app" && \
+     grep -qF "def cabolNormalizeCekDataListValue?" "$opt_app" && \
      grep -qF "def cabolStackConsumesConstructorData?" "$opt_app" && \
+     grep -qF "def cabolStackConsumesListData?" "$opt_app" && \
+     grep -qF "def cabolNormalizeCekDataListValueForStack?" "$opt_app" && \
      grep -qF "def cabolKnownDataMapPairs?" "$opt_app" && \
      grep -qF "def cabolTermSecondConstrFieldSource?" "$opt_app" && \
      grep -qF "def cabolTermKnownTxOutValueData?" "$opt_app" && \
@@ -1298,8 +1301,11 @@ patch_proof_fastpath() {
      grep -qF "private partial def cabolContinueValueSuccess?" "$opt_app" && \
      grep -qF "private partial def cabolContinueValueSuccessWhnf?" "$opt_app" && \
      grep -qF "cabolContinueValueSuccess? eqs remaining stack value" "$opt_app" && \
+     grep -qF "match ← cabolNormalizeCekDataListValueForStack? stackNorm value' with" "$opt_app" && \
+     grep -qF "match ← cabolNormalizeCekDataListValueForStack? stack'' value' with" "$opt_app" && \
      grep -qF "if let some state' ← cabolReduceRunStepsMatchAppWhnf? stateFn stateArgs then" "$opt_app" && \
      grep -qF "else if let some state' ← cabolReduceRunStepsReturnWhnfApp? stateFn stateArgs then" "$opt_app" && \
+     grep -qF "match ← cabolNormalizeCekDataListValueForStack? stack value with" "$opt_app" && \
      grep -qF "cabolRewriteNativeAssetAmountWithEqualityMap eqs lhsInt" "$opt_app" && \
      grep -qF "cabolFrameCaseScrutineeName" "$opt_app" && \
      grep -qF "let a := (← rewriteUsingEqualityMap? args[0]!).getD args[0]!" "$opt_app" && \
@@ -1360,7 +1366,10 @@ patch_proof_fastpath() {
      grep -qF "def cabolKnownToDataTxOutValue?" "$opt_app" || \
      grep -qF "def cabolKnownToDataTxInInfoResolvedValue?" "$opt_app" || \
      grep -qF "def cabolNormalizeCekDataValue?" "$opt_app" || \
+     grep -qF "def cabolNormalizeCekDataListValue?" "$opt_app" || \
      grep -qF "def cabolStackConsumesConstructorData?" "$opt_app" || \
+     grep -qF "def cabolStackConsumesListData?" "$opt_app" || \
+     grep -qF "def cabolNormalizeCekDataListValueForStack?" "$opt_app" || \
      grep -qF "def cabolKnownDataMapPairs?" "$opt_app" || \
      grep -qF "def cabolTermSecondConstrFieldSource?" "$opt_app" || \
      grep -qF "def cabolTermKnownTxOutValueData?" "$opt_app" || \
@@ -1409,8 +1418,11 @@ patch_proof_fastpath() {
      grep -qF "private partial def cabolContinueValueSuccess?" "$opt_app" || \
      grep -qF "private partial def cabolContinueValueSuccessWhnf?" "$opt_app" || \
      grep -qF "cabolContinueValueSuccess? eqs remaining stack value" "$opt_app" || \
+     grep -qF "match ← cabolNormalizeCekDataListValueForStack? stackNorm value' with" "$opt_app" || \
+     grep -qF "match ← cabolNormalizeCekDataListValueForStack? stack'' value' with" "$opt_app" || \
      grep -qF "if let some state' ← cabolReduceRunStepsMatchAppWhnf? stateFn stateArgs then" "$opt_app" || \
      grep -qF "else if let some state' ← cabolReduceRunStepsReturnWhnfApp? stateFn stateArgs then" "$opt_app" || \
+     grep -qF "match ← cabolNormalizeCekDataListValueForStack? stack value with" "$opt_app" || \
      grep -qF "cabolRewriteIntegerPairWithEqualityMap eqs lhsInt rhsInt" "$opt_app" || \
      grep -qF "cabolRewriteNativeAssetAmountWithEqualityMap eqs lhsInt" "$opt_app" || \
      grep -qF "cabolFrameCaseScrutineeName" "$opt_app" || \
@@ -3139,6 +3151,24 @@ def cabolNormalizeCekDataValue? (value : Expr) : TranslateEnvT (Option Expr) := 
         return none
   | none => return none
 
+def cabolNormalizeCekDataListValue? (value : Expr) : TranslateEnvT (Option Expr) := do
+  match cabolVConConst? value with
+  | some c =>
+      if cabolHasHead c cabolTermConstDataListName then
+        match c.getAppArgs[0]? with
+        | some xs =>
+            match ← cabolReduceKnownTxInfoDataListExpr? xs with
+            | some xs' =>
+                if exprEq xs' xs then
+                  return none
+                else
+                  return some (cabolMkVCon (cabolMkConstDataList xs'))
+            | none => return none
+        | none => return none
+      else
+        return none
+  | none => return none
+
 private def cabolFrameConsumesConstructorData? (frame : Expr) : Bool :=
   if cabolHasHead frame cabolFrameRightApplicationOfValueName then
     match frame.getAppArgs[0]? with
@@ -3157,6 +3187,32 @@ private def cabolStackConsumesConstructorData? (stack : Expr) : Bool :=
   match cabolExprListCons? stack with
   | some (frame, _) => cabolFrameConsumesConstructorData? frame
   | none => false
+
+private def cabolFrameConsumesListData? (frame : Expr) : Bool :=
+  if cabolHasHead frame cabolFrameRightApplicationOfValueName then
+    match frame.getAppArgs[0]? with
+    | some fn =>
+        match cabolVBuiltin? fn with
+        | some (b, _, _) =>
+            cabolHasHead b cabolBuiltinFunHeadListName ||
+            cabolHasHead b cabolBuiltinFunTailListName ||
+            cabolHasHead b cabolBuiltinFunNullListName
+        | none => false
+    | none => false
+  else
+    false
+
+private def cabolStackConsumesListData? (stack : Expr) : Bool :=
+  match cabolExprListCons? stack with
+  | some (frame, _) => cabolFrameConsumesListData? frame
+  | none => false
+
+def cabolNormalizeCekDataListValueForStack?
+    (stack value : Expr) : TranslateEnvT (Option Expr) := do
+  if cabolStackConsumesListData? stack then
+    cabolNormalizeCekDataListValue? value
+  else
+    return none
 
 private def cabolConstInteger? (value : Expr) : Option Expr :=
   match cabolVConConst? value with
@@ -5679,7 +5735,11 @@ partial def cabolWhnfReturnDispatchState? (state : Expr) : TranslateEnvT (Option
             | some (frame, rest) =>
                 let frameNorm ← cabolWhnfCekFrameDispatch frame
                 pure (cabolMkFrameListCons frameNorm rest)
-        let stateNorm := cabolMkStateReturn stackNorm value'
+        let valueNorm ←
+          match ← cabolNormalizeCekDataListValueForStack? stackNorm value' with
+          | some value'' => pure value''
+          | none => pure value'
+        let stateNorm := cabolMkStateReturn stackNorm valueNorm
         if exprEq stateNorm state then
           return none
         else
@@ -5879,7 +5939,11 @@ partial def cabolReduceRunStepsReturnWhnfApp?
                       (cabolMkStateReturn stack value') fuel)
                 | none => return none
               else
-                return none
+                match ← cabolNormalizeCekDataListValueForStack? stack value with
+                | some value' =>
+                    return some (cabolMkRunSteps semantics
+                      (cabolMkStateReturn stack value') fuel)
+                | none => return none
           | _, _ => return none
         else
           return none
@@ -6038,10 +6102,14 @@ private partial def cabolContinueValueSuccessWhnf?
           | some (frame, rest) =>
               let frame' ← cabolWhnfCekFrameDispatch frame
               pure (cabolMkFrameListCons frame' rest)
-      if exprEq stack'' stack && exprEq value' value then
+      let value'' ←
+        match ← cabolNormalizeCekDataListValueForStack? stack'' value' with
+        | some value'' => pure value''
+        | none => pure value'
+      if exprEq stack'' stack && exprEq value'' value then
         return none
       else
-        return cabolContinueValueSuccess? eqs remaining stack'' value'
+        return cabolContinueValueSuccess? eqs remaining stack'' value''
 
 private partial def cabolContinueValueSuccess
     (eqs : EqualityMap) (remaining stack value : Expr) : Expr :=
