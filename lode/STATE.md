@@ -251,6 +251,21 @@
 > is `isHaltState`, so the remaining bridge must be a semantically guarded
 > fuel-aware `runSteps`/`step` continuation reducer, not a theorem-local
 > option unfold or an unconditional return-state success rewrite.
+> A scratch copy in
+> `/tmp/cabol-bank10-runsteps-match-normalize-20260719` then tried the
+> narrow fuel-aware variant: after selecting a `runSteps.match_1` branch,
+> `cabolOptimizeSuccessState?` normalized that branch through the existing
+> `cabolReduceRunStepsApp?` before rebuilding `isSuccessful`. The patched
+> `OptimizeApp` compiled and
+> `CabolBlaster.TheoremsCurrentIfBoundLookupTrace20260719` rebuilt under a
+> 300s cap, but the trace stayed identical to the combined-reducer
+> baseline: 12 `State.Return`, zero `runSteps default`, zero
+> `ifBoundOtherwiseError`, zero `UnMapData`, 228 `UnConstrData`, 102
+> `SndPair`, 78 `TailList`, 102 `HeadList`, 66 `NullList`, 78
+> `EqualsData`, six `some V`, and six `isSuccessful`
+> (`/tmp/cabol-bank10-runsteps-match-normalize-trace-300-20260719.log`).
+> Do not promote runSteps-match result normalization alone; the exact
+> post-lookup `State.Return` frame/value-map branch remains the blocker.
 > A same-workspace 2026-07-18 Bank-04 corrected `.prop`
 > trace, `CabolBlaster.TheoremsBank04PropTrace20260718`, builds and
 > reaches six raw `runSteps default (State.Return ...) 9789` success

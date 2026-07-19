@@ -407,6 +407,17 @@ under 420s with no `.olean`
 Do not implement a raw-`State.Return` success shortcut; `isSuccessful` is
 `isHaltState`, so the next viable reducer has to remain under
 fuel-aware `runSteps`/`step` semantics.
+A later scratch copy in
+`/tmp/cabol-bank10-runsteps-match-normalize-20260719` normalized the
+selected `runSteps.match_1` branch through the existing
+`cabolReduceRunStepsApp?` before returning `isSuccessful`. It compiled and
+rebuilt the lookup trace
+(`/tmp/cabol-bank10-runsteps-match-normalize-trace-300-20260719.log`) but
+left the same counts as the combined-reducer baseline: 12 `State.Return`,
+zero `runSteps default`, zero `ifBoundOtherwiseError`, zero `UnMapData`,
+228 `UnConstrData`, 102 `SndPair`, 78 `TailList`, 102 `HeadList`, 66
+`NullList`, 78 `EqualsData`, six `some V`, and six `isSuccessful`. Do not
+spend the next Bank-10 slot on runSteps-match result normalization alone.
 A fresh Bank-09 replay in
 `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 prep-CEK `Prepared`, and `Obligations`, then timed out only in

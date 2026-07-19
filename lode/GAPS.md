@@ -210,6 +210,22 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > Because `isSuccessful` is `isHaltState`, do not paper over this with a
 > raw-`State.Return` success shortcut; the open blocker remains a
 > semantically guarded fuel-aware `runSteps`/`step` continuation reducer.
+> A later scratch copy in
+> `/tmp/cabol-bank10-runsteps-match-normalize-20260719` tried the narrower
+> fuel-aware shape by normalizing the selected `runSteps.match_1` branch
+> through the existing `cabolReduceRunStepsApp?` reducer before rebuilding
+> `isSuccessful`. `OptimizeApp` compiled, and
+> `CabolBlaster.TheoremsCurrentIfBoundLookupTrace20260719` rebuilt under a
+> 300s cap, but the trace counts were identical to
+> `/tmp/cabol-bank10-current-combined-reducers-trace-300-20260719.log`: 12
+> `State.Return`, zero `runSteps default`, zero `ifBoundOtherwiseError`,
+> zero `UnMapData`, 228 `UnConstrData`, 102 `SndPair`, 78 `TailList`,
+> 102 `HeadList`, 66 `NullList`, 78 `EqualsData`, six `some V`, and six
+> `isSuccessful`
+> (`/tmp/cabol-bank10-runsteps-match-normalize-trace-300-20260719.log`).
+> Do not promote runSteps-match result normalization alone; the exact
+> post-lookup `State.Return` frame/value-map branch still has to be
+> consumed earlier or more specifically.
 > A same-day proof-profile patch rewrites selected CardanoLedgerApi
 > V1/V2/V3 TxInfo/context `Recursor.map` list mappers into equivalent
 > structural recursion under prep-CEK/proof-fastpath patching.
