@@ -40,6 +40,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > builds
 > `CabolBlaster.Optimize`, but the warmed `CabolBlaster.Theorems` replay
 > still times out after the full 1200s cap with no `Theorems.olean`.
+> The runner now also productizes `cabolReduceOptionCasesOnApp?`, a guarded
+> `Option.casesOn` reducer whose discriminator is already known or becomes
+> known through the existing list/eval builtin reducers. A fresh focused
+> CTF-01 Nix replay in `/tmp/cabol-ctf01-option-cases-20260719` rebuilt
+> generated source, prep-CEK `Prepared`, `Obligations`,
+> `CabolBlaster.Theorems` (`Valid`), and diagnostics. A fresh Bank-08 replay
+> in `/tmp/cabol-bank08-option-cases-20260719` rebuilt generated source,
+> patched dependencies, `Spec`, prep-CEK `Prepared`, `Obligations`, and
+> diagnostics, then timed out only in `CabolBlaster.Theorems` after the
+> 1200s cap. This is reusable proof-shape support, not closure for Bank-08
+> or any other open bank theorem.
 > A follow-up 2026-07-18 generated-theorem pass exposes bounded
 > multi-input spending own-input and own-datum facts only for theorem shapes
 > that need them. Bank-10 keeps those facts and the preserved
@@ -124,10 +135,11 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`/tmp/cabol-bank10-current-option-cases-optimize-300-20260719.log`), and
 > `CabolBlaster.TheoremsCurrentIfBoundLookupBlaster20260719` still timed out
 > under 420s with no `.olean`
-> (`/tmp/cabol-bank10-current-option-cases-blaster-420-20260719.log`). Do not
-> productize the option/list-match hook without a focused CTF-01 `Valid` replay
-> and concrete Bank-10 trace/proof movement; the remaining bridge is still the
-> branch-local `State.Return` frame/value-map traversal after the lookup.
+> (`/tmp/cabol-bank10-current-option-cases-blaster-420-20260719.log`). This
+> ruled out option/list matching as Bank-10 closure. The later landed
+> option-case reducer is reusable normalization only; the remaining bridge is
+> still the branch-local `State.Return` frame/value-map traversal after the
+> lookup.
 > A forced rebuild of the lookup trace against the same scratch dependency
 > state, including the option/list reducer and the scratch TxIn
 > credential-prefix reducer, completed in 116s but produced identical

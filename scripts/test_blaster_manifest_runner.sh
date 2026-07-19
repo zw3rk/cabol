@@ -1187,6 +1187,10 @@ assert_contains "$proof_fastpath_opt_app" "if cabolHasHead f cabolBuiltinFunctio
 assert_contains "$proof_fastpath_opt_app" "cabolHasHead f cabolBuiltinFunctionsListNullListName"
 assert_contains "$proof_fastpath_opt_app" "mkConst cabolBuiltinFunNullListName"
 assert_contains "$proof_fastpath_opt_app" "some (cabolOptionSomeCekValue result)"
+assert_contains "$proof_fastpath_opt_app" "partial def cabolReduceOptionCasesOnApp?"
+assert_contains "$proof_fastpath_opt_app" 'cabolHasHead f ``Option.casesOn && args.size == 5'
+assert_contains "$proof_fastpath_opt_app" "cabolReduceKnownOptionDiscriminator? discr"
+assert_contains "$proof_fastpath_opt_app" "cabolReduceOptionCasesOnApp? stateFn stateArgs"
 assert_contains "$proof_fastpath_opt_app" 'Expr.const ``OfNat.ofNat'
 assert_contains "$proof_fastpath_opt_app" 'if cabolHasHead ty ``Nat then some n else none'
 assert_contains "$proof_fastpath_opt_app" "Expr.mdata _ body => cabolNatLit? body"
@@ -1299,6 +1303,7 @@ assert_contains "$proof_fastpath_opt_app" "else if let some reduced := cabolRedu
 assert_contains "$proof_fastpath_opt_app" "some (cabolMkRunSteps semantics state' fuel)"
 assert_contains "$proof_fastpath_opt_app" "if let some e := cabolReduceRunStepsApp? f args then return e"
 assert_contains "$proof_fastpath_opt_app" "if let some e := cabolReduceListBuiltinFunctionApp? f args then return e"
+assert_contains "$proof_fastpath_opt_app" "if let some e := cabolReduceOptionCasesOnApp? f args then return e"
 assert_contains "$proof_fastpath_opt_app" "if let some e := cabolReduceEvaluateBuiltinFunctionMatchApp? f args then return e"
 assert_contains "$proof_fastpath_opt_app" "if let some e := cabolReduceEvalBuiltinApp? f args then return e"
 assert_contains "$proof_fastpath_opt_app" "if let some e ← cabolReduceKnownTxInfoDataListApp? f args then return e"
@@ -1410,6 +1415,7 @@ assert_contains "$proof_fastpath_basic" "if let some r ← cabolReduceRunStepsMa
 assert_contains "$proof_fastpath_basic" "if let some r := cabolReduceStepApp? f ras then"
 assert_contains "$proof_fastpath_basic" "if let some r ← cabolReduceStepMatchAppWhnf? f ras then"
 assert_contains "$proof_fastpath_basic" "if let some r := cabolReduceListBuiltinFunctionApp? f ras then"
+assert_contains "$proof_fastpath_basic" "if let some r := cabolReduceOptionCasesOnApp? f ras then"
 assert_contains "$proof_fastpath_basic" "if let some r := cabolReduceEvaluateBuiltinFunctionMatchApp? f ras then"
 assert_contains "$proof_fastpath_basic" "if let some r := cabolReduceEvalBuiltinApp? f ras then"
 assert_contains "$proof_fastpath_basic" "if let some r := cabolReduceKnownCaseApp? f ras then"
@@ -1425,9 +1431,10 @@ assert_contains "$proof_fastpath_basic" "else if let some r ← cabolReduceRunSt
 assert_contains "$proof_fastpath_basic" "else if let some r := cabolReduceStepApp? f args then"
 assert_contains "$proof_fastpath_basic" "else if let some r ← cabolReduceStepMatchAppWhnf? f args then"
 assert_contains "$proof_fastpath_basic" "else if let some r := cabolReduceListBuiltinFunctionApp? f args then"
+assert_contains "$proof_fastpath_basic" "else if let some r := cabolReduceOptionCasesOnApp? f args then"
 assert_contains "$proof_fastpath_basic" "else if let some r := cabolReduceEvaluateBuiltinFunctionMatchApp? f args then"
 assert_contains "$proof_fastpath_basic" "else if let some r := cabolReduceEvalBuiltinApp? f args then"
-assert_contains "$proof_fastpath_basic" $'else if let some r := cabolReduceListBuiltinFunctionApp? f args then\n           optimizeExprAux (.InitOptimizeExpr r :: xs)\n         else if let some r := cabolReduceEvaluateBuiltinFunctionMatchApp? f args then\n           optimizeExprAux (.InitOptimizeExpr r :: xs)\n         else if let some r := cabolReduceEvalBuiltinApp? f args then\n           optimizeExprAux (.InitOptimizeExpr r :: xs)\n         else if let some r ← cabolReduceStepMatchAppWhnf? f args then\n           optimizeExprAux (.InitOptimizeExpr r :: xs)\n         else if let some r := cabolReduceStepApp? f args then\n           optimizeExprAux (.InitOptimizeExpr r :: xs)\n         else if let some r ← cabolReduceRunStepsMatchAppWhnf? f args then\n           optimizeExprAux (.InitOptimizeExpr r :: xs)\n         else if let some r := cabolReduceRunStepsApp? f args then\n           optimizeExprAux (.InitOptimizeExpr r :: xs)\n         else if let some re ← reduceApp? f args then'
+assert_contains "$proof_fastpath_basic" $'else if let some r := cabolReduceListBuiltinFunctionApp? f args then\n           optimizeExprAux (.InitOptimizeExpr r :: xs)\n         else if let some r := cabolReduceOptionCasesOnApp? f args then\n           optimizeExprAux (.InitOptimizeExpr r :: xs)\n         else if let some r := cabolReduceEvaluateBuiltinFunctionMatchApp? f args then\n           optimizeExprAux (.InitOptimizeExpr r :: xs)\n         else if let some r := cabolReduceEvalBuiltinApp? f args then\n           optimizeExprAux (.InitOptimizeExpr r :: xs)\n         else if let some r ← cabolReduceStepMatchAppWhnf? f args then\n           optimizeExprAux (.InitOptimizeExpr r :: xs)\n         else if let some r := cabolReduceStepApp? f args then\n           optimizeExprAux (.InitOptimizeExpr r :: xs)\n         else if let some r ← cabolReduceRunStepsMatchAppWhnf? f args then\n           optimizeExprAux (.InitOptimizeExpr r :: xs)\n         else if let some r := cabolReduceRunStepsApp? f args then\n           optimizeExprAux (.InitOptimizeExpr r :: xs)\n         else if let some re ← reduceApp? f args then'
 assert_contains "$proof_fastpath_basic" "else if let some r := cabolReduceKnownCaseApp? f args then"
 assert_contains "$proof_fastpath_basic" "else if let some r ← cabolReduceKnownEncodedCaseApp? f args then"
 assert_contains "$proof_fastpath_basic" "else if cabolKeepTxInfoSerializationAppCompact? f args then"

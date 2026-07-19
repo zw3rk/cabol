@@ -66,6 +66,18 @@
 > (`/tmp/cabol-bank10-list-reducer-current-theorems-1200-20260718.log`).
 > This is reusable proof-shape support only; no open bank theorem gate is
 > closed by it.
+> A follow-up runner patch now also productizes
+> `cabolReduceOptionCasesOnApp?`, reducing `Option.casesOn` when the
+> discriminator is already known or becomes known through the existing
+> list/eval builtin reducers. It was proof-smoked by a fresh focused CTF-01
+> Nix replay in `/tmp/cabol-ctf01-option-cases-20260719`, which rebuilt
+> generated source, prep-CEK `Prepared`, `Obligations`,
+> `CabolBlaster.Theorems` (`Valid`), and diagnostics. A fresh Bank-08 replay
+> in `/tmp/cabol-bank08-option-cases-20260719` rebuilt generated source,
+> patched dependencies, `Spec`, prep-CEK `Prepared`, `Obligations`, and a
+> separate diagnostics target, then timed out only in
+> `CabolBlaster.Theorems` after the 1200s cap. Treat the option-case reducer
+> as reusable proof-shape support, not Bank-08 closure.
 > A later 2026-07-18 theorem-generator pass emits transparent bounded
 > spending own-input and own-datum facts only for multi-input theorems that
 > use indexed input, `CURRENT-DATUM`, or `CURRENT-SPENDING-UTXO`
@@ -164,10 +176,10 @@
 > (`/tmp/cabol-bank10-current-option-cases-optimize-300-20260719.log`), and
 > `CabolBlaster.TheoremsCurrentIfBoundLookupBlaster20260719` still timed out
 > under 420s with no `.olean`
-> (`/tmp/cabol-bank10-current-option-cases-blaster-420-20260719.log`). Do not
-> productize the option/list-match hook without a focused CTF-01 `Valid` replay
-> and concrete Bank-10 trace/proof movement; the remaining bridge is still the
-> branch-local `State.Return` frame/value-map traversal after the lookup.
+> (`/tmp/cabol-bank10-current-option-cases-blaster-420-20260719.log`). This
+> ruled out treating option/list matching as Bank-10 closure. The later
+> landed reducer is reusable normalization only; the remaining bridge is still
+> the branch-local `State.Return` frame/value-map traversal after the lookup.
 > A follow-up forced rebuild of
 > `CabolBlaster.TheoremsCurrentIfBoundLookupTrace20260719` against the same
 > scratch dependency state, including the option/list reducer and the

@@ -1287,6 +1287,7 @@ patch_proof_fastpath() {
      grep -qF "def cabolReduceEvalBuiltinApp?" "$opt_app" && \
      grep -qF "def cabolBuiltinFunctionsListNullListName" "$opt_app" && \
      grep -qF "def cabolReduceListBuiltinFunctionApp?" "$opt_app" && \
+     grep -qF "def cabolReduceOptionCasesOnApp?" "$opt_app" && \
      grep -qF "cabolHasHead f cabolBuiltinFunctionsListNullListName" "$opt_app" && \
      grep -qF "mkConst cabolBuiltinFunNullListName" "$opt_app" && \
      grep -qF "cabolBoundedValueOfAssetNullListSuccess? eqs remaining stack xs" "$opt_app" && \
@@ -1319,6 +1320,8 @@ patch_proof_fastpath() {
      grep -qF "cabolReduceEvalBuiltinApp? f ras" "$basic" && \
      grep -qF "cabolReduceListBuiltinFunctionApp? f args" "$basic" && \
      grep -qF "cabolReduceListBuiltinFunctionApp? f ras" "$basic" && \
+     grep -qF "cabolReduceOptionCasesOnApp? f args" "$basic" && \
+     grep -qF "cabolReduceOptionCasesOnApp? f ras" "$basic" && \
      grep -qF "cabolReduceIfBoundOtherwiseErrorApp? f args" "$basic" && \
      grep -qF "cabolReduceIfBoundOtherwiseErrorApp? f ras" "$basic" && \
      grep -qF "cabolOptimizeSuccessStateSimplified? f args" "$basic" && \
@@ -1389,6 +1392,7 @@ patch_proof_fastpath() {
      grep -qF "def cabolReduceEvalBuiltinApp?" "$opt_app" || \
      grep -qF "def cabolBuiltinFunctionsListNullListName" "$opt_app" || \
      grep -qF "def cabolReduceListBuiltinFunctionApp?" "$opt_app" || \
+     grep -qF "def cabolReduceOptionCasesOnApp?" "$opt_app" || \
      grep -qF "cabolHasHead f cabolBuiltinFunctionsListNullListName" "$opt_app" || \
      grep -qF "mkConst cabolBuiltinFunNullListName" "$opt_app" || \
      grep -qF "cabolBoundedValueOfAssetNullListSuccess? eqs remaining stack xs" "$opt_app" || \
@@ -1422,6 +1426,8 @@ patch_proof_fastpath() {
      grep -qF "cabolReduceEvalBuiltinApp? f ras" "$basic" || \
      grep -qF "cabolReduceListBuiltinFunctionApp? f args" "$basic" || \
      grep -qF "cabolReduceListBuiltinFunctionApp? f ras" "$basic" || \
+     grep -qF "cabolReduceOptionCasesOnApp? f args" "$basic" || \
+     grep -qF "cabolReduceOptionCasesOnApp? f ras" "$basic" || \
      grep -qF "cabolReduceIfBoundOtherwiseErrorApp? f args" "$basic" || \
      grep -qF "cabolReduceIfBoundOtherwiseErrorApp? f ras" "$basic" || \
      grep -qF "cabolOptimizeSuccessStateSimplified? f args" "$basic" || \
@@ -5262,6 +5268,44 @@ partial def cabolReduceEvalBuiltinApp? (f : Expr) (args : Array Expr) : Option E
   else
     none
 
+private partial def cabolKnownOptionCekValue? (e : Expr) : Option (Option Expr) :=
+  if cabolHasHead e ``Option.none then
+    some none
+  else if cabolHasHead e ``Option.some then
+    match e.getAppArgs[1]? with
+    | some value => some (some value)
+    | none => none
+  else
+    none
+
+private partial def cabolReduceKnownOptionDiscriminator? (e : Expr) : Option Expr :=
+  match cabolKnownOptionCekValue? e with
+  | some _ => some e
+  | none =>
+      let (f, args) := getAppFnWithArgs e
+      match cabolReduceListBuiltinFunctionApp? f args with
+      | some reduced => some reduced
+      | none => cabolReduceEvalBuiltinApp? f args
+
+partial def cabolReduceOptionCasesOnApp? (f : Expr) (args : Array Expr) : Option Expr :=
+  if cabolHasHead f ``Option.casesOn && args.size == 5 then
+    match args[2]?, args[3]?, args[4]? with
+    | some discr, some onNone, some onSome =>
+        match cabolReduceKnownOptionDiscriminator? discr with
+        | none => none
+        | some discr' =>
+            match cabolKnownOptionCekValue? discr' with
+            | some none => some onNone
+            | some (some value) => some (headBeta' (mkApp onSome value))
+            | none =>
+                if exprEq discr' discr then
+                  none
+                else
+                  some (mkAppN f (args.set! 2 discr'))
+    | _, _, _ => none
+  else
+    none
+
 private partial def cabolApplyBuiltinState?
     (semantics stack fn value : Expr) : Option Expr :=
   match cabolVBuiltin? fn with
@@ -5675,7 +5719,10 @@ partial def cabolReduceRunStepsStateHeadApp? (state : Expr) : Option Expr :=
   let (stateFn, stateArgs) := getAppFnWithArgs state
   match cabolReduceIfBoundOtherwiseErrorApp? stateFn stateArgs with
   | some reduced => some reduced
-  | none => cabolReduceCekArgGuardApp? stateFn stateArgs
+  | none =>
+      match cabolReduceCekArgGuardApp? stateFn stateArgs with
+      | some reduced => some reduced
+      | none => cabolReduceOptionCasesOnApp? stateFn stateArgs
 
 partial def cabolReduceRunStepsMatchAppWhnf?
     (f : Expr) (args : Array Expr) : TranslateEnvT (Option Expr) := do
@@ -6449,6 +6496,7 @@ opt_app = replace_once(
   if let some e := cabolReduceCekArgGuardApp? f args then return e
   if let some e := cabolReduceIfBoundOtherwiseErrorApp? f args then return e
   if let some e := cabolReduceListBuiltinFunctionApp? f args then return e
+  if let some e := cabolReduceOptionCasesOnApp? f args then return e
   if let some e := cabolReduceEvaluateBuiltinFunctionMatchApp? f args then return e
   if let some e := cabolReduceEvalBuiltinApp? f args then return e
   if let some e ← cabolReduceStepMatchAppWhnf? f args then return e
@@ -6473,6 +6521,8 @@ basic_init_new = """             -- check if f is a lambda term
              if let some r := cabolReduceIfBoundOtherwiseErrorApp? f ras then
                optimizeExprAux (.InitOptimizeExpr r :: i_stack)
              else if let some r := cabolReduceListBuiltinFunctionApp? f ras then
+               optimizeExprAux (.InitOptimizeExpr r :: i_stack)
+             else if let some r := cabolReduceOptionCasesOnApp? f ras then
                optimizeExprAux (.InitOptimizeExpr r :: i_stack)
              else if let some r := cabolReduceEvaluateBuiltinFunctionMatchApp? f ras then
                optimizeExprAux (.InitOptimizeExpr r :: i_stack)
@@ -6509,6 +6559,8 @@ basic_init_fixture_new = """          -- check if f is a lambda term
           if let some r := cabolReduceIfBoundOtherwiseErrorApp? f ras then
             optimizeExprAux (.InitOptimizeExpr r :: i_stack)
           else if let some r := cabolReduceListBuiltinFunctionApp? f ras then
+            optimizeExprAux (.InitOptimizeExpr r :: i_stack)
+          else if let some r := cabolReduceOptionCasesOnApp? f ras then
             optimizeExprAux (.InitOptimizeExpr r :: i_stack)
           else if let some r := cabolReduceEvaluateBuiltinFunctionMatchApp? f ras then
             optimizeExprAux (.InitOptimizeExpr r :: i_stack)
@@ -6555,6 +6607,8 @@ basic = replace_once(
            optimizeExprAux (.InitOptimizeExpr r :: xs)
          else if let some r := cabolReduceListBuiltinFunctionApp? f args then
            optimizeExprAux (.InitOptimizeExpr r :: xs)
+         else if let some r := cabolReduceOptionCasesOnApp? f args then
+           optimizeExprAux (.InitOptimizeExpr r :: xs)
          else if let some r := cabolReduceEvaluateBuiltinFunctionMatchApp? f args then
            optimizeExprAux (.InitOptimizeExpr r :: xs)
          else if let some r := cabolReduceEvalBuiltinApp? f args then
@@ -6598,6 +6652,8 @@ explicit_original_new = """         else if let some argInfo := mInfo then
           if let some r := cabolReduceIfBoundOtherwiseErrorApp? f args then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
           else if let some r := cabolReduceListBuiltinFunctionApp? f args then
+            optimizeExprAux (.InitOptimizeExpr r :: xs)
+          else if let some r := cabolReduceOptionCasesOnApp? f args then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
           else if let some r := cabolReduceEvaluateBuiltinFunctionMatchApp? f args then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
@@ -6649,6 +6705,8 @@ explicit_traced_new = """         else if let some argInfo := mInfo then
           if let some r := cabolReduceIfBoundOtherwiseErrorApp? f args then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
           else if let some r := cabolReduceListBuiltinFunctionApp? f args then
+            optimizeExprAux (.InitOptimizeExpr r :: xs)
+          else if let some r := cabolReduceOptionCasesOnApp? f args then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
           else if let some r := cabolReduceEvaluateBuiltinFunctionMatchApp? f args then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
@@ -6710,6 +6768,8 @@ basic = replace_once(
             optimizeExprAux (.InitOptimizeExpr r :: xs)
           else if let some r := cabolReduceListBuiltinFunctionApp? f args then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
+          else if let some r := cabolReduceOptionCasesOnApp? f args then
+            optimizeExprAux (.InitOptimizeExpr r :: xs)
           else if let some r := cabolReduceEvaluateBuiltinFunctionMatchApp? f args then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
           else if let some r := cabolReduceEvalBuiltinApp? f args then
@@ -6758,6 +6818,8 @@ basic_reduce_original_new = """         else if let some r := cabolReduceIfBound
            optimizeExprAux (.InitOptimizeExpr r :: xs)
          else if let some r := cabolReduceListBuiltinFunctionApp? f args then
            optimizeExprAux (.InitOptimizeExpr r :: xs)
+         else if let some r := cabolReduceOptionCasesOnApp? f args then
+           optimizeExprAux (.InitOptimizeExpr r :: xs)
          else if let some r := cabolReduceEvaluateBuiltinFunctionMatchApp? f args then
            optimizeExprAux (.InitOptimizeExpr r :: xs)
          else if let some r := cabolReduceEvalBuiltinApp? f args then
@@ -6782,6 +6844,8 @@ basic_reduce_traced = """         else if let some re ← reduceApp? f args then
 basic_reduce_traced_new = """         else if let some r := cabolReduceIfBoundOtherwiseErrorApp? f args then
            optimizeExprAux (.InitOptimizeExpr r :: xs)
          else if let some r := cabolReduceListBuiltinFunctionApp? f args then
+           optimizeExprAux (.InitOptimizeExpr r :: xs)
+         else if let some r := cabolReduceOptionCasesOnApp? f args then
            optimizeExprAux (.InitOptimizeExpr r :: xs)
          else if let some r := cabolReduceEvaluateBuiltinFunctionMatchApp? f args then
            optimizeExprAux (.InitOptimizeExpr r :: xs)

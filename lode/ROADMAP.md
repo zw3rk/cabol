@@ -56,7 +56,18 @@ runner's guarded partial-list builtin reducer now covers known
 applications over concrete CEK list values; the `nullList` wrapper branch
 was verified by a fresh focused CTF-01 Nix replay in
 `/tmp/cabol-ctf01-null-wrapper-20260719`, which rebuilt all focused
-targets and reported `Valid`. A
+targets and reported `Valid`. The runner now also carries a narrower
+`cabolReduceOptionCasesOnApp?` normalizer for `Option.casesOn`
+discriminators that are already known or reduce through the existing
+list/eval builtin helpers. A fresh focused CTF-01 Nix replay in
+`/tmp/cabol-ctf01-option-cases-20260719` rebuilt generated source,
+prep-CEK `Prepared`, `Obligations`, `CabolBlaster.Theorems` (`Valid`),
+and diagnostics. A fresh Bank-08 replay in
+`/tmp/cabol-bank08-option-cases-20260719` rebuilt generated source,
+patched dependencies, `Spec`, prep-CEK `Prepared`, `Obligations`, and
+diagnostics, then timed out only in `CabolBlaster.Theorems` after the
+1200s cap. Treat this as reusable proof-shape support, not Bank-08
+closure. A
 fresh Bank-08 replay in `/tmp/cabol-bank08-structural-full-20260717`
 under the same profile rebuilt `Spec`, prep-CEK `Prepared`, and
 `Obligations`, then timed out only in `CabolBlaster.Theorems` after the
@@ -326,10 +337,10 @@ guarded `Option CekValue` matches over the existing list-builtin wrapper
 reducer compiled, but `CabolBlaster.Optimize` still returned `Undetermined`
 and the copied lookup proof still timed out under 420s with no `.olean`
 (`/tmp/cabol-bank10-current-option-cases-optimize-300-20260719.log`,
-`/tmp/cabol-bank10-current-option-cases-blaster-420-20260719.log`). Do not
-productize that option/list-match reducer without fresh CTF-01 `Valid`
-evidence and measurable Bank-10 movement; the next useful hook remains below
-the exposed `State.Return` frame/value-map traversal. A later forced lookup
+`/tmp/cabol-bank10-current-option-cases-blaster-420-20260719.log`). That
+scratch does not close Bank-10. The later landed option-case reducer is
+reusable normalization only; the next useful hook remains below the exposed
+`State.Return` frame/value-map traversal. A later forced lookup
 trace rebuild against the same scratch dependency state, including the
 option/list reducer and scratch TxIn credential-prefix reducer, completed but
 left the exact same boundary counts (`/tmp/cabol-bank10-current-combined-reducers-trace-300-20260719.log`):
