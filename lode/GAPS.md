@@ -98,7 +98,23 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > 0`; applying its final broad `simp` directly to the current strict trace
 > times out at Lean `whnf`. Bank-10 therefore remains open on the
 > current-strict six-branch `ifBoundOtherwiseError` / list / value-map
-> continuation, not on the historical one-branch Step78 simplifier.
+> continuation, not on the historical one-branch Step78 simplifier. A later
+> theorem-local
+> `CabolBlaster.TheoremsCurrentIfBoundLookupTrace20260719` scratch in the
+> same workspace applied only `simp [CekMachine.ifBoundOtherwiseError]`
+> after the capped CEK unfold and rebuilt in 93s
+> (`/tmp/cabol-bank10-current-ifbound-lookup-trace-240-20260719.log`,
+> exit 0), removing `ifBoundOtherwiseError`, `runSteps`, and `UnMapData`.
+> The new frontier is direct `State.Return` branches with 78 `EqualsData`,
+> 114 `dbi_8`, 102 `HeadList`, 78 `TailList`, and 66 `NullList`. The
+> matching proof copy still timed out under 300s with no `.olean`
+> (`/tmp/cabol-bank10-current-ifbound-lookup-blaster-300-20260719.log`,
+> exit 124), and a post-lookup list-wrapper theorem-local simplifier
+> emitted a larger partial trace before timing out at Lean `whnf`
+> (`/tmp/cabol-bank10-current-ifbound-list-trace-240-20260719.log`).
+> Treat the lookup reduction as useful boundary evidence only; the next
+> Bank-10 hook is below the post-lookup `State.Return` list/value-map
+> continuation.
 > A same-day proof-profile patch rewrites selected CardanoLedgerApi
 > V1/V2/V3 TxInfo/context `Recursor.map` list mappers into equivalent
 > structural recursion under prep-CEK/proof-fastpath patching.
@@ -111,7 +127,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > 126,806 bytes / 1,547 lines / 220 builtins; Bank-05 remains
 > nonrecursive at 142,163 bytes / 1,726 lines / 246 builtins. This is
 > reusable proof-shape support and does not close either theorem gate. A
-> fresh Bank-08 replay in `/tmp/cabol-bank08-structural-full-20260717`
+> later Bank-05 theorem-local indexed-asset rewrite trace rebuilt quickly
+> but stayed at the same six `runSteps default` / `State.Return` frontier
+> with 18 `UnMapData`, 138 `EqualsData`, 42 `EqualsInteger`, and 24 each
+> of `HeadList` / `TailList` / `NullList`
+> (`/tmp/cabol-bank05-assetfact-runsteps-trace-240-20260719.log`). Do not
+> retry theorem-side Bank-05 source/asset fact rewrites; the missing hook
+> remains below the raw `State.Return` value-map/list traversal boundary.
+> A fresh Bank-08 replay in `/tmp/cabol-bank08-structural-full-20260717`
 > under the same profile rebuilt `Spec`, prep-CEK `Prepared`, and
 > `Obligations`, then timed out only in `CabolBlaster.Theorems` after the
 > 1200s cap with no `Theorems.olean`; it remains nonrecursive at 199,928

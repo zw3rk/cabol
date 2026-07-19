@@ -275,8 +275,17 @@ and 24 `UnMapData`; the capped
 branch and 40 `State.Return` occurrences, but it predates
 `CURRENT-SPENDING-UTXO IS INPUT 0`; applying its final broad `simp` to the
 current strict trace times out at Lean `whnf`. Keep the next Bank-10 slot on
-a guarded current-strict `ifBoundOtherwiseError` / list / value-map
-continuation bridge, with CTF-01 preserved before landing.
+a guarded current-strict continuation bridge, with CTF-01 preserved before
+landing. A later theorem-local lookup-only trace in the same workspace
+rebuilt in 93s and removes `ifBoundOtherwiseError`, `runSteps`, and
+`UnMapData`, leaving direct `State.Return` branches with 78 `EqualsData`,
+114 `dbi_8`, 102 `HeadList`, 78 `TailList`, and 66 `NullList`
+(`/tmp/cabol-bank10-current-ifbound-lookup-trace-240-20260719.log`).
+The matching proof copy still times out under 300s, and a post-lookup
+list-wrapper simplifier emits a larger partial trace before timing out at
+Lean `whnf`. The next Bank-10 implementation slot should therefore target
+the post-lookup `State.Return` list/value-map continuation, not the lookup
+normalization alone.
 A fresh Bank-09 replay in
 `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 prep-CEK `Prepared`, and `Obligations`, then timed out only in

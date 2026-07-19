@@ -45,7 +45,13 @@
 > 126,806 bytes / 1,547 lines / 220 builtins; Bank-05 remains
 > nonrecursive at 142,163 bytes / 1,726 lines / 246 builtins. Treat the
 > mapper profile as reusable proof-shape support, not bank-04 or bank-05
-> theorem closure. A follow-up runner patch now productizes a guarded
+> theorem closure. A later Bank-05 theorem-local indexed-asset rewrite
+> trace rebuilt quickly but stayed at the same six `runSteps default` /
+> `State.Return` frontier with 18 `UnMapData`, 138 `EqualsData`, 42
+> `EqualsInteger`, and 24 each of `HeadList` / `TailList` / `NullList`
+> (`/tmp/cabol-bank05-assetfact-runsteps-trace-240-20260719.log`), so do
+> not retry theorem-side Bank-05 source/asset fact rewrites as closure. A
+> follow-up runner patch now productizes a guarded
 > partial-list builtin reducer, `cabolReduceListBuiltinFunctionApp?`, for
 > known `BuiltinFunctions.List.headList` / `tailList` / `nullList` wrapper
 > applications over concrete CEK list values into `Option CekValue` results.
@@ -131,7 +137,24 @@
 > trace emission. Treat the old one-branch Step78 boundary as historical;
 > the current Bank-10 hook must move the strict six-branch
 > `ifBoundOtherwiseError` / list / value-map continuation, not just replay
-> the old Step78 simplifier.
+> the old Step78 simplifier. A later theorem-local
+> `CabolBlaster.TheoremsCurrentIfBoundLookupTrace20260719` scratch in the
+> same workspace applied only `simp [CekMachine.ifBoundOtherwiseError]`
+> after the capped CEK unfold and rebuilt in 93s
+> (`/tmp/cabol-bank10-current-ifbound-lookup-trace-240-20260719.log`,
+> exit 0). That removes `ifBoundOtherwiseError`, `runSteps`, and
+> `UnMapData`, leaving direct `State.Return` branches with 78
+> `EqualsData`, 114 `dbi_8`, 102 `HeadList`, 78 `TailList`, and 66
+> `NullList`. The matching proof copy
+> `CabolBlaster.TheoremsCurrentIfBoundLookupBlaster20260719` still timed
+> out under 300s with no `.olean`
+> (`/tmp/cabol-bank10-current-ifbound-lookup-blaster-300-20260719.log`,
+> exit 124), and a post-lookup list-wrapper theorem-local simplifier
+> emitted a larger partial trace before timing out at Lean `whnf`
+> (`/tmp/cabol-bank10-current-ifbound-list-trace-240-20260719.log`).
+> The next Bank-10 hook should start below the post-lookup
+> `State.Return` list/value-map continuation; do not promote the lookup
+> simplifier alone as proof closure.
 > A same-workspace 2026-07-18 Bank-04 corrected `.prop`
 > trace, `CabolBlaster.TheoremsBank04PropTrace20260718`, builds and
 > reaches six raw `runSteps default (State.Return ...) 9789` success
