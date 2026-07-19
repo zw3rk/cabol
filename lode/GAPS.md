@@ -244,7 +244,27 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `/tmp/cabol-bank08-address-credential-instrumented-onlyopt-240-20260719.log`).
 > Do not promote this equality-map CEK-prefix hook as Bank-08 closure; the
 > next Bank-08 pass needs an earlier split or theorem-local route that
-> reaches the exposed six goals before optimizer/proof timeout. A fresh
+> reaches the exposed six goals before optimizer/proof timeout. A
+> theorem-local follow-up in the preserved Bank-08 workspace confirms that
+> earlier route as a lower boundary only: the marker
+> `[bank08-six-headlist-preblaster]` fired six times and rebuilt in 18s
+> (`/tmp/cabol-bank08-six-headlist-marker-trace-300-20260719.log`); eight
+> extra deterministic `runSteps`/`step` unfold-dsimp pairs plus
+> `ifBoundOtherwiseError` simplification rebuilt in 17s and moved the six
+> fuel-9753 `State.Return ... HeadList` goals to six fuel-9745
+> `State.Eval ... (Term.Var "dbi_1")` goals
+> (`/tmp/cabol-bank08-extra-unfold-trace-300-20260719.log`). A deeper
+> scratch-only unfold burst rebuilt in 46s and moved the frontier to six
+> fuel-9729 goals headed by `BuiltinFunctions.List.headList` over the
+> concrete serialized input `ConstDataList`, with the current continuation
+> still branching to `State.Return ... V` or `State.Error`
+> (`/tmp/cabol-bank08-extra-unfold24-trace-300-20260719.log`). The
+> optimizer-marker retry emitted zero `[bank08-runsteps-seen]` /
+> `[bank08-headlist-candidate]` hits before its 300s cap
+> (`/tmp/cabol-bank08-marker-onlyopt-300-20260719.log`). Do not add global
+> theorem-tail unfolds; Bank-08 still needs either a reviewed opt-in
+> theorem-tail hook or a branch-local concrete `headList` option/CEK
+> continuation reducer. A fresh
 > Bank-09 replay in `/tmp/cabol-bank09-structural-full-20260717`
 > likewise rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then
 > timed out only in `CabolBlaster.Theorems` after the 1200s cap with no

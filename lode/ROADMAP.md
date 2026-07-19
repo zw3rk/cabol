@@ -195,6 +195,27 @@ new state-head trace
 Do not spend another Bank-08 slot on this equality-map CEK-prefix hook;
 the next pass needs an earlier split or theorem-local route that reaches
 the exposed six goals before optimizer/proof timeout.
+A same-workspace theorem-local follow-up validated that earlier route as
+boundary movement, not closure. A scratch marker at the exposed boundary
+fired six times and rebuilt in 18s
+(`/tmp/cabol-bank08-six-headlist-marker-trace-300-20260719.log`). Eight
+extra deterministic `runSteps`/`step` unfold-dsimp pairs plus
+`ifBoundOtherwiseError` simplification rebuilt in 17s and moved the six
+fuel-9753 `State.Return ... HeadList` goals to six fuel-9745
+`State.Eval ... (Term.Var "dbi_1")` goals
+(`/tmp/cabol-bank08-extra-unfold-trace-300-20260719.log`). A deeper
+scratch-only unfold burst rebuilt in 46s and moved the frontier again to
+six fuel-9729 goals headed by `BuiltinFunctions.List.headList` over the
+concrete serialized input `ConstDataList`, returning through the existing
+builtin-frame stack on `some V` or `State.Error` on `none`
+(`/tmp/cabol-bank08-extra-unfold24-trace-300-20260719.log`). The
+optimizer-marker retry emitted zero `[bank08-runsteps-seen]` /
+`[bank08-headlist-candidate]` hits before its 300s cap
+(`/tmp/cabol-bank08-marker-onlyopt-300-20260719.log`), and the generated
+theorem writer has no existing per-case proof-tail hook. Do not add a
+global extra-unfold theorem tail; the next Bank-08 code slot should be a
+reviewed, opt-in theorem-tail hook or a branch-local reducer for the
+concrete `headList` option/CEK continuation.
 A same-day Bank-10 Step78 scratch in
 `/tmp/cabol-bank10-step78-20260718/bank-10-transfer.blaster` moved the
 Step66 boundary to a concrete

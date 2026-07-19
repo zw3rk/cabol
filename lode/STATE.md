@@ -322,7 +322,31 @@
 > `/tmp/cabol-bank08-address-credential-instrumented-onlyopt-240-20260719.log`).
 > Do not promote this equality-map CEK-prefix hook as Bank-08 closure; the
 > next attempt needs an earlier split or theorem-local route that reaches
-> the exposed six goals before optimizer/proof timeout. A
+> the exposed six goals before optimizer/proof timeout. A theorem-local
+> follow-up in the preserved
+> `/tmp/cabol-bank08-headlist-arg-scan-20260718/bank-08-self-collision.blaster`
+> workspace confirms that earlier route is reachable but not yet closure:
+> a scratch marker at the exposed boundary fired six times and rebuilt in
+> 18s (`/tmp/cabol-bank08-six-headlist-marker-trace-300-20260719.log`);
+> eight extra deterministic `runSteps`/`step` unfold-dsimp pairs plus
+> `ifBoundOtherwiseError` simplification rebuilt in 17s and moved the six
+> old `State.Return ... HeadList` / fuel-9753 goals to six
+> `State.Eval ... (Term.Var "dbi_1")` / fuel-9745 goals
+> (`/tmp/cabol-bank08-extra-unfold-trace-300-20260719.log`). A deeper
+> scratch-only unfold burst rebuilt in 46s and moved the frontier again to
+> six fuel-9729 goals headed by
+> `BuiltinFunctions.List.headList` over the concrete serialized input
+> `ConstDataList`, returning through the existing builtin-frame stack on
+> `some V` or `State.Error` on `none`
+> (`/tmp/cabol-bank08-extra-unfold24-trace-300-20260719.log`). The
+> companion optimizer-marker route emitted zero
+> `[bank08-runsteps-seen]` / `[bank08-headlist-candidate]` hits before its
+> 300s cap (`/tmp/cabol-bank08-marker-onlyopt-300-20260719.log`), and the
+> generated theorem writer has no narrow per-case proof-tail hook today.
+> Do not add a global extra-unfold theorem tail; the next Bank-08 work
+> should either add a deliberately scoped theorem-tail hook after review or
+> a branch-local reducer for the concrete `headList` option/CEK
+> continuation. A
 > fresh Bank-09 replay in
 > `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 > prep-CEK `Prepared`, and `Obligations`, then timed out only in
