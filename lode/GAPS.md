@@ -1651,10 +1651,20 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > A broader scratch monadic continuation normalizer failed to compile due
 > to mutual-block/forward-reference shape
 > (`/tmp/cabol-bank09-monadic-continuation-optimize-240-20260719.log`).
-> Do not promote either as Bank-09 closure; the next code slot should
-> deliberately extend the existing CEK success/step mutual block or add a
-> smaller in-place list-value normalization at the current builtin-frame
-> redex.
+> A follow-up production-shaped monadic `runSteps` retry hook compiled
+> through a fresh Bank-09 generated stack
+> (`/tmp/cabol-bank09-runsteps-whnf-20260719`): patched Blaster
+> dependencies, `Spec`, prep-CEK `Prepared`, `Obligations`, `Diagnostics`,
+> `OptimizeApp`, and `Basic` built, but `CabolBlaster.Theorems` timed out
+> after 1200s with no `Theorems.olean`; `CabolBlaster.Optimize` remained
+> `Undetermined`
+> (`/tmp/cabol-bank09-runsteps-whnf-optimize-300-20260719.log`), and a
+> scratch marker rebuild recorded zero `[cabol-runsteps-whnf]` hits
+> (`/tmp/cabol-bank09-runsteps-whnf-marker-optimize-300-20260719.log`).
+> Do not promote these attempts as Bank-09 closure; the next code slot
+> should deliberately extend the existing CEK success/step mutual block or
+> add a smaller in-place list-value normalization at the current
+> builtin-frame redex.
 > Bank-07 now uses fully indexed source witnesses and a list-normalized trace
 > removes direct `cabolRunDataListOpResidual` terms, but six
 > `isSuccessful` branches still sit below twelve
