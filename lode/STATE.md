@@ -355,10 +355,22 @@
 > `CabolBlaster.TheoremsBank09CurrentTrace20260719` module that replaced
 > only the final `blaster` tail with `trace_state; admit` also timed out
 > under 300s before emitting a trace
-> (`/tmp/cabol-bank09-current-trace-20260719.log`). Keep the 2026-07-18
-> continuation trace as the latest lower-boundary evidence and do not spend
-> the next Bank-09 slot on final-tail trace copies without a cheaper pretrace
-> split. A fresh Bank-00 replay in
+> (`/tmp/cabol-bank09-current-trace-20260719.log`). A same-day
+> pre-redeemer stdin trace skips that generated `cases redeemer` block and
+> completes in 5.8s, reaching six `runSteps default (State.Return ...)`
+> branches with 12 `UnMapData`, 306 `UnConstrData`, 114 `EqualsData`, 30
+> each of `EqualsInteger` / `HeadList` / `TailList` / `NullList`, and no
+> `admit` marker in the log
+> (`/tmp/cabol-bank09-current-preredeemer-trace-300-20260719.log`). The
+> matching pre-redeemer proof-only `try blaster (timeout: 10)` stdin tail
+> timed out under 420s with no Lean result
+> (`/tmp/cabol-bank09-current-preredeemer-blaster-420-20260719.log`), and
+> the final-tail `try blaster` copy after redeemer splitting also timed
+> out under 420s
+> (`/tmp/cabol-bank09-current-continue-blaster-420-20260719.log`). Treat
+> the pre-redeemer split as a diagnostic shortcut only; Bank-09 still
+> needs a branch-local `State.Return` builtin-frame/value-map reducer
+> before any generator hook is worth productizing. A fresh Bank-00 replay in
 > `/tmp/cabol-bank00-structural-full-20260717` under the same structural
 > mapper profile rebuilt generated source, patched Blaster dependencies,
 > `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out only in

@@ -1597,9 +1597,22 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `CabolBlaster.TheoremsBank09CurrentTrace20260719` module that replaced
 > only the final `blaster` tail with `trace_state; admit` also timed out
 > under 300s before emitting a trace
-> (`/tmp/cabol-bank09-current-trace-20260719.log`). Keep the 2026-07-18
-> continuation trace as the latest lower-boundary evidence and avoid more
-> final-tail trace copies unless an earlier split makes them cheap.
+> (`/tmp/cabol-bank09-current-trace-20260719.log`). A same-day
+> pre-redeemer stdin trace skips that generated `cases redeemer` block and
+> completes in 5.8s, reaching six `runSteps default (State.Return ...)`
+> branches with 12 `UnMapData`, 306 `UnConstrData`, 114 `EqualsData`, 30
+> each of `EqualsInteger` / `HeadList` / `TailList` / `NullList`, and no
+> `admit` marker in the log
+> (`/tmp/cabol-bank09-current-preredeemer-trace-300-20260719.log`). The
+> matching pre-redeemer proof-only `try blaster (timeout: 10)` stdin tail
+> timed out under 420s with no Lean result
+> (`/tmp/cabol-bank09-current-preredeemer-blaster-420-20260719.log`), and
+> the final-tail `try blaster` copy after redeemer splitting also timed
+> out under 420s
+> (`/tmp/cabol-bank09-current-continue-blaster-420-20260719.log`). Treat
+> the pre-redeemer split as a diagnostic shortcut only; Bank-09 still
+> needs a branch-local `State.Return` builtin-frame/value-map reducer
+> before any generator hook is worth productizing.
 > Bank-07 now uses fully indexed source witnesses and a list-normalized trace
 > removes direct `cabolRunDataListOpResidual` terms, but six
 > `isSuccessful` branches still sit below twelve
