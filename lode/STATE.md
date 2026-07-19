@@ -78,6 +78,20 @@
 > separate diagnostics target, then timed out only in
 > `CabolBlaster.Theorems` after the 1200s cap. Treat the option-case reducer
 > as reusable proof-shape support, not Bank-08 closure.
+> A same-day runner patch now also adds a guarded CEK data-return
+> materializer for `runSteps` states that are literally
+> `State.Return stack (VCon (Const.Data (toData x)))` and whose next frame
+> consumes constructor data (`UnConstrData`, `UnMapData`, or `UnListData`).
+> It is intentionally not part of general value whnf dispatch after a broad
+> scratch variant regressed focused CTF-01 theorem time. The narrowed patch
+> was proof-smoked by a fresh focused CTF-01 Nix replay in
+> `/tmp/cabol-ctf01-cek-data-normalizer-20260719c`, which rebuilt generated
+> source, prep-CEK `Prepared`, `Obligations`, `CabolBlaster.Theorems`
+> (`Valid`, 1.5s), and diagnostics. A fresh Bank-08 replay in
+> `/tmp/cabol-bank08-cek-data-normalizer-20260719` rebuilt generated source,
+> patched dependencies, `Spec`, prep-CEK `Prepared`, and `Obligations`, then
+> timed out only in `CabolBlaster.Theorems` after the 1200s cap. Treat this
+> as reusable CEK normalization support, not Bank-08 closure.
 > A later 2026-07-18 theorem-generator pass emits transparent bounded
 > spending own-input and own-datum facts only for multi-input theorems that
 > use indexed input, `CURRENT-DATUM`, or `CURRENT-SPENDING-UTXO`

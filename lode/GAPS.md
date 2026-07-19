@@ -51,6 +51,20 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > diagnostics, then timed out only in `CabolBlaster.Theorems` after the
 > 1200s cap. This is reusable proof-shape support, not closure for Bank-08
 > or any other open bank theorem.
+> The runner now also carries a guarded CEK data-return materializer for
+> literal `runSteps (State.Return stack (VCon (Const.Data (toData x))))`
+> states whose next frame consumes constructor data (`UnConstrData`,
+> `UnMapData`, or `UnListData`). A broad whnf-dispatch scratch variant
+> regressed focused CTF-01 theorem time, so the landed helper is limited to
+> this explicit return-state shape. A fresh focused CTF-01 Nix replay in
+> `/tmp/cabol-ctf01-cek-data-normalizer-20260719c` rebuilt generated source,
+> prep-CEK `Prepared`, `Obligations`, `CabolBlaster.Theorems` (`Valid`,
+> 1.5s), and diagnostics. A fresh Bank-08 replay in
+> `/tmp/cabol-bank08-cek-data-normalizer-20260719` rebuilt generated source,
+> patched dependencies, `Spec`, prep-CEK `Prepared`, and `Obligations`, then
+> timed out only in `CabolBlaster.Theorems` after the 1200s cap. This is
+> reusable CEK normalization support, not closure for Bank-08 or any other
+> open bank theorem.
 > A follow-up 2026-07-18 generated-theorem pass exposes bounded
 > multi-input spending own-input and own-datum facts only for theorem shapes
 > that need them. Bank-10 keeps those facts and the preserved

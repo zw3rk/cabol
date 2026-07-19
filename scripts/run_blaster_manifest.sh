@@ -1248,6 +1248,8 @@ patch_proof_fastpath() {
      grep -qF "def cabolKnownValueToData?" "$opt_app" && \
      grep -qF "def cabolKnownToDataTxOutValue?" "$opt_app" && \
      grep -qF "def cabolKnownToDataTxInInfoResolvedValue?" "$opt_app" && \
+     grep -qF "def cabolNormalizeCekDataValue?" "$opt_app" && \
+     grep -qF "def cabolStackConsumesConstructorData?" "$opt_app" && \
      grep -qF "def cabolKnownDataMapPairs?" "$opt_app" && \
      grep -qF "def cabolTermSecondConstrFieldSource?" "$opt_app" && \
      grep -qF "def cabolTermKnownTxOutValueData?" "$opt_app" && \
@@ -1283,6 +1285,7 @@ patch_proof_fastpath() {
      grep -qF "def cabolReduceRunStepsAppOnce?" "$opt_app" && \
      grep -qF "def cabolReduceRunStepsExprBounded?" "$opt_app" && \
      grep -qF "def cabolReduceRunStepsApp?" "$opt_app" && \
+     grep -qF "def cabolReduceRunStepsReturnWhnfApp?" "$opt_app" && \
      grep -qF "def cabolReduceEvaluateBuiltinFunctionMatchApp?" "$opt_app" && \
      grep -qF "def cabolReduceEvalBuiltinApp?" "$opt_app" && \
      grep -qF "def cabolBuiltinFunctionsListNullListName" "$opt_app" && \
@@ -1296,6 +1299,7 @@ patch_proof_fastpath() {
      grep -qF "private partial def cabolContinueValueSuccessWhnf?" "$opt_app" && \
      grep -qF "cabolContinueValueSuccess? eqs remaining stack value" "$opt_app" && \
      grep -qF "if let some state' ← cabolReduceRunStepsMatchAppWhnf? stateFn stateArgs then" "$opt_app" && \
+     grep -qF "else if let some state' ← cabolReduceRunStepsReturnWhnfApp? stateFn stateArgs then" "$opt_app" && \
      grep -qF "cabolRewriteNativeAssetAmountWithEqualityMap eqs lhsInt" "$opt_app" && \
      grep -qF "cabolFrameCaseScrutineeName" "$opt_app" && \
      grep -qF "let a := (← rewriteUsingEqualityMap? args[0]!).getD args[0]!" "$opt_app" && \
@@ -1314,6 +1318,8 @@ patch_proof_fastpath() {
      grep -qF "cabolReduceRunStepsMatchAppWhnf? f ras" "$basic" && \
      grep -qF "cabolReduceRunStepsApp? f args" "$basic" && \
      grep -qF "cabolReduceRunStepsApp? f ras" "$basic" && \
+     grep -qF "cabolReduceRunStepsReturnWhnfApp? f args" "$basic" && \
+     grep -qF "cabolReduceRunStepsReturnWhnfApp? f ras" "$basic" && \
      grep -qF "cabolReduceEvaluateBuiltinFunctionMatchApp? f args" "$basic" && \
      grep -qF "cabolReduceEvaluateBuiltinFunctionMatchApp? f ras" "$basic" && \
      grep -qF "cabolReduceEvalBuiltinApp? f args" "$basic" && \
@@ -1353,6 +1359,8 @@ patch_proof_fastpath() {
      grep -qF "def cabolKnownValueToData?" "$opt_app" || \
      grep -qF "def cabolKnownToDataTxOutValue?" "$opt_app" || \
      grep -qF "def cabolKnownToDataTxInInfoResolvedValue?" "$opt_app" || \
+     grep -qF "def cabolNormalizeCekDataValue?" "$opt_app" || \
+     grep -qF "def cabolStackConsumesConstructorData?" "$opt_app" || \
      grep -qF "def cabolKnownDataMapPairs?" "$opt_app" || \
      grep -qF "def cabolTermSecondConstrFieldSource?" "$opt_app" || \
      grep -qF "def cabolTermKnownTxOutValueData?" "$opt_app" || \
@@ -1388,6 +1396,7 @@ patch_proof_fastpath() {
      grep -qF "def cabolReduceRunStepsAppOnce?" "$opt_app" || \
      grep -qF "def cabolReduceRunStepsExprBounded?" "$opt_app" || \
      grep -qF "def cabolReduceRunStepsApp?" "$opt_app" || \
+     grep -qF "def cabolReduceRunStepsReturnWhnfApp?" "$opt_app" || \
      grep -qF "def cabolReduceEvaluateBuiltinFunctionMatchApp?" "$opt_app" || \
      grep -qF "def cabolReduceEvalBuiltinApp?" "$opt_app" || \
      grep -qF "def cabolBuiltinFunctionsListNullListName" "$opt_app" || \
@@ -1401,6 +1410,7 @@ patch_proof_fastpath() {
      grep -qF "private partial def cabolContinueValueSuccessWhnf?" "$opt_app" || \
      grep -qF "cabolContinueValueSuccess? eqs remaining stack value" "$opt_app" || \
      grep -qF "if let some state' ← cabolReduceRunStepsMatchAppWhnf? stateFn stateArgs then" "$opt_app" || \
+     grep -qF "else if let some state' ← cabolReduceRunStepsReturnWhnfApp? stateFn stateArgs then" "$opt_app" || \
      grep -qF "cabolRewriteIntegerPairWithEqualityMap eqs lhsInt rhsInt" "$opt_app" || \
      grep -qF "cabolRewriteNativeAssetAmountWithEqualityMap eqs lhsInt" "$opt_app" || \
      grep -qF "cabolFrameCaseScrutineeName" "$opt_app" || \
@@ -1420,6 +1430,8 @@ patch_proof_fastpath() {
      grep -qF "cabolReduceRunStepsMatchAppWhnf? f ras" "$basic" || \
      grep -qF "cabolReduceRunStepsApp? f args" "$basic" || \
      grep -qF "cabolReduceRunStepsApp? f ras" "$basic" || \
+     grep -qF "cabolReduceRunStepsReturnWhnfApp? f args" "$basic" || \
+     grep -qF "cabolReduceRunStepsReturnWhnfApp? f ras" "$basic" || \
      grep -qF "cabolReduceEvaluateBuiltinFunctionMatchApp? f args" "$basic" || \
      grep -qF "cabolReduceEvaluateBuiltinFunctionMatchApp? f ras" "$basic" || \
      grep -qF "cabolReduceEvalBuiltinApp? f args" "$basic" || \
@@ -3108,6 +3120,43 @@ private def cabolConstData? (value : Expr) : Option Expr :=
   | some c =>
       if cabolHasHead c cabolTermConstDataName then c.getAppArgs[0]? else none
   | none => none
+
+def cabolNormalizeCekDataValue? (value : Expr) : TranslateEnvT (Option Expr) := do
+  match cabolVConConst? value with
+  | some c =>
+      if cabolHasHead c cabolTermConstDataName then
+        match c.getAppArgs[0]? with
+        | some d =>
+            match ← cabolKnownToData? d with
+            | some d' =>
+                if exprEq d' d then
+                  return none
+                else
+                  return some (cabolMkVCon (cabolMkConstData d'))
+            | none => return none
+        | none => return none
+      else
+        return none
+  | none => return none
+
+private def cabolFrameConsumesConstructorData? (frame : Expr) : Bool :=
+  if cabolHasHead frame cabolFrameRightApplicationOfValueName then
+    match frame.getAppArgs[0]? with
+    | some fn =>
+        match cabolVBuiltin? fn with
+        | some (b, _, _) =>
+            cabolHasHead b cabolBuiltinFunUnConstrDataName ||
+            cabolHasHead b cabolBuiltinFunUnMapDataName ||
+            cabolHasHead b cabolBuiltinFunUnListDataName
+        | none => false
+    | none => false
+  else
+    false
+
+private def cabolStackConsumesConstructorData? (stack : Expr) : Bool :=
+  match cabolExprListCons? stack with
+  | some (frame, _) => cabolFrameConsumesConstructorData? frame
+  | none => false
 
 private def cabolConstInteger? (value : Expr) : Option Expr :=
   match cabolVConConst? value with
@@ -5815,6 +5864,29 @@ partial def cabolReduceRunStepsApp? (f : Expr) (args : Array Expr) : Option Expr
   else
     none
 
+partial def cabolReduceRunStepsReturnWhnfApp?
+    (f : Expr) (args : Array Expr) : TranslateEnvT (Option Expr) := do
+  if cabolHasHead f cabolRunStepsName && args.size == 3 then
+    match args[0]?, args[1]?, args[2]? with
+    | some semantics, some state, some fuel =>
+        if cabolHasHead state cabolStateReturnName then
+          match state.getAppArgs[0]?, state.getAppArgs[1]? with
+          | some stack, some value =>
+              if cabolStackConsumesConstructorData? stack then
+                match ← cabolNormalizeCekDataValue? value with
+                | some value' =>
+                    return some (cabolMkRunSteps semantics
+                      (cabolMkStateReturn stack value') fuel)
+                | none => return none
+              else
+                return none
+          | _, _ => return none
+        else
+          return none
+    | _, _, _ => return none
+  else
+    return none
+
 private partial def cabolEvalTermSuccess
     (eqs : EqualityMap) (remaining stack env term : Expr) : Expr :=
   if cabolHasHead term cabolTermErrorName then
@@ -6315,6 +6387,9 @@ def cabolOptimizeSuccessState?
           else if let some state' := cabolReduceRunStepsApp? stateFn stateArgs then
             setRestart
             return some (cabolMkIsSuccessful state')
+          else if let some state' ← cabolReduceRunStepsReturnWhnfApp? stateFn stateArgs then
+            setRestart
+            return some (cabolMkIsSuccessful state')
           else if let some state' ← getUnfoldFunDef? stateFn stateArgs then
             setRestart
             return some (cabolMkIsSuccessful state')
@@ -6503,6 +6578,7 @@ opt_app = replace_once(
   if let some e := cabolReduceStepApp? f args then return e
   if let some e ← cabolReduceRunStepsMatchAppWhnf? f args then return e
   if let some e := cabolReduceRunStepsApp? f args then return e
+  if let some e ← cabolReduceRunStepsReturnWhnfApp? f args then return e
   if let some e ← cabolReduceKnownTxInfoDataListApp? f args then return e
   if let some e ← cabolReduceKnownTxInfoPairDataListApp? f args then return e
   if let some e := cabolReduceKnownCaseApp? f args then return e
@@ -6535,6 +6611,8 @@ basic_init_new = """             -- check if f is a lambda term
              else if let some r ← cabolReduceRunStepsMatchAppWhnf? f ras then
                optimizeExprAux (.InitOptimizeExpr r :: i_stack)
              else if let some r := cabolReduceRunStepsApp? f ras then
+               optimizeExprAux (.InitOptimizeExpr r :: i_stack)
+             else if let some r ← cabolReduceRunStepsReturnWhnfApp? f ras then
                optimizeExprAux (.InitOptimizeExpr r :: i_stack)
              else if let some r := cabolReduceKnownCaseApp? f ras then
                optimizeExprAux (.InitOptimizeExpr r :: i_stack)
@@ -6573,6 +6651,8 @@ basic_init_fixture_new = """          -- check if f is a lambda term
           else if let some r ← cabolReduceRunStepsMatchAppWhnf? f ras then
             optimizeExprAux (.InitOptimizeExpr r :: i_stack)
           else if let some r := cabolReduceRunStepsApp? f ras then
+            optimizeExprAux (.InitOptimizeExpr r :: i_stack)
+          else if let some r ← cabolReduceRunStepsReturnWhnfApp? f ras then
             optimizeExprAux (.InitOptimizeExpr r :: i_stack)
           else if let some r := cabolReduceKnownCaseApp? f ras then
             optimizeExprAux (.InitOptimizeExpr r :: i_stack)
@@ -6621,6 +6701,8 @@ basic = replace_once(
            optimizeExprAux (.InitOptimizeExpr r :: xs)
          else if let some r := cabolReduceRunStepsApp? f args then
            optimizeExprAux (.InitOptimizeExpr r :: xs)
+         else if let some r ← cabolReduceRunStepsReturnWhnfApp? f args then
+           optimizeExprAux (.InitOptimizeExpr r :: xs)
          else if let some r := cabolReduceKnownCaseApp? f args then
            optimizeExprAux (.InitOptimizeExpr r :: xs)
          else if let some r ← cabolReduceKnownEncodedCaseApp? f args then
@@ -6666,6 +6748,8 @@ explicit_original_new = """         else if let some argInfo := mInfo then
           else if let some r ← cabolReduceRunStepsMatchAppWhnf? f args then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
           else if let some r := cabolReduceRunStepsApp? f args then
+            optimizeExprAux (.InitOptimizeExpr r :: xs)
+          else if let some r ← cabolReduceRunStepsReturnWhnfApp? f args then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
           else if let some r := cabolReduceKnownCaseApp? f args then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
@@ -6719,6 +6803,8 @@ explicit_traced_new = """         else if let some argInfo := mInfo then
           else if let some r ← cabolReduceRunStepsMatchAppWhnf? f args then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
           else if let some r := cabolReduceRunStepsApp? f args then
+            optimizeExprAux (.InitOptimizeExpr r :: xs)
+          else if let some r ← cabolReduceRunStepsReturnWhnfApp? f args then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
           else if let some r := cabolReduceKnownCaseApp? f args then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
@@ -6782,6 +6868,8 @@ basic = replace_once(
             optimizeExprAux (.InitOptimizeExpr r :: xs)
           else if let some r := cabolReduceRunStepsApp? f args then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
+          else if let some r ← cabolReduceRunStepsReturnWhnfApp? f args then
+            optimizeExprAux (.InitOptimizeExpr r :: xs)
           else if let some r := cabolReduceKnownCaseApp? f args then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
           else if let some r ← cabolReduceKnownEncodedCaseApp? f args then
@@ -6832,6 +6920,8 @@ basic_reduce_original_new = """         else if let some r := cabolReduceIfBound
            optimizeExprAux (.InitOptimizeExpr r :: xs)
          else if let some r := cabolReduceRunStepsApp? f args then
            optimizeExprAux (.InitOptimizeExpr r :: xs)
+         else if let some r ← cabolReduceRunStepsReturnWhnfApp? f args then
+           optimizeExprAux (.InitOptimizeExpr r :: xs)
          else if let some re ← reduceApp? f args then
            -- trace[Optimize.reduceApp] "application reduction {reprStr f} {reprStr args} => {reprStr re}"
            optimizeExprAux (.InitOptimizeExpr re :: xs)
@@ -6858,6 +6948,8 @@ basic_reduce_traced_new = """         else if let some r := cabolReduceIfBoundOt
          else if let some r ← cabolReduceRunStepsMatchAppWhnf? f args then
            optimizeExprAux (.InitOptimizeExpr r :: xs)
          else if let some r := cabolReduceRunStepsApp? f args then
+           optimizeExprAux (.InitOptimizeExpr r :: xs)
+         else if let some r ← cabolReduceRunStepsReturnWhnfApp? f args then
            optimizeExprAux (.InitOptimizeExpr r :: xs)
          else if let some re ← reduceApp? f args then
            discard <| bumpProfileCounter "rule.reduceApp.hit"

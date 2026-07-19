@@ -67,8 +67,20 @@ and diagnostics. A fresh Bank-08 replay in
 patched dependencies, `Spec`, prep-CEK `Prepared`, `Obligations`, and
 diagnostics, then timed out only in `CabolBlaster.Theorems` after the
 1200s cap. Treat this as reusable proof-shape support, not Bank-08
-closure. A
-fresh Bank-08 replay in `/tmp/cabol-bank08-structural-full-20260717`
+closure. A same-day runner patch also adds a guarded CEK data-return
+materializer only for literal `runSteps (State.Return stack
+(VCon (Const.Data (toData x))))` states whose next frame consumes
+constructor data (`UnConstrData`, `UnMapData`, or `UnListData`).
+A fresh focused CTF-01 Nix replay in
+`/tmp/cabol-ctf01-cek-data-normalizer-20260719c` rebuilt generated
+source, prep-CEK `Prepared`, `Obligations`, `CabolBlaster.Theorems`
+(`Valid`, 1.5s), and diagnostics. A fresh Bank-08 replay in
+`/tmp/cabol-bank08-cek-data-normalizer-20260719` rebuilt generated
+source, patched dependencies, `Spec`, prep-CEK `Prepared`, and
+`Obligations`, then timed out only in `CabolBlaster.Theorems` after the
+1200s cap. Treat this as reusable CEK normalization support, not Bank-08
+closure. The earlier fresh Bank-08 replay in
+`/tmp/cabol-bank08-structural-full-20260717`
 under the same profile rebuilt `Spec`, prep-CEK `Prepared`, and
 `Obligations`, then timed out only in `CabolBlaster.Theorems` after the
 1200s cap with no `Theorems.olean`; it remains nonrecursive at 199,928
