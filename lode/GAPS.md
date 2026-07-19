@@ -1610,9 +1610,25 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > the final-tail `try blaster` copy after redeemer splitting also timed
 > out under 420s
 > (`/tmp/cabol-bank09-current-continue-blaster-420-20260719.log`). Treat
-> the pre-redeemer split as a diagnostic shortcut only; Bank-09 still
-> needs a branch-local `State.Return` builtin-frame/value-map reducer
-> before any generator hook is worth productizing.
+> the pre-redeemer split as a diagnostic shortcut only. A scratch marker at
+> the narrow `cabolApplyBuiltinSuccess?` hook then showed
+> `CabolBlaster.Optimize` reaches six `IfThenElse` builtin frames and one
+> `HeadList` frame, but remains `Undetermined`; the `HeadList` argument is
+> `ConstDataList` over symbolic
+> `CardanoLedgerApi.V3.Contexts.txInfoInputsToListData`
+> (`/tmp/cabol-bank09-headlist-inner-head-optimize-240-20260719.log`).
+> Adding public `txInfoInputsToListData` / `txInfoOutputsToListData`
+> unfolding to the pre-redeemer trace removes all visible `runSteps
+> default`, `State.Return`, and public mapper heads, and leaves six
+> `cabolRunDataListOpResidual 9776 ... 2 [...]` goals with 12
+> `UnMapData`, 360 `UnConstrData`, 126 `EqualsData`, and 36
+> `EqualsInteger` occurrences
+> (`/tmp/cabol-bank09-preredeemer-public-mapper-trace-300-20260719.log`).
+> The matching public-mapper proof tail timed out under 420s
+> (`/tmp/cabol-bank09-preredeemer-public-mapper-blaster-420-20260719.log`).
+> Bank-09 therefore needs a residual-list/value-map reducer below the
+> public mapper unfold, not a final-tail proof hook or pure `HeadList`
+> continuation shortcut.
 > Bank-07 now uses fully indexed source witnesses and a list-normalized trace
 > removes direct `cabolRunDataListOpResidual` terms, but six
 > `isSuccessful` branches still sit below twelve
