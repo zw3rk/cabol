@@ -694,6 +694,16 @@ but the exercising `CabolBlaster.TheoremsBank00NonBoolIteTrace20260719`
 exit 124). The scratch edit was backed out. Do not spend the next Bank-00
 slot on `cabolContinueValueSuccess?` branch selection; target the
 state/value-map fold.
+A lower state-level retry moved the false-branch shortcut into
+`cabolKnownCekStep?` for `State.Return`. It compiled
+(`/tmp/cabol-bank00-nextproof-state-false-ite-optapp-20260719.log`, exit 0)
+and kept `CabolBlaster.Optimize` fast but `Undetermined`
+(`/tmp/cabol-bank00-nextproof-state-false-ite-optimize-20260719.log`,
+exit 0), but the same `only-optimize` trace target still timed out under 420s
+before trace emission
+(`/tmp/cabol-bank00-nextproof-state-false-ite-onlyopt-trace-20260719.log`,
+exit 124). The scratch edit was backed out. The next useful hook is still the
+state/value-map fold itself, not a false-branch CEK shortcut.
 Fresh
 Bank-01, Bank-07, and Bank-10 replays under the same structural mapper
 profile in `/tmp/cabol-bank01-structural-full-20260717`,

@@ -3264,6 +3264,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`/tmp/cabol-bank00-nextproof-false-ite-cont-onlyopt-trace-20260719.log`,
 > exit 124). The scratch edit was backed out; do not spend another Bank-00
 > pass on `cabolContinueValueSuccess?` branch selection.
+> A lower state-level retry moved the same false-branch shortcut into
+> `cabolKnownCekStep?` for `State.Return`. It compiled
+> (`/tmp/cabol-bank00-nextproof-state-false-ite-optapp-20260719.log`, exit 0)
+> and kept `CabolBlaster.Optimize` fast but `Undetermined`
+> (`/tmp/cabol-bank00-nextproof-state-false-ite-optimize-20260719.log`,
+> exit 0), but the same `only-optimize` trace target still timed out under
+> 420s before trace emission
+> (`/tmp/cabol-bank00-nextproof-state-false-ite-onlyopt-trace-20260719.log`,
+> exit 124). The scratch edit was backed out; target the value-map fold.
 > A fresh Bank-02 lower-bound run now builds `Prepared`, `Obligations`,
 > and `Diagnostics` for a nonrecursive 83,895-byte / 1,030-line /
 > 159-builtin profile. A later input-field pass kept exact account

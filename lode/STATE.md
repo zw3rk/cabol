@@ -4152,6 +4152,17 @@ before trace emission
 exit 124). That scratch edit was also backed out. Keep Bank-00 on a
 state/value-map fold reducer, not another `cabolContinueValueSuccess?`
 branch-selection shortcut.
+A lower state-level retry in the same current scratch moved the false-branch
+shortcut into `cabolKnownCekStep?` for `State.Return`. It compiled
+(`/tmp/cabol-bank00-nextproof-state-false-ite-optapp-20260719.log`, exit 0)
+and kept `CabolBlaster.Optimize` fast but `Undetermined`
+(`/tmp/cabol-bank00-nextproof-state-false-ite-optimize-20260719.log`,
+exit 0). The same exercising `CabolBlaster.TheoremsBank00NonBoolIteTrace20260719`
+target still timed out under 420s before trace emission
+(`/tmp/cabol-bank00-nextproof-state-false-ite-onlyopt-trace-20260719.log`,
+exit 124). The scratch edit was backed out. Do not retry false-branch
+`State.Return` shortcuts without a lower trace that exposes the value-map
+fold first.
 
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
