@@ -88,6 +88,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > six `cabolRunDataListOpResidual 9790` goals with `EqualsData` and list
 > builtins. This is reusable CEK normalization support, not Bank-10
 > closure; the next Bank-10 hook remains Blaster residual normalization.
+> A same-day scratch proof-tail copy,
+> `/tmp/cabol-bank10-txinfo-list-value-normalizer-proof-20260719/bank-10-transfer.blaster/CabolBlaster/TheoremsBank10ResidualSimp20260719.lean`,
+> explicitly simplified `isSuccessful`, `isHaltState`,
+> `cabolRunDataListOpResidual`, and `cabolContinueValue` before the final
+> `blaster (timeout: 10)` tail. It still timed out at the 420s shell cap
+> with no `.olean`. Do not promote a global theorem-tail residual /
+> `cabolContinueValue` simplification as Bank-10 closure; the open blocker
+> remains the branch-local CEK/value-map continuation below the non-empty
+> null-list result.
 > A follow-up 2026-07-18 generated-theorem pass exposes bounded
 > multi-input spending own-input and own-datum facts only for theorem shapes
 > that need them. Bank-10 keeps those facts and the preserved
