@@ -1414,7 +1414,20 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > builtin-frame/value-map boundary as Bank-05/08/10, with heavier
 > `UnConstrData` pressure; avoid more source Blasterization, mapper
 > recovery, shallow residual normalization, or raw
-> `fromHaltState`/`State.casesOn` match hooks as closure paths.
+> `fromHaltState`/`State.casesOn` match hooks as closure paths. A 2026-07-19
+> fresh current replay in
+> `/tmp/cabol-bank09-current-replay-20260719/bank-09-twin-bank.blaster`
+> rebuilt generated source, patched Blaster dependencies, `Spec`, prep-CEK
+> `Prepared`, and `Obligations`, then timed out only in
+> `CabolBlaster.Theorems` after a 300s cap with no `Theorems.olean`. The
+> manifest remains nonrecursive at 187,522 bytes / 2,263 lines / 317
+> builtins, and the generated theorem source is 319 lines. A copied
+> `CabolBlaster.TheoremsBank09CurrentTrace20260719` module that replaced
+> only the final `blaster` tail with `trace_state; admit` also timed out
+> under 300s before emitting a trace
+> (`/tmp/cabol-bank09-current-trace-20260719.log`). Keep the 2026-07-18
+> continuation trace as the latest lower-boundary evidence and avoid more
+> final-tail trace copies unless an earlier split makes them cheap.
 > Bank-07 now uses fully indexed source witnesses and a list-normalized trace
 > removes direct `cabolRunDataListOpResidual` terms, but six
 > `isSuccessful` branches still sit below twelve

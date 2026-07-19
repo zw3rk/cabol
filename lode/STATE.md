@@ -236,7 +236,20 @@
 > boundary as Bank-05/08/10, with heavier `UnConstrData` pressure; do not
 > retry source Blasterization, mapper recovery, shallow residual
 > normalization, or raw `fromHaltState` / `State.casesOn` match reducers
-> as closure. A fresh Bank-00 replay in
+> as closure. A 2026-07-19 fresh current replay in
+> `/tmp/cabol-bank09-current-replay-20260719/bank-09-twin-bank.blaster`
+> rebuilt generated source, patched Blaster dependencies, `Spec`, prep-CEK
+> `Prepared`, and `Obligations`, then timed out only in
+> `CabolBlaster.Theorems` after a 300s cap with no `Theorems.olean`. The
+> manifest remains nonrecursive at 187,522 bytes / 2,263 lines / 317
+> builtins, and the generated theorem source is 319 lines. A copied
+> `CabolBlaster.TheoremsBank09CurrentTrace20260719` module that replaced
+> only the final `blaster` tail with `trace_state; admit` also timed out
+> under 300s before emitting a trace
+> (`/tmp/cabol-bank09-current-trace-20260719.log`). Keep the 2026-07-18
+> continuation trace as the latest lower-boundary evidence and do not spend
+> the next Bank-09 slot on final-tail trace copies without a cheaper pretrace
+> split. A fresh Bank-00 replay in
 > `/tmp/cabol-bank00-structural-full-20260717` under the same structural
 > mapper profile rebuilt generated source, patched Blaster dependencies,
 > `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out only in
