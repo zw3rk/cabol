@@ -269,9 +269,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `[bank08-headlist-candidate]` hits before its 300s cap
 > (`/tmp/cabol-bank08-marker-onlyopt-300-20260719.log`). Do not add global
 > theorem-tail unfolds or retry standalone theorem-local `headList` /
-> `Except` simplification; Bank-08 still needs either a reviewed opt-in
-> theorem-tail hook or a branch-local concrete option/CEK continuation
-> reducer. A fresh
+> `Except` simplification. A stronger same-workspace option/materializer
+> trace,
+> `CabolBlaster.TheoremsOp2RunSteps32IfBound2OptionTrace20260719`, rebuilt
+> in 47s and fired six `[bank08-after-option-materializer-step]` markers,
+> but it expanded the CEK `step` match into a much larger fuel-9728
+> expression instead of a small success state
+> (`/tmp/cabol-bank08-option-materializer-trace-300-20260719.log`, exit 0).
+> Do not retry theorem-local option/materializer simplification as closure;
+> Bank-08 still needs either a reviewed opt-in theorem-tail hook or an
+> optimizer-visible branch-local concrete option/CEK continuation reducer.
+> A fresh
 > Bank-09 replay in `/tmp/cabol-bank09-structural-full-20260717`
 > likewise rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then
 > timed out only in `CabolBlaster.Theorems` after the 1200s cap with no

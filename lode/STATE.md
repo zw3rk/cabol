@@ -349,10 +349,19 @@
 > `[bank08-runsteps-seen]` / `[bank08-headlist-candidate]` hits before its
 > 300s cap (`/tmp/cabol-bank08-marker-onlyopt-300-20260719.log`), and the
 > generated theorem writer has no narrow per-case proof-tail hook today.
+> A stronger same-workspace option/materializer trace copy,
+> `CabolBlaster.TheoremsOp2RunSteps32IfBound2OptionTrace20260719`, added
+> `simp [Except.pure, pure]`, `dsimp`, and one more theorem-local
+> `runSteps`/`step` unfold. It rebuilt in 47s and fired six
+> `[bank08-after-option-materializer-step]` markers, but expanded the CEK
+> `step` match into a much larger fuel-9728 expression instead of a small
+> success state (`/tmp/cabol-bank08-option-materializer-trace-300-20260719.log`,
+> exit 0).
 > Do not add a global extra-unfold theorem tail or retry standalone
-> theorem-local `headList`/`Except` simplification; the next Bank-08 work
-> should either add a deliberately scoped theorem-tail hook after review or
-> a branch-local reducer for the concrete option/CEK continuation. A
+> theorem-local `headList`/`Except`/option-materializer simplification;
+> the next Bank-08 work should either add a deliberately scoped
+> theorem-tail hook after review or an optimizer-visible branch-local
+> reducer for the concrete option/CEK continuation. A
 > fresh Bank-09 replay in
 > `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 > prep-CEK `Prepared`, and `Obligations`, then timed out only in

@@ -220,8 +220,16 @@ optimizer-marker retry emitted zero `[bank08-runsteps-seen]` /
 (`/tmp/cabol-bank08-marker-onlyopt-300-20260719.log`), and the generated
 theorem writer has no existing per-case proof-tail hook. Do not add a
 global extra-unfold theorem tail or retry standalone theorem-local
-`headList`/`Except` simplification; the next Bank-08 code slot should be
-a reviewed, opt-in theorem-tail hook or a branch-local reducer for the
+`headList`/`Except` simplification. A stronger same-workspace
+option/materializer trace,
+`CabolBlaster.TheoremsOp2RunSteps32IfBound2OptionTrace20260719`, rebuilt
+in 47s and fired six `[bank08-after-option-materializer-step]` markers,
+but it expanded the CEK `step` match into a much larger fuel-9728
+expression instead of a small success state
+(`/tmp/cabol-bank08-option-materializer-trace-300-20260719.log`, exit 0).
+Do not spend the next Bank-08 code slot on theorem-local
+option-materializer simplification either; use a reviewed, opt-in
+theorem-tail hook or an optimizer-visible branch-local reducer for the
 concrete option/CEK continuation.
 A same-day Bank-10 Step78 scratch in
 `/tmp/cabol-bank10-step78-20260718/bank-10-transfer.blaster` moved the
