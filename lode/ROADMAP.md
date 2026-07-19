@@ -168,7 +168,17 @@ unsound `True` probe proving the hook fires
 indexed-script rewrites timed out after 300s
 (`/tmp/cabol-bank08-script-rw-20260718`). The next Bank-08 implementation
 slot should build a safe branch-local address/value-map scanner bridge,
-not a generic continuation/equality/theorem-prelude rewrite. A follow-up
+not a generic continuation/equality/theorem-prelude rewrite. A fresh
+2026-07-19 current-HEAD focused replay in
+`/tmp/cabol-bank08-current-head-20260719` rebuilt generated source,
+`Spec`, prep-CEK `Prepared`, `Obligations`, and diagnostics, then timed
+out only in `CabolBlaster.Theorems` after the 1200s cap; the copied
+theorem-prelude trace
+`/tmp/cabol-bank08-current-head-trace-240-20260719.log` stops at twelve
+high-level `isSuccessful (applied_bank_08...prop ...)` goals with no
+visible CEK/list markers. Keep this classified as final
+theorem/optimizer proof work, not source/prep/obligation
+Blasterization. A follow-up
 generated-Blaster scratch in
 `/tmp/cabol-bank08-headlist-arg-scan-20260718/bank-08-self-collision.blaster`
 compiled a monadic known-term `toData` materializer plus guarded

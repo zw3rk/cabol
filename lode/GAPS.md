@@ -272,6 +272,21 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `[cabol-bounded-value]` or `[cabol-native-scanner]` markers during
 > `CabolBlaster.Optimize` or a warmed 180s theorem replay, so the current
 > Bank-08 path does not reach that value-of-asset null-list scanner. A
+> fresh current-HEAD focused replay in
+> `/tmp/cabol-bank08-current-head-20260719` rebuilt generated source,
+> patched Blaster dependencies, `Spec`, prep-CEK `Prepared`, and
+> `Obligations`, then timed out only in `CabolBlaster.Theorems` after the
+> full 1200s cap. The profile remains nonrecursive at 199,928 UPLC bytes /
+> 2,413 lines / 341 builtins. A copied theorem-prelude trace,
+> `CabolBlaster.TheoremsCurrentHeadTrace20260719`, rebuilt in the same
+> workspace and stopped at twelve high-level `isSuccessful
+> (applied_bank_08_self_collision_token_escape_defect.prop ...)` goals
+> with no visible `runSteps`, `State.Return`, `HeadList`, `TailList`,
+> `NullList`, `UnMapData`, or `EqualsData` markers
+> (`/tmp/cabol-bank08-current-head-trace-240-20260719.log`). This confirms
+> the current HEAD gate is still final Blaster theorem/optimizer proof
+> work; the older six-goal `HeadList` boundary is reached inside Blaster
+> optimization, not by missing source/prep/obligation Blasterization. A
 > same-workspace theorem-prelude indexed-asset rewrite retest in
 > `/tmp/cabol-bank08-headlist-arg-scan-20260718/bank-08-self-collision.blaster`
 > rebuilt the trace with unchanged counts against the previous headlist
@@ -4374,7 +4389,27 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > is only `master` and is an ancestor of the audit branch, while the
 > detached `/private/tmp` proof worktrees are prunable dead entries. A
 > read-only sidecar confirmed the current Bank-08 phase is theorem-only,
-> not missing source Blasterization. Three scratch probes failed to close
+> not missing source Blasterization. A fresh 2026-07-19 current-HEAD
+> focused replay in `/tmp/cabol-bank08-current-head-20260719` rebuilt
+> generated source, patched Blaster dependencies, `CabolBlaster.Spec`,
+> prep-CEK `CabolBlaster.Prepared`, `CabolBlaster.Obligations`, and
+> diagnostics, then timed out only in `CabolBlaster.Theorems` after the
+> 1200s Lake cap with no `Theorems.olean`. The runner profile stayed
+> nonrecursive at 199,928 UPLC text bytes / 2,413 lines / 341 builtins.
+> A scratch copied theorem-prelude module in the same workdir,
+> `CabolBlaster.TheoremsCurrentHeadTrace20260719`, replaced the final
+> `blaster` tail with `trace_state; admit` and rebuilt in 27s
+> (`/tmp/cabol-bank08-current-head-trace-240-20260719.log`, exit 0).
+> That trace has twelve high-level
+> `isSuccessful (applied_bank_08_self_collision_token_escape_defect.prop ...)`
+> goals and zero visible `runSteps default`, `State.Return`,
+> `BuiltinFunctions.List.headList`, `HeadList`, `TailList`, `NullList`,
+> `UnMapData`, `EqualsData`, `ifBoundOtherwiseError`, or
+> `cabolContinueValue` markers. Treat this as fresh confirmation that the
+> current Bank-08 gate is final theorem/optimizer proof work; the lower
+> six-goal `HeadList` boundary remains inside Blaster optimization rather
+> than a source theorem/prep/obligation gap. Three scratch probes failed
+> to close
 > the six `runSteps default (State.Return ... HeadList) 9753` goals: a
 > sound `runSteps Return HeadList` to `cabolContinueValueSuccessWhnf?`
 > shortcut timed out after 420s
