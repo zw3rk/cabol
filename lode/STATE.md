@@ -551,7 +551,27 @@
 > (`/tmp/cabol-bank00-data-output-bridge-trace-20260719.log`). Keep
 > Bank-00 off those theorem-side paths; the next useful hook is still a
 > guarded branch-local `State.Return` output/value-map scanner with cheap
-> trace-movement evidence.
+> trace-movement evidence. A same-day follow-up scratch in
+> `/tmp/cabol-bank00-state-headeq2-20260719/bank-00-core-invariant.blaster`
+> confirmed the only locally justified fixed fuel decrement for the visible
+> delayed-`IfThenElse` `State.Return` frame is the existing outer-selection
+> `8`; a guessed `64`-fuel jump and direct success-expression handoff remain
+> unsupported and were removed before the clean rerun. A narrow
+> equality-map-aware `EqualsData (HeadList _) (HeadList _)` evaluator
+> extension, including an `IfThenElse` condition-recursion variant,
+> compiled, but direct `CabolBlaster.Optimize` still rebuilt as
+> `Undetermined` with no debug-marker hit
+> (`/tmp/cabol-bank00-state-headeq2-eq-ite-optimize-240-20260719.log`,
+> `exit=0`) and the clean
+> `CabolBlaster.TheoremsBank00StateValueMapTrace20260719` run timed out under
+> 300s after `Prepared`/`Obligations`
+> (`/tmp/cabol-bank00-state-headeq2-eval-only-300-20260719.log`,
+> `exit=124`), and a debug-marker rerun timed out under 180s with no
+> `[bank00-eval-head-eq]` hit before timeout, including after the
+> `IfThenElse` recursion variant
+> (`/tmp/cabol-bank00-state-headeq2-eq-ite-debug-180-20260719.log`,
+> `exit=124`). Do not productize guessed-fuel `State.Return` jumps or
+> evaluator-only head-list equality as Bank-00 closure.
 > Fresh Bank-01, Bank-07, and Bank-10
 > replays under the same structural mapper profile in
 > `/tmp/cabol-bank01-structural-full-20260717`,

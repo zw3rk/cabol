@@ -491,7 +491,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > either run. Do not classify direct success-expression branch handoff as
 > the Bank-00 fix; the blocker now needs an earlier split or a
 > state/materializer helper that reaches the selected value-map
-> continuation before optimizer timeout.
+> continuation before optimizer timeout. A follow-up current scratch in
+> `/tmp/cabol-bank00-state-headeq2-20260719/bank-00-core-invariant.blaster`
+> confirmed the fuel accounting: `8` is justified only for the outer
+> delayed-`IfThenElse` selection, while the attempted `64`-fuel state jump is
+> unsupported. After removing the guessed-fuel and direct-success shortcuts,
+> an evaluator-only `EqualsData (HeadList _) (HeadList _)` equality-map
+> extension and an equality-aware `IfThenElse` condition-recursion variant
+> compiled, but direct `CabolBlaster.Optimize` still reported
+> `Undetermined` with no marker, the exact reduced trace timed out under
+> 300s after `Prepared`/`Obligations`, and a debug rerun timed out under 180s
+> with no `[bank00-eval-head-eq]` marker. Do not retry guessed-fuel
+> `State.Return` jumps or standalone head-list equality folding as closure.
 > A current-workdir follow-up identified the top visible `State.Return`
 > frame as a final `IfThenElse` whose condition slot is already
 > `VCon (Const.Data x)`, not a Bool. The sound CEK shortcut is therefore

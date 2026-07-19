@@ -493,7 +493,18 @@ equality-map guarded version timed out under 240s after `Prepared` and
 (`/tmp/cabol-bank00-head-eq-success-trace-240-20260719.log`, exit 124).
 Do not spend the next Bank-00 slot on direct success-expression branch
 handoff; use an earlier split or a state/materializer helper that reaches
-the value-map continuation before the optimizer timeout.
+the value-map continuation before the optimizer timeout. A follow-up scratch
+in `/tmp/cabol-bank00-state-headeq2-20260719/bank-00-core-invariant.blaster`
+confirmed that `8` is the only locally justified fixed decrement for the
+outer delayed-`IfThenElse` selection; the attempted `64`-fuel state jump is
+unsupported. With guessed-fuel and direct-success shortcuts removed, a narrow
+head-list `EqualsData` equality-map evaluator extension and an
+equality-aware `IfThenElse` condition-recursion variant compiled, but direct
+`CabolBlaster.Optimize` still reported `Undetermined` with no marker, the
+exact reduced trace still timed out under 300s after `Prepared`/`Obligations`,
+and a debug-marker rerun timed out under 180s with no hit. Keep the next
+Bank-00 slot on a state-valued continuation/materializer with proven fuel or
+a narrower trace that reaches the selected value-map/list continuation.
 A later current-workdir inspection showed the visible final `IfThenElse`
 frame has `VCon (Const.Data x)` in its condition slot, so the sound CEK
 rewrite is `State.Error`, not delayed-branch selection. A scratch
