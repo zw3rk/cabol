@@ -391,6 +391,13 @@ emission. A non-optimizer trace still matched the current four
 not spend another slot on generic limit selection; the next useful
 Bank-00 hook must consume a selected branch-local continuation into a
 smaller `runSteps` state.
+A narrower state-valued Bool-`IfThenElse` shortcut in
+`/tmp/cabol-bank00-state-valuemap-20260719/bank-00-core-invariant.blaster`
+compiled, but the reduced Bank-00 `only-optimize` trace timed out after
+prep-CEK `Prepared` before trace emission (`exit=124` on the 60s pipefail
+rerun). Do not spend another slot on branch selection alone; the next
+useful Bank-00 hook must consume the value-map continuation underneath
+that selected branch.
 Fresh
 Bank-01, Bank-07, and Bank-10 replays under the same structural mapper
 profile in `/tmp/cabol-bank01-structural-full-20260717`,

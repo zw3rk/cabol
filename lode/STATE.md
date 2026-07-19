@@ -3724,6 +3724,23 @@ trace_state; admit` timed out under a 420s cap after prep-CEK
 landed. Keep the next attempt narrower than limit selection: a
 branch-local scanner that actually consumes selected `State.Return`
 value-map frames into smaller `runSteps` states.
+A narrower state-valued `IfThenElse` branch shortcut scratch in
+`/tmp/cabol-bank00-state-valuemap-20260719/bank-00-core-invariant.blaster`
+recognized concrete Bool `State.Return` values under the delayed
+`IfThenElse` frame stack, returned the selected branch as a smaller
+`State.Eval`, and subtracted the skipped CEK steps from literal fuel. The
+patched `OptimizeApp` compiled
+(`/tmp/cabol-bank00-state-valuemap-optapp-20260719.log`, exit 0), but the
+reduced Bank-00 harness
+`CabolBlaster.TheoremsBank00StateValueMapTrace20260719` with
+`blaster (only-optimize: 1); trace_state; admit` still timed out after
+prep-CEK `Prepared`, before trace emission; the 60s pipefail rerun logged
+`exit=124`
+(`/tmp/cabol-bank00-state-valuemap-onlyopt-trace-60-20260719.log`,
+`.exit`). No theorem artifact was produced, and the patch was not landed.
+Do not retry the Bool-`IfThenElse` state shortcut alone; the remaining
+Bank-00 hook needs to consume the value-map continuation below the branch
+selection itself.
 
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`

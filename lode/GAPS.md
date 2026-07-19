@@ -374,6 +374,13 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > pressure. Do not retry generic limit-selection patches; the remaining
 > Bank-00 blocker is a branch-local `State.Return` value-map scanner that
 > returns smaller `runSteps` states.
+> A narrower same-day state-valued Bool-`IfThenElse` shortcut scratch in
+> `/tmp/cabol-bank00-state-valuemap-20260719/bank-00-core-invariant.blaster`
+> compiled `OptimizeApp`, but the reduced Bank-00
+> `blaster (only-optimize: 1); trace_state; admit` harness timed out after
+> prep-CEK `Prepared`, before trace emission (`exit=124` on the 60s
+> pipefail rerun). Do not retry branch selection alone; the remaining
+> blocker is below the selected branch, in the value-map continuation.
 > Fresh Bank-01, Bank-07, and Bank-10 replays under the same structural
 > mapper profile in `/tmp/cabol-bank01-structural-full-20260717`,
 > `/tmp/cabol-bank07-structural-full-20260717`, and
