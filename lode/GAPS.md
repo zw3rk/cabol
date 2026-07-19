@@ -228,7 +228,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > of `HeadList` / `TailList` / `NullList`
 > (`/tmp/cabol-bank05-assetfact-runsteps-trace-240-20260719.log`). Do not
 > retry theorem-side Bank-05 source/asset fact rewrites; the missing hook
-> remains below the raw `State.Return` value-map/list traversal boundary.
+> remains below the raw `State.Return` value-map/list traversal boundary. A
+> later same-workspace generated-Blaster scratch identified the first shared
+> Bank-05 raw prefix as `RightApplicationOfValue (VBuiltin IfThenElse [])`
+> applied to `VCon Bool false` and added an exact fuel-accounted one-step
+> reducer through `cabolKnownCekStep?`. `OptimizeApp` compiled, but
+> `CabolBlaster.TheoremsBank05PropOnlyOpt20260718` still timed out under a
+> 360s cap before `trace_state`
+> (`/tmp/cabol-bank05-ifthenelse-one-step-onlyopt-360-20260719.log`). Do
+> not productize that one-step `IfThenElse` `State.Return` prefix alone.
 > A fresh Bank-08 replay in `/tmp/cabol-bank08-structural-full-20260717`
 > under the same profile rebuilt `Spec`, prep-CEK `Prepared`, and
 > `Obligations`, then timed out only in `CabolBlaster.Theorems` after the
@@ -1321,8 +1329,24 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > same six `runSteps default (State.Return ...) 9789` goals with unchanged
 > residual counts: 18 `UnMapData`, 138 `EqualsData`, 42 `EqualsInteger`,
 > and 24 each of `HeadList`/`TailList`/`NullList`. Do not promote
-> theorem-side attacker-output fact splitting as a Bank-05 bridge. A scratch
-> Bank-01
+> theorem-side attacker-output fact splitting as a Bank-05 bridge. A
+> follow-up first-frame audit identified the first shared raw CEK redex in
+> the six Bank-05 branches as
+> `State.Return (RightApplicationOfValue (VBuiltin IfThenElse [] ...) ::
+> rest) (VCon (Const.Bool false))`, visible in
+> `/tmp/cabol-bank05-structural-prop-trace-20260718.log` at lines 516,
+> 3243, 5972, 8704, 11437, and 14172, and again after local CEK unfolding
+> in `/tmp/cabol-bank05-outputfact-runsteps-trace-20260719.log` at fuel
+> 9785. A scratch generated `OptimizeApp.lean` hook matched exactly this
+> prefix and used `cabolKnownCekStep?` to return the one-step smaller
+> `runSteps` state with decremented literal fuel. The helper compiled, but
+> `CabolBlaster.TheoremsBank05PropOnlyOpt20260718` still timed out under a
+> 360s cap before emitting `trace_state`, with no `.olean`
+> (`/tmp/cabol-bank05-ifthenelse-one-step-onlyopt-360-20260719.log`). Do
+> not land a standalone `RightApplicationOfValue IfThenElse` one-step
+> fast path as Bank-05 closure; the next useful reducer must cheaply move
+> the lower value-map/list traversal or prove movement before the full
+> `only-optimize` theorem copy. A scratch Bank-01
 > `ifBoundOtherwiseError.match_1` / direct-app reducer compiled, but
 > direct `CabolBlaster.Optimize` still
 > timed out after 300s with no `Optimize.olean`; it reduced only the narrow
