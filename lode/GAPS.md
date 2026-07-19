@@ -423,6 +423,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > quick optimize target remains `Undetermined` and the exact reduced
 > harness still times out after 420s. Keep Bank-00 on the selected
 > value-map/list continuation, not another shallow CEK-step wrapper.
+> A later same-workspace direct success-expression handoff also fails to
+> move the proof boundary: a broad delayed-`IfThenElse` `State.Return`
+> shortcut times out under 180s, and a narrower guarded
+> `EqualsData (HeadList _) (HeadList _)` equality-map version times out
+> under 240s after `Prepared` and `Obligations`, with no trace output in
+> either run. Do not classify direct success-expression branch handoff as
+> the Bank-00 fix; the blocker now needs an earlier split or a
+> state/materializer helper that reaches the selected value-map
+> continuation before optimizer timeout.
 > Fresh Bank-01, Bank-07, and Bank-10 replays under the same structural
 > mapper profile in `/tmp/cabol-bank01-structural-full-20260717`,
 > `/tmp/cabol-bank07-structural-full-20260717`, and

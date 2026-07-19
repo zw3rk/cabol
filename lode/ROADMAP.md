@@ -445,7 +445,17 @@ known-term folding, also compiled but left `CabolBlaster.Optimize`
 `Undetermined` and the exact reduced harness timed out after 420s
 (`/tmp/cabol-bank00-eq-runsteps-onlyopt-20260719.log`, exit 124). The
 next Bank-00 pass should consume the selected value-map/list continuation
-instead of adding another shallow direct-CEK step.
+instead of adding another shallow direct-CEK step. A later same-workspace
+direct success-expression handoff also failed to move the boundary: the
+broad delayed-`IfThenElse` `State.Return` shortcut timed out under 180s
+(`/tmp/cabol-bank00-return-ite-success-trace-180b-20260719.log`, exit
+124), and the narrower `EqualsData (HeadList _) (HeadList _)`
+equality-map guarded version timed out under 240s after `Prepared` and
+`Obligations`
+(`/tmp/cabol-bank00-head-eq-success-trace-240-20260719.log`, exit 124).
+Do not spend the next Bank-00 slot on direct success-expression branch
+handoff; use an earlier split or a state/materializer helper that reaches
+the value-map continuation before the optimizer timeout.
 Fresh
 Bank-01, Bank-07, and Bank-10 replays under the same structural mapper
 profile in `/tmp/cabol-bank01-structural-full-20260717`,

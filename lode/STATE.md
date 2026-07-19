@@ -3822,6 +3822,22 @@ prep-CEK `Prepared`, with no trace and no theorem artifact
 alone; the next hook needs to consume the surrounding selected
 value-map/list continuation or expose a much smaller continuation state
 before invoking Blaster.
+A follow-up same-workspace scratch tried that handoff as a direct success
+expression instead of another `State.Eval` rewrite. A broad
+`State.Return` delayed-`IfThenElse` success shortcut compiled, but the
+reduced `CabolBlaster.TheoremsBank00StateValueMapTrace20260719` harness
+timed out under a 180s direct cap after prep-CEK `Prepared`, with no trace
+or theorem artifact (`/tmp/cabol-bank00-return-ite-success-trace-180b-20260719.log`,
+exit 124). A narrower guarded hook that required the selected false
+branch to be a forced `IfThenElse` whose condition was `EqualsData` over
+two `HeadList` operands equal after the optimizer equality map also
+compiled (`Blaster.Optimize.Rewriting.OptimizeApp`, exit 0), but the same
+reduced harness timed out under a 240s cap after `Prepared` and
+`Obligations`, again with no trace output
+(`/tmp/cabol-bank00-head-eq-success-trace-240-20260719.log`, exit 124).
+Do not productize direct success-expression branch handoff for Bank-00;
+the next useful path needs an earlier split or a state/materializer helper
+that reaches the value-map continuation before the optimizer timeout.
 
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
