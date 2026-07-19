@@ -9,7 +9,7 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > Last updated: 2026-07-19. No open CRITICAL/HIGH/MEDIUM compiler
 > correctness gaps are known. CTF-01 has fresh 2026-07-19 Nix-backed
 > Blaster proof evidence, CTF-06 has fresh 2026-07-16 Nix-backed
-> Blaster proof evidence, and CTF-07/09 have fresh 2026-07-18 rechecks
+> Blaster proof evidence, and CTF-07/09 have fresh 2026-07-19 rechecks
 > reporting `Valid` under the named
 > `test-blaster-ctf-prep-cek-legacy-list-nix` profile, which layers
 > `BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES=1` on top of prep-CEK,
@@ -20,8 +20,8 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > shape, not generated source, preparation, obligations, or source
 > Blasterization. Preserved passing workdirs:
 > `/tmp/cabol-ctf06-legacy-target`,
-> `/tmp/cabol-ctf07-legacy-indexed-only`, and
-> `/tmp/cabol-ctf09-legacy-indexed-only`; the 2026-07-18 CTF-07
+> `/tmp/cabol-ctf07-prep-cek`, and
+> `/tmp/cabol-ctf09-prep-cek`; the 2026-07-18 CTF-07
 > prep-CEK-only A/B is preserved in `/tmp/cabol-ctf07-bounded-indexed-only`
 > and timed out only in `CabolBlaster.Theorems` after 1200s. The
 > extended bank corpus is fully in-source Blasterized and now

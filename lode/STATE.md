@@ -7,7 +7,7 @@
 > CTF-01 through CTF-10 have historical strict focused/Nix Blaster
 > evidence for `Valid`; CTF-01 has fresh 2026-07-19 HEAD proof evidence,
 > CTF-06 has fresh 2026-07-16 HEAD proof evidence, and CTF-07/09 have
-> fresh 2026-07-18 rechecks under the named legacy list-case prep profile. The
+> fresh 2026-07-19 rechecks under the named legacy list-case prep profile. The
 > root cause is Blaster proof-search shape, not CABOL source
 > Blasterization: prep-CEK-only replays rebuild generated source,
 > `Prepared`, and `Obligations`, then time out in `CabolBlaster.Theorems`
@@ -16,9 +16,9 @@
 > DataList/PairDataList prep as explicit case states and closes the
 > proofs. Preserved evidence: CTF-06 in
 > `/tmp/cabol-ctf06-legacy-target` (`Theorems` 7.2s), CTF-07 in
-> `/tmp/cabol-ctf07-legacy-indexed-only` (`Theorems` 26s), and CTF-09 in
-> `/tmp/cabol-ctf09-legacy-indexed-only` (`Theorems` 6.4s), all reporting
-> `Valid`. A same-day CTF-07 prep-CEK-only replay in
+> `/tmp/cabol-ctf07-prep-cek` (`Theorems` 27s), and CTF-09 in
+> `/tmp/cabol-ctf09-prep-cek` (`Theorems` 6.4s), all reporting
+> `Valid`. The 2026-07-18 CTF-07 prep-CEK-only replay in
 > `/tmp/cabol-ctf07-bounded-indexed-only` rebuilt generated source,
 > `Prepared`, and `Obligations`, then timed out only in
 > `CabolBlaster.Theorems` after 1200s. The focused Make gates
@@ -7058,7 +7058,8 @@ timed out under 300-second caps. Current preserved evidence uses
 `BLASTER_LAKE_TIMEOUT_SECONDS=1200`; it built `Prepared`,
 `Obligations`, `Theorems`, and `Diagnostics`, and
 `CabolBlaster.Theorems` reported `Valid` in
-`/tmp/cabol-ctf07-legacy-list`. `make test-blaster-ctf-07-nix` is the
+`/tmp/cabol-ctf07-prep-cek` (`Theorems` 27s on 2026-07-19).
+`make test-blaster-ctf-07-nix` is the
 focused wrapper for this legacy list-case proof profile.
 
 2026-06-20 — CTF-09 multisig-treasury-v3 validation-token
@@ -7101,7 +7102,8 @@ Current preserved evidence uses `BLASTER_LAKE_REUSE=0`,
 `BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES=1`, and
 `BLASTER_LAKE_TIMEOUT_SECONDS=1200`; it built `Prepared`,
 `Obligations`, `Theorems`, and `Diagnostics`, and the theorem build
-reported `Valid` in `/tmp/cabol-ctf09-legacy-list`. The successful
+reported `Valid` in `/tmp/cabol-ctf09-prep-cek` (`Theorems` 6.4s on
+2026-07-19). The successful
 generator shape clears
 non-spending `cabolCurrentRedeemerPresent` facts, splits minting
 script-info, and destructures the bounded `txInfo.outputs` evidence

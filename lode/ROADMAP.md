@@ -20,7 +20,7 @@ shipped.
 Current Blaster proof queue: no mapped CTF or bank item is missing
 source-level Blasterization. CTF-01 through CTF-10 have strict
 focused/Nix `Valid` proof evidence; CTF-06 has fresh 2026-07-16
-current-HEAD `Valid` evidence, and CTF-07/09 have fresh 2026-07-18
+current-HEAD `Valid` evidence, and CTF-07/09 have fresh 2026-07-19
 rechecks under the named
 `test-blaster-ctf-prep-cek-legacy-list-nix` profile. The profile keeps
 symbolic DataList/PairDataList prep as explicit case states while leaving
@@ -29,8 +29,8 @@ prep-CEK-only replays for CTF-06/07/09 rebuild generated source,
 `Prepared`, and `Obligations`, then time out in `CabolBlaster.Theorems`;
 the legacy list-case profile closes CTF-06 in
 `/tmp/cabol-ctf06-legacy-target`, CTF-07 in
-`/tmp/cabol-ctf07-legacy-indexed-only`, and CTF-09 in
-`/tmp/cabol-ctf09-legacy-indexed-only`. A same-day CTF-07 prep-CEK-only
+`/tmp/cabol-ctf07-prep-cek`, and CTF-09 in
+`/tmp/cabol-ctf09-prep-cek`. The 2026-07-18 CTF-07 prep-CEK-only
 run in `/tmp/cabol-ctf07-bounded-indexed-only` rebuilt generated source,
 `Prepared`, and `Obligations`, then timed out only in
 `CabolBlaster.Theorems` after 1200s. Restoring singleton output-tail
