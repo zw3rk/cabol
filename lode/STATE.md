@@ -3670,6 +3670,21 @@ be a state-valued, fuel-accounting `State.Return`/value-map scanner that
 returns smaller `runSteps` states and proves cheap trace movement before
 landing. Do not re-open source Blasterization, signer splitting, direct
 success shortcuts, or broad reducer-limit increases for Bank-00.
+A follow-up 2026-07-19 generated-Blaster runner experiment added a
+monadic WHNF fallback around the direct `runSteps` app reducer so
+`runSteps default state fuel` could first WHNF a transparent
+`State.Return` state and fuel, then retry the bounded reducer. The patch
+compiled in the fresh Bank-00 workdir
+`/tmp/cabol-bank00-whnf-runsteps/bank-00-core-invariant.blaster` and
+`make test-blaster-manifest-runner` passed, but the strict replay still
+timed out only in `CabolBlaster.Theorems` under a 300s cap. The scratch
+trace `/tmp/cabol-bank00-whnf-runsteps-trace-20260719.log` is unchanged
+from the current boundary: 7,861 lines, four `runSteps default` /
+`State.Return` occurrences, sixteen `UnMapData`, sixty-eight
+`EqualsData`, twelve `EqualsInteger`, four `LessThanEqualsInteger`, and
+sixteen each of `HeadList` / `TailList` / `NullList`. The patch was not
+landed. Do not retry a generic WHNF direct-`runSteps` fallback for
+Bank-00 without a lower trace showing boundary movement.
 
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`

@@ -353,6 +353,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > value-map frames into smaller `runSteps` states and require cheap
 > trace movement before productizing it. Do not classify this as missing
 > source Blasterization.
+> A follow-up generated-Blaster runner experiment in
+> `/tmp/cabol-bank00-whnf-runsteps/bank-00-core-invariant.blaster` added a
+> monadic WHNF direct-`runSteps` fallback and passed
+> `make test-blaster-manifest-runner`, but the strict Bank-00 replay still
+> timed out only in `CabolBlaster.Theorems` under a 300s cap. The scratch
+> trace `/tmp/cabol-bank00-whnf-runsteps-trace-20260719.log` exactly
+> matches the current direct-boundary class: four `runSteps default` /
+> `State.Return`, sixteen `UnMapData`, sixty-eight `EqualsData`, twelve
+> `EqualsInteger`, four `LessThanEqualsInteger`, and sixteen each of
+> `HeadList` / `TailList` / `NullList`. The patch was not landed; keep
+> Bank-00 away from generic WHNF direct-`runSteps` fallback work unless a
+> lower trace first proves movement.
 > Fresh Bank-01, Bank-07, and Bank-10 replays under the same structural
 > mapper profile in `/tmp/cabol-bank01-structural-full-20260717`,
 > `/tmp/cabol-bank07-structural-full-20260717`, and

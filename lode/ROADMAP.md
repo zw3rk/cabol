@@ -320,7 +320,17 @@ signer-list simplification did not move the printed boundary
 Bank-00 slot on a deeper branch-local `State.Return` output/value-map
 scanner, not signer splitting, signer-head rewriting, signer-list simp,
 guarded/generic runSteps-return delegation, or broad equality-map
-normalization: a 2026-07-19 scratch in
+normalization. A later WHNF direct-`runSteps` fallback experiment
+compiled and passed the manifest-runner fixture, but the fresh replay in
+`/tmp/cabol-bank00-whnf-runsteps` still timed out only in
+`CabolBlaster.Theorems` under 300s, and
+`/tmp/cabol-bank00-whnf-runsteps-trace-20260719.log` matched the current
+7,861-line boundary exactly: four `runSteps default` / `State.Return`,
+sixteen `UnMapData`, sixty-eight `EqualsData`, twelve `EqualsInteger`,
+four `LessThanEqualsInteger`, and sixteen each of `HeadList` /
+`TailList` / `NullList`. Do not productize or retry that generic WHNF
+direct-`runSteps` fallback without lower trace movement.
+A 2026-07-19 scratch in
 `/tmp/cabol-bank00-symbolic-ada-20260719/bank-00-core-invariant.blaster`
 guarded direct runSteps-return continuation success on default semantics,
 fuel `9762`, exact `State.Return`, and the delayed `IfThenElse` stack;
