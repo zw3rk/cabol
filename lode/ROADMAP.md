@@ -716,10 +716,16 @@ now refine the lower boundary: a `dsimp`-only copy leaves four direct
 `cabolContinueValue` goals, and continuation unfolding lowers those to
 eight direct `runSteps default (State.Return ...)` branches with no
 residual/continuation anchors. The matching continuation-unfold proof copy
-timed out under 420s after `Prepared` with no theorem `.olean`. Keep Bank-01
-classified as final theorem/proof-search below the CEK `State.Return` /
-value-map traversal boundary, not source Blasterization or generated-project
-prep. A
+timed out under 420s after `Prepared` with no theorem `.olean`. A fresh
+focused replay in
+`/tmp/cabol-bank01-option-cases-20260719/bank-01-deposit.blaster` rebuilt
+generated source, patched dependencies, `Spec`, prep-CEK `Prepared`, and
+`Obligations`, then timed out only in `CabolBlaster.Theorems` after the
+1200s Lake cap. No `Theorems.olean` was produced, and a separate
+`CabolBlaster.Diagnostics` build in the preserved project succeeded. Keep
+Bank-01 classified as final theorem/proof-search below the CEK
+`State.Return` / value-map traversal boundary, not source Blasterization or
+generated-project prep. A
 post-patch
 `nix develop -c make test-blaster-ctf-09-nix` regression still reports
 `Valid` (`Theorems` 7.9s) with the mapper rewrite active. A fresh
