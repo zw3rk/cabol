@@ -1,6 +1,6 @@
 # CABOL Implementation State
 
-> Last updated: 2026-07-19. CABOL is a mature Cardano UPLC compiler with
+> Last updated: 2026-07-20. CABOL is a mature Cardano UPLC compiler with
 > parser, CPS/desugaring, UPLC/source-map, LSP, Blaster proof-generation,
 > and experimental Midnight/ZKIR paths. All six Cardano V3 script purposes
 > are wired end-to-end. The active high-leverage proof status is now:
@@ -30,9 +30,12 @@
 > nonrecursive at manifest level. All bank cases have focused Make
 > proof-gate targets for reruns; bank-02, bank-03, bank-06, bank-11,
 > bank-12, and bank-13 have strict focused/Nix Blaster evidence for
-> `Valid`, while bank-00..01, bank-04..05, and bank-07..10 still need
-> strict proof closure. No mapped CTF or bank item
-> is missing source-level Blasterization. A same-day proof-profile patch
+> `Valid`, while bank-01, bank-04..05, and bank-07..10 still need
+> strict proof closure; bank-00 now reaches `CabolBlaster.Theorems`/SMT
+> and reports `Falsified`, so its next step is theorem/source predicate
+> refinement rather than more source-level Blasterization. No mapped CTF
+> or bank item is missing source-level Blasterization. A same-day
+> proof-profile patch
 > now rewrites selected CardanoLedgerApi V1/V2/V3 TxInfo/context
 > `Recursor.map` list mappers into equivalent public structural
 > recursion whenever prep-CEK/proof-fastpath patching is enabled.

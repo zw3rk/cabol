@@ -1,6 +1,6 @@
 # CABOL Implementation Roadmap
 
-> Last updated: 2026-07-19
+> Last updated: 2026-07-20
 
 ## Status
 
@@ -37,8 +37,11 @@ run in `/tmp/cabol-ctf07-bounded-indexed-only` rebuilt generated source,
 splitting, scratch disabling of `runSteps.match_1` conditional
 distribution, and TxInfo residual-state normalization are ruled out as
 standalone CTF closure paths.
-The open bank work remains strict proof closure for bank-00, bank-01,
-bank-04, bank-05, and bank-07 through bank-10. A same-day
+The open bank work remains strict proof closure for bank-01, bank-04,
+bank-05, and bank-07 through bank-10. Bank-00 now reaches
+`CabolBlaster.Theorems`/SMT and reports `Falsified`, so its next step is
+theorem/source predicate refinement rather than source-level
+Blasterization or another proof-shape timeout. A same-day
 proof-profile patch rewrites selected CardanoLedgerApi V1/V2/V3
 TxInfo/context `Recursor.map` list mappers into equivalent public
 structural recursion under prep-CEK/proof-fastpath patching. Post-patch
@@ -5009,8 +5012,10 @@ dependencies.
   CTF-01 through CTF-10 have strict focused/Nix `Valid` proof evidence.
   Bank manifests are fully in-source Blasterized and nonrecursive;
   bank-02, bank-03, bank-06, bank-11, bank-12, and bank-13 are strict
-  `Valid`, while only bank-00, bank-01, bank-04, bank-05, and bank-07
-  through bank-10 remain open for strict proof closure. A 2026-07-06
+  `Valid`; bank-01, bank-04, bank-05, and bank-07 through bank-10 remain
+  open for strict proof closure, while Bank-00 now has a strict SMT
+  `Falsified` counterexample and needs theorem/source predicate
+  refinement. A 2026-07-06
   fully indexed Bank-07 run builds `Spec`, prep-CEK `Prepared`, and
   `Obligations`, then times out only in `CabolBlaster.Theorems`, so keep
   Bank-07 classified as proof-search after source Blasterization. A
@@ -6841,9 +6846,11 @@ dependencies.
   replays `Prepared`, but `CabolBlaster.TheoremsOutputCoLocate` still
   times out under a 600s wall cap (`exit=124`). Do not promote output
   witness co-location alone as Bank-13 closure. The later redeemer-tag
-  bridge supersedes the Bank-12/13 open status above; treat bank-00..01,
+  bridge supersedes the Bank-12/13 open status above; treat bank-01,
   bank-04..05, and bank-07..10 as strict proof-closure work over
-  nonrecursive generated profiles, not missing in-source Blaster sections.
+  nonrecursive generated profiles, and treat Bank-00 as theorem/source
+  predicate refinement after its strict SMT counterexample. None of these
+  are missing in-source Blaster sections.
   A 2026-06-19 follow-up closed the earlier `ctf-01-sell-nft`
   preparation timeout by adding bounded
   `FIELD-INDEX OUTPUTS OCCURS 1 TIMES` context metadata and a
@@ -7973,8 +7980,10 @@ dependencies.
   strict focused/Nix `Valid` proof evidence. Bank-00 through bank-13 are
   fully in-source Blasterized and nonrecursive at manifest level;
   bank-02, bank-03, bank-06, bank-11, bank-12, and bank-13 are strict
-  `Valid`, while bank-00, bank-01, bank-04, bank-05, and bank-07 through
-  bank-10 remain open for optimizer/proof-shape/theorem scale. The
+  `Valid`; bank-01, bank-04, bank-05, and bank-07 through bank-10 remain
+  open for optimizer/proof-shape/theorem scale, while Bank-00 now has a
+  strict SMT `Falsified` counterexample and needs theorem/source predicate
+  refinement. The
   2026-07-06 Bank-07 fully indexed plus output-count theorem timeout and
   later count-projection/accessor-rewrite scratch timeouts are strict
   proof-search, not missing Blasterization. Fresh 2026-07-15
