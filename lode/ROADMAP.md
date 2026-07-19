@@ -502,6 +502,14 @@ non-Bool final-builtin error hook compiled and kept
 harness timed out under 300s before trace output. Do not productize that
 hook alone; combine this evidence with an earlier contradiction split or
 a lower state-materializer trace first.
+A same-workdir redeemer constructor/tag split follow-up also built
+quickly but left the reduced trace at the same useful frontier: two
+`isSuccessful` goals, four `runSteps default` states, four
+`State.Return` states, sixteen `UnMapData` sites, 124 `UnConstrData`
+sites, and fourteen each of `HeadList`, `TailList`, and `NullList`.
+Treat redeemer/tag contradiction splitting as ruled out for Bank-00
+closure; the next productive slot should target the selected
+value-map/list continuation or a deeper field/materializer bridge.
 Fresh
 Bank-01, Bank-07, and Bank-10 replays under the same structural mapper
 profile in `/tmp/cabol-bank01-structural-full-20260717`,

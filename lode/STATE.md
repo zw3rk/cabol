@@ -3919,6 +3919,22 @@ then timed out under 300s after prep-CEK `Prepared`, before trace output
 (`/tmp/cabol-bank00-nonbool-ite-trace-300-20260719.log`, `exit=124`).
 Do not productize the non-Bool final-builtin error hook as Bank-00
 closure without an earlier contradiction split or lower trace movement.
+A same-workdir redeemer constructor/tag split follow-up also built
+quickly but did not move the useful frontier. The narrowed
+`CabolBlaster.TheoremsBank00RedeemerContradictionTrace20260719` and
+corrected
+`CabolBlaster.TheoremsBank00RedeemerTagCloseTrace20260719` copies both
+left the reduced trace at two `isSuccessful` goals, four
+`runSteps default` states, four `State.Return` states, sixteen
+`UnMapData` sites, 124 `UnConstrData` sites, and fourteen each of
+`HeadList`, `TailList`, and `NullList`
+(`/tmp/cabol-bank00-redeemer-contradiction-trace-240-20260719.log`,
+`/tmp/cabol-bank00-redeemer-tag-close-trace-240-20260719.log`). The
+split only shaved small surface markers (`IfThenElse` 24 -> 22 and
+`txInfoSignatoriesToListData` 17 -> 15, with `EqualsData` 68 -> 70).
+Do not promote redeemer/tag contradiction splitting as Bank-00 closure;
+continue at the selected value-map/list continuation or a deeper
+field/materializer bridge.
 
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`

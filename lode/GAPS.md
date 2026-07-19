@@ -501,6 +501,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > (`/tmp/cabol-bank00-nonbool-ite-trace-300-20260719.log`, `exit=124`).
 > Keep this unproductized until an earlier contradiction split or lower
 > trace demonstrates movement.
+> A same-workdir redeemer constructor/tag split follow-up built quickly
+> but still left two `isSuccessful` goals, four `runSteps default`
+> states, four `State.Return` states, sixteen `UnMapData` sites, 124
+> `UnConstrData` sites, and fourteen each of `HeadList`, `TailList`, and
+> `NullList`
+> (`/tmp/cabol-bank00-redeemer-contradiction-trace-240-20260719.log`,
+> `/tmp/cabol-bank00-redeemer-tag-close-trace-240-20260719.log`). Treat
+> redeemer/tag contradiction splitting as ruled out for Bank-00 closure;
+> the remaining hook is still the selected value-map/list continuation or
+> a deeper field/materializer bridge.
 > Fresh Bank-01, Bank-07, and Bank-10 replays under the same structural
 > mapper profile in `/tmp/cabol-bank01-structural-full-20260717`,
 > `/tmp/cabol-bank07-structural-full-20260717`, and
