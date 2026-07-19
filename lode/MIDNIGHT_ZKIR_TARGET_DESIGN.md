@@ -5636,6 +5636,67 @@ Eighth implementation slice (2026-07-02):
   the ABI sidecar now contains and exposes enough machine-readable data
   for such a runner.
 
+#### CABOL Midnight ABI v1 (Phase 1 Freeze)
+
+This subsection is the review target for the Phase 1 freeze. Raw ZKIR
+emission may grow only when it preserves this CABOL-owned ABI envelope or
+when a reviewed change bumps the ABI schema and updates the synchronized
+golden/replay fixtures. The current ABI identity is
+`abiVersion: "cabol-midnight-abi-v1"` with `abiSchemaVersion: 3`.
+
+The public contract interface is the ordered exported circuit surface:
+source `ENTRY-POINT` names, normalized Compact circuit names, public
+arguments, ledger snapshot inputs, witness callback rows, witness return
+rows, explicit return boundaries, ledger output rows, rejection rows,
+and machine diagnostics. Group leaves carry `sourceName`, `compactName`,
+`storage`, and `groupPath`. Map boundaries carry `mapOf` and
+`mapBoundary` metadata for key/value domains and proof rows; they are not
+scalarized as a compatibility shortcut.
+
+The standalone `contract.midnight-abi.json` sidecar is the normative
+machine envelope for this ABI. It pins `format`, `version`, `target`,
+`contract`, `compactContract`, `abiVersion`, `abiSchemaVersion`,
+`backendMode`, `backendModeStatus`, `effectiveBackendMode`,
+`directBackendMode`, `officialZkir`, `rawZkirEmitted`, `proofSurface`,
+`proofSurfaceSummary`, `sourceArtifacts`, `adapterFailurePhases`,
+`contractInterface`, `inputAdapterContract`, `declarationAbi`, and
+`proofPlan`. The manifest and proof index may project those rows, but
+they must not define a different ABI contract.
+
+Boundary rows in `contractInterface`, `inputAdapterContract`, and
+`proofPlan` must preserve the fields a runner needs before proof
+construction: `sourceName`, `compactName`, `storage`, `groupPath`,
+`compactType`, `picture`, `usage`, `exactByteLength`, `boundaryKind`,
+`byteLengthPolicy`, `minimumInteger`, `fieldPayloadRequired`,
+`vectorElementType`, `vectorElementKind`, `mapOf`, and `mapBoundary`
+where applicable. Public entry arguments fail in `input-adapter`; ledger
+snapshots fail in `input-adapter`; witness returns fail in
+`proof-setup`. Adapter callers must validate the original supplied value
+against these rows and must never feed a silently truncated value to a
+proof.
+
+Error reporting is part of the ABI. Machine diagnostics and replay
+validation rows preserve stable `phase` / `failurePhase`, `code`,
+`layer`, `locationKind`, `sourceLocation` or artifact path, section,
+name, `redactionStatus`, `humanMessage`, `machineDiagnostics`, and
+`machineDiagnosticCount` fields where the surface supports them. Private
+witness payloads may be reported by kind, length, or digest only; raw
+private values must not appear in public diagnostics, replay files, or
+manifest projections.
+
+The Phase 1 golden set is the ABI regression guard:
+`pure_hash_commitment`, `privacy_bulletin_board`, `ledger_read_abi`, and
+`map_insert_abi` pin the positive sidecar shape today, while focused
+negative tests cover duplicate/missing boundary names, overwide public
+inputs, overwide witness returns, wrong map key/value domains, malformed
+map lookup evidence, and private diagnostic redaction. Compatibility is
+strict while CABOL is unreleased: there is no `PLUTUS-UPLC-V3` alias, no
+old hash `CALL` fallback, no implicit witness `USING` output, no
+reversed `DISCLOSE ... FROM ...` repair, no byte/scalar
+reinterpretation, and no silent Midnight boundary truncation. After this
+freeze is accepted, any breaking field or shape change requires an
+explicit schema-version bump and fixture/replay refresh.
+
 Required work:
 
 - define the exported contract unit:
@@ -5670,8 +5731,8 @@ Required work:
 
 Deliverables:
 
-- a normative `CABOL Midnight ABI v1` subsection in this design document
-  or a clearly linked subsection within this document;
+- the normative `CABOL Midnight ABI v1` subsection above as the Phase 1
+  freeze point for review;
 - manifest fields for `abiVersion`, `backendMode`, `proofSurface`,
   public input layout, ledger input layout, ledger output layout,
   witness layout, return layout, and rejection layout;
