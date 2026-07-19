@@ -406,10 +406,19 @@ after 1200s with no `Theorems.olean`; `CabolBlaster.Optimize` remained
 (`/tmp/cabol-bank09-runsteps-whnf-optimize-300-20260719.log`), and a
 scratch marker rebuild recorded zero `[cabol-runsteps-whnf]` hits
 (`/tmp/cabol-bank09-runsteps-whnf-marker-optimize-300-20260719.log`).
+Two smaller follow-up scratch hooks in the same preserved workspace also
+failed to match the live residual: an 8-step false-`IfThenElse` return
+jump compiled but kept `CabolBlaster.Optimize` `Undetermined` with zero
+`[cabol-false-ite-return]` hits
+(`/tmp/cabol-bank09-false-ite-return-optimize3-300-20260719.log`), and a
+fuel-accounted one-step `State.Return` / `VBuiltin IfThenElse` condition
+reducer compiled but kept `Optimize` `Undetermined` with zero
+`[cabol-bank09-return-ite]` hits
+(`/tmp/cabol-bank09-return-ite-scratch-optimize-300-20260719.log`).
 Do not promote these attempts as Bank-09 closure; the next code slot
 should deliberately extend the existing CEK success/step mutual block or
-add a smaller in-place list-value normalization at the current
-builtin-frame redex. A fresh Bank-00 replay in
+add an in-place list/value-map normalization that matches below the
+current builtin-frame redex. A fresh Bank-00 replay in
 `/tmp/cabol-bank00-structural-full-20260717` under the same structural
 mapper profile rebuilt generated source, patched Blaster dependencies,
 `Spec`, prep-CEK `Prepared`, and `Obligations`, then timed out only in
