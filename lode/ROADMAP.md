@@ -655,6 +655,22 @@ Do not spend the next Bank-00 slot on hSource1 prelude splitting,
 head-equality map normalization, or the earlier state-valuemap hooks
 alone; target the continuation below that selected list/value-map branch
 or a cheaper reducer with an observed pre-SMT boundary move.
+A deeper continuation probe in the same workspace rebuilt
+`CabolBlaster.TheoremsBank00HSource1RewriteTrace20260719` and logged
+`/tmp/cabol-bank00-hsource1-rw-trace-restshape-20260719.log` (`lake_status=0`).
+It shows the selected equality branch is already just
+`Bool true`/`Bool false`; the twelve `UnMapData` sites and three
+`LessThanEqualsInteger` sites are all in the continuation `rest`. The rest
+starts with a fresh `IfThenElse` builtin, then the delayed forced
+value-of-asset branch. Its first anchors are
+`UnMapData (SndPair (Var dbi_18))` and a
+`LessThanEqualsInteger` whose RHS is the forced
+`NullList`/`HeadList (Var dbi_18)` fold; `dbi_16` and `dbi_18` are local
+continuation binders, not bindings in the false-branch CEK environment.
+The next Bank-00 attempt should therefore be a binder-aware
+continuation/value-of-asset reducer or an earlier split that exposes that
+fold cheaply, not another selected-branch, hSource1, equality-map, or
+`SndPair (UnConstrData source)` materializer patch.
 Fresh
 Bank-01, Bank-07, and Bank-10 replays under the same structural mapper
 profile in `/tmp/cabol-bank01-structural-full-20260717`,

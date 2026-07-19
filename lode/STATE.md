@@ -4105,6 +4105,28 @@ state-valuemap/head-equality runner hooks, or equality-map-only
 normalization as Bank-00 closure; the remaining bridge is below the
 selected value-map/list continuation or needs a strictly cheaper reducer
 with proof-search movement before SMT.
+A same-workspace deeper continuation probe rebuilt
+`CabolBlaster.TheoremsBank00HSource1RewriteTrace20260719` with trace output
+captured in `/tmp/cabol-bank00-hsource1-rw-trace-restshape-20260719.log`
+(`lake_status=0`, 4,828 lines). The selected branch itself is now cheap:
+`EqualsData (HeadList (Var dbi_13)) (HeadList (Var dbi_14))` chooses
+`Delay (Const Bool true)` over `Delay (Const Bool false)`. All value-map
+pressure is in the remaining continuation, not that selected term:
+`falseTerm` has zero `UnMapData` / `LessThanEqualsInteger`, while `rest`
+has twelve `UnMapData`, three `LessThanEqualsInteger`, and two each of
+`HeadList` / `TailList`. The rest stack starts with a fresh
+`IfThenElse` builtin (`values=List.nil`), then a delayed forced branch and
+an error branch before `ForceFrame`; its first value-map anchors are
+`UnMapData (SndPair (Var dbi_18))` and
+`LessThanEqualsInteger (Var dbi_16)
+  (Force (IfThenElse (NullList (Var dbi_18)) ... (HeadList (Var dbi_18))))`.
+The false-branch environment contains concrete `dbi_14`/`dbi_13` data-list
+values but no `dbi_16` or `dbi_18`; those are local binders introduced by
+the continuation list/value fold. This rules out another source-level
+`SndPair (UnConstrData source)` materializer as the immediate Bank-00 fix.
+The next useful reducer needs to be binder-aware inside the continuation
+value-of-asset/list branch, or split earlier so that branch is exposed
+before the optimizer/SMT timeout.
 
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`

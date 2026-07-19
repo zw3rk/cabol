@@ -3230,6 +3230,21 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > normalization as Bank-00 closure; the remaining bridge is below the
 > selected value-map/list continuation or needs a cheaper reducer with
 > observed pre-SMT movement.
+> A deeper same-workspace continuation probe rebuilt
+> `CabolBlaster.TheoremsBank00HSource1RewriteTrace20260719` and captured
+> `/tmp/cabol-bank00-hsource1-rw-trace-restshape-20260719.log`
+> (`lake_status=0`). The selected equality branch is already only
+> `Delay (Const Bool true)` versus `Delay (Const Bool false)`; the selected
+> term has zero `UnMapData` / `LessThanEqualsInteger`, while the continuation
+> `rest` has twelve `UnMapData`, three `LessThanEqualsInteger`, and a fresh
+> `IfThenElse` frame before the value-of-asset fold. The first continuation
+> anchors are `UnMapData (SndPair (Var dbi_18))` and
+> `LessThanEqualsInteger (Var dbi_16)` against a forced
+> `NullList`/`HeadList (Var dbi_18)` fold. `dbi_16` and `dbi_18` are local
+> continuation binders, not false-branch environment bindings, so the next
+> useful Bank-00 fix is binder-aware continuation/list-fold reduction or an
+> earlier split that exposes that fold, not another hSource1 or source-level
+> `SndPair (UnConstrData source)` materializer.
 > A fresh Bank-02 lower-bound run now builds `Prepared`, `Obligations`,
 > and `Diagnostics` for a nonrecursive 83,895-byte / 1,030-line /
 > 159-builtin profile. A later input-field pass kept exact account
