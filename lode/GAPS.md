@@ -492,6 +492,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > the Bank-00 fix; the blocker now needs an earlier split or a
 > state/materializer helper that reaches the selected value-map
 > continuation before optimizer timeout.
+> A current-workdir follow-up identified the top visible `State.Return`
+> frame as a final `IfThenElse` whose condition slot is already
+> `VCon (Const.Data x)`, not a Bool. The sound CEK shortcut is therefore
+> `State.Error`, not branch selection. A scratch non-Bool final-builtin
+> error hook compiled and left `CabolBlaster.Optimize` `Undetermined`;
+> the exact reduced trace harness timed out under 300s before trace output
+> (`/tmp/cabol-bank00-nonbool-ite-trace-300-20260719.log`, `exit=124`).
+> Keep this unproductized until an earlier contradiction split or lower
+> trace demonstrates movement.
 > Fresh Bank-01, Bank-07, and Bank-10 replays under the same structural
 > mapper profile in `/tmp/cabol-bank01-structural-full-20260717`,
 > `/tmp/cabol-bank07-structural-full-20260717`, and

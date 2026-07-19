@@ -494,6 +494,14 @@ equality-map guarded version timed out under 240s after `Prepared` and
 Do not spend the next Bank-00 slot on direct success-expression branch
 handoff; use an earlier split or a state/materializer helper that reaches
 the value-map continuation before the optimizer timeout.
+A later current-workdir inspection showed the visible final `IfThenElse`
+frame has `VCon (Const.Data x)` in its condition slot, so the sound CEK
+rewrite is `State.Error`, not delayed-branch selection. A scratch
+non-Bool final-builtin error hook compiled and kept
+`CabolBlaster.Optimize` at `Undetermined`; the exact reduced trace
+harness timed out under 300s before trace output. Do not productize that
+hook alone; combine this evidence with an earlier contradiction split or
+a lower state-materializer trace first.
 Fresh
 Bank-01, Bank-07, and Bank-10 replays under the same structural mapper
 profile in `/tmp/cabol-bank01-structural-full-20260717`,

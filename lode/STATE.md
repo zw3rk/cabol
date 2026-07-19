@@ -3905,6 +3905,20 @@ reduced harness timed out under a 240s cap after `Prepared` and
 Do not productize direct success-expression branch handoff for Bank-00;
 the next useful path needs an earlier split or a state/materializer helper
 that reaches the value-map continuation before the optimizer timeout.
+A follow-up current-workdir inspection showed the top visible
+`State.Return` frame is not a selected Bool branch: the final
+`IfThenElse` has `VCon (Const.Data x)` in the condition slot, with the
+type quote already consumed, so the sound CEK result is `State.Error`
+rather than either delayed branch. A scratch non-Bool `IfThenElse`
+error hook compiled in
+`/tmp/cabol-bank00-next-proof/bank-00-core-invariant.blaster`, and
+`CabolBlaster.Optimize` rebuilt quickly but stayed `Undetermined`
+(`/tmp/cabol-bank00-nonbool-ite-optimize-20260719.log`). The exact
+`CabolBlaster.TheoremsBank00NonBoolIteTrace20260719` reduced harness
+then timed out under 300s after prep-CEK `Prepared`, before trace output
+(`/tmp/cabol-bank00-nonbool-ite-trace-300-20260719.log`, `exit=124`).
+Do not productize the non-Bool final-builtin error hook as Bank-00
+closure without an earlier contradiction split or lower trace movement.
 
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`
