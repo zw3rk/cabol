@@ -3759,6 +3759,20 @@ theorem artifact
 Do not productize ByteString/Data equality-map rewriting as a standalone
 Bank-00 fix; the next useful hook must consume or materialize the selected
 branch's value-map/list continuation.
+A follow-up scratch in the same generated workspace threaded the equality
+map into a conservative direct `runSteps` CEK reducer, using
+`cabolEvalKnownTermValueWithEqualityMap?` only for `State.Eval` known-term
+folding and falling back to the old CEK step otherwise. The patched
+`OptimizeApp` compiled (`/tmp/cabol-bank00-eq-runsteps-optapp-20260719.log`,
+exit 0), and the quick `CabolBlaster.Optimize` target still ended
+`Undetermined` (`/tmp/cabol-bank00-eq-runsteps-optimize-20260719.log`).
+The exact reduced Bank-00 harness then timed out after 420s after
+prep-CEK `Prepared`, with no trace and no theorem artifact
+(`/tmp/cabol-bank00-eq-runsteps-onlyopt-20260719.log`, `.exit` recorded
+`exit=124`). Do not productize equality-aware direct `runSteps` stepping
+alone; the next hook needs to consume the surrounding selected
+value-map/list continuation or expose a much smaller continuation state
+before invoking Blaster.
 
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`

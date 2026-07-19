@@ -405,7 +405,13 @@ rewriting compiles, but `CabolBlaster.Optimize` remains `Undetermined`
 and the reduced theorem run still times out after 420s
 (`/tmp/cabol-bank00-bytes-eq-fixedname-onlyopt-20260719.log`, exit 124).
 Keep Bank-00 off standalone equality-map work; target the selected
-value-map/list continuation itself.
+value-map/list continuation itself. A later equality-aware direct
+`runSteps` prototype, which threaded the same map into `State.Eval`
+known-term folding, also compiled but left `CabolBlaster.Optimize`
+`Undetermined` and the exact reduced harness timed out after 420s
+(`/tmp/cabol-bank00-eq-runsteps-onlyopt-20260719.log`, exit 124). The
+next Bank-00 pass should consume the selected value-map/list continuation
+instead of adding another shallow direct-CEK step.
 Fresh
 Bank-01, Bank-07, and Bank-10 replays under the same structural mapper
 profile in `/tmp/cabol-bank01-structural-full-20260717`,

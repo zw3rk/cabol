@@ -388,6 +388,11 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > equality-map rewriting compiles, but `CabolBlaster.Optimize` remains
 > `Undetermined` and the reduced theorem still times out after 420s. Do not
 > classify equality-map rewriting alone as a Bank-00 blocker fix.
+> A follow-up equality-aware direct `runSteps` reducer also compiles and
+> threads the equality map into `State.Eval` known-term folding, but the
+> quick optimize target remains `Undetermined` and the exact reduced
+> harness still times out after 420s. Keep Bank-00 on the selected
+> value-map/list continuation, not another shallow CEK-step wrapper.
 > Fresh Bank-01, Bank-07, and Bank-10 replays under the same structural
 > mapper profile in `/tmp/cabol-bank01-structural-full-20260717`,
 > `/tmp/cabol-bank07-structural-full-20260717`, and
