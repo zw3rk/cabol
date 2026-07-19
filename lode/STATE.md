@@ -4127,6 +4127,20 @@ the continuation list/value fold. This rules out another source-level
 The next useful reducer needs to be binder-aware inside the continuation
 value-of-asset/list branch, or split earlier so that branch is exposed
 before the optimizer/SMT timeout.
+A scratch-only direct Bool-`IfThenElse` continuation compression tested the
+next shallow layer in the same generated workspace. The patch inserted an
+early `cabolContinueValueSuccess?` branch that used
+`cabolIfThenElseDelayStateStack?` to jump directly from a concrete Bool
+value to the selected delayed branch. The generated dependency compiled
+(`/tmp/cabol-bank00-bool-ite-cont-optapp-20260719.log`, exit 0), and
+`CabolBlaster.Optimize` rebuilt but stayed `Undetermined`
+(`/tmp/cabol-bank00-bool-ite-cont-optimize-20260719.log`, exit 0). The
+reduced proof copy `CabolBlaster.TheoremsBank00HSource1RewriteBlaster20260719`
+still timed out under 420s with no theorem artifact
+(`/tmp/cabol-bank00-bool-ite-cont-hsource1-blaster-420-20260719.log`,
+`blaster_status=124`, no `.olean`). The scratch dependency edit was backed
+out. Do not promote direct Bool continuation compression alone; the missing
+bridge is deeper than selecting the next `IfThenElse` branch.
 
 2026-07-05 bank-02 indexed-projection recheck: a fresh
 `/tmp/cabol-bank02-current-projection-proof/bank-02-mutual-exclusion.blaster`

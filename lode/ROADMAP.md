@@ -671,6 +671,19 @@ The next Bank-00 attempt should therefore be a binder-aware
 continuation/value-of-asset reducer or an earlier split that exposes that
 fold cheaply, not another selected-branch, hSource1, equality-map, or
 `SndPair (UnConstrData source)` materializer patch.
+A same-workspace shallow Bool-continuation prototype then compressed a
+concrete Bool value flowing into an `IfThenElse` continuation stack by
+calling the selected delayed branch directly from `cabolContinueValueSuccess?`.
+It compiled
+(`/tmp/cabol-bank00-bool-ite-cont-optapp-20260719.log`, exit 0), but
+`CabolBlaster.Optimize` remained `Undetermined`, and
+`CabolBlaster.TheoremsBank00HSource1RewriteBlaster20260719` still timed out
+under 420s with no `.olean`
+(`/tmp/cabol-bank00-bool-ite-cont-hsource1-blaster-420-20260719.log`,
+`blaster_status=124`). The scratch edit was backed out. Do not retry direct
+Bool-`IfThenElse` continuation compression as Bank-00 closure; the next
+hook must consume the inner list/value-map fold or expose it before this
+proof-search boundary.
 Fresh
 Bank-01, Bank-07, and Bank-10 replays under the same structural mapper
 profile in `/tmp/cabol-bank01-structural-full-20260717`,

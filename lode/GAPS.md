@@ -3245,6 +3245,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > useful Bank-00 fix is binder-aware continuation/list-fold reduction or an
 > earlier split that exposes that fold, not another hSource1 or source-level
 > `SndPair (UnConstrData source)` materializer.
+> A scratch-only direct Bool-continuation reducer in the same generated
+> workspace compiled patched `OptimizeApp`
+> (`/tmp/cabol-bank00-bool-ite-cont-optapp-20260719.log`, exit 0), but
+> `CabolBlaster.Optimize` stayed `Undetermined` and the reduced
+> `CabolBlaster.TheoremsBank00HSource1RewriteBlaster20260719` proof copy
+> still timed out under 420s with no `.olean`
+> (`/tmp/cabol-bank00-bool-ite-cont-hsource1-blaster-420-20260719.log`,
+> `blaster_status=124`). The scratch edit was backed out. Do not promote or
+> retry direct Bool-`IfThenElse` continuation compression alone; Bank-00
+> needs the inner list/value-map fold consumed or exposed earlier.
 > A fresh Bank-02 lower-bound run now builds `Prepared`, `Obligations`,
 > and `Diagnostics` for a nonrecursive 83,895-byte / 1,030-line /
 > 159-builtin profile. A later input-field pass kept exact account
