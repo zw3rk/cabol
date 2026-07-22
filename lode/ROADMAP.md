@@ -1,6 +1,6 @@
 # CABOL Implementation Roadmap
 
-> Last updated: 2026-07-20
+> Last updated: 2026-07-22
 
 ## Status
 
@@ -38,10 +38,14 @@ splitting, scratch disabling of `runSteps.match_1` conditional
 distribution, and TxInfo residual-state normalization are ruled out as
 standalone CTF closure paths.
 The open bank work remains strict proof closure for bank-01, bank-04,
-bank-05, and bank-07 through bank-10. Bank-00 now reaches
-`CabolBlaster.Theorems`/SMT and reports `Falsified`, so its next step is
-theorem/source predicate refinement rather than source-level
-Blasterization or another proof-shape timeout. A same-day
+bank-05, and bank-07 through bank-10. Bank-00 closed on 2026-07-22 after
+its theorem was tightened to require a genuinely negative account
+balance, a positive withdrawal amount, and an aggregate attacker payout
+witness; generated theorem tails now retain `cabolValidOutputs ctx`
+through output simplification. Fresh proof evidence in
+`/tmp/cabol-bank00-refined-validoutputs-20260722` rebuilt generated
+source, prep-CEK `Prepared`, `Obligations`, `CabolBlaster.Theorems`
+(`Valid`, 412s), and `Diagnostics`. A same-day
 proof-profile patch rewrites selected CardanoLedgerApi V1/V2/V3
 TxInfo/context `Recursor.map` list mappers into equivalent public
 structural recursion under prep-CEK/proof-fastpath patching. Post-patch
@@ -7979,11 +7983,11 @@ dependencies.
   with in-source Blaster defect theorems. CTF-01 through CTF-10 have
   strict focused/Nix `Valid` proof evidence. Bank-00 through bank-13 are
   fully in-source Blasterized and nonrecursive at manifest level;
-  bank-02, bank-03, bank-06, bank-11, bank-12, and bank-13 are strict
-  `Valid`; bank-01, bank-04, bank-05, and bank-07 through bank-10 remain
-  open for optimizer/proof-shape/theorem scale, while Bank-00 now has a
-  strict SMT `Falsified` counterexample and needs theorem/source predicate
-  refinement. The
+  bank-00, bank-02, bank-03, bank-06, bank-11, bank-12, and bank-13 are
+  strict `Valid`; bank-01, bank-04, bank-05, and bank-07 through bank-10
+  remain open for optimizer/proof-shape/theorem scale. The earlier
+  Bank-00 strict SMT `Falsified` counterexample is superseded by the
+  2026-07-22 theorem/source predicate refinement and proof closure. The
   2026-07-06 Bank-07 fully indexed plus output-count theorem timeout and
   later count-projection/accessor-rewrite scratch timeouts are strict
   proof-search, not missing Blasterization. Fresh 2026-07-15

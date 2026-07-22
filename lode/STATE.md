@@ -1,6 +1,6 @@
 # CABOL Implementation State
 
-> Last updated: 2026-07-20. CABOL is a mature Cardano UPLC compiler with
+> Last updated: 2026-07-22. CABOL is a mature Cardano UPLC compiler with
 > parser, CPS/desugaring, UPLC/source-map, LSP, Blaster proof-generation,
 > and experimental Midnight/ZKIR paths. All six Cardano V3 script purposes
 > are wired end-to-end. The active high-leverage proof status is now:
@@ -28,13 +28,20 @@
 > `test-blaster-ctf-nix` behavior remains unchanged. The
 > extended bank corpus is fully in-source Blasterized and now
 > nonrecursive at manifest level. All bank cases have focused Make
-> proof-gate targets for reruns; bank-02, bank-03, bank-06, bank-11,
-> bank-12, and bank-13 have strict focused/Nix Blaster evidence for
-> `Valid`, while bank-01, bank-04..05, and bank-07..10 still need
-> strict proof closure; bank-00 now reaches `CabolBlaster.Theorems`/SMT
-> and reports `Falsified`, so its next step is theorem/source predicate
-> refinement rather than more source-level Blasterization. No mapped CTF
-> or bank item is missing source-level Blasterization. A same-day
+> proof-gate targets for reruns; bank-00, bank-02, bank-03, bank-06,
+> bank-11, bank-12, and bank-13 have strict focused/Nix Blaster evidence
+> for `Valid`, while bank-01, bank-04..05, and bank-07..10 still need
+> strict proof closure. Bank-00 closed on 2026-07-22 after the exploit
+> theorem was tightened to require a genuinely negative account balance,
+> a positive withdrawal amount, and an aggregate attacker payout witness,
+> while generated theorem tails retain `cabolValidOutputs ctx` through
+> output simplification. Fresh evidence:
+> `/tmp/cabol-bank00-refined-validoutputs-20260722` rebuilt generated
+> source, prep-CEK `Prepared`, `Obligations`, `CabolBlaster.Theorems`
+> (`Valid`, 412s), and `Diagnostics`. The prior 2026-07-20
+> `Falsified` replay is now classified as a theorem/source-predicate
+> weakness, not source-level Blasterization or runner failure. No mapped
+> CTF or bank item is missing source-level Blasterization. A same-day
 > proof-profile patch
 > now rewrites selected CardanoLedgerApi V1/V2/V3 TxInfo/context
 > `Recursor.map` list mappers into equivalent public structural
@@ -700,10 +707,10 @@
 > `CabolBlaster.Theorems` under the intentional 120s cap. The reduced
 > `TheoremsBank00ContinueUnfoldBlaster20260718` harness copied into that
 > workdir also timed out under 180s after `Prepared`. Treat this as
-> reusable scanner support, not Bank-00 closure; the remaining Bank-00
-> blocker is deeper branch-local `State.Return` value-map/valid-output
-> proof search, not plain integer/equality-map coverage or the outer ADA
-> lookup skeleton alone.
+> reusable scanner support, not Bank-00 closure. At that checkpoint the
+> apparent Bank-00 blocker was deeper branch-local `State.Return`
+> value-map/valid-output proof search; this historical classification is
+> superseded by the 2026-07-22 strict `Valid` Bank-00 proof.
 > A fresh 2026-07-19 current-HEAD Bank-00 replay after the `ownDatum`
 > theorem split fix preserved `/tmp/cabol-bank00-fresh-20260719` and
 > again rebuilt generated source, patched Blaster dependencies, `Spec`,

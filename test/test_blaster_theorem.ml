@@ -13599,6 +13599,20 @@ let assert_occurs_before haystack first second =
       assert_failure
         (Printf.sprintf "expected generated text to contain: %s" second)
 
+let assert_no_clear_of haystack name =
+  let offending =
+    haystack
+    |> String.split_on_char '\n'
+    |> List.filter (fun line ->
+         string_contains line "clear " && string_contains line name)
+  in
+  match offending with
+  | [] -> ()
+  | line :: _ ->
+      assert_failure
+        (Printf.sprintf "expected no generated clear line for %s, got: %s"
+           name line)
+
 let parse_json text =
   try Yojson.Safe.from_string text with
   | Yojson.Json_error msg ->
@@ -15575,7 +15589,7 @@ let test_generated_ctf01_theorem_splits_source_datum _ =
   assert_contains lean
     "cases scriptInfo <;>\n    simp at hValidContext3 hValidContext5 hValidContext8 hValidContext11 hValidContext12 hSource1 ⊢\n  rename_i ownTxOutRef ownDatum";
   assert_contains lean
-    "all_goals\n    cases ownDatum <;>\n      try simp at hSource1 hValidContext11 hValidContext12 hValidContext3 hValidContext5 hValidContext6 hValidContext7 hValidContext8 ⊢\n    try contradiction";
+    "all_goals\n    cases ownDatum <;>\n      try simp at hSource1 hValidContext11 hValidContext12 hValidContext16 hValidContext3 hValidContext5 hValidContext6 hValidContext7 hValidContext8 ⊢\n    try contradiction";
   assert_contains lean
     "all_goals\n    unfold cabolBlasterDiagnostic_one_payment_can_witness_sale_goal\n    blaster (timeout: 10)"
 
@@ -15609,7 +15623,10 @@ let test_generated_ctf06_theorem_has_singleton_context_splits _ =
   assert_contains lean
     ")) + 0)) (1) :=";
   assert_contains lean
-    "clear hValidContext17 hValidContext18 hValidContext21 hValidContext22 hValidContext23 hValidContext24 hValidContext25 hValidContext26 hValidContext27 hValidContext28 hValidContext29 hValidContext30 hValidContext31 hValidContext32 hValidContext33";
+    "have hValidContext24 :\n      cabolValidOutputs ctx :=";
+  assert_contains lean
+    "clear hValidContext17 hValidContext18 hValidContext21 hValidContext22 hValidContext23 hValidContext25 hValidContext26 hValidContext27 hValidContext28 hValidContext29 hValidContext30 hValidContext31 hValidContext32 hValidContext33";
+  assert_no_clear_of lean "hValidContext24";
   assert_contains lean
     "cases ctx\n  rename_i txInfo redeemer scriptInfo\n  cases txInfo\n  rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation";
   assert_contains lean
@@ -15617,27 +15634,27 @@ let test_generated_ctf06_theorem_has_singleton_context_splits _ =
   assert_contains lean
     "cases txInfoInputs <;>\n    simp at hValidContext9 hValidContext11 hValidContext12 hValidContext13 hSource1 hSource3Eq hSource7Eq ⊢\n  try contradiction\n  rename_i inputData1 inputRest\n  all_goals\n    cases inputRest <;>\n    simp at hValidContext9 hValidContext11 hValidContext12 hValidContext13 hSource1 hSource3Eq hSource7Eq ⊢\n    try contradiction";
   assert_contains lean
-    "all_goals\n    cases txInfoOutputs <;>\n      simp at hValidContext14 hValidContext15 hSource2 hSource4 hSource5Eq hSource6Eq ⊢\n    try contradiction\n    rename_i outputData1 outputRest";
+    "all_goals\n    cases txInfoOutputs <;>\n      simp at hValidContext14 hValidContext15 hValidContext24 hSource2 hSource4 hSource5Eq hSource6Eq ⊢\n    try contradiction\n    rename_i outputData1 outputRest";
   assert_contains lean
     "all_goals\n    rcases inputData1 with ⟨inputOutRef, inputResolved⟩\n    rcases inputResolved with ⟨inputAddress, inputValue, inputDatum, inputRefScript⟩";
   assert_contains lean
     "rcases outputData1 with ⟨outputAddress, outputValue, outputDatum, outputRefScript⟩";
   assert_contains lean
-    "simp at hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext7 hValidContext9 ⊢";
+    "simp at hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext24 hValidContext7 hValidContext9 ⊢";
   assert_contains lean
-    "all_goals\n    rcases inputAddress with ⟨inputCredential, inputStakeCredential⟩\n    cases inputCredential <;>\n      try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext7 hValidContext9 ⊢";
+    "all_goals\n    rcases inputAddress with ⟨inputCredential, inputStakeCredential⟩\n    cases inputCredential <;>\n      try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext24 hValidContext7 hValidContext9 ⊢";
   assert_contains lean
-    "all_goals\n    rcases outputAddress with ⟨outputCredential, outputStakeCredential⟩\n    cases outputCredential <;>\n      try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext7 hValidContext9 ⊢";
+    "all_goals\n    rcases outputAddress with ⟨outputCredential, outputStakeCredential⟩\n    cases outputCredential <;>\n      try simp [cabolHasScriptAddress, cabolScriptCredentialMatches] at hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext24 hValidContext7 hValidContext9 ⊢";
   assert_contains lean
-    "all_goals\n    cases outputDatum <;>\n      try simp [cabolOutputInlineDatumEquals] at hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext7 hValidContext9 ⊢";
+    "all_goals\n    cases outputDatum <;>\n      try simp [cabolOutputInlineDatumEquals] at hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext24 hValidContext7 hValidContext9 ⊢";
   assert_contains lean
     "try contradiction\n  all_goals\n    cases ownDatum <;>";
   assert_contains lean
-    "all_goals\n    cases ownDatum <;>\n      try simp at hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext7 hValidContext9 ⊢";
+    "all_goals\n    cases ownDatum <;>\n      try simp at hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext24 hValidContext7 hValidContext9 ⊢";
   assert_contains lean
     "try contradiction\n  all_goals\n    cases inputDatum <;>";
   assert_contains lean
-    "all_goals\n    cases inputDatum <;>\n      try simp at hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext7 hValidContext9 ⊢";
+    "all_goals\n    cases inputDatum <;>\n      try simp at hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext24 hValidContext7 hValidContext9 ⊢";
   assert_contains lean
     "try contradiction\n  -- Projection lemmas replace the older fully-expanded proof shape:";
   assert_not_contains lean "rename_i ownDatumValue";
@@ -15664,7 +15681,7 @@ let test_generated_ctf07_theorem_destructures_records_in_all_goals _ =
   assert_contains lean
     "all_goals\n    cases inputRest <;>\n    simp at hValidContext8 hSource2 hSource3Eq hSource4 ⊢\n    try contradiction\n    all_goals\n      try (\n        rename_i inputData2 inputRest2\n        all_goals\n          cases inputRest2 <;>\n          simp at hValidContext8 hSource2 hSource3Eq hSource4 ⊢\n          try contradiction\n      )";
   assert_contains lean
-    "all_goals\n    cases txInfoOutputs <;>\n      simp at hValidContext9 hValidContext10 hSource5 hSource6Eq ⊢\n    try contradiction\n    rename_i outputData1 outputRest";
+    "all_goals\n    cases txInfoOutputs <;>\n      simp at hValidContext9 hValidContext10 hValidContext19 hSource5 hSource6Eq ⊢\n    try contradiction\n    rename_i outputData1 outputRest";
   assert_contains lean
     "all_goals\n    rcases inputData1 with ⟨inputOutRef, inputResolved⟩\n    rcases inputResolved with ⟨inputAddress, inputValue, inputDatum, inputRefScript⟩";
   assert_contains lean
@@ -15719,7 +15736,16 @@ let test_generated_bank00_theorem_projects_indexed_output_slots _ =
   assert_contains lean
     "OUTPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM-FIELD 0 EQUAL TO NEGATIVE-BALANCE OF BANK-REDEEMER";
   assert_contains lean
-    "OUTPUT 2 AT ADDRESS ATTACKER-ADDRESS OF BANK-REDEEMER WITH LOVELACE AT LEAST WITHDRAWN-LOVELACE OF BANK-REDEEMER";
+    "CURRENT-REDEEMER DATA-FIELD 2 IS LESS THAN 0";
+  assert_contains lean
+    "OUTPUTS AT ADDRESS ATTACKER-ADDRESS OF BANK-REDEEMER WITH LOVELACE AT LEAST WITHDRAWN-LOVELACE OF BANK-REDEEMER COUNT AT LEAST 1";
+  assert_contains lean
+    "CURRENT-REDEEMER DATA-FIELD 4 IS GREATER THAN 0";
+  assert_contains lean
+    "have hValidContext18 :\n      cabolValidOutputs ctx :=";
+  assert_contains lean
+    "clear hValidContext11 hValidContext12 hValidContext15 hValidContext16 hValidContext17 hValidContext19 hValidContext20 hValidContext21 hValidContext22 hValidContext23 hValidContext24 hValidContext25 hValidContext26 hValidContext27";
+  assert_no_clear_of lean "hValidContext18";
   assert_contains lean
     "cases txInfoOutputs <;>";
   assert_contains lean
@@ -15736,21 +15762,22 @@ let test_generated_bank00_theorem_projects_indexed_output_slots _ =
     "try have hSource5IndexedScript := hSource5.left";
   assert_contains lean
     "try have hSource5IndexedDatumField := hSource5.right";
-  assert_contains lean
+  assert_not_contains lean
     "try have hSource6IndexedOutput := hSource6";
   assert_contains lean
     "try clear hSource3";
   assert_contains lean
     "try clear hSource5";
-  assert_contains lean
+  assert_not_contains lean
     "try clear hSource6";
   assert_not_contains lean
     "cases outputDatum <;>\n      try simp [cabolOutputInlineDatumFieldEquals]";
   assert_contains lean
     "cases outputDatum2 <;>\n        try simp [cabolOutputInlineDatumFieldEquals]";
-  assert_not_contains lean
+  assert_contains lean
     "cases redeemer\n  all_goals";
-  assert_not_contains lean "try cases redeemerField";
+  assert_contains lean "try cases redeemerField_2";
+  assert_contains lean "try cases redeemerField_4";
   assert_occurs_before lean
     "try have hSource3IndexedScript := hSource3.left"
     "blaster (timeout: 10)"
@@ -16034,7 +16061,7 @@ let test_generated_bank11_theorem_guards_bounded_tail_renames _ =
   assert_contains lean
     "cases scriptInfo <;>\n    simp at hValidContext8 hValidContext10 hValidContext11 hValidContext12 hValidContext15 hValidContext18 hValidContext19 hSource5 hSource6 hSource7 hSource8 hSource9 hSource10 hSource11 ⊢";
   assert_contains lean
-    "cases outputRest <;>\n    simp at hValidContext14 hSource8 hSource9 hSource10 hSource11 ⊢\n    try contradiction\n    all_goals\n      try (\n        rename_i outputData2 outputRest2";
+    "cases outputRest <;>\n    simp at hValidContext14 hValidContext23 hSource8 hSource9 hSource10 hSource11 ⊢\n    try contradiction\n    all_goals\n      try (\n        rename_i outputData2 outputRest2";
   assert_contains lean
     "simp at hSource10 hSource11 hSource5 hSource6 hSource7 hSource8 hSource9 hValidContext10";
   assert_contains lean

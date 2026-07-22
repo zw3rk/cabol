@@ -6,7 +6,7 @@ experimental Midnight/ZKIR target or the generated property-testing
 framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 `lode/PROPERTY_TESTING_DESIGN.md` for those remaining-work checklists.
 
-> Last updated: 2026-07-20. No open CRITICAL/HIGH/MEDIUM compiler
+> Last updated: 2026-07-22. No open CRITICAL/HIGH/MEDIUM compiler
 > correctness gaps are known. CTF-01 has fresh 2026-07-19 Nix-backed
 > Blaster proof evidence, CTF-06 has fresh 2026-07-16 Nix-backed
 > Blaster proof evidence, and CTF-07/09 have fresh 2026-07-19 rechecks
@@ -25,13 +25,20 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > prep-CEK-only A/B is preserved in `/tmp/cabol-ctf07-bounded-indexed-only`
 > and timed out only in `CabolBlaster.Theorems` after 1200s. The
 > extended bank corpus is fully in-source Blasterized and now
-> nonrecursive at manifest level; bank-02, bank-03, bank-06, bank-11,
-> bank-12, and bank-13 are strict `Valid`, while bank-01, bank-04..05,
-> and bank-07..10 still need strict proof closure. Bank-00 now reaches
-> `CabolBlaster.Theorems`/SMT and reports `Falsified`, so its remaining
-> work is theorem/source predicate refinement rather than source-level
-> Blasterization or another proof-shape timeout. The remaining hard
-> fixtures are now classified past source Blasterization.
+> nonrecursive at manifest level; bank-00, bank-02, bank-03, bank-06,
+> bank-11, bank-12, and bank-13 are strict `Valid`, while bank-01,
+> bank-04..05, and bank-07..10 still need strict proof closure. Bank-00
+> closed on 2026-07-22 after its exploit theorem was tightened to require
+> a genuinely negative account balance, a positive withdrawal amount, and
+> an aggregate attacker payout witness; generated theorem tails now also
+> retain `cabolValidOutputs ctx` through output simplification. Fresh
+> evidence in `/tmp/cabol-bank00-refined-validoutputs-20260722` rebuilt
+> generated source, prep-CEK `Prepared`, `Obligations`,
+> `CabolBlaster.Theorems` (`Valid`, 412s), and `Diagnostics`. The prior
+> Bank-00 `Falsified` replay is now classified as a theorem/source
+> predicate weakness rather than source-level Blasterization, runner, or
+> proof-preparation failure. The remaining hard fixtures are now
+> classified past source Blasterization.
 > The runner now also productizes a guarded partial-list builtin reducer,
 > `cabolReduceListBuiltinFunctionApp?`, for known
 > `BuiltinFunctions.List.headList` / `tailList` / `nullList` wrapper
@@ -542,9 +549,10 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `CabolBlaster.Theorems` under the intentional 120s cap. The copied
 > reduced `TheoremsBank00ContinueUnfoldBlaster20260718` harness in that
 > workdir also timed out under 180s after `Prepared`. Treat this as
-> reusable scanner support, not closure; the remaining Bank-00 blocker is
-> deeper branch-local `State.Return` value-map/valid-output proof search,
-> not the outer ADA lookup skeleton alone.
+> reusable scanner support, not closure. At that checkpoint the apparent
+> Bank-00 blocker was deeper branch-local `State.Return`
+> value-map/valid-output proof search; this historical classification is
+> superseded by the 2026-07-22 strict `Valid` Bank-00 proof.
 > A fresh 2026-07-19 current-HEAD Bank-00 replay after the CTF-01
 > `ownDatum` split fix preserved
 > `/tmp/cabol-bank00-fresh-20260719` and again rebuilt generated source,

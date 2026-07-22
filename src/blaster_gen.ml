@@ -12459,10 +12459,19 @@ let theorem_should_preserve_valid_context_fact ~program theorem guard =
   let preserve_current_redeemer =
     theorem_purpose program theorem = Spending
   in
+  let source_hypotheses =
+    source_hypotheses_exprs ~program theorem
+  in
+  let theorem_mentions_outputs =
+    List.exists
+      (string_contains ~needle:"ctx.scriptContextTxInfo.txInfoOutputs")
+      source_hypotheses
+  in
   string_contains ~needle:"ctx.scriptContextScriptInfo" guard
-  ||
-  (preserve_current_redeemer
-   && string_contains ~needle:"cabolCurrentRedeemerPresent ctx" guard)
+  || (theorem_mentions_outputs
+      && String.equal guard "cabolValidOutputs ctx")
+  || (preserve_current_redeemer
+      && string_contains ~needle:"cabolCurrentRedeemerPresent ctx" guard)
   || string_contains ~needle:"cabolSpendingInputDatumValid ctx" guard
   || string_contains ~needle:"cabolSpendingOwnInputPresent ctx" guard
   || string_has_prefix ~prefix:"(match ctx.scriptContextTxInfo" guard
@@ -12698,7 +12707,8 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
       let output_facts =
         valid_fact_names (fun guard ->
             string_contains ~needle:"ctx.scriptContextTxInfo.txInfoOutputs"
-              guard)
+              guard
+            || String.equal guard "cabolValidOutputs ctx")
         @ source_fact_names (fun hypothesis ->
               string_contains ~needle:"ctx.scriptContextTxInfo.txInfoOutputs"
                 hypothesis)
@@ -12787,7 +12797,8 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
       let output_list_split_facts =
         valid_fact_names (fun guard ->
             string_contains ~needle:"ctx.scriptContextTxInfo.txInfoOutputs"
-              guard)
+              guard
+            || String.equal guard "cabolValidOutputs ctx")
         @ source_fact_names (fun hypothesis ->
               string_contains ~needle:"ctx.scriptContextTxInfo.txInfoOutputs"
                 hypothesis
