@@ -13883,6 +13883,85 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
               "  all_goals\n" ^ String.concat "" rw_lines ^ simp_line
               ^ hypothesis_simp_line
       in
+      let exact_output_count_collapse_simp =
+        let predicates =
+          match theorem.conclusion with
+          | BlasterAcceptsImplies predicates
+          | BlasterPredicatesImplyAccepts predicates ->
+              predicates
+        in
+        let exact_one_output_count_facts =
+          let rec loop index hypotheses predicates =
+            match hypotheses, predicates with
+            | hypothesis :: rest_hypotheses, predicate :: rest_predicates ->
+                let facts =
+                  match predicate with
+                  | BlasterOutputsAtScriptHashCount
+                      (script_hash, BlasterCountExactly (OpInteger 1)) ->
+                      [ ( script_hash,
+                          theorem_source_fact_name index hypothesis ) ]
+                  | _ -> []
+                in
+                facts @ loop (index + 1) rest_hypotheses rest_predicates
+            | _ -> []
+          in
+          loop 0 source_hypotheses predicates
+        in
+        let indexed_output_script_facts =
+          let rec loop index hypotheses predicates =
+            match hypotheses, predicates with
+            | hypothesis :: rest_hypotheses, predicate :: rest_predicates ->
+                let fact_name =
+                  theorem_source_fact_name index hypothesis
+                in
+                let facts =
+                  match predicate with
+                  | BlasterOutputAtScriptHash (output_index, script_hash)
+                  | BlasterOutputAtScriptHashDatumFieldEquals
+                      (output_index, script_hash, _, _)
+                  | BlasterOutputAtScriptHashLovelaceTotalQuantity
+                      (output_index, script_hash, _)
+                  | BlasterOutputAtScriptHashAssetTotalQuantity
+                      (output_index, script_hash, _, _, _)
+                    when output_index < output_split_count ->
+                      [ (script_hash, fact_name ^ "IndexedScript") ]
+                  | _ -> []
+                in
+                facts @ loop (index + 1) rest_hypotheses rest_predicates
+            | _ -> []
+          in
+          loop 0 source_hypotheses predicates
+        in
+        let count_fact_names =
+          exact_one_output_count_facts
+          |> List.map snd
+          |> List.sort_uniq String.compare
+        in
+        let projection_names =
+          indexed_output_script_facts
+          |> List.map snd
+          |> List.sort_uniq String.compare
+        in
+        let selected_script_hash_defs =
+          (List.map fst exact_one_output_count_facts
+           @ List.map fst indexed_output_script_facts)
+          |> List.filter_map (selected_script_hash_operand_name program)
+          |> List.sort_uniq String.compare
+        in
+        match count_fact_names, projection_names with
+        | [], _ -> ""
+        | _, [] -> ""
+        | facts, projections ->
+            let simp_args =
+              projections @ selected_script_hash_defs
+              |> List.sort_uniq String.compare
+              |> String.concat ", "
+            in
+            Printf.sprintf
+              "  all_goals\n    try simp [%s] at %s\n    try contradiction\n"
+              simp_args
+              (String.concat " " facts)
+      in
       let current_own_input_rewrite_simp =
         let projection_names =
           source_fact_names_with_projections (fun hypothesis ->
@@ -14165,6 +14244,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
       ^ projected_data_equality_simp
       ^ indexed_script_hash_rewrite_simp
       ^ indexed_asset_quantity_rewrite_simp
+      ^ exact_output_count_collapse_simp
       ^ current_own_input_rewrite_simp
   | Certifying | Rewarding | Voting | Proposing -> ""
 

@@ -15929,6 +15929,33 @@ let test_generated_bank02_theorem_splits_indexed_output_datum_fields
     "try rename_i outputInlineDatum"
     "blaster (timeout: 10)"
 
+let test_generated_bank08_theorem_collapses_exact_output_counts _ =
+  let source_path =
+    "contracts/bank_08_self_collision_token_escape_defect.cabol"
+  in
+  let program = parse (read_file source_path) in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/bank_08_self_collision_token_escape_defect.single-cbor.hex"
+  in
+  assert_contains lean
+    "OUTPUTS AT SCRIPT-HASH BANK-SCRIPT COUNT 1";
+  assert_contains lean
+    "OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1";
+  assert_contains lean
+    "try have hSource5IndexedScript := hSource5.left";
+  assert_contains lean
+    "try have hSource8IndexedScript := hSource8.left";
+  assert_contains lean
+    "try have hSource9IndexedScript := hSource9.left";
+  assert_contains lean
+    "try simp [cabolScriptHash_account_script, cabolScriptHash_bank_script, hSource5IndexedScript, hSource8IndexedScript, hSource9IndexedScript] at hSource4 hSource7";
+  assert_occurs_before lean
+    "try simp [cabolScriptHash_account_script, cabolScriptHash_bank_script, hSource5IndexedScript, hSource8IndexedScript, hSource9IndexedScript] at hSource4 hSource7"
+    "blaster (timeout: 10)"
+
 let test_generated_bank09_theorem_suppresses_broad_address_split _ =
   let source_path =
     "contracts/bank_09_twin_bank_double_satisfaction_defect.cabol"
@@ -23055,6 +23082,8 @@ let suite =
       test_generated_bank01_theorem_projects_indexed_input_slots;
     "generated_bank02_theorem_splits_indexed_output_datum_fields" >::
       test_generated_bank02_theorem_splits_indexed_output_datum_fields;
+    "generated_bank08_theorem_collapses_exact_output_counts" >::
+      test_generated_bank08_theorem_collapses_exact_output_counts;
     "generated_bank09_theorem_suppresses_broad_address_split" >::
       test_generated_bank09_theorem_suppresses_broad_address_split;
     "generated_bank10_theorem_rewrites_indexed_script_hash_facts" >::

@@ -42,6 +42,19 @@
 > `Falsified` replay is now classified as a theorem/source-predicate
 > weakness, not source-level Blasterization or runner failure. No mapped
 > CTF or bank item is missing source-level Blasterization. A same-day
+> Bank-08 proof-frontier patch adds a guarded CEK return-state bridge for
+> the exact TxInInfo address-credential projection frame prefix and a
+> generated theorem-prelude simplifier for exact singleton output-count
+> facts. A fresh focused CTF-01 replay in
+> `/tmp/cabol-ctf01-bank08-current-20260722` rebuilt generated source,
+> prep-CEK `Prepared`, `Obligations`, `CabolBlaster.Theorems` (`Valid`),
+> and diagnostics. The fresh Bank-08 replay in
+> `/tmp/cabol-bank08-count-collapse-20260722` rebuilt generated source,
+> patched dependencies, `Spec`, prep-CEK `Prepared`, and `Obligations`,
+> then timed out only in `CabolBlaster.Theorems` after the 1200s cap; the
+> generated theorem now contains the `hSource4`/`hSource7` exact-count
+> collapse and no visible `runSteps` / `State.Return` frontier. Treat this
+> as reusable proof-frontier support, not Bank-08 closure. A same-day
 > proof-profile patch
 > now rewrites selected CardanoLedgerApi V1/V2/V3 TxInfo/context
 > `Recursor.map` list mappers into equivalent public structural
@@ -452,9 +465,11 @@
 > with that hook, however, timed out under 300s before emitting
 > `[bank08-runsteps-seen]` or final trace markers
 > (`/tmp/cabol-bank08-option-return-reducer-onlyopt-rerun-300-20260719.log`).
-> Treat the hook as reusable proof-shape support, not Bank-08 closure;
-> Bank-08 still needs an earlier optimizer-visible split or reviewed
-> theorem-tail handoff for the six raw return-state continuations. A
+> Treat the hook as reusable proof-shape support, not Bank-08 closure. A
+> 2026-07-22 address-credential/count-collapse follow-up exercised that
+> handoff direction and removed visible raw `runSteps` / `State.Return`
+> markers from the generated theorem, but the strict replay still timed
+> out in final theorem/SMT proof search. A
 > fresh Bank-09 replay in
 > `/tmp/cabol-bank09-structural-full-20260717` likewise rebuilt `Spec`,
 > prep-CEK `Prepared`, and `Obligations`, then timed out only in

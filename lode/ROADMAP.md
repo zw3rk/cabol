@@ -46,6 +46,19 @@ through output simplification. Fresh proof evidence in
 `/tmp/cabol-bank00-refined-validoutputs-20260722` rebuilt generated
 source, prep-CEK `Prepared`, `Obligations`, `CabolBlaster.Theorems`
 (`Valid`, 412s), and `Diagnostics`. A same-day
+Bank-08 proof-frontier patch adds a guarded CEK return-state bridge for
+the exact TxInInfo address-credential projection frame prefix and a
+generated theorem-prelude simplifier for exact singleton output-count
+facts. A fresh focused CTF-01 replay in
+`/tmp/cabol-ctf01-bank08-current-20260722` rebuilt generated source,
+prep-CEK `Prepared`, `Obligations`, `CabolBlaster.Theorems` (`Valid`),
+and diagnostics. The fresh Bank-08 replay in
+`/tmp/cabol-bank08-count-collapse-20260722` rebuilt generated source,
+patched dependencies, `Spec`, prep-CEK `Prepared`, and `Obligations`,
+then timed out only in `CabolBlaster.Theorems` after the 1200s cap. The
+generated theorem now contains the `hSource4`/`hSource7` exact-count
+collapse and no visible `runSteps` / `State.Return` frontier. Treat this
+as reusable proof-frontier support, not Bank-08 closure. A same-day
 proof-profile patch rewrites selected CardanoLedgerApi V1/V2/V3
 TxInfo/context `Recursor.map` list mappers into equivalent public
 structural recursion under prep-CEK/proof-fastpath patching. Post-patch
@@ -173,9 +186,11 @@ unsound `True` probe proving the hook fires
 `EqualsData` rewriting timed out after 420s
 (`/tmp/cabol-bank08-eqmap-script-20260718`); and theorem-local input
 indexed-script rewrites timed out after 300s
-(`/tmp/cabol-bank08-script-rw-20260718`). The next Bank-08 implementation
-slot should build a safe branch-local address/value-map scanner bridge,
-not a generic continuation/equality/theorem-prelude rewrite. A fresh
+(`/tmp/cabol-bank08-script-rw-20260718`). A later 2026-07-22
+address-credential return bridge and exact-count theorem prelude partially
+exercised this branch-local route, moved the top-level theorem frontier,
+and still timed out in final theorem/SMT proof search; do not retry the
+generic continuation/equality/theorem-prelude variants as closure. A fresh
 2026-07-19 current-HEAD focused replay in
 `/tmp/cabol-bank08-current-head-20260719` rebuilt generated source,
 `Spec`, prep-CEK `Prepared`, `Obligations`, and diagnostics, then timed
@@ -305,9 +320,12 @@ guarded runner hook now compiles and preserves fresh CTF-01
 preserved Bank-08 only-opt retry still timed out under 300s before
 `[bank08-runsteps-seen]` or final trace markers
 (`/tmp/cabol-bank08-option-return-reducer-onlyopt-rerun-300-20260719.log`).
-Keep the next Bank-08 pass focused on exposing the six raw return-state
-continuations earlier to the optimizer, or on a reviewed theorem-tail
-handoff for exactly that boundary.
+The 2026-07-22 return-state bridge/count-collapse pass exercises that
+handoff direction and removes visible raw `runSteps` / `State.Return`
+markers from the generated theorem, but the strict replay still times out
+in high-level theorem/SMT proof search. Do not rerun the old raw
+return-state hook without a fresh trace showing a lower remaining
+boundary.
 A same-day Bank-10 Step78 scratch in
 `/tmp/cabol-bank10-step78-20260718/bank-10-transfer.blaster` moved the
 Step66 boundary to a concrete
@@ -5011,15 +5029,15 @@ dependencies.
   repository currently lists the original challenge folders
   `00_hello_world` through `10_king_of_cardano` plus the bank-series
   folders `bank_00_core_invariant` through `bank_13_almost_there`.
-  Status as of 2026-07-06: local CTF-01 through CTF-10 and bank-00
+  Status as of 2026-07-22: local CTF-01 through CTF-10 and bank-00
   through bank-13 transcriptions carry in-file Blaster defect theorems.
   CTF-01 through CTF-10 have strict focused/Nix `Valid` proof evidence.
   Bank manifests are fully in-source Blasterized and nonrecursive;
-  bank-02, bank-03, bank-06, bank-11, bank-12, and bank-13 are strict
-  `Valid`; bank-01, bank-04, bank-05, and bank-07 through bank-10 remain
-  open for strict proof closure, while Bank-00 now has a strict SMT
-  `Falsified` counterexample and needs theorem/source predicate
-  refinement. A 2026-07-06
+  bank-00, bank-02, bank-03, bank-06, bank-11, bank-12, and bank-13 are
+  strict `Valid`; bank-01, bank-04, bank-05, and bank-07 through bank-10
+  remain open for strict proof closure. Bank-00's earlier strict SMT
+  `Falsified` replay is superseded by the tightened exploit theorem and
+  2026-07-22 `Valid` proof evidence. A 2026-07-06
   fully indexed Bank-07 run builds `Spec`, prep-CEK `Prepared`, and
   `Obligations`, then times out only in `CabolBlaster.Theorems`, so keep
   Bank-07 classified as proof-search after source Blasterization. A
@@ -5088,10 +5106,10 @@ dependencies.
   through `make test-blaster-ctf-10-nix`, plus
   `make test-blaster-bank-00-nix` through
   `make test-blaster-bank-13-nix`, are focused wrappers over that
-  profile. The CTF wrappers and bank-02/bank-03/bank-06/bank-11/bank-12/
-  bank-13 currently have strict `Valid` prep-CEK evidence; the other bank
-  wrappers make the remaining strict proof-closure probes directly
-  runnable.
+  profile. The CTF wrappers and bank-00/bank-02/bank-03/bank-06/
+  bank-11/bank-12/bank-13 currently have strict `Valid` prep-CEK
+  evidence; the other bank wrappers make the remaining strict
+  proof-closure probes directly runnable.
   `make test-blaster-ctf-nix` and
   `make test-blaster-ctf-obligations-nix` are the preferred CTF proof
   gates when using the flake-built Lean dependency closure: they build
@@ -7528,7 +7546,9 @@ dependencies.
   `BLASTER_LAKE_TIMEOUT_SECONDS=1200`; it builds
   `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
   `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`, and the
-  theorem build reports `Valid` in `/tmp/cabol-ctf09-legacy-list`. The
+  theorem build reports `Valid` in `/tmp/cabol-ctf09-prep-cek`
+  (`Theorems` 6.4s on 2026-07-19; superseding the older
+  `/tmp/cabol-ctf09-legacy-list` evidence). The
   generator clears non-spending
   `cabolCurrentRedeemerPresent` facts, splits minting `ScriptInfo`, and
   destructures bounded `txInfo.outputs` evidence before the final tactic,

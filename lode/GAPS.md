@@ -39,6 +39,20 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > predicate weakness rather than source-level Blasterization, runner, or
 > proof-preparation failure. The remaining hard fixtures are now
 > classified past source Blasterization.
+> A 2026-07-22 Bank-08 proof-frontier patch adds a guarded CEK
+> return-state bridge for the exact TxInInfo address-credential projection
+> frame prefix and a generated theorem-prelude simplifier for exact
+> singleton output-count facts. A fresh focused CTF-01 replay in
+> `/tmp/cabol-ctf01-bank08-current-20260722` rebuilt generated source,
+> prep-CEK `Prepared`, `Obligations`, `CabolBlaster.Theorems` (`Valid`),
+> and diagnostics. The fresh Bank-08 replay in
+> `/tmp/cabol-bank08-count-collapse-20260722` rebuilt generated source,
+> patched dependencies, `Spec`, prep-CEK `Prepared`, and `Obligations`,
+> then timed out only in `CabolBlaster.Theorems` after the 1200s cap. The
+> generated theorem now has no visible `runSteps` / `State.Return` markers
+> and includes the exact-count collapse for `hSource4`/`hSource7`, so the
+> remaining Bank-08 blocker is final theorem/SMT proof-search over the
+> high-level split branches, not the old raw CEK return-state frontier.
 > The runner now also productizes a guarded partial-list builtin reducer,
 > `cabolReduceListBuiltinFunctionApp?`, for known
 > `BuiltinFunctions.List.headList` / `tailList` / `nullList` wrapper
@@ -400,9 +414,10 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > 300s before `[bank08-runsteps-seen]` or final trace markers
 > (`/tmp/cabol-bank08-option-return-reducer-onlyopt-rerun-300-20260719.log`).
 > Do not retry theorem-local option/materializer simplification as
-> closure; Bank-08 still needs an earlier optimizer-visible split or a
-> reviewed theorem-tail handoff for the six raw return-state
-> continuations.
+> closure. A 2026-07-22 address-credential/count-collapse follow-up
+> exercised that handoff direction and removed visible raw `runSteps` /
+> `State.Return` markers from the generated theorem, but the strict replay
+> still timed out in final theorem/SMT proof search.
 > A fresh
 > Bank-09 replay in `/tmp/cabol-bank09-structural-full-20260717`
 > likewise rebuilt `Spec`, prep-CEK `Prepared`, and `Obligations`, then

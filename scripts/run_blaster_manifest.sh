@@ -1297,6 +1297,12 @@ patch_proof_fastpath() {
      grep -qF "def cabolReduceRunStepsAppOnce?" "$opt_app" && \
      grep -qF "def cabolReduceRunStepsExprBounded?" "$opt_app" && \
      grep -qF "def cabolReduceRunStepsApp?" "$opt_app" && \
+     grep -qF "def cabolRightApplicationFreshBuiltinFrame?" "$opt_app" && \
+     grep -qF "def cabolPopFreshBuiltinRightFrame?" "$opt_app" && \
+     grep -qF "def cabolPopBank08TxInInfoCredentialPrefix?" "$opt_app" && \
+     grep -qF "def cabolDataConstrField?" "$opt_app" && \
+     grep -qF "def cabolBank08TxInInfoCredentialData?" "$opt_app" && \
+     grep -qF "def cabolReduceBank08TxInInfoCredentialReturn?" "$opt_app" && \
      grep -qF "def cabolReduceRunStepsReturnWhnfApp?" "$opt_app" && \
      grep -qF "def cabolReduceEvaluateBuiltinFunctionMatchApp?" "$opt_app" && \
      grep -qF "def cabolReduceEvalBuiltinApp?" "$opt_app" && \
@@ -1315,6 +1321,7 @@ patch_proof_fastpath() {
      grep -qF "match ← cabolWhnfOptionReturnErrorState? innerState with" "$opt_app" && \
      grep -qF "if let some state' ← cabolReduceRunStepsMatchAppWhnf? stateFn stateArgs then" "$opt_app" && \
      grep -qF "else if let some state' ← cabolReduceRunStepsReturnWhnfApp? stateFn stateArgs then" "$opt_app" && \
+     grep -qF "match ← cabolReduceBank08TxInInfoCredentialReturn? stack value with" "$opt_app" && \
      grep -qF "match ← cabolNormalizeCekDataListValueForStack? stack value with" "$opt_app" && \
      grep -qF "cabolRewriteNativeAssetAmountWithEqualityMap eqs lhsInt" "$opt_app" && \
      grep -qF "cabolFrameCaseScrutineeName" "$opt_app" && \
@@ -1424,6 +1431,12 @@ patch_proof_fastpath() {
      grep -qF "def cabolReduceRunStepsAppOnce?" "$opt_app" || \
      grep -qF "def cabolReduceRunStepsExprBounded?" "$opt_app" || \
      grep -qF "def cabolReduceRunStepsApp?" "$opt_app" || \
+     grep -qF "def cabolRightApplicationFreshBuiltinFrame?" "$opt_app" || \
+     grep -qF "def cabolPopFreshBuiltinRightFrame?" "$opt_app" || \
+     grep -qF "def cabolPopBank08TxInInfoCredentialPrefix?" "$opt_app" || \
+     grep -qF "def cabolDataConstrField?" "$opt_app" || \
+     grep -qF "def cabolBank08TxInInfoCredentialData?" "$opt_app" || \
+     grep -qF "def cabolReduceBank08TxInInfoCredentialReturn?" "$opt_app" || \
      grep -qF "def cabolReduceRunStepsReturnWhnfApp?" "$opt_app" || \
      grep -qF "def cabolReduceEvaluateBuiltinFunctionMatchApp?" "$opt_app" || \
      grep -qF "def cabolReduceEvalBuiltinApp?" "$opt_app" || \
@@ -1442,6 +1455,7 @@ patch_proof_fastpath() {
      grep -qF "match ← cabolWhnfOptionReturnErrorState? innerState with" "$opt_app" || \
      grep -qF "if let some state' ← cabolReduceRunStepsMatchAppWhnf? stateFn stateArgs then" "$opt_app" || \
      grep -qF "else if let some state' ← cabolReduceRunStepsReturnWhnfApp? stateFn stateArgs then" "$opt_app" || \
+     grep -qF "match ← cabolReduceBank08TxInInfoCredentialReturn? stack value with" "$opt_app" || \
      grep -qF "match ← cabolNormalizeCekDataListValueForStack? stack value with" "$opt_app" || \
      grep -qF "cabolRewriteIntegerPairWithEqualityMap eqs lhsInt rhsInt" "$opt_app" || \
      grep -qF "cabolRewriteNativeAssetAmountWithEqualityMap eqs lhsInt" "$opt_app" || \
@@ -3545,6 +3559,91 @@ private def cabolFreshVBuiltinFun? (value : Expr) : Option Expr :=
           if valueArray.size == 0 && exprEq eta (cabolMkExpectedArgs b) then some b else none
       | none => none
   | none => none
+
+private def cabolRightApplicationFreshBuiltinFrame?
+    (frame : Expr) (builtin : Name) : Bool :=
+  if cabolHasHead frame cabolFrameRightApplicationOfValueName then
+    match frame.getAppArgs[0]? with
+    | some value =>
+        match cabolFreshVBuiltinFun? value with
+        | some b => cabolHasHead b builtin
+        | none => false
+    | none => false
+  else
+    false
+
+private def cabolPopFreshBuiltinRightFrame?
+    (stack : Expr) (builtin : Name) : Option Expr :=
+  match cabolExprListCons? stack with
+  | some (frame, rest) =>
+      if cabolRightApplicationFreshBuiltinFrame? frame builtin then
+        some rest
+      else
+        none
+  | none => none
+
+private def cabolPopBank08TxInInfoCredentialPrefix? (stack : Expr) : Option Expr :=
+  match cabolPopFreshBuiltinRightFrame? stack cabolBuiltinFunUnConstrDataName with
+  | some s1 =>
+      match cabolPopFreshBuiltinRightFrame? s1 cabolBuiltinFunSndPairName with
+      | some s2 =>
+          match cabolPopFreshBuiltinRightFrame? s2 cabolBuiltinFunTailListName with
+          | some s3 =>
+              match cabolPopFreshBuiltinRightFrame? s3 cabolBuiltinFunHeadListName with
+              | some s4 =>
+                  match cabolPopFreshBuiltinRightFrame? s4 cabolBuiltinFunUnConstrDataName with
+                  | some s5 =>
+                      match cabolPopFreshBuiltinRightFrame? s5 cabolBuiltinFunSndPairName with
+                      | some s6 =>
+                          match cabolPopFreshBuiltinRightFrame? s6 cabolBuiltinFunHeadListName with
+                          | some s7 =>
+                              match cabolPopFreshBuiltinRightFrame? s7 cabolBuiltinFunUnConstrDataName with
+                              | some s8 =>
+                                  match cabolPopFreshBuiltinRightFrame? s8 cabolBuiltinFunSndPairName with
+                                  | some s9 =>
+                                      cabolPopFreshBuiltinRightFrame? s9 cabolBuiltinFunHeadListName
+                                  | none => none
+                              | none => none
+                          | none => none
+                      | none => none
+                  | none => none
+              | none => none
+          | none => none
+      | none => none
+  | none => none
+
+private def cabolDataConstrField? (d : Expr) (idx : Nat) : Option Expr :=
+  if cabolHasHead d cabolDataConstrName then
+    match d.getAppArgs[1]? with
+    | some fields => cabolExprListGet? fields idx
+    | none => none
+  else
+    none
+
+private def cabolBank08TxInInfoCredentialData? (d : Expr) : TranslateEnvT (Option Expr) := do
+  let d ←
+    match ← cabolKnownToData? d with
+    | some d' => pure d'
+    | none => pure d
+  match cabolDataConstrField? d 1 with
+  | some resolvedTxOut =>
+      match cabolDataConstrField? resolvedTxOut 0 with
+      | some address =>
+          match cabolDataConstrField? address 0 with
+          | some credential => return some credential
+          | none => return none
+      | none => return none
+  | none => return none
+
+private def cabolReduceBank08TxInInfoCredentialReturn?
+    (stack value : Expr) : TranslateEnvT (Option (Expr × Expr)) := do
+  match cabolPopBank08TxInInfoCredentialPrefix? stack, cabolConstData? value with
+  | some rest, some d =>
+      match ← cabolBank08TxInInfoCredentialData? d with
+      | some credential =>
+          return some (rest, cabolMkVCon (cabolMkConstData credential))
+      | none => return none
+  | _, _ => return none
 
 private def cabolTermFreshBuiltinFun? (env term : Expr) : Option Expr :=
   if cabolHasHead term cabolTermBuiltinName then
@@ -6038,11 +6137,16 @@ partial def cabolWhnfReturnDispatchState? (state : Expr) : TranslateEnvT (Option
             | some (frame, rest) =>
                 let frameNorm ← cabolWhnfCekFrameDispatch frame
                 pure (cabolMkFrameListCons frameNorm rest)
-        let valueNorm ←
-          match ← cabolNormalizeCekDataListValueForStack? stackNorm value' with
-          | some value'' => pure value''
-          | none => pure value'
-        let stateNorm := cabolMkStateReturn stackNorm valueNorm
+        let stateNorm ←
+          match ← cabolReduceBank08TxInInfoCredentialReturn? stackNorm value' with
+          | some (stack'', value'') =>
+              pure (cabolMkStateReturn stack'' value'')
+          | none =>
+              let valueNorm ←
+                match ← cabolNormalizeCekDataListValueForStack? stackNorm value' with
+                | some value'' => pure value''
+                | none => pure value'
+              pure (cabolMkStateReturn stackNorm valueNorm)
         if exprEq stateNorm state then
           return none
         else
@@ -6235,18 +6339,23 @@ partial def cabolReduceRunStepsReturnWhnfApp?
         if cabolHasHead state cabolStateReturnName then
           match state.getAppArgs[0]?, state.getAppArgs[1]? with
           | some stack, some value =>
-              if cabolStackConsumesConstructorData? stack then
-                match ← cabolNormalizeCekDataValue? value with
-                | some value' =>
-                    return some (cabolMkRunSteps semantics
-                      (cabolMkStateReturn stack value') fuel)
-                | none => return none
-              else
-                match ← cabolNormalizeCekDataListValueForStack? stack value with
-                | some value' =>
-                    return some (cabolMkRunSteps semantics
-                      (cabolMkStateReturn stack value') fuel)
-                | none => return none
+              match ← cabolReduceBank08TxInInfoCredentialReturn? stack value with
+              | some (rest, value') =>
+                  return some (cabolMkRunSteps semantics
+                    (cabolMkStateReturn rest value') fuel)
+              | none =>
+                  if cabolStackConsumesConstructorData? stack then
+                    match ← cabolNormalizeCekDataValue? value with
+                    | some value' =>
+                        return some (cabolMkRunSteps semantics
+                          (cabolMkStateReturn stack value') fuel)
+                    | none => return none
+                  else
+                    match ← cabolNormalizeCekDataListValueForStack? stack value with
+                    | some value' =>
+                        return some (cabolMkRunSteps semantics
+                          (cabolMkStateReturn stack value') fuel)
+                    | none => return none
           | _, _ => return none
         else
           return none
