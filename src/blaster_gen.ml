@@ -12856,6 +12856,8 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
             string_contains ~needle:"ctx.scriptContextRedeemer" hypothesis
             || string_contains ~needle:"cabolCurrentRedeemer" hypothesis)
           source_hypotheses
+        || List.exists text_mentions_redeemer_field_accessor
+             source_hypotheses
         || theorem_source_mentions_typed_redeemer_field_as_data
       in
       let referenced_redeemer_fields =
@@ -14386,6 +14388,7 @@ theorem %s :
   -- unfold %s
   all_goals
     unfold %s
+    dsimp
     blaster (timeout: %d)
 |}
     theorem.theorem_name
@@ -14428,6 +14431,7 @@ theorem %s :
   -- unfold %s
   all_goals
     unfold %s
+    dsimp
     blaster (timeout: %d)
 |}
         theorem.theorem_name

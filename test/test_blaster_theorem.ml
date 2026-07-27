@@ -15591,7 +15591,7 @@ let test_generated_ctf01_theorem_splits_source_datum _ =
   assert_contains lean
     "all_goals\n    cases ownDatum <;>\n      try simp at hSource1 hValidContext11 hValidContext12 hValidContext16 hValidContext3 hValidContext5 hValidContext6 hValidContext7 hValidContext8 ⊢\n    try contradiction";
   assert_contains lean
-    "all_goals\n    unfold cabolBlasterDiagnostic_one_payment_can_witness_sale_goal\n    blaster (timeout: 10)"
+    "all_goals\n    unfold cabolBlasterDiagnostic_one_payment_can_witness_sale_goal\n    dsimp\n    blaster (timeout: 10)"
 
 let test_generated_ctf06_theorem_has_singleton_context_splits _ =
   let source_path =
@@ -15659,7 +15659,7 @@ let test_generated_ctf06_theorem_has_singleton_context_splits _ =
     "try contradiction\n  -- Projection lemmas replace the older fully-expanded proof shape:";
   assert_not_contains lean "rename_i ownDatumValue";
   assert_contains lean
-    "all_goals\n    unfold cabolBlasterDiagnostic_token_bloat_can_continue_tipjar_goal\n    blaster (timeout: 10)";
+    "all_goals\n    unfold cabolBlasterDiagnostic_token_bloat_can_continue_tipjar_goal\n    dsimp\n    blaster (timeout: 10)";
   assert_not_contains lean
     "cabolCurrentRedeemerDataFieldIntegerCompare 4 CabolIntegerComparison.greaterThan"
 
@@ -15780,6 +15780,47 @@ let test_generated_bank00_theorem_projects_indexed_output_slots _ =
   assert_contains lean "try cases redeemerField_4";
   assert_occurs_before lean
     "try have hSource3IndexedScript := hSource3.left"
+    "blaster (timeout: 10)"
+
+let test_generated_bank04_theorem_splits_typed_redeemer_helpers _ =
+  let source_path =
+    "contracts/bank_04_lifecycle_forged_account_defect.cabol"
+  in
+  let program = parse (read_file source_path) in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/bank_04_lifecycle_forged_account_defect.single-cbor.hex"
+  in
+  assert_contains lean
+    "CABOL theorem `FORGED-ACCOUNT-CAN-DRAIN-BANK`.";
+  assert_contains lean
+    "FUNCTION EQ-INTEGER(0, FUNCTION ADD-INTEGER(FORGED-ACCOUNT-BALANCE OF BANK-REDEEMER, FUNCTION SUBTRACT-INTEGER(BANK-LOVELACE-AFTER OF BANK-REDEEMER, BANK-LOVELACE-BEFORE OF BANK-REDEEMER))) IS TRUE";
+  assert_contains lean
+    "try have hSource3IndexedDatumField := hSource3.right";
+  assert_contains lean
+    "try have hSource5IndexedLovelace := hSource5.right";
+  assert_contains lean
+    "try have hSource6IndexedLovelace := hSource6.right";
+  assert_contains lean
+    "try have hSource9IndexedOutput := hSource9";
+  assert_contains lean
+    "cases redeemer\n  all_goals";
+  assert_contains lean
+    "cabolData_attacker_address_of_bank_redeemer";
+  assert_contains lean
+    "cabolInteger_function_add_integer_forged_account_balance_of_bank_redeemer__function_subtract_integer_bank_lovelace_after_of_bank_redeemer__bank_lovelace_before_of_bank_redeemer__";
+  assert_contains lean
+    "try rename_i redeemerField_4 redeemerFieldRest4";
+  assert_contains lean "try cases redeemerField_4 <;>";
+  assert_contains lean
+    "all_goals\n    unfold cabolBlasterDiagnostic_forged_account_can_drain_bank_goal\n    dsimp\n    blaster (timeout: 10)";
+  assert_occurs_before lean
+    "cases redeemer\n  all_goals"
+    "blaster (timeout: 10)";
+  assert_occurs_before lean
+    "unfold cabolBlasterDiagnostic_forged_account_can_drain_bank_goal\n    dsimp"
     "blaster (timeout: 10)"
 
 let test_generated_bank01_theorem_projects_indexed_input_slots _ =
@@ -23078,6 +23119,8 @@ let suite =
       test_generated_ctf09_theorem_clears_current_redeemer_present;
     "generated_bank00_theorem_projects_indexed_output_slots" >::
       test_generated_bank00_theorem_projects_indexed_output_slots;
+    "generated_bank04_theorem_splits_typed_redeemer_helpers" >::
+      test_generated_bank04_theorem_splits_typed_redeemer_helpers;
     "generated_bank01_theorem_projects_indexed_input_slots" >::
       test_generated_bank01_theorem_projects_indexed_input_slots;
     "generated_bank02_theorem_splits_indexed_output_datum_fields" >::
