@@ -1,7 +1,13 @@
 
-> **2026-07-29 CEK continue:** `bank04_residual_after_3_cek_steps` proven
-> (nullList + IfThenElse ArgV + LeftApp + Eval Delay). Remaining ~110 CEK
-> frames under model for full `bank04_prop_spec` / Theorems Valid.
+> **2026-07-29 bank-04:** Stop hand CEK continue (Opus C). Path is DataList
+> legacy case-state (`LEGACY_LIST_CASES` + `DATA_ONLY`). Measured: residual
+> head `cabolDataListCaseState` (0× `cabolRunDataListOpResidual`, 0×
+> `runSteps`/`cabolContinueValue` residual); full pair+data legacy prep
+> deep-recurses; DataList-only prep OK. Next: Theorems/`prop_spec` on
+> case-state residual (iota under model counts), not more CEK frames.
+>
+> **2026-07-29 CEK continue (superseded for closure):** outer nullList +
+> IfThenElse/ifBound steps measured; full stack continue is H2-class.
 # CABOL Implementation Gaps
 
 This file tracks core Cardano compiler correctness, Blaster, and

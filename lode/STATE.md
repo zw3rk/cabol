@@ -1,6 +1,18 @@
 # CABOL Implementation State
 
 
+> **2026-07-29 bank-04 residual path (Opus C):** Hand CEK continue after
+> `cabolRunDataListOpResidual` nullList is a dead end (~113 frames, stalls at
+> headList/UnConstr after measured ifThenElse+ifBound lemmas). Legacy
+> DataList case-state prep (`BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES=1` +
+> `…_DATA_ONLY=1`) removes `cabolRunDataListOpResidual` (count 0); residual
+> head becomes `cabolDataListCaseState (txInfoInputsToListData.go inputs)
+> onCons State.Error` with prep-continued branches. Full Pair+DataList legacy
+> aborts prep (exit 134 deep-recursion); DataList-only Prepared rebuild
+> succeeds (~354s, ~24MB olean). `test-blaster-bank-04-nix` now routes
+> DataList-only legacy. Case-state iota lemmas landed in residual eq fragment.
+> Theorems Valid not yet closed on case-state residual. Open banks unchanged.
+>
 > **2026-07-29 product path landings (audit/2026-06-17-findings):** Phase 0
 > Blaster Options `optimizeBudget` (default 0) + structured abort (never Valid),
 > `rootRewriteCache`, `useLocalRewriteCache` default false; no `/tmp` product
@@ -9,10 +21,7 @@
 > lovelaceOf_singleton) + coverage fail-loud + CEK reduction core
 > (tryCatchSome, PLC headList/tailList/nullList, runSteps_halt) + residual
 > equation lemmas for `@[irreducible]` prep residuals. NC: opaque residual
-> Undetermined, false Falsified, budget abort structured. Bank-04 residual
-> head characterized as `cabolRunDataListOpResidual … 2 (txInfoInputsToListData
-> inputs)` (nullList) with CEK stack depth ~113; prop_spec offline rewrite
-> not yet closed (measured simp explosion on blanket rewrite). Open banks
+> Undetermined, false Falsified, budget abort structured. Open banks
 > {01,04,05,07,08,09,10} still need prop_spec + Theorems Valid. Evidence:
 > `make test-blaster-product-optimize`, `make test-blaster-residual-bridges`.
 > Last updated: 2026-07-22. CABOL is a mature Cardano UPLC compiler with

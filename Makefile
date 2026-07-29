@@ -374,8 +374,10 @@ test-blaster-bank-03-nix: ## Run bank-03 focused Blaster proof gate with local C
 	@BLASTER_CTF_CASES=bank-03-increase-balance \
 	 $(MAKE) test-blaster-ctf-prep-cek-nix
 
-test-blaster-bank-04-nix: ## Run bank-04 focused Blaster proof gate with local CEK/proof fast paths
+test-blaster-bank-04-nix: ## Run bank-04 focused Blaster proof gate (DataList legacy case-state + prep-CEK)
 	@BLASTER_CTF_CASES=bank-04-lifecycle \
+	 BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES=1 \
+	 BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES_DATA_ONLY=1 \
 	 $(MAKE) test-blaster-ctf-prep-cek-nix
 
 test-blaster-bank-05-nix: ## Run bank-05 focused Blaster proof gate with local CEK/proof fast paths

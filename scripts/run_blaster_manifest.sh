@@ -695,21 +695,33 @@ patch_prep_cek_legacy_list_cases() {
     echo "set BLASTER_LAKE_PREP_CEK=1 for fresh generated projects" >&2
     return 1
   fi
-  if grep -qF "return cabolMkDataListCaseState xs onCons onNil" "$prep" && \
-     grep -qF "return cabolMkPairDataListCaseState xs onCons onNil" "$prep"; then
-    echo -e "${YELLOW}BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES already present:${NC} $prep" >&2
+  # DATA_ONLY: skip PairDataList case-state (bank-04: full pair case prep deep-recurses;
+  # DataList-only still removes cabolRunDataListOpResidual CEK stacks).
+  local data_only=0
+  if truthy "${BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES_DATA_ONLY:-0}"; then
+    data_only=1
+  fi
+
+  local data_done=0 pair_done=0
+  grep -qF "return cabolMkDataListCaseState xs onCons onNil" "$prep" && data_done=1
+  grep -qF "return cabolMkPairDataListCaseState xs onCons onNil" "$prep" && pair_done=1
+  if [ "$data_done" = "1" ] && { [ "$data_only" = "1" ] || [ "$pair_done" = "1" ]; }; then
+    echo -e "${YELLOW}BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES already present (data_only=${data_only}):${NC} $prep" >&2
     return 0
   fi
 
-  "$PYTHON3" - "$prep" <<'PY'
+  "$PYTHON3" - "$prep" "$data_only" <<'PY'
 import pathlib
 import sys
 
 path = pathlib.Path(sys.argv[1])
+data_only = sys.argv[2] == "1"
 text = path.read_text()
 
 def replace_once(src: str, old: str, new: str, label: str) -> str:
     if old not in src:
+        if new.strip() in src or new.split("return ", 1)[-1].split("\n", 1)[0] in src:
+            return src  # already applied
         raise SystemExit(f"legacy list-case prep patch anchor missing: {label}")
     return src.replace(old, new, 1)
 
@@ -762,11 +774,16 @@ pair_new = """  | .unknown xs =>
 """
 
 text = replace_once(text, data_old, data_new, "DataList unknown branch")
-text = replace_once(text, pair_old, pair_new, "PairDataList unknown branch")
+if not data_only:
+    text = replace_once(text, pair_old, pair_new, "PairDataList unknown branch")
 path.write_text(text)
 PY
 
-  echo -e "${YELLOW}enabled #prep_uplc legacy DataList/PairDataList case preparation:${NC} $prep" >&2
+  if [ "$data_only" = "1" ]; then
+    echo -e "${YELLOW}enabled #prep_uplc legacy DataList-only case preparation (Pair residual kept):${NC} $prep" >&2
+  else
+    echo -e "${YELLOW}enabled #prep_uplc legacy DataList/PairDataList case preparation:${NC} $prep" >&2
+  fi
 }
 
 patch_prep_cek_trace() {
