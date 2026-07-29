@@ -29,3 +29,46 @@ theorem cabol_runSteps_return_nil_succ (V : CekValue) (n : Nat) :
     runSteps default (State.Return [] V) (n + 1) = State.Halt V := by
   simp only [runSteps, step]
 
+theorem cabol_step_return_left_app_term
+    (s : Stack) (M : Term) (ρ : Environment) (V : CekValue) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Return (Frame.LeftApplicationToTerm M ρ :: s) V) =
+      State.Eval (Frame.RightApplicationOfValue V :: s) ρ M := by
+  simp only [step]
+
+theorem cabol_step_eval_delay
+    (s : Stack) (ρ : Environment) (M : Term) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Eval s ρ (Term.Delay M)) =
+      State.Return s (CekValue.VDelay M ρ) := by
+  simp only [step]
+
+
+theorem cabol_step_eval_lam
+    (s : Stack) (ρ : Environment) (x : String) (M : Term) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Eval s ρ (Term.Lam x M)) =
+      State.Return s (CekValue.VLam x M ρ) := by
+  simp only [step]
+
+theorem cabol_step_eval_force
+    (s : Stack) (ρ : Environment) (M : Term) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Eval s ρ (Term.Force M)) =
+      State.Eval (Frame.ForceFrame :: s) ρ M := by
+  simp only [step]
+
+theorem cabol_step_eval_apply
+    (s : Stack) (ρ : Environment) (M N : Term) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Eval s ρ (Term.Apply M N)) =
+      State.Eval (Frame.LeftApplicationToTerm N ρ :: s) ρ M := by
+  simp only [step]
+
+theorem cabol_step_return_force_delay
+    (s : Stack) (M : Term) (ρ : Environment) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Return (Frame.ForceFrame :: s) (CekValue.VDelay M ρ)) =
+      State.Eval s ρ M := by
+  simp only [step]
+
