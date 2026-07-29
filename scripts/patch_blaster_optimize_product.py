@@ -37,12 +37,44 @@ def write(p: Path, s: str) -> None:
 
 
 def already(s: str) -> bool:
-    return MARKER in s or "optimizeBudget" in s and "rootRewriteCache" in s
+    # Require the gated root-cache option so older product patches re-apply.
+    return "optimizeBudget" in s and "useRootRewriteCache" in s and "rootRewriteCache" in s
 
 
 def patch_options(text: str) -> str:
-    if "optimizeBudget" in text and "useLocalRewriteCache" in text:
+    if (
+        "optimizeBudget" in text
+        and "useLocalRewriteCache" in text
+        and "useRootRewriteCache" in text
+    ):
         return text
+    # Partial product (budget + local gate, no root gate): append root flag.
+    if (
+        "optimizeBudget" in text
+        and "useLocalRewriteCache" in text
+        and "useRootRewriteCache" not in text
+    ):
+        anchor = "  useLocalRewriteCache : Bool := false\n deriving Repr"
+        insert = """  useLocalRewriteCache : Bool := false
+
+  /-- When true, use the root-tier rewrite cache for root-only fvars.
+      Default false until root-cache soundness is re-validated on CTF-01/bank-00. -/
+  useRootRewriteCache : Bool := false
+ deriving Repr"""
+        if anchor in text:
+            return text.replace(anchor, insert, 1)
+        m = re.search(
+            r"(  useLocalRewriteCache : Bool := false\n)(?:  /--.*?-/\n)?( deriving Repr)",
+            text,
+            flags=re.S,
+        )
+        if not m:
+            die("Options.lean: useLocalRewriteCache present but cannot insert useRootRewriteCache")
+        return text[: m.start()] + m.group(1) + (
+            "\n  /-- When true, use the root-tier rewrite cache for root-only fvars.\n"
+            "      Default false until root-cache soundness is re-validated on CTF-01/bank-00. -/\n"
+            "  useRootRewriteCache : Bool := false\n"
+        ) + m.group(2) + text[m.end() :]
     # Partial product (budget only, no local-gate flag): append flag before deriving.
     if "optimizeBudget" in text and "useLocalRewriteCache" not in text:
         anchor = "  optimizeBudget : Nat := 0\n deriving Repr"
@@ -52,6 +84,11 @@ def patch_options(text: str) -> str:
       variables under a hyp/match context. Default false: Bank-04 census showed
       local tier is negative-EV (near-zero hits, thrash on hyp/match push). -/
   useLocalRewriteCache : Bool := false
+
+  /-- When true, use the root-tier rewrite cache for root-only fvars.
+      Default false until root-cache soundness is re-validated on CTF-01/bank-00
+      (product default ON Falsified those gates; infrastructure still shipped). -/
+  useRootRewriteCache : Bool := false
  deriving Repr"""
         if anchor not in text:
             # tolerate doc-comment variants between budget and deriving
@@ -67,6 +104,9 @@ def patch_options(text: str) -> str:
                 "      variables under a hyp/match context. Default false: Bank-04 census showed\n"
                 "      local tier is negative-EV (near-zero hits, thrash on hyp/match push). -/\n"
                 "  useLocalRewriteCache : Bool := false\n"
+                "\n  /-- When true, use the root-tier rewrite cache for root-only fvars.\n"
+                "      Default false until root-cache soundness is re-validated on CTF-01/bank-00. -/\n"
+                "  useRootRewriteCache : Bool := false\n"
             ) + m.group(2) + text[m.end() :]
         return text.replace(anchor, insert, 1)
 
@@ -88,6 +128,11 @@ def patch_options(text: str) -> str:
       variables under a hyp/match context. Default false: Bank-04 census showed
       local tier is negative-EV (near-zero hits, thrash on hyp/match push). -/
   useLocalRewriteCache : Bool := false
+
+  /-- When true, use the root-tier rewrite cache for root-only fvars.
+      Default false until root-cache soundness is re-validated on CTF-01/bank-00
+      (product default ON Falsified those gates; infrastructure still shipped). -/
+  useRootRewriteCache : Bool := false
  deriving Repr"""
     if needle not in text:
         die("Options.lean: maxDepth anchor not found")
@@ -308,14 +353,17 @@ inductive OptimizeCacheTier where
   | none
   deriving BEq, Repr, DecidableEq
 
-/-- Classify cache tier: ground → global; root-only fvars → root;
-    local only when useLocalRewriteCache; else none (skip caching). -/
+/-- Classify cache tier: ground → global; root-only fvars → root when
+    useRootRewriteCache; local only when useLocalRewriteCache; else none. -/
 @[always_inline, inline]
 def classifyOptimizeCacheTier (a : Expr) : TranslateEnvT OptimizeCacheTier := do
   if !a.hasFVar then
     return .global
   else if (← allFVarsInRoot a) then
-    return .root
+    if (← get).optEnv.options.solverOptions.useRootRewriteCache then
+      return .root
+    else
+      return .none
   else if (← isGlobalContext) then
     return .global
   else if (← get).optEnv.options.solverOptions.useLocalRewriteCache then
