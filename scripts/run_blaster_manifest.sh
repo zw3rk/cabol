@@ -86,6 +86,10 @@ Environment:
                                   project to emit progress counters while
                                   #prep_uplc is running. Requires
                                   BLASTER_LAKE_REUSE=0.
+  BLASTER_LAKE_PRODUCT_OPT=0     Set to 0/false to skip product Optimize
+                                  landings (optimizeBudget Options, root
+                                  rewrite cache, local tier gated off).
+                                  Default: always apply (product path).
   BLASTER_LAKE_QUIET_NIX_FALLBACK=1
                                   Do not print the nix fallback notice.
   BLASTER_ALLOW_EXTRA_TARGETS=1  Allow target overrides not declared
@@ -568,6 +572,9 @@ replace_once(
     "  { smtEnv := default,\n"
     "    optEnv := { env.optEnv with\n"
     "      localRewriteCache := Std.HashMap.emptyWithCapacity,\n"
+    "      rootRewriteCache := Std.HashMap.emptyWithCapacity,\n"
+    "      rootFVarIds := Std.HashSet.emptyWithCapacity,\n"
+    "      optimizeTransitionCount := 0,\n"
     "      hypothesisContext := default,\n"
     "      matchInContext := Std.HashMap.emptyWithCapacity,\n"
     "      recFunCache := Std.HashSet.emptyWithCapacity,\n"
@@ -939,6 +946,32 @@ if missing:
 PY
 
   echo -e "${YELLOW}enabled CardanoLedgerApi structural TxInfo mappers:${NC} $pkg" >&2
+}
+
+# Product Optimize landings (always on unless BLASTER_LAKE_PRODUCT_OPT=0):
+# optimizeBudget Options + structured abort, rootRewriteCache, local tier gated.
+# Idempotent; safe on REUSE=1 shared workspaces (does not touch experimental patches).
+patch_optimize_product() {
+  local workspace=$1
+  local blaster="$workspace/.lake/packages/Blaster"
+  local script="$SCRIPT_DIR/patch_blaster_optimize_product.py"
+
+  # Default ON. Only skip when explicitly disabled.
+  if [ "${BLASTER_LAKE_PRODUCT_OPT:-1}" = "0" ] || [ "${BLASTER_LAKE_PRODUCT_OPT:-1}" = "false" ]; then
+    return 0
+  fi
+  if [ "$dry_run" = "1" ] || [ "$dry_run" = "true" ]; then
+    return 0
+  fi
+  if [ ! -d "$blaster/Blaster" ]; then
+    echo -e "${YELLOW}skip product Optimize landings; Blaster package not present:${NC} $blaster" >&2
+    return 0
+  fi
+  if [ ! -f "$script" ]; then
+    echo -e "${RED}cannot apply product Optimize landings; script not found:${NC} $script" >&2
+    return 1
+  fi
+  "$PYTHON3" "$script" "$blaster"
 }
 
 patch_match_fastpath() {
@@ -9159,6 +9192,7 @@ ws_unlock() {
 build_in_project() {
   ( cd "$project_dir"
     run_lake "update" "${LAKE_CMD[@]}" update
+    patch_optimize_product "$project_dir"
     patch_prep_trace "$project_dir"
     patch_prep_checkpoint "$project_dir"
     patch_prep_cek "$project_dir"
@@ -9234,6 +9268,7 @@ NIXLAKE
     if [ ! -f .deps-resolved ]; then
       run_lake "update" "${LAKE_CMD[@]}" update && : > .deps-resolved
     fi
+    patch_optimize_product "$ws"
     patch_prep_trace "$ws"
     patch_prep_checkpoint "$ws"
     patch_prep_cek "$ws"

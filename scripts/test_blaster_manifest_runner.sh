@@ -372,6 +372,8 @@ assert_contains "$checkpoint_patch" "cabolWrapCheckpointRunStepsOverResult initi
 assert_contains "$checkpoint_patch" "if remaining <= cabolPrepCheckpointChunk then"
 assert_contains "$checkpoint_patch" "def cabolResetPrepChunkEnv"
 assert_contains "$checkpoint_patch" "localRewriteCache := Std.HashMap.emptyWithCapacity"
+assert_contains "$checkpoint_patch" "rootRewriteCache := Std.HashMap.emptyWithCapacity"
+assert_contains "$checkpoint_patch" "optimizeTransitionCount := 0"
 assert_contains "$checkpoint_patch" "hypothesisContext := default"
 assert_contains "$checkpoint_patch" "matchInContext := Std.HashMap.emptyWithCapacity"
 assert_contains "$checkpoint_patch" "Optimize.main next|>.run (cabolResetPrepChunkEnv env)"
