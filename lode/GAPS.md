@@ -1,4 +1,10 @@
 
+> **2026-07-29 bank-04 PropSpec green (partial):** under model, residual =
+> `cabolContinueValue 9789 stack (VCon false)` via shallow case-state nullList +
+> go-unfold + `cabolDataListCaseState_cons` (no sorry). `bank04_residual_after_nullList`
+> green. residual_of_model (CEK to Halt) still open; census in implementer
+> `bank-04-census.txt`.
+>
 > **2026-07-29 bank-04:** Shallow DataList case-state is the residual path.
 > Deep case-state (full cabolRunCek arms) → 24MB prop / Theorems whnf timeout.
 > Shallow (continueValue arms, DATA_ONLY) → ~1MB, caseState×1+continue×2.

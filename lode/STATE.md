@@ -1,6 +1,12 @@
 # CABOL Implementation State
 
 
+> **2026-07-29 bank-04 PropSpec green (partial):** under model, residual =
+> `cabolContinueValue 9789 stack (VCon false)` via shallow case-state nullList +
+> go-unfold + `cabolDataListCaseState_cons` (no sorry). `bank04_residual_after_nullList`
+> green. residual_of_model (CEK to Halt) still open; census in implementer
+> `bank-04-census.txt`.
+>
 > **2026-07-29 bank-04 residual path (Opus C + shallow):** Hand CEK after
 > residual-op is H2. Deep DataList case-state (cabolRunCek both arms) is also
 > H2 for bank-04: prep ~354s / 24MB olean / 686k case-state visits → Theorems
