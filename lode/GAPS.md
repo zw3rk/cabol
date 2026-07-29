@@ -24,7 +24,7 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > is prep `cabolRunDataListOpResidual` nullList over inputs with ~113-frame CEK
 > stack; blanket simp explodes (maxSteps). Next: controlled per-frame residual
 > rewrite (not simp), starting from nullList_cons under model input counts.
-> Open bank theorem gates unchanged: bank-01,04,05,07,08,09,10.
+> Open bank theorem gates: bank-01,05,07,08,09,10 (bank-04 deep-pin Valid).
 > Last updated: 2026-07-22. No open CRITICAL/HIGH/MEDIUM compiler
 > correctness gaps are known. CTF-01 has fresh 2026-07-19 Nix-backed
 > Blaster proof evidence, CTF-06 has fresh 2026-07-16 Nix-backed
