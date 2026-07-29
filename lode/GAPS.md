@@ -1,19 +1,14 @@
 
-> **2026-07-29 bank-04 PropSpec green (partial):** under model, residual =
-> `cabolContinueValue 9789 stack (VCon false)` via shallow case-state nullList +
-> go-unfold + `cabolDataListCaseState_cons` (no sorry). `bank04_residual_after_nullList`
-> green. residual_of_model (CEK to Halt) still open; census in implementer
-> `bank-04-census.txt`.
+> **2026-07-29 bank-04 Opus B (active):** Hand CEK-to-Halt on nonempty-stack
+> continueValue abandoned (structurally unwinnable). Pinned conversion
+> measured: residual head=`ifThenElse`, runSteps=0, listOpResidual=0. Open:
+> prop_spec Iff on pinned model, full-ctx bridge, Theorems Valid, fail-loud
+> residual gate. Evidence `.scratch/bank04/`.
 >
-> **2026-07-29 bank-04:** Shallow DataList case-state is the residual path.
-> Deep case-state (full cabolRunCek arms) → 24MB prop / Theorems whnf timeout.
-> Shallow (continueValue arms, DATA_ONLY) → ~1MB, caseState×1+continue×2.
-> Hand CEK residual-op path remains H2. Theorems Valid still open; next is
-> prop_spec via case-state iota under model + blaster on model, or Optimize
-> on the compact continueValue residual.
+> **2026-07-29 bank-04 (superseded):** Shallow case-state + residual_to_continue_false
+> green; CEK ladder stall fuel 9609. Path replaced by Opus B pin.
 >
-> **2026-07-29 CEK continue (superseded):** outer nullList + IfThenElse/ifBound
-> measured; full stack continue is H2-class.
+> **2026-07-29 CEK continue (superseded):** full stack continue is H2-class.
 # CABOL Implementation Gaps
 
 This file tracks core Cardano compiler correctness, Blaster, and

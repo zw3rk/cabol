@@ -1,29 +1,29 @@
 # CABOL Implementation State
 
 
-> **2026-07-29 bank-04 CEK ladder (measured):** under model, case_state_cons →
-> continueValue false → controlled CEK fuel 9789→9731. Fired: ifThenElse,
-> ifBound, HeadList cons, UnConstrData(toData TxInInfo), UnConstrData(toData TxOut).
-> Stall: UnConstrData(toData Address). Pattern: emit evalBuiltin_* lemmas per
-> residual census spine. PropSpec green: model, residual_to_continue_false,
-> residual_after_nullList. residual_of_model not closed yet.
+> **2026-07-29 bank-04 Opus B pin (measured win):** pure CEK-to-Halt on
+> nonempty-stack `cabolContinueValue` abandoned (Opus: structurally unwinnable;
+> ForceFrame+Bool stall is faithful error, not a tactic bug). **Pinned
+> conversion** `bank04PinnedSpendingInputs` (inputs=`[bankIn,acctIn]`,
+> outputs=`[out0,out1,out2]`, other fields from `base`) → `#prep_uplc`
+> `applied_bank_04_pinned` in ~1s. Residual type
+> `TxInInfo→TxInInfo→TxOut×3→ScriptContext→State`, approxDepth≈139, **head
+> `ifThenElse`** (not caseState/continueValue), listOpResidual=0,
+> unConstrResidual=0, runSteps=0, continueValue≈3, caseState≈3,
+> prettyLen≈314k. Evidence: `.scratch/bank04/bank-04-census.txt`,
+> `inspect-pinned.log`, `opus-prop-spec-response-full.log`. Next: prove
+> prop_spec residual↔model on pinned leaves; bridge full-ctx theorem; fail-loud
+> residual gate; pin lovelace Value spines if sum-* still residualizes.
 >
-> **2026-07-29 bank-04 PropSpec green (partial):** under model, residual =
-> `cabolContinueValue 9789 stack (VCon false)` via shallow case-state nullList +
-> go-unfold + `cabolDataListCaseState_cons` (no sorry). `bank04_residual_after_nullList`
-> green. residual_of_model (CEK to Halt) still open; census in implementer
-> `bank-04-census.txt`.
+> **2026-07-29 bank-04 CEK ladder (superseded by Opus B):** under model, fuel
+> 9789→9609; EqualsData bank-hash true; stall ForceFrame + unreduced BEq.
+> residual_to_continue_false still GREEN. Do not resume hand CEK-to-Halt.
 >
-> **2026-07-29 bank-04 residual path (Opus C + shallow):** Hand CEK after
+> **2026-07-29 bank-04 residual path (shallow DATA_ONLY):** Hand CEK after
 > residual-op is H2. Deep DataList case-state (cabolRunCek both arms) is also
-> H2 for bank-04: prep ~354s / 24MB olean / 686k case-state visits → Theorems
-> whnf timeout at 2e6 heartbeats. **Shallow** DataList case-state (DATA_ONLY:
-> branches are `cabolContinueValue`, not full prep-CEK) measured: prep ~1s,
-> Prepared ~1MB, residual head `cabolDataListCaseState`×1 +
-> `cabolContinueValue`×2, residual-op count 0. `test-blaster-bank-04-nix`
-> routes LEGACY+DATA_ONLY (shallow). Case-state iota lemmas landed. Theorems
-> Valid not yet closed (Optimize still faces continueValue stack). Next:
-> prop_spec iota under model + product path, or continueValue CEK bridges.
+> H2 for bank-04: prep ~354s / 24MB olean. **Shallow** DataList case-state
+> measured: prep ~1s, Prepared ~1MB, caseState×1+continueValue×2. Product
+> still routes LEGACY+DATA_ONLY. Theorems Valid open; path is Opus B pin.
 >
 > **2026-07-29 product path landings (audit/2026-06-17-findings):** Phase 0
 > Blaster Options `optimizeBudget` (default 0) + structured abort (never Valid),
