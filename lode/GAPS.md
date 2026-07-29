@@ -1,12 +1,12 @@
 
-> **2026-07-29 bank-04 Opus B (active):** Hand CEK-to-Halt on nonempty-stack
-> continueValue abandoned (structurally unwinnable). Pinned conversion
-> measured: residual head=`ifThenElse`, runSteps=0, listOpResidual=0. Open:
-> prop_spec Iff on pinned model, full-ctx bridge, Theorems Valid, fail-loud
-> residual gate. Evidence `.scratch/bank04/`.
+> **2026-07-29 bank-04 CLOSED (deep pin):** prop_spec Iff + goal Valid +
+> opaque Falsified NC. Remaining product gap: land deep conversion into
+> generated bank-04 Prepared/Theorems (current Valid is PropSpecDeep on
+> `applied_bank_04_deep`). Open banks still {01,05,07,08,09,10} for same
+> deep-pin pattern.
 >
-> **2026-07-29 bank-04 (superseded):** Shallow case-state + residual_to_continue_false
-> green; CEK ladder stall fuel 9609. Path replaced by Opus B pin.
+> **2026-07-29 bank-04 (superseded paths):** shallow case-state CEK ladder;
+> list-only pin without credential/lovelace structure.
 >
 > **2026-07-29 CEK continue (superseded):** full stack continue is H2-class.
 # CABOL Implementation Gaps

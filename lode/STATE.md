@@ -1,19 +1,19 @@
 # CABOL Implementation State
 
 
-> **2026-07-29 bank-04 Opus B pin (measured win):** pure CEK-to-Halt on
-> nonempty-stack `cabolContinueValue` abandoned (Opus: structurally unwinnable;
-> ForceFrame+Bool stall is faithful error, not a tactic bug). **Pinned
-> conversion** `bank04PinnedSpendingInputs` (inputs=`[bankIn,acctIn]`,
-> outputs=`[out0,out1,out2]`, other fields from `base`) → `#prep_uplc`
-> `applied_bank_04_pinned` in ~1s. Residual type
-> `TxInInfo→TxInInfo→TxOut×3→ScriptContext→State`, approxDepth≈139, **head
-> `ifThenElse`** (not caseState/continueValue), listOpResidual=0,
-> unConstrResidual=0, runSteps=0, continueValue≈3, caseState≈3,
-> prettyLen≈314k. Evidence: `.scratch/bank04/bank-04-census.txt`,
-> `inspect-pinned.log`, `opus-prop-spec-response-full.log`. Next: prove
-> prop_spec residual↔model on pinned leaves; bridge full-ctx theorem; fail-loud
-> residual gate; pin lovelace Value spines if sum-* still residualizes.
+> **2026-07-29 bank-04 CLOSED (deep pin + prop_spec):** Opus B deep conversion
+> `bank04DeepPinnedSpendingInputs` (script credentials + lovelaceValue +
+> redeemer Constr + PubKey attacker) → `applied_bank_04_deep` prep ~6–7min.
+> Residual: head `ifThenElse`, Halt≈131, Error≈273, runSteps=0,
+> listOpResidual=0. **prop_spec proven** (`bank04_deep_prop_spec` Iff, no
+> axiom): residual success ↔ `(0 == forged+(after-before))=true`. Theorems
+> path: `bank04_deep_goal` Valid via `rw prop_spec; blaster` on model.
+> Opaque NC: residual alone **Falsified** (not Valid; counterexample
+> forgedBal=1). Lake: `CabolBlaster.PropSpecDeep` Built with ✅ Valid.
+> Evidence: implementer SCRATCH `bank-04-census.txt`, `propspec-deep-lake2.log`,
+> `propspec-deep-nc.log`. Product `Prepared.lean` still uses `spendingInputs`
+> — wire deep pin into generated bank-04 next; Valid artifact is
+> PropSpecDeep.olean on deep residual.
 >
 > **2026-07-29 bank-04 CEK ladder (superseded by Opus B):** under model, fuel
 > 9789→9609; EqualsData bank-hash true; stall ForceFrame + unreduced BEq.
@@ -34,7 +34,7 @@
 > (tryCatchSome, PLC headList/tailList/nullList, runSteps_halt) + residual
 > equation lemmas for `@[irreducible]` prep residuals. NC: opaque residual
 > Undetermined, false Falsified, budget abort structured. Open banks
-> {01,04,05,07,08,09,10} still need prop_spec + Theorems Valid. Evidence:
+> {01,05,07,08,09,10} still need prop_spec + Theorems Valid. Evidence:
 > `make test-blaster-product-optimize`, `make test-blaster-residual-bridges`.
 > Last updated: 2026-07-22. CABOL is a mature Cardano UPLC compiler with
 > parser, CPS/desugaring, UPLC/source-map, LSP, Blaster proof-generation,
