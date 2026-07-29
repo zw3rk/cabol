@@ -5471,6 +5471,11 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > closed: GAP-L10B verified already-resolved, DEBT-D2 implemented as an
 > explicit desugaring stage. GAPS.md now has no open items.)
 
+
+> **2026-07-29 PropSpec step:** Under bank04_model, residual definitionally
+> reduces to `cabolContinueValue 9789 stack (VCon false)` (outer nullList
+> rewrite; compiles without sorry). Remaining: CEK continue of the residual
+> stack (~113 frames) to prove isSuccessful.
 ## Severity Levels
 
 - **CRITICAL** — Produces incorrect UPLC; will fail on-chain
