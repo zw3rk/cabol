@@ -1,6 +1,13 @@
 # CABOL Implementation State
 
 
+> **2026-07-29 bank-04 CEK ladder (measured):** under model, case_state_cons →
+> continueValue false → controlled CEK fuel 9789→9731. Fired: ifThenElse,
+> ifBound, HeadList cons, UnConstrData(toData TxInInfo), UnConstrData(toData TxOut).
+> Stall: UnConstrData(toData Address). Pattern: emit evalBuiltin_* lemmas per
+> residual census spine. PropSpec green: model, residual_to_continue_false,
+> residual_after_nullList. residual_of_model not closed yet.
+>
 > **2026-07-29 bank-04 PropSpec green (partial):** under model, residual =
 > `cabolContinueValue 9789 stack (VCon false)` via shallow case-state nullList +
 > go-unfold + `cabolDataListCaseState_cons` (no sorry). `bank04_residual_after_nullList`
