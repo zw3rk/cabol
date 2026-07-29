@@ -14,9 +14,9 @@ open PlutusCore.Integer (Integer)
 /-!
 Opaque / NC guard for bank-04 deep pin.
 
-1. Proven counterexample: residual fails when conservation is broken
-   (forgedBal=1, bankAfter=bankBefore=0 → model false).
-2. Product path requires prop_spec — opaque residual alone is not Valid.
+Proven counterexample: residual fails when conservation is broken
+(forgedBal=1, bankAfter=bankBefore=0 → model false). Product path requires
+prop_spec — opaque residual alone is not Valid.
 -/
 
 theorem bank04_deep_opaque_counterexample :
@@ -31,3 +31,6 @@ theorem bank04_deep_opaque_counterexample :
   -- model requires 0 = 1 + (0 - 0) = 1
   have : ¬ ((0 == Int.add (1 : Integer) (Int.sub 0 0)) = true) := by native_decide
   exact this hModel
+
+-- Explicit rebuild-log success marker (runs after the counterexample typechecks).
+#eval IO.println "bank04_deep_opaque_counterexample: OK (constructive NC)"

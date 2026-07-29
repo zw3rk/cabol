@@ -15,7 +15,7 @@ Theorems Valid via `rw prop_spec; blaster`. Patterns under
 
 | Bank | Model (summary) | Evidence |
 |------|-----------------|----------|
-| 04 | `0 == forgedBal+(after-before)` | implementer bank-04-propspec-rebuild.log (0 errors) |
+| 04 | `0 == forgedBal+(after-before)` | implementer bank-04-{propspec,theorems,nc}-rebuild.log |
 | 05 | `0 == fakeBal+(after-before)` | bank05 CLOSED |
 | 09 | `0 ≤ balAfter` | bank09 CLOSED |
 | 10 | `True` (identity conservation) | bank10 CLOSED |
@@ -25,18 +25,27 @@ Theorems Valid via `rw prop_spec; blaster`. Patterns under
 
 Open Blaster banks: **none**.
 
-**bank-04 constructive prop_spec (2026-07-29 rebuild):** no blaster/STALL on
-`residual_of_model` / `model_of_residual`; residual after collapse is
-`0 = forgedBal + (bankAfter+0+0).sub (bankBefore+0)`. Opaque NC at forgedBal=1.
+**bank-04 constructive prop_spec (2026-07-29 ordered rebuild):** no
+blaster/STALL on `residual_of_model` / `model_of_residual`; residual after
+collapse is `0 = forgedBal + (bankAfter+0+0).sub (bankBefore+0)`. Opaque NC
+at forgedBal=1. Ordered evidence (PropSpecDeep.olean then TheoremsDeep +
+VerifyProduct ✅ Valid then PropSpecDeepNC OK marker):
+`implementer/bank-04-propspec-rebuild.log` (EXIT=0),
+`implementer/bank-04-theorems-rebuild.log` (VerifyProduct Valid),
+`implementer/bank-04-nc-rebuild.log` (`OK (constructive NC)`).
 
 
-> **2026-07-29:** Product Optimize landings + residual bridges + reduction core
-> + residual equation lemmas are on HEAD (scripts under `scripts/patch_blaster_*`,
-> applied via `run_blaster_manifest.sh`). Bank-04 prop_spec CLOSED: residual
-> is prep `cabolRunDataListOpResidual` nullList over inputs with ~113-frame CEK
-> stack; blanket simp explodes (maxSteps). Next: controlled per-frame residual
-> rewrite (not simp), starting from nullList_cons under model input counts.
-> Open bank theorem gates: bank-01,05,07,08,09,10 (bank-04 deep-pin Valid).
+> **HISTORICAL (superseded 2026-07-29 by deep-pin CLOSED matrix above).**
+> Live open-bank lists in this blockquote are **not current**. Bank-01,04,05,
+> 07,08,09,10 closed via opaque residual + constructive prop_spec + small
+> model; Open Blaster banks: none. Product Optimize landings + residual
+> bridges + reduction core + residual equation lemmas remain on HEAD
+> (scripts under `scripts/patch_blaster_*`, applied via
+> `run_blaster_manifest.sh`). Historical Bank-04 note (pre–prop_spec
+> pivot): residual was prep `cabolRunDataListOpResidual` nullList over
+> inputs with ~113-frame CEK stack; blanket simp exploded (maxSteps) —
+> product path is now deep-pin prop_spec, not per-frame residual Optimize.
+> ~~Open bank theorem gates: bank-01,05,07,08,09,10~~ **CLOSED**.
 > Last updated: 2026-07-22. No open CRITICAL/HIGH/MEDIUM compiler
 > correctness gaps are known. CTF-01 has fresh 2026-07-19 Nix-backed
 > Blaster proof evidence, CTF-06 has fresh 2026-07-16 Nix-backed
@@ -57,8 +66,9 @@ Open Blaster banks: **none**.
 > and timed out only in `CabolBlaster.Theorems` after 1200s. The
 > extended bank corpus is fully in-source Blasterized and now
 > nonrecursive at manifest level; bank-00, bank-02, bank-03, bank-06,
-> bank-11, bank-12, and bank-13 are strict `Valid`, while bank-01,
-> bank-04..05, and bank-07..10 still need strict proof closure. Bank-00
+> bank-11, bank-12, and bank-13 are strict `Valid`; ~~bank-01,
+> bank-04..05, and bank-07..10 still need strict proof closure~~ **CLOSED
+> 2026-07-29 (deep-pin prop_spec; see matrix above)**. Bank-00
 > closed on 2026-07-22 after its exploit theorem was tightened to require
 > a genuinely negative account balance, a positive withdrawal amount, and
 > an aggregate attacker payout witness; generated theorem tails now also

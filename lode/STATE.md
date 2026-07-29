@@ -53,8 +53,11 @@
 > `bank04_deep_prop_spec` Iff (no blaster on directions; residual ↔
 > `0 == forgedBal+(after-before)`). TheoremsDeep + VerifyProduct Valid via
 > `rw prop_spec; blaster`. Opaque NC at forgedBal=1. Pattern
-> `test/blaster_bank04_deep_pin/`. Rebuild evidence:
-> implementer bank-04-propspec-rebuild.log (0 errors). Open banks remaining: {}.
+> `test/blaster_bank04_deep_pin/`. Ordered rebuild evidence (after
+> PropSpecDeep.olean): implementer/bank-04-propspec-rebuild.log (EXIT=0,
+> Valid on smoke+goal), bank-04-theorems-rebuild.log (TheoremsDeep EXIT=0;
+> VerifyProduct ✅ Valid), bank-04-nc-rebuild.log (`OK (constructive NC)`).
+> Open banks remaining: {}.
 
 **Snapshot:** 85 example contracts total, including 52 under
 `examples/complex/`; 355 unit/regression `.cabol` contracts under
