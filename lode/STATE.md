@@ -1,5 +1,12 @@
 # CABOL Implementation State
 
+> **2026-07-29 bank-05 deep pin (open):** Opus C pin (ASCII policy 56B, literal
+> Value spine, no config ref). fuel≤3500: Halt=0 (Error leaves only); fuel≥3700
+> Lean exit 134; fuel 10000+tstack still multi-hour CPU (both-branch ifThenElse).
+> Escalate residualization (memoize ifThenElse / earlier residual) next. Census
+> implementer SCRATCH bank05/bank-05-census.txt.
+
+
 
 > **2026-07-29 bank-04 CLOSED (deep pin + prop_spec):** Opus B deep conversion
 > `bank04DeepPinnedSpendingInputs` (script credentials + lovelaceValue +
