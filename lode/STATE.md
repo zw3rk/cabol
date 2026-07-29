@@ -1,6 +1,15 @@
 # CABOL Implementation State
 
 
+> **2026-07-29 bank-10 CLOSED (deep pin + prop_spec):** Transfer deep pin
+> (1 bank + 2 accounts, ASCII policy) + trampoline PreProcess. Residual:
+> Halt=64 Error=73 ite=144 depth=57. After structure collapse residual is
+> bank conservation identity (`bankLovelace = 0+bankLovelace+0+0`).
+> **prop_spec proven** (`bank10_deep_prop_spec` Iff, no axiom): residual ↔ True.
+> Theorems: `transfer_can_create_negative_second_account` Valid via
+> `rw prop_spec; blaster`. NC: negative second balance accepted (exploit).
+> Pattern `test/blaster_bank10_deep_pin/`.
+>
 > **2026-07-29 bank-09 CLOSED (deep pin + prop_spec):** Twin-bank deep pin
 > (2 bank inputs, ASCII policy 56B + binary script hashes) + trampoline
 > PreProcess. Residual: Halt=88 Error=89 ite=192 depth=69. **prop_spec proven**
@@ -24,7 +33,7 @@
 >
 > **2026-07-29 bank-04 CLOSED (deep pin + prop_spec):** TheoremsDeep.olean +
 > PropSpecDeep.olean Valid (2026-07-29 16:09–16:11). Pattern
-> `test/blaster_bank04_deep_pin/`. Open banks remaining: {01,07,08,10}.
+> `test/blaster_bank04_deep_pin/`. Open banks remaining: {01,07,08}.
 
 **Snapshot:** 85 example contracts total, including 52 under
 `examples/complex/`; 355 unit/regression `.cabol` contracts under
