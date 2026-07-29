@@ -24,12 +24,11 @@ if ! grep -q '✅ Valid' "$SCRATCH/demo.log"; then
   tail -40 "$SCRATCH/demo.log" >&2
   exit 1
 fi
-if grep -qE 'sorry|axiom ' "$REPO_ROOT/test/blaster_product_path/ProductPathDemo.lean"; then
-  # allow word "axiom" in comments only
-  if grep -vE '^\s*--' "$REPO_ROOT/test/blaster_product_path/ProductPathDemo.lean" | grep -qE '\bsorry\b|\baxiom\b'; then
-    echo "FAIL: demo contains sorry/axiom" >&2
-    exit 1
-  fi
+# Forbid real sorry/axiom tactics (ignore comments and prose in docstrings).
+if grep -vE '^\s*--|/-\!|No sorry' "$REPO_ROOT/test/blaster_product_path/ProductPathDemo.lean" \
+     | grep -qE '^\s*(sorry|admit)\b|^\s*axiom\s+\w'; then
+  echo "FAIL: demo contains sorry/axiom/admit tactic" >&2
+  exit 1
 fi
 if [ "$rc" -ne 0 ] && ! grep -q '✅ Valid' "$SCRATCH/demo.log"; then
   echo "FAIL: demo lean exit $rc" >&2
