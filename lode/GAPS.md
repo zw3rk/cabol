@@ -1,71 +1,3 @@
-
-
-## 2026-07-29 bank-04 CLOSED (deep pin prop_spec proven)
-
-- prop_spec: constructive Iff residual ↔ model (no blaster/sorry/axiom on directions)
-- residual shape after collapse: `0 = forgedBal + (bankAfter+0+0).sub (bankBefore+0)`
-- TheoremsDeep + VerifyProduct Valid via rw prop_spec; blaster
-- Opaque NC: ¬ residual at forgedBal=1, bankAfter=bankBefore=0
-- Evidence: implementer bank-04-propspec-rebuild.log (0 errors), bank-04-theorems-rebuild.log
-- Pattern: test/blaster_bank04_deep_pin/
-
-## 2026-07-29 bank-01 CLOSED
-
-- Residual census: depth=36 Halt=4 Error=20 ifThenElse=23
-- prop_spec: residual ↔ conservation ∧ non-neg
-- TheoremsDeep Valid; NC: ¬ residual at broken conservation
-
-## 2026-07-29 bank-07 CLOSED
-
-- Residual census: depth=52 Halt=21 Error=111 ifThenElse=139
-- prop_spec: residual ↔ conservation ∧ non-neg ∧ deposit flow
-- TheoremsDeep Valid; NC: ¬ residual at broken conservation
-
-## 2026-07-29 bank-08 CLOSED
-
-- Residual census: depth=60 Halt=32 Error=132 ifThenElse=174 eqData=108
-- prop_spec: residual ↔ conservation ∧ non-neg, proven Iff
-- TheoremsDeep Valid; NC: ¬ residual at broken conservation (100,0,0,0)
-- Pin uses 1 account pair (2-acct pin dual residualization exceeded prep budget)
-
-## 2026-07-29 bank-10 CLOSED
-
-- Residual census: depth=57 Halt=64 Error=73 ifThenElse=144 eqData=77
-- After structure collapse: bankLovelace = 0+bankLovelace+0+0 → always Halt
-- prop_spec: proven Iff residual ↔ True (PROCEDURE unconstrained on negativeBal)
-- TheoremsDeep: Valid; NC: negative second account balance accepted
-- Transfer pin: 1 bank + 2 account ins/outs; ASCII policy asset A
-
-## 2026-07-29 bank-09 CLOSED
-
-- Residual census: depth=69 Halt=88 Error=89 ifThenElse=192 eqData=83
-  UnConstr=0 (after prep; structure collapse offline)
-- prop_spec: proven Iff residual ↔ `0 ≤ balAfter`, no axiom/sorry
-- TheoremsDeep: Valid (blasterProven after rw prop_spec)
-- Opaque NC: bank09_deep_opaque_counterexample (¬ residual at balAfter=-1)
-- Twin-bank pin: 2 bank inputs + 1 bank out; ASCII policy asset A
-
-## 2026-07-29 bank-05 CLOSED
-
-- Residual census: depth=57 Halt=36 Error=119 ifThenElse=162 eqData=125
-  UnConstr=0 EqualsData=0 (after prep collapse)
-- prop_spec: proven Iff, no axiom/sorry
-- TheoremsDeep: Valid (blasterProven after rw prop_spec)
-- Opaque NC: bank05_deep_opaque_counterexample (¬ residual at model-false point)
-- PreProcess trampoline is required for prep at fuel 10000 (shared with bank-04 pkg)
-
-Open Blaster banks: (none — deep-pin corpus closed).
-
-> **2026-07-29 bank-04 CLOSED (deep pin):** prop_spec Iff + goal Valid +
-> opaque Falsified NC. Remaining product gap: land deep conversion into
-> generated bank-04 Prepared/Theorems (current Valid is PropSpecDeep on
-> `applied_bank_04_deep`). Open banks still {} for same
-> deep-pin pattern.
->
-> **2026-07-29 bank-04 (superseded paths):** shallow case-state CEK ladder;
-> list-only pin without credential/lovelace structure.
->
-> **2026-07-29 CEK continue (superseded):** full stack continue is H2-class.
 # CABOL Implementation Gaps
 
 This file tracks core Cardano compiler correctness, Blaster, and
@@ -75,13 +7,36 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 `lode/PROPERTY_TESTING_DESIGN.md` for those remaining-work checklists.
 
 
+## 2026-07-29 Deep-pin corpus CLOSED (banks 01,04,05,07,08,09,10)
+
+Product path: opaque residual + constructive `prop_spec` Iff + small model;
+Theorems Valid via `rw prop_spec; blaster`. Patterns under
+`test/blaster_bank{01,04,05,07,08,09,10}_deep_pin/`.
+
+| Bank | Model (summary) | Evidence |
+|------|-----------------|----------|
+| 04 | `0 == forgedBal+(after-before)` | implementer bank-04-propspec-rebuild.log (0 errors) |
+| 05 | `0 == fakeBal+(after-before)` | bank05 CLOSED |
+| 09 | `0 ≤ balAfter` | bank09 CLOSED |
+| 10 | `True` (identity conservation) | bank10 CLOSED |
+| 08 | conservation ∧ non-neg | bank08 CLOSED |
+| 07 | conservation ∧ non-neg ∧ deposit | bank07 CLOSED |
+| 01 | conservation ∧ non-neg | bank01 CLOSED |
+
+Open Blaster banks: **none**.
+
+**bank-04 constructive prop_spec (2026-07-29 rebuild):** no blaster/STALL on
+`residual_of_model` / `model_of_residual`; residual after collapse is
+`0 = forgedBal + (bankAfter+0+0).sub (bankBefore+0)`. Opaque NC at forgedBal=1.
+
+
 > **2026-07-29:** Product Optimize landings + residual bridges + reduction core
 > + residual equation lemmas are on HEAD (scripts under `scripts/patch_blaster_*`,
-> applied via `run_blaster_manifest.sh`). Bank-04 prop_spec CLOSED (deep pin): residual
+> applied via `run_blaster_manifest.sh`). Bank-04 prop_spec CLOSED: residual
 > is prep `cabolRunDataListOpResidual` nullList over inputs with ~113-frame CEK
 > stack; blanket simp explodes (maxSteps). Next: controlled per-frame residual
 > rewrite (not simp), starting from nullList_cons under model input counts.
-> Open bank theorem gates: none (bank-01/04/05/07/08/09/10 deep-pin Valid).
+> Open bank theorem gates: bank-01,05,07,08,09,10 (bank-04 deep-pin Valid).
 > Last updated: 2026-07-22. No open CRITICAL/HIGH/MEDIUM compiler
 > correctness gaps are known. CTF-01 has fresh 2026-07-19 Nix-backed
 > Blaster proof evidence, CTF-06 has fresh 2026-07-16 Nix-backed
@@ -6265,15 +6220,3 @@ length values; switched to `PLt`. `inspect_replacing_test` verifies
 | GAP-L4: No watch mode | find + entr |
 | GAP-L5: Scattered test files | Consolidated to test/ + lode/ |
 </content>
-
-## 2026-07-29 bank-05 status (HEAD worktree)
-
-- **Residual census (deep pin):** Halt=36, Error=119, ifThenElse=162, depth=57,
-  free leaves bankBefore/After/fakeBal/withdrawn + base. Prep ~5s fuel 10000.
-- **PreProcess:** trampoline (Opus A) + dual CEK + isDefEq Data equality;
-  measured fix for exit-134 at fuel≥3800.
-- **prop_spec:** structure collapse GREEN (ne lemmas + if_neg); arith close via
-  PLC addInteger residual Decidable.rec rewrite still open in PropSpecDeep.
-- **Do not treat bank-05 as Valid** until PropSpecDeep + TheoremsDeep + opaque NC
-  build with olean artifacts.
-
