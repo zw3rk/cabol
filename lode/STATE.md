@@ -49,9 +49,12 @@
 > `test/blaster_bank05_deep_pin/`. Artifacts: PropSpecDeep.olean,
 > TheoremsDeep.olean, PropSpecDeepNC.olean.
 >
-> **2026-07-29 bank-04 CLOSED (deep pin + prop_spec):** TheoremsDeep.olean +
-> PropSpecDeep.olean Valid (2026-07-29 16:09–16:11). Pattern
-> `test/blaster_bank04_deep_pin/`. Open banks remaining: {}.
+> **2026-07-29 bank-04 CLOSED (deep pin + prop_spec):** constructive
+> `bank04_deep_prop_spec` Iff (no blaster on directions; residual ↔
+> `0 == forgedBal+(after-before)`). TheoremsDeep + VerifyProduct Valid via
+> `rw prop_spec; blaster`. Opaque NC at forgedBal=1. Pattern
+> `test/blaster_bank04_deep_pin/`. Rebuild evidence:
+> implementer bank-04-propspec-rebuild.log (0 errors). Open banks remaining: {}.
 
 **Snapshot:** 85 example contracts total, including 52 under
 `examples/complex/`; 355 unit/regression `.cabol` contracts under

@@ -1,5 +1,14 @@
 
 
+## 2026-07-29 bank-04 CLOSED (deep pin prop_spec proven)
+
+- prop_spec: constructive Iff residual ↔ model (no blaster/sorry/axiom on directions)
+- residual shape after collapse: `0 = forgedBal + (bankAfter+0+0).sub (bankBefore+0)`
+- TheoremsDeep + VerifyProduct Valid via rw prop_spec; blaster
+- Opaque NC: ¬ residual at forgedBal=1, bankAfter=bankBefore=0
+- Evidence: implementer bank-04-propspec-rebuild.log (0 errors), bank-04-theorems-rebuild.log
+- Pattern: test/blaster_bank04_deep_pin/
+
 ## 2026-07-29 bank-01 CLOSED
 
 - Residual census: depth=36 Halt=4 Error=20 ifThenElse=23
@@ -68,7 +77,7 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 
 > **2026-07-29:** Product Optimize landings + residual bridges + reduction core
 > + residual equation lemmas are on HEAD (scripts under `scripts/patch_blaster_*`,
-> applied via `run_blaster_manifest.sh`). Bank-04 prop_spec not closed: residual
+> applied via `run_blaster_manifest.sh`). Bank-04 prop_spec CLOSED (deep pin): residual
 > is prep `cabolRunDataListOpResidual` nullList over inputs with ~113-frame CEK
 > stack; blanket simp explodes (maxSteps). Next: controlled per-frame residual
 > rewrite (not simp), starting from nullList_cons under model input counts.
