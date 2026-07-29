@@ -974,6 +974,29 @@ patch_optimize_product() {
   "$PYTHON3" "$script" "$blaster"
 }
 
+# Product residual bridges (always on unless BLASTER_LAKE_PRODUCT_BRIDGES=0).
+patch_residual_bridges() {
+  local workspace=$1
+  local pkgs="$workspace/.lake/packages"
+  local script="$SCRIPT_DIR/patch_blaster_residual_bridges.py"
+
+  if [ "${BLASTER_LAKE_PRODUCT_BRIDGES:-1}" = "0" ] || [ "${BLASTER_LAKE_PRODUCT_BRIDGES:-1}" = "false" ]; then
+    return 0
+  fi
+  if [ "$dry_run" = "1" ] || [ "$dry_run" = "true" ]; then
+    return 0
+  fi
+  if [ ! -d "$pkgs/PlutusCore" ] || [ ! -d "$pkgs/CardanoLedgerApi" ]; then
+    echo -e "${YELLOW}skip residual bridges; packages not present:${NC} $pkgs" >&2
+    return 0
+  fi
+  if [ ! -f "$script" ]; then
+    echo -e "${RED}cannot apply residual bridges; script not found:${NC} $script" >&2
+    return 1
+  fi
+  "$PYTHON3" "$script" "$pkgs"
+}
+
 patch_match_fastpath() {
   local workspace=$1
   local match="$workspace/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeMatch.lean"
@@ -9193,6 +9216,7 @@ build_in_project() {
   ( cd "$project_dir"
     run_lake "update" "${LAKE_CMD[@]}" update
     patch_optimize_product "$project_dir"
+    patch_residual_bridges "$project_dir"
     patch_prep_trace "$project_dir"
     patch_prep_checkpoint "$project_dir"
     patch_prep_cek "$project_dir"
@@ -9269,6 +9293,7 @@ NIXLAKE
       run_lake "update" "${LAKE_CMD[@]}" update && : > .deps-resolved
     fi
     patch_optimize_product "$ws"
+    patch_residual_bridges "$ws"
     patch_prep_trace "$ws"
     patch_prep_checkpoint "$ws"
     patch_prep_cek "$ws"
