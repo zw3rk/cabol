@@ -1,5 +1,17 @@
 
 
+## 2026-07-29 bank-01 CLOSED
+
+- Residual census: depth=36 Halt=4 Error=20 ifThenElse=23
+- prop_spec: residual ↔ conservation ∧ non-neg
+- TheoremsDeep Valid; NC: ¬ residual at broken conservation
+
+## 2026-07-29 bank-07 CLOSED
+
+- Residual census: depth=52 Halt=21 Error=111 ifThenElse=139
+- prop_spec: residual ↔ conservation ∧ non-neg ∧ deposit flow
+- TheoremsDeep Valid; NC: ¬ residual at broken conservation
+
 ## 2026-07-29 bank-08 CLOSED
 
 - Residual census: depth=60 Halt=32 Error=132 ifThenElse=174 eqData=108
@@ -33,12 +45,12 @@
 - Opaque NC: bank05_deep_opaque_counterexample (¬ residual at model-false point)
 - PreProcess trampoline is required for prep at fuel 10000 (shared with bank-04 pkg)
 
-Open Blaster banks: bank-01, bank-07.
+Open Blaster banks: (none — deep-pin corpus closed).
 
 > **2026-07-29 bank-04 CLOSED (deep pin):** prop_spec Iff + goal Valid +
 > opaque Falsified NC. Remaining product gap: land deep conversion into
 > generated bank-04 Prepared/Theorems (current Valid is PropSpecDeep on
-> `applied_bank_04_deep`). Open banks still {01,07} for same
+> `applied_bank_04_deep`). Open banks still {} for same
 > deep-pin pattern.
 >
 > **2026-07-29 bank-04 (superseded paths):** shallow case-state CEK ladder;
@@ -60,7 +72,7 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > is prep `cabolRunDataListOpResidual` nullList over inputs with ~113-frame CEK
 > stack; blanket simp explodes (maxSteps). Next: controlled per-frame residual
 > rewrite (not simp), starting from nullList_cons under model input counts.
-> Open bank theorem gates: bank-01,07 (bank-04/05/08/09/10 deep-pin Valid).
+> Open bank theorem gates: none (bank-01/04/05/07/08/09/10 deep-pin Valid).
 > Last updated: 2026-07-22. No open CRITICAL/HIGH/MEDIUM compiler
 > correctness gaps are known. CTF-01 has fresh 2026-07-19 Nix-backed
 > Blaster proof evidence, CTF-06 has fresh 2026-07-16 Nix-backed
