@@ -1,3 +1,7 @@
+
+> **2026-07-29 CEK continue:** `bank04_residual_after_3_cek_steps` proven
+> (nullList + IfThenElse ArgV + LeftApp + Eval Delay). Remaining ~110 CEK
+> frames under model for full `bank04_prop_spec` / Theorems Valid.
 # CABOL Implementation Gaps
 
 This file tracks core Cardano compiler correctness, Blaster, and
