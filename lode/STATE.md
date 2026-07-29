@@ -1,6 +1,16 @@
 # CABOL Implementation State
 
 
+> **2026-07-29 bank-09 CLOSED (deep pin + prop_spec):** Twin-bank deep pin
+> (2 bank inputs, ASCII policy 56B + binary script hashes) + trampoline
+> PreProcess. Residual: Halt=88 Error=89 ite=192 depth=69. **prop_spec proven**
+> (`bank09_deep_prop_spec` Iff, no axiom): residual ↔ `0 ≤ balAfter`.
+> Theorems: `twin_bank_can_double_satisfy_withdrawal` Valid via
+> `rw prop_spec; blaster`. Opaque NC: counterexample ¬residual at
+> balAfter=-1 (PropSpecDeepNC.olean). Evidence: implementer SCRATCH bank09/,
+> pattern `test/blaster_bank09_deep_pin/`. Artifacts: PropSpecDeep.olean,
+> TheoremsDeep.olean, PropSpecDeepNC.olean.
+>
 > **2026-07-29 bank-05 CLOSED (deep pin + prop_spec):** Opus C pin (ASCII
 > policy 56B + binary script hashes) + Opus A trampoline PreProcess.
 > Residual: Halt=36 Error=119 ite=162 depth=57. **prop_spec proven**
@@ -14,7 +24,7 @@
 >
 > **2026-07-29 bank-04 CLOSED (deep pin + prop_spec):** TheoremsDeep.olean +
 > PropSpecDeep.olean Valid (2026-07-29 16:09–16:11). Pattern
-> `test/blaster_bank04_deep_pin/`. Open banks remaining: {01,07,08,09,10}.
+> `test/blaster_bank04_deep_pin/`. Open banks remaining: {01,07,08,10}.
 
 **Snapshot:** 85 example contracts total, including 52 under
 `examples/complex/`; 355 unit/regression `.cabol` contracts under
