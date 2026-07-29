@@ -6,6 +6,14 @@ experimental Midnight/ZKIR target or the generated property-testing
 framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 `lode/PROPERTY_TESTING_DESIGN.md` for those remaining-work checklists.
 
+
+> **2026-07-29:** Product Optimize landings + residual bridges + reduction core
+> + residual equation lemmas are on HEAD (scripts under `scripts/patch_blaster_*`,
+> applied via `run_blaster_manifest.sh`). Bank-04 prop_spec not closed: residual
+> is prep `cabolRunDataListOpResidual` nullList over inputs with ~113-frame CEK
+> stack; blanket simp explodes (maxSteps). Next: controlled per-frame residual
+> rewrite (not simp), starting from nullList_cons under model input counts.
+> Open bank theorem gates unchanged: bank-01,04,05,07,08,09,10.
 > Last updated: 2026-07-22. No open CRITICAL/HIGH/MEDIUM compiler
 > correctness gaps are known. CTF-01 has fresh 2026-07-19 Nix-backed
 > Blaster proof evidence, CTF-06 has fresh 2026-07-16 Nix-backed

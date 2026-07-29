@@ -1,5 +1,20 @@
 # CABOL Implementation State
 
+
+> **2026-07-29 product path landings (audit/2026-06-17-findings):** Phase 0
+> Blaster Options `optimizeBudget` (default 0) + structured abort (never Valid),
+> `rootRewriteCache`, `useLocalRewriteCache` default false; no `/tmp` product
+> proof control. Phase 1 residual bridges (EqualsData, Un*∘constr, toData
+> injectivity, ScriptContext/TxInfo/TxInInfo/TxOut UnConstrData∘toData,
+> lovelaceOf_singleton) + coverage fail-loud + CEK reduction core
+> (tryCatchSome, PLC headList/tailList/nullList, runSteps_halt) + residual
+> equation lemmas for `@[irreducible]` prep residuals. NC: opaque residual
+> Undetermined, false Falsified, budget abort structured. Bank-04 residual
+> head characterized as `cabolRunDataListOpResidual … 2 (txInfoInputsToListData
+> inputs)` (nullList) with CEK stack depth ~113; prop_spec offline rewrite
+> not yet closed (measured simp explosion on blanket rewrite). Open banks
+> {01,04,05,07,08,09,10} still need prop_spec + Theorems Valid. Evidence:
+> `make test-blaster-product-optimize`, `make test-blaster-residual-bridges`.
 > Last updated: 2026-07-22. CABOL is a mature Cardano UPLC compiler with
 > parser, CPS/desugaring, UPLC/source-map, LSP, Blaster proof-generation,
 > and experimental Midnight/ZKIR paths. All six Cardano V3 script purposes
