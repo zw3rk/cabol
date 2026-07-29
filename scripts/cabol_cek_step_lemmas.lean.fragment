@@ -1,0 +1,31 @@
+/-! ## CABOL residual bridges: CEK step equations for Return/builtin frames -/
+
+open PlutusCore.UPLC.Builtins
+open PlutusCore.UPLC.Builtins.ExpectedArgNotations
+open PlutusCore.Default (BuiltinSemanticsVariant)
+
+theorem cabol_step_return_nil (V : CekValue) :
+    step (default : BuiltinSemanticsVariant) (State.Return [] V) = State.Halt V := by
+  simp only [step]
+
+theorem cabol_step_return_right_app_builtin_argv_more
+    (s : Stack) (b : BuiltinFun) (Vs : List CekValue)
+    (η : ExpectedBuiltinArgs) (V : CekValue) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Return
+        (Frame.RightApplicationOfValue (CekValue.VBuiltin b Vs (ExpectedBuiltinArg.ArgV ⊙ η)) :: s) V) =
+      State.Return s (CekValue.VBuiltin b (V :: Vs) η) := by
+  simp only [step, ifArgVOtherwiseError]
+
+theorem cabol_step_return_right_app_builtin_one_argv
+    (s : Stack) (b : BuiltinFun) (Vs : List CekValue) (V : CekValue) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Return
+        (Frame.RightApplicationOfValue (CekValue.VBuiltin b Vs (a[ExpectedBuiltinArg.ArgV])) :: s) V) =
+      evalBuiltin (default : BuiltinSemanticsVariant) s b (V :: Vs) := by
+  simp only [step, ifArgVOtherwiseError]
+
+theorem cabol_runSteps_return_nil_succ (V : CekValue) (n : Nat) :
+    runSteps default (State.Return [] V) (n + 1) = State.Halt V := by
+  simp only [runSteps, step]
+

@@ -1002,6 +1002,10 @@ patch_residual_bridges() {
   if [ -f "$eq" ]; then
     "$PYTHON3" "$eq" "$pkgs"
   fi
+  local ceksteps="$SCRIPT_DIR/patch_blaster_cek_step_lemmas.py"
+  if [ -f "$ceksteps" ]; then
+    "$PYTHON3" "$ceksteps" "$pkgs"
+  fi
   "$PYTHON3" "$script" "$pkgs"
 }
 
