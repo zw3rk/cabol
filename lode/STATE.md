@@ -1,17 +1,16 @@
 # CABOL Implementation State
 
 
-> **2026-07-29 bank-04 residual path (Opus C):** Hand CEK continue after
-> `cabolRunDataListOpResidual` nullList is a dead end (~113 frames, stalls at
-> headList/UnConstr after measured ifThenElse+ifBound lemmas). Legacy
-> DataList case-state prep (`BLASTER_LAKE_PREP_CEK_LEGACY_LIST_CASES=1` +
-> `…_DATA_ONLY=1`) removes `cabolRunDataListOpResidual` (count 0); residual
-> head becomes `cabolDataListCaseState (txInfoInputsToListData.go inputs)
-> onCons State.Error` with prep-continued branches. Full Pair+DataList legacy
-> aborts prep (exit 134 deep-recursion); DataList-only Prepared rebuild
-> succeeds (~354s, ~24MB olean). `test-blaster-bank-04-nix` now routes
-> DataList-only legacy. Case-state iota lemmas landed in residual eq fragment.
-> Theorems Valid not yet closed on case-state residual. Open banks unchanged.
+> **2026-07-29 bank-04 residual path (Opus C + shallow):** Hand CEK after
+> residual-op is H2. Deep DataList case-state (cabolRunCek both arms) is also
+> H2 for bank-04: prep ~354s / 24MB olean / 686k case-state visits → Theorems
+> whnf timeout at 2e6 heartbeats. **Shallow** DataList case-state (DATA_ONLY:
+> branches are `cabolContinueValue`, not full prep-CEK) measured: prep ~1s,
+> Prepared ~1MB, residual head `cabolDataListCaseState`×1 +
+> `cabolContinueValue`×2, residual-op count 0. `test-blaster-bank-04-nix`
+> routes LEGACY+DATA_ONLY (shallow). Case-state iota lemmas landed. Theorems
+> Valid not yet closed (Optimize still faces continueValue stack). Next:
+> prop_spec iota under model + product path, or continueValue CEK bridges.
 >
 > **2026-07-29 product path landings (audit/2026-06-17-findings):** Phase 0
 > Blaster Options `optimizeBudget` (default 0) + structured abort (never Valid),

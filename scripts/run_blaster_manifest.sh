@@ -730,7 +730,10 @@ data_old = """  | .unknown xs =>
         | cabolSelectedError remaining s!"unsupported DataList op {op}" (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstDataList xs)))
       return cabolMkResidualOp ``cabolRunDataListOpResidual remaining stack opCode xs
 """
-data_new = """  | .unknown xs =>
+# Deep case branches (CTF-06/07/09): full cabolRunCek of both arms.
+# Shallow (bank-04 DATA_ONLY): residual continueValue only — avoids exponential
+# prep blowup (measured 24MB deep → ~1MB shallow on bank-04).
+data_new_deep = """  | .unknown xs =>
       let onCons ← Meta.withLocalDeclD `h (mkConst ``PlutusCore.Data.Data) fun h =>
         Meta.withLocalDeclD `t (cabolMkListType (mkConst ``PlutusCore.Data.Data)) fun t => do
           let body ←
@@ -748,6 +751,25 @@ data_new = """  | .unknown xs =>
           pure cabolMkStateError
       return cabolMkDataListCaseState xs onCons onNil
 """
+data_new_shallow = """  | .unknown xs =>
+      let onCons ← Meta.withLocalDeclD `h (mkConst ``PlutusCore.Data.Data) fun h =>
+        Meta.withLocalDeclD `t (cabolMkListType (mkConst ``PlutusCore.Data.Data)) fun t => do
+          let body :=
+            if op == "head" then
+              cabolMkResidual3 ``cabolContinueValue remaining stack (cabolMkVCon (cabolMkConstData h))
+            else if op == "tail" then
+              cabolMkResidual3 ``cabolContinueValue remaining stack (cabolMkVCon (cabolMkConstDataList t))
+            else
+              cabolMkResidual3 ``cabolContinueValue remaining stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.false)))
+          mkLambdaFVars #[h, t] body
+      let onNil :=
+        if op == "null" then
+          cabolMkResidual3 ``cabolContinueValue remaining stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true)))
+        else
+          cabolMkStateError
+      return cabolMkDataListCaseState xs onCons onNil
+"""
+data_new = data_new_shallow if data_only else data_new_deep
 pair_old = """  | .unknown xs =>
       let some opCode := cabolListOpCode? op
         | cabolSelectedError remaining s!"unsupported PairDataList op {op}" (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairDataList xs)))
@@ -780,7 +802,7 @@ path.write_text(text)
 PY
 
   if [ "$data_only" = "1" ]; then
-    echo -e "${YELLOW}enabled #prep_uplc legacy DataList-only case preparation (Pair residual kept):${NC} $prep" >&2
+    echo -e "${YELLOW}enabled #prep_uplc legacy DataList-only SHALLOW case preparation (continueValue branches; Pair residual kept):${NC} $prep" >&2
   else
     echo -e "${YELLOW}enabled #prep_uplc legacy DataList/PairDataList case preparation:${NC} $prep" >&2
   fi
