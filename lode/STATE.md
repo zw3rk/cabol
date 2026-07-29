@@ -11,9 +11,10 @@
 > Opaque NC: residual alone **Falsified** (not Valid; counterexample
 > forgedBal=1). Lake: `CabolBlaster.PropSpecDeep` Built with ✅ Valid.
 > Evidence: implementer SCRATCH `bank-04-census.txt`, `propspec-deep-lake2.log`,
-> `propspec-deep-nc.log`. Product `Prepared.lean` still uses `spendingInputs`
-> — wire deep pin into generated bank-04 next; Valid artifact is
-> PropSpecDeep.olean on deep residual.
+> `propspec-deep-nc.log`. Valid product artifact: `TheoremsDeep.olean` / `PropSpecDeep.olean`
+> (`lake build CabolBlaster.TheoremsDeep`). Pattern shipped under
+> `test/blaster_bank04_deep_pin/` for bank-05+ reuse. Generated
+> `Prepared.lean` still lists `spendingInputs` for legacy Optimize path.
 >
 > **2026-07-29 bank-04 CEK ladder (superseded by Opus B):** under model, fuel
 > 9789→9609; EqualsData bank-hash true; stall ForceFrame + unreduced BEq.
