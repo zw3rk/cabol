@@ -85,18 +85,6 @@ theorem eq_of_equalsData {{d1 d2 : Data}} (h : equalsData d1 d2 = true) : d1 = d
     unMapData (mapData xs) = pure xs := by
   simp [mapData_rfl, unMapData_rfl]
 
-/-- List idiom bridges used by residual HeadList/TailList/NullList over concrete lists. -/
-@[simp] theorem headList_cons (x : Data) (xs : List Data) :
-    List.head? (x :: xs) = some x := rfl
-
-@[simp] theorem tailList_cons (x : Data) (xs : List Data) :
-    List.tail (x :: xs) = xs := rfl
-
-@[simp] theorem nullList_nil : List.isEmpty ([] : List Data) = true := rfl
-
-@[simp] theorem nullList_cons (x : Data) (xs : List Data) :
-    List.isEmpty (x :: xs) = false := rfl
-
 end PlutusCore.Data
 """
 
@@ -302,10 +290,12 @@ COVERAGE = {
         {"id": "unConstrData_toData_scriptContext", "builtin": "UnConstrData", "lemma": "unConstrData_toData_scriptContext"},
         {"id": "lovelaceOf_singleton", "builtin": "lovelaceOf", "lemma": "lovelaceOf_singleton"},
         {"id": "lovelaceOf_singleton_valueOf", "builtin": "valueOf", "lemma": "lovelaceOf_singleton"},
-        {"id": "headList_cons", "builtin": "HeadList", "lemma": "headList_cons"},
-        {"id": "tailList_cons", "builtin": "TailList", "lemma": "tailList_cons"},
-        {"id": "nullList_nil", "builtin": "NullList", "lemma": "nullList_nil"},
-        {"id": "nullList_cons", "builtin": "NullList", "lemma": "nullList_cons"},
+        {"id": "tryCatchSome_ok", "builtin": "tryCatchSome", "lemma": "tryCatchSome_ok"},
+        {"id": "runSteps_halt", "builtin": "runSteps", "lemma": "runSteps_halt"},
+        {"id": "headList_cons", "builtin": "HeadList", "lemma": "PlutusCore.List.headList_cons"},
+        {"id": "tailList_cons", "builtin": "TailList", "lemma": "PlutusCore.List.tailList_cons"},
+        {"id": "nullList_nil", "builtin": "NullList", "lemma": "PlutusCore.List.nullList_nil"},
+        {"id": "nullList_cons", "builtin": "NullList", "lemma": "PlutusCore.List.nullList_cons"},
     ],
     "required_residual_builtins": [
         "UnConstrData",

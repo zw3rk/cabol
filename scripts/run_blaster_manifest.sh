@@ -979,6 +979,7 @@ patch_residual_bridges() {
   local workspace=$1
   local pkgs="$workspace/.lake/packages"
   local script="$SCRIPT_DIR/patch_blaster_residual_bridges.py"
+  local core="$SCRIPT_DIR/patch_blaster_reduction_core.py"
 
   if [ "${BLASTER_LAKE_PRODUCT_BRIDGES:-1}" = "0" ] || [ "${BLASTER_LAKE_PRODUCT_BRIDGES:-1}" = "false" ]; then
     return 0
@@ -993,6 +994,9 @@ patch_residual_bridges() {
   if [ ! -f "$script" ]; then
     echo -e "${RED}cannot apply residual bridges; script not found:${NC} $script" >&2
     return 1
+  fi
+  if [ -f "$core" ]; then
+    "$PYTHON3" "$core" "$pkgs"
   fi
   "$PYTHON3" "$script" "$pkgs"
 }

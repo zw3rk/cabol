@@ -42,7 +42,7 @@ python3 "$PATCH" "$WORKDIR" | tee "$SCRATCH/apply1.log"
 python3 "$PATCH" "$WORKDIR" | tee "$SCRATCH/apply2.log"
 grep -q "already\|patched\|wrote" "$SCRATCH/apply2.log" || fail "second apply produced no status"
 
-for needle in equalsData_true_iff unConstrData_constrData toData_integer_inj \
+for needle in equalsData_true_iff unConstrData_constrData toData_integer_inj tryCatchSome_ok \
               unConstrData_toData_scriptContext lovelaceOf_singleton lovelaceOf_singleton; do
   if ! grep -rqF "$needle" "$WORKDIR"; then
     fail "bridge lemma missing after patch: $needle"
