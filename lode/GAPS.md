@@ -5472,6 +5472,11 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > explicit desugaring stage. GAPS.md now has no open items.)
 
 
+
+> **2026-07-29 PropSpec:** `bank04_residual_after_nullList` proven: under model,
+> residual = `isSuccessful (runSteps (Return stack (Bool false)) 9789)`. Next:
+> CEK-continue the residual stack under model to close `bank04_prop_spec`.
+
 > **2026-07-29 PropSpec step:** Under bank04_model, residual definitionally
 > reduces to `cabolContinueValue 9789 stack (VCon false)` (outer nullList
 > rewrite; compiles without sorry). Remaining: CEK continue of the residual
