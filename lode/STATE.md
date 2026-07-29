@@ -1,6 +1,14 @@
 # CABOL Implementation State
 
 
+> **2026-07-29 bank-08 CLOSED (deep pin + prop_spec):** Self-collision deep pin
+> (1 bank + 1 account minimal residual path; 2-acct pin exploded prep dual
+> residualization). Residual: Halt=32 Error=132 ite=174 depth=60.
+> **prop_spec proven** Iff: residual ↔
+> `balAfter = balBefore+(bankAfter-bankBefore) ∧ 0≤balAfter`. Theorems Valid
+> via rw prop_spec; NC: ¬ residual under broken conservation. Pattern
+> `test/blaster_bank08_deep_pin/`.
+>
 > **2026-07-29 bank-10 CLOSED (deep pin + prop_spec):** Transfer deep pin
 > (1 bank + 2 accounts, ASCII policy) + trampoline PreProcess. Residual:
 > Halt=64 Error=73 ite=144 depth=57. After structure collapse residual is
@@ -33,7 +41,7 @@
 >
 > **2026-07-29 bank-04 CLOSED (deep pin + prop_spec):** TheoremsDeep.olean +
 > PropSpecDeep.olean Valid (2026-07-29 16:09–16:11). Pattern
-> `test/blaster_bank04_deep_pin/`. Open banks remaining: {01,07,08}.
+> `test/blaster_bank04_deep_pin/`. Open banks remaining: {01,07}.
 
 **Snapshot:** 85 example contracts total, including 52 under
 `examples/complex/`; 355 unit/regression `.cabol` contracts under
