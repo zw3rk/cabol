@@ -14607,7 +14607,10 @@ import CardanoLedgerApi.V3
 import CabolBlaster.Prepared
 import CabolBlaster.Obligations
 
-set_option maxHeartbeats 2000000
+-- 0 = unlimited: product Optimize landings (rootRewriteCache / residual
+-- prep) can make bank-00-class theorem elaborations exceed a fixed 2M
+-- heartbeat cap during whnf of large residual props.
+set_option maxHeartbeats 0
 
 open CardanoLedgerApi.V3
 open PlutusCore.Data (Data)

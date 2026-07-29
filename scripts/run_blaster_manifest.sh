@@ -7654,6 +7654,10 @@ patch_smt_compat() {
     echo -e "${YELLOW}BLASTER_LAKE_SMT_COMPAT already present:${NC} $app" >&2
     return 0
   fi
+  # Note: product Optimize landings (patch_blaster_optimize_product.py) softens
+  # Env.lean `| Expr.bvar _ => return false` independently of SMT_COMPAT. That
+  # single marker must NOT count as a partial SMT_COMPAT install or bank-00 /
+  # CTF-01 regression fails after product Optimize is applied first.
   if grep -qF "translateUninterpretedDefApp?" "$app" || \
      grep -qF "translateDefConstant?" "$app" || \
      grep -qF "recoverRecFunBody" "$app" || \
@@ -7677,7 +7681,6 @@ patch_smt_compat() {
      grep -qF "| Expr.fvar _ => return trueSmt" "$quant" || \
      grep -qF 's!"(! {t.toString} {sannot})\n"' "$syntax" || \
      grep -qF 'h.putStr "(! "' "$emit" || \
-     grep -qF "| Expr.bvar _ => return false" "$env" || \
      grep -qF "cabolOpaqueByteStringTypeName" "$opaque"; then
     echo -e "${RED}cannot enable BLASTER_LAKE_SMT_COMPAT; partial prior patch is already present:${NC} $app" >&2
     echo "use a fresh generated Blaster workspace or reset the generated dependency checkout" >&2
@@ -8294,13 +8297,24 @@ quant_text = replace_once_in(
 )
 
 env_text = env_path.read_text(encoding="utf-8")
-env_text = replace_once_in(
-    env_text,
-    " | Expr.bvar _ => throwEnvError \"isGenericParam: unexpected bound variable {reprStr e}\"\n",
-    " | Expr.bvar _ => return false\n",
-    env_path,
-    "generic parameter bound variable handling",
-)
+# Product Optimize landings may already soften this arm to `return false`.
+# Treat that as already-applied so SMT_COMPAT remains composable.
+_bvar_soft = " | Expr.bvar _ => return false\n"
+_bvar_hard = " | Expr.bvar _ => throwEnvError \"isGenericParam: unexpected bound variable {reprStr e}\"\n"
+if _bvar_soft in env_text:
+    pass  # already softened (product Optimize or prior SMT_COMPAT)
+elif _bvar_hard in env_text:
+    env_text = replace_once_in(
+        env_text,
+        _bvar_hard,
+        _bvar_soft,
+        env_path,
+        "generic parameter bound variable handling",
+    )
+else:
+    raise SystemExit(
+        f"unable to patch {env_path}: expected generic parameter bound variable handling snippet not found"
+    )
 
 opaque_text = opaque_path.read_text(encoding="utf-8")
 opaque_text = replace_once_in(

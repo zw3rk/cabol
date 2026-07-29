@@ -14016,7 +14016,7 @@ let test_generated_spending_theorem_uses_v3_context _ =
     "| some start => cabolBoolHolds (PlutusCore.Integer.lessThanInteger deadline start)";
   assert_contains lean "import CabolBlaster.Obligations";
   assert_contains lean "import PlutusCore.Data";
-  assert_contains lean "set_option maxHeartbeats 2000000";
+  assert_contains lean "set_option maxHeartbeats 0";
   assert_contains lean "open PlutusCore.Data (Data)";
   assert_contains lean "forall (ctx : ScriptContext),";
   assert_contains lean
