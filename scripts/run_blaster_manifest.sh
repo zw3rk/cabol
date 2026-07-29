@@ -998,6 +998,10 @@ patch_residual_bridges() {
   if [ -f "$core" ]; then
     "$PYTHON3" "$core" "$pkgs"
   fi
+  local eq="$SCRIPT_DIR/patch_blaster_residual_eq_lemmas.py"
+  if [ -f "$eq" ]; then
+    "$PYTHON3" "$eq" "$pkgs"
+  fi
   "$PYTHON3" "$script" "$pkgs"
 }
 
