@@ -3,10 +3,10 @@
   "result": "Valid",
   "cabol": "test/contracts/ctf_01_sell_nft_shared_payment_defect.cabol",
   "cabolHash": "dd1ff8afd67c67262d54918d9280f758d8c7fccbf72792b06d4f6b925866d0f6",
-  "wallClockSeconds": 241.0,
-  "logDigest": "9edf7dedb635a394eaf7159d40b742d0b06a4a597c768c356328651c68f9e806",
-  "digest": "9edf7dedb635a394eaf7159d40b742d0b06a4a597c768c356328651c68f9e806",
-  "recordedAt": "2026-07-30T11:29:48Z",
-  "note": "regression after SMT opaque list shrink 2026-07-30",
+  "wallClockSeconds": 158.0,
+  "logDigest": "08b4501486992dedf767d36b7d3806f45fabe1e23448e3e15596f72ab3c66d51",
+  "digest": "08b4501486992dedf767d36b7d3806f45fabe1e23448e3e15596f72ab3c66d51",
+  "recordedAt": "2026-07-30T11:45:12Z",
+  "note": "regression after bank-06 minting input-split gen 2026-07-30",
   "formalMethodsOnly": true
 }

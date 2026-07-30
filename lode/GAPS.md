@@ -14,12 +14,18 @@ Receipts: `test/blaster_evidence/`. Direct matrix honest results:
 
 | Class | IDs |
 |-------|-----|
-| product-closed (Valid) | bank-00,02,03,11,12; ctf-01,03,04,05,09 |
-| Falsified (counterexample) | bank-06, ctf-06, ctf-08 |
+| product-closed (Valid) | bank-00,02,03,**06**,11,12; ctf-01,03,04,05,09 (**11/24**) |
+| Falsified (counterexample) | ctf-06, ctf-08 |
 | timeout (1800s) | bank-13, ctf-07, ctf-10 |
-| error (SMT→unsolved) | ctf-02 |
+| error (SMT→unsolved CEK) | ctf-02 |
 | residual pattern-closed (no universal lift) | bank-01,04,05,07,08,09 |
 | residual placeholder (vacuous) | bank-10 |
+
+**bank-06 product-close (2026-07-30):** Falsified under abstract `TxInfo!val!0`
+without input spine. Fix: minting structural split in `blaster_gen.ml` cases
+`txInfoInputs` (bound ≤1 + source first-at-bank) so residual CEK sees concrete
+`cons` spine; empty/length≥2 close via `try contradiction`. Make
+`test-blaster-bank-06-nix` **Valid** (~156s).
 
 **Phase C/D open:** bank-09 `Lift.lean` hyps→model **proved**; pinned→original
 universal lift **OPEN** (2nd measured attempt 2026-07-30: residual congruence

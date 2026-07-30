@@ -52,12 +52,15 @@
 >
 > | result | fixtures |
 > |--------|----------|
-> | Valid / product-closed | bank-00,02,03,11,12; ctf-01,03,04,05,09 |
-> | Falsified | bank-06, ctf-06, ctf-08 |
+> | Valid / product-closed | bank-00,02,03,**06**,11,12; ctf-01,03,04,05,09 (**11/24**) |
+> | Falsified | ctf-06, ctf-08 |
 > | timeout (1800s Lake) | bank-13, ctf-07, ctf-10 |
-> | error (SMT encoding) | ctf-02 |
+> | error (CEK residual after SMT fix) | ctf-02 |
 > | residual pattern-closed (no universal lift) | bank-01,04,05,07,08,09 |
 > | residual placeholder (vacuous model) | bank-10 |
+>
+> **bank-06 (2026-07-30):** product-closed via minting input-spine structural
+> split in `blaster_gen.ml` (`cases txInfoInputs` under bound + source hyp).
 >
 > Anti-fake-close hardened: `detect_universal_lift` strips Lean comments so OPEN
 > doc markers on bank-09 cannot fake `universalLift`. bank-09 `Lift.lean` has

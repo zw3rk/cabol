@@ -12627,6 +12627,20 @@ let theorem_minting_script_info_split_lines ~program ~applied_name theorem =
           string_contains ~needle:"ctx.scriptContextTxInfo.txInfoOutputs"
             hypothesis)
   in
+  let input_facts =
+    valid_fact_names (fun guard ->
+        string_contains ~needle:"ctx.scriptContextTxInfo.txInfoInputs" guard)
+    @ source_fact_names (fun hypothesis ->
+          string_contains ~needle:"ctx.scriptContextTxInfo.txInfoInputs"
+            hypothesis)
+  in
+  let has_input_bound_guard =
+    List.exists
+      (fun guard ->
+        string_contains ~needle:"ctx.scriptContextTxInfo.txInfoInputs" guard
+        && string_contains ~needle:"inputBoundRest1" guard)
+      valid_context
+  in
   let script_info_split =
     match script_info_facts with
     | [] -> ""
@@ -12635,17 +12649,42 @@ let theorem_minting_script_info_split_lines ~program ~applied_name theorem =
           "  cases ctx\n  rename_i txInfo redeemer scriptInfo\n  cases scriptInfo <;>\n    simp at %s ⊢\n  rename_i currentPolicy\n"
           (String.concat " " facts)
   in
+  (* Minting residual CEK needs a concrete inputs spine when source hyps
+     constrain inputs (e.g. bank-06 first-at-bank-script). Without the
+     split, SMT finds abstract TxInfo!val!0 models that falsify residual
+     while still satisfying Lean hyps (measured 2026-07-30). *)
+  let input_split =
+    match has_input_bound_guard, input_facts, script_info_split with
+    | true, facts, split when split <> "" && facts <> [] ->
+        (* Use <;> style (not `cases … with`) so the singleton-input branch
+           remains open for the trailing all_goals blaster, matching spending
+           input_split. Empty / length≥2 branches close via try contradiction
+           against source/bound hyps (measured bank-06 fix 2026-07-30). *)
+        let fact_names = String.concat " " facts in
+        Printf.sprintf
+          "  cases txInfo\n  rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation\n  cases txInfoInputs <;>\n    simp at %s ⊢\n  try contradiction\n  rename_i inputData1 inputBoundRest\n  cases inputBoundRest <;>\n    simp at %s ⊢\n  try contradiction\n"
+          fact_names
+          fact_names
+    | _ -> ""
+  in
   let output_split =
     match output_facts with
     | [] -> ""
     | facts ->
         let fact_names = String.concat " " facts in
-        Printf.sprintf
-          "  cases txInfo\n  rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation\n  cases txInfoOutputs <;>\n    simp at %s ⊢\n  rename_i outputData2 outputRest2\n  rcases outputData2 with ⟨outputAddress2, outputValue2, outputDatum2, outputRefScript2⟩\n  simp at %s ⊢\n"
-          fact_names
-          fact_names
+        (* If input_split already cased txInfo, only case outputs. *)
+        if input_split <> "" then
+          Printf.sprintf
+            "  cases txInfoOutputs <;>\n    simp at %s ⊢\n  rename_i outputData2 outputRest2\n  rcases outputData2 with ⟨outputAddress2, outputValue2, outputDatum2, outputRefScript2⟩\n  simp at %s ⊢\n"
+            fact_names
+            fact_names
+        else
+          Printf.sprintf
+            "  cases txInfo\n  rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation\n  cases txInfoOutputs <;>\n    simp at %s ⊢\n  rename_i outputData2 outputRest2\n  rcases outputData2 with ⟨outputAddress2, outputValue2, outputDatum2, outputRefScript2⟩\n  simp at %s ⊢\n"
+            fact_names
+            fact_names
   in
-  script_info_split ^ output_split
+  script_info_split ^ input_split ^ output_split
 
 let theorem_structural_split_lines ~program ~applied_name theorem =
   match theorem_purpose program theorem with
