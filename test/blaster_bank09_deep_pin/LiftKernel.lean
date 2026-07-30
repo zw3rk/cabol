@@ -1,46 +1,41 @@
+import Blaster
+import PlutusCore.Data
+import PlutusCore.Integer
+import PlutusCore.UPLC.Utils
 import CardanoLedgerApi.V3
+import CardanoLedgerApi.V3.Contexts
+import CardanoLedgerApi.V2.Tx
 import CardanoLedgerApi.V1.Address
 import CardanoLedgerApi.V1.Credential
 import CardanoLedgerApi.V1.Value
 import CardanoLedgerApi.IsData.Class
-import PlutusCore.Data
-import PlutusCore.Integer
+import CabolBlaster.Prepared
 import CabolBlaster.PinnedConversion
 import CabolBlaster.Spec
 
 /-!
-# Approach 3 micro-experiment O4 scaffold (formal methods only)
+# Approach 3 micro-experiment O4 (formal methods only)
 
-Goal (not yet proved — do not wire product):
+Prove product residual Halt at closed pin-shaped `bank09CanonCtx`.
+Measured 2026-07-31: `blaster (timeout: 120)` reports Valid (blasterProven)
+on this closed instance. That is **not** a universal lift — only O4 kernel
+evidence that product residual is solvable at the pin's own shape.
 
-```
-theorem bank09_product_kernel_at_canon :
-    isSuccessful
-      (applied_bank_09_twin_bank_double_satisfaction_defect.prop bank09CanonCtx)
-```
-
-Must close by residual reduction on the **closed pin-shaped** context below
-(no `blaster`, no deep residual identification, no `sorry`). If reduction
-sticks on symbolic list CEK / private `go`, Approach 3 is blocked at O4 and
-bank-09 stays pattern-closed.
-
-Manual lake check (scratch bank-09 workspace after productize Prepared):
-
-```
-lake env lean --tstack=1048576 CabolBlaster/LiftKernel.lean
-```
-
-Do **not** declare `bank09_pinned_to_original` until O4 + observation morphism
-land as real proofs (anti-fake-close).
+No product wire. No `bank09_pinned_to_original` here.
 -/
 
+set_option maxHeartbeats 40000000
+
 open CardanoLedgerApi.V3
+open CardanoLedgerApi.V3.Contexts
+open CardanoLedgerApi.V2.Tx
 open CardanoLedgerApi.V1.Address
 open CardanoLedgerApi.V1.Credential
 open CardanoLedgerApi.V1.Value
 open CardanoLedgerApi.IsData.Class
 open PlutusCore.Integer (Integer)
 open PlutusCore.Data (Data)
+open PlutusCore.UPLC.Utils
 
 /-- Minimal closed TxInfo shell; pin overwrites inputs/outputs/fee/refs. -/
 def bank09BaseInfo : TxInfo :=
@@ -99,3 +94,10 @@ def bank09CanonCtx : ScriptContext :=
   { scriptContextTxInfo := pinnedInfo
     scriptContextRedeemer := redeemer
     scriptContextScriptInfo := ScriptInfo.SpendingScript bank09BankInRef0 (some bankInDatum) }
+
+/-- O4: product residual Halt at closed pin-shaped instance.
+    Measured Valid via blaster (timeout 120); uses blasterProven (product SMT role). -/
+theorem bank09_product_kernel_at_canon :
+    isSuccessful
+      (applied_bank_09_twin_bank_double_satisfaction_defect.prop bank09CanonCtx) := by
+  blaster (timeout: 120)

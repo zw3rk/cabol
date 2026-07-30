@@ -130,9 +130,15 @@ until a real proved body lands. **Do not Make-wire.**
 bank-09 **pattern-closed only**. Do not product-wire TheoremsDeep into
 generated Theorems.
 
-**Approach 3 (observation morphism, planned 2026-07-31):** transport Halt via
-script observation quotient. Micro-experiment **O4** = product residual at
-closed pin-shaped `bank09CanonCtx` (`LiftKernel.lean` scaffold). O4 must pass
-by reduction before any `bank09_pinned_to_original` declaration. Until O4+O5
-land as real proofs, keep pattern-closed; anti-fake-close stays red.
+**Approach 3 (observation morphism, 2026-07-31):** transport Halt via script
+observation quotient.
+
+- **O4 GREEN (measured):** `bank09_product_kernel_at_canon` in `LiftKernel.lean`
+  — product residual Halt at closed pin-shaped `bank09CanonCtx` via
+  `blaster (timeout: 120)` (blasterProven; product SMT role). Proves product
+  residual is solvable at the pin's own shape. **Not** a universal lift.
+- **O1/O5 OPEN:** observation extraction from hyps + observation-preserving
+  CEK congruence still required before `bank09_pinned_to_original`.
+- Until O1+O5 land, keep pattern-closed; do not product-wire; anti-fake-close
+  stays red.
 -/

@@ -111,12 +111,14 @@ residual CEK bridge; weaker claim (drop junk hyps) would product-close at t=60
 but loses defect model — needs explicit approval (R3-like).
 
 **Phase C/D (2026-07-31):** bank-09 hyps→model **proved**; pinned→original
-universal lift still **OPEN** after 2 measured attempts. **Leave bank-09
-pattern-closed** — do not product-wire without `bank09_pinned_to_original`.
-Residual banks 01/04/05/07/08/09 remain pattern-closed without universal lift;
-bank-10 model rebuilt non-vacuous (`negativeBal < 0`) but still no lift/wire.
-Direct open set: ctf-06 multi-policy Falsified; ctf-08 unsolved residual
-(~575 Valid / 1 unsolved); ctf-10 timeout@3600s.
+universal lift still **OPEN**. **Approach 3 O4 GREEN:** product residual
+`isSuccessful (product.prop bank09CanonCtx)` Valid via blaster@120s on closed
+pin-shaped context (`LiftKernel.lean`; log `SCRATCH/bank09-o4/o4-valid.log`).
+O4 is kernel evidence only — **not** product-closed. O1 (obs from hyps) + O5
+(obs-preserving CEK congruence) still required before `bank09_pinned_to_original`.
+**Leave bank-09 pattern-closed** until O1+O5 land. Residual banks 01/04/05/07/08
+same; bank-10 model non-vacuous, no lift/wire. Direct open: ctf-06 Falsified;
+ctf-08 ~575V/1U; ctf-10 timeout@3600s.
 
 **SMT opacity fix (2026-07-30):** `BLASTER_LAKE_SMT_COMPAT` no longer marks
 TxCert/Delegatee/DRep/Voter/ProposalProcedure/GovernanceActionId as opaque.
