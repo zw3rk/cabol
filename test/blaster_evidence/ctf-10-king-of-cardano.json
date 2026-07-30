@@ -3,10 +3,10 @@
   "result": "timeout",
   "cabol": "test/contracts/ctf_10_king_of_cardano_extra_continuation_defect.cabol",
   "cabolHash": "fc7e9745e1096ce5f325fdb369d91362b313791e8e1d460608f030205a656fc1",
-  "wallClockSeconds": 2076.0,
-  "logDigest": "3a7328c34101a9cc85e8e04825d351813a7df39feea2d60c890161928d036020",
-  "digest": "3a7328c34101a9cc85e8e04825d351813a7df39feea2d60c890161928d036020",
-  "recordedAt": "2026-07-30T11:05:19Z",
-  "note": "direct-matrix 2026-07-30T11:05:19Z",
+  "wallClockSeconds": 3735.0,
+  "logDigest": "8a7e50f7b62039005a5b9de5664de1c1108fa1fcbbc86315f670764565705bc5",
+  "digest": "8a7e50f7b62039005a5b9de5664de1c1108fa1fcbbc86315f670764565705bc5",
+  "recordedAt": "2026-07-30T14:50:17Z",
+  "note": "3600s lake cap insufficient; Theorems SMT still running 2026-07-30",
   "formalMethodsOnly": true
 }

@@ -54,7 +54,7 @@
 > |--------|----------|
 > | Valid / product-closed | bank-00,02,03,**06**,11,12,**13**; ctf-01,03,04,05,**07**,09 (**13/24**) |
 > | Falsified | ctf-06, ctf-08 (multi-branch; residual fidelity) |
-> | timeout (1800s Lake) | ctf-10 |
+> | timeout (3600s still insufficient) | ctf-10 |
 > | error (CEK residual after SMT fix) | ctf-02 |
 > | residual pattern-closed (no universal lift) | bank-01,04,05,07,08,09 |
 > | residual placeholder (vacuous model) | bank-10 |

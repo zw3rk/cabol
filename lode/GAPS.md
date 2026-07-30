@@ -16,7 +16,11 @@ Receipts: `test/blaster_evidence/`. Direct matrix honest results:
 |-------|-----|
 | product-closed (Valid) | bank-00,02,03,**06**,11,12,**13**; ctf-01,03,04,05,**07**,09 (**13/24**) |
 | Falsified (counterexample) | ctf-06, ctf-08 |
-| timeout (1800s+) | ctf-10 |
+| timeout (3600s still insufficient) | ctf-10 |
+
+**ctf-10 still timeout (2026-07-30):** 3600s Lake Theorems cap insufficient
+(no Valid/Falsified; killed mid-SMT). Needs residual prep/optimizer work — do
+not raise timeout further without measured residual progress.
 
 **bank-13 product-close (2026-07-30):** `BLASTER_LAKE_TIMEOUT_SECONDS=3600`
 `make test-blaster-bank-13-nix` — Theorems completed (~2715s wall); targets
