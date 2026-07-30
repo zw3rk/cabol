@@ -14,9 +14,13 @@ Receipts: `test/blaster_evidence/`. Direct matrix honest results:
 
 | Class | IDs |
 |-------|-----|
-| product-closed (Valid) | bank-00,02,03,**06**,11,12; ctf-01,03,04,05,09 (**11/24**) |
+| product-closed (Valid) | bank-00,02,03,**06**,11,12,**13**; ctf-01,03,04,05,09 (**12/24**) |
 | Falsified (counterexample) | ctf-06, ctf-08 |
-| timeout (1800s) | bank-13, ctf-07, ctf-10 |
+| timeout (1800s+) | ctf-07, ctf-10 |
+
+**bank-13 product-close (2026-07-30):** `BLASTER_LAKE_TIMEOUT_SECONDS=3600`
+`make test-blaster-bank-13-nix` — Theorems completed (~2715s wall); targets
+complete without Lean failure; receipt Valid. Previously timed out at 1800s.
 | error (SMT→unsolved CEK) | ctf-02 |
 | residual pattern-closed (no universal lift) | bank-01,04,05,07,08,09 |
 | residual placeholder (vacuous) | bank-10 |

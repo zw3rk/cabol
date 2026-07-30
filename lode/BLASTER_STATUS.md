@@ -1,9 +1,9 @@
 # Blaster fixture status (machine-derived)
 
-Generated: `2026-07-30T11:45:12Z` — **do not hand-edit**.
+Generated: `2026-07-30T12:46:42Z` — **do not hand-edit**.
 Regenerate: `make blaster-status` / `python3 scripts/blaster_status.py --write`.
 
-Corpus: **24** fixtures; **product-closed: 11**.
+Corpus: **24** fixtures; **product-closed: 12**.
 
 Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.
 
@@ -32,7 +32,7 @@ Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.
 | `bank-10-transfer` | refinement | vacuous | not-run | no | placeholder |
 | `bank-11-cheques` | direct | exact | Valid | yes | product-closed |
 | `bank-12-free-pass` | direct | exact | Valid | yes | product-closed |
-| `bank-13-almost-there` | direct | exact | timeout | no | unverified |
+| `bank-13-almost-there` | direct | exact | Valid | yes | product-closed |
 
 ## Open residual rows
 
@@ -48,5 +48,4 @@ Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.
 - `bank-08-self-collision`: no universal_lift (anti-fake-close), result=not-run, no evidence digest
 - `bank-09-twin-bank`: no universal_lift (anti-fake-close), result=not-run, no evidence digest
 - `bank-10-transfer`: vacuous model, no universal_lift (anti-fake-close), result=not-run, no evidence digest
-- `bank-13-almost-there`: result=timeout
 
