@@ -50,7 +50,7 @@ theorem bank05_deep_model_smoke
     (base : ScriptContext)
     (h : bank05_deep_model bankBefore bankAfter fakeBal withdrawn base) :
     bank05_deep_model bankBefore bankAfter fakeBal withdrawn base := by
-  blaster (timeout: 10)
+  exact h
 
 theorem bank05_fake_bs_ne_bank_bs :
     (cabolScriptHash_fake_account_script == cabolScriptHash_bank_script) = false := by
@@ -265,4 +265,4 @@ theorem bank05_deep_goal
     (h : bank05_deep_model bankBefore bankAfter fakeBal withdrawn base) :
     bank05_deep_residual bankBefore bankAfter fakeBal withdrawn base := by
   rw [bank05_deep_prop_spec]
-  blaster (timeout: 10)
+  exact h

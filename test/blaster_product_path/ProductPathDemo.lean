@@ -9,11 +9,11 @@ import PlutusCore.Data
 /-!
 Product-path demo (architecture proof):
   opaque residual alone ↛ Valid
-  proven prop_spec (no sorry/axiom)
-  Theorems: rw prop_spec; blaster on model → Valid
+  proven prop_spec Iff (no sorry / no product axiom for the Iff)
+  Theorems: rw prop_spec; exact h on model (no blaster/blasterProven on tautology)
 
-Uses real residual ops with empty stack (1-frame CEK). Bank-04 is the same
-pattern with a deeper stack continue after the outer nullList residual.
+Uses real residual ops with empty stack (1-frame CEK). Bank residual deep-pins
+follow the same closer discipline.
 -/
 
 set_option maxHeartbeats 2000000
@@ -38,7 +38,7 @@ theorem runSteps_return_nil_succ (V : CekValue) (n : Nat) :
     runSteps default (State.Return [] V) (Nat.succ n) = State.Halt V := by
   simp only [runSteps, step]
 
-/-- Proven prop_spec: residual success ↔ model. No sorry/axiom. -/
+/-- Proven prop_spec: residual success ↔ model. No sorry; Iff is constructive. -/
 theorem demo_prop_spec (fuel : Nat) :
     isSuccessful (demo_residual fuel) ↔ demo_model fuel := by
   constructor
@@ -63,13 +63,13 @@ theorem demo_prop_spec (fuel : Nat) :
         rw [runSteps_return_nil_succ]
         trivial
 
-/-- Theorems path: rw prop_spec then blaster on model. -/
+/-- Theorems path: rw prop_spec then exact on model (no blasterProven). -/
 theorem demo_goal (fuel : Nat) (h : demo_model fuel) :
     isSuccessful (demo_residual fuel) := by
   rw [demo_prop_spec]
-  blaster (timeout: 10)
+  exact h
 
-/-- Direct discharge without blaster (model is fuel > 0). -/
+/-- Same discharge with model expanded (fuel > 0). -/
 theorem demo_goal_direct (fuel : Nat) (h : fuel > 0) :
     isSuccessful (demo_residual fuel) := by
   rw [demo_prop_spec]

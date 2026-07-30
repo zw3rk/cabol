@@ -13,7 +13,7 @@ open PlutusCore.Integer (Integer)
 Product Theorems for bank-10 deep-pin residual path.
 
 Residual: `applied_bank_10_deep.prop` (transfer structure-concrete leaves).
-Proof: `rw [bank10_deep_prop_spec]` then blaster on model only.
+Proof: `rw [bank10_deep_prop_spec]` then exact on model (no blasterProven).
 -/
 
 theorem transfer_can_create_negative_second_account :

@@ -13,7 +13,7 @@ open PlutusCore.Integer (Integer)
 Product Theorems for bank-09 deep-pin residual path.
 
 Residual: `applied_bank_09_deep.prop` (twin-bank structure-concrete leaves).
-Proof: `rw [bank09_deep_prop_spec]` then blaster on model only.
+Proof: `rw [bank09_deep_prop_spec]` then exact on model (no blasterProven).
 -/
 
 theorem twin_bank_can_double_satisfy_withdrawal :

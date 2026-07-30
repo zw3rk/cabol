@@ -14529,14 +14529,17 @@ open CardanoLedgerApi.V3
 open PlutusCore.Data (Data)
 open PlutusCore.UPLC.Utils
 
-set_option maxHeartbeats 0
+-- Large finite cap (not 0): deterministic elaboration failure beats unbounded
+-- wall-clock hangs when outer `timeout` is missing (e.g. macOS without GNU coreutils).
+set_option maxHeartbeats 40000000
 
 #import_uplc %s PlutusV3 single_cbor_hex %S
 %s
 
 -- `#prep_uplc` fuel bounds the generated CEK evaluator. Too-low fuel can
 -- make `SCRIPT ACCEPTS` obligations falsify by evaluator exhaustion even
--- when the script accepts under a larger budget.
+-- when the script accepts under a larger budget. Prefer a fuel-sufficiency
+-- witness in pattern/product proofs when expected outcome is Falsified.
 #prep_uplc %s %s %s %d
 
 def cabolBlasterPrepFuel : Nat := %d
@@ -14607,10 +14610,9 @@ import CardanoLedgerApi.V3
 import CabolBlaster.Prepared
 import CabolBlaster.Obligations
 
--- 0 = unlimited: product Optimize landings (rootRewriteCache / residual
--- prep) can make bank-00-class theorem elaborations exceed a fixed 2M
--- heartbeat cap during whnf of large residual props.
-set_option maxHeartbeats 0
+-- Large finite cap (not 0): bank-00-class residual elaborations can exceed
+-- a fixed 2M heartbeats, but unlimited (0) hangs without a wall-clock watchdog.
+set_option maxHeartbeats 40000000
 
 open CardanoLedgerApi.V3
 open PlutusCore.Data (Data)

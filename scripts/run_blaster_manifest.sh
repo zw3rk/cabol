@@ -347,18 +347,25 @@ run_lake() {
     return "$status"
   fi
 
-  echo -e "${YELLOW}timeout not found; running Blaster Lake ${label} without wall-clock limit${NC}" >&2
-  if "$@"; then
-    status=0
-  else
-    status=$?
+  # Unbounded lake without a wall-clock watchdog is unsafe for CI/product.
+  # Require timeout(1) unless explicitly opted into investigation mode.
+  if truthy "${BLASTER_ALLOW_UNBOUNDED_LAKE:-0}"; then
+    echo -e "${YELLOW}timeout not found; BLASTER_ALLOW_UNBOUNDED_LAKE=1 — running without wall-clock limit${NC}" >&2
+    if "$@"; then
+      status=0
+    else
+      status=$?
+    fi
+    if profile_enabled; then
+      end_ms=$(monotonic_ms)
+      elapsed_ms=$((end_ms - start_ms))
+      profile_record "$label" "$status" "$elapsed_ms" "$@"
+    fi
+    return "$status"
   fi
-  if profile_enabled; then
-    end_ms=$(monotonic_ms)
-    elapsed_ms=$((end_ms - start_ms))
-    profile_record "$label" "$status" "$elapsed_ms" "$@"
-  fi
-  return "$status"
+  echo -e "${RED}timeout not found; refusing unbounded Blaster Lake ${label}${NC}" >&2
+  echo "Install GNU coreutils timeout, or set BLASTER_ALLOW_UNBOUNDED_LAKE=1 for investigation only." >&2
+  return 127
 }
 
 patch_prep_trace() {
@@ -9299,14 +9306,23 @@ build_in_project() {
 }
 
 build_in_shared_workspace() {
-  # Cache key = the dependency-defining files: lakefile (pins the 3 dep revs)
-  # + lean-toolchain (pins the compiler), plus the nix-deps path so nix-mode
-  # and local-mode (and a changed nix output) get distinct workspaces.
-  # Nothing fixture-specific.
+  # Cache key = dependency-defining files + nix-deps path + product patch
+  # bundle digest so productize/bridge script changes do not reuse a stale
+  # workspace with partial Optimize/root-cache landings.
   local sha
+  local patch_bundle
+  patch_bundle=$( {
+    cat "$SCRIPT_DIR/patch_blaster_optimize_product.py" 2>/dev/null
+    cat "$SCRIPT_DIR/patch_blaster_residual_bridges.py" 2>/dev/null
+    cat "$SCRIPT_DIR/patch_blaster_reduction_core.py" 2>/dev/null
+    cat "$SCRIPT_DIR/patch_blaster_residual_eq_lemmas.py" 2>/dev/null
+    cat "$SCRIPT_DIR/patch_blaster_cek_step_lemmas.py" 2>/dev/null
+    printf 'manifest-runner-v1\n'
+  } | sha256_16 )
   sha=$( { cat "$project_dir/lakefile.lean";
            cat "$project_dir/lean-toolchain" 2>/dev/null;
-           printf '%s' "${BLASTER_NIX_DEPS:-}"; } | sha256_16 )
+           printf '%s' "${BLASTER_NIX_DEPS:-}";
+           printf '%s' "$patch_bundle"; } | sha256_16 )
   local cache_root="${BLASTER_LAKE_WORKSPACE_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/cabol-blaster}"
   local ws="$cache_root/ws-$sha"
   mkdir -p "$cache_root"

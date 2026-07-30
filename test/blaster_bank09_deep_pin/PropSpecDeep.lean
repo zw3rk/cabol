@@ -50,7 +50,7 @@ theorem bank09_deep_model_smoke
     (base : ScriptContext)
     (h : bank09_deep_model balBefore balAfter withdrawn base) :
     bank09_deep_model balBefore balAfter withdrawn base := by
-  blaster (timeout: 10)
+  exact h
 
 -- Residual pretty-prints bank/account hashes as concrete ByteString literals.
 def bank09LitBank : ByteString :=
@@ -263,4 +263,4 @@ theorem bank09_deep_goal
     (h : bank09_deep_model balBefore balAfter withdrawn base) :
     bank09_deep_residual balBefore balAfter withdrawn base := by
   rw [bank09_deep_prop_spec]
-  blaster (timeout: 10)
+  exact h

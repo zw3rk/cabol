@@ -129,33 +129,12 @@ end CardanoLedgerApi.IsData.Class
 
 
 V3_CONTEXT_INJ = f"""
-/-! ## {MARKER}: ScriptContext / TxInfo toData injectivity (V3) -/
+/-! ## {MARKER}: ScriptContext UnConstrData∘toData projection bridge (V3) -/
 
 open CardanoLedgerApi.IsData.Class (IsData mkDataConstr)
 
-/-- ScriptContext.toData is injective (constructor tag 0 + three fields). -/
-theorem toData_scriptContext_inj (a b : ScriptContext)
-    (h : IsData.toData a = IsData.toData b) : a = b := by
-  simp only [IsData.toData] at h
-  -- both sides are Constr 0 [toData txInfo, redeemer, toData scriptInfo]
-  cases a with
-  | mk ti r si =>
-    cases b with
-    | mk ti' r' si' =>
-      simp [mkDataConstr] at h
-      obtain ⟨hti, hr, hsi⟩ := h
-      -- field equalities: need TxInfo / ScriptInfo injectivity or BEq
-      have hti' : ti = ti' := by
-        -- rely on IsData.toData injectivity for TxInfo via fromData roundtrip when available
-        -- Fallback: use LawfulBEq when toData agrees implies beq
-        exact?
-      sorry
-
--- NOTE: full ScriptContext injectivity is completed once TxInfo/ScriptInfo
--- toData injectivity is available; the bridge library exposes the statement
--- and the Constr-shape reduction. Product prop_spec proofs use the field-level
--- projections (`unConstrData_toData_scriptContext`) below, which do not need
--- full injectivity for residual UnConstrData∘toData sites.
+-- Full ScriptContext toData injectivity is not landed (needs TxInfo/ScriptInfo
+-- injectivity). Product prop_spec uses the projection bridge only.
 
 @[simp] theorem unConstrData_toData_scriptContext (ctx : ScriptContext) :
     PlutusCore.Data.unConstrData (IsData.toData ctx) =

@@ -1,63 +1,45 @@
 # CABOL Implementation State
 
 
-> **2026-07-29 bank-01 CLOSED (deep pin + prop_spec):** Deposit owner-takeover
-> deep pin. Residual small (depth=36 Halt=4). **prop_spec proven** Iff:
-> residual ↔ conservation ∧ non-neg. Theorems Valid; NC under broken
-> conservation. Pattern `test/blaster_bank01_deep_pin/`.
+> **2026-07-30 dual-path vocabulary (formal-methods product integrity):**
 >
-> **2026-07-29 bank-07 CLOSED (deep pin + prop_spec):** Token-escape deposit
-> deep pin. Residual depth=52 Halt=21. **prop_spec proven** Iff: residual ↔
-> conservation ∧ non-neg ∧ bankBefore ≤ bankAfter (deposit flow). Theorems
-> Valid; NC under broken conservation. Pattern `test/blaster_bank07_deep_pin/`.
+> - **product-closed** — Make/product gates prove generated
+>   `CabolBlaster.Theorems` (or an emitted deep path wired into those gates)
+>   from the CABOL `VERIFICATION DIVISION` obligation path.
+> - **pattern-closed** — hand deep-pin under `test/blaster_*_deep_pin/` proves
+>   residual ↔ model + pattern TheoremsDeep; **not** the generated product
+>   obligation unless a refinement theorem is wired. Make still builds
+>   generated Theorems only.
 >
-> **2026-07-29 bank-08 CLOSED (deep pin + prop_spec):** Self-collision deep pin
-> (1 bank + 1 account minimal residual path; 2-acct pin exploded prep dual
-> residualization). Residual: Halt=32 Error=132 ite=174 depth=60.
-> **prop_spec proven** Iff: residual ↔
-> `balAfter = balBefore+(bankAfter-bankBefore) ∧ 0≤balAfter`. Theorems Valid
-> via rw prop_spec; NC: ¬ residual under broken conservation. Pattern
-> `test/blaster_bank08_deep_pin/`.
+> Residual banks **01,04,05,07,08,09,10** are **pattern-closed only** at HEAD.
+> They are **not** product-closed. Do not read “pattern Valid” as
+> `make test-blaster-bank-0N-nix` green.
 >
-> **2026-07-29 bank-10 CLOSED (deep pin + prop_spec):** Transfer deep pin
-> (1 bank + 2 accounts, ASCII policy) + trampoline PreProcess. Residual:
-> Halt=64 Error=73 ite=144 depth=57. After structure collapse residual is
-> bank conservation identity (`bankLovelace = 0+bankLovelace+0+0`).
-> **prop_spec proven** (`bank10_deep_prop_spec` Iff, no axiom): residual ↔ True.
-> Theorems: `transfer_can_create_negative_second_account` Valid via
-> `rw prop_spec; blaster`. NC: negative second balance accepted (exploit).
-> Pattern `test/blaster_bank10_deep_pin/`.
+> **Product landings (2026-07-30):** `useRootRewriteCache` default **false** and
+> gates `classifyOptimizeCacheTier` (checked before root fvar walk); stale
+> unconditional-root trees re-patch; no absolute machine paths in productize;
+> `scripts/test_blaster_product_optimize.sh` +
+> `scripts/check_blaster_axiom_allowlist.py` characterize this.
+> Pattern finals close with `rw prop_spec; exact h` (no tautology
+> `blaster`/`blasterProven`). TCB: constructive prop_spec Iff may still use
+> `native_decide`/`ofReduceBool` on closed Data spines — enumerated, not
+> claimed “no axiom.”
 >
-> **2026-07-29 bank-09 CLOSED (deep pin + prop_spec):** Twin-bank deep pin
-> (2 bank inputs, ASCII policy 56B + binary script hashes) + trampoline
-> PreProcess. Residual: Halt=88 Error=89 ite=192 depth=69. **prop_spec proven**
-> (`bank09_deep_prop_spec` Iff, no axiom): residual ↔ `0 ≤ balAfter`.
-> Theorems: `twin_bank_can_double_satisfy_withdrawal` Valid via
-> `rw prop_spec; blaster`. Opaque NC: counterexample ¬residual at
-> balAfter=-1 (PropSpecDeepNC.olean). Evidence: implementer SCRATCH bank09/,
-> pattern `test/blaster_bank09_deep_pin/`. Artifacts: PropSpecDeep.olean,
-> TheoremsDeep.olean, PropSpecDeepNC.olean.
+> **Pin fidelity notes:** bank-08 deep pin is **1 bank + 1 account** (prep
+> dual residualization thrash on 2-acct); CABOL theorem still mentions two
+> account inputs — pattern is deliberately narrower than source theorem.
+> bank-05 deep pin has **empty reference inputs**; CABOL theorem mentions a
+> fake-config reference UTxO — same: pattern residual path, not full source
+> antecedent. See pin audit matrix in session evidence / product integrity
+> notes.
 >
-> **2026-07-29 bank-05 CLOSED (deep pin + prop_spec):** Opus C pin (ASCII
-> policy 56B + binary script hashes) + Opus A trampoline PreProcess.
-> Residual: Halt=36 Error=119 ite=162 depth=57. **prop_spec proven**
-> (`bank05_deep_prop_spec` Iff, no axiom): residual ↔
-> `(0 == fakeBal+(after-before))=true`. Theorems: `fake_config_can_drain_bank`
-> Valid via `rw prop_spec; blaster`. Opaque NC: counterexample ¬residual at
-> fakeBal=1 (PropSpecDeepNC.olean); blaster-on-residual alone translateApp
-> (not Valid). Evidence: implementer SCRATCH bank05/, pattern
-> `test/blaster_bank05_deep_pin/`. Artifacts: PropSpecDeep.olean,
-> TheoremsDeep.olean, PropSpecDeepNC.olean.
+> **Pattern-closed residual set:**
+> bank-01,04,05,07,08,09,10 under `test/blaster_bank{…}_deep_pin/`.
+> Product-closed residual set: **{}** until generator/Make wiring lands.
 >
-> **2026-07-29 bank-04 CLOSED (deep pin + prop_spec):** constructive
-> `bank04_deep_prop_spec` Iff (no blaster on directions; residual ↔
-> `0 == forgedBal+(after-before)`). TheoremsDeep + VerifyProduct Valid via
-> `rw prop_spec; blaster`. Opaque NC at forgedBal=1. Pattern
-> `test/blaster_bank04_deep_pin/`. Ordered rebuild evidence (after
-> PropSpecDeep.olean): implementer/bank-04-propspec-rebuild.log (EXIT=0,
-> Valid on smoke+goal), bank-04-theorems-rebuild.log (TheoremsDeep EXIT=0;
-> VerifyProduct ✅ Valid), bank-04-nc-rebuild.log (`OK (constructive NC)`).
-> Open banks remaining: {}.
+> Previously product-Valid (generated Theorems path, subject to re-smoke after
+> product landings): bank-00,02,03,06,11,12,13; CTF-01..10 (historical evidence;
+> root-cache ON was known to Falsify CTF-01/bank-00 — default remains off).
 
 **Snapshot:** 85 example contracts total, including 52 under
 `examples/complex/`; 355 unit/regression `.cabol` contracts under

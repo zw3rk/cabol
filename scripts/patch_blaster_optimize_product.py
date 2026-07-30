@@ -36,9 +36,39 @@ def write(p: Path, s: str) -> None:
     p.write_text(s)
 
 
-def already(s: str) -> bool:
-    # Require the gated root-cache option so older product patches re-apply.
-    return "optimizeBudget" in s and "useRootRewriteCache" in s and "rootRewriteCache" in s
+def product_complete(options: str, env: str, basic: str) -> bool:
+    """True only when full product landings are present and root cache is gated.
+
+    Partial pre-gate trees (rootRewriteCache without useRootRewriteCache, or
+    unconditional `return .root` in the classifier) must re-apply.
+    """
+    if "/tmp/cabol-bank04-opt-budget" in basic or "/tmp/cabol-bank04-opt-counter" in basic:
+        return False
+    if "optimizeBudget" not in options or "useLocalRewriteCache" not in options:
+        return False
+    if "useRootRewriteCache" not in options:
+        return False
+    if "rootRewriteCache" not in env or "classifyOptimizeCacheTier" not in env:
+        return False
+    if "useRootRewriteCache" not in env:
+        return False
+    if "cabolOptTickBudget" not in basic:
+        return False
+    # Reject unconditional root tier (known-bad: Falsified CTF-01/bank-00).
+    if re.search(
+        r"else if \(← allFVarsInRoot a\) then\s*\n\s*return \.root",
+        env,
+    ):
+        return False
+    # Require the option gate on the root branch (&& or if-then form).
+    if "solverOptions.useRootRewriteCache" not in env:
+        return False
+    return True
+
+
+def already(options: str, env: str, basic: str) -> bool:
+    """Idempotence predicate used by apply_to (must stay aligned with product_complete)."""
+    return product_complete(options, env, basic)
 
 
 def patch_options(text: str) -> str:
@@ -54,17 +84,8 @@ def patch_options(text: str) -> str:
         and "useLocalRewriteCache" in text
         and "useRootRewriteCache" not in text
     ):
-        anchor = "  useLocalRewriteCache : Bool := false\n deriving Repr"
-        insert = """  useLocalRewriteCache : Bool := false
-
-  /-- When true, use the root-tier rewrite cache for root-only fvars.
-      Default false until root-cache soundness is re-validated on CTF-01/bank-00. -/
-  useRootRewriteCache : Bool := false
- deriving Repr"""
-        if anchor in text:
-            return text.replace(anchor, insert, 1)
         m = re.search(
-            r"(  useLocalRewriteCache : Bool := false\n)(?:  /--.*?-/\n)?( deriving Repr)",
+            r"(  useLocalRewriteCache : Bool := false\n)(\n*)((?:  /--.*?-/\n)?)( deriving Repr)",
             text,
             flags=re.S,
         )
@@ -74,7 +95,7 @@ def patch_options(text: str) -> str:
             "\n  /-- When true, use the root-tier rewrite cache for root-only fvars.\n"
             "      Default false until root-cache soundness is re-validated on CTF-01/bank-00. -/\n"
             "  useRootRewriteCache : Bool := false\n"
-        ) + m.group(2) + text[m.end() :]
+        ) + m.group(4) + text[m.end() :]
     # Partial product (budget only, no local-gate flag): append flag before deriving.
     if "optimizeBudget" in text and "useLocalRewriteCache" not in text:
         anchor = "  optimizeBudget : Nat := 0\n deriving Repr"
@@ -353,17 +374,16 @@ inductive OptimizeCacheTier where
   | none
   deriving BEq, Repr, DecidableEq
 
-/-- Classify cache tier: ground → global; root-only fvars → root when
-    useRootRewriteCache; local only when useLocalRewriteCache; else none. -/
+/-- Classify cache tier: ground → global; root-only fvars → root only when
+    useRootRewriteCache (checked first); otherwise fall through to global/local
+    baseline. Local only when useLocalRewriteCache; else none.
+    Off root cache restores pre-product global/local behavior (not a third mode). -/
 @[always_inline, inline]
 def classifyOptimizeCacheTier (a : Expr) : TranslateEnvT OptimizeCacheTier := do
   if !a.hasFVar then
     return .global
-  else if (← allFVarsInRoot a) then
-    if (← get).optEnv.options.solverOptions.useRootRewriteCache then
-      return .root
-    else
-      return .none
+  else if (← get).optEnv.options.solverOptions.useRootRewriteCache && (← allFVarsInRoot a) then
+    return .root
   else if (← isGlobalContext) then
     return .global
   else if (← get).optEnv.options.solverOptions.useLocalRewriteCache then
@@ -409,12 +429,19 @@ def isInOptimizeCache? (a : Expr) (isGlobal : Bool) : TranslateEnvT (Option Expr
     if old_rec in text:
         text = text.replace(old_rec, new_rec, 1)
 
-    # Soften bvar hard-error (product robustness for residual shapes)
-    text = text.replace(
-        '| Expr.bvar _ => throwEnvError "isGenericParam: unexpected bound variable {reprStr e}"',
-        "| Expr.bvar _ => return false",
-        1,
+    # Soften bvar hard-error for residual CEK shapes (product path).
+    # Fail-loud if the anchor is missing so silent no-op cannot look applied.
+    bvar_hard = (
+        '| Expr.bvar _ => throwEnvError "isGenericParam: unexpected bound variable {reprStr e}"'
     )
+    bvar_soft = "| Expr.bvar _ => return false"
+    if bvar_soft not in text:
+        if bvar_hard not in text:
+            die(
+                "Env.lean: isGenericParam bvar branch anchor not found "
+                "(neither hard-error nor product soft form)"
+            )
+        text = text.replace(bvar_hard, bvar_soft, 1)
     return text
 
 
@@ -550,6 +577,77 @@ def strip_scratch_tmp_controls(basic: str) -> str:
     return basic
 
 
+def _repo_relative_blaster_candidates(blaster_pkg: Path) -> list[Path]:
+    """Product Basic/Env recovery paths: never absolute machine homes.
+
+    Walk up from the package looking for `.blaster-lake-cache/.../Blaster`.
+    """
+    out: list[Path] = []
+    cur = blaster_pkg.resolve()
+    for _ in range(8):
+        cand = cur / ".blaster-lake-cache" / ".lake" / "packages" / "Blaster"
+        if cand.is_dir():
+            out.append(cand)
+        # also: blaster_pkg may itself live under .blaster-lake-cache
+        if cur.name == "packages" and (cur / "Blaster").is_dir():
+            out.append(cur / "Blaster")
+        if cur.parent == cur:
+            break
+        cur = cur.parent
+    # Sibling of packages root when blaster_pkg is packages/Blaster
+    parent = blaster_pkg.resolve().parent
+    if parent.name == "packages":
+        sib = parent / "Blaster"
+        if sib.is_dir() and sib != blaster_pkg.resolve():
+            out.append(sib)
+    # Dedup preserve order
+    seen: set[Path] = set()
+    uniq: list[Path] = []
+    for p in out:
+        rp = p.resolve()
+        if rp not in seen:
+            seen.add(rp)
+            uniq.append(rp)
+    return uniq
+
+
+def force_upgrade_classifier(env_text: str) -> str:
+    """Rewrite unconditional root tier or un-gated classify to product-gated form."""
+    # Unconditional: `else if (← allFVarsInRoot a) then\n    return .root`
+    unconditional = re.compile(
+        r"else if \(← allFVarsInRoot a\) then\s*\n\s*return \.root\s*\n"
+        r"(\s*else if \(← isGlobalContext\))",
+        re.M,
+    )
+    gated = (
+        "else if (← get).optEnv.options.solverOptions.useRootRewriteCache "
+        "&& (← allFVarsInRoot a) then\n"
+        "    return .root\n"
+        r"\1"
+    )
+    env_text2, n = unconditional.subn(gated, env_text, count=1)
+    if n:
+        return env_text2
+    # Already has option after allFVarsInRoot with .none third-mode — rewrite to fall-through form
+    third_mode = re.compile(
+        r"else if \(← allFVarsInRoot a\) then\s*\n"
+        r"\s*if \(← get\)\.optEnv\.options\.solverOptions\.useRootRewriteCache then\s*\n"
+        r"\s*return \.root\s*\n"
+        r"\s*else\s*\n"
+        r"\s*return \.none\s*\n"
+        r"(\s*else if \(← isGlobalContext\))",
+        re.M,
+    )
+    fallthrough = (
+        "else if (← get).optEnv.options.solverOptions.useRootRewriteCache "
+        "&& (← allFVarsInRoot a) then\n"
+        "    return .root\n"
+        r"\1"
+    )
+    env_text3, n2 = third_mode.subn(fallthrough, env_text2, count=1)
+    return env_text3 if n2 else env_text2
+
+
 def apply_to(blaster_pkg: Path) -> None:
     options = blaster_pkg / "Blaster" / "Command" / "Options.lean"
     syntax = blaster_pkg / "Blaster" / "Command" / "Syntax.lean"
@@ -562,68 +660,95 @@ def apply_to(blaster_pkg: Path) -> None:
             die(f"not a Blaster package root (missing {p})")
 
     o = read(options)
-    s = read(syntax)
     e = read(env)
     b = read(basic)
-    st = read(stack)
 
     # Scratch-only Basic with /tmp budget control must be replaced by product Basic.
     if "/tmp/cabol-bank04-opt-budget" in b or "/tmp/cabol-bank04-opt-counter" in b:
-        # Prefer sibling product lake-cache Basic if present relative to package.
-        candidates = [
-            blaster_pkg.parent.parent.parent / ".blaster-lake-cache" / ".lake" / "packages" / "Blaster" / "Blaster" / "Optimize" / "Basic.lean",
-            Path("/Users/angerman/Projects/zw3rk/cabol/.blaster-lake-cache/.lake/packages/Blaster/Blaster/Optimize/Basic.lean"),
-        ]
+        candidates = []
+        for root in _repo_relative_blaster_candidates(blaster_pkg):
+            candidates.append(root / "Blaster" / "Optimize" / "Basic.lean")
+        # package may live inside lake cache already
+        candidates.append(
+            blaster_pkg.parent.parent.parent
+            / ".blaster-lake-cache"
+            / ".lake"
+            / "packages"
+            / "Blaster"
+            / "Blaster"
+            / "Optimize"
+            / "Basic.lean"
+        )
         product_basic = None
         for c in candidates:
-            if c.is_file() and "cabolOptTickBudget" in c.read_text() and "/tmp/cabol-bank04-opt-budget" not in c.read_text():
+            if (
+                c.is_file()
+                and "cabolOptTickBudget" in c.read_text()
+                and "/tmp/cabol-bank04-opt-budget" not in c.read_text()
+            ):
                 product_basic = c
                 break
         if product_basic is None:
             die(
                 "Basic.lean has scratch /tmp budget controls; cannot productize without "
-                "a product Basic.lean reference (cabolOptTickBudget, no /tmp budget path)"
+                "a product Basic.lean reference under a repo-relative .blaster-lake-cache "
+                "(cabolOptTickBudget, no /tmp budget path)"
             )
         b = product_basic.read_text()
         write(basic, b)
         print(f"replaced scratch /tmp Basic with product Basic from {product_basic}")
+        b = read(basic)
 
-    if (
-        "optimizeBudget" in o
-        and "useLocalRewriteCache" in o
-        and "rootRewriteCache" in e
-        and "cabolOptTickBudget" in b
-        and "classifyOptimizeCacheTier" in e
-        and "useLocalRewriteCache" in e
-        and "/tmp/cabol-bank04-opt-budget" not in b
-    ):
+    if already(o, e, b):
         print(f"already applied: {blaster_pkg}")
         return
 
     write(options, patch_options(read(options)))
     write(syntax, patch_syntax(read(syntax)))
-    # Env may already have root cache from scratch; if so and missing useLocalRewriteCache gate, force-upgrade classify.
+
     e2 = read(env)
-    if "rootRewriteCache" in e2 and "useLocalRewriteCache" not in e2:
-        # Re-copy product Env from lake-cache when available (keeps root tier + Options gate).
-        env_candidates = [
-            Path("/Users/angerman/Projects/zw3rk/cabol/.blaster-lake-cache/.lake/packages/Blaster/Blaster/Optimize/Env.lean"),
-        ]
-        replaced = False
-        for c in env_candidates:
-            if c.is_file() and "useLocalRewriteCache" in c.read_text() and "rootRewriteCache" in c.read_text():
-                write(env, c.read_text())
-                print(f"replaced partial Env with product Env from {c}")
-                replaced = True
-                break
-        if not replaced:
+    # Partial / pre-gate Env: root tier without Options gate or unconditional root return.
+    needs_env = (
+        "rootRewriteCache" not in e2
+        or "classifyOptimizeCacheTier" not in e2
+        or "useLocalRewriteCache" not in e2
+        or "solverOptions.useRootRewriteCache" not in e2
+        or re.search(
+            r"else if \(← allFVarsInRoot a\) then\s*\n\s*return \.root",
+            e2,
+        )
+        is not None
+        or (
+            "allFVarsInRoot a" in e2
+            and "return .none" in e2
+            and "useRootRewriteCache &&" not in e2
+            and "useRootRewriteCache then" in e2
+        )
+    )
+    if needs_env:
+        if "rootRewriteCache" not in e2 or "classifyOptimizeCacheTier" not in e2:
             write(env, patch_env(e2))
-    elif "rootRewriteCache" not in e2:
-        write(env, patch_env(e2))
+        else:
+            # Upgrade classify in place; keep existing root fields.
+            upgraded = force_upgrade_classifier(e2)
+            if upgraded == e2 and "solverOptions.useRootRewriteCache" not in e2:
+                # Last resort: full re-patch if structure unknown
+                write(env, patch_env(e2))
+            else:
+                write(env, upgraded)
+                print(f"upgraded root-cache classifier gate in {env}")
     write(stack, patch_optimize_stack(read(stack)))
     b2 = read(basic)
     if "cabolOptTickBudget" not in b2:
         write(basic, patch_basic(b2))
+
+    # Postcondition: refuse to claim success without gate
+    o3, e3, b3 = read(options), read(env), read(basic)
+    if not product_complete(o3, e3, b3):
+        die(
+            f"product postcondition failed for {blaster_pkg}: "
+            "useRootRewriteCache missing or classifier still unconditional root"
+        )
     print(f"applied product Optimize landings: {blaster_pkg}")
 
 

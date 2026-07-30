@@ -5,6 +5,9 @@
 #   - scripts/patch_blaster_optimize_product.py applies Options/Env/Basic patches
 #   - No world-writable /tmp budget path in product Basic.lean
 #   - optimizeBudget default 0; useLocalRewriteCache default false
+#   - useRootRewriteCache default false and gates classifyOptimizeCacheTier
+#   - stale pre-gate trees (unconditional return .root) re-apply
+#   - no absolute /Users/angerman machine paths in productize script
 #   - rootRewriteCache + classifyOptimizeCacheTier present
 #   - abort path raises CABOL opt budget exceeded (structured error text)
 #   - runner always invokes patch_optimize_product
@@ -16,7 +19,8 @@ set -euo pipefail
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
-SCRATCH=${1:-${CABOL_PRODUCT_OPT_SCRATCH:-/tmp/cabol-product-opt-nc}}
+# Prefer goal/private scratch when set; never require a shared /tmp default for CI.
+SCRATCH=${1:-${CABOL_PRODUCT_OPT_SCRATCH:-${TMPDIR:-/tmp}/cabol-product-opt-nc}}
 mkdir -p "$SCRATCH"
 
 RED='\033[0;31m'
@@ -43,7 +47,10 @@ assert_not_contains() {
 # --- 1. Script exists and is executable path ---
 PATCH="$REPO_ROOT/scripts/patch_blaster_optimize_product.py"
 [ -f "$PATCH" ] || fail "missing $PATCH"
-pass "patch script present"
+if grep -qF '/Users/angerman' "$PATCH"; then
+  fail "productize script still embeds absolute /Users/angerman path"
+fi
+pass "patch script present (no absolute machine paths)"
 
 # --- 2. Apply to a disposable copy of product Blaster baseline ---
 BASE_BLASTER="$REPO_ROOT/.blaster-lake-cache/.lake/packages/Blaster"
@@ -78,7 +85,8 @@ pass "patch idempotent"
 OPTS=$(cat "$WORKDIR/Blaster/Command/Options.lean")
 assert_contains "$OPTS" "optimizeBudget : Nat := 0"
 assert_contains "$OPTS" "useLocalRewriteCache : Bool := false"
-pass "Options defaults: budget 0, local cache off"
+assert_contains "$OPTS" "useRootRewriteCache : Bool := false"
+pass "Options defaults: budget 0, local cache off, root cache off"
 
 SYN=$(cat "$WORKDIR/Blaster/Command/Syntax.lean")
 assert_contains "$SYN" 'syntax "(optimize-budget:" num ")" : solveOption'
@@ -92,8 +100,18 @@ assert_contains "$ENV" "rootFVarIds : Std.HashSet FVarId"
 assert_contains "$ENV" "optimizeTransitionCount : Nat"
 assert_contains "$ENV" "def classifyOptimizeCacheTier"
 assert_contains "$ENV" "useLocalRewriteCache"
+assert_contains "$ENV" "solverOptions.useRootRewriteCache"
 assert_contains "$ENV" "def setRootFVarIdsFromCtx"
-pass "Env root tier + classify present"
+# Gate must be checked (not unconditional return .root after allFVarsInRoot)
+if printf '%s' "$ENV" | grep -Pzo 'else if \(← allFVarsInRoot a\) then\s*\n\s*return \.root' >/dev/null 2>&1 \
+   || printf '%s' "$ENV" | python3 -c '
+import re,sys
+t=sys.stdin.read()
+sys.exit(0 if re.search(r"else if \(← allFVarsInRoot a\) then\s*\n\s*return \.root", t) else 1)
+'; then
+  fail "classifier still has unconditional return .root after allFVarsInRoot"
+fi
+pass "Env root tier + gated classify present"
 
 BASIC=$(cat "$WORKDIR/Blaster/Optimize/Basic.lean")
 assert_contains "$BASIC" "cabolOptTickBudget"
@@ -106,13 +124,85 @@ assert_not_contains "$BASIC" "/tmp/cabol-bank04-opt-counter"
 assert_not_contains "$BASIC" "/tmp/cabol-bank04-opt-flags"
 pass "Basic budget/abort product-clean (no /tmp control)"
 
-# Live product cache must match
+# Live product cache: re-apply so upgrade path runs, then assert gate
+python3 "$PATCH" "$BASE_BLASTER" | tee "$SCRATCH/live-repatch.txt"
 LIVE_BASIC=$(cat "$BASE_BLASTER/Blaster/Optimize/Basic.lean")
 assert_contains "$LIVE_BASIC" "cabolOptTickBudget"
 assert_not_contains "$LIVE_BASIC" "/tmp/cabol-bank04-opt-budget"
 LIVE_OPTS=$(cat "$BASE_BLASTER/Blaster/Command/Options.lean")
 assert_contains "$LIVE_OPTS" "optimizeBudget : Nat := 0"
-pass "live .blaster-lake-cache product package patched"
+assert_contains "$LIVE_OPTS" "useRootRewriteCache : Bool := false"
+LIVE_ENV=$(cat "$BASE_BLASTER/Blaster/Optimize/Env.lean")
+assert_contains "$LIVE_ENV" "solverOptions.useRootRewriteCache"
+if printf '%s' "$LIVE_ENV" | python3 -c '
+import re,sys
+t=sys.stdin.read()
+sys.exit(0 if re.search(r"else if \(← allFVarsInRoot a\) then\s*\n\s*return \.root", t) else 1)
+'; then
+  fail "live lake-cache classifier still unconditional root"
+fi
+pass "live .blaster-lake-cache product package patched with root gate"
+
+# --- 2b. Stale pre-gate tree must re-apply (not silent already-applied) ---
+STALE="$SCRATCH/stale-pre-gate"
+rm -rf "$STALE"
+mkdir -p "$STALE/Blaster/Command" "$STALE/Blaster/Optimize"
+# Minimal synthetic partial package: copy real files then strip gate
+cp "$WORKDIR/Blaster/Command/Options.lean" "$STALE/Blaster/Command/"
+cp "$WORKDIR/Blaster/Command/Syntax.lean" "$STALE/Blaster/Command/"
+cp "$WORKDIR/Blaster/Optimize/Env.lean" "$STALE/Blaster/Optimize/"
+cp "$WORKDIR/Blaster/Optimize/Basic.lean" "$STALE/Blaster/Optimize/"
+cp "$WORKDIR/Blaster/Optimize/OptimizeStack.lean" "$STALE/Blaster/Optimize/"
+# Inject unconditional root + strip Options root flag
+python3 - <<'PY' "$STALE"
+from pathlib import Path
+import re, sys
+root = Path(sys.argv[1])
+opts = (root / "Blaster/Command/Options.lean").read_text()
+opts2 = re.sub(
+    r"\n  /-- When true, use the root-tier rewrite cache.*?\n  useRootRewriteCache : Bool := false\n",
+    "\n",
+    opts,
+    count=1,
+    flags=re.S,
+)
+if "useRootRewriteCache" in opts2:
+    opts2 = opts2.replace("useRootRewriteCache : Bool := false\n", "")
+(root / "Blaster/Command/Options.lean").write_text(opts2)
+env = (root / "Blaster/Optimize/Env.lean").read_text()
+# Force unconditional root return for the characterization fixture
+env2 = re.sub(
+    r"else if \(← get\)\.optEnv\.options\.solverOptions\.useRootRewriteCache && \(← allFVarsInRoot a\) then\n    return \.root\n",
+    "else if (← allFVarsInRoot a) then\n    return .root\n",
+    env,
+    count=1,
+)
+if env2 == env:
+    env2 = re.sub(
+        r"else if \(← allFVarsInRoot a\) then\n    if \(← get\)\.optEnv\.options\.solverOptions\.useRootRewriteCache then\n      return \.root\n    else\n      return \.none\n",
+        "else if (← allFVarsInRoot a) then\n    return .root\n",
+        env,
+        count=1,
+    )
+(root / "Blaster/Optimize/Env.lean").write_text(env2)
+print("stale fixture written")
+PY
+python3 "$PATCH" "$STALE" | tee "$SCRATCH/stale-upgrade.txt"
+if grep -qF 'already applied' "$SCRATCH/stale-upgrade.txt"; then
+  fail "stale pre-gate tree reported already applied without upgrade"
+fi
+STALE_OPTS=$(cat "$STALE/Blaster/Command/Options.lean")
+assert_contains "$STALE_OPTS" "useRootRewriteCache : Bool := false"
+STALE_ENV=$(cat "$STALE/Blaster/Optimize/Env.lean")
+assert_contains "$STALE_ENV" "solverOptions.useRootRewriteCache"
+if printf '%s' "$STALE_ENV" | python3 -c '
+import re,sys
+t=sys.stdin.read()
+sys.exit(0 if re.search(r"else if \(← allFVarsInRoot a\) then\s*\n\s*return \.root", t) else 1)
+'; then
+  fail "stale upgrade left unconditional return .root"
+fi
+pass "stale pre-gate tree re-applies root gate"
 
 # Runner wiring (grep file directly — avoid huge bash string edge cases)
 if ! grep -qF "patch_optimize_product" "$REPO_ROOT/scripts/run_blaster_manifest.sh"; then

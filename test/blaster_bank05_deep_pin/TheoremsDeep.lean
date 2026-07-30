@@ -13,7 +13,7 @@ open PlutusCore.Integer (Integer)
 Product Theorems for bank-05 deep-pin residual path.
 
 Residual: `applied_bank_05_deep.prop` (structure-concrete leaves).
-Proof: `rw [bank05_deep_prop_spec]` then blaster on model only.
+Proof: `rw [bank05_deep_prop_spec]` then exact on model (no blasterProven).
 -/
 
 theorem fake_config_can_drain_bank :

@@ -50,7 +50,7 @@ theorem bank08_deep_model_smoke
     (base : ScriptContext)
     (h : bank08_deep_model balBefore balAfter bankBefore bankAfter base) :
     bank08_deep_model balBefore balAfter bankBefore bankAfter base := by
-  blaster (timeout: 10)
+  exact h
 
 def bank08LitBank : ByteString :=
   { data :=
@@ -214,4 +214,4 @@ theorem bank08_deep_goal
     (h : bank08_deep_model balBefore balAfter bankBefore bankAfter base) :
     bank08_deep_residual balBefore balAfter bankBefore bankAfter base := by
   rw [bank08_deep_prop_spec]
-  blaster (timeout: 10)
+  exact h

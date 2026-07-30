@@ -60,7 +60,7 @@ theorem bank04_deep_model_smoke
       bankInRef acctInRef base) :
     bank04_deep_model bankBefore bankAfter forgedBal withdrawn attackerPk
       bankInRef acctInRef base := by
-  blaster (timeout: 10)
+  exact h
 
 -- Closed Data spines (product script-hash constants).
 theorem bank04_acct_ne_bank_eq :
@@ -245,4 +245,4 @@ theorem bank04_deep_goal
     bank04_deep_residual bankBefore bankAfter forgedBal withdrawn attackerPk
       bankInRef acctInRef base := by
   rw [bank04_deep_prop_spec]
-  blaster (timeout: 10)
+  exact h

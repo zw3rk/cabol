@@ -51,7 +51,7 @@ theorem bank10_deep_model_smoke
     (base : ScriptContext)
     (h : bank10_deep_model negativeBal bankLovelace base) :
     bank10_deep_model negativeBal bankLovelace base := by
-  blaster (timeout: 10)
+  exact h
 
 def bank10LitBank : ByteString :=
   { data :=
@@ -161,4 +161,4 @@ theorem bank10_deep_goal
     (h : bank10_deep_model negativeBal bankLovelace base) :
     bank10_deep_residual negativeBal bankLovelace base := by
   rw [bank10_deep_prop_spec]
-  blaster (timeout: 10)
+  exact h

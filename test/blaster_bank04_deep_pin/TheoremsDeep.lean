@@ -15,7 +15,7 @@ open PlutusCore.Integer (Integer)
 Product Theorems for bank-04 deep-pin residual path (Opus B).
 
 Residual: `applied_bank_04_deep.prop` (structure-concrete leaves).
-Proof: `rw [bank04_deep_prop_spec]` then blaster on model only.
+Proof: `rw [bank04_deep_prop_spec]` then exact on model (no blasterProven).
 Opaque residual alone is Falsified (see PropSpecDeepNC).
 -/
 

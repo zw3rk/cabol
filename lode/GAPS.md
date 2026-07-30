@@ -7,45 +7,49 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 `lode/PROPERTY_TESTING_DESIGN.md` for those remaining-work checklists.
 
 
-## 2026-07-29 Deep-pin corpus CLOSED (banks 01,04,05,07,08,09,10)
+## 2026-07-30 Pattern-closed residual corpus (not product-closed)
 
-Product path: opaque residual + constructive `prop_spec` Iff + small model;
-Theorems Valid via `rw prop_spec; blaster`. Patterns under
-`test/blaster_bank{01,04,05,07,08,09,10}_deep_pin/`.
+**Vocabulary:** *pattern-closed* = hand deep-pin under
+`test/blaster_bank{01,04,05,07,08,09,10}_deep_pin/` (prop_spec Iff + pattern
+TheoremsDeep). *product-closed* = generated Make/`CabolBlaster.Theorems` path
+from CABOL VERIFICATION DIVISION. Residual banks below are **pattern-closed
+only**. Product-closed residual set: **empty** until generator wiring lands.
 
-| Bank | Model (summary) | Evidence |
-|------|-----------------|----------|
-| 04 | `0 == forgedBal+(after-before)` | implementer bank-04-{propspec,theorems,nc}-rebuild.log |
-| 05 | `0 == fakeBal+(after-before)` | bank05 CLOSED |
-| 09 | `0 ≤ balAfter` | bank09 CLOSED |
-| 10 | `True` (identity conservation) | bank10 CLOSED |
-| 08 | conservation ∧ non-neg | bank08 CLOSED |
-| 07 | conservation ∧ non-neg ∧ deposit | bank07 CLOSED |
-| 01 | conservation ∧ non-neg | bank01 CLOSED |
+Product architecture for residual-heavy fixtures: opaque residual + constructive
+`prop_spec` Iff + small model; pattern finals close with `rw prop_spec; exact h`
+(no tautology `blaster`/`blasterProven`). Do **not** claim “Open Blaster banks:
+none” for the **product** gate surface.
 
-Open Blaster banks: **none**.
+| Bank | Status | Model (summary) | Notes |
+|------|--------|-----------------|-------|
+| 04 | pattern-closed | `0 == forgedBal+(after-before)` | constructive prop_spec |
+| 05 | pattern-closed | `0 == fakeBal+(after-before)` | pin: empty ref inputs (narrower than CABOL ref UTxO) |
+| 09 | pattern-closed | `0 ≤ balAfter` | |
+| 10 | pattern-closed | `True` (identity) | model is trivial |
+| 08 | pattern-closed | conservation ∧ non-neg | pin: 1 acct (CABOL theorem 2 acct) |
+| 07 | pattern-closed | conservation ∧ non-neg ∧ deposit | |
+| 01 | pattern-closed | conservation ∧ non-neg | |
 
-**bank-04 constructive prop_spec (2026-07-29 ordered rebuild):** no
-blaster/STALL on `residual_of_model` / `model_of_residual`; residual after
-collapse is `0 = forgedBal + (bankAfter+0+0).sub (bankBefore+0)`. Opaque NC
-at forgedBal=1. Ordered evidence (PropSpecDeep.olean then TheoremsDeep +
-VerifyProduct ✅ Valid then PropSpecDeepNC OK marker):
-`implementer/bank-04-propspec-rebuild.log` (EXIT=0),
-`implementer/bank-04-theorems-rebuild.log` (VerifyProduct Valid),
-`implementer/bank-04-nc-rebuild.log` (`OK (constructive NC)`).
+**Product Optimize (2026-07-30):** `useRootRewriteCache := false` gates
+classifier; stale unconditional-root trees re-patch via
+`scripts/patch_blaster_optimize_product.py`; characterization
+`make test-blaster-product-optimize`. Root cache ON previously Falsified
+CTF-01/bank-00 — keep default off until full re-smoke matrix.
+
+**TCB (precise, not “no axiom”):** prop_spec Iff has no `sorry`/`axiom`
+declarations; may use `native_decide`/`Lean.ofReduceBool` on closed Data
+spines. Final pattern goals must not depend on `blasterProven`. Allowlist:
+`scripts/check_blaster_axiom_allowlist.py`.
 
 
-> **HISTORICAL (superseded 2026-07-29 by deep-pin CLOSED matrix above).**
+> **HISTORICAL (superseded 2026-07-30 by pattern-closed matrix above).**
 > Live open-bank lists in this blockquote are **not current**. Bank-01,04,05,
-> 07,08,09,10 closed via opaque residual + constructive prop_spec + small
-> model; Open Blaster banks: none. Product Optimize landings + residual
-> bridges + reduction core + residual equation lemmas remain on HEAD
-> (scripts under `scripts/patch_blaster_*`, applied via
-> `run_blaster_manifest.sh`). Historical Bank-04 note (pre–prop_spec
-> pivot): residual was prep `cabolRunDataListOpResidual` nullList over
-> inputs with ~113-frame CEK stack; blanket simp exploded (maxSteps) —
-> product path is now deep-pin prop_spec, not per-frame residual Optimize.
-> ~~Open bank theorem gates: bank-01,05,07,08,09,10~~ **CLOSED**.
+> 07,08,09,10 are **pattern-closed only** (deep-pin), not product-closed.
+> Product Optimize landings + residual bridges + reduction core remain on
+> HEAD. Historical Bank-04 note (pre–prop_spec pivot): residual was prep
+> `cabolRunDataListOpResidual` nullList with ~113-frame CEK stack.
+> ~~Open bank theorem gates: bank-01,05,07,08,09,10~~ **pattern-closed 2026-07-29;
+> product-closed: none as of 2026-07-30**.
 > Last updated: 2026-07-22. No open CRITICAL/HIGH/MEDIUM compiler
 > correctness gaps are known. CTF-01 has fresh 2026-07-19 Nix-backed
 > Blaster proof evidence, CTF-06 has fresh 2026-07-16 Nix-backed

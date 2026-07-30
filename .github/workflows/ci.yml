@@ -50,3 +50,9 @@ jobs:
       - name: UPLC execution-cost regression check (non-blocking)
         continue-on-error: true
         run: nix develop -c make bench-check
+
+      # Formal-methods product integrity (structural; no multi-hour Lake proofs).
+      # Full product-optimize needs a provisioned .blaster-lake-cache; that gate
+      # remains `make test-blaster-product-optimize` for local/nix lake trees.
+      - name: Blaster product integrity (structural)
+        run: nix develop -c make test-blaster-product-integrity-structural

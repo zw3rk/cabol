@@ -14016,7 +14016,7 @@ let test_generated_spending_theorem_uses_v3_context _ =
     "| some start => cabolBoolHolds (PlutusCore.Integer.lessThanInteger deadline start)";
   assert_contains lean "import CabolBlaster.Obligations";
   assert_contains lean "import PlutusCore.Data";
-  assert_contains lean "set_option maxHeartbeats 0";
+  assert_contains lean "set_option maxHeartbeats 40000000";
   assert_contains lean "open PlutusCore.Data (Data)";
   assert_contains lean "forall (ctx : ScriptContext),";
   assert_contains lean
@@ -14144,7 +14144,7 @@ let test_generated_true_theorem _ =
     "-- make `SCRIPT ACCEPTS` obligations falsify by evaluator exhaustion even";
   assert_contains prepared
     "-- when the script accepts under a larger budget.";
-  assert_contains prepared "set_option maxHeartbeats 0";
+  assert_contains prepared "set_option maxHeartbeats 40000000";
   assert_contains lean "theorem accept_success_is_true :";
   assert_contains lean
     "cabolBlasterDiagnostic_accept_success_is_true_obligation (isSuccessful (applied_blaster_theorem_test.prop ctx)) ctx := by";
