@@ -1,9 +1,9 @@
 # Blaster fixture status (machine-derived)
 
-Generated: `2026-07-30T06:57:03Z` — **do not hand-edit**.
+Generated: `2026-07-30T07:27:34Z` — **do not hand-edit**.
 Regenerate: `make blaster-status` / `python3 scripts/blaster_status.py --write`.
 
-Corpus: **24** fixtures; **product-closed: 0**.
+Corpus: **24** fixtures; **product-closed: 1**.
 
 Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.
 
@@ -19,7 +19,7 @@ Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.
 | `ctf-08-lending` | direct | exact | not-run | no | unverified |
 | `ctf-09-multisig-treasury-v3` | direct | exact | not-run | no | unverified |
 | `ctf-10-king-of-cardano` | direct | exact | not-run | no | unverified |
-| `bank-00-core-invariant` | direct | exact | not-run | no | unverified |
+| `bank-00-core-invariant` | direct | exact | Valid | yes | product-closed |
 | `bank-01-deposit` | refinement | narrow | not-run | no | pattern-closed |
 | `bank-02-mutual-exclusion` | direct | exact | not-run | no | unverified |
 | `bank-03-increase-balance` | direct | exact | not-run | no | unverified |
@@ -28,7 +28,7 @@ Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.
 | `bank-06-free-mint` | direct | exact | not-run | no | unverified |
 | `bank-07-no-mint-no-problem` | refinement | narrow | not-run | no | pattern-closed |
 | `bank-08-self-collision` | refinement | narrow | not-run | no | pattern-closed |
-| `bank-09-twin-bank` | refinement | narrow | not-run | no | pattern-closed |
+| `bank-09-twin-bank` | refinement | lifted | not-run | no | pattern-closed |
 | `bank-10-transfer` | refinement | vacuous | not-run | no | placeholder |
 | `bank-11-cheques` | direct | exact | not-run | no | unverified |
 | `bank-12-free-pass` | direct | exact | not-run | no | unverified |
@@ -46,7 +46,6 @@ Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.
 - `ctf-08-lending`: result=not-run, no evidence digest
 - `ctf-09-multisig-treasury-v3`: result=not-run, no evidence digest
 - `ctf-10-king-of-cardano`: result=not-run, no evidence digest
-- `bank-00-core-invariant`: result=not-run, no evidence digest
 - `bank-01-deposit`: no universal_lift (anti-fake-close), result=not-run, no evidence digest
 - `bank-02-mutual-exclusion`: result=not-run, no evidence digest
 - `bank-03-increase-balance`: result=not-run, no evidence digest
@@ -55,7 +54,7 @@ Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.
 - `bank-06-free-mint`: result=not-run, no evidence digest
 - `bank-07-no-mint-no-problem`: no universal_lift (anti-fake-close), result=not-run, no evidence digest
 - `bank-08-self-collision`: no universal_lift (anti-fake-close), result=not-run, no evidence digest
-- `bank-09-twin-bank`: no universal_lift (anti-fake-close), result=not-run, no evidence digest
+- `bank-09-twin-bank`: result=not-run, no evidence digest
 - `bank-10-transfer`: vacuous model, no universal_lift (anti-fake-close), result=not-run, no evidence digest
 - `bank-11-cheques`: result=not-run, no evidence digest
 - `bank-12-free-pass`: result=not-run, no evidence digest
