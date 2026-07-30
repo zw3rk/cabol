@@ -31,13 +31,12 @@
 >
 > **Pin fidelity notes:** full matrix in `lode/BLASTER_PIN_AUDIT.md`.
 > bank-08 deep pin is **1 bank + 1 account**; bank-05 has **empty reference
-> inputs**; bank-10 is **pattern-placeholder** (vacuous `True` model).
+> inputs**; bank-10 model is **non-vacuous** (`negativeBal < 0`) after 2026-07-31
+> rebuild (still pattern-closed; no universal lift / product wire).
 >
 > **Pattern-closed residual set:**
-> bank-01,04,05,07,08,09 under `test/blaster_bank{…}_deep_pin/`.
-> **bank-10** is **pattern-placeholder** only (model `True` / vacuous identity) —
-> not a faithful Obligations→model refinement target.
-> Product-closed residual set: **{}** until generator/Make wiring lands.
+> bank-01,04,05,07,08,09,10 under `test/blaster_bank{…}_deep_pin/`.
+> Product-closed residual set: **{}** until generator/Make wiring + lifts land.
 > Bank-09 has pattern kernel refinement
 > (`test/blaster_bank09_deep_pin/Refinement.lean`) — **not** Make product-closed.
 >
@@ -53,14 +52,18 @@
 > | result | fixtures |
 > |--------|----------|
 > | Valid / product-closed | bank-00,02,03,**06**,11,12,**13**; ctf-01,**02**,03,04,05,**07**,09 (**14/24**) |
-> | Falsified | ctf-06, ctf-08 (multi-branch; residual fidelity) |
+> | Falsified | ctf-06 (multi-policy residual fidelity) |
+> | error (unsolved residual) | ctf-08 (~575 Valid / 1 unsolved) |
 > | timeout (3600s still insufficient) | ctf-10 |
-> | residual pattern-closed (no universal lift) | bank-01,04,05,07,08,09 |
-> | residual placeholder (vacuous model) | bank-10 |
+> | residual pattern-closed (no universal lift) | bank-01,04,05,07,08,09,10 |
 >
 > **ctf-02 (2026-07-31):** product-closed — OCCURS-1 own-pin + generator
 > spending-datum / validity-range / signatory / redeemer structural splits;
 > `make test-blaster-ctf-02-nix` Valid @ solver 60s (~149s wall).
+>
+> **bank-10 (2026-07-31):** model rebuilt from vacuous `True` to
+> `negativeBal < 0` with sat/unsat witnesses; residual = CEK ∧ model.
+> Still not product-closed (no lift).
 >
 > **bank-06 (2026-07-30):** product-closed via minting input-spine structural
 > split in `blaster_gen.ml` (`cases txInfoInputs` under bound + source hyp).

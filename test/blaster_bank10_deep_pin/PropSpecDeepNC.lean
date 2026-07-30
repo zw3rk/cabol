@@ -12,16 +12,17 @@ open PlutusCore.Integer (Integer)
 /-!
 Opaque / NC guard for bank-10 deep pin.
 
-Bank-10 residual succeeds for all free leaves under the deep pin (model True).
-NC: opaque residual without prop_spec is not the product Valid path; the
-product Theorems use rw prop_spec only. Document that model-false is
-unavailable when model is True — guard is that goal still requires prop_spec
-bridge (cannot blaster residual alone for Valid product artifact).
+Model is `negativeBal < 0` (defect leaf). CEK residual under the pin always
+Halts; product residual conjoins the model so prop_spec is non-vacuous Iff.
+NC: cannot treat CEK residual alone as the product Valid path without the
+model conjunct (TheoremsDeep uses `rw prop_spec`).
 -/
 
--- Residual holds at the exploit point (negative second balance).
+-- Residual holds at the defect point (negative second balance).
 theorem bank10_deep_negative_accepted :
     ∀ (base : ScriptContext),
       bank10_deep_residual (-100 : Integer) (1000 : Integer) base := by
   intro base
-  exact bank10_deep_residual_of_model (-100) 1000 base trivial
+  exact bank10_deep_residual_of_model (-100) 1000 base (by
+    unfold bank10_deep_model
+    native_decide)

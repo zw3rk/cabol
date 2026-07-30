@@ -34,17 +34,26 @@ open PlutusCore.Data (Data)
 open PlutusCore.Integer (Integer)
 open PlutusCore.ByteString (ByteString)
 
-noncomputable def bank10_deep_residual
+/-- CEK residual under the transfer pin (always Halt once structure collapses —
+    bank conservation is an identity on free leaves). -/
+noncomputable def bank10_deep_cek
     (negativeBal bankLovelace : Integer)
     (base : ScriptContext) : Prop :=
   isSuccessful (applied_bank_10_deep.prop negativeBal bankLovelace base)
 
-/-- After structure pin, bank conservation is bankLovelace = 0+bankLovelace+0+0 (always).
-    PROCEDURE does not constrain negativeBal; residual succeeds for all free leaves. -/
+/-- Faithful transfer defect model (theorem leaf): second account balance is
+    negative. Conjoined with CEK residual so prop_spec is non-vacuous Iff. -/
 def bank10_deep_model
-    (negativeBal bankLovelace : Integer)
+    (negativeBal _bankLovelace : Integer)
     (_base : ScriptContext) : Prop :=
-  True
+  negativeBal < 0
+
+/-- Product residual = CEK Halt under pin ∧ defect leaf (negative second bal). -/
+noncomputable def bank10_deep_residual
+    (negativeBal bankLovelace : Integer)
+    (base : ScriptContext) : Prop :=
+  bank10_deep_cek negativeBal bankLovelace base ∧
+    bank10_deep_model negativeBal bankLovelace base
 
 theorem bank10_deep_model_smoke
     (negativeBal bankLovelace : Integer)
@@ -52,6 +61,18 @@ theorem bank10_deep_model_smoke
     (h : bank10_deep_model negativeBal bankLovelace base) :
     bank10_deep_model negativeBal bankLovelace base := by
   exact h
+
+/-- Non-vacuity: sat witness (negative second balance). -/
+theorem bank10_deep_model_sat (ctx : ScriptContext) :
+    bank10_deep_model (-1 : Integer) (0 : Integer) ctx := by
+  dsimp [bank10_deep_model]
+  decide
+
+/-- Non-vacuity: unsat witness (non-negative second balance). -/
+theorem bank10_deep_model_unsat (ctx : ScriptContext) :
+    ¬ bank10_deep_model (0 : Integer) (0 : Integer) ctx := by
+  dsimp [bank10_deep_model]
+  decide
 
 def bank10LitBank : ByteString :=
   { data :=
@@ -118,12 +139,11 @@ macro "bank10_collapse_structure" : tactic => `(tactic|
       cabolScriptHash_bank_script, cabolScriptHash_account_script,
       ↓reduceIte, if_neg, if_pos, beq_self_eq_true] at *))
 
-theorem bank10_deep_residual_of_model
+theorem bank10_deep_cek_of_true
     (negativeBal bankLovelace : Integer)
-    (base : ScriptContext)
-    (_h : bank10_deep_model negativeBal bankLovelace base) :
-    bank10_deep_residual negativeBal bankLovelace base := by
-  unfold bank10_deep_residual bank10_deep_model at *
+    (base : ScriptContext) :
+    bank10_deep_cek negativeBal bankLovelace base := by
+  unfold bank10_deep_cek
   dsimp only [applied_bank_10_deep.prop]
   simp only [isSuccessful, isHaltState, PlutusCore.Bool.ifThenElse, eqData_eq_beq,
     PlutusCore.Data.equalsData, PlutusCore.Data.Data.beq_iff_eq] at *
@@ -139,12 +159,19 @@ theorem bank10_deep_residual_of_model
     exact this
   simp only [hEq, ↓reduceIte]
 
+theorem bank10_deep_residual_of_model
+    (negativeBal bankLovelace : Integer)
+    (base : ScriptContext)
+    (h : bank10_deep_model negativeBal bankLovelace base) :
+    bank10_deep_residual negativeBal bankLovelace base := by
+  exact ⟨bank10_deep_cek_of_true negativeBal bankLovelace base, h⟩
+
 theorem bank10_deep_model_of_residual
     (negativeBal bankLovelace : Integer)
     (base : ScriptContext)
-    (_hRes : bank10_deep_residual negativeBal bankLovelace base) :
-    bank10_deep_model negativeBal bankLovelace base := by
-  trivial
+    (hRes : bank10_deep_residual negativeBal bankLovelace base) :
+    bank10_deep_model negativeBal bankLovelace base :=
+  hRes.2
 
 theorem bank10_deep_prop_spec
     (negativeBal bankLovelace : Integer)

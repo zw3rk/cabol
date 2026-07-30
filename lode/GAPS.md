@@ -18,7 +18,7 @@ Receipts: `test/blaster_evidence/`. Direct matrix honest results:
 | Falsified (counterexample) | ctf-06, ctf-08 |
 | timeout (3600s still insufficient) | ctf-10 |
 | residual pattern-closed (no universal lift) | bank-01,04,05,07,08,09 |
-| residual placeholder (vacuous) | bank-10 |
+| residual pattern-closed (non-vacuous model; no lift) | bank-10 |
 
 **ctf-02 product-close (2026-07-31):** `make test-blaster-ctf-02-nix` with
 `BLASTER_CTF_SOLVER_TIMEOUT=60` **Valid** (~149s). Residual CEK after own-pin
@@ -107,10 +107,10 @@ but loses defect model — needs explicit approval (R3-like).
 **Phase C/D (2026-07-31):** bank-09 hyps→model **proved**; pinned→original
 universal lift still **OPEN** after 2 measured attempts. **Leave bank-09
 pattern-closed** — do not product-wire without `bank09_pinned_to_original`.
-Residual banks 01/04/05/07/08/10 remain pattern-closed/placeholder until each
-has Obligations→model→lift. Direct open set: ctf-06 multi-policy Falsified;
-ctf-08 unsolved residual (solver t=60 and t=180 both ~575 Valid / 1 unsolved);
-ctf-10 timeout@3600s.
+Residual banks 01/04/05/07/08/09 remain pattern-closed without universal lift;
+bank-10 model rebuilt non-vacuous (`negativeBal < 0`) but still no lift/wire.
+Direct open set: ctf-06 multi-policy Falsified; ctf-08 unsolved residual
+(~575 Valid / 1 unsolved); ctf-10 timeout@3600s.
 
 **SMT opacity fix (2026-07-30):** `BLASTER_LAKE_SMT_COMPAT` no longer marks
 TxCert/Delegatee/DRep/Voter/ProposalProcedure/GovernanceActionId as opaque.
@@ -139,7 +139,7 @@ none” for the **product** gate surface.
 | 04 | pattern-closed | `0 == forgedBal+(after-before)` | constructive prop_spec |
 | 05 | pattern-closed | `0 == fakeBal+(after-before)` | pin: empty ref inputs (narrower than CABOL ref UTxO) |
 | 09 | pattern-closed | `0 ≤ balAfter` | preferred first Obligations→model refinement candidate |
-| 10 | **pattern-placeholder** | `True` (**vacuous** identity) | not a product-refinement target; model encodes no leaf constraint |
+| 10 | pattern-closed (no lift) | `negativeBal < 0` (non-vacuous; sat/unsat witnesses) | residual = CEK Halt ∧ model; still not product-closed |
 | 08 | pattern-closed | conservation ∧ non-neg | pin: 1 acct (CABOL theorem 2 acct) |
 | 07 | pattern-closed | conservation ∧ non-neg ∧ deposit | |
 | 01 | pattern-closed | conservation ∧ non-neg | |

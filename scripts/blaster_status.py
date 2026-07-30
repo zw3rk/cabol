@@ -367,15 +367,11 @@ def write_registry(reg: dict) -> None:
 
 def self_test() -> int:
     """Unit tests on derivation (no hard-coded full registry pass)."""
-    # Vacuous detection on bank-10 if present
+    # bank-10 model rebuilt: non-vacuous (negativeBal < 0)
     if detect_model_vacuous("10"):
-        print("ok: bank-10 vacuous model detected")
+        die("bank-10 model still vacuous True — rebuild incomplete")
     else:
-        # bank-10 must be vacuous at HEAD
-        prop = deep_pin_dir("10") / "PropSpecDeep.lean"
-        if prop.is_file():
-            die("expected bank-10 deep model to be vacuous (True)")
-        print("ok: bank-10 pin absent (skip vacuity assert)")
+        print("ok: bank-10 model non-vacuous (rebuilt)")
 
     # Anti-fake-close: residual without lift cannot product-close
     reg = build_registry()
@@ -463,10 +459,10 @@ def check_anti_fake_close() -> int:
 
 def check_vacuity() -> int:
     reg = build_registry()
-    # bank-10 must currently be vacuous until rebuilt
+    # bank-10 model rebuilt to non-vacuous (negativeBal < 0); still not product-closed
     b10 = next(r for r in reg["fixtures"] if r["id"] == "bank-10-transfer")
-    if not b10["vacuousModel"]:
-        print("warn: bank-10 no longer vacuous (model rebuilt?)")
+    if b10["vacuousModel"]:
+        die("bank-10 still vacuous after rebuild")
     if b10["productClosed"] and b10["vacuousModel"]:
         die("bank-10 productClosed while vacuous")
     # Any vacuous productClosed is fail
