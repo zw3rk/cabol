@@ -56,11 +56,16 @@ without input spine. Fix: minting structural split in `blaster_gen.ml` cases
    LEAST 1 COUNT 2` — removes empty-value Falsified CE (prior ~15 Valid / 1
    Falsified with nil input Values). Now **~575 Valid / 1 unsolved** under
    abstract Value + address-Data match residual; not product-closed.
-4. **ADA value spine split probe (REVERTED):** deep cases on 2-in/2-out Values
-   → Lean `whnf` heartbeat timeout (40M) with 0 Valid. Same class as ctf-06
-   multi-policy explosion — do not re-land unconditional value case-splits.
-   Needs narrower residual bridge (address-Data Constr for USAGE DATA
-   borrower fields and/or residual lovelaceOf congruence), not more splits.
+4. **Probes (all REVERTED / non-closing, 2026-07-31):**
+   - ADA value spine splits → `whnf` heartbeat timeout (40M)
+   - Address Constr redeemer-field spines → same `whnf` timeout
+   - Solver t=180 same 575/1 unsolved (not short-timeout)
+   - OCCURS 3 outputs → fewer Valid (~94), still unsolved
+   - Drop skipped COUNT 0 → same 575/1 (first-address residual still stuck)
+   - `cabolOutputAddressMatches` via equalsData/toData → same 575/1; reverted
+     to fromData (no regression risk to product-closed address fixtures)
+   Needs residual CEK bridge for address+lovelace under 2-in/2-out script
+   spines — not more case-splits or timeout inflation.
 
 **ctf-06 still Falsified (2026-07-30, measured):** fresh
 `test-blaster-ctf-06-nix` (legacy DataList prep) reports **~68 branch Valid /

@@ -15738,7 +15738,7 @@ let test_generated_ctf08_theorem_pins_own_input_in_multi_input_spine _ =
         "artifacts/ctf_08_lending_missing_borrower_payment_defect.single-cbor.hex"
   in
   assert_contains lean
-    "INPUTS AT SCRIPT-HASH LENDING-SCRIPT COUNT 2";
+    "INPUTS AT SCRIPT-HASH LENDING-SCRIPT WITH LOVELACE AT LEAST 1 COUNT 2";
   assert_contains lean
     "inputData1.txInInfoOutRef = ownTxOutRef \\/ (match inputRest1 with | inputData2 :: _ => inputData2.txInInfoOutRef = ownTxOutRef | [] => False)";
   assert_contains lean
