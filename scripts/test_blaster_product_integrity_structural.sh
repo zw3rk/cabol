@@ -145,4 +145,25 @@ if ! grep -qF 'patch_bundle' "$REPO_ROOT/scripts/run_blaster_manifest.sh"; then
 fi
 echo "ok: runner watchdog + patch-bundle cache key"
 
+echo "== hermetic resmoke (no dated /tmp bank-04 default) =="
+if grep -qE 'cabol-bank04-branch-diag|/tmp/cabol-bank04' \
+  "$REPO_ROOT/scripts/resmoke_blaster_product_baseline.sh"; then
+  echo "FAIL: resmoke still hardcodes dated /tmp bank-04 workdir" >&2
+  exit 1
+fi
+if ! grep -qF 'CABOL_LAKE_WORKDIR' "$REPO_ROOT/scripts/resmoke_blaster_product_baseline.sh"; then
+  echo "FAIL: resmoke missing CABOL_LAKE_WORKDIR hermetic path" >&2
+  exit 1
+fi
+echo "ok: resmoke hermetic (no dated /tmp bank-04 default)"
+
+echo "== status registry anti-fake-close present =="
+if [ ! -f "$REPO_ROOT/scripts/blaster_status.py" ]; then
+  echo "FAIL: missing blaster_status.py" >&2
+  exit 1
+fi
+python3 "$REPO_ROOT/scripts/blaster_status.py" --check-anti-fake-close \
+  | tee "$SCRATCH/status-anti-fake-close.log"
+echo "ok: status anti-fake-close"
+
 echo "✓ product integrity structural complete"

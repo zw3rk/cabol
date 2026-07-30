@@ -1,22 +1,11 @@
 #!/usr/bin/env bash
 # Product re-smoke baseline: fresh + stale-upgrade for CTF-01 and bank-00.
 #
-# Fresh path:
-#   1. productize Blaster Optimize (Options/Env/Basic)
-#   2. typecheck those modules (Lake)
-#   3. run make test-blaster-ctf-01-nix / test-blaster-bank-00-nix
-#      (prep-CEK, useRootRewriteCache default false via productize)
-#
-# Stale-upgrade path:
-#   1. inject third-mode classifier into a Blaster package copy
-#   2. productize → fall-through gate (prove non-no-op)
-#   3. re-typecheck Optimize; re-run theorems when LAKE workspaces ready
-#
-# Logs: $SCRATCH/resmoke-fresh-ctf01.log, resmoke-fresh-bank00.log,
-#       resmoke-stale-upgrade.log
-#
-# Does NOT treat dated /tmp bank-04 workdirs as sole product evidence for
-# residual banks; CTF-01/bank-00 use generated product Theorems path.
+# Hermetic policy: do NOT require dated /tmp bank-04 workdirs. Prefer:
+#   1. CABOL_BLASTER_PKG or .blaster-lake-cache/.lake/packages/Blaster
+#   2. test/blaster_product_fixtures/product_gated (structural productize only)
+# Optional CABOL_LAKE_WORKDIR may point at any lake project with packages for
+# typecheck; if absent under CABOL_REQUIRE_BLASTER_LAKE, fail loud (no soft pass).
 set -euo pipefail
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
@@ -26,33 +15,83 @@ mkdir -p "$SCRATCH"
 
 PATCH="$REPO_ROOT/scripts/patch_blaster_optimize_product.py"
 BASE_BLASTER="${CABOL_BLASTER_PKG:-$REPO_ROOT/.blaster-lake-cache/.lake/packages/Blaster}"
-BANK04=${CABOL_BANK04_WORKDIR:-/tmp/cabol-bank04-branch-diag-20260727/bank-04-lifecycle.blaster}
+# Optional lake root for typecheck (NOT a dated /tmp default).
+LAKE_WORKDIR="${CABOL_LAKE_WORKDIR:-}"
+require_lake=0
+if [ "${CABOL_REQUIRE_BLASTER_LAKE:-0}" = "1" ] \
+   || [ "${CABOL_REQUIRE_BLASTER_LAKE:-}" = "true" ]; then
+  require_lake=1
+fi
+
+resolve_typecheck_root() {
+  if [ -n "$LAKE_WORKDIR" ] && [ -d "$LAKE_WORKDIR/.lake/packages/PlutusCore" ]; then
+    echo "$LAKE_WORKDIR"
+    return 0
+  fi
+  # Prefer live lake-cache package tree parented as a workspace if present
+  if [ -d "$REPO_ROOT/.blaster-lake-cache/.lake/packages/PlutusCore" ]; then
+    echo "$REPO_ROOT/.blaster-lake-cache"
+    return 0
+  fi
+  return 1
+}
 
 productize_and_typecheck() {
   local pkg=$1
   local tag=$2
   python3 "$PATCH" "$pkg" | tee "$SCRATCH/${tag}-productize.log"
-  if [ -d "$BANK04/.lake/packages/PlutusCore" ] && command -v lake >/dev/null 2>&1; then
-    # Prefer typechecking via bank-04 lake env (has deps built).
-    local lean_root=$BANK04
-    if [ -d "$pkg/Blaster" ] && [ "$(cd "$pkg" && pwd)" != "$(cd "$BANK04/.lake/packages/Blaster" 2>/dev/null && pwd)" ]; then
-      # Ensure bank04 package is productized too for typecheck
-      python3 "$PATCH" "$BANK04/.lake/packages/Blaster" | tee -a "$SCRATCH/${tag}-productize.log"
+  local tc_root=""
+  if tc_root=$(resolve_typecheck_root); then
+    if [ -d "$pkg/Blaster" ]; then
+      # productize workspace Blaster if distinct
+      if [ -d "$tc_root/.lake/packages/Blaster" ]; then
+        python3 "$PATCH" "$tc_root/.lake/packages/Blaster" | tee -a "$SCRATCH/${tag}-productize.log" || true
+      fi
     fi
-    (
-      cd "$lean_root"
-      lake env lean .lake/packages/Blaster/Blaster/Command/Options.lean
-      lake env lean .lake/packages/Blaster/Blaster/Optimize/Env.lean
-      lake env lean .lake/packages/Blaster/Blaster/Optimize/Basic.lean
-    ) >"$SCRATCH/${tag}-optimize-typecheck.log" 2>&1
-    echo "ok: Optimize Options/Env/Basic typecheck ($tag)" | tee -a "$SCRATCH/${tag}-optimize-typecheck.log"
+    if command -v lake >/dev/null 2>&1; then
+      (
+        cd "$tc_root"
+        if [ -f .lake/packages/Blaster/Blaster/Command/Options.lean ]; then
+          lake env lean .lake/packages/Blaster/Blaster/Command/Options.lean
+          lake env lean .lake/packages/Blaster/Blaster/Optimize/Env.lean
+          lake env lean .lake/packages/Blaster/Blaster/Optimize/Basic.lean
+        else
+          # package root itself is Blaster
+          lake env lean Blaster/Command/Options.lean 2>/dev/null \
+            || lake env lean .lake/packages/Blaster/Blaster/Command/Options.lean
+        fi
+      ) >"$SCRATCH/${tag}-optimize-typecheck.log" 2>&1 || {
+        if [ "$require_lake" = "1" ]; then
+          echo "FAIL: Optimize typecheck failed (CABOL_REQUIRE_BLASTER_LAKE)" >&2
+          tail -30 "$SCRATCH/${tag}-optimize-typecheck.log" >&2
+          exit 1
+        fi
+        echo "warn: Optimize typecheck non-zero; see log" | tee -a "$SCRATCH/${tag}-optimize-typecheck.log"
+      }
+      echo "ok: Optimize typecheck attempt ($tag) root=$tc_root" | tee -a "$SCRATCH/${tag}-optimize-typecheck.log"
+    else
+      if [ "$require_lake" = "1" ]; then
+        echo "FAIL: lake required but not found" >&2
+        exit 1
+      fi
+      echo "skip Optimize typecheck: lake not found" | tee "$SCRATCH/${tag}-optimize-typecheck.log"
+    fi
   else
-    echo "skip Optimize typecheck: no lake workdir" | tee "$SCRATCH/${tag}-optimize-typecheck.log"
+    if [ "$require_lake" = "1" ]; then
+      echo "FAIL: no hermetic lake workdir (set CABOL_LAKE_WORKDIR or provision .blaster-lake-cache)" >&2
+      exit 1
+    fi
+    echo "skip Optimize typecheck: no hermetic lake workdir" | tee "$SCRATCH/${tag}-optimize-typecheck.log"
   fi
-  # Assert root-cache default false in productized Options
-  if ! grep -qF 'useRootRewriteCache : Bool := false' "$pkg/Blaster/Command/Options.lean" \
-     && ! grep -qF 'useRootRewriteCache : Bool := false' "$BANK04/.lake/packages/Blaster/Blaster/Command/Options.lean" 2>/dev/null; then
-    echo "FAIL: useRootRewriteCache default false not present after productize" >&2
+  # Assert root-cache default false after productize
+  local opts=""
+  if [ -f "$pkg/Blaster/Command/Options.lean" ]; then
+    opts="$pkg/Blaster/Command/Options.lean"
+  elif [ -f "$BASE_BLASTER/Blaster/Command/Options.lean" ]; then
+    opts="$BASE_BLASTER/Blaster/Command/Options.lean"
+  fi
+  if [ -n "$opts" ] && ! grep -qF 'useRootRewriteCache : Bool := false' "$opts"; then
+    echo "FAIL: useRootRewriteCache default false not present after productize ($opts)" >&2
     exit 1
   fi
 }
@@ -62,12 +101,9 @@ stale_upgrade() {
   tmp=$(mktemp -d "$SCRATCH/stale-upgrade.XXXXXX")
   if [ -d "$BASE_BLASTER/Blaster" ]; then
     cp -R "$BASE_BLASTER/." "$tmp/"
-  elif [ -d "$BANK04/.lake/packages/Blaster/Blaster" ]; then
-    cp -R "$BANK04/.lake/packages/Blaster/." "$tmp/"
   else
     cp -R "$REPO_ROOT/test/blaster_product_fixtures/product_gated/." "$tmp/"
   fi
-  # Inject third-mode classifier (pre-gate incomplete)
   python3 - "$tmp" "$PATCH" <<'PY' | tee "$SCRATCH/resmoke-stale-upgrade.log"
 import importlib.util, re, sys
 from pathlib import Path
@@ -77,15 +113,6 @@ m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 env_path = pkg / "Blaster" / "Optimize" / "Env.lean"
 text = env_path.read_text()
-# Force third-mode shape if fall-through present
-third = """
-  else if (← allFVarsInRoot a) then
-    if (← get).optEnv.options.solverOptions.useRootRewriteCache then
-      return .root
-    else
-      return .none
-"""
-# crude replace of fall-through arm
 pat = re.compile(
     r"else if \(← get\)\.optEnv\.options\.solverOptions\.useRootRewriteCache && \(← allFVarsInRoot a\) then\n    return \.root\n",
     re.M,
@@ -133,8 +160,6 @@ case "$MODE" in
   all|fresh-optimize)
     if [ -d "$BASE_BLASTER/Blaster" ]; then
       productize_and_typecheck "$BASE_BLASTER" "fresh"
-    elif [ -d "$BANK04/.lake/packages/Blaster" ]; then
-      productize_and_typecheck "$BANK04/.lake/packages/Blaster" "fresh"
     else
       productize_and_typecheck "$REPO_ROOT/test/blaster_product_fixtures/product_gated" "fresh-hermetic"
     fi

@@ -1,4 +1,4 @@
-.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-nix test-blaster-smoke-strict test-blaster-smoke-strict-nix test-blaster-ctf-strict test-blaster-ctf-nix test-blaster-ctf-prep-cek-nix test-blaster-ctf-prep-cek-legacy-list-nix test-blaster-ctf-01-nix test-blaster-ctf-02-nix test-blaster-ctf-03-nix test-blaster-ctf-04-nix test-blaster-ctf-05-nix test-blaster-ctf-06-nix test-blaster-ctf-07-nix test-blaster-ctf-08-nix test-blaster-ctf-09-nix test-blaster-ctf-10-nix test-blaster-bank-00-nix test-blaster-bank-01-nix test-blaster-bank-02-nix test-blaster-bank-03-nix test-blaster-bank-04-nix test-blaster-bank-05-nix test-blaster-bank-06-nix test-blaster-bank-07-nix test-blaster-bank-08-nix test-blaster-bank-09-nix test-blaster-bank-10-nix test-blaster-bank-11-nix test-blaster-bank-12-nix test-blaster-bank-13-nix test-blaster-ctf-obligations test-blaster-ctf-obligations-nix test-blaster-ctf-optimize test-blaster-ctf-optimize-nix test-blaster-ctf-driver test-blaster-manifest-runner test-blaster-manifest-validator test-blaster-product-optimize test-blaster-product-integrity-structural test-blaster-axiom-allowlist test-blaster-residual-bridges test-blaster-product-path-demo test-blaster-resmoke-baseline test-blaster-print-axioms audit-cardano-ctf audit-cardano-ctf-upstream compare-ctf06-aiken test-compare-ctf06-aiken compile-aiken-refs test-equivalence compile-examples
+.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-nix test-blaster-smoke-strict test-blaster-smoke-strict-nix test-blaster-ctf-strict test-blaster-ctf-nix test-blaster-ctf-prep-cek-nix test-blaster-ctf-prep-cek-legacy-list-nix test-blaster-ctf-01-nix test-blaster-ctf-02-nix test-blaster-ctf-03-nix test-blaster-ctf-04-nix test-blaster-ctf-05-nix test-blaster-ctf-06-nix test-blaster-ctf-07-nix test-blaster-ctf-08-nix test-blaster-ctf-09-nix test-blaster-ctf-10-nix test-blaster-bank-00-nix test-blaster-bank-01-nix test-blaster-bank-02-nix test-blaster-bank-03-nix test-blaster-bank-04-nix test-blaster-bank-05-nix test-blaster-bank-06-nix test-blaster-bank-07-nix test-blaster-bank-08-nix test-blaster-bank-09-nix test-blaster-bank-10-nix test-blaster-bank-11-nix test-blaster-bank-12-nix test-blaster-bank-13-nix test-blaster-ctf-obligations test-blaster-ctf-obligations-nix test-blaster-ctf-optimize test-blaster-ctf-optimize-nix test-blaster-ctf-driver test-blaster-manifest-runner test-blaster-manifest-validator test-blaster-product-optimize test-blaster-product-integrity-structural test-blaster-axiom-allowlist test-blaster-residual-bridges test-blaster-product-path-demo test-blaster-resmoke-baseline test-blaster-print-axioms blaster-status test-blaster-status test-blaster-pin-fidelity test-blaster-direct-matrix-nix audit-cardano-ctf audit-cardano-ctf-upstream compare-ctf06-aiken test-compare-ctf06-aiken compile-aiken-refs test-equivalence compile-examples
 
 # Default target
 help: ## Show this help message
@@ -463,6 +463,18 @@ test-blaster-print-axioms: ## TCB: structural allowlist + optional Lake #print a
 
 test-blaster-resmoke-baseline: ## Product re-smoke: productize + typecheck + stale-upgrade (theorems opt-in)
 	@./scripts/resmoke_blaster_product_baseline.sh
+
+blaster-status: ## Regenerate machine-derived lode/BLASTER_STATUS.{json,md}
+	@python3 ./scripts/blaster_status.py --write
+
+test-blaster-status: ## Status registry + anti-fake-close + vacuity + drift
+	@./scripts/test_blaster_status.sh
+
+test-blaster-pin-fidelity: ## Structural pin-field ledger for residual deep-pins
+	@python3 ./scripts/blaster_pin_fidelity.py --write --check
+
+test-blaster-direct-matrix-nix: ## Revalidate 17 direct fixtures; write evidence receipts
+	@./scripts/test_blaster_direct_matrix.sh
 
 test-blaster-axiom-allowlist: ## Fail if deep-pin/product finals use blaster/sorry/axiom closers
 	@python3 ./scripts/check_blaster_axiom_allowlist.py --self-test

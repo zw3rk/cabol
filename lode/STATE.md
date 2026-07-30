@@ -41,6 +41,11 @@
 > Bank-09 has pattern kernel refinement
 > (`test/blaster_bank09_deep_pin/Refinement.lean`) — **not** Make product-closed.
 >
+> **Status registry (machine-derived):** `lode/BLASTER_STATUS.{json,md}` via
+> `make blaster-status` / `make test-blaster-status`. `productClosed` is derived
+> only (anti-fake-close: residual pins without universal lift cannot close;
+> vacuous models cannot close). Do not hand-edit status tables.
+>
 > **Product re-smoke baseline (2026-07-30):** dual-path honesty retained;
 > “subject to re-smoke” caveat **retired** for CTF-01 + bank-00 under
 > product landings (root-cache default **false**).
