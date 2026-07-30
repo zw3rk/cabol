@@ -73,8 +73,24 @@ Not short-timeout. Fixture PROCEDURE kept on (3) (closer to theorem + ctf-04).
 `cases inputValue/outputValue` along OCCURS VALUE-POLICIES/TOKENS (bank-06
 style) **timed out 1200s with 0 Valid** (search-space explosion). Do not
 re-land unconditional multi-policy value case-splits without a narrower
-residual bridge. Open for targeted residual CEK bridge on
-`sum-*-value-at-script` multi-policy / datum-replace ASSERT path.
+residual bridge.
+
+**ctf-06 isolation matrix (2026-07-30, measured, SCRATCH logs):**
+
+| Shape | Solver t | Result |
+|-------|----------|--------|
+| ctf-04 clone (no junk hyps/proc, HAS-VALUE) | 10 | 3 Valid + unsolved |
+| ctf-04 clone (no junk) | **60** | **4 Valid, EXIT 0** |
+| + junk theorem hyps only (ctf-04 proc, ±HAS-VALUE) | 60 | **68 Valid / 1 Falsified** |
+| full junk hyps+proc (HEAD) | 10 or 60 | **68 Valid / 1 Falsified** |
+
+Conclusion: ADA-only tipjar residual path is sound at solver timeout **60s**
+(matches product-closed ctf-04). **Junk CONTAINING ASSET hyps force multi-policy
+Values** and residual CEK rejects under those models even when PROCEDURE does
+not walk junk (residual↔hyp multi-policy fidelity). Not a short-timeout alone
+once junk is present. Product-close of full token-bloat model needs multi-policy
+residual CEK bridge; weaker claim (drop junk hyps) would product-close at t=60
+but loses defect model — needs explicit approval (R3-like).
 
 **Phase C/D open:** bank-09 `Lift.lean` hyps→model **proved**; pinned→original
 universal lift **OPEN** (2nd measured attempt 2026-07-30: residual congruence
