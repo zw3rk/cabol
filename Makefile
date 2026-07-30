@@ -412,8 +412,9 @@ test-blaster-bank-12-nix: ## Run bank-12 focused Blaster proof gate with local C
 	@BLASTER_CTF_CASES=bank-12-free-pass \
 	 $(MAKE) test-blaster-ctf-prep-cek-nix
 
-test-blaster-bank-13-nix: ## Run bank-13 focused Blaster proof gate with local CEK/proof fast paths
+test-blaster-bank-13-nix: ## Run bank-13 focused Blaster proof gate (measured ~2700s Theorems; 3600s lake cap)
 	@BLASTER_CTF_CASES=bank-13-almost-there \
+	 BLASTER_LAKE_TIMEOUT_SECONDS=$${BLASTER_LAKE_TIMEOUT_SECONDS:-3600} \
 	 $(MAKE) test-blaster-ctf-prep-cek-nix
 
 test-blaster-ctf-obligations: ## Build CTF Blaster Spec/Obligations; set BLASTER_CTF_CASES/WORKDIR for focused runs
