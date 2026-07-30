@@ -46,8 +46,9 @@ Final pattern goals must not depend on `blasterProven` or `sorryAx`
 (allowlist + `scripts/check_blaster_print_axioms.sh`). Product **bvar soft
 path** default: `isGenericParam` → `false` on `Expr.bvar` (residual CEK);
 fail-loud is diagnostics-only. Pin audit: `lode/BLASTER_PIN_AUDIT.md`.
-Bank-09 pattern refinement: `test/blaster_bank09_deep_pin/Refinement.lean`
-(not Make product-closed).
+Bank-09: hyps→model in `Lift.lean` (proved); pinned→original universal lift
+**OPEN**; pattern Refinement residual↔model only. Machine status:
+`lode/BLASTER_STATUS.md` / `make test-blaster-status` (anti-fake-close).
 
 
 > **HISTORICAL (superseded 2026-07-30 by pattern-closed matrix above).**

@@ -32,10 +32,17 @@ Generated `Obligations` source hypotheses for
 cabolBoolHolds (lessThanEqualsInteger 0 (account_balance_after of bank redeemer))
 ```
 
-That antecedent is the deep-pin model `0 ≤ balAfter`. Pattern `bank09_deep_prop_spec`
-is residual ↔ model under the pin (Iff). Kernel refinement lives in
-`test/blaster_bank09_deep_pin/Refinement.lean` (pattern-only; **not** Make product-closed
-until Obligations wiring lands).
+That antecedent is the deep-pin model `0 ≤ balAfter`.
+
+| Step | Module | Status |
+|------|--------|--------|
+| hyps → model | `Lift.lean` `bank09_hyps_to_deep_model` | **proved** |
+| model ↔ pinned residual | `PropSpecDeep.lean` `bank09_deep_prop_spec` | **proved** |
+| pinned residual → original residual(ctx) | `bank09_pinned_to_original` / universal lift | **OPEN** |
+
+Pattern-only residual↔model is **not** product-close. Anti-fake-close
+(`scripts/blaster_status.py`) refuses `productClosed` until universal lift + Valid
+product receipt. Machine status: `lode/BLASTER_STATUS.md`.
 
 ## Closers
 
