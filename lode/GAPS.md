@@ -116,16 +116,16 @@ universal lift still **OPEN**. **Approach 3 O4 GREEN:** product residual
 pin-shaped context (`LiftKernel.lean`; log `SCRATCH/bank09-o4/o4-valid.log`).
 **Approach 3 O1 GREEN:** `LiftObs.lean` extracts structure counts + model leaf
 from Obligations under full hyps (typecheck log `SCRATCH/bank09-o1/liftobs-build6.log`).
-**O5.1 FAIL:** free-leaf product pin-kernel blaster hung >20m (O4 closed
-instance Valid@~13s); product `spendingInputs` residual does not collapse free
-leaves the way deep-pin prep does. **O5.2 GREEN:** deep pin Term list =
-`spendingInputs` of pin ctx by `rfl` (`LiftEq.lean`). O4/O1/O5.2 are not
-product-closed. **O5 OPEN** (prep-correctness product↔deep Halt, or obs-
-preserving CEK congruence under O1) still required before
-`bank09_pinned_to_original`.
-**Leave bank-09 pattern-closed** until full O5 lands. Residual banks
-01/04/05/07/08 same; bank-10 model non-vacuous, no lift/wire. Direct open:
-ctf-06 Falsified; ctf-08 ~575V/1U; ctf-10 timeout@3600s.
+**O5.1 FAIL:** free-leaf product pin-kernel blaster hung >20m.
+**O5.2 GREEN:** deep pin Term = `spendingInputs` pin ctx (`rfl`).
+**O5.8 FAIL:** constructive collapse of product residual at free-leaf pin —
+`simp` no progress; product residual ≠ deep-pin residual shape. PreparedDeep
+under product PreProcess aborts (exit 134) — cannot co-host deep+product prep
+in productize Lake.
+**Phase D leave (2026-07-31):** bank-09 **pattern-closed only**; no
+`bank09_pinned_to_original`; do not product-wire. Residual banks 01/04/05/07/08
+same; bank-10 model non-vacuous, no lift/wire. Direct open: ctf-06 Falsified;
+ctf-08 ~575V/1U; ctf-10 timeout@3600s.
 
 **SMT opacity fix (2026-07-30):** `BLASTER_LAKE_SMT_COMPAT` no longer marks
 TxCert/Delegatee/DRep/Voter/ProposalProcedure/GovernanceActionId as opaque.

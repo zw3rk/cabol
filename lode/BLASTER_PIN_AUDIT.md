@@ -42,8 +42,10 @@ That antecedent is the deep-pin model `0 ≤ balAfter`.
 | product residual @ closed pin (O4) | `LiftKernel.lean` `bank09_product_kernel_at_canon` | **proved** (blasterProven) |
 | deep pin Term = spendingInputs (O5.2) | `LiftEq.lean` `bank09_deep_pin_eq_spendingInputs` | **proved** (`rfl`) |
 | free-leaf product pin-kernel (O5.1) | — | **FAIL** (hang >20m) |
-| prep-correctness / obs CEK congruence (O5) | — | **OPEN** |
-| pinned residual → original residual(ctx) | `bank09_pinned_to_original` / universal lift | **OPEN** (needs O5) |
+| constructive product residual collapse (O5.8) | — | **FAIL** (simp no progress) |
+| prep co-host deep+product under productize | — | **FAIL** (PreparedDeep exit 134) |
+| prep-correctness / obs CEK congruence (O5) | — | **OPEN** (blocked) |
+| pinned residual → original residual(ctx) | `bank09_pinned_to_original` / universal lift | **OPEN** — **leave pattern-closed** |
 
 **Measured blocker (2026-07-30):** product residual is
 `applied_bank_09_twin_bank_double_satisfaction_defect.prop` via symbolic

@@ -147,9 +147,15 @@ observation quotient.
 - **O5.2 GREEN (measured):** `LiftEq.lean` `bank09_deep_pin_eq_spendingInputs`
   — deep pin Term list `=` `spendingInputs` of pin ctx by `rfl`. Half of a
   prep-correctness bridge; **not** Halt transfer (prep specializations differ).
-- **O5 OPEN:** obs-preserving CEK congruence, prep-correctness
-  product.prop(pin)↔deep.prop(leaves), or constructive product residual
-  collapse under O1 obs still required before `bank09_pinned_to_original`.
-- Until full O5 lands, keep pattern-closed; do not product-wire;
-  anti-fake-close stays red.
+- **O5.8 FAIL (measured):** constructive structure-collapse of
+  `product.prop (bank09MkPinCtx leaves)` under model — `simp` made no
+  progress (product `spendingInputs` residual is not deep-pin-shaped).
+  PreparedDeep under product PreProcess aborts (exit 134) during specialized
+  CEK prep — cannot co-host deep+product residuals in productize Lake.
+- **Phase D leave (2026-07-31):** bank-09 remains **pattern-closed only**.
+  Measured O5 Halt-transfer approaches (free-leaf blaster hang, constructive
+  collapse no-progress, prep co-host crash) do not yield
+  `bank09_pinned_to_original`. Do not product-wire; anti-fake-close red.
+  Future O5 needs prep-correctness TCB lemma or generator residual that
+  collapses under product path without fake-close.
 -/
