@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-07-30T19:34:40Z",
+  "generatedAt": "2026-07-30T21:08:13Z",
   "corpusSize": 24,
   "productClosedCount": 14,
   "fixtures": [
@@ -121,7 +121,7 @@
     {
       "id": "ctf-08-lending",
       "cabol": "test/contracts/ctf_08_lending_missing_borrower_payment_defect.cabol",
-      "cabolHash": "45c2477bf6a82dc37ad1a6beffd96698e4d13fd46049e5453353bf6934aee760",
+      "cabolHash": "8095961544b5dfe101648d38c72f1eaf2ffabfae24206ef9f10582ec20100950",
       "productPath": "direct",
       "fidelity": "exact",
       "result": "error",
@@ -345,7 +345,7 @@
       "status": "pattern-closed",
       "universalLift": false,
       "vacuousModel": false,
-      "pinHash": "215ba8a0e199ccf805eda212b4997e1ba58b4accc58e7b1b399204c11c13bbc6",
+      "pinHash": "6e84c91c759b522057f12aac99f409fb5e771bf31d9e7aa4f9410418b3340ab0",
       "wallClockSeconds": null,
       "evidenceDigest": null,
       "openReasons": [
