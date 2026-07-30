@@ -86,6 +86,11 @@ closes ADA-only at t=60 but loses token-bloat defect — R3 needs approval).
 value walks under theorem hyps (or pin multi-policy structure without fake-
 close), not more blind case-splits.
 
+**Value-list length split probe (2026-07-31, REVERTED):** generator
+`cases inputValue/outputValue` length 0/1/2 after record split (OCCURS
+VALUE-POLICIES ≥ 2) → **0 Valid / 1 unsolved** (~2 min) — regression vs
+68V/1F baseline. Do not re-land; closed multi-policy Halt remains Valid.
+
 **Phase C/D (2026-07-31):** bank-09 hyps→model **proved**; pinned→original
 universal lift still **OPEN**. **Approach 3 O4 GREEN:** product residual
 `isSuccessful (product.prop bank09CanonCtx)` Valid via blaster@120s on closed
