@@ -33,8 +33,10 @@ TxCert/Delegatee/DRep/Voter/ProposalProcedure/GovernanceActionId as opaque.
 Opaque sorts declare no constructor testors; match patterns emit `is-Ctor` →
 `unknown constant is-…TxCertRegStaking` / `is-…CommitteeVoter` (ctf-02). After
 fix: SMT unknown-constant **cleared**; ctf-02 reaches `blaster` and leaves
-**unsolved goals** (tactic timeout / residual size) — still not product-closed.
-Regression gate: re-smoke ctf-01/bank-00 after this change.
+**unsolved goals** on CEK residual (`NonEmptyEnvironment` / DBI frames) — still
+not product-closed. Measured probe `blaster (timeout: 60)` same unsolved (not
+short-timeout alone). Next: residual prep/collapse for vesting, not blind
+timeout. Regression: ctf-01 re-smoked **Valid** after opaque-list shrink.
 
 ## 2026-07-30 Pattern-closed residual corpus (not product-closed)
 
