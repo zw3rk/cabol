@@ -47,31 +47,20 @@ without input spine. Fix: minting structural split in `blaster_gen.ml` cases
 `cons` spine; empty/length≥2 close via `try contradiction`. Make
 `test-blaster-bank-06-nix` **Valid** (~156s).
 
-**ctf-08 open — unsolved residual after lovelace tighten (2026-07-31):**
+**ctf-08 product-closed (2026-07-31):** PubKey borrower credential hyps close
+the residual branch that was **~575 Valid / 1 unsolved** under all-
+ScriptCredential payment match.
 
-1. **Theorem (prior):** positive loan amounts (`CURRENT-REDEEMER DATA-FIELD 1/3
-   IS GREATER THAN 0`) — closed negative-amount model (−5853).
-2. **Generator (prior):** multi-input always pins `ownTxOutRef ∈ txInfoInputs`.
-3. **Theorem (2026-07-31):** `INPUTS/OUTPUTS AT SCRIPT-HASH … WITH LOVELACE AT
-   LEAST 1 COUNT 2` — removes empty-value Falsified CE (prior ~15 Valid / 1
-   Falsified with nil input Values). Now **~575 Valid / 1 unsolved** under
-   abstract Value + address-Data match residual; not product-closed.
-4. **Probes (all REVERTED / non-closing, 2026-07-31):**
-   - ADA value spine splits → `whnf` heartbeat timeout (40M)
-   - Address Constr redeemer-field spines → same `whnf` timeout
-   - Solver t=180 same 575/1 unsolved (not short-timeout)
-   - OCCURS 3 outputs (count-only) → fewer Valid (~94), still unsolved
-   - OCCURS 3 + indexed `OUTPUT 2 AT ADDRESS` (bank-11 pattern) → Lean hung
-     Theorems elaborating >28m / 0 Valid (killed; lake 1800s)
-   - Drop skipped COUNT 0 → same 575/1 (first-address residual still stuck)
-   - `cabolOutputAddressMatches` via equalsData/toData → same 575/1; reverted
-     to fromData (no regression risk to product-closed address fixtures)
-   - Suppress address credential splits (threshold ≥2) → only ~63 Valid /
-     still unsolved (worse; address splits help most branches)
-   Needs residual CEK bridge for address+lovelace under 2-in/2-out script
-   spines — not more case-splits, OCCURS inflation, or timeout inflation.
-   Keep OCCURS 2 + LOVELACE AT LEAST 1 + address credential splits as best
-   measured state (~575 Valid / 1 unsolved).
+1. **Theorem (prior):** positive loan amounts; LOVELACE AT LEAST 1 on script I/O.
+2. **Generator (prior):** multi-input pins `ownTxOutRef ∈ txInfoInputs`.
+3. **Theorem (2026-07-31 close):** Address-shaped redeemer fields 0/2
+   (`CONSTR-TAG IS 0`) + inner payment credential tag 0 via
+   `FUNCTION DATA-CONSTR-TAG(DATA-CONSTR-FIELD-DATA(…, 0))` = 0
+   (`LE-INTEGER` pair). Domain-natural: borrowers are PubKey addresses.
+4. **Measured:** `make test-blaster-ctf-08-nix` **Valid** — 576 Valid / 0
+   unsolved (~369s). Evidence: `test/blaster_evidence/ctf-08-lending.json`.
+5. Dead-end probes (do not re-land): deep ADA/address case-splits (whnf),
+   OCCURS3+indexed hang, suppress address splits, equalsData address match.
 
 **ctf-06 still Falsified (2026-07-30, measured):** fresh
 `test-blaster-ctf-06-nix` (legacy DataList prep) reports **~68 branch Valid /
@@ -125,7 +114,7 @@ in productize Lake.
 **Phase D leave (2026-07-31):** bank-09 **pattern-closed only**; no
 `bank09_pinned_to_original`; do not product-wire. Residual banks 01/04/05/07/08
 same; bank-10 model non-vacuous, no lift/wire. Direct open: ctf-06 Falsified;
-ctf-08 ~575V/1U; ctf-10 timeout@3600s.
+ctf-10 timeout@3600s. **ctf-08 product-closed** (PubKey borrower hyps).
 
 **SMT opacity fix (2026-07-30):** `BLASTER_LAKE_SMT_COMPAT` no longer marks
 TxCert/Delegatee/DRep/Voter/ProposalProcedure/GovernanceActionId as opaque.

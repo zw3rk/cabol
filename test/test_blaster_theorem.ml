@@ -15744,7 +15744,12 @@ let test_generated_ctf08_theorem_pins_own_input_in_multi_input_spine _ =
   assert_contains lean
     "CURRENT-REDEEMER DATA-FIELD 1 IS GREATER THAN 0";
   assert_contains lean
-    "CURRENT-REDEEMER DATA-FIELD 3 IS GREATER THAN 0"
+    "CURRENT-REDEEMER DATA-FIELD 3 IS GREATER THAN 0";
+  (* Domain-natural PubKey borrower credentials close all-ScriptCredential residual. *)
+  assert_contains lean "CURRENT-REDEEMER DATA-FIELD 0 CONSTR-TAG IS 0";
+  assert_contains lean "CURRENT-REDEEMER DATA-FIELD 2 CONSTR-TAG IS 0";
+  assert_contains lean "DATA-CONSTR-TAG";
+  assert_contains lean "DATA-CONSTR-FIELD-DATA"
 
 let test_generated_bank00_theorem_projects_indexed_output_slots _ =
   let source_path =

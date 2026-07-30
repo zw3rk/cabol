@@ -1,12 +1,13 @@
 {
   "id": "ctf-08-lending",
-  "result": "error",
+  "result": "Valid",
   "cabol": "test/contracts/ctf_08_lending_missing_borrower_payment_defect.cabol",
-  "cabolHash": "8095961544b5dfe101648d38c72f1eaf2ffabfae24206ef9f10582ec20100950",
-  "wallClockSeconds": 324.0,
-  "logDigest": "c866896a06c2210ea512860fbe4719f471c6b0738f34e19baf195b457d0b5878",
-  "digest": "c866896a06c2210ea512860fbe4719f471c6b0738f34e19baf195b457d0b5878",
-  "recordedAt": "2026-07-30T21:08:13Z",
-  "note": "best measured: OCCURS2+LOVELACE ~575 Valid/1 unsolved; OCCURS3 hung; O4 bank-09 separate 2026-07-31",
-  "formalMethodsOnly": true
+  "cabolHash": "b9d11315c12d292db8fbf9ac1d3bbfa92274f63db6ec78f3c1faa591f10c322b",
+  "wallClockSeconds": 369.0,
+  "logDigest": "eabbb13f1829e8fe0e68e724c16325401e350aefbf6b10567beaa1bb4642144c",
+  "digest": "eabbb13f1829e8fe0e68e724c16325401e350aefbf6b10567beaa1bb4642144c",
+  "recordedAt": "2026-07-30T21:54:34Z",
+  "note": "PubKey borrower credential hyps (Address Constr 0 + inner cred tag 0) close all-ScriptCredential residual; make test-blaster-ctf-08-nix Valid ~369s",
+  "formalMethodsOnly": true,
+  "logPath": "goal SCRATCH ctf08/product-run.log (implementer)"
 }

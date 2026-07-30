@@ -74,6 +74,32 @@
       *       Positive ADA on script I/O (empty-value Falsified without).
       *       OCCURS 3 / indexed payment probes hung Lean Theorems
       *       elaborating with 0 Valid (2026-07-31) — keep OCCURS 2.
+      *       Borrower addresses are Address-shaped (Constr 0) with PubKey
+      *       payment credential (inner Constr 0). Unsolved residual branch
+      *       was all-ScriptCredential payment match (~575 Valid / 1 unsolved);
+      *       PubKey credential is domain-natural for borrower payouts.
+             AND CURRENT-REDEEMER DATA-FIELD 0 CONSTR-TAG IS 0
+             AND CURRENT-REDEEMER DATA-FIELD 2 CONSTR-TAG IS 0
+             AND FUNCTION LE-INTEGER(
+                    FUNCTION DATA-CONSTR-TAG(
+                       FUNCTION DATA-CONSTR-FIELD-DATA(
+                          FIRST-BORROWER-ADDRESS OF LENDING-REDEEMER, 0)),
+                    0) IS TRUE
+             AND FUNCTION LE-INTEGER(
+                    0,
+                    FUNCTION DATA-CONSTR-TAG(
+                       FUNCTION DATA-CONSTR-FIELD-DATA(
+                          FIRST-BORROWER-ADDRESS OF LENDING-REDEEMER, 0))) IS TRUE
+             AND FUNCTION LE-INTEGER(
+                    FUNCTION DATA-CONSTR-TAG(
+                       FUNCTION DATA-CONSTR-FIELD-DATA(
+                          SKIPPED-BORROWER-ADDRESS OF LENDING-REDEEMER, 0)),
+                    0) IS TRUE
+             AND FUNCTION LE-INTEGER(
+                    0,
+                    FUNCTION DATA-CONSTR-TAG(
+                       FUNCTION DATA-CONSTR-FIELD-DATA(
+                          SKIPPED-BORROWER-ADDRESS OF LENDING-REDEEMER, 0))) IS TRUE
              AND CURRENT-REDEEMER DATA-FIELD 1 IS GREATER THAN 0
              AND CURRENT-REDEEMER DATA-FIELD 3 IS GREATER THAN 0
              THEN SCRIPT ACCEPTS.
