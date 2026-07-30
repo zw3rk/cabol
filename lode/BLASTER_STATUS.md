@@ -1,9 +1,9 @@
 # Blaster fixture status (machine-derived)
 
-Generated: `2026-07-30T12:46:42Z` — **do not hand-edit**.
+Generated: `2026-07-30T13:47:29Z` — **do not hand-edit**.
 Regenerate: `make blaster-status` / `python3 scripts/blaster_status.py --write`.
 
-Corpus: **24** fixtures; **product-closed: 12**.
+Corpus: **24** fixtures; **product-closed: 13**.
 
 Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.
 
@@ -15,7 +15,7 @@ Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.
 | `ctf-04-tipjar` | direct | exact | Valid | yes | product-closed |
 | `ctf-05-purchase-offer` | direct | exact | Valid | yes | product-closed |
 | `ctf-06-tipjar-v2` | direct | exact | Falsified | no | unverified |
-| `ctf-07-multisig-treasury-v2` | direct | exact | timeout | no | unverified |
+| `ctf-07-multisig-treasury-v2` | direct | exact | Valid | yes | product-closed |
 | `ctf-08-lending` | direct | exact | Falsified | no | unverified |
 | `ctf-09-multisig-treasury-v3` | direct | exact | Valid | yes | product-closed |
 | `ctf-10-king-of-cardano` | direct | exact | timeout | no | unverified |
@@ -38,7 +38,6 @@ Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.
 
 - `ctf-02-vesting`: result=error
 - `ctf-06-tipjar-v2`: result=Falsified
-- `ctf-07-multisig-treasury-v2`: result=timeout
 - `ctf-08-lending`: result=Falsified
 - `ctf-10-king-of-cardano`: result=timeout
 - `bank-01-deposit`: no universal_lift (anti-fake-close), result=not-run, no evidence digest

@@ -342,8 +342,9 @@ test-blaster-ctf-06-nix: ## Prove CTF-06 with legacy DataList CEK prep plus loca
 	@BLASTER_CTF_CASES=ctf-06-tipjar-v2 \
 	 $(MAKE) test-blaster-ctf-prep-cek-legacy-list-nix
 
-test-blaster-ctf-07-nix: ## Prove CTF-07 with legacy DataList CEK prep plus local proof fast paths
+test-blaster-ctf-07-nix: ## Prove CTF-07 with legacy DataList CEK prep (measured ~3600s Theorems)
 	@BLASTER_CTF_CASES=ctf-07-multisig-treasury-v2 \
+	 BLASTER_LAKE_TIMEOUT_SECONDS=$${BLASTER_LAKE_TIMEOUT_SECONDS:-3600} \
 	 $(MAKE) test-blaster-ctf-prep-cek-legacy-list-nix
 
 test-blaster-ctf-08-nix: ## Prove CTF-08 with local Blaster CEK/proof fast paths
