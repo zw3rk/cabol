@@ -87,6 +87,53 @@ if grep -qE 'set_option maxHeartbeats 0' "$REPO_ROOT/src/blaster_gen.ml"; then
 fi
 echo "ok: blaster_gen finite heartbeats"
 
+echo "== deep-pin maxHeartbeats policy (allowlisted exemption) =="
+# Product generator forbids maxHeartbeats 0. Hand deep-pin modules may use 0 for
+# heavy native_decide/simp residual collapse; that is an explicit allowlisted
+# exemption asserted here (not silent drift). Generator policy remains finite-only.
+python3 - "$REPO_ROOT" <<'PY' | tee "$SCRATCH/deep-pin-heartbeats.log"
+from pathlib import Path
+import re
+import sys
+root = Path(sys.argv[1])
+pat = re.compile(r"set_option\s+maxHeartbeats\s+(\d+)")
+deep = list(root.glob("test/blaster_*_deep_pin/**/*.lean"))
+product = list(root.glob("test/blaster_product_path/**/*.lean"))
+files = deep + product
+if not deep:
+    print("FAIL: no deep-pin lean files found", file=sys.stderr)
+    sys.exit(1)
+unbounded_allowlist = set()
+finite = []
+unknown = []
+for f in files:
+    text = f.read_text(encoding="utf-8")
+    for m in pat.finditer(text):
+        val = int(m.group(1))
+        rel = str(f.relative_to(root))
+        if val == 0:
+            if "deep_pin" not in rel:
+                unknown.append(f"{rel}: maxHeartbeats 0 outside deep_pin (not allowlisted)")
+            else:
+                unbounded_allowlist.add(rel)
+        elif val > 0:
+            finite.append((rel, val))
+        else:
+            unknown.append(f"{rel}: negative maxHeartbeats")
+if unknown:
+    print("FAIL deep-pin heartbeats policy:", file=sys.stderr)
+    for u in unknown:
+        print(f"  {u}", file=sys.stderr)
+    sys.exit(1)
+print(
+    f"ok: deep-pin maxHeartbeats policy — "
+    f"{len(unbounded_allowlist)} allowlisted deep-pin files with 0; "
+    f"{len(finite)} finite caps (product_path / other)"
+)
+for rel in sorted(unbounded_allowlist):
+    print(f"  allowlist-exemption: {rel} maxHeartbeats 0")
+PY
+
 echo "== runner refuses unbounded lake without opt-in =="
 if ! grep -qF 'BLASTER_ALLOW_UNBOUNDED_LAKE' "$REPO_ROOT/scripts/run_blaster_manifest.sh"; then
   echo "FAIL: runner missing BLASTER_ALLOW_UNBOUNDED_LAKE hard-error path" >&2

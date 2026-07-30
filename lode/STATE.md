@@ -34,12 +34,15 @@
 > notes.
 >
 > **Pattern-closed residual set:**
-> bank-01,04,05,07,08,09,10 under `test/blaster_bank{…}_deep_pin/`.
+> bank-01,04,05,07,08,09 under `test/blaster_bank{…}_deep_pin/`.
+> **bank-10** is **pattern-placeholder** only (model `True` / vacuous identity) —
+> not a faithful Obligations→model refinement target.
 > Product-closed residual set: **{}** until generator/Make wiring lands.
 >
-> Previously product-Valid (generated Theorems path, subject to re-smoke after
-> product landings): bank-00,02,03,06,11,12,13; CTF-01..10 (historical evidence;
-> root-cache ON was known to Falsify CTF-01/bank-00 — default remains off).
+> Previously product-Valid (generated Theorems path; re-smoke evidence dated
+> in this file under "Product re-smoke baseline" when present): bank-00,02,03,
+> 06,11,12,13; CTF-01..10 (historical evidence; root-cache ON was known to
+> Falsify CTF-01/bank-00 — default remains **false**).
 
 **Snapshot:** 85 example contracts total, including 52 under
 `examples/complex/`; 355 unit/regression `.cabol` contracts under

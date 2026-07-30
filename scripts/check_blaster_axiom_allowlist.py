@@ -7,9 +7,10 @@ the product theorem modules.
 
 Live `#print axioms` under Lake is optional (see --olean-print when available).
 
-Allowlist policy (product finals):
-  - no `blaster (` / `blaster\n` tactic in deep_goal / model_smoke / demo_goal
-  - no `sorry` / `admit` / bare `axiom ` declarations in those modules
+Allowlist policy (product / pattern finals):
+  - no bare `blaster` tactic (with or without `(`) after comment strip, except
+    documented NC modules that may only use `blaster … (solve-result: 2)`
+  - no `sorry` / `admit` / bare `axiom ` declarations
   - prop_spec Iff may use decide/native_decide; document TCB separately
 
 Exit 0 if clean, 1 if violations.
@@ -19,85 +20,242 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 
-FORBIDDEN_TACTIC = re.compile(r"\bblaster\s*\(")
+# Bare tactic use: `blaster` as a word (with or without following `(`).
+FORBIDDEN_BLASTER = re.compile(r"\bblaster\b")
+# NC-allowed form: blaster (…) that includes solve-result: 2 (expect non-Valid).
+NC_BLASTER_OK = re.compile(
+    r"\bblaster\b(?:(?!\bblaster\b).)*?\(solve-result:\s*2\)",
+    re.S,
+)
 SORRY = re.compile(r"^\s*(sorry|admit)\b", re.M)
 AXIOM_DECL = re.compile(r"^\s*axiom\s+\w+", re.M)
 
-# Modules whose product finals must not use blaster after prop_spec.
-TARGETS = [
-    "test/blaster_product_path/ProductPathDemo.lean",
-    "test/blaster_bank01_deep_pin/PropSpecDeep.lean",
-    "test/blaster_bank04_deep_pin/PropSpecDeep.lean",
-    "test/blaster_bank05_deep_pin/PropSpecDeep.lean",
-    "test/blaster_bank07_deep_pin/PropSpecDeep.lean",
-    "test/blaster_bank08_deep_pin/PropSpecDeep.lean",
-    "test/blaster_bank09_deep_pin/PropSpecDeep.lean",
-    "test/blaster_bank10_deep_pin/PropSpecDeep.lean",
-    "test/blaster_bank01_deep_pin/TheoremsDeep.lean",
-    "test/blaster_bank04_deep_pin/TheoremsDeep.lean",
-    "test/blaster_bank05_deep_pin/TheoremsDeep.lean",
-    "test/blaster_bank07_deep_pin/TheoremsDeep.lean",
-    "test/blaster_bank08_deep_pin/TheoremsDeep.lean",
-    "test/blaster_bank09_deep_pin/TheoremsDeep.lean",
-    "test/blaster_bank10_deep_pin/TheoremsDeep.lean",
-]
+
+@dataclass(frozen=True)
+class Target:
+    rel: str
+    # If True, any bare/paren blaster fails. If False, only non-NC blaster fails.
+    forbid_all_blaster: bool = True
 
 
-def check_file(path: Path) -> list[str]:
+def _deep_pin_targets() -> list[Target]:
+    banks = ("01", "04", "05", "07", "08", "09", "10")
+    files = (
+        "PinnedConversion.lean",
+        "PreparedDeep.lean",
+        "PropSpecDeep.lean",
+        "PropSpecDeepNC.lean",
+        "TheoremsDeep.lean",
+    )
+    out: list[Target] = []
+    for bank in banks:
+        for fname in files:
+            # PropSpecDeepNC is still a final-ish module: constructive NC only,
+            # no blaster closers (current corpus uses prop_spec counterexamples).
+            out.append(
+                Target(f"test/blaster_bank{bank}_deep_pin/{fname}", True)
+            )
+    return out
+
+
+TARGETS: list[Target] = [
+    Target("test/blaster_product_path/ProductPathDemo.lean", True),
+    # Demo NC may use blaster with solve-result: 2 only (expect undetermined).
+    Target("test/blaster_product_path/ProductPathDemoNC.lean", False),
+] + _deep_pin_targets()
+
+
+def strip_lean_comments(text: str) -> str:
+    """Remove Lean line (`--`) and nested block (`/- … -/`) comments."""
+    out: list[str] = []
+    i = 0
+    n = len(text)
+    block_depth = 0
+    while i < n:
+        if block_depth > 0:
+            if text.startswith("/-", i):
+                block_depth += 1
+                i += 2
+                continue
+            if text.startswith("-/", i):
+                block_depth -= 1
+                i += 2
+                continue
+            i += 1
+            continue
+        if text.startswith("/-", i):
+            block_depth = 1
+            i += 2
+            continue
+        if text.startswith("--", i):
+            nl = text.find("\n", i)
+            if nl < 0:
+                break
+            out.append("\n")
+            i = nl + 1
+            continue
+        out.append(text[i])
+        i += 1
+    return "".join(out)
+
+
+def _line_at(text: str, pos: int) -> str:
+    line_start = text.rfind("\n", 0, pos) + 1
+    line_end = text.find("\n", pos)
+    if line_end < 0:
+        line_end = len(text)
+    return text[line_start:line_end]
+
+
+def check_file(path: Path, forbid_all_blaster: bool = True) -> list[str]:
     if not path.is_file():
         return [f"missing {path}"]
-    text = path.read_text(encoding="utf-8")
+    raw = path.read_text(encoding="utf-8")
+    text = strip_lean_comments(raw)
     errs: list[str] = []
-    # Strip block comments lightly for sorry/axiom; keep blaster check raw.
-    for m in FORBIDDEN_TACTIC.finditer(text):
-        # Allow comments mentioning blaster
-        line_start = text.rfind("\n", 0, m.start()) + 1
-        line = text[line_start : text.find("\n", m.start())]
-        if line.lstrip().startswith("--") or "/-" in line:
+
+    # Collect NC-allowed blaster spans so we can skip those matches.
+    nc_spans: list[tuple[int, int]] = []
+    if not forbid_all_blaster:
+        for m in NC_BLASTER_OK.finditer(text):
+            nc_spans.append((m.start(), m.end()))
+
+    def in_nc(pos: int) -> bool:
+        return any(a <= pos < b for a, b in nc_spans)
+
+    for m in FORBIDDEN_BLASTER.finditer(text):
+        if not forbid_all_blaster and in_nc(m.start()):
             continue
-        errs.append(f"{path}: blaster tactic forbidden in product finals: {line.strip()}")
+        line = _line_at(text, m.start())
+        errs.append(
+            f"{path}: blaster tactic forbidden in product/pattern finals: {line.strip()}"
+        )
     for m in SORRY.finditer(text):
-        errs.append(f"{path}:{text[:m.start()].count(chr(10))+1}: sorry/admit")
+        errs.append(f"{path}:{text[: m.start()].count(chr(10)) + 1}: sorry/admit")
     for m in AXIOM_DECL.finditer(text):
-        errs.append(f"{path}:{text[:m.start()].count(chr(10))+1}: axiom declaration")
+        errs.append(
+            f"{path}:{text[: m.start()].count(chr(10)) + 1}: axiom declaration"
+        )
     return errs
 
 
 def self_test() -> int:
-    """Prove the checker fails on a tautology blaster closer (no hard-coded pass)."""
+    """Prove the checker fails on bare blaster, blaster(, axiom in PinnedConversion;
+    accepts exact; ignores commented blaster; allows NC solve-result: 2 only."""
     import tempfile
 
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
-        # Minimal tree matching one TARGET path
         rel = Path("test/blaster_bank04_deep_pin/PropSpecDeep.lean")
         path = root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
+
+        # 1) Parenthesized blaster must fail
         path.write_text(
             "theorem bank04_deep_goal (h : True) : True := by\n"
             "  blaster (timeout: 10)\n"
         )
-        errs = check_file(path)
-        if not errs:
-            print("FAIL self-test: expected blaster detection", file=sys.stderr)
+        if not check_file(path, forbid_all_blaster=True):
+            print("FAIL self-test: expected blaster ( detection", file=sys.stderr)
             return 1
-        # Clean module must pass
+
+        # 2) Bare blaster (no paren) must fail
+        path.write_text(
+            "theorem bank04_deep_goal (h : True) : True := by\n  blaster\n"
+        )
+        if not check_file(path, forbid_all_blaster=True):
+            print("FAIL self-test: expected bare blaster detection", file=sys.stderr)
+            return 1
+
+        # 3) Clean exact must pass
         path.write_text(
             "theorem bank04_deep_goal (h : True) : True := by\n  exact h\n"
         )
-        errs2 = check_file(path)
+        errs2 = check_file(path, forbid_all_blaster=True)
         if errs2:
             print(f"FAIL self-test clean module: {errs2}", file=sys.stderr)
             return 1
-        # sorry must fail
+
+        # 4) sorry must fail
         path.write_text("theorem t : True := by\n  sorry\n")
-        if not check_file(path):
+        if not check_file(path, forbid_all_blaster=True):
             print("FAIL self-test: expected sorry detection", file=sys.stderr)
             return 1
-    print("ok: axiom allowlist self-test (detects blaster/sorry, accepts exact)")
+
+        # 5) Comment-only blaster must pass (strip comments)
+        path.write_text(
+            "theorem t (h : True) : True := by\n"
+            "  -- blaster (timeout: 10)\n"
+            "  exact h\n"
+            "/- blaster (timeout: 99) -/\n"
+        )
+        if check_file(path, forbid_all_blaster=True):
+            print(
+                "FAIL self-test: commented blaster should be ignored after strip",
+                file=sys.stderr,
+            )
+            return 1
+
+        # 6) axiom in PinnedConversion path must fail
+        pin_rel = Path("test/blaster_bank04_deep_pin/PinnedConversion.lean")
+        pin_path = root / pin_rel
+        pin_path.parent.mkdir(parents=True, exist_ok=True)
+        pin_path.write_text("axiom sneaky : True\ntheorem t : True := sneaky\n")
+        if not check_file(pin_path, forbid_all_blaster=True):
+            print(
+                "FAIL self-test: expected axiom detection in PinnedConversion",
+                file=sys.stderr,
+            )
+            return 1
+
+        # 7) bare axiom-free PinnedConversion passes
+        pin_path.write_text("def pin : Nat := 0\n")
+        if check_file(pin_path, forbid_all_blaster=True):
+            print(
+                "FAIL self-test: clean PinnedConversion should pass",
+                file=sys.stderr,
+            )
+            return 1
+
+        # 8) NC module: solve-result: 2 allowed; bare blaster / solve-result: 1 not
+        nc = root / "nc.lean"
+        nc.write_text(
+            "theorem t : True := by\n"
+            "  blaster (verbose: 1) (timeout: 10) (solve-result: 2)\n"
+        )
+        if check_file(nc, forbid_all_blaster=False):
+            print(
+                "FAIL self-test: NC solve-result: 2 should be allowed",
+                file=sys.stderr,
+            )
+            return 1
+        nc.write_text(
+            "theorem t : True := by\n"
+            "  blaster (verbose: 1) (timeout: 10) (solve-result: 1)\n"
+        )
+        if not check_file(nc, forbid_all_blaster=False):
+            print(
+                "FAIL self-test: NC solve-result: 1 must be forbidden",
+                file=sys.stderr,
+            )
+            return 1
+        nc.write_text("theorem t : True := by\n  blaster\n")
+        if not check_file(nc, forbid_all_blaster=False):
+            print(
+                "FAIL self-test: bare blaster in NC module must be forbidden",
+                file=sys.stderr,
+            )
+            return 1
+
+    print(
+        "ok: axiom allowlist self-test "
+        "(bare blaster, blaster(, comment strip, PinnedConversion axiom, "
+        "NC solve-result:2, exact)"
+    )
     return 0
 
 
@@ -118,14 +276,32 @@ def main() -> int:
         return self_test()
     root: Path = args.repo_root
     all_errs: list[str] = []
-    for rel in TARGETS:
-        all_errs.extend(check_file(root / rel))
+    scanned = 0
+    for t in TARGETS:
+        p = root / t.rel
+        if not p.is_file():
+            bank_dir = p.parent
+            # Optional stages only if the bank directory itself is missing.
+            optional_names = (
+                "PinnedConversion.lean",
+                "PreparedDeep.lean",
+                "PropSpecDeepNC.lean",
+            )
+            if any(t.rel.endswith(n) for n in optional_names) and not bank_dir.is_dir():
+                continue
+            all_errs.append(f"missing {t.rel}")
+            continue
+        scanned += 1
+        all_errs.extend(check_file(p, forbid_all_blaster=t.forbid_all_blaster))
     if all_errs:
         print("FAIL axiom/closer allowlist:", file=sys.stderr)
         for e in all_errs:
             print(f"  {e}", file=sys.stderr)
         return 1
-    print(f"ok: {len(TARGETS)} modules pass blaster/sorry/axiom allowlist")
+    print(
+        f"ok: {scanned} modules pass blaster/sorry/axiom allowlist "
+        f"({len(TARGETS)} targets; comments stripped)"
+    )
     return 0
 
 

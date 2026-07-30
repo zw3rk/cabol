@@ -1,5 +1,15 @@
 #!/usr/bin/env bash
 # Product path demo: proven prop_spec + exact model closer + opaque NC.
+#
+# Workdir policy: dated /tmp bank-04 trees are NOT authoritative evidence.
+# Prefer regenerating a fresh lake project and re-syncing PropSpecDeep (and
+# related deep-pin modules) from the repo before demo runs:
+#   1. Provision lake workspace (make test-blaster-bank-04-nix workdir, or
+#      run_blaster_manifest extract for bank-04).
+#   2. cp test/blaster_bank04_deep_pin/*.lean <workdir>/CabolBlaster/
+#      and test/blaster_product_path/*.lean into the same tree.
+#   3. Set CABOL_BANK04_WORKDIR to that path.
+# Residual/reduction patch failures fail loud (no `|| true`).
 set -euo pipefail
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
@@ -10,17 +20,19 @@ mkdir -p "$SCRATCH"
 python3 "$REPO_ROOT/scripts/check_blaster_axiom_allowlist.py" \
   | tee "$SCRATCH/allowlist.log"
 
+# Match product-optimize: only CABOL_REQUIRE_BLASTER_LAKE hard-requires Lake.
+# Bare CI=true without workdir is allowed to skip (structural-only path).
 BANK04=${CABOL_BANK04_WORKDIR:-/tmp/cabol-bank04-branch-diag-20260727/bank-04-lifecycle.blaster}
 require_lake=0
-if [ "${CI:-}" = "true" ] || [ "${CABOL_REQUIRE_BLASTER_LAKE:-0}" = "1" ] \
+if [ "${CABOL_REQUIRE_BLASTER_LAKE:-0}" = "1" ] \
    || [ "${CABOL_REQUIRE_BLASTER_LAKE:-}" = "true" ]; then
   require_lake=1
 fi
 
 if [ ! -d "$BANK04/.lake/packages/PlutusCore" ]; then
   if [ "$require_lake" = "1" ]; then
-    echo "FAIL: bank-04 workdir with packages required in CI/strict mode: $BANK04" >&2
-    echo "Set CABOL_BANK04_WORKDIR or provision a lake project." >&2
+    echo "FAIL: bank-04 workdir with packages required (CABOL_REQUIRE_BLASTER_LAKE): $BANK04" >&2
+    echo "Set CABOL_BANK04_WORKDIR or provision a lake project; re-sync PropSpecDeep from repo." >&2
     exit 1
   fi
   echo "skip lean demo: no bank-04 workdir with packages (set CABOL_REQUIRE_BLASTER_LAKE=1 to fail)" >&2
@@ -30,17 +42,20 @@ fi
 
 if ! command -v lake >/dev/null 2>&1; then
   if [ "$require_lake" = "1" ]; then
-    echo "FAIL: lake required in CI/strict mode" >&2
+    echo "FAIL: lake required under CABOL_REQUIRE_BLASTER_LAKE" >&2
     exit 1
   fi
   echo "skip lean demo: lake not found"
   exit 0
 fi
 
-# Ensure residual eq lemmas present
-python3 "$REPO_ROOT/scripts/patch_blaster_residual_eq_lemmas.py" "$BANK04/.lake/packages" || true
-python3 "$REPO_ROOT/scripts/patch_blaster_reduction_core.py" "$BANK04/.lake/packages" || true
+# Fail loud on residual/reduction patch failure (no || true).
+python3 "$REPO_ROOT/scripts/patch_blaster_residual_eq_lemmas.py" "$BANK04/.lake/packages"
+python3 "$REPO_ROOT/scripts/patch_blaster_reduction_core.py" "$BANK04/.lake/packages"
+
+# Re-sync product path modules from repo (never treat stale workdir as authority).
 cp "$REPO_ROOT/test/blaster_product_path/"*.lean "$BANK04/CabolBlaster/"
+
 cd "$BANK04"
 set +e
 lake env lean CabolBlaster/ProductPathDemo.lean >"$SCRATCH/demo.log" 2>&1

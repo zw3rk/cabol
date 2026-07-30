@@ -24,8 +24,8 @@ none” for the **product** gate surface.
 |------|--------|-----------------|-------|
 | 04 | pattern-closed | `0 == forgedBal+(after-before)` | constructive prop_spec |
 | 05 | pattern-closed | `0 == fakeBal+(after-before)` | pin: empty ref inputs (narrower than CABOL ref UTxO) |
-| 09 | pattern-closed | `0 ≤ balAfter` | |
-| 10 | pattern-closed | `True` (identity) | model is trivial |
+| 09 | pattern-closed | `0 ≤ balAfter` | preferred first Obligations→model refinement candidate |
+| 10 | **pattern-placeholder** | `True` (**vacuous** identity) | not a product-refinement target; model encodes no leaf constraint |
 | 08 | pattern-closed | conservation ∧ non-neg | pin: 1 acct (CABOL theorem 2 acct) |
 | 07 | pattern-closed | conservation ∧ non-neg ∧ deposit | |
 | 01 | pattern-closed | conservation ∧ non-neg | |
