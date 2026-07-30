@@ -36,11 +36,54 @@ def write(p: Path, s: str) -> None:
     p.write_text(s)
 
 
+def classifier_is_third_mode(env: str) -> bool:
+    """True for allFVarsInRoot then if useRoot then .root else .none (broken Off).
+
+    Off must fall through to global/local, not return .none for root-only fvars.
+    """
+    return (
+        re.search(
+            r"else if \(← allFVarsInRoot a\) then\s*\n"
+            r"\s*if \(← get\)\.optEnv\.options\.solverOptions\.useRootRewriteCache then\s*\n"
+            r"\s*return \.root\s*\n"
+            r"\s*else\s*\n"
+            r"\s*return \.none",
+            env,
+        )
+        is not None
+    )
+
+
+def classifier_is_unconditional_root(env: str) -> bool:
+    """True for allFVarsInRoot then return .root with no option gate."""
+    return (
+        re.search(
+            r"else if \(← allFVarsInRoot a\) then\s*\n\s*return \.root",
+            env,
+        )
+        is not None
+    )
+
+
+def classifier_is_fallthrough_gated(env: str) -> bool:
+    """Product form: option checked before root tier; else fall through global/local."""
+    return (
+        re.search(
+            r"else if \(← get\)\.optEnv\.options\.solverOptions\.useRootRewriteCache "
+            r"&& \(← allFVarsInRoot a\) then\s*\n\s*return \.root",
+            env,
+        )
+        is not None
+    )
+
+
 def product_complete(options: str, env: str, basic: str) -> bool:
     """True only when full product landings are present and root cache is gated.
 
-    Partial pre-gate trees (rootRewriteCache without useRootRewriteCache, or
-    unconditional `return .root` in the classifier) must re-apply.
+    Partial pre-gate trees must re-apply:
+    - rootRewriteCache without useRootRewriteCache
+    - unconditional `return .root` after allFVarsInRoot
+    - third-mode (allFVarsInRoot then if useRoot else .none) — Off is not fall-through
     """
     if "/tmp/cabol-bank04-opt-budget" in basic or "/tmp/cabol-bank04-opt-counter" in basic:
         return False
@@ -50,18 +93,16 @@ def product_complete(options: str, env: str, basic: str) -> bool:
         return False
     if "rootRewriteCache" not in env or "classifyOptimizeCacheTier" not in env:
         return False
-    if "useRootRewriteCache" not in env:
+    if "solverOptions.useRootRewriteCache" not in env:
         return False
     if "cabolOptTickBudget" not in basic:
         return False
-    # Reject unconditional root tier (known-bad: Falsified CTF-01/bank-00).
-    if re.search(
-        r"else if \(← allFVarsInRoot a\) then\s*\n\s*return \.root",
-        env,
-    ):
+    if classifier_is_unconditional_root(env):
         return False
-    # Require the option gate on the root branch (&& or if-then form).
-    if "solverOptions.useRootRewriteCache" not in env:
+    if classifier_is_third_mode(env):
+        return False
+    # Require fall-through gated form (B.5 baseline).
+    if not classifier_is_fallthrough_gated(env):
         return False
     return True
 
@@ -707,36 +748,27 @@ def apply_to(blaster_pkg: Path) -> None:
     write(syntax, patch_syntax(read(syntax)))
 
     e2 = read(env)
-    # Partial / pre-gate Env: root tier without Options gate or unconditional root return.
+    # Partial / pre-gate / third-mode Env must upgrade.
     needs_env = (
         "rootRewriteCache" not in e2
         or "classifyOptimizeCacheTier" not in e2
         or "useLocalRewriteCache" not in e2
         or "solverOptions.useRootRewriteCache" not in e2
-        or re.search(
-            r"else if \(← allFVarsInRoot a\) then\s*\n\s*return \.root",
-            e2,
-        )
-        is not None
-        or (
-            "allFVarsInRoot a" in e2
-            and "return .none" in e2
-            and "useRootRewriteCache &&" not in e2
-            and "useRootRewriteCache then" in e2
-        )
+        or classifier_is_unconditional_root(e2)
+        or classifier_is_third_mode(e2)
+        or not classifier_is_fallthrough_gated(e2)
     )
     if needs_env:
         if "rootRewriteCache" not in e2 or "classifyOptimizeCacheTier" not in e2:
             write(env, patch_env(e2))
         else:
-            # Upgrade classify in place; keep existing root fields.
             upgraded = force_upgrade_classifier(e2)
-            if upgraded == e2 and "solverOptions.useRootRewriteCache" not in e2:
-                # Last resort: full re-patch if structure unknown
-                write(env, patch_env(e2))
-            else:
-                write(env, upgraded)
-                print(f"upgraded root-cache classifier gate in {env}")
+            if not classifier_is_fallthrough_gated(upgraded):
+                die(
+                    f"Env.lean: cannot upgrade classifier to fall-through form in {env}"
+                )
+            write(env, upgraded)
+            print(f"upgraded root-cache classifier gate in {env}")
     write(stack, patch_optimize_stack(read(stack)))
     b2 = read(basic)
     if "cabolOptTickBudget" not in b2:

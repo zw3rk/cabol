@@ -36,7 +36,6 @@ def classifyOptimizeCacheTier (a : Expr) : TranslateEnvT OptimizeCacheTier := do
     return .global
 """
 basic_ok = "cabolOptTickBudget\noptimizeTransitionCount\n"
-assert not m.product_complete(opts_stale, env_stale, basic_ok)
 opts_ok = opts_stale + "useRootRewriteCache : Bool := false\n"
 env_ok = """
 rootRewriteCache : RewriteCacheMap
@@ -48,12 +47,33 @@ def classifyOptimizeCacheTier (a : Expr) : TranslateEnvT OptimizeCacheTier := do
   else if (← isGlobalContext) then
     return .global
 useLocalRewriteCache
+solverOptions.useRootRewriteCache
 """
+env_third = """
+rootRewriteCache : RewriteCacheMap
+def classifyOptimizeCacheTier (a : Expr) : TranslateEnvT OptimizeCacheTier := do
+  if !a.hasFVar then
+    return .global
+  else if (← allFVarsInRoot a) then
+    if (← get).optEnv.options.solverOptions.useRootRewriteCache then
+      return .root
+    else
+      return .none
+  else if (← isGlobalContext) then
+    return .global
+useLocalRewriteCache
+solverOptions.useRootRewriteCache
+"""
+assert not m.product_complete(opts_stale + "useRootRewriteCache : Bool := false\n", env_stale, basic_ok)
+assert not m.product_complete(opts_ok, env_third, basic_ok), "third-mode must fail product_complete"
+assert m.classifier_is_third_mode(env_third)
 assert m.product_complete(opts_ok, env_ok, basic_ok)
 up = m.force_upgrade_classifier(env_stale)
-assert "useRootRewriteCache" in up
-assert not re.search(r"else if \(← allFVarsInRoot a\) then\s*\n\s*return \.root", up)
-print("ok: product_complete rejects stale unconditional root; upgrades gate")
+assert m.classifier_is_fallthrough_gated(up)
+up3 = m.force_upgrade_classifier(env_third)
+assert m.classifier_is_fallthrough_gated(up3)
+assert not m.classifier_is_third_mode(up3)
+print("ok: product_complete rejects uncond+third-mode; force_upgrade fall-through")
 PY
 
 echo "== generator heartbeats finite =="

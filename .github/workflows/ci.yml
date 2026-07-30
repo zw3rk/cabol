@@ -51,8 +51,12 @@ jobs:
         continue-on-error: true
         run: nix develop -c make bench-check
 
-      # Formal-methods product integrity (structural; no multi-hour Lake proofs).
-      # Full product-optimize needs a provisioned .blaster-lake-cache; that gate
-      # remains `make test-blaster-product-optimize` for local/nix lake trees.
+      # Formal-methods product integrity:
+      # - structural: axiom allowlist, heartbeats, runner policy (always)
+      # - product-optimize: hermetic in-repo fixture (third-mode/stale upgrade);
+      #   Lean NC skipped unless CABOL_BANK04_WORKDIR + lake present (not required here)
       - name: Blaster product integrity (structural)
         run: nix develop -c make test-blaster-product-integrity-structural
+
+      - name: Blaster product Optimize characterization (hermetic fixture)
+        run: nix develop -c make test-blaster-product-optimize

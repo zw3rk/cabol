@@ -6,11 +6,11 @@
 #   - No world-writable /tmp budget path in product Basic.lean
 #   - optimizeBudget default 0; useLocalRewriteCache default false
 #   - useRootRewriteCache default false and gates classifyOptimizeCacheTier
-#   - stale pre-gate trees (unconditional return .root) re-apply
+#   - fall-through form (useRoot && allFVarsInRoot); not third-mode .none Off
+#   - stale pre-gate + third-mode trees re-apply
 #   - no absolute /Users/angerman machine paths in productize script
-#   - rootRewriteCache + classifyOptimizeCacheTier present
-#   - abort path raises CABOL opt budget exceeded (structured error text)
-#   - runner always invokes patch_optimize_product
+#   - hermetic in-repo fixture for CI (no developer /tmp lake required)
+#   - Lean NC hard-fails under CI/CABOL_REQUIRE_BLASTER_LAKE when workdir missing
 #
 # Copyright (c) Moritz Angermann <moritz@zw3rk.com>, zw3rk pte. ltd.
 # Licensed under Apache 2.0
@@ -19,7 +19,6 @@ set -euo pipefail
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
-# Prefer goal/private scratch when set; never require a shared /tmp default for CI.
 SCRATCH=${1:-${CABOL_PRODUCT_OPT_SCRATCH:-${TMPDIR:-/tmp}/cabol-product-opt-nc}}
 mkdir -p "$SCRATCH"
 
@@ -44,7 +43,13 @@ assert_not_contains() {
   fi
 }
 
-# --- 1. Script exists and is executable path ---
+require_lake=0
+if [ "${CI:-}" = "true" ] || [ "${CABOL_REQUIRE_BLASTER_LAKE:-0}" = "1" ] \
+   || [ "${CABOL_REQUIRE_BLASTER_LAKE:-}" = "true" ]; then
+  require_lake=1
+fi
+
+# --- 1. Script exists ---
 PATCH="$REPO_ROOT/scripts/patch_blaster_optimize_product.py"
 [ -f "$PATCH" ] || fail "missing $PATCH"
 if grep -qF '/Users/angerman' "$PATCH"; then
@@ -52,30 +57,86 @@ if grep -qF '/Users/angerman' "$PATCH"; then
 fi
 pass "patch script present (no absolute machine paths)"
 
-# --- 2. Apply to a disposable copy of product Blaster baseline ---
-BASE_BLASTER="$REPO_ROOT/.blaster-lake-cache/.lake/packages/Blaster"
-if [ ! -d "$BASE_BLASTER/Blaster" ]; then
-  fail "product Blaster package missing at $BASE_BLASTER (need lake cache)"
-fi
+# --- 1b. Unit: product_complete rejects third-mode / unconditional ---
+python3 - "$PATCH" <<'PY' | tee "$SCRATCH/product-complete-unit.log"
+import importlib.util, re, sys
+spec = importlib.util.spec_from_file_location("p", sys.argv[1])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+opts = (
+    "optimizeBudget : Nat := 0\n"
+    "useLocalRewriteCache : Bool := false\n"
+    "useRootRewriteCache : Bool := false\n"
+)
+basic = "cabolOptTickBudget\noptimizeTransitionCount\n"
+env_uncond = """
+rootRewriteCache : RewriteCacheMap
+def classifyOptimizeCacheTier (a : Expr) : TranslateEnvT OptimizeCacheTier := do
+  if !a.hasFVar then
+    return .global
+  else if (← allFVarsInRoot a) then
+    return .root
+  else if (← isGlobalContext) then
+    return .global
+useLocalRewriteCache
+solverOptions.useRootRewriteCache
+"""
+env_third = """
+rootRewriteCache : RewriteCacheMap
+def classifyOptimizeCacheTier (a : Expr) : TranslateEnvT OptimizeCacheTier := do
+  if !a.hasFVar then
+    return .global
+  else if (← allFVarsInRoot a) then
+    if (← get).optEnv.options.solverOptions.useRootRewriteCache then
+      return .root
+    else
+      return .none
+  else if (← isGlobalContext) then
+    return .global
+useLocalRewriteCache
+solverOptions.useRootRewriteCache
+"""
+env_ok = """
+rootRewriteCache : RewriteCacheMap
+def classifyOptimizeCacheTier (a : Expr) : TranslateEnvT OptimizeCacheTier := do
+  if !a.hasFVar then
+    return .global
+  else if (← get).optEnv.options.solverOptions.useRootRewriteCache && (← allFVarsInRoot a) then
+    return .root
+  else if (← isGlobalContext) then
+    return .global
+useLocalRewriteCache
+solverOptions.useRootRewriteCache
+"""
+assert not m.product_complete(opts, env_uncond, basic), "uncond must fail"
+assert not m.product_complete(opts, env_third, basic), "third-mode must fail"
+assert m.classifier_is_third_mode(env_third)
+assert m.product_complete(opts, env_ok, basic), "fall-through must pass"
+up = m.force_upgrade_classifier(env_third)
+assert m.classifier_is_fallthrough_gated(up), "force_upgrade must yield fall-through"
+assert not m.classifier_is_third_mode(up)
+print("ok: product_complete rejects third-mode/uncond; force_upgrade fall-through")
+PY
+pass "product_complete unit (third-mode rejected)"
 
-# Work on a clean baseline: if already patched, re-copy from git index if possible,
-# else use current (idempotent re-apply).
+# --- 2. Package source: hermetic fixture (CI) or live lake-cache ---
+HERMETIC_FIXTURE="$REPO_ROOT/test/blaster_product_fixtures/product_gated"
+BASE_BLASTER="$REPO_ROOT/.blaster-lake-cache/.lake/packages/Blaster"
+if [ -d "$BASE_BLASTER/Blaster" ]; then
+  PACKAGE_SRC="$BASE_BLASTER"
+  PACKAGE_SRC_KIND=live-lake-cache
+elif [ -d "$HERMETIC_FIXTURE/Blaster" ]; then
+  PACKAGE_SRC="$HERMETIC_FIXTURE"
+  PACKAGE_SRC_KIND=hermetic-fixture
+else
+  fail "no product Blaster package: need $BASE_BLASTER or $HERMETIC_FIXTURE"
+fi
+pass "package source: $PACKAGE_SRC_KIND ($PACKAGE_SRC)"
+
 WORKDIR="$SCRATCH/blaster-pkg"
 rm -rf "$WORKDIR"
 mkdir -p "$WORKDIR"
-# Prefer unpatched baseline if we stashed one; else copy current package sources only.
-if [ -d "$SCRATCH/product-baselines" ] && [ -f "$SCRATCH/product-baselines/Options.lean" ]; then
-  mkdir -p "$WORKDIR/Blaster/Command" "$WORKDIR/Blaster/Optimize"
-  cp "$SCRATCH/product-baselines/Options.lean" "$WORKDIR/Blaster/Command/"
-  cp "$SCRATCH/product-baselines/Syntax.lean" "$WORKDIR/Blaster/Command/"
-  cp "$SCRATCH/product-baselines/Env.lean" "$WORKDIR/Blaster/Optimize/"
-  cp "$SCRATCH/product-baselines/Basic.lean" "$WORKDIR/Blaster/Optimize/"
-  cp "$SCRATCH/product-baselines/OptimizeStack.lean" "$WORKDIR/Blaster/Optimize/"
-else
-  # Copy only the five product files from live tree, then strip product markers
-  # by requiring the live tree already has them (verify in place).
-  cp -R "$BASE_BLASTER/Blaster" "$WORKDIR/Blaster"
-fi
+cp -R "$PACKAGE_SRC/Blaster" "$WORKDIR/Blaster"
 
 python3 "$PATCH" "$WORKDIR"
 python3 "$PATCH" "$WORKDIR" | tee "$SCRATCH/reapply.txt"
@@ -94,23 +155,36 @@ assert_contains "$SYN" "parseOptimizeBudget"
 assert_contains "$SYN" "use-local-rewrite-cache"
 pass "Syntax parsers for budget + local cache"
 
-ENV=$(cat "$WORKDIR/Blaster/Optimize/Env.lean")
-assert_contains "$ENV" "rootRewriteCache : RewriteCacheMap"
-assert_contains "$ENV" "rootFVarIds : Std.HashSet FVarId"
-assert_contains "$ENV" "optimizeTransitionCount : Nat"
-assert_contains "$ENV" "def classifyOptimizeCacheTier"
-assert_contains "$ENV" "useLocalRewriteCache"
-assert_contains "$ENV" "solverOptions.useRootRewriteCache"
-assert_contains "$ENV" "def setRootFVarIdsFromCtx"
-# Gate must be checked (not unconditional return .root after allFVarsInRoot)
-if printf '%s' "$ENV" | grep -Pzo 'else if \(← allFVarsInRoot a\) then\s*\n\s*return \.root' >/dev/null 2>&1 \
-   || printf '%s' "$ENV" | python3 -c '
-import re,sys
-t=sys.stdin.read()
-sys.exit(0 if re.search(r"else if \(← allFVarsInRoot a\) then\s*\n\s*return \.root", t) else 1)
-'; then
-  fail "classifier still has unconditional return .root after allFVarsInRoot"
-fi
+ENV_FILE="$WORKDIR/Blaster/Optimize/Env.lean"
+[ -f "$ENV_FILE" ] || fail "missing $ENV_FILE"
+for needle in \
+  "rootRewriteCache : RewriteCacheMap" \
+  "rootFVarIds : Std.HashSet FVarId" \
+  "optimizeTransitionCount : Nat" \
+  "def classifyOptimizeCacheTier" \
+  "useLocalRewriteCache" \
+  "solverOptions.useRootRewriteCache" \
+  "def setRootFVarIdsFromCtx"
+do
+  if ! grep -qF -- "$needle" "$ENV_FILE"; then
+    fail "Env.lean missing: $needle"
+  fi
+done
+python3 - "$WORKDIR/Blaster/Optimize/Env.lean" "$PATCH" <<'PY'
+import importlib.util, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("p", sys.argv[2])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+env = Path(sys.argv[1]).read_text()
+if m.classifier_is_unconditional_root(env):
+    raise SystemExit("classifier still unconditional root")
+if m.classifier_is_third_mode(env):
+    raise SystemExit("classifier still third-mode")
+if not m.classifier_is_fallthrough_gated(env):
+    raise SystemExit("classifier missing fall-through gated form")
+print("classifier fall-through gated ok")
+PY
 pass "Env root tier + gated classify present"
 
 BASIC=$(cat "$WORKDIR/Blaster/Optimize/Basic.lean")
@@ -118,43 +192,44 @@ assert_contains "$BASIC" "cabolOptTickBudget"
 assert_contains "$BASIC" "CABOL opt budget exceeded"
 assert_contains "$BASIC" "setRootFVarIdsFromCtx"
 assert_contains "$BASIC" "optimizeTransitionCount"
-# Product must not control proof budget via world-writable /tmp paths
 assert_not_contains "$BASIC" "/tmp/cabol-bank04-opt-budget"
 assert_not_contains "$BASIC" "/tmp/cabol-bank04-opt-counter"
 assert_not_contains "$BASIC" "/tmp/cabol-bank04-opt-flags"
 pass "Basic budget/abort product-clean (no /tmp control)"
 
-# Live product cache: re-apply so upgrade path runs, then assert gate
-python3 "$PATCH" "$BASE_BLASTER" | tee "$SCRATCH/live-repatch.txt"
-LIVE_BASIC=$(cat "$BASE_BLASTER/Blaster/Optimize/Basic.lean")
-assert_contains "$LIVE_BASIC" "cabolOptTickBudget"
-assert_not_contains "$LIVE_BASIC" "/tmp/cabol-bank04-opt-budget"
-LIVE_OPTS=$(cat "$BASE_BLASTER/Blaster/Command/Options.lean")
-assert_contains "$LIVE_OPTS" "optimizeBudget : Nat := 0"
-assert_contains "$LIVE_OPTS" "useRootRewriteCache : Bool := false"
-LIVE_ENV=$(cat "$BASE_BLASTER/Blaster/Optimize/Env.lean")
-assert_contains "$LIVE_ENV" "solverOptions.useRootRewriteCache"
-if printf '%s' "$LIVE_ENV" | python3 -c '
-import re,sys
-t=sys.stdin.read()
-sys.exit(0 if re.search(r"else if \(← allFVarsInRoot a\) then\s*\n\s*return \.root", t) else 1)
-'; then
-  fail "live lake-cache classifier still unconditional root"
+# Live lake-cache re-patch when present
+if [ "$PACKAGE_SRC_KIND" = "live-lake-cache" ]; then
+  python3 "$PATCH" "$BASE_BLASTER" | tee "$SCRATCH/live-repatch.txt"
+  LIVE_OPTS=$(cat "$BASE_BLASTER/Blaster/Command/Options.lean")
+  assert_contains "$LIVE_OPTS" "useRootRewriteCache : Bool := false"
+  LIVE_ENV=$(cat "$BASE_BLASTER/Blaster/Optimize/Env.lean")
+  python3 - "$BASE_BLASTER/Blaster/Optimize/Env.lean" "$PATCH" <<'PY'
+import importlib.util, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("p", sys.argv[2])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+env = Path(sys.argv[1]).read_text()
+assert m.classifier_is_fallthrough_gated(env)
+assert not m.classifier_is_third_mode(env)
+assert not m.classifier_is_unconditional_root(env)
+print("live fall-through ok")
+PY
+  pass "live .blaster-lake-cache product package patched with root gate"
+else
+  pass "skip live lake-cache re-patch (hermetic fixture mode)"
 fi
-pass "live .blaster-lake-cache product package patched with root gate"
 
-# --- 2b. Stale pre-gate tree must re-apply (not silent already-applied) ---
+# --- 2b. Unconditional root stale tree must re-apply ---
 STALE="$SCRATCH/stale-pre-gate"
 rm -rf "$STALE"
 mkdir -p "$STALE/Blaster/Command" "$STALE/Blaster/Optimize"
-# Minimal synthetic partial package: copy real files then strip gate
 cp "$WORKDIR/Blaster/Command/Options.lean" "$STALE/Blaster/Command/"
 cp "$WORKDIR/Blaster/Command/Syntax.lean" "$STALE/Blaster/Command/"
 cp "$WORKDIR/Blaster/Optimize/Env.lean" "$STALE/Blaster/Optimize/"
 cp "$WORKDIR/Blaster/Optimize/Basic.lean" "$STALE/Blaster/Optimize/"
 cp "$WORKDIR/Blaster/Optimize/OptimizeStack.lean" "$STALE/Blaster/Optimize/"
-# Inject unconditional root + strip Options root flag
-python3 - <<'PY' "$STALE"
+python3 - "$STALE" <<'PY'
 from pathlib import Path
 import re, sys
 root = Path(sys.argv[1])
@@ -170,7 +245,6 @@ if "useRootRewriteCache" in opts2:
     opts2 = opts2.replace("useRootRewriteCache : Bool := false\n", "")
 (root / "Blaster/Command/Options.lean").write_text(opts2)
 env = (root / "Blaster/Optimize/Env.lean").read_text()
-# Force unconditional root return for the characterization fixture
 env2 = re.sub(
     r"else if \(← get\)\.optEnv\.options\.solverOptions\.useRootRewriteCache && \(← allFVarsInRoot a\) then\n    return \.root\n",
     "else if (← allFVarsInRoot a) then\n    return .root\n",
@@ -178,12 +252,7 @@ env2 = re.sub(
     count=1,
 )
 if env2 == env:
-    env2 = re.sub(
-        r"else if \(← allFVarsInRoot a\) then\n    if \(← get\)\.optEnv\.options\.solverOptions\.useRootRewriteCache then\n      return \.root\n    else\n      return \.none\n",
-        "else if (← allFVarsInRoot a) then\n    return .root\n",
-        env,
-        count=1,
-    )
+    raise SystemExit("failed to inject unconditional root")
 (root / "Blaster/Optimize/Env.lean").write_text(env2)
 print("stale fixture written")
 PY
@@ -194,17 +263,78 @@ fi
 STALE_OPTS=$(cat "$STALE/Blaster/Command/Options.lean")
 assert_contains "$STALE_OPTS" "useRootRewriteCache : Bool := false"
 STALE_ENV=$(cat "$STALE/Blaster/Optimize/Env.lean")
-assert_contains "$STALE_ENV" "solverOptions.useRootRewriteCache"
-if printf '%s' "$STALE_ENV" | python3 -c '
-import re,sys
-t=sys.stdin.read()
-sys.exit(0 if re.search(r"else if \(← allFVarsInRoot a\) then\s*\n\s*return \.root", t) else 1)
-'; then
-  fail "stale upgrade left unconditional return .root"
-fi
+python3 - "$STALE/Blaster/Optimize/Env.lean" "$PATCH" <<'PY'
+import importlib.util, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("p", sys.argv[2])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+env = Path(sys.argv[1]).read_text()
+assert m.classifier_is_fallthrough_gated(env)
+assert not m.classifier_is_unconditional_root(env)
+print("stale upgraded to fall-through")
+PY
 pass "stale pre-gate tree re-applies root gate"
 
-# Runner wiring (grep file directly — avoid huge bash string edge cases)
+# --- 2c. Third-mode must re-apply (B.5 fall-through) ---
+THIRD="$SCRATCH/third-mode"
+rm -rf "$THIRD"
+mkdir -p "$THIRD/Blaster/Command" "$THIRD/Blaster/Optimize"
+cp "$WORKDIR/Blaster/Command/Options.lean" "$THIRD/Blaster/Command/"
+cp "$WORKDIR/Blaster/Command/Syntax.lean" "$THIRD/Blaster/Command/"
+cp "$WORKDIR/Blaster/Optimize/Env.lean" "$THIRD/Blaster/Optimize/"
+cp "$WORKDIR/Blaster/Optimize/Basic.lean" "$THIRD/Blaster/Optimize/"
+cp "$WORKDIR/Blaster/Optimize/OptimizeStack.lean" "$THIRD/Blaster/Optimize/"
+python3 - "$THIRD" "$PATCH" <<'PY'
+from pathlib import Path
+import re, sys, importlib.util
+root = Path(sys.argv[1])
+spec = importlib.util.spec_from_file_location("p", sys.argv[2])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+env = (root / "Blaster/Optimize/Env.lean").read_text()
+env2 = re.sub(
+    r"else if \(← get\)\.optEnv\.options\.solverOptions\.useRootRewriteCache && \(← allFVarsInRoot a\) then\n    return \.root\n",
+    "else if (← allFVarsInRoot a) then\n"
+    "    if (← get).optEnv.options.solverOptions.useRootRewriteCache then\n"
+    "      return .root\n"
+    "    else\n"
+    "      return .none\n",
+    env,
+    count=1,
+)
+if env2 == env:
+    raise SystemExit("failed to inject third-mode classifier")
+(root / "Blaster/Optimize/Env.lean").write_text(env2)
+o = (root / "Blaster/Command/Options.lean").read_text()
+b = (root / "Blaster/Optimize/Basic.lean").read_text()
+if m.product_complete(o, env2, b):
+    raise SystemExit("product_complete must reject third-mode")
+if not m.classifier_is_third_mode(env2):
+    raise SystemExit("classifier_is_third_mode false after inject")
+print("third-mode fixture: product_complete=False ok")
+PY
+python3 "$PATCH" "$THIRD" | tee "$SCRATCH/third-mode-upgrade.txt"
+if grep -qF 'already applied' "$SCRATCH/third-mode-upgrade.txt"; then
+  fail "third-mode tree reported already applied without upgrade"
+fi
+THIRD_ENV=$(cat "$THIRD/Blaster/Optimize/Env.lean")
+python3 - "$THIRD/Blaster/Optimize/Env.lean" "$PATCH" <<'PY'
+import importlib.util, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("p", sys.argv[2])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+env = Path(sys.argv[1]).read_text()
+if m.classifier_is_third_mode(env):
+    raise SystemExit("third-mode upgrade left third-mode")
+if not m.classifier_is_fallthrough_gated(env):
+    raise SystemExit("third-mode upgrade missing fall-through")
+print("third-mode upgraded to fall-through")
+PY
+pass "third-mode classifier re-applies to fall-through gate"
+
+# Runner wiring
 if ! grep -qF "patch_optimize_product" "$REPO_ROOT/scripts/run_blaster_manifest.sh"; then
   fail "runner missing patch_optimize_product"
 fi
@@ -214,21 +344,17 @@ fi
 if ! grep -qF "rootRewriteCache := Std.HashMap.emptyWithCapacity" "$REPO_ROOT/scripts/run_blaster_manifest.sh"; then
   fail "runner checkpoint reset missing rootRewriteCache"
 fi
-pass "runner wires product patch + checkpoint root cache reset"
+if ! grep -qF "patch_bundle" "$REPO_ROOT/scripts/run_blaster_manifest.sh"; then
+  fail "runner workspace cache missing patch_bundle digest"
+fi
+pass "runner wires product patch + checkpoint root cache reset + patch_bundle key"
 
-# --- 3. Lean NC suite when bank-04 workspace is available ---
+# --- 3. Lean NC suite ---
 BANK04=${CABOL_BANK04_WORKDIR:-/tmp/cabol-bank04-branch-diag-20260727/bank-04-lifecycle.blaster}
 if [ -d "$BANK04/.lake/packages/Blaster" ] && command -v lake >/dev/null 2>&1; then
   echo "Running Lean NC suite in $BANK04"
   python3 "$PATCH" "$BANK04/.lake/packages/Blaster" || true
 
-  # Ensure NC modules exist (copy from repo fixtures if we ship them)
-  FIX_DIR="$REPO_ROOT/test/blaster_nc"
-  if [ -d "$FIX_DIR" ]; then
-    cp -f "$FIX_DIR"/*.lean "$BANK04/CabolBlaster/" 2>/dev/null || true
-  fi
-
-  # Minimal false-goal NC (no residual): must Falsify, never Valid
   cat > "$BANK04/CabolBlaster/ProductNcFalse.lean" <<'EOF'
 import Blaster
 set_option maxHeartbeats 2000000
@@ -238,18 +364,14 @@ theorem product_nc_false_prop : False := by
   blaster (verbose: 1) (timeout: 10) (solve-result: 1)
 EOF
 
-  # Budget abort NC: only-optimize with tiny budget on a recursive-shaped goal.
-  # Expect error containing "CABOL opt budget exceeded", not Valid.
   cat > "$BANK04/CabolBlaster/ProductNcBudget.lean" <<'EOF'
 import Blaster
 set_option maxHeartbeats 2000000
--- Force Optimize work; tiny budget must abort (error), never Valid.
 theorem product_nc_budget_abort :
     ∀ (n : Nat), n + 0 = n := by
   blaster (only-optimize: 1) (optimize-budget: 1) (verbose: 1) (solve-result: 2)
 EOF
 
-  # Opaque residual NC if Prepared is present
   if [ -f "$BANK04/CabolBlaster/Prepared.lean" ]; then
     cat > "$BANK04/CabolBlaster/ProductNcOpaque.lean" <<'EOF'
 import Blaster
@@ -312,7 +434,10 @@ EOF
     fi
   )
 else
-  echo "skip Lean NC (no bank-04 workdir or lake): structural tests only"
+  if [ "$require_lake" = "1" ]; then
+    fail "Lean NC required in CI/strict mode but bank-04 workdir/lake missing (BANK04=$BANK04)"
+  fi
+  echo "skip Lean NC (no bank-04 workdir or lake): characterization only (set CABOL_REQUIRE_BLASTER_LAKE=1 to fail)"
 fi
 
 echo -e "${GREEN}✓ product Optimize NC / characterization complete${NC}"
