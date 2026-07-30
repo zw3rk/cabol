@@ -125,4 +125,9 @@ fields forced by source hyps). Pattern prop_spec collapses only the pin tree;
 it does not transfer Halt to arbitrary `ctx` satisfying hyps. No
 `bank09_pinned_to_original` declaration exists — anti-fake-close remains red
 until a real proved body lands. **Do not Make-wire.**
+
+**Phase D decision (2026-07-31):** after 2 measured lift attempts, leave
+bank-09 **pattern-closed only**. Do not product-wire TheoremsDeep into
+generated Theorems. Revisit when residual congruence / CEK independence
+lemma exists under Obligations hyps.
 -/

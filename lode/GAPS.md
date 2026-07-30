@@ -99,12 +99,13 @@ once junk is present. Product-close of full token-bloat model needs multi-policy
 residual CEK bridge; weaker claim (drop junk hyps) would product-close at t=60
 but loses defect model — needs explicit approval (R3-like).
 
-**Phase C/D open:** bank-09 `Lift.lean` hyps→model **proved**; pinned→original
-universal lift **OPEN** (2nd measured attempt 2026-07-30: residual congruence
-between symbolic `spendingInputs` and deep pin under hyps still required; do not
-product-wire). Falsified direct fixtures need theorem/predicate or residual-
-encoding repair. Timeouts need measured residual/optimizer work (not blind
-timeout inflation).
+**Phase C/D (2026-07-31):** bank-09 hyps→model **proved**; pinned→original
+universal lift still **OPEN** after 2 measured attempts. **Leave bank-09
+pattern-closed** — do not product-wire without `bank09_pinned_to_original`.
+Residual banks 01/04/05/07/08/10 remain pattern-closed/placeholder until each
+has Obligations→model→lift. Direct open set: ctf-06 multi-policy Falsified;
+ctf-08 unsolved residual (solver t=60 and t=180 both ~575 Valid / 1 unsolved);
+ctf-10 timeout@3600s.
 
 **SMT opacity fix (2026-07-30):** `BLASTER_LAKE_SMT_COMPAT` no longer marks
 TxCert/Delegatee/DRep/Voter/ProposalProcedure/GovernanceActionId as opaque.
