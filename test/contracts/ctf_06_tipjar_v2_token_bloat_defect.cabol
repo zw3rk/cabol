@@ -66,6 +66,14 @@
                 CONTAINING ASSET "" ""
                 TOTAL-QUANTITY
                    (REQUIRED-LOVELACE OF TIP-REDEEMER - 5000000)
+      *       Input tipjar must already carry TIP-DATUM (owner+messages).
+      *       Measured Falsified CE had garbage spending datum while only the
+      *       continuing output was constrained via WITH DATUM REPLACING;
+      *       residual CEK of HAS-DATUM REPLACING then rejects. Multi-policy
+      *       residual Halt is possible (closed probe Valid 2026-07-31).
+             AND INPUTS AT SCRIPT-HASH TIPJAR-SCRIPT
+                WITH DATUM FROM TIP-DATUM
+                COUNT 1
              AND OUTPUTS AT SCRIPT-HASH TIPJAR-SCRIPT
                 WITH DATUM FROM TIP-DATUM
                    REPLACING MESSAGES BY UPDATED-MESSAGES
@@ -81,6 +89,14 @@
                 CONTAINING ASSET JUNK-POLICY-ID OF TIP-REDEEMER
                                  JUNK-ASSET-NAME OF TIP-REDEEMER
                 TOTAL-QUANTITY 1
+      *       Junk must be a non-ADA policy with realistic policy-id length
+      *       (≥ 28 bytes). Measured Falsified CEs used empty junk policy or
+      *       1-byte "A"; multi-policy residual Halt confirmed for 56-byte
+      *       junk policy (closed probe Valid). Domain-natural CIP-14 policy.
+             AND FUNCTION LE-INTEGER(
+                    28,
+                    FUNCTION LENGTH-BYTESTRING(
+                       JUNK-POLICY-ID OF TIP-REDEEMER)) IS TRUE
              THEN SCRIPT ACCEPTS.
        END-THEOREM.
       *

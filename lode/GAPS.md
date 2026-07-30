@@ -62,42 +62,29 @@ ScriptCredential payment match.
 5. Dead-end probes (do not re-land): deep ADA/address case-splits (whnf),
    OCCURS3+indexed hang, suppress address splits, equalsData address match.
 
-**ctf-06 still Falsified (2026-07-30, measured):** fresh
-`test-blaster-ctf-06-nix` (legacy DataList prep) reports **~68 branch Valid /
-1 Falsified** across three PROCEDURE variants:
+**ctf-06 still Falsified (2026-07-31, measured):** `test-blaster-ctf-06-nix`
+remains **~68 Valid / 1 Falsified** under multi-policy junk model.
 
-1. Original index `value-of-*-asset` path
-2. ctf-04-aligned `sum-*-value-at-script` + tip check + junk non-decrease
-3. Same as (2) without ASSERT `HAS-VALUE` (multi-policy junk must survive)
+**New evidence (2026-07-31):** closed multi-policy product residual Halt is
+**Valid** via blaster@120 on concrete tipjar contexts (ADA+junk spine;
+`SCRATCH/ctf06-fresh/.../MultiPolicyProbe*.lean` — CE-shaped and clean 56-byte
+policy probes). So residual CEK *can* accept multi-policy; SMT still finds
+some hyp-satisfying model where residual rejects (symbolic multi-policy /
+underconstrained free fields).
 
-Counterexample shape stable: singleton tipjar in/out, multi-policy values
-(ADA + junk policy), own = input0, OutputDatum.refl, REQUIRED = input+5e6.
-Lean CONTAINING ASSET / tip hyps hold; residual CEK still rejects —
-residual↔hyp fidelity on multi-policy value walk and/or datum-replace ASSERT.
-Not short-timeout. Fixture PROCEDURE kept on (3) (closer to theorem + ctf-04).
+**Theorem tightenings tried (kept; domain-natural):**
+1. `INPUTS … WITH DATUM FROM TIP-DATUM COUNT 1` (prior CE had garbage spending
+   datum while only output WITH DATUM REPLACING was constrained).
+2. `LENGTH-BYTESTRING(JUNK-POLICY-ID) ≥ 28` (prior CEs used empty / 1-byte
+   junk policy).
 
-**Value-map spine split probe (2026-07-30, REVERTED):** generator
-`cases inputValue/outputValue` along OCCURS VALUE-POLICIES/TOKENS (bank-06
-style) **timed out 1200s with 0 Valid** (search-space explosion). Do not
-re-land unconditional multi-policy value case-splits without a narrower
-residual bridge.
+Still **68V/1F** after both. Dead ends (do not re-land): unconditional
+value-map spine splits (timeout 1200s / 0 Valid); drop junk hyps (product-
+closes ADA-only at t=60 but loses token-bloat defect — R3 needs approval).
 
-**ctf-06 isolation matrix (2026-07-30, measured, SCRATCH logs):**
-
-| Shape | Solver t | Result |
-|-------|----------|--------|
-| ctf-04 clone (no junk hyps/proc, HAS-VALUE) | 10 | 3 Valid + unsolved |
-| ctf-04 clone (no junk) | **60** | **4 Valid, EXIT 0** |
-| + junk theorem hyps only (ctf-04 proc, ±HAS-VALUE) | 60 | **68 Valid / 1 Falsified** |
-| full junk hyps+proc (HEAD) | 10 or 60 | **68 Valid / 1 Falsified** |
-
-Conclusion: ADA-only tipjar residual path is sound at solver timeout **60s**
-(matches product-closed ctf-04). **Junk CONTAINING ASSET hyps force multi-policy
-Values** and residual CEK rejects under those models even when PROCEDURE does
-not walk junk (residual↔hyp multi-policy fidelity). Not a short-timeout alone
-once junk is present. Product-close of full token-bloat model needs multi-policy
-residual CEK bridge; weaker claim (drop junk hyps) would product-close at t=60
-but loses defect model — needs explicit approval (R3-like).
+**Next for product-close:** residual CEK bridge for *symbolic* multi-policy
+value walks under theorem hyps (or pin multi-policy structure without fake-
+close), not more blind case-splits.
 
 **Phase C/D (2026-07-31):** bank-09 hyps→model **proved**; pinned→original
 universal lift still **OPEN**. **Approach 3 O4 GREEN:** product residual

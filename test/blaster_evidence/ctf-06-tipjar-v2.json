@@ -2,11 +2,11 @@
   "id": "ctf-06-tipjar-v2",
   "result": "Falsified",
   "cabol": "test/contracts/ctf_06_tipjar_v2_token_bloat_defect.cabol",
-  "cabolHash": "bd0fd6ec791545f16c2593ccba3b2d1bfb901b3dfd4210408ef48f2b7259bd08",
-  "wallClockSeconds": 454.0,
-  "logDigest": "27316dc0bb65a5ef9fbdea09dc2d9c4a76eef0039f1cbfd525490f5681c28cd0",
-  "digest": "27316dc0bb65a5ef9fbdea09dc2d9c4a76eef0039f1cbfd525490f5681c28cd0",
-  "recordedAt": "2026-07-30T15:46:26Z",
-  "note": "sum-at-script + no HAS-VALUE; still residual Falsified 68/1 multi-policy (2026-07-30)",
+  "cabolHash": "8072b0707d366596d64c0004350a753b59b68b160348e94a655b586960c9fb5e",
+  "wallClockSeconds": 440.0,
+  "logDigest": "f2031ec736bf3d568d059c24bdca73c81e6cfbdbf685908d0a433cf548c4e619",
+  "digest": "f2031ec736bf3d568d059c24bdca73c81e6cfbdbf685908d0a433cf548c4e619",
+  "recordedAt": "2026-07-30T22:16:27Z",
+  "note": "68V/1F after input WITH DATUM + junk policy len>=28; closed multi-policy residual Halt Valid (probe); symbolic multi-policy residual SMT still Falsifies",
   "formalMethodsOnly": true
 }
