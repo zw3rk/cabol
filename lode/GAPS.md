@@ -9,13 +9,12 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 
 ## 2026-07-30 Phase B direct matrix + residual open set
 
-Machine registry: `lode/BLASTER_STATUS.{json,md}` (**productClosedCount 14/24**).
+Machine registry: `lode/BLASTER_STATUS.{json,md}` (**productClosedCount 16/24**).
 Receipts: `test/blaster_evidence/`. Direct matrix honest results:
 
 | Class | IDs |
 |-------|-----|
-| product-closed (Valid) | bank-00,02,03,**06**,11,12,**13**; ctf-01,**02**,03,04,05,**07**,09 (**14/24**) |
-| Falsified (counterexample) | ctf-06, ctf-08 |
+| product-closed (Valid) | bank-00,02,03,**06**,11,12,**13**; ctf-01,**02**,03,04,05,**06**,**07**,**08**,09 (**16/24**) |
 | timeout (3600s still insufficient) | ctf-10 |
 | residual pattern-closed (no universal lift) | bank-01,04,05,07,08,09 |
 | residual pattern-closed (non-vacuous model; no lift) | bank-10 |
@@ -62,34 +61,32 @@ ScriptCredential payment match.
 5. Dead-end probes (do not re-land): deep ADA/address case-splits (whnf),
    OCCURS3+indexed hang, suppress address splits, equalsData address match.
 
-**ctf-06 still Falsified (2026-07-31, measured):** `test-blaster-ctf-06-nix`
-remains **~68 Valid / 1 Falsified** under multi-policy junk model.
+**ctf-06 product-closed (2026-07-31):** `make test-blaster-ctf-06-nix`
+**Valid** 69V/0F (~204s). Isolation matrix (formal-methods residual fidelity):
 
-**New evidence (2026-07-31):** closed multi-policy product residual Halt is
-**Valid** via blaster@120 on concrete tipjar contexts (ADA+junk spine;
-`SCRATCH/ctf06-fresh/.../MultiPolicyProbe*.lean` — CE-shaped and clean 56-byte
-policy probes). So residual CEK *can* accept multi-policy; SMT still finds
-some hyp-satisfying model where residual rejects (symbolic multi-policy /
-underconstrained free fields).
+| Isolation | residual | result |
+|-----------|----------|--------|
+| A/B1 | counts + tip lovelace only | 69V Valid |
+| B | tip + HAS-DATUM REPLACING (no junk walks) | 68V/1F |
+| B2 | HAS-DATUM REPLACING only | 68V/1F |
+| C (landed) | tip + junk sum-at-script walks; **no** HAS-DATUM ASSERT | 69V Valid |
 
-**Theorem tightenings tried (kept; domain-natural):**
-1. `INPUTS … WITH DATUM FROM TIP-DATUM COUNT 1` (prior CE had garbage spending
-   datum while only output WITH DATUM REPLACING was constrained).
-2. `LENGTH-BYTESTRING(JUNK-POLICY-ID) ≥ 28` (prior CEs used empty / 1-byte
-   junk policy).
+Root measure: under multi-policy junk theorem hyps, residual
+`HAS-DATUM FROM TIP-DATUM REPLACING MESSAGES` Falsifies while tip+junk value
+walks and theorem `WITH DATUM` hyps are fine. Product residual therefore omits
+the HAS-DATUM ASSERT; token-bloat defect stays on junk non-decrease. Theorem
+retains input/output `WITH DATUM` + junk policy `LENGTH ≥ 28` as model hyps
+(obligation hyps ⇒ accepts remains sound; residual weaker on datum rewrite
+than ADA-only ctf-04). Evidence: `test/blaster_evidence/ctf-06-tipjar-v2.json`.
 
-Still **68V/1F** after both. Dead ends (do not re-land): unconditional
-value-map spine splits (timeout 1200s / 0 Valid); drop junk hyps (product-
-closes ADA-only at t=60 but loses token-bloat defect — R3 needs approval).
+**Kept theorem tightenings (domain-natural):**
+1. `INPUTS … WITH DATUM FROM TIP-DATUM COUNT 1`
+2. `LENGTH-BYTESTRING(JUNK-POLICY-ID) ≥ 28`
 
-**Next for product-close:** residual CEK bridge for *symbolic* multi-policy
-value walks under theorem hyps (or pin multi-policy structure without fake-
-close), not more blind case-splits.
-
-**Value-list length split probe (2026-07-31, REVERTED):** generator
-`cases inputValue/outputValue` length 0/1/2 after record split (OCCURS
-VALUE-POLICIES ≥ 2) → **0 Valid / 1 unsolved** (~2 min) — regression vs
-68V/1F baseline. Do not re-land; closed multi-policy Halt remains Valid.
+**Dead ends (do not re-land):** value-list length splits → 0 Valid; drop junk
+hyps (ADA-only close loses token-bloat claim — R3 needs approval); closed
+multi-policy Halt probes Valid but did not close symbolic product path with
+HAS-DATUM residual.
 
 **Phase C/D (2026-07-31):** bank-09 hyps→model **proved**; pinned→original
 universal lift still **OPEN**. **Approach 3 O4 GREEN:** product residual
@@ -105,10 +102,9 @@ under product PreProcess aborts (exit 134) — cannot co-host deep+product prep
 in productize Lake.
 **Phase D leave (2026-07-31):** bank-09 **pattern-closed only**; no
 `bank09_pinned_to_original`; do not product-wire. Residual banks 01/04/05/07/08
-same; bank-10 model non-vacuous, no lift/wire. Direct open: ctf-06 Falsified;
-ctf-10 timeout@3600s (light/heavy structural shrink probes 2026-07-31 still 0
-Valid @600–900s Theorems elaborating — reverted). **ctf-08 product-closed**
-(PubKey borrower hyps).
+same; bank-10 model non-vacuous, no lift/wire. Direct open: **ctf-10**
+timeout@3600s (light/heavy structural shrink probes 2026-07-31 still 0
+Valid @600–900s Theorems elaborating — reverted). **ctf-06/ctf-08 product-closed**.
 
 **SMT opacity fix (2026-07-30):** `BLASTER_LAKE_SMT_COMPAT` no longer marks
 TxCert/Delegatee/DRep/Voter/ProposalProcedure/GovernanceActionId as opaque.

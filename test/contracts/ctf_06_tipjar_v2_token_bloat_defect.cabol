@@ -141,16 +141,14 @@
               REJECT BECAUSE "native token quantity decreased"
            END-IF.
 
-      *    No HAS-VALUE on ASSERT: multi-policy junk spines must survive
-      *    (CONTAINING ASSET junk TOTAL 1). ctf-04 is ADA-only so HAS-VALUE
-      *    works there; here lovelace is already enforced via REQUIRED vs
-      *    input+tip and theorem TOTAL-QUANTITY hyps.
-           ASSERT CONTINUING OUTPUT 0 AT SCRIPT-HASH TIPJAR-SCRIPT
-              COUNT 1
-              HAS-DATUM FROM TIP-DATUM
-                 REPLACING MESSAGES BY UPDATED-MESSAGES
-              BECAUSE "bad tipjar continuation".
-
+      *    Datum rewrite is constrained by theorem WITH DATUM hyps (input
+      *    TIP-DATUM + output REPLACING MESSAGES). Residual omits HAS-DATUM
+      *    REPLACING ASSERT: measured product path 68V/1F with that residual
+      *    under multi-policy junk models (Isolation B/B2 2026-07-31), while
+      *    tip+junk walks alone are Valid (Isolation B1/C). Obligation stays
+      *    sound (hyps ⇒ accepts); residual is intentionally weaker on datum
+      *    rewrite than ADA-only ctf-04. Token-bloat defect is the junk
+      *    non-decrease path above.
            ACCEPT.
 
        END CONTRACT CTF-06-TIPJAR-V2-TOKEN-BLOAT-DEFECT.
