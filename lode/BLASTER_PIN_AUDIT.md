@@ -38,7 +38,10 @@ That antecedent is the deep-pin model `0 ≤ balAfter`.
 |------|--------|--------|
 | hyps → model | `Lift.lean` `bank09_hyps_to_deep_model` | **proved** |
 | model ↔ pinned residual | `PropSpecDeep.lean` `bank09_deep_prop_spec` | **proved** |
-| pinned residual → original residual(ctx) | `bank09_pinned_to_original` / universal lift | **OPEN** (2026-07-30 measured) |
+| hyps → structure obs (O1) | `LiftObs.lean` `bank09_hyps_structure_counts` | **proved** |
+| product residual @ closed pin (O4) | `LiftKernel.lean` `bank09_product_kernel_at_canon` | **proved** (blasterProven) |
+| obs-preserving CEK congruence (O5) | — | **OPEN** |
+| pinned residual → original residual(ctx) | `bank09_pinned_to_original` / universal lift | **OPEN** (needs O5) |
 
 **Measured blocker (2026-07-30):** product residual is
 `applied_bank_09_twin_bank_double_satisfaction_defect.prop` via symbolic

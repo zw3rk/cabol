@@ -15,6 +15,10 @@ candidate). **Not** product-closed / Make-wired.
    Required before Make product-wire (anti-fake-close in
    `scripts/blaster_status.py`). Measured 2026-07-30: no proved lift; leave
    pattern-closed.
+8. **LiftObs.lean** — Approach 3 **O1 GREEN**: pure observation extraction
+   (counts + model leaf) from Obligations hyps. Feeds O5.
+9. **LiftKernel.lean** — Approach 3 **O4 GREEN**: product residual at closed
+   `bank09CanonCtx` via blaster@120 (blasterProven; product SMT role only).
 
 Product Obligations source hyps include `LE 0 account_balance_after` — same fact
 as the deep model. Registry: `make blaster-status` keeps bank-09 pattern-closed

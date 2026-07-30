@@ -137,8 +137,13 @@ observation quotient.
   — product residual Halt at closed pin-shaped `bank09CanonCtx` via
   `blaster (timeout: 120)` (blasterProven; product SMT role). Proves product
   residual is solvable at the pin's own shape. **Not** a universal lift.
-- **O1/O5 OPEN:** observation extraction from hyps + observation-preserving
-  CEK congruence still required before `bank09_pinned_to_original`.
-- Until O1+O5 land, keep pattern-closed; do not product-wire; anti-fake-close
+- **O1 GREEN (measured):** `LiftObs.lean` pure Lean — under full product hyps:
+  bankIns=2, bankOuts=1, acctIns/Outs=1, inputLen=3, 2≤outputLen≤3,
+  `0 ≤ balAfter`. Bank≠account dual-tag exclusion via `native_decide` hash
+  inequality. Output length exact=3 deferred (attacker≠script).
+- **O5 OPEN:** observation-preserving CEK congruence (product residual
+  depends only on obs; obs(ctx)=obs(pin leaves) under hyps) still required
+  before `bank09_pinned_to_original`.
+- Until O5 lands, keep pattern-closed; do not product-wire; anti-fake-close
   stays red.
 -/

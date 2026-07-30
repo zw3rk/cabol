@@ -114,9 +114,11 @@ but loses defect model — needs explicit approval (R3-like).
 universal lift still **OPEN**. **Approach 3 O4 GREEN:** product residual
 `isSuccessful (product.prop bank09CanonCtx)` Valid via blaster@120s on closed
 pin-shaped context (`LiftKernel.lean`; log `SCRATCH/bank09-o4/o4-valid.log`).
-O4 is kernel evidence only — **not** product-closed. O1 (obs from hyps) + O5
-(obs-preserving CEK congruence) still required before `bank09_pinned_to_original`.
-**Leave bank-09 pattern-closed** until O1+O5 land. Residual banks 01/04/05/07/08
+**Approach 3 O1 GREEN:** `LiftObs.lean` extracts structure counts + model leaf
+from Obligations under full hyps (typecheck log `SCRATCH/bank09-o1/liftobs-build6.log`).
+O4/O1 are not product-closed. **O5 OPEN** (obs-preserving CEK congruence)
+still required before `bank09_pinned_to_original`.
+**Leave bank-09 pattern-closed** until O5 lands. Residual banks 01/04/05/07/08
 same; bank-10 model non-vacuous, no lift/wire. Direct open: ctf-06 Falsified;
 ctf-08 ~575V/1U; ctf-10 timeout@3600s.
 
