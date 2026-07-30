@@ -89,14 +89,40 @@ theorem bank09_model_to_pinned_residual
   bank09_deep_residual_of_model balBefore balAfter withdrawn base h
 
 /-!
-## OPEN (blocks product-close / universalLift marker)
+## OPEN (blocks product-close / universalLift marker) — measured 2026-07-30
+
+Generated product theorem type (from `CabolBlaster.Theorems` after prep-CEK):
 
 ```
-theorem bank09_pinned_to_original / universal_lift
-  (ctx) (h : …_hypotheses ctx) :
-  isSuccessful (applied_bank_09_….prop ctx)
+theorem twin_bank_can_double_satisfy_withdrawal :
+  ∀ (ctx : ScriptContext),
+    cabolBlasterDiagnostic_twin_bank_can_double_satisfy_withdrawal_obligation
+      (isSuccessful (applied_bank_09_twin_bank_double_satisfaction_defect.prop ctx))
+      ctx
 ```
 
-Must match generated `CabolBlaster.Theorems` statement type. Prove via pin
-instance + residual lift over field delta; then wire Make.
+i.e. `hypotheses ctx → isSuccessful (applied_…_defect.prop ctx)` where residual is
+`#prep_uplc … spendingInputs` (symbolic). Deep residual is
+`#prep_uplc applied_bank_09_deep … bank09DeepPinnedSpendingInputs` (structure-
+concrete pin; free leaves only).
+
+Required third link (not yet a real theorem — doc only; detectors strip comments):
+
+```
+-- NOT DECLARED (would fake universalLift if left as theorem … := sorry)
+-- theorem bank09_pinned_to_original
+--   (ctx : ScriptContext)
+--   (h : cabolBlasterDiagnostic_twin_bank_can_double_satisfy_withdrawal_hypotheses ctx)
+--   (hPin : bank09_deep_residual (bank09_balBefore ctx)
+--             (cabolInteger_account_balance_after_of_bank_redeemer ctx)
+--             (cabolInteger_withdrawn_lovelace_of_bank_redeemer ctx) ctx) :
+--     isSuccessful (applied_bank_09_twin_bank_double_satisfaction_defect.prop ctx)
+```
+
+**Blocker (measured):** need residual congruence under hyps between symbolic
+`spendingInputs` residual and pin residual (or CEK independence of non-leaf
+fields forced by source hyps). Pattern prop_spec collapses only the pin tree;
+it does not transfer Halt to arbitrary `ctx` satisfying hyps. No
+`bank09_pinned_to_original` declaration exists — anti-fake-close remains red
+until a real proved body lands. **Do not Make-wire.**
 -/

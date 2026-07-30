@@ -7,13 +7,33 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 `lode/PROPERTY_TESTING_DESIGN.md` for those remaining-work checklists.
 
 
+## 2026-07-30 Phase B direct matrix + residual open set
+
+Machine registry: `lode/BLASTER_STATUS.{json,md}` (**productClosedCount 10/24**).
+Receipts: `test/blaster_evidence/`. Direct matrix honest results:
+
+| Class | IDs |
+|-------|-----|
+| product-closed (Valid) | bank-00,02,03,11,12; ctf-01,03,04,05,09 |
+| Falsified (counterexample) | bank-06, ctf-06, ctf-08 |
+| timeout (1800s) | bank-13, ctf-07, ctf-10 |
+| error (SMT) | ctf-02 |
+| residual pattern-closed (no universal lift) | bank-01,04,05,07,08,09 |
+| residual placeholder (vacuous) | bank-10 |
+
+**Phase C/D open:** bank-09 `Lift.lean` hyps→model **proved**; pinned→original
+universal lift **OPEN** — do not product-wire until lift typechecks. Falsified
+direct fixtures need theorem/predicate repair before product-close. Timeouts need
+measured residual/optimizer work (not blind timeout inflation).
+
 ## 2026-07-30 Pattern-closed residual corpus (not product-closed)
 
 **Vocabulary:** *pattern-closed* = hand deep-pin under
 `test/blaster_bank{01,04,05,07,08,09,10}_deep_pin/` (prop_spec Iff + pattern
 TheoremsDeep). *product-closed* = generated Make/`CabolBlaster.Theorems` path
 from CABOL VERIFICATION DIVISION. Residual banks below are **pattern-closed
-only**. Product-closed residual set: **empty** until generator wiring lands.
+only**. Product-closed residual set: **empty** until generator wiring + universal
+lift lands.
 
 Product architecture for residual-heavy fixtures: opaque residual + constructive
 `prop_spec` Iff + small model; pattern finals close with `rw prop_spec; exact h`

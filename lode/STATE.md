@@ -46,6 +46,23 @@
 > only (anti-fake-close: residual pins without universal lift cannot close;
 > vacuous models cannot close). Do not hand-edit status tables.
 >
+> **Phase B direct matrix (2026-07-30):** 17-fixture revalidation under productize
+> + `useRootRewriteCache=false`. Receipts in `test/blaster_evidence/`. Honest
+> outcomes only (no “likely Valid”). **productClosedCount = 10/24** at HEAD:
+>
+> | result | fixtures |
+> |--------|----------|
+> | Valid / product-closed | bank-00,02,03,11,12; ctf-01,03,04,05,09 |
+> | Falsified | bank-06, ctf-06, ctf-08 |
+> | timeout (1800s Lake) | bank-13, ctf-07, ctf-10 |
+> | error (SMT encoding) | ctf-02 |
+> | residual pattern-closed (no universal lift) | bank-01,04,05,07,08,09 |
+> | residual placeholder (vacuous model) | bank-10 |
+>
+> Anti-fake-close hardened: `detect_universal_lift` strips Lean comments so OPEN
+> doc markers on bank-09 cannot fake `universalLift`. bank-09 `Lift.lean` has
+> **hyps→model** proved; **pinned→original** still OPEN — do not Make-wire.
+>
 > **Product re-smoke baseline (2026-07-30):** dual-path honesty retained;
 > “subject to re-smoke” caveat **retired** for CTF-01 + bank-00 under
 > product landings (root-cache default **false**).
@@ -61,6 +78,8 @@
 > Hermetic fixture provenance: `test/blaster_product_fixtures/README.md`.
 > Dated `/tmp/cabol-bank04-…` workdirs are **not** authoritative product
 > evidence; re-sync PropSpecDeep from repo before demos.
+> Direct matrix: `make test-blaster-direct-matrix-nix` /
+> `scripts/test_blaster_direct_matrix.sh`.
 >
 > **TCB #print axioms (2026-07-30):** dual-path interpretation archived under
 > implementer SCRATCH:

@@ -38,7 +38,14 @@ That antecedent is the deep-pin model `0 ≤ balAfter`.
 |------|--------|--------|
 | hyps → model | `Lift.lean` `bank09_hyps_to_deep_model` | **proved** |
 | model ↔ pinned residual | `PropSpecDeep.lean` `bank09_deep_prop_spec` | **proved** |
-| pinned residual → original residual(ctx) | `bank09_pinned_to_original` / universal lift | **OPEN** |
+| pinned residual → original residual(ctx) | `bank09_pinned_to_original` / universal lift | **OPEN** (2026-07-30 measured) |
+
+**Measured blocker (2026-07-30):** product residual is
+`applied_bank_09_twin_bank_double_satisfaction_defect.prop` via symbolic
+`spendingInputs`; deep residual uses `bank09DeepPinnedSpendingInputs`. Need
+congruence under hyps (or CEK independence of non-leaf pin fields). Do **not**
+Make-wire; leave pattern-closed. Exact product theorem type documented in
+`Lift.lean` OPEN section.
 
 Pattern-only residual↔model is **not** product-close. Anti-fake-close
 (`scripts/blaster_status.py`) refuses `productClosed` until universal lift + Valid
