@@ -1,12 +1,12 @@
 {
   "id": "ctf-08-lending",
-  "result": "Falsified",
+  "result": "error",
   "cabol": "test/contracts/ctf_08_lending_missing_borrower_payment_defect.cabol",
-  "cabolHash": "4da12be27b8b3791e1c080453f9a79626524893c7fd63399a6939b8df52dfaa7",
-  "wallClockSeconds": 199.0,
-  "logDigest": "23dbd4e680977f767c15dd5fdcbe67e8f92c49e699381502a451e9e92233e4a9",
-  "digest": "23dbd4e680977f767c15dd5fdcbe67e8f92c49e699381502a451e9e92233e4a9",
-  "recordedAt": "2026-07-30T15:09:41Z",
-  "note": "own-pin + positivity; still residual Falsified 15 Valid/1 Falsified (2026-07-30)",
+  "cabolHash": "45c2477bf6a82dc37ad1a6beffd96698e4d13fd46049e5453353bf6934aee760",
+  "wallClockSeconds": 324.0,
+  "logDigest": "c866896a06c2210ea512860fbe4719f471c6b0738f34e19baf195b457d0b5878",
+  "digest": "c866896a06c2210ea512860fbe4719f471c6b0738f34e19baf195b457d0b5878",
+  "recordedAt": "2026-07-30T18:12:44Z",
+  "note": "after LOVELACE AT LEAST 1 on script I/O: ~575 Valid / 1 unsolved residual (was Falsified empty values); ADA value spine REVERTED (whnf timeout) 2026-07-31",
   "formalMethodsOnly": true
 }

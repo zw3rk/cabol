@@ -53,8 +53,12 @@
        THEOREM NON-FIRST-LEND-INPUT-CAN-SKIP-BORROWER-PAYMENT.
           FOR SPENDING.
           ASSUME VALID LEDGER CONTEXT.
-          IF INPUTS AT SCRIPT-HASH LENDING-SCRIPT COUNT 2
-             AND OUTPUTS AT SCRIPT-HASH LENDING-SCRIPT COUNT 2
+          IF INPUTS AT SCRIPT-HASH LENDING-SCRIPT
+                WITH LOVELACE AT LEAST 1
+                COUNT 2
+             AND OUTPUTS AT SCRIPT-HASH LENDING-SCRIPT
+                WITH LOVELACE AT LEAST 1
+                COUNT 2
              AND OUTPUTS AT ADDRESS FIRST-BORROWER-ADDRESS OF LENDING-REDEEMER
                 WITH LOVELACE AT LEAST
                      FIRST-BORROWED-AMOUNT OF LENDING-REDEEMER
@@ -67,6 +71,9 @@
       *       FIRST-/SKIPPED-BORROWED-AMOUNT made LOVELACE AT LEAST
       *       nearly vacuous and produced a residual Falsified model
       *       (direct-matrix counterexample with amount = -5853).
+      *       Also require positive ADA on the two script in/out UTxOs —
+      *       residual Falsified under empty-value inputs while Lean
+      *       script-count hyps still held (measured 2026-07-30).
              AND CURRENT-REDEEMER DATA-FIELD 1 IS GREATER THAN 0
              AND CURRENT-REDEEMER DATA-FIELD 3 IS GREATER THAN 0
              THEN SCRIPT ACCEPTS.

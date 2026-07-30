@@ -13657,8 +13657,20 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
       in
       (* Spending-datum Constr field spine (ctf-02 vesting etc.): after
          ownDatum/inputDatum pin, residual still has abstract Datum for
-         path-field hyps and CEK UnConstrData. Case tag + top fields. *)
+         path-field hyps and CEK UnConstrData. Case tag + top fields.
+         Gate on datum path-field valid_context guards only — not
+         redeemer integers (cabolInteger_ prefix) which would false-trigger
+         on ctf-08 and emit rename_i over a missing spendingDatum. *)
       let spending_datum_field_split =
+        let has_spending_path_field_guard =
+          List.exists
+            (fun guard ->
+              string_contains ~needle:"cabolDatumPathField" guard
+              || string_contains ~needle:"cabolDatumBytesPathField" guard
+              || string_contains ~needle:"cabolDatumIntegerPathField" guard
+              || string_contains ~needle:"cabolDatumTxOutRefPathField" guard)
+            valid_context
+        in
         let path_field_facts =
           valid_fact_names (fun guard ->
               string_contains ~needle:"cabolDatumPathField" guard
@@ -13667,10 +13679,12 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
               || string_contains ~needle:"cabolDatumTxOutRefPathField" guard
               || string_contains ~needle:"cabolSpendingDatum" guard)
           @ source_fact_names (fun hypothesis ->
-                string_contains ~needle:"cabolDatum" hypothesis
-                || string_contains ~needle:"cabolInteger_" hypothesis
+                string_contains ~needle:"cabolDatumBytesPathField" hypothesis
+                || string_contains ~needle:"cabolDatumIntegerPathField"
+                     hypothesis
+                || string_contains ~needle:"cabolDatumPathField" hypothesis
                 || string_contains ~needle:"cabolPubKeyHash_" hypothesis
-                || string_contains ~needle:"cabolBytes_" hypothesis)
+                || string_contains ~needle:"cabolInteger_lock" hypothesis)
           |> List.sort_uniq String.compare
         in
         let max_top_index =
@@ -13681,7 +13695,11 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                | [] -> None)
           |> List.fold_left max (-1)
         in
-        if path_field_facts = [] || max_top_index < 0 then
+        if
+          (not has_spending_path_field_guard)
+          || path_field_facts = []
+          || max_top_index < 0
+        then
           ""
         else
           let fact_names = String.concat " " path_field_facts in

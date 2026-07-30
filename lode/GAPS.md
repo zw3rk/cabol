@@ -47,20 +47,20 @@ without input spine. Fix: minting structural split in `blaster_gen.ml` cases
 `cons` spine; empty/length≥2 close via `try contradiction`. Make
 `test-blaster-bank-06-nix` **Valid** (~156s).
 
-**ctf-08 still Falsified (2026-07-30, measured):** two-step repair, still
-**~15 Valid / 1 Falsified** on `make test-blaster-ctf-08-nix`:
+**ctf-08 open — unsolved residual after lovelace tighten (2026-07-31):**
 
-1. **Theorem:** positive loan amounts (`CURRENT-REDEEMER DATA-FIELD 1/3 IS
-   GREATER THAN 0`) — domain-natural; closed the prior negative-amount model
-   (−5853).
-2. **Generator:** multi-input spending always pins `ownTxOutRef ∈
-   txInfoInputs` (`transparent_bounded_spending_input_guard`, no longer gated
-   on indexed-input predicates only). Pre-fix counterexample had own index 8
-   vs inputs 5/6 (residual CEK rejects unbound own). Post-fix own = input0
-   but residual still Falsified — residual↔hyp fidelity on address+lovelace
-   count / script-count walk under concrete 2-in/2-out ScriptCredential spine.
-   Unit: `generated_ctf08_theorem_pins_own_input_in_multi_input_spine`. Do not
-   claim product-close.
+1. **Theorem (prior):** positive loan amounts (`CURRENT-REDEEMER DATA-FIELD 1/3
+   IS GREATER THAN 0`) — closed negative-amount model (−5853).
+2. **Generator (prior):** multi-input always pins `ownTxOutRef ∈ txInfoInputs`.
+3. **Theorem (2026-07-31):** `INPUTS/OUTPUTS AT SCRIPT-HASH … WITH LOVELACE AT
+   LEAST 1 COUNT 2` — removes empty-value Falsified CE (prior ~15 Valid / 1
+   Falsified with nil input Values). Now **~575 Valid / 1 unsolved** under
+   abstract Value + address-Data match residual; not product-closed.
+4. **ADA value spine split probe (REVERTED):** deep cases on 2-in/2-out Values
+   → Lean `whnf` heartbeat timeout (40M) with 0 Valid. Same class as ctf-06
+   multi-policy explosion — do not re-land unconditional value case-splits.
+   Needs narrower residual bridge (address-Data Constr for USAGE DATA
+   borrower fields and/or residual lovelaceOf congruence), not more splits.
 
 **ctf-06 still Falsified (2026-07-30, measured):** fresh
 `test-blaster-ctf-06-nix` (legacy DataList prep) reports **~68 branch Valid /
