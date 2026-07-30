@@ -67,8 +67,14 @@ Counterexample shape stable: singleton tipjar in/out, multi-policy values
 (ADA + junk policy), own = input0, OutputDatum.refl, REQUIRED = input+5e6.
 Lean CONTAINING ASSET / tip hyps hold; residual CEK still rejects —
 residual↔hyp fidelity on multi-policy value walk and/or datum-replace ASSERT.
-Not short-timeout. Open for residual bridge / value-map spine repair; do not
-claim product-close. Fixture PROCEDURE kept on (3) (closer to theorem + ctf-04).
+Not short-timeout. Fixture PROCEDURE kept on (3) (closer to theorem + ctf-04).
+
+**Value-map spine split probe (2026-07-30, REVERTED):** generator
+`cases inputValue/outputValue` along OCCURS VALUE-POLICIES/TOKENS (bank-06
+style) **timed out 1200s with 0 Valid** (search-space explosion). Do not
+re-land unconditional multi-policy value case-splits without a narrower
+residual bridge. Open for targeted residual CEK bridge on
+`sum-*-value-at-script` multi-policy / datum-replace ASSERT path.
 
 **Phase C/D open:** bank-09 `Lift.lean` hyps→model **proved**; pinned→original
 universal lift **OPEN** (2nd measured attempt 2026-07-30: residual congruence
