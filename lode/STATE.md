@@ -41,17 +41,19 @@
 > Bank-09 has pattern kernel refinement
 > (`test/blaster_bank09_deep_pin/Refinement.lean`) — **not** Make product-closed.
 >
-> **Product re-smoke baseline (2026-07-30):** dual-path honesty retained.
-> - Root-cache product default: **false** (ON historically Falsified CTF-01/bank-00).
-> - Fresh path: productize → typecheck Optimize Options/Env/Basic → generated
->   Theorems CTF-01 + bank-00 (see implementer SCRATCH `resmoke/` logs; Make
->   `test-blaster-ctf-01-nix` / `test-blaster-bank-00-nix` with prep-CEK).
-> - Stale-upgrade path: inject third-mode classifier → productize →
->   `product_complete` fall-through (non-no-op); logs
->   `resmoke/resmoke-stale-upgrade.log` via
->   `scripts/resmoke_blaster_product_baseline.sh`.
-> - Hermetic fixture provenance:
->   `test/blaster_product_fixtures/README.md` (upstream revs + content hash).
+> **Product re-smoke baseline (2026-07-30):** dual-path honesty retained;
+> “subject to re-smoke” caveat **retired** for CTF-01 + bank-00 under
+> product landings (root-cache default **false**).
+>
+> | Path | CTF-01 | bank-00 | Evidence (implementer SCRATCH `resmoke/`) |
+> |------|--------|---------|-------------------------------------------|
+> | Fresh (productize + prep-CEK Theorems) | ✅ Valid | ✅ Valid | `resmoke-fresh-ctf01.log`, `resmoke-fresh-bank00.log`; keep workdirs `keep-ctf01/`, `keep-bank00/` |
+> | Stale-upgrade (third-mode inject → productize non-no-op → Theorems) | ✅ Valid | ✅ Valid | `resmoke-stale-ctf01-theorems.log`, `resmoke-stale-bank00-theorems.log` (+ upgrade logs) |
+>
+> Commands: `make test-blaster-ctf-01-nix` / `test-blaster-bank-00-nix` with
+> `BLASTER_CTF_KEEP_WORKDIR=1` (or `scripts/resmoke_blaster_product_baseline.sh`);
+> root-cache default false asserted by productize + structural/optimize gates.
+> Hermetic fixture provenance: `test/blaster_product_fixtures/README.md`.
 > Dated `/tmp/cabol-bank04-…` workdirs are **not** authoritative product
 > evidence; re-sync PropSpecDeep from repo before demos.
 
