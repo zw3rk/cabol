@@ -72,8 +72,8 @@
       *       nearly vacuous and produced a residual Falsified model
       *       (direct-matrix counterexample with amount = -5853).
       *       Positive ADA on script I/O (empty-value Falsified without).
-      *       OCCURS 3 + OUTPUT 2 AT ADDRESS probe hung Lean Theorems
-      *       elaborating >28m / 0 Valid (2026-07-31) — kept OCCURS 2.
+      *       OCCURS 3 / indexed payment probes hung Lean Theorems
+      *       elaborating with 0 Valid (2026-07-31) — keep OCCURS 2.
              AND CURRENT-REDEEMER DATA-FIELD 1 IS GREATER THAN 0
              AND CURRENT-REDEEMER DATA-FIELD 3 IS GREATER THAN 0
              THEN SCRIPT ACCEPTS.

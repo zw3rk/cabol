@@ -128,6 +128,11 @@ until a real proved body lands. **Do not Make-wire.**
 
 **Phase D decision (2026-07-31):** after 2 measured lift attempts, leave
 bank-09 **pattern-closed only**. Do not product-wire TheoremsDeep into
-generated Theorems. Revisit when residual congruence / CEK independence
-lemma exists under Obligations hyps.
+generated Theorems.
+
+**Approach 3 (observation morphism, planned 2026-07-31):** transport Halt via
+script observation quotient. Micro-experiment **O4** = product residual at
+closed pin-shaped `bank09CanonCtx` (`LiftKernel.lean` scaffold). O4 must pass
+by reduction before any `bank09_pinned_to_original` declaration. Until O4+O5
+land as real proofs, keep pattern-closed; anti-fake-close stays red.
 -/

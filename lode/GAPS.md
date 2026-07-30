@@ -66,9 +66,12 @@ without input spine. Fix: minting structural split in `blaster_gen.ml` cases
    - Drop skipped COUNT 0 → same 575/1 (first-address residual still stuck)
    - `cabolOutputAddressMatches` via equalsData/toData → same 575/1; reverted
      to fromData (no regression risk to product-closed address fixtures)
+   - Suppress address credential splits (threshold ≥2) → only ~63 Valid /
+     still unsolved (worse; address splits help most branches)
    Needs residual CEK bridge for address+lovelace under 2-in/2-out script
    spines — not more case-splits, OCCURS inflation, or timeout inflation.
-   Keep OCCURS 2 + LOVELACE AT LEAST 1 as best measured state.
+   Keep OCCURS 2 + LOVELACE AT LEAST 1 + address credential splits as best
+   measured state (~575 Valid / 1 unsolved).
 
 **ctf-06 still Falsified (2026-07-30, measured):** fresh
 `test-blaster-ctf-06-nix` (legacy DataList prep) reports **~68 branch Valid /
