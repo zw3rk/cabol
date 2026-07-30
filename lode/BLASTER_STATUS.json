@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-07-30T15:46:26Z",
+  "generatedAt": "2026-07-30T17:23:04Z",
   "corpusSize": 24,
-  "productClosedCount": 13,
+  "productClosedCount": 14,
   "fixtures": [
     {
       "id": "ctf-01-sell-nft",
@@ -23,20 +23,18 @@
     {
       "id": "ctf-02-vesting",
       "cabol": "test/contracts/ctf_02_vesting_defect.cabol",
-      "cabolHash": "8034d6b924435d3f4a2acc3a07356ccc7a414b45986ef128c28c67dec8d7da2b",
+      "cabolHash": "ece7ad6ccabd32bde457ff0f6f62a25f6ff75e31071da631e5f546a0bff8ac90",
       "productPath": "direct",
       "fidelity": "exact",
-      "result": "error",
-      "productClosed": false,
-      "status": "unverified",
+      "result": "Valid",
+      "productClosed": true,
+      "status": "product-closed",
       "universalLift": false,
       "vacuousModel": false,
       "pinHash": null,
-      "wallClockSeconds": 210.0,
-      "evidenceDigest": "39e5e126435b06b9ea18a70110cd799aa89bf50c6ddde0ab7afe4f0623891cdd",
-      "openReasons": [
-        "result=error"
-      ]
+      "wallClockSeconds": 149.0,
+      "evidenceDigest": "0eb0fe29dc08ebc20849687caeb29c62252fb0fc4314720b3f672d8049a11858",
+      "openReasons": []
     },
     {
       "id": "ctf-03-multisig-treasury",

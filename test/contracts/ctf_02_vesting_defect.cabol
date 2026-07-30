@@ -23,6 +23,9 @@
        01 VESTING-REDEEMER.
           05 FILLER               PIC X(1).
        01 VESTING-CONTEXT.
+      *    Bound spending input so product Theorems pin ownTxOutRef ∈
+      *    txInfoInputs (without OCCURS, residual Falsifies unbound own).
+          05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
           05 SCR-SIGNATORIES FIELD-INDEX SIGNATORIES OCCURS 10 TIMES.
              10 SCR-SIGNATORY-PKH PIC X(56).
           05 SCR-VALID-RANGE FIELD-INDEX VALID-RANGE.

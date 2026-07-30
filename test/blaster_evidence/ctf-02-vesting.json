@@ -1,12 +1,12 @@
 {
   "id": "ctf-02-vesting",
-  "result": "error",
+  "result": "Valid",
   "cabol": "test/contracts/ctf_02_vesting_defect.cabol",
-  "cabolHash": "8034d6b924435d3f4a2acc3a07356ccc7a414b45986ef128c28c67dec8d7da2b",
-  "wallClockSeconds": 210.0,
-  "logDigest": "39e5e126435b06b9ea18a70110cd799aa89bf50c6ddde0ab7afe4f0623891cdd",
-  "digest": "39e5e126435b06b9ea18a70110cd799aa89bf50c6ddde0ab7afe4f0623891cdd",
-  "recordedAt": "2026-07-30T11:29:48Z",
-  "note": "SMT unknown-constant cleared (TxCert/Voter non-opaque); blaster unsolved goals remain 2026-07-30",
+  "cabolHash": "ece7ad6ccabd32bde457ff0f6f62a25f6ff75e31071da631e5f546a0bff8ac90",
+  "wallClockSeconds": 149.0,
+  "logDigest": "0eb0fe29dc08ebc20849687caeb29c62252fb0fc4314720b3f672d8049a11858",
+  "digest": "0eb0fe29dc08ebc20849687caeb29c62252fb0fc4314720b3f672d8049a11858",
+  "recordedAt": "2026-07-30T17:22:57Z",
+  "note": "product Valid: OCCURS-1 own-pin + spending-datum/range/signatory/redeemer structural splits (solver 60s) 2026-07-31",
   "formalMethodsOnly": true
 }

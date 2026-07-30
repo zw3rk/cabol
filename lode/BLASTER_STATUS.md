@@ -1,16 +1,16 @@
 # Blaster fixture status (machine-derived)
 
-Generated: `2026-07-30T15:46:26Z` — **do not hand-edit**.
+Generated: `2026-07-30T17:23:04Z` — **do not hand-edit**.
 Regenerate: `make blaster-status` / `python3 scripts/blaster_status.py --write`.
 
-Corpus: **24** fixtures; **product-closed: 13**.
+Corpus: **24** fixtures; **product-closed: 14**.
 
 Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.
 
 | ID | path | fidelity | result | productClosed | status |
 |----|------|----------|--------|---------------|--------|
 | `ctf-01-sell-nft` | direct | exact | Valid | yes | product-closed |
-| `ctf-02-vesting` | direct | exact | error | no | unverified |
+| `ctf-02-vesting` | direct | exact | Valid | yes | product-closed |
 | `ctf-03-multisig-treasury` | direct | exact | Valid | yes | product-closed |
 | `ctf-04-tipjar` | direct | exact | Valid | yes | product-closed |
 | `ctf-05-purchase-offer` | direct | exact | Valid | yes | product-closed |
@@ -36,7 +36,6 @@ Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.
 
 ## Open residual rows
 
-- `ctf-02-vesting`: result=error
 - `ctf-06-tipjar-v2`: result=Falsified
 - `ctf-08-lending`: result=Falsified
 - `ctf-10-king-of-cardano`: result=timeout

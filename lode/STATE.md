@@ -46,18 +46,21 @@
 > only (anti-fake-close: residual pins without universal lift cannot close;
 > vacuous models cannot close). Do not hand-edit status tables.
 >
-> **Phase B direct matrix (2026-07-30):** 17-fixture revalidation under productize
+> **Phase B direct matrix (2026-07-30→31):** 17-fixture revalidation under productize
 > + `useRootRewriteCache=false`. Receipts in `test/blaster_evidence/`. Honest
-> outcomes only (no “likely Valid”). **productClosedCount = 10/24** at HEAD:
+> outcomes only (no “likely Valid”). **productClosedCount = 14/24** at HEAD:
 >
 > | result | fixtures |
 > |--------|----------|
-> | Valid / product-closed | bank-00,02,03,**06**,11,12,**13**; ctf-01,03,04,05,**07**,09 (**13/24**) |
+> | Valid / product-closed | bank-00,02,03,**06**,11,12,**13**; ctf-01,**02**,03,04,05,**07**,09 (**14/24**) |
 > | Falsified | ctf-06, ctf-08 (multi-branch; residual fidelity) |
 > | timeout (3600s still insufficient) | ctf-10 |
-> | error (CEK residual after SMT fix) | ctf-02 |
 > | residual pattern-closed (no universal lift) | bank-01,04,05,07,08,09 |
 > | residual placeholder (vacuous model) | bank-10 |
+>
+> **ctf-02 (2026-07-31):** product-closed — OCCURS-1 own-pin + generator
+> spending-datum / validity-range / signatory / redeemer structural splits;
+> `make test-blaster-ctf-02-nix` Valid @ solver 60s (~149s wall).
 >
 > **bank-06 (2026-07-30):** product-closed via minting input-spine structural
 > split in `blaster_gen.ml` (`cases txInfoInputs` under bound + source hyp).

@@ -9,14 +9,24 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 
 ## 2026-07-30 Phase B direct matrix + residual open set
 
-Machine registry: `lode/BLASTER_STATUS.{json,md}` (**productClosedCount 10/24**).
+Machine registry: `lode/BLASTER_STATUS.{json,md}` (**productClosedCount 14/24**).
 Receipts: `test/blaster_evidence/`. Direct matrix honest results:
 
 | Class | IDs |
 |-------|-----|
-| product-closed (Valid) | bank-00,02,03,**06**,11,12,**13**; ctf-01,03,04,05,**07**,09 (**13/24**) |
+| product-closed (Valid) | bank-00,02,03,**06**,11,12,**13**; ctf-01,**02**,03,04,05,**07**,09 (**14/24**) |
 | Falsified (counterexample) | ctf-06, ctf-08 |
 | timeout (3600s still insufficient) | ctf-10 |
+| residual pattern-closed (no universal lift) | bank-01,04,05,07,08,09 |
+| residual placeholder (vacuous) | bank-10 |
+
+**ctf-02 product-close (2026-07-31):** `make test-blaster-ctf-02-nix` with
+`BLASTER_CTF_SOLVER_TIMEOUT=60` **Valid** (~149s). Residual CEK after own-pin
+needed concrete spending-datum Constr fields, nested validity-range Data, and
+signatory list spine. Fix: fixture `SCR-INPUTS OCCURS 1` (own-pin) + generator
+`spending_datum_field_split` / `validity_range_split` / `signatory_split` /
+`simple_redeemer_constr_split` on the OCCURS input-bound path; always preserve
+`cabolValidOutputs` through structural simps. Receipt Valid.
 
 **ctf-10 still timeout (2026-07-30):** 3600s Lake Theorems cap insufficient
 (no Valid/Falsified; killed mid-SMT). Needs residual prep/optimizer work — do
@@ -30,9 +40,6 @@ Makefile default for bank-13 is now 3600s (measured).
 **ctf-07 product-close (2026-07-30):** same 3600s lake cap;
 `make test-blaster-ctf-07-nix` **Valid** (~3620s, 512 branch Valids). Makefile
 default raised to 3600s.
-| error (SMT→unsolved CEK) | ctf-02 |
-| residual pattern-closed (no universal lift) | bank-01,04,05,07,08,09 |
-| residual placeholder (vacuous) | bank-10 |
 
 **bank-06 product-close (2026-07-30):** Falsified under abstract `TxInfo!val!0`
 without input spine. Fix: minting structural split in `blaster_gen.ml` cases
@@ -102,12 +109,10 @@ timeout inflation).
 **SMT opacity fix (2026-07-30):** `BLASTER_LAKE_SMT_COMPAT` no longer marks
 TxCert/Delegatee/DRep/Voter/ProposalProcedure/GovernanceActionId as opaque.
 Opaque sorts declare no constructor testors; match patterns emit `is-Ctor` →
-`unknown constant is-…TxCertRegStaking` / `is-…CommitteeVoter` (ctf-02). After
-fix: SMT unknown-constant **cleared**; ctf-02 reaches `blaster` and leaves
-**unsolved goals** on CEK residual (`NonEmptyEnvironment` / DBI frames) — still
-not product-closed. Measured probe `blaster (timeout: 60)` same unsolved (not
-short-timeout alone). Next: residual prep/collapse for vesting, not blind
-timeout. Regression: ctf-01 re-smoked **Valid** after opaque-list shrink.
+`unknown constant is-…TxCertRegStaking` / `is-…CommitteeVoter` (ctf-02 path).
+After fix: SMT unknown-constant **cleared**; residual CEK then closed for ctf-02
+via structural splits (see product-close note above). Regression: ctf-01
+re-smoked **Valid** after opaque-list shrink.
 
 ## 2026-07-30 Pattern-closed residual corpus (not product-closed)
 

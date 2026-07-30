@@ -12483,17 +12483,11 @@ let theorem_should_preserve_valid_context_fact ~program theorem guard =
   let preserve_current_redeemer =
     theorem_purpose program theorem = Spending
   in
-  let source_hypotheses =
-    source_hypotheses_exprs ~program theorem
-  in
-  let theorem_mentions_outputs =
-    List.exists
-      (string_contains ~needle:"ctx.scriptContextTxInfo.txInfoOutputs")
-      source_hypotheses
-  in
   string_contains ~needle:"ctx.scriptContextScriptInfo" guard
-  || (theorem_mentions_outputs
-      && String.equal guard "cabolValidOutputs ctx")
+  (* Spending structural splits simp `cabolValidOutputs` even when the
+     theorem body never mentions outputs (ctf-02 after OCCURS-1 pin).
+     Clearing it then simping it yields Unknown identifier. *)
+  || String.equal guard "cabolValidOutputs ctx"
   || (preserve_current_redeemer
       && string_contains ~needle:"cabolCurrentRedeemerPresent ctx" guard)
   || string_contains ~needle:"cabolSpendingInputDatumValid ctx" guard
@@ -12504,7 +12498,8 @@ let theorem_should_preserve_valid_context_fact ~program theorem guard =
    &&
    (string_contains ~needle:"PathField" guard
     || string_contains ~needle:"cabolSpendingDatum" guard
-    || string_contains ~needle:"ctx.scriptContextRedeemer" guard))
+    || string_contains ~needle:"ctx.scriptContextRedeemer" guard
+    || string_contains ~needle:"ownTxOutRef" guard))
 
 let theorem_projection_fact_lines ~program ~applied_name theorem =
   let valid_context = valid_context_guards ~program theorem in
@@ -12738,8 +12733,57 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
           && string_contains ~needle:"outputBoundRest1" guard)
         valid_context
     in
+    (* Spending without OCCURS-bound inputs/outputs (e.g. ctf-02 vesting)
+       previously emitted *no* structural splits, leaving blaster on fully
+       abstract ScriptContext residual → unsolved goals (measured 2026-07-30).
+       Emit a minimal scriptInfo/datum/redeemer split in that case. *)
     if not (has_input_bound_guard || has_output_bound_guard) then
-      ""
+      let valid_fact_names pred =
+        valid_context
+        |> List.mapi (fun index guard ->
+             if pred guard then
+               Some (Printf.sprintf "hValidContext%d" (index + 1))
+             else
+               None)
+        |> List.filter_map (fun name -> name)
+      in
+      let script_info_facts =
+        valid_fact_names (fun guard ->
+            string_contains ~needle:"ctx.scriptContextScriptInfo" guard
+            || string_contains ~needle:"cabolCurrentRedeemerPresent" guard
+            || string_contains ~needle:"cabolSpendingDatum" guard
+            || string_contains ~needle:"cabolSpendingInputDatumValid" guard
+            || string_contains ~needle:"cabolSpendingOwnInputPresent" guard
+            || string_contains ~needle:"cabolDatum" guard
+            || string_contains ~needle:"cabolRedeemer" guard)
+      in
+      let source_fact_names =
+        source_hypotheses
+        |> List.mapi (fun index _ ->
+             theorem_source_fact_name index
+               (List.nth source_hypotheses index))
+      in
+      let all_facts =
+        script_info_facts @ source_fact_names
+        |> List.sort_uniq String.compare
+      in
+      let fact_names =
+        match all_facts with
+        | [] -> "⊢"
+        | names -> String.concat " " names ^ " ⊢"
+      in
+      Printf.sprintf
+        "  cases ctx\n  rename_i txInfo redeemer scriptInfo\n  cases txInfo\n  rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation\n  cases scriptInfo <;>\n    simp at %s\n  rename_i ownTxOutRef ownDatum\n  all_goals\n    cases ownDatum <;>\n      try simp at %s\n    try contradiction\n  all_goals\n    try rename_i spendingDatum\n    try cases spendingDatum <;>\n      try simp at %s\n    try contradiction\n    try rename_i spendingDatumTag spendingDatumFields\n  all_goals\n    try cases spendingDatumFields <;>\n      try simp at %s\n    try contradiction\n    try rename_i spendingDatumField_0 spendingDatumFieldRest\n  all_goals\n    try cases spendingDatumFieldRest <;>\n      try simp at %s\n    try contradiction\n    try rename_i spendingDatumField_1 spendingDatumFieldRest1\n  all_goals\n    cases redeemer\n  all_goals\n    try simp at %s\n    try contradiction\n    try rename_i redeemerTag redeemerFields\n  all_goals\n    try cases redeemerFields <;>\n      try simp at %s\n    try contradiction\n  all_goals\n    try cases txInfoInputs <;>\n      try simp at %s\n    try contradiction\n    try rename_i inputData1 inputRest\n  all_goals\n    try cases inputRest <;>\n      try simp at %s\n    try contradiction\n  all_goals\n    try (rcases inputData1 with ⟨inputOutRef, inputResolved⟩)\n    try (rcases inputResolved with ⟨inputAddress, inputValue, inputDatum, inputRefScript⟩)\n    try simp at %s\n"
+        fact_names
+        fact_names
+        fact_names
+        fact_names
+        fact_names
+        fact_names
+        fact_names
+        fact_names
+        fact_names
+        fact_names
     else
       let valid_fact_names pred =
         valid_context
@@ -13611,6 +13655,171 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
             (String.concat " " record_facts)
           ^ "    try contradiction\n"
       in
+      (* Spending-datum Constr field spine (ctf-02 vesting etc.): after
+         ownDatum/inputDatum pin, residual still has abstract Datum for
+         path-field hyps and CEK UnConstrData. Case tag + top fields. *)
+      let spending_datum_field_split =
+        let path_field_facts =
+          valid_fact_names (fun guard ->
+              string_contains ~needle:"cabolDatumPathField" guard
+              || string_contains ~needle:"cabolDatumBytesPathField" guard
+              || string_contains ~needle:"cabolDatumIntegerPathField" guard
+              || string_contains ~needle:"cabolDatumTxOutRefPathField" guard
+              || string_contains ~needle:"cabolSpendingDatum" guard)
+          @ source_fact_names (fun hypothesis ->
+                string_contains ~needle:"cabolDatum" hypothesis
+                || string_contains ~needle:"cabolInteger_" hypothesis
+                || string_contains ~needle:"cabolPubKeyHash_" hypothesis
+                || string_contains ~needle:"cabolBytes_" hypothesis)
+          |> List.sort_uniq String.compare
+        in
+        let max_top_index =
+          datum_record_fields program
+          |> List.filter_map (fun field ->
+               match field.theorem_field_path with
+               | index :: _ -> Some index
+               | [] -> None)
+          |> List.fold_left max (-1)
+        in
+        if path_field_facts = [] || max_top_index < 0 then
+          ""
+        else
+          let fact_names = String.concat " " path_field_facts in
+          let rec field_list_split index list_name =
+            if index > max_top_index then
+              ""
+            else
+              let field_name =
+                Printf.sprintf "spendingDatumField_%d" index
+              in
+              let rest_name =
+                if index = 0 then
+                  "spendingDatumFieldRest"
+                else
+                  Printf.sprintf "spendingDatumFieldRest%d" index
+              in
+              Printf.sprintf
+                "  all_goals\n    try cases %s <;>\n      try simp at %s ⊢\n    try contradiction\n    try rename_i %s %s\n%s"
+                list_name
+                fact_names
+                field_name
+                rest_name
+                (field_list_split (index + 1) rest_name)
+          in
+          let type_splits =
+            datum_record_fields program
+            |> List.filter_map (fun field ->
+                 match
+                   field.theorem_field_path, field.theorem_field_kind
+                 with
+                 | [ index ], Some (LeanInteger | LeanBytes) -> Some index
+                 | _ -> None)
+            |> List.sort_uniq compare
+            |> List.map (fun index ->
+                 Printf.sprintf
+                   "  all_goals\n    try cases spendingDatumField_%d <;>\n      try simp at %s ⊢\n    try contradiction\n"
+                   index
+                   fact_names)
+            |> String.concat ""
+          in
+          Printf.sprintf
+            "  all_goals\n    try rename_i spendingDatum\n    try cases spendingDatum <;>\n      try simp at %s ⊢\n    try contradiction\n    try rename_i spendingDatumTag spendingDatumFields\n"
+            fact_names
+          ^ field_list_split 0 "spendingDatumFields"
+          ^ type_splits
+      in
+      (* Validity-range nested Constr spine when theorem mentions range
+         bounds (ctf-02). Matches cabolFinite{Lower,Upper}Bound*FromData. *)
+      let validity_range_split =
+        let range_facts =
+          source_fact_names (fun hypothesis ->
+              string_contains ~needle:"cabolValidityRange" hypothesis
+              || string_contains ~needle:"txInfoValidRange" hypothesis)
+          @ valid_fact_names (fun guard ->
+                string_contains ~needle:"cabolValidTxRange" guard
+                || string_contains ~needle:"txInfoValidRange" guard)
+          |> List.sort_uniq String.compare
+        in
+        let source_uses_range =
+          List.exists
+            (fun hypothesis ->
+              string_contains ~needle:"cabolValidityRange" hypothesis)
+            source_hypotheses
+        in
+        if (not source_uses_range) || range_facts = [] then
+          ""
+        else
+          let fact_names = String.concat " " range_facts in
+          let simp = Printf.sprintf "try simp at %s ⊢" fact_names in
+          Printf.sprintf
+            "  all_goals\n    try cases txInfoValidRange <;>\n      %s\n    try contradiction\n    try rename_i rangeTag rangeFields\n  all_goals\n    try cases rangeFields <;>\n      %s\n    try contradiction\n    try rename_i rangeLower rangeFieldRest\n  all_goals\n    try cases rangeFieldRest <;>\n      %s\n    try contradiction\n    try rename_i rangeUpper rangeFieldRest1\n  all_goals\n    try cases rangeLower <;>\n      %s\n    try contradiction\n    try rename_i rangeLowerTag rangeLowerFields\n  all_goals\n    try cases rangeLowerFields <;>\n      %s\n    try contradiction\n    try rename_i rangeLowerExt rangeLowerRest\n  all_goals\n    try cases rangeLowerExt <;>\n      %s\n    try contradiction\n    try rename_i rangeLowerExtTag rangeLowerExtFields\n  all_goals\n    try cases rangeLowerExtFields <;>\n      %s\n    try contradiction\n    try rename_i rangeLowerStart rangeLowerExtRest\n  all_goals\n    try cases rangeLowerStart <;>\n      %s\n    try contradiction\n  all_goals\n    try cases rangeUpper <;>\n      %s\n    try contradiction\n    try rename_i rangeUpperTag rangeUpperFields\n  all_goals\n    try cases rangeUpperFields <;>\n      %s\n    try contradiction\n    try rename_i rangeUpperExt rangeUpperRest\n  all_goals\n    try cases rangeUpperExt <;>\n      %s\n    try contradiction\n    try rename_i rangeUpperExtTag rangeUpperExtFields\n  all_goals\n    try cases rangeUpperExtFields <;>\n      %s\n    try contradiction\n    try rename_i rangeUpperEnd rangeUpperExtRest\n  all_goals\n    try cases rangeUpperEnd <;>\n      %s\n    try contradiction\n"
+            simp simp simp simp simp simp simp simp simp simp simp simp simp
+      in
+      (* Signatory list spine when theorem uses SIGNED BY / TxSignedBy*.
+         Bounded contains walks a concrete List PubKeyHash. *)
+      let signatory_split =
+        let signatory_facts =
+          source_fact_names (fun hypothesis ->
+              string_contains ~needle:"cabolTxSignedBy" hypothesis
+              || string_contains ~needle:"txInfoSignatories" hypothesis)
+          @ valid_fact_names (fun guard ->
+                string_contains ~needle:"cabolValidSignatories" guard
+                || string_contains ~needle:"txInfoSignatories" guard)
+          |> List.sort_uniq String.compare
+        in
+        let source_uses_signed_by =
+          List.exists
+            (fun hypothesis ->
+              string_contains ~needle:"cabolTxSignedBy" hypothesis)
+            source_hypotheses
+        in
+        if (not source_uses_signed_by) || signatory_facts = [] then
+          ""
+        else
+          let fact_names = String.concat " " signatory_facts in
+          let split_count =
+            match signatories_occurs_bound program with
+            | Some n when n > 0 -> min n 2
+            | _ -> 1
+          in
+          let rec list_split index list_name =
+            if index >= split_count then
+              Printf.sprintf
+                "  all_goals\n    try cases %s <;>\n      try simp [cabolDataListContainsBounded, CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData] at %s ⊢\n"
+                list_name
+                fact_names
+            else
+              let head_name = Printf.sprintf "sig%d" index in
+              let rest_name = Printf.sprintf "sigRest%d" index in
+              Printf.sprintf
+                "  all_goals\n    try cases %s <;>\n      try simp [cabolDataListContainsBounded, CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData] at %s ⊢\n    try contradiction\n    try rename_i %s %s\n%s"
+                list_name
+                fact_names
+                head_name
+                rest_name
+                (list_split (index + 1) rest_name)
+          in
+          list_split 0 "txInfoSignatories"
+      in
+      (* Redeemer Constr-0 shape even when no redeemer field is named in
+         source hyps (ctf-02 FILLER-only redeemer). *)
+      let simple_redeemer_constr_split =
+        let redeemer_constr_facts =
+          valid_fact_names (fun guard ->
+              string_contains ~needle:"ctx.scriptContextRedeemer" guard
+              || string_contains ~needle:"cabolCurrentRedeemerPresent" guard)
+          |> List.sort_uniq String.compare
+        in
+        if referenced_redeemer_fields <> [] || redeemer_constr_facts = []
+        then
+          ""
+        else
+          let fact_names = String.concat " " redeemer_constr_facts in
+          Printf.sprintf
+            "  all_goals\n    cases redeemer\n  all_goals\n    try simp at %s ⊢\n    try contradiction\n    try rename_i redeemerTag redeemerFields\n  all_goals\n    try cases redeemerFields <;>\n      try simp at %s ⊢\n    try contradiction\n"
+            fact_names
+            fact_names
+      in
       let output_slot_fact_projection, output_slot_fact_clear =
         if
           ((has_input_bound_guard && input_facts <> [])
@@ -14304,7 +14513,11 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
       ^ input_datum_field_split
       ^ input_datum_split
       ^ transparent_datum_contradiction
+      ^ spending_datum_field_split
       ^ redeemer_split
+      ^ simple_redeemer_constr_split
+      ^ validity_range_split
+      ^ signatory_split
       ^ output_slot_fact_clear
       ^ projected_data_equality_simp
       ^ indexed_script_hash_rewrite_simp
