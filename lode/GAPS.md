@@ -40,6 +40,21 @@ without input spine. Fix: minting structural split in `blaster_gen.ml` cases
 `cons` spine; empty/length≥2 close via `try contradiction`. Make
 `test-blaster-bank-06-nix` **Valid** (~156s).
 
+**ctf-08 still Falsified (2026-07-30, measured):** two-step repair, still
+**~15 Valid / 1 Falsified** on `make test-blaster-ctf-08-nix`:
+
+1. **Theorem:** positive loan amounts (`CURRENT-REDEEMER DATA-FIELD 1/3 IS
+   GREATER THAN 0`) — domain-natural; closed the prior negative-amount model
+   (−5853).
+2. **Generator:** multi-input spending always pins `ownTxOutRef ∈
+   txInfoInputs` (`transparent_bounded_spending_input_guard`, no longer gated
+   on indexed-input predicates only). Pre-fix counterexample had own index 8
+   vs inputs 5/6 (residual CEK rejects unbound own). Post-fix own = input0
+   but residual still Falsified — residual↔hyp fidelity on address+lovelace
+   count / script-count walk under concrete 2-in/2-out ScriptCredential spine.
+   Unit: `generated_ctf08_theorem_pins_own_input_in_multi_input_spine`. Do not
+   claim product-close.
+
 **ctf-06 still Falsified (2026-07-30, measured):** fresh
 `test-blaster-ctf-06-nix` (legacy DataList prep) reports **~68 branch Valid /
 1 Falsified**. Counterexample has well-typed redeemer fields (Map messages,

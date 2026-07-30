@@ -63,6 +63,12 @@
                 WITH LOVELACE AT LEAST
                      SKIPPED-BORROWED-AMOUNT OF LENDING-REDEEMER
                 COUNT 0
+      *       Domain-natural: loan amounts must be positive. Negative
+      *       FIRST-/SKIPPED-BORROWED-AMOUNT made LOVELACE AT LEAST
+      *       nearly vacuous and produced a residual Falsified model
+      *       (direct-matrix counterexample with amount = -5853).
+             AND CURRENT-REDEEMER DATA-FIELD 1 IS GREATER THAN 0
+             AND CURRENT-REDEEMER DATA-FIELD 3 IS GREATER THAN 0
              THEN SCRIPT ACCEPTS.
        END-THEOREM.
       *

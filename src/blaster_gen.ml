@@ -10203,10 +10203,26 @@ let lean_native_asset_quantity_in_value_expr ~bounds ~policy_id ~asset_name
           value_expr
 
 let lean_bool_prop bool_expr =
-  Printf.sprintf "(true = %s)" bool_expr
+  (* Compound Bool predicates use `&&` / `||` (higher precedence than
+     `=`). Parenthesize those RHS forms so negation/affirmation always
+     wraps the whole predicate; leave simple atoms unparenthesized to
+     match existing generator golden substrings. *)
+  let rhs =
+    if String.contains bool_expr '&' || String.contains bool_expr '|' then
+      Printf.sprintf "(%s)" bool_expr
+    else
+      bool_expr
+  in
+  Printf.sprintf "(true = %s)" rhs
 
 let lean_not_bool_prop bool_expr =
-  Printf.sprintf "(false = %s)" bool_expr
+  let rhs =
+    if String.contains bool_expr '&' || String.contains bool_expr '|' then
+      Printf.sprintf "(%s)" bool_expr
+    else
+      bool_expr
+  in
+  Printf.sprintf "(false = %s)" rhs
 
 let lean_prop_and left right =
   match left, right with
@@ -11736,10 +11752,18 @@ let theorem_needs_bounded_spending_input_context theorem =
       List.exists predicate_needs_bounded_spending_input_context predicates
 
 let transparent_bounded_spending_input_guard ~program theorem purpose =
+  (* Always pin ownTxOutRef ∈ txInfoInputs for multi-input spending.
+     Residual CEK (findOwnInput / spendingInputs) rejects when own is
+     missing; without this transparent guard SMT can invent an unbound
+     own ref while COUNT-only hyps still hold (ctf-08 Falsified model:
+     own index 8 vs inputs 5/6). Previously gated on
+     theorem_needs_bounded_spending_input_context, which only fired for
+     indexed-input / current-utxo predicates — COUNT-only multi-input
+     theorems (ctf-08) were left unguarded. [theorem] retained for API
+     symmetry with sibling guards. *)
+  let _ = theorem in
   match purpose, inputs_occurs_bound program with
-  | Spending, Some limit
-    when limit > 1 && theorem_needs_bounded_spending_input_context theorem
-    ->
+  | Spending, Some limit when limit > 1 ->
       let rec input_ref_match index list_expr =
         let input_name = Printf.sprintf "inputData%d" index in
         if index >= limit then

@@ -15676,12 +15676,16 @@ let test_generated_ctf07_theorem_destructures_records_in_all_goals _ =
   in
   assert_contains lean
     "CABOL theorem `VALIDATION-TOKEN-CAN-ESCAPE-MULTISIG`.";
+  (* Multi-input spending now always pins ownTxOutRef ∈ inputs, shifting
+     valid_context hyp indices (+1 after the own-pin guard). *)
   assert_contains lean
-    "cases txInfoInputs <;>\n    simp at hValidContext8 hSource2 hSource3Eq hSource4";
+    "inputData1.txInInfoOutRef = ownTxOutRef \\/ (match inputRest1 with | inputData2 :: _ => inputData2.txInInfoOutRef = ownTxOutRef | [] => False)";
   assert_contains lean
-    "all_goals\n    cases inputRest <;>\n    simp at hValidContext8 hSource2 hSource3Eq hSource4 ⊢\n    try contradiction\n    all_goals\n      try (\n        rename_i inputData2 inputRest2\n        all_goals\n          cases inputRest2 <;>\n          simp at hValidContext8 hSource2 hSource3Eq hSource4 ⊢\n          try contradiction\n      )";
+    "cases txInfoInputs <;>\n    simp at hValidContext8 hValidContext9 hSource2 hSource3Eq hSource4";
   assert_contains lean
-    "all_goals\n    cases txInfoOutputs <;>\n      simp at hValidContext9 hValidContext10 hValidContext19 hSource5 hSource6Eq ⊢\n    try contradiction\n    rename_i outputData1 outputRest";
+    "all_goals\n    cases inputRest <;>\n    simp at hValidContext8 hValidContext9 hSource2 hSource3Eq hSource4 ⊢\n    try contradiction\n    all_goals\n      try (\n        rename_i inputData2 inputRest2\n        all_goals\n          cases inputRest2 <;>\n          simp at hValidContext8 hValidContext9 hSource2 hSource3Eq hSource4 ⊢\n          try contradiction\n      )";
+  assert_contains lean
+    "all_goals\n    cases txInfoOutputs <;>\n      simp at hValidContext10 hValidContext11 hValidContext20 hSource5 hSource6Eq ⊢\n    try contradiction\n    rename_i outputData1 outputRest";
   assert_contains lean
     "all_goals\n    rcases inputData1 with ⟨inputOutRef, inputResolved⟩\n    rcases inputResolved with ⟨inputAddress, inputValue, inputDatum, inputRefScript⟩";
   assert_contains lean
@@ -15719,6 +15723,28 @@ let test_generated_ctf09_theorem_clears_current_redeemer_present _ =
   assert_occurs_before lean
     "cases txInfo\n  rename_i txInfoInputs"
     "blaster (timeout: 10)"
+
+let test_generated_ctf08_theorem_pins_own_input_in_multi_input_spine _ =
+  (* COUNT-only multi-input spending must still pin ownTxOutRef ∈ inputs;
+     residual CEK rejects unbound own refs (product Falsified 2026-07-30). *)
+  let source_path =
+    "contracts/ctf_08_lending_missing_borrower_payment_defect.cabol"
+  in
+  let program = parse (read_file source_path) in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/ctf_08_lending_missing_borrower_payment_defect.single-cbor.hex"
+  in
+  assert_contains lean
+    "INPUTS AT SCRIPT-HASH LENDING-SCRIPT COUNT 2";
+  assert_contains lean
+    "inputData1.txInInfoOutRef = ownTxOutRef \\/ (match inputRest1 with | inputData2 :: _ => inputData2.txInInfoOutRef = ownTxOutRef | [] => False)";
+  assert_contains lean
+    "CURRENT-REDEEMER DATA-FIELD 1 IS GREATER THAN 0";
+  assert_contains lean
+    "CURRENT-REDEEMER DATA-FIELD 3 IS GREATER THAN 0"
 
 let test_generated_bank00_theorem_projects_indexed_output_slots _ =
   let source_path =
@@ -18768,7 +18794,7 @@ let test_generated_bounded_inputs_at_script_hash_datum_field _ =
   assert_contains lean
     "cabolHasScriptAddress cabolScriptHash_multisig_script inputData1.txInInfoResolved && cabolOutputInlineDatumFieldEquals 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) inputData1.txInInfoResolved";
   assert_contains lean
-    "(true = cabolHasScriptAddress cabolScriptHash_multisig_script inputData2.txInInfoResolved && cabolOutputInlineDatumFieldEquals 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) inputData2.txInInfoResolved)";
+    "(true = (cabolHasScriptAddress cabolScriptHash_multisig_script inputData2.txInInfoResolved && cabolOutputInlineDatumFieldEquals 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) inputData2.txInInfoResolved))";
   assert_not_contains lean
     "cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount";
   assert_not_contains lean
@@ -19696,7 +19722,7 @@ let test_generated_indexed_output_at_script_hash _ =
   assert_contains lean
     "match ctx.scriptContextTxInfo.txInfoOutputs[2]? with";
   assert_contains lean
-    "true = cabolOutputAddressMatches (cabolData_attacker_address_of_pool_redeemer ctx) outputData && lovelaceOf outputData.txOutValue >= (cabolInteger_min_lovelace_of_pool_redeemer ctx)";
+    "true = (cabolOutputAddressMatches (cabolData_attacker_address_of_pool_redeemer ctx) outputData && lovelaceOf outputData.txOutValue >= (cabolInteger_min_lovelace_of_pool_redeemer ctx))";
   assert_not_contains spec "opaque cabolScriptHash_pool_script";
   assert_not_contains spec
     "opaque cabolData_expected_owner_of_pool_redeemer";
@@ -19915,9 +19941,9 @@ let test_generated_bounded_outputs_at_address_lovelace_count_at_least _ =
   assert_contains lean
     "(match ctx.scriptContextTxInfo.txInfoOutputs";
   assert_contains lean
-    "(true = cabolOutputAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData2 && lovelaceOf outputData2.txOutValue >= (cabolInteger_price_lovelace_of_sale_datum ctx))";
+    "(true = (cabolOutputAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData2 && lovelaceOf outputData2.txOutValue >= (cabolInteger_price_lovelace_of_sale_datum ctx)))";
   assert_contains lean
-    "(true = cabolOutputAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData1 && lovelaceOf outputData1.txOutValue >= (cabolInteger_price_lovelace_of_sale_datum ctx))";
+    "(true = (cabolOutputAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData1 && lovelaceOf outputData1.txOutValue >= (cabolInteger_price_lovelace_of_sale_datum ctx)))";
   assert_not_contains lean
     "cabolIntegerAtLeast ((match CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs";
   assert_not_contains lean
@@ -20678,7 +20704,7 @@ let test_generated_bounded_outputs_at_script_hash_datum_field _ =
   assert_contains lean
     "cabolHasScriptAddress cabolScriptHash_pool_script outputData1 && cabolOutputInlineDatumFieldEquals 0 (cabolData_expected_owner_of_pool_redeemer ctx) outputData1";
   assert_contains lean
-    "(true = cabolHasScriptAddress cabolScriptHash_pool_script outputData2 && cabolOutputInlineDatumFieldEquals 0 (cabolData_expected_owner_of_pool_redeemer ctx) outputData2)";
+    "(true = (cabolHasScriptAddress cabolScriptHash_pool_script outputData2 && cabolOutputInlineDatumFieldEquals 0 (cabolData_expected_owner_of_pool_redeemer ctx) outputData2))";
   assert_not_contains lean
     "cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount";
   assert_not_contains lean
@@ -20770,7 +20796,7 @@ let test_generated_bounded_outputs_at_script_hash_datum_from_replacing _ =
   assert_contains lean
     "cabolHasScriptAddress cabolScriptHash_pool_script outputData1 && cabolOutputInlineDatumEquals (Data.Constr 0 [cabolData_next_reserve_a_of_pool_redeemer ctx";
   assert_contains lean
-    "(true = cabolHasScriptAddress cabolScriptHash_pool_script outputData2 && cabolOutputInlineDatumEquals";
+    "(true = (cabolHasScriptAddress cabolScriptHash_pool_script outputData2 && cabolOutputInlineDatumEquals";
   assert_not_contains lean
     "cabolIntegerEquals (cabolOutputsAtScriptHashDatumEqualsCount";
   assert_not_contains spec
@@ -23117,6 +23143,8 @@ let suite =
       test_generated_ctf07_theorem_destructures_records_in_all_goals;
     "generated_ctf09_theorem_clears_current_redeemer_present" >::
       test_generated_ctf09_theorem_clears_current_redeemer_present;
+    "generated_ctf08_theorem_pins_own_input_in_multi_input_spine" >::
+      test_generated_ctf08_theorem_pins_own_input_in_multi_input_spine;
     "generated_bank00_theorem_projects_indexed_output_slots" >::
       test_generated_bank00_theorem_projects_indexed_output_slots;
     "generated_bank04_theorem_splits_typed_redeemer_helpers" >::

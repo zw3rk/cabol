@@ -2,11 +2,11 @@
   "id": "ctf-08-lending",
   "result": "Falsified",
   "cabol": "test/contracts/ctf_08_lending_missing_borrower_payment_defect.cabol",
-  "cabolHash": "5cc284c0f3dfb774b9b98e063cb6bf8110b77bb24bf3b090a1f4be50af004692",
-  "wallClockSeconds": 207.0,
-  "logDigest": "92a944a0f6f7ea30822bfeae40997d3a09c2933690904c85c7eb11bb79ed74e8",
-  "digest": "92a944a0f6f7ea30822bfeae40997d3a09c2933690904c85c7eb11bb79ed74e8",
-  "recordedAt": "2026-07-30T11:04:20Z",
-  "note": "direct-matrix reclass 2026-07-30T11:04:20Z",
+  "cabolHash": "4da12be27b8b3791e1c080453f9a79626524893c7fd63399a6939b8df52dfaa7",
+  "wallClockSeconds": 199.0,
+  "logDigest": "23dbd4e680977f767c15dd5fdcbe67e8f92c49e699381502a451e9e92233e4a9",
+  "digest": "23dbd4e680977f767c15dd5fdcbe67e8f92c49e699381502a451e9e92233e4a9",
+  "recordedAt": "2026-07-30T15:09:41Z",
+  "note": "own-pin + positivity; still residual Falsified 15 Valid/1 Falsified (2026-07-30)",
   "formalMethodsOnly": true
 }
