@@ -71,9 +71,9 @@
       *       FIRST-/SKIPPED-BORROWED-AMOUNT made LOVELACE AT LEAST
       *       nearly vacuous and produced a residual Falsified model
       *       (direct-matrix counterexample with amount = -5853).
-      *       Also require positive ADA on the two script in/out UTxOs —
-      *       residual Falsified under empty-value inputs while Lean
-      *       script-count hyps still held (measured 2026-07-30).
+      *       Positive ADA on script I/O (empty-value Falsified without).
+      *       OCCURS 3 + OUTPUT 2 AT ADDRESS probe hung Lean Theorems
+      *       elaborating >28m / 0 Valid (2026-07-31) — kept OCCURS 2.
              AND CURRENT-REDEEMER DATA-FIELD 1 IS GREATER THAN 0
              AND CURRENT-REDEEMER DATA-FIELD 3 IS GREATER THAN 0
              THEN SCRIPT ACCEPTS.

@@ -60,12 +60,15 @@ without input spine. Fix: minting structural split in `blaster_gen.ml` cases
    - ADA value spine splits → `whnf` heartbeat timeout (40M)
    - Address Constr redeemer-field spines → same `whnf` timeout
    - Solver t=180 same 575/1 unsolved (not short-timeout)
-   - OCCURS 3 outputs → fewer Valid (~94), still unsolved
+   - OCCURS 3 outputs (count-only) → fewer Valid (~94), still unsolved
+   - OCCURS 3 + indexed `OUTPUT 2 AT ADDRESS` (bank-11 pattern) → Lean hung
+     Theorems elaborating >28m / 0 Valid (killed; lake 1800s)
    - Drop skipped COUNT 0 → same 575/1 (first-address residual still stuck)
    - `cabolOutputAddressMatches` via equalsData/toData → same 575/1; reverted
      to fromData (no regression risk to product-closed address fixtures)
    Needs residual CEK bridge for address+lovelace under 2-in/2-out script
-   spines — not more case-splits or timeout inflation.
+   spines — not more case-splits, OCCURS inflation, or timeout inflation.
+   Keep OCCURS 2 + LOVELACE AT LEAST 1 as best measured state.
 
 **ctf-06 still Falsified (2026-07-30, measured):** fresh
 `test-blaster-ctf-06-nix` (legacy DataList prep) reports **~68 branch Valid /
