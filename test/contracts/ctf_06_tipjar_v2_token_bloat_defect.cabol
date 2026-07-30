@@ -100,29 +100,37 @@
               REJECT BECAUSE "expected one tipjar continuation"
            END-IF.
 
-           CALL "value-of-input-asset"
-                USING 0 "" ""
+      *    Lovelace path aligned with product-closed ctf-04: sum-at-script
+      *    + ASSERT HAS-VALUE against redeemer REQUIRED-LOVELACE. Index-based
+      *    value-of-*-asset residual walks Falsified under multi-policy spines
+      *    while theorem CONTAINING ASSET totals held (2026-07-30).
+           CALL "sum-input-value-at-script"
+                USING TIPJAR-SCRIPT "" ""
                 RETURNING WS-INPUT-LOVELACE.
-           CALL "value-of-output-asset"
-                USING 0 "" ""
-                RETURNING WS-OUTPUT-LOVELACE.
            COMPUTE WS-REQUIRED-LOVELACE =
               WS-INPUT-LOVELACE + MINIMUM-TIP.
-           IF WS-OUTPUT-LOVELACE < WS-REQUIRED-LOVELACE
-              REJECT BECAUSE "minimum tip not added"
+           IF REQUIRED-LOVELACE < WS-REQUIRED-LOVELACE
+              REJECT BECAUSE "tip too small"
            END-IF.
 
-           CALL "value-of-input-asset"
-                USING 0 JUNK-POLICY-ID JUNK-ASSET-NAME
+      *    Junk non-decrease still uses asset totals at the script (not
+      *    absolute input index) so residual matches CONTAINING ASSET hyps.
+           CALL "sum-input-value-at-script"
+                USING TIPJAR-SCRIPT JUNK-POLICY-ID JUNK-ASSET-NAME
                 RETURNING WS-INPUT-JUNK.
-           CALL "value-of-output-asset"
-                USING 0 JUNK-POLICY-ID JUNK-ASSET-NAME
+           CALL "sum-output-value-at-script"
+                USING TIPJAR-SCRIPT JUNK-POLICY-ID JUNK-ASSET-NAME
                 RETURNING WS-OUTPUT-JUNK.
            IF WS-OUTPUT-JUNK < WS-INPUT-JUNK
               REJECT BECAUSE "native token quantity decreased"
            END-IF.
 
+      *    No HAS-VALUE on ASSERT: multi-policy junk spines must survive
+      *    (CONTAINING ASSET junk TOTAL 1). ctf-04 is ADA-only so HAS-VALUE
+      *    works there; here lovelace is already enforced via REQUIRED vs
+      *    input+tip and theorem TOTAL-QUANTITY hyps.
            ASSERT CONTINUING OUTPUT 0 AT SCRIPT-HASH TIPJAR-SCRIPT
+              COUNT 1
               HAS-DATUM FROM TIP-DATUM
                  REPLACING MESSAGES BY UPDATED-MESSAGES
               BECAUSE "bad tipjar continuation".

@@ -57,14 +57,18 @@ without input spine. Fix: minting structural split in `blaster_gen.ml` cases
 
 **ctf-06 still Falsified (2026-07-30, measured):** fresh
 `test-blaster-ctf-06-nix` (legacy DataList prep) reports **~68 branch Valid /
-1 Falsified**. Counterexample has well-typed redeemer fields (Map messages,
-I required-lovelace, B junk policy/name) + singleton tipjar in/out with
-multi-policy values. Not a wrong-type branch (strengthened field-type
-contradiction probes did not eliminate it). Residual CEK rejects under hyps
-that Lean-side tip/junk equalities satisfy — residual↔hyp fidelity gap on
-value/datum assert path. Not short-timeout (`blaster` timeout 30 same
-Falsified). Open for residual bridge / value-walk repair; do not claim
-product-close.
+1 Falsified** across three PROCEDURE variants:
+
+1. Original index `value-of-*-asset` path
+2. ctf-04-aligned `sum-*-value-at-script` + tip check + junk non-decrease
+3. Same as (2) without ASSERT `HAS-VALUE` (multi-policy junk must survive)
+
+Counterexample shape stable: singleton tipjar in/out, multi-policy values
+(ADA + junk policy), own = input0, OutputDatum.refl, REQUIRED = input+5e6.
+Lean CONTAINING ASSET / tip hyps hold; residual CEK still rejects —
+residual↔hyp fidelity on multi-policy value walk and/or datum-replace ASSERT.
+Not short-timeout. Open for residual bridge / value-map spine repair; do not
+claim product-close. Fixture PROCEDURE kept on (3) (closer to theorem + ctf-04).
 
 **Phase C/D open:** bank-09 `Lift.lean` hyps→model **proved**; pinned→original
 universal lift **OPEN** (2nd measured attempt 2026-07-30: residual congruence
