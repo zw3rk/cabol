@@ -118,12 +118,14 @@ pin-shaped context (`LiftKernel.lean`; log `SCRATCH/bank09-o4/o4-valid.log`).
 from Obligations under full hyps (typecheck log `SCRATCH/bank09-o1/liftobs-build6.log`).
 **O5.1 FAIL:** free-leaf product pin-kernel blaster hung >20m (O4 closed
 instance Valid@~13s); product `spendingInputs` residual does not collapse free
-leaves the way deep-pin prep does. O4/O1 are not product-closed. **O5 OPEN**
-(obs-preserving CEK congruence / constructive product residual collapse under
-O1 obs) still required before `bank09_pinned_to_original`.
-**Leave bank-09 pattern-closed** until O5 lands. Residual banks 01/04/05/07/08
-same; bank-10 model non-vacuous, no lift/wire. Direct open: ctf-06 Falsified;
-ctf-08 ~575V/1U; ctf-10 timeout@3600s.
+leaves the way deep-pin prep does. **O5.2 GREEN:** deep pin Term list =
+`spendingInputs` of pin ctx by `rfl` (`LiftEq.lean`). O4/O1/O5.2 are not
+product-closed. **O5 OPEN** (prep-correctness product↔deep Halt, or obs-
+preserving CEK congruence under O1) still required before
+`bank09_pinned_to_original`.
+**Leave bank-09 pattern-closed** until full O5 lands. Residual banks
+01/04/05/07/08 same; bank-10 model non-vacuous, no lift/wire. Direct open:
+ctf-06 Falsified; ctf-08 ~575V/1U; ctf-10 timeout@3600s.
 
 **SMT opacity fix (2026-07-30):** `BLASTER_LAKE_SMT_COMPAT` no longer marks
 TxCert/Delegatee/DRep/Voter/ProposalProcedure/GovernanceActionId as opaque.

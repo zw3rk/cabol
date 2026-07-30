@@ -40,7 +40,9 @@ That antecedent is the deep-pin model `0 ≤ balAfter`.
 | model ↔ pinned residual | `PropSpecDeep.lean` `bank09_deep_prop_spec` | **proved** |
 | hyps → structure obs (O1) | `LiftObs.lean` `bank09_hyps_structure_counts` | **proved** |
 | product residual @ closed pin (O4) | `LiftKernel.lean` `bank09_product_kernel_at_canon` | **proved** (blasterProven) |
-| obs-preserving CEK congruence (O5) | — | **OPEN** |
+| deep pin Term = spendingInputs (O5.2) | `LiftEq.lean` `bank09_deep_pin_eq_spendingInputs` | **proved** (`rfl`) |
+| free-leaf product pin-kernel (O5.1) | — | **FAIL** (hang >20m) |
+| prep-correctness / obs CEK congruence (O5) | — | **OPEN** |
 | pinned residual → original residual(ctx) | `bank09_pinned_to_original` / universal lift | **OPEN** (needs O5) |
 
 **Measured blocker (2026-07-30):** product residual is

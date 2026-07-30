@@ -19,6 +19,8 @@ candidate). **Not** product-closed / Make-wired.
    (counts + model leaf) from Obligations hyps. Feeds O5.
 9. **LiftKernel.lean** — Approach 3 **O4 GREEN**: product residual at closed
    `bank09CanonCtx` via blaster@120 (blasterProven; product SMT role only).
+10. **LiftEq.lean** — Approach 3 **O5.2 GREEN**: deep pin Term list =
+    `spendingInputs` pin ctx (`rfl`). Not Halt transfer.
 
 Product Obligations source hyps include `LE 0 account_balance_after` — same fact
 as the deep model. Registry: `make blaster-status` keeps bank-09 pattern-closed

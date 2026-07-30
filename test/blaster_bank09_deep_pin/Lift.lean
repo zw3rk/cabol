@@ -144,9 +144,12 @@ observation quotient.
 - **O5.1 FAIL (measured):** free-leaf product pin-kernel via blaster hung
   >20m (see LiftKernel O5.1 note). Closed O4 works; free leaves do not
   collapse under product `spendingInputs` specialization.
-- **O5 OPEN:** obs-preserving CEK congruence or constructive product
-  residual collapse under O1 observations still required before
-  `bank09_pinned_to_original`.
-- Until O5 lands, keep pattern-closed; do not product-wire; anti-fake-close
-  stays red.
+- **O5.2 GREEN (measured):** `LiftEq.lean` `bank09_deep_pin_eq_spendingInputs`
+  — deep pin Term list `=` `spendingInputs` of pin ctx by `rfl`. Half of a
+  prep-correctness bridge; **not** Halt transfer (prep specializations differ).
+- **O5 OPEN:** obs-preserving CEK congruence, prep-correctness
+  product.prop(pin)↔deep.prop(leaves), or constructive product residual
+  collapse under O1 obs still required before `bank09_pinned_to_original`.
+- Until full O5 lands, keep pattern-closed; do not product-wire;
+  anti-fake-close stays red.
 -/
