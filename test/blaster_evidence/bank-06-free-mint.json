@@ -1,0 +1,12 @@
+{
+  "id": "bank-06-free-mint",
+  "result": "Falsified",
+  "cabol": "test/contracts/bank_06_free_mint_extra_account_token_defect.cabol",
+  "cabolHash": "5e3ca47b62eb0793c4c8c03da806181d7b8d5af6a8a0464ebb8abc34416f221c",
+  "wallClockSeconds": 510.0,
+  "logDigest": "4b0161df39b66664888de89d8121d346da87ff7d2ac4a4059eefc5727314ef50",
+  "digest": "4b0161df39b66664888de89d8121d346da87ff7d2ac4a4059eefc5727314ef50",
+  "recordedAt": "2026-07-30T11:04:19Z",
+  "note": "direct-matrix reclass 2026-07-30T11:04:19Z",
+  "formalMethodsOnly": true
+}

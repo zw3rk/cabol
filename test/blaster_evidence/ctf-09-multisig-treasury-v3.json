@@ -1,0 +1,12 @@
+{
+  "id": "ctf-09-multisig-treasury-v3",
+  "result": "Valid",
+  "cabol": "test/contracts/ctf_09_multisig_treasury_v3_double_satisfaction_defect.cabol",
+  "cabolHash": "80f6dcedf6c732c5e76a41907126499df154327fa2f5cea12bea9915db0ff007",
+  "wallClockSeconds": 324.0,
+  "logDigest": "d41a5573015adbed9b9b1067ddeee5d2cc77d9303fee08ead886703dbef714e0",
+  "digest": "d41a5573015adbed9b9b1067ddeee5d2cc77d9303fee08ead886703dbef714e0",
+  "recordedAt": "2026-07-30T11:04:20Z",
+  "note": "direct-matrix reclass 2026-07-30T11:04:20Z",
+  "formalMethodsOnly": true
+}

@@ -139,34 +139,45 @@ def detect_model_vacuous(bank_num: str) -> bool:
     return False
 
 
+def strip_lean_comments(text: str) -> str:
+    """Remove block and line comments so doc markers cannot fake lifts."""
+    text = re.sub(r"/-.*?-/", "", text, flags=re.S)
+    text = re.sub(r"--[^\n]*", "", text)
+    return text
+
+
 def detect_universal_lift(bank_num: str) -> bool:
-    """True if a Lift/Refinement module claims pinned→original universal lift."""
+    """True only if a real theorem declares pinned→original universal lift.
+
+    Requires:
+    - import of CabolBlaster.Obligations
+    - an actual `theorem …pinned_to_original…` / `…universal_lift…` /
+      `…lift_pinned_residual…` declaration (comments/docstrings alone are not enough)
+    - theorem body is not bare `sorry` / `admit`
+    """
     d = deep_pin_dir(bank_num)
+    thm_re = re.compile(
+        r"theorem\s+(\w*(?:pinned_to_original|universal_lift|lift_pinned_residual)\w*)"
+        r"[\s\S]{0,2000}?:=\s*(by\b|[^\s])",
+        re.I,
+    )
     for name in ("Lift.lean", "Refinement.lean", "UniversalLift.lean"):
         p = d / name
         if not p.is_file():
             continue
-        text = p.read_text(encoding="utf-8")
-        # Markers for real universal lift (must import Obligations and quantify ctx)
-        if "import CabolBlaster.Obligations" not in text and "CabolBlaster.Obligations" not in text:
-            # Refinement.lean without Obligations is pattern-only residual↔model
-            if "pinned_to_original" in text or "universal_lift" in text:
-                if "Obligations" in text:
-                    return True
+        raw = p.read_text(encoding="utf-8")
+        if "import CabolBlaster.Obligations" not in raw and "CabolBlaster.Obligations" not in raw:
             continue
-        if re.search(
-            r"(pinned_to_original|universal_lift|lift_pinned_residual)",
-            text,
-            re.I,
-        ):
-            return True
-        # Stronger: theorem over arbitrary ScriptContext with obligations hyps
-        if "Obligations" in text and re.search(
-            r"theorem\s+\w*(lift|universal|of_hyp)",
-            text,
-            re.I,
-        ):
-            return True
+        text = strip_lean_comments(raw)
+        m = thm_re.search(text)
+        if not m:
+            continue
+        # Reject placeholder bodies
+        body_start = m.end()
+        body_snip = text[body_start : body_start + 80].lstrip()
+        if re.match(r"(sorry|admit)\b", body_snip):
+            continue
+        return True
     return False
 
 

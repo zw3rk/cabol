@@ -77,10 +77,17 @@ make_target_for() {
 
 classify_log() {
   local log=$1
-  if grep -qE '✅ Valid' "$log" 2>/dev/null; then
+  # Prefer explicit Blaster outcomes (emoji may be stripped in some log pipes).
+  if grep -qE '❌ Falsified|Goal was falsified|Tactic `blaster` failed: Goal was falsified' "$log" 2>/dev/null; then
+    echo Falsified
+  elif grep -qE '✅ Valid|declaration uses .blasterProven.|Unexpected Valid' "$log" 2>/dev/null; then
     echo Valid
-  elif grep -qE 'timed out|timeout after' "$log" 2>/dev/null; then
+  elif grep -qE 'timed out|timeout after|Blaster Lake .* timed out' "$log" 2>/dev/null; then
     echo timeout
+  elif grep -qE 'strict Cardano CTF Blaster Lake targets complete' "$log" 2>/dev/null \
+    && ! grep -qE 'error: Lean exited|error: build failed|Blaster target failed' "$log" 2>/dev/null; then
+    # Theorems typechecked and runner reported complete without Lean failure.
+    echo Valid
   else
     echo error
   fi

@@ -1,0 +1,12 @@
+{
+  "id": "ctf-03-multisig-treasury",
+  "result": "Valid",
+  "cabol": "test/contracts/ctf_03_multisig_treasury_forged_multisig_defect.cabol",
+  "cabolHash": "693bc80152eaedee37f69c76489fd83258e458c920865fa0a79dca748b590a77",
+  "wallClockSeconds": 240.0,
+  "logDigest": "535ffa893211eefcc850f4482deebc729c363100a52230ab9f6357ab5b17acaf",
+  "digest": "535ffa893211eefcc850f4482deebc729c363100a52230ab9f6357ab5b17acaf",
+  "recordedAt": "2026-07-30T11:04:20Z",
+  "note": "direct-matrix reclass 2026-07-30T11:04:20Z",
+  "formalMethodsOnly": true
+}

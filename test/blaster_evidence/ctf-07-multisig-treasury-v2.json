@@ -1,0 +1,12 @@
+{
+  "id": "ctf-07-multisig-treasury-v2",
+  "result": "timeout",
+  "cabol": "test/contracts/ctf_07_multisig_treasury_v2_token_escape_defect.cabol",
+  "cabolHash": "fc2ec0b0721c292557f58b211b3ac0aff80545a288c73db6751f6f0ce1775a09",
+  "wallClockSeconds": 2010.0,
+  "logDigest": "7ca678e0d6ead6b99b6e5901a0b900af91718614ca4621d1726f53a813e93e40",
+  "digest": "7ca678e0d6ead6b99b6e5901a0b900af91718614ca4621d1726f53a813e93e40",
+  "recordedAt": "2026-07-30T11:04:20Z",
+  "note": "direct-matrix reclass 2026-07-30T11:04:20Z",
+  "formalMethodsOnly": true
+}

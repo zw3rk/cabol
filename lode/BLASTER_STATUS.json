@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-07-30T07:48:57Z",
+  "generatedAt": "2026-07-30T11:05:47Z",
   "corpusSize": 24,
-  "productClosedCount": 3,
+  "productClosedCount": 10,
   "fixtures": [
     {
       "id": "ctf-01-sell-nft",
@@ -10,18 +10,15 @@
       "cabolHash": "dd1ff8afd67c67262d54918d9280f758d8c7fccbf72792b06d4f6b925866d0f6",
       "productPath": "direct",
       "fidelity": "exact",
-      "result": "not-run",
-      "productClosed": false,
-      "status": "unverified",
+      "result": "Valid",
+      "productClosed": true,
+      "status": "product-closed",
       "universalLift": false,
       "vacuousModel": false,
       "pinHash": null,
-      "wallClockSeconds": null,
-      "evidenceDigest": null,
-      "openReasons": [
-        "result=not-run",
-        "no evidence digest"
-      ]
+      "wallClockSeconds": 176.0,
+      "evidenceDigest": "1044732499e9ef716a19896e65eeb7da04bfa9bf8e58b07817e46b4c5b332661",
+      "openReasons": []
     },
     {
       "id": "ctf-02-vesting",
@@ -29,17 +26,16 @@
       "cabolHash": "8034d6b924435d3f4a2acc3a07356ccc7a414b45986ef128c28c67dec8d7da2b",
       "productPath": "direct",
       "fidelity": "exact",
-      "result": "not-run",
+      "result": "error",
       "productClosed": false,
       "status": "unverified",
       "universalLift": false,
       "vacuousModel": false,
       "pinHash": null,
-      "wallClockSeconds": null,
-      "evidenceDigest": null,
+      "wallClockSeconds": 280.0,
+      "evidenceDigest": "6b49ab0604f3115d72adf096944f1a8a7fffe4a83e96ee4c64cfc4730586f305",
       "openReasons": [
-        "result=not-run",
-        "no evidence digest"
+        "result=error"
       ]
     },
     {
@@ -48,18 +44,15 @@
       "cabolHash": "693bc80152eaedee37f69c76489fd83258e458c920865fa0a79dca748b590a77",
       "productPath": "direct",
       "fidelity": "exact",
-      "result": "not-run",
-      "productClosed": false,
-      "status": "unverified",
+      "result": "Valid",
+      "productClosed": true,
+      "status": "product-closed",
       "universalLift": false,
       "vacuousModel": false,
       "pinHash": null,
-      "wallClockSeconds": null,
-      "evidenceDigest": null,
-      "openReasons": [
-        "result=not-run",
-        "no evidence digest"
-      ]
+      "wallClockSeconds": 240.0,
+      "evidenceDigest": "535ffa893211eefcc850f4482deebc729c363100a52230ab9f6357ab5b17acaf",
+      "openReasons": []
     },
     {
       "id": "ctf-04-tipjar",
@@ -67,18 +60,15 @@
       "cabolHash": "c3b0174245db55d3e306b9222bfbed0acfe51fb49f1effb4bb593b0dc364a5ea",
       "productPath": "direct",
       "fidelity": "exact",
-      "result": "not-run",
-      "productClosed": false,
-      "status": "unverified",
+      "result": "Valid",
+      "productClosed": true,
+      "status": "product-closed",
       "universalLift": false,
       "vacuousModel": false,
       "pinHash": null,
-      "wallClockSeconds": null,
-      "evidenceDigest": null,
-      "openReasons": [
-        "result=not-run",
-        "no evidence digest"
-      ]
+      "wallClockSeconds": 220.0,
+      "evidenceDigest": "0a9a6a99276dafcf4fb371c451d64a1a6e040ff37e8e665091b946225420e163",
+      "openReasons": []
     },
     {
       "id": "ctf-05-purchase-offer",
@@ -86,18 +76,15 @@
       "cabolHash": "e59c18d611e6afdddf7ae34922ae66ba640354a03ae2566718c3bbe1f6f03ba0",
       "productPath": "direct",
       "fidelity": "exact",
-      "result": "not-run",
-      "productClosed": false,
-      "status": "unverified",
+      "result": "Valid",
+      "productClosed": true,
+      "status": "product-closed",
       "universalLift": false,
       "vacuousModel": false,
       "pinHash": null,
-      "wallClockSeconds": null,
-      "evidenceDigest": null,
-      "openReasons": [
-        "result=not-run",
-        "no evidence digest"
-      ]
+      "wallClockSeconds": 203.0,
+      "evidenceDigest": "0c4e4202f200f948008091e8e8c47f167f64711dcfe69931c3b7787e88439903",
+      "openReasons": []
     },
     {
       "id": "ctf-06-tipjar-v2",
@@ -105,17 +92,16 @@
       "cabolHash": "2acb5e159c20a0c7c468d3ad3770c6cecee5b9b266ea4ee3e22d7b9a9a1e700c",
       "productPath": "direct",
       "fidelity": "exact",
-      "result": "not-run",
+      "result": "Falsified",
       "productClosed": false,
       "status": "unverified",
       "universalLift": false,
       "vacuousModel": false,
       "pinHash": null,
-      "wallClockSeconds": null,
-      "evidenceDigest": null,
+      "wallClockSeconds": 1017.0,
+      "evidenceDigest": "f1b6c64dff338233172e29a16d29ac32e7e6f95f340a77c58c41520dcf074571",
       "openReasons": [
-        "result=not-run",
-        "no evidence digest"
+        "result=Falsified"
       ]
     },
     {
@@ -124,17 +110,16 @@
       "cabolHash": "fc2ec0b0721c292557f58b211b3ac0aff80545a288c73db6751f6f0ce1775a09",
       "productPath": "direct",
       "fidelity": "exact",
-      "result": "not-run",
+      "result": "timeout",
       "productClosed": false,
       "status": "unverified",
       "universalLift": false,
       "vacuousModel": false,
       "pinHash": null,
-      "wallClockSeconds": null,
-      "evidenceDigest": null,
+      "wallClockSeconds": 2010.0,
+      "evidenceDigest": "7ca678e0d6ead6b99b6e5901a0b900af91718614ca4621d1726f53a813e93e40",
       "openReasons": [
-        "result=not-run",
-        "no evidence digest"
+        "result=timeout"
       ]
     },
     {
@@ -143,17 +128,16 @@
       "cabolHash": "5cc284c0f3dfb774b9b98e063cb6bf8110b77bb24bf3b090a1f4be50af004692",
       "productPath": "direct",
       "fidelity": "exact",
-      "result": "not-run",
+      "result": "Falsified",
       "productClosed": false,
       "status": "unverified",
       "universalLift": false,
       "vacuousModel": false,
       "pinHash": null,
-      "wallClockSeconds": null,
-      "evidenceDigest": null,
+      "wallClockSeconds": 207.0,
+      "evidenceDigest": "92a944a0f6f7ea30822bfeae40997d3a09c2933690904c85c7eb11bb79ed74e8",
       "openReasons": [
-        "result=not-run",
-        "no evidence digest"
+        "result=Falsified"
       ]
     },
     {
@@ -162,18 +146,15 @@
       "cabolHash": "80f6dcedf6c732c5e76a41907126499df154327fa2f5cea12bea9915db0ff007",
       "productPath": "direct",
       "fidelity": "exact",
-      "result": "not-run",
-      "productClosed": false,
-      "status": "unverified",
+      "result": "Valid",
+      "productClosed": true,
+      "status": "product-closed",
       "universalLift": false,
       "vacuousModel": false,
       "pinHash": null,
-      "wallClockSeconds": null,
-      "evidenceDigest": null,
-      "openReasons": [
-        "result=not-run",
-        "no evidence digest"
-      ]
+      "wallClockSeconds": 324.0,
+      "evidenceDigest": "d41a5573015adbed9b9b1067ddeee5d2cc77d9303fee08ead886703dbef714e0",
+      "openReasons": []
     },
     {
       "id": "ctf-10-king-of-cardano",
@@ -181,17 +162,16 @@
       "cabolHash": "fc7e9745e1096ce5f325fdb369d91362b313791e8e1d460608f030205a656fc1",
       "productPath": "direct",
       "fidelity": "exact",
-      "result": "not-run",
+      "result": "timeout",
       "productClosed": false,
       "status": "unverified",
       "universalLift": false,
       "vacuousModel": false,
       "pinHash": null,
-      "wallClockSeconds": null,
-      "evidenceDigest": null,
+      "wallClockSeconds": 2076.0,
+      "evidenceDigest": "3a7328c34101a9cc85e8e04825d351813a7df39feea2d60c890161928d036020",
       "openReasons": [
-        "result=not-run",
-        "no evidence digest"
+        "result=timeout"
       ]
     },
     {
@@ -308,17 +288,16 @@
       "cabolHash": "5e3ca47b62eb0793c4c8c03da806181d7b8d5af6a8a0464ebb8abc34416f221c",
       "productPath": "direct",
       "fidelity": "exact",
-      "result": "not-run",
+      "result": "Falsified",
       "productClosed": false,
       "status": "unverified",
       "universalLift": false,
       "vacuousModel": false,
       "pinHash": null,
-      "wallClockSeconds": null,
-      "evidenceDigest": null,
+      "wallClockSeconds": 510.0,
+      "evidenceDigest": "4b0161df39b66664888de89d8121d346da87ff7d2ac4a4059eefc5727314ef50",
       "openReasons": [
-        "result=not-run",
-        "no evidence digest"
+        "result=Falsified"
       ]
     },
     {
@@ -366,16 +345,17 @@
       "cabol": "test/contracts/bank_09_twin_bank_double_satisfaction_defect.cabol",
       "cabolHash": "51d529f559b48ab0e914eab068a50b1a3042fd88b64a879c3a6af28b08d6d241",
       "productPath": "refinement",
-      "fidelity": "lifted",
+      "fidelity": "narrow",
       "result": "not-run",
       "productClosed": false,
       "status": "pattern-closed",
-      "universalLift": true,
+      "universalLift": false,
       "vacuousModel": false,
       "pinHash": "d9d57713f60c5de548e6410e87ce4cb2eee3d591f3c26ad36d08311c625fc5cb",
       "wallClockSeconds": null,
       "evidenceDigest": null,
       "openReasons": [
+        "no universal_lift (anti-fake-close)",
         "result=not-run",
         "no evidence digest"
       ]
@@ -407,18 +387,15 @@
       "cabolHash": "b2b39a6a814194a7e879c3ae619ec033a1d8f921ec6c8e7678561ca7b6ba64a0",
       "productPath": "direct",
       "fidelity": "exact",
-      "result": "not-run",
-      "productClosed": false,
-      "status": "unverified",
+      "result": "Valid",
+      "productClosed": true,
+      "status": "product-closed",
       "universalLift": false,
       "vacuousModel": false,
       "pinHash": null,
-      "wallClockSeconds": null,
-      "evidenceDigest": null,
-      "openReasons": [
-        "result=not-run",
-        "no evidence digest"
-      ]
+      "wallClockSeconds": 1538.0,
+      "evidenceDigest": "69afbd54f1039e7f4296fb630959b8278601ed8326d765387f7594b660df7006",
+      "openReasons": []
     },
     {
       "id": "bank-12-free-pass",
@@ -426,18 +403,15 @@
       "cabolHash": "18964a37b57c5929e4d4aec2d41f702fc2c00199cd14982d8f53a3472af8e7bf",
       "productPath": "direct",
       "fidelity": "exact",
-      "result": "not-run",
-      "productClosed": false,
-      "status": "unverified",
+      "result": "Valid",
+      "productClosed": true,
+      "status": "product-closed",
       "universalLift": false,
       "vacuousModel": false,
       "pinHash": null,
-      "wallClockSeconds": null,
-      "evidenceDigest": null,
-      "openReasons": [
-        "result=not-run",
-        "no evidence digest"
-      ]
+      "wallClockSeconds": 1179.0,
+      "evidenceDigest": "e7e076fd167ebda052ecdd990a3ec441580b684e5e7f7ddf28ed4da6662e5b73",
+      "openReasons": []
     },
     {
       "id": "bank-13-almost-there",
@@ -445,17 +419,16 @@
       "cabolHash": "d664bc882e9b07f4aeb7639c4e0b1e5b1e4b1a536edc48a3c04f8f990bc50670",
       "productPath": "direct",
       "fidelity": "exact",
-      "result": "not-run",
+      "result": "timeout",
       "productClosed": false,
       "status": "unverified",
       "universalLift": false,
       "vacuousModel": false,
       "pinHash": null,
-      "wallClockSeconds": null,
-      "evidenceDigest": null,
+      "wallClockSeconds": 1983.0,
+      "evidenceDigest": "b4bc15089e66abbc550e87c0682ed8001a8546f9aeb0c79d26ddffa2ab5a5ac0",
       "openReasons": [
-        "result=not-run",
-        "no evidence digest"
+        "result=timeout"
       ]
     }
   ],

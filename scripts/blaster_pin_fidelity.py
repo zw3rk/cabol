@@ -49,12 +49,22 @@ def scan_bank(num: str) -> dict:
     lift = d / "Lift.lean"
     text = pin.read_text(encoding="utf-8") if pin.is_file() else ""
     fields = sorted({name for pat, name in FIELD_PATTERNS if re.search(pat, text)})
+    # Align with scripts/blaster_status.detect_universal_lift: real theorem only.
     has_lift = False
+    thm_re = re.compile(
+        r"theorem\s+\w*(?:pinned_to_original|universal_lift|lift_pinned_residual)\w*",
+        re.I,
+    )
     for p in (lift, ref):
         if not p.is_file():
             continue
-        t = p.read_text(encoding="utf-8")
-        if "Obligations" in t and re.search(r"lift|universal|pinned_to_original", t, re.I):
+        raw = p.read_text(encoding="utf-8")
+        if "CabolBlaster.Obligations" not in raw:
+            continue
+        # Strip comments so OPEN doc markers cannot fake a lift.
+        t = re.sub(r"/-.*?-/", "", raw, flags=re.S)
+        t = re.sub(r"--[^\n]*", "", t)
+        if thm_re.search(t):
             has_lift = True
     return {
         "bank": num,

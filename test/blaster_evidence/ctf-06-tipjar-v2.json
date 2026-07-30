@@ -1,0 +1,12 @@
+{
+  "id": "ctf-06-tipjar-v2",
+  "result": "Falsified",
+  "cabol": "test/contracts/ctf_06_tipjar_v2_token_bloat_defect.cabol",
+  "cabolHash": "2acb5e159c20a0c7c468d3ad3770c6cecee5b9b266ea4ee3e22d7b9a9a1e700c",
+  "wallClockSeconds": 1017.0,
+  "logDigest": "f1b6c64dff338233172e29a16d29ac32e7e6f95f340a77c58c41520dcf074571",
+  "digest": "f1b6c64dff338233172e29a16d29ac32e7e6f95f340a77c58c41520dcf074571",
+  "recordedAt": "2026-07-30T11:04:20Z",
+  "note": "direct-matrix reclass 2026-07-30T11:04:20Z",
+  "formalMethodsOnly": true
+}

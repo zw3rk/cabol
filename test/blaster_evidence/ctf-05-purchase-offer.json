@@ -1,0 +1,12 @@
+{
+  "id": "ctf-05-purchase-offer",
+  "result": "Valid",
+  "cabol": "test/contracts/ctf_05_purchase_offer_shared_sale_defect.cabol",
+  "cabolHash": "e59c18d611e6afdddf7ae34922ae66ba640354a03ae2566718c3bbe1f6f03ba0",
+  "wallClockSeconds": 203.0,
+  "logDigest": "0c4e4202f200f948008091e8e8c47f167f64711dcfe69931c3b7787e88439903",
+  "digest": "0c4e4202f200f948008091e8e8c47f167f64711dcfe69931c3b7787e88439903",
+  "recordedAt": "2026-07-30T11:04:20Z",
+  "note": "direct-matrix reclass 2026-07-30T11:04:20Z",
+  "formalMethodsOnly": true
+}
