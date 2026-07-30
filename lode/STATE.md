@@ -56,6 +56,18 @@
 > Hermetic fixture provenance: `test/blaster_product_fixtures/README.md`.
 > Dated `/tmp/cabol-bank04-…` workdirs are **not** authoritative product
 > evidence; re-sync PropSpecDeep from repo before demos.
+>
+> **TCB #print axioms (2026-07-30):** dual-path interpretation archived under
+> implementer SCRATCH:
+> - Pattern (bank-09): `print-axioms-pattern/` — kernel + ofReduceBool/trustCompiler
+>   only; **no** blasterProven/sorryAx (`make test-blaster-print-axioms` /
+>   `scripts/check_blaster_print_axioms.sh`).
+> - Product (CTF-01 / bank-00 re-smoked keep workdirs):
+>   `print-axioms-ctf01.log`, `print-axioms-bank00.log` via
+>   `scripts/print_blaster_product_axioms.sh` — product SMT finals list
+>   `Blaster.Tactic.blasterProven` (expected Valid path); forbid sorryAx.
+> - Refinement: `refinement-bank09.log` — `lake build CabolBlaster.Refinement`
+>   BUILD_EXIT:0 + `lake env lean` LEAN_EXIT:0.
 
 **Snapshot:** 85 example contracts total, including 52 under
 `examples/complex/`; 355 unit/regression `.cabol` contracts under
