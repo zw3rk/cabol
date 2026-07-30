@@ -27,6 +27,17 @@ without input spine. Fix: minting structural split in `blaster_gen.ml` cases
 `cons` spine; empty/length≥2 close via `try contradiction`. Make
 `test-blaster-bank-06-nix` **Valid** (~156s).
 
+**ctf-06 still Falsified (2026-07-30, measured):** fresh
+`test-blaster-ctf-06-nix` (legacy DataList prep) reports **~68 branch Valid /
+1 Falsified**. Counterexample has well-typed redeemer fields (Map messages,
+I required-lovelace, B junk policy/name) + singleton tipjar in/out with
+multi-policy values. Not a wrong-type branch (strengthened field-type
+contradiction probes did not eliminate it). Residual CEK rejects under hyps
+that Lean-side tip/junk equalities satisfy — residual↔hyp fidelity gap on
+value/datum assert path. Not short-timeout (`blaster` timeout 30 same
+Falsified). Open for residual bridge / value-walk repair; do not claim
+product-close.
+
 **Phase C/D open:** bank-09 `Lift.lean` hyps→model **proved**; pinned→original
 universal lift **OPEN** (2nd measured attempt 2026-07-30: residual congruence
 between symbolic `spendingInputs` and deep pin under hyps still required; do not
