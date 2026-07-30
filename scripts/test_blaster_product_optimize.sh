@@ -191,6 +191,17 @@ print("classifier fall-through gated ok")
 PY
 pass "Env root tier + gated classify present"
 
+# bvar soft path (product default): isGenericParam returns false on Expr.bvar
+# rather than throwEnvError. Residual CEK shapes require this; fail-loud is
+# diagnostics-only opt-in, not product default. See patch_blaster_optimize_product.py.
+if ! grep -qF '| Expr.bvar _ => return false' "$ENV_FILE"; then
+  fail "Env.lean missing product soft bvar branch (isGenericParam)"
+fi
+if grep -qF 'isGenericParam: unexpected bound variable' "$ENV_FILE"; then
+  fail "Env.lean still has hard-error bvar branch (product default is soft)"
+fi
+pass "bvar soft path (product default documented + characterized)"
+
 BASIC=$(cat "$WORKDIR/Blaster/Optimize/Basic.lean")
 assert_contains "$BASIC" "cabolOptTickBudget"
 assert_contains "$BASIC" "CABOL opt budget exceeded"

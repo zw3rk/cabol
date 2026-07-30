@@ -471,6 +471,16 @@ def isInOptimizeCache? (a : Expr) (isGlobal : Bool) : TranslateEnvT (Option Expr
         text = text.replace(old_rec, new_rec, 1)
 
     # Soften bvar hard-error for residual CEK shapes (product path).
+    #
+    # Policy (2026-07-30 TCB): product default is **soft** —
+    #   `Expr.bvar _ => return false`
+    # Residual CEK Optimize translation routinely hits bound variables;
+    # the upstream hard-error (`throwEnvError … unexpected bound variable`)
+    # blocks product residual theorems. Soft form treats bvar as non-generic
+    # (conservative for polymorphism detection). Fail-loud restore is a
+    # diagnostics-only opt-in (re-introduce throwEnvError) — not product default.
+    # Characterization: scripts/test_blaster_product_optimize.sh asserts soft form.
+    #
     # Fail-loud if the anchor is missing so silent no-op cannot look applied.
     bvar_hard = (
         '| Expr.bvar _ => throwEnvError "isGenericParam: unexpected bound variable {reprStr e}"'

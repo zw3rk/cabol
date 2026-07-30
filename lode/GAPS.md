@@ -31,15 +31,23 @@ none” for the **product** gate surface.
 | 01 | pattern-closed | conservation ∧ non-neg | |
 
 **Product Optimize (2026-07-30):** `useRootRewriteCache := false` gates
-classifier; stale unconditional-root trees re-patch via
+classifier; stale unconditional-root / third-mode trees re-patch via
 `scripts/patch_blaster_optimize_product.py`; characterization
-`make test-blaster-product-optimize`. Root cache ON previously Falsified
-CTF-01/bank-00 — keep default off until full re-smoke matrix.
+`make test-blaster-product-optimize` +
+`make test-blaster-product-integrity-structural`. Root cache ON previously
+Falsified CTF-01/bank-00 — default remains **false**. Fresh re-smoke
+2026-07-30: CTF-01 + bank-00 **Valid** under productize (see implementer
+SCRATCH `resmoke/resmoke-fresh-*.log` and STATE dual-path note).
 
 **TCB (precise, not “no axiom”):** prop_spec Iff has no `sorry`/`axiom`
-declarations; may use `native_decide`/`Lean.ofReduceBool` on closed Data
-spines. Final pattern goals must not depend on `blasterProven`. Allowlist:
-`scripts/check_blaster_axiom_allowlist.py`.
+declarations; may use `native_decide`/`Lean.ofReduceBool`/`trustCompiler`
+on closed Data spines (kernel: propext, Classical.choice, Quot.sound).
+Final pattern goals must not depend on `blasterProven` or `sorryAx`
+(allowlist + `scripts/check_blaster_print_axioms.sh`). Product **bvar soft
+path** default: `isGenericParam` → `false` on `Expr.bvar` (residual CEK);
+fail-loud is diagnostics-only. Pin audit: `lode/BLASTER_PIN_AUDIT.md`.
+Bank-09 pattern refinement: `test/blaster_bank09_deep_pin/Refinement.lean`
+(not Make product-closed).
 
 
 > **HISTORICAL (superseded 2026-07-30 by pattern-closed matrix above).**

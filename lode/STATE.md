@@ -17,32 +17,43 @@
 >
 > **Product landings (2026-07-30):** `useRootRewriteCache` default **false** and
 > gates `classifyOptimizeCacheTier` (checked before root fvar walk); stale
-> unconditional-root trees re-patch; no absolute machine paths in productize;
-> `scripts/test_blaster_product_optimize.sh` +
-> `scripts/check_blaster_axiom_allowlist.py` characterize this.
+> unconditional-root / third-mode trees re-patch via
+> `scripts/patch_blaster_optimize_product.py`; no absolute machine paths in
+> productize; `scripts/test_blaster_product_optimize.sh` +
+> `scripts/check_blaster_axiom_allowlist.py` +
+> `make test-blaster-product-integrity-structural` characterize this.
 > Pattern finals close with `rw prop_spec; exact h` (no tautology
 > `blaster`/`blasterProven`). TCB: constructive prop_spec Iff may still use
-> `native_decide`/`ofReduceBool` on closed Data spines — enumerated, not
-> claimed “no axiom.”
+> `native_decide`/`ofReduceBool`/`trustCompiler` on closed Data spines —
+> enumerated, not claimed “no axiom.” Product **bvar soft path** default:
+> `isGenericParam` returns `false` on `Expr.bvar` (residual CEK); fail-loud
+> is diagnostics-only.
 >
-> **Pin fidelity notes:** bank-08 deep pin is **1 bank + 1 account** (prep
-> dual residualization thrash on 2-acct); CABOL theorem still mentions two
-> account inputs — pattern is deliberately narrower than source theorem.
-> bank-05 deep pin has **empty reference inputs**; CABOL theorem mentions a
-> fake-config reference UTxO — same: pattern residual path, not full source
-> antecedent. See pin audit matrix in session evidence / product integrity
-> notes.
+> **Pin fidelity notes:** full matrix in `lode/BLASTER_PIN_AUDIT.md`.
+> bank-08 deep pin is **1 bank + 1 account**; bank-05 has **empty reference
+> inputs**; bank-10 is **pattern-placeholder** (vacuous `True` model).
 >
 > **Pattern-closed residual set:**
 > bank-01,04,05,07,08,09 under `test/blaster_bank{…}_deep_pin/`.
 > **bank-10** is **pattern-placeholder** only (model `True` / vacuous identity) —
 > not a faithful Obligations→model refinement target.
 > Product-closed residual set: **{}** until generator/Make wiring lands.
+> Bank-09 has pattern kernel refinement
+> (`test/blaster_bank09_deep_pin/Refinement.lean`) — **not** Make product-closed.
 >
-> Previously product-Valid (generated Theorems path; re-smoke evidence dated
-> in this file under "Product re-smoke baseline" when present): bank-00,02,03,
-> 06,11,12,13; CTF-01..10 (historical evidence; root-cache ON was known to
-> Falsify CTF-01/bank-00 — default remains **false**).
+> **Product re-smoke baseline (2026-07-30):** dual-path honesty retained.
+> - Root-cache product default: **false** (ON historically Falsified CTF-01/bank-00).
+> - Fresh path: productize → typecheck Optimize Options/Env/Basic → generated
+>   Theorems CTF-01 + bank-00 (see implementer SCRATCH `resmoke/` logs; Make
+>   `test-blaster-ctf-01-nix` / `test-blaster-bank-00-nix` with prep-CEK).
+> - Stale-upgrade path: inject third-mode classifier → productize →
+>   `product_complete` fall-through (non-no-op); logs
+>   `resmoke/resmoke-stale-upgrade.log` via
+>   `scripts/resmoke_blaster_product_baseline.sh`.
+> - Hermetic fixture provenance:
+>   `test/blaster_product_fixtures/README.md` (upstream revs + content hash).
+> Dated `/tmp/cabol-bank04-…` workdirs are **not** authoritative product
+> evidence; re-sync PropSpecDeep from repo before demos.
 
 **Snapshot:** 85 example contracts total, including 52 under
 `examples/complex/`; 355 unit/regression `.cabol` contracts under

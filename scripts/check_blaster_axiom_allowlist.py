@@ -50,6 +50,7 @@ def _deep_pin_targets() -> list[Target]:
         "PropSpecDeep.lean",
         "PropSpecDeepNC.lean",
         "TheoremsDeep.lean",
+        "Refinement.lean",  # optional Obligations→model refinement (bank-09+)
     )
     out: list[Target] = []
     for bank in banks:
@@ -286,9 +287,12 @@ def main() -> int:
                 "PinnedConversion.lean",
                 "PreparedDeep.lean",
                 "PropSpecDeepNC.lean",
+                "Refinement.lean",
             )
-            if any(t.rel.endswith(n) for n in optional_names) and not bank_dir.is_dir():
-                continue
+            if any(t.rel.endswith(n) for n in optional_names):
+                # Optional stage: skip if bank dir missing OR file simply not shipped.
+                if not bank_dir.is_dir() or not p.is_file():
+                    continue
             all_errs.append(f"missing {t.rel}")
             continue
         scanned += 1

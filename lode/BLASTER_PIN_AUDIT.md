@@ -1,0 +1,50 @@
+# Blaster residual deep-pin audit (2026-07-30)
+
+Committed pin-fidelity matrix for residual banks under
+`test/blaster_bank{01,04,05,07,08,09,10}_deep_pin/`.
+
+**Vocabulary** (see also `lode/STATE.md`):
+
+- **pattern-closed** — hand deep-pin proves residual ↔ model + pattern TheoremsDeep
+  via `rw prop_spec; exact h`. **Not** product-closed.
+- **product-closed** — generated Make / `CabolBlaster.Theorems` path from VERIFICATION
+  DIVISION. Residual product-closed set remains **empty** until Obligations→model
+  refinement is wired per bank.
+- **pattern-placeholder** — pattern tree exists but model is vacuous / not a faithful
+  security property (bank-10).
+
+| Bank | Status | Model | Pin fidelity vs CABOL theorem | First product refinement? |
+|------|--------|-------|-------------------------------|---------------------------|
+| 01 | pattern-closed | conservation ∧ non-neg balances | Structure-concrete pin; free balance leaves | Candidate (after 09) |
+| 04 | pattern-closed | `0 == forgedBal+(after-before)` | Constructive prop_spec; lifecycle pin | Later |
+| 05 | pattern-closed | `0 == fakeBal+(after-before)` | **Narrower:** empty reference inputs (CABOL mentions fake-config ref UTxO) | **Avoid** first closure |
+| 07 | pattern-closed | conservation ∧ non-neg ∧ deposit | Structure-concrete + free balance leaves | Candidate (after 09) |
+| 08 | pattern-closed | conservation ∧ non-neg | **Narrower:** 1 bank + 1 account (CABOL theorem 2 acct) | **Avoid** first closure |
+| 09 | pattern-closed | `0 ≤ balAfter` | Twin-bank structure-concrete; non-trivial faithful model | **Preferred first** |
+| 10 | **pattern-placeholder** | `True` (vacuous) | Transfer pin; model encodes no leaf constraint | **Forbidden** first closure |
+
+## Product Obligations link (bank-09)
+
+Generated `Obligations` source hypotheses for
+`TWIN-BANK-CAN-DOUBLE-SATISFY-WITHDRAWAL` include:
+
+```text
+cabolBoolHolds (lessThanEqualsInteger 0 (account_balance_after of bank redeemer))
+```
+
+That antecedent is the deep-pin model `0 ≤ balAfter`. Pattern `bank09_deep_prop_spec`
+is residual ↔ model under the pin (Iff). Kernel refinement lives in
+`test/blaster_bank09_deep_pin/Refinement.lean` (pattern-only; **not** Make product-closed
+until Obligations wiring lands).
+
+## Closers
+
+All residual deep-pin finals must close with `rw prop_spec; exact h` (or constructive
+proof of residual↔model). **No** `blaster` / `blasterProven` / `sorry` / product `axiom`
+on pattern finals (enforced by `scripts/check_blaster_axiom_allowlist.py`).
+
+## Heartbeats
+
+Hand deep-pin modules may use `set_option maxHeartbeats 0` (allowlisted exemption
+asserted by `make test-blaster-product-integrity-structural`). Product generator emits
+finite `40000000` only.
