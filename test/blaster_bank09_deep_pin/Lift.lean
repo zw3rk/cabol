@@ -141,9 +141,12 @@ observation quotient.
   bankIns=2, bankOuts=1, acctIns/Outs=1, inputLen=3, 2≤outputLen≤3,
   `0 ≤ balAfter`. Bank≠account dual-tag exclusion via `native_decide` hash
   inequality. Output length exact=3 deferred (attacker≠script).
-- **O5 OPEN:** observation-preserving CEK congruence (product residual
-  depends only on obs; obs(ctx)=obs(pin leaves) under hyps) still required
-  before `bank09_pinned_to_original`.
+- **O5.1 FAIL (measured):** free-leaf product pin-kernel via blaster hung
+  >20m (see LiftKernel O5.1 note). Closed O4 works; free leaves do not
+  collapse under product `spendingInputs` specialization.
+- **O5 OPEN:** obs-preserving CEK congruence or constructive product
+  residual collapse under O1 observations still required before
+  `bank09_pinned_to_original`.
 - Until O5 lands, keep pattern-closed; do not product-wire; anti-fake-close
   stays red.
 -/

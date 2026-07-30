@@ -56,8 +56,9 @@ def bank09BaseInfo : TxInfo :=
     txInfoCurrentTreasuryAmount := Data.Constr 0 []
     txInfoTreasuryDonation := Data.Constr 0 [] }
 
-/-- Closed pin context: balBefore=0, balAfter=0, withdrawn=1 (model holds). -/
-def bank09CanonCtx : ScriptContext :=
+/-- Pin-shaped ScriptContext with free leaves (same structure as deep pin).
+    Matches `bank09DeepPinnedSpendingInputs` construction. -/
+def bank09MkPinCtx (balBefore balAfter withdrawn : Integer) : ScriptContext :=
   let bankInDatum : Data := Data.Constr 0 []
   let bankIn0 :=
     bank09MkScriptIn bank09BankInRef0 cabolScriptHash_bank_script
@@ -67,24 +68,24 @@ def bank09CanonCtx : ScriptContext :=
       (lovelaceValue (1000 : Integer)) bankInDatum
   let acctIn :=
     bank09MkScriptIn bank09AcctInRef cabolScriptHash_account_script
-      (bank09AcctValue (0 : Integer) 1) (Data.Constr 0 [Data.I (0 : Integer)])
+      (bank09AcctValue balBefore 1) (Data.Constr 0 [Data.I balBefore])
   let out0 :=
     bank09MkScriptOut cabolScriptHash_bank_script
       (lovelaceValue (1000 : Integer)) (Data.Constr 0 [])
   let out1 :=
     bank09MkScriptOut cabolScriptHash_account_script
-      (bank09AcctValue (0 : Integer) 1) (Data.Constr 0 [Data.I (0 : Integer)])
+      (bank09AcctValue balAfter 1) (Data.Constr 0 [Data.I balAfter])
   let attacker : Address :=
     { addressCredential := Credential.PubKeyCredential bank09AttackerPk
       addressStakingCredential := none }
   let out2 : TxOut :=
     { txOutAddress := attacker
-      txOutValue := lovelaceValue (1 : Integer)
+      txOutValue := lovelaceValue withdrawn
       txOutDatum := OutputDatum.NoOutputDatum
       txOutReferenceScript := none }
   let redeemer : Data :=
     Data.Constr 0
-      [Data.I (0 : Integer), Data.I (0 : Integer), IsData.toData attacker, Data.I (1 : Integer)]
+      [Data.I balBefore, Data.I balAfter, IsData.toData attacker, Data.I withdrawn]
   let pinnedInfo : TxInfo :=
     { bank09BaseInfo with
       txInfoInputs := [bankIn0, bankIn1, acctIn]
@@ -95,9 +96,37 @@ def bank09CanonCtx : ScriptContext :=
     scriptContextRedeemer := redeemer
     scriptContextScriptInfo := ScriptInfo.SpendingScript bank09BankInRef0 (some bankInDatum) }
 
+/-- Closed pin context: balBefore=0, balAfter=0, withdrawn=1 (model holds). -/
+def bank09CanonCtx : ScriptContext :=
+  bank09MkPinCtx (0 : Integer) (0 : Integer) (1 : Integer)
+
 /-- O4: product residual Halt at closed pin-shaped instance.
     Measured Valid via blaster (timeout 120); uses blasterProven (product SMT role). -/
 theorem bank09_product_kernel_at_canon :
     isSuccessful
       (applied_bank_09_twin_bank_double_satisfaction_defect.prop bank09CanonCtx) := by
   blaster (timeout: 120)
+
+/-!
+## O5.1 measured (2026-07-31) — free-leaf product pin-kernel
+
+Attempted:
+
+```
+theorem bank09_product_kernel_at_pin_leaves
+  (balBefore balAfter withdrawn : Integer) (hModel : 0 ≤ balAfter) :
+  isSuccessful (product.prop (bank09MkPinCtx balBefore balAfter withdrawn)) := by
+  blaster (timeout: 180)
+```
+
+**Result:** lean elaborator/blaster hung **>20 min at ~100% CPU** with 0
+Valid progress (log `SCRATCH/bank09-o5/o5-pin-leaves.log`; killed). Closed
+O4 instance (fixed leaves 0/0/1) Valid@~13s; free Integer leaves do not
+collapse under product `spendingInputs` specialization the way deep-pin
+`#prep_uplc … bank09DeepPinnedSpendingInputs` does in PropSpecDeep.
+
+Still **not** a universal lift. Full O5 needs obs-congruence:
+`product.prop ctx ↔ product.prop (pin leaves)` under hyps, or a constructive
+collapse of product residual under O1 observations. Do not product-wire.
+`bank09MkPinCtx` kept as O4 scaffold (canon = MkPinCtx 0 0 1).
+-/
