@@ -7646,6 +7646,8 @@ patch_smt_compat() {
      grep -qF "mkLet se args[0]! rhs k" "$match_translate" && \
      grep -qF "mkCond se args[0]! andTerms termTranslator" "$match_translate" && \
      grep -qF "opaqueExternalTypeNames" "$quant" && \
+     ! grep -qF 'CardanoLedgerApi.V3.TxCert.TxCert' "$quant" && \
+     ! grep -qF 'CardanoLedgerApi.V3.Governance.Voter' "$quant" && \
      grep -qF "cabolByteStringTypeName" "$quant" && \
      grep -qF "translateByteStringType e" "$quant" && \
      grep -qF "cabolFinTypeName" "$quant" && \
@@ -8162,13 +8164,11 @@ quant_text = replace_once_in(
     "    \"CardanoLedgerApi.V3.Contexts.ScriptContext\".toName,\n"
     "    \"CardanoLedgerApi.V3.Contexts.TxInfo\".toName,\n"
     "    \"CardanoLedgerApi.V3.Contexts.TxInInfo\".toName,\n"
-    "    \"CardanoLedgerApi.V3.Tx.TxOut\".toName,\n"
-    "    \"CardanoLedgerApi.V3.TxCert.TxCert\".toName,\n"
-    "    \"CardanoLedgerApi.V3.TxCert.Delegatee\".toName,\n"
-    "    \"CardanoLedgerApi.V3.TxCert.DRep\".toName,\n"
-    "    \"CardanoLedgerApi.V3.Governance.Voter\".toName,\n"
-    "    \"CardanoLedgerApi.V3.Governance.ProposalProcedure\".toName,\n"
-    "    \"CardanoLedgerApi.V3.Governance.GovernanceActionId\".toName\n"
+    "    \"CardanoLedgerApi.V3.Tx.TxOut\".toName\n"
+    # TxCert/Delegatee/DRep/Voter/ProposalProcedure/GovernanceActionId intentionally
+    # NOT opaque: match patterns emit is-Ctor testors; opaque sorts declare no
+    # constructors → SMT \"unknown constant is-…TxCertRegStaking\" / is-…CommitteeVoter
+    # (ctf-02). Keep as full inductives so constructor testors are declared.
     "  ]\n\n"
     "def isOpaqueExternalTypeName (n : Name) : Bool :=\n"
     "  opaqueExternalTypeNames.contains n\n\n"

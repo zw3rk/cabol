@@ -3,10 +3,10 @@
   "result": "error",
   "cabol": "test/contracts/ctf_02_vesting_defect.cabol",
   "cabolHash": "8034d6b924435d3f4a2acc3a07356ccc7a414b45986ef128c28c67dec8d7da2b",
-  "wallClockSeconds": 280.0,
-  "logDigest": "6b49ab0604f3115d72adf096944f1a8a7fffe4a83e96ee4c64cfc4730586f305",
-  "digest": "6b49ab0604f3115d72adf096944f1a8a7fffe4a83e96ee4c64cfc4730586f305",
-  "recordedAt": "2026-07-30T11:04:20Z",
-  "note": "direct-matrix reclass 2026-07-30T11:04:20Z",
+  "wallClockSeconds": 210.0,
+  "logDigest": "39e5e126435b06b9ea18a70110cd799aa89bf50c6ddde0ab7afe4f0623891cdd",
+  "digest": "39e5e126435b06b9ea18a70110cd799aa89bf50c6ddde0ab7afe4f0623891cdd",
+  "recordedAt": "2026-07-30T11:29:48Z",
+  "note": "SMT unknown-constant cleared (TxCert/Voter non-opaque); blaster unsolved goals remain 2026-07-30",
   "formalMethodsOnly": true
 }

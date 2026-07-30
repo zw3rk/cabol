@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-07-30T11:11:44Z",
+  "generatedAt": "2026-07-30T11:29:49Z",
   "corpusSize": 24,
   "productClosedCount": 10,
   "fixtures": [
@@ -16,8 +16,8 @@
       "universalLift": false,
       "vacuousModel": false,
       "pinHash": null,
-      "wallClockSeconds": 176.0,
-      "evidenceDigest": "1044732499e9ef716a19896e65eeb7da04bfa9bf8e58b07817e46b4c5b332661",
+      "wallClockSeconds": 241.0,
+      "evidenceDigest": "9edf7dedb635a394eaf7159d40b742d0b06a4a597c768c356328651c68f9e806",
       "openReasons": []
     },
     {
@@ -32,8 +32,8 @@
       "universalLift": false,
       "vacuousModel": false,
       "pinHash": null,
-      "wallClockSeconds": 280.0,
-      "evidenceDigest": "6b49ab0604f3115d72adf096944f1a8a7fffe4a83e96ee4c64cfc4730586f305",
+      "wallClockSeconds": 210.0,
+      "evidenceDigest": "39e5e126435b06b9ea18a70110cd799aa89bf50c6ddde0ab7afe4f0623891cdd",
       "openReasons": [
         "result=error"
       ]
