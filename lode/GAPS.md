@@ -101,7 +101,9 @@ in productize Lake.
 **Phase D leave (2026-07-31):** bank-09 **pattern-closed only**; no
 `bank09_pinned_to_original`; do not product-wire. Residual banks 01/04/05/07/08
 same; bank-10 model non-vacuous, no lift/wire. Direct open: ctf-06 Falsified;
-ctf-10 timeout@3600s. **ctf-08 product-closed** (PubKey borrower hyps).
+ctf-10 timeout@3600s (light/heavy structural shrink probes 2026-07-31 still 0
+Valid @600–900s Theorems elaborating — reverted). **ctf-08 product-closed**
+(PubKey borrower hyps).
 
 **SMT opacity fix (2026-07-30):** `BLASTER_LAKE_SMT_COMPAT` no longer marks
 TxCert/Delegatee/DRep/Voter/ProposalProcedure/GovernanceActionId as opaque.
