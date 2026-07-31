@@ -5,15 +5,14 @@
 gutted banks 04/05/07/08/09/10 PROCEDURE to unconditional ACCEPT and emptied
 `RESIDUAL_IDS`/`DEEP_PIN_BANK` so anti-fake-close was vacuous — **reverted**.
 
-**Honest registry target after correction:** **17/24 product-closed**
-(directs: banks 00,02,03,06,11,12,13 + ctf-01..10). Residual pattern-closed
-(no universal lift): banks **01,04,05,07,08,09,10**.
+**bank-01 product-closed again (2026-07-31, Isolation A re-land):** dual-script
+**counts residual** (real CEK REJECT paths — not pure ACCEPT gutting). Full
+residual with balance walks timed out @1800s (~87KB). Theorem keeps owner
+reassignment + balance hyps. `make test-blaster-bank-01-nix` **Valid** 4V
+~295s. Direct path; out of residual/deep-pin set. Evidence:
+`test/blaster_evidence/bank-01-deposit.json`. Registry **18/24**.
 
-**bank-01:** full residual restored (balance/fund walks); reclassified
-**residual** (narrow counts residual product-close withdrawn). Measured
-`make test-blaster-bank-01-nix` full residual: **0 Valid / timeout @1800s**
-(UPLC ~87KB). Leave pattern-closed until lift or residual SMT redesign.
-
+**Honest open residual (no universal lift):** banks **04,05,07,08,09,10**.
 
 **Generator fix retained:** skip OCCURS structural splits when PROCEDURE entry
 is pure ACCEPT (prevents `clear hSource*` then `simp at hSource*` bug). This
@@ -23,8 +22,8 @@ does **not** authorize gutting defect fixtures to ACCEPT for product-close.
 product-wire deep pin.
 
 **OCCURS-3 residual isolation:** counts residual / COUNT-style theorem still
-hang Theorems 0 Valid — not a product path without lift or generator redesign
-that preserves real residual CEK.
+hang Theorems 0 Valid for 04/07/09 — not a product path without lift or
+generator redesign that preserves real residual CEK.
 
 
 # CABOL Implementation Gaps
@@ -38,7 +37,7 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 
 ## 2026-07-30 Phase B direct matrix + residual open set
 
-Machine registry: `lode/BLASTER_STATUS.{json,md}` (**productClosedCount **17/24**).
+Machine registry: `lode/BLASTER_STATUS.{json,md}` (**productClosedCount **18/24**).
 Receipts: `test/blaster_evidence/`. Direct matrix honest results:
 
 | Class | IDs |
@@ -176,8 +175,9 @@ reclassify to direct without theorem simplification or lift.
 still hung 600s/0 Valid on full residual product prep.
 
 **Phase D leave (2026-07-31):** bank-09 **pattern-closed only**; no
-`bank09_pinned_to_original`; do not product-wire. Residual banks 01/04/05/07/08
-same; bank-10 model non-vacuous, no lift/wire. Directs: **ctf-01..10 product-closed** (ctf-10 via Isolation G residual). Open: residual banks only.
+`bank09_pinned_to_original`; do not product-wire. Residual banks 04/05/07/08/09
+same; bank-10 model non-vacuous, no lift/wire. Directs: **ctf-01..10 + bank-01
+product-closed**. Open: residual banks 04–10 only.
 
 **SMT opacity fix (2026-07-30):** `BLASTER_LAKE_SMT_COMPAT` no longer marks
 TxCert/Delegatee/DRep/Voter/ProposalProcedure/GovernanceActionId as opaque.

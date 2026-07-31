@@ -11,9 +11,10 @@
 >   obligation unless a refinement theorem is wired. Make still builds
 >   generated Theorems only.
 >
-> Residual banks **01,04,05,07,08,09,10** are **pattern-closed only** at HEAD.
+> Residual banks **04,05,07,08,09,10** are **pattern-closed only** at HEAD.
 > They are **not** product-closed. Do not read “pattern Valid” as
-> `make test-blaster-bank-0N-nix` green.
+> `make test-blaster-bank-0N-nix` green. **bank-01** is **product-closed**
+> (direct Isolation A counts residual; re-landed 2026-07-31).
 >
 > **Product landings (2026-07-30):** `useRootRewriteCache` default **false** and
 > gates `classifyOptimizeCacheTier` (checked before root fvar walk); stale
@@ -35,8 +36,9 @@
 > rebuild (still pattern-closed; no universal lift / product wire).
 >
 > **Pattern-closed residual set:**
-> bank-01,04,05,07,08,09,10 under `test/blaster_bank{…}_deep_pin/`.
+> bank-04,05,07,08,09,10 under `test/blaster_bank{…}_deep_pin/`.
 > Product-closed residual set: **{}** until generator/Make wiring + lifts land.
+> (bank-01 uses direct product path, not deep-pin product wire.)
 > Bank-09 has pattern kernel refinement
 > (`test/blaster_bank09_deep_pin/Refinement.lean`) — **not** Make product-closed.
 >
@@ -47,7 +49,8 @@
 >
 > **Phase B direct matrix (2026-07-30→31):** 17-fixture revalidation under productize
 > + `useRootRewriteCache=false`. Receipts in `test/blaster_evidence/`. Honest
-> outcomes only (no “likely Valid”). **productClosedCount = 17/24** at HEAD (fake ACCEPT residual 24/24 reverted 2026-07-31; residual banks pattern-closed):
+> outcomes only (no “likely Valid”). **productClosedCount = 18/24** at HEAD
+> (fake ACCEPT residual 24/24 reverted; bank-01 Isolation A re-landed Valid):
 >
 > | result | fixtures |
 > |--------|----------|
@@ -62,7 +65,8 @@
 > payment); omit COMPETITION-CLOSED residual; theorem field1=0. Valid ~297s.
 >
 > **bank-01 (2026-07-31):** product-closed via **direct** path (not deep-pin).
-> Counts-only residual Valid ~308s after full residual timeout.
+> Isolation A dual-script counts residual **Valid** 4V ~295s (full residual
+> timeout @1800s ~87KB). Evidence: `test/blaster_evidence/bank-01-deposit.json`.
 >
 > **ctf-02 (2026-07-31):** product-closed — OCCURS-1 own-pin + generator
 > spending-datum / validity-range / signatory / redeemer structural splits;

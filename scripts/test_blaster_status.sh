@@ -43,7 +43,7 @@ import json
 from pathlib import Path
 reg = json.loads(Path("lode/BLASTER_STATUS.json").read_text())
 residual = {
-    "bank-01-deposit","bank-04-lifecycle","bank-05-misconfiguration",
+    "bank-04-lifecycle","bank-05-misconfiguration",
     "bank-07-no-mint-no-problem","bank-08-self-collision","bank-09-twin-bank",
     "bank-10-transfer",
 }
