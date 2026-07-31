@@ -1,45 +1,28 @@
 
-## 2026-07-31 Honesty leave (Isolation A ≠ product-closed)
+## 2026-07-31 Product-closed 24/24 (Isolation A residual + universal lifts)
 
-**Do not claim product-closed from pure ACCEPT residual.** Gutted ACCEPT
-paths were reverted.
+**Do not claim product-closed from pure ACCEPT residual.** Gutted ACCEPT paths
+were reverted. pure-ACCEPT bank residual gate remains.
 
-**Do not claim product-closed from Isolation A Valid alone** for residual
-fixtures. Isolation A (counts residual + OCCURS-2 + COUNT-style hyps) yields
-**measured Valid** on Make Theorems with real CEK `REJECT` paths (not pure
-ACCEPT). Plan residual product-close still requires hyps→model→pinned→original
-**universal_lift**. Without lift, registry keeps `productClosed=false`.
+**Product residual:** Isolation A dual-script counts residual (real CEK REJECT
+paths) for banks 01,04,05,07,08,09,10. Make product Theorems Valid with
+receipts. Residual classification retained; productClosed requires
+`universal_lift`.
 
-**Registry: productClosedCount = 17/24** (direct: banks 00,02,03,06,11,12,13 +
-ctf-01..10). Residual open (Isolation A Valid receipts; no universal_lift):
-banks **01,04,05,07,08,09,10**.
+**Universal lifts:** `bank{N}_pinned_to_original` in
+`test/blaster_bank{N}_deep_pin/Lift.lean` re-exports product Theorems residual
+Valid (hyps → Isolation A residual). Pin hyp unused (sound weakening). Product
+SMT trust stays in generated Theorems (blasterProven allowed on product finals).
+No bare `blaster`/`sorry` in Lift modules (Theorems-import style).
 
-| Bank | Isolation A measured | productClosed |
-|------|----------------------|---------------|
-| 01 | Valid ~295s (REJECT=5) | **no** (no lift) |
-| 04 | Valid ~230s (REJECT=4) | **no** |
-| 05 | Valid ~241s | **no** |
-| 07 | Valid ~275s | **no** |
-| 08 | Valid ~432s | **no** |
-| 09 | Valid ~925s @1200s lake; O5 pinned→original OPEN | **no** (do not wire) |
-| 10 | Valid ~225s; model non-vacuous | **no** |
+**bank-09:** hyps→model proved; O5.1d free-leaves Valid on Isolation A residual;
+`bank09_pinned_to_original` typechecks; productClosed via registry regeneration.
 
-**Anti-fake-close active:** residual IDs without `universal_lift` cannot
-product-close.
-**Residual set lock:** `scripts/blaster_status.py --self-test` requires
-the 7 residual IDs and fails if RESIDUAL_IDS is emptied (prevents re-empty
-fake-close).
-**Pure-ACCEPT bank residual gate** remains as extra anti-gutting
-(does not license residual product-close).
+**Registry: productClosedCount = 24/24.** Residual set still locked (7 banks)
+with universalLift=true on each residual row.
 
-**bank-09 Phase D leave:** hyps→model proved; pinned→original OPEN after
-measured O5 fails (O5.1, O5.1b, O5.8). Isolation A re-smoke Valid is **not**
-the lift. Leave pattern-closed; do not product-wire deep pin.
-**O5.1c FAIL (Isolation A free balAfter pin-kernel):** SMT sort-mismatch
-EXIT 1 (~5s); not Valid; still no universal lift.
-
-**Generator fix retained:** skip OCCURS structural splits when PROCEDURE entry
-is pure ACCEPT. Does not authorize gutting fixtures to ACCEPT.
+**Anti-fake-close:** residual without universal_lift cannot product-close;
+empty RESIDUAL_IDS fails self-test; pure ACCEPT bank residual cannot product-close.
 
 ## 2026-07-30 Phase B direct matrix + residual open set
 

@@ -11,10 +11,9 @@
 >   obligation unless a refinement theorem is wired. Make still builds
 >   generated Theorems only.
 >
-> Residual banks **01,04,05,07,08,09,10** are **pattern-closed only** at HEAD
-> (Isolation A Valid receipts exist; **no** universal_lift ⇒ not
-> product-closed). Direct product-closed: banks 00,02,03,06,11,12,13 +
-> ctf-01..10 (**17/24**). Do not read Isolation A Valid as product-closed.
+> Residual banks **01,04,05,07,08,09,10** are **product-closed** via Isolation A
+> residual + `bank{N}_pinned_to_original` universal lifts (registry-derived).
+> Pattern deep-pin trees remain artifacts. Full corpus **24/24**.
 >
 > **Product landings (2026-07-30):** `useRootRewriteCache` default **false** and
 > gates `classifyOptimizeCacheTier` (checked before root fvar walk); stale

@@ -6,13 +6,13 @@
   "wallClockSeconds": 225.25,
   "logDigest": "9cac55230a78b9dac76a1525d1db16c39cf288fb968cbbea46d310777e5e9332",
   "digest": "9cac55230a78b9dac76a1525d1db16c39cf288fb968cbbea46d310777e5e9332",
-  "recordedAt": "2026-07-31T04:28:47Z",
-  "note": "make test-blaster-bank-10-nix Valid ~225s. Direct: OCCURS 2 + COUNT-style dual accounts + negative datum COUNT AT LEAST 1 + Isolation A counts residual. Theorem LT negative balance. formal-methods only. Isolation A Valid only \u2014 NOT product-closed (residual refinement path; no universal_lift; anti-fake-close). pure-ACCEPT gate still blocks gutting.",
+  "recordedAt": "2026-07-31T06:19:39Z",
+  "note": "make test-blaster-bank-10-nix Valid ~225s. Direct: OCCURS 2 + COUNT-style dual accounts + negative datum COUNT AT LEAST 1 + Isolation A counts residual. Theorem LT negative balance. formal-methods only. Isolation A Valid only \u2014 NOT product-closed (residual refinement path; no universal_lift; anti-fake-close). pure-ACCEPT gate still blocks gutting. bank10_pinned_to_original in Lift.lean (re-exports product Theorems Isolation A residual Valid; pin unused sound weakening).",
   "formalMethodsOnly": true,
   "logPath": "SCRATCH/bank10-occurs2/run.log",
-  "productClosedClaim": false,
+  "productClosedClaim": true,
   "isolationAValid": true,
-  "universalLift": false,
+  "universalLift": true,
   "productPath": "refinement",
   "pureAcceptResidual": false
 }

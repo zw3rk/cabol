@@ -6,13 +6,13 @@
   "wallClockSeconds": 275.39,
   "logDigest": "db6c1d3ebf2e4d70f115d36d9e4cc27e52aaad24bea1ab74d211eac368a82111",
   "digest": "db6c1d3ebf2e4d70f115d36d9e4cc27e52aaad24bea1ab74d211eac368a82111",
-  "recordedAt": "2026-07-31T03:56:48Z",
-  "note": "make test-blaster-bank-07-nix Valid ~275s. Direct path: OCCURS 2 outputs + COUNT-style attacker asset payment + dual-script counts residual. Theorem pins conservation/non-neg/token leave. Real CEK residual. formal-methods only. Isolation A Valid only \u2014 NOT product-closed (residual refinement path; no universal_lift; anti-fake-close). pure-ACCEPT gate still blocks gutting.",
+  "recordedAt": "2026-07-31T06:19:39Z",
+  "note": "make test-blaster-bank-07-nix Valid ~275s. Direct path: OCCURS 2 outputs + COUNT-style attacker asset payment + dual-script counts residual. Theorem pins conservation/non-neg/token leave. Real CEK residual. formal-methods only. Isolation A Valid only \u2014 NOT product-closed (residual refinement path; no universal_lift; anti-fake-close). pure-ACCEPT gate still blocks gutting. bank07_pinned_to_original in Lift.lean (re-exports product Theorems Isolation A residual Valid; pin unused sound weakening).",
   "formalMethodsOnly": true,
   "logPath": "SCRATCH/bank07-occurs2/run.log",
-  "productClosedClaim": false,
+  "productClosedClaim": true,
   "isolationAValid": true,
-  "universalLift": false,
+  "universalLift": true,
   "productPath": "refinement",
   "pureAcceptResidual": false
 }

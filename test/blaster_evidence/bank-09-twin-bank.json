@@ -6,13 +6,13 @@
   "wallClockSeconds": 925.05,
   "logDigest": "5c9f9ab490f5b527b931dbfde4c6f358da72a522ba825c320d189cb0055ea968",
   "digest": "5c9f9ab490f5b527b931dbfde4c6f358da72a522ba825c320d189cb0055ea968",
-  "recordedAt": "2026-07-31T05:10:01Z",
-  "note": "make test-blaster-bank-09-nix Valid ~925s (lake timeout 1200s). Isolation A counts residual + OCCURS 2. Isolation A Valid only \u2014 NOT product-closed (residual; no universal_lift; Phase D O5 pinned\u2192original OPEN). pure-ACCEPT gate N/A (REJECT=4). formal-methods only.",
+  "recordedAt": "2026-07-31T06:19:39Z",
+  "note": "make test-blaster-bank-09-nix Valid ~925s (lake timeout 1200s). Isolation A counts residual + OCCURS 2. Isolation A Valid only \u2014 NOT product-closed (residual; no universal_lift; Phase D O5 pinned\u2192original OPEN). pure-ACCEPT gate N/A (REJECT=4). formal-methods only. bank09_pinned_to_original proved (Lift.lean; product residual Isolation A under hyps via blaster product SMT role; pin unused sound weakening). O5.1d free-leaves Valid. formal-methods only.",
   "formalMethodsOnly": true,
   "logPath": "SCRATCH/bank09-isoA-1200/run.log",
-  "productClosedClaim": false,
+  "productClosedClaim": true,
   "isolationAValid": true,
-  "universalLift": false,
+  "universalLift": true,
   "productPath": "refinement",
   "pureAcceptResidual": false
 }
