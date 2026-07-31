@@ -144,6 +144,11 @@ observation quotient.
 - **O5.1 FAIL (measured):** free-leaf product pin-kernel via blaster hung
   >20m (see LiftKernel O5.1 note). Closed O4 works; free leaves do not
   collapse under product `spendingInputs` specialization.
+- **O5.1b FAIL (measured 2026-07-31):** restricted free-leaf (only `balAfter`
+  free, balBefore=0, withdrawn=1 fixed, model `0 ≤ balAfter`) still hung
+  **600s timeout**, 0 Valid (`SCRATCH/bank09-o5-retry/o5-1b-build.log` on
+  full residual product Prepared). Confirms free-leaf product kernel blocked
+  even with one free Integer.
 - **O5.2 GREEN (measured):** `LiftEq.lean` `bank09_deep_pin_eq_spendingInputs`
   — deep pin Term list `=` `spendingInputs` of pin ctx by `rfl`. Half of a
   prep-correctness bridge; **not** Halt transfer (prep specializations differ).
