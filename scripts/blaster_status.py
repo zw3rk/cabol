@@ -37,7 +37,6 @@ STATUS_MD = REPO / "lode" / "BLASTER_STATUS.md"
 # bank-01/04 use direct Isolation A (counts residual + OCCURS-2 where needed).
 RESIDUAL_IDS = {
     "bank-05-misconfiguration",
-    "bank-07-no-mint-no-problem",
     "bank-08-self-collision",
     "bank-09-twin-bank",
     "bank-10-transfer",
@@ -51,6 +50,7 @@ DIRECT_IDS = {
     "bank-03-increase-balance",
     "bank-04-lifecycle",
     "bank-06-free-mint",
+    "bank-07-no-mint-no-problem",
     "bank-11-cheques",
     "bank-12-free-pass",
     "bank-13-almost-there",
@@ -68,7 +68,6 @@ DIRECT_IDS = {
 
 DEEP_PIN_BANK = {
     "bank-05-misconfiguration": "05",
-    "bank-07-no-mint-no-problem": "07",
     "bank-08-self-collision": "08",
     "bank-09-twin-bank": "09",
     "bank-10-transfer": "10",
