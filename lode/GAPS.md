@@ -172,6 +172,9 @@ residual still **0 Valid @900s Theorems** (theorem OCCURS-3 + multi-asset case
 tree, not residual size alone). Keep pattern-closed / residual set; do not
 reclassify to direct without theorem simplification or lift.
 
+**O5.1b FAIL (2026-07-31):** free balAfter only (balBefore/withdrawn fixed)
+still hung 600s/0 Valid on full residual product prep.
+
 **Phase D leave (2026-07-31):** bank-09 **pattern-closed only**; no
 `bank09_pinned_to_original`; do not product-wire. Residual banks 01/04/05/07/08
 same; bank-10 model non-vacuous, no lift/wire. Directs: **ctf-01..10 product-closed** (ctf-10 via Isolation G residual). Open: residual banks only.
