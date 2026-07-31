@@ -8,11 +8,10 @@ Committed pin-fidelity matrix for residual banks under
 - **pattern-closed** — hand deep-pin proves residual ↔ model + pattern TheoremsDeep
   via `rw prop_spec; exact h`. **Not** product-closed.
 - **product-closed** — generated Make / `CabolBlaster.Theorems` path from VERIFICATION
-  DIVISION with Valid evidence. Isolation A counts residual banks product-close as
-  **direct+exact** (`residualStrength=isolationA-counts`; PLAN_CHANGE 2026-07-31).
-  Deep-pin refinement path empty while no fixture uses deep-pin product residual.
-- **pattern artifact** — deep-pin under `test/blaster_*_deep_pin/` (optional O5 /
-  stronger residual; bank-09 O5 still OPEN).
+  DIVISION. Residual product-closed set remains **empty** until Obligations→model
+  refinement is wired per bank.
+- **pattern-placeholder** — pattern tree exists but model is vacuous / not a faithful
+  security property (bank-10).
 
 | Bank | Status | Model | Pin fidelity vs CABOL theorem | First product refinement? |
 |------|--------|-------|-------------------------------|---------------------------|

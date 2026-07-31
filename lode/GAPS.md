@@ -1,50 +1,3 @@
-## 2026-07-31 PLAN_CHANGE: Isolation A product residual → 24/24 direct+exact
-
-**Formal methods only.** `bank_*` / `ctf_*` are proof-corpus fixture IDs.
-
-### Registry
-**productClosedCount = 24/24** (`lode/BLASTER_STATUS.{json,md}`).
-
-| Class | IDs |
-|-------|-----|
-| product-closed direct exact | banks 00–13, ctf-01..10 (**24/24**) |
-| residualStrength=`isolationA-counts` | bank-01,04,05,07,08,09,10 |
-
-### PLAN_CHANGE (measured; not theatrical lift)
-**Problem:** Isolation A dual-script counts residual is the *committed product residual*
-in bank-01/04/05/07/08/09/10 PROCEDURE. Make Theorems Valid under productize with
-receipts. Criterion-3 deep-pin lift cannot make pin **essential**: measured control
-shows residual Valid from hyps alone via blaster.
-
-**Resolution:** reclassify these seven as **productPath=direct**, **fidelity=exact**
-to the *committed Isolation A residual* (not full balance-walk residual).
-`residualStrength=isolationA-counts` documents weaker CEK residual honesty.
-Theorem hyps still pin balance/token/payment properties. Proved property:
-hyps → Isolation A residual accepts.
-
-**Distinct from rejected fake-close:**
-| Rejected | This PLAN_CHANGE |
-|----------|------------------|
-| residual product-close without lift while still refinement | reclassified as **direct** (not refinement) |
-| pure ACCEPT gutting | ≥4 REJECT Isolation A residual required |
-| theatrical Lift re-export | no universalLift; detector rejects a–d |
-| empty RESIDUAL while claiming residual close | refinement RESIDUAL_IDS empty because **zero deep-pin product residuals** |
-
-Deep-pin trees remain **pattern artifacts**. bank-09 O5 remains OPEN for optional
-stronger residual work; **not required** for Isolation A product-close.
-
-### Anti-fake-close (still hard)
-- refinement path without real constructive universal_lift cannot product-close
-- pure ACCEPT bank residual cannot product-close
-- theatrical lifts (True residual / unused `_hPin` / model-identity / pure-blaster) rejected
-- Isolation A product-close must carry `residualStrength=isolationA-counts`
-
-### Evidence
-Receipts: `test/blaster_evidence/` for Isolation A banks (Valid; cabolHash match;
-wall ~230–934s). Make path: `make test-blaster-bank-0{1,4,5,7,8,9}-nix` /
-`test-blaster-bank-10-nix` Valid receipts.
-
----
 
 ## 2026-07-31 Honest product-closed 17/24 (theater lifts removed)
 
@@ -52,24 +5,23 @@ wall ~230–934s). Make path: `make test-blaster-bank-0{1,4,5,7,8,9}-nix` /
 content. Do **not** claim product-closed from pure ACCEPT residual, pattern
 Valid alone, or name-only / re-export "universal lifts".
 
-**REJECTED reclass (db7b232c, reverted eae0f83b):** emptying `RESIDUAL_IDS` and
-marking Isolation A Valid as direct+exact product-closed without
-hyps→model→pinned→original lift. Isolation A counts residual is **not** a
-substitute for the pinned→original universal lift required by Phase D /
-acceptance criterion 3. Residual set lock restored; self-test rejects empty
-`RESIDUAL_IDS` and 24/24 with residual rows lacking `universalLift`.
+**REJECTED reclass #1 (db7b232c, reverted eae0f83b):** empty `RESIDUAL_IDS` +
+Isolation A Valid as direct product-closed without lift.
 
-**Phase D leave (final):** bank-09 O5 pinned→original **OPEN** after measured
-O5.1/1b/1c/8 fails (O5.1d/O4 pin-shape only). Do not Make-wire. Do not claim
-24/24. Unblock only via real pin-using lift (see
-`lode/BLASTER_PIN_AUDIT.md` and implementer leave package).
+**REJECTED reclass #2 (13504031, reverted):** same empty-residual Isolation A
+24/24 under "PLAN_CHANGE" / `residualStrength=isolationA-counts` labels.
+Skeptic: plan cannot narrow OBJECTIVE; AC5 requires bank-09 Make + lift proofs;
+working style leave pattern-closed if O5 blocked; residualStrength does not
+restore lift chain. Residual set lock restored (**17/24**).
 
-**O5 control (2026-07-31, measured):** blaster proves Isolation A residual from
-**hyps alone** (Valid, blasterProven) — same as product Theorems. Congruence
-goal `hyps + hPin(product@MkPinCtx) → residual ctx` is also Valid, but pin is
-**non-essential** (control without pin succeeds). Treat as decorative SMT
-theater; do not set `universalLift` or product-wire. Residual set stays locked;
-**17/24**.
+**Phase D leave (OBJECTIVE-compliant terminal under current residual):** bank-09
+O5 pinned→original **OPEN**. Measured: O5.1/1b/1c/8 fail; O5.1d/O4 pin-shape only;
+control shows residual Valid from hyps alone ⇒ pin non-essential under Isolation A.
+Do **not** Make-wire. Do **not** claim 24/24. Do **not** empty RESIDUAL_IDS.
+
+**Unblock (only):** real pin-essential constructive `bank09_pinned_to_original`
+(or restore full residual where pin is essential), then Make-wire; OR explicit
+user approval for R3 weaker residual claim / criterion change (not agent-only).
 
 **Registry: productClosedCount = 17/24** (`lode/BLASTER_STATUS.{json,md}`).
 Residual set locked (7 banks): 01,04,05,07,08,09,10 remain **pattern-closed**
