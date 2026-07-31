@@ -163,4 +163,9 @@ observation quotient.
   `bank09_pinned_to_original`. Do not product-wire; anti-fake-close red.
   Future O5 needs prep-correctness TCB lemma or generator residual that
   collapses under product path without fake-close.
+
+**Isolation A re-smoke (2026-07-31):** product residual counts-only Valid under
+`BLASTER_LAKE_TIMEOUT_SECONDS=1200` (~925s; @600s lake timeout previously timed
+out). That Valid is **not** `bank09_pinned_to_original` and does **not** flip
+productClosed under anti-fake-close. Phase D leave stands.
 -/
