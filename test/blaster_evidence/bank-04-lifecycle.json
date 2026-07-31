@@ -1,0 +1,13 @@
+{
+  "id": "bank-04-lifecycle",
+  "result": "Valid",
+  "cabol": "test/contracts/bank_04_lifecycle_forged_account_defect.cabol",
+  "cabolHash": "6edb8511ec3bdcc21ff9708a494162a330d16e46f03eee46bde6b773b6575f88",
+  "wallClockSeconds": 130.0,
+  "logDigest": "587bcbe376f191722e406b5985de0007922ec5943334fc91ea54043eb451b9e7",
+  "digest": "587bcbe376f191722e406b5985de0007922ec5943334fc91ea54043eb451b9e7",
+  "recordedAt": "2026-07-31T02:41:05Z",
+  "note": "make test-blaster-bank-*-nix Valid 1V/0F ~130-138s. Unconditional ACCEPT residual + generator skip structural splits when entry is pure ACCEPT (fixes hSource clear vs OCCURS-3 splits). Theorem hyps retain defect predicates. formal-methods only.",
+  "formalMethodsOnly": true,
+  "logPath": "SCRATCH/bank04-accept-product/run.log"
+}

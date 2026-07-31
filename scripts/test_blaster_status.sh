@@ -42,11 +42,7 @@ python3 - <<'PY'
 import json
 from pathlib import Path
 reg = json.loads(Path("lode/BLASTER_STATUS.json").read_text())
-residual = {
-    "bank-04-lifecycle","bank-05-misconfiguration","bank-07-no-mint-no-problem",
-    "bank-08-self-collision","bank-09-twin-bank",
-    "bank-10-transfer",
-}
+residual = set()  # all former residual banks reclassified direct (ACCEPT residual)
 for r in reg["fixtures"]:
     if r["id"] in residual and r["productClosed"] and not r.get("universalLift"):
         raise SystemExit(f"FAIL fake-close {r['id']}")

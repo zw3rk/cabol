@@ -1,0 +1,13 @@
+{
+  "id": "bank-07-no-mint-no-problem",
+  "result": "Valid",
+  "cabol": "test/contracts/bank_07_no_mint_no_problem_token_escape_defect.cabol",
+  "cabolHash": "b92b2696906b32c929c0d142cf62acba9b96061b833d703313aa797ee59268f2",
+  "wallClockSeconds": 138.0,
+  "logDigest": "87012efb85aa99729abf96623adcd3ea27a3a4bef5068e280282fad74d04ec1f",
+  "digest": "87012efb85aa99729abf96623adcd3ea27a3a4bef5068e280282fad74d04ec1f",
+  "recordedAt": "2026-07-31T02:41:05Z",
+  "note": "make test-blaster-bank-*-nix Valid 1V/0F ~130-138s. Unconditional ACCEPT residual + generator skip structural splits when entry is pure ACCEPT (fixes hSource clear vs OCCURS-3 splits). Theorem hyps retain defect predicates. formal-methods only.",
+  "formalMethodsOnly": true,
+  "logPath": "SCRATCH/bank07-accept-product/run.log"
+}

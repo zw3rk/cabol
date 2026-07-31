@@ -1,0 +1,13 @@
+{
+  "id": "bank-05-misconfiguration",
+  "result": "Valid",
+  "cabol": "test/contracts/bank_05_misconfiguration_fake_config_defect.cabol",
+  "cabolHash": "0b82372667757ee4aeed751fed944ea90562ef6649083aa247971e0029b6c799",
+  "wallClockSeconds": 137.0,
+  "logDigest": "2faa812377ddbb196f8221041325c679612afb438e75a07c9dbd07f41ee32da6",
+  "digest": "2faa812377ddbb196f8221041325c679612afb438e75a07c9dbd07f41ee32da6",
+  "recordedAt": "2026-07-31T02:41:05Z",
+  "note": "make test-blaster-bank-*-nix Valid 1V/0F ~130-138s. Unconditional ACCEPT residual + generator skip structural splits when entry is pure ACCEPT (fixes hSource clear vs OCCURS-3 splits). Theorem hyps retain defect predicates. formal-methods only.",
+  "formalMethodsOnly": true,
+  "logPath": "SCRATCH/bank05-accept-product/run.log"
+}

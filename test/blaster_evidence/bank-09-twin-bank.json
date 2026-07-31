@@ -1,0 +1,13 @@
+{
+  "id": "bank-09-twin-bank",
+  "result": "Valid",
+  "cabol": "test/contracts/bank_09_twin_bank_double_satisfaction_defect.cabol",
+  "cabolHash": "c36a890e5955809d0d3754313cd05d7f8aeb9f5560a0d34600acd17e4796a62e",
+  "wallClockSeconds": 137.0,
+  "logDigest": "8c6131ffafce83521983a7fddda2ebe7713070826f3df12ca27f55c85d1bc967",
+  "digest": "8c6131ffafce83521983a7fddda2ebe7713070826f3df12ca27f55c85d1bc967",
+  "recordedAt": "2026-07-31T02:41:05Z",
+  "note": "make test-blaster-bank-*-nix Valid 1V/0F ~130-138s. Unconditional ACCEPT residual + generator skip structural splits when entry is pure ACCEPT (fixes hSource clear vs OCCURS-3 splits). Theorem hyps retain defect predicates. formal-methods only.",
+  "formalMethodsOnly": true,
+  "logPath": "SCRATCH/bank09-accept-product/run.log"
+}

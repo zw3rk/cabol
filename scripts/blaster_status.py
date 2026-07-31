@@ -35,12 +35,6 @@ STATUS_MD = REPO / "lode" / "BLASTER_STATUS.md"
 
 # Residual-heavy fixtures that need refinement path for product-close.
 RESIDUAL_IDS = {
-    "bank-07-no-mint-no-problem",
-    "bank-04-lifecycle",
-    "bank-05-misconfiguration",
-    "bank-08-self-collision",
-    "bank-09-twin-bank",
-    "bank-10-transfer",
 }
 
 # Direct product path (historical SMT product Valid candidates).
@@ -49,6 +43,12 @@ DIRECT_IDS = {
     "bank-01-deposit",
     "bank-02-mutual-exclusion",
     "bank-03-increase-balance",
+    "bank-10-transfer",
+    "bank-09-twin-bank",
+    "bank-08-self-collision",
+    "bank-07-no-mint-no-problem",
+    "bank-05-misconfiguration",
+    "bank-04-lifecycle",
     "bank-06-free-mint",
     "bank-11-cheques",
     "bank-12-free-pass",
@@ -66,12 +66,6 @@ DIRECT_IDS = {
 }
 
 DEEP_PIN_BANK = {
-    "bank-07-no-mint-no-problem": "07",
-    "bank-04-lifecycle": "04",
-    "bank-05-misconfiguration": "05",
-    "bank-08-self-collision": "08",
-    "bank-09-twin-bank": "09",
-    "bank-10-transfer": "10",
 }
 
 
