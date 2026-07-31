@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-07-31T03:56:48Z",
+  "generatedAt": "2026-07-31T04:01:03Z",
   "corpusSize": 24,
-  "productClosedCount": 20,
+  "productClosedCount": 21,
   "fixtures": [
     {
       "id": "ctf-01-sell-nft",
@@ -248,21 +248,17 @@
       "id": "bank-05-misconfiguration",
       "cabol": "test/contracts/bank_05_misconfiguration_fake_config_defect.cabol",
       "cabolHash": "62fa36323e89f7e1212c3a0604bfd5348b14251c205a50cb2a8aba67e4b522f9",
-      "productPath": "refinement",
-      "fidelity": "narrow",
-      "result": "not-run",
-      "productClosed": false,
-      "status": "pattern-closed",
+      "productPath": "direct",
+      "fidelity": "exact",
+      "result": "Valid",
+      "productClosed": true,
+      "status": "product-closed",
       "universalLift": false,
       "vacuousModel": false,
-      "pinHash": "c3f524bcafe8cc4c2331958df415321a930b12d9ae6928add5438072dd4a8a0b",
-      "wallClockSeconds": null,
-      "evidenceDigest": null,
-      "openReasons": [
-        "no universal_lift (anti-fake-close)",
-        "result=not-run",
-        "no evidence digest"
-      ]
+      "pinHash": null,
+      "wallClockSeconds": 241.52,
+      "evidenceDigest": "a3c1b33c77fd3428afcdf6b07812479b1eb4fb06cba4553ff86b1bd45dae4d38",
+      "openReasons": []
     },
     {
       "id": "bank-06-free-mint",
