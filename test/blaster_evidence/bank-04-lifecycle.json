@@ -7,7 +7,10 @@
   "logDigest": "35a133dca63742dbb94898b32dda63aaf51e4a336d3c6f1f578ccff961f4887d",
   "digest": "35a133dca63742dbb94898b32dda63aaf51e4a336d3c6f1f578ccff961f4887d",
   "recordedAt": "2026-07-31T03:51:08Z",
-  "note": "make test-blaster-bank-04-nix Valid ~230s. Direct path: OCCURS 2 outputs + COUNT-style attacker payment (no OUTPUT 2 index) + dual-script counts residual. OCCURS-3 indexed theorem hung. Theorem keeps forged bal + bank lovelace EQ hyp. Real CEK residual. formal-methods only.",
+  "note": "make test-blaster-bank-04-nix Valid ~230s. Direct path: OCCURS 2 outputs + COUNT-style attacker payment (no OUTPUT 2 index) + dual-script counts residual. OCCURS-3 indexed theorem hung. Theorem keeps forged bal + bank lovelace EQ hyp. Real CEK residual. formal-methods only. Isolation A Valid only \u2014 NOT product-closed (residual; no universal_lift; anti-fake-close).",
   "formalMethodsOnly": true,
-  "logPath": "SCRATCH/bank04-occurs2/run.log"
+  "logPath": "SCRATCH/bank04-occurs2/run.log",
+  "productClosedClaim": false,
+  "isolationAValid": true,
+  "universalLift": false
 }

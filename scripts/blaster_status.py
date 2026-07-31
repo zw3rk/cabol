@@ -33,24 +33,26 @@ EVIDENCE_DIR = REPO / "test" / "blaster_evidence"
 STATUS_JSON = REPO / "lode" / "BLASTER_STATUS.json"
 STATUS_MD = REPO / "lode" / "BLASTER_STATUS.md"
 
-# Residual-heavy fixtures needing refinement + universal_lift for product-close.
-# Empty: all residual banks closed via direct Isolation A (OCCURS-2 + counts residual).
-# Pattern deep-pin trees under test/blaster_bank*_deep_pin/ remain as artifacts only.
-RESIDUAL_IDS: set[str] = set()
-
-# Direct product path (SMT product Valid).
-DIRECT_IDS = {
-    "bank-00-core-invariant",
+# Residual-heavy fixtures: product-close requires universal_lift (hyps→model→
+# pinned residual→original residual). Isolation A counts residual + OCCURS-2
+# Valid evidence is measured but NOT product-closed without the lift chain
+# (anti-fake-close). Pattern deep-pins remain under test/blaster_bank*_deep_pin/.
+RESIDUAL_IDS = {
     "bank-01-deposit",
-    "bank-02-mutual-exclusion",
-    "bank-03-increase-balance",
     "bank-04-lifecycle",
     "bank-05-misconfiguration",
-    "bank-06-free-mint",
     "bank-07-no-mint-no-problem",
     "bank-08-self-collision",
     "bank-09-twin-bank",
     "bank-10-transfer",
+}
+
+# Direct product path (SMT product Valid without residual lift requirement).
+DIRECT_IDS = {
+    "bank-00-core-invariant",
+    "bank-02-mutual-exclusion",
+    "bank-03-increase-balance",
+    "bank-06-free-mint",
     "bank-11-cheques",
     "bank-12-free-pass",
     "bank-13-almost-there",
@@ -66,9 +68,15 @@ DIRECT_IDS = {
     "ctf-10-king-of-cardano",
 }
 
-# Bank num for residual deep-pin detectors (vacuity / universal_lift). Empty when
-# no residual product path remains; bank-10 model still audited via pin files.
-DEEP_PIN_BANK: dict[str, str] = {}
+DEEP_PIN_BANK = {
+    "bank-01-deposit": "01",
+    "bank-04-lifecycle": "04",
+    "bank-05-misconfiguration": "05",
+    "bank-07-no-mint-no-problem": "07",
+    "bank-08-self-collision": "08",
+    "bank-09-twin-bank": "09",
+    "bank-10-transfer": "10",
+}
 
 
 def die(msg: str) -> None:

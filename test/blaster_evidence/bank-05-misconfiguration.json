@@ -7,7 +7,10 @@
   "logDigest": "a3c1b33c77fd3428afcdf6b07812479b1eb4fb06cba4553ff86b1bd45dae4d38",
   "digest": "a3c1b33c77fd3428afcdf6b07812479b1eb4fb06cba4553ff86b1bd45dae4d38",
   "recordedAt": "2026-07-31T04:01:03Z",
-  "note": "make test-blaster-bank-05-nix Valid ~241s. Direct: OCCURS 2 + COUNT-style payment + dual-script counts residual; theorem pins fake config ref + balance EQ. formal-methods only.",
+  "note": "make test-blaster-bank-05-nix Valid ~241s. Direct: OCCURS 2 + COUNT-style payment + dual-script counts residual; theorem pins fake config ref + balance EQ. formal-methods only. Isolation A Valid only \u2014 NOT product-closed (residual; no universal_lift; anti-fake-close).",
   "formalMethodsOnly": true,
-  "logPath": "SCRATCH/bank05-occurs2/run.log"
+  "logPath": "SCRATCH/bank05-occurs2/run.log",
+  "productClosedClaim": false,
+  "isolationAValid": true,
+  "universalLift": false
 }

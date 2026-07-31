@@ -1,32 +1,37 @@
 
-## 2026-07-31 Product corpus complete (24/24) + honesty notes
+## 2026-07-31 Honesty correction (Isolation A ≠ product-closed)
 
 **Do not claim product-closed from pure ACCEPT residual.** A temporary path
 gutted residual PROCEDURE bodies to unconditional ACCEPT and emptied
-`RESIDUAL_IDS` so anti-fake-close was vacuous — **reverted**. Re-close used
-**real CEK** Isolation A counts residual + **OCCURS 2** + COUNT-style payment
-hyps (not ACCEPT gutting).
+`RESIDUAL_IDS` — **reverted**.
 
-**Registry: productClosedCount = 24/24** (all direct product path). Residual
-set empty. Pattern deep-pin trees remain under `test/blaster_bank*_deep_pin/`
-as pattern artifacts only (bank-09 O5 pinned→original still OPEN / unwired).
+**Do not claim product-closed from Isolation A Valid alone** for residual
+fixtures. Isolation A (dual-script counts residual + OCCURS-2 + COUNT-style
+hyps) yields **measured Valid** on Make product Theorems with real CEK
+`REJECT` paths (not pure ACCEPT). Plan residual product-close still requires
+hyps→model→pinned→original **universal_lift**. Without lift, registry keeps
+`productClosed=false` (anti-fake-close).
 
-| Bank | Product residual approach | wall (approx) |
-|------|---------------------------|---------------|
-| 01 | Isolation A dual-script counts | ~295s |
-| 04 | OCCURS 2 + COUNT-style lovelace payment + counts residual | ~230s |
-| 05 | OCCURS 2 + COUNT-style payment + counts residual | ~241s |
-| 07 | OCCURS 2 + COUNT-style attacker asset + counts residual | ~275s |
-| 08 | OCCURS 2 + COUNT-style dual accounts + attacker asset | ~432s |
-| 09 | OCCURS 2 + existing COUNT-style theorem + counts residual | ~944s |
-| 10 | OCCURS 2 + COUNT-style dual accounts + neg datum COUNT | ~225s |
+**Registry: productClosedCount = 17/24** (directs only: banks 00,02,03,06,11,
+12,13 + ctf-01..10). Residual **pattern-closed** (Isolation A Valid receipts
+present; no universal_lift): banks **01,04,05,07,08,09,10**.
+
+| Bank | Isolation A measured | productClosed |
+|------|----------------------|---------------|
+| 01 | Valid ~295s (counts residual) | **no** (no lift) |
+| 04 | Valid ~230s (OCCURS-2 + COUNT payment) | **no** |
+| 05 | Valid ~241s | **no** |
+| 07 | Valid ~275s | **no** |
+| 08 | Valid ~432s | **no** |
+| 09 | Valid ~944s; O5 pinned→original OPEN | **no** (do not wire) |
+| 10 | Valid ~225s; model non-vacuous | **no** |
 
 **Generator fix retained:** skip OCCURS structural splits when PROCEDURE entry
 is pure ACCEPT (hSource clear vs simp bug). Does **not** authorize gutting
 defect fixtures to ACCEPT for product-close.
 
-**OCCURS-3 leave (superseded for product):** indexed OUTPUT 2 under OCCURS 3
-hung Theorems; product path is OCCURS 2 + COUNT-style ADDRESS/asset hyps.
+**OCCURS-3 leave:** indexed OUTPUT 2 under OCCURS 3 hung Theorems; Isolation A
+uses OCCURS 2 + COUNT-style ADDRESS/asset hyps (still not product-closed).
 
 
 # CABOL Implementation Gaps
