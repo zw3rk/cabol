@@ -1,0 +1,13 @@
+{
+  "id": "bank-01-deposit",
+  "result": "Valid",
+  "cabol": "test/contracts/bank_01_deposit_owner_takeover_defect.cabol",
+  "cabolHash": "446df1c2099e1a15515bfa18018bda52aa756d5d78ea57adaa0a24cba7a5f161",
+  "wallClockSeconds": 308.0,
+  "logDigest": "ed669d73c0e5fc95918049e9feb4910e4f9dcfcea8827fd1f1458883411bf8d1",
+  "digest": "ed669d73c0e5fc95918049e9feb4910e4f9dcfcea8827fd1f1458883411bf8d1",
+  "recordedAt": "2026-07-31T01:16:06Z",
+  "note": "make test-blaster-bank-01-nix Valid 4V/0F ~308s. Direct product path (moved out of residual set). Residual: dual-script counts only; omit account datum-field balance walks (full residual timeout ~87KB). Theorem keeps owner reassignment + balance hyps. formal-methods only.",
+  "formalMethodsOnly": true,
+  "logPath": "SCRATCH/bank01-productA/run.log"
+}

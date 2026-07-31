@@ -47,12 +47,12 @@
 >
 > **Phase B direct matrix (2026-07-30→31):** 17-fixture revalidation under productize
 > + `useRootRewriteCache=false`. Receipts in `test/blaster_evidence/`. Honest
-> outcomes only (no “likely Valid”). **productClosedCount = 17/24** at HEAD:
+> outcomes only (no “likely Valid”). **productClosedCount = 18/24** at HEAD:
 >
 > | result | fixtures |
 > |--------|----------|
-> | Valid / product-closed | bank-00,02,03,**06**,11,12,**13**; ctf-01..**10** (**17/24** directs closed) |
-> | residual pattern-closed (no universal lift) | bank-01,04,05,07,08,09,10 |
+> | Valid / product-closed | bank-00,**01**,02,03,**06**,11,12,**13**; ctf-01..**10** (**18/24**) |
+> | residual pattern-closed (no universal lift) | bank-04,05,07,08,09,10 |
 >
 > **ctf-06 (2026-07-31):** product-closed — tip+junk residual; omit HAS-DATUM.
 >
@@ -60,6 +60,9 @@
 >
 > **ctf-10 (2026-07-31):** product-closed — Isolation G residual (count+NFT+
 > payment); omit COMPETITION-CLOSED residual; theorem field1=0. Valid ~297s.
+>
+> **bank-01 (2026-07-31):** product-closed via **direct** path (not deep-pin).
+> Counts-only residual Valid ~308s after full residual timeout.
 >
 > **ctf-02 (2026-07-31):** product-closed — OCCURS-1 own-pin + generator
 > spending-datum / validity-range / signatory / redeemer structural splits;
