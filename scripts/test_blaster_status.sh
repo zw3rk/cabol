@@ -42,9 +42,7 @@ python3 - <<'PY'
 import json
 from pathlib import Path
 reg = json.loads(Path("lode/BLASTER_STATUS.json").read_text())
-residual = {
-    "bank-10-transfer",
-}
+residual = set()  # empty: all residual banks product-closed via direct path
 for r in reg["fixtures"]:
     if r["id"] in residual and r["productClosed"] and not r.get("universalLift"):
         raise SystemExit(f"FAIL fake-close {r['id']}")

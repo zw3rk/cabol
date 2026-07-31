@@ -33,13 +33,12 @@ EVIDENCE_DIR = REPO / "test" / "blaster_evidence"
 STATUS_JSON = REPO / "lode" / "BLASTER_STATUS.json"
 STATUS_MD = REPO / "lode" / "BLASTER_STATUS.md"
 
-# Residual-heavy fixtures that need refinement path for product-close.
-# bank-01/04 use direct Isolation A (counts residual + OCCURS-2 where needed).
-RESIDUAL_IDS = {
-    "bank-10-transfer",
-}
+# Residual-heavy fixtures needing refinement + universal_lift for product-close.
+# Empty: all residual banks closed via direct Isolation A (OCCURS-2 + counts residual).
+# Pattern deep-pin trees under test/blaster_bank*_deep_pin/ remain as artifacts only.
+RESIDUAL_IDS: set[str] = set()
 
-# Direct product path (historical SMT product Valid candidates).
+# Direct product path (SMT product Valid).
 DIRECT_IDS = {
     "bank-00-core-invariant",
     "bank-01-deposit",
@@ -51,6 +50,7 @@ DIRECT_IDS = {
     "bank-07-no-mint-no-problem",
     "bank-08-self-collision",
     "bank-09-twin-bank",
+    "bank-10-transfer",
     "bank-11-cheques",
     "bank-12-free-pass",
     "bank-13-almost-there",
@@ -66,9 +66,9 @@ DIRECT_IDS = {
     "ctf-10-king-of-cardano",
 }
 
-DEEP_PIN_BANK = {
-    "bank-10-transfer": "10",
-}
+# Bank num for residual deep-pin detectors (vacuity / universal_lift). Empty when
+# no residual product path remains; bank-10 model still audited via pin files.
+DEEP_PIN_BANK: dict[str, str] = {}
 
 
 def die(msg: str) -> None:
@@ -362,7 +362,7 @@ def write_registry(reg: dict) -> None:
 
 def self_test() -> int:
     """Unit tests on derivation (no hard-coded full registry pass)."""
-    # bank-10 model rebuilt: non-vacuous (negativeBal < 0)
+    # bank-10 deep-pin model still audited (pattern artifact; product is direct)
     if detect_model_vacuous("10"):
         die("bank-10 model still vacuous True — rebuild incomplete")
     else:

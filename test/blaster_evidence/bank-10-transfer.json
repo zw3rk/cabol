@@ -1,0 +1,13 @@
+{
+  "id": "bank-10-transfer",
+  "result": "Valid",
+  "cabol": "test/contracts/bank_10_transfer_negative_second_output_defect.cabol",
+  "cabolHash": "b6687639c4f2efe8db2853c9d5f248df4a8f336eb3213d14da7c84e2a4cebca2",
+  "wallClockSeconds": 225.25,
+  "logDigest": "9cac55230a78b9dac76a1525d1db16c39cf288fb968cbbea46d310777e5e9332",
+  "digest": "9cac55230a78b9dac76a1525d1db16c39cf288fb968cbbea46d310777e5e9332",
+  "recordedAt": "2026-07-31T04:28:47Z",
+  "note": "make test-blaster-bank-10-nix Valid ~225s. Direct: OCCURS 2 + COUNT-style dual accounts + negative datum COUNT AT LEAST 1 + Isolation A counts residual. Theorem LT negative balance. formal-methods only.",
+  "formalMethodsOnly": true,
+  "logPath": "SCRATCH/bank10-occurs2/run.log"
+}

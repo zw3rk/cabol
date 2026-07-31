@@ -11,10 +11,10 @@
 >   obligation unless a refinement theorem is wired. Make still builds
 >   generated Theorems only.
 >
-> Residual banks **04,05,07,08,09,10** are **pattern-closed only** at HEAD.
-> They are **not** product-closed. Do not read “pattern Valid” as
-> `make test-blaster-bank-0N-nix` green. **bank-01** is **product-closed**
-> (direct Isolation A counts residual; re-landed 2026-07-31).
+> Residual product set is **empty** at HEAD: banks **00–13** and **ctf-01–10**
+> are **product-closed** (direct Make path). Pattern deep-pin trees remain
+> under `test/blaster_bank*_deep_pin/` as pattern artifacts only — do not read
+> pattern Valid as product-closed without registry evidence.
 >
 > **Product landings (2026-07-30):** `useRootRewriteCache` default **false** and
 > gates `classifyOptimizeCacheTier` (checked before root fvar walk); stale
@@ -35,12 +35,11 @@
 > inputs**; bank-10 model is **non-vacuous** (`negativeBal < 0`) after 2026-07-31
 > rebuild (still pattern-closed; no universal lift / product wire).
 >
-> **Pattern-closed residual set:**
-> bank-04,05,07,08,09,10 under `test/blaster_bank{…}_deep_pin/`.
-> Product-closed residual set: **{}** until generator/Make wiring + lifts land.
-> (bank-01 uses direct product path, not deep-pin product wire.)
-> Bank-09 has pattern kernel refinement
-> (`test/blaster_bank09_deep_pin/Refinement.lean`) — **not** Make product-closed.
+> **Pattern deep-pin artifacts (not product path):**
+> bank-01,04,05,07,08,09,10 under `test/blaster_bank{…}_deep_pin/`.
+> Product residual set empty — all 24 fixtures product-closed via **direct**
+> Isolation A (OCCURS-2 + counts residual + COUNT-style hyps where needed).
+> Bank-09 pattern O5 lift still OPEN; product-closed without deep-pin wire.
 >
 > **Status registry (machine-derived):** `lode/BLASTER_STATUS.{json,md}` via
 > `make blaster-status` / `make test-blaster-status`. `productClosed` is derived
@@ -49,13 +48,14 @@
 >
 > **Phase B direct matrix (2026-07-30→31):** 17-fixture revalidation under productize
 > + `useRootRewriteCache=false`. Receipts in `test/blaster_evidence/`. Honest
-> outcomes only (no “likely Valid”). **productClosedCount = 18/24** at HEAD
-> (fake ACCEPT residual 24/24 reverted; bank-01 Isolation A re-landed Valid):
+> outcomes only (no “likely Valid”). **productClosedCount = 24/24** at HEAD
+> (fake ACCEPT residual reverted; residual banks re-closed via OCCURS-2 +
+> Isolation A counts residual — real CEK, not pure ACCEPT):
 >
 > | result | fixtures |
 > |--------|----------|
-> | Valid / product-closed | bank-00,**01**,02,03,**06**,11,12,**13**; ctf-01..**10** (**18/24**) |
-> | residual pattern-closed (no universal lift) | bank-04,05,07,08,09,10 |
+> | Valid / product-closed | bank-00..**13**; ctf-01..**10** (**24/24**) |
+> | residual open | **none** |
 >
 > **ctf-06 (2026-07-31):** product-closed — tip+junk residual; omit HAS-DATUM.
 >

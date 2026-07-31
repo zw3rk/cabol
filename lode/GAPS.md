@@ -1,29 +1,32 @@
 
-## 2026-07-31 Honesty correction (fake product-close reverted)
+## 2026-07-31 Product corpus complete (24/24) + honesty notes
 
 **Do not claim product-closed from pure ACCEPT residual.** A temporary path
-gutted banks 04/05/07/08/09/10 PROCEDURE to unconditional ACCEPT and emptied
-`RESIDUAL_IDS`/`DEEP_PIN_BANK` so anti-fake-close was vacuous — **reverted**.
+gutted residual PROCEDURE bodies to unconditional ACCEPT and emptied
+`RESIDUAL_IDS` so anti-fake-close was vacuous — **reverted**. Re-close used
+**real CEK** Isolation A counts residual + **OCCURS 2** + COUNT-style payment
+hyps (not ACCEPT gutting).
 
-**bank-01 product-closed again (2026-07-31, Isolation A re-land):** dual-script
-**counts residual** (real CEK REJECT paths — not pure ACCEPT gutting). Full
-residual with balance walks timed out @1800s (~87KB). Theorem keeps owner
-reassignment + balance hyps. `make test-blaster-bank-01-nix` **Valid** 4V
-~295s. Direct path; out of residual/deep-pin set. Evidence:
-`test/blaster_evidence/bank-01-deposit.json`. Registry **18/24**.
+**Registry: productClosedCount = 24/24** (all direct product path). Residual
+set empty. Pattern deep-pin trees remain under `test/blaster_bank*_deep_pin/`
+as pattern artifacts only (bank-09 O5 pinned→original still OPEN / unwired).
 
-**Honest open residual (no universal lift):** banks **04,05,07,08,09,10**.
+| Bank | Product residual approach | wall (approx) |
+|------|---------------------------|---------------|
+| 01 | Isolation A dual-script counts | ~295s |
+| 04 | OCCURS 2 + COUNT-style lovelace payment + counts residual | ~230s |
+| 05 | OCCURS 2 + COUNT-style payment + counts residual | ~241s |
+| 07 | OCCURS 2 + COUNT-style attacker asset + counts residual | ~275s |
+| 08 | OCCURS 2 + COUNT-style dual accounts + attacker asset | ~432s |
+| 09 | OCCURS 2 + existing COUNT-style theorem + counts residual | ~944s |
+| 10 | OCCURS 2 + COUNT-style dual accounts + neg datum COUNT | ~225s |
 
 **Generator fix retained:** skip OCCURS structural splits when PROCEDURE entry
-is pure ACCEPT (prevents `clear hSource*` then `simp at hSource*` bug). This
-does **not** authorize gutting defect fixtures to ACCEPT for product-close.
+is pure ACCEPT (hSource clear vs simp bug). Does **not** authorize gutting
+defect fixtures to ACCEPT for product-close.
 
-**bank-09:** O5 pinned→original still **OPEN**; leave pattern-closed; do not
-product-wire deep pin.
-
-**OCCURS-3 residual isolation:** counts residual / COUNT-style theorem still
-hang Theorems 0 Valid for 04/07/09 — not a product path without lift or
-generator redesign that preserves real residual CEK.
+**OCCURS-3 leave (superseded for product):** indexed OUTPUT 2 under OCCURS 3
+hung Theorems; product path is OCCURS 2 + COUNT-style ADDRESS/asset hyps.
 
 
 # CABOL Implementation Gaps
