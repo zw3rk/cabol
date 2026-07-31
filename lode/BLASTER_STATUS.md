@@ -1,6 +1,6 @@
 # Blaster fixture status (machine-derived)
 
-Generated: `2026-07-31T06:52:46Z` — **do not hand-edit**.
+Generated: `2026-07-31T06:57:53Z` — **do not hand-edit**.
 Regenerate: `make blaster-status` / `python3 scripts/blaster_status.py --write`.
 
 Corpus: **24** fixtures; **product-closed: 17**.

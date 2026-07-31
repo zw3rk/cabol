@@ -262,8 +262,15 @@ def analyze_lift_source(raw: str) -> bool:
             continue
         if not lift_body_uses_pin(binder_region, body):
             continue
-        # Re-export-only smell: sole strategy is product theorem + never uses residual
-        # (covered by pin-use check). Accept.
+        # Reject pure-blaster "congruence" bodies: control shows Isolation A residual
+        # is proved from hyps alone, so pin is non-essential SMT decoration.
+        # Real lift needs a constructive transfer (exact / simpa / apply / cases / …)
+        # that depends on the pin hyp — not only `blaster`/`blasterProven`.
+        body_core = re.sub(r"\bhave\s+\w+\s*[:=][\s\S]{0,200}?(?=\n\s*(?:have|exact|simpa|apply|blaster|rw|unfold|dsimp|intro|cases|match)\b)", "", body)
+        if re.search(r"\bblaster\b|\bblasterProven\b", body) and not re.search(
+            r"\b(exact|simpa|apply|rw|cases|match|calc|refine|convert)\b", body
+        ):
+            continue
         return True
     return False
 
@@ -561,7 +568,7 @@ def self_test_theatrical_lift_patterns() -> None:
         die("theatrical (c): residual=model identity re-export must not count")
     print("ok: reject fake lift (c) residual=model identity")
 
-    # Positive control: pin used, residual not True/identity, Obligations present
+    # Positive control: pin used constructively, residual not True/identity
     realish = (
         base_imports
         + "def bank09_deep_residual (ctx : ScriptContext) : Prop := isSuccessful (pin.prop ctx)\n"
@@ -575,6 +582,22 @@ def self_test_theatrical_lift_patterns() -> None:
     if not analyze_lift_source(realish):
         die("positive control: pin-using lift must count as universal_lift")
     print("ok: accept non-theatrical pin-using lift (positive control)")
+
+    # (d) pure-blaster body with decorative pin (measured control: hyps alone suffice)
+    fake_d = (
+        base_imports
+        + "def bank09_pinned_product_residual (a b c : Integer) : Prop := isSuccessful (p (mk a b c))\n"
+        + "theorem bank09_pinned_to_original\n"
+        + "    (ctx : ScriptContext)\n"
+        + "    (h : hyps ctx)\n"
+        + "    (hPin : bank09_pinned_product_residual 0 0 0) :\n"
+        + "    isSuccessful (applied.prop ctx) := by\n"
+        + "  have hPin' := hPin\n"
+        + "  blaster (timeout: 180)\n"
+    )
+    if analyze_lift_source(fake_d):
+        die("theatrical (d): pure-blaster decorative pin must not count as universal_lift")
+    print("ok: reject fake lift (d) pure-blaster decorative pin")
 
     # Docstring/comment alone must not pass
     doc_only = (
