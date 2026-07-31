@@ -42,10 +42,12 @@ That antecedent is the deep-pin model `0 ≤ balAfter`.
 | product residual @ closed pin (O4) | `LiftKernel.lean` `bank09_product_kernel_at_canon` | **proved** (blasterProven) |
 | deep pin Term = spendingInputs (O5.2) | `LiftEq.lean` `bank09_deep_pin_eq_spendingInputs` | **proved** (`rfl`) |
 | free-leaf product pin-kernel (O5.1) | — | **FAIL** (hang >20m) |
+| free leaves @ Isolation A pin (O5.1d) | FreeLeafKernel | **Valid** pin-shape only |
 | constructive product residual collapse (O5.8) | — | **FAIL** (simp no progress) |
 | prep co-host deep+product under productize | — | **FAIL** (PreparedDeep exit 134) |
 | prep-correctness / obs CEK congruence (O5) | — | **OPEN** (blocked) |
-| pinned residual → original residual(ctx) | `bank09_pinned_to_original` / universal lift | **OPEN** — **leave pattern-closed** |
+| hyps+hPin→residual via blaster | UniversalLift attempt | **Valid but pin non-essential** (control: hyps alone Valid) |
+| pinned residual → original residual(ctx) | real universal lift | **OPEN** — **leave pattern-closed** |
 
 **Theater note (2026-07-31):** Fake `Lift.lean` modules (all residual banks)
 that re-exported product Theorems with residual:=True / unused `_hPin` /

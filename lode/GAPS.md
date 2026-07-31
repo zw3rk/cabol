@@ -17,6 +17,13 @@ O5.1/1b/1c/8 fails (O5.1d/O4 pin-shape only). Do not Make-wire. Do not claim
 24/24. Unblock only via real pin-using lift (see
 `lode/BLASTER_PIN_AUDIT.md` and implementer leave package).
 
+**O5 control (2026-07-31, measured):** blaster proves Isolation A residual from
+**hyps alone** (Valid, blasterProven) — same as product Theorems. Congruence
+goal `hyps + hPin(product@MkPinCtx) → residual ctx` is also Valid, but pin is
+**non-essential** (control without pin succeeds). Treat as decorative SMT
+theater; do not set `universalLift` or product-wire. Residual set stays locked;
+**17/24**.
+
 **Registry: productClosedCount = 17/24** (`lode/BLASTER_STATUS.{json,md}`).
 Residual set locked (7 banks): 01,04,05,07,08,09,10 remain **pattern-closed**
 with Isolation A Valid receipts — **not** product-closed.
