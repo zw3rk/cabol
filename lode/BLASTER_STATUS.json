@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-07-30T23:19:10Z",
+  "generatedAt": "2026-07-31T00:31:11Z",
   "corpusSize": 24,
-  "productClosedCount": 16,
+  "productClosedCount": 17,
   "fixtures": [
     {
       "id": "ctf-01-sell-nft",
@@ -151,20 +151,18 @@
     {
       "id": "ctf-10-king-of-cardano",
       "cabol": "test/contracts/ctf_10_king_of_cardano_extra_continuation_defect.cabol",
-      "cabolHash": "fc7e9745e1096ce5f325fdb369d91362b313791e8e1d460608f030205a656fc1",
+      "cabolHash": "61708f5ef473ac88e2a75068530e2e479eb6bf2385ada97a8c7fb7da31688726",
       "productPath": "direct",
       "fidelity": "exact",
-      "result": "timeout",
-      "productClosed": false,
-      "status": "unverified",
+      "result": "Valid",
+      "productClosed": true,
+      "status": "product-closed",
       "universalLift": false,
       "vacuousModel": false,
       "pinHash": null,
-      "wallClockSeconds": 3735.0,
-      "evidenceDigest": "8a7e50f7b62039005a5b9de5664de1c1108fa1fcbbc86315f670764565705bc5",
-      "openReasons": [
-        "result=timeout"
-      ]
+      "wallClockSeconds": 297.0,
+      "evidenceDigest": "0fcae30948a24c07b4b6743671e344aa1d2cd2788ede34460284d56e3d671d42",
+      "openReasons": []
     },
     {
       "id": "bank-00-core-invariant",

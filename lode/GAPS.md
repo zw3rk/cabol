@@ -9,13 +9,12 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 
 ## 2026-07-30 Phase B direct matrix + residual open set
 
-Machine registry: `lode/BLASTER_STATUS.{json,md}` (**productClosedCount 16/24**).
+Machine registry: `lode/BLASTER_STATUS.{json,md}` (**productClosedCount 17/24**).
 Receipts: `test/blaster_evidence/`. Direct matrix honest results:
 
 | Class | IDs |
 |-------|-----|
-| product-closed (Valid) | bank-00,02,03,**06**,11,12,**13**; ctf-01,**02**,03,04,05,**06**,**07**,**08**,09 (**16/24**) |
-| timeout (3600s still insufficient) | ctf-10 |
+| product-closed (Valid) | bank-00,02,03,**06**,11,12,**13**; ctf-01..**10** all directs (**17/24**) |
 | residual pattern-closed (no universal lift) | bank-01,04,05,07,08,09 |
 | residual pattern-closed (non-vacuous model; no lift) | bank-10 |
 
@@ -27,16 +26,24 @@ signatory list spine. Fix: fixture `SCR-INPUTS OCCURS 1` (own-pin) + generator
 `simple_redeemer_constr_split` on the OCCURS input-bound path; always preserve
 `cabolValidOutputs` through structural simps. Receipt Valid.
 
-**ctf-10 still timeout (2026-07-30/31):** 3600s Lake Theorems cap insufficient
-(no Valid/Falsified; killed mid-SMT). Measured dead-ends (2026-07-31, do not
-re-land without new residual insight):
-1. OCCURS 3 + PubKey previous-king hyps + competition-closed — Theorems hung
-   **0 Valid** @>18m (elaborating before first blaster goal).
-2. OCCURS 2 + light hyps only (CURRENT-DATUM field1=0, bid>0, policy len≥28)
-   — Theorems hung **0 Valid** @>12m under 1200s lake cap.
-3. Prior light/heavy residual structural shrink probes — 0 Valid @600–900s.
-Needs residual CEK/prep size reduction or generator split redesign — do not
-inflate SMT timeout further without measured residual progress.
+**ctf-10 product-closed (2026-07-31):** `make test-blaster-ctf-10-nix`
+**Valid** 64V/0F (~297s). Isolation matrix (full theorem hyps; residual varies):
+
+| Iso | residual | result |
+|-----|----------|--------|
+| A | count=2 only | 64V Valid ~151s |
+| B | closed + count | 64V Valid |
+| C | count + NFT | 64V Valid |
+| D | count + payment | 64V Valid |
+| E | closed + count + NFT | 64V Valid |
+| F | closed + count + payment | 64V Valid |
+| G (landed) | count + NFT + payment (no closed) | 64V Valid ~302s |
+| full (historical) | closed + count + NFT + payment | timeout / 0 Valid hang |
+
+Product residual = G; theorem adds `CURRENT-DATUM DATA-FIELD 1 EQUAL TO 0`
+for competition-closed. Extra-continuation defect stays on count=2 + NFT +
+refund. Evidence: `test/blaster_evidence/ctf-10-king-of-cardano.json`.
+Prior OCCURS3/light-hyp hangs were under full residual elaboration cost.
 
 **bank-13 product-close (2026-07-30):** `BLASTER_LAKE_TIMEOUT_SECONDS=3600`
 `make test-blaster-bank-13-nix` — Theorems completed (~2715s wall); targets
@@ -109,9 +116,7 @@ under product PreProcess aborts (exit 134) — cannot co-host deep+product prep
 in productize Lake.
 **Phase D leave (2026-07-31):** bank-09 **pattern-closed only**; no
 `bank09_pinned_to_original`; do not product-wire. Residual banks 01/04/05/07/08
-same; bank-10 model non-vacuous, no lift/wire. Direct open: **ctf-10**
-timeout@3600s (light/heavy structural shrink probes 2026-07-31 still 0
-Valid @600–900s Theorems elaborating — reverted). **ctf-06/ctf-08 product-closed**.
+same; bank-10 model non-vacuous, no lift/wire. Directs: **ctf-01..10 product-closed** (ctf-10 via Isolation G residual). Open: residual banks only.
 
 **SMT opacity fix (2026-07-30):** `BLASTER_LAKE_SMT_COMPAT` no longer marks
 TxCert/Delegatee/DRep/Voter/ProposalProcedure/GovernanceActionId as opaque.

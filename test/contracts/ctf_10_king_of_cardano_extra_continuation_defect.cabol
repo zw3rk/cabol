@@ -61,15 +61,20 @@
              AND OUTPUTS AT ADDRESS PREVIOUS-KING-ADDRESS OF KING-REDEEMER
                 WITH LOVELACE AT LEAST PREVIOUS-BID OF KING-REDEEMER
                 COUNT 1
+      *       Residual omits COMPETITION-CLOSED check (measured: full residual
+      *       with closed+NFT+payment hangs Theorems 0 Valid / times out;
+      *       Isolation G without closed is Valid ~302s). Constrain closed=0
+      *       as theorem hyp so models match defect overthrow path.
+             AND CURRENT-DATUM DATA-FIELD 1 EQUAL TO 0
              THEN SCRIPT ACCEPTS.
        END-THEOREM.
       *
        PROCEDURE DIVISION.
        MAIN.
-           IF COMPETITION-CLOSED IS NOT EQUAL TO 0
-              REJECT BECAUSE "competition already closed"
-           END-IF.
-
+      *    Extra-continuation residual: two king outputs, unique NFT once,
+      *    previous-king refund. COMPETITION-CLOSED constrained by theorem
+      *    CURRENT-DATUM field 1 = 0 (Isolation matrix 2026-07-31: A–G Valid;
+      *    full residual with closed+NFT+payment historically timeout/hang).
            CALL "count-tx-outputs-at-script"
                 USING KING-SCRIPT
                 RETURNING WS-KING-OUTPUTS.

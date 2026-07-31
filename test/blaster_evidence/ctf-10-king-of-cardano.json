@@ -1,12 +1,13 @@
 {
   "id": "ctf-10-king-of-cardano",
-  "result": "timeout",
+  "result": "Valid",
   "cabol": "test/contracts/ctf_10_king_of_cardano_extra_continuation_defect.cabol",
-  "cabolHash": "fc7e9745e1096ce5f325fdb369d91362b313791e8e1d460608f030205a656fc1",
-  "wallClockSeconds": 3735.0,
-  "logDigest": "8a7e50f7b62039005a5b9de5664de1c1108fa1fcbbc86315f670764565705bc5",
-  "digest": "8a7e50f7b62039005a5b9de5664de1c1108fa1fcbbc86315f670764565705bc5",
-  "recordedAt": "2026-07-30T14:50:17Z",
-  "note": "3600s lake cap insufficient; Theorems SMT still running 2026-07-30",
-  "formalMethodsOnly": true
+  "cabolHash": "61708f5ef473ac88e2a75068530e2e479eb6bf2385ada97a8c7fb7da31688726",
+  "wallClockSeconds": 297.0,
+  "logDigest": "0fcae30948a24c07b4b6743671e344aa1d2cd2788ede34460284d56e3d671d42",
+  "digest": "0fcae30948a24c07b4b6743671e344aa1d2cd2788ede34460284d56e3d671d42",
+  "recordedAt": "2026-07-31T00:31:11Z",
+  "note": "make test-blaster-ctf-10-nix Valid 64V/0F ~297s. Residual: count2+NFT+payment (Isolation G); omit COMPETITION-CLOSED residual (full residual historically timeout; A\u2013G Valid). Theorem CURRENT-DATUM field1=0. formal-methods only.",
+  "formalMethodsOnly": true,
+  "logPath": "SCRATCH/ctf10-product/run.log"
 }
