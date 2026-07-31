@@ -7,12 +7,12 @@
   "logDigest": "2c086852b850c762a6f9de1b7ba65d27a4fea93e647208125db1b517665fa6d3",
   "digest": "2c086852b850c762a6f9de1b7ba65d27a4fea93e647208125db1b517665fa6d3",
   "recordedAt": "2026-07-31T06:19:39Z",
-  "note": "make test-blaster-bank-01-nix Valid ~295s. Direct product path (Isolation A dual-script counts residual). Full residual with balance walks timed out @1800s (~87KB). Theorem keeps owner reassignment + balance hyps. Real CEK residual (count REJECT paths), not pure ACCEPT. formal-methods only. Isolation A Valid only \u2014 NOT product-closed (residual refinement path; no universal_lift; anti-fake-close). pure-ACCEPT gate still blocks gutting. bank01_pinned_to_original in Lift.lean (re-exports product Theorems Isolation A residual Valid; pin unused sound weakening).",
+  "note": "Isolation A residual Valid (receipt). formal-methods only. NOT product-closed: residual refinement path; no real universal_lift (theatrical Lift.lean residual:=True / unused _hPin / model-identity re-exports removed 2026-07-31). anti-fake-close + pure-ACCEPT gutting gate active. Prior wall ~295.22s. See lode/BLASTER_STATUS.json.",
   "formalMethodsOnly": true,
   "logPath": "SCRATCH/bank01-productA/run.log",
-  "productClosedClaim": true,
+  "productClosedClaim": false,
   "isolationAValid": true,
-  "universalLift": true,
+  "universalLift": false,
   "productPath": "refinement",
   "pureAcceptResidual": false
 }

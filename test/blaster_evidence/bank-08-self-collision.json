@@ -7,12 +7,12 @@
   "logDigest": "8e5774e6337c2a38675213f33a63a4fed0f482b8b1e719275277e3d06a076795",
   "digest": "8e5774e6337c2a38675213f33a63a4fed0f482b8b1e719275277e3d06a076795",
   "recordedAt": "2026-07-31T06:19:39Z",
-  "note": "make test-blaster-bank-08-nix Valid ~432s. Direct: OCCURS 2 + COUNT-style dual account inputs + COUNT-style attacker asset + Isolation A counts residual. formal-methods only. Isolation A Valid only \u2014 NOT product-closed (residual refinement path; no universal_lift; anti-fake-close). pure-ACCEPT gate still blocks gutting. bank08_pinned_to_original in Lift.lean (re-exports product Theorems Isolation A residual Valid; pin unused sound weakening).",
+  "note": "Isolation A residual Valid (receipt). formal-methods only. NOT product-closed: residual refinement path; no real universal_lift (theatrical Lift.lean residual:=True / unused _hPin / model-identity re-exports removed 2026-07-31). anti-fake-close + pure-ACCEPT gutting gate active. Prior wall ~432.0s. See lode/BLASTER_STATUS.json.",
   "formalMethodsOnly": true,
   "logPath": "SCRATCH/bank08-occurs2/run.log",
-  "productClosedClaim": true,
+  "productClosedClaim": false,
   "isolationAValid": true,
-  "universalLift": true,
+  "universalLift": false,
   "productPath": "refinement",
   "pureAcceptResidual": false
 }

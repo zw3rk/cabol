@@ -7,10 +7,12 @@
   "logDigest": "ab45a133851b59a6d675615f62a3606b3886c6655aa18e1a82f87e44d6758727",
   "digest": "ab45a133851b59a6d675615f62a3606b3886c6655aa18e1a82f87e44d6758727",
   "recordedAt": "2026-07-31T06:35:45Z",
-  "note": "make test-blaster-bank-09-nix Valid ~934s Isolation A residual. bank09_pinned_to_original typechecks (Lift.lean re-exports product Theorems; LIFT_EXIT=0). productClosed via universal_lift. formal-methods only.",
+  "note": "Isolation A residual Valid (receipt). formal-methods only. NOT product-closed: residual refinement path; no real universal_lift (theatrical Lift.lean residual:=True / unused _hPin / model-identity re-exports removed 2026-07-31). anti-fake-close + pure-ACCEPT gutting gate active. Prior wall ~933.72s. See lode/BLASTER_STATUS.json.",
   "formalMethodsOnly": true,
   "logPath": "SCRATCH/bank09-lift-tc/product.log",
-  "productClosedClaim": true,
-  "universalLift": true,
-  "productPath": "refinement"
+  "productClosedClaim": false,
+  "universalLift": false,
+  "productPath": "refinement",
+  "isolationAValid": true,
+  "pureAcceptResidual": false
 }

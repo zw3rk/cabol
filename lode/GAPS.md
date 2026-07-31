@@ -1,32 +1,43 @@
 
-## 2026-07-31 Product-closed 24/24 (Isolation A residual + universal lifts)
+## 2026-07-31 Honest product-closed 17/24 (theater lifts removed)
 
-**Do not claim product-closed from pure ACCEPT residual.** Gutted ACCEPT paths
-were reverted. pure-ACCEPT bank residual gate remains.
+**Formal methods only.** Residual banks are regression fixtures, not attack
+content. Do **not** claim product-closed from pure ACCEPT residual, pattern
+Valid alone, or name-only / re-export "universal lifts".
 
-**Product residual:** Isolation A dual-script counts residual (real CEK REJECT
-paths) for banks 01,04,05,07,08,09,10. Make product Theorems Valid with
-receipts. Residual classification retained; productClosed requires
-`universal_lift`.
+**Registry: productClosedCount = 17/24** (`lode/BLASTER_STATUS.{json,md}`).
+Residual set locked (7 banks): 01,04,05,07,08,09,10 remain **pattern-closed**
+with Isolation A Valid receipts — **not** product-closed.
 
-**Universal lifts:** `bank{N}_pinned_to_original` in
-`test/blaster_bank{N}_deep_pin/Lift.lean` re-exports product Theorems residual
-Valid (hyps → Isolation A residual). Pin hyp unused (sound weakening). Product
-SMT trust stays in generated Theorems (blasterProven allowed on product finals).
-No bare `blaster`/`sorry` in Lift modules (Theorems-import style).
+| Class | IDs |
+|-------|-----|
+| product-closed (Valid) | bank-00,02,03,06,11,12,13; ctf-01..10 (**17/24**) |
+| residual Isolation A Valid, not product-closed (no universal lift) | bank-01,04,05,07,08,09,10 |
 
-**bank-09:** hyps→model proved; O5.1d free-leaves Valid on Isolation A residual;
-`bank09_pinned_to_original` typechecks; productClosed via registry regeneration.
+**Theater removed (2026-07-31):** Fake `Lift.lean` modules that claimed
+`bank{N}_pinned_to_original` via (a) residual:=True, (b) unused `_hPin` +
+product Theorems re-export, or (c) residual=model identity + re-export were
+**deleted**. `detect_universal_lift` / `analyze_lift_source` TDD-rejects those
+three patterns plus docstring-only claims. Self-test fails if any residual
+bank still reports theatrical `universalLift`.
 
-**Registry: productClosedCount = 24/24.** Residual set still locked (7 banks)
-with universalLift=true on each residual row.
+**Anti-fake-close:** residual without real universal_lift cannot product-close;
+empty RESIDUAL_IDS fails self-test; pure ACCEPT bank residual cannot
+product-close; pin-field ledger marks residual pins uncovered until real lift.
 
-**Anti-fake-close:** residual without universal_lift cannot product-close;
-empty RESIDUAL_IDS fails self-test; pure ACCEPT bank residual cannot product-close.
+**bank-09 Phase D leave:** hyps→model work lives in pattern deep-pin
+(`LiftObs` / `Refinement` / `PropSpecDeep`); O5 pinned→original remains
+**OPEN**. Do not Make-wire product Theorems to deep pin until Obligations→
+model→pinned residual→original residual typechecks with pin used. Formal leave
+documented; no 24/24 claim.
+
+**Isolation A Valid** on residual IDs is measured product-path progress (real
+CEK REJECT residual, receipts under `test/blaster_evidence/`) but is **not**
+product-closed without the lift chain.
 
 ## 2026-07-30 Phase B direct matrix + residual open set
 
-Machine registry: `lode/BLASTER_STATUS.{json,md}` (**productClosedCount **17/24**).
+Machine registry: `lode/BLASTER_STATUS.{json,md}` (**productClosedCount 17/24**).
 Receipts: `test/blaster_evidence/`. Direct matrix honest results:
 
 | Class | IDs |
@@ -42,12 +53,10 @@ signatory list spine. Fix: fixture `SCR-INPUTS OCCURS 1` (own-pin) + generator
 `simple_redeemer_constr_split` on the OCCURS input-bound path; always preserve
 `cabolValidOutputs` through structural simps. Receipt Valid.
 
-**bank-01 product-closed (2026-07-31):** reclassified **direct** product path
-(removed from residual/deep-pin status set). Full residual ~87KB timed out
-@600s; Isolation A dual-script counts residual **Valid** 4V ~308s. Theorem
-keeps owner-reassignment + balance EQ/LE hyps. Evidence:
-`test/blaster_evidence/bank-01-deposit.json`.
-
+**bank-01 Isolation A Valid (2026-07-31):** residual refinement path (not
+product-closed). Full residual ~87KB timed out @600s; Isolation A dual-script
+counts residual **Valid** ~295s. Theorem keeps owner-reassignment + balance
+EQ/LE hyps. Evidence: `test/blaster_evidence/bank-01-deposit.json`.
 **ctf-10 product-closed (2026-07-31):** `make test-blaster-ctf-10-nix`
 **Valid** 64V/0F (~297s). Isolation matrix (full theorem hyps; residual varies):
 

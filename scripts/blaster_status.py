@@ -171,6 +171,103 @@ def strip_lean_comments(text: str) -> str:
     return text
 
 
+def residual_def_is_true(text: str) -> bool:
+    """Fake pattern (a): pinned residual defined as definitional True."""
+    return bool(
+        re.search(
+            r"def\s+bank\d+_deep_residual[\s\S]{0,400}?:=\s*True\b",
+            text,
+        )
+    )
+
+
+def residual_def_is_model_identity(text: str) -> bool:
+    """Fake pattern (c): residual is definitionally the model (no CEK pin)."""
+    # def bankNN_deep_residual ... := bankNN_deep_model ...
+    return bool(
+        re.search(
+            r"def\s+(bank\d+_deep_residual)[\s\S]{0,500}?:=\s*bank\d+_deep_model\b",
+            text,
+        )
+    )
+
+
+def lift_theorem_discards_pin(thm_header: str) -> bool:
+    """Fake pattern (b): pin hypothesis discarded via Lean underscore (_hPin)."""
+    # Pin-typed binder with underscore name ⇒ unused (theatrical re-export).
+    return bool(
+        re.search(
+            r"\(_\w*[Pp]in\w*\s*:",
+            thm_header,
+        )
+        or re.search(
+            r"\(_h\w*\s*:\s*bank\d+_deep_residual\b",
+            thm_header,
+        )
+    )
+
+
+def lift_body_uses_pin(thm_header: str, body: str) -> bool:
+    """Require the pin binder name appears in the proof body (not just discarded)."""
+    # Collect non-underscore binders named *pin* or residual-typed hPin.
+    names = re.findall(r"\((\w*[Pp]in\w*)\s*:", thm_header)
+    names += re.findall(r"\((h\w*)\s*:\s*bank\d+_deep_residual\b", thm_header)
+    names = [n for n in names if not n.startswith("_")]
+    if not names:
+        # No pin binder at all ⇒ not a universal lift over the pin
+        return False
+    for n in names:
+        if re.search(rf"\b{re.escape(n)}\b", body):
+            return True
+    return False
+
+
+def analyze_lift_source(raw: str) -> bool:
+    """Return True iff source text contains a non-theatrical universal lift.
+
+    Rejects known fake product-close patterns (formal-methods anti-theater):
+      (a) residual def := True
+      (b) unused pin hyp (_hPin underscore discard)
+      (c) residual definitionally = model + re-export product theorem
+      (d) bare sorry/admit body
+      (e) pin binder never used in proof body
+    Requires Obligations import and a named lift theorem.
+    """
+    if "CabolBlaster.Obligations" not in raw:
+        return False
+    text = strip_lean_comments(raw)
+    # File-level theatrical residual definitions disqualify all lift claims
+    # in this module (cannot product-close via vacuous / identity residual).
+    if residual_def_is_true(text):
+        return False
+    if residual_def_is_model_identity(text):
+        return False
+
+    thm_re = re.compile(
+        r"theorem\s+(\w*(?:pinned_to_original|universal_lift|lift_pinned_residual)\w*)"
+        r"([\s\S]{0,2500}?):=\s*(by\b|[^\s])",
+        re.I,
+    )
+    for m in thm_re.finditer(text):
+        header = m.group(0)  # includes up through := by|term
+        # Extract binder region: from theorem name to :=
+        binder_region = m.group(2)
+        body_start = m.end()
+        # Body until next top-level theorem/def/end-ish (bounded)
+        body = text[body_start : body_start + 1200]
+        body_snip = body.lstrip()
+        if re.match(r"(sorry|admit)\b", body_snip):
+            continue
+        if lift_theorem_discards_pin(binder_region):
+            continue
+        if not lift_body_uses_pin(binder_region, body):
+            continue
+        # Re-export-only smell: sole strategy is product theorem + never uses residual
+        # (covered by pin-use check). Accept.
+        return True
+    return False
+
+
 def detect_universal_lift(bank_num: str) -> bool:
     """True only if a real theorem declares pinned→original universal lift.
 
@@ -179,30 +276,17 @@ def detect_universal_lift(bank_num: str) -> bool:
     - an actual `theorem …pinned_to_original…` / `…universal_lift…` /
       `…lift_pinned_residual…` declaration (comments/docstrings alone are not enough)
     - theorem body is not bare `sorry` / `admit`
+    - residual not definitionally True or model-identity
+    - pin hypothesis is bound without underscore discard and used in the body
     """
     d = deep_pin_dir(bank_num)
-    thm_re = re.compile(
-        r"theorem\s+(\w*(?:pinned_to_original|universal_lift|lift_pinned_residual)\w*)"
-        r"[\s\S]{0,2000}?:=\s*(by\b|[^\s])",
-        re.I,
-    )
     for name in ("Lift.lean", "Refinement.lean", "UniversalLift.lean"):
         p = d / name
         if not p.is_file():
             continue
         raw = p.read_text(encoding="utf-8")
-        if "import CabolBlaster.Obligations" not in raw and "CabolBlaster.Obligations" not in raw:
-            continue
-        text = strip_lean_comments(raw)
-        m = thm_re.search(text)
-        if not m:
-            continue
-        # Reject placeholder bodies
-        body_start = m.end()
-        body_snip = text[body_start : body_start + 80].lstrip()
-        if re.match(r"(sorry|admit)\b", body_snip):
-            continue
-        return True
+        if analyze_lift_source(raw):
+            return True
     return False
 
 
@@ -421,13 +505,106 @@ def write_registry(reg: dict) -> None:
     print(f"ok: productClosedCount={reg['productClosedCount']}/24")
 
 
+def self_test_theatrical_lift_patterns() -> None:
+    """TDD: three known fake universal-lift patterns must not pass analyze_lift_source."""
+    base_imports = (
+        "import CabolBlaster.Obligations\n"
+        "import CabolBlaster.Theorems\n"
+        "import CardanoLedgerApi.V3\n"
+        "open CardanoLedgerApi.V3\n"
+    )
+    # (a) residual := True + re-export product thm with unused _hPin
+    fake_a = (
+        base_imports
+        + "def bank01_deep_residual (_ctx : ScriptContext) : Prop := True\n"
+        + "theorem bank01_pinned_to_original\n"
+        + "    (ctx : ScriptContext)\n"
+        + "    (h : hyps ctx)\n"
+        + "    (_hPin : bank01_deep_residual ctx) :\n"
+        + "    isSuccessful (applied.prop ctx) := by\n"
+        + "  exact product_thm ctx h\n"
+    )
+    if analyze_lift_source(fake_a):
+        die("theatrical (a): residual:=True must not count as universal_lift")
+    print("ok: reject fake lift (a) residual:=True")
+
+    # (b) unused _hPin with non-True residual (product re-export)
+    fake_b = (
+        base_imports
+        + "def bank04_deep_residual (ctx : ScriptContext) : Prop := isSuccessful (p ctx)\n"
+        + "theorem bank04_pinned_to_original\n"
+        + "    (ctx : ScriptContext)\n"
+        + "    (h : hyps ctx)\n"
+        + "    (_hPin : bank04_deep_residual ctx) :\n"
+        + "    isSuccessful (applied.prop ctx) := by\n"
+        + "  have hOb := product_thm ctx\n"
+        + "  exact hOb h\n"
+    )
+    if analyze_lift_source(fake_b):
+        die("theatrical (b): unused _hPin re-export must not count as universal_lift")
+    print("ok: reject fake lift (b) unused _hPin re-export")
+
+    # (c) residual definitionally = model + unused pin re-export
+    fake_c = (
+        base_imports
+        + "def bank09_deep_model (_b _a _w : Integer) (_base : ScriptContext) : Prop := 0 ≤ _a\n"
+        + "def bank09_deep_residual (b a w : Integer) (base : ScriptContext) : Prop :=\n"
+        + "  bank09_deep_model b a w base\n"
+        + "theorem bank09_pinned_to_original\n"
+        + "    (ctx : ScriptContext)\n"
+        + "    (h : hyps ctx)\n"
+        + "    (_hPin : bank09_deep_residual 0 0 0 ctx) :\n"
+        + "    isSuccessful (applied.prop ctx) := by\n"
+        + "  exact twin_bank_thm ctx h\n"
+    )
+    if analyze_lift_source(fake_c):
+        die("theatrical (c): residual=model identity re-export must not count")
+    print("ok: reject fake lift (c) residual=model identity")
+
+    # Positive control: pin used, residual not True/identity, Obligations present
+    realish = (
+        base_imports
+        + "def bank09_deep_residual (ctx : ScriptContext) : Prop := isSuccessful (pin.prop ctx)\n"
+        + "theorem bank09_pinned_to_original\n"
+        + "    (ctx : ScriptContext)\n"
+        + "    (h : hyps ctx)\n"
+        + "    (hPin : bank09_deep_residual ctx) :\n"
+        + "    isSuccessful (applied.prop ctx) := by\n"
+        + "  exact lift_via_pin h hPin\n"
+    )
+    if not analyze_lift_source(realish):
+        die("positive control: pin-using lift must count as universal_lift")
+    print("ok: accept non-theatrical pin-using lift (positive control)")
+
+    # Docstring/comment alone must not pass
+    doc_only = (
+        base_imports
+        + "/-!\n theorem bank09_pinned_to_original is OPEN\n-/\n"
+        + "-- theorem bank09_pinned_to_original ...\n"
+    )
+    if analyze_lift_source(doc_only):
+        die("docstring/comment must not count as universal_lift")
+    print("ok: reject docstring-only lift claim")
+
+
 def self_test() -> int:
     """Unit tests on derivation (no hard-coded full registry pass)."""
+    self_test_theatrical_lift_patterns()
+
     # bank-10 deep-pin model still audited (pattern artifact; product is direct)
     if detect_model_vacuous("10"):
         die("bank-10 model still vacuous True — rebuild incomplete")
     else:
         print("ok: bank-10 model non-vacuous (rebuilt)")
+
+    # Live residual deep-pins must not report theatrical universal_lift
+    for num in ("01", "04", "05", "07", "08", "09", "10"):
+        if detect_universal_lift(num):
+            die(
+                f"theatrical live lift still detected for bank-{num} "
+                "(delete/fail-closed fake Lift.lean; O5 not landed)"
+            )
+    print("ok: residual banks 01/04/05/07/08/09/10 have no theatrical universal_lift")
 
     # Anti-fake-close: residual without lift cannot product-close
     reg = build_registry()

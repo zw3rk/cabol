@@ -11,9 +11,10 @@
 >   obligation unless a refinement theorem is wired. Make still builds
 >   generated Theorems only.
 >
-> Residual banks **01,04,05,07,08,09,10** are **product-closed** via Isolation A
-> residual + `bank{N}_pinned_to_original` universal lifts (registry-derived).
-> Pattern deep-pin trees remain artifacts. Full corpus **24/24**.
+> Residual banks **01,04,05,07,08,09,10** are **pattern-closed** with Isolation A
+> Valid receipts only — **not** product-closed (no real universal lift). Theatrical
+> `Lift.lean` re-exports (True residual / unused `_hPin` / model-identity) removed.
+> Corpus **17/24** product-closed (direct path). bank-09 O5 pinned→original OPEN.
 >
 > **Product landings (2026-07-30):** `useRootRewriteCache` default **false** and
 > gates `classifyOptimizeCacheTier` (checked before root fvar walk); stale

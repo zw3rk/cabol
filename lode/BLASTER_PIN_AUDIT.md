@@ -21,7 +21,7 @@ Committed pin-fidelity matrix for residual banks under
 | 07 | pattern-closed | conservation ∧ non-neg ∧ deposit | Structure-concrete + free balance leaves | Candidate (after 09) |
 | 08 | pattern-closed | conservation ∧ non-neg | **Narrower:** 1 bank + 1 account (CABOL theorem 2 acct) | **Avoid** first closure |
 | 09 | pattern-closed | `0 ≤ balAfter` | Twin-bank structure-concrete; non-trivial faithful model | **Preferred first** |
-| 10 | **pattern-placeholder** | `True` (vacuous) | Transfer pin; model encodes no leaf constraint | **Forbidden** first closure |
+| 10 | pattern-closed (model non-vacuous) | `negativeBal < 0` | Transfer pin; sat/unsat witnesses | Later (after real lift) |
 
 ## Product Obligations link (bank-09)
 
@@ -36,7 +36,7 @@ That antecedent is the deep-pin model `0 ≤ balAfter`.
 
 | Step | Module | Status |
 |------|--------|--------|
-| hyps → model | `Lift.lean` `bank09_hyps_to_deep_model` | **proved** |
+| hyps → model leaf | `Refinement.lean` / `LiftObs.lean` (model leaf from hyps) | **proved** (pattern) |
 | model ↔ pinned residual | `PropSpecDeep.lean` `bank09_deep_prop_spec` | **proved** |
 | hyps → structure obs (O1) | `LiftObs.lean` `bank09_hyps_structure_counts` | **proved** |
 | product residual @ closed pin (O4) | `LiftKernel.lean` `bank09_product_kernel_at_canon` | **proved** (blasterProven) |
@@ -47,16 +47,21 @@ That antecedent is the deep-pin model `0 ≤ balAfter`.
 | prep-correctness / obs CEK congruence (O5) | — | **OPEN** (blocked) |
 | pinned residual → original residual(ctx) | `bank09_pinned_to_original` / universal lift | **OPEN** — **leave pattern-closed** |
 
+**Theater note (2026-07-31):** Fake `Lift.lean` modules (all residual banks)
+that re-exported product Theorems with residual:=True / unused `_hPin` /
+residual=model identity were **deleted**. Detector TDD-rejects those patterns.
+Do **not** reintroduce name-only lifts.
+
 **Measured blocker (2026-07-30):** product residual is
 `applied_bank_09_twin_bank_double_satisfaction_defect.prop` via symbolic
 `spendingInputs`; deep residual uses `bank09DeepPinnedSpendingInputs`. Need
 congruence under hyps (or CEK independence of non-leaf pin fields). Do **not**
-Make-wire; leave pattern-closed. Exact product theorem type documented in
-`Lift.lean` OPEN section.
+Make-wire; leave pattern-closed. Phase D formal leave until real O5 lift.
 
 Pattern-only residual↔model is **not** product-close. Anti-fake-close
-(`scripts/blaster_status.py`) refuses `productClosed` until universal lift + Valid
-product receipt. Machine status: `lode/BLASTER_STATUS.md`.
+(`scripts/blaster_status.py`) refuses `productClosed` until real universal lift
+(pin used, non-vacuous residual) + Valid product receipt. Machine status:
+`lode/BLASTER_STATUS.md` (**17/24**).
 
 ## Closers
 

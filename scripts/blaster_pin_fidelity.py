@@ -49,23 +49,19 @@ def scan_bank(num: str) -> dict:
     lift = d / "Lift.lean"
     text = pin.read_text(encoding="utf-8") if pin.is_file() else ""
     fields = sorted({name for pat, name in FIELD_PATTERNS if re.search(pat, text)})
-    # Align with scripts/blaster_status.detect_universal_lift: real theorem only.
+    # Align with scripts/blaster_status.analyze_lift_source (anti-theater).
+    # Import lazily so fidelity scanner shares the hardened detector.
+    sys.path.insert(0, str(REPO / "scripts"))
+    from blaster_status import analyze_lift_source  # type: ignore
+
     has_lift = False
-    thm_re = re.compile(
-        r"theorem\s+\w*(?:pinned_to_original|universal_lift|lift_pinned_residual)\w*",
-        re.I,
-    )
-    for p in (lift, ref):
+    for p in (lift, ref, d / "UniversalLift.lean"):
         if not p.is_file():
             continue
         raw = p.read_text(encoding="utf-8")
-        if "CabolBlaster.Obligations" not in raw:
-            continue
-        # Strip comments so OPEN doc markers cannot fake a lift.
-        t = re.sub(r"/-.*?-/", "", raw, flags=re.S)
-        t = re.sub(r"--[^\n]*", "", t)
-        if thm_re.search(t):
+        if analyze_lift_source(raw):
             has_lift = True
+            break
     return {
         "bank": num,
         "fixtureId": BANKS[num],
