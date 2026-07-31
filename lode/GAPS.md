@@ -120,6 +120,11 @@ from Obligations under full hyps (typecheck log `SCRATCH/bank09-o1/liftobs-build
 `simp` no progress; product residual ≠ deep-pin residual shape. PreparedDeep
 under product PreProcess aborts (exit 134) — cannot co-host deep+product prep
 in productize Lake.
+**bank-07 direct residual isolation (2026-07-31, measured leave):** counts-only
+residual still **0 Valid @900s Theorems** (theorem OCCURS-3 + multi-asset case
+tree, not residual size alone). Keep pattern-closed / residual set; do not
+reclassify to direct without theorem simplification or lift.
+
 **Phase D leave (2026-07-31):** bank-09 **pattern-closed only**; no
 `bank09_pinned_to_original`; do not product-wire. Residual banks 01/04/05/07/08
 same; bank-10 model non-vacuous, no lift/wire. Directs: **ctf-01..10 product-closed** (ctf-10 via Isolation G residual). Open: residual banks only.
