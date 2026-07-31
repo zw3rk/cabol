@@ -7,12 +7,12 @@
   "logDigest": "9cac55230a78b9dac76a1525d1db16c39cf288fb968cbbea46d310777e5e9332",
   "digest": "9cac55230a78b9dac76a1525d1db16c39cf288fb968cbbea46d310777e5e9332",
   "recordedAt": "2026-07-31T04:28:47Z",
-  "note": "make test-blaster-bank-10-nix Valid ~225s. Direct: OCCURS 2 + COUNT-style dual accounts + negative datum COUNT AT LEAST 1 + Isolation A counts residual. Theorem LT negative balance. formal-methods only. Product-closed as direct Isolation A residual (real CEK REJECT paths; not pure ACCEPT gutting). Pattern deep-pin not product-wired. pure-ACCEPT bank residual gate active.",
+  "note": "make test-blaster-bank-10-nix Valid ~225s. Direct: OCCURS 2 + COUNT-style dual accounts + negative datum COUNT AT LEAST 1 + Isolation A counts residual. Theorem LT negative balance. formal-methods only. Isolation A Valid only \u2014 NOT product-closed (residual refinement path; no universal_lift; anti-fake-close). pure-ACCEPT gate still blocks gutting.",
   "formalMethodsOnly": true,
   "logPath": "SCRATCH/bank10-occurs2/run.log",
-  "productClosedClaim": true,
+  "productClosedClaim": false,
   "isolationAValid": true,
   "universalLift": false,
-  "productPath": "direct",
+  "productPath": "refinement",
   "pureAcceptResidual": false
 }

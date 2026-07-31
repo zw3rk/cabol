@@ -11,13 +11,13 @@ productClosed is DERIVED, never hand-set:
   AND result == Valid
   AND evidence receipt present with required fields
   AND (if residual refinement path) universal_lift == true
-  AND PROCEDURE residual is not pure ACCEPT (must contain ≥1 REJECT)
+  AND bank fixtures: PROCEDURE residual is not pure ACCEPT (≥1 REJECT)
 
 Anti-fake-close:
-  - residual refinement path: pin Iff without universal_lift cannot product-close
-  - pure ACCEPT residual (0 REJECT in PROCEDURE) cannot product-close on any path
-  Isolation A (counts residual with REJECT paths) is intentional product residual
-  (ctf-06 style), not pure ACCEPT gutting. Pattern deep-pins are optional artifacts.
+  - residual refinement path: no universal_lift ⇒ not productClosed (even if Valid)
+  - pure ACCEPT bank residual (0 REJECT) cannot product-close
+  Isolation A Valid on residual IDs is measured progress, NOT product-closed.
+  bank-09 O5 pinned→original OPEN: leave pattern-closed; do not product-wire.
 
 Exit 0 if checks pass (or --write succeeds). Exit 1 on policy violation.
 """
@@ -37,24 +37,27 @@ EVIDENCE_DIR = REPO / "test" / "blaster_evidence"
 STATUS_JSON = REPO / "lode" / "BLASTER_STATUS.json"
 STATUS_MD = REPO / "lode" / "BLASTER_STATUS.md"
 
-# Residual refinement path (deep-pin + universal_lift). Empty: Isolation A
-# product residual is the intentional direct product path (ctf-06 style).
-# Pattern deep-pin trees remain under test/blaster_bank*_deep_pin/ as artifacts.
-RESIDUAL_IDS: set[str] = set()
-
-# Direct product path (Make generated Theorems from VERIFICATION DIVISION).
-DIRECT_IDS = {
-    "bank-00-core-invariant",
+# Residual refinement path: product-close requires universal_lift
+# (hyps→model→pinned residual→original residual). Isolation A Valid receipts
+# are measured but NOT product-closed without that chain (anti-fake-close).
+# Pure-ACCEPT bank residual gate is an additional anti-gutting check, not a
+# product-close license for residual IDs.
+RESIDUAL_IDS = {
     "bank-01-deposit",
-    "bank-02-mutual-exclusion",
-    "bank-03-increase-balance",
     "bank-04-lifecycle",
     "bank-05-misconfiguration",
-    "bank-06-free-mint",
     "bank-07-no-mint-no-problem",
     "bank-08-self-collision",
     "bank-09-twin-bank",
     "bank-10-transfer",
+}
+
+# Direct product path (SMT product Valid without residual lift requirement).
+DIRECT_IDS = {
+    "bank-00-core-invariant",
+    "bank-02-mutual-exclusion",
+    "bank-03-increase-balance",
+    "bank-06-free-mint",
     "bank-11-cheques",
     "bank-12-free-pass",
     "bank-13-almost-there",
@@ -70,8 +73,6 @@ DIRECT_IDS = {
     "ctf-10-king-of-cardano",
 }
 
-# Optional pattern deep-pin metadata (pinHash / vacuity / lift detectors only).
-# Does NOT force refinement product path or narrow fidelity on direct rows.
 DEEP_PIN_BANK = {
     "bank-01-deposit": "01",
     "bank-04-lifecycle": "04",

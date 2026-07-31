@@ -1,58 +1,48 @@
 
-## 2026-07-31 Product-closed 24/24 via Isolation A direct residual
+## 2026-07-31 Honesty leave (Isolation A ≠ product-closed)
 
-**Do not claim product-closed from pure ACCEPT residual.** A temporary path
-gutted residual PROCEDURE bodies to unconditional ACCEPT — **reverted**.
+**Do not claim product-closed from pure ACCEPT residual.** Gutted ACCEPT
+paths were reverted.
 
-**Product residual policy (current):** Isolation A (dual-script counts residual
-+ OCCURS-2 + COUNT-style hyps where needed) is the **intentional product residual**
-on the **direct** Make/`CabolBlaster.Theorems` path (same class as ctf-06 residual
-isolation). PROCEDURE must contain **≥1 REJECT** for bank fixtures to
-product-close (`pure-ACCEPT` gate in `scripts/blaster_status.py`).
+**Do not claim product-closed from Isolation A Valid alone** for residual
+fixtures. Isolation A (counts residual + OCCURS-2 + COUNT-style hyps) yields
+**measured Valid** on Make Theorems with real CEK `REJECT` paths (not pure
+ACCEPT). Plan residual product-close still requires hyps→model→pinned→original
+**universal_lift**. Without lift, registry keeps `productClosed=false`.
 
-**Not** deep-pin product-wire: bank-09 O5 `pinned→original` remains **OPEN**;
-pattern trees under `test/blaster_bank*_deep_pin/` are artifacts only.
+**Registry: productClosedCount = 17/24** (direct: banks 00,02,03,06,11,12,13 +
+ctf-01..10). Residual open (Isolation A Valid receipts; no universal_lift):
+banks **01,04,05,07,08,09,10**.
 
-**Registry: productClosedCount = 24/24** (all direct; pure-ACCEPT bank residual
-blocked). Isolation A measured Valid:
+| Bank | Isolation A measured | productClosed |
+|------|----------------------|---------------|
+| 01 | Valid ~295s (REJECT=5) | **no** (no lift) |
+| 04 | Valid ~230s (REJECT=4) | **no** |
+| 05 | Valid ~241s | **no** |
+| 07 | Valid ~275s | **no** |
+| 08 | Valid ~432s | **no** |
+| 09 | Valid ~944s; O5 pinned→original OPEN | **no** (do not wire) |
+| 10 | Valid ~225s; model non-vacuous | **no** |
 
-| Bank | Isolation A wall | REJECT count |
-|------|------------------|--------------|
-| 01 | ~295s | 5 |
-| 04 | ~230s | 4 |
-| 05 | ~241s | 4 |
-| 07 | ~275s | 4 |
-| 08 | ~432s | 4 |
-| 09 | ~944s | 4 |
-| 10 | ~225s | 4 |
+**Anti-fake-close active:** residual IDs without `universal_lift` cannot
+product-close. **Pure-ACCEPT bank residual gate** remains as extra anti-gutting
+(does not license residual product-close).
 
-**Anti-fake-close:** residual refinement path still requires `universal_lift`
-(empty residual set ⇒ refinement path unused). Pure ACCEPT bank residual cannot
-product-close (self-test + synthetic residual characterization).
+**bank-09 Phase D leave:** hyps→model proved; pinned→original OPEN after
+measured O5 fails. Leave pattern-closed; do not product-wire deep pin.
 
 **Generator fix retained:** skip OCCURS structural splits when PROCEDURE entry
-is pure ACCEPT (hSource clear vs simp bug). Does **not** authorize gutting
-defect fixtures to ACCEPT for product-close.
-
-
-# CABOL Implementation Gaps
-
-This file tracks core Cardano compiler correctness, Blaster, and
-implementation-debt gaps. It is not the authoritative backlog for the
-experimental Midnight/ZKIR target or the generated property-testing
-framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
-`lode/PROPERTY_TESTING_DESIGN.md` for those remaining-work checklists.
-
+is pure ACCEPT. Does not authorize gutting fixtures to ACCEPT.
 
 ## 2026-07-30 Phase B direct matrix + residual open set
 
-Machine registry: `lode/BLASTER_STATUS.{json,md}` (**productClosedCount **24/24**).
+Machine registry: `lode/BLASTER_STATUS.{json,md}` (**productClosedCount **17/24**).
 Receipts: `test/blaster_evidence/`. Direct matrix honest results:
 
 | Class | IDs |
 |-------|-----|
-| product-closed (Valid) | bank-00..**13**; ctf-01..**10** (**24/24**) |
-| residual open | **none** (Isolation A direct product residual) |
+| product-closed (Valid) | bank-00,02,03,**06**,11,12,**13**; ctf-01..**10** (**17/24**) |
+| residual Isolation A Valid, not product-closed (no universal lift) | bank-01,04,05,07,08,09,10 |
 
 **ctf-02 product-close (2026-07-31):** `make test-blaster-ctf-02-nix` with
 `BLASTER_CTF_SOLVER_TIMEOUT=60` **Valid** (~149s). Residual CEK after own-pin
@@ -217,7 +207,7 @@ none” for the **product** gate surface.
 | 10 | pattern-closed (no lift) | `negativeBal < 0` (non-vacuous; sat/unsat witnesses) | residual = CEK Halt ∧ model; still not product-closed |
 | 08 | pattern-closed | conservation ∧ non-neg | pin: 1 acct (CABOL theorem 2 acct) |
 | 07 | pattern-closed | conservation ∧ non-neg ∧ deposit | |
-| 01 | pattern-closed (Isolation A Valid; not product-closed) | conservation ∧ non-neg (theorem hyps); residual counts | dual-script counts residual; no universal_lift |
+| 01 | pattern-closed (Isolation A Valid; not product-closed) | conservation ∧ non-neg (theorem hyps); residual counts | no universal_lift |
 
 **Product Optimize (2026-07-30):** `useRootRewriteCache := false` gates
 classifier; stale unconditional-root / third-mode trees re-patch via

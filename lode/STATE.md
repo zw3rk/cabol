@@ -11,10 +11,10 @@
 >   obligation unless a refinement theorem is wired. Make still builds
 >   generated Theorems only.
 >
-> Residual refinement product set is **empty** at HEAD: banks **00–13** and
-> **ctf-01–10** are **product-closed** on the **direct** Isolation A product
-> residual path (real CEK REJECT paths; pure-ACCEPT bank residual blocked).
-> Pattern deep-pin trees remain artifacts; bank-09 O5 lift OPEN/unwired.
+> Residual banks **01,04,05,07,08,09,10** are **pattern-closed only** at HEAD
+> (Isolation A Valid receipts exist; **no** universal_lift ⇒ not
+> product-closed). Direct product-closed: banks 00,02,03,06,11,12,13 +
+> ctf-01..10 (**17/24**). Do not read Isolation A Valid as product-closed.
 >
 > **Product landings (2026-07-30):** `useRootRewriteCache` default **false** and
 > gates `classifyOptimizeCacheTier` (checked before root fvar walk); stale
@@ -35,9 +35,9 @@
 > inputs**; bank-10 deep-pin model is **non-vacuous** (`negativeBal < 0`);
 > product path for bank-10 is direct Isolation A (not deep-pin wire).
 >
-> **Pattern deep-pin artifacts:** bank-01,04,05,07,08,09,10 under
-> `test/blaster_bank{…}_deep_pin/`. Product path is **direct Isolation A**
-> (not deep-pin wire). Bank-09 O5 pinned→original OPEN — do not Make-wire pin.
+> **Pattern-closed residual set:** bank-01,04,05,07,08,09,10 under
+> `test/blaster_bank{…}_deep_pin/`. Isolation A Valid is measured progress only.
+> Bank-09 O5 pinned→original OPEN — do not product-wire.
 >
 > **Status registry (machine-derived):** `lode/BLASTER_STATUS.{json,md}` via
 > `make blaster-status` / `make test-blaster-status`. `productClosed` is derived
@@ -63,22 +63,22 @@
 > payment); omit COMPETITION-CLOSED residual; theorem field1=0. Valid ~297s.
 >
 > **bank-01 (2026-07-31):** Isolation A dual-script counts residual **Valid**
-> ~295s; **product-closed** direct. Evidence: `test/blaster_evidence/bank-01-deposit.json`.
+> ~295s. **Not** product-closed (no universal_lift). Evidence:
+> `test/blaster_evidence/bank-01-deposit.json`.
 >
 > **ctf-02 (2026-07-31):** product-closed — OCCURS-1 own-pin + generator
 > spending-datum / validity-range / signatory / redeemer structural splits;
 > `make test-blaster-ctf-02-nix` Valid @ solver 60s (~149s wall).
 >
-> **bank-10 (2026-07-31):** Isolation A Valid ~225s; **product-closed** direct.
-> Deep-pin model non-vacuous (`negativeBal < 0`) as pattern artifact.
+> **bank-10 (2026-07-31):** Isolation A Valid ~225s; model non-vacuous
+> (`negativeBal < 0`). **Not** product-closed (no universal_lift).
 >
 > **bank-06 (2026-07-30):** product-closed via minting input-spine structural
 > split in `blaster_gen.ml` (`cases txInfoInputs` under bound + source hyp).
 >
-> Anti-fake-close: residual refinement path requires `universal_lift` (unused
-> when residual set empty). **Pure ACCEPT bank residual cannot product-close**
-> (`procedure_reject_count` gate + synthetic self-test). bank-09 O5 lift OPEN
-> as pattern artifact; product-closed via direct Isolation A Theorems Valid.
+> Anti-fake-close: residual without `universal_lift` cannot product-close.
+> Pure ACCEPT bank residual cannot product-close (extra anti-gutting gate).
+> bank-09 O5 lift OPEN; leave pattern-closed; do not Make-wire.
 >
 > **Product re-smoke baseline (2026-07-30):** dual-path honesty retained;
 > “subject to re-smoke” caveat **retired** for CTF-01 + bank-00 under

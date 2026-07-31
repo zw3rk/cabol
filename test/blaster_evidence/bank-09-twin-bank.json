@@ -7,12 +7,12 @@
   "logDigest": "0dee36a1cd0b92bcbe428f0ef086a86d94e9b34c0586bc56fe1787f8ecfb56ec",
   "digest": "0dee36a1cd0b92bcbe428f0ef086a86d94e9b34c0586bc56fe1787f8ecfb56ec",
   "recordedAt": "2026-07-31T04:17:01Z",
-  "note": "make test-blaster-bank-09-nix Valid ~944s. Direct path: OCCURS 2 I/O + existing COUNT-style theorem + dual-script counts residual. Phase D deep-pin lift still OPEN (not used). Real CEK residual. formal-methods only. Product-closed as direct Isolation A residual (real CEK REJECT paths; not pure ACCEPT gutting). Pattern deep-pin not product-wired. pure-ACCEPT bank residual gate active.",
+  "note": "make test-blaster-bank-09-nix Valid ~944s. Direct path: OCCURS 2 I/O + existing COUNT-style theorem + dual-script counts residual. Phase D deep-pin lift still OPEN (not used). Real CEK residual. formal-methods only. Isolation A Valid only \u2014 NOT product-closed (residual refinement path; no universal_lift; anti-fake-close). pure-ACCEPT gate still blocks gutting.",
   "formalMethodsOnly": true,
   "logPath": "SCRATCH/bank09-occurs2/run.log",
-  "productClosedClaim": true,
+  "productClosedClaim": false,
   "isolationAValid": true,
   "universalLift": false,
-  "productPath": "direct",
+  "productPath": "refinement",
   "pureAcceptResidual": false
 }
