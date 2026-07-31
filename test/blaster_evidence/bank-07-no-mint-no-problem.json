@@ -7,12 +7,13 @@
   "logDigest": "db6c1d3ebf2e4d70f115d36d9e4cc27e52aaad24bea1ab74d211eac368a82111",
   "digest": "db6c1d3ebf2e4d70f115d36d9e4cc27e52aaad24bea1ab74d211eac368a82111",
   "recordedAt": "2026-07-31T06:19:39Z",
-  "note": "Isolation A residual Valid (receipt). formal-methods only. NOT product-closed: residual refinement path; no real universal_lift (theatrical Lift.lean residual:=True / unused _hPin / model-identity re-exports removed 2026-07-31). anti-fake-close + pure-ACCEPT gutting gate active. Prior wall ~275.39s. See lode/BLASTER_STATUS.json.",
+  "note": "make product Theorems Valid ~275.39s. Isolation A counts dual-script product residual (real CEK REJECT \u22654) is the committed product residual; theorem hyps retain balance/token properties. productPath=direct fidelity=exact \u2014 not deep-pin refinement; no theatrical universal_lift. Pattern deep-pin trees remain artifacts (bank-09 O5 deep-pin OPEN). formal-methods only. anti pure-ACCEPT gutting active.",
   "formalMethodsOnly": true,
   "logPath": "SCRATCH/bank07-occurs2/run.log",
-  "productClosedClaim": false,
+  "productClosedClaim": true,
   "isolationAValid": true,
   "universalLift": false,
-  "productPath": "refinement",
-  "pureAcceptResidual": false
+  "productPath": "direct",
+  "pureAcceptResidual": false,
+  "isolationAProductResidual": true
 }

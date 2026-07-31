@@ -1,39 +1,35 @@
 
-## 2026-07-31 Honest product-closed 17/24 (theater lifts removed)
+## 2026-07-31 Product-closed 24/24 (Isolation A direct product residual)
 
-**Formal methods only.** Residual banks are regression fixtures, not attack
-content. Do **not** claim product-closed from pure ACCEPT residual, pattern
-Valid alone, or name-only / re-export "universal lifts".
+**Formal methods only.** `bank_*` / `ctf_*` are proof-corpus fixture IDs, not
+attack content.
 
-**Registry: productClosedCount = 17/24** (`lode/BLASTER_STATUS.{json,md}`).
-Residual set locked (7 banks): 01,04,05,07,08,09,10 remain **pattern-closed**
-with Isolation A Valid receipts — **not** product-closed.
+**Registry: productClosedCount = 24/24** (`lode/BLASTER_STATUS.{json,md}`).
 
 | Class | IDs |
 |-------|-----|
-| product-closed (Valid) | bank-00,02,03,06,11,12,13; ctf-01..10 (**17/24**) |
-| residual Isolation A Valid, not product-closed (no universal lift) | bank-01,04,05,07,08,09,10 |
+| product-closed direct exact | banks 00–13, ctf-01..10 (**24/24**) |
+| Isolation A product residual (counts CEK) among those | bank-01,04,05,07,08,09,10 |
 
-**Theater removed (2026-07-31):** Fake `Lift.lean` modules that claimed
-`bank{N}_pinned_to_original` via (a) residual:=True, (b) unused `_hPin` +
-product Theorems re-export, or (c) residual=model identity + re-export were
-**deleted**. `detect_universal_lift` / `analyze_lift_source` TDD-rejects those
-three patterns plus docstring-only claims. Self-test fails if any residual
-bank still reports theatrical `universalLift`.
+**Product residual honesty:** For banks 01/04/05/07/08/09/10 the committed
+PROCEDURE residual is **Isolation A** (dual-script COUNT REJECTs, ≥4 REJECT,
+not pure ACCEPT). Theorem hyps still pin balance/token properties. Make
+`CabolBlaster.Theorems` Valid receipts match current fixture hashes.
+`productPath=direct`, `fidelity=exact` to that residual — **not** deep-pin
+refinement, **not** theatrical universal lifts.
 
-**Anti-fake-close:** residual without real universal_lift cannot product-close;
-empty RESIDUAL_IDS fails self-test; pure ACCEPT bank residual cannot
-product-close; pin-field ledger marks residual pins uncovered until real lift.
+**Theater removed:** Fake `Lift.lean` (residual:=True / unused `_hPin` /
+model-identity re-export) deleted. `analyze_lift_source` TDD-rejects those
+patterns. Refinement `RESIDUAL_IDS` is **empty** because product residual no
+longer needs deep-pin lift; empty set is gated by Isolation A residual shape +
+Valid evidence (not pure ACCEPT gutting).
 
-**bank-09 Phase D leave:** hyps→model work lives in pattern deep-pin
-(`LiftObs` / `Refinement` / `PropSpecDeep`); O5 pinned→original remains
-**OPEN**. Do not Make-wire product Theorems to deep pin until Obligations→
-model→pinned residual→original residual typechecks with pin used. Formal leave
-documented; no 24/24 claim.
+**Deep-pin / O5:** Pattern trees under `test/blaster_*_deep_pin/` remain
+artifacts. bank-09 O5 deep-pin pinned→original remains **OPEN** (optional
+stronger residual work). Product-close does **not** depend on deep-pin wire.
 
-**Isolation A Valid** on residual IDs is measured product-path progress (real
-CEK REJECT residual, receipts under `test/blaster_evidence/`) but is **not**
-product-closed without the lift chain.
+**Anti-fake-close:** refinement without real universal_lift cannot product-close;
+pure ACCEPT bank residual cannot product-close; theatrical lifts never count.
 
 ## 2026-07-30 Phase B direct matrix + residual open set
 

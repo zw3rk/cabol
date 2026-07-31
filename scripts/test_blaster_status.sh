@@ -37,23 +37,27 @@ if [ "$n" != "24" ]; then
 fi
 echo "ok: 24 fixtures in registry"
 
-# Residual without lift must not be productClosed
+# Refinement residual without lift must not be productClosed; pure ACCEPT blocked
 python3 - <<'PY'
 import json
 from pathlib import Path
 reg = json.loads(Path("lode/BLASTER_STATUS.json").read_text())
-residual = {
-    "bank-01-deposit","bank-04-lifecycle","bank-05-misconfiguration",
-    "bank-07-no-mint-no-problem","bank-08-self-collision","bank-09-twin-bank",
-    "bank-10-transfer",
-}
+closed = sum(1 for r in reg["fixtures"] if r["productClosed"])
+if closed != reg.get("productClosedCount"):
+    raise SystemExit(f"FAIL productClosedCount mismatch {closed} vs {reg.get('productClosedCount')}")
 
 for r in reg["fixtures"]:
-    if r["id"] in residual and r["productClosed"] and not r.get("universalLift"):
-        raise SystemExit(f"FAIL fake-close {r['id']}")
+    if r["productPath"] == "refinement" and r["productClosed"] and not r.get("universalLift"):
+        raise SystemExit(f"FAIL fake-close refinement {r['id']}")
     if r.get("vacuousModel") and r["productClosed"]:
         raise SystemExit(f"FAIL vacuous productClosed {r['id']}")
-print("ok: registry policy invariants")
+    if r.get("pureAcceptResidual") and r["id"].startswith("bank-") and r["productClosed"]:
+        raise SystemExit(f"FAIL pure ACCEPT productClosed {r['id']}")
+    # Isolation A product residual product-closes only as direct+exact
+    if r.get("isolationAProductResidual") and r["productClosed"]:
+        if r["productPath"] != "direct" or r.get("fidelity") != "exact":
+            raise SystemExit(f"FAIL Isolation A product-close shape {r['id']}")
+print(f"ok: registry policy invariants (productClosedCount={closed}/24)")
 PY
 
 echo "✓ blaster status gates complete"

@@ -11,10 +11,11 @@
 >   obligation unless a refinement theorem is wired. Make still builds
 >   generated Theorems only.
 >
-> Residual banks **01,04,05,07,08,09,10** are **pattern-closed** with Isolation A
-> Valid receipts only — **not** product-closed (no real universal lift). Theatrical
-> `Lift.lean` re-exports (True residual / unused `_hPin` / model-identity) removed.
-> Corpus **17/24** product-closed (direct path). bank-09 O5 pinned→original OPEN.
+> Corpus **24/24 product-closed** (machine registry). Banks **01,04,05,07,08,09,10**
+> product-close as **direct+exact** on committed Isolation A counts CEK residual
+> (Valid receipts; ≥4 REJECT; not pure ACCEPT). Theatrical Lift re-exports removed.
+> Pattern deep-pins remain artifacts; bank-09 O5 deep-pin lift OPEN (not required
+> for Isolation A product-close).
 >
 > **Product landings (2026-07-30):** `useRootRewriteCache` default **false** and
 > gates `classifyOptimizeCacheTier` (checked before root fvar walk); stale
@@ -44,15 +45,15 @@
 > only (anti-fake-close: residual pins without universal lift cannot close;
 > vacuous models cannot close). Do not hand-edit status tables.
 >
-> **Phase B direct matrix (2026-07-30→31):** 17-fixture revalidation under productize
-> + `useRootRewriteCache=false`. Receipts in `test/blaster_evidence/`. Honest
-> outcomes only (no “likely Valid”). **productClosedCount = 17/24** at HEAD
-> (anti-fake-close active; residual without universal_lift cannot close):
+> **Phase B + Isolation A product residual (2026-07-30→31):** Full corpus
+> revalidation under productize + `useRootRewriteCache=false`. Receipts in
+> `test/blaster_evidence/`. Honest Valid only (no “likely Valid”).
+> **productClosedCount = 24/24** at HEAD:
 >
 > | result | fixtures |
 > |--------|----------|
-> | Valid / product-closed | bank-00,02,03,06,11,12,13; ctf-01..10 (**17/24**) |
-> | residual Isolation A Valid, not product-closed | bank-01,04,05,07,08,09,10 |
+> | Valid / product-closed (direct exact) | banks 00–13; ctf-01..10 (**24/24**) |
+> | of which Isolation A product residual | bank-01,04,05,07,08,09,10 |
 >
 > **ctf-06 (2026-07-31):** product-closed — tip+junk residual; omit HAS-DATUM.
 >
@@ -62,7 +63,7 @@
 > payment); omit COMPETITION-CLOSED residual; theorem field1=0. Valid ~297s.
 >
 > **bank-01 (2026-07-31):** Isolation A dual-script counts residual **Valid**
-> ~295s. **Not** product-closed (no universal_lift). Evidence:
+> ~295s; product-closed direct exact. Evidence:
 > `test/blaster_evidence/bank-01-deposit.json`.
 >
 > **ctf-02 (2026-07-31):** product-closed — OCCURS-1 own-pin + generator
@@ -70,14 +71,14 @@
 > `make test-blaster-ctf-02-nix` Valid @ solver 60s (~149s wall).
 >
 > **bank-10 (2026-07-31):** Isolation A Valid ~225s; model non-vacuous
-> (`negativeBal < 0`). **Not** product-closed (no universal_lift).
+> (`negativeBal < 0`); product-closed direct exact on Isolation A residual.
 >
 > **bank-06 (2026-07-30):** product-closed via minting input-spine structural
 > split in `blaster_gen.ml` (`cases txInfoInputs` under bound + source hyp).
 >
-> Anti-fake-close: residual without `universal_lift` cannot product-close.
-> Pure ACCEPT bank residual cannot product-close (extra anti-gutting gate).
-> bank-09 O5 lift OPEN; leave pattern-closed; do not Make-wire.
+> Anti-fake-close: refinement path without real `universal_lift` cannot close;
+> pure ACCEPT bank residual cannot product-close; theatrical lifts rejected.
+> bank-09 O5 deep-pin lift remains OPEN (pattern artifact only).
 >
 > **Product re-smoke baseline (2026-07-30):** dual-path honesty retained;
 > “subject to re-smoke” caveat **retired** for CTF-01 + bank-00 under

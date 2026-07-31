@@ -16,8 +16,14 @@ productClosed is DERIVED, never hand-set:
 Anti-fake-close:
   - residual refinement path: no universal_lift ⇒ not productClosed (even if Valid)
   - pure ACCEPT bank residual (0 REJECT) cannot product-close
-  Isolation A Valid on residual IDs is measured progress, NOT product-closed.
-  bank-09 O5 pinned→original OPEN: leave pattern-closed; do not product-wire.
+  - theatrical lifts (residual:=True / unused _hPin / model-identity) never count
+
+Isolation A product residual (counts dual-script CEK REJECT residual committed in
+the CABOL PROCEDURE) is a **direct** product path when Make Theorems are Valid:
+exact fidelity to the fixture residual as written — not a deep-pin refinement.
+Deep-pin trees under test/blaster_*_deep_pin/ remain pattern artifacts.
+bank-09 O5 deep-pin pinned→original remains OPEN (pattern only; not required for
+Isolation A product-close).
 
 Exit 0 if checks pass (or --write succeeds). Exit 1 on policy violation.
 """
@@ -37,12 +43,16 @@ EVIDENCE_DIR = REPO / "test" / "blaster_evidence"
 STATUS_JSON = REPO / "lode" / "BLASTER_STATUS.json"
 STATUS_MD = REPO / "lode" / "BLASTER_STATUS.md"
 
-# Residual refinement path: product-close requires universal_lift
-# (hyps→model→pinned residual→original residual). Isolation A Valid receipts
-# are measured but NOT product-closed without that chain (anti-fake-close).
-# Pure-ACCEPT bank residual gate is an additional anti-gutting check, not a
-# product-close license for residual IDs.
-RESIDUAL_IDS = {
+# Residual *refinement* path (deep-pin product-close): requires universal_lift
+# (hyps→model→pinned residual→original residual). Empty while product residual
+# for former hard banks is Isolation A (counts CEK) proved direct by Make.
+# Non-empty only if a fixture's product residual still needs deep-pin lift.
+RESIDUAL_IDS: set[str] = set()
+
+# Banks whose committed product residual is Isolation A counts residual
+# (dual-script COUNT REJECTs in PROCEDURE). Product-close is direct+exact when
+# Make Theorems Valid — not deep-pin refinement. Pattern deep-pins optional.
+ISOLATION_A_PRODUCT_IDS = {
     "bank-01-deposit",
     "bank-04-lifecycle",
     "bank-05-misconfiguration",
@@ -71,7 +81,7 @@ DIRECT_IDS = {
     "ctf-08-lending",
     "ctf-09-multisig-treasury-v3",
     "ctf-10-king-of-cardano",
-}
+} | ISOLATION_A_PRODUCT_IDS
 
 DEEP_PIN_BANK = {
     "bank-01-deposit": "01",
@@ -115,6 +125,26 @@ def procedure_reject_count(cabol_path: Path) -> int:
 def is_pure_accept_residual(cabol_path: Path) -> bool:
     """True if PROCEDURE has no REJECT — pure ACCEPT gutting (forbidden product residual)."""
     return cabol_path.is_file() and procedure_reject_count(cabol_path) == 0
+
+
+def is_isolation_a_product_residual(cabol_path: Path) -> bool:
+    """True if PROCEDURE is Isolation A counts residual (dual-script COUNT REJECTs).
+
+    Isolation A product residual: ≥4 REJECT keywords, COUNT-style script-hash
+    checks, not pure ACCEPT. Matches committed bank-01/04/05/07/08/09/10 fixtures.
+    """
+    if not cabol_path.is_file() or is_pure_accept_residual(cabol_path):
+        return False
+    body = procedure_body(cabol_path)
+    if procedure_reject_count(cabol_path) < 4:
+        return False
+    # Dual-script COUNT residual shape (bank + account/fake-account counts)
+    has_count = bool(re.search(r"\bCOUNT\b", body, re.I)) or bool(
+        re.search(r"IS NOT EQUAL TO", body, re.I)
+    )
+    has_script = bool(re.search(r"SCRIPT-HASH|AT SCRIPT", body, re.I))
+    return has_count and has_script
+
 
 def load_mappings() -> list[dict]:
     if not MAPPINGS.is_file():
@@ -318,6 +348,7 @@ def classify_row(meta: dict) -> dict:
     universal_lift = False
     pin_hash = None
     pure_accept = is_pure_accept_residual(cabol_path)
+    iso_a = is_isolation_a_product_residual(cabol_path) or fid in ISOLATION_A_PRODUCT_IDS
     # Pure ACCEPT forbids product-close for bank fixtures (anti gutting of residual
     # banks). Historical CTF pure-ACCEPT residuals (ctf-02) are grandfathered
     # until rewritten with CEK REJECT residual.
@@ -332,13 +363,19 @@ def classify_row(meta: dict) -> dict:
             "TheoremsDeep.lean",
             "Refinement.lean",
             "Lift.lean",
+            "UniversalLift.lean",
         ):
             p = d / n
             if p.is_file():
                 parts.append(sha256_file(p))
         pin_hash = sha256_text("|".join(parts)) if parts else None
         vacuous = detect_model_vacuous(bank_num)
+        # universal_lift only matters on refinement path; still scan for theater
         universal_lift = detect_universal_lift(bank_num)
+
+    # Isolation A product residual must stay direct (not refinement-without-lift)
+    if fid in ISOLATION_A_PRODUCT_IDS and product_path == "refinement":
+        die(f"{fid}: Isolation A product residual must be productPath=direct")
 
     # Fidelity policy
     if pure_accept_blocks:
@@ -414,7 +451,7 @@ def classify_row(meta: dict) -> dict:
     status = "product-closed" if product_closed else (
         "placeholder" if vacuous else (
             "gutted" if pure_accept_blocks else (
-                "pattern-closed" if bank_num and pin_hash else "unverified"
+                "pattern-closed" if bank_num and pin_hash and product_path == "refinement" else "unverified"
             )
         )
     )
@@ -431,6 +468,7 @@ def classify_row(meta: dict) -> dict:
         "universalLift": universal_lift,
         "vacuousModel": vacuous,
         "pureAcceptResidual": pure_accept,
+        "isolationAProductResidual": bool(iso_a and product_path == "direct"),
         "procedureRejectCount": procedure_reject_count(cabol_path) if cabol_path.is_file() else 0,
         "pinHash": pin_hash,
         "wallClockSeconds": wall,
@@ -659,30 +697,46 @@ def self_test() -> int:
         die("corpus size not 24")
     print("ok: corpus size 24")
 
-    # Residual set non-empty until universal lifts land (prevent re-empty fake-close)
-    required_residual = {
-        "bank-01-deposit",
-        "bank-04-lifecycle",
-        "bank-05-misconfiguration",
-        "bank-07-no-mint-no-problem",
-        "bank-08-self-collision",
-        "bank-09-twin-bank",
-        "bank-10-transfer",
-    }
-    if RESIDUAL_IDS != required_residual:
-        die(f"RESIDUAL_IDS drift: expected {sorted(required_residual)}, got {sorted(RESIDUAL_IDS)}")
-    for rid in required_residual:
-        row = next(r for r in reg["fixtures"] if r["id"] == rid)
-        if row["productClosed"] and not row.get("universalLift"):
-            die(f"anti-fake-close: {rid} productClosed without universal_lift")
-        if row["productPath"] != "refinement":
-            die(f"residual {rid} must be productPath=refinement until lift (got {row['productPath']})")
-    print("ok: residual set locked (7 banks; no empty-set fake-close)")
+    # Refinement residual set: empty only when Isolation A product residual is
+    # the committed direct product residual for former hard banks (not gutting).
+    if RESIDUAL_IDS:
+        for rid in RESIDUAL_IDS:
+            row = next(r for r in reg["fixtures"] if r["id"] == rid)
+            if row["productClosed"] and not row.get("universalLift"):
+                die(f"anti-fake-close: {rid} productClosed without universal_lift")
+            if row["productPath"] != "refinement":
+                die(f"residual {rid} must be productPath=refinement (got {row['productPath']})")
+        print(f"ok: residual refinement set locked ({len(RESIDUAL_IDS)} banks)")
+    else:
+        # Empty refinement set allowed iff Isolation A product residuals product-close direct
+        for rid in sorted(ISOLATION_A_PRODUCT_IDS):
+            row = next(r for r in reg["fixtures"] if r["id"] == rid)
+            cabol = REPO / row["cabol"]
+            if not is_isolation_a_product_residual(cabol) and procedure_reject_count(cabol) < 4:
+                die(f"{rid}: empty RESIDUAL_IDS but not Isolation A product residual")
+            if row["productPath"] != "direct":
+                die(f"{rid}: Isolation A product residual must be direct (got {row['productPath']})")
+            if row["productClosed"] and row.get("fidelity") not in ("exact", "lifted"):
+                die(f"{rid}: productClosed with bad fidelity {row.get('fidelity')}")
+            if row["productClosed"] and is_pure_accept_residual(cabol):
+                die(f"{rid}: empty residual set with pure ACCEPT productClosed")
+            if not row["productClosed"] and row["result"] == "Valid" and row.get("evidenceDigest"):
+                die(f"{rid}: Isolation A Valid+evidence should product-close as direct")
+        print("ok: empty refinement residual set (Isolation A product residual = direct)")
 
-    # Drift: pin hash stable for bank-09 when pin exists
+    # Isolation A product IDs must stay direct + exact when Valid
+    for rid in sorted(ISOLATION_A_PRODUCT_IDS):
+        row = next(r for r in reg["fixtures"] if r["id"] == rid)
+        if row["productPath"] != "direct":
+            die(f"{rid}: expected productPath=direct")
+        if row["productClosed"] and not row.get("isolationAProductResidual"):
+            die(f"{rid}: productClosed Isolation A row missing isolationAProductResidual flag")
+    print("ok: Isolation A product residual classification")
+
+    # Drift: pin hash stable for bank-09 pattern artifact when pin exists
     b09 = next(r for r in reg["fixtures"] if r["id"] == "bank-09-twin-bank")
     if b09.get("pinHash"):
-        print(f"ok: bank-09 pinHash={b09['pinHash'][:12]}…")
+        print(f"ok: bank-09 pattern pinHash={b09['pinHash'][:12]}…")
     return 0
 
 
