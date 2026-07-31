@@ -5,11 +5,17 @@
 content. Do **not** claim product-closed from pure ACCEPT residual, pattern
 Valid alone, or name-only / re-export "universal lifts".
 
-**REJECTED reclass (db7b232c, reverted):** emptying `RESIDUAL_IDS` and marking
-Isolation A Valid as direct+exact product-closed without
+**REJECTED reclass (db7b232c, reverted eae0f83b):** emptying `RESIDUAL_IDS` and
+marking Isolation A Valid as direct+exact product-closed without
 hyps→model→pinned→original lift. Isolation A counts residual is **not** a
 substitute for the pinned→original universal lift required by Phase D /
-acceptance criterion 3. Residual set lock restored.
+acceptance criterion 3. Residual set lock restored; self-test rejects empty
+`RESIDUAL_IDS` and 24/24 with residual rows lacking `universalLift`.
+
+**Phase D leave (final):** bank-09 O5 pinned→original **OPEN** after measured
+O5.1/1b/1c/8 fails (O5.1d/O4 pin-shape only). Do not Make-wire. Do not claim
+24/24. Unblock only via real pin-using lift (see
+`lode/BLASTER_PIN_AUDIT.md` and implementer leave package).
 
 **Registry: productClosedCount = 17/24** (`lode/BLASTER_STATUS.{json,md}`).
 Residual set locked (7 banks): 01,04,05,07,08,09,10 remain **pattern-closed**

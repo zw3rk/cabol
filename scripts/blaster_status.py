@@ -659,7 +659,9 @@ def self_test() -> int:
         die("corpus size not 24")
     print("ok: corpus size 24")
 
-    # Residual set non-empty until universal lifts land (prevent re-empty fake-close)
+    # Residual set non-empty until real universal lifts land (prevent re-empty fake-close).
+    # REJECTED path (db7b232c, reverted eae0f83b): empty RESIDUAL_IDS + Isolation A
+    # Valid as direct product-closed without hyps→model→pinned→original.
     required_residual = {
         "bank-01-deposit",
         "bank-04-lifecycle",
@@ -671,12 +673,22 @@ def self_test() -> int:
     }
     if RESIDUAL_IDS != required_residual:
         die(f"RESIDUAL_IDS drift: expected {sorted(required_residual)}, got {sorted(RESIDUAL_IDS)}")
+    if not RESIDUAL_IDS:
+        die("RESIDUAL_IDS empty — Isolation A empty-set fake-close is rejected")
+    closed_n = sum(1 for r in reg["fixtures"] if r["productClosed"])
+    if closed_n == 24 and any(
+        not next(x for x in reg["fixtures"] if x["id"] == rid).get("universalLift")
+        for rid in required_residual
+    ):
+        die("24/24 productClosed with residual row lacking universal_lift (fake-close)")
     for rid in required_residual:
         row = next(r for r in reg["fixtures"] if r["id"] == rid)
         if row["productClosed"] and not row.get("universalLift"):
             die(f"anti-fake-close: {rid} productClosed without universal_lift")
         if row["productPath"] != "refinement":
             die(f"residual {rid} must be productPath=refinement until lift (got {row['productPath']})")
+        if row["productClosed"]:
+            die(f"residual {rid} productClosed without real lift (Phase D leave)")
     print("ok: residual set locked (7 banks; no empty-set fake-close)")
 
     # Drift: pin hash stable for bank-09 when pin exists
