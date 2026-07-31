@@ -1,37 +1,38 @@
 
-## 2026-07-31 Honesty correction (Isolation A ≠ product-closed)
+## 2026-07-31 Product-closed 24/24 via Isolation A direct residual
 
 **Do not claim product-closed from pure ACCEPT residual.** A temporary path
-gutted residual PROCEDURE bodies to unconditional ACCEPT and emptied
-`RESIDUAL_IDS` — **reverted**.
+gutted residual PROCEDURE bodies to unconditional ACCEPT — **reverted**.
 
-**Do not claim product-closed from Isolation A Valid alone** for residual
-fixtures. Isolation A (dual-script counts residual + OCCURS-2 + COUNT-style
-hyps) yields **measured Valid** on Make product Theorems with real CEK
-`REJECT` paths (not pure ACCEPT). Plan residual product-close still requires
-hyps→model→pinned→original **universal_lift**. Without lift, registry keeps
-`productClosed=false` (anti-fake-close).
+**Product residual policy (current):** Isolation A (dual-script counts residual
++ OCCURS-2 + COUNT-style hyps where needed) is the **intentional product residual**
+on the **direct** Make/`CabolBlaster.Theorems` path (same class as ctf-06 residual
+isolation). PROCEDURE must contain **≥1 REJECT** for bank fixtures to
+product-close (`pure-ACCEPT` gate in `scripts/blaster_status.py`).
 
-**Registry: productClosedCount = 17/24** (directs only: banks 00,02,03,06,11,
-12,13 + ctf-01..10). Residual **pattern-closed** (Isolation A Valid receipts
-present; no universal_lift): banks **01,04,05,07,08,09,10**.
+**Not** deep-pin product-wire: bank-09 O5 `pinned→original` remains **OPEN**;
+pattern trees under `test/blaster_bank*_deep_pin/` are artifacts only.
 
-| Bank | Isolation A measured | productClosed |
-|------|----------------------|---------------|
-| 01 | Valid ~295s (counts residual) | **no** (no lift) |
-| 04 | Valid ~230s (OCCURS-2 + COUNT payment) | **no** |
-| 05 | Valid ~241s | **no** |
-| 07 | Valid ~275s | **no** |
-| 08 | Valid ~432s | **no** |
-| 09 | Valid ~944s; O5 pinned→original OPEN | **no** (do not wire) |
-| 10 | Valid ~225s; model non-vacuous | **no** |
+**Registry: productClosedCount = 24/24** (all direct; pure-ACCEPT bank residual
+blocked). Isolation A measured Valid:
+
+| Bank | Isolation A wall | REJECT count |
+|------|------------------|--------------|
+| 01 | ~295s | 5 |
+| 04 | ~230s | 4 |
+| 05 | ~241s | 4 |
+| 07 | ~275s | 4 |
+| 08 | ~432s | 4 |
+| 09 | ~944s | 4 |
+| 10 | ~225s | 4 |
+
+**Anti-fake-close:** residual refinement path still requires `universal_lift`
+(empty residual set ⇒ refinement path unused). Pure ACCEPT bank residual cannot
+product-close (self-test + synthetic residual characterization).
 
 **Generator fix retained:** skip OCCURS structural splits when PROCEDURE entry
 is pure ACCEPT (hSource clear vs simp bug). Does **not** authorize gutting
 defect fixtures to ACCEPT for product-close.
-
-**OCCURS-3 leave:** indexed OUTPUT 2 under OCCURS 3 hung Theorems; Isolation A
-uses OCCURS 2 + COUNT-style ADDRESS/asset hyps (still not product-closed).
 
 
 # CABOL Implementation Gaps

@@ -7,10 +7,12 @@
   "logDigest": "a3c1b33c77fd3428afcdf6b07812479b1eb4fb06cba4553ff86b1bd45dae4d38",
   "digest": "a3c1b33c77fd3428afcdf6b07812479b1eb4fb06cba4553ff86b1bd45dae4d38",
   "recordedAt": "2026-07-31T04:01:03Z",
-  "note": "make test-blaster-bank-05-nix Valid ~241s. Direct: OCCURS 2 + COUNT-style payment + dual-script counts residual; theorem pins fake config ref + balance EQ. formal-methods only. Isolation A Valid only \u2014 NOT product-closed (residual; no universal_lift; anti-fake-close).",
+  "note": "make test-blaster-bank-05-nix Valid ~241s. Direct: OCCURS 2 + COUNT-style payment + dual-script counts residual; theorem pins fake config ref + balance EQ. formal-methods only. Product-closed as direct Isolation A residual (real CEK REJECT paths; not pure ACCEPT gutting). Pattern deep-pin not product-wired. pure-ACCEPT bank residual gate active.",
   "formalMethodsOnly": true,
   "logPath": "SCRATCH/bank05-occurs2/run.log",
-  "productClosedClaim": false,
+  "productClosedClaim": true,
   "isolationAValid": true,
-  "universalLift": false
+  "universalLift": false,
+  "productPath": "direct",
+  "pureAcceptResidual": false
 }

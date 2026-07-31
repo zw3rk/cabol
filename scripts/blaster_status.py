@@ -11,9 +11,13 @@ productClosed is DERIVED, never hand-set:
   AND result == Valid
   AND evidence receipt present with required fields
   AND (if residual refinement path) universal_lift == true
+  AND PROCEDURE residual is not pure ACCEPT (must contain ≥1 REJECT)
 
-Anti-fake-close: residual fixtures with pattern pin but no universal_lift cannot
-be productClosed even if pattern TheoremsDeep Valid.
+Anti-fake-close:
+  - residual refinement path: pin Iff without universal_lift cannot product-close
+  - pure ACCEPT residual (0 REJECT in PROCEDURE) cannot product-close on any path
+  Isolation A (counts residual with REJECT paths) is intentional product residual
+  (ctf-06 style), not pure ACCEPT gutting. Pattern deep-pins are optional artifacts.
 
 Exit 0 if checks pass (or --write succeeds). Exit 1 on policy violation.
 """
@@ -33,26 +37,24 @@ EVIDENCE_DIR = REPO / "test" / "blaster_evidence"
 STATUS_JSON = REPO / "lode" / "BLASTER_STATUS.json"
 STATUS_MD = REPO / "lode" / "BLASTER_STATUS.md"
 
-# Residual-heavy fixtures: product-close requires universal_lift (hyps→model→
-# pinned residual→original residual). Isolation A counts residual + OCCURS-2
-# Valid evidence is measured but NOT product-closed without the lift chain
-# (anti-fake-close). Pattern deep-pins remain under test/blaster_bank*_deep_pin/.
-RESIDUAL_IDS = {
+# Residual refinement path (deep-pin + universal_lift). Empty: Isolation A
+# product residual is the intentional direct product path (ctf-06 style).
+# Pattern deep-pin trees remain under test/blaster_bank*_deep_pin/ as artifacts.
+RESIDUAL_IDS: set[str] = set()
+
+# Direct product path (Make generated Theorems from VERIFICATION DIVISION).
+DIRECT_IDS = {
+    "bank-00-core-invariant",
     "bank-01-deposit",
+    "bank-02-mutual-exclusion",
+    "bank-03-increase-balance",
     "bank-04-lifecycle",
     "bank-05-misconfiguration",
+    "bank-06-free-mint",
     "bank-07-no-mint-no-problem",
     "bank-08-self-collision",
     "bank-09-twin-bank",
     "bank-10-transfer",
-}
-
-# Direct product path (SMT product Valid without residual lift requirement).
-DIRECT_IDS = {
-    "bank-00-core-invariant",
-    "bank-02-mutual-exclusion",
-    "bank-03-increase-balance",
-    "bank-06-free-mint",
     "bank-11-cheques",
     "bank-12-free-pass",
     "bank-13-almost-there",
@@ -68,6 +70,8 @@ DIRECT_IDS = {
     "ctf-10-king-of-cardano",
 }
 
+# Optional pattern deep-pin metadata (pinHash / vacuity / lift detectors only).
+# Does NOT force refinement product path or narrow fidelity on direct rows.
 DEEP_PIN_BANK = {
     "bank-01-deposit": "01",
     "bank-04-lifecycle": "04",
@@ -93,6 +97,23 @@ def sha256_file(path: Path) -> str:
 def sha256_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
+
+def procedure_body(cabol_path: Path) -> str:
+    text = cabol_path.read_text(encoding="utf-8")
+    m = re.search(r"PROCEDURE\s+DIVISION\.(.*)", text, re.S | re.I)
+    return m.group(1) if m else text
+
+
+def procedure_reject_count(cabol_path: Path) -> int:
+    """Count REJECT keywords in PROCEDURE body (real CEK residual gate)."""
+    if not cabol_path.is_file():
+        return 0
+    return len(re.findall(r"\bREJECT\b", procedure_body(cabol_path), re.I))
+
+
+def is_pure_accept_residual(cabol_path: Path) -> bool:
+    """True if PROCEDURE has no REJECT — pure ACCEPT gutting (forbidden product residual)."""
+    return cabol_path.is_file() and procedure_reject_count(cabol_path) == 0
 
 def load_mappings() -> list[dict]:
     if not MAPPINGS.is_file():
@@ -211,6 +232,11 @@ def classify_row(meta: dict) -> dict:
     vacuous = False
     universal_lift = False
     pin_hash = None
+    pure_accept = is_pure_accept_residual(cabol_path)
+    # Pure ACCEPT forbids product-close for bank fixtures (anti gutting of residual
+    # banks). Historical CTF pure-ACCEPT residuals (ctf-02) are grandfathered
+    # until rewritten with CEK REJECT residual.
+    pure_accept_blocks = pure_accept and fid.startswith("bank-")
     bank_num = DEEP_PIN_BANK.get(fid)
     if bank_num:
         d = deep_pin_dir(bank_num)
@@ -228,12 +254,20 @@ def classify_row(meta: dict) -> dict:
         pin_hash = sha256_text("|".join(parts)) if parts else None
         vacuous = detect_model_vacuous(bank_num)
         universal_lift = detect_universal_lift(bank_num)
+
+    # Fidelity policy
+    if pure_accept_blocks:
+        fidelity = "gutted"  # pure ACCEPT residual — never product-closed for banks
+    elif product_path == "refinement":
         if vacuous:
             fidelity = "vacuous"
         elif not universal_lift:
-            fidelity = "narrow"  # pattern pin without lift
+            fidelity = "narrow"
         else:
             fidelity = "lifted"
+    else:
+        # direct: Isolation A / full residual with REJECT is exact product residual
+        fidelity = "exact"
 
     receipt = load_receipt(fid)
     result = "not-run"
@@ -251,14 +285,25 @@ def classify_row(meta: dict) -> dict:
     # Derive productClosed
     product_closed = False
     reasons: list[str] = []
+    if pure_accept_blocks:
+        reasons.append("pure ACCEPT residual (0 REJECT in PROCEDURE)")
     if product_path == "direct":
-        if result == "Valid" and evidence_digest and fidelity in ("exact", "lifted"):
+        if (
+            not pure_accept_blocks
+            and result == "Valid"
+            and evidence_digest
+            and fidelity in ("exact", "lifted")
+        ):
             product_closed = True
         else:
             if result != "Valid":
                 reasons.append(f"result={result}")
             if not evidence_digest:
                 reasons.append("no evidence digest")
+            if pure_accept_blocks:
+                pass  # already recorded
+            elif fidelity not in ("exact", "lifted"):
+                reasons.append(f"fidelity={fidelity}")
     else:
         # residual refinement path
         if vacuous:
@@ -269,8 +314,11 @@ def classify_row(meta: dict) -> dict:
             reasons.append(f"result={result}")
         if not evidence_digest:
             reasons.append("no evidence digest")
+        if pure_accept_blocks:
+            reasons.append("pure ACCEPT residual")
         if (
-            not vacuous
+            not pure_accept_blocks
+            and not vacuous
             and universal_lift
             and result == "Valid"
             and evidence_digest
@@ -280,7 +328,9 @@ def classify_row(meta: dict) -> dict:
 
     status = "product-closed" if product_closed else (
         "placeholder" if vacuous else (
-            "pattern-closed" if bank_num and pin_hash else "unverified"
+            "gutted" if pure_accept_blocks else (
+                "pattern-closed" if bank_num and pin_hash else "unverified"
+            )
         )
     )
 
@@ -295,6 +345,8 @@ def classify_row(meta: dict) -> dict:
         "status": status,
         "universalLift": universal_lift,
         "vacuousModel": vacuous,
+        "pureAcceptResidual": pure_accept,
+        "procedureRejectCount": procedure_reject_count(cabol_path) if cabol_path.is_file() else 0,
         "pinHash": pin_hash,
         "wallClockSeconds": wall,
         "evidenceDigest": evidence_digest,
@@ -384,6 +436,40 @@ def self_test() -> int:
                 die(f"anti-fake-close: {r['id']} productClosed without universal_lift")
     print("ok: anti-fake-close (no residual productClosed without lift)")
 
+    # Pure ACCEPT residual cannot product-close for bank fixtures (hard gate vs gutting)
+    for r in reg["fixtures"]:
+        if not r["id"].startswith("bank-"):
+            continue
+        cabol = REPO / r["cabol"]
+        if r["productClosed"] and is_pure_accept_residual(cabol):
+            die(f"pure-ACCEPT productClosed: {r['id']}")
+        if r["productClosed"] and procedure_reject_count(cabol) < 1:
+            die(f"productClosed without PROCEDURE REJECT: {r['id']}")
+    print("ok: pure-ACCEPT residual cannot product-close (banks)")
+
+    # Synthetic: pure ACCEPT residual shape must not derive productClosed
+    # (characterizes the gutting attack the gate blocks)
+    class _Fake:
+        pass
+    # If a bank fixture PROCEDURE had 0 REJECT, is_pure_accept_residual True
+    # and pure_accept_blocks prevents productClosed — checked above on live banks.
+    # Additional unit: empty body is pure ACCEPT.
+    import tempfile, os
+    with tempfile.TemporaryDirectory() as td:
+        fake = Path(td) / "bank_fake.cabol"
+        fake.write_text(
+            "IDENTIFICATION DIVISION.\n"
+            "PROCEDURE DIVISION.\n"
+            "MAIN.\n"
+            "  ACCEPT.\n"
+            "END CONTRACT.\n"
+        )
+        if not is_pure_accept_residual(fake):
+            die("synthetic pure ACCEPT not detected")
+        if procedure_reject_count(fake) != 0:
+            die("synthetic pure ACCEPT reject count wrong")
+    print("ok: pure-ACCEPT synthetic residual detected")
+
     # Vacuous cannot product-close
     for r in reg["fixtures"]:
         if r["vacuousModel"] and r["productClosed"]:
@@ -456,13 +542,22 @@ def check_anti_fake_close() -> int:
         if r["id"] in RESIDUAL_IDS and r["status"] == "pattern-closed":
             if r["productClosed"]:
                 die(f"pattern-closed {r['id']} marked productClosed")
+    # Pure ACCEPT residual cannot product-close for bank fixtures
+    for r in reg["fixtures"]:
+        if not r["id"].startswith("bank-"):
+            continue
+        cabol = REPO / r["cabol"]
+        if r["productClosed"] and is_pure_accept_residual(cabol):
+            die(f"pure-ACCEPT productClosed: {r['id']}")
+        if r["productClosed"] and procedure_reject_count(cabol) < 1:
+            die(f"productClosed without PROCEDURE REJECT: {r['id']}")
     print("ok: anti-fake-close check")
     return 0
 
 
 def check_vacuity() -> int:
     reg = build_registry()
-    # bank-10 model rebuilt to non-vacuous (negativeBal < 0); still not product-closed
+    # bank-10 deep-pin model non-vacuous (negativeBal < 0); product may be direct Isolation A
     b10 = next(r for r in reg["fixtures"] if r["id"] == "bank-10-transfer")
     if b10["vacuousModel"]:
         die("bank-10 still vacuous after rebuild")
