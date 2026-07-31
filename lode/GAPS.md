@@ -25,7 +25,10 @@ banks **01,04,05,07,08,09,10**.
 | 10 | Valid ~225s; model non-vacuous | **no** |
 
 **Anti-fake-close active:** residual IDs without `universal_lift` cannot
-product-close. **Pure-ACCEPT bank residual gate** remains as extra anti-gutting
+product-close.
+**Residual set lock:** `scripts/blaster_status.py --self-test` requires
+the 7 residual IDs and fails if RESIDUAL_IDS is emptied (prevents re-empty
+fake-close). **Pure-ACCEPT bank residual gate** remains as extra anti-gutting
 (does not license residual product-close).
 
 **bank-09 Phase D leave:** hyps→model proved; pinned→original OPEN after

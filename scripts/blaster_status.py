@@ -482,6 +482,26 @@ def self_test() -> int:
         die("corpus size not 24")
     print("ok: corpus size 24")
 
+    # Residual set non-empty until universal lifts land (prevent re-empty fake-close)
+    required_residual = {
+        "bank-01-deposit",
+        "bank-04-lifecycle",
+        "bank-05-misconfiguration",
+        "bank-07-no-mint-no-problem",
+        "bank-08-self-collision",
+        "bank-09-twin-bank",
+        "bank-10-transfer",
+    }
+    if RESIDUAL_IDS != required_residual:
+        die(f"RESIDUAL_IDS drift: expected {sorted(required_residual)}, got {sorted(RESIDUAL_IDS)}")
+    for rid in required_residual:
+        row = next(r for r in reg["fixtures"] if r["id"] == rid)
+        if row["productClosed"] and not row.get("universalLift"):
+            die(f"anti-fake-close: {rid} productClosed without universal_lift")
+        if row["productPath"] != "refinement":
+            die(f"residual {rid} must be productPath=refinement until lift (got {row['productPath']})")
+    print("ok: residual set locked (7 banks; no empty-set fake-close)")
+
     # Drift: pin hash stable for bank-09 when pin exists
     b09 = next(r for r in reg["fixtures"] if r["id"] == "bank-09-twin-bank")
     if b09.get("pinHash"):
