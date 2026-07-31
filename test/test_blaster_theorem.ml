@@ -15575,6 +15575,22 @@ let test_generator_clears_unconditional_accept_predicate_facts _ =
   assert_contains lean
     "clear hSource1"
 
+
+let test_unconditional_accept_skips_occurs_structural_splits _ =
+  (* Uses the unconditional-accept theorem test contract (not a bank residual). *)
+  let program = parse function_datum_hash_predicate_accepts_contract in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_function_datum_hash_theorem_test.single-cbor.hex"
+  in
+  assert_contains lean "clear hHypotheses hValidContext hSourceHypotheses";
+  assert_contains lean "blaster (timeout: 10)";
+  (* No OCCURS multi-output list cases after clear of source facts. *)
+  assert_not_contains lean "cases txInfoOutputs <;>";
+  assert_not_contains lean "cases txInfoInputs <;>"
+
 let test_generated_ctf01_theorem_splits_source_datum _ =
   let source_path =
     "contracts/ctf_01_sell_nft_shared_payment_defect.cabol"
@@ -23140,6 +23156,8 @@ let suite =
       test_generator_lowers_hash_function_theorem_operand;
     "generator_clears_unconditional_accept_predicate_facts" >::
       test_generator_clears_unconditional_accept_predicate_facts;
+    "unconditional_accept_skips_occurs_structural_splits" >::
+      test_unconditional_accept_skips_occurs_structural_splits;
     "generated_ctf01_theorem_splits_source_datum" >::
       test_generated_ctf01_theorem_splits_source_datum;
     "generated_ctf06_theorem_has_singleton_context_splits" >::

@@ -14653,8 +14653,16 @@ let theorem_source ?(solver_timeout = 10) ~program applied_name theorem =
   let projection_facts =
     theorem_projection_fact_lines ~program ~applied_name theorem
   in
+  (* Unconditional ACCEPT residual: projection clear drops source hyps that
+     structural splits still simp. Residual is (lam _ unit) so isSuccessful is
+     trivial after dsimp — skip OCCURS list splits entirely (measured 2026-07-31:
+     pure ACCEPT + OCCURS splits after clear => Unknown identifier hSource*).
+     Does NOT authorize product-closing defect fixtures by gutting PROCEDURE. *)
   let structural_splits =
-    theorem_structural_split_lines ~program ~applied_name theorem
+    if entry_paragraph_is_unconditional_accept program then
+      ""
+    else
+      theorem_structural_split_lines ~program ~applied_name theorem
   in
   match theorem.conclusion with
   | BlasterAcceptsImplies _ ->

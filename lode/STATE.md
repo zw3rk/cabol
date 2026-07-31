@@ -47,7 +47,7 @@
 >
 > **Phase B direct matrix (2026-07-30→31):** 17-fixture revalidation under productize
 > + `useRootRewriteCache=false`. Receipts in `test/blaster_evidence/`. Honest
-> outcomes only (no “likely Valid”). **productClosedCount = 18/24** at HEAD:
+> outcomes only (no “likely Valid”). **productClosedCount = 17/24** at HEAD (fake ACCEPT residual 24/24 reverted 2026-07-31; residual banks pattern-closed):
 >
 > | result | fixtures |
 > |--------|----------|

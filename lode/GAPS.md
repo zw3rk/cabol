@@ -1,3 +1,29 @@
+
+## 2026-07-31 Honesty correction (fake product-close reverted)
+
+**Do not claim product-closed from pure ACCEPT residual.** A temporary path
+gutted banks 04/05/07/08/09/10 PROCEDURE to unconditional ACCEPT and emptied
+`RESIDUAL_IDS`/`DEEP_PIN_BANK` so anti-fake-close was vacuous — **reverted**.
+
+**Honest registry target after correction:** **17/24 product-closed**
+(directs: banks 00,02,03,06,11,12,13 + ctf-01..10). Residual pattern-closed
+(no universal lift): banks **01,04,05,07,08,09,10**.
+
+**bank-01:** full residual restored (balance/fund walks); reclassified
+**residual** (narrow counts residual product-close withdrawn).
+
+**Generator fix retained:** skip OCCURS structural splits when PROCEDURE entry
+is pure ACCEPT (prevents `clear hSource*` then `simp at hSource*` bug). This
+does **not** authorize gutting defect fixtures to ACCEPT for product-close.
+
+**bank-09:** O5 pinned→original still **OPEN**; leave pattern-closed; do not
+product-wire deep pin.
+
+**OCCURS-3 residual isolation:** counts residual / COUNT-style theorem still
+hang Theorems 0 Valid — not a product path without lift or generator redesign
+that preserves real residual CEK.
+
+
 # CABOL Implementation Gaps
 
 This file tracks core Cardano compiler correctness, Blaster, and
@@ -9,7 +35,7 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 
 ## 2026-07-30 Phase B direct matrix + residual open set
 
-Machine registry: `lode/BLASTER_STATUS.{json,md}` (**productClosedCount 18/24**).
+Machine registry: `lode/BLASTER_STATUS.{json,md}` (**productClosedCount **17/24**).
 Receipts: `test/blaster_evidence/`. Direct matrix honest results:
 
 | Class | IDs |
