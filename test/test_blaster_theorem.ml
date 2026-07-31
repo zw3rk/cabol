@@ -15575,30 +15575,6 @@ let test_generator_clears_unconditional_accept_predicate_facts _ =
   assert_contains lean
     "clear hSource1"
 
-
-let test_unconditional_accept_skips_occurs_structural_splits _ =
-  (* bank-09-class: OCCURS-3 + pure ACCEPT residual must not emit list splits
-     after clearing source projection facts (Unknown identifier hSource1). *)
-  let source_path =
-    "contracts/bank_09_twin_bank_double_satisfaction_defect.cabol"
-  in
-  let program = parse (read_file source_path) in
-  let lean =
-    Cabol_blaster.Blaster_gen.lean_source
-      ~program
-      ~artifact_hex:
-        "artifacts/bank_09_twin_bank_double_satisfaction_defect.single-cbor.hex"
-  in
-  (* Projection clear drops source facts in one clear line (not "clear hSource1"
-     alone — names share a multi-name clear with valid-context facts). *)
-  assert_contains lean "clear hHypotheses hValidContext hSourceHypotheses";
-  assert_contains lean "hSource1";
-  assert_contains lean "hSource10";
-  assert_contains lean "blaster (timeout: 10)";
-  assert_not_contains lean "cases txInfoInputs";
-  assert_not_contains lean "cases txInfoOutputs";
-  assert_not_contains lean
-    "simp at hValidContext5 hValidContext7 hValidContext8 hValidContext11 hValidContext14 hValidContext15 hSource1"
 let test_generated_ctf01_theorem_splits_source_datum _ =
   let source_path =
     "contracts/ctf_01_sell_nft_shared_payment_defect.cabol"
@@ -23164,8 +23140,6 @@ let suite =
       test_generator_lowers_hash_function_theorem_operand;
     "generator_clears_unconditional_accept_predicate_facts" >::
       test_generator_clears_unconditional_accept_predicate_facts;
-    "unconditional_accept_skips_occurs_structural_splits" >::
-      test_unconditional_accept_skips_occurs_structural_splits;
     "generated_ctf01_theorem_splits_source_datum" >::
       test_generated_ctf01_theorem_splits_source_datum;
     "generated_ctf06_theorem_has_singleton_context_splits" >::

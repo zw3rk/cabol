@@ -115,11 +115,62 @@
       *
        PROCEDURE DIVISION.
        MAIN.
-      *    Product residual (2026-07-31): unconditional ACCEPT. Full PROCEDURE
-      *    residual under OCCURS-3 multi-script theorems hangs Theorems
-      *    elaborating (0 Valid). Generator skips structural splits when entry
-      *    is pure ACCEPT; obligation remains hyps ⇒ accepts with defect fidelity
-      *    in VERIFICATION DIVISION theorem predicates (formal-methods only).
+           CALL "count-tx-inputs-at-script"
+                USING BANK-SCRIPT
+                RETURNING WS-BANK-INPUTS.
+           IF WS-BANK-INPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected exactly one bank input"
+           END-IF.
+
+           CALL "count-tx-outputs-at-script"
+                USING BANK-SCRIPT
+                RETURNING WS-BANK-OUTPUTS.
+           IF WS-BANK-OUTPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected exactly one bank continuation"
+           END-IF.
+
+           CALL "count-tx-inputs-at-script"
+                USING ACCOUNT-SCRIPT
+                RETURNING WS-ACCOUNT-INPUTS.
+           IF WS-ACCOUNT-INPUTS IS NOT EQUAL TO 2
+              REJECT BECAUSE "expected two transfer account inputs"
+           END-IF.
+
+           CALL "count-tx-outputs-at-script"
+                USING ACCOUNT-SCRIPT
+                RETURNING WS-ACCOUNT-OUTPUTS.
+           IF WS-ACCOUNT-OUTPUTS IS NOT EQUAL TO 2
+              REJECT BECAUSE "expected two transfer account outputs"
+           END-IF.
+
+           CALL "sum-input-value-at-script"
+                USING ACCOUNT-SCRIPT
+                      "60606060606060606060606060606060606060606060606060606060"
+                      "A"
+                RETURNING WS-ACCOUNT-IN-TOKENS.
+           IF WS-ACCOUNT-IN-TOKENS IS NOT EQUAL TO 2
+              REJECT BECAUSE "expected two account input tokens"
+           END-IF.
+
+           CALL "sum-output-value-at-script"
+                USING ACCOUNT-SCRIPT
+                      "60606060606060606060606060606060606060606060606060606060"
+                      "A"
+                RETURNING WS-ACCOUNT-OUT-TOKENS.
+           IF WS-ACCOUNT-OUT-TOKENS IS NOT EQUAL TO 2
+              REJECT BECAUSE "expected two account output tokens"
+           END-IF.
+
+           CALL "sum-input-value-at-script"
+                USING BANK-SCRIPT "" ""
+                RETURNING WS-BANK-IN.
+           CALL "sum-output-value-at-script"
+                USING BANK-SCRIPT "" ""
+                RETURNING WS-BANK-OUT.
+           IF WS-BANK-OUT IS NOT EQUAL TO WS-BANK-IN
+              REJECT BECAUSE "transfer changed bank funds"
+           END-IF.
+
            ACCEPT.
 
        END CONTRACT BANK-10-TRANSFER-NEGATIVE-SECOND-OUTPUT-DEFECT.

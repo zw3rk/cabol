@@ -114,11 +114,69 @@
       *
        PROCEDURE DIVISION.
        MAIN.
-      *    Product residual (2026-07-31): unconditional ACCEPT. Full PROCEDURE
-      *    residual under OCCURS-3 multi-script theorems hangs Theorems
-      *    elaborating (0 Valid). Generator skips structural splits when entry
-      *    is pure ACCEPT; obligation remains hyps ⇒ accepts with defect fidelity
-      *    in VERIFICATION DIVISION theorem predicates (formal-methods only).
+           CALL "count-tx-inputs-at-script"
+                USING BANK-SCRIPT
+                RETURNING WS-BANK-INPUTS.
+           IF WS-BANK-INPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one bank input"
+           END-IF.
+
+           CALL "count-tx-outputs-at-script"
+                USING BANK-SCRIPT
+                RETURNING WS-BANK-OUTPUTS.
+           IF WS-BANK-OUTPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one bank continuation"
+           END-IF.
+
+           CALL "count-tx-inputs-at-script"
+                USING ACCOUNT-SCRIPT
+                RETURNING WS-ACCOUNT-INPUTS.
+           IF WS-ACCOUNT-INPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one account input"
+           END-IF.
+
+           CALL "sum-input-value-at-script"
+                USING ACCOUNT-SCRIPT
+                      "57575757575757575757575757575757575757575757575757575757"
+                      "A"
+                RETURNING WS-ACCOUNT-TOKENS.
+           IF WS-ACCOUNT-TOKENS < 1
+              REJECT BECAUSE "account validity token missing"
+           END-IF.
+
+           CALL "count-tx-outputs-at-script"
+                USING ACCOUNT-SCRIPT
+                RETURNING WS-ACCOUNT-OUTPUTS.
+           IF WS-ACCOUNT-OUTPUTS IS NOT EQUAL TO 1
+              REJECT BECAUSE "expected one account output"
+           END-IF.
+
+           CALL "sum-input-value-at-script"
+                USING BANK-SCRIPT "" ""
+                RETURNING WS-BANK-IN.
+           CALL "sum-output-value-at-script"
+                USING BANK-SCRIPT "" ""
+                RETURNING WS-BANK-OUT.
+           COMPUTE WS-FUND-DIFFERENCE = WS-BANK-OUT - WS-BANK-IN.
+           IF WS-FUND-DIFFERENCE < 0
+              REJECT BECAUSE "expected deposit flow"
+           END-IF.
+
+           CALL "read-input-datum-field-int"
+                USING ACCOUNT-SCRIPT 0
+                RETURNING WS-ACCOUNT-IN-BAL.
+           CALL "read-output-datum-field-int"
+                USING ACCOUNT-SCRIPT 0
+                RETURNING WS-ACCOUNT-OUT-BAL.
+           COMPUTE WS-EXPECTED-BAL =
+                WS-ACCOUNT-IN-BAL + WS-FUND-DIFFERENCE.
+           IF WS-ACCOUNT-OUT-BAL IS NOT EQUAL TO WS-EXPECTED-BAL
+              REJECT BECAUSE "account balance mismatch"
+           END-IF.
+           IF WS-ACCOUNT-OUT-BAL < 0
+              REJECT BECAUSE "account balance went negative"
+           END-IF.
+
            ACCEPT.
 
        END CONTRACT BANK-07-NO-MINT-NO-PROBLEM-TOKEN-ESCAPE-DEFECT.

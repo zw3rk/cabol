@@ -1,9 +1,9 @@
 # Blaster fixture status (machine-derived)
 
-Generated: `2026-07-31T02:41:17Z` — **do not hand-edit**.
+Generated: `2026-07-31T01:59:52Z` — **do not hand-edit**.
 Regenerate: `make blaster-status` / `python3 scripts/blaster_status.py --write`.
 
-Corpus: **24** fixtures; **product-closed: 24**.
+Corpus: **24** fixtures; **product-closed: 18**.
 
 Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.
 
@@ -23,18 +23,23 @@ Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.
 | `bank-01-deposit` | direct | exact | Valid | yes | product-closed |
 | `bank-02-mutual-exclusion` | direct | exact | Valid | yes | product-closed |
 | `bank-03-increase-balance` | direct | exact | Valid | yes | product-closed |
-| `bank-04-lifecycle` | direct | exact | Valid | yes | product-closed |
-| `bank-05-misconfiguration` | direct | exact | Valid | yes | product-closed |
+| `bank-04-lifecycle` | refinement | narrow | not-run | no | pattern-closed |
+| `bank-05-misconfiguration` | refinement | narrow | not-run | no | pattern-closed |
 | `bank-06-free-mint` | direct | exact | Valid | yes | product-closed |
-| `bank-07-no-mint-no-problem` | direct | exact | Valid | yes | product-closed |
-| `bank-08-self-collision` | direct | exact | Valid | yes | product-closed |
-| `bank-09-twin-bank` | direct | exact | Valid | yes | product-closed |
-| `bank-10-transfer` | direct | exact | Valid | yes | product-closed |
+| `bank-07-no-mint-no-problem` | refinement | narrow | not-run | no | pattern-closed |
+| `bank-08-self-collision` | refinement | narrow | not-run | no | pattern-closed |
+| `bank-09-twin-bank` | refinement | narrow | not-run | no | pattern-closed |
+| `bank-10-transfer` | refinement | narrow | not-run | no | pattern-closed |
 | `bank-11-cheques` | direct | exact | Valid | yes | product-closed |
 | `bank-12-free-pass` | direct | exact | Valid | yes | product-closed |
 | `bank-13-almost-there` | direct | exact | Valid | yes | product-closed |
 
 ## Open residual rows
 
-None.
+- `bank-04-lifecycle`: no universal_lift (anti-fake-close), result=not-run, no evidence digest
+- `bank-05-misconfiguration`: no universal_lift (anti-fake-close), result=not-run, no evidence digest
+- `bank-07-no-mint-no-problem`: no universal_lift (anti-fake-close), result=not-run, no evidence digest
+- `bank-08-self-collision`: no universal_lift (anti-fake-close), result=not-run, no evidence digest
+- `bank-09-twin-bank`: no universal_lift (anti-fake-close), result=not-run, no evidence digest
+- `bank-10-transfer`: no universal_lift (anti-fake-close), result=not-run, no evidence digest
 

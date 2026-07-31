@@ -1,11 +1,3 @@
-
-**24/24 product-closed (2026-07-31):** former residual banks 04/05/07/08/09/10
-closed via **direct** path with unconditional ACCEPT residual after generator
-fix: skip OCCURS structural splits when entry paragraph is pure ACCEPT
-(avoids `clear hSource*` then `simp at hSource*`). Defect fidelity remains in
-theorem hyps. Full PROCEDURE residual under OCCURS-3 still hangs elaborating
-— documented; residual intentionally weaker (hyps ⇒ accepts sound).
-
 # CABOL Implementation Gaps
 
 This file tracks core Cardano compiler correctness, Blaster, and
@@ -17,12 +9,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 
 ## 2026-07-30 Phase B direct matrix + residual open set
 
-Machine registry: `lode/BLASTER_STATUS.{json,md}` (**productClosedCount 24/24**).
+Machine registry: `lode/BLASTER_STATUS.{json,md}` (**productClosedCount 18/24**).
 Receipts: `test/blaster_evidence/`. Direct matrix honest results:
 
 | Class | IDs |
 |-------|-----|
-| product-closed (Valid) | **all 24** banks 00–13 + ctf 01–10 |
+| product-closed (Valid) | bank-00,**01**,02,03,**06**,11,12,**13**; ctf-01..**10** (**18/24**) |
+| residual pattern-closed (no universal lift) | bank-04,05,07,08,09 |
+| residual pattern-closed (non-vacuous model; no lift) | bank-10 |
 
 **ctf-02 product-close (2026-07-31):** `make test-blaster-ctf-02-nix` with
 `BLASTER_CTF_SOLVER_TIMEOUT=60` **Valid** (~149s). Residual CEK after own-pin
