@@ -120,6 +120,23 @@ from Obligations under full hyps (typecheck log `SCRATCH/bank09-o1/liftobs-build
 `simp` no progress; product residual ≠ deep-pin residual shape. PreparedDeep
 under product PreProcess aborts (exit 134) — cannot co-host deep+product prep
 in productize Lake.
+
+**OCCURS-3 residual isolation matrix (2026-07-31, measured leave):**
+Direct residual isolation that product-closed bank-01 (OCCURS 2/2 counts)
+does **not** scale to OCCURS-3 residual banks:
+
+| Fixture | Attempt | Result |
+|---------|---------|--------|
+| bank-04 | counts residual; indexed theorem | Theorems hang 0 Valid @>15m |
+| bank-04 | COUNT-style theorem + counts residual | Theorems hang 0 Valid @>9m |
+| bank-07 | counts residual; indexed theorem | Theorems hang 0 Valid @900s |
+| bank-01 | counts residual; OCCURS 2/2 | **Valid** 4V ~308s (product-closed) |
+
+Root: OCCURS-3 list/OR-tree elaboration cost under multi-script + ADDRESS
+hyps, not residual UPLC size alone. Residual banks 04/05/07/08/09/10 remain
+**pattern-closed** pending universal lift (bank-09 O5 OPEN) or generator
+OCCURS-3 case-tree redesign — do not timeout-inflate SMT.
+
 **bank-07 direct residual isolation (2026-07-31, measured leave):** counts-only
 residual still **0 Valid @900s Theorems** (theorem OCCURS-3 + multi-asset case
 tree, not residual size alone). Keep pattern-closed / residual set; do not
