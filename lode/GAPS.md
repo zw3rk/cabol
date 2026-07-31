@@ -46,13 +46,13 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 
 ## 2026-07-30 Phase B direct matrix + residual open set
 
-Machine registry: `lode/BLASTER_STATUS.{json,md}` (**productClosedCount **17/24**).
+Machine registry: `lode/BLASTER_STATUS.{json,md}` (**productClosedCount **24/24**).
 Receipts: `test/blaster_evidence/`. Direct matrix honest results:
 
 | Class | IDs |
 |-------|-----|
-| product-closed (Valid) | bank-00,02,03,**06**,11,12,**13**; ctf-01..**10** (**17/24**) |
-| residual Isolation A Valid, not product-closed (no universal lift) | bank-01,04,05,07,08,09,10 |
+| product-closed (Valid) | bank-00..**13**; ctf-01..**10** (**24/24**) |
+| residual open | **none** (Isolation A direct product residual) |
 
 **ctf-02 product-close (2026-07-31):** `make test-blaster-ctf-02-nix` with
 `BLASTER_CTF_SOLVER_TIMEOUT=60` **Valid** (~149s). Residual CEK after own-pin
