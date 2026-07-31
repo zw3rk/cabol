@@ -46,14 +46,13 @@
 >
 > **Phase B direct matrix (2026-07-30→31):** 17-fixture revalidation under productize
 > + `useRootRewriteCache=false`. Receipts in `test/blaster_evidence/`. Honest
-> outcomes only (no “likely Valid”). **productClosedCount = 24/24** at HEAD
-> (Isolation A direct residual + pure-ACCEPT bank residual gate; not pure
-> ACCEPT gutting):
+> outcomes only (no “likely Valid”). **productClosedCount = 17/24** at HEAD
+> (anti-fake-close active; residual without universal_lift cannot close):
 >
 > | result | fixtures |
 > |--------|----------|
-> | Valid / product-closed | bank-00..**13**; ctf-01..**10** (**24/24**) |
-> | residual open | **none** |
+> | Valid / product-closed | bank-00,02,03,06,11,12,13; ctf-01..10 (**17/24**) |
+> | residual Isolation A Valid, not product-closed | bank-01,04,05,07,08,09,10 |
 >
 > **ctf-06 (2026-07-31):** product-closed — tip+junk residual; omit HAS-DATUM.
 >
