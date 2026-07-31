@@ -21,18 +21,20 @@ banks **01,04,05,07,08,09,10**.
 | 05 | Valid ~241s | **no** |
 | 07 | Valid ~275s | **no** |
 | 08 | Valid ~432s | **no** |
-| 09 | Valid ~944s; O5 pinned→original OPEN | **no** (do not wire) |
+| 09 | Valid ~925s @1200s lake; O5 pinned→original OPEN | **no** (do not wire) |
 | 10 | Valid ~225s; model non-vacuous | **no** |
 
 **Anti-fake-close active:** residual IDs without `universal_lift` cannot
 product-close.
 **Residual set lock:** `scripts/blaster_status.py --self-test` requires
 the 7 residual IDs and fails if RESIDUAL_IDS is emptied (prevents re-empty
-fake-close). **Pure-ACCEPT bank residual gate** remains as extra anti-gutting
+fake-close).
+**Pure-ACCEPT bank residual gate** remains as extra anti-gutting
 (does not license residual product-close).
 
 **bank-09 Phase D leave:** hyps→model proved; pinned→original OPEN after
-measured O5 fails. Leave pattern-closed; do not product-wire deep pin.
+measured O5 fails (O5.1, O5.1b, O5.8). Isolation A re-smoke Valid is **not**
+the lift. Leave pattern-closed; do not product-wire deep pin.
 
 **Generator fix retained:** skip OCCURS structural splits when PROCEDURE entry
 is pure ACCEPT. Does not authorize gutting fixtures to ACCEPT.
