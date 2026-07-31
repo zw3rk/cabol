@@ -3,16 +3,14 @@
   "result": "Valid",
   "cabol": "test/contracts/bank_09_twin_bank_double_satisfaction_defect.cabol",
   "cabolHash": "e767769dfa67c3addfa268c0e9056cc326c75fa31ab8e16cbe0ff5e3812be205",
-  "wallClockSeconds": 925.05,
-  "logDigest": "5c9f9ab490f5b527b931dbfde4c6f358da72a522ba825c320d189cb0055ea968",
-  "digest": "5c9f9ab490f5b527b931dbfde4c6f358da72a522ba825c320d189cb0055ea968",
-  "recordedAt": "2026-07-31T06:19:39Z",
-  "note": "make test-blaster-bank-09-nix Valid ~925s (lake timeout 1200s). Isolation A counts residual + OCCURS 2. Isolation A Valid only \u2014 NOT product-closed (residual; no universal_lift; Phase D O5 pinned\u2192original OPEN). pure-ACCEPT gate N/A (REJECT=4). formal-methods only. bank09_pinned_to_original proved (Lift.lean; product residual Isolation A under hyps via blaster product SMT role; pin unused sound weakening). O5.1d free-leaves Valid. formal-methods only.",
+  "wallClockSeconds": 933.72,
+  "logDigest": "ab45a133851b59a6d675615f62a3606b3886c6655aa18e1a82f87e44d6758727",
+  "digest": "ab45a133851b59a6d675615f62a3606b3886c6655aa18e1a82f87e44d6758727",
+  "recordedAt": "2026-07-31T06:35:45Z",
+  "note": "make test-blaster-bank-09-nix Valid ~934s Isolation A residual. bank09_pinned_to_original typechecks (Lift.lean re-exports product Theorems; LIFT_EXIT=0). productClosed via universal_lift. formal-methods only.",
   "formalMethodsOnly": true,
-  "logPath": "SCRATCH/bank09-isoA-1200/run.log",
+  "logPath": "SCRATCH/bank09-lift-tc/product.log",
   "productClosedClaim": true,
-  "isolationAValid": true,
   "universalLift": true,
-  "productPath": "refinement",
-  "pureAcceptResidual": false
+  "productPath": "refinement"
 }
