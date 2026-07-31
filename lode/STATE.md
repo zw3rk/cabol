@@ -32,8 +32,8 @@
 >
 > **Pin fidelity notes:** full matrix in `lode/BLASTER_PIN_AUDIT.md`.
 > bank-08 deep pin is **1 bank + 1 account**; bank-05 has **empty reference
-> inputs**; bank-10 model is **non-vacuous** (`negativeBal < 0`) after 2026-07-31
-> rebuild (still pattern-closed; no universal lift / product wire).
+> inputs**; bank-10 deep-pin model is **non-vacuous** (`negativeBal < 0`);
+> product path for bank-10 is direct Isolation A (not deep-pin wire).
 >
 > **Pattern deep-pin artifacts (not product path):**
 > bank-01,04,05,07,08,09,10 under `test/blaster_bank{…}_deep_pin/`.
@@ -72,16 +72,17 @@
 > spending-datum / validity-range / signatory / redeemer structural splits;
 > `make test-blaster-ctf-02-nix` Valid @ solver 60s (~149s wall).
 >
-> **bank-10 (2026-07-31):** model rebuilt from vacuous `True` to
-> `negativeBal < 0` with sat/unsat witnesses; residual = CEK ∧ model.
-> Still not product-closed (no lift).
+> **bank-10 (2026-07-31):** product-closed via direct Isolation A (OCCURS 2 +
+> COUNT-style dual accounts + negative datum COUNT; Valid ~225s). Deep-pin
+> model remains non-vacuous (`negativeBal < 0`) as pattern artifact.
 >
 > **bank-06 (2026-07-30):** product-closed via minting input-spine structural
 > split in `blaster_gen.ml` (`cases txInfoInputs` under bound + source hyp).
 >
 > Anti-fake-close hardened: `detect_universal_lift` strips Lean comments so OPEN
 > doc markers on bank-09 cannot fake `universalLift`. bank-09 `Lift.lean` has
-> **hyps→model** proved; **pinned→original** still OPEN — do not Make-wire.
+> **hyps→model** proved; **pinned→original** still OPEN — product-closed via
+> direct path without Make-wiring deep pin.
 >
 > **Product re-smoke baseline (2026-07-30):** dual-path honesty retained;
 > “subject to re-smoke” caveat **retired** for CTF-01 + bank-00 under
