@@ -131,6 +131,7 @@ does **not** scale to OCCURS-3 residual banks:
 | bank-04 | COUNT-style theorem + counts residual | Theorems hang 0 Valid @>9m |
 | bank-07 | counts residual; indexed theorem | Theorems hang 0 Valid @900s |
 | bank-01 | counts residual; OCCURS 2/2 | **Valid** 4V ~308s (product-closed) |
+| bank-09 | COUNT-style theorem + counts residual | Theorems timeout 0 Valid @600s |
 
 Root: OCCURS-3 list/OR-tree elaboration cost under multi-script + ADDRESS
 hyps, not residual UPLC size alone. Residual banks 04/05/07/08/09/10 remain
