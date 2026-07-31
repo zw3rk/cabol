@@ -1,0 +1,13 @@
+{
+  "id": "bank-08-self-collision",
+  "result": "Valid",
+  "cabol": "test/contracts/bank_08_self_collision_token_escape_defect.cabol",
+  "cabolHash": "628c808fe8a2a68649a68f269efc0fb45a10946f392142d7d3cb74e166d03b80",
+  "wallClockSeconds": 432.0,
+  "logDigest": "8e5774e6337c2a38675213f33a63a4fed0f482b8b1e719275277e3d06a076795",
+  "digest": "8e5774e6337c2a38675213f33a63a4fed0f482b8b1e719275277e3d06a076795",
+  "recordedAt": "2026-07-31T04:24:24Z",
+  "note": "make test-blaster-bank-08-nix Valid ~432s. Direct: OCCURS 2 + COUNT-style dual account inputs + COUNT-style attacker asset + Isolation A counts residual. formal-methods only.",
+  "formalMethodsOnly": true,
+  "logPath": "SCRATCH/bank08-occurs2/run.log"
+}
