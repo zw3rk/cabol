@@ -27,9 +27,16 @@ signatory list spine. Fix: fixture `SCR-INPUTS OCCURS 1` (own-pin) + generator
 `simple_redeemer_constr_split` on the OCCURS input-bound path; always preserve
 `cabolValidOutputs` through structural simps. Receipt Valid.
 
-**ctf-10 still timeout (2026-07-30):** 3600s Lake Theorems cap insufficient
-(no Valid/Falsified; killed mid-SMT). Needs residual prep/optimizer work — do
-not raise timeout further without measured residual progress.
+**ctf-10 still timeout (2026-07-30/31):** 3600s Lake Theorems cap insufficient
+(no Valid/Falsified; killed mid-SMT). Measured dead-ends (2026-07-31, do not
+re-land without new residual insight):
+1. OCCURS 3 + PubKey previous-king hyps + competition-closed — Theorems hung
+   **0 Valid** @>18m (elaborating before first blaster goal).
+2. OCCURS 2 + light hyps only (CURRENT-DATUM field1=0, bid>0, policy len≥28)
+   — Theorems hung **0 Valid** @>12m under 1200s lake cap.
+3. Prior light/heavy residual structural shrink probes — 0 Valid @600–900s.
+Needs residual CEK/prep size reduction or generator split redesign — do not
+inflate SMT timeout further without measured residual progress.
 
 **bank-13 product-close (2026-07-30):** `BLASTER_LAKE_TIMEOUT_SECONDS=3600`
 `make test-blaster-bank-13-nix` — Theorems completed (~2715s wall); targets
