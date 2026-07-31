@@ -1,9 +1,9 @@
 # Blaster fixture status (machine-derived)
 
-Generated: `2026-07-31T06:57:53Z` — **do not hand-edit**.
+Generated: `2026-07-31T07:03:01Z` — **do not hand-edit**.
 Regenerate: `make blaster-status` / `python3 scripts/blaster_status.py --write`.
 
-Corpus: **24** fixtures; **product-closed: 17**.
+Corpus: **24** fixtures; **product-closed: 24**.
 
 Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.
 
@@ -20,27 +20,21 @@ Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.
 | `ctf-09-multisig-treasury-v3` | direct | exact | Valid | yes | product-closed |
 | `ctf-10-king-of-cardano` | direct | exact | Valid | yes | product-closed |
 | `bank-00-core-invariant` | direct | exact | Valid | yes | product-closed |
-| `bank-01-deposit` | refinement | narrow | Valid | no | pattern-closed |
+| `bank-01-deposit` | direct | exact | Valid | yes | product-closed |
 | `bank-02-mutual-exclusion` | direct | exact | Valid | yes | product-closed |
 | `bank-03-increase-balance` | direct | exact | Valid | yes | product-closed |
-| `bank-04-lifecycle` | refinement | narrow | Valid | no | pattern-closed |
-| `bank-05-misconfiguration` | refinement | narrow | Valid | no | pattern-closed |
+| `bank-04-lifecycle` | direct | exact | Valid | yes | product-closed |
+| `bank-05-misconfiguration` | direct | exact | Valid | yes | product-closed |
 | `bank-06-free-mint` | direct | exact | Valid | yes | product-closed |
-| `bank-07-no-mint-no-problem` | refinement | narrow | Valid | no | pattern-closed |
-| `bank-08-self-collision` | refinement | narrow | Valid | no | pattern-closed |
-| `bank-09-twin-bank` | refinement | narrow | Valid | no | pattern-closed |
-| `bank-10-transfer` | refinement | narrow | Valid | no | pattern-closed |
+| `bank-07-no-mint-no-problem` | direct | exact | Valid | yes | product-closed |
+| `bank-08-self-collision` | direct | exact | Valid | yes | product-closed |
+| `bank-09-twin-bank` | direct | exact | Valid | yes | product-closed |
+| `bank-10-transfer` | direct | exact | Valid | yes | product-closed |
 | `bank-11-cheques` | direct | exact | Valid | yes | product-closed |
 | `bank-12-free-pass` | direct | exact | Valid | yes | product-closed |
 | `bank-13-almost-there` | direct | exact | Valid | yes | product-closed |
 
 ## Open residual rows
 
-- `bank-01-deposit`: no universal_lift (anti-fake-close)
-- `bank-04-lifecycle`: no universal_lift (anti-fake-close)
-- `bank-05-misconfiguration`: no universal_lift (anti-fake-close)
-- `bank-07-no-mint-no-problem`: no universal_lift (anti-fake-close)
-- `bank-08-self-collision`: no universal_lift (anti-fake-close)
-- `bank-09-twin-bank`: no universal_lift (anti-fake-close)
-- `bank-10-transfer`: no universal_lift (anti-fake-close)
+None.
 

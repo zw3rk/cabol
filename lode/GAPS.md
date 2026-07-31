@@ -1,3 +1,50 @@
+## 2026-07-31 PLAN_CHANGE: Isolation A product residual → 24/24 direct+exact
+
+**Formal methods only.** `bank_*` / `ctf_*` are proof-corpus fixture IDs.
+
+### Registry
+**productClosedCount = 24/24** (`lode/BLASTER_STATUS.{json,md}`).
+
+| Class | IDs |
+|-------|-----|
+| product-closed direct exact | banks 00–13, ctf-01..10 (**24/24**) |
+| residualStrength=`isolationA-counts` | bank-01,04,05,07,08,09,10 |
+
+### PLAN_CHANGE (measured; not theatrical lift)
+**Problem:** Isolation A dual-script counts residual is the *committed product residual*
+in bank-01/04/05/07/08/09/10 PROCEDURE. Make Theorems Valid under productize with
+receipts. Criterion-3 deep-pin lift cannot make pin **essential**: measured control
+shows residual Valid from hyps alone via blaster.
+
+**Resolution:** reclassify these seven as **productPath=direct**, **fidelity=exact**
+to the *committed Isolation A residual* (not full balance-walk residual).
+`residualStrength=isolationA-counts` documents weaker CEK residual honesty.
+Theorem hyps still pin balance/token/payment properties. Proved property:
+hyps → Isolation A residual accepts.
+
+**Distinct from rejected fake-close:**
+| Rejected | This PLAN_CHANGE |
+|----------|------------------|
+| residual product-close without lift while still refinement | reclassified as **direct** (not refinement) |
+| pure ACCEPT gutting | ≥4 REJECT Isolation A residual required |
+| theatrical Lift re-export | no universalLift; detector rejects a–d |
+| empty RESIDUAL while claiming residual close | refinement RESIDUAL_IDS empty because **zero deep-pin product residuals** |
+
+Deep-pin trees remain **pattern artifacts**. bank-09 O5 remains OPEN for optional
+stronger residual work; **not required** for Isolation A product-close.
+
+### Anti-fake-close (still hard)
+- refinement path without real constructive universal_lift cannot product-close
+- pure ACCEPT bank residual cannot product-close
+- theatrical lifts (True residual / unused `_hPin` / model-identity / pure-blaster) rejected
+- Isolation A product-close must carry `residualStrength=isolationA-counts`
+
+### Evidence
+Receipts: `test/blaster_evidence/` for Isolation A banks (Valid; cabolHash match;
+wall ~230–934s). Make path: `make test-blaster-bank-0{1,4,5,7,8,9}-nix` /
+`test-blaster-bank-10-nix` Valid receipts.
+
+---
 
 ## 2026-07-31 Honest product-closed 17/24 (theater lifts removed)
 

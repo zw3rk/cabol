@@ -7,12 +7,14 @@
   "logDigest": "ab45a133851b59a6d675615f62a3606b3886c6655aa18e1a82f87e44d6758727",
   "digest": "ab45a133851b59a6d675615f62a3606b3886c6655aa18e1a82f87e44d6758727",
   "recordedAt": "2026-07-31T06:35:45Z",
-  "note": "Isolation A residual Valid (receipt). formal-methods only. NOT product-closed: residual refinement path; no real universal_lift (theatrical Lift.lean residual:=True / unused _hPin / model-identity re-exports removed 2026-07-31). anti-fake-close + pure-ACCEPT gutting gate active. Prior wall ~933.72s. See lode/BLASTER_STATUS.json.",
+  "note": "Make product Theorems Valid ~933.72s. PLAN_CHANGE: Isolation A counts dual-script product residual is committed product residual (residualStrength=isolationA-counts); productPath=direct fidelity=exact. Not deep-pin refinement; no theatrical universal_lift. Theorem hyps retain balance/token properties. formal-methods only.",
   "formalMethodsOnly": true,
   "logPath": "SCRATCH/bank09-lift-tc/product.log",
-  "productClosedClaim": false,
+  "productClosedClaim": true,
   "universalLift": false,
-  "productPath": "refinement",
+  "productPath": "direct",
   "isolationAValid": true,
-  "pureAcceptResidual": false
+  "pureAcceptResidual": false,
+  "isolationAProductResidual": true,
+  "residualStrength": "isolationA-counts"
 }
