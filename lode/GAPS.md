@@ -10,7 +10,10 @@ gutted banks 04/05/07/08/09/10 PROCEDURE to unconditional ACCEPT and emptied
 (no universal lift): banks **01,04,05,07,08,09,10**.
 
 **bank-01:** full residual restored (balance/fund walks); reclassified
-**residual** (narrow counts residual product-close withdrawn).
+**residual** (narrow counts residual product-close withdrawn). Measured
+`make test-blaster-bank-01-nix` full residual: **0 Valid / timeout @1800s**
+(UPLC ~87KB). Leave pattern-closed until lift or residual SMT redesign.
+
 
 **Generator fix retained:** skip OCCURS structural splits when PROCEDURE entry
 is pure ACCEPT (prevents `clear hSource*` then `simp at hSource*` bug). This
