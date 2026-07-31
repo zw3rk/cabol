@@ -34,9 +34,8 @@ STATUS_JSON = REPO / "lode" / "BLASTER_STATUS.json"
 STATUS_MD = REPO / "lode" / "BLASTER_STATUS.md"
 
 # Residual-heavy fixtures that need refinement path for product-close.
-# bank-01 is direct product path (Isolation A dual-script counts residual).
+# bank-01/04 use direct Isolation A (counts residual + OCCURS-2 where needed).
 RESIDUAL_IDS = {
-    "bank-04-lifecycle",
     "bank-05-misconfiguration",
     "bank-07-no-mint-no-problem",
     "bank-08-self-collision",
@@ -50,6 +49,7 @@ DIRECT_IDS = {
     "bank-01-deposit",
     "bank-02-mutual-exclusion",
     "bank-03-increase-balance",
+    "bank-04-lifecycle",
     "bank-06-free-mint",
     "bank-11-cheques",
     "bank-12-free-pass",
@@ -67,7 +67,6 @@ DIRECT_IDS = {
 }
 
 DEEP_PIN_BANK = {
-    "bank-04-lifecycle": "04",
     "bank-05-misconfiguration": "05",
     "bank-07-no-mint-no-problem": "07",
     "bank-08-self-collision": "08",

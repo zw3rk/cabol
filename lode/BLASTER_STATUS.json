@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-07-31T03:46:32Z",
+  "generatedAt": "2026-07-31T03:51:30Z",
   "corpusSize": 24,
-  "productClosedCount": 18,
+  "productClosedCount": 19,
   "fixtures": [
     {
       "id": "ctf-01-sell-nft",
@@ -231,27 +231,23 @@
     {
       "id": "bank-04-lifecycle",
       "cabol": "test/contracts/bank_04_lifecycle_forged_account_defect.cabol",
-      "cabolHash": "a8d7c7150dd84d580da0bdd7fad0c6250dbb409edd45d609e3f590d7c2615140",
-      "productPath": "refinement",
-      "fidelity": "narrow",
-      "result": "not-run",
-      "productClosed": false,
-      "status": "pattern-closed",
+      "cabolHash": "a72b8d526d6a1f0ea14072b88606b0489d7c76e576692aad2002ec1aef5d9368",
+      "productPath": "direct",
+      "fidelity": "exact",
+      "result": "Valid",
+      "productClosed": true,
+      "status": "product-closed",
       "universalLift": false,
       "vacuousModel": false,
-      "pinHash": "174723fcbaf930cdd8db8d5d10dded6393612f9e483d8a84cde2d57c0dc1e8c2",
-      "wallClockSeconds": null,
-      "evidenceDigest": null,
-      "openReasons": [
-        "no universal_lift (anti-fake-close)",
-        "result=not-run",
-        "no evidence digest"
-      ]
+      "pinHash": null,
+      "wallClockSeconds": 230.19,
+      "evidenceDigest": "35a133dca63742dbb94898b32dda63aaf51e4a336d3c6f1f578ccff961f4887d",
+      "openReasons": []
     },
     {
       "id": "bank-05-misconfiguration",
       "cabol": "test/contracts/bank_05_misconfiguration_fake_config_defect.cabol",
-      "cabolHash": "51859def69358b4728f86104c0b81da70fa987663647c4339ae0ff7fedb829df",
+      "cabolHash": "62fa36323e89f7e1212c3a0604bfd5348b14251c205a50cb2a8aba67e4b522f9",
       "productPath": "refinement",
       "fidelity": "narrow",
       "result": "not-run",
@@ -287,7 +283,7 @@
     {
       "id": "bank-07-no-mint-no-problem",
       "cabol": "test/contracts/bank_07_no_mint_no_problem_token_escape_defect.cabol",
-      "cabolHash": "62b2cd797d8c1d6dd54f4d1ca8ed2e327514b9a135a88fb43025cf7a206fbfc5",
+      "cabolHash": "943ef6eb002c1a6689eaaa35a2eb5cadabf42b28a315add7c1b96bb5be95d51a",
       "productPath": "refinement",
       "fidelity": "narrow",
       "result": "not-run",
