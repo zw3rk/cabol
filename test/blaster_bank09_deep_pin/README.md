@@ -1,9 +1,7 @@
 # bank-09 deep-pin Valid pattern
 
-**Status:** pattern deep-pin artifact only. Product-close for bank-09 is
-**direct+exact** on Isolation A counts product residual (Make Theorems Valid
-receipt) — see `lode/BLASTER_STATUS.md`. This tree is optional stronger residual
-/ O5 research; **not** required for product-close.
+**Status:** pattern-closed only (preferred first Obligations→model refinement
+candidate). **Not** product-closed / Make-wired.
 
 1. PinnedConversion — twin-bank structure-concrete (2 bank ins, ASCII policy asset A)
 2. PreparedDeep — #prep_uplc bank09DeepPinnedSpendingInputs fuel 10000
