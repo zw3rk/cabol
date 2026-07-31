@@ -35,6 +35,8 @@ fake-close).
 **bank-09 Phase D leave:** hyps→model proved; pinned→original OPEN after
 measured O5 fails (O5.1, O5.1b, O5.8). Isolation A re-smoke Valid is **not**
 the lift. Leave pattern-closed; do not product-wire deep pin.
+**O5.1c FAIL (Isolation A free balAfter pin-kernel):** SMT sort-mismatch
+EXIT 1 (~5s); not Valid; still no universal lift.
 
 **Generator fix retained:** skip OCCURS structural splits when PROCEDURE entry
 is pure ACCEPT. Does not authorize gutting fixtures to ACCEPT.
