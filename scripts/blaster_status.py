@@ -77,6 +77,12 @@ DIRECT_IDS = {
 # Fixture erosion floor: residual banks must retain defect-bearing PROCEDURE content.
 # Isolation A counts-only gutting still has ≥4 REJECT and passes pure-ACCEPT gate.
 FIXTURE_EROSION = {
+    # min_reject floors block Isolation A counts-only gutting (typically 4 REJECT).
+    "bank-01-deposit": {"min_reject": 5, "required_substrings": []},
+    "bank-04-lifecycle": {"min_reject": 5, "required_substrings": []},
+    "bank-05-misconfiguration": {"min_reject": 5, "required_substrings": []},
+    "bank-07-no-mint-no-problem": {"min_reject": 5, "required_substrings": []},
+    "bank-08-self-collision": {"min_reject": 5, "required_substrings": []},
     "bank-09-twin-bank": {
         "min_reject": 8,
         "required_substrings": [
@@ -88,6 +94,7 @@ FIXTURE_EROSION = {
             "account balance went negative",
         ],
     },
+    "bank-10-transfer": {"min_reject": 5, "required_substrings": []},
 }
 
 
@@ -758,7 +765,7 @@ def self_test() -> int:
         for s in spec["required_substrings"]:
             if s not in body and s not in cabol.read_text(encoding="utf-8"):
                 die(f"fixture erosion: {rid} missing required content {s!r}")
-    print("ok: fixture erosion floor (bank-09 full residual content)")
+    print("ok: fixture erosion floor (residual banks full residual content)")
 
     return 0
 
