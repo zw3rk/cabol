@@ -19,7 +19,13 @@ narrowing parents (same Path A). Isolation A Valid receipts **withdrawn** for al
 seven residual banks. productClosedCount remains 17/24 (directs only); residual
 rows `not-run` until product Valid + real lift.
 
-**Next:** A3 regenerate product artifacts (UPLC/CBOR/Obligations); A4 constructive
+
+**A5 measured (2026-08-02):** full residual bank-09 product smoke —
+Prepared+Obligations green; `CabolBlaster.Theorems` **timeout 3600s** (honest).
+Receipt `result=timeout`. Do **not** re-narrow. Next: constructive pin-essential
+lift / residual characterization on preserved workdir (Codex A4), not Isolation A gutting.
+
+**Next (post-timeout):** (UPLC/CBOR/Obligations); A4 constructive
 pin-essential lift; A5 `make test-blaster-bank-09-nix` fresh Valid receipt.
 
 ---

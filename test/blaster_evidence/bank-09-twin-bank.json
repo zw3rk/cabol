@@ -1,0 +1,18 @@
+{
+  "id": "bank-09-twin-bank",
+  "result": "timeout",
+  "cabol": "test/contracts/bank_09_twin_bank_double_satisfaction_defect.cabol",
+  "cabolHash": "51d529f559b48ab0e914eab068a50b1a3042fd88b64a879c3a6af28b08d6d241",
+  "wallClockSeconds": 3600,
+  "logDigest": "6b029acc85b23f323d9a434979901cf9b720cd487ed0783c719ad5535074fe66",
+  "digest": "6b029acc85b23f323d9a434979901cf9b720cd487ed0783c719ad5535074fe66",
+  "recordedAt": "2026-08-02T16:14:38Z",
+  "note": "Path A full residual product smoke: Prepared+Obligations Valid; CabolBlaster.Theorems timed out after BLASTER_LAKE_TIMEOUT_SECONDS=3600. Do not re-narrow fixture. formal-methods only. Workdir preserved for lift work.",
+  "formalMethodsOnly": true,
+  "logPath": "implementer/path-a-bank09/product-smoke.log",
+  "productClosedClaim": false,
+  "universalLift": false,
+  "productPath": "refinement",
+  "fullResidual": true,
+  "procedureRejectCount": 10
+}
