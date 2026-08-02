@@ -73,6 +73,24 @@ DIRECT_IDS = {
     "ctf-10-king-of-cardano",
 }
 
+
+# Fixture erosion floor: residual banks must retain defect-bearing PROCEDURE content.
+# Isolation A counts-only gutting still has ≥4 REJECT and passes pure-ACCEPT gate.
+FIXTURE_EROSION = {
+    "bank-09-twin-bank": {
+        "min_reject": 8,
+        "required_substrings": [
+            "sum-input-value-at-script",
+            "sum-output-value-at-script",
+            "read-input-datum-field-int",
+            "read-output-datum-field-int",
+            "count-tx-outputs-at-address-with-lovelace-at-least",
+            "account balance went negative",
+        ],
+    },
+}
+
+
 DEEP_PIN_BANK = {
     "bank-01-deposit": "01",
     "bank-04-lifecycle": "04",
@@ -620,14 +638,25 @@ def self_test() -> int:
     else:
         print("ok: bank-10 model non-vacuous (rebuilt)")
 
-    # Live residual deep-pins must not report theatrical universal_lift
+    # Live residual deep-pins: theatrical patterns must not pass analyze_lift_source.
+    # Real constructive lifts (detect_universal_lift True) are allowed and required
+    # for residual product-close (Path A).
     for num in ("01", "04", "05", "07", "08", "09", "10"):
-        if detect_universal_lift(num):
-            die(
-                f"theatrical live lift still detected for bank-{num} "
-                "(delete/fail-closed fake Lift.lean; O5 not landed)"
-            )
-    print("ok: residual banks 01/04/05/07/08/09/10 have no theatrical universal_lift")
+        d = deep_pin_dir(num)
+        for name in ("Lift.lean", "Refinement.lean", "UniversalLift.lean"):
+            p = d / name
+            if not p.is_file():
+                continue
+            raw = p.read_text(encoding="utf-8")
+            text = strip_lean_comments(raw)
+            if residual_def_is_true(text) or residual_def_is_model_identity(text):
+                if "pinned_to_original" in text or "universal_lift" in text:
+                    die(f"theatrical residual def in bank-{num} {name}")
+            if re.search(r"\(_\w*[Pp]in\w*\s*:", text) and re.search(
+                r"pinned_to_original|universal_lift", text, re.I
+            ):
+                die(f"theatrical unused _hPin lift in bank-{num} {name}")
+    print("ok: residual banks 01/04/05/07/08/09/10 have no theatrical lift patterns")
 
     # Anti-fake-close: residual without lift cannot product-close
     reg = build_registry()
@@ -709,15 +738,28 @@ def self_test() -> int:
         if row["productClosed"] and not row.get("universalLift"):
             die(f"anti-fake-close: {rid} productClosed without universal_lift")
         if row["productPath"] != "refinement":
-            die(f"residual {rid} must be productPath=refinement until lift (got {row['productPath']})")
-        if row["productClosed"]:
-            die(f"residual {rid} productClosed without real lift (Phase D leave)")
-    print("ok: residual set locked (7 banks; no empty-set fake-close)")
+            die(f"residual {rid} must be productPath=refinement until real lift (got {row['productPath']})")
+        # productClosed allowed only with universalLift (checked above)
+    print("ok: residual set locked (7 banks; product-close only with real universal_lift)")
 
     # Drift: pin hash stable for bank-09 when pin exists
     b09 = next(r for r in reg["fixtures"] if r["id"] == "bank-09-twin-bank")
     if b09.get("pinHash"):
         print(f"ok: bank-09 pinHash={b09['pinHash'][:12]}…")
+
+    # Fixture erosion floor (Path A): bank-09 full residual content must remain
+    for rid, spec in FIXTURE_EROSION.items():
+        row = next(r for r in reg["fixtures"] if r["id"] == rid)
+        cabol = REPO / row["cabol"]
+        body = procedure_body(cabol) if cabol.is_file() else ""
+        nrej = procedure_reject_count(cabol)
+        if nrej < spec["min_reject"]:
+            die(f"fixture erosion: {rid} REJECT count {nrej} < {spec['min_reject']}")
+        for s in spec["required_substrings"]:
+            if s not in body and s not in cabol.read_text(encoding="utf-8"):
+                die(f"fixture erosion: {rid} missing required content {s!r}")
+    print("ok: fixture erosion floor (bank-09 full residual content)")
+
     return 0
 
 

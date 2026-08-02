@@ -1,3 +1,23 @@
+## 2026-08-02 Path A start: restore bank-09 full residual (Opus+Codex)
+
+**Formal methods only.** Dual review (Opus + gpt-5.6-sol): Path A required;
+Path B (bless Isolation A) rejected as laundering fixture gutting.
+
+**A1 done:** restored `bank_09_twin_bank_double_satisfaction_defect.cabol` from
+`c70a3647^` (10 REJECTs, OCCURS 3, token/balance/attacker residual). Compiles.
+**A2 done:** withdrew Isolation A receipt `test/blaster_evidence/bank-09-twin-bank.json`
+(stale hash). bank-09 status `not-run`, residual set locked, productClosed 17/24
+for remaining directs (bank-09 no longer counted as Isolation A Valid evidence).
+
+**Codex correction:** do not manufacture a stronger deep model solely to make
+hyps-alone control fail; derive model from pin/residual; lift must not re-export
+generated Theorems.
+
+**Next:** A3 regenerate product artifacts (UPLC/CBOR/Obligations); A4 constructive
+pin-essential lift; A5 `make test-blaster-bank-09-nix` fresh Valid receipt.
+
+---
+
 
 ## 2026-07-31 Honest product-closed 17/24 (theater lifts removed)
 
