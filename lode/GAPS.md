@@ -13,6 +13,12 @@ for remaining directs (bank-09 no longer counted as Isolation A Valid evidence).
 hyps-alone control fail; derive model from pin/residual; lift must not re-export
 generated Theorems.
 
+
+**A1 bulk:** restored residual banks 01,04,05,07,08,10 from their OCCURS-2 COUNT
+narrowing parents (same Path A). Isolation A Valid receipts **withdrawn** for all
+seven residual banks. productClosedCount remains 17/24 (directs only); residual
+rows `not-run` until product Valid + real lift.
+
 **Next:** A3 regenerate product artifacts (UPLC/CBOR/Obligations); A4 constructive
 pin-essential lift; A5 `make test-blaster-bank-09-nix` fresh Valid receipt.
 

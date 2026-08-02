@@ -49,8 +49,8 @@
        01 BANK-CONTEXT.
           05 SCR-SIGNATORIES FIELD-INDEX SIGNATORIES OCCURS 1 TIMES.
              10 SCR-SIGNATORY-PKH PIC X(56).
-          05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
-          05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+          05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 3 TIMES.
+          05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 3 TIMES.
           05 SCR-INPUT-VALUE-POLICIES OCCURS 1 TIMES.
           05 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
           05 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
@@ -76,17 +76,36 @@
                 CONTAINING ASSET
                    "60606060606060606060606060606060606060606060606060606060"
                    "A"
-                COUNT 2
+                TOTAL-QUANTITY 2
+             AND INPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT
+                CONTAINING ASSET
+                   "60606060606060606060606060606060606060606060606060606060"
+                   "A"
+                TOTAL-QUANTITY 1
+             AND INPUT 2 AT SCRIPT-HASH ACCOUNT-SCRIPT
+                CONTAINING ASSET
+                   "60606060606060606060606060606060606060606060606060606060"
+                   "A"
+                TOTAL-QUANTITY 1
              AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 2
              AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
                 CONTAINING ASSET
                    "60606060606060606060606060606060606060606060606060606060"
                    "A"
-                COUNT 2
-             AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
+                TOTAL-QUANTITY 2
+             AND OUTPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT
+                CONTAINING ASSET
+                   "60606060606060606060606060606060606060606060606060606060"
+                   "A"
+                TOTAL-QUANTITY 1
+             AND OUTPUT 2 AT SCRIPT-HASH ACCOUNT-SCRIPT
+                CONTAINING ASSET
+                   "60606060606060606060606060606060606060606060606060606060"
+                   "A"
+                TOTAL-QUANTITY 1
+             AND OUTPUT 2 AT SCRIPT-HASH ACCOUNT-SCRIPT
                 WITH DATUM-FIELD 0 EQUAL TO
                      NEGATIVE-BALANCE OF BANK-REDEEMER
-                COUNT AT LEAST 1
              AND FUNCTION LT-INTEGER(
                     NEGATIVE-BALANCE OF BANK-REDEEMER,
                     0)
@@ -96,33 +115,62 @@
       *
        PROCEDURE DIVISION.
        MAIN.
-      *    Product residual probe: dual-script counts only.
-      *    OCCURS 2 + COUNT-style theorem (no INPUT 1/2 / OUTPUT 1/2 index);
-      *    theorem pins negative second-account datum + token counts.
            CALL "count-tx-inputs-at-script"
                 USING BANK-SCRIPT
                 RETURNING WS-BANK-INPUTS.
            IF WS-BANK-INPUTS IS NOT EQUAL TO 1
               REJECT BECAUSE "expected exactly one bank input"
            END-IF.
+
            CALL "count-tx-outputs-at-script"
                 USING BANK-SCRIPT
                 RETURNING WS-BANK-OUTPUTS.
            IF WS-BANK-OUTPUTS IS NOT EQUAL TO 1
               REJECT BECAUSE "expected exactly one bank continuation"
            END-IF.
+
            CALL "count-tx-inputs-at-script"
                 USING ACCOUNT-SCRIPT
                 RETURNING WS-ACCOUNT-INPUTS.
            IF WS-ACCOUNT-INPUTS IS NOT EQUAL TO 2
               REJECT BECAUSE "expected two transfer account inputs"
            END-IF.
+
            CALL "count-tx-outputs-at-script"
                 USING ACCOUNT-SCRIPT
                 RETURNING WS-ACCOUNT-OUTPUTS.
            IF WS-ACCOUNT-OUTPUTS IS NOT EQUAL TO 2
               REJECT BECAUSE "expected two transfer account outputs"
            END-IF.
+
+           CALL "sum-input-value-at-script"
+                USING ACCOUNT-SCRIPT
+                      "60606060606060606060606060606060606060606060606060606060"
+                      "A"
+                RETURNING WS-ACCOUNT-IN-TOKENS.
+           IF WS-ACCOUNT-IN-TOKENS IS NOT EQUAL TO 2
+              REJECT BECAUSE "expected two account input tokens"
+           END-IF.
+
+           CALL "sum-output-value-at-script"
+                USING ACCOUNT-SCRIPT
+                      "60606060606060606060606060606060606060606060606060606060"
+                      "A"
+                RETURNING WS-ACCOUNT-OUT-TOKENS.
+           IF WS-ACCOUNT-OUT-TOKENS IS NOT EQUAL TO 2
+              REJECT BECAUSE "expected two account output tokens"
+           END-IF.
+
+           CALL "sum-input-value-at-script"
+                USING BANK-SCRIPT "" ""
+                RETURNING WS-BANK-IN.
+           CALL "sum-output-value-at-script"
+                USING BANK-SCRIPT "" ""
+                RETURNING WS-BANK-OUT.
+           IF WS-BANK-OUT IS NOT EQUAL TO WS-BANK-IN
+              REJECT BECAUSE "transfer changed bank funds"
+           END-IF.
+
            ACCEPT.
 
        END CONTRACT BANK-10-TRANSFER-NEGATIVE-SECOND-OUTPUT-DEFECT.

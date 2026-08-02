@@ -50,7 +50,7 @@
           05 WITHDRAWN-LOVELACE     PIC S9(18) USAGE LOVELACE.
        01 BANK-CONTEXT.
           05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
-          05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+          05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 3 TIMES.
       *
        VERIFICATION DIVISION.
        BLASTER SECTION.
@@ -72,9 +72,8 @@
              AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT COUNT 1
              AND OUTPUT 1 AT SCRIPT-HASH ACCOUNT-SCRIPT
                 WITH DATUM-FIELD 0 EQUAL TO 0
-             AND OUTPUTS AT ADDRESS ATTACKER-ADDRESS OF BANK-REDEEMER
+             AND OUTPUT 2 AT ADDRESS ATTACKER-ADDRESS OF BANK-REDEEMER
                 WITH LOVELACE AT LEAST WITHDRAWN-LOVELACE OF BANK-REDEEMER
-                COUNT AT LEAST 1
              AND FUNCTION EQ-INTEGER(
                     0,
                     FUNCTION ADD-INTEGER(
@@ -88,33 +87,58 @@
       *
        PROCEDURE DIVISION.
        MAIN.
-      *    Product residual probe (2026-07-31): dual-script counts only.
-      *    OCCURS 2 outputs + COUNT-style attacker payment (no OUTPUT 2 index).
-      *    Full residual hangs under OCCURS-3; theorem pins balance via EQ hyp.
            CALL "count-tx-inputs-at-script"
                 USING BANK-SCRIPT
                 RETURNING WS-BANK-INPUTS.
            IF WS-BANK-INPUTS IS NOT EQUAL TO 1
               REJECT BECAUSE "expected one bank input"
            END-IF.
+
            CALL "count-tx-outputs-at-script"
                 USING BANK-SCRIPT
                 RETURNING WS-BANK-OUTPUTS.
            IF WS-BANK-OUTPUTS IS NOT EQUAL TO 1
               REJECT BECAUSE "expected one bank continuation"
            END-IF.
+
            CALL "count-tx-inputs-at-script"
                 USING ACCOUNT-SCRIPT
                 RETURNING WS-ACCOUNT-INPUTS.
            IF WS-ACCOUNT-INPUTS IS NOT EQUAL TO 1
               REJECT BECAUSE "expected one account input"
            END-IF.
+
            CALL "count-tx-outputs-at-script"
                 USING ACCOUNT-SCRIPT
                 RETURNING WS-ACCOUNT-OUTPUTS.
            IF WS-ACCOUNT-OUTPUTS IS NOT EQUAL TO 1
               REJECT BECAUSE "expected one account continuation"
            END-IF.
+
+           CALL "sum-input-value-at-script"
+                USING BANK-SCRIPT "" ""
+                RETURNING WS-BANK-IN.
+           CALL "sum-output-value-at-script"
+                USING BANK-SCRIPT "" ""
+                RETURNING WS-BANK-OUT.
+           COMPUTE WS-FUND-DIFFERENCE = WS-BANK-OUT - WS-BANK-IN.
+
+           CALL "read-input-datum-field-int"
+                USING ACCOUNT-SCRIPT 0
+                RETURNING WS-ACCOUNT-IN-BAL.
+           CALL "read-output-datum-field-int"
+                USING ACCOUNT-SCRIPT 0
+                RETURNING WS-ACCOUNT-OUT-BAL.
+           COMPUTE WS-EXPECTED-BAL =
+                WS-ACCOUNT-IN-BAL + WS-FUND-DIFFERENCE.
+
+           IF WS-ACCOUNT-OUT-BAL IS NOT EQUAL TO WS-EXPECTED-BAL
+              REJECT BECAUSE "account balance transition mismatch"
+           END-IF.
+           IF WS-ACCOUNT-OUT-BAL < 0
+              REJECT BECAUSE "account balance cannot be negative"
+           END-IF.
+
            ACCEPT.
 
        END CONTRACT BANK-04-LIFECYCLE-FORGED-ACCOUNT-DEFECT.
