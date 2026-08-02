@@ -47,8 +47,8 @@
           05 ATTACKER-ADDRESS       USAGE DATA.
           05 WITHDRAWN-LOVELACE     PIC S9(18) USAGE LOVELACE.
        01 BANK-CONTEXT.
-          05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
-          05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+          05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 3 TIMES.
+          05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 3 TIMES.
           05 SCR-INPUT-VALUE-POLICIES OCCURS 1 TIMES.
           05 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
           05 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
@@ -93,33 +93,77 @@
       *
        PROCEDURE DIVISION.
        MAIN.
-      *    Product residual probe: dual-script counts only.
-      *    OCCURS 2 (was 3) + COUNT-style theorem already; theorem pins
-      *    twin bank inputs count 2, tokens, balAfter non-neg, payment.
            CALL "count-tx-inputs-at-script"
                 USING BANK-SCRIPT
                 RETURNING WS-BANK-INPUTS.
            IF WS-BANK-INPUTS < 1
               REJECT BECAUSE "expected bank input"
            END-IF.
+
            CALL "count-tx-outputs-at-script"
                 USING BANK-SCRIPT
                 RETURNING WS-BANK-OUTPUTS.
            IF WS-BANK-OUTPUTS IS NOT EQUAL TO 1
               REJECT BECAUSE "expected one bank continuation"
            END-IF.
+
            CALL "count-tx-inputs-at-script"
                 USING ACCOUNT-SCRIPT
                 RETURNING WS-ACCOUNT-INPUTS.
            IF WS-ACCOUNT-INPUTS IS NOT EQUAL TO 1
               REJECT BECAUSE "expected exactly one account input"
            END-IF.
+
            CALL "count-tx-outputs-at-script"
                 USING ACCOUNT-SCRIPT
                 RETURNING WS-ACCOUNT-OUTPUTS.
            IF WS-ACCOUNT-OUTPUTS IS NOT EQUAL TO 1
               REJECT BECAUSE "expected exactly one account output"
            END-IF.
+
+           CALL "sum-input-value-at-script"
+                USING ACCOUNT-SCRIPT
+                      "59595959595959595959595959595959595959595959595959595959"
+                      "A"
+                RETURNING WS-ACCOUNT-IN-TOKENS.
+           IF WS-ACCOUNT-IN-TOKENS < 1
+              REJECT BECAUSE "account input token missing"
+           END-IF.
+
+           CALL "sum-output-value-at-script"
+                USING ACCOUNT-SCRIPT
+                      "59595959595959595959595959595959595959595959595959595959"
+                      "A"
+                RETURNING WS-ACCOUNT-OUT-TOKENS.
+           IF WS-ACCOUNT-OUT-TOKENS < 1
+              REJECT BECAUSE "account output token missing"
+           END-IF.
+
+           CALL "read-input-datum-field-int"
+                USING ACCOUNT-SCRIPT 0
+                RETURNING WS-ACCOUNT-IN-BAL.
+           IF WS-ACCOUNT-IN-BAL IS NOT EQUAL TO ACCOUNT-BALANCE-BEFORE
+              REJECT BECAUSE "account input balance mismatch"
+           END-IF.
+
+           CALL "read-output-datum-field-int"
+                USING ACCOUNT-SCRIPT 0
+                RETURNING WS-ACCOUNT-OUT-BAL.
+           IF WS-ACCOUNT-OUT-BAL IS NOT EQUAL TO ACCOUNT-BALANCE-AFTER
+              REJECT BECAUSE "account output balance mismatch"
+           END-IF.
+           IF WS-ACCOUNT-OUT-BAL < 0
+              REJECT BECAUSE "account balance went negative"
+           END-IF.
+
+           CALL "count-tx-outputs-at-address-with-lovelace-at-least"
+                USING ATTACKER-ADDRESS
+                      WITHDRAWN-LOVELACE
+                RETURNING WS-ATTACKER-PAYMENTS.
+           IF WS-ATTACKER-PAYMENTS < 1
+              REJECT BECAUSE "withdrawal not paid to attacker"
+           END-IF.
+
            ACCEPT.
 
        END CONTRACT BANK-09-TWIN-BANK-DOUBLE-SATISFACTION-DEFECT.
