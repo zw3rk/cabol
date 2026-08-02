@@ -39,6 +39,13 @@
 > `test/blaster_bank{…}_deep_pin/`. Isolation A Valid is measured progress only.
 > Bank-09 O5 pinned→original OPEN — do not product-wire.
 >
+>
+> **Path A (2026-08-02, Opus+Codex dual review):** Isolation A residual was
+> unreverted fixture gutting. Restored full residuals for banks 01,04,05,07,08,09,10;
+> withdrew Isolation A Valid receipts. productClosedCount **17/24** (directs);
+> residual rows not-run until product Valid + real universal_lift. bank-09 full
+> residual product smoke in progress (Prepared/Obligations green; Theorems running).
+>
 > **Status registry (machine-derived):** `lode/BLASTER_STATUS.{json,md}` via
 > `make blaster-status` / `make test-blaster-status`. `productClosed` is derived
 > only (anti-fake-close: residual pins without universal lift cannot close;
