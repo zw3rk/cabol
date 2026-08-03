@@ -45,6 +45,34 @@ Leave pattern-closed; prefer generator single-prep composition over thrash.
   residualize structure the way second-prep PropSpecDeep does. Pattern
   path keeps `PreparedDeep` second prep in isolation.
 
+**A1/A2 post-cross-check probes (2026-08-03) — KILL free-leaf pin track:**
+
+Logs: `SCRATCH/bank09-arrangement/`; workdir modules under
+`SCRATCH/bank09-o5-retry/workdir/bank-09-twin-bank.blaster/CabolBlaster/`
+(`ResidualHead.lean`, `HardLemmaPilotSlim.lean`, `HardLemmaBlaster.lean`).
+
+| Probe | Result | Kill? |
+|-------|--------|-------|
+| A1.2 product `.exec` closed pin (0,0,1) | **Halt** | — |
+| A1.2 product `.exec` balAfter=−1 | **Error** | — |
+| A1.3 free-leaf residual head after `delta` composed + `dsimp` pin | `isSuccessful (product.prop ⟨concrete pin w/ free leaves⟩)` — residual body **opaque** | — |
+| A1.3 after `delta product.prop` | **Stable head:** `cabolRunDataListOpResidual 9776 [Frame.RightApplicationOfValue (IfThenElse…), huge CEK env dbi_*…]` | recorded |
+| A1 residual `@[simp]` bridges on that head | **all unused** — no material shrink | yes (same head ×3) |
+| A2.C-defeq composed.prop ↔ product.prop(pin) | **GREEN** (`HardLemmaPilotSlim`, no sorry) | — |
+| A2.P constructive free-leaf pin success | **no shrink**; same `cabolRunDataListOpResidual 9776` head; admit | yes |
+| A2.P blaster@600 free-leaf pin | **outer timeout 900s** (exit 124); no Valid/Falsified output | yes |
+
+**Go/no-go:** free-leaf product pin success / congruence-via-pin is **blocked**
+under current residual shape. Bank-09 stays **pattern-closed** (17/24).
+Do **not** scale 25-case obs enum or generator wire for pin-lift until a
+new residual cutpoint or helper family shrinks past `cabolRunDataListOpResidual
+9776`. Composition remains a valid definitional naming tool only.
+
+**Next (only if reopened):** new residual helpers for list-op residual at
+fuel 9776 with free Integer leaves; or generator-level arrangement on full
+G with post-cascade instrumentation (not unsplit Optimize proxy); or honest
+leave. Do not re-run free-leaf blaster without a new cutpoint.
+
 **A4 measured (2026-08-03):** Opus strategy (iii) prep-bridge blocked — co-host
 `PreparedDeep` + product prep **exit 134** (deep recursion). O4 product residual
 @ closed pin (0,0,1) **Valid** (blasterProven). O5.1d free leaves @ pin **timeout
