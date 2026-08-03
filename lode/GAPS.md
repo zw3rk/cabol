@@ -27,6 +27,24 @@ alone on full residual **timeout/hang 600s** elaborating `#prep_uplc` (not only
 co-host). Free leaves hang; only O4 closed-pin product residual Valid.
 Leave pattern-closed; prefer generator single-prep composition over thrash.
 
+**A4 gen composition (2026-08-03) GREEN (definitional bridge only):**
+- Generator: `Blaster_gen.prepared_composed_source` emits single-prep pin
+  composition (no second `#prep_uplc`); unit test
+  `generated_prepared_composed_source_single_prep_bridge`.
+- bank-09: `PinnedConversion` exports `bank09DeepPinnedCtx`; pin Term list =
+  `spendingInputs` pin (O5.2, definitional).
+- `PreparedComposed.lean`: `applied_bank_09_composed.prop/exec` :=
+  product residual at pin ctx; bridge theorems via `delta` + `Eq.refl`
+  (bare `rfl` hits maxRecDepth on huge `.exec`).
+- **Measured:** `lake build CabolBlaster.PreparedComposed` **Valid ~0.6s**
+  co-hosted with product Prepared (SCRATCH bank09-o5-retry workdir). No
+  second prep; no exit 134.
+- **Still OPEN:** free-leaf product residual Halt (O5.1 hang); universal
+  lift; product Theorems Valid. Composition only makes
+  `product.prop (pinCtx) = composed.prop` definitional — does **not**
+  residualize structure the way second-prep PropSpecDeep does. Pattern
+  path keeps `PreparedDeep` second prep in isolation.
+
 **A4 measured (2026-08-03):** Opus strategy (iii) prep-bridge blocked — co-host
 `PreparedDeep` + product prep **exit 134** (deep recursion). O4 product residual
 @ closed pin (0,0,1) **Valid** (blasterProven). O5.1d free leaves @ pin **timeout

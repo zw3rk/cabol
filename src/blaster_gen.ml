@@ -14863,6 +14863,182 @@ let prepared_source_with_prep_fuel ~prep_fuel ~program ~artifact_hex =
 let prepared_source ~program ~artifact_hex =
   prepared_source_with_prep_fuel ~prep_fuel:10000 ~program ~artifact_hex
 
+(** Extract binder names from a Lean binder string for theorem LHS apps.
+
+    Handles simple forms like
+      "(a b : Integer) (base : ScriptContext)"
+    → "a b base"
+    and already-bare argument lists ("a b base" → unchanged).
+    Not a full Lean parser — good enough for generator-emitted binders. *)
+let strip_binder_types (binders : string) : string =
+  let s = String.trim binders in
+  if s = "" then ""
+  else if not (String.contains s ':') then s
+  else
+    (* Split on ") (" group boundaries, strip types after ':' *)
+    let groups =
+      s
+      |> String.split_on_char ')'
+      |> List.filter_map (fun g ->
+           let g = String.trim g in
+           let g =
+             if String.length g > 0 && g.[0] = '(' then
+               String.sub g 1 (String.length g - 1)
+             else g
+           in
+           let g = String.trim g in
+           if g = "" then None else Some g)
+    in
+    let names =
+      List.concat_map
+        (fun g ->
+          match String.split_on_char ':' g with
+          | [] -> []
+          | names_part :: _ ->
+              names_part
+              |> String.split_on_char ' '
+              |> List.filter (fun n -> String.trim n <> ""))
+        groups
+    in
+    String.concat " " names
+
+(** Single-prep pin composition (Opus A4 prep-bridge).
+
+    Emits a Lean module that defines a *composed* residual as the product
+    residual applied at a pin context — **no second `#prep_uplc`**.
+
+    Given product `#prep_uplc applied_X … spendingInputs fuel` and a pin
+    context builder `pinCtx : α₁ → … → αₙ → ScriptContext` such that
+    `pinInputs … = spendingInputs (pinCtx …)` (O5.2-style, usually `rfl`),
+    the generated defs satisfy definitionally:
+
+      composed.prop args = product.prop (pinCtx args)
+      composed.exec args = product.exec (pinCtx args)
+
+    so the product↔pin residual bridge is `rfl` without co-hosting a second
+    specialized prep (which hangs on full residual / productize PreProcess).
+
+    [deep_binders] is the full binder string, e.g.
+      "(balBefore balAfter withdrawn : Integer) (base : ScriptContext)".
+    [pin_ctx_app] is the full pin-context application, e.g.
+      "bank09DeepPinnedCtx balBefore balAfter withdrawn base".
+    [composed_name] defaults to ["applied_" ^ id ^ "_composed"] when None.
+*)
+let prepared_composed_source
+      ?(composed_name : string option)
+      ~program
+      ~deep_binders
+      ~pin_ctx_app
+      ~prep_fuel
+      () =
+  validate_theorem_generation program;
+  let contract_id = program.identification.node.contract_id in
+  let product_applied = "applied_" ^ lower_lean_name contract_id in
+  let composed =
+    match composed_name with
+    | Some n -> n
+    | None -> product_applied ^ "_composed"
+  in
+  let arg_names = strip_binder_types deep_binders in
+  Printf.sprintf
+    {|import Blaster
+import PlutusCore.Data
+import PlutusCore.UPLC
+import PlutusCore.UPLC.Utils
+import CardanoLedgerApi.V3
+import CabolBlaster.Prepared
+import CabolBlaster.PinnedConversion
+
+open CardanoLedgerApi.V3
+open PlutusCore.Data (Data)
+open PlutusCore.UPLC.Utils
+
+/-!
+# Single-prep pin composition (no second `#prep_uplc`)
+
+Product residual is prepared once in `Prepared.lean` via
+`#prep_uplc %s … spendingInputs %d`.
+
+This module defines a *composed* deep residual as the product residual
+evaluated at a structure-concrete pin context. Definitional equalities:
+
+  %s.prop args = %s.prop (pinCtx args)
+  %s.exec args = %s.exec (pinCtx args)
+
+so the product↔pin residual bridge is `rfl` (see O5.2: pin Term list =
+`spendingInputs` pin ctx). Does **not** re-run specialized CEK prep under
+the pin conversion fun — that second prep co-hosts poorly with productize
+PreProcess (measured exit 134 / hang on full residual).
+
+Pattern residualization (structure collapse at prep time for PropSpecDeep)
+still uses a separate second-prep `PreparedDeep` in isolation workdirs.
+Composition is the product-side lift/bridge path.
+-/
+
+set_option maxHeartbeats 40000000
+
+namespace %s
+
+/-- Composed deep residual: product `.prop` at pin context. -/
+noncomputable def prop %s :=
+  %s.prop (%s)
+
+/-- Composed deep exec: product `.exec` at pin context. -/
+noncomputable def exec %s :=
+  %s.exec (%s)
+
+end %s
+
+/-- Same fuel budget as product prep (composition does not re-prepare). -/
+def cabolBlasterPrepFuelComposed : Nat := %d
+
+/-- Definitional bridge: composed prop = product prop at pin.
+
+    Use `delta` (not bare `rfl`) so Lean does not reduce the huge product
+    residual/exec body while proving the composition identity. -/
+theorem %s_prop_eq_product_at_pin %s :
+    %s.prop %s =
+      %s.prop (%s) := by
+  delta %s.prop
+  exact Eq.refl _
+
+/-- Definitional bridge: composed exec = product exec at pin. -/
+theorem %s_exec_eq_product_at_pin %s :
+    %s.exec %s =
+      %s.exec (%s) := by
+  delta %s.exec
+  exact Eq.refl _
+|}
+    product_applied
+    prep_fuel
+    composed
+    product_applied
+    composed
+    product_applied
+    composed
+    deep_binders
+    product_applied
+    pin_ctx_app
+    deep_binders
+    product_applied
+    pin_ctx_app
+    composed
+    prep_fuel
+    composed
+    deep_binders
+    composed
+    arg_names
+    product_applied
+    pin_ctx_app
+    composed
+    composed
+    deep_binders
+    composed
+    arg_names
+    product_applied
+    pin_ctx_app
+    composed
+
 let obligations_source_with_prep_fuel ~prep_fuel:_ ~program ~artifact_hex:_ =
   validate_theorem_generation program;
   let theorem_diagnostics =

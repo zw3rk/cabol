@@ -18561,6 +18561,38 @@ let test_generated_prepared_source_warns_for_recursive_list_walker _ =
   assert_contains prepared
     "#prep_uplc applied_blaster_theorem_test blaster_theorem_testObligationValidator spendingInputs 10000"
 
+let test_generated_prepared_composed_source_single_prep_bridge _ =
+  let program = parse (base_contract spending_theorem) in
+  let composed =
+    Cabol_blaster.Blaster_gen.prepared_composed_source
+      ~program
+      ~deep_binders:
+        "(balBefore balAfter withdrawn : Integer) (base : ScriptContext)"
+      ~pin_ctx_app:"bank09DeepPinnedCtx balBefore balAfter withdrawn base"
+      ~prep_fuel:10000
+      ()
+  in
+  (* No second #prep_uplc command — single product prep + pin composition.
+     Module docs may mention `#prep_uplc` historically; the command form is
+     a line starting with `#prep_uplc`. *)
+  assert_not_contains composed "\n#prep_uplc ";
+  assert_contains composed "import CabolBlaster.Prepared";
+  assert_contains composed "import CabolBlaster.PinnedConversion";
+  assert_contains composed "namespace applied_blaster_theorem_test_composed";
+  assert_contains composed
+    "applied_blaster_theorem_test.prop (bank09DeepPinnedCtx balBefore balAfter withdrawn base)";
+  assert_contains composed
+    "applied_blaster_theorem_test.exec (bank09DeepPinnedCtx balBefore balAfter withdrawn base)";
+  assert_contains composed
+    "theorem applied_blaster_theorem_test_composed_prop_eq_product_at_pin";
+  assert_contains composed
+    "theorem applied_blaster_theorem_test_composed_exec_eq_product_at_pin";
+  assert_contains composed "delta applied_blaster_theorem_test_composed.prop";
+  assert_contains composed "delta applied_blaster_theorem_test_composed.exec";
+  assert_contains composed "exact Eq.refl _";
+  assert_contains composed "def cabolBlasterPrepFuelComposed : Nat := 10000";
+  assert_contains composed "Single-prep pin composition"
+
 let test_generated_spec_lowers_selected_utxo_and_placeholders _ =
   let program = parse minting_contract in
   let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
@@ -23465,6 +23497,8 @@ let suite =
       test_generated_readme_warns_for_recursive_list_walker;
     "generated_prepared_source_warns_for_recursive_list_walker" >::
       test_generated_prepared_source_warns_for_recursive_list_walker;
+    "generated_prepared_composed_source_single_prep_bridge" >::
+      test_generated_prepared_composed_source_single_prep_bridge;
     "generated_spec_lowers_selected_utxo_and_placeholders" >::
       test_generated_spec_lowers_selected_utxo_and_placeholders;
     "generated_mint_asset_count_at_least" >::

@@ -47,6 +47,7 @@ def _deep_pin_targets() -> list[Target]:
     files = (
         "PinnedConversion.lean",
         "PreparedDeep.lean",
+        "PreparedComposed.lean",  # optional single-prep pin composition (bank-09+)
         "PropSpecDeep.lean",
         "PropSpecDeepNC.lean",
         "TheoremsDeep.lean",
@@ -286,6 +287,7 @@ def main() -> int:
             optional_names = (
                 "PinnedConversion.lean",
                 "PreparedDeep.lean",
+                "PreparedComposed.lean",
                 "PropSpecDeepNC.lean",
                 "Refinement.lean",
             )

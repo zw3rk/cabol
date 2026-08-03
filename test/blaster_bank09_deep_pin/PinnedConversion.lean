@@ -75,10 +75,13 @@ abbrev bank09MkScriptIn
   { txInInfoOutRef := ref
     txInInfoResolved := bank09MkScriptOut sh value datum }
 
-/-- Twin-bank deep pin. Leaves: balBefore / balAfter / withdrawn only. -/
-abbrev bank09DeepPinnedSpendingInputs
+/-- Twin-bank pin ScriptContext. Leaves: balBefore / balAfter / withdrawn only.
+
+    Shared by deep-pin List Term conversion and single-prep composition
+    (`product.prop (bank09DeepPinnedCtx …)`). -/
+abbrev bank09DeepPinnedCtx
     (balBefore balAfter withdrawn : Integer)
-    (base : ScriptContext) : List Term :=
+    (base : ScriptContext) : ScriptContext :=
   let bankInDatum : Data := Data.Constr 0 []
   -- Twin bank inputs (same script, distinct refs) — the exploit shape.
   let bankIn0 :=
@@ -117,8 +120,12 @@ abbrev bank09DeepPinnedSpendingInputs
       txInfoOutputs := [out0, out1, out2]
       txInfoReferenceInputs := []
       txInfoFee := (1 : Integer) }
-  let pinnedCtx : ScriptContext :=
-    { scriptContextTxInfo := pinnedInfo
-      scriptContextRedeemer := redeemer
-      scriptContextScriptInfo := ScriptInfo.SpendingScript bank09BankInRef0 (some bankInDatum) }
-  [toTerm pinnedCtx]
+  { scriptContextTxInfo := pinnedInfo
+    scriptContextRedeemer := redeemer
+    scriptContextScriptInfo := ScriptInfo.SpendingScript bank09BankInRef0 (some bankInDatum) }
+
+/-- Twin-bank deep pin Term list = `spendingInputs` of the pin ctx (definitional). -/
+abbrev bank09DeepPinnedSpendingInputs
+    (balBefore balAfter withdrawn : Integer)
+    (base : ScriptContext) : List Term :=
+  spendingInputs (bank09DeepPinnedCtx balBefore balAfter withdrawn base)
