@@ -20,6 +20,13 @@ seven residual banks. productClosedCount remains 17/24 (directs only); residual
 rows `not-run` until product Valid + real lift.
 
 
+
+**A4 measured (2026-08-03):** Opus strategy (iii) prep-bridge blocked — co-host
+`PreparedDeep` + product prep **exit 134** (deep recursion). O4 product residual
+@ closed pin (0,0,1) **Valid** (blasterProven). O5.1d free leaves @ pin **timeout
+900s**. No universal_lift; bank-09 stays pattern-closed / product timeout.
+Next: arrangement enumeration (Opus) or obs-boundary expansion (Codex).
+
 **A5 measured (2026-08-02):** full residual bank-09 product smoke —
 Prepared+Obligations green; `CabolBlaster.Theorems` **timeout 3600s** (honest).
 Receipt `result=timeout`. Do **not** re-narrow. Next: constructive pin-essential
