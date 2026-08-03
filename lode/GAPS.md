@@ -21,6 +21,12 @@ rows `not-run` until product Valid + real lift.
 
 
 
+
+**A4+ O6 (2026-08-03):** Opus exec-level prep bridge blocked — `PreparedDeep`
+alone on full residual **timeout/hang 600s** elaborating `#prep_uplc` (not only
+co-host). Free leaves hang; only O4 closed-pin product residual Valid.
+Leave pattern-closed; prefer generator single-prep composition over thrash.
+
 **A4 measured (2026-08-03):** Opus strategy (iii) prep-bridge blocked — co-host
 `PreparedDeep` + product prep **exit 134** (deep recursion). O4 product residual
 @ closed pin (0,0,1) **Valid** (blasterProven). O5.1d free leaves @ pin **timeout
