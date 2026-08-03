@@ -73,6 +73,63 @@ fuel 9776 with free Integer leaves; or generator-level arrangement on full
 G with post-cascade instrumentation (not unsplit Optimize proxy); or honest
 leave. Do not re-run free-leaf blaster without a new cutpoint.
 
+---
+
+## Mode B residual engineering (2026-08-03) — partial progress
+
+Logs: `SCRATCH/bank09-arrangement/b1-args.log`, `b2-helpers2.log`.
+Modules (workdir): `ResidualArgs.lean`, `ResidualHelpers.lean`.
+
+### B1 — residual named (GREEN)
+
+Free-leaf product residual at pin after `delta` product.prop:
+
+| Arg | Value |
+|-----|--------|
+| fuel | **9776** (of 10000) |
+| op | **2** = **NullList** (`cabolRunDataListOpResidual` null case) |
+| xs | **`txInfoInputsToListData` of pin `txInfoInputs`** (3 concrete bank/bank/acct inputs; free Integers only in acct datum / values) |
+| stack | `IfThenElse` frame + `LeftApplicationToTerm (Integer 0).Delay` + large `dbi_*` env holding full pin `ScriptContext` as Data |
+
+Pin spines themselves: inputs/outputs **length 3** definitional; `txInfoInputsToListData` unfolds with Spec `cabolTxInfoInputsToListData_{cons,nil}`.
+
+### B2 — NullList helper (GREEN) + one CEK step (GREEN)
+
+Proved shape:
+
+```lean
+cabolRunDataListOpResidual fuel stack 2
+  (txInfoInputsToListData pin.txInfoInputs)
+= cabolContinueValue fuel stack (VCon (Bool false))
+```
+
+because pin inputs are non-empty. After applying this + `cabolContinueValue_eq`, free-leaf goal **leaves** `cabolRunDataListOpResidual 9776` and becomes:
+
+```
+match runSteps default
+  (State.Return [IfThenElse frame, …, ForceFrame]
+                (VCon (Bool false)))
+  9776
+with | Halt _ => True | _ => False
+```
+
+So NullList on inputs is **not** the permanent blocker; next head is **`runSteps` of Return(false) into the residual CEK stack**.
+
+### B3 — free-leaf success still OPEN
+
+Bounded residual simp after NullList does **not** finish to Halt under free Integer leaves. Next cutpoint work: reduce `runSteps` / IfThenElse on `Bool false` under the residual stack (likely input-count / null-branch control flow), then further list residuals on **outputs** / value maps.
+
+### Mode B go/no-go (updated)
+
+| Item | Status |
+|------|--------|
+| Name residual | **done** — NullList on pin inputs |
+| First helper family | **done** — null on inputs → false |
+| Free-leaf pin Halt | **still open** — stuck at `runSteps (Return false)` |
+| Product-close bank-09 | **still no** — leave pattern-closed until more CEK steps collapse |
+
+**Next Mode B step (if continuing):** CEK `runSteps`/`IfThenElse` lemmas for `Return (VCon false)` on the measured stack shape; expect the false branch of a null-check on inputs (inputs non-empty ⇒ “has inputs” path). Then re-trace residual head. Do **not** re-blaster free leaves until `runSteps` shrinks.
+
 **A4 measured (2026-08-03):** Opus strategy (iii) prep-bridge blocked — co-host
 `PreparedDeep` + product prep **exit 134** (deep recursion). O4 product residual
 @ closed pin (0,0,1) **Valid** (blasterProven). O5.1d free leaves @ pin **timeout
