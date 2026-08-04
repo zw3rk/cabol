@@ -270,6 +270,27 @@ Product fragment: `scripts/cabol_cek_ifbound_crush.lean.fragment`.
 toward symbolic model comparison; keep fuel-succ conversion for bare
 nat-literal fuels (`cabol_fuel_succ` pattern in P10Probe).
 
+**P11 partial (2026-08-04):** ForceFrame crush + drive past ifBound wall.
+
+| Metric | Value |
+|--------|-------|
+| Start (post-P10) | ~9669 Return ForceFrame |
+| After P11 drive | **~9486** (~180 CEK steps) |
+| Stack spine | ForceFrame → AddInteger[addInteger 1 1] → LessThanInteger → Const 1 |
+| V under ForceFrame | `ite` / `Decidable.rec` → branch `VDelay (Const 0) env` |
+| Decidable inst | nested `Bool.rec` after reducing `Data.equalsData` of two concrete script hashes |
+
+`cabol_crush_force` peels fuel+return and applies `force_delay` when V is
+already VDelay. When V is `ite` on script-hash `equalsData`, need the
+Decidable instance to reduce to `isTrue`/`isFalse` (equalsData is
+computable — `#eval` works; Meta reduction of nested Bool.rec/matcher
+still incomplete). Artifact: `scripts/cabol_cek_force_crush.lean.fragment`,
+workdir `ForceCrush.lean` / `P11Probe.lean`.
+
+**Next (P11b):** finish Decidable/Bool.rec reduction for equalsData guards
+so every ForceFrame→VDelay discharges; then peel AddInteger final ArgV +
+LessThanInteger evalBuiltin toward model comparison.
+
 
 ### Why this is the “works for all” track
 

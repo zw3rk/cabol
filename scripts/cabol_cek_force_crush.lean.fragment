@@ -1,0 +1,451 @@
+import Lean
+import PlutusCore.UPLC.CekMachine
+import PlutusCore.UPLC.CekValue
+import PlutusCore.UPLC.Term
+import PlutusCore.UPLC.Builtins
+import PlutusCore.Default
+
+/-!
+# Structural residual ForceFrame discharge
+
+Residual often lands at `runSteps (Return (ForceFrame :: s) V) n` where
+`V` is an `ite` that WHNFs to `VDelay`. Peeling via `simp [step]` leaves a
+stuck `match`. This tactic:
+1. Optionally peels fuel + `runSteps_return_succ` to expose `step (Return …)`
+2. WHNFs only V's head and applies `cabol_step_return_force_delay` /
+   `force_builtin_argq_*` by explicit rewrite + defeq type-hint.
+-/
+
+open Lean Meta Elab Tactic
+open PlutusCore.UPLC.CekMachine
+open PlutusCore.UPLC.CekValue
+open PlutusCore.UPLC.Term
+open PlutusCore.UPLC.Builtins
+open PlutusCore.Default (BuiltinSemanticsVariant)
+
+/-- Head/tail of `List.cons` (implicit type arg ok). -/
+def listConsHT? (e : Expr) : MetaM (Option (Expr × Expr)) := do
+  let e ← whnf e
+  unless e.isAppOf ``List.cons do return none
+  let args := e.getAppArgs
+  if args.size < 2 then return none
+  return some (args[args.size - 2]!, args[args.size - 1]!)
+
+def isForceFrame (e : Expr) : MetaM Bool := do
+  let e ← whnf e
+  pure (e.isAppOf ``Frame.ForceFrame || e.constName? == some ``Frame.ForceFrame)
+
+def isBoolTrue (e : Expr) : Bool :=
+  e.isAppOf ``Bool.true || e.constName? == some ``Bool.true
+
+def isBoolFalse (e : Expr) : Bool :=
+  e.isAppOf ``Bool.false || e.constName? == some ``Bool.false
+
+/-- Reduce every `Data.equalsData` sub-application (computable on concrete Data). -/
+partial def reduceEqualsDataApps (e : Expr) : MetaM Expr := do
+  match e with
+  | .app .. =>
+      let fn := e.getAppFn
+      let args := e.getAppArgs
+      if fn.constName? == some ``PlutusCore.Data.equalsData then
+        try
+          withTransparency .default <|
+            reduce e (explicitOnly := false) (skipTypes := true) (skipProofs := false)
+        catch _ => pure e
+      else
+        let fn' ← reduceEqualsDataApps fn
+        let args' ← args.mapM reduceEqualsDataApps
+        pure (mkAppN fn' args')
+  | .lam n d b info =>
+      pure (.lam n (← reduceEqualsDataApps d) (← reduceEqualsDataApps b) info)
+  | .forallE n d b info =>
+      pure (.forallE n (← reduceEqualsDataApps d) (← reduceEqualsDataApps b) info)
+  | .letE n t v b nd =>
+      pure (.letE n (← reduceEqualsDataApps t) (← reduceEqualsDataApps v)
+        (← reduceEqualsDataApps b) nd)
+  | .mdata m b => pure (.mdata m (← reduceEqualsDataApps b))
+  | .proj s i b => pure (.proj s i (← reduceEqualsDataApps b))
+  | _ => pure e
+
+/-- Reduce nested `Bool.rec onFalse onTrue b` when `b` is concrete. -/
+partial def reduceBoolRec (e : Expr) : MetaM Expr := do
+  let e ← whnf e.headBeta
+  if !e.isAppOf ``Bool.rec then return e
+  let args := e.getAppArgs
+  -- Bool.rec motive? onFalse onTrue b  — last three are f/t/b when motive present
+  if args.size < 3 then return e
+  let b := args[args.size - 1]!
+  let onTrue0 := args[args.size - 2]!
+  let onFalse0 := args[args.size - 3]!
+  -- Bottom-up: reduce nested Bool.rec branches first
+  let onTrue ← reduceBoolRec (← whnf onTrue0.headBeta)
+  let onFalse ← reduceBoolRec (← whnf onFalse0.headBeta)
+  let bW ← whnf (← reduceEqualsDataApps b)
+  if isBoolTrue bW then pure (← whnf onTrue.headBeta)
+  else if isBoolFalse bW then pure (← whnf onFalse.headBeta)
+  else do
+    let b2 ← reduceBoolRec bW
+    let b2 ← whnf b2
+    if isBoolTrue b2 then pure (← whnf onTrue.headBeta)
+    else if isBoolFalse b2 then pure (← whnf onFalse.headBeta)
+    else pure e
+
+/-- `Bool.decEq a b` → `isTrue` / `isFalse` for concrete bools. -/
+def reduceBoolDecEq (e : Expr) : MetaM (Option Expr) := do
+  let e ← whnf e
+  unless e.isAppOf ``Bool.decEq do return none
+  let args := e.getAppArgs
+  if args.size < 2 then return none
+  let a ← whnf args[args.size - 2]!
+  let b ← whnf args[args.size - 1]!
+  if (isBoolTrue a && isBoolTrue b) || (isBoolFalse a && isBoolFalse b) then
+    -- isTrue rfl — build via decide
+    try
+      let eq ← mkEq a b
+      some <$> mkDecideProof eq
+    catch _ =>
+      pure none
+  else if (isBoolTrue a && isBoolFalse b) || (isBoolFalse a && isBoolTrue b) then
+    try
+      let eq ← mkEq a b
+      let ne ← mkAppM ``Ne #[a, b]
+      let hne ← mkDecideProof ne
+      -- isFalse hne
+      some <$> mkAppM ``isFalse #[eq, hne]
+    catch _ => pure none
+  else pure none
+
+/-- Cheap reduction of residual V past `ite`/`dite`/`Decidable.rec`.
+    Never runs unbounded `Meta.reduce` on huge CekValues. -/
+def reduceCekValue (V : Expr) : MetaM Expr := do
+  let V1 ← whnf V
+  if V1.isAppOf ``CekValue.VDelay || V1.isAppOf ``CekValue.VBuiltin ||
+     V1.isAppOf ``CekValue.VCon || V1.isAppOf ``CekValue.VLam then
+    return V1
+  let n? := V1.getAppFn.constName?
+  if n? == some ``ite || n? == some ``dite then
+    let args := V1.getAppArgs
+    -- ite/dite : [α, c, inst, t, e]
+    if args.size ≥ 5 then
+      let c := args[args.size - 4]!
+      let t := args[args.size - 2]!
+      let e := args[args.size - 1]!
+      try
+        let cW ← whnf c
+        if cW.isAppOf ``Bool.true || cW.constName? == some ``Bool.true ||
+           cW.isAppOf ``True || cW.constName? == some ``True then
+          return (← whnf t)
+        if cW.isAppOf ``Bool.false || cW.constName? == some ``Bool.false ||
+           cW.isAppOf ``False || cW.constName? == some ``False then
+          return (← whnf e)
+        -- `decide p` form
+        if cW.isAppOf ``decide then
+          let p := cW.getAppArgs[cW.getAppArgs.size - 1]!
+          try
+            let pf ← mkDecideProof p
+            -- isTrue / isFalse
+            let pfW ← whnf pf
+            if pfW.isAppOf ``isTrue then return (← whnf t)
+            if pfW.isAppOf ``isFalse then return (← whnf e)
+            pure V1
+          catch _ => pure V1
+        else pure V1
+      catch _ => pure V1
+    else pure V1
+  else if V1.isAppOf ``Decidable.rec then
+    let args := V1.getAppArgs
+    -- rec motive t e inst   (or more type args)
+    if args.size ≥ 3 then
+      let tLam := args[args.size - 3]!
+      let eLam := args[args.size - 2]!
+      let inst0 := args[args.size - 1]!
+      -- Reduce ONLY the Decidable instance. Often stuck on
+      -- `match equalsData d1 d2 with …` — equalsData is computable on concrete Data.
+      let mut inst ← reduceEqualsDataApps inst0
+      inst ← whnf inst
+      -- Full reduce of the (now small) instance after equalsData → true/false
+      try
+        inst ← withTransparency .default <|
+          reduce inst (explicitOnly := false) (skipTypes := true) (skipProofs := false)
+      catch _ => pure ()
+      inst ← whnf inst
+      for _ in [:20] do
+        if inst.isAppOf ``isTrue || inst.isAppOf ``isFalse then break
+        if inst.isAppOf ``Bool.rec then
+          inst ← reduceBoolRec inst
+          continue
+        if let some d ← reduceBoolDecEq inst then
+          inst := d; continue
+        match (← reduceMatcher? inst) with
+        | .reduced e' => inst ← whnf e'; continue
+        | _ => pure ()
+        if let some e' ← unfoldDefinition? inst then
+          inst ← whnf e'
+          continue
+        let inst' ← withTransparency .all (whnf inst)
+        if inst' == inst then break
+        inst := inst'
+      inst ← whnf inst
+      if inst.isAppOf ``isTrue then
+        let ia := inst.getAppArgs
+        let prf := if ia.size ≥ 1 then ia[ia.size - 1]! else mkConst ``True.intro
+        return (← whnf (mkApp tLam prf))
+      else if inst.isAppOf ``isFalse then
+        let ia := inst.getAppArgs
+        if ia.size ≥ 1 then
+          return (← whnf (mkApp eLam ia[ia.size - 1]!))
+        else pure V1
+      else
+        logInfo m!"force: Decidable.rec inst head={inst.getAppFn.constName?} nargs={inst.getAppArgs.size} pp={(← ppExpr inst).pretty.take 300}"
+        pure V1
+    else pure V1
+  else
+    pure V1
+
+/-- `(stepApp?, returnApp, rest, V)` — stepApp is `some` when under `step`. -/
+partial def findForce (e : Expr) :
+    MetaM (Option (Option Expr × Expr × Expr × Expr)) := do
+  match e with
+  | .app .. =>
+      let fn := e.getAppFn
+      let args := e.getAppArgs
+      -- Prefer step (Return (ForceFrame::rest) V)
+      if fn.constName? == some ``step && args.size ≥ 2 then
+        let st ← whnf args[args.size - 1]!
+        if st.isAppOf ``State.Return then
+          let sa := st.getAppArgs
+          if sa.size ≥ 2 then
+            if let some (head, rest) ← listConsHT? sa[sa.size - 2]! then
+              if ← isForceFrame head then
+                return some (some e, st, rest, sa[sa.size - 1]!)
+      -- Bare Return (ForceFrame::rest) V
+      if fn.constName? == some ``State.Return && args.size ≥ 2 then
+        if let some (head, rest) ← listConsHT? args[args.size - 2]! then
+          if ← isForceFrame head then
+            return some (none, e, rest, args[args.size - 1]!)
+      for a in args do
+        if let some r ← findForce a then return some r
+      return none
+  | .lam _ _ b _ | .forallE _ _ b _ | .mdata _ b | .proj _ _ b => findForce b
+  | .letE _ _ v b _ =>
+      if let some r ← findForce v then return some r
+      else findForce b
+  | _ => return none
+
+/-- Peel bare nat fuel to `Nat.succ` when needed (inline, no macro). -/
+partial def findRunStepsFuel (e : Expr) : Option Expr :=
+  match e with
+  | .app .. =>
+      let fn := e.getAppFn
+      let args := e.getAppArgs
+      if fn.constName? == some ``runSteps && args.size ≥ 3 then some args[2]!
+      else args.findSome? findRunStepsFuel
+  | .lam _ _ b _ | .forallE _ _ b _ | .mdata _ b | .proj _ _ b => findRunStepsFuel b
+  | .letE _ _ v b _ => findRunStepsFuel v <|> findRunStepsFuel b
+  | _ => none
+
+def fuelSuccOnce : TacticM Bool := do
+  let g ← getMainGoal
+  g.withContext do
+    let t ← g.getType
+    let some fuelE0 := findRunStepsFuel t | return false
+    -- Already succ?
+    let fuelW ← whnf fuelE0
+    if fuelW.isAppOf ``Nat.succ then return false
+    let n? : Option Nat :=
+      match fuelW.rawNatLit? with
+      | some n => some n
+      | none =>
+          if fuelW.isAppOf ``OfNat.ofNat then
+            let args := fuelW.getAppArgs
+            if args.size ≥ 2 then args[1]!.rawNatLit? else none
+          else none
+    let some n := n? | return false
+    if n == 0 then return false
+    let succPred ← mkAppM ``Nat.succ #[mkNatLit (n - 1)]
+    let eqTy ← mkEq fuelE0 succPred
+    let pf ← mkFreshExprMVar eqTy
+    setGoals [pf.mvarId!]
+    try evalTactic (← `(tactic| native_decide))
+    catch _ => setGoals [g]; return false
+    setGoals [g]
+    try
+      let r ← g.rewrite t pf (symm := false)
+      let g' ← g.replaceTargetEq r.eNew r.eqProof
+      replaceMainGoal (g' :: r.mvarIds)
+      return true
+    catch _ => return false
+
+def returnSuccOnce : TacticM Bool := do
+  try
+    evalTactic (← `(tactic| rw [cabol_runSteps_return_succ]))
+    pure true
+  catch _ => pure false
+
+/-- Apply force_delay / force_argq to `step (Return ForceFrame V)`. -/
+def crushForceStepOnce : TacticM Bool := do
+  let g ← getMainGoal
+  g.withContext do
+    let t ← g.getType
+    let some (stepApp?, _ret, rest, V) ← findForce t | return false
+    let some app := stepApp? |
+      logInfo "crush_force: have bare Return ForceFrame — peel fuel/return first"
+      return false
+    let Vw ← reduceCekValue V
+    -- Prefer: unify V ~ VDelay ?M ?ρ (lets Lean reduce ite/Decidable.rec via isDefEq)
+    let pfExpanded ← do
+      let delayHit ← do
+        try
+          -- Build VDelay ?M ?ρ with correctly typed metavars
+          let vdelayTy ← inferType (mkConst ``CekValue.VDelay)
+          let (mvars, _, _) ← forallMetaTelescopeReducing vdelayTy
+          let pat := mkAppN (mkConst ``CekValue.VDelay) mvars
+          if ← withTransparency .default (isDefEq V pat) then
+            let args ← mvars.mapM instantiateMVars
+            if args.any (·.hasExprMVar) then
+              logInfo "force: VDelay isDefEq left mvars unassigned"
+              pure none
+            else if args.size ≥ 2 then
+              let M := args[args.size - 2]!
+              let ρ := args[args.size - 1]!
+              try some <$> mkAppM ``cabol_step_return_force_delay #[rest, M, ρ]
+              catch e =>
+                logInfo m!"force_delay (isDefEq path) failed: {e.toMessageData}"; pure none
+            else pure none
+          else pure none
+        catch e =>
+          logInfo m!"force VDelay isDefEq failed: {e.toMessageData}"; pure none
+      if delayHit.isSome then pure delayHit
+      else if Vw.isAppOf ``CekValue.VDelay then
+        let va := Vw.getAppArgs
+        if va.size < 2 then pure none
+        else
+          let M := va[va.size - 2]!
+          let ρ := va[va.size - 1]!
+          try
+            some <$> mkAppM ``cabol_step_return_force_delay #[rest, M, ρ]
+          catch e =>
+            logInfo m!"force_delay mkAppM failed: {e.toMessageData}"; pure none
+      else if Vw.isAppOf ``CekValue.VBuiltin then
+        let va := Vw.getAppArgs
+        if va.size < 3 then pure none
+        else
+          let b := va[va.size - 3]!
+          let Vs := va[va.size - 2]!
+          let η ← whnf va[va.size - 1]!
+          if η.isAppOf ``ExpectedBuiltinArgs.More then
+            let ma := η.getAppArgs
+            if ma.size ≥ 2 then
+              let argKind ← whnf ma[ma.size - 2]!
+              let η' := ma[ma.size - 1]!
+              if argKind.isAppOf ``ExpectedBuiltinArg.ArgQ then
+                try
+                  some <$> mkAppM ``cabol_step_return_force_builtin_argq_more
+                    #[rest, b, Vs, η']
+                catch e =>
+                  logInfo m!"force_argq_more failed: {e.toMessageData}"; pure none
+              else pure none
+            else pure none
+          else if η.isAppOf ``ExpectedBuiltinArgs.One then
+            let oa := η.getAppArgs
+            if oa.size ≥ 1 then
+              let argKind ← whnf oa[oa.size - 1]!
+              if argKind.isAppOf ``ExpectedBuiltinArg.ArgQ then
+                try
+                  some <$> mkAppM ``cabol_step_return_force_builtin_argq_final
+                    #[rest, b, Vs]
+                catch e =>
+                  logInfo m!"force_argq_final failed: {e.toMessageData}"; pure none
+              else pure none
+            else pure none
+          else
+            logInfo m!"force: η={η.getAppFn.constName?}"; pure none
+      else
+        logInfo m!"force: V whnf head={Vw.getAppFn.constName?} (want VDelay/VBuiltin)"
+        pure none
+    let some pfExpanded := pfExpanded | return false
+    let ty ← inferType pfExpanded
+    let eqProof ← try
+      match (← matchEq? ty) with
+      | some (_, _lhs, rhs) =>
+          -- app may still mention `ite` V; defeq to VDelay form
+          mkExpectedTypeHint pfExpanded (← mkEq app rhs)
+      | none => pure pfExpanded
+    catch e =>
+      logInfo m!"force type-hint failed: {e.toMessageData}"
+      logInfo m!"  app={(← ppExpr app).pretty.take 200}"
+      logInfo m!"  ty={(← ppExpr ty).pretty.take 200}"
+      return false
+    try
+      let r ← g.rewrite t eqProof (symm := false)
+      let g' ← g.replaceTargetEq r.eNew r.eqProof
+      replaceMainGoal (g' :: r.mvarIds)
+      return true
+    catch e =>
+      logInfo m!"force rewrite failed: {e.toMessageData}"
+      return false
+
+/-- Fallback: limited simp for ite + force_delay (no bare nested step loops). -/
+def crushForceSimpOnce : TacticM Bool := do
+  let g ← getMainGoal
+  let t0 ← g.withContext do pure (← g.getType)
+  try
+    evalTactic (← `(tactic|
+      simp (config := { maxSteps := 80, failIfUnchanged := true }) only
+        [↓reduceIte, decide_eq_true_eq, cabol_step_return_force_delay,
+         cabol_step_return_force_builtin_argq_more,
+         cabol_step_return_force_builtin_argq_final]))
+    let g' ← getMainGoal
+    let t1 ← g'.withContext do pure (← g'.getType)
+    pure (t0 != t1)
+  catch _ => pure false
+
+/-- One full force unit: fuel-succ? → return-succ? → force-step / simp. -/
+def crushForceOnce : TacticM Bool := do
+  if ← crushForceStepOnce then return true
+  if ← crushForceSimpOnce then return true
+  let peeledFuel ← fuelSuccOnce
+  let peeledRet ← returnSuccOnce
+  if peeledRet || peeledFuel then
+    if ← crushForceStepOnce then return true
+    if ← crushForceSimpOnce then return true
+  return false
+
+elab "cabol_crush_force" n:(num)? : tactic => do
+  let maxN : Nat :=
+    match n with
+    | some nStx => nStx.getNat
+    | none => 8
+  let mut steps : Nat := 0
+  for _ in [:maxN] do
+    let progressed ← crushForceOnce
+    if !progressed then
+      if steps == 0 then
+        throwError "cabol_crush_force: no force progress"
+      else
+        logInfo m!"cabol_crush_force: stopped after {steps} step(s)"
+        return
+    steps := steps + 1
+  logInfo m!"cabol_crush_force: hit max {maxN} steps"
+
+elab "probe_force" : tactic => do
+  let gs ← getGoals
+  if gs.isEmpty then logInfo "probe_force: no goals"; return
+  let g := gs[0]!
+  g.withContext do
+    let t ← g.getType
+    match ← findForce t with
+    | none => logInfo "probe_force: no ForceFrame found"
+    | some (stepApp?, _ret, rest, V) =>
+        logInfo m!"probe_force: underStep={stepApp?.isSome}"
+        logInfo m!"  V-fn={V.getAppFn.constName?}"
+        try
+          let Vw ← reduceCekValue V
+          logInfo m!"  V-reduced={Vw.getAppFn.constName?}"
+          if Vw.isAppOf ``CekValue.VDelay then
+            let va := Vw.getAppArgs
+            if va.size ≥ 2 then
+              logInfo m!"  delay-M={(← ppExpr va[va.size-2]!).pretty.take 200}"
+          logInfo m!"  V-pp={(← ppExpr Vw).pretty.take 300}"
+        catch e => logInfo m!"  V-reduce failed: {e.toMessageData}"
+        logInfo m!"  rest0={(← ppExpr rest).pretty.take 200}"
