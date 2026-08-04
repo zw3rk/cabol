@@ -1,0 +1,76 @@
+/-! ## CABOL residual bridges: evalBuiltin for list/data accessors (all banks)
+
+Semantic cutpoints after IfThenElse branch-select: HeadList / TailList /
+UnConstrData / SndPair / FstPair on concrete constructor spines.
+-/
+
+open PlutusCore.UPLC.BuiltinFunctions.List
+open PlutusCore.UPLC.BuiltinFunctions.Data
+open PlutusCore.UPLC.BuiltinFunctions.Pair
+open PlutusCore.UPLC.BuiltinFunctions.Utils
+open PlutusCore.UPLC.BuiltinFunctions.Evaluate
+open PlutusCore.Default (BuiltinSemanticsVariant)
+open PlutusCore.Data (Data)
+open PlutusCore.Integer (Integer)
+
+/-- Head of a non-empty `ConstDataList`. -/
+theorem cabol_evalBuiltin_headList_data_cons
+    (s : Stack) (x : Data) (xs : List Data) :
+    evalBuiltin (default : BuiltinSemanticsVariant) s BuiltinFun.HeadList
+      [CekValue.VCon (Const.ConstDataList (x :: xs))] =
+    State.Return s (CekValue.VCon (Const.Data x)) := by
+  simp only [evalBuiltin, evaluateBuiltinFunction, headList, tryCatchSome,
+    PlutusCore.List.headList, pure, Except.pure, Function.comp_apply]
+
+/-- Tail of a non-empty `ConstDataList`. -/
+theorem cabol_evalBuiltin_tailList_data_cons
+    (s : Stack) (x : Data) (xs : List Data) :
+    evalBuiltin (default : BuiltinSemanticsVariant) s BuiltinFun.TailList
+      [CekValue.VCon (Const.ConstDataList (x :: xs))] =
+    State.Return s (CekValue.VCon (Const.ConstDataList xs)) := by
+  simp only [evalBuiltin, evaluateBuiltinFunction, tailList, tryCatchSome,
+    PlutusCore.List.tailList, pure, Except.pure, Function.comp_apply]
+
+/-- NullList on non-empty `ConstDataList` → false. -/
+theorem cabol_evalBuiltin_nullList_data_cons
+    (s : Stack) (x : Data) (xs : List Data) :
+    evalBuiltin (default : BuiltinSemanticsVariant) s BuiltinFun.NullList
+      [CekValue.VCon (Const.ConstDataList (x :: xs))] =
+    State.Return s (CekValue.VCon (Const.Bool false)) := by
+  simp only [evalBuiltin, evaluateBuiltinFunction, nullList, PlutusCore.List.nullList,
+    List.isEmpty]
+
+/-- NullList on empty `ConstDataList` → true. -/
+theorem cabol_evalBuiltin_nullList_data_nil
+    (s : Stack) :
+    evalBuiltin (default : BuiltinSemanticsVariant) s BuiltinFun.NullList
+      [CekValue.VCon (Const.ConstDataList ([] : List Data))] =
+    State.Return s (CekValue.VCon (Const.Bool true)) := by
+  simp only [evalBuiltin, evaluateBuiltinFunction, nullList, PlutusCore.List.nullList,
+    List.isEmpty]
+
+/-- UnConstrData on a Constr. -/
+theorem cabol_evalBuiltin_unConstrData_constr
+    (s : Stack) (i : Integer) (xs : List Data) :
+    evalBuiltin (default : BuiltinSemanticsVariant) s BuiltinFun.UnConstrData
+      [CekValue.VCon (Const.Data (Data.Constr i xs))] =
+    State.Return s
+      (CekValue.VCon (Const.Pair (Const.Integer i, Const.ConstDataList xs))) := by
+  simp only [evalBuiltin, evaluateBuiltinFunction, unConstrData, tryCatchSome,
+    PlutusCore.Data.unConstrData, pure, Except.pure]
+
+/-- Snd of a Pair (Integer × ConstDataList) — common after UnConstrData. -/
+theorem cabol_evalBuiltin_sndPair_int_dataList
+    (s : Stack) (i : Integer) (xs : List Data) :
+    evalBuiltin (default : BuiltinSemanticsVariant) s BuiltinFun.SndPair
+      [CekValue.VCon (Const.Pair (Const.Integer i, Const.ConstDataList xs))] =
+    State.Return s (CekValue.VCon (Const.ConstDataList xs)) := by
+  simp only [evalBuiltin, evaluateBuiltinFunction, sndPair, PlutusCore.Pair.sndPair]
+
+/-- Fst of a Pair (Integer × ConstDataList) — common after UnConstrData. -/
+theorem cabol_evalBuiltin_fstPair_int_dataList
+    (s : Stack) (i : Integer) (xs : List Data) :
+    evalBuiltin (default : BuiltinSemanticsVariant) s BuiltinFun.FstPair
+      [CekValue.VCon (Const.Pair (Const.Integer i, Const.ConstDataList xs))] =
+    State.Return s (CekValue.VCon (Const.Integer i)) := by
+  simp only [evalBuiltin, evaluateBuiltinFunction, fstPair, PlutusCore.Pair.fstPair]

@@ -8,6 +8,7 @@ MARKER_STEP = "cabol_step_return_right_app_builtin_argv_more"
 MARKER_EVAL_CONST = "cabol_step_eval_const"
 MARKER_SUCC = "cabol_runSteps_return_succ"
 MARKER_EIGHT = "cabol_runSteps_ifThenElse_cond_false_select"
+MARKER_DATA_LIST = "cabol_evalBuiltin_headList_data_cons"
 END = "end PlutusCore.UPLC.CekMachine"
 
 
@@ -54,6 +55,10 @@ def main() -> None:
             sys.exit(1)
     else:
         print(f"already runSteps succ + eight-step: {cek}")
+    if MARKER_DATA_LIST not in t:
+        parts.append(here.joinpath("cabol_cek_data_list_eval.lean.fragment").read_text())
+    else:
+        print(f"already data/list eval: {cek}")
     if not parts:
         print(f"already complete: {cek}")
         return
