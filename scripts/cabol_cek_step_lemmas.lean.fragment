@@ -94,3 +94,23 @@ theorem cabol_step_return_force_delay
       State.Eval s ρ M := by
   simp only [step]
 
+/-- Force peels one ArgQ from a partial builtin (UnConstrData / HeadList / …). -/
+theorem cabol_step_return_force_builtin_argq_more
+    (s : Stack) (b : BuiltinFun) (Vs : List CekValue) (η : ExpectedBuiltinArgs) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Return
+        (Frame.ForceFrame :: s)
+        (CekValue.VBuiltin b Vs (ExpectedBuiltinArg.ArgQ ⊙ η))) =
+      State.Return s (CekValue.VBuiltin b Vs η) := by
+  simp only [step, ifArgQOtherwiseError]
+
+/-- Final ArgQ force completes builtin with no value args (e.g. forced nullary-Q). -/
+theorem cabol_step_return_force_builtin_argq_final
+    (s : Stack) (b : BuiltinFun) (Vs : List CekValue) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Return
+        (Frame.ForceFrame :: s)
+        (CekValue.VBuiltin b Vs (a[ExpectedBuiltinArg.ArgQ]))) =
+      evalBuiltin (default : BuiltinSemanticsVariant) s b Vs := by
+  simp only [step, ifArgQOtherwiseError]
+
