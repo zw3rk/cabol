@@ -291,6 +291,18 @@ workdir `ForceCrush.lean` / `P11Probe.lean`.
 so every ForceFrame→VDelay discharges; then peel AddInteger final ArgV +
 LessThanInteger evalBuiltin toward model comparison.
 
+**P11b progress (2026-08-04):** Decidable guards are decidable in Meta.
+
+| Finding | Detail |
+|---------|--------|
+| Root cause | `mkDecideProof` returns a **proof of p**, not `Decidable p`; old code treated `of_decide_eq_true` as a failed instance reduce |
+| Fix | `decideDecidableBranch`: `mkDecideProof p` → true branch; `mkDecideProof ¬p` → false branch; `Decidable.rec` order is onFalse then onTrue |
+| Meta success | One path reached **fuel ~9455** `evalBuiltin IfThenElse` (past ForceFrame + AddInteger/LessThan setup) |
+| Kernel issue | Direct type-hint of `force_delay` over `ite` V is elaborator-ok but kernel-rejects; two-step `V = VDelay` then `force_delay` needs a kernel-valid eq proof (simp/native_decide on equalsData) |
+| Smoke | `ForceSmoke`: equalsData true/false + clean `force_delay` on VDelay |
+
+**Next (P11c):** land kernel-valid `V = VDelay` (simp equalsData + ↓reduceIte on the residual ite only), then resume peels at evalBuiltin/IfThenElse ~9455.
+
 
 ### Why this is the “works for all” track
 
