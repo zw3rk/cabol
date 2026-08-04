@@ -36,6 +36,23 @@ theorem cabol_step_return_left_app_term
       State.Eval (Frame.RightApplicationOfValue V :: s) ρ M := by
   simp only [step]
 
+/-- Apply argument to a lambda (CPS fold / application spine). -/
+theorem cabol_step_return_right_app_vlam
+    (s : Stack) (x : String) (M : Term) (ρ : Environment) (V : CekValue) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Return
+        (Frame.RightApplicationOfValue (CekValue.VLam x M ρ) :: s) V) =
+      State.Eval s (Environment.NonEmptyEnvironment ρ x V) M := by
+  simp only [step]
+
+/-- Apply a saturated left-value frame to a returned lambda. -/
+theorem cabol_step_return_left_app_value_vlam
+    (s : Stack) (x : String) (M : Term) (ρ : Environment) (V : CekValue) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Return (Frame.LeftApplicationToValue V :: s) (CekValue.VLam x M ρ)) =
+      State.Eval s (Environment.NonEmptyEnvironment ρ x V) M := by
+  simp only [step]
+
 theorem cabol_step_eval_delay
     (s : Stack) (ρ : Environment) (M : Term) :
     step (default : BuiltinSemanticsVariant)

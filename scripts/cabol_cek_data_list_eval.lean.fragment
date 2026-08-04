@@ -107,3 +107,37 @@ theorem cabol_evalBuiltin_ifThenElse_bool
   | true =>
       rw [cabol_evalBuiltin_ifThenElse_true]
       simp
+
+/-! ## Integer builtins (CEK reverse args `[op2, op1]`) -/
+
+open PlutusCore.UPLC.BuiltinFunctions.Integer
+
+theorem cabol_evalBuiltin_addInteger
+    (s : Stack) (a b : Integer) :
+    evalBuiltin (default : BuiltinSemanticsVariant) s BuiltinFun.AddInteger
+      [CekValue.VCon (Const.Integer b), CekValue.VCon (Const.Integer a)] =
+    State.Return s (CekValue.VCon (Const.Integer (PlutusCore.Integer.addInteger a b))) := by
+  simp only [evalBuiltin, evaluateBuiltinFunction, addInteger, PlutusCore.Integer.addInteger]
+
+theorem cabol_evalBuiltin_equalsInteger
+    (s : Stack) (a b : Integer) :
+    evalBuiltin (default : BuiltinSemanticsVariant) s BuiltinFun.EqualsInteger
+      [CekValue.VCon (Const.Integer b), CekValue.VCon (Const.Integer a)] =
+    State.Return s (CekValue.VCon (Const.Bool (PlutusCore.Integer.equalsInteger a b))) := by
+  simp only [evalBuiltin, evaluateBuiltinFunction, equalsInteger, PlutusCore.Integer.equalsInteger]
+
+theorem cabol_evalBuiltin_lessThanInteger
+    (s : Stack) (a b : Integer) :
+    evalBuiltin (default : BuiltinSemanticsVariant) s BuiltinFun.LessThanInteger
+      [CekValue.VCon (Const.Integer b), CekValue.VCon (Const.Integer a)] =
+    State.Return s (CekValue.VCon (Const.Bool (PlutusCore.Integer.lessThanInteger a b))) := by
+  simp only [evalBuiltin, evaluateBuiltinFunction, lessThanInteger,
+    PlutusCore.Integer.lessThanInteger]
+
+theorem cabol_evalBuiltin_lessThanEqualsInteger
+    (s : Stack) (a b : Integer) :
+    evalBuiltin (default : BuiltinSemanticsVariant) s BuiltinFun.LessThanEqualsInteger
+      [CekValue.VCon (Const.Integer b), CekValue.VCon (Const.Integer a)] =
+    State.Return s (CekValue.VCon (Const.Bool (PlutusCore.Integer.lessThanEqualsInteger a b))) := by
+  simp only [evalBuiltin, evaluateBuiltinFunction, lessThanEqualsInteger,
+    PlutusCore.Integer.lessThanEqualsInteger]
