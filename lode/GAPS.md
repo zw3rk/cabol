@@ -130,6 +130,56 @@ Bounded residual simp after NullList does **not** finish to Halt under free Inte
 
 **Next Mode B step (if continuing):** CEK `runSteps`/`IfThenElse` lemmas for `Return (VCon false)` on the measured stack shape; expect the false branch of a null-check on inputs (inputs non-empty ⇒ “has inputs” path). Then re-trace residual head. Do **not** re-blaster free leaves until `runSteps` shrinks.
 
+---
+
+## Mode B next — dual-review + implement (2026-08-04)
+
+Reviews: `SCRATCH/bank09-arrangement/next-review/{opus,codex}-full.md`.
+Implement: workdir `CabolBlaster/ModeBNext.lean`; log `SCRATCH/bank09-arrangement/mode-b-next.log`.
+
+### Dual-review consensus (both REVISE draft N1–N4)
+
+1. **B2 NullList was not a CEK step** — only pierced `@[irreducible]`; fuel stayed 9776 until real `step`/`runSteps` rewrites. Correct GAPS: “irreducible barrier pierced,” not “one CEK step.”
+2. Prefer **existing** `CekMachine` frame lemmas + thin `runSteps_*_succ`; avoid bespoke whole-stack lemmas (prior art failed on bank-01/04, GAPS ~1828–1886).
+3. **Closed-leaf lemma route before free leaves**; adversarial truth-check on `.exec`.
+4. Bound the walk; no open N4 loop over ~9k remaining fuel.
+
+### R1 measurements (GREEN)
+
+Product `.exec` at pin (computable):
+
+| Leaves (before, after, withdrawn) | Result |
+|-----------------------------------|--------|
+| (0, 0, 1) | **Halt** |
+| (0, −1, 1) | **Error** |
+| (5, 7, 3) model-ok | **Halt** |
+| (5, −2, 3) model-fail | **Error** |
+
+Free-leaf goal is **likely true** under `0 ≤ balAfter` (aligns with Opus four-symbolic-point analysis).
+
+### R2 constructive CEK (PARTIAL)
+
+After NullList + `continueValue_eq` + bounded `step`/`runSteps` attempts:
+
+| Before | After (closed & free same shape) |
+|--------|-----------------------------------|
+| `runSteps (Return [IfThenElse [], …] (Bool false)) 9776` | `runSteps (Eval [IfThenElse **[Bool false]** …, LeftApp (Lam…)] …) **9774**` |
+
+Real CEK progress: fuel **9776 → 9774**; IfThenElse has partially applied condition `false`. Still far from Halt; hand-driving remaining ~9k steps is not a viable primary strategy (Codex 8-step branch-select equation still unproved as one macro hit; prior productized reducers timed out on simpler banks).
+
+### Go/no-go (updated)
+
+| Track | Status |
+|-------|--------|
+| Mode B name + NullList helper | **done** |
+| Mode B free-leaf Halt via hand CEK | **blocked** — needs productized multi-step CEK / 8-step IfThenElse equation that hits residual term, historically hard |
+| bank-09 product-close | **still no** — **leave pattern-closed 17/24** |
+| Free-leaf blaster without cutpoint | **still forbidden** |
+
+**Honest terminal under current residual tech:** bank-09 pattern-closed; Mode B inventory (named NullList head, null helper, exec truth table, partial CEK into IfThenElse) retained for a future CEK-reducer campaign, not for near-term product-wire.
+
+**If reopening Mode B:** prove generic 8-step IfThenElse branch-select (Codex schematic) that **matches residual term once**; closed-leaf Halt via that single equation; then free leaves. Kill if two failed matches or closed lemma-route cannot Halt without blaster.
+
 **A4 measured (2026-08-03):** Opus strategy (iii) prep-bridge blocked — co-host
 `PreparedDeep` + product prep **exit 134** (deep recursion). O4 product residual
 @ closed pin (0,0,1) **Valid** (blasterProven). O5.1d free leaves @ pin **timeout
