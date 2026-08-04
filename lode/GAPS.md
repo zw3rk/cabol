@@ -205,9 +205,11 @@ Lemmas typecheck via `lake build PlutusCore.UPLC.CekMachine` after patch.
 | After NullList helper | 9776 | `runSteps (Return [IfThenElse [] (ArgV⊙ArgV⊙One ArgV), LeftApp (Delay 0), LeftApp (Delay body), ForceFrame, …] (Bool false))` |
 | After universal peel band (polluted) | 9769→9698 | nested `step` from bare `simp [step]` — **do not use** |
 | **After 8-step false-select** | **9768** | `runSteps (Eval rest falseEnv falseTerm)` — **lemma HIT** (Codex schematic matches measured B3) |
-| After 8-step + clean peels | **~9761** | `runSteps (Eval [LeftApp (EqualsData (UnConstrData… dbi_14) dbi_7), …] …)` — free+closed **same shape** |
+| After 8-step + clean peels | **9761** | `Eval [LeftApp (EqualsData (UnConstrData… dbi_14) dbi_7), …]` — free+closed **same shape** |
+| After decide-driven ifBound peels | **~9721** | `runSteps (evalBuiltin HeadList stack)` with accessor spine `UnConstrData/SndPair/TailList/HeadList/…/EqualsData/LeftApp dbi_7` — free=closed |
 
 **8-step equations (productized, proved by successive frame lemmas):**
+
 - `cabol_runSteps_ifThenElse_cond_false_select` : fuel `n+8` → `Eval rest falseEnv falseTerm`
 - `cabol_runSteps_ifThenElse_cond_true_select` : fuel `n+8` → `Eval rest trueEnv trueTerm`
 
