@@ -210,7 +210,8 @@ Lemmas typecheck via `lake build PlutusCore.UPLC.CekMachine` after patch.
 | After decide-driven ifBound peels | **~9721** | `runSteps (evalBuiltin HeadList stack)` with accessor spine `UnConstrData/SndPair/TailList/HeadList/…/EqualsData/LeftApp dbi_7` — free=closed |
 | After HeadList semantic lemma | **~9719** | `runSteps (evalBuiltin UnConstrData stack')` |
 | After toData/IsData + accessor peels | **~9706** | `evalBuiltin EqualsData` (script-hash / field equality) |
-| After EqualsData cutpoint | **9699** | `evalBuiltin IfThenElse` with stack `[ForceFrame, RightApp (VLam…), …]` — free=closed; next: reduce cond Bool + ifThenElse select / 8-step |
+| After EqualsData cutpoint | **9699** | `evalBuiltin IfThenElse [VDelay 0, VDelay 1, Bool (hash==hash)]` |
+| After ifThenElse_bool + hash unfold | **9697** | `State.Return [RightApp (VLam fold…), …] (selected Integer)` — past first script-hash guard; free=closed |
 
 **8-step equations (productized, proved by successive frame lemmas):**
 

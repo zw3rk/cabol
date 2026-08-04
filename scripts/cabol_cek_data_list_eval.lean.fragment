@@ -94,3 +94,16 @@ theorem cabol_evalBuiltin_equalsData_refl
   have h : (d == d) = true := by simp
   simp [h]
 
+/-- IfThenElse on a generic Bool (not only literals). -/
+theorem cabol_evalBuiltin_ifThenElse_bool
+    (s : Stack) (caseFalse caseTrue : CekValue) (b : Bool) :
+    evalBuiltin (default : BuiltinSemanticsVariant) s BuiltinFun.IfThenElse
+      [caseFalse, caseTrue, CekValue.VCon (Const.Bool b)] =
+    State.Return s (if b then caseTrue else caseFalse) := by
+  cases b with
+  | false =>
+      rw [cabol_evalBuiltin_ifThenElse_false]
+      simp
+  | true =>
+      rw [cabol_evalBuiltin_ifThenElse_true]
+      simp
