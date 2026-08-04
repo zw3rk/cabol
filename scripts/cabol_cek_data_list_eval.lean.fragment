@@ -74,3 +74,23 @@ theorem cabol_evalBuiltin_fstPair_int_dataList
       [CekValue.VCon (Const.Pair (Const.Integer i, Const.ConstDataList xs))] =
     State.Return s (CekValue.VCon (Const.Integer i)) := by
   simp only [evalBuiltin, evaluateBuiltinFunction, fstPair, PlutusCore.Pair.fstPair]
+
+/-- EqualsData: args accumulate as `[op2, op1]` (CEK reverse). -/
+theorem cabol_evalBuiltin_equalsData
+    (s : Stack) (d1 d2 : Data) :
+    evalBuiltin (default : BuiltinSemanticsVariant) s BuiltinFun.EqualsData
+      [CekValue.VCon (Const.Data d2), CekValue.VCon (Const.Data d1)] =
+    State.Return s (CekValue.VCon (Const.Bool (PlutusCore.Data.equalsData d1 d2))) := by
+  simp only [evalBuiltin, evaluateBuiltinFunction, equalsData]
+
+/-- EqualsData on definitionally equal Data → true. -/
+theorem cabol_evalBuiltin_equalsData_refl
+    (s : Stack) (d : Data) :
+    evalBuiltin (default : BuiltinSemanticsVariant) s BuiltinFun.EqualsData
+      [CekValue.VCon (Const.Data d), CekValue.VCon (Const.Data d)] =
+    State.Return s (CekValue.VCon (Const.Bool true)) := by
+  rw [cabol_evalBuiltin_equalsData]
+  simp only [PlutusCore.Data.equalsData]
+  have h : (d == d) = true := by simp
+  simp [h]
+
