@@ -227,9 +227,20 @@ further IfThenElse 8-steps; eventually discharge `0 ≤ balAfter` (and closed
 refls). Not near-term product-wire until residual is a small Integer tree.
 Do **not** re-blaster free leaves without further cutpoint shrink.
 
-**Escalation (2026-08-04):** gpt-5.6-sol + opus on 8-step track —
-`SCRATCH/bank09-arrangement/escalate-8step/`. Opus login failed in bare mode;
-Codex in progress.
+**Escalation (2026-08-04):** gpt-5.6-sol **ACCEPT with scope correction**
+(`SCRATCH/bank09-arrangement/escalate-8step/codex3/answer.md`):
+
+1. 8-step is a **conditional-selection cutpoint**, not a general residual reducer.
+2. After 9768, continue with **named frame equations** + semantic cutpoints
+   (`EqualsData`, `LessThanInteger`); discharge with refl / data eq / `hModel`.
+3. Do **not** invent a second multi-step equation until a repeated fixed-count
+   polymorphic block is measured across ≥2 residual banks.
+4. Registry stays **17/24** until `Valid` + universal lift; bank-09 may become
+   pattern-closed via clean cutpoints without product-close.
+5. Kill: nested `step`, whole-stack pins, second prep, local rewrite >120s.
+
+Opus: auth/login flaky in this environment (empty out on multiple retries);
+Codex answer is the binding dual-review input for now.
 
 ### bank-09 product status
 
