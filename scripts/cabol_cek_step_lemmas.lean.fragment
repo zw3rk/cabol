@@ -97,6 +97,15 @@ theorem cabol_step_eval_builtin
   simp only [step]
 
 /-- Head env binding lookup (most common residual path). -/
+/-- Open `step (Eval … (Var x))` to residual `ifBoundOtherwiseError` (for crush). -/
+theorem cabol_step_eval_var
+    (s : Stack) (ρ : Environment) (x : String) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Eval s ρ (Term.Var x)) =
+      ifBoundOtherwiseError s ρ x := by
+  simp only [step]
+
+/-- Head env binding lookup (most common residual path). -/
 theorem cabol_step_eval_var_head
     (s : Stack) (ρ : Environment) (x : String) (V : CekValue) :
     step (default : BuiltinSemanticsVariant)
@@ -104,9 +113,10 @@ theorem cabol_step_eval_var_head
       State.Return s V := by
   simp only [step, ifBoundOtherwiseError, ↓reduceIte]
 
-/-- Skip a non-matching head binding and continue lookup in the tail. -/
+/-- Skip a non-matching head binding; `h` defaults to `decide` on concrete dbi_* strings. -/
 theorem cabol_step_eval_var_skip
-    (s : Stack) (ρ : Environment) (x y : String) (V : CekValue) (h : ¬ x = y) :
+    (s : Stack) (ρ : Environment) (x y : String) (V : CekValue)
+    (h : ¬ x = y := by decide) :
     step (default : BuiltinSemanticsVariant)
       (State.Eval s (Environment.NonEmptyEnvironment ρ y V) (Term.Var x)) =
     step (default : BuiltinSemanticsVariant)

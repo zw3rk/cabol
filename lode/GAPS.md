@@ -242,9 +242,33 @@ no all-bank fold macro yet; measure one fold-element recurrence with strict
 list-tail decrease; second-bank hit; then productize. Keep single-frame peels.
 Reject new PreProcess layer. Registry stays 17/24 until Valid+lift.
 
-**Next:** make `simp [cabol_ifBound_head, cabol_ifBound_skip]` reliably hit the
-post-8-step residual (env is huge; may need `failIfUnchanged := false` loop
-only when ifBound is the state head).
+**P10 done (2026-08-04):** residual ifBound env walk is dischargeable.
+
+| Tool | Result |
+|------|--------|
+| `cabol_ifBound_head` / `cabol_ifBound_skip` | Productized; `decide` default on skip |
+| `cabol_step_eval_var` | Opens `step (Eval … Var)` → `ifBoundOtherwiseError` |
+| `cabol_crush_ifbound` | Structural Meta rewrite (not `simp`); works on huge envs |
+| Schematic smoke | 3-deep env: skip/skip/head, head, skip/head all close |
+| Bank-09 residual | **~9760 ifBound → ~9668** Return/LessThanInteger spine |
+
+**Why `simp` failed on residual:** unify of lemma LHS against huge nested
+`CekValue` envs blows maxSteps/heartbeats. Crush finds the `ifBound`
+app, WHNFs only the env spine head, `mkAppM` the lemma, re-hints at the
+exact residual app (so folded env defs still match), then `rewrite`.
+
+**Anti-pattern:** `rw [cabol_step_eval_var_skip]` without `:= by decide` on
+`h` leaves `¬ "dbi_i" = "dbi_j"` side goals. Prefer crush, or keep the
+default autoParam on skip lemmas.
+
+**Workdir artifacts:** `SCRATCH/bank09-o5-retry/.../IfBoundCrush.lean`,
+`IfBoundSmoke.lean`, `P10Probe.lean`; logs under
+`SCRATCH/bank09-arrangement/p10-probe*.log`, `ifbound-smoke*.log`.
+Product fragment: `scripts/cabol_cek_ifbound_crush.lean.fragment`.
+
+**Next (P11):** peel past ForceFrame / LessThanInteger ArgV stack at ~9668
+toward symbolic model comparison; keep fuel-succ conversion for bare
+nat-literal fuels (`cabol_fuel_succ` pattern in P10Probe).
 
 
 ### Why this is the “works for all” track
