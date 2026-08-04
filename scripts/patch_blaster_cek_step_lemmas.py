@@ -6,6 +6,7 @@ import sys
 
 MARKER_STEP = "cabol_step_return_right_app_builtin_argv_more"
 MARKER_SUCC = "cabol_runSteps_return_succ"
+MARKER_EIGHT = "cabol_runSteps_ifThenElse_cond_false_select"
 END = "end PlutusCore.UPLC.CekMachine"
 
 
@@ -24,10 +25,23 @@ def main() -> None:
         parts.append(here.joinpath("cabol_cek_step_lemmas.lean.fragment").read_text())
     else:
         print(f"already step lemmas: {cek}")
+    # Full succ fragment includes IfThenElse eval + eight-step select.
+    # If succ present but eight-step missing (older patch), append only the
+    # eight-step tail from the fragment.
     if MARKER_SUCC not in t:
         parts.append(here.joinpath("cabol_cek_runsteps_succ.lean.fragment").read_text())
+    elif MARKER_EIGHT not in t:
+        frag = here.joinpath("cabol_cek_runsteps_succ.lean.fragment").read_text()
+        # Tail starts at the eight-step section comment.
+        key = "/-! ## Eight-step IfThenElse branch selection"
+        if key in frag:
+            parts.append(frag[frag.index(key):])
+            print(f"appending eight-step select onto existing succ: {cek}")
+        else:
+            print(f"error: fragment missing eight-step section", file=sys.stderr)
+            sys.exit(1)
     else:
-        print(f"already runSteps succ: {cek}")
+        print(f"already runSteps succ + eight-step: {cek}")
     if not parts:
         print(f"already complete: {cek}")
         return

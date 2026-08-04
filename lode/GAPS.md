@@ -191,9 +191,10 @@ not bank-09-only hacks.
 
 | Artifact | Role |
 |----------|------|
-| `scripts/cabol_cek_runsteps_succ.lean.fragment` | Generic `cabol_runSteps_{return,eval}_{succ,add_one}`, IfThenElse eval/push/final |
-| `scripts/patch_blaster_cek_step_lemmas.py` | Idempotent: step lemmas + runSteps succ (already wired in `run_blaster_manifest.sh`) |
-| Workdir apply | `CabolBlaster/ModeBUniversal.lean` peel macro template |
+| `scripts/cabol_cek_runsteps_succ.lean.fragment` | Generic `cabol_runSteps_{return,eval}_{succ,add_one}`, IfThenElse eval/push/final, **8-step branch select** |
+| `scripts/cabol_cek_step_lemmas.lean.fragment` | Frame lemmas (return nil/argv/left/force, eval delay/lam/force/apply) |
+| `scripts/patch_blaster_cek_step_lemmas.py` | Idempotent: step + succ + **MARKER_EIGHT** append (wired in `run_blaster_manifest.sh`) |
+| Workdir apply | `CabolBlaster/ModeBUniversal.lean`, `ModeBEightStep.lean` |
 
 Lemmas typecheck via `lake build PlutusCore.UPLC.CekMachine` after patch.
 
@@ -201,24 +202,34 @@ Lemmas typecheck via `lake build PlutusCore.UPLC.CekMachine` after patch.
 
 | Stage | Fuel | Residual head |
 |-------|------|----------------|
-| After NullList helper | 9776 | `runSteps (Return [IfThenElse [], …] (Bool false))` |
-| After universal peel band | **9769** | `runSteps (evalBuiltin … [ForceFrame, LessThanInteger, …] […, Bool false])` |
+| After NullList helper | 9776 | `runSteps (Return [IfThenElse [] (ArgV⊙ArgV⊙One ArgV), LeftApp (Delay 0), LeftApp (Delay body), ForceFrame, …] (Bool false))` |
+| After universal peel band (polluted) | 9769→9698 | nested `step` from bare `simp [step]` — **do not use** |
+| **After 8-step false-select** | **9768** | `runSteps (Eval rest falseEnv falseTerm)` — **lemma HIT** (Codex schematic matches measured B3) |
+| After 8-step + clean peels | **~9761** | `runSteps (Eval [LeftApp (EqualsData (UnConstrData… dbi_14) dbi_7), …] …)` — free+closed **same shape** |
 
-~**7 CEK steps** of real progress; past NullList and into **LessThanInteger / evalBuiltin** control flow. Free and closed share the head (good for all-leaves).
+**8-step equations (productized, proved by successive frame lemmas):**
+- `cabol_runSteps_ifThenElse_cond_false_select` : fuel `n+8` → `Eval rest falseEnv falseTerm`
+- `cabol_runSteps_ifThenElse_cond_true_select` : fuel `n+8` → `Eval rest trueEnv trueTerm`
+
+**Anti-pattern:** never `simp only [step]` as peel fallback — leaves nested `step` and corrupts fuel/head probes.
 
 ### Why this is the “works for all” track
 
 1. **NullList → false** is generic (`cabolRunDataListOpResidual_null_cons`) whenever a pin/list spine is concrete non-empty.
 2. **runSteps peel + frame lemmas** are bank-agnostic CEK algebra.
-3. **IfThenElse push/eval** is the common residual branch after list/null checks.
+3. **8-step IfThenElse branch select** is the common residual after list/null checks (concrete Bool).
 4. Productize runs on **every** Blaster lake project (manifest already calls the patch).
 
 ### Still open for free-leaf Halt
 
-Continue peel into LessThanInteger / next residual ops; eventually discharge
-`0 ≤ balAfter` (and closed refls). Not near-term product-wire until residual
-is a small Integer tree. Do **not** re-blaster free leaves without further
-cutpoint shrink.
+Continue clean peels (no nested step) into EqualsData / LessThanInteger /
+further IfThenElse 8-steps; eventually discharge `0 ≤ balAfter` (and closed
+refls). Not near-term product-wire until residual is a small Integer tree.
+Do **not** re-blaster free leaves without further cutpoint shrink.
+
+**Escalation (2026-08-04):** gpt-5.6-sol + opus on 8-step track —
+`SCRATCH/bank09-arrangement/escalate-8step/`. Opus login failed in bare mode;
+Codex in progress.
 
 ### bank-09 product status
 
