@@ -114,6 +114,22 @@ theorem cabol_step_eval_var_skip
   simp only [step, ifBoundOtherwiseError]
   rw [if_neg h]
 
+/-- Residual `ifBoundOtherwiseError` when the head name matches. -/
+@[simp] theorem cabol_ifBound_head
+    (s : Stack) (ρ : Environment) (x : String) (V : CekValue) :
+    ifBoundOtherwiseError s (Environment.NonEmptyEnvironment ρ x V) x =
+      State.Return s V := by
+  simp only [ifBoundOtherwiseError, ↓reduceIte]
+
+/-- Residual `ifBoundOtherwiseError` when the head name mismatches.
+    Default `h` is discharged by `decide` on concrete dbi_* strings. -/
+@[simp] theorem cabol_ifBound_skip
+    (s : Stack) (ρ : Environment) (x y : String) (V : CekValue)
+    (h : ¬ x = y := by decide) :
+    ifBoundOtherwiseError s (Environment.NonEmptyEnvironment ρ y V) x =
+      ifBoundOtherwiseError s ρ x := by
+  simp only [ifBoundOtherwiseError]
+  simp [h]
 theorem cabol_step_return_force_delay
     (s : Stack) (M : Term) (ρ : Environment) :
     step (default : BuiltinSemanticsVariant)

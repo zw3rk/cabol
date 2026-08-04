@@ -220,6 +220,33 @@ Lemmas typecheck via `lake build PlutusCore.UPLC.CekMachine` after patch.
 
 **Anti-pattern:** never `simp only [step]` as peel fallback — leaves nested `step` and corrupts fuel/head probes.
 
+
+### Mode B honesty note (2026-08-04 evening)
+
+Earlier fuel figures after ~9697 were **polluted**: `cabol_peel_at` + empty
+`repeat`/`iterate` branches rewrote fuel to `Nat.succ` without CEK progress.
+Honest peels with no-op branches removed show:
+
+| Stage | Fuel (honest) | Head |
+|-------|---------------|------|
+| NullList | 9776 | Return false → IfThenElse |
+| 8-step select | **9768** | Eval false body |
+| ~8 frame peels | **~9760** | `ifBoundOtherwiseError` (Var lookup) |
+
+Productized lemmas that **do** fire when the residual matches: 8-step
+IfThenElse, HeadList/UnConstrData/SndPair/EqualsData/AddInteger/ifThenElse_bool,
+VLam apply, `cabol_ifBound_{head,skip}` (simp; capital B).
+
+**Codex fold review** (`SCRATCH/bank09-arrangement/escalate-fold/codex/`):
+no all-bank fold macro yet; measure one fold-element recurrence with strict
+list-tail decrease; second-bank hit; then productize. Keep single-frame peels.
+Reject new PreProcess layer. Registry stays 17/24 until Valid+lift.
+
+**Next:** make `simp [cabol_ifBound_head, cabol_ifBound_skip]` reliably hit the
+post-8-step residual (env is huge; may need `failIfUnchanged := false` loop
+only when ifBound is the state head).
+
+
 ### Why this is the “works for all” track
 
 1. **NullList → false** is generic (`cabolRunDataListOpResidual_null_cons`) whenever a pin/list spine is concrete non-empty.
