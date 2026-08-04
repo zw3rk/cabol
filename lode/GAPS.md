@@ -192,8 +192,9 @@ not bank-09-only hacks.
 | Artifact | Role |
 |----------|------|
 | `scripts/cabol_cek_runsteps_succ.lean.fragment` | Generic `cabol_runSteps_{return,eval}_{succ,add_one}`, IfThenElse eval/push/final, **8-step branch select** |
-| `scripts/cabol_cek_step_lemmas.lean.fragment` | Frame lemmas (return nil/argv/left/force, eval delay/lam/force/apply) |
-| `scripts/patch_blaster_cek_step_lemmas.py` | Idempotent: step + succ + **MARKER_EIGHT** append (wired in `run_blaster_manifest.sh`) |
+| `scripts/cabol_cek_step_lemmas.lean.fragment` | Frame lemmas (return nil/argv/left/force/ArgQ, eval delay/lam/force/apply/const/builtin/var) |
+| `scripts/cabol_cek_data_list_eval.lean.fragment` | **Semantic cutpoints:** HeadList/TailList/NullList on ConstDataList, UnConstrData Constr, Fst/Snd Pair |
+| `scripts/patch_blaster_cek_step_lemmas.py` | Idempotent: step + succ + MARKER_EIGHT + **MARKER_DATA_LIST** (wired in `run_blaster_manifest.sh`) |
 | Workdir apply | `CabolBlaster/ModeBUniversal.lean`, `ModeBEightStep.lean` |
 
 Lemmas typecheck via `lake build PlutusCore.UPLC.CekMachine` after patch.
@@ -207,6 +208,7 @@ Lemmas typecheck via `lake build PlutusCore.UPLC.CekMachine` after patch.
 | **After 8-step false-select** | **9768** | `runSteps (Eval rest falseEnv falseTerm)` — **lemma HIT** (Codex schematic matches measured B3) |
 | After 8-step + clean peels | **9761** | `Eval [LeftApp (EqualsData (UnConstrData… dbi_14) dbi_7), …]` — free+closed **same shape** |
 | After decide-driven ifBound peels | **~9721** | `runSteps (evalBuiltin HeadList stack)` with accessor spine `UnConstrData/SndPair/TailList/HeadList/…/EqualsData/LeftApp dbi_7` — free=closed |
+| After HeadList semantic lemma | **~9719** | `runSteps (evalBuiltin UnConstrData stack')` — HeadList reduced; next needs `IsData.toData` of pin TxIn → `Data.Constr` then `cabol_evalBuiltin_unConstrData_constr` |
 
 **8-step equations (productized, proved by successive frame lemmas):**
 
