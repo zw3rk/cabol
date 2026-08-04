@@ -87,6 +87,16 @@ theorem cabol_step_eval_var_head
       State.Return s V := by
   simp only [step, ifBoundOtherwiseError, ↓reduceIte]
 
+/-- Skip a non-matching head binding and continue lookup in the tail. -/
+theorem cabol_step_eval_var_skip
+    (s : Stack) (ρ : Environment) (x y : String) (V : CekValue) (h : ¬ x = y) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Eval s (Environment.NonEmptyEnvironment ρ y V) (Term.Var x)) =
+    step (default : BuiltinSemanticsVariant)
+      (State.Eval s ρ (Term.Var x)) := by
+  simp only [step, ifBoundOtherwiseError]
+  rw [if_neg h]
+
 theorem cabol_step_return_force_delay
     (s : Stack) (M : Term) (ρ : Environment) :
     step (default : BuiltinSemanticsVariant)
