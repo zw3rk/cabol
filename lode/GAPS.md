@@ -303,6 +303,18 @@ LessThanInteger evalBuiltin toward model comparison.
 
 **Next (P11c):** land kernel-valid `V = VDelay` (simp equalsData + ↓reduceIte on the residual ite only), then resume peels at evalBuiltin/IfThenElse ~9455.
 
+**P11c progress (2026-08-04):** kernel-valid ForceFrame discharge works.
+
+| Item | Status |
+|------|--------|
+| `mkDefeqEq V Vw` | **works** — `isDefEq` + `Eq.refl` type-hint + kernel `check` |
+| ForceFrame discharge | **fires** (`mkDefeqEq ok` in logs); clean `State.Return` residual |
+| Anti-pattern | `simp only [step]` → stuck `match` (removed from hp1) |
+| Drive order | force **before** ifbound (nested env ifbound was stealing rounds) |
+| Residual ~9487 | `Return [ForceFrame, AddInteger[1+1], LessThanInteger, Const 1]` with `V=ite→VDelay (Const 1)` |
+
+**Next (P11d):** restrict `cabol_crush_ifbound` to runSteps **state head** only (not nested env terms); ensure every ForceFrame at ~9487 is forced; peel AddInteger final ArgV + LessThanInteger.
+
 
 ### Why this is the “works for all” track
 

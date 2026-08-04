@@ -319,6 +319,75 @@ def mkDefeqEq (a b : Expr) : MetaM (Option Expr) := do
   catch _ =>
     return none
 
+/-- Prove `Decidable.rec onFalse onTrue inst = branch pf` via Subsingleton.elim.
+
+    Kernel-valid: Subsingleton.elim gives `inst = isTrue/isFalse pf`, then
+    rec computes definitionally to the selected branch. -/
+def mkDecidableRecEq (V Vw : Expr) : MetaM (Option Expr) := do
+  let V1 ← whnf V
+  unless V1.isAppOf ``Decidable.rec do
+    logInfo m!"mkDecidableRecEq: not Decidable.rec after whnf ({V1.getAppFn.constName?})"
+    return none
+  let args := V1.getAppArgs
+  if args.size < 3 then
+    logInfo m!"mkDecidableRecEq: arity {args.size}"; return none
+  let onFalse := args[args.size - 3]!
+  let onTrue := args[args.size - 2]!
+  let inst0 := args[args.size - 1]!
+  let some (isTrueBranch, pf) ← decideDecidableBranch inst0 |
+    logInfo "mkDecidableRecEq: decideDecidableBranch failed"; return none
+  logInfo m!"mkDecidableRecEq: branch isTrue={isTrueBranch}"
+  -- Build isTrue pf / isFalse pf : Decidable p
+  let ctor ←
+    if isTrueBranch then
+      observing? (mkAppM ``isTrue #[pf])
+    else
+      observing? (mkAppM ``isFalse #[pf])
+  let some ctor := ctor |
+    logInfo "mkDecidableRecEq: isTrue/isFalse mkAppM failed"; return none
+  -- inst0 = ctor  (Subsingleton (Decidable p))
+  let eqInst ← observing? (mkAppM ``Subsingleton.elim #[inst0, ctor])
+  let some eqInst := eqInst |
+    logInfo "mkDecidableRecEq: Subsingleton.elim failed"; return none
+  -- V1' = Decidable.rec … ctor  (replace last arg)
+  let recFn := V1.getAppFn
+  let args' := args.set! (args.size - 1) ctor
+  let V1' := mkAppN recFn args'
+  -- cong : V1 = V1' by congrArg (fun i => rec … i) eqInst
+  let decTy ← inferType inst0
+  let f ← withLocalDeclD `i decTy fun i => do
+    let argsI := args.set! (args.size - 1) i
+    let body := mkAppN recFn argsI
+    mkLambdaFVars #[i] body
+  let eqCongr ← observing? (mkCongrArg f eqInst)
+  let some eqCongr := eqCongr |
+    logInfo "mkDecidableRecEq: mkCongrArg failed"; return none
+  -- V1' = selected branch (definitional rec computation)
+  let branchVal :=
+    if isTrueBranch then mkApp onTrue pf else mkApp onFalse pf
+  let branchVal ← whnf branchVal
+  let some eqReduce ← mkDefeqEq V1' branchVal |
+    logInfo m!"mkDecidableRecEq: V1' ≠ branchVal (head {branchVal.getAppFn.constName?})"; return none
+  -- V1 = branchVal
+  let eqV ← observing? (mkEqTrans eqCongr eqReduce)
+  let some eqV := eqV | return none
+  -- Prefer V1 = Vw when branchVal defeq Vw
+  if ← withTransparency .default (isDefEq branchVal Vw) then
+    match ← mkDefeqEq branchVal Vw with
+    | some eqW =>
+        match ← observing? (mkEqTrans eqV eqW) with
+        | some pf =>
+            try check pf; logInfo "mkDecidableRecEq: OK"; return some pf
+            catch _ => logInfo "mkDecidableRecEq: trans failed check"; return none
+        | none => return none
+    | none =>
+        try check eqV; logInfo "mkDecidableRecEq: OK (eqV only)"; return some eqV
+        catch _ => return none
+  else
+    logInfo m!"mkDecidableRecEq: branchVal ̸defeq Vw"
+    try check eqV; return some eqV
+    catch _ => return none
+
 /-- Propositional equality a = b via limited simp (ite/decide/equalsData). -/
 def mkSimpEq (a b : Expr) : TacticM (Option Expr) := do
   let eqTy ← mkEq a b
@@ -329,6 +398,7 @@ def mkSimpEq (a b : Expr) : TacticM (Option Expr) := do
     evalTactic (← `(tactic|
       (first
         | rfl
+        | (have h := Subsingleton.elim (α := Decidable _) ‹_› ‹_›; subst h; rfl)
         | simp (config := { maxSteps := 256, failIfUnchanged := false }) only
             [↓reduceIte, ↓reduceDIte, decide_eq_true_eq, decide_false_iff,
              Bool.false_eq_true, Bool.true_eq_false,
@@ -355,24 +425,35 @@ def crushForceStepOnce : TacticM Bool := do
   let g ← getMainGoal
   g.withContext do
     let t ← g.getType
-    let some (stepApp?, _ret, rest, V) ← findForce t | return false
+    let some (stepApp?, _ret, rest, V) ← findForce t |
+      -- silent when no ForceFrame (common mid-drive)
+      return false
     let some _app := stepApp? |
       logInfo "crush_force: have bare Return ForceFrame — peel fuel/return first"
       return false
+    logInfo m!"crush_force: step(Return ForceFrame V) V-fn={V.getAppFn.constName?}"
     let Vw ← reduceCekValue V
+    logInfo m!"crush_force: Vw-fn={Vw.getAppFn.constName?}"
     unless Vw.isAppOf ``CekValue.VDelay || Vw.isAppOf ``CekValue.VBuiltin do
       logInfo m!"force: V reduced head={Vw.getAppFn.constName?} (want VDelay/VBuiltin)"
       return false
     -- Step 1: rewrite V → Vw in the goal when not already constructor-equal
     let mut gWork := g
     let mut tWork := t
-    if !(← withTransparency .reducible (isDefEq V Vw)) then
+    if ← withTransparency .reducible (isDefEq V Vw) then
+      logInfo "crush_force: V reducible-defeq Vw"
+    else
       let pfVV? ← do
         match ← mkDefeqEq V Vw with
-        | some p => pure (some p)
-        | none => mkSimpEq V Vw
+        | some p => logInfo "crush_force: mkDefeqEq ok"; pure (some p)
+        | none =>
+          match ← mkDecidableRecEq V Vw with
+          | some p => pure (some p)
+          | none =>
+              logInfo "crush_force: trying mkSimpEq"
+              mkSimpEq V Vw
       let some pfVV := pfVV? |
-        logInfo m!"force: cannot prove V = reduced (defeq/simp)"
+        logInfo m!"force: cannot prove V = reduced (defeq/subsingleton/simp)"
         return false
       try
         let r ← gWork.rewrite tWork pfVV (symm := false)
@@ -448,13 +529,22 @@ def crushForceSimpOnce : TacticM Bool := do
 
 /-- One full force unit: fuel-succ? → return-succ? → force-step / simp. -/
 def crushForceOnce : TacticM Bool := do
+  -- Only peel fuel when ForceFrame is present
+  let hasForce ← do
+    let g ← getMainGoal
+    g.withContext do
+      pure (← findForce (← g.getType)).isSome
   if ← crushForceStepOnce then return true
   if ← crushForceSimpOnce then return true
+  unless hasForce do return false
   let peeledFuel ← fuelSuccOnce
   let peeledRet ← returnSuccOnce
+  if peeledFuel then logInfo "crush_force: peeled fuel→succ"
+  if peeledRet then logInfo "crush_force: peeled return_succ"
   if peeledRet || peeledFuel then
     if ← crushForceStepOnce then return true
     if ← crushForceSimpOnce then return true
+    logInfo "crush_force: peel ok but step/simp force failed"
   return false
 
 elab "cabol_crush_force" n:(num)? : tactic => do
