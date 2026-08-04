@@ -1,20 +1,43 @@
 #!/usr/bin/env python3
+"""Patch CekMachine.lean with CABOL residual CEK step / runSteps lemmas."""
 from pathlib import Path
-import argparse, sys
-MARKER = "cabol_step_return_right_app_builtin_argv_more"
-def main():
-    ap=argparse.ArgumentParser(); ap.add_argument("packages_root", type=Path)
-    args=ap.parse_args()
-    cek=args.packages_root/"PlutusCore/PlutusCore/UPLC/CekMachine.lean"
+import argparse
+import sys
+
+MARKER_STEP = "cabol_step_return_right_app_builtin_argv_more"
+MARKER_SUCC = "cabol_runSteps_return_succ"
+END = "end PlutusCore.UPLC.CekMachine"
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("packages_root", type=Path)
+    args = ap.parse_args()
+    cek = args.packages_root / "PlutusCore/PlutusCore/UPLC/CekMachine.lean"
     if not cek.is_file():
-        print(f"error: missing {cek}", file=sys.stderr); sys.exit(1)
-    t=cek.read_text()
-    if MARKER in t:
-        print(f"already: {cek}"); return
-    frag=Path(__file__).with_name("cabol_cek_step_lemmas.lean.fragment").read_text()
-    end="end PlutusCore.UPLC.CekMachine"
-    if end not in t:
-        print("error: no end", file=sys.stderr); sys.exit(1)
-    cek.write_text(t.replace(end, frag+"\n"+end, 1))
-    print(f"patched {cek}")
-if __name__=="__main__": main()
+        print(f"error: missing {cek}", file=sys.stderr)
+        sys.exit(1)
+    t = cek.read_text()
+    here = Path(__file__).resolve().parent
+    parts: list[str] = []
+    if MARKER_STEP not in t:
+        parts.append(here.joinpath("cabol_cek_step_lemmas.lean.fragment").read_text())
+    else:
+        print(f"already step lemmas: {cek}")
+    if MARKER_SUCC not in t:
+        parts.append(here.joinpath("cabol_cek_runsteps_succ.lean.fragment").read_text())
+    else:
+        print(f"already runSteps succ: {cek}")
+    if not parts:
+        print(f"already complete: {cek}")
+        return
+    if END not in t:
+        print("error: no end", file=sys.stderr)
+        sys.exit(1)
+    insert = "\n".join(parts) + "\n"
+    cek.write_text(t.replace(END, insert + END, 1))
+    print(f"patched {cek} (+{len(parts)} fragment(s))")
+
+
+if __name__ == "__main__":
+    main()

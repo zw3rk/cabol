@@ -180,6 +180,52 @@ Real CEK progress: fuel **9776 → 9774**; IfThenElse has partially applied cond
 
 **If reopening Mode B:** prove generic 8-step IfThenElse branch-select (Codex schematic) that **matches residual term once**; closed-leaf Halt via that single equation; then free leaves. Kill if two failed matches or closed lemma-route cannot Halt without blaster.
 
+---
+
+## Universal CEK bridges for all residual banks (2026-08-04)
+
+**Goal:** one productized lemma family that every residual bank can use,
+not bank-09-only hacks.
+
+### Shipped (productize path)
+
+| Artifact | Role |
+|----------|------|
+| `scripts/cabol_cek_runsteps_succ.lean.fragment` | Generic `cabol_runSteps_{return,eval}_{succ,add_one}`, IfThenElse eval/push/final |
+| `scripts/patch_blaster_cek_step_lemmas.py` | Idempotent: step lemmas + runSteps succ (already wired in `run_blaster_manifest.sh`) |
+| Workdir apply | `CabolBlaster/ModeBUniversal.lean` peel macro template |
+
+Lemmas typecheck via `lake build PlutusCore.UPLC.CekMachine` after patch.
+
+### Measured peel progress (bank-09 free + closed, same shape)
+
+| Stage | Fuel | Residual head |
+|-------|------|----------------|
+| After NullList helper | 9776 | `runSteps (Return [IfThenElse [], …] (Bool false))` |
+| After universal peel band | **9769** | `runSteps (evalBuiltin … [ForceFrame, LessThanInteger, …] […, Bool false])` |
+
+~**7 CEK steps** of real progress; past NullList and into **LessThanInteger / evalBuiltin** control flow. Free and closed share the head (good for all-leaves).
+
+### Why this is the “works for all” track
+
+1. **NullList → false** is generic (`cabolRunDataListOpResidual_null_cons`) whenever a pin/list spine is concrete non-empty.
+2. **runSteps peel + frame lemmas** are bank-agnostic CEK algebra.
+3. **IfThenElse push/eval** is the common residual branch after list/null checks.
+4. Productize runs on **every** Blaster lake project (manifest already calls the patch).
+
+### Still open for free-leaf Halt
+
+Continue peel into LessThanInteger / next residual ops; eventually discharge
+`0 ≤ balAfter` (and closed refls). Not near-term product-wire until residual
+is a small Integer tree. Do **not** re-blaster free leaves without further
+cutpoint shrink.
+
+### bank-09 product status
+
+Still **pattern-closed**, registry **17/24**. Universal infrastructure is the
+multiplier for residual banks 01/04/05/07/08/09/10 once peel reaches leaf
+comparisons.
+
 **A4 measured (2026-08-03):** Opus strategy (iii) prep-bridge blocked — co-host
 `PreparedDeep` + product prep **exit 134** (deep recursion). O4 product residual
 @ closed pin (0,0,1) **Valid** (blasterProven). O5.1d free leaves @ pin **timeout
