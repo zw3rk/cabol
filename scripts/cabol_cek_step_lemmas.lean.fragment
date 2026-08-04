@@ -65,6 +65,28 @@ theorem cabol_step_eval_apply
       State.Eval (Frame.LeftApplicationToTerm N ρ :: s) ρ M := by
   simp only [step]
 
+theorem cabol_step_eval_const
+    (s : Stack) (ρ : Environment) (c : Const) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Eval s ρ (Term.Term.Const c)) =
+      State.Return s (CekValue.VCon c) := by
+  simp only [step]
+
+theorem cabol_step_eval_builtin
+    (s : Stack) (ρ : Environment) (b : BuiltinFun) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Eval s ρ (Term.Builtin b)) =
+      State.Return s (CekValue.VBuiltin b [] (α(b))) := by
+  simp only [step]
+
+/-- Head env binding lookup (most common residual path). -/
+theorem cabol_step_eval_var_head
+    (s : Stack) (ρ : Environment) (x : String) (V : CekValue) :
+    step (default : BuiltinSemanticsVariant)
+      (State.Eval s (Environment.NonEmptyEnvironment ρ x V) (Term.Var x)) =
+      State.Return s V := by
+  simp only [step, ifBoundOtherwiseError, ↓reduceIte]
+
 theorem cabol_step_return_force_delay
     (s : Stack) (M : Term) (ρ : Environment) :
     step (default : BuiltinSemanticsVariant)

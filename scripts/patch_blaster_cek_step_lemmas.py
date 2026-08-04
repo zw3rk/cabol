@@ -5,6 +5,7 @@ import argparse
 import sys
 
 MARKER_STEP = "cabol_step_return_right_app_builtin_argv_more"
+MARKER_EVAL_CONST = "cabol_step_eval_const"
 MARKER_SUCC = "cabol_runSteps_return_succ"
 MARKER_EIGHT = "cabol_runSteps_ifThenElse_cond_false_select"
 END = "end PlutusCore.UPLC.CekMachine"
@@ -23,6 +24,17 @@ def main() -> None:
     parts: list[str] = []
     if MARKER_STEP not in t:
         parts.append(here.joinpath("cabol_cek_step_lemmas.lean.fragment").read_text())
+    elif MARKER_EVAL_CONST not in t:
+        # Older step patch: append eval_const/builtin/var_head only.
+        frag = here.joinpath("cabol_cek_step_lemmas.lean.fragment").read_text()
+        key = "theorem cabol_step_eval_const"
+        if key in frag:
+            # From eval_const through end of fragment (includes var_head).
+            parts.append(frag[frag.index(key):])
+            print(f"appending eval_const/var_head onto existing step lemmas: {cek}")
+        else:
+            print("error: fragment missing eval_const", file=sys.stderr)
+            sys.exit(1)
     else:
         print(f"already step lemmas: {cek}")
     # Full succ fragment includes IfThenElse eval + eight-step select.
