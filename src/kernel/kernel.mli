@@ -5,7 +5,7 @@
 
     Owners (see [lode/language-family/m2/INVENTORY.md]):
     - KERN-001 nominal host types — [Types]
-    - KERN-002 purpose-typed context views
+    - KERN-002a spending purpose view — [Spending]
     - KERN-003 Plutus V3 decoder/wrapper (wraps [Cabol_common.Plutus_v3])
     - KERN-004 interval predicates
     - KERN-005 sparse Value algebra
@@ -33,6 +33,12 @@ module Value : module type of Value
 
 (** KERN-003: Plutus V3 ScriptContext sketch (wraps [Cabol_common.Plutus_v3]).
 
-    Purpose tags + layout indices are live re-exports; Data decoding and
-    purpose-typed views remain stubs pending later extract from CPS. *)
+    Purpose tags + layout indices are live re-exports; Data decoding remains
+    pending later extract from CPS. Purpose-typed spending view is [Spending]. *)
 module Script_context : module type of Script_context
+
+(** KERN-002a: spending-purpose view (own out-ref + optional datum hash).
+
+    Purpose-gated via [Spending.of_purpose]; no Plutus Data decode yet.
+    Minimal [output] sketch for C01-style spent-UTxO metadata. *)
+module Spending : module type of Spending

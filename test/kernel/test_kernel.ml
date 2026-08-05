@@ -1,4 +1,4 @@
-(** cabol.kernel unit tests: KERN-001/003/005/009a. *)
+(** cabol.kernel unit tests: KERN-001/002a/003/005/009a. *)
 
 open OUnit2
 open Cabol_kernel
@@ -7,6 +7,7 @@ module T = Kernel.Types
 module R = Kernel.Rejection
 module V = Kernel.Value
 module SC = Kernel.Script_context
+module Sp = Kernel.Spending
 module P = Cabol_common.Plutus_v3
 
 (* -------------------------------------------------------------------------- *)
@@ -376,6 +377,90 @@ let test_script_context_spending_accessors _ctxt =
   | Error _ -> ()
 
 (* -------------------------------------------------------------------------- *)
+(* KERN-002a: spending purpose view                                           *)
+(* -------------------------------------------------------------------------- *)
+
+let test_spending_construction _ctxt =
+  let tx = T.Tx_id.of_string "deadbeef" in
+  let oref = Sp.make_out_ref tx ~index:3 in
+  assert_bool "tx_id" (T.Tx_id.equal oref.Sp.tx_id tx);
+  assert_equal ~printer:string_of_int 3 oref.Sp.index;
+  let dh = T.Datum_hash.of_string "cafebabe" in
+  let view = Sp.make ~own_ref:oref ~maybe_datum_hash:dh () in
+  assert_bool "own_ref" (Sp.out_ref_equal view.Sp.own_ref oref);
+  (match view.Sp.maybe_datum_hash with
+  | Some h -> assert_bool "datum hash" (T.Datum_hash.equal h dh)
+  | None -> assert_failure "expected Some datum_hash");
+  let view_none = Sp.make ~own_ref:oref () in
+  assert_bool "no datum" (view_none.Sp.maybe_datum_hash = None);
+  let out =
+    Sp.make_output ~address_hint:"addr1…" ~value:(V.of_lovelace (lov 5))
+      ~datum_hash:dh ()
+  in
+  assert_bool "address hint"
+    (match out.Sp.address_hint with Some s -> s = "addr1…" | None -> false);
+  assert_bool "output value"
+    (V.equal out.Sp.value (V.of_lovelace (lov 5)));
+  assert_bool "output datum"
+    (match out.Sp.datum_hash with
+    | Some h -> T.Datum_hash.equal h dh
+    | None -> false);
+  let out2 =
+    Sp.make_output ~address_hint:"addr1…" ~value:(V.of_lovelace (lov 5))
+      ~datum_hash:dh ()
+  in
+  assert_bool "output equal" (Sp.output_equal out out2);
+  assert_bool "view equal"
+    (Sp.equal view (Sp.make ~own_ref:oref ~maybe_datum_hash:dh ()));
+  assert_bool "view not equal without hash" (not (Sp.equal view view_none))
+
+let test_spending_of_purpose_gate _ctxt =
+  (match Sp.of_purpose SC.Spending with
+  | Ok view ->
+      (* Stub: empty tx_id, index 0, no datum hash *)
+      assert_equal ~printer:string_of_int 0 view.Sp.own_ref.Sp.index;
+      assert_equal ~printer:(fun x -> x) ""
+        (T.Tx_id.to_string view.Sp.own_ref.Sp.tx_id);
+      assert_bool "stub no datum" (view.Sp.maybe_datum_hash = None);
+      (* Equal to explicit empty make *)
+      let expected =
+        Sp.make
+          ~own_ref:(Sp.make_out_ref (T.Tx_id.of_string "") ~index:0)
+          ()
+      in
+      assert_bool "stub equals make empty" (Sp.equal view expected)
+  | Error r -> assert_failure ("Spending should Ok: " ^ R.to_string r));
+  let non_spending =
+    [
+      SC.Minting;
+      SC.Rewarding;
+      SC.Certifying;
+      SC.Voting;
+      SC.Proposing;
+    ]
+  in
+  List.iter
+    (fun p ->
+      match Sp.of_purpose p with
+      | Ok _ ->
+          assert_failure
+            ("expected Error for " ^ SC.purpose_to_string p)
+      | Error r ->
+          assert_bool
+            ("Phase1 for " ^ SC.purpose_to_string p)
+            (R.category_equal R.Phase1 r.R.category);
+          assert_equal ~printer:(fun x -> x) "PURPOSE_MISMATCH" r.R.code;
+          assert_bool "message names purpose"
+            (try
+               ignore
+                 (Str.search_forward
+                    (Str.regexp_string (SC.purpose_to_string p))
+                    r.R.message 0);
+               true
+             with Not_found -> false))
+    non_spending
+
+(* -------------------------------------------------------------------------- *)
 (* Suite                                                                      *)
 (* -------------------------------------------------------------------------- *)
 
@@ -409,6 +494,8 @@ let suite =
          >:: test_script_context_stub_construction;
          "script_context spending accessors"
          >:: test_script_context_spending_accessors;
+         "spending construction" >:: test_spending_construction;
+         "spending of_purpose gate" >:: test_spending_of_purpose_gate;
        ]
 
 let () = run_test_tt_main suite

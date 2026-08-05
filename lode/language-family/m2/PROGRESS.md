@@ -11,7 +11,8 @@
 | 2 KERN-009a | **done** |
 | 3 KERN-005 core | **done** |
 | 4 KERN-003 V3 context sketch | **done** (partial: types+wrap+stubs) |
-| 5+ | pending |
+| 5 KERN-002a spending purpose view | **done** |
+| 6+ | pending |
 
 ## Slice 0 deliverables
 - `lode/language-family/m2/INVENTORY.md` — common/CPS/copybook → KERN-* map
@@ -65,6 +66,19 @@
   construction, spending accessor gating
 - **No** CPS `generate_v3_preamble` extract; CABOL transform untouched
 - `cabol.kernel` now depends on `cabol.common` for the wrap
+- Still not wired into `cabol` exe
+
+## Slice 5 deliverables (KERN-002a)
+- `src/kernel/spending.ml` + `spending.mli` — spending purpose view
+- Re-export: `Kernel.Spending`
+- Unit tests extended in `test/kernel/test_kernel.ml` (`make test-kernel`)
+- Types: `out_ref` (`Tx_id` × index), minimal `output` (address_hint /
+  `Value` / optional `Datum_hash`), `spending_view` (own_ref + optional
+  datum hash)
+- `of_purpose` purpose gate: Ok stub only for `Spending`; Error
+  `Rejection.Phase1` / `PURPOSE_MISMATCH` otherwise
+- Constructors: `make_out_ref`, `make_output`, `make`; equality helpers
+- No Plutus Data decode; no CABOL transform changes
 - Still not wired into `cabol` exe
 
 ## Post-M1 land

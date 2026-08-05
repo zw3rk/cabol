@@ -51,7 +51,7 @@
       Maybe = Just Constr 0 [a] | Nothing Constr 1 []
     ]}
 
-    Full purpose-typed views ([KERN-002a]) build on these indices later. *)
+    Full purpose-typed views live in [Spending] ([KERN-002a]). *)
 
 (** Six Plutus V3 script purposes (ScriptInfo Constr tags).
 

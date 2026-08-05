@@ -1,4 +1,4 @@
-; cabol.kernel unit tests (KERN-001/003/005/009a).
+; cabol.kernel unit tests (KERN-001/002a/003/005/009a).
 
 (tests
  (names test_kernel)
