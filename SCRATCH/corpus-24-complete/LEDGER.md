@@ -94,3 +94,20 @@ Implications:
 Campaign math: 24/24 blocked for residual banks whose product residual at pin
 is vacuous Success until (a) or (b). bank-01/10 have product Valid; lift seam
 is vacuous.
+
+## Hard block summary (2026-08-05 evening)
+
+Product residual at pin is **structure-tautological Halt** (unconditional Valid).
+Model is **not** enforced by residual (Success→model Falsified). Therefore no
+honest pin-essential `pinned_to_original` exists under anti-fake-close.
+
+**Paths to 24/24 (human choice):**
+1. **STRENGTHEN** product residualization so Success(pin) is non-vacuous and
+   encodes model/decision checks (generator/prep/optimizer change).
+2. **CRITERION** change: residual Valid + erosion floors + non-vacuous model
+   product-closes without universal_lift (historically rejected Isolation A
+   reclass; would need explicit user approval and self-test rewrite).
+3. **LEAVE** at 17/24 (or 17 + Valid receipts without product-close).
+
+Pilot: bank-01/10 Valid evidence; pin composition; LiftObs; LiftKernel suite;
+integrity gates green; RESIDUAL_IDS intact.
