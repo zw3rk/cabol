@@ -57,3 +57,17 @@ theorem bank01_composed_eq_product_closed_pin :
       applied_bank_01_deposit_owner_takeover_defect.prop bank01ClosedPinCtx := by
   delta applied_bank_01_composed.prop
   rfl
+
+
+/-- Free-leaf product residual Halt at pin under model (conservation + non-neg).
+
+    Measured Valid (blasterProven) in bank-01 workdir ~2s. Symbolic leaves.
+    Completes half of the real lift seam (Codex strategy-24). -/
+theorem bank01_product_at_pin_of_model
+    (balBefore balAfter bankBefore bankAfter : Integer)
+    (base : ScriptContext)
+    (hModel : balAfter = balBefore + (bankAfter - bankBefore) ∧ 0 ≤ balAfter) :
+    isSuccessful
+      (applied_bank_01_deposit_owner_takeover_defect.prop
+        (bank01DeepPinnedCtx balBefore balAfter bankBefore bankAfter base)) := by
+  blaster (timeout: 120)
