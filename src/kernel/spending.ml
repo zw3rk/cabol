@@ -16,6 +16,7 @@ type output = {
 type spending_view = {
   own_ref : out_ref;
   maybe_datum_hash : Types.Datum_hash.t option;
+  is_stub : bool;
 }
 
 let make_out_ref tx_id ~index = { tx_id; index }
@@ -23,12 +24,14 @@ let make_out_ref tx_id ~index = { tx_id; index }
 let make_output ?address_hint ~value ?datum_hash () =
   { address_hint; value; datum_hash }
 
-let make ~own_ref ?maybe_datum_hash () = { own_ref; maybe_datum_hash }
+let make ~own_ref ?maybe_datum_hash () =
+  { own_ref; maybe_datum_hash; is_stub = false }
 
 let stub_view =
   {
     own_ref = { tx_id = Types.Tx_id.of_string ""; index = 0 };
     maybe_datum_hash = None;
+    is_stub = true;
   }
 
 let purpose_mismatch purpose =
@@ -64,3 +67,4 @@ let output_equal a b =
 let equal a b =
   out_ref_equal a.own_ref b.own_ref
   && option_equal Types.Datum_hash.equal a.maybe_datum_hash b.maybe_datum_hash
+  && a.is_stub = b.is_stub

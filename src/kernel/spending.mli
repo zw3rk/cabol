@@ -41,11 +41,17 @@ type output = {
 
 (** Spending-purpose view: own out-ref + optional ScriptInfo datum hash.
 
-    Stub fields may be empty placeholders from [of_purpose]; fill via [make]
-    once decode or fixtures supply real values. *)
+    [is_stub] distinguishes the purpose-gate placeholder from a filled view:
+    - [true]  — returned by [of_purpose Spending]; fields are empty placeholders
+    - [false] — returned by [make]; fields are intentional (possibly empty)
+
+    Callers that only need a purpose check can ignore field contents when
+    [is_stub] is [true]; replace via [make] once decode or fixtures supply
+    real values. *)
 type spending_view = {
   own_ref : out_ref;
   maybe_datum_hash : Types.Datum_hash.t option;
+  is_stub : bool;
 }
 
 (** [make_out_ref tx_id ~index] builds an out-ref. [index] is the TxOut index
@@ -60,7 +66,8 @@ val make_output :
   unit ->
   output
 
-(** [make ~own_ref ?maybe_datum_hash ()] builds a spending view. *)
+(** [make ~own_ref ?maybe_datum_hash ()] builds a filled spending view
+    ([is_stub = false]). *)
 val make :
   own_ref:out_ref ->
   ?maybe_datum_hash:Types.Datum_hash.t ->
@@ -69,9 +76,10 @@ val make :
 
 (** Purpose gate for the spending view.
 
-    - [Spending] → [Ok] stub view ([own_ref] empty [Tx_id], [index] 0,
-      [maybe_datum_hash] = [None]). Callers should replace fields via [make]
-      when real metadata is available.
+    - [Spending] → [Ok] stub view with [is_stub = true]
+      ([own_ref] empty [Tx_id], [index] 0, [maybe_datum_hash] = [None]).
+      Distinct from [make] with the same field values ([is_stub = false]).
+      Callers should replace fields via [make] when real metadata is available.
     - any other purpose → [Error] [Rejection.Phase1] with code
       ["PURPOSE_MISMATCH"]. *)
 val of_purpose :
@@ -83,5 +91,5 @@ val out_ref_equal : out_ref -> out_ref -> bool
 (** Structural equality on [output] ([Value.equal] for the bag). *)
 val output_equal : output -> output -> bool
 
-(** Structural equality on [spending_view]. *)
+(** Structural equality on [spending_view] (includes [is_stub]). *)
 val equal : spending_view -> spending_view -> bool

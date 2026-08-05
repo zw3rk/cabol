@@ -392,11 +392,13 @@ let test_spending_construction _ctxt =
   let dh = T.Datum_hash.of_string "cafebabe" in
   let view = Sp.make ~own_ref:oref ~maybe_datum_hash:dh () in
   assert_bool "own_ref" (Sp.out_ref_equal view.Sp.own_ref oref);
+  assert_bool "make is not stub" (not view.Sp.is_stub);
   (match view.Sp.maybe_datum_hash with
   | Some h -> assert_bool "datum hash" (T.Datum_hash.equal h dh)
   | None -> assert_failure "expected Some datum_hash");
   let view_none = Sp.make ~own_ref:oref () in
   assert_bool "no datum" (view_none.Sp.maybe_datum_hash = None);
+  assert_bool "make empty is not stub" (not view_none.Sp.is_stub);
   let out =
     Sp.make_output ~address_hint:"addr1…" ~value:(V.of_lovelace (lov 5))
       ~datum_hash:dh ()
@@ -421,18 +423,24 @@ let test_spending_construction _ctxt =
 let test_spending_of_purpose_gate _ctxt =
   (match Sp.of_purpose SC.Spending with
   | Ok view ->
-      (* Stub: empty tx_id, index 0, no datum hash *)
+      (* Stub: empty tx_id, index 0, no datum hash, is_stub = true *)
       assert_equal ~printer:string_of_int 0 view.Sp.own_ref.Sp.index;
       assert_equal ~printer:(fun x -> x) ""
         (T.Tx_id.to_string view.Sp.own_ref.Sp.tx_id);
       assert_bool "stub no datum" (view.Sp.maybe_datum_hash = None);
-      (* Equal to explicit empty make *)
-      let expected =
+      assert_bool "of_purpose is stub" view.Sp.is_stub;
+      (* Same field values via make → not equal (is_stub differs) *)
+      let filled_empty =
         Sp.make
           ~own_ref:(Sp.make_out_ref (T.Tx_id.of_string "") ~index:0)
           ()
       in
-      assert_bool "stub equals make empty" (Sp.equal view expected)
+      assert_bool "make empty is not stub" (not filled_empty.Sp.is_stub);
+      assert_bool "stub ≠ make empty" (not (Sp.equal view filled_empty));
+      (* Two stubs from of_purpose are equal *)
+      (match Sp.of_purpose SC.Spending with
+      | Ok view2 -> assert_bool "stub equal stub" (Sp.equal view view2)
+      | Error r -> assert_failure ("Spending should Ok: " ^ R.to_string r))
   | Error r -> assert_failure ("Spending should Ok: " ^ R.to_string r));
   let non_spending =
     [
