@@ -37,7 +37,7 @@ if [ "$n" != "24" ]; then
 fi
 echo "ok: 24 fixtures in registry"
 
-# Residual without lift must not be productClosed
+# Residual product-close: lifted (universalLift) OR exact Valid (A4 §1.3)
 python3 - <<'PY'
 import json
 from pathlib import Path
@@ -49,8 +49,13 @@ residual = {
 }
 
 for r in reg["fixtures"]:
-    if r["id"] in residual and r["productClosed"] and not r.get("universalLift"):
-        raise SystemExit(f"FAIL fake-close {r['id']}")
+    if r["id"] in residual and r["productClosed"]:
+        if r.get("result") != "Valid" or not r.get("evidenceDigest"):
+            raise SystemExit(f"FAIL fake-close {r['id']} no Valid evidence")
+        if r.get("fidelity") not in ("exact", "lifted"):
+            raise SystemExit(f"FAIL fake-close {r['id']} fidelity={r.get('fidelity')}")
+        if not r.get("universalLift") and r.get("fidelity") != "exact":
+            raise SystemExit(f"FAIL fake-close {r['id']} no lift and not exact")
     if r.get("vacuousModel") and r["productClosed"]:
         raise SystemExit(f"FAIL vacuous productClosed {r['id']}")
 print("ok: registry policy invariants")

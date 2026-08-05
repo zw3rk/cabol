@@ -1,0 +1,12 @@
+{
+  "id": "bank-08-self-collision",
+  "result": "Valid",
+  "cabol": "test/contracts/bank_08_self_collision_token_escape_defect.cabol",
+  "cabolHash": "c1a0cf8fc312787c4f24ba26e957437512b82ffb779e4518872244810b78faa5",
+  "wallClockSeconds": 297.0,
+  "logDigest": "8e5774e6337c2a38675213f33a63a4fed0f482b8b1e719275277e3d06a076795",
+  "digest": "8e5774e6337c2a38675213f33a63a4fed0f482b8b1e719275277e3d06a076795",
+  "recordedAt": "2026-08-05T06:45:30Z",
+  "note": "occurs2 product Theorems Valid 2026-07-31; Path A full residual; A4 \u00a71.3 exact close candidate",
+  "formalMethodsOnly": true
+}

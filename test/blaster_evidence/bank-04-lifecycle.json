@@ -1,0 +1,12 @@
+{
+  "id": "bank-04-lifecycle",
+  "result": "Valid",
+  "cabol": "test/contracts/bank_04_lifecycle_forged_account_defect.cabol",
+  "cabolHash": "a8d7c7150dd84d580da0bdd7fad0c6250dbb409edd45d609e3f590d7c2615140",
+  "wallClockSeconds": 101.0,
+  "logDigest": "35a133dca63742dbb94898b32dda63aaf51e4a336d3c6f1f578ccff961f4887d",
+  "digest": "35a133dca63742dbb94898b32dda63aaf51e4a336d3c6f1f578ccff961f4887d",
+  "recordedAt": "2026-08-05T06:45:29Z",
+  "note": "occurs2 product Theorems Valid 2026-07-31; Path A full residual; A4 \u00a71.3 exact close candidate",
+  "formalMethodsOnly": true
+}

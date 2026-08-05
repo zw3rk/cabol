@@ -1,0 +1,12 @@
+{
+  "id": "bank-07-no-mint-no-problem",
+  "result": "Valid",
+  "cabol": "test/contracts/bank_07_no_mint_no_problem_token_escape_defect.cabol",
+  "cabolHash": "62b2cd797d8c1d6dd54f4d1ca8ed2e327514b9a135a88fb43025cf7a206fbfc5",
+  "wallClockSeconds": 146.0,
+  "logDigest": "db6c1d3ebf2e4d70f115d36d9e4cc27e52aaad24bea1ab74d211eac368a82111",
+  "digest": "db6c1d3ebf2e4d70f115d36d9e4cc27e52aaad24bea1ab74d211eac368a82111",
+  "recordedAt": "2026-08-05T06:45:30Z",
+  "note": "occurs2 product Theorems Valid 2026-07-31; Path A full residual; A4 \u00a71.3 exact close candidate",
+  "formalMethodsOnly": true
+}

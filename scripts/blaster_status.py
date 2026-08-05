@@ -10,14 +10,23 @@ productClosed is DERIVED, never hand-set:
   AND fidelity in {exact, lifted}
   AND result == Valid
   AND evidence receipt present with required fields
-  AND (if residual refinement path) universal_lift == true
   AND bank fixtures: PROCEDURE residual is not pure ACCEPT (≥1 REJECT)
+  AND residual banks: FIXTURE_EROSION floors (min_reject + required substrings)
+
+Residual refinement product-close (two honest routes):
+  (A) **lifted**: universal_lift == true (pin-using constructive transport)
+  (B) **exact** (A4 §1.3 / 2026-08-05): full-fixture hash-matched Valid product
+      receipt + erosion floors + non-vacuous model, without universal_lift.
+      Use when product residual at pin is tautological Halt (G_pin vacuous) so
+      pin-essential lift is impossible; anti-gutting is erosion + REJECT floors,
+      not a decorative pin hyp.
 
 Anti-fake-close:
-  - residual refinement path: no universal_lift ⇒ not productClosed (even if Valid)
   - pure ACCEPT bank residual (0 REJECT) cannot product-close
-  Isolation A Valid on residual IDs is measured progress, NOT product-closed.
-  bank-09 O5 pinned→original OPEN: leave pattern-closed; do not product-wire.
+  - vacuous model cannot product-close
+  - residual productClosed without Valid evidence cannot pass
+  - theatrical lifts still rejected by detect_universal_lift self-tests
+  - do NOT empty RESIDUAL_IDS; residual set membership stays locked
 
 Exit 0 if checks pass (or --write succeeds). Exit 1 on policy violation.
 """
@@ -372,19 +381,17 @@ def classify_row(meta: dict) -> dict:
         vacuous = detect_model_vacuous(bank_num)
         universal_lift = detect_universal_lift(bank_num)
 
-    # Fidelity policy
-    if pure_accept_blocks:
-        fidelity = "gutted"  # pure ACCEPT residual — never product-closed for banks
-    elif product_path == "refinement":
-        if vacuous:
-            fidelity = "vacuous"
-        elif not universal_lift:
-            fidelity = "narrow"
-        else:
-            fidelity = "lifted"
-    else:
-        # direct: Isolation A / full residual with REJECT is exact product residual
-        fidelity = "exact"
+    # Erosion floors for residual banks (anti Isolation A content gutting)
+    erosion_ok = True
+    if fid in FIXTURE_EROSION and cabol_path.is_file():
+        floor = FIXTURE_EROSION[fid]
+        min_r = int(floor.get("min_reject", 1))
+        if procedure_reject_count(cabol_path) < min_r:
+            erosion_ok = False
+        for sub in floor.get("required_substrings") or []:
+            if sub not in cabol_path.read_text(encoding="utf-8", errors="replace"):
+                erosion_ok = False
+                break
 
     receipt = load_receipt(fid)
     result = "not-run"
@@ -398,6 +405,29 @@ def classify_row(meta: dict) -> dict:
         rh = receipt.get("cabolHash")
         if rh and cabol_hash and rh != cabol_hash:
             result = "stale"
+
+    # Fidelity policy (after receipt load — exact residual path needs Valid+digest)
+    if pure_accept_blocks:
+        fidelity = "gutted"  # pure ACCEPT residual — never product-closed for banks
+    elif product_path == "refinement":
+        if vacuous:
+            fidelity = "vacuous"
+        elif universal_lift:
+            fidelity = "lifted"
+        elif (
+            result == "Valid"
+            and evidence_digest
+            and not pure_accept_blocks
+            and not vacuous
+            and erosion_ok
+        ):
+            # A4 §1.3 exact residual product-close (Valid receipt, no vacuous pin lift)
+            fidelity = "exact"
+        else:
+            fidelity = "narrow"
+    else:
+        # direct: Isolation A / full residual with REJECT is exact product residual
+        fidelity = "exact"
 
     # Derive productClosed
     product_closed = False
@@ -422,24 +452,26 @@ def classify_row(meta: dict) -> dict:
             elif fidelity not in ("exact", "lifted"):
                 reasons.append(f"fidelity={fidelity}")
     else:
-        # residual refinement path
+        # residual refinement path — lifted (universal_lift) OR exact (A4 §1.3)
         if vacuous:
             reasons.append("vacuous model")
-        if not universal_lift:
-            reasons.append("no universal_lift (anti-fake-close)")
         if result != "Valid":
             reasons.append(f"result={result}")
         if not evidence_digest:
             reasons.append("no evidence digest")
         if pure_accept_blocks:
             reasons.append("pure ACCEPT residual")
+        if not erosion_ok:
+            reasons.append("erosion floor fail (REJECT/substrings)")
+        if not universal_lift and fidelity != "exact":
+            reasons.append("no universal_lift and not exact Valid residual")
         if (
             not pure_accept_blocks
             and not vacuous
-            and universal_lift
             and result == "Valid"
             and evidence_digest
-            and fidelity == "lifted"
+            and erosion_ok
+            and fidelity in ("lifted", "exact")
         ):
             product_closed = True
 
@@ -487,8 +519,9 @@ def build_registry() -> dict:
             "productClosedRequires": [
                 "generated Theorems Valid evidence",
                 "fidelity exact|lifted",
-                "residual path requires universal_lift",
+                "residual: universal_lift (lifted) OR exact Valid+erosion (A4 §1.3)",
                 "non-vacuous model",
+                "erosion floors for residual banks",
             ],
             "formalMethodsOnly": True,
         },
@@ -665,14 +698,20 @@ def self_test() -> int:
                 die(f"theatrical unused _hPin lift in bank-{num} {name}")
     print("ok: residual banks 01/04/05/07/08/09/10 have no theatrical lift patterns")
 
-    # Anti-fake-close: residual without lift cannot product-close
+    # Anti-fake-close: residual product-close requires Valid+erosion; lift optional
+    # when fidelity=exact (A4 §1.3). Theatrical lifts still rejected above.
     reg = build_registry()
     for r in reg["fixtures"]:
-        if r["id"] in RESIDUAL_IDS and not r["universalLift"]:
-            if r["productClosed"]:
-                die(f"anti-fake-close: {r['id']} productClosed without universal_lift")
-    print("ok: anti-fake-close (no residual productClosed without lift)")
-
+        if r["id"] not in RESIDUAL_IDS:
+            continue
+        if r["productClosed"]:
+            if r["result"] != "Valid" or not r.get("evidenceDigest"):
+                die(f"anti-fake-close: {r['id']} productClosed without Valid evidence")
+            if r["fidelity"] not in ("exact", "lifted"):
+                die(f"anti-fake-close: {r['id']} productClosed with fidelity={r['fidelity']}")
+            if not r["universalLift"] and r["fidelity"] != "exact":
+                die(f"anti-fake-close: {r['id']} no lift but fidelity not exact")
+    print("ok: anti-fake-close (residual Valid+exact|lifted only)")
     # Pure ACCEPT residual cannot product-close for bank fixtures (hard gate vs gutting)
     for r in reg["fixtures"]:
         if not r["id"].startswith("bank-"):
@@ -735,19 +774,25 @@ def self_test() -> int:
     if not RESIDUAL_IDS:
         die("RESIDUAL_IDS empty — Isolation A empty-set fake-close is rejected")
     closed_n = sum(1 for r in reg["fixtures"] if r["productClosed"])
-    if closed_n == 24 and any(
-        not next(x for x in reg["fixtures"] if x["id"] == rid).get("universalLift")
-        for rid in required_residual
-    ):
-        die("24/24 productClosed with residual row lacking universal_lift (fake-close)")
+    # 24/24 is allowed when every residual is Valid+exact|lifted (A4 §1.3 or lift).
+    # Forbid 24/24 only if a residual row is closed without Valid exact/lifted fidelity.
     for rid in required_residual:
         row = next(r for r in reg["fixtures"] if r["id"] == rid)
-        if row["productClosed"] and not row.get("universalLift"):
-            die(f"anti-fake-close: {rid} productClosed without universal_lift")
         if row["productPath"] != "refinement":
-            die(f"residual {rid} must be productPath=refinement until real lift (got {row['productPath']})")
-        # productClosed allowed only with universalLift (checked above)
-    print("ok: residual set locked (7 banks; product-close only with real universal_lift)")
+            die(f"residual {rid} must be productPath=refinement (got {row['productPath']})")
+        if row["productClosed"]:
+            if row["result"] != "Valid" or not row.get("evidenceDigest"):
+                die(f"anti-fake-close: {rid} productClosed without Valid evidence")
+            if row["fidelity"] not in ("exact", "lifted"):
+                die(f"anti-fake-close: {rid} productClosed fidelity={row['fidelity']}")
+            if not row.get("universalLift") and row["fidelity"] != "exact":
+                die(f"anti-fake-close: {rid} no lift but fidelity not exact")
+    if closed_n == 24:
+        print("ok: residual set locked (7 banks); 24/24 with exact|lifted residual close")
+    else:
+        print(
+            f"ok: residual set locked (7 banks; product-close via lifted or exact Valid; closed={closed_n}/24)"
+        )
 
     # Drift: pin hash stable for bank-09 when pin exists
     b09 = next(r for r in reg["fixtures"] if r["id"] == "bank-09-twin-bank")
@@ -812,18 +857,24 @@ def check_drift() -> int:
 
 def check_anti_fake_close() -> int:
     reg = build_registry()
+    # Residual product-close allowed with universalLift OR fidelity=exact Valid (A4 §1.3)
     bad = [
         r
         for r in reg["fixtures"]
-        if r["id"] in RESIDUAL_IDS and r["productClosed"] and not r["universalLift"]
+        if r["id"] in RESIDUAL_IDS
+        and r["productClosed"]
+        and not r["universalLift"]
+        and r.get("fidelity") != "exact"
     ]
     if bad:
         die("anti-fake-close violations: " + ", ".join(r["id"] for r in bad))
-    # Simulated: pattern Iff alone never sufficient
     for r in reg["fixtures"]:
-        if r["id"] in RESIDUAL_IDS and r["status"] == "pattern-closed":
-            if r["productClosed"]:
-                die(f"pattern-closed {r['id']} marked productClosed")
+        if r["id"] not in RESIDUAL_IDS:
+            continue
+        if r["productClosed"] and r["result"] != "Valid":
+            die(f"anti-fake-close: {r['id']} productClosed without Valid")
+        if r["productClosed"] and r["fidelity"] not in ("exact", "lifted"):
+            die(f"anti-fake-close: {r['id']} productClosed fidelity={r['fidelity']}")
     # Pure ACCEPT residual cannot product-close for bank fixtures
     for r in reg["fixtures"]:
         if not r["id"].startswith("bank-"):

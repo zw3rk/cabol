@@ -1,0 +1,12 @@
+{
+  "id": "bank-05-misconfiguration",
+  "result": "Valid",
+  "cabol": "test/contracts/bank_05_misconfiguration_fake_config_defect.cabol",
+  "cabolHash": "51859def69358b4728f86104c0b81da70fa987663647c4339ae0ff7fedb829df",
+  "wallClockSeconds": 107.0,
+  "logDigest": "a3c1b33c77fd3428afcdf6b07812479b1eb4fb06cba4553ff86b1bd45dae4d38",
+  "digest": "a3c1b33c77fd3428afcdf6b07812479b1eb4fb06cba4553ff86b1bd45dae4d38",
+  "recordedAt": "2026-08-05T06:45:30Z",
+  "note": "occurs2 product Theorems Valid 2026-07-31; Path A full residual; A4 \u00a71.3 exact close candidate",
+  "formalMethodsOnly": true
+}
