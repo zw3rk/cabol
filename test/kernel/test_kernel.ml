@@ -1,4 +1,4 @@
-(** cabol.kernel unit tests: KERN-001/002a/003/005/009a. *)
+(** cabol.kernel unit tests: KERN-001/002a/003/004/005/008a/009a. *)
 
 open OUnit2
 open Cabol_kernel
@@ -8,6 +8,8 @@ module R = Kernel.Rejection
 module V = Kernel.Value
 module SC = Kernel.Script_context
 module Sp = Kernel.Spending
+module I = Kernel.Interval
+module B = Kernel.Bounds
 module P = Cabol_common.Plutus_v3
 
 (* -------------------------------------------------------------------------- *)
@@ -461,6 +463,93 @@ let test_spending_of_purpose_gate _ctxt =
     non_spending
 
 (* -------------------------------------------------------------------------- *)
+(* KERN-004: interval predicates                                              *)
+(* -------------------------------------------------------------------------- *)
+
+let pt n = T.Posix_time.of_z (Z.of_int n)
+
+let test_interval_always_never _ctxt =
+  let times = [ pt 0; pt 1; pt 1_700_000_000; pt (-5) ] in
+  List.iter
+    (fun t ->
+      assert_bool "always contains" (I.contains I.always t);
+      assert_bool "never empty" (not (I.contains I.never t)))
+    times;
+  assert_bool "always ≠ never" (not (I.equal I.always I.never));
+  assert_bool "always equal always" (I.equal I.always I.always)
+
+let test_interval_before_after_contains _ctxt =
+  let deadline = pt 100 in
+  let unlock = pt 50 in
+  let before = I.before deadline in
+  let after = I.after unlock in
+  (* before t = (−∞, t] *)
+  assert_bool "before contains lower" (I.contains before (pt 99));
+  assert_bool "before contains endpoint" (I.contains before deadline);
+  assert_bool "before excludes after"
+    (not (I.contains before (pt 101)));
+  (* after t = [t, +∞) *)
+  assert_bool "after contains unlock" (I.contains after unlock);
+  assert_bool "after contains later" (I.contains after (pt 1000));
+  assert_bool "after excludes earlier"
+    (not (I.contains after (pt 49)));
+  (* closed point interval [t, t] *)
+  let point = { I.lower = Some deadline; upper = Some deadline } in
+  assert_bool "point contains self" (I.contains point deadline);
+  assert_bool "point excludes other"
+    (not (I.contains point (pt 99)));
+  (* equal constructors *)
+  assert_bool "before equal"
+    (I.equal before (I.before deadline));
+  assert_bool "after not before"
+    (not (I.equal before after));
+  (* both bounds *)
+  let window = { I.lower = Some (pt 10); upper = Some (pt 20) } in
+  assert_bool "window mid" (I.contains window (pt 15));
+  assert_bool "window lo" (I.contains window (pt 10));
+  assert_bool "window hi" (I.contains window (pt 20));
+  assert_bool "window outside lo" (not (I.contains window (pt 9)));
+  assert_bool "window outside hi" (not (I.contains window (pt 21)))
+
+(* -------------------------------------------------------------------------- *)
+(* KERN-008a: static bounds                                                   *)
+(* -------------------------------------------------------------------------- *)
+
+let test_bounds_declare_check_len _ctxt =
+  let b = B.declare ~name:"SIGNATORIES" ~max_len:10 in
+  assert_equal ~printer:(fun x -> x) "SIGNATORIES" b.B.name;
+  assert_equal ~printer:string_of_int 10 b.B.max_len;
+  assert_bool "equal declare"
+    (B.equal b (B.declare ~name:"SIGNATORIES" ~max_len:10));
+  assert_bool "diff max_len"
+    (not (B.equal b (B.declare ~name:"SIGNATORIES" ~max_len:5)));
+  (match B.check_len b 0 with
+  | Ok () -> ()
+  | Error r -> assert_failure ("0 should Ok: " ^ R.to_string r));
+  (match B.check_len b 10 with
+  | Ok () -> ()
+  | Error r -> assert_failure ("max should Ok: " ^ R.to_string r));
+  (match B.check_len b 5 with
+  | Ok () -> ()
+  | Error r -> assert_failure ("mid should Ok: " ^ R.to_string r));
+  (match B.check_len b 11 with
+  | Ok () -> assert_failure "11 should exceed max_len 10"
+  | Error r ->
+      assert_bool "Other Bound"
+        (R.category_equal (R.Other "Bound") r.R.category);
+      assert_equal ~printer:(fun x -> x) "BOUND_EXCEEDED" r.R.code;
+      assert_bool "message names bound"
+        (try
+           ignore
+             (Str.search_forward (Str.regexp_string "SIGNATORIES") r.R.message 0);
+           true
+         with Not_found -> false));
+  match B.check_len b (-1) with
+  | Ok () -> assert_failure "negative len should fail"
+  | Error r ->
+      assert_equal ~printer:(fun x -> x) "BOUND_EXCEEDED" r.R.code
+
+(* -------------------------------------------------------------------------- *)
 (* Suite                                                                      *)
 (* -------------------------------------------------------------------------- *)
 
@@ -496,6 +585,10 @@ let suite =
          >:: test_script_context_spending_accessors;
          "spending construction" >:: test_spending_construction;
          "spending of_purpose gate" >:: test_spending_of_purpose_gate;
+         "interval always/never" >:: test_interval_always_never;
+         "interval before/after/contains"
+         >:: test_interval_before_after_contains;
+         "bounds declare/check_len" >:: test_bounds_declare_check_len;
        ]
 
 let () = run_test_tt_main suite

@@ -12,7 +12,8 @@
 | 3 KERN-005 core | **done** |
 | 4 KERN-003 V3 context sketch | **done** (partial: types+wrap+stubs) |
 | 5 KERN-002a spending purpose view | **done** |
-| 6+ | pending |
+| 6 | KERN-004 interval + KERN-008a bounds | **done** |
+| 7+ | pending |
 
 ## Slice 0 deliverables
 - `lode/language-family/m2/INVENTORY.md` — common/CPS/copybook → KERN-* map
@@ -79,6 +80,17 @@
   `Rejection.Phase1` / `PURPOSE_MISMATCH` otherwise
 - Constructors: `make_out_ref`, `make_output`, `make`; equality helpers
 - No Plutus Data decode; no CABOL transform changes
+- Still not wired into `cabol` exe
+
+## Slice 6 deliverables (KERN-004 + KERN-008a)
+- `src/kernel/interval.ml` + `interval.mli` — POSIX interval predicates
+- `src/kernel/bounds.ml` + `bounds.mli` — static collection bound stub
+- Re-exports: `Kernel.Interval`, `Kernel.Bounds`
+- Unit tests extended in `test/kernel/test_kernel.ml` (`make test-kernel`)
+- Interval: closed finite ends (`None` = ±∞); `always`, `never`,
+  `before` (−∞, t], `after` [t, +∞), `contains`, `equal`
+- Bounds: `{ name; max_len }`, `declare`, `check_len` →
+  `Error` `Rejection.Other "Bound"` / `BOUND_EXCEEDED` when exceeded
 - Still not wired into `cabol` exe
 
 ## Post-M1 land

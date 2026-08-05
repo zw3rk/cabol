@@ -7,11 +7,12 @@
     - KERN-001 nominal host types — [Types]
     - KERN-002a spending purpose view — [Spending]
     - KERN-003 Plutus V3 decoder/wrapper (wraps [Cabol_common.Plutus_v3])
-    - KERN-004 interval predicates
+    - KERN-004 interval predicates — [Interval]
     - KERN-005 sparse Value algebra
     - KERN-006 address/credential semantics
     - KERN-007 schema declaration / locks
-    - KERN-008 bound policy
+    - KERN-008a static-bound declaration — [Bounds]
+    - KERN-008 bound policy (full)
     - KERN-009a rejection taxonomy subset — [Rejection] *)
 
 (** KERN-001: nominal host types (PolicyId, PubKeyHash, Lovelace, …).
@@ -42,3 +43,15 @@ module Script_context : module type of Script_context
     Purpose-gated via [Spending.of_purpose]; no Plutus Data decode yet.
     Minimal [output] sketch for C01-style spent-UTxO metadata. *)
 module Spending : module type of Spending
+
+(** KERN-004: POSIX time interval predicates over [Types.Posix_time].
+
+    Closed finite bounds; [always] / [never] / [before] / [after] /
+    [contains]. Host algebra only (no Plutus Interval decode). *)
+module Interval : module type of Interval
+
+(** KERN-008a: minimal static collection bound ([name] × [max_len]).
+
+    [check_len] fails with [Rejection.Other "Bound"] / [BOUND_EXCEEDED].
+    Full bound policy is KERN-008. *)
+module Bounds : module type of Bounds
