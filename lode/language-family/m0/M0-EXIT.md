@@ -2,7 +2,7 @@
 
 **Date:** 2026-08-05  
 **Branch:** `audit/2026-06-17-findings`  
-**Tag:** `family-baseline-0` (local annotated; not pushed)  
+**Tag:** `family-baseline-0` → `c6a9bf23` (local annotated; not pushed)  
 **Programme plan:** [`../PROGRAMME-PLAN.md`](../PROGRAMME-PLAN.md)
 
 ## Decision: M0 closed with known fails inventoried
