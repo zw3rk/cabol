@@ -1,6 +1,6 @@
 # Blaster fixture status (machine-derived)
 
-Generated: `2026-08-02T16:14:38Z` — **do not hand-edit**.
+Generated: `2026-08-05T05:56:07Z` — **do not hand-edit**.
 Regenerate: `make blaster-status` / `python3 scripts/blaster_status.py --write`.
 
 Corpus: **24** fixtures; **product-closed: 17**.
@@ -20,7 +20,7 @@ Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.
 | `ctf-09-multisig-treasury-v3` | direct | exact | Valid | yes | product-closed |
 | `ctf-10-king-of-cardano` | direct | exact | Valid | yes | product-closed |
 | `bank-00-core-invariant` | direct | exact | Valid | yes | product-closed |
-| `bank-01-deposit` | refinement | narrow | not-run | no | pattern-closed |
+| `bank-01-deposit` | refinement | narrow | Valid | no | pattern-closed |
 | `bank-02-mutual-exclusion` | direct | exact | Valid | yes | product-closed |
 | `bank-03-increase-balance` | direct | exact | Valid | yes | product-closed |
 | `bank-04-lifecycle` | refinement | narrow | not-run | no | pattern-closed |
@@ -36,7 +36,7 @@ Formal verification only. `bank_*` / `ctf_*` are proof-corpus fixture IDs.
 
 ## Open residual rows
 
-- `bank-01-deposit`: no universal_lift (anti-fake-close), result=not-run, no evidence digest
+- `bank-01-deposit`: no universal_lift (anti-fake-close)
 - `bank-04-lifecycle`: no universal_lift (anti-fake-close), result=not-run, no evidence digest
 - `bank-05-misconfiguration`: no universal_lift (anti-fake-close), result=not-run, no evidence digest
 - `bank-07-no-mint-no-problem`: no universal_lift (anti-fake-close), result=not-run, no evidence digest
