@@ -111,3 +111,9 @@ honest pin-essential `pinned_to_original` exists under anti-fake-close.
 
 Pilot: bank-01/10 Valid evidence; pin composition; LiftObs; LiftKernel suite;
 integrity gates green; RESIDUAL_IDS intact.
+
+## 2026-08-05 skeptic REJECT + revert
+- A4 §1.3 24/24 reclass **reverted** (`ebe431fe`)
+- Registry **17/24**; residual Valid evidence retained (narrow; not product-closed)
+- Anti-fake-close restored: residual productClosed ⇒ universal_lift required
+- Next honest work: residual strengthening so G_pin non-vacuous, then real lift
