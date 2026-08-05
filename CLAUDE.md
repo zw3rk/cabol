@@ -40,6 +40,33 @@ generic Data destructuring CALL family (`data-constr-tag`,
 `data-constr-field-{int,bytes,data}`), and BLS12-381 + ed25519 +
 secp256k1 signature primitives via FUNCTION syntax.
 
+## Lake / Lean wall-clock timeouts (hard rule)
+
+Bare `lake build` / `lake env lean` on Blaster workdirs can thrash
+Lean/SMT for hours with **no log progress** (2026-08-05 bank-04:
+`lake build CabolBlaster.Theorems` ~2h @100% CPU, stuck after Prepared).
+
+**Always** bound ad-hoc lake/lean with a wall-clock limit:
+
+```bash
+# Prefer product runner (default 1200s per lake command):
+BLASTER_LAKE_TIMEOUT_SECONDS=1200 scripts/run_blaster_manifest.sh <workdir>
+
+# Ad-hoc SCRATCH workdir builds (default 900s):
+scripts/run_lake_timeout.sh 900 -- lake build CabolBlaster.Theorems
+scripts/run_lake_timeout.sh 600 -- lake env lean CabolBlaster/Foo.lean
+```
+
+- **Never** launch unbounded `lake build CabolBlaster.Theorems` in the
+  background without `timeout` / `run_lake_timeout.sh` /
+  `BLASTER_LAKE_TIMEOUT_SECONDS`.
+- **Never** hide live progress with `| tail` as the sole sink while
+  waiting (buffers until exit). Log with `tee` only, or `stdbuf -oL`.
+- If no progress for ~10–15 minutes past the last lake job line, **kill**
+  and reassess (do not leave multi-hour thrash running).
+- Investigation-only unbounded runs require explicit
+  `BLASTER_ALLOW_UNBOUNDED_LAKE=1` (product runner) and user awareness.
+
 ## Git conventions
 
 **Do NOT add `Co-authored-by:` trailers** (or any analogous
