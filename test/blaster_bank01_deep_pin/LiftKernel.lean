@@ -71,3 +71,17 @@ theorem bank01_product_at_pin_of_model
       (applied_bank_01_deposit_owner_takeover_defect.prop
         (bank01DeepPinnedCtx balBefore balAfter bankBefore bankAfter base)) := by
   blaster (timeout: 120)
+
+
+/-- Unconditional free-leaf product residual Halt at pin structure.
+
+    Measured Valid without model hyp (blasterProven ~1s). Shows G_pin is
+    tautological at pin — pin Success cannot carry proof leverage for a
+    non-theatrical universal lift under current residual shape. -/
+theorem bank01_product_at_pin_unconditional
+    (balBefore balAfter bankBefore bankAfter : Integer)
+    (base : ScriptContext) :
+    isSuccessful
+      (applied_bank_01_deposit_owner_takeover_defect.prop
+        (bank01DeepPinnedCtx balBefore balAfter bankBefore bankAfter base)) := by
+  blaster (timeout: 120)

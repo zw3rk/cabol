@@ -358,9 +358,10 @@ not near-term. Artifacts: `SCRATCH/corpus-24-complete/`.
 | bank-01 `bank01DeepPinnedCtx` + PreparedComposed | landed |
 | bank-01 closed-pin product residual | **Valid** (LiftKernel blasterProven) |
 | bank-01 free-leaf product-at-pin under model | **Valid** (`bank01_product_at_pin_of_model`) |
+| bank-01 free-leaf product-at-pin **unconditional** | **Valid** (`bank01_product_at_pin_unconditional`) — **G_pin tautological** |
 | bank-01 hyps→model | **proved** (LiftObs pure Lean) |
 | bank-01 reverse pin_spec `Success→model` | **Falsified** (CE: balAfter=−1; residual weaker than model) |
-| bank-01 `pinned_to_original` / congruence | **OPEN** (cannot extract model from hPin; need obs congr) |
+| bank-01 `pinned_to_original` / congruence | **OPEN** — hPin always True so pin cannot carry leverage; need obs congr or criterion/strengthen |
 | bank-04/05/07/08 product Valid | historical occurs2 Valid; fresh rebuild may hang |
 | bank-09 | timeout product Theorems; pin Valid only |
 | Integrity gates | `test-blaster-status` / product-integrity / axiom-allowlist **PASS** @17/24 |

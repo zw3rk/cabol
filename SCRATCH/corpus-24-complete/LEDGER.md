@@ -69,3 +69,28 @@ counterexample leaves balAfter=balBefore=-1, bankAfter=bankBefore=0
 So product residual at pin is **weaker than model**; model→Success Valid but reverse false.
 Real lift cannot extract model from hPin alone — needs observational congruence
 or residual characterization of what Success actually enforces.
+
+## CRITICAL: bank-01 unconditional product residual at pin (2026-08-05)
+
+`bank01_product_at_pin_unconditional` (no model hyp, free leaves) **Valid**
+in ~1.4s (blasterProven). Therefore:
+
+  ∀ leaves base, Success(product.prop (bank01DeepPinnedCtx leaves base))
+
+**G_pin is always True.** Any `hPin : Success(product pin)` is vacuous /
+always dischargeable. Real pin-essential transport is **impossible** under
+current residual shape (Codex A4 §2.1: Lift ⟺ G when G_pin holds; here G_pin
+is tautological at pin structure).
+
+Implications:
+- Anti-fake-close correctly blocks product-close without non-theatrical lift
+- Honest `pinned_to_original` cannot use hPin for proof leverage
+- Product-close for bank-01 under current policy requires either:
+  (a) residual strengthening so Success(pin) is non-vacuous, or
+  (b) explicit **criterion change** (human-approved) allowing Valid+erosion
+      residual product-close without universal_lift — historically REJECTED
+      for Isolation A reclass
+
+Campaign math: 24/24 blocked for residual banks whose product residual at pin
+is vacuous Success until (a) or (b). bank-01/10 have product Valid; lift seam
+is vacuous.
