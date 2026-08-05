@@ -1,4 +1,4 @@
-(** cabol.kernel unit tests: KERN-001/002a/003/004/005/008a/009a. *)
+(** cabol.kernel unit tests: KERN-001/002a/003/004/005/006/007a/008a/009a. *)
 
 open OUnit2
 open Cabol_kernel
@@ -10,6 +10,8 @@ module SC = Kernel.Script_context
 module Sp = Kernel.Spending
 module I = Kernel.Interval
 module B = Kernel.Bounds
+module Cred = Kernel.Credential
+module Sch = Kernel.Schema
 module P = Cabol_common.Plutus_v3
 
 (* -------------------------------------------------------------------------- *)
@@ -550,6 +552,120 @@ let test_bounds_declare_check_len _ctxt =
       assert_equal ~printer:(fun x -> x) "BOUND_EXCEEDED" r.R.code
 
 (* -------------------------------------------------------------------------- *)
+(* KERN-006: credentials / address                                            *)
+(* -------------------------------------------------------------------------- *)
+
+let test_credential_pkh_address _ctxt =
+  let pkh = T.Pub_key_hash.of_string "pkh-alice" in
+  let pay = Cred.payment_pubkey pkh in
+  let addr = Cred.make ~payment:pay () in
+  (match addr.Cred.payment with
+  | Cred.PubKey h ->
+      assert_bool "payment pkh" (T.Pub_key_hash.equal h pkh)
+  | Cred.Script _ -> assert_failure "expected PubKey payment");
+  assert_bool "no stake" (addr.Cred.stake = None);
+  assert_bool "no network" (addr.Cred.network = None);
+  let stake = Cred.stake_pubkey (T.Pub_key_hash.of_string "pkh-stake") in
+  let addr2 = Cred.make ~payment:pay ~stake ~network:1 () in
+  assert_bool "has stake" (addr2.Cred.stake <> None);
+  assert_equal ~printer:(function None -> "None" | Some n -> string_of_int n)
+    (Some 1) addr2.Cred.network;
+  let addr2b = Cred.make ~payment:pay ~stake ~network:1 () in
+  assert_bool "address equal" (Cred.equal addr2 addr2b);
+  assert_bool "address not equal without stake" (not (Cred.equal addr addr2));
+  assert_equal ~printer:string_of_int 0 (Cred.compare addr2 addr2b)
+
+let test_credential_payment_script_vs_pubkey _ctxt =
+  let pkh = T.Pub_key_hash.of_string "same-hex-bytes" in
+  let sh = T.Script_hash.of_string "same-hex-bytes" in
+  let pk_pay = Cred.payment_pubkey pkh in
+  let sc_pay = Cred.payment_script sh in
+  assert_bool "PubKey ≠ Script payment"
+    (not (Cred.payment_credential_equal pk_pay sc_pay));
+  assert_bool "PubKey < Script" (Cred.payment_credential_compare pk_pay sc_pay < 0);
+  assert_bool "Script > PubKey" (Cred.payment_credential_compare sc_pay pk_pay > 0);
+  assert_bool "PubKey equal self"
+    (Cred.payment_credential_equal pk_pay (Cred.payment_pubkey pkh));
+  assert_bool "Script equal self"
+    (Cred.payment_credential_equal sc_pay (Cred.payment_script sh));
+  let addr_pk = Cred.make ~payment:pk_pay () in
+  let addr_sc = Cred.make ~payment:sc_pay () in
+  assert_bool "addresses distinct by payment kind"
+    (not (Cred.equal addr_pk addr_sc));
+  (* Stake role constructors are independent types. *)
+  let sk = Cred.stake_script sh in
+  let sp = Cred.stake_pubkey pkh in
+  assert_bool "stake PubKey ≠ Script"
+    (not (Cred.stake_credential_equal sk sp));
+  assert_bool "stake Script equal self"
+    (Cred.stake_credential_equal sk (Cred.stake_script sh))
+
+(* -------------------------------------------------------------------------- *)
+(* KERN-007a: schema declaration + content fingerprint                        *)
+(* -------------------------------------------------------------------------- *)
+
+let vesting_fields_as_given =
+  [
+    { Sch.name = "beneficiary"; typ = "PubKeyHash" };
+    { Sch.name = "deadline"; typ = "PosixTime" };
+  ]
+
+let test_schema_fingerprint_stable _ctxt =
+  let a =
+    Sch.make ~name:"VestingDatum" ~version:1 ~fields:vesting_fields_as_given
+  in
+  let b =
+    Sch.make ~name:"VestingDatum" ~version:1 ~fields:vesting_fields_as_given
+  in
+  let fa = Sch.content_fingerprint a in
+  let fb = Sch.content_fingerprint b in
+  assert_bool "equal schemas" (Sch.equal a b);
+  assert_equal ~printer:(fun x -> x) fa fb;
+  (* Digest hex is 32 lowercase hex chars (MD5). *)
+  assert_equal ~printer:string_of_int 32 (String.length fa);
+  assert_bool "hex charset"
+    (String.for_all
+       (function '0' .. '9' | 'a' .. 'f' -> true | _ -> false)
+       fa)
+
+let test_schema_field_order_as_given _ctxt =
+  (* Policy: fields as-given (not sorted). Reorder ⇒ different fingerprint. *)
+  let ordered =
+    Sch.make ~name:"VestingDatum" ~version:1 ~fields:vesting_fields_as_given
+  in
+  let reordered =
+    Sch.make ~name:"VestingDatum" ~version:1
+      ~fields:
+        [
+          { Sch.name = "deadline"; typ = "PosixTime" };
+          { Sch.name = "beneficiary"; typ = "PubKeyHash" };
+        ]
+  in
+  assert_bool "reorder not structurally equal" (not (Sch.equal ordered reordered));
+  assert_bool "reorder changes fingerprint"
+    (not
+       (String.equal
+          (Sch.content_fingerprint ordered)
+          (Sch.content_fingerprint reordered)));
+  (* Version and name also affect identity. *)
+  let v2 =
+    Sch.make ~name:"VestingDatum" ~version:2 ~fields:vesting_fields_as_given
+  in
+  let other_name =
+    Sch.make ~name:"OtherDatum" ~version:1 ~fields:vesting_fields_as_given
+  in
+  assert_bool "version bumps fingerprint"
+    (not
+       (String.equal
+          (Sch.content_fingerprint ordered)
+          (Sch.content_fingerprint v2)));
+  assert_bool "name changes fingerprint"
+    (not
+       (String.equal
+          (Sch.content_fingerprint ordered)
+          (Sch.content_fingerprint other_name)))
+
+(* -------------------------------------------------------------------------- *)
 (* Suite                                                                      *)
 (* -------------------------------------------------------------------------- *)
 
@@ -589,6 +705,11 @@ let suite =
          "interval before/after/contains"
          >:: test_interval_before_after_contains;
          "bounds declare/check_len" >:: test_bounds_declare_check_len;
+         "credential pkh address" >:: test_credential_pkh_address;
+         "credential payment Script vs PubKey"
+         >:: test_credential_payment_script_vs_pubkey;
+         "schema fingerprint stable" >:: test_schema_fingerprint_stable;
+         "schema field order as-given" >:: test_schema_field_order_as_given;
        ]
 
 let () = run_test_tt_main suite

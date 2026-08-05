@@ -9,7 +9,7 @@
     - KERN-003 Plutus V3 decoder/wrapper (wraps [Cabol_common.Plutus_v3])
     - KERN-004 interval predicates — [Interval]
     - KERN-005 sparse Value algebra
-    - KERN-006 address/credential semantics
+    - KERN-006 address/credential semantics — [Credential]
     - KERN-007 schema declaration / locks
     - KERN-008a static-bound declaration — [Bounds]
     - KERN-008 bound policy (full)
@@ -55,3 +55,15 @@ module Interval : module type of Interval
     [check_len] fails with [Rejection.Other "Bound"] / [BOUND_EXCEEDED].
     Full bound policy is KERN-008. *)
 module Bounds : module type of Bounds
+
+(** KERN-006: payment / stake credentials and minimal Address host types.
+
+    Separate payment vs stake credential types; optional network stub.
+    No bech32 parse, no Plutus Data encode/decode. *)
+module Credential : module type of Credential
+
+(** KERN-007a: schema declaration stub + content fingerprint (provisional ADR-038).
+
+    Identity is schema content hash; script hash is manifest-only until
+    ADR-038 finalizes. Field list is as-given (order-sensitive). *)
+module Schema : module type of Schema

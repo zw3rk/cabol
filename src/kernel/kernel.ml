@@ -7,3 +7,5 @@ module Script_context = Script_context
 module Spending = Spending
 module Interval = Interval
 module Bounds = Bounds
+module Credential = Credential
+module Schema = Schema

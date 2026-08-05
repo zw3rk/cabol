@@ -13,7 +13,9 @@
 | 4 KERN-003 V3 context sketch | **done** (partial: types+wrap+stubs) |
 | 5 KERN-002a spending purpose view | **done** |
 | 6 | KERN-004 interval + KERN-008a bounds | **done** |
-| 7+ | pending |
+| 7 | KERN-006 credentials | **done** |
+| 8 | KERN-007a schema stub | **done** |
+| 9+ | pending |
 
 ## Slice 0 deliverables
 - `lode/language-family/m2/INVENTORY.md` — common/CPS/copybook → KERN-* map
@@ -91,6 +93,34 @@
   `before` (−∞, t], `after` [t, +∞), `contains`, `equal`
 - Bounds: `{ name; max_len }`, `declare`, `check_len` →
   `Error` `Rejection.Other "Bound"` / `BOUND_EXCEEDED` when exceeded
+- Still not wired into `cabol` exe
+
+## Slice 7 deliverables (KERN-006)
+- `src/kernel/credential.ml` + `credential.mli` — payment/stake credentials
+  + minimal address
+- Re-export: `Kernel.Credential`
+- Unit tests extended in `test/kernel/test_kernel.ml` (`make test-kernel`)
+- Types: `payment_credential` / `stake_credential` (distinct host types,
+  `PubKey` | `Script`), `address` (`payment` × optional `stake` × optional
+  `network` stub)
+- Ops: `payment_pubkey` / `payment_script` / `stake_pubkey` / `stake_script`,
+  `make`, equal/compare helpers for credentials and address
+- No bech32 / CIP-19 parse; no Plutus Data encode/decode
+- Still not wired into `cabol` exe
+- Facade merge note: landed with slice 8 (shared `kernel.ml` / `dune`)
+
+## Slice 8 deliverables (KERN-007a)
+- `src/kernel/schema.ml` + `schema.mli` — schema declaration stub
+- Re-export: `Kernel.Schema`
+- Unit tests extended in `test/kernel/test_kernel.ml` (`make test-kernel`)
+- Types: `field` (`name` × `typ` string placeholder), `t` (`name` ×
+  `version` × ordered `fields`)
+- Ops: `make`, `content_fingerprint` (Digest MD5 hex of canonical lines),
+  `equal`
+- **Fingerprint policy:** fields **as-given** (declaration order); reorder
+  changes fingerprint. Matches Plutus Data ABI field position.
+- **Identity (provisional ADR-038):** schema content hash is identity;
+  script hash is manifest-only, not identity-bearing
 - Still not wired into `cabol` exe
 
 ## Post-M1 land

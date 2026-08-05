@@ -9,5 +9,7 @@
   script_context
   spending
   interval
-  bounds)
+  bounds
+  credential
+  schema)
  (libraries zarith cabol.common))

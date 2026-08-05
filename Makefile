@@ -107,7 +107,7 @@ test-backend: ## Run cabol.backend tests (Mock + compile_from_cps fixtures)
 	@echo "Running backend tests (test/backend)..."
 	@dune build @test/backend/runtest --force
 
-test-kernel: ## Run cabol.kernel unit tests (KERN-001/002a/003/004/005/008a/009a)
+test-kernel: ## Run cabol.kernel unit tests (KERN-001/002a/003/004/005/006/007a/008a/009a)
 	@echo "Running kernel tests (test/kernel)..."
 	@dune build @test/kernel/runtest --force
 
