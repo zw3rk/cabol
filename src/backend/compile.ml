@@ -1,0 +1,357 @@
+(** Pure Cardano UPLC backend service entry point.
+
+    Phase B: full §2.2 sequence reusing [cabol.cps] / [cabol.uplc]
+    (counter reset → field admit → CPS opt → CPS WF → codegen →
+    structural pre → UPLC opt → structural post → optional semantic
+    validate → print → optional source maps → artifacts).
+
+    Effect boundary: no pluc, no costing, no evaluation, no filesystem. *)
+
+open Cabol_cps
+
+type compile_outcome = {
+  artifacts : Backend_artifacts.t option;
+  diagnostics : Diagnostic.t list;
+}
+
+(* ------------------------------------------------------------------ *)
+(* Per-call isolation (process-global counters today)                   *)
+(* ------------------------------------------------------------------ *)
+
+let reset_per_call_state () =
+  Transform_utils.reset_var_counter ();
+  Cabol_uplc.Span_tree_enhanced.reset_span_counter ();
+  Cabol_uplc.Uplc_ast.reset_names ()
+
+(* ------------------------------------------------------------------ *)
+(* BE-E010 — TSelect rejection under [No_fields] (ADR-039)             *)
+(* ------------------------------------------------------------------ *)
+
+(** Stable diagnostic for a [Cps_ast.TSelect] under [No_fields].
+
+    New frontends must lower field access before CPS (or supply
+    [Cabol_fields]); BE-E010 is defence-in-depth for hand-built /
+    deserialized CPS that still carries hierarchical selects. *)
+let error_be_e010 ?(language_id : string option) ~(field : string) () :
+    Diagnostic.t =
+  Diagnostic.error ~code:"BE-E010"
+    ~message:
+      (Printf.sprintf
+         "field selection (TSelect .%s) is not admitted under No_fields; \
+          lower fields before CPS or use Cabol_fields"
+         field)
+    ~origin:Diagnostic.Backend ?language_id
+    ~help:
+      "New language frontends always use Backend_input.No_fields \
+       (ADR-039). CABOL supplies precomputed Field_analysis.field_info \
+       via Cabol_fields."
+    ()
+
+(** Fold every subterm of a CPS term (pre-order). *)
+let rec fold_term (f : 'a -> Cps_ast.term -> 'a) (acc : 'a)
+    (t : Cps_ast.term) : 'a =
+  let acc = f acc t in
+  match t with
+  | Cps_ast.TValue _ | Cps_ast.TVar _ | Cps_ast.TError _ -> acc
+  | Cps_ast.TLet (_, t1, t2) -> fold_term f (fold_term f acc t1) t2
+  | Cps_ast.TLetCont (_, _, t1, t2) -> fold_term f (fold_term f acc t1) t2
+  | Cps_ast.TApp (fn, args) ->
+      List.fold_left (fold_term f) (fold_term f acc fn) args
+  | Cps_ast.TContApp (_, args) -> List.fold_left (fold_term f) acc args
+  | Cps_ast.TPrimApp (_, args, _) -> List.fold_left (fold_term f) acc args
+  | Cps_ast.TIf (c, a, b) ->
+      fold_term f (fold_term f (fold_term f acc c) a) b
+  | Cps_ast.TSelect (inner, _) -> fold_term f acc inner
+  | Cps_ast.THalt body -> fold_term f acc body
+
+(** Collect every field name selected via [TSelect] in a program body. *)
+let collect_tselect_fields (prog : Cps_ast.program) : string list =
+  fold_term
+    (fun acc t ->
+      match t with
+      | Cps_ast.TSelect (_, field) -> field :: acc
+      | _ -> acc)
+    [] prog.body
+  |> List.rev
+
+(** Admit [field_strategy]: under [No_fields], any [TSelect] yields hard
+    [BE-E010] errors. Returns the field_info to feed codegen (empty when
+    [No_fields] and clean). *)
+let admit_field_strategy ~(language_id : string option)
+    (strategy : Backend_input.field_strategy) (prog : Cps_ast.program) :
+    Field_analysis.field_info * Diagnostic.t list =
+  match strategy with
+  | Backend_input.Cabol_fields info -> (info, [])
+  | Backend_input.No_fields ->
+      let fields = collect_tselect_fields prog in
+      if fields = [] then (Field_analysis.empty_field_info, [])
+      else
+        let diags =
+          List.map
+            (fun field -> error_be_e010 ?language_id ~field ())
+            fields
+        in
+        (Field_analysis.empty_field_info, diags)
+
+(* ------------------------------------------------------------------ *)
+(* Diagnostic mapping helpers                                          *)
+(* ------------------------------------------------------------------ *)
+
+let language_id_of (input : Backend_input.t) : string option =
+  match input.language_id with
+  | "" -> None
+  | id -> Some id
+
+let cps_wf_diagnostics ~language_id (check : Cps_validator.result) :
+    Diagnostic.t list =
+  List.map
+    (fun issue ->
+      Diagnostic.error ~code:"BE-CPS-WF"
+        ~message:(Cps_validator.string_of_issue issue)
+        ~origin:Diagnostic.Backend ?language_id
+        ~notes:
+          [
+            "CPS well-formedness failed after optimize; this is a \
+             frontend/compiler bug, not a user program error.";
+          ]
+        ())
+    check.errors
+
+let structural_issue_to_diag ~language_id ~phase ~severity issue =
+  let code =
+    match severity with
+    | `Error -> "BE-UPLC-STRUCT"
+    | `Warning -> "BE-UPLC-STRUCT-W"
+  in
+  let msg =
+    Printf.sprintf "[%s] %s" phase
+      (Cabol_uplc.Structural_validator.string_of_structural_issue issue)
+  in
+  match severity with
+  | `Error ->
+      Diagnostic.error ~code ~message:msg ~origin:Diagnostic.Backend
+        ?language_id ()
+  | `Warning ->
+      Diagnostic.warning ~code ~message:msg ~origin:Diagnostic.Backend
+        ?language_id ()
+
+let structural_diagnostics ~language_id ~phase
+    (result : Cabol_uplc.Structural_validator.structural_result) :
+    Diagnostic.t list =
+  let errs =
+    List.map
+      (structural_issue_to_diag ~language_id ~phase ~severity:`Error)
+      result.errors
+  in
+  let warns =
+    List.map
+      (structural_issue_to_diag ~language_id ~phase ~severity:`Warning)
+      result.warnings
+  in
+  errs @ warns
+
+let semantic_diagnostics ~language_id errors =
+  List.map
+    (fun err ->
+      Diagnostic.error ~code:"BE-UPLC-SEM"
+        ~message:(Cabol_uplc.Validator.string_of_validation_error err)
+        ~origin:Diagnostic.Backend ?language_id ())
+    errors
+
+let primary_source_path (input : Backend_input.t) : string =
+  match input.source_files with
+  | { path; _ } :: _ when path <> "" -> path
+  | _ -> "unknown"
+
+(* ------------------------------------------------------------------ *)
+(* Print + optional source map                                         *)
+(* ------------------------------------------------------------------ *)
+
+(** Print UPLC text and optional source-map v3 JSON.
+
+    When [input.source_map_locs] is [Some], use the frontend-supplied
+    name→loc tables (CABOL Class A maps). When [None], emit maps with
+    empty tables (CPS-span / unlocated) so non-CABOL callers can still
+    request a map skeleton. *)
+let print_uplc ~(config : Backend_config.t) ~(input : Backend_input.t)
+    (uplc_prog : Cabol_uplc.Uplc_ast.program) :
+    string * string option * string option =
+  let compact =
+    Cabol_uplc.Uplc_pp.string_of_program_compact uplc_prog
+  in
+  if config.emit_source_map then
+    let loc_map, use_locs, synthetic_names, output_file =
+      match input.source_map_locs with
+      | Some locs ->
+          let tbl = Hashtbl.create (List.length locs.use_site_names) in
+          List.iter (fun k -> Hashtbl.replace tbl k ()) locs.use_site_names;
+          (locs.loc_map, locs.use_locs, tbl, locs.output_file)
+      | None ->
+          ( [], [], Hashtbl.create 1, primary_source_path input ^ ".uplc")
+    in
+    let uplc_text, enhanced =
+      Cabol_uplc.Span_final_complete.generate_complete ~pretty:config.pretty
+        ~use_locs ~loc_map ~synthetic_names uplc_prog.term
+    in
+    let mappings =
+      Cabol_uplc.Span_final_complete.enhanced_to_source_map enhanced
+    in
+    let input_file = primary_source_path input in
+    let map_json =
+      Cabol_uplc.Source_map_v3.generate ~input_file ~output_file ~mappings
+    in
+    (uplc_text, Some compact, Some map_json)
+  else
+    let uplc_text =
+      if config.pretty then
+        Cabol_uplc.Uplc_pp.string_of_program uplc_prog
+      else compact
+    in
+    (uplc_text, Some compact, None)
+
+let fingerprint_of (uplc_text : string) : string =
+  Digest.to_hex (Digest.string uplc_text)
+
+(* ------------------------------------------------------------------ *)
+(* Outcome constructors (BE-006 invariant)                             *)
+(* ------------------------------------------------------------------ *)
+
+let outcome_error diags : compile_outcome =
+  (* Defence: never return artifacts with Error diagnostics. *)
+  { artifacts = None; diagnostics = diags }
+
+let outcome_ok ~(artifacts : Backend_artifacts.t)
+    (diags : Diagnostic.t list) : compile_outcome =
+  if Diagnostic.has_error diags then outcome_error diags
+  else { artifacts = Some artifacts; diagnostics = diags }
+
+(* ------------------------------------------------------------------ *)
+(* Main entry                                                          *)
+(* ------------------------------------------------------------------ *)
+
+let compile_from_cps (config : Backend_config.t) (input : Backend_input.t)
+    : compile_outcome =
+  (* 0–1. Per-call isolation of process-global name/span counters. *)
+  reset_per_call_state ();
+
+  let language_id = language_id_of input in
+  let diags_acc : Diagnostic.t list ref = ref [] in
+  let add ds = diags_acc := !diags_acc @ ds in
+
+  (* 3. Admit field strategy (BE-E010 under No_fields). *)
+  let field_info, field_diags =
+    admit_field_strategy ~language_id input.field_strategy input.program
+  in
+  if field_diags <> [] then outcome_error field_diags
+  else
+    (* 4. CPS optimize at configured level. *)
+    let final_prog =
+      Optimize.optimize_at_level config.optimization input.program
+    in
+
+    (* 5. CPS well-formedness (always on). *)
+    let cps_check = Cps_validator.validate_program final_prog in
+    let cps_diags = cps_wf_diagnostics ~language_id cps_check in
+    if cps_diags <> [] then outcome_error cps_diags
+    else
+      (* 6. UPLC codegen (Plutus V3 / UPLC 1.1.0). *)
+      let uplc_prog_or_err =
+        try
+          Ok
+            (Cabol_uplc.Codegen_textual
+             .generate_validator_program_with_field_info field_info
+               final_prog.params final_prog.body)
+        with
+        | Failure msg ->
+            Error
+              [
+                Diagnostic.error ~code:"BE-CODEGEN" ~message:msg
+                  ~origin:Diagnostic.Backend ?language_id ();
+              ]
+        | exn ->
+            Error
+              [
+                Diagnostic.error ~code:"BE-CODEGEN"
+                  ~message:
+                    (Printf.sprintf "UPLC codegen failed: %s"
+                       (Printexc.to_string exn))
+                  ~origin:Diagnostic.Backend ?language_id ();
+              ]
+      in
+      match uplc_prog_or_err with
+      | Error diags -> outcome_error diags
+      | Ok uplc_prog ->
+          (* 7. Structural validate pre-opt. *)
+          let pre =
+            Cabol_uplc.Structural_validator.validate_program_structure
+              uplc_prog
+          in
+          let pre_diags =
+            structural_diagnostics ~language_id ~phase:"pre-opt" pre
+          in
+          add pre_diags;
+          if pre.errors <> [] then outcome_error !diags_acc
+          else
+            (* 8. UPLC optimize. *)
+            let optimized_term =
+              Cabol_uplc.Optimize.optimize_at_level config.optimization
+                uplc_prog.term
+            in
+            let uplc_prog =
+              { uplc_prog with Cabol_uplc.Uplc_ast.term = optimized_term }
+            in
+
+            (* 9. Structural validate post-opt. *)
+            let post =
+              Cabol_uplc.Structural_validator.validate_program_structure
+                uplc_prog
+            in
+            let post_diags =
+              structural_diagnostics ~language_id ~phase:"post-opt" post
+            in
+            add post_diags;
+            if post.errors <> [] then outcome_error !diags_acc
+            else
+              (* 10. Optional semantic UPLC validate. *)
+              let sem_fail =
+                if not config.validate_semantics then false
+                else
+                  match
+                    Cabol_uplc.Validator.validate_program uplc_prog
+                  with
+                  | Cabol_uplc.Validator.Valid -> false
+                  | Cabol_uplc.Validator.Invalid errors ->
+                      add (semantic_diagnostics ~language_id errors);
+                      true
+              in
+              if sem_fail then outcome_error !diags_acc
+              else
+                (* 11–12. Print / optional source maps / artifact. *)
+                let uplc_text, uplc_compact_text, source_map_v3 =
+                  print_uplc ~config ~input uplc_prog
+                in
+                let structural_report : Backend_artifacts.structural_report
+                    =
+                  {
+                    pre_opt_ok = pre.errors = [];
+                    post_opt_ok = post.errors = [];
+                    messages =
+                      List.map Diagnostic.to_string
+                        (List.filter
+                           (fun d ->
+                             d.Diagnostic.code = "BE-UPLC-STRUCT"
+                             || d.Diagnostic.code = "BE-UPLC-STRUCT-W")
+                           !diags_acc);
+                  }
+                in
+                let artifacts : Backend_artifacts.t =
+                  {
+                    uplc_program = uplc_prog;
+                    uplc_text;
+                    uplc_compact_text;
+                    source_map_v3;
+                    structural_report;
+                    build_fingerprint = fingerprint_of uplc_text;
+                  }
+                in
+                outcome_ok ~artifacts !diags_acc

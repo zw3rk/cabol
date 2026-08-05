@@ -65,6 +65,25 @@ let validate_for_batch file program =
         print_type_warnings (Cabol_validation.Type_checker.check_program program);
         Ok ())
 
+let build_source_map_locs ~program ~output_file :
+    Cabol_backend.Backend_input.source_map_locs =
+  let decl_locs, use_locs =
+    Cabol_cps.Add_locations_enhanced.build_split_loc_map program
+  in
+  let synthetic_loc_map =
+    Hashtbl.fold
+      (fun k v acc -> (k, v) :: acc)
+      Cabol_cps.Transform_utils.fresh_var_locs []
+  in
+  let loc_map = use_locs @ synthetic_loc_map @ decl_locs in
+  let use_site_names =
+    let from_use = List.map fst use_locs in
+    Hashtbl.fold
+      (fun k _ acc -> k :: acc)
+      Cabol_cps.Transform_utils.fresh_var_locs from_use
+  in
+  { loc_map; use_locs; use_site_names; output_file }
+
 let compile_cardano_file (opts : compile_options) file output_file program =
   let cps_prog =
     try Cabol_cps.Transform.transform_program program with
@@ -73,71 +92,74 @@ let compile_cardano_file (opts : compile_options) file output_file program =
           (Cabol_cps.Transform_error.to_string err);
         raise (Failure "CPS transformation failed")
   in
-
-  let final_prog =
-    Cabol_cps.Optimize.optimize_at_level opts.optimization_level cps_prog
+  let field_info =
+    Cabol_cps.Field_analysis.analyze_program program cps_prog
   in
-
-  let field_info = Cabol_cps.Field_analysis.analyze_program program final_prog in
-  let uplc_prog =
-    Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info field_info
-      final_prog.params final_prog.body
-  in
-  let optimized_term =
-    Cabol_uplc.Optimize.optimize_at_level opts.optimization_level
-      uplc_prog.Cabol_uplc.Uplc_ast.term
-  in
-  let uplc_prog =
-    { uplc_prog with Cabol_uplc.Uplc_ast.term = optimized_term }
-  in
-
-  let uplc_text =
+  let source_map_locs =
     if opts.source_map then
-      let decl_locs, use_locs =
-        Cabol_cps.Add_locations_enhanced.build_split_loc_map program
-      in
-      let synthetic_loc_map =
-        Hashtbl.fold
-          (fun k v acc -> (k, v) :: acc)
-          Cabol_cps.Transform_utils.fresh_var_locs []
-      in
-      let loc_map = use_locs @ synthetic_loc_map @ decl_locs in
-      let synthetic_names =
-        let tbl = Hashtbl.create 256 in
-        List.iter (fun (k, _) -> Hashtbl.replace tbl k ()) use_locs;
-        Hashtbl.iter
-          (fun k _ -> Hashtbl.replace tbl k ())
-          Cabol_cps.Transform_utils.fresh_var_locs;
-        tbl
-      in
-      let text, enhanced_mappings =
-        Cabol_uplc.Span_final_complete.generate_complete ~use_locs ~loc_map
-          ~synthetic_names uplc_prog.Cabol_uplc.Uplc_ast.term
-      in
-      let mappings =
-        Cabol_uplc.Span_final_complete.enhanced_to_source_map enhanced_mappings
-      in
-
-      let map_file = output_file ^ ".map" in
-      let source_map_content =
-        Cabol_uplc.Source_map_v3.generate ~input_file:opts.input_file ~output_file
-          ~mappings
-      in
-      let oc = open_out map_file in
-      output_string oc source_map_content;
-      close_out oc;
-
-      text
-    else if opts.compact then Cabol_uplc.Uplc_pp.string_of_program_compact uplc_prog
-    else Cabol_uplc.Uplc_pp.string_of_program uplc_prog
+      Some (build_source_map_locs ~program ~output_file)
+    else None
   in
-
-  let oc = open_out output_file in
-  output_string oc uplc_text;
-  close_out oc;
-
-  if opts.verbose then Printf.eprintf "Wrote %s\n" output_file;
-  Ok ()
+  let input : Cabol_backend.Backend_input.t =
+    {
+      program = cps_prog;
+      source_files = [ { path = opts.input_file; content = None } ];
+      field_strategy = Cabol_backend.Backend_input.Cabol_fields field_info;
+      language_id = "cabol";
+      language_version = "0.0.0";
+      purpose = None;
+      source_map_locs;
+    }
+  in
+  let base = Cabol_backend.Backend_config.default () in
+  let config : Cabol_backend.Backend_config.t =
+    {
+      base with
+      optimization = opts.optimization_level;
+      (* Batch legacy: single-line layout (pretty=false); compact when
+         --source-map forces compact on the option record. *)
+      pretty = (if opts.source_map then false else not opts.compact);
+      validate_semantics = opts.validate;
+      emit_source_map = opts.source_map;
+      language_id = "cabol";
+    }
+  in
+  let outcome = Cabol_backend.Compile.compile_from_cps config input in
+  List.iter
+    (fun (d : Cabol_backend.Diagnostic.t) ->
+      match d.severity with
+      | Cabol_backend.Diagnostic.Error ->
+          Printf.eprintf "%s: %s\n" file
+            (Cabol_backend.Diagnostic.to_string d)
+      | Cabol_backend.Diagnostic.Warning
+      | Cabol_backend.Diagnostic.Info
+      | Cabol_backend.Diagnostic.Hint ->
+          if opts.verbose then
+            Printf.eprintf "%s: %s\n" file
+              (Cabol_backend.Diagnostic.to_string d))
+    outcome.diagnostics;
+  match outcome.artifacts with
+  | None -> Error (Printf.sprintf "backend compile failed for %s" file)
+  | Some artifacts ->
+      let oc = open_out output_file in
+      output_string oc artifacts.uplc_text;
+      close_out oc;
+      if opts.source_map then begin
+        match artifacts.source_map_v3 with
+        | Some map_json ->
+            let map_file = output_file ^ ".map" in
+            let moc = open_out map_file in
+            output_string moc map_json;
+            close_out moc
+        | None ->
+            raise
+              (Failure
+                 (Printf.sprintf
+                    "source map requested but backend returned none for %s"
+                    file))
+      end;
+      if opts.verbose then Printf.eprintf "Wrote %s\n" output_file;
+      Ok ()
 
 let compile_midnight_file (opts : compile_options) output_file program =
   let output_dir = midnight_output_dir output_file in

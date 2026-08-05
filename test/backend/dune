@@ -1,0 +1,8 @@
+; Backend package tests (BE-006 / BE-010 / BE-011):
+; Mock determinism + BE-E010; real compile_from_cps C00 / BE-E010 / invariant.
+
+(tests
+ (names test_backend)
+ (modules test_backend)
+ (libraries cabol.backend cabol.cps cabol.uplc cabol.common ounit2 str)
+ (package cabol))

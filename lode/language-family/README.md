@@ -46,7 +46,8 @@ parallel implementation) is preserved under [`dossier/`](./dossier/):
 | Dossier | Imported for reference |
 | Programme plan | FINAL multi-model consensus |
 | M0 baseline | **Done** (with known fails) — see [`m0/M0-EXIT.md`](./m0/M0-EXIT.md) |
-| Next work | **M1** backend extraction (`compile_from_cps`) |
+| M1 backend extract | **In progress on `family/m1-backend-extract`** — minimum bar met; see [`m1/PROGRESS.md`](./m1/PROGRESS.md) |
+| Next work | Complete residual M1 (run/blueprint migration, BE-009-CONF full suite); then M2 kernel |
 
 Dossier text is design intent; where it and `PROGRAMME-PLAN.md` differ,
 **the programme plan wins** (post-review refinements).

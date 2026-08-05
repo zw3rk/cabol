@@ -15,6 +15,7 @@
   cabol.common
   cabol.cps
   cabol.uplc
+  cabol.backend
   cabol.validation
   cabol.blaster
   cabol.midnight
