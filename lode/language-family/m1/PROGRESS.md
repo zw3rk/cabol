@@ -11,7 +11,7 @@
 | **B** implement `compile_from_cps` | **done** | real §2.2 body + BE-E010 |
 | **C** fixtures + Mock + determinism | **done** | OUnit `test/backend` + `make test-backend` |
 | D migrate CABOL call sites | pending | |
-| E Cps_builder + BACKEND-CONTRACT | pending | |
+| **E** Cps_builder + BACKEND-CONTRACT | **done** | light builder + ADR-031 draft note |
 | F reference evaluator skeleton | pending | |
 
 ## Phase A — done
@@ -100,3 +100,40 @@ Outcome (2026-08-05): **green** — `make build` exit 0; backend suite **9/9** O
 
 Migrate CLI / batch / LSP Cardano UPLC paths through `compile_from_cps`
 (ADR-032 Class A intent; rollback flag if needed).
+
+## Phase E — done
+
+### Delivered
+
+1. **`Cabol_backend.Cps_builder`** (`src/backend/cps_builder.ml` + `.mli`):
+   - Mandatory `span` (`Diagnostic.loc`) on term helpers; `synthetic_span` for fixtures
+   - `unit` / `int` / `bool` / `string` / `var` / `value`
+   - `halt` / `error` / `let_` / `letcont` / `app` / `cont_app` / `if_` / `prim`
+   - `program`, plus `c00_accept` / `c00_reject` fixture helpers
+   - **No `TSelect` constructor** (No_fields / ADR-039); documented that spans are
+     not yet stored on `Cps_ast.term`
+2. **`lode/language-family/m1/BACKEND-CONTRACT.md`** — versioned contract draft
+   (`0.1.0-provisional`, ADR-031 shape):
+   - `compile_from_cps` / `compile_outcome` + BE-006 invariant
+   - `Backend_config` / `Backend_input` / `field_strategy`
+   - Diagnostic codes: `BE-E010`, `BE-CPS-WF`, `BE-CODEGEN`, `BE-UPLC-STRUCT`,
+     `BE-UPLC-STRUCT-W`, `BE-UPLC-SEM`; **`BE-000` removed**
+   - Artifact fields; explicit non-goals (no pluc/eval inside)
+   - Version labels provisional / stable-candidate / stable
+   - Source map limitations (empty loc maps today)
+3. Backend tests use `Cps_builder` for C00 accept/reject program shells.
+
+### Commands
+
+```bash
+make build
+make test-backend
+```
+
+Outcome (2026-08-05): **green** — `make build` exit 0; backend suite **9/9** OK
+(C00 fixtures via `Cps_builder`).
+
+### Next (Phase D, then F)
+
+- **D:** migrate CLI / batch / LSP through `compile_from_cps` (ADR-032 Class A).
+- **F:** reference evaluator skeleton (BE-009 minimum).
