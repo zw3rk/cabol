@@ -315,6 +315,21 @@ LessThanInteger evalBuiltin toward model comparison.
 
 **Next (P11d):** restrict `cabol_crush_ifbound` to runSteps **state head** only (not nested env terms); ensure every ForceFrame at ~9487 is forced; peel AddInteger final ArgV + LessThanInteger.
 
+**P11d progress (2026-08-05):** ForceFrame residual cleared; past integers.
+
+| Item | Status |
+|------|--------|
+| ifbound scope | state-head only (`runSteps`/`step`/`isSuccessful`; no env dive) |
+| ForceFrame ~9487 | **cleared** — stuck ite used `native_decide` + Subsingleton.elim on Decidable, not bare `mkDecideProof`/`Eq.refl true` |
+| Root cause (stuck ite) | `mkDecideProof` → `Eq.refl true : true = true`; kernel rejects `if_pos`/`isTrue` on `equalsData … = true` |
+| Fix | `nativeDecideProp` + bare `isTrue p cpf` + Subsingleton.elim → definitional ite reduce |
+| After ForceFrame | fuel **~9455** `evalBuiltin NullList` on `txInfoOutputsToListData (· :: ·)` |
+| Outputs bridge | `cabolTxInfoOutputsToListData_cons` before NullList peel |
+| Current residual | fuel **~9199** `evalBuiltin UnListData` on concrete `Data.List […]` |
+| Artifacts | `ForceCrush.lean`, `scripts/cabol_cek_force_crush.lean.fragment`, `P11Probe.lean` |
+
+**Next (P11e):** peel UnListData (+ HeadList/TailList/NullList spine) and remaining IfThenElse frames toward model comparison / free-leaf Halt.
+
 
 ### Why this is the “works for all” track
 
