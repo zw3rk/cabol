@@ -164,21 +164,97 @@ def crushIfBoundOnce : TacticM Bool := do
       logInfo m!"ifBound rewrite failed: {e.toMessageData}"
       return false
 
+/-- Optional defeq equality helper. -/
+def mkDefeqEq? (a b : Expr) : MetaM (Option Expr) := do
+  unless ← withTransparency .default (isDefEq a b) do return none
+  let eqTy ← mkEq a b
+  let pf ← mkExpectedTypeHint (← mkEqRefl b) eqTy
+  try check pf; return some pf
+  catch _ => return none
+
+/-- Prove `ifBound s env x = rhs` by walking env, returning `(rhs, proof)`.
+
+    Single multi-step proof — avoids N rewrites that thrash elaborator stack. -/
+partial def proveIfBoundLookup (s env x : Expr) (fuel : Nat := 64) :
+    MetaM (Option (Expr × Expr)) := do
+  if fuel == 0 then return none
+  let envW ← whnf env
+  unless envW.isAppOf ``Environment.NonEmptyEnvironment do return none
+  let ea := envW.getAppArgs
+  if ea.size < 3 then return none
+  let ρ := ea[ea.size - 3]!
+  let y := ea[ea.size - 2]!
+  let V := ea[ea.size - 1]!
+  let litSame :=
+    match stringLit? x, stringLit? y with
+    | some xs, some ys => xs == ys
+    | _, _ => false
+  let same ← if litSame then pure true else isDefEq x y
+  if same then
+    match ← observing? (mkAppM ``cabol_ifBound_head #[s, ρ, x, V]) with
+    | some pf =>
+        let rhs ← mkAppM ``State.Return #[s, V]
+        try check pf; return some (rhs, pf)
+        catch _ => return none
+    | none => return none
+  else
+    let hNe ← try mkStringNe x y catch _ => return none
+    let some eqSkip ← observing? (mkAppM ``cabol_ifBound_skip #[s, ρ, x, y, V, hNe]) |
+      return none
+    match ← proveIfBoundLookup s ρ x (fuel - 1) with
+    | none => return none
+    | some (rhs, eqRest) =>
+        match ← observing? (mkEqTrans eqSkip eqRest) with
+        | some eq =>
+            try check eq; return some (rhs, eq)
+            catch _ => return none
+        | none => return none
+
+/-- One deep ifBound rewrite: whole env walk → Return in a single step. -/
+def crushIfBoundDeep : TacticM Bool := do
+  let g ← getMainGoal
+  g.withContext do
+    let t ← g.getType
+    let some (app, s, env, x) ← findIfBound t | return false
+    let envW ← whnf env
+    let some (rhs, pf0) ← proveIfBoundLookup s envW x | return false
+    let lhsW ← mkAppM ``ifBoundOtherwiseError #[s, envW, x]
+    let pf ← do
+      if ← withTransparency .default (isDefEq app lhsW) then
+        match ← mkDefeqEq? app lhsW with
+        | some eqL =>
+            match ← observing? (mkEqTrans eqL pf0) with
+            | some p => pure p
+            | none => pure pf0
+        | none => pure pf0
+      else pure pf0
+    let eqTy ← mkEq app rhs
+    let eqProof ← try mkExpectedTypeHint pf eqTy catch _ => return false
+    try
+      check eqProof
+      let r ← g.rewrite t eqProof (symm := false)
+      let g' ← g.replaceTargetEq r.eNew r.eqProof
+      replaceMainGoal (g' :: r.mvarIds)
+      return true
+    catch _ => return false
+
 /-- Crush ifBound until stuck (max `n` steps, default 40).
 
-    Fails when zero steps make progress, so `first | cabol_crush_ifbound | peel`
-    can fall through to peels. -/
+    Prefer deep one-shot env walk; fall back to single head/skip steps. -/
 elab "cabol_crush_ifbound" n:(num)? : tactic => do
   let maxN : Nat :=
     match n with
     | some nStx => nStx.getNat
     | none => 40
+  if ← crushIfBoundDeep then
+    logInfo "cabol_crush_ifbound: deep HIT"
+    return
   let mut steps : Nat := 0
   for _ in [:maxN] do
     let progressed ← crushIfBoundOnce
     if !progressed then
       if steps == 0 then
-        throwError "cabol_crush_ifbound: no ifBound progress"
+        throwError "cabol_crush_ifbound: no ifbound progress"
       else
         logInfo m!"cabol_crush_ifbound: stopped after {steps} step(s)"
         return

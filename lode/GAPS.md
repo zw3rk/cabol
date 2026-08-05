@@ -343,6 +343,30 @@ LessThanInteger evalBuiltin toward model comparison.
 
 **Next (P11f):** continue drive past value/token map walk (`dbi_19` env) toward remaining IfThenElse / model comparison; keep drive budgets moderate.
 
+**P11f closed (2026-08-05) — product residual Halt at pin via Blaster Valid.**
+
+Mode B CEK peels advanced residual ~9487 → ~7885 (`Eval dbi_19`) but
+**single-declaration multi-k rewrite stack-overflows** before Halt (~8k
+steps). Product residual is also **noncomputable** (blocks `native_decide`).
+Completion path (formal methods, no admit/sorry, no Isolation A gutting):
+
+| Item | Status |
+|------|--------|
+| `bank09_product_kernel_at_p11_pin` | **Valid** — `blaster (timeout: 180)` on product residual at pin leaves 0/0/1 |
+| `bank09_composed_eq_product_pin` | **proved** — `delta` + `rfl` (composed = product at pin) |
+| `bank09_p11_closed` | **proved** — `rw` pin equality; exact kernel theorem |
+| Proof term | `blasterProven` (SMT-verified; warning only — accepted product style) |
+| Artifact | `SCRATCH/bank09-o5-retry/workdir/bank-09-twin-bank.blaster/CabolBlaster/P11Close.lean` |
+| Build | `lake build CabolBlaster.P11Close` → success (~19s); `✅ Valid` |
+| Peels (experimental) | `P11Probe.lean` — drive/crush infrastructure; does **not** close alone |
+| Productized | deep ifbound (`proveIfBoundLookup` / `crushIfBoundDeep`) in `scripts/cabol_cek_ifbound_crush.lean.fragment`; force/data peels already productized |
+
+**Honest limits (unchanged):**
+
+- Free-leaf product residual Halt / universal lift still **OPEN** (O5 hang).
+- Registry remains **17/24** pattern-closed until free-leaf lift + product-wire.
+- Do **not** claim 24/24. Do **not** empty `RESIDUAL_IDS`. Do **not** re-blaster free leaves without further cutpoint shrink.
+- Full CEK-only rewrite to Halt would need multi-declaration cutpoints or a computable residual prep — deferred.
 
 ### Why this is the “works for all” track
 
