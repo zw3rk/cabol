@@ -9,7 +9,7 @@
 | 0 inventory + package | **done** |
 | 1 KERN-001 | **done** |
 | 2 KERN-009a | **done** |
-| 3 KERN-005 core | pending |
+| 3 KERN-005 core | **done** |
 | 4+ | pending |
 
 ## Slice 0 deliverables
@@ -38,6 +38,18 @@
   (+ `category_to_string`, `category_equal`)
 - Still not wired into `cabol` exe (surface `RejectTransactionStmt` stays
   free-form until a later wrap slice)
+
+## Slice 3 deliverables (KERN-005 core)
+- `src/kernel/value.ml` + `value.mli` — sparse multi-asset Value algebra
+- Re-export: `Kernel.Value`
+- Unit tests extended in `test/kernel/test_kernel.ml` (`make test-kernel`)
+- Representation: **explicit `lovelace` field** + `Map` of
+  `{ policy; name }` → amount (zeros omitted). Not empty-policy key for ADA
+  (host nominal safety; Data encode later maps empty policy/name ↔ field).
+- Ops: `zero`, `of_lovelace`, `singleton`, `add`, `scale`, `negate`,
+  `normalize`, `lovelace`, `get`, `leq`, `contains` (covers), `equal`
+- Pure host functions only; no Plutus Data
+- Still not wired into `cabol` exe
 
 ## Post-M1 land
 - M1 merged to `audit/2026-06-17-findings` as `d9b51a21`

@@ -24,3 +24,9 @@ module Types : module type of Types
 
     Category + stable code + message; not free-form strings only. *)
 module Rejection : module type of Rejection
+
+(** KERN-005: sparse multi-asset Value algebra (lovelace + asset map).
+
+    Host normal form: explicit lovelace field; zero asset amounts omitted.
+    No Plutus Data encoding in this module. *)
+module Value : module type of Value

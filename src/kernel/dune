@@ -1,5 +1,5 @@
 (library
  (name cabol_kernel)
  (public_name cabol.kernel)
- (modules kernel types rejection)
+ (modules kernel types rejection value)
  (libraries zarith))

@@ -1,10 +1,11 @@
-(** cabol.kernel unit tests: KERN-001 nominal types + KERN-009a rejection. *)
+(** cabol.kernel unit tests: KERN-001 types, KERN-005 Value, KERN-009a rejection. *)
 
 open OUnit2
 open Cabol_kernel
 
 module T = Kernel.Types
 module R = Kernel.Rejection
+module V = Kernel.Value
 
 (* -------------------------------------------------------------------------- *)
 (* Helpers                                                                    *)
@@ -144,6 +145,135 @@ let test_rejection_other_equal _ctxt =
     (not (R.category_equal R.Auth R.Phase1))
 
 (* -------------------------------------------------------------------------- *)
+(* KERN-005: sparse Value algebra                                             *)
+(* -------------------------------------------------------------------------- *)
+
+let lov n = T.Lovelace.of_z (Z.of_int n)
+let amt n = T.Token_amount.of_z (Z.of_int n)
+
+let ac policy name : V.asset_class =
+  { policy = T.Policy_id.of_string policy; name = T.Token_name.of_string name }
+
+let test_value_zero _ctxt =
+  let z = V.zero in
+  assert_bool "zero equal zero" (V.equal z V.zero);
+  assert_bool "lovelace 0" (T.Lovelace.equal (V.lovelace z) (lov 0));
+  let ac0 = ac "p" "n" in
+  assert_bool "get missing is 0"
+    (T.Token_amount.equal (V.get z ac0) (amt 0))
+
+let test_value_lovelace_only _ctxt =
+  let v = V.of_lovelace (lov 2_000_000) in
+  assert_bool "lovelace field"
+    (T.Lovelace.equal (V.lovelace v) (lov 2_000_000));
+  (* empty policy/name is NOT lovelace — explicit field design *)
+  let ada_key = ac "" "" in
+  assert_bool "empty asset key not lovelace"
+    (T.Token_amount.equal (V.get v ada_key) (amt 0));
+  assert_bool "equal of_lovelace same"
+    (V.equal v (V.of_lovelace (lov 2_000_000)));
+  assert_bool "not equal different amount"
+    (not (V.equal v (V.of_lovelace (lov 1))))
+
+let test_value_add_commute _ctxt =
+  let a = V.add (V.of_lovelace (lov 5)) (V.singleton (ac "pol" "tok") (amt 3)) in
+  let b = V.add (V.singleton (ac "pol" "tok") (amt 3)) (V.of_lovelace (lov 5)) in
+  assert_bool "add commute" (V.equal a b);
+  assert_bool "lovelace 5" (T.Lovelace.equal (V.lovelace a) (lov 5));
+  assert_bool "token 3"
+    (T.Token_amount.equal (V.get a (ac "pol" "tok")) (amt 3))
+
+let test_value_normalize_drops_zeros _ctxt =
+  let ac1 = ac "p1" "n1" in
+  (* add equal and opposite → asset cancelled *)
+  let v =
+    V.add
+      (V.singleton ac1 (amt 10))
+      (V.singleton ac1 (amt (-10)))
+  in
+  assert_bool "cancelled asset is zero" (V.equal v V.zero);
+  assert_bool "get cancelled is 0"
+    (T.Token_amount.equal (V.get v ac1) (amt 0));
+  (* singleton zero is zero *)
+  assert_bool "singleton 0 = zero" (V.equal (V.singleton ac1 (amt 0)) V.zero);
+  (* normalize is idempotent on already-normal values *)
+  let w = V.add (V.of_lovelace (lov 1)) (V.singleton ac1 (amt 2)) in
+  assert_bool "normalize idempotent" (V.equal (V.normalize w) w)
+
+let test_value_leq _ctxt =
+  let small = V.of_lovelace (lov 10) in
+  let big = V.of_lovelace (lov 20) in
+  assert_bool "10 ≤ 20" (V.leq small big);
+  assert_bool "20 ≰ 10" (not (V.leq big small));
+  assert_bool "equal ≤" (V.leq small small);
+  let with_tok = V.add big (V.singleton (ac "p" "t") (amt 1)) in
+  assert_bool "lovelace-only ≰ multi when token required on left"
+    (not (V.leq with_tok big));
+  assert_bool "big multi ≥ lovelace-only" (V.leq big with_tok);
+  (* negative on left is ≤ zero-ish right only if right has enough *)
+  let neg = V.singleton (ac "p" "t") (amt (-5)) in
+  assert_bool "neg ≤ zero" (V.leq neg V.zero);
+  assert_bool "zero ≰ neg" (not (V.leq V.zero neg))
+
+let test_value_contains _ctxt =
+  let available =
+    V.add (V.of_lovelace (lov 100)) (V.singleton (ac "p" "t") (amt 5))
+  in
+  let required =
+    V.add (V.of_lovelace (lov 50)) (V.singleton (ac "p" "t") (amt 5))
+  in
+  let too_much_tok =
+    V.add (V.of_lovelace (lov 1)) (V.singleton (ac "p" "t") (amt 6))
+  in
+  assert_bool "covers required" (V.contains available required);
+  assert_bool "does not cover excess token"
+    (not (V.contains available too_much_tok));
+  assert_bool "contains = leq flipped"
+    (V.contains available required = V.leq required available)
+
+let test_value_multi_asset _ctxt =
+  let a1 = ac "polA" "alpha" in
+  let a2 = ac "polB" "beta" in
+  let v =
+    V.add
+      (V.add (V.of_lovelace (lov 1_000_000)) (V.singleton a1 (amt 7)))
+      (V.singleton a2 (amt 2))
+  in
+  assert_bool "lovelace" (T.Lovelace.equal (V.lovelace v) (lov 1_000_000));
+  assert_bool "a1" (T.Token_amount.equal (V.get v a1) (amt 7));
+  assert_bool "a2" (T.Token_amount.equal (V.get v a2) (amt 2));
+  assert_bool "missing" (T.Token_amount.equal (V.get v (ac "x" "y")) (amt 0));
+  (* merge same class *)
+  let v2 = V.add v (V.singleton a1 (amt 3)) in
+  assert_bool "merged a1=10"
+    (T.Token_amount.equal (V.get v2 a1) (amt 10))
+
+let test_value_negate_add_zero _ctxt =
+  let v =
+    V.add
+      (V.of_lovelace (lov 42))
+      (V.add
+         (V.singleton (ac "p" "n") (amt 9))
+         (V.singleton (ac "q" "m") (amt (-3))))
+  in
+  assert_bool "v + (-v) = 0" (V.equal (V.add v (V.negate v)) V.zero);
+  assert_bool "(-v) + v = 0" (V.equal (V.add (V.negate v) v) V.zero);
+  assert_bool "negate zero" (V.equal (V.negate V.zero) V.zero)
+
+let test_value_scale _ctxt =
+  let v =
+    V.add (V.of_lovelace (lov 10)) (V.singleton (ac "p" "t") (amt 4))
+  in
+  let twice = V.scale v (amt 2) in
+  assert_bool "scale 2 lovelace"
+    (T.Lovelace.equal (V.lovelace twice) (lov 20));
+  assert_bool "scale 2 token"
+    (T.Token_amount.equal (V.get twice (ac "p" "t")) (amt 8));
+  assert_bool "scale 0 = zero" (V.equal (V.scale v (amt 0)) V.zero);
+  let neg = V.scale v (amt (-1)) in
+  assert_bool "scale -1 = negate" (V.equal neg (V.negate v))
+
+(* -------------------------------------------------------------------------- *)
 (* Suite                                                                      *)
 (* -------------------------------------------------------------------------- *)
 
@@ -161,6 +291,15 @@ let suite =
          "rejection equal" >:: test_rejection_equal;
          "rejection categories to_string" >:: test_rejection_categories_to_string;
          "rejection Other equal" >:: test_rejection_other_equal;
+         "value zero" >:: test_value_zero;
+         "value lovelace-only" >:: test_value_lovelace_only;
+         "value add commute" >:: test_value_add_commute;
+         "value normalize drops zeros" >:: test_value_normalize_drops_zeros;
+         "value leq" >:: test_value_leq;
+         "value contains" >:: test_value_contains;
+         "value multi-asset" >:: test_value_multi_asset;
+         "value negate+add = zero" >:: test_value_negate_add_zero;
+         "value scale" >:: test_value_scale;
        ]
 
 let () = run_test_tt_main suite

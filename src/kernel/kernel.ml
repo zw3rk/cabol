@@ -2,3 +2,4 @@
 
 module Types = Types
 module Rejection = Rejection
+module Value = Value
